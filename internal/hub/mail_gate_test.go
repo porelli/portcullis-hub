@@ -1,10 +1,8 @@
 package hub
 
 import (
-	"bytes"
 	"context"
 	"errors"
-	"log"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -288,9 +286,7 @@ func TestGateFilesInPlace(t *testing.T) {
 // secret writes and a void.
 func TestSecretNeverLogged(t *testing.T) {
 	f := voidFixture(t)
-	var logs bytes.Buffer
-	log.SetOutput(&logs)
-	t.Cleanup(func() { log.SetOutput(os.Stderr) })
+	logs := captureLog(t)
 	f.mc.Lock(func(s *mailprovidertest.Server) { s.VoidStatus = 500 })
 	runVoidNow(t, f)
 	f.mc.Lock(func(s *mailprovidertest.Server) { s.VoidStatus = 0 })

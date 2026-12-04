@@ -4,8 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log"
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -629,9 +627,7 @@ func TestTemplateUpdateAIClientNoGeneratedValue(t *testing.T) {
 	m = strings.Replace(m, "  - key: CHAT_MCP_SECRET\n    generate: random\n", "  - key: CHAT_MCP_SECRET\n    generate: random\n  - key: CHAT_MCP_PLAIN\n", 1)
 	writeFile(t, p, m)
 	a.h.Discover()
-	var logs strings.Builder
-	log.SetOutput(&logs)
-	defer log.SetOutput(os.Stderr)
+	logs := captureLog(t)
 	if err := a.h.RestartApp("ai-chat"); err != nil {
 		t.Fatalf("restart = %v (a skipped ai_client must not refuse the start)", err)
 	}

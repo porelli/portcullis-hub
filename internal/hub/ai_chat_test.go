@@ -1,12 +1,10 @@
 package hub
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log"
 	"os"
 	"path/filepath"
 	"slices"
@@ -190,10 +188,7 @@ func TestProvidersFile(t *testing.T) {
 // TestProviderSecretsNeverEchoed (Task 23 part): the key is in no data
 // file, override, op record, state, audit, answer or gate file.
 func TestProviderSecretsNeverEchoed(t *testing.T) {
-	var logs bytes.Buffer
-	prev := log.Writer()
-	log.SetOutput(&logs)
-	t.Cleanup(func() { log.SetOutput(prev) })
+	logs := captureLog(t)
 	a := chatFixture23(t, nil)
 	a.selectProviders(t, "ai-chat", "ollama-gpu")
 	a.enable(t, "ai-chat")
@@ -240,7 +235,7 @@ func TestProviderSecretsNeverEchoed(t *testing.T) {
 		t.Error("the store doesn't hold the key (the walk would prove nothing)")
 	}
 	a.h.Wait()
-	sources["logs"] = logs.Bytes()
+	sources["logs"] = []byte(logs.String())
 	for name, b := range sources {
 		if strings.Contains(string(b), chatMarker) {
 			t.Errorf("%s holds the provider secret", name)

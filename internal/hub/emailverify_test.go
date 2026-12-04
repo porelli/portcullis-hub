@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"log"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -302,10 +301,7 @@ func TestVerifyNoSender(t *testing.T) {
 // line or error — a failed send included.
 func TestCodeNeverStoredOrAudited(t *testing.T) {
 	c := newCodeFixture(t)
-	var logs bytes.Buffer
-	prev := log.Writer()
-	log.SetOutput(&logs)
-	t.Cleanup(func() { log.SetOutput(prev) })
+	logs := captureLog(t)
 	if _, err := c.h.StartEmailVerification(context.Background(), "alice"); err != nil {
 		t.Fatal(err)
 	}

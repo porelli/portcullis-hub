@@ -1,11 +1,8 @@
 package hub
 
 import (
-	"bytes"
 	"context"
 	"errors"
-	"log"
-	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -89,9 +86,7 @@ func TestDoctorTOTPInputs(t *testing.T) {
 	if d := kc.to.Sub(kc.from); d != 24*time.Hour || in.Day != kc.to.UTC().Format("2006-01-02") {
 		t.Errorf("window %v, day %s", d, in.Day)
 	}
-	var logs bytes.Buffer
-	log.SetOutput(&logs)
-	defer log.SetOutput(os.Stderr)
+	logs := captureLog(t)
 	// Over the cap (review M1): counted anyway, capped said.
 	kc.incomplete = true
 	if in := f.h.doctorTOTPIn(context.Background()); in == nil || !in.Capped || in.Wrong["alice"] != 2 {

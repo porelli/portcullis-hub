@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"log"
 	"net/netip"
 	"os"
 	"path/filepath"
@@ -241,9 +240,7 @@ func TestBuildMailStateV2Vector(t *testing.T) {
 func TestRelayPasswordWriteOnly(t *testing.T) {
 	w := wiredFix(t)
 	ctx := context.Background()
-	var logs bytes.Buffer
-	log.SetOutput(&logs)
-	t.Cleanup(func() { log.SetOutput(os.Stderr) })
+	logs := captureLog(t)
 	in := MailSettingsInput{PrimaryDomain: "example.org", Spam: MailSpamView{RejectScore: 15, JunkScore: 5}, Limits: mailprovider.Limits{RecipientsPerHour: 300, RecipientsPerDay: 1000},
 		Relay: json.RawMessage(`{"host": "smtp.relay.example.net", "port": 587, "username": "u", "spf_include": "_spf.relay.example.net", "password": "s3cret-relay"}`)}
 	in.Proof, in.Listener = &wireProof, ListenerHub
