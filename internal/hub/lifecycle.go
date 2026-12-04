@@ -659,6 +659,13 @@ func (h *Hub) Enable(id string) error {
 		return err
 	}
 	defer unlock()
+	// Drift adopt starts an instance too: the same N−1 gate as the
+	// enable's precheck (a critical or high instance, Kubernetes only).
+	if !h.IsEnabled(id) {
+		if err := h.enableN1Gate(context.Background(), id); err != nil {
+			return err
+		}
+	}
 	rolledBack, err := h.enableLocked(id)
 	return h.finishOp(id, OpEnable, err, rolledBack)
 }
@@ -946,7 +953,7 @@ func (h *Hub) copyConfigFiles(t *templates.Template) {
 			log.Printf("Warning: refusing config_files entry %s → %s for %s (outside allowed paths)", cf.Src, cf.Dest, t.ID)
 			continue
 		}
-		os.MkdirAll(filepath.Dir(dest), 0755)
+		fsutil.MkdirAll(filepath.Dir(dest), 0755)
 		if err := fsutil.CopyFile(src, dest); err != nil {
 			log.Printf("Warning: failed to copy %s → %s: %v", src, dest, err)
 		}

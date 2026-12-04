@@ -38,6 +38,17 @@ browser ─TLS─▶ primary Traefik ─(sign-in, groups, tier)─▶ relay ─�
 **What it isn't:** high availability, failover or a second primary; core
 services (Keycloak, LLDAP, Vault, the Hub) on a worker; direct ingress on a
 worker; automatic placement. Placement is always an admin's choice.
+
+**On Kubernetes, servers are cluster nodes.** Worker servers need a Docker
+or Podman primary (`link init` refuses Kubernetes). On a Kubernetes install
+**Settings → Servers** and `./portcullis node add|list|remove|revoke`
+manage **cluster nodes** instead: machines that join the k3s cluster `init`
+installed, as servers or agents, over the node mesh `pcmesh`, with a
+`pcj2.` join code and a one-liner (`curl -fsSL https://<d>/node/join.sh |
+sudo sh`). Kubernetes schedules pods across them, and with three servers
+they can be made highly available. See
+[High Availability → Adding nodes](high-availability.md#adding-nodes) and
+[Hub → Cluster nodes](hub.md#cluster-nodes-kubernetes).
 Kubernetes is not supported on either side (a Kubernetes primary shows
 "servers need a Docker or Podman primary").
 

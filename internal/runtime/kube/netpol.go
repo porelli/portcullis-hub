@@ -21,6 +21,32 @@ const CoreNamespace = "portcullis"
 // nsLabel is the API server's namespace name label.
 const nsLabel = "kubernetes.io/metadata.name"
 
+// IngressNamespace is Traefik's namespace in HA (plan Amendment 3; the
+// chart's ingressNamespace default).
+const IngressNamespace = "portcullis-ingress"
+
+// Peer is a NetworkPolicy peer as the admission params write one
+// (contract §6 "The params": <namespace>:<label>=<value>): the pods of
+// Namespace labelled Key=Value.
+type Peer struct{ Namespace, Key, Value string }
+
+// String is p in the params' form.
+func (p Peer) String() string { return p.Namespace + ":" + p.Key + "=" + p.Value }
+
+// DefaultTraefikPeer is Traefik's peer as the admission params name it
+// (core's kube_traefik_peer): in HA the DaemonSet's pods in
+// portcullis-ingress by app.kubernetes.io/name, else its pod in the core
+// namespace by portcullis.io/component.
+func DefaultTraefikPeer(ha bool, core string) Peer {
+	if ha {
+		return Peer{Namespace: IngressNamespace, Key: "app.kubernetes.io/name", Value: "traefik"}
+	}
+	if core == "" {
+		core = CoreNamespace
+	}
+	return Peer{Namespace: core, Key: LabelComponent, Value: "traefik"}
+}
+
 // PolicyInput are the facts InstancePolicies needs beyond the plan.
 type PolicyInput struct {
 	Instance  string
@@ -90,10 +116,23 @@ func InstancePolicies(in PolicyInput) ([]*unstructured.Unstructured, error) {
 			return nil, err
 		}
 	}
+	// Each peer in its own namespace (core's admission judges each
+	// against its own params key): Traefik's from TraefikPeer (in HA
+	// portcullis-ingress), mcp-gate's and wg's the core namespace.
+	traefik := in.Settings.TraefikPeer
+	if traefik == (Peer{}) {
+		traefik = DefaultTraefikPeer(in.Settings.HA, core)
+	}
+	peers := map[string]Peer{
+		"traefik":  traefik,
+		"mcp-gate": {Namespace: core, Key: LabelComponent, Value: "mcp-gate"},
+		"wg":       {Namespace: core, Key: LabelComponent, Value: "wg"},
+	}
 	corePeer := func(component string) []networkingv1.NetworkPolicyPeer {
+		p := peers[component]
 		return []networkingv1.NetworkPolicyPeer{{
-			NamespaceSelector: &metav1.LabelSelector{MatchLabels: map[string]string{nsLabel: core}},
-			PodSelector:       &metav1.LabelSelector{MatchLabels: map[string]string{LabelComponent: component}},
+			NamespaceSelector: &metav1.LabelSelector{MatchLabels: map[string]string{nsLabel: p.Namespace}},
+			PodSelector:       &metav1.LabelSelector{MatchLabels: map[string]string{p.Key: p.Value}},
 		}}
 	}
 	portsOf := func(ps []int) []networkingv1.NetworkPolicyPort {
@@ -173,10 +212,7 @@ func InstancePolicies(in PolicyInput) ([]*unstructured.Unstructured, error) {
 		}
 		port := intstr.FromInt32(int32(9001 + *in.VPNSlot))
 		if err := add("vpn-edge", map[string]string{LabelVPNSlot: fmt.Sprint(*in.VPNSlot)}, egress, nil, []networkingv1.NetworkPolicyEgressRule{{
-			To: []networkingv1.NetworkPolicyPeer{{
-				NamespaceSelector: &metav1.LabelSelector{MatchLabels: map[string]string{nsLabel: core}},
-				PodSelector:       &metav1.LabelSelector{MatchLabels: map[string]string{LabelComponent: "wg"}},
-			}},
+			To:    corePeer("wg"),
 			Ports: []networkingv1.NetworkPolicyPort{{Protocol: &tcp, Port: &port}},
 		}}); err != nil {
 			return nil, err

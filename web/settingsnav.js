@@ -28,7 +28,13 @@
     storage: () => PortcullisFolders.render(byId('folders-root')),
     mail: () => { if (window.PortcullisMail) window.PortcullisMail.render(byId('mail-settings-root')); },
     ai: () => loadAISettings(),
-    servers: () => { if (window.PortcullisServers) window.PortcullisServers.render(byId('servers-root')); },
+    servers: () => {
+      if (window.PortcullisServers) window.PortcullisServers.render(byId('servers-root'));
+      // High availability (web/ha.js): Kubernetes only (Docker and Podman don't change).
+      const kube = typeof runtimeIsKube === 'function' && runtimeIsKube();
+      byId('ha-section').hidden = !kube;
+      if (kube && window.PortcullisHA) window.PortcullisHA.render(byId('ha-root'));
+    },
     ssh: () => { if (window.PortcullisSSH) window.PortcullisSSH.renderSettings(byId('ssh-settings-root')); },
     sources: () => { loadSources(); loadSourceSync(); },
   };

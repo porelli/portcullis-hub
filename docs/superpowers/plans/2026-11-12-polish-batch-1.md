@@ -506,7 +506,7 @@ Merge each repo through a **temporary detached worktree**: `git worktree add --d
   - **No other pushes to Hub main meanwhile.**
 - [ ] **Step 4: Core.** Merge `polish1` → main and push. Expected: `ci.yml` green on main.
 - [ ] **Step 5: Templates.** Re-run the templates CI "Test Apps" on main (`gh workflow run test-apps.yml -R porelli/portcullis-templates --ref main`). Expected: green.
-- [ ] **Step 6: Deploy to the test server** (under the standing OK). Run `ssh -o BatchMode=yes -o ConnectTimeout=10 -o IdentitiesOnly=yes -i <path-to-key> admin@<test-server-address> 'cd ~/portcullis && git pull --ff-only && ./portcullis upgrade'`.
+- [ ] **Step 6: Deploy to the test server** (under the standing OK). Run `ssh -o BatchMode=yes -o ConnectTimeout=10 -o IdentitiesOnly=yes -i <test-server key> admin@203.0.113.44 'cd ~/portcullis && git pull --ff-only && ./portcullis upgrade'`.
   - `ACME_STAGING` stays `true`: check it with `grep ^ACME_STAGING= .env`, read only.
   - Never touch the LLDAP `admin` user.
   - Then, from the server, `curl -sk https://people.<domain>/static/favicon.svg -o /dev/null -w '%{http_code}'`: expected `302`/`401` (behind sign-in) or `200`, never `404` from the Hub. The Hub's logs show no start error.

@@ -367,13 +367,42 @@ On [Kubernetes](kubernetes.md) (experimental) the commands, the backup's
 layout and `MANIFEST.json` are the same. What changes is how the pieces
 are read and written:
 
-- **Vault**: the raft snapshot through a port-forward to the Vault pod.
-- **Postgres**: `pg_dump` and `pg_restore` by `exec` in its pod.
-- **Volumes**: each PVC (`lldap_data` → `lldap-data`) is read by a
+- **Vault**: the raft snapshot through a port-forward to the voter that
+  says it leads (every voter is asked; in HA there are three), 5 tries 15 s
+  apart, so a backup taken while a lost node's election settles still gets
+  one.
+- **Postgres** (CloudNativePG's `portcullis-pg`): `pg_dump` and
+  `pg_restore` by `exec` in the primary. Keycloak's database is
+  `postgres.dump`; **LLDAP runs on Postgres here**, so its database is
+  `lldap.dump` instead of `lldap_data.tar.gz`. A Kubernetes backup restores
+  only on Kubernetes (Docker and Podman refuse `lldap.dump` by name).
+- **The LLDAP conversion on restore.** A Docker or Podman backup holds
+  LLDAP as SQLite (`lldap_data.tar.gz`). Right after the confirmation, before
+  anything is stopped, the restore converts its `users.db` into a fresh
+  database `lldap_restore` by LLDAP's documented migration (`lldap
+  create_schema`, then every table's rows as the target column's type, in
+  one transaction), copies the key-seed hash with them, and compares both
+  sides (users, their uuids, groups, memberships, password hashes and every
+  row) before switching. Any difference refuses with "LLDAP conversion
+  changed <what>: nothing was switched", a backup seed that doesn't open its
+  `users.db` with "the backup's key seed doesn't open its users.db";
+  either way the live databases, LLDAP, the Hub and `.env` stay as they
+  were. To check the seed, LLDAP itself starts once on `lldap_restore`; it
+  creates its built-in groups if missing and, with no `lldap_admin` member,
+  an `admin` with this install's `LLDAP_ADMIN_PASSWORD`.
+- **Volumes**: each PVC (`hub_data` → `hub-data`, `-r` names in HA) is read by a
   short-lived helper pod in the core namespace, as the volume's owner,
   never root, with the PVC read-only. It runs group-gate's image for the
   SQLite-aware copy and streams the archive over `exec`. A restore empties
   each PVC in place and unpacks the archive as its owner.
+- **The front door's Secrets** (high availability): `frontdoor-acme` (its
+  ACME accounts) and `frontdoor-cert` (the main domain's certificate) live
+  only in the cluster. The backup keeps them as `frontdoor.age`,
+  age-encrypted to `secrets/domains/age.key` like `store.age`, sealed in a
+  domains-image helper pod (the data never on disk in clear, never on
+  argv). A restore puts them back after the release, so a fresh cluster
+  serves the main certificate at once and still holds the account the CAA
+  pins. The step is skipped only when neither Secret exists; a backup that can't read them (an API error, one of the two missing) or can't seal them fails.
 - **The CLI's own Kubernetes state** (`secrets/kube/`: rendered values,
   digests, the setup record) isn't archived: the next `up` regenerates it.
 - **Restore order**: the Hub and every instance that mounts per-person
@@ -394,8 +423,52 @@ are read and written:
   keeps host paths.
 - **Instance backups** in the Hub work as on Docker; the Hub copies each
   PVC through one of its helper pods.
-- **`backup schedule`** still writes units that require `docker.service`.
+- **`backup schedule`** adds `--offsite` when a backup destination is set,
+  but still writes units that require `docker.service`.
   On a host without Docker, run `./portcullis backup --offsite` from your
   own timer for now.
+
+### The backup destination (Kubernetes)
+
+On Kubernetes the install has **one backup destination**: an S3-compatible
+bucket outside the cluster, which every core mechanism writes to, each
+under its own prefix. High availability can't be turned on without it.
+
+```bash
+printf 'AWS_ACCESS_KEY_ID=%s\nAWS_SECRET_ACCESS_KEY=%s\n' "$K" "$S" \
+  | ./portcullis backup destination set https://s3.example.org/bucket/portcullis
+./portcullis up
+```
+
+| Prefix | What | When |
+|--------|------|------|
+| `core/` | the `./portcullis backup --offsite` archive (restic; `BACKUP_REPOSITORY` must be unset or equal `s3:<url>/core`) | every offsite backup |
+| `cnpg/` | Postgres' WAL, continuously, and a base backup every day at 03:15 (CloudNativePG's barman-cloud plugin; kept 30 days) | in HA |
+| `longhorn/` | Longhorn's backups of the replicated volumes (its backup target) | in HA |
+
+- **Credentials** come on stdin only (`AWS_ACCESS_KEY_ID`,
+  `AWS_SECRET_ACCESS_KEY`, optional `AWS_DEFAULT_REGION`), go to
+  `secrets/backup-destination.env` (0600, backed up with `secrets/`) and to
+  the Secret `backup-destination` in `cnpg-system` (and `longhorn-system`
+  with Longhorn). `set` writes a test object and deletes it first; nothing
+  is written when that fails. `show` never prints a key; `unset` removes the
+  URL, the file and the cluster's copies (the bucket's contents are kept).
+- **Egress.** The backup pods reach only the destination's addresses.
+  Destinations whose addresses rotate between lookups (AWS S3, R2, B2 and
+  most CDN-fronted S3) are refused unless `set` was given
+  `--allow-rotating-addresses`; then they may reach any public address on
+  443 ([Security & Hardening](hardening.md#namespaces-operators-and-fencing-high-availability)).
+- **`status`** says whether Postgres archives (WAL and base backups), warns
+  while it has no base backup yet, fails while archiving has stopped (WAL
+  then piles up until the disk fills) and checks Longhorn's backup target.
+- **The doctor's `backup_stale`** (HA): the last successful core backup to
+  the destination (`backup --offsite` records it in the ConfigMap
+  `portcullis-backup-status`) older than 26 hours; Prometheus's
+  `PortcullisBackupStale` is the same rule.
+- **Restores** still use the core backup (`pg_dump`). Point-in-time recovery
+  from the `cnpg/` archive isn't built yet.
+- **The front door's Secrets** are in the core backup (above).
+
+The full `--help` is in the [CLI Reference](cli.md#backup-destination).
 
 See the [CLI Reference](cli.md#backups) for every option.

@@ -871,7 +871,7 @@ func (h *Hub) adoptTemplateEnvAdditions(ctx context.Context, t *templates.Templa
 	}
 	if len(added) == 0 {
 		// Written by an earlier start that died before removing its file.
-		os.Remove(pend)
+		fsutil.Remove(pend)
 		h.mu.Unlock()
 		return nil
 	}
@@ -887,7 +887,7 @@ func (h *Hub) adoptTemplateEnvAdditions(ctx context.Context, t *templates.Templa
 	if len(regs) == 0 || h.idp == nil {
 		err := setEnvVars(path, added, false)
 		if err == nil {
-			os.Remove(pend)
+			fsutil.Remove(pend)
 		}
 		h.mu.Unlock()
 		if err != nil {
@@ -997,7 +997,7 @@ func (h *Hub) adoptTemplateEnvAdditions(ctx context.Context, t *templates.Templa
 	}
 	err = setEnvVars(path, added, false)
 	if err == nil {
-		os.Remove(pend)
+		fsutil.Remove(pend)
 	}
 	h.mu.Unlock()
 	if err != nil {

@@ -18,6 +18,7 @@ import (
 	"k8s.io/client-go/tools/remotecommand"
 	"k8s.io/client-go/util/exec"
 
+	"github.com/portcullis/hub/internal/fsutil"
 	"github.com/portcullis/hub/internal/runtime"
 )
 
@@ -32,6 +33,19 @@ type RemoteExec struct {
 }
 
 func (r RemoteExec) Exec(ctx context.Context, ns, pod, container string, cmd []string, stdin io.Reader, stdout, stderr io.Writer) error {
+	// The stream ends the moment the fence stands by (final review I1):
+	// GateWrites asks the gate once, at the upgrade, and an op's context
+	// (context.Background()) outlives the lead, so a restore streaming into
+	// a PVC would keep writing beside the new leader. Already cancelled
+	// when the gate is closed now.
+	ctx, cancel := fsutil.WriteContext(ctx)
+	defer cancel()
+	if err := ctx.Err(); err != nil {
+		if gerr := fsutil.CheckWrite(); gerr != nil {
+			return gerr
+		}
+		return err
+	}
 	req := r.Client.CoreV1().RESTClient().Post().Resource("pods").Namespace(ns).Name(pod).SubResource("exec").
 		VersionedParams(&corev1.PodExecOptions{Container: container, Command: cmd, Stdin: stdin != nil, Stdout: true, Stderr: true}, scheme.ParameterCodec)
 	ws, err := remotecommand.NewWebSocketExecutor(r.Config, http.MethodGet, req.URL().String())

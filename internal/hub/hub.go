@@ -23,6 +23,8 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/portcullis/hub/internal/fsutil"
+	"github.com/portcullis/hub/internal/publish"
 	"github.com/portcullis/hub/internal/runtime/kube"
 
 	"github.com/portcullis/hub/internal/runtime"
@@ -119,6 +121,12 @@ type Config struct {
 	// history_days (contract §8.2; "" = no opened log: that source is
 	// unknown).
 	GroupGateDataDir string
+	// GateLogs is HUB_GATE_LOG_SOURCES=http (Kubernetes HA, contract
+	// §20.10): the opened log, the access log and wg's status read from
+	// the replicas' read-only ports instead of GroupGateDataDir,
+	// MCPGateDataDir and VPNStatusFile (main leaves those ""). nil = the
+	// files (Docker, Podman, single-node Kubernetes).
+	GateLogs *GateLogSources
 	// FIDOMDSURL is HUB_FIDO_MDS_URL, the FIDO Alliance MDS BLOB (contract
 	// §8.1; "" = no fetching: no authenticators, passkeys register as
 	// synced). Cached at <DataDir>/signin/mds.jwt.
@@ -180,6 +188,25 @@ type Config struct {
 	LinkDocGID int
 	LinkProxy  string
 	RelayImage string
+	// NodeadmURL is HUB_NODEADM_URL, nodeadm's internal API (contract
+	// §20.2; main: nodeadm.DefaultURL on Kubernetes, "" elsewhere = no
+	// cluster nodes).
+	NodeadmURL string
+	// AppsNamespace / CoreNamespace are the Kubernetes apps and core
+	// namespaces (HUB_APPS_NAMESPACE, the ServiceAccount's), the N−1
+	// check's (contract §20.7; "" = the chart's defaults).
+	AppsNamespace, CoreNamespace string
+	// HA is HUB_HA=on (contract §20.1 "HA mode": core's chart sets it
+	// with ha.enabled): GET /api/ha's enabled.
+	HA bool
+	// BackupDestination is HUB_BACKUP_DESTINATION=set (core's chart, when
+	// PORTCULLIS_BACKUP_S3_URL is set): the offsite destination's presence
+	// only, never its credentials (HA checklist backup_destination).
+	BackupDestination bool
+	// DNSProvider is HUB_DNS_PROVIDER (core's chart, Kubernetes): the main
+	// domain's DNS provider id, not a secret ("" = core.env's DNS_PROVIDER,
+	// else unknown). The HA page's provider name and Porkbun's note.
+	DNSProvider string
 	// ClockOffset reads HUB_DEV_CLOCK_OFFSET_FILE's duration (core's e2e,
 	// e2etest builds only: internal/e2etest), added to h.now(); nil
 	// otherwise.
@@ -312,7 +339,10 @@ type Hub struct {
 	testHookManageDefined func()
 	// rt is the primary's runtime (nil: unit tests without one); srv the
 	// worker servers' runtimes and which instance runs where (rtfor.go).
-	rt      runtime.Instances
+	rt runtime.Instances
+	// avail serialises the availability gate's check and save, and the
+	// enable gate (availability.go; taken after an instance's lock).
+	avail   sync.Mutex
 	srv     *serverRegistry
 	srvOnce sync.Once
 	// Worker servers (servers*.go): srvMu (a leaf lock, never held with
@@ -326,6 +356,10 @@ type Hub struct {
 	ctlSerial string
 	nodeMu    sync.Mutex
 	srvT      serverTimings
+	// cl is the cluster-node wiring (servers_cluster.go).
+	cl clusterNodes
+	// ha is the HA page's reads (ha.go).
+	ha haPage
 	// revokeLocks: per server, the *sync.Mutex advanceRevoke holds.
 	revokeLocks sync.Map
 	// inflight: owed serials whose sign → send → pin op still runs
@@ -579,6 +613,13 @@ type Hub struct {
 	bg sync.WaitGroup
 
 	policyWriteMu sync.Mutex
+	// pub publishes the documents other services read (publish.go);
+	// pubMirror is the Hub's own copy under Kubernetes (nil elsewhere).
+	pub       *publish.Tracker
+	pubMirror *publish.FileSink
+	pubSync   pubSync
+	// afterStartPublish runs after Init's start-time republish.
+	afterStartPublish func()
 	// gatePolicy: the group-gate policy document last written (nil: none
 	// yet). My apps and the portal decide from it what group-gate lets
 	// a person open (gateOpenLocked, gateDenies).
@@ -867,7 +908,7 @@ func New(cfg Config, rt runtime.Instances, idp IdP) (*Hub, error) {
 		return nil, fmt.Errorf("HUB_APPFILES_DIR and HUB_APPFILES_HOST_DIR must be set together (the data file directory as the Hub and as the Docker daemon see it); unset both for <PROJECT_DIR>/appfiles")
 	}
 	for _, d := range []string{cfg.DataDir, filepath.Join(cfg.DataDir, "repos"), filepath.Join(cfg.DataDir, "env"), filepath.Join(cfg.DataDir, "overrides"), filepath.Join(cfg.DataDir, "ops")} {
-		if err := os.MkdirAll(d, 0755); err != nil {
+		if err := fsutil.MkdirAll(d, 0755); err != nil {
 			return nil, err
 		}
 	}
@@ -921,6 +962,9 @@ func New(cfg Config, rt runtime.Instances, idp IdP) (*Hub, error) {
 		idRanges:             templates.PersonIDPools,
 	}
 	h.mds.fetcher = newMDSFetcher(cfg)
+	if err := h.initPublish(); err != nil {
+		return nil, err
+	}
 	// A create's holder re-check (F30) is the trigger RunCredentialChecks
 	// serves.
 	h.credentialCheck = h.TriggerCredentialCheck
@@ -955,6 +999,13 @@ func New(cfg Config, rt runtime.Instances, idp IdP) (*Hub, error) {
 // interrupted restores in the background (RecoverRestores) and seeds the
 // group-gate policy file.
 func (h *Hub) Init() {
+	// Kubernetes: every published object equals the Hub's own copy
+	// before anything is served or written (contract §4; a copy written
+	// before a stand-by or a crash cut its object update).
+	h.RepublishFromCopies()
+	if h.afterStartPublish != nil {
+		h.afterStartPublish()
+	}
 	// The sign-in defaults (D1 / D11 / D12) of a state that lacks them,
 	// before anything reads them.
 	h.ensureSignIn()
@@ -1597,20 +1648,34 @@ func (h *Hub) writePolicy() (attrsWritten bool, retErr error) {
 	// on the hosts their routers gate now.
 	hosts, suppress := h.publishedHostHeadersLocked()
 	// impersonation.json follows every instance or client change (D37,
-	// F30): written here, under mu, from the same clients.
-	impErr := h.writeImpersonationFileLocked()
+	// F30): built here, under mu, from the same clients; published after
+	// mu is released (a newer snapshot always wins).
+	impSnap := h.impSnapLocked()
 	h.mu.RUnlock()
+	impErr := h.publishImp(impSnap)
 	// The Keycloak extension's file first (contract §8.1): a sign-in
 	// change reaches the native-OIDC logins before group-gate's file. A
 	// failed write never skips group-gate's file: both are attempted and
 	// their errors joined (each reader keeps failing closed on its own).
-	kcErr := writeKeycloakSignIn(h.signInKeycloakPath(), kcSignIn)
-	if err := policy.Write(h.policyPath(), doc); err != nil {
-		return false, errors.Join(kcErr, err)
+	kcErr := h.publishKeycloakSignIn(kcSignIn)
+	pb, err := policy.Encode(doc)
+	if err == nil {
+		err = h.publish(publish.GroupGatePolicy, pb)
 	}
-	h.gatePolicy.Store(&doc)
-	h.lastExpiring = expiring
-	errs := []error{kcErr, impErr}
+	var policyErr error
+	switch {
+	case errors.Is(err, publish.ErrTooLarge):
+		// Persistent until the policy shrinks: the other documents still
+		// follow (group-gate keeps the last good policy, the doctor names
+		// it); nothing of this policy is kept as published.
+		policyErr = err
+	case err != nil:
+		return false, errors.Join(kcErr, err)
+	default:
+		h.gatePolicy.Store(&doc)
+		h.lastExpiring = expiring
+	}
+	errs := []error{kcErr, impErr, policyErr}
 	switch {
 	case keepAttrs:
 		// The directory's fields and users stay as published; the hosts
@@ -1624,7 +1689,7 @@ func (h *Hub) writePolicy() (attrsWritten bool, retErr error) {
 		}
 	case attrs == nil && len(hosts) == 0 && len(suppress) == 0:
 		attrsWritten = true
-		if err := os.Remove(h.attributesPath()); err != nil && !errors.Is(err, os.ErrNotExist) {
+		if err := h.unpublish(publish.UserAttributes); err != nil {
 			errs = append(errs, err)
 		}
 	default:
@@ -1634,7 +1699,7 @@ func (h *Hub) writePolicy() (attrsWritten bool, retErr error) {
 		}
 		out.Hosts = policy.BuildHosts(hosts)
 		policy.SuppressFieldHeaders(&out, suppress)
-		if err := policy.WriteUserAttributes(h.attributesPath(), out); err != nil {
+		if err := h.publishUserAttributes(out); err != nil {
 			errs = append(errs, err)
 		} else {
 			attrsWritten = true
@@ -1642,7 +1707,7 @@ func (h *Hub) writePolicy() (attrsWritten bool, retErr error) {
 	}
 	// The landing portal's app list (contract §10) changes exactly when
 	// the policy does: enable, disable, template sync.
-	errs = append(errs, writePortal(h.portalPath(), portal))
+	errs = append(errs, h.publishPortal(portal))
 	// The gate files follow in the same pass (contract §15.4).
 	errs = append(errs, h.writeGateFiles(dr.m, dr.mErr))
 	// Leavers' credentials are marked revoking in this same pass, from

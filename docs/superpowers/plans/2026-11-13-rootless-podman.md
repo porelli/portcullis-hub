@@ -41,7 +41,7 @@
   - Finally delete every `podman1` branch (local and remote), every worktree, and `/tmp/pp-*` and `/tmp/merge-*` (memory: branches mainlined).
 - **Deploy (Docker test server only):**
   - The server keeps running Docker. There is no runtime switch on it: `CONTAINER_RUNTIME` is chosen by init and never switched.
-  - Connect with `ssh -o BatchMode=yes -o ConnectTimeout=10 -o IdentitiesOnly=yes -i <path-to-key> admin@<test-server-address>`, then run `git pull --ff-only && ./portcullis upgrade` in `~/portcullis`. `ACME_STAGING=true` stays.
+  - Connect with `ssh -o BatchMode=yes -o ConnectTimeout=10 -o IdentitiesOnly=yes -i <test-server key> admin@203.0.113.44`, then run `git pull --ff-only && ./portcullis upgrade` in `~/portcullis`. `ACME_STAGING=true` stays.
   - Before the upgrade, add `CONTAINER_RUNTIME=docker` to the server's `.env` by hand. First confirm that `./portcullis status` refuses without it (P16).
   - Then check that nothing changed for a Docker install (Task 12).
   - Never touch the LLDAP `admin` user. The Podman path is proven in CI only (spec §11 item 8 is replaced by this user instruction, ruling R10).

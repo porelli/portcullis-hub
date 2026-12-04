@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 
 	"github.com/portcullis/hub/internal/directory"
+	"github.com/portcullis/hub/internal/fsutil"
 	"github.com/portcullis/hub/internal/state"
 )
 
@@ -128,7 +129,7 @@ func (h *Hub) DeleteBackup(archive, confirm string, actor directory.Actor) (err 
 		return statusErr(409, "%s can't be deleted: the pending core restore (./portcullis restore) names it", archive)
 	}
 	p := archivePathOf(h, archive)
-	if err := os.Remove(p); err != nil {
+	if err := fsutil.Remove(p); err != nil {
 		if errors.Is(err, os.ErrNotExist) {
 			return statusErr(404, "no such backup: %s", archive)
 		}
@@ -136,7 +137,7 @@ func (h *Hub) DeleteBackup(archive, confirm string, actor directory.Actor) (err 
 	}
 	// The instance's directory goes with its last archive (anything else
 	// in it keeps it: Remove refuses a non-empty directory).
-	_ = os.Remove(filepath.Dir(p))
+	_ = fsutil.Remove(filepath.Dir(p))
 	log.Printf("backups: %s deleted by %s", archive, actor.User)
 	return nil
 }

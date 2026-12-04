@@ -27,6 +27,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/portcullis/hub/internal/freshauth"
+	"github.com/portcullis/hub/internal/fsutil"
 	"github.com/portcullis/hub/internal/lldap"
 	"github.com/portcullis/hub/internal/signin"
 )
@@ -115,6 +116,14 @@ func (c *Client) api() *gocloak.GoCloak {
 		if hc == nil {
 			hc = &http.Client{Timeout: 20 * time.Second}
 		}
+		// The write fence (contract §20.5): every Keycloak write runs on
+		// fsutil's gated transport (refused, or cancelled in flight, once
+		// the Hub stands by); the admin sign-in only reads.
+		gated := *hc
+		gated.Transport = fsutil.GateTransportExcept(hc.Transport, func(r *http.Request) bool {
+			return strings.HasSuffix(r.URL.Path, "/protocol/openid-connect/token")
+		})
+		hc = &gated
 		rc := resty.NewWithClient(hc).SetResponseBodyLimit(maxBody).SetDisableWarn(true).SetLogger(quietLogger{})
 		// The admin API only speaks JSON; parse it as such even when a
 		// proxy (or a test fake) leaves out the Content-Type.

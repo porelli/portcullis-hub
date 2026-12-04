@@ -1,15 +1,20 @@
 package templates
 
 import (
+	"crypto/sha256"
+	"encoding/json"
 	"fmt"
 	"log"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strings"
 	"testing"
 
 	"gopkg.in/yaml.v3"
+	k8syaml "sigs.k8s.io/yaml"
 )
 
 func TestCheckCoreRefs(t *testing.T) {
@@ -668,6 +673,9 @@ func TestCoreNamesComplete(t *testing.T) {
 	}
 	b, err := os.ReadFile(filepath.Join(core, "docker-compose.yml"))
 	if err != nil {
+		if os.Getenv("PORTCULLIS_CORE_DIR") != "" {
+			t.Fatalf("PORTCULLIS_CORE_DIR is set but core's compose isn't readable: %v", err)
+		}
 		t.Skipf("no core checkout: %v", err)
 	}
 	var doc struct {
@@ -716,6 +724,153 @@ func TestCoreNamesComplete(t *testing.T) {
 			t.Errorf("core volume %s missing from coreVolumes", k)
 		}
 	}
+
+	// The Kubernetes names (Task 34; final review M3): both directions, on
+	// core's chart as rendered.
+	for _, p := range kubeNameProblems(t, core) {
+		t.Error(p)
+	}
+}
+
+// dnsKinds: the objects whose names a template's service name could
+// collide with on Kubernetes (cluster DNS, a StatefulSet's pod names).
+var dnsKinds = map[string]bool{"Service": true, "StatefulSet": true, "Deployment": true, "DaemonSet": true}
+
+// chartObjects renders core's chart (charts/portcullis) without and with
+// HA, with core's CI values and every image given a fixed digest (as
+// core's tests/k8s_lib.py does), and returns each object's name → kinds.
+// A missing chart or helm fails when PORTCULLIS_CORE_DIR is set (CI), and
+// skips the check on a developer's machine without them.
+func chartObjects(t *testing.T, core string) map[string]map[string]bool {
+	t.Helper()
+	missing := func(format string, a ...any) map[string]map[string]bool {
+		if os.Getenv("PORTCULLIS_CORE_DIR") != "" {
+			t.Fatalf(format, a...)
+		}
+		t.Skipf(format, a...)
+		return nil
+	}
+	chart := filepath.Join(core, "charts", "portcullis")
+	ib, err := os.ReadFile(filepath.Join(chart, "images.json"))
+	if err != nil {
+		return missing("core's chart isn't readable: %v", err)
+	}
+	helm := os.Getenv("HELM")
+	if helm == "" {
+		if helm, err = exec.LookPath("helm"); err != nil {
+			return missing("no helm to render core's chart: %v", err)
+		}
+	}
+	var imgs struct {
+		Images map[string]any `json:"images"`
+	}
+	if err := json.Unmarshal(ib, &imgs); err != nil || len(imgs.Images) == 0 {
+		t.Fatalf("images.json: %v", err)
+	}
+	vals := map[string]map[string]string{"images": {}}
+	for svc, ref := range imgs.Images {
+		switch r := ref.(type) {
+		case string:
+			vals["images"][svc] = r
+		case map[string]any:
+			tag, _ := r["tag_ref"].(string)
+			repo := tag[:strings.LastIndex(tag, ":")]
+			vals["images"][svc] = fmt.Sprintf("%s@sha256:%x", repo, sha256.Sum256([]byte(repo)))
+		default:
+			t.Fatalf("images.json: %s is %T", svc, ref)
+		}
+	}
+	vb, _ := json.Marshal(vals)
+	vf := filepath.Join(t.TempDir(), "images.json")
+	if err := os.WriteFile(vf, vb, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	out := map[string]map[string]bool{}
+	base := filepath.Join(core, "tests", "k8s-ci-values.yaml")
+	for _, extra := range [][]string{nil, {"-f", filepath.Join(core, "tests", "k8s-ci-values-ha.yaml")}} {
+		args := append([]string{"template", "portcullis", chart, "-n", "portcullis", "-f", base}, extra...)
+		args = append(args, "-f", vf)
+		cmd := exec.Command(helm, args...)
+		var stderr strings.Builder
+		cmd.Stderr = &stderr
+		b, err := cmd.Output()
+		if err != nil {
+			t.Fatalf("helm template %v: %v: %s", extra, err, stderr.String())
+		}
+		for _, d := range regexp.MustCompile(`(?m)^---\s*$`).Split(string(b), -1) {
+			var o struct {
+				Kind     string `json:"kind"`
+				Metadata struct {
+					Name string `json:"name"`
+				} `json:"metadata"`
+			}
+			if err := k8syaml.Unmarshal([]byte(d), &o); err != nil {
+				t.Fatalf("a rendered document doesn't decode: %v", err)
+			}
+			if o.Kind == "" || o.Metadata.Name == "" {
+				continue
+			}
+			if out[o.Metadata.Name] == nil {
+				out[o.Metadata.Name] = map[string]bool{}
+			}
+			out[o.Metadata.Name][o.Kind] = true
+		}
+	}
+	if len(out) == 0 {
+		t.Fatal("core's chart rendered no object")
+	}
+	return out
+}
+
+// kubeNameProblems: every Service / StatefulSet / Deployment / DaemonSet
+// of the chart that isn't a compose name is in kubeHACoreNames, and every
+// kubeHACoreNames entry names an object of the chart (any kind: PVCs,
+// the Lease, a ServiceAccount, the router), of core's own HA add-ons
+// (kube/ha) or one of core's services.
+func kubeNameProblems(t *testing.T, core string) []string {
+	objs := chartObjects(t, core)
+	var out []string
+	for name, kinds := range objs {
+		dns := false
+		for k := range kinds {
+			dns = dns || dnsKinds[k]
+		}
+		if dns && !coreServices[name] && !coreVolumes[name] && !coreAliases[name] && !kubeHACoreNames[name] {
+			out = append(out, fmt.Sprintf("core's chart object %s (%v) missing from kubeHACoreNames", name, kinds))
+		}
+	}
+	// The HA add-ons core applies itself (kube/ha/*/*.yaml, core's own
+	// files, never upstream/), and the one name only scripts/lib/ha.sh makes.
+	own := map[string]bool{}
+	files, _ := filepath.Glob(filepath.Join(core, "kube", "ha", "*", "*.yaml"))
+	for _, f := range files {
+		b, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatalf("%s: %v", f, err)
+		}
+		for _, d := range regexp.MustCompile(`(?m)^---\s*$`).Split(string(b), -1) {
+			var o struct {
+				Metadata struct {
+					Name string `json:"name"`
+				} `json:"metadata"`
+			}
+			if k8syaml.Unmarshal([]byte(d), &o) == nil && o.Metadata.Name != "" {
+				own[o.Metadata.Name] = true
+			}
+		}
+	}
+	if hb, err := os.ReadFile(filepath.Join(core, "scripts", "lib", "ha.sh")); err == nil {
+		for _, m := range regexp.MustCompile(`meta\("([a-z0-9-]+)"\)`).FindAllSubmatch(hb, -1) {
+			own[string(m[1])] = true
+		}
+	}
+	for name := range kubeHACoreNames {
+		if objs[name] == nil && !own[name] && !coreServices[name] {
+			out = append(out, fmt.Sprintf("kubeHACoreNames entry %s names no object of core's chart or HA add-ons (stale)", name))
+		}
+	}
+	sort.Strings(out)
+	return out
 }
 
 // TestCoreFileMiddlewaresComplete: fileMiddlewares are exactly the

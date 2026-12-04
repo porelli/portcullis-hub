@@ -30,7 +30,8 @@ import (
 )
 
 // Node certificates (contract §17.5): the Hub's hub.control certificate
-// (its key at <data>/nodes/control.key, 0600, never leaves the Hub) and
+// (with its key in <data>/nodes/control.pem, 0600, never leaves the Hub;
+// the last good pair in control.prev.pem) and
 // the workers' node-worker certificates, signed by core's enroll
 // (POST /internal/nodes/sign|revoke, the invite bearer). The Hub never
 // holds a Vault token.
@@ -75,6 +76,10 @@ func NewEnrollNodes(inviteURL, secretFile string) (*EnrollNodes, error) {
 }
 
 func (e *EnrollNodes) post(ctx context.Context, p string, body, out any) error {
+	// The write fence (contract §20.5): a Hub standing by issues nothing.
+	if err := fsutil.CheckWrite(); err != nil {
+		return err
+	}
 	b, err := os.ReadFile(e.SecretFile)
 	if err != nil || len(strings.TrimSpace(string(b))) < 32 {
 		return errors.New("enroll: the invite secret is unavailable")
@@ -86,7 +91,7 @@ func (e *EnrollNodes) post(ctx context.Context, p string, body, out any) error {
 	}
 	req.Header.Set("Authorization", "Bearer "+strings.TrimSpace(string(b)))
 	req.Header.Set("Content-Type", "application/json")
-	resp, err := e.HTTP.Do(req)
+	resp, err := fsutil.Do(e.HTTP, req)
 	if err != nil {
 		return fmt.Errorf("enroll: %w", err)
 	}
@@ -241,14 +246,36 @@ func (h *Hub) controlCert(ctx context.Context) (tls.Certificate, *x509.Certifica
 		return tls.Certificate{}, nil, statusErr(502, "enroll answered with another pki_node CA than the pinned one")
 	}
 	der, _ := x509.MarshalPKCS8PrivateKey(k)
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return tls.Certificate{}, nil, err
-	}
-	for name, b := range map[string][]byte{"control.key": pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: der}),
-		"control.crt": []byte(nc.Certificate), "ca.crt": []byte(nc.CA)} {
-		if err := fsutil.WriteFileAtomic(filepath.Join(dir, name), b, 0o600); err != nil {
-			return tls.Certificate{}, nil, err
+	// A renewal whose files can't be written (the fence closed meanwhile,
+	// a full disk) keeps the old certificate while it is still valid: a
+	// read (the HA page, the cluster tick) never fails for it.
+	keepOld := func(werr error) (tls.Certificate, *x509.Certificate, error) {
+		if err == nil && cert.Leaf != nil && h.now().Before(cert.Leaf.NotAfter) {
+			log.Printf("servers: the renewed control certificate couldn't be saved (%v): the current one stays in use", werr)
+			return cert, ca, nil
 		}
+		return tls.Certificate{}, nil, werr
+	}
+	if err := fsutil.MkdirAll(dir, 0o700); err != nil {
+		return keepOld(err)
+	}
+	// The CA is the pinned one (checked above). The certificate and its
+	// key are one file, control.pem, written by one atomic write: a
+	// mismatched pair is never on disk. The current pair is kept first as
+	// control.prev.pem, the last good one loadControl falls back to.
+	if err == nil {
+		if cur, rerr := os.ReadFile(filepath.Join(dir, controlPair)); rerr == nil {
+			if werr := fsutil.WriteFileAtomic(filepath.Join(dir, controlPrev), cur, 0o600); werr != nil {
+				return keepOld(werr)
+			}
+		}
+	}
+	if werr := fsutil.WriteFileAtomic(filepath.Join(dir, "ca.crt"), []byte(nc.CA), 0o600); werr != nil {
+		return keepOld(werr)
+	}
+	pair := append([]byte(strings.TrimSpace(nc.Certificate)+"\n"), pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: der})...)
+	if werr := fsutil.WriteFileAtomic(filepath.Join(dir, controlPair), pair, 0o600); werr != nil {
+		return keepOld(werr)
 	}
 	// The control certificate it replaces is owed: the tick revokes it
 	// (B-L5, as ruling 50 for the workers').
@@ -262,16 +289,39 @@ func (h *Hub) controlCert(ctx context.Context) (tls.Certificate, *x509.Certifica
 	return loadControl(dir)
 }
 
+// controlPair / controlPrev are the control certificate and its key in
+// one PEM file (one atomic write), and the last good pair before it.
+const (
+	controlPair = "control.pem"
+	controlPrev = "control.prev.pem"
+)
+
+// loadControl is the control pair (control.pem, else the last good one,
+// control.prev.pem: a pair that doesn't load or match is never used)
+// with the pinned CA.
 func loadControl(dir string) (tls.Certificate, *x509.Certificate, error) {
-	crt, err1 := os.ReadFile(filepath.Join(dir, "control.crt"))
-	key, err2 := os.ReadFile(filepath.Join(dir, "control.key"))
-	caB, err3 := os.ReadFile(filepath.Join(dir, "ca.crt"))
-	if err1 != nil || err2 != nil || err3 != nil {
+	caB, err := os.ReadFile(filepath.Join(dir, "ca.crt"))
+	if err != nil {
 		return tls.Certificate{}, nil, errors.New("no control certificate yet")
 	}
-	c, err := tls.X509KeyPair(crt, key)
-	if err != nil {
-		return tls.Certificate{}, nil, err
+	var c tls.Certificate
+	var perr error = errors.New("no control certificate yet")
+	for _, name := range []string{controlPair, controlPrev} {
+		b, rerr := os.ReadFile(filepath.Join(dir, name))
+		if rerr != nil {
+			continue
+		}
+		if c, err = tls.X509KeyPair(b, b); err == nil {
+			perr = nil
+			if name == controlPrev {
+				log.Printf("servers: %s doesn't load: using the last good control certificate", controlPair)
+			}
+			break
+		}
+		perr = fmt.Errorf("%s: %w", name, err)
+	}
+	if perr != nil {
+		return tls.Certificate{}, nil, perr
 	}
 	ca, err := parseOnePEMCert(string(caB))
 	if err != nil {

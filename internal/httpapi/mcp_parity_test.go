@@ -281,7 +281,9 @@ var accessWidening = map[string]string{
 	"add_exception":     "D on a guarding group (deviation: an included exception is a membership)",
 	"remove_exception":  "D on a guarding group (deviation: dropping a kept-out exception lets the rule add them)",
 	"set_details":       "D when it sets a field a guarding group's rule uses (deviation)",
-	"import_apply":      "D when a row creates or deletes a person, or sets a field a guarding group's rule uses",
+	// Availability (§20.6, Task 14 fix round 1).
+	"set_instance_availability": "D with confirm_n_minus_1 (past a yellow N−1 result; never red or unknown), else W",
+	"import_apply":              "D when a row creates or deletes a person, or sets a field a guarding group's rule uses",
 	// Task 20.
 	"folder_apply":         "D unless the plan only removes uses and leaves the disk alone (AssignPlan.WidensAccess)",
 	"folder_recheck_apply": "D when it accepts a different directory (confirm_different_directory)",
@@ -464,7 +466,7 @@ func TestToolParity(t *testing.T) {
 		}
 	}
 	// doctor_apply_fix and folder_apply decide per call (G45; Task 20).
-	for _, n := range []string{"doctor_apply_fix", "folder_apply", "folder_recheck_apply", "doctor_mute"} {
+	for _, n := range []string{"doctor_apply_fix", "folder_apply", "folder_recheck_apply", "doctor_mute", "set_instance_availability"} {
 		if byName[n].ClassFor == nil {
 			t.Errorf("tool %s has no ClassFor", n)
 		}
@@ -485,7 +487,11 @@ func TestToolParity(t *testing.T) {
 		// VPN (§15.10).
 		"get_vpn", "list_vpn_devices",
 		// Mail (§15.10).
-		"mail_status"} {
+		"mail_status",
+		// Availability (§20.6).
+		"instance_availability_get",
+		// The HA page (§20.1) and the doctor's HA findings (§14.5).
+		"ha_status", "ha_findings"} {
 		if byName[n].Class != ClassRead {
 			t.Errorf("tool %s: class %q, want R", n, byName[n].Class)
 		}

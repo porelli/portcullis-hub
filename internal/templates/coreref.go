@@ -66,6 +66,31 @@ var (
 		// The provider's slot volume (Ruling R-POD2: the whole volume is
 		// mounted into the provider, never a hub_secrets subpath).
 		"mail_provider_slot")
+	// kubeHACoreNames are the HA-specific core names added on Kubernetes
+	// (Task 34): services, routers, and PVCs that templates must not use.
+	// Includes Kubernetes-only Services (like wg-people, traefik-metrics)
+	// that don't exist in Docker but could collide on k8s.
+	// Checked by TestCoreNamesComplete against core's chart templates.
+	kubeHACoreNames = set("nodeadm", "frontdoor", "cnpg-operator", "keycloak-pods", "keycloak-internal",
+		"alertmanager-peers", "portcullis-pg", "hub-state", "hub-backups", "portcullis-node",
+		"portcullis-hub", "traefik-metrics", "traefik-vpn", "wg-edge", "wg-metrics", "wg-people",
+		// Task 25: Vault's raft peers, the session store's pods and
+		// Sentinels, and our CoreDNS DaemonSet on the small nodes.
+		"vault-internal", "sessions-pods", "sessions-sentinel", "portcullis-dns-small",
+		// Task 28 fix round 1: that DaemonSet's own ServiceAccount.
+		"portcullis-dns",
+		// Task 36: the gates' StatefulSets' headless Services (final review
+		// M3; the templates' KUBE_HA_CORE_NAMES mirrors this list).
+		"group-gate-pods", "forward-auth-pods", "forward-auth-ext-pods",
+		// and Keycloak's machine-endpoint IngressRoute.
+		"keycloak-machine",
+		// Ruling R36-15: the rebalancer's CronJob, ServiceAccount and
+		// NetworkPolicy.
+		"descheduler",
+		// Ruling R36-16: the Sentinels' client Service (ready endpoints only).
+		"sessions-sentinel-ready",
+		// Ruling R36-22b: Keycloak's DNS_PING record (headless Service).
+		"keycloak-discovery")
 	// coreAliases are core's network aliases that aren't service names
 	// (wg's metrics address on portcullis, the Hub's on
 	// portcullis-metrics-hub): reserved DNS names too.
@@ -81,12 +106,13 @@ var (
 // container_name, hostname, network alias) on a network it shares with a
 // core service could intercept that service's traffic — every core
 // service name (and its first DNS label, and compose's
-// portcullis-<service>-<n> container name) is reserved.
+// portcullis-<service>-<n> container name) is reserved. On Kubernetes,
+// HA-specific names (kubeHACoreNames) are also reserved.
 func reservedDNSName(name string) bool {
 	n := strings.TrimSuffix(FoldKey(strings.TrimSpace(name)), ".")
 	first, _, _ := strings.Cut(n, ".")
 	for _, c := range []string{n, first} {
-		if coreServices[c] || coreAliases[c] {
+		if coreServices[c] || coreAliases[c] || kubeHACoreNames[c] {
 			return true
 		}
 		if m := coreContainerRe.FindStringSubmatch(c); m != nil && coreServices[m[1]] {
@@ -875,13 +901,19 @@ var (
 			// Mail (contract §5): mailctl's well-known router.
 			"mail-wellknown",
 			// SSH access (contract §18.3): the CLI's router.
-			"people-cli"),
+			"people-cli",
+			// HA Task 36 (Kubernetes only): Keycloak's machine endpoints and
+			// the forwardAuth loopback routers (the templates' mirror).
+			"keycloak-machine", "authloop-forward-auth", "authloop-forward-auth-ext", "authloop-group-gate"),
 		"middlewares": set("vpn-required-path", "portcullis-groups-vpn", "portcullis-public-guard-vpn", "portal-vpn-path", "directory-redirect", "hub-proxy-secret", "hub-cli-proxy-secret", "portal-path", "portcullis-auth", "portcullis-auth-console",
 			"portcullis-auth-ext", "portcullis-groups", "portcullis-public-guard", "portcullis-self",
 			// Sign out (contract §5 "Sign out"): the guard in front of /oauth2/sign_out.
 			"portcullis-signout-guard"),
 		"services": set("enroll", "forward-auth", "forward-auth-ext", "grafana-metrics", "group-gate", "hub", "hub-people", "hub-cli", "keycloak", "lldap", "mcp-gate",
-			"mailctl", "mailctl-wellknown"),
+			"mailctl", "mailctl-wellknown",
+			// HA Task 36: the loopback's services and kcinternal's Keycloak
+			// service (final review I2).
+			"authloop-forward-auth", "authloop-forward-auth-ext", "authloop-group-gate", "core-keycloak-internal-8080"),
 	}
 	// routerAttrRe: no tls.certresolver / tls.domains (certificates are
 	// core's: a template asking ACME for names it doesn't route).

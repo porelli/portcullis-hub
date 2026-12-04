@@ -43,6 +43,10 @@ type Server struct {
 	// (its Hub listener's http://127.0.0.1:<port>/).
 	HubURL string
 	Secret string // HUB_PROXY_SECRET
+	// Leader is the write fence (contract §20.5): while it stands by
+	// every request but GET and HEAD answers 503 (nil: always leading,
+	// Docker and Podman).
+	Leader Leader
 	// MCPSecret is HUB_MCP_GATE_SECRET (the MCP listener, MCPHandler;
 	// "" = no MCP listener).
 	MCPSecret string
@@ -85,8 +89,8 @@ type Server struct {
 	confirmErr  error
 }
 
-// Handler returns the full handler chain: proxy secret → read-only while
-// impersonated → CSRF → routes.
+// Handler returns the full handler chain: proxy secret → 503 for writes
+// while standing by → read-only while impersonated → CSRF → routes.
 func (s *Server) Handler() (http.Handler, error) {
 	idx, err := template.ParseFS(s.Web, "index.html")
 	if err != nil {
@@ -95,7 +99,7 @@ func (s *Server) Handler() (http.Handler, error) {
 	s.index = idx
 	// No-referrer on every answer (G11): the confirmation page's popup
 	// lands on https://hub.<d>/?code=…&state=… too.
-	return noReferrer(ProxySecret(s.Secret, RefuseWhileImpersonated(CSRF(s.hubMux().ServeMux)))), nil
+	return noReferrer(ProxySecret(s.Secret, s.leaderGate(RefuseWhileImpersonated(CSRF(s.hubMux().ServeMux))))), nil
 }
 
 // hubMux is the Hub listener's routes, recorded
@@ -147,6 +151,10 @@ func (s *Server) hubMux() *recordingMux {
 	// VPN admin (contract §11; Hub listener only).
 	s.registerVPN(mux)
 	s.registerServers(mux)
+	// Instance availability (§20.6; Kubernetes only).
+	s.registerAvailability(mux)
+	// The HA page (§20.1; Kubernetes only, read-only).
+	s.registerHA(mux)
 	// Settings → Mail and the admin mail routes (§19.9; Hub listener only).
 	s.registerMailAdmin(mux)
 	s.registerMailProvider(mux)
@@ -176,7 +184,7 @@ func (s *Server) PeopleHandler() (http.Handler, error) {
 	}
 	s.impStop = is
 	mux := s.peopleMux()
-	return noReferrer(ProxySecret(s.Secret, RefuseWhileImpersonated(CSRF(markPeople(mux.ServeMux))))), nil
+	return noReferrer(ProxySecret(s.Secret, s.leaderGate(RefuseWhileImpersonated(CSRF(markPeople(mux.ServeMux)))))), nil
 }
 
 // noReferrer sets Referrer-Policy: no-referrer on every answer of the
@@ -374,9 +382,18 @@ func (s *Server) handleHealthz(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "GET only", http.StatusMethodNotAllowed)
 		return
 	}
-	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	// {"leading": bool} (contract §20.5): 200 while leading, 503 while
+	// standing by (core Task 33b review M2): it is the Hub's readiness, and
+	// a Hub whose Lease renewals lapsed keeps listening but answers every
+	// write 503: it leaves svc/hub's endpoints until it leads again (no
+	// liveness probe reads it: a standby isn't restarted).
 	w.Header().Set("Cache-Control", "no-store")
-	w.Write([]byte("ok\n"))
+	lead := s.leading()
+	code := http.StatusOK
+	if !lead {
+		code = http.StatusServiceUnavailable
+	}
+	writeJSONStatus(w, code, map[string]bool{"leading": lead})
 }
 
 func (s *Server) handleIndex(w http.ResponseWriter, r *http.Request) {

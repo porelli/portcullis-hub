@@ -5,6 +5,7 @@ package volcopy
 
 import (
 	"archive/tar"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"io"
@@ -12,6 +13,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"syscall"
 
@@ -21,6 +23,24 @@ import (
 // Rev is <dir>/.rev (trimmed); an error when it is missing.
 func Rev(dir string) (string, error) {
 	b, err := os.ReadFile(filepath.Join(dir, ".rev"))
+	if err != nil {
+		return "", err
+	}
+	return strings.TrimSpace(string(b)), nil
+}
+
+// docName is a published document's name (contract §4: a key without
+// ".json").
+var docName = regexp.MustCompile(`^[a-z][a-z0-9-]{0,62}$`)
+
+// RevOf is <dir>/.rev-<doc> (trimmed): a published document's revision
+// in a projected directory several documents share (contract §4). An
+// error when it is missing or doc isn't a plain name.
+func RevOf(dir, doc string) (string, error) {
+	if !docName.MatchString(doc) {
+		return "", fmt.Errorf("%q is not a document name", doc)
+	}
+	b, err := os.ReadFile(filepath.Join(dir, ".rev-"+doc))
 	if err != nil {
 		return "", err
 	}
@@ -262,6 +282,113 @@ func setBits(m int64) fs.FileMode {
 // Seed copies src/. into dst when dst has no entries but lost+found
 // (modes and symlinks kept), writing .portcullis-seeded last; a dst
 // that already has it is left alone.
+// SeedSelf copies the running binary, and nothing else, to <dst>/hub
+// (the portcullis-bin init containers, contract §3.4 / §4): through a
+// temp file in dst, mode 0555, renamed into place, so a reader never
+// sees a partial binary.
+func SeedSelf(dst string) error {
+	self, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	return seedFile(self, dst)
+}
+
+// A retried init container (a killed attempt) leaves the emptyDir as it
+// was: stale temp files are removed first, an identical hub (size and
+// sha256) is kept as it is, and a different one is removed before the
+// new copy is written (never two binaries' worth of space).
+func seedFile(src, dst string) error {
+	stale, err := filepath.Glob(filepath.Join(dst, ".hub.tmp-*"))
+	if err != nil {
+		return err
+	}
+	for _, p := range stale {
+		if err := os.Remove(p); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return err
+		}
+	}
+	target := filepath.Join(dst, "hub")
+	same, err := sameFile(src, target)
+	if err != nil {
+		return err
+	}
+	if same {
+		return nil
+	}
+	if err := os.Remove(target); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	in, err := os.Open(src)
+	if err != nil {
+		return err
+	}
+	defer in.Close()
+	tmp, err := os.CreateTemp(dst, ".hub.tmp-*")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(tmp.Name()) // no-op after the rename
+	if _, err := io.Copy(tmp, in); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err := tmp.Chmod(0o555); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err := tmp.Sync(); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	return os.Rename(tmp.Name(), target)
+}
+
+// sameFile: b is a regular file with a's size and sha256 (missing: no).
+func sameFile(a, b string) (bool, error) {
+	bi, err := os.Lstat(b)
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	ai, err := os.Stat(a)
+	if err != nil {
+		return false, err
+	}
+	if !bi.Mode().IsRegular() || bi.Size() != ai.Size() {
+		return false, nil
+	}
+	ha, err := fileSum(a)
+	if err != nil {
+		return false, err
+	}
+	hb, err := fileSum(b)
+	if err != nil {
+		return false, err
+	}
+	return ha == hb, nil
+}
+
+func fileSum(p string) ([sha256.Size]byte, error) {
+	var out [sha256.Size]byte
+	f, err := os.Open(p)
+	if err != nil {
+		return out, err
+	}
+	defer f.Close()
+	h := sha256.New()
+	if _, err := io.Copy(h, f); err != nil {
+		return out, err
+	}
+	copy(out[:], h.Sum(nil))
+	return out, nil
+}
+
 func Seed(src, dst string) error {
 	marker := filepath.Join(dst, ".portcullis-seeded")
 	if _, err := os.Lstat(marker); err == nil {

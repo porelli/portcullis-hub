@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"net"
@@ -23,7 +24,10 @@ import (
 //	hub volcopy out <dir>           <dir> as a tar on stdout ("data/…" entries)
 //	hub volcopy in <dir>            extract a tar from stdin into <dir>
 //	hub seed <src> <dst>            copy src/. into dst when dst is empty (K4)
+//	hub seed-self <dir>             copy only this binary to <dir>/hub (0555, atomic)
 //	hub rev <dir>                   print <dir>/.rev (exit 1 when missing)
+//	hub rev <dir> <doc>             print <dir>/.rev-<doc> (a published document, contract §4)
+//	hub descheduler-gate --selector=<s> -- <argv…>  the HA rebalancer's run (gate.go, R36-21)
 func helperMain(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	if len(args) == 0 {
 		fmt.Fprintln(stderr, "usage: hub helper|volcopy|seed|rev …")
@@ -41,11 +45,20 @@ func helperMain(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		err = volcopy.Out(args[2], stdout)
 	case args[0] == "volcopy" && len(args) == 3 && args[1] == "in":
 		err = volcopy.In(args[2], stdin)
+	case args[0] == "descheduler-gate":
+		return deschedulerGate(context.Background(), args[1:], stdout, stderr, realGateDeps())
+	case args[0] == "seed-self" && len(args) == 2:
+		err = volcopy.SeedSelf(args[1])
 	case args[0] == "seed" && len(args) == 3:
 		err = volcopy.Seed(args[1], args[2])
 	case args[0] == "rev" && len(args) == 2:
 		var rev string
 		if rev, err = volcopy.Rev(args[1]); err == nil {
+			fmt.Fprintln(stdout, rev)
+		}
+	case args[0] == "rev" && len(args) == 3:
+		var rev string
+		if rev, err = volcopy.RevOf(args[1], args[2]); err == nil {
 			fmt.Fprintln(stdout, rev)
 		}
 	default:
@@ -65,7 +78,7 @@ func isHelperCommand(args []string) bool {
 		return false
 	}
 	switch args[1] {
-	case "helper", "volcopy", "seed", "rev":
+	case "helper", "volcopy", "seed", "seed-self", "rev", "descheduler-gate":
 		return true
 	}
 	return false

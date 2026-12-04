@@ -255,3 +255,152 @@ S.load().then(() => {
 		t.Errorf("body %v", got.Calls[0][2])
 	}
 }
+
+// TestClusterNodeAddDialog: on Kubernetes the Add form adds a cluster
+// node (role, class, site, labels; no worker command), carries the
+// cluster-admin sentence, sends only the fields set; the dialog shows the
+// one-liner (the code never in it), the code apart, the server sentence,
+// the warnings and the progress panel; closing it forgets the code.
+func TestClusterNodeAddDialog(t *testing.T) {
+	page := map[string]any{"add_kind": "cluster-node", "servers": []any{
+		map[string]any{"id": "primary", "name": "Primary", "state": "ready"},
+		map[string]any{"id": "n2", "name": "N2", "state": "ready", "kind": "cluster-node", "role": "server", "class": "home", "site": "main", "storage": true},
+		map[string]any{"id": "n3", "name": "N3", "state": "revoked", "kind": "cluster-node", "role": "server", "error": "revoked; waiting for quorum to remove its etcd member"},
+	}}
+	b, _ := json.Marshal(page)
+	h := serversJS(t, "process.stdout.write(window.PortcullisServers.listHtml("+string(b)+"));")
+	for _, want := range []string{`data-srv-kind="cluster-node"`, `data-srv-add-role`, `data-srv-add-class`, `data-srv-add-site`, `data-srv-add-storage`, `data-srv-add-public`,
+		"Joining as a server gives this machine full control of the cluster (cluster-admin).", "server · home · main · storage", `data-srv-act="remove"`, "revoked; waiting for quorum to remove its etcd member"} {
+		if !strings.Contains(h, want) {
+			t.Errorf("panel lacks %q:\n%s", want, h)
+		}
+	}
+	if strings.Contains(h, "./portcullis worker join") {
+		t.Errorf("a worker command on Kubernetes:\n%s", h)
+	}
+	d := serversJS(t, `process.stdout.write(window.PortcullisServers.detailHtml({id: 'n2', name: 'N2', kind: 'cluster-node', role: 'server', site: 'main'}));`)
+	if !strings.Contains(d, "data-srv-cluster") || strings.Contains(d, "data-srv-nets") || strings.Contains(d, "data-srv-mode") {
+		t.Errorf("a cluster node's settings are its name only:\n%s", d)
+	}
+	script := `
+function el(tag) {
+  const e = { tag, attrs: {}, children: [], innerHTML: '', listeners: {}, parent: null, open: false,
+    setAttribute(k, v) { this.attrs[k] = v; }, getAttribute(k) { return this.attrs[k]; },
+    addEventListener(n, f) { (this.listeners[n] = this.listeners[n] || []).push(f); },
+    appendChild(c) { c.parent = this; this.children.push(c); },
+    querySelector(q) { return q === '[data-srv-progress]' ? this.progress : null },
+    remove() { if (this.parent) { this.parent.children = this.parent.children.filter(x => x !== this); this.parent = null; } },
+    showModal() { this.open = true; }, close() { this.open = false; } };
+  e.progress = { innerHTML: '' };
+  return e;
+}
+const doc = { body: el('body'), createElement: el };
+let polled = [];
+window.apiGet = async url => { polled.push(url); return { running: false, ok: true, steps: [{ key: 'enrolled', label: 'Waiting', state: 'done' }, { key: 'done', label: 'Done', state: 'done' }] }; };
+const CODE = 'pcj2.SECRET-JOIN-CODE';
+const node = { role: 'server', notice: 'Joining as a server gives this machine full control of the cluster (cluster-admin).', warnings: ['an even number of servers doesn\'t add failure tolerance'],
+  command: 'curl -fsSL https://example.org/node/join.sh | sudo sh', poll: '/api/servers/n4/op?op_id=abc' };
+window.PortcullisServers.openCodeDialog(doc, CODE, '2026-11-16T10:15:00Z', null, node);
+const d = doc.body.children[0];
+const form = { querySelector: q => ({ '[data-srv-add-id]': { value: ' n4 ' }, '[data-srv-add-name]': { value: '' }, '[data-srv-add-role]': { value: 'server' },
+  '[data-srv-add-class]': { value: '' }, '[data-srv-add-site]': { value: '' }, '[data-srv-add-ingress]': { value: '' }, '[data-srv-add-storage]': { value: 'false' }, '[data-srv-add-public]': { value: ' 203.0.113.7:40000 ' } })[q] };
+const body = window.PortcullisServers.addBody(form, 'cluster-node');
+setTimeout(() => {
+  const html = d.innerHTML, progress = d.progress.innerHTML;
+  const cmdLine = html.split('<pre data-srv-cmd><code>')[1].split('</code>')[0];
+  d.listeners.click.forEach(f => f({ target: { getAttribute: k => k === 'data-srv-code-act' ? 'close' : null } }));
+  process.stdout.write(JSON.stringify({ html, progress, cmdLine, polled, body, after: d.innerHTML, children: doc.body.children.length }));
+}, 10);
+`
+	var got struct {
+		HTML, Progress, CmdLine, After string
+		Polled                         []string
+		Body                           map[string]any
+		Children                       int
+	}
+	if err := json.Unmarshal([]byte(serversJS(t, script)), &got); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"pcj2.SECRET-JOIN-CODE", "cluster-admin", "an even number of servers", "curl -fsSL https://example.org/node/join.sh | sudo sh", "when the script asks"} {
+		if !strings.Contains(got.HTML, want) {
+			t.Errorf("dialog lacks %q:\n%s", want, got.HTML)
+		}
+	}
+	if strings.Contains(got.CmdLine, "pcj2") {
+		t.Errorf("the code is on the command line: %q", got.CmdLine)
+	}
+	if !strings.Contains(got.Progress, `data-step="enrolled"`) || len(got.Polled) != 1 || got.Polled[0] != "/api/servers/n4/op?op_id=abc" {
+		t.Errorf("progress %q polled %v", got.Progress, got.Polled)
+	}
+	b2, _ := json.Marshal(got.Body)
+	if string(b2) != `{"id":"n4","kind":"cluster-node","name":"","public_endpoint":"203.0.113.7:40000","role":"server","storage":false}` {
+		t.Errorf("body %s", b2)
+	}
+	if got.After != "" || got.Children != 0 {
+		t.Errorf("the code survives the close")
+	}
+}
+
+// TestRevokeOutcomePolls (Task 31): a revoke whose answer was lost (the
+// Hub restarted after a Lease loss) is followed on GET /api/servers until
+// the node is revoked and confirmed, parked or gone (listed before); a
+// Hub that doesn't answer is waited for; a node still listed ready for
+// 2 min is reported unrevoked (revoke again); 30 min without an outcome
+// is unknown. The revoke itself is never sent again by the page (it needs
+// a new fresh sign-in).
+func TestRevokeOutcomePolls(t *testing.T) {
+	run := func(seq string, listed bool) map[string]any {
+		t.Helper()
+		script := `
+const seq = ` + seq + `;
+let i = 0, clock = 0, calls = 0;
+const d = {
+  get: () => { calls++; const a = seq[Math.min(i++, seq.length - 1)]; return a === 'down' ? Promise.reject(new Error('502')) : Promise.resolve({ servers: a }); },
+  sleep: () => { clock += 3000; return Promise.resolve(); },
+  now: () => clock,
+};
+window.PortcullisServers.revokeOutcome('n3', ` + map[bool]string{true: "true", false: "false"}[listed] + `, d).then(o => process.stdout.write(JSON.stringify(Object.assign(o, { calls, clock }))));
+`
+		var got map[string]any
+		if err := json.Unmarshal([]byte(serversJS(t, script)), &got); err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	n3 := func(state string, confirmed bool, errText string) string {
+		b, _ := json.Marshal([]any{map[string]any{"id": "n3", "name": "n3", "state": state, "revoke_confirmed": confirmed, "error": errText}})
+		return string(b)
+	}
+	for _, c := range []struct {
+		name, seq string
+		listed    bool
+		state     string
+	}{
+		{"down, then revoked unconfirmed, then confirmed", "['down', 'down', " + n3("revoked", false, "") + ", " + n3("revoked", true, "") + "]", true, "revoked"},
+		{"parked", "[" + n3("revoked", true, "revoked; waiting for quorum to remove its etcd member") + "]", true, "parked"},
+		{"gone, listed before", "['down', []]", true, "gone"},
+		{"ready for 2 min", "[" + n3("ready", false, "") + "]", true, "unrevoked"},
+		{"removing, then gone", "[" + n3("removing", false, "") + ", []]", true, "gone"},
+		{"never answers", "['down']", true, "unknown"},
+	} {
+		got := run(c.seq, c.listed)
+		if got["state"] != c.state {
+			t.Errorf("%s: %v", c.name, got)
+		}
+	}
+	// Not listed before: gone is no outcome (waits, then unknown).
+	if got := run("[[]]", false); got["state"] != "unknown" || got["clock"].(float64) < 30*60*1000 {
+		t.Errorf("never listed: %v", got)
+	}
+	// Ready waits 2 min (40 polls of 3 s), not less.
+	if got := run("["+n3("ready", false, "")+"]", true); got["clock"].(float64) < 2*60*1000 || got["clock"].(float64) > 2*60*1000+3000 {
+		t.Errorf("unrevoked after %v ms", got["clock"])
+	}
+	// The page never resends the revoke: only GETs.
+	src := webAsset(t, "servers.js")
+	i := strings.Index(src, "async function revokeOutcome(")
+	j := strings.Index(src[i:], "\n  }\n")
+	if body := src[i : i+j]; strings.Contains(body, "POST") || strings.Contains(body, "apiCall") {
+		t.Errorf("revokeOutcome sends more than GETs:\n%s", body)
+	}
+}

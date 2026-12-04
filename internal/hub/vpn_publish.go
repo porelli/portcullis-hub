@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/portcullis/hub/internal/publish"
 	"github.com/portcullis/hub/internal/templates"
 	"github.com/portcullis/hub/internal/vpn"
 )
@@ -96,19 +97,15 @@ func (h *Hub) vpnPublishError() string {
 	return h.vpnrt.pubErr
 }
 
-// publishVPN writes vpn.json (caller holds pubMu, not mu).
+// publishVPN writes vpn.json when it changed, or when the last write is
+// older than the shortest live refresh: built under mu (read), published
+// after it is released (a network call on Kubernetes). Caller holds
+// pubMu (publishes stay in order), not mu.
 func (h *Hub) publishVPN() error {
 	st, _ := h.wgStatus()
 	h.mu.RLock()
-	defer h.mu.RUnlock()
-	return h.publishVPNLocked(st)
-}
-
-// publishVPNLocked builds and writes vpn.json when it changed, or when the
-// last write is older than the shortest live refresh. Caller holds mu
-// (read) and pubMu.
-func (h *Hub) publishVPNLocked(st *vpn.Status) error {
 	doc, minRefresh := h.vpnDocLocked(st)
+	h.mu.RUnlock()
 	b, err := json.Marshal(doc)
 	if err != nil {
 		return err
@@ -120,11 +117,15 @@ func (h *Hub) publishVPNLocked(st *vpn.Status) error {
 	if bytes.Equal(b, h.vpnrt.lastWritten) && now.Sub(h.vpnrt.lastWriteAt) < minRefresh {
 		return nil
 	}
-	write := vpn.WriteGroup
 	if h.vpnrt.testWrite != nil {
-		write = h.vpnrt.testWrite
+		err = h.vpnrt.testWrite(h.vpnJSONPath(), doc, h.cfg.VPNDocGID, now)
+	} else {
+		var out []byte
+		if out, err = vpn.EncodeChecked(doc, now); err == nil {
+			err = h.publish(publish.VPN, out)
+		}
 	}
-	if err := write(h.vpnJSONPath(), doc, h.cfg.VPNDocGID, now); err != nil {
+	if err != nil {
 		return err
 	}
 	h.vpnrt.lastWritten, h.vpnrt.lastWriteAt = b, now

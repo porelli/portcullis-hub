@@ -16,6 +16,8 @@ import (
 	"os"
 	"strings"
 	"time"
+
+	"github.com/portcullis/hub/internal/fsutil"
 )
 
 // Defaults (§9.4).
@@ -105,13 +107,17 @@ func (c *Client) Create(ctx context.Context, username string, o Options) (*Invit
 		Username      string `json:"username"`
 		Authenticator bool   `json:"authenticator"`
 	}{username, o.Authenticator})
+	// The write fence (contract §20.5): a Hub standing by mints nothing.
+	if err := fsutil.CheckWrite(); err != nil {
+		return nil, err
+	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.APIURL, bytes.NewReader(body))
 	if err != nil {
 		return nil, err
 	}
 	req.Header.Set("Authorization", "Bearer "+sec)
 	req.Header.Set("Content-Type", "application/json")
-	resp, err := c.noRedirect().Do(req)
+	resp, err := fsutil.Do(c.noRedirect(), req)
 	if err != nil {
 		return nil, fmt.Errorf("invite API: %w", err)
 	}
@@ -204,7 +210,7 @@ func (c *Client) Certificates(ctx context.Context) ([]CertRecord, error) {
 		return nil, err
 	}
 	req.Header.Set("Authorization", "Bearer "+sec)
-	resp, err := c.noRedirect().Do(req)
+	resp, err := fsutil.Do(c.noRedirect(), req)
 	if err != nil {
 		return nil, fmt.Errorf("certificates API: %w", err)
 	}

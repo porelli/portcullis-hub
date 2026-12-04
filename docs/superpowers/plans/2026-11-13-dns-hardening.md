@@ -33,7 +33,7 @@
   - Merge the Hub before core, then dispatch Hub `build.yml` on main with `-f compare_ref=dns1` so edge is published against core's branch. Then merge core.
   - Finally delete every `dns1` branch (local and remote) and worktree (memory: branches mainlined).
 - **Test server:**
-  - Connect with `ssh -o BatchMode=yes -o ConnectTimeout=10 -o IdentitiesOnly=yes -i <path-to-key> admin@<test-server-address>`, then run `git pull --ff-only && ./portcullis upgrade` in the install directory.
+  - Connect with `ssh -o BatchMode=yes -o ConnectTimeout=10 -o IdentitiesOnly=yes -i <test-server key> admin@203.0.113.44`, then run `git pull --ff-only && ./portcullis upgrade` in the install directory.
   - `ACME_STAGING=true` stays. Never touch the LLDAP `admin` user.
   - The domain is `portcullis.imbu.ca`, in zone `imbu.ca`, on the server's real DNS provider. Verify CAA and DNSSEC behaviour there with staging certificates only.
   - **Never** run `--dnssec` there: signing is zone-wide for the user's `imbu.ca`.

@@ -14,7 +14,12 @@ import (
 	"testing"
 	"time"
 
+	k8sruntime "k8s.io/apimachinery/pkg/runtime"
+	dynamicfake "k8s.io/client-go/dynamic/fake"
+	"k8s.io/client-go/kubernetes/fake"
+
 	"github.com/portcullis/hub/internal/runtime"
+	"github.com/portcullis/hub/internal/runtime/kube"
 
 	"github.com/portcullis/hub/internal/directory"
 	"github.com/portcullis/hub/internal/fidomds"
@@ -600,6 +605,63 @@ func TestMailClientOutwaitsTheLock(t *testing.T) {
 	for _, c := range []string{"restore", "backup"} {
 		if mailCommands[c].timeout <= hub.HostLockWait+time.Minute {
 			t.Errorf("%s: client timeout %v, the lock wait %v", c, mailCommands[c].timeout, hub.HostLockWait)
+		}
+	}
+}
+
+// TestGateLogSourcesFromEnv (contract §20.10): unset or files = the
+// files; http only under Kubernetes; anything else refuses the start.
+// wireGateLogs clears the file settings and needs the kube lister.
+func TestGateLogSourcesFromEnv(t *testing.T) {
+	for _, c := range []struct {
+		v    string
+		kind runtime.Kind
+		http bool
+		bad  bool
+	}{
+		{"", runtime.KindDocker, false, false},
+		{"files", runtime.KindKubernetes, false, false},
+		{"http", runtime.KindKubernetes, true, false},
+		{"http", runtime.KindDocker, false, true},
+		{"http", runtime.KindPodman, false, true},
+		{"HTTP", runtime.KindKubernetes, false, true},
+	} {
+		got, err := gateLogSourcesFromEnv(func(k string) string {
+			if k == "HUB_GATE_LOG_SOURCES" {
+				return c.v
+			}
+			return ""
+		}, c.kind)
+		if got != c.http || (err != nil) != c.bad {
+			t.Errorf("%q on %s = %v, %v", c.v, c.kind, got, err)
+		}
+	}
+	cfg := hub.Config{GroupGateDataDir: "/group-gate-data", MCPGateDataDir: "/mcp-gate-data", VPNStatusFile: "/wg-data/status.json"}
+	none := func(string) string { return "" }
+	if err := wireGateLogs(&cfg, nil, none); err == nil || cfg.GateLogs != nil {
+		t.Errorf("no kube runtime: %v %+v", err, cfg.GateLogs)
+	}
+	// With the kube backend: the three sources, and the file settings
+	// cleared (the Hub neither reads nor prunes group-gate-data on HA).
+	b, err := kube.New(kube.Config{Client: fake.NewSimpleClientset(), Dynamic: dynamicfake.NewSimpleDynamicClient(k8sruntime.NewScheme()), Namespace: "portcullis-apps", CoreNamespace: "portcullis"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := wireGateLogs(&cfg, b, none); err != nil {
+		t.Fatal(err)
+	}
+	if cfg.GroupGateDataDir != "" || cfg.MCPGateDataDir != "" || cfg.VPNStatusFile != "" || cfg.GateLogs == nil ||
+		cfg.GateLogs.Opened == nil || cfg.GateLogs.Access == nil || cfg.GateLogs.WGStatus == nil {
+		t.Errorf("wired: %+v", cfg)
+	}
+	for _, v := range []string{"0", "17", "02", "x"} {
+		if err := wireGateLogs(&cfg, b, func(k string) string {
+			if k == "HUB_GATE_REPLICAS" {
+				return v
+			}
+			return ""
+		}); err == nil {
+			t.Errorf("HUB_GATE_REPLICAS=%q accepted", v)
 		}
 	}
 }

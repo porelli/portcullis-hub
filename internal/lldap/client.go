@@ -29,6 +29,8 @@ import (
 
 	"github.com/go-ldap/ldap/v3"
 	"github.com/hasura/go-graphql-client"
+
+	"github.com/portcullis/hub/internal/fsutil"
 )
 
 // DefaultCredentialsDir is where core mounts the service account (§9).
@@ -230,10 +232,17 @@ var errResponseTooLarge = errors.New("response too large")
 
 // limitDoer bounds every GraphQL response body to maxResponse (the library
 // reads bodies whole); reading past it fails with errResponseTooLarge.
-type limitDoer struct{ c *http.Client }
+type limitDoer struct {
+	c     *http.Client
+	write bool // a mutation: through the write fence (fsutil.Do)
+}
 
 func (d limitDoer) Do(req *http.Request) (*http.Response, error) {
-	resp, err := d.c.Do(req)
+	do := d.c.Do
+	if d.write {
+		do = func(r *http.Request) (*http.Response, error) { return fsutil.Do(d.c, r) }
+	}
+	resp, err := do(req)
 	if err == nil && resp.Body != nil {
 		resp.Body = &limitBody{rc: resp.Body, left: maxResponse}
 	}
@@ -264,14 +273,26 @@ func (b *limitBody) Read(p []byte) (int, error) {
 
 func (b *limitBody) Close() error { return b.rc.Close() }
 
+// isMutation: query is a GraphQL mutation (an operation that writes).
+func isMutation(query string) bool {
+	return strings.HasPrefix(strings.TrimSpace(query), "mutation")
+}
+
 // graphql runs one query; a 401 triggers a single re-login and retry.
 func (c *Client) graphql(ctx context.Context, query string, vars map[string]interface{}, out interface{}) error {
+	// The write fence (contract §20.5): a Hub standing by changes nothing
+	// in LLDAP (queries still read).
+	if isMutation(query) {
+		if err := fsutil.CheckWrite(); err != nil {
+			return err
+		}
+	}
 	for attempt := 0; attempt < 2; attempt++ {
 		tok, err := c.currentToken(ctx, attempt > 0)
 		if err != nil {
 			return err
 		}
-		gc := graphql.NewClient(c.HTTPURL+"/api/graphql", limitDoer{c.HTTP}).
+		gc := graphql.NewClient(c.HTTPURL+"/api/graphql", limitDoer{c: c.HTTP, write: isMutation(query)}).
 			WithRequestModifier(func(r *http.Request) { r.Header.Set("Authorization", "Bearer "+tok) })
 		data, err := gc.ExecRaw(ctx, query, vars)
 		if err != nil {
@@ -467,6 +488,13 @@ func (c *Client) UserDN(user string) string {
 // SetPassword sets a user's password through the LDAP Password Modify
 // extended operation (RFC 3062), bound as the service account.
 func (c *Client) SetPassword(ctx context.Context, user, password string) error {
+	if err := fsutil.CheckWrite(); err != nil {
+		return err
+	}
+	// The password modify runs on the fence: a stand-by closes the LDAP
+	// connection mid-flight.
+	ctx, cancel := fsutil.WriteContext(ctx)
+	defer cancel()
 	if !ValidUsername(user) {
 		return fmt.Errorf("invalid username")
 	}

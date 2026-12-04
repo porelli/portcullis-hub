@@ -36,6 +36,7 @@ import (
 	"github.com/portcullis/hub/internal/hub"
 	"github.com/portcullis/hub/internal/invite"
 	"github.com/portcullis/hub/internal/keycloak"
+	"github.com/portcullis/hub/internal/leader"
 	"github.com/portcullis/hub/internal/lldap"
 	"github.com/portcullis/hub/internal/signinreset"
 	"github.com/portcullis/hub/internal/state"
@@ -279,6 +280,14 @@ func main() {
 	if len(os.Args) > 1 && os.Args[1] == "mail" {
 		os.Exit(mailMain(os.Args[2:], os.Stdin, os.Stdout, os.Stderr, hostSocket))
 	}
+	// `hub servers …` (contract §20.1): `./portcullis node …`'s clients.
+	if len(os.Args) > 1 && os.Args[1] == "servers" {
+		os.Exit(serversMain(os.Args[2:], os.Stdin, os.Stdout, os.Stderr, hostSocket))
+	}
+	// `hub ha checklist` (contract §20.1): `./portcullis ha status|enable`.
+	if len(os.Args) > 1 && os.Args[1] == "ha" {
+		os.Exit(haMain(os.Args[2:], os.Stdout, os.Stderr, hostSocket))
+	}
 	// `hub ssh status` (contract §18): `./portcullis status`'s SSH block.
 	if len(os.Args) > 1 && os.Args[1] == "ssh" {
 		os.Exit(sshMain(os.Args[2:], os.Stdout, os.Stderr, hostSocket))
@@ -415,6 +424,10 @@ func main() {
 		log.Fatalf("refusing to start: %v", err)
 	}
 	cfg.Runtime = kind
+	httpLogs, err := gateLogSourcesFromEnv(os.Getenv, kind)
+	if err != nil {
+		log.Fatalf("refusing to start: %v", err)
+	}
 	keycloakURL := env("KEYCLOAK_URL", "http://keycloak:8080")
 	kc := keycloak.New(keycloakURL, os.Getenv("KEYCLOAK_ADMIN"), os.Getenv("KEYCLOAK_ADMIN_PASSWORD"))
 	fa, err := freshAuthFromEnv(os.Getenv, cfg.Domain, keycloakURL)
@@ -424,7 +437,7 @@ func main() {
 	// The data directory's advisory lock, held while the Hub runs: `hub
 	// signin reset-core` refuses to edit state.yaml under a running Hub
 	// (and a second Hub on the same data refuses to start).
-	if err := os.MkdirAll(cfg.DataDir, 0755); err != nil {
+	if err := fsutil.MkdirAll(cfg.DataDir, 0755); err != nil {
 		log.Fatalf("refusing to start: %v", err)
 	}
 	releaseLock, err := fsutil.TryLock(filepath.Join(cfg.DataDir, state.LockFile))
@@ -432,15 +445,30 @@ func main() {
 		log.Fatalf("refusing to start: the data directory is in use (another Hub, or signin reset-core running?): %v", err)
 	}
 	defer releaseLock()
+	if kind == runtime.KindKubernetes {
+		// Fail closed by construction (contract §20.5 start order: the
+		// lock, then the gate): nothing writes until the fence leads.
+		fsutil.SetWriteGate(func() error { return leader.ErrStandingBy })
+	}
 	guardCtx, stopGuard := context.WithCancel(context.Background())
 	defer stopGuard()
 	var rt runtime.Instances
+	// The write fence (contract §20.5): Docker and Podman always lead.
+	fence := leader.Always()
 	if kind == runtime.KindKubernetes {
 		// Kubernetes (contract §6 "On Kubernetes"): the in-cluster
 		// ServiceAccount, the cluster guard (fail closed: every runtime
-		// operation answers 503 until its four checks hold).
-		if rt, err = kubeRuntime(guardCtx, &cfg, os.Getenv); err != nil {
+		// operation answers 503 until its four checks hold), the Lease.
+		if rt, fence, err = kubeRuntime(guardCtx, &cfg, os.Getenv); err != nil {
 			log.Fatalf("refusing to start: %v", err)
+		}
+		if cfg.NodeadmURL, err = nodeadmURLFromEnv(os.Getenv); err != nil {
+			log.Fatalf("refusing to start: %v", err)
+		}
+		if httpLogs {
+			if err := wireGateLogs(&cfg, rt, os.Getenv); err != nil {
+				log.Fatalf("refusing to start: %v", err)
+			}
 		}
 	} else {
 		// The engine runtime guard (contract §6): nothing reaches the
@@ -471,6 +499,14 @@ func main() {
 		}
 		rt = dockerrt.New(cli, engine, dockerrt.Options{Kind: kind, Guard: guard, HelperImage: hub.HelperImage, CoreDir: cfg.ProjectHostDir})
 	}
+	// Start order (contract §20.5): the data directory's lock (above),
+	// the write gate, waiting to lead, then hub.New and its start-time
+	// sweeps.
+	startFence(guardCtx, fence, func() {
+		log.Printf("leader: lost the Lease: standing by (every write answers 503); exiting in %s so a restart re-reads the state", fence.LeaseDuration())
+		time.Sleep(fence.LeaseDuration())
+		os.Exit(1)
+	})
 	cfg.AccountURL = fa.AccountURL
 	h, err := hub.New(cfg, rt, kc)
 	if err != nil {
@@ -617,6 +653,13 @@ func main() {
 	// audit and the kept records (F22: never the live function).
 	h.SetImpersonationApps(h.ImpersonationAppsFunc(kc))
 	h.AddHistorySource(hub.HistoryImpersonation, h.ImpersonationHistorySource(dir.RecentMatchingScan))
+	// Kubernetes: the cluster guard's checks before the Hub led could
+	// only fail (its NetworkPolicy probe is a write the fence refuses):
+	// check again right after the start-time republish, not a minute
+	// later.
+	if k, ok := rt.(interface{ KickGuard() }); ok {
+		h.SetAfterStartPublish(k.KickGuard)
+	}
 	h.Init()
 
 	srv := &httpapi.Server{
@@ -625,6 +668,7 @@ func main() {
 		Audit:      dir.Audit,
 		PortalName: os.Getenv("PORTAL_DISPLAY_NAME"),
 		Secret:     secret,
+		Leader:     fence,
 		MCPSecret:  mcp.secret,
 		CLI: httpapi.CLIOptions{Secret: cliSecret, Issuer: fa.Issuer, AuthorizeURL: fa.AuthorizeURL,
 			MinCLI: os.Getenv("HUB_CLI_MIN_VERSION")},
@@ -647,53 +691,70 @@ func main() {
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	go h.RunReconciler(ctx)
+	// The background loops (impersonation expiry, directory, domains,
+	// VPN, servers, mail, backups, …) write to Keycloak, LLDAP, the
+	// domains service and the files: they stop the moment the fence
+	// stands by (contract §20.5), not at the exit 15 s later. The
+	// listeners keep ctx (they answer 503 meanwhile).
+	loops, stopLoops := context.WithCancel(ctx)
+	defer stopLoops()
+	go func() {
+		select {
+		case <-fence.Lost():
+			stopLoops()
+		case <-loops.Done():
+		}
+	}()
+	go h.RunReconciler(loops)
 	// A guard verified after the start: reconcile at once (the first
 	// Reconcile ran against a refused engine).
 	go func() {
 		select {
 		case <-runtimeVerified(rt, cfg.Guard):
 			h.TriggerReconcile()
-		case <-ctx.Done():
+		case <-loops.Done():
 		}
 	}()
-	go h.RunDirectorySync(ctx)
-	go h.RunSettingsDelivery(ctx)
-	go h.RunDomainSync(ctx, 30*time.Second)
+	go h.RunDirectorySync(loops)
+	go h.RunSettingsDelivery(loops)
+	go h.RunDomainSync(loops, 30*time.Second)
 	// The doctor's disk checks: daily (and on demand, after every folder
 	// apply); cached in <data>/doctor/scans.json.
-	go h.RunDoctorScans(ctx, 24*time.Hour)
-	go h.RunUsageSampler(ctx, usage.Interval)
-	go h.RunUsageStorage(ctx, 24*time.Hour)
+	go h.RunDoctorScans(loops, 24*time.Hour)
+	go h.RunUsageSampler(loops, usage.Interval)
+	go h.RunUsageStorage(loops, 24*time.Hour)
 	// The usage metrics (contract §16.2): unset = no listener.
 	serveMetrics(ctx, os.Getenv("HUB_METRICS_ADDR"), h)
 	// The FIDO metadata (contract §8.1): the cached BLOB, then a daily
 	// refresh (and at its nextUpdate) into signin-keycloak.json.
-	go h.RunMDS(ctx, 24*time.Hour)
+	go h.RunMDS(loops, 24*time.Hour)
 	// The opened log's day files older than history_days: daily (and on
 	// every history_days change).
-	go h.RunHistoryPrune(ctx, 24*time.Hour)
+	go h.RunHistoryPrune(loops, 24*time.Hour)
 	// Impersonations: expiry, not used, the file every minute (D41, D37).
-	go h.RunImpersonationExpiry(ctx, 5*time.Second)
+	go h.RunImpersonationExpiry(loops, 5*time.Second)
+	// The readers' confirmation of every published document (contract §4
+	// "On Kubernetes"; a no-op on Docker and Podman).
+	go h.RunPublishConfirm(loops, 2*time.Second)
 	// An owed mail void (a wiring, a restore) is retried every 5 min
 	// (contract §19.11) and at once when owed.
-	go h.RunMailVoidRetry(ctx, hub.MailVoidRetryEvery)
+	go h.RunMailVoidRetry(loops, hub.MailVoidRetryEvery)
 	// Each mail domain's MTA-STS policy, through Traefik, every 6 h (P12).
-	go h.RunMailPolicyCheck(ctx, hub.MailPolicyEvery)
+	go h.RunMailPolicyCheck(loops, hub.MailPolicyEvery)
 	// VPN providers: identity and dns hooks when due, vpn.json (§16).
-	go h.RunVPNMaps(ctx, 5*time.Second)
+	go h.RunVPNMaps(loops, 5*time.Second)
 	// SSH access: a compile every minute (temporary memberships ending,
 	// host certificates to renew) on top of the change triggers.
-	go h.RunSSH(ctx, time.Minute)
+	go h.RunSSH(loops, time.Minute)
 	// Servers: link.json, enrolments, polls, renewals, revocations.
-	go h.RunServers(ctx, 30*time.Second)
+	go h.RunServers(loops, 30*time.Second)
 	// Scheduled backups (per server, the Hub's TZ), every minute.
-	go h.RunBackupSchedules(ctx, time.Minute)
+	go h.RunBackupSchedules(loops, time.Minute)
 	// Kubernetes: the VPN gateway pods, watched (K5: vpn.json follows them
 	// at once; nothing published while the watch isn't confirmed).
-	go h.RunKubeGateways(ctx)
+	go h.RunKubeGateways(loops)
 	// Built-in VPN devices: expiry and revocation (V26).
-	go h.RunVPNExpiry(ctx, 10*time.Second)
+	go h.RunVPNExpiry(loops, 10*time.Second)
 	// Keycloak drops its copy of a user deleted straight in LLDAP only when
 	// the user is looked up (removeInvalidUsersEnabled; its periodic LDAP
 	// sync never removes users): list them all periodically. Keycloak
@@ -703,22 +764,22 @@ func main() {
 	// unreachable skip retries every minute until success or pause; a
 	// success or pause goes back to the normal 15-min interval.
 	h.SetUserSweep(ll, kc)
-	go runUserSweep(ctx, time.Minute, userRevalidateInterval, h)
+	go runUserSweep(loops, time.Minute, userRevalidateInterval, h)
 	// SIGHUP syncs the template sources (core's `./portcullis upgrade`
 	// sends it and reads the outcome from <data>/source-sync.json).
-	go runOnSignal(ctx, hup, func() {
+	go runOnSignal(loops, hup, func() {
 		st := h.SyncSourcesAs(hub.SyncSignal)
 		log.Printf("sources: sync on SIGHUP finished (ok=%t)", st.OK)
 	})
 	// File-sharing holder checks (revoke on leave), on each trigger.
-	go h.RunCredentialChecks(ctx)
-	go h.RunMailSync(ctx)
+	go h.RunCredentialChecks(loops)
+	go h.RunMailSync(loops)
 	if dir.Store != nil {
 		// Rule groups, exceptions and expiries -> LLDAP membership: every
 		// minute (expiries) and after each directory mutation. Started
 		// whatever LLDAP looks like at boot (F27): a run while it is
 		// unavailable does nothing but still drives the holder check.
-		go dir.RunEvaluator(ctx, time.Minute)
+		go dir.RunEvaluator(loops, time.Minute)
 	}
 
 	addr := env("HUB_LISTEN_ADDR", ":8888")
@@ -750,7 +811,7 @@ func main() {
 	if hl, err := httpapi.ListenHost(hostSocket); err != nil {
 		log.Printf("host control socket not started: %v (./portcullis vpn add-device and friends won't work)", err)
 	} else {
-		hs := &http.Server{Handler: httpapi.HostHandler(h), ReadHeaderTimeout: 10 * time.Second}
+		hs := &http.Server{Handler: httpapi.LeaderGate(fence, httpapi.HostHandler(h)), ReadHeaderTimeout: 10 * time.Second}
 		go hs.Serve(hl)
 		go func() { <-ctx.Done(); hs.Close() }()
 	}
@@ -777,6 +838,26 @@ func main() {
 	// is marked interrupted at the next start.
 	if !h.WaitTimeout(shutdownWait) {
 		log.Printf("shutdown: background instance operations still running after %s — they are marked interrupted at the next start", shutdownWait)
+	}
+}
+
+// startFence installs f as the write gate, runs it and waits until it
+// leads (Always: at once). lost runs when f stops leading while ctx is
+// still live (never for Always).
+func startFence(ctx context.Context, f *leader.Fence, lost func()) {
+	fsutil.SetWriteGate(f.Check)
+	fsutil.SetWriteGateLost(f.Lost())
+	go func() {
+		f.Run(ctx)
+		if ctx.Err() == nil {
+			lost()
+		}
+	}()
+	if !f.Leading() {
+		log.Printf("leader: waiting for the Lease %s (another Hub may be the active writer)", leaseName)
+	}
+	if err := f.WaitLeading(ctx); err != nil {
+		log.Fatalf("leader: %v", err)
 	}
 }
 

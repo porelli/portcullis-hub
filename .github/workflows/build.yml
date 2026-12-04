@@ -112,13 +112,17 @@ jobs:
           done
 
       # The kube backend against a real API server (envtest, Kubernetes
-      # 1.33, the floor): the admission policies and their vectors, the
-      # self-test, the Hub's Role (internal/runtime/kube envtest_test.go).
-      # setup-envtest is pinned by its module version (go.sum-verified).
+      # 1.33, the floor): every envtest-tagged test, no -run filter — the
+      # admission policies and their vectors, the self-test, the Hub's Roles
+      # (internal/runtime/kube envtest_test.go), the HA policies
+      # (envtest_ha_test.go: the bootstrap-token policy, admission objects
+      # never judged) and the Lease fence (internal/leader: a second Hub
+      # never writes). About 2.5 min. setup-envtest is pinned by its module
+      # version (go.sum-verified).
       - name: envtest (Kubernetes 1.33)
         run: |
           go run sigs.k8s.io/controller-runtime/tools/setup-envtest@v0.25.2 use 1.33.x --bin-dir "$RUNNER_TEMP/envtest" -p path > "$RUNNER_TEMP/assets"
-          KUBEBUILDER_ASSETS="$(cat "$RUNNER_TEMP/assets")" go test -tags envtest -count=1 -v -run 'Admission|Translated|SelfTest|RoleIsEnough' ./internal/runtime/kube/
+          KUBEBUILDER_ASSETS="$(cat "$RUNNER_TEMP/assets")" go test -tags envtest -count=1 -v ./internal/runtime/kube/ ./internal/leader/
 
       # The shared-folder fixer as root on the runner's ext4 temp dir: real
       # chown, ACL xattrs, mounts, device nodes and the uid-2001 inheritance
@@ -155,6 +159,43 @@ jobs:
           go build -o /dev/null ./cmd/hub
           go build -o /dev/null ./cmd/portcullis-agent
           go build -o /dev/null ./cmd/portcullis-relay
+          go build -o /dev/null ./cmd/portcullis-nodeagent
+
+      # The node mesh in network namespaces (contract §20.11): 4 nodes at
+      # 2 sites, NAT by nftables masquerade, real kernel WireGuard and
+      # iptables; the NATed cross-site pair relayed by the gateway. Root:
+      # the test binary is built as the runner user and run with sudo.
+      - name: mesh netns (root)
+        run: |
+          command -v nft >/dev/null || { sudo apt-get update -q && sudo apt-get install -y -q nftables; }
+          sudo modprobe wireguard
+          go vet -tags netns ./internal/nodeagent/host/
+          go test -c -tags netns -o /tmp/meshnetns.test ./internal/nodeagent/host/
+          sudo -E /tmp/meshnetns.test -test.run TestMeshNetns -test.count=1 -test.v
+
+      # The nodeagent (contract §20.4) for both arches: cross-compiled, and
+      # the arm64 one run under qemu-user (pre-flight H4: never on arm64
+      # hardware here): --version and checks --dry-run.
+      - name: nodeagent cross-build and arm64 smoke (qemu-user)
+        run: |
+          # qemu-aarch64 run directly (no binfmt needed). Ubuntu split the
+          # packages: qemu-user (qemu-aarch64) on newer releases,
+          # qemu-user-static (qemu-aarch64-static) on older ones.
+          find_q() { command -v qemu-aarch64 || command -v qemu-aarch64-static; }
+          if ! find_q >/dev/null; then
+            sudo apt-get update -q
+            for p in qemu-user qemu-user-static; do
+              if apt-cache show "$p" >/dev/null 2>&1 && sudo apt-get install -y -q "$p"; then break; fi
+            done
+          fi
+          q="$(find_q)" || { echo "::error::no qemu-aarch64 on the runner (qemu-user / qemu-user-static)"; exit 1; }
+          for arch in amd64 arm64; do
+            CGO_ENABLED=0 GOOS=linux GOARCH=$arch go build -trimpath -ldflags="-s -w" -o "/tmp/nodeagent-$arch" ./cmd/portcullis-nodeagent
+          done
+          /tmp/nodeagent-amd64 version
+          /tmp/nodeagent-amd64 checks --dry-run
+          "$q" /tmp/nodeagent-arm64 version
+          "$q" /tmp/nodeagent-arm64 checks --dry-run
 
       # .github/automerge/automerge.sh (Dependabot auto-merge): fake gh +
       # fixtures, no network.
@@ -194,12 +235,22 @@ jobs:
             git clone --quiet --depth=1 --branch "$ref" "$url" "$RUNNER_TEMP/$repo"
           done
 
+      # TestCoreNamesComplete renders core's chart (final review M3): core's
+      # pinned helm (its unit-tests-kube-static.sh version and sha256).
+      - name: Pinned helm for core's chart
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/helm.tgz" https://get.helm.sh/helm-v4.3.1-linux-amd64.tar.gz
+          echo "0403a88ae20913d11b10a2467b50087721fea7581736da6b9d3992f5357fe54b  $RUNNER_TEMP/helm.tgz" | sha256sum -c --quiet -
+          mkdir -p "$RUNNER_TEMP/helm" && tar -xzf "$RUNNER_TEMP/helm.tgz" -C "$RUNNER_TEMP/helm" --strip-components=1 linux-amd64/helm
+          echo "HELM=$RUNNER_TEMP/helm/helm" >> "$GITHUB_ENV"
+
       # TestVectorsInSync: the logo lint's vectors are the templates' tests/svg_vectors.json byte for byte.
-      - name: Real templates and core names
+      # Test*CoreFixture (final review I2): core's mesh input chain and k3s server flags (the nodeagent's copies).
+      - name: Real templates, core names and the core vector copies
         env:
           PORTCULLIS_TEMPLATES_DIR: ${{ runner.temp }}/portcullis-templates
           PORTCULLIS_CORE_DIR: ${{ runner.temp }}/portcullis
-        run: go test -count=1 -v -run 'TestRealTemplates|TestCore[A-Za-z]*Complete|TestHelperImagePinned|TestVectorsInSync' ./internal/... 2>&1 | grep -E '^(=== RUN|--- |PASS|FAIL|ok|\s+[a-z_]+_test\.go)' ; test "${PIPESTATUS[0]}" = 0
+        run: go test -count=1 -v -run 'TestRealTemplates|TestCore[A-Za-z]*Complete|TestHelperImagePinned|Test[A-Za-z]*VectorsCopy|TestVectorsInSync|Test[A-Za-z]*CoreFixture' ./internal/... 2>&1 | grep -E '^(=== RUN|--- |PASS|FAIL|ok|\s+[a-z_]+_test\.go)' ; test "${PIPESTATUS[0]}" = 0
 
   # The Portcullis CLI (cmd/portcullis) on the three systems people run
   # it on: its own packages only (the Hub's tests run in test).
@@ -332,7 +383,34 @@ jobs:
           gh release view "$TAG" -R "$REPO" >/dev/null 2>&1 || gh release create "$TAG" -R "$REPO" --verify-tag --title "$TAG" --notes "Portcullis CLI $TAG: verify with SHA256SUMS, the .sigstore.json bundles (cosign verify-blob) or gh attestation verify."
           gh release upload "$TAG" -R "$REPO" --clobber dist/*
 
-  # The three images of this repo (multiple servers, contract §17): the
+  # v* tags only: the nodeagent binaries and their SHA256SUMS on the
+  # tag's GitHub release (edge builds keep them as the `nodeagent`
+  # workflow artifact).
+  nodeagent-release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write      # gh release upload
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: nodeagent
+          path: dist
+      - name: Verify SHA256SUMS
+        working-directory: dist
+        run: sha256sum -c SHA256SUMS
+      - name: Upload to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          gh release view "$TAG" -R "$REPO" >/dev/null 2>&1 || gh release create "$TAG" -R "$REPO" --verify-tag --title "$TAG" --notes "Portcullis $TAG"
+          gh release upload "$TAG" -R "$REPO" --clobber dist/nodeagent-linux-amd64 dist/nodeagent-linux-arm64 dist/SHA256SUMS#nodeagent-SHA256SUMS
+
+  # The images of this repo (multiple servers, contract §17): the
   # Hub, the worker agent and the relay, built, tagged, attested and
   # signed the same way.
   build:
@@ -354,6 +432,14 @@ jobs:
             dockerfile: Dockerfile.relay
             name: ghcr.io/porelli/portcullis-relay
             cache: image-main-relay
+          # The nodeagent binaries (both arches, cross-compiled) in a
+          # scratch image for core's nodeadm image to copy; the same files
+          # are uploaded as an artifact (edge and every run) and to a v*
+          # release (nodeagent-release).
+          - image: nodeagent
+            dockerfile: Dockerfile.nodeagent
+            name: ghcr.io/porelli/portcullis-nodeagent
+            cache: image-main-nodeagent
     permissions:
       contents: read
       packages: write   # push to GHCR
@@ -421,7 +507,8 @@ jobs:
           build-args: |
             VERSION=${{ steps.version.outputs.version }}
           push: ${{ env.PUSH == 'true' }}
-          platforms: linux/amd64,linux/arm64
+          # The nodeagent image holds both arches' binaries already.
+          platforms: ${{ matrix.image == 'nodeagent' && 'linux/amd64' || 'linux/amd64,linux/arm64' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           annotations: ${{ steps.meta.outputs.annotations }}
@@ -447,6 +534,35 @@ jobs:
       - name: portcullis version in the image
         if: matrix.image == 'hub'
         run: docker run --rm --entrypoint portcullis hub-cli-check:local version
+
+      # The nodeagent binaries out of the image just built (from the layer
+      # cache), with their sha256, as the `nodeagent` artifact.
+      - name: nodeagent binaries
+        if: matrix.image == 'nodeagent'
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: Dockerfile.nodeagent
+          build-args: |
+            VERSION=${{ steps.version.outputs.version }}
+          platforms: linux/amd64
+          outputs: type=local,dest=nodeagent-dist
+          cache-from: type=gha,scope=image-main-nodeagent
+      - name: nodeagent sha256
+        if: matrix.image == 'nodeagent'
+        working-directory: nodeagent-dist
+        run: |
+          set -euo pipefail
+          sha256sum -c nodeagent-linux-amd64.sha256 nodeagent-linux-arm64.sha256
+          cat nodeagent-linux-*.sha256 > SHA256SUMS
+          cat SHA256SUMS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: matrix.image == 'nodeagent'
+        with:
+          name: nodeagent
+          path: nodeagent-dist/
+          if-no-files-found: error
+          retention-days: 30
 
       - name: Install cosign
         if: env.PUSH == 'true'

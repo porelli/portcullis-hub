@@ -566,6 +566,25 @@ only) makes the instance a [VPN provider](vpn.md#wiring-a-marketplace-vpn):
   if it failed, and for `dns: manual` **I configured them**
   (`POST /api/instances/{id}/vpn-dns/ack`, audited `vpn.dns_acknowledged`).
 
+### Availability (Kubernetes)
+
+On [Kubernetes](kubernetes.md) (administrators) the **Availability** tab
+sets an instance's **priority** and where it **runs**:
+
+- **Priority:** Critical (kept running first: may push Normal and Low apps
+  off a full node), High (kept running before Normal and Low apps), Normal
+  (the default) or Low (first to stop when the cluster is short of room;
+  never pushes another app off). The setup form offers the priority too.
+- **Runs on:** Any node (any node but the small ones), Prefer (a class, a
+  site or some nodes when they have room, else anywhere) or Only these
+  nodes (never anywhere else; the only way onto a small node).
+- **N−1.** Raising to Critical or High runs the N−1 check first: if a
+  node's loss would leave something without room (or the check can't
+  judge), the save is refused with the reason ("if <node> fails, <x> won't
+  have room") and the per-node result, and **Raise anyway** saves it. The
+  instance restarts on a save, audited `instance.availability`. An AI
+  caller may override only a yellow result, with a confirmation.
+
 ### Expert
 
 Advanced tools with direct access to the compose configuration and the
@@ -1182,7 +1201,8 @@ An instance's hostnames can be changed at any time (enabled or not) on the
 Some templates mark host routers as **immutable** (`hosts.immutable` in the
 manifest): their hostnames cannot be changed after the instance is created. This
 is for apps that store their own URL in their database (e.g. Matrix homeserver
-domain).
+domain; Firefox Sync + own accounts' Sync, API and accounts hosts, which its
+Sync users and every Firefox's setup depend on).
 
 When you save, the Hub:
 
@@ -1205,7 +1225,7 @@ operations, so a backup in between doesn't hide the failure).
 **Changing the main domain** (`PORTCULLIS_DOMAIN` in core's `.env`) moves every
 default instance's hostnames to the new domain, which **breaks apps that store
 their own URL** (e.g. GitLab). Default instances of templates with
-`hosts.immutable` (Matrix) are the exception: their hostnames are pinned on
+`hosts.immutable` (Matrix, Firefox Sync + own accounts) are the exception: their hostnames are pinned on
 their first enable and never moved; such an instance is listed as error (and
 stays denied) until you add the old domain as an extra domain or fix its
 hostnames. See [DNS Configuration](../setup/dns.md).
@@ -1612,8 +1632,10 @@ People and groups are managed on the people page: see [Users & Groups](#users-gr
 
 **Settings → Servers** lists the primary and the [worker
 servers](servers.md) apps can run on. Until `./portcullis link init` has run
-on the primary it says "run ./portcullis link init on the primary"; on a
-Kubernetes primary, "servers need a Docker or Podman primary".
+on the primary it says "run ./portcullis link init on the primary". On
+Kubernetes it lists the **cluster nodes** instead
+([Cluster nodes](#cluster-nodes-kubernetes)): Docker workers can't join a
+Kubernetes cluster.
 
 - **The list:** each server's name and id, state (`enrolling`, `ready`,
   `offline`, `revoked`), engine (Docker or Podman, rootless or not, the
@@ -1639,6 +1661,49 @@ Kubernetes primary, "servers need a Docker or Podman primary".
   lost or compromised server now (its instances become orphaned), or remove
   one without instances
   ([Revoking and removing](servers.md#revoking-and-removing)).
+
+### Cluster nodes (Kubernetes)
+
+On [Kubernetes](kubernetes.md#multi-node) the list shows every node of the
+cluster (the first node, from `init`, included), each with its role, class,
+site, `ingress` / `storage`, CPUs and memory, state and certificate expiry.
+
+- **Add a cluster node** (id, name; fresh sign-in, audited `server.add`;
+  never an AI tool): **Role** (suggested, server or agent), **Class** (home
+  by default, cloud, small), **Site** (`main` by default; the existing ones
+  are offered, a new name starts a site), **Ingress** and **Storage**
+  (default: ingress on for cloud, storage on for a non-small node at
+  `main`; storage elsewhere is refused) and **Forwarded endpoint** (behind
+  NAT: the router's public address and the UDP port it forwards to the
+  node's UDP 51830). The form says "Joining as a server gives this machine
+  full control of the cluster (cluster-admin)." The dialog shows the
+  one-liner to run on the machine and, separately, the one-time join code it
+  asks for (15 minutes). The enrolment runs in the progress panel
+  (`enrolled` → `mesh_ready` → `k3s_joined` → `node_ready` →
+  `storage_ready` → `done`); **Stop enrolment** voids an unused code and
+  revokes a node that already enrolled.
+- **Settings** of a cluster node are its **name only**.
+- **Remove…** (typed id, fresh sign-in) drains and removes the node; a
+  server is refused while 3 or fewer servers are healthy. **Revoke…** cuts a
+  lost or compromised node off at once; a revoke waiting for etcd's quorum
+  shows "revoked; waiting for quorum to remove its etcd member", one waiting
+  for the machine to go dark "revoked; waiting for <id> to be cut off: …"
+  ([High Availability → Revoking a node](high-availability.md#revoking-a-node)).
+
+### High availability
+
+Below the list, on Kubernetes only, the **High availability** section
+(administrators) shows the experimental banner, whether HA is on, the
+guarantee ("Zero loss on one failure" or "Degraded: one more failure may
+lose the last writes"), the checklist with `./portcullis ha enable`, the
+warnings, the etcd / Vault / Sentinel quorums, every node (role, class,
+site, ready, fencing, *If it fails (N−1)*: green, yellow, red or unknown),
+the sites (nodes, servers, ingress, mesh gateway, worst round trip), the
+front door (leading or standing by) with each name's addresses and worst
+case per site, the replicated volumes and the known gaps. It is read-only:
+HA is turned on from the command line only
+([High Availability → The HA page](high-availability.md#the-ha-page)). The
+AI tool `ha_status` reads the same view.
 
 ### On the instance page
 
@@ -2183,6 +2248,34 @@ They never fire under Docker or Podman, and none has a one-click fix:
 | `reload_degraded` | Info | An instance's image has no `kill`, so a settings reload restarts its pod instead | — |
 | `kube_api_public` | Warning | The Kubernetes API (`:6443`) or the kubelet (`:10250`) answers on the node's public address | Explain: allow them only from the administrators' addresses in the firewall |
 
+### High availability checks
+
+On Kubernetes with nodeadm (see [High Availability](high-availability.md))
+the doctor adds seventeen kinds; the ones about fencing and N−1 are judged
+only with HA on or more than one node:
+
+| Kind | Severity | Finds |
+|------|----------|-------|
+| `node_down` | Problem | A node NotReady for more than 1 min, with its pods |
+| `ha_quorum_at_risk` | Problem | etcd, Vault or the Sentinels (2 or more voters) one healthy voter away from losing quorum, or below it |
+| `volume_degraded` | Warning | A replicated volume not healthy for more than 10 min |
+| `pg_not_synchronous` | Warning | Postgres without a synchronous standby: one more failure may lose the last writes |
+| `ha_fencing_unavailable` | Problem | A node holding replicated pods (before HA: every non-small node at `main`) whose fencing isn't ready (no watchdog, or Self Node Remediation unhealthy) |
+| `ha_n_minus_1_insufficient` | Problem (red) / Warning (yellow) | A node whose loss would leave pods without room, naming them; also when the check can't judge |
+| `backup_stale` | Warning | HA on and the last successful core backup to the destination older than 26 h, missing or unreadable |
+| `template_no_memory_limit` | Info | A service of an enabled instance without `mem_limit` (it runs with 512 Mi) |
+| `frontdoor_probes_internal_only` | Warning | HA on and the front door judges ingress nodes by in-cluster health only (one site), or its status is unreadable |
+| `published_doc_too_large` | Problem | A published document over 1 000 000 bytes wasn't published |
+| `published_doc_stale` | Problem | A reader pod is behind a published document for more than 120 s |
+| `ha_lease_lost` | Problem | This Hub lost (or never got) its Lease and stands by: every write answers `503` |
+| `mesh_site_no_gateway` | Problem | A site with nodes but no reachable node left: its NATed nodes can't reach the other sites |
+| `mesh_peer_stale` | Warning | A nodeagent missed the last mesh plan for more than 5 min, or a node is left out of the plan (its record and its Node disagree) |
+| `mesh_rtt_high` | Warning | A mesh round trip at 80 % or more of its limit, naming both nodes |
+| `ha_two_sites_no_tiebreaker` | Warning | Exactly two sites: "Only main can survive on its own: add a tie-breaker at a third location (a small cloud VM or a Pi elsewhere)." |
+| `node_cert_expiring` | Problem | A node certificate the Hub holds or pinned with less than 7 days left, or expired |
+
+The AI tool `ha_findings` reads them.
+
 ### Mail checks
 
 With the [mail slot](../setup/mail.md) open, the doctor adds twenty-four
@@ -2449,8 +2542,10 @@ engine to clear a mismatch.
 When core runs on [Kubernetes](kubernetes.md) (experimental) the Hub runs
 in the cluster with its own ServiceAccount, and deploys each instance as
 objects in the apps namespace (`portcullis-apps`) and its routes in
-`portcullis-edge`. Its permissions are two Roles, one per namespace, and
-nothing in the core namespace.
+`portcullis-edge`. Its permissions are a Role in each of those two
+namespaces and, in the core namespace, the narrow `portcullis-hub-core`
+(the published documents by name, the front door's status, its Lease;
+[Security & Hardening](hardening.md#kubernetes)).
 
 - **The cluster guard.** At start, every 60 s and before every deploy the
   Hub checks the CLI's cluster check (at most 24 hours old), that its

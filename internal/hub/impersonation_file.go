@@ -8,10 +8,10 @@ package hub
 // (logged), which makes it not live — never a broken file.
 
 import (
+	"context"
 	"encoding/json"
 	"log"
 	"maps"
-	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -20,8 +20,8 @@ import (
 	"unicode/utf8"
 
 	"github.com/portcullis/hub/internal/freshauth"
-	"github.com/portcullis/hub/internal/fsutil"
 	"github.com/portcullis/hub/internal/keycloak"
+	"github.com/portcullis/hub/internal/publish"
 	"github.com/portcullis/hub/internal/signin"
 	"github.com/portcullis/hub/internal/state"
 )
@@ -225,30 +225,103 @@ func (h *Hub) impersonationFileLocked(now time.Time) impFile {
 	return doc
 }
 
-func (h *Hub) impersonationFilePath() string {
-	return filepath.Join(h.cfg.DataDir, ImpersonationFileName)
+// impSnap is impersonation.json as built under mu, numbered.
+type impSnap struct {
+	seq uint64
+	b   []byte
+	at  time.Time
+	err error
 }
 
-// writeImpersonationFileLocked writes the file atomically, mode 0644
-// (Keycloak and group-gate read it from a read-only mount as other
-// users). Caller holds mu (either lock: the file is built and renamed
-// under it, so an older snapshot never replaces a newer one). A failed
-// write is retried by RunImpersonationExpiry's next tick.
-func (h *Hub) writeImpersonationFileLocked() error {
-	h.imp.fileMu.Lock()
-	defer h.imp.fileMu.Unlock()
+// impSnapLocked builds the file now. Caller holds mu (either lock); the
+// publish (publishImp) runs after mu is released: a network call never
+// holds mu (contract §4 on Kubernetes).
+func (h *Hub) impSnapLocked() impSnap {
 	now := h.impNow()
 	b, err := json.MarshalIndent(h.impersonationFileLocked(now), "", "  ")
-	if err == nil {
-		err = fsutil.WriteFileAtomic(h.impersonationFilePath(), append(b, '\n'), 0644)
+	return impSnap{seq: h.imp.seq.Add(1), b: append(b, '\n'), at: now, err: err}
+}
+
+// impAttempt is one snapshot's publish: done is closed once err is its
+// outcome (a superseded attempt's outcome is its superseder's).
+type impAttempt struct {
+	seq    uint64
+	cancel context.CancelFunc
+	done   chan struct{}
+	err    error
+}
+
+// publishImp publishes s (mode 0644 on Docker: Keycloak and group-gate
+// read it from a read-only mount as other users), strictly in seq order:
+//
+//   - a snapshot not newer than the newest one already tried is never
+//     published: it waits for that one's outcome and returns it;
+//   - a newer snapshot cancels an older publish still in flight, and the
+//     older call returns the newer one's outcome;
+//   - only a success at a seq at least the last failure's clears the
+//     failure (impersonationFileDue retries within one tick).
+//
+// A failed write is retried by RunImpersonationExpiry's next tick.
+// Never under mu.
+func (h *Hub) publishImp(s impSnap) error {
+	h.imp.fileMu.Lock()
+	if cur := h.imp.cur; cur != nil && s.seq <= cur.seq {
+		h.imp.fileMu.Unlock()
+		<-cur.done
+		return cur.err
 	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	a := &impAttempt{seq: s.seq, cancel: cancel, done: make(chan struct{})}
+	if prev := h.imp.cur; prev != nil {
+		prev.cancel() // superseded: its caller gets this outcome
+	}
+	h.imp.cur = a
+	h.imp.fileMu.Unlock()
+
+	err := s.err
+	if err == nil {
+		h.imp.pubMu.Lock() // the older publish, cancelled, ends first
+		if ctx.Err() == nil {
+			err = h.publishWith(ctx, publish.Impersonation, s.b)
+		}
+		h.imp.pubMu.Unlock()
+	}
+	h.imp.fileMu.Lock()
+	newer := h.imp.cur
+	h.imp.fileMu.Unlock()
+	superseded := newer != a
+	if !superseded {
+		// Only the newest attempt's outcome is recorded: a superseded one
+		// (its ctx cancelled) takes its superseder's.
+		h.impFileResult(s, err)
+	}
+	if superseded {
+		<-newer.done
+		err = newer.err
+	}
+	a.err = err
+	close(a.done)
+	return err
+}
+
+// impFileResult records a publish's outcome: a failure at seq marks the
+// file failed until a success at that seq or later.
+func (h *Hub) impFileResult(s impSnap, err error) {
+	h.imp.fileMu.Lock()
+	defer h.imp.fileMu.Unlock()
 	if err != nil {
 		h.imp.fileFailed = true
+		h.imp.failSeq = max(h.imp.failSeq, s.seq)
 		log.Printf("impersonation: writing %s: %v (readers fail closed: nobody can start or stay signed in as someone else until it is written)", ImpersonationFileName, err)
-		return err
+		return
 	}
-	h.imp.fileFailed, h.imp.written = false, now
-	return nil
+	if s.seq >= h.imp.okSeq {
+		h.imp.okSeq, h.imp.pubRev, h.imp.written = s.seq, publish.Rev(s.b), s.at
+	}
+	if s.seq >= h.imp.failSeq {
+		h.imp.fileFailed = false
+	}
 }
 
 // impFileFailed: the last write failed. Takes the file lock.

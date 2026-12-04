@@ -356,6 +356,8 @@ func (s *Server) registerMCPTools() {
 	s.registerImpersonationTools()
 	s.registerVPNTools()
 	s.registerServerTools()
+	s.registerAvailabilityTools()
+	s.registerHATools()
 	s.registerMailTools()
 	s.registerSSHTools()
 	s.registerUsageTools()
@@ -756,6 +758,12 @@ func toolError(err error, redact func(string) string) *sdk.CallToolResult {
 		// A busy instance's running record, a refused Stop's record
 		// (§15.10): "409: <record JSON>".
 		b, _ := json.Marshal(rec)
+		return sdk.TextResult(prefix+clipResult(redact(string(b))), true)
+	}
+	if n1 := hub.ErrorsAsN1(err); n1 != nil {
+		// A refused availability change (§20.6): its sentence and the
+		// per-node results, as the route's 409 body.
+		b, _ := json.Marshal(map[string]any{"error": n1.Msg, "n_minus_1": n1.Results})
 		return sdk.TextResult(prefix+clipResult(redact(string(b))), true)
 	}
 	var oe *hub.OpError

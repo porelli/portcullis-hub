@@ -21,6 +21,7 @@ import (
 	"github.com/portcullis/hub/internal/agentapi"
 	"github.com/portcullis/hub/internal/directory"
 	"github.com/portcullis/hub/internal/e2etest"
+	"github.com/portcullis/hub/internal/fsutil"
 	"github.com/portcullis/hub/internal/runtime"
 	agentrt "github.com/portcullis/hub/internal/runtime/agent"
 	"github.com/portcullis/hub/internal/servers"
@@ -128,7 +129,7 @@ func (h *Hub) serversOn() (*vpn.LinkState, error) {
 	if h.kubeOn() {
 		return nil, statusErr(409, "servers need a Docker or Podman primary")
 	}
-	if h.cfg.LinkDocDir == "" || h.cfg.VPNStatusFile == "" {
+	if h.cfg.LinkDocDir == "" || !h.vpnStatusOn() {
 		return nil, errServersOff()
 	}
 	if fi, err := os.Stat(h.cfg.LinkDocDir); err != nil || !fi.IsDir() {
@@ -137,7 +138,7 @@ func (h *Hub) serversOn() (*vpn.LinkState, error) {
 	if !RelayImageOK(h.cfg.RelayImage) {
 		return nil, errNoRelayImage()
 	}
-	st, err := vpn.ReadStatus(h.cfg.VPNStatusFile, h.now())
+	st, err := h.readWGStatus(h.now())
 	if err != nil || st.Link == nil || !st.Link.OK || servers.ValidWGKey(st.Link.PublicKey) != nil || st.Link.Port < 1 || st.Link.Port > 65535 {
 		return nil, errServersOff()
 	}
@@ -147,10 +148,10 @@ func (h *Hub) serversOn() (*vpn.LinkState, error) {
 // linkHandshakes are link's last handshakes by server id (nil: link's
 // status is unreadable).
 func (h *Hub) linkHandshakes() map[string]time.Time {
-	if h.cfg.VPNStatusFile == "" {
+	if !h.vpnStatusOn() {
 		return nil
 	}
-	st, err := vpn.ReadStatus(h.cfg.VPNStatusFile, h.now())
+	st, err := h.readWGStatus(h.now())
 	if err != nil || st.Link == nil {
 		return nil
 	}
@@ -179,6 +180,19 @@ type ServerView struct {
 	CertNotAfter time.Time `json:"cert_not_after,omitzero"`
 	TunnelIP     string    `json:"tunnel_ip,omitempty"`
 	BindRoots    []string  `json:"bind_roots,omitempty"`
+	// A cluster node's (kind cluster-node, §20.1): role, class, site, mesh
+	// address and placement labels.
+	Kind    string `json:"kind,omitempty"`
+	Role    string `json:"role,omitempty"`
+	Class   string `json:"class,omitempty"`
+	Site    string `json:"site,omitempty"`
+	MeshIP  string `json:"mesh_ip,omitempty"`
+	Ingress bool   `json:"ingress,omitempty"`
+	Storage bool   `json:"storage,omitempty"`
+	// RevokeConfirmed: a revoked cluster node whose revocation nodeadm
+	// answered done or parked with its security steps done (false: it
+	// goes on, asked again every tick). `./portcullis node revoke` polls it.
+	RevokeConfirmed bool `json:"revoke_confirmed,omitempty"`
 }
 
 // Servers lists every server, the primary first.
@@ -209,8 +223,10 @@ func (h *Hub) serversLocked() []ServerView {
 		s := h.st.Servers[id]
 		v := ServerView{ID: id, Name: s.Name, State: s.State, LastContact: s.LastContact, AgentVersion: untrusted(s.AgentVersion, 40),
 			CertNotAfter: s.CertNotAfter, TunnelIP: s.TunnelIP, Instances: []string{}}
+		clusterViewFields(&v, s)
 		out = append(out, v)
 	}
+	out = append(out, h.initNodeViewsLocked()...)
 	for _, iid := range byServer[""] {
 		out[0].Instances = append(out[0].Instances, iid)
 	}
@@ -279,6 +295,10 @@ func (h *Hub) AddServerOp(ctx context.Context, actor directory.Actor, id, name s
 	}
 	if name, err = validServerName(id, name); err != nil {
 		return "", time.Time{}, "", err
+	}
+	if h.kubeOn() {
+		// R9: on Kubernetes, Servers manages cluster nodes only.
+		return "", time.Time{}, "", statusErr(409, errWorkersOnKube)
 	}
 	link, err := h.serversOn()
 	if err != nil {
@@ -460,7 +480,7 @@ func (h *Hub) newRelayToken(id string) error {
 	}
 	env := readEnvRaw(h.relayEnvPath(id))
 	env[RelayTokenVar] = base64.RawURLEncoding.EncodeToString(b)
-	if err := os.MkdirAll(filepath.Dir(h.relayEnvPath(id)), 0o700); err != nil {
+	if err := fsutil.MkdirAll(filepath.Dir(h.relayEnvPath(id)), 0o700); err != nil {
 		return err
 	}
 	return writeEnvMap(h.relayEnvPath(id), env)
