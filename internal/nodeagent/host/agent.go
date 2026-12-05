@@ -12,6 +12,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/netip"
 	"regexp"
 	"sync"
 	"time"
@@ -101,6 +102,10 @@ type Config struct {
 	Supervisor Supervisor
 	// Exit stops the process after an uninstall (default os.Exit(0)).
 	Exit func()
+	// ProbeListen opens the joiner's probe socket (default UDP 51830, all
+	// addresses) and ProbeRoute maps a probe's target (tests; item B).
+	ProbeListen func() (*net.UDPConn, error)
+	ProbeRoute  func(netip.AddrPort) netip.AddrPort
 }
 
 // Iface is one host interface.

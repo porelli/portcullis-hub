@@ -235,9 +235,12 @@ func (h *Hub) nodeagentAPI(ctx context.Context, id, meshIP string) (NodeagentAPI
 	return &nodeagent.Client{BaseURL: fmt.Sprintf("https://%s:%d", meshIP, nodeagent.Port), TLS: pkiNodeTLS(cert, ca, nodeagent.ServerName(id))}, nil
 }
 
-func (h *Hub) meshPlanFor(ctx context.Context, id, site string, snap nodeadm.Snapshot) (nodeadm.MeshPlan, error) {
+// meshPlanFor: the bootstrap plan, and whether the code must verify the
+// node's observed address (item B).
+func (h *Hub) meshPlanFor(ctx context.Context, id, site string, snap nodeadm.Snapshot) (nodeadm.MeshPlan, bool, error) {
 	if f := h.cl.meshPlan; f != nil {
-		return f(ctx, id, site, snap)
+		p, err := f(ctx, id, site, snap)
+		return p, false, err
 	}
 	s, _ := h.serverEntry(id)
 	return h.bootstrapMeshPlan(ctx, id, site, s.MeshIP, s.MeshForward, snap)
@@ -509,7 +512,7 @@ func (h *Hub) AddClusterNode(ctx context.Context, actor directory.Actor, r AddCl
 		h.mu.Unlock()
 	}
 
-	plan, err := h.meshPlanFor(ctx, r.ID, site, snap)
+	plan, probe, err := h.meshPlanFor(ctx, r.ID, site, snap)
 	if err != nil {
 		forget()
 		var se *StatusError
@@ -518,8 +521,17 @@ func (h *Hub) AddClusterNode(ctx context.Context, actor directory.Actor, r AddCl
 		}
 		return out, "", statusErr(http.StatusConflict, "the node's mesh plan: %v", err)
 	}
+	if probe {
+		h.mu.Lock()
+		if s, ok := h.st.Servers[r.ID]; ok {
+			s.MeshProbe = true
+			h.st.Servers[r.ID] = s
+			h.saveLocked()
+		}
+		h.mu.Unlock()
+	}
 	ans, err := api.IssueCode(ctx, nodeadm.CodeRequest{ServerID: r.ID, Role: role, Class: class, Site: site, MeshIP: meshIP,
-		Ingress: ingress, Storage: storage, Mesh: plan, PublicEndpoint: forward})
+		Ingress: ingress, Storage: storage, Mesh: plan, PublicEndpoint: forward, ProbePublic: probe})
 	if err != nil {
 		forget()
 		return out, "", nodeadmErr(err)
@@ -551,6 +563,9 @@ func (h *Hub) AddClusterNode(ctx context.Context, actor directory.Actor, r AddCl
 			name, role, class, site, meshIP, ingress, storage)
 		if forward != "" {
 			detail += ", forwarded endpoint " + forward
+		}
+		if probe {
+			detail += ", public endpoint verified at its enrolment"
 		}
 		h.auditOp(actor, "server.add", r.ID, detail, nil)
 		ready()

@@ -34,7 +34,8 @@ func firstNode(t *testing.T) *rig {
 }
 
 func adoptBody(t *testing.T, id, certPEM string, ca []byte) *bytes.Reader {
-	b, _ := json.Marshal(AdoptRequest{ID: id, MeshIP: "10.215.0.1", Site: "main", Class: "home", Certificate: certPEM, CA: string(ca)})
+	b, _ := json.Marshal(AdoptRequest{ID: id, MeshIP: "10.215.0.1", Site: "main", Class: "home", Certificate: certPEM, CA: string(ca),
+		Endpoint: "https://example.org/node"})
 	return bytes.NewReader(b)
 }
 
@@ -75,6 +76,11 @@ func TestAdoptFirstNode(t *testing.T) {
 		"a leaf as the CA": adoptBody(t, "node-1", cert, []byte(cert)),
 		"another id":       adoptBody(t, "node-2", cert, r.ca.pem),
 		"an unknown field": bytes.NewReader([]byte(`{"id":"node-1","token":"x"}`)),
+		"an endpoint not https://<host>/node": func() *bytes.Reader {
+			b, _ := json.Marshal(AdoptRequest{ID: "node-1", MeshIP: "10.215.0.1", Site: "main", Class: "home", Certificate: cert, CA: string(r.ca.pem),
+				Endpoint: "http://example.org/node"})
+			return bytes.NewReader(b)
+		}(),
 	} {
 		if err := r.a.Adopt(ctx, body); err == nil {
 			t.Errorf("%s: adopted", name)
@@ -97,6 +103,10 @@ func TestAdoptFirstNode(t *testing.T) {
 	}
 	if err := r.a.Load(); err != nil {
 		t.Fatal(err)
+	}
+	// HA follow-ups 3, item C: the endpoint kept (the cut list at its start).
+	if st := r.a.State(); st.Endpoint != "https://example.org/node" || !st.Adopted {
+		t.Errorf("the adopted state: endpoint %q adopted %v", st.Endpoint, st.Adopted)
 	}
 	if st := r.a.State(); !st.Adopted || st.ID != "node-1" || st.Role != "server" || st.MeshIP != "10.215.0.1" || st.Site != "main" {
 		t.Fatalf("state %+v", st)
