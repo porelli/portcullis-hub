@@ -58,15 +58,25 @@
     }).join('') + '</div>';
   }
 
-  function nodesHtml(nodes) {
+  // maintHtml: a node's maintenance cell (the window's end and the
+  // action; only with HA on).
+  function maintHtml(n, enabled) {
+    if (!enabled) return '<span class="settings-empty">—</span>';
+    if (n.maintenance) {
+      return pill('warn', 'until ' + n.maintenance.until) + ' <button type="button" class="btn btn-sm" data-ha-maint="off">Maintenance off</button>';
+    }
+    return '<button type="button" class="btn btn-sm" data-ha-maint="on">Maintenance on</button>';
+  }
+
+  function nodesHtml(nodes, enabled) {
     if (!nodes || !nodes.length) return '<p class="settings-empty">No node listed.</p>';
-    return '<table class="ha-table" data-ha-nodes><thead><tr><th>Node</th><th>Role</th><th>Class</th><th>Site</th><th>Ready</th><th>Fencing</th><th>If it fails (N−1)</th></tr></thead><tbody>' +
+    return '<table class="ha-table" data-ha-nodes><thead><tr><th>Node</th><th>Role</th><th>Class</th><th>Site</th><th>Ready</th><th>Fencing</th><th>If it fails (N−1)</th><th>Maintenance</th></tr></thead><tbody>' +
       nodes.map(n => {
         const lv = LEVEL[n.n_minus_1] ? n.n_minus_1 : 'unknown';
         return '<tr data-ha-node="' + esc(n.name) + '"><td>' + code(n.name) + '</td><td>' + esc(n.role) + '</td><td>' + esc(n.class) + '</td><td>' +
           (n.site ? esc(n.site) : '<span class="settings-empty">no record</span>') + '</td><td>' + pill(n.ready ? 'ok' : 'bad', n.ready ? 'Ready' : 'Not ready') +
           '</td><td>' + pill(n.fencing ? 'ok' : 'warn', n.fencing ? 'watchdog' : 'none') + '</td><td data-n1-level="' + lv + '">' +
-          pill(LEVEL[lv][0], LEVEL[lv][1]) + '</td></tr>';
+          pill(LEVEL[lv][0], LEVEL[lv][1]) + '</td><td data-ha-maint-cell>' + maintHtml(n, enabled) + '</td></tr>';
       }).join('') + '</tbody></table>';
   }
 
@@ -136,7 +146,8 @@
     }
     h += notesHtml(v.warnings, 'data-ha-warnings');
     h += '<h4>Quorum</h4>' + quorumHtml(v.quorum);
-    h += '<h4>Nodes</h4>' + nodesHtml(v.nodes);
+    h += '<h4>Nodes</h4>' + nodesHtml(v.nodes, v.enabled);
+    if (v.enabled) h += '<p class="settings-empty">Maintenance: before a planned reboot. The node is drained and never fenced while it lasts (2 hours at most); turn it off once the node is Ready again.</p>';
     if ((v.sites || []).length) h += '<h4>Sites</h4>' + sitesHtml(v.sites);
     h += '<h4>Front door (DNS failover)</h4>' + frontdoorHtml(v);
     if (v.credentials_note) h += '<div class="public-warn" data-ha-credentials>' + esc(v.credentials_note) + '.</div>';
@@ -146,12 +157,56 @@
     return h;
   }
 
+  // needsConfirm: turning maintenance on for server name leaves fewer than
+  // 3 servers working (Ready, not in maintenance).
+  function needsConfirm(v, name) {
+    const n = (v.nodes || []).find(x => x.name === name);
+    if (!n || n.role !== 'server') return false;
+    const left = (v.nodes || []).filter(x => x.role === 'server' && x.name !== name && x.ready && !x.maintenance).length;
+    return left < 3;
+  }
+
+  // maint runs the fresh sign-in from the click (no await before it), then
+  // POST /api/ha/maintenance.
+  function maint(root, v, name, on, btn) {
+    let confirm = false;
+    if (on && needsConfirm(v, name)) {
+      if (!window.confirm('Maintenance on ' + name + ' leaves fewer than 3 servers working: one more failure meanwhile stops the cluster. Go on?')) return;
+      confirm = true;
+    }
+    const fa = v.fresh_auth;
+    if (!fa || !window.PortcullisFreshAuth) { window.showToast('Fresh sign-in isn\'t available: try again in a moment.', 'error'); return; }
+    btn.dataset.busy = '1';
+    window.PortcullisFreshAuth.start(fa, {
+      ctx: { ha: 'maintenance' },
+      status: (t, warn) => { if (warn) window.showToast(t, 'error'); },
+      busy: () => {},
+      end: () => { delete btn.dataset.busy; },
+      proof: async p => {
+        try {
+          const a = await window.apiPost('/api/ha/maintenance', { node: name, on, confirm, code: p.code, code_verifier: p.code_verifier, nonce: p.nonce });
+          window.showToast(on ? name + ': maintenance on until ' + a.until + (a.storage ? ' (storage: ' + a.storage + ')' : '') : name + ': maintenance off', 'success');
+        } catch (e) {
+          window.showToast(e.message || 'Failed', 'error');
+        }
+        delete btn.dataset.busy;
+        render(root);
+      },
+    });
+  }
+
   async function render(root) {
     if (!root) return;
     let v;
     try { v = await window.apiGet('/api/ha'); } catch (e) { root.innerHTML = errorHtml(e.message); return; }
     root.innerHTML = pageHtml(v);
+    root.onclick = e => {
+      const b = e.target.closest && e.target.closest('[data-ha-maint]');
+      if (!b || !root.contains(b) || b.dataset.busy) return;
+      const tr = b.closest('[data-ha-node]');
+      if (tr) maint(root, v, tr.dataset.haNode, b.dataset.haMaint === 'on', b);
+    };
   }
 
-  window.PortcullisHA = { render, pageHtml, errorHtml };
+  window.PortcullisHA = { render, pageHtml, errorHtml, needsConfirm };
 })();

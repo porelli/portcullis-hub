@@ -103,6 +103,7 @@ var fieldGuardNoToolRoutes = map[string]string{
 var serverNoToolRoutes = map[string]string{
 	"POST /api/servers":                        "a join code must never land in a transcript",
 	"POST /api/servers/{id}/revoke":            "revocation stays a human action",
+	"POST /api/ha/maintenance":                 "a planned reboot's maintenance mode stays a human action (fresh sign-in)",
 	"DELETE /api/servers/{id}":                 "revocation stays a human action",
 	"GET /api/servers/{id}/op":                 "admin UI only (the enrolment's progress)",
 	"POST /api/servers/{id}/op/stop":           "admin UI only (stopping an enrolment)",

@@ -101,6 +101,12 @@ func TestNodeadmClientVectors(t *testing.T) {
 			}
 			f := map[string]func(*Client, context.Context, string) error{"cordon": (*Client).Cordon, "uncordon": (*Client).Uncordon, "drain": (*Client).Drain}[c.Route[strings.LastIndex(c.Route, "/")+1:]]
 			call = func(cl *Client) (any, error) { return nil, f(cl, context.Background(), id) }
+		case c.Route == "POST /v1/nodes/{id}/maintenance":
+			var m MaintenanceRequest
+			if isNull(c.Request.Body) || jsonstrict.Decode(c.Request.Body, &m) != nil {
+				continue
+			}
+			call = func(cl *Client) (any, error) { return cl.Maintenance(context.Background(), id, m.On, m.Confirm) }
 		case strings.HasPrefix(c.Route, "DELETE /v1/nodes/{id}"):
 			mode := RemoveMode(strings.TrimPrefix(c.Request.Path[strings.Index(c.Request.Path, "?")+1:], "mode="))
 			if !strings.Contains(c.Request.Path, "?mode=") || (mode != Cooperative && mode != Revoke) {
@@ -159,7 +165,7 @@ func TestNodeadmClientVectors(t *testing.T) {
 	if ran < 25 {
 		t.Errorf("%d cases ran", ran)
 	}
-	for _, k := range []string{KindQuorumMinimum, KindReplicaMinimum, KindUnknownNode, KindNotLeader} {
+	for _, k := range []string{KindQuorumMinimum, KindReplicaMinimum, KindUnknownNode, KindNotLeader, KindConfirmNeeded, KindQuorumLost} {
 		if !kinds[k] {
 			t.Errorf("no case answered kind %s", k)
 		}

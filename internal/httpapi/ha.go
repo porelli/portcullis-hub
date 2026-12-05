@@ -2,6 +2,9 @@ package httpapi
 
 import (
 	"net/http"
+
+	"github.com/portcullis/hub/internal/freshauth"
+	"github.com/portcullis/hub/internal/hub"
 )
 
 // The HA page (contract §20.1 "The HA page"): Settings → High
@@ -14,6 +17,41 @@ import (
 
 func (s *Server) registerHA(mux routeMux) {
 	mux.HandleFunc("GET /api/ha", s.handleHA)
+	mux.HandleFunc("POST /api/ha/maintenance", s.handleHAMaintenance)
+}
+
+// haMaintenanceBody is POST /api/ha/maintenance's (†: a fresh sign-in).
+type haMaintenanceBody struct {
+	Node    string `json:"node"`
+	On      bool   `json:"on"`
+	Confirm bool   `json:"confirm"`
+	freshBody
+}
+
+const haMaintenanceUsage = `{"node": "<node>", "on": true|false, "confirm": true|false, ` + freshUsage + `}`
+
+// handleHAMaintenance turns a node's maintenance mode on or off
+// (administrators, a fresh sign-in, audited ha.maintenance).
+func (s *Server) handleHAMaintenance(w http.ResponseWriter, r *http.Request) {
+	noStore(w)
+	if !s.adminOnly(w, r) {
+		return
+	}
+	var b haMaintenanceBody
+	if !decodeStrict(w, r, &b, haMaintenanceUsage) {
+		return
+	}
+	noStore(w)
+	if !s.fresh(w, r, "ha.maintenance", b.Node, b.freshBody) {
+		return
+	}
+	s.rec("HAMaintenance", b.Node)
+	a, err := s.Hub.HAMaintenance(r.Context(), requestActor(r), b.Node, b.On, b.Confirm)
+	if err != nil {
+		writeAPIErr(w, err)
+		return
+	}
+	writeJSON(w, a)
 }
 
 func (s *Server) handleHA(w http.ResponseWriter, r *http.Request) {
@@ -26,5 +64,10 @@ func (s *Server) handleHA(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, err, http.StatusInternalServerError)
 		return
 	}
-	writeJSON(w, v)
+	// The page's maintenance action needs a fresh sign-in: its parameters
+	// beside the view (the host twin and the MCP tool answer the view).
+	writeJSON(w, struct {
+		*hub.HAView
+		FreshAuth *freshauth.AuthorizeInfo `json:"fresh_auth"`
+	}{v, s.Hub.AdminFreshAuthInfo()})
 }

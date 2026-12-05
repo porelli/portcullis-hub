@@ -71,6 +71,7 @@ type NodeadmAPI interface {
 	Cordon(ctx context.Context, id string) error
 	Uncordon(ctx context.Context, id string) error
 	Drain(ctx context.Context, id string) error
+	Maintenance(ctx context.Context, id string, on, confirm bool) (nodeadm.MaintenanceAnswer, error)
 	Remove(ctx context.Context, id string, mode nodeadm.RemoveMode) error
 }
 
@@ -1291,6 +1292,7 @@ func (h *Hub) settleClusterNodes(ctx context.Context) {
 		log.Printf("servers: the cluster snapshot: %v", err)
 		return
 	}
+	h.auditMaintenanceExpired(snap)
 	type pending struct{ id, state, mesh string }
 	var todo []pending
 	h.mu.RLock()

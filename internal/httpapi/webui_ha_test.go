@@ -31,22 +31,40 @@ const on = Object.assign({}, v, { enabled: true, guarantee: 'Zero loss on one fa
   dns: [{ name: 'example.org', addresses: ['198.51.100.7'], worst_case_text: 'worst case ~10 min for clients that hit the dead address first, on Porkbun',
           per_site: [{ site: 'main', healthy: true, worst_case_text: 'if site main fails: worst case ~10 min on Porkbun', ingress: ['n1'], addresses: ['198.51.100.7'], blind_probers: 0 },
                      { site: '<b>edge</b>', healthy: false, worst_case_text: 'if site <i>edge</i> fails', ingress: ['<u>e1</u>', 'e2'], addresses: ['<script>'], blind_probers: 2 }] }] });
+const maint = Object.assign({}, on, { nodes: [{ name: 'n1', role: 'server', ready: true, n_minus_1: 'green' }, { name: 'n2', role: 'server', ready: true, n_minus_1: 'green', maintenance: { since: 's', until: '<b>2026-12-04T12:00:00Z</b>' } },
+  { name: 'n3', role: 'server', ready: true, n_minus_1: 'green' }, { name: 'n4', role: 'server', ready: true, n_minus_1: 'green' }, { name: 'e1', role: 'agent', ready: true, n_minus_1: 'green' }] });
+const confirms = { n1: H.needsConfirm(maint, 'n1'), e1: H.needsConfirm(maint, 'e1'), n2four: H.needsConfirm(Object.assign({}, maint, { nodes: maint.nodes.map(n => Object.assign({}, n, { maintenance: null })) }), 'n2') };
 const stale = Object.assign({}, on, { frontdoor: { state: 'leading', error: '', snapshot_stale: true, snapshot_at: '<x>2026' } });
 const broken = Object.assign({}, on, { frontdoor: { state: '', error: 'the front door\'s status isn\'t readable: <script>' }, dns: [] });
 const degraded = Object.assign({}, v, { nodes: [], sites: [], checklist: [{ id: 'nodes', ok: false, text: 'nodeadm\'s snapshot isn\'t readable: <x>' }, { id: 'backup_destination', ok: true, text: '' }] });
-process.stdout.write(JSON.stringify({ off: H.pageHtml(v), on: H.pageHtml(on), broken: H.pageHtml(broken), degraded: H.pageHtml(degraded), failed: H.errorHtml('<b>502</b>'), stale: H.pageHtml(stale) }));
+process.stdout.write(JSON.stringify({ off: H.pageHtml(v), on: H.pageHtml(on), broken: H.pageHtml(broken), degraded: H.pageHtml(degraded), failed: H.errorHtml('<b>502</b>'), stale: H.pageHtml(stale), maint: H.pageHtml(maint), confirms }));
 `)
-	var got struct{ Off, On, Broken, Degraded, Failed, Stale string }
+	var got struct {
+		Off, On, Broken, Degraded, Failed, Stale, Maint string
+		Confirms                                        map[string]bool
+	}
 	if err := json.Unmarshal([]byte(out), &got); err != nil {
 		t.Fatalf("%v: %s", err, out)
 	}
-	for name, h := range map[string]string{"off": got.Off, "on": got.On, "broken": got.Broken, "degraded": got.Degraded, "failed": got.Failed, "stale": got.Stale} {
+	// Maintenance: with HA on each node has its action, a node in
+	// maintenance its window's end (escaped) and "off"; with HA off none.
+	if strings.Contains(got.Off, "data-ha-maint=") || !strings.Contains(got.On, `data-ha-maint="on"`) ||
+		!strings.Contains(got.Maint, "until &lt;b&gt;2026-12-04T12:00:00Z&lt;/b&gt;") || strings.Count(got.Maint, `data-ha-maint="off"`) != 1 {
+		t.Errorf("maintenance cells: off %v, on %v, maint %s", strings.Contains(got.Off, "data-ha-maint="), strings.Contains(got.On, "data-ha-maint"), got.Maint)
+	}
+	// Below 3 working servers a confirm is asked: n2 is in maintenance, so
+	// n1 leaves n3 and n4; an agent never; 4 servers, none in maintenance: no.
+	if !got.Confirms["n1"] || got.Confirms["e1"] || got.Confirms["n2four"] {
+		t.Errorf("needsConfirm %v", got.Confirms)
+	}
+	for name, h := range map[string]string{"off": got.Off, "on": got.On, "broken": got.Broken, "degraded": got.Degraded, "failed": got.Failed, "stale": got.Stale, "maint": got.Maint} {
 		for _, bad := range []string{"<b>", "<i>", "<u>", "<x>", "<script>"} {
 			if strings.Contains(h, bad) {
 				t.Errorf("%s: unescaped %s", name, bad)
 			}
 		}
-		if !strings.Contains(h, "High availability is experimental") || strings.Contains(h, "<button") || strings.Contains(h, "/api/ha/enable") {
+		// The one action is maintenance (HA follow-ups 2): never an enable.
+		if !strings.Contains(h, "High availability is experimental") || strings.Count(h, "<button") != strings.Count(h, `<button type="button" class="btn btn-sm" data-ha-maint=`) || strings.Contains(h, "/api/ha/enable") {
 			t.Errorf("%s: banner or a button: %s", name, h)
 		}
 	}

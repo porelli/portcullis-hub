@@ -100,6 +100,9 @@ type HANode struct {
 	Ready   bool          `json:"ready"`
 	Fencing bool          `json:"fencing"`
 	NMinus1 nminus1.Level `json:"n_minus_1"`
+	// Maintenance: its maintenance window while one holds (never fenced
+	// meanwhile; it ends on its own at Until).
+	Maintenance *nodeadm.Maintenance `json:"maintenance,omitempty"`
 }
 
 // HADNSSite is one site of a name: whether one of its ingress nodes is
@@ -764,7 +767,7 @@ func (h *Hub) haSnapshotView(v *HAView, snap nodeadm.Snapshot) {
 			lv = nminus1.Unknown
 		}
 		v.Nodes = append(v.Nodes, HANode{Name: n.Name, Role: n.Role, Class: nonEmpty(p.class, n.Labels[nodeadm.LabelClass]), Site: p.site,
-			Ready: n.Ready, Fencing: n.FencingReady, NMinus1: lv})
+			Ready: n.Ready, Fencing: n.FencingReady, NMinus1: lv, Maintenance: n.Maintenance})
 	}
 	sort.Slice(v.Nodes, func(i, j int) bool { return v.Nodes[i].Name < v.Nodes[j].Name })
 	if len(sites) == 2 {

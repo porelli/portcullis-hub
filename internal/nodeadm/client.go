@@ -59,6 +59,11 @@ const (
 	KindWaitingAdmission = "waiting_admission"
 	KindMeshPending      = "mesh_pending"
 	KindNotLeader        = "not_leader"
+	// Maintenance mode's refusals (POST /v1/nodes/{id}/maintenance).
+	KindConfirmNeeded = "confirm_needed"
+	KindQuorumLost    = "quorum_lost"
+	KindLastServer    = "last_server"
+	KindBeingRemoved  = "being_removed"
 )
 
 // APIError is an answer outside 2xx: its status, nodeadm's kind ("" when
@@ -153,6 +158,15 @@ func (c *Client) Cordon(ctx context.Context, id string) error {
 // Uncordon is POST /v1/nodes/{id}/uncordon.
 func (c *Client) Uncordon(ctx context.Context, id string) error {
 	return c.do(ctx, http.MethodPost, "/v1/nodes/"+url.PathEscape(id)+"/uncordon", struct{}{}, nil, http.StatusNoContent, maxBody, callTimeout)
+}
+
+// Maintenance is POST /v1/nodes/{id}/maintenance: on (confirm: below 3
+// servers left) or off. On drains: up to nodeadm's drain, switchover and
+// eviction bounds.
+func (c *Client) Maintenance(ctx context.Context, id string, on, confirm bool) (MaintenanceAnswer, error) {
+	var a MaintenanceAnswer
+	err := c.do(ctx, http.MethodPost, "/v1/nodes/"+url.PathEscape(id)+"/maintenance", MaintenanceRequest{On: on, Confirm: confirm}, &a, http.StatusOK, maxBody, longTimeout)
+	return a, err
 }
 
 // Drain is POST /v1/nodes/{id}/drain (at most 10 min on nodeadm's side).
