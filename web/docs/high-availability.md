@@ -24,8 +24,10 @@ LLDAP outage gets the "sign-in unavailable" page and nobody is signed out,
 [contract §8.1](../guides/integration-contracts.md#the-user-directory-unavailable-new-ha)), Keycloak's LDAP
 timeouts (5 s to connect or read, idle pooled connections dropped after
 10 s), the Hub's `/healthz` answering JSON (`{"leading":true}`, still 200),
-the oauth2-proxy callback's rate limit and enroll refusing the reserved
-name `portcullis-readiness-none`.
+the oauth2-proxy callback's rate limit (core's `oauth2-callback` and the
+`/oauth2/` router the Hub adds for each app on an extra domain, both
+`rate-limit-auth`) and enroll refusing the reserved name
+`portcullis-readiness-none`.
 
 ## The model
 
@@ -613,7 +615,11 @@ A server is gone for good (dead hardware, a lost VM):
    **refuses** the members that need a server of their own:
    "vault/vault-1: no free server for it (every live, schedulable server
    holds a member of vault): add a server first, then repair". It repairs
-   what it can.
+   what it can, then ends with "refused: add a server first, then repair:
+   vault/vault-1 …" and **exit status 3**. That isn't an error (no
+   `ERROR:` line): nothing failed, a server is missing. Exit 1 is a real
+   failure ("a repair failed") or nothing allowed to repair, 2 a usage
+   error, 0 everything repaired.
 4. **Add a server** (`./portcullis node add <new-id>`, a new id), or join the
    wiped machine again under a new id. etcd is back to three members.
 5. **Run `./portcullis ha repair-replicas` again.** Each stuck member is
@@ -621,6 +627,29 @@ A server is gone for good (dead hardware, a lost VM):
    instance is replaced by CloudNativePG, one at a time.
 6. `./portcullis ha status` all green; `status` no longer lists stuck
    replicas.
+
+#### Two members on one server
+
+`./portcullis status` and `./portcullis ha status` (under "Sharing a
+server:") warn when two members of one StatefulSet keep their local
+volumes on the same server: "vault's vault-0 and vault-1 keep their local
+volumes on one server, <node> (made before the free-server rule): losing
+<node> loses both copies, and its next reboot can leave one
+unschedulable". Today's `repair-replicas` never does this (it waits for a
+free server); a repair run by an older version, while fewer servers lived
+than members, could. This is **detection only**: nothing is moved or
+deleted for you, and a set that can't be read is said as such ("couldn't
+check whether two members of a StatefulSet share a server"), never as
+"none".
+
+To spread them again, once a server holds no member of that set, move one
+of the two members by hand the way `repair-replicas` would: for Vault,
+remove its raft peer first (`vault operator raft remove-peer <pod>`), then
+delete that member's claim and pod (`kubectl -n portcullis delete pvc
+<claim> --wait=false && kubectl -n portcullis delete pod <pod>`); the
+StatefulSet makes it again on the free server and it re-syncs from the
+others. Do one member at a time, and only while the rest of the set is
+Ready.
 
 Vault's raft autopilot also drops a dead voter after 10 minutes, but never
 below three voters, so with three it acts only once a fourth exists;
@@ -676,8 +705,12 @@ stay signed in; trying again in a minute works. If it lasts:
    probe, not an attack:** the probe logs in as a user that never exists.
    The name is reserved: an LLDAP administrator who creates a user called
    `portcullis-readiness-none` with the probe's password would turn every
-   LLDAP pod unready (a known limit; a doctor check is a follow-up). Don't
-   create it.
+   LLDAP pod unready, and anyone could sign in to LLDAP with it. Don't
+   create it: the Hub and enroll refuse the name, but LLDAP's own UI
+   doesn't. If it exists, `./portcullis status` warns ("LLDAP has a user
+   named portcullis-readiness-none …") and the Hub's doctor raises
+   `lldap_readiness_user` (Problem, any Kubernetes install); delete the user
+   in LLDAP's admin UI.
 
 ## Sites
 

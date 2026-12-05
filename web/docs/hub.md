@@ -2273,6 +2273,7 @@ only with HA on or more than one node:
 | `mesh_rtt_high` | Warning | A mesh round trip at 80 % or more of its limit, naming both nodes |
 | `ha_two_sites_no_tiebreaker` | Warning | Exactly two sites: "Only main can survive on its own: add a tie-breaker at a third location (a small cloud VM or a Pi elsewhere)." |
 | `node_cert_expiring` | Problem | A node certificate the Hub holds or pinned with less than 7 days left, or expired |
+| `lldap_readiness_user` | Problem | Kubernetes: LLDAP has a user named `portcullis-readiness-none`, the readiness probe's login (a public dummy password): delete it in LLDAP's admin UI |
 
 The AI tool `ha_findings` reads them.
 

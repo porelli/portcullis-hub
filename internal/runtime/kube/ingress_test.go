@@ -48,6 +48,7 @@ var ingressCases = map[string]map[string]map[string]string{
 		"traefik.http.routers.app-oauth.rule":        "Host(`app.example.org`) && PathPrefix(`/oauth2/`)",
 		"traefik.http.routers.app-oauth.priority":    "100",
 		"traefik.http.routers.app-oauth.service":     "forward-auth-ext@docker",
+		"traefik.http.routers.app-oauth.middlewares": "rate-limit-auth@file",
 		"traefik.http.routers.app-oauth.tls.options": "default",
 	}},
 	"public-link": {"web": {

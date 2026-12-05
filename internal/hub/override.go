@@ -843,6 +843,10 @@ func (h *Hub) extraSignInLocked(t *templates.Template, rl *routeLabels) error {
 		rl.signInLabels[k+"tls.options"] = rl.tierOf(r)
 		rl.signInLabels[k+"priority"] = prio
 		rl.signInLabels[k+"service"] = "forward-auth-ext@docker"
+		// The same per-client-address limit core puts on its own
+		// oauth2-callback router: oauth2-proxy answers 500 on bogus
+		// callbacks, so an unauthenticated client mustn't flood it.
+		rl.signInLabels[k+"middlewares"] = "rate-limit-auth@file"
 	}
 	return nil
 }

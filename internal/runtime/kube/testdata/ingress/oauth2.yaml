@@ -13,6 +13,8 @@ spec:
   routes:
   - kind: Rule
     match: Host(`app.example.org`) && PathPrefix(`/oauth2/`)
+    middlewares:
+    - name: rate-limit-auth@file
     priority: 100
     services:
     - kind: TraefikService

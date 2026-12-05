@@ -113,6 +113,11 @@ func (h *Hub) doctorInputs(ctx context.Context) (*doctor.Inputs, error) {
 	// The HA kinds' inputs (nodeadm, the front door, the models, the port
 	// dials): never under mu; nil off Kubernetes.
 	haIn, api := h.doctorHAIn(ctx)
+	// The readiness probe's reserved name in LLDAP (Kubernetes only: the
+	// probe is the chart's; m's users are lowercase, LLDAP's names too).
+	if haIn != nil && m != nil {
+		_, haIn.LLDAPReadinessUser = m.Users[doctor.LLDAPReadinessUser]
+	}
 	addrs, derr := h.domainAddrs(ctx)
 	if derr != nil {
 		log.Printf("doctor: couldn't resolve %s (%v): exposure not checked against its addresses", h.cfg.Domain, derr)

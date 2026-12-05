@@ -30,7 +30,14 @@ const (
 	KindFrontdoorProbesInternalOnly = "frontdoor_probes_internal_only"
 	KindHALeaseLost                 = "ha_lease_lost"
 	KindNodeCertExpiring            = "node_cert_expiring"
+	KindLLDAPReadinessUser          = "lldap_readiness_user"
 )
+
+// LLDAPReadinessUser is the name LLDAP's Kubernetes readiness probe logs
+// in as with a public dummy password (core charts/portcullis lldap.yaml):
+// it must never exist (the Hub refuses every portcullis-* name; enroll
+// refuses it too), but LLDAP's own UI can still make it.
+const LLDAPReadinessUser = "portcullis-readiness-none"
 
 // HAKinds are the HA kinds in the contract's order (§14.5): the spec's
 // eight, the plan's eight, then node_cert_expiring (Task 9's carry-over).
@@ -39,7 +46,7 @@ var HAKinds = []string{
 	KindHANMinus1Insufficient, KindBackupStale, KindTemplateNoMemoryLimit,
 	KindFrontdoorProbesInternalOnly, KindPublishedDocTooLarge, KindPublishedDocStale, KindHALeaseLost,
 	KindMeshSiteNoGateway, KindMeshPeerStale, KindMeshRTTHigh, KindHATwoSitesNoTiebreaker,
-	KindNodeCertExpiring,
+	KindNodeCertExpiring, KindLLDAPReadinessUser,
 }
 
 // The HA thresholds (contract §14.5).
@@ -89,6 +96,10 @@ type HAIn struct {
 	NoMemoryLimit []NoMemoryLimitIn
 	// NodeCerts are the node certificates the Hub holds or pinned.
 	NodeCerts []NodeCertIn
+	// LLDAPReadinessUser: LLDAP lists a user named LLDAPReadinessUser
+	// (false also while the directory is unavailable: that is reported
+	// on its own).
+	LLDAPReadinessUser bool
 }
 
 // NoMemoryLimitIn is one enabled instance's services without mem_limit.
@@ -175,6 +186,8 @@ func (c haCheck) Run(in *Inputs) []Finding {
 		return h.noMemoryLimit()
 	case KindNodeCertExpiring:
 		return h.nodeCertExpiring()
+	case KindLLDAPReadinessUser:
+		return h.lldapReadinessUser()
 	case KindHANMinus1Insufficient:
 		return h.nMinus1()
 	case KindFrontdoorProbesInternalOnly:
@@ -522,4 +535,22 @@ func (h *HAIn) nodeCertExpiring() []Finding {
 			Inputs: Digest([]any{c.Name, c.NotAfter.Unix()})})
 	}
 	return out
+}
+
+// lldapReadinessUser: the readiness probe's reserved name exists in LLDAP
+// (core final review M6). With the probe's public dummy password it is an
+// account anyone can sign in to, and every LLDAP pod turns unready (the
+// probe wants a 401): the directory is down.
+func (h *HAIn) lldapReadinessUser() []Finding {
+	if !h.LLDAPReadinessUser {
+		return nil
+	}
+	return []Finding{{FP: Fingerprint(KindLLDAPReadinessUser), Kind: KindLLDAPReadinessUser, Severity: Problem,
+		Title: "LLDAP has a user named " + LLDAPReadinessUser + ", the name its readiness probe logs in as.",
+		Why: "On Kubernetes each LLDAP pod is ready only while a login as " + LLDAPReadinessUser + " with the probe's fixed, public dummy password is refused. " +
+			"The name is reserved (the Hub and enroll never create it), so someone made it in LLDAP's own UI. If its password is the probe's, anyone can sign in to LLDAP as that user and every LLDAP pod turns unready: the directory is down.",
+		Class: FixExplain,
+		Steps: []string{"In LLDAP's admin UI, delete the user " + LLDAPReadinessUser + " (the Hub doesn't manage portcullis-* names).",
+			"./portcullis status warns about it too until it is gone."},
+		Inputs: Digest(LLDAPReadinessUser)}}
 }
