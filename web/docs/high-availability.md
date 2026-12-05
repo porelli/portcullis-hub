@@ -282,12 +282,16 @@ one. The exact `--help` is in the [CLI Reference](cli.md#ha-status).
 ## The HA page
 
 **Settings → Servers** in the Hub has a **High availability** section
-(administrators, Kubernetes only). It is read-only: it shows the
+(administrators, Kubernetes only). It shows the
 experimental banner, whether HA is on, the guarantee, the checklist with the
 command to run, the warnings, the quorums, every node (role, class, site,
 ready, fencing, *If it fails (N−1)*), the sites, the front door and each
 name's addresses with its worst case, the replicated volumes' health and
-the known gaps. The same view is the AI tool `ha_status` (read-only).
+the known gaps. The same view is the AI tool `ha_status` (read-only). Its
+only action is **Maintenance on / off** per node (administrators, a fresh
+sign-in, audited `ha.maintenance`; [Planned reboots and
+maintenance](#planned-reboots-and-maintenance)), shown with the window's
+end.
 
 - **Guarantee.** "Zero loss on one failure" while Postgres has a synchronous
   standby; "Degraded: one more failure may lose the last writes" while it
@@ -525,14 +529,26 @@ server's shutdown alone can take over a minute) gets a remediation, and Self
 Node Remediation **fences it once more as it boots**: one extra reset, so
 the reboot may take a second boot. Nothing is lost.
 
-Only a node in **maintenance** is excluded, and **no command puts a node in
-maintenance yet** (a follow-up; `kubectl cordon` doesn't count). Until it
-exists:
+Only a node in **maintenance** is excluded (`kubectl cordon` doesn't
+count). For a planned reboot:
 
-- reboot one node at a time, with every other server Ready and three or
-  more servers in the cluster;
-- keep the reboot short, or expect the extra reset;
-- check `./portcullis ha status` before the next one.
+1. `./portcullis ha maintenance <node> on` (or **Maintenance on** on the HA
+   page, with a fresh sign-in). The node is cordoned, the Postgres primary
+   moved off it, its pods drained under their disruption budgets, and its
+   Longhorn copies moved when every one of them has another storage node
+   to go to; with three replicas on three servers they can't, and the
+   volumes run on their other two copies while it is away.
+2. Reboot it. It isn't fenced while the window holds.
+3. Once `./portcullis ha status` shows it Ready again,
+   `./portcullis ha maintenance <node> off`.
+
+The window **ends on its own 2 hours** after it started (audited
+`ha.maintenance.expired`, and the node is uncordoned): a forgotten one
+can't keep fencing off. It is refused for a server when the servers left
+working would lose etcd's majority (the last server included), and with
+fewer than 3 left only with `--confirm` (one more failure meanwhile stops
+the cluster). `ha status` shows each node's window (`MAINTENANCE until …`).
+Reboot one node at a time.
 
 ### Removing a node
 
