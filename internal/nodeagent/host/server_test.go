@@ -5,8 +5,10 @@ import (
 	"encoding/json"
 	"io"
 	"log"
+	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"os"
 	"slices"
 	"strings"
@@ -30,6 +32,7 @@ func TestOnlyFixedOperations(t *testing.T) {
 		{"POST", "/v1/k3s/token-rotate", []string{na.CNNodeadm}},
 		{"POST", "/v1/agent/upgrade", []string{na.CNNodeadm}},
 		{"POST", "/v1/mesh/revoke", []string{na.CNNodeadm}},
+		{"POST", "/v1/mesh/probe", []string{na.CNNodeadm}},
 	}
 	if len(Routes) != len(want) {
 		t.Fatalf("%d routes", len(Routes))
@@ -134,6 +137,12 @@ func TestNodeagentCallVectors(t *testing.T) {
 	installK3s(t, r, "server", "K10"+strings.Repeat("a", 64)+"::server:old")
 	// The upgrade vector's sums are those of this binary: "current".
 	writeFile(t, r.root, AgentBinary, "nodeagent vector\n", 0o755)
+	// The probe vector's target answered by a local responder.
+	pc := localUDP(t)
+	pr := startProbeResponder(pc, testProbeKey)
+	t.Cleanup(pr.Close)
+	local := pc.LocalAddr().(*net.UDPAddr).AddrPort()
+	r.a.cfg.ProbeRoute = func(netip.AddrPort) netip.AddrPort { return local }
 	s := r.server()
 	c := r.client(r.ca, na.CNNodeadm)
 	for _, v := range doc.Calls {
@@ -160,6 +169,11 @@ func TestNodeagentCallVectors(t *testing.T) {
 			// The vector revokes n2 on n1; on this node (n2) the same shape
 			// for n3.
 			body = strings.NewReplacer(`"n2"`, `"n3"`, "10.215.0.2", "10.215.0.3", "10.42.2.0/24", "10.42.3.0/24").Replace(body)
+		case "mesh_probe":
+			var q na.MeshProbe
+			if err := decode([]byte(body), &q); err != nil || q.Target != v["target"] || q.Challenge != v["challenge"] {
+				t.Errorf("%s: %v %+v", v["name"], err, q)
+			}
 		case "token_rotate":
 			var q na.TokenRotate
 			if err := decode([]byte(body), &q); err != nil || q.Step != "rotate" || !K10Re.MatchString(q.NewToken) {

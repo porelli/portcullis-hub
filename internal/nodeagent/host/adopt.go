@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/netip"
+	"net/url"
 
 	"github.com/portcullis/hub/internal/jsonstrict"
 	na "github.com/portcullis/hub/internal/nodeagent"
@@ -41,6 +42,9 @@ type AdoptRequest struct {
 	Class       string `json:"class"`
 	Certificate string `json:"certificate"`
 	CA          string `json:"ca"`
+	// Endpoint (HA follow-ups 3, item C): nodeadm's public paths,
+	// https://<main domain>/node, where the cut list is fetched at start.
+	Endpoint string `json:"endpoint"`
 }
 
 // AdoptCSR writes a new key for id (replacing an earlier unused one) and
@@ -99,6 +103,9 @@ func (a *Agent) Adopt(ctx context.Context, r io.Reader) error {
 	if !idRe.MatchString(q.Site) || !servers.ValidClass(q.Class) {
 		return errors.New("site must match ^[a-z][a-z0-9-]{0,30}$ and class be small, home or cloud")
 	}
+	if u, err := url.Parse(q.Endpoint); err != nil || u.Scheme != "https" || u.Host == "" || u.Port() != "" || u.Path != "/node" || u.RawQuery != "" || u.User != nil {
+		return errors.New("endpoint must be https://<main domain>/node")
+	}
 	ca, err := parseCertPEM([]byte(q.CA))
 	if err != nil || !ca.IsCA {
 		return errors.New("the ca isn't a CA certificate")
@@ -121,7 +128,7 @@ func (a *Agent) Adopt(ctx context.Context, r io.Reader) error {
 	if _, err := nodeCert(bundle); err != nil {
 		return err
 	}
-	st := State{V: 1, ID: q.ID, MeshIP: q.MeshIP, Role: "server", Site: q.Site, Class: q.Class, Servers: []string{}, Adopted: true}
+	st := State{V: 1, ID: q.ID, MeshIP: q.MeshIP, Role: "server", Site: q.Site, Class: q.Class, Servers: []string{}, Adopted: true, Endpoint: q.Endpoint}
 	sb, _ := json.Marshal(st)
 	for _, f := range []struct {
 		path string

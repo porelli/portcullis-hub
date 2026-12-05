@@ -131,6 +131,20 @@ type MeshRevoke struct {
 	PodCIDR jsonstrict.Nullable[string] `json:"pod_cidr"`
 }
 
+// MeshProbe is POST /v1/mesh/probe (HA follow-ups 3, item B; keys in
+// this order): send "PCPROBE1 <challenge>" to target (a joining node's
+// observed public address, port 51830) from an ephemeral UDP port, three
+// tries in 3 s; MeshProbed is what came back from target after the prefix.
+// The prober never holds the joiner's key: nodeadm checks the answer.
+type MeshProbe struct {
+	Target    string `json:"target"`
+	Challenge string `json:"challenge"`
+}
+
+type MeshProbed struct {
+	Answer string `json:"answer"`
+}
+
 // TokenRotate is POST /v1/k3s/token-rotate. NewToken is a secret.
 type TokenRotate struct {
 	NewToken string `json:"new_token"`

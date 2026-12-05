@@ -47,6 +47,9 @@ type CodeRequest struct {
 	Mesh     MeshPlan `json:"mesh"`
 	// PublicEndpoint: the forwarded public UDP endpoint (omitted when none).
 	PublicEndpoint string `json:"public_endpoint,omitempty"`
+	// ProbePublic (item B): verify the joiner's observed address at its
+	// enrolment and make it its forward; never with PublicEndpoint.
+	ProbePublic bool `json:"probe_public,omitempty"`
 }
 
 // CodeAnswer is POST /v1/codes' 201. Code is a secret (the join code
@@ -147,6 +150,9 @@ type Enrolling struct {
 	MeshIP     string     `json:"mesh_ip"`
 	Mesh       MeshReport `json:"mesh"`
 	EnrolledAt string     `json:"enrolled_at"`
+	// Forward: its forwarded endpoint (its code's, or the one its
+	// enrolment verified: item B), empty for none.
+	Forward string `json:"forward,omitempty"`
 }
 
 // Toleration is a pod toleration (seconds: tolerationSeconds or null).

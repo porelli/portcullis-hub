@@ -14,8 +14,10 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"slices"
@@ -54,6 +56,14 @@ type fakeNodeadm struct {
 	forcedText   string
 	forcedLeft   int
 	joinCalls    int
+	// probe (item B): the enrol checks the joiner's responder at probeAt
+	// with the probe_key it sent (else 409); probed: what it found.
+	probe   bool
+	probeAt netip.AddrPort
+	probed  string
+	// openAtJoin: the probe port still answered at the first signed join
+	// (after pcmesh came up: it must be freed before).
+	openAtJoin bool
 }
 
 func (f *fakeNodeadm) handler(w http.ResponseWriter, r *http.Request) {
@@ -87,8 +97,26 @@ func (f *fakeNodeadm) handler(w http.ResponseWriter, r *http.Request) {
 			Mesh     struct {
 				Pub string `json:"pub"`
 			} `json:"mesh"`
+			ProbeKey string `json:"probe_key"`
 		}
 		json.Unmarshal(b, &q)
+		if f.probe {
+			key, _ := base64.RawURLEncoding.DecodeString(q.ProbeKey)
+			ch := bytes.Repeat([]byte{7}, 32)
+			c, _ := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
+			c.WriteToUDPAddrPort([]byte(ProbePrefix+base64.RawURLEncoding.EncodeToString(ch)), f.probeAt)
+			c.SetReadDeadline(time.Now().Add(time.Second))
+			buf := make([]byte, 256)
+			n, _, err := c.ReadFromUDPAddrPort(buf)
+			c.Close()
+			want := ProbePrefix + base64.RawURLEncoding.EncodeToString(ProbeMAC(key, ch))
+			if len(key) != 32 || err != nil || string(buf[:n]) != want {
+				f.probed = "unverified"
+				errJSON(409, "site edge has no node reachable on UDP 51830: add its first node with --public-endpoint <public ipv4>:<port> (a UDP port forwarded to it): unverified", "")
+				return
+			}
+			f.probed = "verified"
+		}
 		nonce, _ := base64.RawURLEncoding.DecodeString(q.Nonce)
 		blk, _ := pem.Decode([]byte(q.CSR))
 		csr, err := x509.ParseCertificateRequest(blk.Bytes)
@@ -113,6 +141,14 @@ func (f *fakeNodeadm) handler(w http.ResponseWriter, r *http.Request) {
 		})
 	case "/node/v1/join":
 		f.joinCalls++
+		if f.probe && f.joinCalls == 1 {
+			c, _ := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
+			c.WriteToUDPAddrPort([]byte(ProbePrefix+base64.RawURLEncoding.EncodeToString(bytes.Repeat([]byte{8}, 32))), f.probeAt)
+			c.SetReadDeadline(time.Now().Add(300 * time.Millisecond))
+			_, _, err := c.ReadFromUDPAddrPort(make([]byte, 256))
+			c.Close()
+			f.openAtJoin = err == nil
+		}
 		if f.forcedStatus != 0 && f.forcedLeft != 0 {
 			if f.forcedLeft > 0 {
 				f.forcedLeft--
@@ -732,5 +768,77 @@ func TestJoinRTTWaitsOutHandshakeDelay(t *testing.T) {
 	got, _ := r.a.serverRTT(context.Background(), d, []string{"node-1"}, func(f string, a ...any) { said = append(said, fmt.Sprintf(f, a...)) })
 	if got["node-1"] != 837 || calls != 1 || len(said) != 1 {
 		t.Errorf("after ServersFor: %v %d %q", got, calls, said)
+	}
+}
+
+// TestJoinAnswersTheProbe (item B): while it enrols the joiner answers the
+// check on its UDP 51830 with the key it sent (inside the TLS enrolment),
+// and frees the port before pcmesh comes up.
+func TestJoinAnswersTheProbe(t *testing.T) {
+	j := newJoinRig(t, true)
+	var conn *net.UDPConn
+	j.a.cfg.ProbeListen = func() (*net.UDPConn, error) {
+		c, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
+		conn = c
+		if err == nil {
+			j.nodeadm.probeAt = c.LocalAddr().(*net.UDPAddr).AddrPort()
+		}
+		return c, err
+	}
+	j.nodeadm.probe = true
+	if err := j.join(); err != nil {
+		t.Fatalf("join: %v\n%s", err, j.out)
+	}
+	if j.nodeadm.probed != "verified" {
+		t.Fatalf("probe %q", j.nodeadm.probed)
+	}
+	if j.nodeadm.openAtJoin {
+		t.Fatal("the probe port still answered once pcmesh was up")
+	}
+	// Freed: the port is free again, nothing answers.
+	if got := ask(t, j.nodeadm.probeAt, ProbePrefix+challenge(2)); got != "" {
+		t.Fatalf("still answering after the enrolment: %q", got)
+	}
+	c, err := net.ListenUDP("udp4", net.UDPAddrFromAddrPort(j.nodeadm.probeAt))
+	if err != nil {
+		t.Fatalf("the probe port wasn't freed: %v", err)
+	}
+	c.Close()
+	_ = conn
+	// The key never leaves the enrolment body (no log, no output line).
+	if strings.Contains(j.out.String(), "probe_key") {
+		t.Fatal("the output names the probe key")
+	}
+}
+
+// TestJoinProbePortBusy: UDP 51830 can't be opened → no key sent, said so;
+// nodeadm (which needs it for this code) refuses with its text.
+func TestJoinProbePortBusy(t *testing.T) {
+	j := newJoinRig(t, true)
+	j.a.cfg.ProbeListen = func() (*net.UDPConn, error) { return nil, errors.New("address already in use") }
+	j.nodeadm.probe = true
+	err := j.join()
+	if err == nil || !strings.Contains(err.Error(), "has no node reachable on UDP 51830") || !strings.Contains(j.out.String(), "UDP 51830") {
+		t.Fatalf("join: %v\n%s", err, j.out)
+	}
+}
+
+// TestJoinNoProbeAnswersNothing: a code without the check still enrols
+// (nodeadm ignores the key), and the responder is gone afterwards.
+func TestJoinProbeResponderClosedOnRefusal(t *testing.T) {
+	j := newJoinRig(t, false) // every enrol 403
+	var at netip.AddrPort
+	j.a.cfg.ProbeListen = func() (*net.UDPConn, error) {
+		c, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
+		if err == nil {
+			at = c.LocalAddr().(*net.UDPAddr).AddrPort()
+		}
+		return c, err
+	}
+	if err := j.join(); err == nil {
+		t.Fatal("joined with a refused proof")
+	}
+	if got := ask(t, at, ProbePrefix+challenge(2)); got != "" {
+		t.Fatalf("still answering after a refused enrolment: %q", got)
 	}
 }

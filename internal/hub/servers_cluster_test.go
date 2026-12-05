@@ -83,6 +83,9 @@ func (f *fakeNodeadm) IssueCode(_ context.Context, r nodeadm.CodeRequest) (nodea
 	if r.PublicEndpoint != "" {
 		f.record("forward:" + r.ServerID + ":" + r.PublicEndpoint)
 	}
+	if r.ProbePublic {
+		f.record("probe:" + r.ServerID)
+	}
 	hex := strings.Repeat("a", 64)
 	f.mu.Lock()
 	ca := f.ca
