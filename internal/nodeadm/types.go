@@ -133,6 +133,8 @@ type Node struct {
 	TraefikReady  bool                        `json:"traefik_ready"`
 	FencingReady  bool                        `json:"fencing_ready"`
 	EtcdMember    bool                        `json:"etcd_member"`
+	// Maintenance: its maintenance window while one holds.
+	Maintenance *Maintenance `json:"maintenance,omitempty"`
 }
 
 // Enrolling is a node between its enrolment and its Kubernetes node
@@ -221,12 +223,15 @@ type Snapshot struct {
 	// (POST /v1/mesh/revoke on every survivor, past its token apply; core
 	// Task 33b review C1): the Hub plans none of them again and records
 	// their peers removed, whatever its own revoke record says.
-	MeshCut  []string `json:"mesh_cut"`
-	Pods     []Pod    `json:"pods"`
-	Quorum   Quorum   `json:"quorum"`
-	Postgres Postgres `json:"postgres"`
-	Volumes  []Volume `json:"volumes"`
-	Errors   []string `json:"errors"`
+	MeshCut []string `json:"mesh_cut"`
+	// MaintenanceExpired: the maintenance windows that ended on their own
+	// (nodeadm keeps the last 32, Seq increasing): audited once each.
+	MaintenanceExpired []MaintenanceEvent `json:"maintenance_expired,omitempty"`
+	Pods               []Pod              `json:"pods"`
+	Quorum             Quorum             `json:"quorum"`
+	Postgres           Postgres           `json:"postgres"`
+	Volumes            []Volume           `json:"volumes"`
+	Errors             []string           `json:"errors"`
 }
 
 // Node is the snapshot's node name (nil: none).
@@ -256,3 +261,32 @@ const (
 	LabelIngress = "portcullis.io/ingress"
 	LabelStorage = "portcullis.io/storage"
 )
+
+// Maintenance is a node's maintenance window (RFC 3339 UTC).
+type Maintenance struct {
+	Since string `json:"since"`
+	Until string `json:"until"`
+}
+
+// MaintenanceEvent is a window that ended on its own.
+type MaintenanceEvent struct {
+	Seq  int64  `json:"seq"`
+	Node string `json:"node"`
+	At   string `json:"at"`
+}
+
+// MaintenanceRequest is POST /v1/nodes/{id}/maintenance's body.
+type MaintenanceRequest struct {
+	On      bool `json:"on"`
+	Confirm bool `json:"confirm"`
+}
+
+// MaintenanceAnswer is its answer: the window's end, what happened to
+// Postgres and to the storage ("" when nothing to do).
+type MaintenanceAnswer struct {
+	Node     string `json:"node"`
+	On       bool   `json:"on"`
+	Until    string `json:"until,omitempty"`
+	Postgres string `json:"postgres,omitempty"`
+	Storage  string `json:"storage,omitempty"`
+}

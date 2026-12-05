@@ -225,8 +225,11 @@ type AppState struct {
 	// PrimaryBackups the primary's scheduled backups (§11.5).
 	Servers map[string]Server `json:"servers,omitempty" yaml:"servers,omitempty"`
 	// Mesh is the node mesh's record per node id (MeshNode).
-	Mesh           map[string]MeshNode `json:"mesh,omitempty" yaml:"mesh,omitempty"`
-	PrimaryBackups BackupSchedule      `json:"primary_backups" yaml:"primary_backups"`
+	Mesh map[string]MeshNode `json:"mesh,omitempty" yaml:"mesh,omitempty"`
+	// MaintExpiredAudited: the last nodeadm maintenance expiry (its Seq)
+	// audited as ha.maintenance.expired (each once).
+	MaintExpiredAudited int64          `json:"maint_expired_audited,omitempty" yaml:"maint_expired_audited,omitempty"`
+	PrimaryBackups      BackupSchedule `json:"primary_backups" yaml:"primary_backups"`
 	// Quarantined: tunnel address → until when it stays unallocated (a
 	// revoked server's, kept after the server is removed; §17.3).
 	Quarantined map[string]time.Time `json:"quarantined,omitempty" yaml:"quarantined,omitempty"`

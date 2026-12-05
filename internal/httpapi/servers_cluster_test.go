@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -71,6 +72,14 @@ func (f *clusterNodeadm) Cordon(_ context.Context, id string) error {
 func (f *clusterNodeadm) Uncordon(_ context.Context, id string) error {
 	f.rec("uncordon:" + id)
 	return nil
+}
+func (f *clusterNodeadm) Maintenance(_ context.Context, id string, on, confirm bool) (nodeadm.MaintenanceAnswer, error) {
+	f.rec(fmt.Sprintf("maintenance:%s:%v:%v", id, on, confirm))
+	a := nodeadm.MaintenanceAnswer{Node: id, On: on}
+	if on {
+		a.Until = "2026-12-04T12:00:00Z"
+	}
+	return a, nil
 }
 func (f *clusterNodeadm) Drain(_ context.Context, id string) error { f.rec("drain:" + id); return nil }
 func (f *clusterNodeadm) Remove(_ context.Context, id string, m nodeadm.RemoveMode) error {
@@ -382,5 +391,40 @@ func TestClusterNodeSettingsNameOnly(t *testing.T) {
 	}
 	if code, body := e.do(t, "root", "PUT", "/api/servers/n4/settings", `{"name":"Four"}`); code != 200 || !strings.Contains(body, `"local_networks":[]`) {
 		t.Errorf("name: %d %s", code, body)
+	}
+}
+
+// TestHAMaintenanceRoutes: POST /api/ha/maintenance is administrators
+// only with a fresh sign-in; the host twin runs as host; both answer
+// nodeadm's answer and audit ha.maintenance.
+func TestHAMaintenanceRoutes(t *testing.T) {
+	e := newClusterEnv(t)
+	code, body := e.do(t, "root", "POST", "/api/ha/maintenance", `{"node":"n2","on":true,"confirm":true}`)
+	if code != 403 || !strings.Contains(body, "fresh sign-in") {
+		t.Errorf("without a proof: %d %s", code, body)
+	}
+	code, body = e.do(t, "alice", "POST", "/api/ha/maintenance", `{"node":"n2","on":true,"confirm":true,`+proofJSON+`}`)
+	if code != 403 {
+		t.Errorf("not an admin: %d %s", code, body)
+	}
+	code, body = e.do(t, "root", "POST", "/api/ha/maintenance", `{"node":"n2","on":true,"confirm":true,`+proofJSON+`}`)
+	if code != 200 || !strings.Contains(body, `"until":"2026-12-04T12:00:00Z"`) {
+		t.Fatalf("on: %d %s", code, body)
+	}
+	srv := httptest.NewServer(HostHandler(e.s.Hub))
+	defer srv.Close()
+	resp, err := http.Post(srv.URL+"/host/ha/maintenance", "application/json", strings.NewReader(`{"node":"n2","on":false,"confirm":false}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != 200 {
+		t.Fatalf("host off: %d", resp.StatusCode)
+	}
+	if got := strings.Join(e.na.Calls(), ","); !strings.Contains(got, "maintenance:n2:true:true") || !strings.Contains(got, "maintenance:n2:false:false") {
+		t.Errorf("calls %s", got)
+	}
+	if got := e.auditActions(t, "ha.maintenance"); len(got) != 3 || got[0] != "ha.maintenance:refused:root:n2" || got[1] != "ha.maintenance:ok:root:n2" || got[2] != "ha.maintenance:ok:host:n2" {
+		t.Errorf("audit %v", got)
 	}
 }

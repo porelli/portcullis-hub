@@ -1700,10 +1700,16 @@ warnings, the etcd / Vault / Sentinel quorums, every node (role, class,
 site, ready, fencing, *If it fails (N−1)*: green, yellow, red or unknown),
 the sites (nodes, servers, ingress, mesh gateway, worst round trip), the
 front door (leading or standing by) with each name's addresses and worst
-case per site, the replicated volumes and the known gaps. It is read-only:
-HA is turned on from the command line only
-([High Availability → The HA page](high-availability.md#the-ha-page)). The
-AI tool `ha_status` reads the same view.
+case per site, the replicated volumes and the known gaps. HA is turned on
+from the command line only
+([High Availability → The HA page](high-availability.md#the-ha-page)). Its
+one action: **Maintenance on / off** on a node (a fresh sign-in; a confirm
+when fewer than 3 servers would be left working; audited `ha.maintenance`,
+an expiry `ha.maintenance.expired`), for a planned reboot: the node shows
+"maintenance until <time>" while its 2-hour window holds
+([Planned reboots and
+maintenance](high-availability.md#planned-reboots-and-maintenance)). The
+AI tool `ha_status` reads the same view; there is no maintenance tool.
 
 ### On the instance page
 

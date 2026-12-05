@@ -311,6 +311,25 @@ func hostClusterNodes(mux *http.ServeMux, h *hub.Hub) {
 		}
 		writeJSON(w, v)
 	})
+	// `hub ha maintenance <node> on|off` (`./portcullis ha maintenance`):
+	// actor host, audited ha.maintenance.
+	mux.HandleFunc("POST /host/ha/maintenance", func(w http.ResponseWriter, r *http.Request) {
+		noStore(w)
+		var b struct {
+			Node    string `json:"node"`
+			On      bool   `json:"on"`
+			Confirm bool   `json:"confirm"`
+		}
+		if !hostBody(w, r, &b, `{"node", "on", "confirm"}`) {
+			return
+		}
+		a, err := h.HAMaintenance(r.Context(), cli, b.Node, b.On, b.Confirm)
+		if err != nil {
+			hostErr(w, err)
+			return
+		}
+		writeJSON(w, a)
+	})
 	mux.HandleFunc("GET /host/servers/{id}/op", func(w http.ResponseWriter, r *http.Request) {
 		noStore(w)
 		rec := h.ServerOp(r.PathValue("id"), r.URL.Query().Get("op_id"))

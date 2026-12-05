@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"io"
 	"net"
 	"net/http"
 	"os"
@@ -93,5 +94,49 @@ func TestHubHAChecklistCutAnswer(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := haMain([]string{"checklist"}, &stdout, &stderr, sock); code != 1 || stdout.Len() != 0 || !strings.Contains(stderr.String(), "the Hub's answer was cut") {
 		t.Errorf("cut: %d %q %q", code, stdout.String(), stderr.String())
+	}
+}
+
+// TestHubHAMaintenance: `hub ha maintenance <node> on|off [--confirm]`
+// posts the body to /host/ha/maintenance and prints the answer; a 4xx is
+// 1 with the text, usage 2.
+func TestHubHAMaintenance(t *testing.T) {
+	dir, err := os.MkdirTemp("", "ha")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer os.RemoveAll(dir)
+	sock := filepath.Join(dir, "s.sock")
+	var stdout, stderr bytes.Buffer
+	for _, bad := range [][]string{{"maintenance"}, {"maintenance", "n2"}, {"maintenance", "n2", "up"}, {"maintenance", "Bad!", "on"},
+		{"maintenance", "n2", "off", "--confirm"}, {"maintenance", "n2", "on", "--force"}} {
+		if code := haMain(bad, &stdout, &stderr, sock); code != 2 {
+			t.Errorf("%v: %d", bad, code)
+		}
+	}
+	l, err := net.Listen("unix", sock)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var bodies []string
+	srv := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		bodies = append(bodies, r.Method+" "+r.URL.Path+" "+string(b))
+		if strings.Contains(string(b), `"confirm":false`) && strings.Contains(string(b), `"on":true`) {
+			http.Error(w, "maintenance on n2 leaves 2 servers working (confirm to go on)", 409)
+			return
+		}
+		w.Write([]byte(`{"node":"n2","on":true}`))
+	})}
+	go srv.Serve(l)
+	defer srv.Close()
+	if code := haMain([]string{"maintenance", "n2", "on"}, &stdout, &stderr, sock); code != 1 || !strings.Contains(stderr.String(), "confirm to go on") {
+		t.Errorf("refused: %d %q", code, stderr.String())
+	}
+	if code := haMain([]string{"maintenance", "n2", "on", "--confirm"}, &stdout, &stderr, sock); code != 0 || stdout.String() != `{"node":"n2","on":true}` {
+		t.Errorf("on: %d %q", code, stdout.String())
+	}
+	if len(bodies) != 2 || bodies[1] != `POST /host/ha/maintenance {"confirm":true,"node":"n2","on":true}` {
+		t.Errorf("requests %q", bodies)
 	}
 }
