@@ -52,6 +52,11 @@ type Server struct {
 	// plan, ahead of any report, and is offered and confirmed by
 	// handshake like a reported one (contract §20.11).
 	MeshForward string `json:"mesh_forward,omitempty" yaml:"mesh_forward,omitempty"`
+	// MeshProbe (HA follow-ups 3, item B): a new site's first node added
+	// without a forwarded endpoint: its code asks nodeadm to verify its
+	// observed address at the enrolment; the verified one (the snapshot's
+	// enrolling forward) becomes MeshForward, once.
+	MeshProbe bool `json:"mesh_probe,omitempty" yaml:"mesh_probe,omitempty"`
 	// MeshKeyAt is when MeshPub was first recorded (of two nodes sharing
 	// a key, the later one is left out of the plan; zero: a node of init,
 	// the earliest).

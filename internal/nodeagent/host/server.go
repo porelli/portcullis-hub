@@ -49,6 +49,7 @@ var Routes = []Route{
 	{http.MethodPost, "/v1/k3s/token-rotate", []string{na.CNNodeadm}},
 	{http.MethodPost, "/v1/agent/upgrade", []string{na.CNNodeadm}},
 	{http.MethodPost, "/v1/mesh/revoke", []string{na.CNNodeadm}},
+	{http.MethodPost, "/v1/mesh/probe", []string{na.CNNodeadm}},
 }
 
 // TLSConfig serves the node-cluster certificate and requires a client
@@ -225,6 +226,18 @@ func (a *Agent) serve(ctx context.Context, w http.ResponseWriter, r *http.Reques
 			return
 		}
 		w.WriteHeader(http.StatusNoContent)
+	case "/v1/mesh/probe":
+		var q na.MeshProbe
+		if err := decode(body, &q); err != nil {
+			writeErr(w, err)
+			return
+		}
+		ans, err := a.MeshProbe(r.Context(), q)
+		if err != nil {
+			writeErr(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, na.MeshProbed{Answer: ans})
 	case "/v1/mesh/rtt":
 		writeJSON(w, http.StatusOK, a.CachedRTT(r.Context()))
 	case "/v1/probes":

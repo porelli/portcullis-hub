@@ -288,6 +288,16 @@ func (h *Hub) recordMeshReports(snap nodeadm.Snapshot) {
 	}
 	for _, e := range snap.Enrolling {
 		listedIDs[e.ID] = true
+		// Item B: the endpoint nodeadm verified at the enrolment becomes the
+		// forward of an entry that asked for the check, once (a forward
+		// nodeadm names for any other entry is never taken).
+		if s, ok := h.st.Servers[e.ID]; ok && s.ClusterNode() && s.MeshProbe && s.MeshForward == "" && e.Forward != "" {
+			if ap, ok := parseEndpoint(e.Forward); ok && publicEndpointOK(ap, ms.allowDoc, h.meshExcluded()) == nil {
+				s.MeshForward, s.MeshProbe = ap.String(), false
+				h.st.Servers[e.ID] = s
+				changed = true
+			}
+		}
 	}
 	for id, r := range h.st.Mesh {
 		if _, entry := h.st.Servers[id]; !listedIDs[id] && (!entry || r.Removed) {
@@ -1346,7 +1356,7 @@ func (h *Hub) meshTick(ctx context.Context, snap nodeadm.Snapshot) {
 // A node whose key the Hub never saw is read now; one that doesn't answer
 // is left out of the bootstrap plan (the real plan, pushed before
 // mesh_ready, has every node).
-func (h *Hub) bootstrapMeshPlan(ctx context.Context, id, site, meshIP, forward string, snap nodeadm.Snapshot) (nodeadm.MeshPlan, error) {
+func (h *Hub) bootstrapMeshPlan(ctx context.Context, id, site, meshIP, forward string, snap nodeadm.Snapshot) (nodeadm.MeshPlan, bool, error) {
 	h.recordMeshReports(snap)
 	in := h.meshInputsOf(snap)
 	if len(in.fetch) > 0 {
@@ -1357,7 +1367,7 @@ func (h *Hub) bootstrapMeshPlan(ctx context.Context, id, site, meshIP, forward s
 	}
 	a, err := netip.ParseAddr(meshIP)
 	if err != nil {
-		return nodeadm.MeshPlan{}, err
+		return nodeadm.MeshPlan{}, false, err
 	}
 	// R36-11: the endpoint it joins with (its forwarded one, else none:
 	// NATed), as every node's plan has it while it joins (meshInputsOf).
@@ -1373,28 +1383,38 @@ func (h *Hub) bootstrapMeshPlan(ctx context.Context, id, site, meshIP, forward s
 	missing := meshplan.MissingGateways(append(slices.Clone(est), joining))
 	for _, s := range missing {
 		if s != site && !slices.Contains(before, s) {
-			return nodeadm.MeshPlan{}, statusErr(http.StatusConflict, "%s", meshplan.Refusal(s))
+			return nodeadm.MeshPlan{}, false, statusErr(http.StatusConflict, "%s", meshplan.Refusal(s))
 		}
 	}
 	// R36-14 (core Task 36): the first node of a site without a reachable
 	// node, with no forwarded endpoint, would end up unreachable (R36-11: a
-	// public address it reports isn't planned while it joins) and its
-	// enrolment revoked minutes later: refused now, naming the flag.
+	// public address it reports isn't planned while it joins). HA
+	// follow-ups 3, item B: no longer refused here — its enrolment verifies
+	// its observed address (probe; nodeadm refuses it with the R36-14 text
+	// when unverified), so its bootstrap plan is a reachable node's, as
+	// every other node plans it once verified (the pair plans agree). Its
+	// own endpoint is in no plan of its own: only that it is reachable.
+	probe := false
 	if slices.Contains(missing, site) && !slices.Contains(before, site) && !joining.Public.IsValid() {
-		return nodeadm.MeshPlan{}, statusErr(http.StatusConflict,
-			"site %s has no node reachable on UDP %d: add its first node with --public-endpoint <public ipv4>:<port> (a UDP port forwarded to it; a public address the node finds itself isn't used while it joins)", site, meshplan.Port)
+		probe = true
+		joining.Public = probePlaceholder
 	}
 	p, err := meshplan.Bootstrap(est, joining)
 	if err != nil {
-		return nodeadm.MeshPlan{}, err
+		return nodeadm.MeshPlan{}, false, err
 	}
 	w := nodeagent.WirePlan(p)
 	out := nodeadm.MeshPlan{Peers: make([]nodeadm.MeshPeer, 0, len(w.Peers)), Forward: w.Forward}
 	for _, q := range w.Peers {
 		out.Peers = append(out.Peers, nodeadm.MeshPeer(q))
 	}
-	return out, nil
+	return out, probe, nil
 }
+
+// probePlaceholder stands for a joiner's endpoint still to verify (item B)
+// inside its own bootstrap plan's computation only: a node's own endpoint
+// is in none of its peers' entries (meshplan), just its reachability.
+var probePlaceholder = netip.AddrPortFrom(netip.AddrFrom4([4]byte{192, 0, 2, 1}), meshplan.Port)
 
 // meshReadyOf is the enrolment's mesh_ready (P17): every public endpoint
 // of a multi-site mesh is confirmed (or found unreachable, and the plan

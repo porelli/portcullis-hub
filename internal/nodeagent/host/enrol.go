@@ -307,16 +307,38 @@ func (a *Agent) Join(ctx context.Context, stdin io.Reader, out io.Writer, d Join
 		LAN    *string `json:"lan"`
 		Public *string `json:"public"`
 	}
+	// HA follow-ups 3, item B: the public-endpoint check. UDP 51830
+	// answers nodeadm's prober (a node at another site) with a key sent
+	// only inside this enrolment, until the answer is in; pcmesh takes the
+	// port afterwards. A port that can't be opened sends no key: nodeadm
+	// refuses a code that needs the check, with its text.
+	probeKey := make([]byte, 32)
+	if _, err := rand.Read(probeKey); err != nil {
+		return err
+	}
+	defer clear(probeKey)
+	probeKeyB64 := ""
+	stopProbe := func() {}
+	if pc, err := a.listenProbe(); err != nil {
+		say("  warn: UDP %d couldn't be opened for the public-endpoint check (%v): a node that needs it can't enrol", meshPort, err)
+	} else {
+		pr := startProbeResponder(pc, probeKey)
+		stopProbe = pr.Close
+		defer pr.Close()
+		probeKeyB64 = base64.RawURLEncoding.EncodeToString(probeKey)
+	}
 	eb, _ := json.Marshal(struct {
 		ServerID string `json:"server_id"`
 		Nonce    string `json:"nonce"`
 		Proof    string `json:"proof"`
 		CSR      string `json:"csr"`
 		Mesh     report `json:"mesh"`
+		ProbeKey string `json:"probe_key,omitempty"`
 	}{code.ServerID, nr.Nonce, base64.RawURLEncoding.EncodeToString(proof), string(csrPEM),
-		report{meshKey.PublicKey().String(), lan, public}})
+		report{meshKey.PublicKey().String(), lan, public}, probeKeyB64})
 	say("Enrolling %s...", code.ServerID)
 	ans, err = a.call(ctx, d, http.MethodPost, ep+"/v1/enrol", eb, nil)
+	stopProbe() // before pcmesh: it takes UDP 51830
 	if err != nil {
 		return err
 	}

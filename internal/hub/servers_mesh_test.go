@@ -244,8 +244,8 @@ func TestPushMeshPartialFailure(t *testing.T) {
 }
 
 // TestMeshSiteWithoutGateway: fail closed. A node joining a new site
-// while main has no reachable node is refused at once (no code); so is a
-// NATed first node of a new site (R36-14: it names --public-endpoint); a site that loses its gateway is reported
+// while main has no reachable node is refused at once (no code); a NATed
+// first node of a new site gets a code that verifies its endpoint (item B); a site that loses its gateway is reported
 // (mesh_site_no_gateway) while the removal is still pushed.
 func TestMeshSiteWithoutGateway(t *testing.T) {
 	ctx := context.Background()
@@ -259,15 +259,16 @@ func TestMeshSiteWithoutGateway(t *testing.T) {
 		t.Errorf("a code was issued: %v", c)
 	}
 
-	// A NATed node, the first at tb: refused at once too (R36-14), naming
-	// --public-endpoint, before any code (never a revoke minutes later).
+	// A NATed node, the first at tb: no longer refused here (HA follow-ups
+	// 3, item B): its code asks nodeadm to verify its observed address at
+	// the enrolment (nodeadm refuses it with R36-14's text when unverified).
 	cf = newClusterFixture(t, twoSites()...)
-	_, _, err = cf.h.AddClusterNode(ctx, admin, AddClusterNodeRequest{ID: "t1", Site: "tb", Role: "agent"})
-	if err == nil || !strings.Contains(err.Error(), "site tb has no node reachable on UDP 51830: add its first node with --public-endpoint") {
+	cf.stopEnrol(t, "t1")
+	if _, _, err = cf.h.AddClusterNode(ctx, admin, AddClusterNodeRequest{ID: "t1", Site: "tb", Role: "agent"}); err != nil {
 		t.Fatalf("a NATed first node at tb: %v", err)
 	}
-	if c := cf.na.Calls(); slices.ContainsFunc(c, func(s string) bool { return strings.HasPrefix(s, "codes:") }) {
-		t.Errorf("a code was issued: %v", c)
+	if c := cf.na.Calls(); !slices.Contains(c, "probe:t1") {
+		t.Errorf("the code doesn't ask for the check: %v", c)
 	}
 
 	// e1, edge's only gateway, is revoked: its peer goes from every plan
@@ -1837,24 +1838,112 @@ func TestMeshNewSiteFirstNodeNeedsForward(t *testing.T) {
 	ctx := context.Background()
 	cf := newClusterFixture(t, twoSites()...)
 	cf.h.settleClusterNodes(ctx)
-	_, _, err := cf.h.AddClusterNode(ctx, admin, AddClusterNodeRequest{ID: "t1", Site: "tb", Role: "agent"})
-	var se *StatusError
-	if err == nil || !errors.As(err, &se) || se.Status != 409 ||
-		!strings.Contains(err.Error(), "--public-endpoint") || !strings.Contains(err.Error(), "site tb") {
+	// HA follow-ups 3, item B: no forwarded endpoint at a new site → no
+	// refusal here: a code whose enrolment verifies the node's observed
+	// address (probe_public), the node recorded as one to verify, its
+	// bootstrap plan as a reachable node's (as the others will plan it once
+	// verified; unverified, nodeadm refuses the enrolment).
+	if _, _, err := cf.h.AddClusterNode(ctx, admin, AddClusterNodeRequest{ID: "t1", Site: "tb", Role: "agent"}); err != nil {
 		t.Fatalf("no forwarded endpoint at a new site: %v", err)
 	}
+	if c := cf.na.Calls(); !slices.Contains(c, "probe:t1") || slices.ContainsFunc(c, func(x string) bool { return strings.HasPrefix(x, "forward:t1") }) {
+		t.Fatalf("the code request: %v (probe_public, no public_endpoint)", c)
+	}
+	if s, _ := cf.h.serverEntry("t1"); !s.MeshProbe || s.MeshForward != "" {
+		t.Fatalf("the entry: probe %v forward %q", s.MeshProbe, s.MeshForward)
+	}
 	cf.na.mu.Lock()
-	n := len(cf.na.codeMesh)
+	boot := cf.na.codeMesh[len(cf.na.codeMesh)-1]
 	cf.na.mu.Unlock()
-	if n != 0 {
-		t.Errorf("a code was issued: %d", n)
+	for _, p := range boot.Peers {
+		if p.Keepalive != 0 {
+			t.Errorf("the bootstrap plan's peer %s: keepalive %d (a reachable node's is 0)", p.ID, p.Keepalive)
+		}
 	}
 	cf.stopEnrol(t, "t1")
-	if _, _, err := cf.h.AddClusterNode(ctx, admin, AddClusterNodeRequest{ID: "t1", Site: "tb", Role: "agent", PublicEndpoint: "203.0.113.9:51830"}); err != nil {
+	cf.stopEnrol(t, "t2")
+	if _, _, err := cf.h.AddClusterNode(ctx, admin, AddClusterNodeRequest{ID: "t2", Site: "tc", Role: "agent", PublicEndpoint: "203.0.113.9:51830"}); err != nil {
 		t.Errorf("with --public-endpoint: %v", err)
 	}
 	cf.stopEnrol(t, "e2")
 	if _, _, err := cf.h.AddClusterNode(ctx, admin, AddClusterNodeRequest{ID: "e2", Site: "edge", Role: "agent"}); err != nil {
 		t.Errorf("edge already has a reachable node (e1): %v", err)
+	}
+}
+
+// TestMeshProbedForwardPlanned (item B): the endpoint nodeadm verified at
+// the enrolment (the snapshot's enrolling forward) becomes the entry's
+// forward once, the join passes mesh_ready with every other node dialling
+// the joiner there, and the new site has its gateway; a forward on an
+// entry that wasn't to verify is never taken from nodeadm.
+func TestMeshProbedForwardPlanned(t *testing.T) {
+	ctx := context.Background()
+	cf := newClusterFixture(t, twoSites()...)
+	cf.h.settleClusterNodes(ctx)
+	enrolAt(cf, "t1", "tb", "10.215.0.9", "198.18.1.9", "", 1<<30)
+	inner := cf.na.onCluster
+	cf.na.onCluster = func(n int, s *nodeadm.Snapshot) {
+		inner(n, s)
+		for i := range s.Enrolling {
+			if s.Enrolling[i].ID == "t1" {
+				s.Enrolling[i].Forward = "203.0.113.77:51830" // nodeadm verified it
+			}
+		}
+	}
+	cf.stopEnrol(t, "t1")
+	if _, _, err := cf.h.AddClusterNode(ctx, admin, AddClusterNodeRequest{ID: "t1", Site: "tb", Role: "agent"}); err != nil {
+		t.Fatal(err)
+	}
+	deadline := time.Now().Add(15 * time.Second)
+	for {
+		r := cf.h.LastOp(serverOpKey("t1"))
+		if r != nil && meshStep(r, StepMeshReady) == StepDone {
+			break
+		}
+		if r != nil && !r.Running && !r.OK {
+			t.Fatalf("the join failed: %+v", r)
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("mesh_ready never passed: %+v", r)
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	if s, _ := cf.h.serverEntry("t1"); s.MeshForward != "203.0.113.77:51830" || s.MeshProbe {
+		t.Fatalf("the entry after the verified enrolment: forward %q probe %v", s.MeshForward, s.MeshProbe)
+	}
+	for _, id := range []string{"n1", "e1"} {
+		p, _ := cf.na.meshOf(id)
+		i := slices.IndexFunc(p.Peers, func(q nodeagent.MeshPeer) bool { return q.ID == "t1" })
+		if i < 0 || p.Peers[i].Endpoint.V != "203.0.113.77:51830" {
+			t.Errorf("%s doesn't dial t1 at its verified endpoint: %+v", id, p)
+		}
+	}
+	if st := cf.h.MeshStatus(); len(st.NoGateway) != 0 {
+		t.Errorf("no gateway %v", st.NoGateway)
+	}
+}
+
+// TestMeshForwardNeverTakenUnasked (item B): an entry that wasn't to
+// verify (e2 at edge, which has a gateway) never takes a forward nodeadm
+// names in the snapshot.
+func TestMeshForwardNeverTakenUnasked(t *testing.T) {
+	ctx := context.Background()
+	cf := newClusterFixture(t, twoSites()...)
+	cf.h.settleClusterNodes(ctx)
+	cf.stopEnrol(t, "e2")
+	if _, _, err := cf.h.AddClusterNode(ctx, admin, AddClusterNodeRequest{ID: "e2", Site: "edge", Role: "agent"}); err != nil {
+		t.Fatal(err)
+	}
+	s2, _ := cf.h.serverEntry("e2")
+	if s2.MeshProbe || slices.Contains(cf.na.Calls(), "probe:e2") {
+		t.Fatal("a node at a site with a gateway is to verify")
+	}
+	cf.na.mu.Lock()
+	cf.na.snap.Enrolling = append(cf.na.snap.Enrolling, nodeadm.Enrolling{ID: "e2", Role: "agent", Class: "home", Site: "edge", MeshIP: s2.MeshIP,
+		Mesh: nodeadm.MeshReport{Pub: fakeMeshKey("e2")}, Forward: "203.0.113.78:51830"})
+	cf.na.mu.Unlock()
+	cf.h.pushMesh(ctx)
+	if s2, _ := cf.h.serverEntry("e2"); s2.MeshForward != "" {
+		t.Fatalf("e2 took a forward it never asked for: %q", s2.MeshForward)
 	}
 }
