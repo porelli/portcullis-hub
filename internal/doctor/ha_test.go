@@ -21,6 +21,7 @@ var haSeverity = map[string]Severity{
 	KindTemplateNoMemoryLimit: Info, KindFrontdoorProbesInternalOnly: Warning, KindPublishedDocTooLarge: Problem,
 	KindPublishedDocStale: Problem, KindHALeaseLost: Problem, KindMeshSiteNoGateway: Problem, KindMeshPeerStale: Warning,
 	KindMeshRTTHigh: Warning, KindHATwoSitesNoTiebreaker: Warning, KindNodeCertExpiring: Problem,
+	KindLLDAPReadinessUser: Problem,
 }
 
 // haNode is a Ready node n with fencing.
@@ -72,7 +73,7 @@ func runKind(kind string, in *Inputs) []Finding {
 // order, with the mesh and published kinds folded in.
 func TestHAKinds(t *testing.T) {
 	want := "node_down,ha_quorum_at_risk,volume_degraded,pg_not_synchronous,ha_fencing_unavailable,ha_n_minus_1_insufficient,backup_stale,template_no_memory_limit," +
-		"frontdoor_probes_internal_only,published_doc_too_large,published_doc_stale,ha_lease_lost,mesh_site_no_gateway,mesh_peer_stale,mesh_rtt_high,ha_two_sites_no_tiebreaker,node_cert_expiring"
+		"frontdoor_probes_internal_only,published_doc_too_large,published_doc_stale,ha_lease_lost,mesh_site_no_gateway,mesh_peer_stale,mesh_rtt_high,ha_two_sites_no_tiebreaker,node_cert_expiring,lldap_readiness_user"
 	if got := strings.Join(HAKinds, ","); got != want {
 		t.Errorf("HAKinds = %s", got)
 	}
@@ -191,6 +192,12 @@ func TestHAKinds_RaiseAndClear(t *testing.T) {
 			clear: func(in *Inputs) { in.Mesh.Sites = []string{"main", "edge", "far"} }, name: "edge and main"},
 		{kind: KindNodeCertExpiring, raise: certIn(NodeCertWithin - time.Second), clear: certIn(NodeCertWithin), name: "hub.control"},
 		{kind: KindNodeCertExpiring + "/expired", raise: certIn(-time.Hour), name: "expired"},
+		// Follow-up ha-followups-1 (core final review M6): the probe's
+		// reserved name exists in LLDAP — whether HA is on or not (the probe
+		// runs on every Kubernetes install).
+		{kind: KindLLDAPReadinessUser, raise: func(in *Inputs) { in.HA.LLDAPReadinessUser = true }, name: "portcullis-readiness-none"},
+		{kind: KindLLDAPReadinessUser + "/HA off", raise: func(in *Inputs) { in.HA.LLDAPReadinessUser, in.HA.Enabled, in.HA.Snapshot = true, false, nil },
+			clear: func(in *Inputs) { in.HA.Enabled, in.HA.Snapshot = false, nil }, name: "readiness probe"},
 	}
 	seen := map[string]bool{}
 	for _, c := range cases {

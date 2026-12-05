@@ -299,3 +299,27 @@ func TestPublishedStaleUsesHubClock(t *testing.T) {
 		t.Errorf("tracker clock not the Hub's")
 	}
 }
+
+// TestDoctorLLDAPReadinessUser: on Kubernetes, an LLDAP user named
+// portcullis-readiness-none (the readiness probe's login, a public dummy
+// password) raises lldap_readiness_user; none raises nothing; under
+// Docker the kind never fires (the probe is the chart's).
+func TestDoctorLLDAPReadinessUser(t *testing.T) {
+	cf := haFixture(t,
+		haLabels(siteNode("n1", "server", "main", "10.215.0.1", "192.0.2.1", "203.0.113.1"), true, true))
+	cf.h.ha.lease = func() error { return nil }
+	cf.h.ha.dialAPI = func(context.Context, string) bool { return false }
+	cf.h.SetPeople(newFakePeople("alice"))
+	if got := haKinds(t, cf.h); got[doctor.KindLLDAPReadinessUser] != 0 {
+		t.Errorf("no reserved user: %v", got)
+	}
+	cf.h.SetPeople(newFakePeople("alice", "portcullis-readiness-none"))
+	if got := haKinds(t, cf.h); got[doctor.KindLLDAPReadinessUser] != 1 {
+		t.Errorf("reserved user present: %v", got)
+	}
+	f := newFixture(t)
+	f.h.SetPeople(newFakePeople("portcullis-readiness-none"))
+	if got := haKinds(t, f.h); got[doctor.KindLLDAPReadinessUser] != 0 {
+		t.Errorf("docker: %v", got)
+	}
+}

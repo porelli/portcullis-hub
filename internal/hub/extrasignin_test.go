@@ -30,6 +30,8 @@ func TestExtraDomainSignInRendered(t *testing.T) {
 		`"traefik.http.routers.grafana-b_grafana.middlewares": "portcullis-auth-ext@docker,portcullis-groups@docker,grafana-b_grafana-headers@docker,security-headers@file"`,
 		"\"traefik.http.routers.portcullis-oauth2-grafana-b_grafana.rule\": \"Host(`grafana.team-b.example.org`) && PathPrefix(`/oauth2/`)\"",
 		`"traefik.http.routers.portcullis-oauth2-grafana-b_grafana.service": "forward-auth-ext@docker"`,
+		// The same per-client-address limit core puts on oauth2-callback.
+		`"traefik.http.routers.portcullis-oauth2-grafana-b_grafana.middlewares": "rate-limit-auth@file"`,
 		`"traefik.http.routers.portcullis-oauth2-grafana-b_grafana.entrypoints": "websecure,vpnsecure"`,
 		`"traefik.http.routers.portcullis-oauth2-grafana-b_grafana.tls.options": "`,
 		`"traefik.http.routers.portcullis-oauth2-grafana-b_grafana.priority": "`,
@@ -110,6 +112,7 @@ func TestExtraDomainSignInRendered(t *testing.T) {
 		"traefik.http.routers.grafana.middlewares: portcullis-auth-ext@docker,portcullis-groups@docker,grafana-headers@docker,security-headers@file",
 		"\"traefik.http.routers.portcullis-oauth2-grafana_grafana.rule\": \"Host(`g.team-b.example.org`) && PathPrefix(`/oauth2/`)\"",
 		`"traefik.http.routers.portcullis-oauth2-grafana_grafana.service": "forward-auth-ext@docker"`,
+		`"traefik.http.routers.portcullis-oauth2-grafana_grafana.middlewares": "rate-limit-auth@file"`,
 	} {
 		if !strings.Contains(defOv, want) {
 			t.Errorf("default-instance override lacks %s:\n%s", want, defOv)
