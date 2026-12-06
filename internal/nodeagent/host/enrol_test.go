@@ -593,13 +593,24 @@ func TestInstallK3s(t *testing.T) {
 	if b, _ := os.ReadFile(filepath.Join(r.root, FlannelConf)); string(b) != `{"Network":"10.60.0.0/16","EnableIPv4":true,"EnableIPv6":false,"Backend":{"Type":"wireguard","ListenPort":51840,"PersistentKeepaliveInterval":25,"Mode":"separate"}}`+"\n" {
 		t.Errorf("flannel conf %s", b)
 	}
-	// Core ruling R4-PG: logind's delay inhibitor = the kubelet's shutdown
-	// grace (90 s), 0644, logind reloaded before the installer runs.
+	// Core ruling R4-PG: the kubelet's drop-in (graceful node shutdown 90 s,
+	// 30 s critical; 0600 in k3s's 0700 directories) and logind's delay
+	// inhibitor (90 s, 0644, a name after Ubuntu's unattended-upgrades
+	// drop-in and the kubelet's 99-kubelet.conf), logind reloaded before
+	// the installer runs.
+	if b, _ := os.ReadFile(filepath.Join(r.root, KubeletDropIn)); string(b) != "apiVersion: kubelet.config.k8s.io/v1beta1\nkind: KubeletConfiguration\nshutdownGracePeriod: 90s\nshutdownGracePeriodCriticalPods: 30s\n" {
+		t.Errorf("kubelet drop-in %q", b)
+	}
+	for p, want := range map[string]os.FileMode{KubeletDropIn: 0o600, KubeletDropInDir: 0o700, "/var/lib/rancher/k3s/agent": 0o700, "/var/lib/rancher/k3s/agent/etc": 0o700, LogindDropIn: 0o644} {
+		if fi, err := os.Stat(filepath.Join(r.root, p)); err != nil || fi.Mode().Perm() != want {
+			t.Errorf("%s: %v %v, want %v", p, fi, err, want)
+		}
+	}
 	if b, _ := os.ReadFile(filepath.Join(r.root, LogindDropIn)); string(b) != "[Login]\nInhibitDelayMaxSec=90\n" {
 		t.Errorf("logind drop-in %q", b)
 	}
-	if fi, err := os.Stat(filepath.Join(r.root, LogindDropIn)); err != nil || fi.Mode().Perm() != 0o644 {
-		t.Errorf("logind drop-in mode %v %v", fi, err)
+	if names := []string{"99-kubelet.conf", "unattended-upgrades-logind-maxdelay.conf", filepath.Base(LogindDropIn)}; slices.Max(names) != filepath.Base(LogindDropIn) {
+		t.Errorf("logind drop-in %s doesn't sort last: %v", LogindDropIn, names)
 	}
 	reload, install := -1, -1
 	for i, c := range r.run.cmds {

@@ -404,8 +404,9 @@ node's pods: every node's kubelet gets 90 s to shut down gracefully (60 s
 for ordinary pods, then 30 s for critical ones), so the Postgres primary
 hands over to a replica and the session store's master to another while
 the node is still there. A clean reboot can take up to 90 s longer for it.
-Core sets this up on every node, with systemd-logind's delay allowed to
-match ([contract §20](../guides/integration-contracts.md)).
+Core sets this up on every node (a kubelet drop-in, and systemd-logind's
+delay allowed to match:
+[contract §20](../guides/integration-contracts.md)).
 
 **After the Postgres primary's node is lost without a clean shutdown**
 (a power cut, a crash), **for up to about a minute, a
