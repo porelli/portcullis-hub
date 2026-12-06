@@ -401,7 +401,9 @@ signed out meanwhile.
 
 **After the Postgres primary's node is lost, for up to about a minute, a
 sign-in can fail** with that page or one error (a sign-in callback error);
-**trying again works.** The details are in
+**trying again works.** A Keycloak connection to the LLDAP pod on a node
+that went away is closed 6 s after it last got no answer, so only the
+sign-in that hit it can fail; the next one reaches the other LLDAP. The details are in
 [contract §8.1](../guides/integration-contracts.md#the-user-directory-unavailable-new-ha)
 and [Security & Hardening](hardening.md#sessions-temporary-memberships-and-the-people-directory).
 
@@ -552,6 +554,15 @@ fewer than 3 left only with `--confirm` (one more failure meanwhile stops
 the cluster). `ha status` shows each node's window (`MAINTENANCE until …`).
 Reboot one node at a time.
 
+The node `nodeadm` runs on can be put in maintenance like any other:
+`nodeadm` finishes the window, the cordon, the switchover, the drain and the
+storage first, answers, and only then moves itself to another server; the
+command waits until the new `nodeadm` shows the window ("nodeadm ran on
+<node>: it moved to another server, which shows the window"). If the
+command loses its answer (the Hub's own pod was on that node, or `nodeadm`
+moved), it asks again: running `on` or `off` twice is safe, and never
+leaves a node half in maintenance.
+
 ### Removing a node
 
 **Settings → Servers → Remove…** (typed id, fresh sign-in) or
@@ -648,9 +659,15 @@ A server is gone for good (dead hardware, a lost VM):
    error, 0 everything repaired.
 4. **Add a server** (`./portcullis node add <new-id>`, a new id), or join the
    wiped machine again under a new id. etcd is back to three members.
-5. **Run `./portcullis ha repair-replicas` again.** Each stuck member is
-   re-made on the new server and re-syncs from the others; a Postgres
-   instance is replaced by CloudNativePG, one at a time.
+5. **Run `./portcullis ha repair-replicas` again.** It first lets the new
+   server's API server through the storage and database webhooks' network
+   policies (they name the servers' addresses; `./portcullis up` does the
+   same), so Longhorn can rebuild the third copy of each volume there.
+   Then each stuck member is re-made on the new server and re-syncs from
+   the others; a Postgres instance is replaced by CloudNativePG, one at a
+   time. With two servers (step 3) the Postgres instance on the gone
+   server is refused like Vault's member: CloudNativePG keeps one instance
+   per server.
 6. `./portcullis ha status` all green; `status` no longer lists stuck
    replicas.
 

@@ -762,31 +762,41 @@ func (h *Hub) cancelOp(id string, actor directory.Actor) error {
 // another one running is ErrOpChanged, judged under p.mu, so a Stop never
 // lands on an operation its caller didn't see.
 func (h *Hub) cancelOpExpect(id string, actor directory.Actor, expectedOpID string) error {
+	_, err := h.cancelOpRecord(id, actor, expectedOpID)
+	return err
+}
+
+// cancelOpRecord is cancelOpExpect answering the stopping record as it was
+// written under p.mu, before the cancel (HA follow-ups 4, item 5: the
+// Stop's answer was read back after the cancel, and an operation that
+// ended its undo at once — CI runs 47574781745 TestStopOpTool,
+// 47523611384 TestBusyAndStopRoutes — answered "stopped", not stopping).
+func (h *Hub) cancelOpRecord(id string, actor directory.Actor, expectedOpID string) (*OpRecord, error) {
 	if actor.User == "" {
-		return statusErr(401, "no acting user")
+		return nil, statusErr(401, "no acting user")
 	}
 	h.opRunsMu.Lock()
 	run := h.opRuns[id]
 	h.opRunsMu.Unlock()
 	if run == nil {
-		return statusErr(409, "no operation is running on %s", id)
+		return nil, statusErr(409, "no operation is running on %s", id)
 	}
 	p := run.p
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	switch {
 	case expectedOpID != "" && p.rec.OpID != expectedOpID:
-		return ErrOpChanged
+		return nil, ErrOpChanged
 	case !p.live || p.closed || !p.rec.Running:
-		return statusErr(409, "no operation is running on %s", id)
+		return nil, statusErr(409, "no operation is running on %s", id)
 	case p.rec.Stopping:
-		return statusErr(409, "the %s of %s is already stopping", p.op, id)
+		return nil, statusErr(409, "the %s of %s is already stopping", p.op, id)
 	case p.finishing:
-		return statusErr(409, "the %s of %s is finishing — it can no longer be stopped", p.op, id)
+		return nil, statusErr(409, "the %s of %s is finishing — it can no longer be stopped", p.op, id)
 	case p.rec.PointOfNoReturn:
-		return statusErr(409, "the %s of %s is past the point of no return — finishing", p.op, id)
+		return nil, statusErr(409, "the %s of %s is past the point of no return — finishing", p.op, id)
 	case !p.rec.Stoppable:
-		return statusErr(409, "the %s of %s can't be stopped", p.op, id)
+		return nil, statusErr(409, "the %s of %s can't be stopped", p.op, id)
 	}
 	t := p.now()
 	p.rec.Stopping, p.rec.Stoppable, p.rec.StoppedBy, p.rec.StoppedAt = true, false, actor.User, &t
@@ -797,10 +807,11 @@ func (h *Hub) cancelOpExpect(id string, actor directory.Actor, expectedOpID stri
 		}
 	}
 	p.writeLocked()
+	stopping := p.recordLocked()
 	// Under p.mu: a NoReturn after this sees Stopping, one before it was
 	// refused above.
 	if p.cancel != nil {
 		p.cancel()
 	}
-	return nil
+	return &stopping, nil
 }

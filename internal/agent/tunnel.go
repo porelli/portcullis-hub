@@ -199,5 +199,14 @@ func (t *Tunnel) Listen(port uint16) (net.Listener, error) {
 func (t *Tunnel) Address() netip.Addr { return t.cfg.Address }
 func (t *Tunnel) PeerIP() netip.Addr  { return t.cfg.PeerIP }
 
-// Close stops the device.
-func (t *Tunnel) Close() { t.dev.Close() }
+// Close stops the device: its peers first (Down waits for their receive
+// routines), then the device and its netstack. wireguard-go's Device.Close
+// closes the netstack TUN before it stops the peers, so a packet still
+// being received meanwhile (the netstack answering it, a RST) was sent on
+// the TUN's channel while Close closed it (HA follow-ups 4, item 5: the
+// race detector in CI run 47568407837, TestEnrolProofAndSwap; a "send on
+// closed channel" panic outside -race).
+func (t *Tunnel) Close() {
+	_ = t.dev.Down()
+	t.dev.Close()
+}
