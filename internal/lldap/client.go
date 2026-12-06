@@ -59,14 +59,22 @@ type Client struct {
 	expires time.Time
 }
 
+// idleConnTimeout: an idle connection to LLDAP is dropped before LLDAP
+// drops it (actix-web's keep-alive, 5 s): a request on a connection the
+// server closed at that moment got EOF (core CI run 47654702117:
+// "lldap graphql: Post .../api/graphql: EOF", a 503 on the Sign-in page).
+const idleConnTimeout = 3 * time.Second
+
 // New returns a client with 20s timeouts.
 func New(httpURL, ldapURL, baseDN, credDir string) *Client {
+	t := http.DefaultTransport.(*http.Transport).Clone()
+	t.IdleConnTimeout = idleConnTimeout
 	return &Client{
 		HTTPURL:        strings.TrimRight(httpURL, "/"),
 		LDAPURL:        ldapURL,
 		BaseDN:         baseDN,
 		CredentialsDir: credDir,
-		HTTP:           &http.Client{Timeout: 20 * time.Second},
+		HTTP:           &http.Client{Timeout: 20 * time.Second, Transport: t},
 		Timeout:        20 * time.Second,
 	}
 }
@@ -292,8 +300,18 @@ func (c *Client) graphql(ctx context.Context, query string, vars map[string]inte
 		if err != nil {
 			return err
 		}
-		gc := graphql.NewClient(c.HTTPURL+"/api/graphql", limitDoer{c: c.HTTP, write: isMutation(query)}).
-			WithRequestModifier(func(r *http.Request) { r.Header.Set("Authorization", "Bearer "+tok) })
+		mutation := isMutation(query)
+		gc := graphql.NewClient(c.HTTPURL+"/api/graphql", limitDoer{c: c.HTTP, write: mutation}).
+			WithRequestModifier(func(r *http.Request) {
+				r.Header.Set("Authorization", "Bearer "+tok)
+				// A query (a read) is replayable: Go's transport then sends it
+				// again on a new connection when a reused one turns out closed
+				// by LLDAP before any answer (it never does for a POST
+				// otherwise). Never a mutation: a write is sent once.
+				if !mutation {
+					r.Header.Set("X-Idempotency-Key", "read")
+				}
+			})
 		data, err := gc.ExecRaw(ctx, query, vars)
 		if err != nil {
 			var ne graphql.NetworkError
