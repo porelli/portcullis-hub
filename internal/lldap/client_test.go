@@ -9,9 +9,12 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/http/httputil"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -643,5 +646,54 @@ func TestUserAttributeLLDAPName(t *testing.T) {
 	}
 	if _, ok := f.UserAttributeSchema["cost-center"]; !ok {
 		t.Error("cost-center not created")
+	}
+}
+
+// Core CI run 47654702117: a query on a connection LLDAP closed at its
+// keep-alive's end got EOF (a 503 on the Sign-in page). Idle connections
+// are dropped before LLDAP drops them, and a query (never a mutation) is
+// marked replayable, so Go's transport sends it again on a new connection.
+func TestGraphQLReadsReplayableIdleShort(t *testing.T) {
+	f := lldaptest.New(t, "portcullis-hub", svcPass)
+	target, _ := url.Parse(f.HTTP.URL)
+	var mu sync.Mutex
+	seen := map[string]bool{} // "query"/"mutation" → carried X-Idempotency-Key
+	proxy := httputil.NewSingleHostReverseProxy(target)
+	front := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api/graphql" {
+			b, _ := io.ReadAll(r.Body)
+			r.Body = io.NopCloser(bytes.NewReader(b))
+			kind := "query"
+			if strings.Contains(string(b), `"query":"mutation`) {
+				kind = "mutation"
+			}
+			mu.Lock()
+			seen[kind] = seen[kind] || r.Header.Get("X-Idempotency-Key") != ""
+			if _, ok := seen[kind+"-seen"]; !ok {
+				seen[kind+"-seen"] = true
+			}
+			mu.Unlock()
+		}
+		proxy.ServeHTTP(w, r)
+	}))
+	t.Cleanup(front.Close)
+	c := lldap.New(front.URL, f.LDAPURL(), f.BaseDN, writeCreds(t, "portcullis-hub", svcPass))
+	if tr, ok := c.HTTP.Transport.(*http.Transport); !ok || tr.IdleConnTimeout <= 0 || tr.IdleConnTimeout >= 5*time.Second {
+		t.Fatalf("idle connections kept %v: want under LLDAP's 5 s keep-alive", c.HTTP.Transport)
+	}
+	ctx := context.Background()
+	if _, err := c.ListGroups(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.CreateGroup(ctx, "replay-test"); err != nil {
+		t.Fatal(err)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if !seen["query-seen"] || !seen["query"] {
+		t.Fatalf("a query without X-Idempotency-Key (not replayable): %v", seen)
+	}
+	if !seen["mutation-seen"] || seen["mutation"] {
+		t.Fatalf("a mutation marked replayable (it could be sent twice): %v", seen)
 	}
 }
