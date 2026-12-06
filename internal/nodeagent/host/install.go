@@ -88,6 +88,63 @@ func fetch(ctx context.Context, c *http.Client, u, sum, path string, max int64) 
 	return nil
 }
 
+// The kubelet's graceful node shutdown (core ruling R4-PG: a clean reboot
+// stops the pods, CNPG's primary and Valkey's master among them, before the
+// node goes), as core's kube_shutdown_dropins writes it:
+//   - the kubelet has no flag for it (v1.37: config only), so a drop-in in
+//     the config directory k3s gives the kubelet (--config-dir; k3s writes
+//     only its 00-k3s-defaults.conf there, shutdownGracePeriod 0s);
+//   - systemd-logind's delay inhibitor (InhibitDelayMaxSec) raised to match,
+//     under a name sorting after Ubuntu's
+//     unattended-upgrades-logind-maxdelay.conf (30 s), which outranks a
+//     90-/99- name (the kubelet's own 99-kubelet.conf included).
+const (
+	ShutdownGraceSeconds         = 90
+	ShutdownGraceCriticalSeconds = 30
+	KubeletDropInDir             = "/var/lib/rancher/k3s/agent/etc/kubelet.conf.d"
+	KubeletDropIn                = KubeletDropInDir + "/50-portcullis-shutdown.conf"
+	LogindDropIn                 = "/etc/systemd/logind.conf.d/zz-portcullis-kubelet.conf"
+)
+
+// KubeletDropInText: the kubelet's graceful node shutdown.
+func KubeletDropInText() string {
+	return fmt.Sprintf("apiVersion: kubelet.config.k8s.io/v1beta1\nkind: KubeletConfiguration\nshutdownGracePeriod: %ds\nshutdownGracePeriodCriticalPods: %ds\n",
+		ShutdownGraceSeconds, ShutdownGraceCriticalSeconds)
+}
+
+// LogindDropInText: InhibitDelayMaxSec = the shutdown grace.
+func LogindDropInText() string {
+	return fmt.Sprintf("[Login]\nInhibitDelayMaxSec=%d\n", ShutdownGraceSeconds)
+}
+
+// writeShutdownDropIns: k3s's directories as k3s makes them (agent/ and
+// below 0700), the kubelet's drop-in 0600, logind's 0644, then logind
+// reloaded (SIGHUP re-reads its configuration). A logind that doesn't
+// reload is told, not refused.
+func (a *Agent) writeShutdownDropIns(ctx context.Context, out io.Writer) error {
+	for _, d := range []struct {
+		path string
+		mode os.FileMode
+	}{{"/var/lib/rancher", 0o755}, {"/var/lib/rancher/k3s", 0o755}, {"/var/lib/rancher/k3s/agent", 0o700}, {"/var/lib/rancher/k3s/agent/etc", 0o700}, {KubeletDropInDir, 0o700}} {
+		if err := os.MkdirAll(a.fs.p(d.path), d.mode); err != nil {
+			return err
+		}
+		if err := os.Chmod(a.fs.p(d.path), d.mode); err != nil {
+			return err
+		}
+	}
+	if err := a.fs.write(KubeletDropIn, []byte(KubeletDropInText()), 0o600, 0o700); err != nil {
+		return err
+	}
+	if err := a.fs.write(LogindDropIn, []byte(LogindDropInText()), 0o644, 0o755); err != nil {
+		return err
+	}
+	if _, err := a.cfg.Run.Run(ctx, Cmd{Name: "systemctl", Args: []string{"kill", "-s", "HUP", "systemd-logind.service"}}); err != nil {
+		fmt.Fprintf(out, "systemd-logind didn't reload (%v): the kubelet's graceful shutdown gets logind's old delay until the next boot\n", err)
+	}
+	return nil
+}
+
 // installK3s: the pinned script and binary (sha256-checked before
 // anything runs), the token in its 0600 --token-file, flannel's net-conf,
 // the unit ordering after the nodeagent (which brings pcmesh up), then
@@ -124,6 +181,9 @@ func (a *Agent) installK3s(ctx context.Context, c *http.Client, out io.Writer, j
 	unit := k3sUnit(j.Role)
 	dropIn := "[Unit]\nAfter=" + UnitName + "\nWants=" + UnitName + "\n"
 	if err := a.fs.write("/etc/systemd/system/"+unit+".service.d/10-pcmesh.conf", []byte(dropIn), 0o644, 0o755); err != nil {
+		return err
+	}
+	if err := a.writeShutdownDropIns(ctx, out); err != nil {
 		return err
 	}
 	b, err := os.ReadFile(bin)
