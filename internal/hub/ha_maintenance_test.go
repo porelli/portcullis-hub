@@ -2,10 +2,13 @@ package hub
 
 import (
 	"context"
+	"fmt"
+	"io"
 	"net/http"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/portcullis/hub/internal/nodeadm"
 )
@@ -103,5 +106,40 @@ func TestHAViewShowsMaintenance(t *testing.T) {
 	}
 	if got == nil || got.Until != "2026-12-04T12:00:00Z" {
 		t.Fatalf("n2's maintenance %+v", got)
+	}
+}
+
+// HA follow-ups 4, item 1: nodeadm's answer cut (it moved off the node it
+// put in maintenance, or its Lease changed hands: 503 standing by) is
+// asked again of the nodeadm that answers now; the state it answers is
+// the outcome. A refusal is never asked again.
+func TestHAMaintenanceRetriesCutAnswer(t *testing.T) {
+	old := maintenanceRetry
+	maintenanceRetry = time.Millisecond
+	t.Cleanup(func() { maintenanceRetry = old })
+	nodes := []nodeadm.Node{serverNode("n1", "10.215.0.1", true), serverNode("n2", "10.215.0.2", true), serverNode("n3", "10.215.0.3", true)}
+	cf := newClusterFixture(t, nodes...)
+	cf.na.failOnce["maintenance:n2:on:confirm"] = []error{
+		fmt.Errorf("nodeadm: %w", io.ErrUnexpectedEOF),
+		&nodeadm.APIError{Status: http.StatusServiceUnavailable, Text: "standing by"},
+	}
+	a, err := cf.h.HAMaintenance(context.Background(), admin, "n2", true, true)
+	if err != nil || !a.On || a.Until == "" {
+		t.Fatalf("on after a cut answer: %+v %v", a, err)
+	}
+	if c := cf.na.Calls(); !slices.Equal(c, []string{"maintenance:n2:on:confirm", "maintenance:n2:on:confirm", "maintenance:n2:on:confirm"}) {
+		t.Fatalf("calls %v: want the cut answer and the standing-by one asked again", c)
+	}
+	if a := cf.actions(); a[len(a)-1] != "ha.maintenance:ok" {
+		t.Fatalf("audit %v: one ha.maintenance with the outcome", a)
+	}
+	// nodeadm's own refusal: asked once.
+	cf.na.refuse["maintenance:n3:on"] = &nodeadm.APIError{Status: 409, Kind: nodeadm.KindConfirmNeeded, Text: "confirm to go on"}
+	before := len(cf.na.Calls())
+	if _, err := cf.h.HAMaintenance(context.Background(), admin, "n3", true, false); errStatus(err) != 409 {
+		t.Fatalf("refused: %v", err)
+	}
+	if n := len(cf.na.Calls()) - before; n != 1 {
+		t.Fatalf("a refusal asked %d times (want once)", n)
 	}
 }

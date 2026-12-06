@@ -959,3 +959,29 @@ func TestStopResumeGapKeepsNewRecord(t *testing.T) {
 		t.Fatalf("the new enable: %+v", end)
 	}
 }
+
+// TestStopAnswersStopping (HA follow-ups 4, item 5: CI runs 47574781745
+// TestStopOpTool and 47523611384 TestBusyAndStopRoutes): a Stop answers
+// the stopping record, also when the operation ends its undo before the
+// Stop answers (it was read back after the cancel: "stopped").
+func TestStopAnswersStopping(t *testing.T) {
+	f := stopFixture(t)
+	reached, release := f.blockAt("images")
+	var once sync.Once
+	free := func() { once.Do(func() { close(release) }) }
+	defer free()
+	a, err := f.h.StartEnable("other", directory.Human("alice"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	<-reached
+	// The operation runs its undo and ends between the cancel and the answer.
+	f.h.testHookAfterCancel = func(id string) { free(); waitOp(t, f.h, id, a.OpID) }
+	rec, err := f.h.StopOp("other", directory.Human("bob"))
+	if err != nil || rec == nil || !rec.Stopping || !rec.Running || rec.StoppedBy != "bob" || rec.OpID != a.OpID {
+		t.Fatalf("stop: %+v %v; want the stopping record", rec, err)
+	}
+	if cur := f.h.LastOp("other"); cur == nil || cur.Running || cur.Stopping {
+		t.Fatalf("the operation hadn't ended before the answer: %+v", cur)
+	}
+}

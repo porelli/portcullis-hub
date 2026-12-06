@@ -685,19 +685,22 @@ func (h *Hub) startUsageMeasure(actor directory.Actor, instance string) (*AsyncO
 func (h *Hub) StopUsageMeasure(actor directory.Actor, expectedOpID string) (*OpRecord, error) {
 	rec := h.LastOp(opKeyUsage)
 	var err error
+	var stopping *OpRecord
 	switch {
 	case rec == nil:
 		err = statusErr(http.StatusNotFound, "no storage measurement was recorded")
 	case expectedOpID != "" && rec.OpID != expectedOpID:
 		err = ErrOpChanged
 	default:
-		err = h.cancelOpExpect(opKeyUsage, actor, expectedOpID)
+		// The stopping record as written under the operation's lock (not
+		// read back after the cancel: it may have ended by then).
+		stopping, err = h.cancelOpRecord(opKeyUsage, actor, expectedOpID)
 	}
 	h.auditOp(actor, "usage.measure.stop", "storage", "", err)
 	if err != nil {
 		return rec, err
 	}
-	return h.LastOp(opKeyUsage), nil
+	return stopping, nil
 }
 
 // usageStorageFirstDelay is the scheduled run's first wait: 10 min after

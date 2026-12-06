@@ -2,6 +2,7 @@ package hub
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
 	"net/http"
@@ -67,11 +68,45 @@ func (h *Hub) HAMaintenance(ctx context.Context, actor directory.Actor, id strin
 	}
 	c, cancel := context.WithTimeout(ctx, maintenanceWait)
 	defer cancel()
-	a, err = api.Maintenance(c, id, on, confirm)
+	// HA follow-ups 4, item 1: an answer cut (nodeadm moving between
+	// servers, its Lease changing hands) is asked again of the nodeadm that
+	// answers now, within the same bound: nodeadm finishes an operation
+	// its caller left and both directions are idempotent, so the retry's
+	// answer is the state. A refusal (nodeadm's own answer) never is.
+	for {
+		a, err = api.Maintenance(c, id, on, confirm)
+		if err == nil || !maintenanceRetryable(err) {
+			break
+		}
+		log.Printf("ha: maintenance %s %s: nodeadm's answer was cut (%v): asking again in %s", id, detail, err, maintenanceRetry)
+		select {
+		case <-c.Done():
+			return a, nodeadmErr(err)
+		case <-time.After(maintenanceRetry):
+		}
+		if next, e := h.nodeadmAPI(c); e == nil {
+			api = next
+		}
+	}
 	if err != nil {
 		return a, nodeadmErr(err)
 	}
 	return a, nil
+}
+
+// maintenanceRetry: between the tries of a maintenance call whose answer
+// was cut. A variable: tests.
+var maintenanceRetry = 5 * time.Second
+
+// maintenanceRetryable: no answer from nodeadm (a transport error, an
+// answer cut), or nodeadm standing by (503: not the Lease holder yet).
+func maintenanceRetryable(err error) bool {
+	var ae *nodeadm.APIError
+	if errors.As(err, &ae) {
+		return ae.Status == http.StatusServiceUnavailable
+	}
+	var se *StatusError
+	return !errors.As(err, &se) && !errors.Is(err, context.Canceled) && !errors.Is(err, context.DeadlineExceeded)
 }
 
 // auditMaintenanceExpired audits each window nodeadm ended on its own

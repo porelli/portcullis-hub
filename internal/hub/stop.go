@@ -912,10 +912,14 @@ func (h *Hub) stopOp(id string, rec OpRecord, actor directory.Actor, expectedOpI
 		}
 	}
 	if rec.Running {
-		if err := h.cancelOpExpect(id, actor, expectedOpID); err != nil {
+		stopping, err := h.cancelOpRecord(id, actor, expectedOpID)
+		if err != nil {
 			return h.LastOp(id), err
 		}
-		return h.LastOp(id), nil
+		if h.testHookAfterCancel != nil {
+			h.testHookAfterCancel(id)
+		}
+		return stopping, nil
 	}
 	undo := h.undoerFor(rec.Op)
 	switch {

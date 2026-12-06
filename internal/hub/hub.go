@@ -712,6 +712,10 @@ type Hub struct {
 	// after ("after") an enable's commit gate, and ("enable_failed")
 	// before a failed enable closes its gate, no lock held.
 	testHookCommit func(id, stage string)
+	// testHookAfterCancel, if set, runs in a Stop of a running operation
+	// right after its cancel, before the Stop answers (the operation may
+	// end meanwhile).
+	testHookAfterCancel func(id string)
 	// testHookResume, if set, runs in resumeStop before it takes the
 	// instance's lock (tests interleave a second request there).
 	testHookResume func(id string)

@@ -30,6 +30,9 @@ type fakeNodeadm struct {
 	calls  []string
 	codes  []string
 	refuse map[string]error // "drain", "remove:cooperative", …
+	// failOnce: errors answered in turn before the call succeeds (an
+	// answer cut, then the new nodeadm's).
+	failOnce map[string][]error
 	// ca is the pki_node CA's sha256 the codes name.
 	ca string
 	// onCluster runs on each snapshot read (the test's clock of the node).
@@ -144,6 +147,9 @@ func (f *fakeNodeadm) Maintenance(_ context.Context, id string, on, confirm bool
 	}
 	f.mu.Lock()
 	err := f.refuse[c]
+	if once := f.failOnce[c]; len(once) > 0 {
+		err, f.failOnce[c] = once[0], once[1:]
+	}
 	f.calls = append(f.calls, c)
 	f.mu.Unlock()
 	if err != nil {
@@ -302,7 +308,7 @@ func newClusterFixture(t *testing.T, nodes ...nodeadm.Node) *clusterFixture {
 	f.h.cfg.Domain = "example.org"
 	nca := newTestNodeCA(t)
 	f.h.SetNodeSigner(nca)
-	na := &fakeNodeadm{snap: nodeadm.Snapshot{V: 1, Nodes: nodes}, refuse: map[string]error{}, ca: caSHA256(nca.cert)}
+	na := &fakeNodeadm{snap: nodeadm.Snapshot{V: 1, Nodes: nodes}, refuse: map[string]error{}, failOnce: map[string][]error{}, ca: caSHA256(nca.cert)}
 	f.h.SetNodeadm(na)
 	f.h.cl.poll = 2 * time.Millisecond
 	f.h.cl.ms.allowDoc = true // the tests' public addresses are TEST-NET

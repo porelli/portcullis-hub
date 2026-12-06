@@ -295,4 +295,8 @@ type MaintenanceAnswer struct {
 	Until    string `json:"until,omitempty"`
 	Postgres string `json:"postgres,omitempty"`
 	Storage  string `json:"storage,omitempty"`
+	// NodeadmMoves: nodeadm ran on this node and moves to another server
+	// right after this answer (HA follow-ups 4, item 1); it answers again
+	// once the new one holds its Lease.
+	NodeadmMoves bool `json:"nodeadm_moves,omitempty"`
 }
