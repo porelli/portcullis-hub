@@ -675,6 +675,9 @@ func allowedFlags(serverURL string, st State, clusterCIDR string) map[string]boo
 		// --kubelet-arg=address= stays a server's (init's flags).
 		"--node-ip=" + ip: true, "--bind-address=" + ip: true, "--kubelet-arg=pod-max-pids=1024": true,
 		"--kubelet-arg=sync-frequency=10s": true, "--flannel-conf=" + FlannelConf: true, "--flannel-iface=pcmesh": true,
+		// The kubelet's graceful node shutdown (core ruling R4-PG; the
+		// install raises logind's delay inhibitor to match).
+		"--kubelet-arg=shutdown-grace-period=" + ShutdownGrace: true, "--kubelet-arg=shutdown-grace-period-critical-pods=" + ShutdownGraceCritical: true,
 		// The registration taint (core ruling R-NODELABELS): no placement
 		// label and no portcullis.io/ taint on the join's flags; nodeadm
 		// labels the registered Node and lifts this taint.

@@ -88,6 +88,21 @@ func fetch(ctx context.Context, c *http.Client, u, sum, path string, max int64) 
 	return nil
 }
 
+// The kubelet's graceful node shutdown (core ruling R4-PG: a clean reboot
+// stops the pods, CNPG's primary and Valkey's master among them, before the
+// node goes): the join flags' values, and logind's delay inhibitor raised
+// to match.
+const (
+	ShutdownGrace         = "90s"
+	ShutdownGraceCritical = "30s"
+	LogindDropIn          = "/etc/systemd/logind.conf.d/90-portcullis-kubelet.conf"
+)
+
+// LogindDropInText: InhibitDelayMaxSec = the shutdown grace, in seconds.
+func LogindDropInText() string {
+	return "[Login]\nInhibitDelayMaxSec=" + strings.TrimSuffix(ShutdownGrace, "s") + "\n"
+}
+
 // installK3s: the pinned script and binary (sha256-checked before
 // anything runs), the token in its 0600 --token-file, flannel's net-conf,
 // the unit ordering after the nodeagent (which brings pcmesh up), then
@@ -125,6 +140,16 @@ func (a *Agent) installK3s(ctx context.Context, c *http.Client, out io.Writer, j
 	dropIn := "[Unit]\nAfter=" + UnitName + "\nWants=" + UnitName + "\n"
 	if err := a.fs.write("/etc/systemd/system/"+unit+".service.d/10-pcmesh.conf", []byte(dropIn), 0o644, 0o755); err != nil {
 		return err
+	}
+	// Core ruling R4-PG: logind's delay inhibitor raised to the kubelet's
+	// shutdown grace (InhibitDelayMaxSec, default 5 s; the kubelet takes a
+	// delay inhibitor), logind reloaded (SIGHUP re-reads its
+	// configuration). A logind that doesn't reload is told, not refused.
+	if err := a.fs.write(LogindDropIn, []byte(LogindDropInText()), 0o644, 0o755); err != nil {
+		return err
+	}
+	if _, err := a.cfg.Run.Run(ctx, Cmd{Name: "systemctl", Args: []string{"kill", "-s", "HUP", "systemd-logind.service"}}); err != nil {
+		fmt.Fprintf(out, "systemd-logind didn't reload (%v): the kubelet's graceful shutdown gets logind's default delay until the next boot\n", err)
 	}
 	b, err := os.ReadFile(bin)
 	if err != nil {

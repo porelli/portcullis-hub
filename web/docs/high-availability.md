@@ -399,7 +399,16 @@ again" page for up to **10 seconds** (Traefik waits that long before it
 tries a Keycloak replica that answered the outage page again); nobody is
 signed out meanwhile.
 
-**After the Postgres primary's node is lost, for up to about a minute, a
+**A clean reboot** (`systemctl reboot`, a kernel update) first stops the
+node's pods: every node's kubelet gets 90 s to shut down gracefully (60 s
+for ordinary pods, then 30 s for critical ones), so the Postgres primary
+hands over to a replica and the session store's master to another while
+the node is still there. A clean reboot can take up to 90 s longer for it.
+Core sets this up on every node, with systemd-logind's delay allowed to
+match ([contract §20](../guides/integration-contracts.md)).
+
+**After the Postgres primary's node is lost without a clean shutdown**
+(a power cut, a crash), **for up to about a minute, a
 sign-in can fail** with that page or one error (a sign-in callback error);
 **trying again works.** A Keycloak connection to the LLDAP pod on a node
 that went away is closed 6 s after it last got no answer, so only the
@@ -527,7 +536,9 @@ within the pods' disruption budgets.
 
 ### Planned reboots and maintenance
 
-`nodeadm` can't tell a planned reboot from a lost node. A node that stays
+A clean reboot stops the node's pods first (up to 90 s,
+[above](#sign-in-through-a-node-loss)), but `nodeadm` still can't tell a
+planned reboot from a lost node. A node that stays
 NotReady for more than 30 s (k3s itself takes about 40 s to mark it, and a
 server's shutdown alone can take over a minute) gets a remediation, and Self
 Node Remediation **fences it once more as it boots**: one extra reset, so

@@ -593,6 +593,26 @@ func TestInstallK3s(t *testing.T) {
 	if b, _ := os.ReadFile(filepath.Join(r.root, FlannelConf)); string(b) != `{"Network":"10.60.0.0/16","EnableIPv4":true,"EnableIPv6":false,"Backend":{"Type":"wireguard","ListenPort":51840,"PersistentKeepaliveInterval":25,"Mode":"separate"}}`+"\n" {
 		t.Errorf("flannel conf %s", b)
 	}
+	// Core ruling R4-PG: logind's delay inhibitor = the kubelet's shutdown
+	// grace (90 s), 0644, logind reloaded before the installer runs.
+	if b, _ := os.ReadFile(filepath.Join(r.root, LogindDropIn)); string(b) != "[Login]\nInhibitDelayMaxSec=90\n" {
+		t.Errorf("logind drop-in %q", b)
+	}
+	if fi, err := os.Stat(filepath.Join(r.root, LogindDropIn)); err != nil || fi.Mode().Perm() != 0o644 {
+		t.Errorf("logind drop-in mode %v %v", fi, err)
+	}
+	reload, install := -1, -1
+	for i, c := range r.run.cmds {
+		if c.Name == "systemctl" && strings.Join(c.Args, " ") == "kill -s HUP systemd-logind.service" && reload < 0 {
+			reload = i
+		}
+		if c.Name == "sh" && install < 0 {
+			install = i
+		}
+	}
+	if reload < 0 || install < 0 || reload > install {
+		t.Errorf("logind reloaded at %d, the installer at %d (want the reload first): %+v", reload, install, r.run.cmds)
+	}
 	var sh *Cmd
 	for i, c := range r.run.cmds {
 		if c.Name == "sh" {
