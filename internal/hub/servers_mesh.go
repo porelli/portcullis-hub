@@ -756,11 +756,17 @@ func (h *Hub) updateReach(ctx context.Context, in meshInputs) {
 	// verdict: a reachable endpoint isn't offered again and an offered one
 	// is never found unreachable (planned as before: direct, any relay
 	// kept); it is judged again once a judge exists.
-	canJudge := func(x string) bool {
+	estJudge := func(x string) bool {
 		for _, n := range est {
 			if n.Site != siteOfID[x] {
 				return true
 			}
+		}
+		return false
+	}
+	canJudge := func(x string) bool {
+		if estJudge(x) {
+			return true
 		}
 		for _, j := range in.joining {
 			if _, ok := held[j.ID]; ok && j.Site != siteOfID[x] {
@@ -780,6 +786,23 @@ func (h *Hub) updateReach(ctx context.Context, in meshInputs) {
 				confirmers = append(confirmers, j)
 			}
 		}
+	}
+	// Core round 4 (VM run 47654748261): an endpoint only joiners can judge
+	// (no established node at another site) gets its full window from the moment the first of them at another
+	// site took a plan that dials it (an offer older than any judge isn't
+	// found unreachable before one could dial it); with none dialling it
+	// yet, no verdict.
+	bootWindow := func(x string, r state.MeshNode, t time.Time, ok bool) (time.Time, bool) {
+		var first time.Time
+		for y := range boot {
+			if at := ackedAt[y]; siteOfID[y] != siteOfID[x] && !at.IsZero() && dialledIn(held, y, x, r.Public) && (first.IsZero() || at.Before(first)) {
+				first = at
+			}
+		}
+		if first.IsZero() {
+			return t, false
+		}
+		return laterOf(t, first), ok
 	}
 	var mu sync.Mutex
 	views := map[string]nodeagent.Health{}
@@ -827,7 +850,13 @@ func (h *Hub) updateReach(ctx context.Context, in meshInputs) {
 			r.Reach, r.CheckedAt, r.Recheck = state.ReachReachable, now, false
 		case !canJudge(x):
 			continue // no judge, no verdict (R36-9)
-		case r.Reach == state.ReachOffered && func() bool { t, ok := since(x, r); return ok && now.Sub(t) >= MeshConfirmWait }():
+		case r.Reach == state.ReachOffered && func() bool {
+			t, ok := since(x, r)
+			if !estJudge(x) {
+				t, ok = bootWindow(x, r, t, ok)
+			}
+			return ok && now.Sub(t) >= MeshConfirmWait
+		}():
 			r.Reach, r.CheckedAt, r.Recheck = state.ReachUnreachable, now, false
 			log.Printf("servers: the node mesh: no handshake with %s on %s within %s: it is planned as behind NAT", x, r.Public, MeshConfirmWait)
 		case r.Reach == state.ReachReachable && now.Sub(r.CheckedAt) > MeshReachableStale:

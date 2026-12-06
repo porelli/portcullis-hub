@@ -652,6 +652,17 @@ func TestMeshHomeMainForwardsOnlyWeb(t *testing.T) {
 	if r := cf.h.LastOp(serverOpKey("e1")); r == nil || !r.Running {
 		t.Fatalf("the join didn't wait for the confirmation: %+v", r)
 	}
+	// e1, n1's only judge, holds a plan dialling it: the window runs from
+	// then (core round 4).
+	for deadline := time.Now().Add(10 * time.Second); ; time.Sleep(5 * time.Millisecond) {
+		p, ok := cf.na.meshOf("e1")
+		if q, in := peerOf(p, "n1"); ok && in && q.Endpoint.Valid && q.Endpoint.V == "203.0.113.1:51830" {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("e1 never held a plan dialling n1: %+v", p)
+		}
+	}
 	advance(MeshConfirmWait + time.Second)
 	r := waitServerOp(t, cf.h, serverOpKey("e1"))
 	want := "site main needs one node reachable on UDP 51830 first (a cloud node, or one forwarded port)"
@@ -1758,6 +1769,87 @@ func TestMeshNoJudgeNoVerdict(t *testing.T) {
 	}
 	if r := cf.meshRecord("n1"); r.Reach != state.ReachUnreachable {
 		t.Errorf("n1 not judged once a judge exists again: %+v", r)
+	}
+}
+
+// TestMeshBootJudgeGetsItsWindow (core round 4 VM run 47654748261: edge's
+// only node removed, node-1's offer outlived the 2 min with no judge; the
+// first joiner at edge took its plan and node-1 was judged unreachable 10 s
+// later, before the joiner could dial it, so main had no gateway and the
+// join was refused): an endpoint judged only by joiners at another site gets
+// a full window from the moment the first of them took the plan it holds.
+func TestMeshBootJudgeGetsItsWindow(t *testing.T) {
+	cf := newClusterFixture(t, twoSites()...)
+	advance := fakeClockHub(cf)
+	ctx := context.Background()
+	confirmAll(t, cf, "n1", "e1")
+	cf.na.mu.Lock()
+	var keep []nodeadm.Node
+	for _, n := range cf.na.snap.Nodes {
+		if n.Name != "e1" {
+			keep = append(keep, n)
+		}
+	}
+	cf.na.snap.Nodes = keep
+	cf.na.mu.Unlock()
+	cf.na.setRefuse("mesh:e9", errors.New("timeout"))
+	cf.stopEnrol(t, "e9")
+	if _, _, err := cf.h.AddClusterNode(ctx, admin, AddClusterNodeRequest{ID: "e9", Site: "edge", Role: "agent", PublicEndpoint: "203.0.113.9:51830"}); err != nil {
+		t.Fatal(err)
+	}
+	cf.na.mu.Lock()
+	cf.na.snap.Enrolling = []nodeadm.Enrolling{{ID: "e9", Role: "agent", Class: "home", Site: "edge", MeshIP: func() string { s, _ := cf.h.serverEntry("e9"); return s.MeshIP }(),
+		Mesh: nodeadm.MeshReport{Pub: fakeMeshKey("e9"), LAN: jsonstrict.Some("198.18.0.9:51830"), Public: jsonstrict.Some("203.0.113.9:51830")}}}
+	cf.na.mu.Unlock()
+	deadline := time.Now().Add(10 * time.Second)
+	for cf.meshRecord("e9").Reach == "" {
+		cf.h.pushMesh(ctx)
+		if time.Now().After(deadline) {
+			t.Fatal("e9 never reported")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	// n1 offered again (its proof went stale while e1 was leaving): the
+	// offer outlives the window while nothing can judge it.
+	cf.closeEndpoint("203.0.113.1:51830")
+	cf.h.mu.Lock()
+	r := cf.h.st.Mesh["n1"]
+	r.Reach, r.OfferedAt, r.Recheck = state.ReachOffered, cf.h.now().UTC(), true
+	cf.h.st.Mesh["n1"] = r
+	cf.h.mu.Unlock()
+	for _, step := range []time.Duration{MeshConfirmWait + time.Second, MeshConfirmWait + time.Second} {
+		advance(step)
+		cf.h.pushMesh(ctx)
+	}
+	if r := cf.meshRecord("n1"); r.Reach != state.ReachOffered {
+		t.Fatalf("n1 with no judge: %+v, want offered", r)
+	}
+	// e9 takes a plan dialling n1: it is n1's only judge, and gets the full
+	// window from then.
+	cf.na.setRefuse("mesh:e9", nil)
+	dials := func() bool {
+		p, ok := cf.na.meshOf("e9")
+		q, in := peerOf(p, "n1")
+		return ok && in && q.Endpoint.Valid && q.Endpoint.V == "203.0.113.1:51830"
+	}
+	for i := 0; i < 5 && !dials(); i++ {
+		cf.h.pushMesh(ctx)
+		if r := cf.meshRecord("n1"); r.Reach != state.ReachOffered {
+			t.Fatalf("n1 judged before its only judge dialled it: %+v", r)
+		}
+	}
+	if !dials() {
+		t.Fatal("e9 never took a plan dialling n1")
+	}
+	advance(MeshConfirmWait - 10*time.Second)
+	cf.h.pushMesh(ctx)
+	if r := cf.meshRecord("n1"); r.Reach != state.ReachOffered {
+		t.Fatalf("n1 judged before its only judge had a window: %+v", r)
+	}
+	advance(20 * time.Second)
+	cf.h.pushMesh(ctx)
+	if r := cf.meshRecord("n1"); r.Reach != state.ReachUnreachable {
+		t.Errorf("n1 not judged a window after its judge took its plan: %+v", r)
 	}
 }
 
