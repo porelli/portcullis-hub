@@ -1,6 +1,6 @@
 # Repeatable settings groups (`records`), Samba shares first — design
 
-Status: design for the user's approval (2026-12-08). No code yet. The questions for the user are listed at the end, under "For the user".
+Status: **approved** by the user (2026-12-08), with the rulings below ("The user's rulings"). Where a ruling differs from the text of the design, the ruling wins. The implementation plan is docs/superpowers/plans/2026-12-08-repeatable-settings-groups.md.
 
 Repos: templates (`tests/validate.py`, `samba`, `timemachine`, the shared `portcullis-sync`), Hub (`internal/templates`, `internal/settings`, `internal/hub`, `web/settings.js`, `web/folders.js`), docs (contract §13–§15, `docs/apps/samba.md`), core (`tests/e2e/e2e_filesharing.py`).
 
@@ -538,3 +538,18 @@ The total is roughly two weeks of focused work, Hub-heavy. Hub and templates can
 8. **Other templates.** Should this project also convert `scrutiny`/`motioneye` devices (F1) and add extra `jellyfin`/`plex` libraries (F2), or ship Samba first and do those next?
 9. **Cap.** Is `max_items: 64` shares per Samba instance fine as the template's limit?
 10. **Two-step add.** A new share must be saved before its folder can be chosen (ids are assigned on save, and folders go through the Storage preview). Acceptable, or should the Hub reserve the id when you click "Add share" so you can pick the folder in one go?
+
+## The user's rulings (2026-12-08)
+
+The user answered the ten questions above. These rulings override the design text where they differ.
+
+1. **R1 Name and scope.** The `records` type replaces `table`. The name `records` is fine.
+2. **R2 UID/GID.** The GID is always the shared folder's. The UID is each person, or the app that owns the folder (`owner: folder_owner`), as designed. There are no typed numbers.
+3. **R3 Time Machine.** **Retire the separate Time Machine template.** Samba's per-share Time Machine switch replaces it. Nobody uses Portcullis yet, so there is no migration: the template goes cleanly (manifest, compose, script copy, tests, docs, and every Hub and core reference). `portcullis-sync` keeps only the Samba flavour.
+4. **R4 IP filter.** The per-share `allow_from` ships, with its "not a real boundary" label and the doctor warning `share_filter_ineffective`.
+5. **R5 Credentials.** One Samba password per person. Per-share access is decided by the readers and writers groups.
+6. **R6 Per-person values inside a share** wait for a follow-up (F5).
+7. **R7 Removing a share.** The panel asks for a plain confirmation (no typed name). AI/MCP changes to records need the full confirmation (class D).
+8. **R8 Other templates, in this project.** Convert **scrutiny and motioneye** (device slots) and **jellyfin and plex** (fixed libraries) to records too, right after Samba. This brings follow-ups F1 and F2 into the project. **No numbered setting series may remain in any template**, and the validators get a rule that refuses new ones (option keys such as `foo1`/`foo2` or `share<n>_*`, and the indexed env form `NAME_{n}`, which only those device slots used).
+9. **R9 Cap.** 64 shares per Samba instance (`max_items: 64`).
+10. **R10 One-step add.** "Add share" is one step: the Hub reserves the record id at once (it stores an empty record), so the admin picks the folder straight away. An empty or incomplete record is stored but never served until it is complete.
