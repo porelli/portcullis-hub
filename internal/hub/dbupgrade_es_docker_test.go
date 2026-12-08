@@ -185,7 +185,7 @@ func TestDockerDBUpgradeElasticsearch(t *testing.T) {
 		t.Fatalf("not 9.5 after the upgrade: %s", v)
 	}
 	// The index was emptied (the app rebuilds it); the other data stays.
-	if out := d.es("GET", "/_cat/indices/docs?h=index", ""); strings.Contains(out, "docs") {
+	if out := d.es("GET", "/_cat/indices?h=index", ""); strings.Contains(out, "docs") {
 		t.Fatalf("the old index is still there: %s", out)
 	}
 	if got := d.note(); got != "kept" {
