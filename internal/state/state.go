@@ -226,6 +226,8 @@ type AppState struct {
 	Servers map[string]Server `json:"servers,omitempty" yaml:"servers,omitempty"`
 	// Mesh is the node mesh's record per node id (MeshNode).
 	Mesh map[string]MeshNode `json:"mesh,omitempty" yaml:"mesh,omitempty"`
+	// MeshRelays: relay B's records by pair ("<a>|<b>", a < b).
+	MeshRelays map[string]MeshRelay `json:"mesh_relays,omitempty" yaml:"mesh_relays,omitempty"`
 	// MaintExpiredAudited: the last nodeadm maintenance expiry (its Seq)
 	// audited as ha.maintenance.expired (each once).
 	MaintExpiredAudited int64          `json:"maint_expired_audited,omitempty" yaml:"maint_expired_audited,omitempty"`

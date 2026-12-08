@@ -633,6 +633,9 @@ func checkServerURL(u string, srv []string) error {
 const (
 	UnlabelledTaintFlag = "--node-taint=nodeadm.portcullis/unlabelled=true:NoSchedule"
 	NoForceDetachFlag   = "--kube-controller-manager-arg=disable-force-detach-on-timeout=true"
+	// NodeMonitorFlag (HA follow-ups 7, item 3): a lost node NotReady after
+	// 20 s (the kubelet's 20 s lease, renewed every 5 s: NodeLeaseSeconds).
+	NodeMonitorFlag = "--kube-controller-manager-arg=node-monitor-grace-period=20s"
 )
 
 // checkFlags is an allowlist (core's join flags, nodeadm/flags.go and the
@@ -688,6 +691,7 @@ func allowedFlags(serverURL string, st State, clusterCIDR string) map[string]boo
 		// Fencing unconfirmed → no stateful failover (core plan Task 24): no
 		// volume leaves an unready node by timeout.
 		NoForceDetachFlag: true,
+		NodeMonitorFlag:   true,
 		// The answer's cluster_cidr, the same one flannel's net-conf gets.
 		"--cluster-cidr=" + clusterCIDR: clusterCIDR != "",
 	}

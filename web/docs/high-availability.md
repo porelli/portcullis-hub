@@ -727,6 +727,24 @@ continue on the primary alone.
    minutes apart, when the cut-off former primary kept writing to the WAL
    archive and the replica's history no longer matches it): the repair
    re-clones it from the primary through CNPG, under the same rules.
+   It does so **even with only the primary ready** when the replica's own
+   last log shows a failed recovery as a standby: its `pg_controldata`
+   says "shut down in recovery" (or "in archive recovery"), so it holds no
+   writes of its own, and its startup process stopped with a PANIC or
+   FATAL such as "could not locate a valid checkpoint record". Its server
+   must be Ready. Seen after a switchover onto a server that was cut off a
+   minute later: the new primary's timeline history never reached the WAL
+   archive, the next failover reused the same timeline number, and the
+   cut-off instance, a standby again, couldn't start on the archive's
+   copy. If another instance is also stuck on a gone server, both are
+   repaired in that one run (CNPG adds an instance only while every
+   instance answers, so neither comes back alone). If that other instance
+   can't be repaired yet (no free server), the re-clone waits too: it is
+   refused and named ("re-cloned once … can be repaired too"), nothing of
+   it deleted. Add a server, then run the repair again.
+   A former primary that crash-loops (its log says "in production" or
+   "shut down") may hold the last writes: it is still repaired only with
+   the primary and one more instance ready.
 3. If an instance runs but doesn't stream, look at the Cluster:
    `kubectl -n cnpg-system get cluster portcullis-pg` (with the CLI's
    context, `secrets/kube/kubeconfig`).
@@ -807,6 +825,15 @@ narrow:
   released, and the code can be used again for 15 minutes once the port is
   open. An endpoint is never trusted without the check. Endpoints are judged only while a node at
   another site can judge them; with none, each keeps its last verdict.
+- **A blocked direct path goes through a relay.** When two nodes at
+  different sites that should talk directly see no handshake from each
+  other for over 3 minutes (a firewall or a NAT drops their path), while
+  both still reach a third, reachable node, the Hub plans that pair through
+  that node, in both directions. It tries the direct path again after 30
+  minutes; still blocked, it relays again for 60, 120, then up to 240
+  minutes at a time. The relay forwards only mesh traffic between enrolled
+  nodes, as a site's gateway does. The Hub's log says when a pair is
+  relayed and when it goes direct again.
 - **Round trips.** Measured over the mesh (the 95th percentile of 20
   rounds): a server needs 100 ms or less to every server, an agent 250 ms or
   less; 80 % of the limit warns (`mesh_rtt_high`). Too far, the node can't

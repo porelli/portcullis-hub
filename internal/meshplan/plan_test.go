@@ -80,7 +80,11 @@ func TestMeshPlanVectors(t *testing.T) {
 			}
 			continue
 		}
-		got, err := Plan(nodes)
+		var relays []Relay
+		for _, r := range v.Relays {
+			relays = append(relays, Relay{A: r.A, B: r.B, Via: r.Via})
+		}
+		got, err := PlanRelayed(nodes, relays)
 		if v.WantError != "" {
 			if err == nil || err.Error() != v.WantError {
 				t.Errorf("%s: err %v, want %q", v.Name, err, v.WantError)
@@ -501,5 +505,115 @@ func TestPairPlansAgree(t *testing.T) {
 	}
 	if q, ok := peerOf(boot, "n2"); !ok || q.Endpoint.IsValid() || !slices.Equal(q.AllowedIPs, []netip.Prefix{slash32(n2)}) || q.Pub != n2.Pub {
 		t.Errorf("the joiner's bootstrap n2: %+v %v (want a direct peer with n2's key, no endpoint)", q, ok)
+	}
+}
+
+// TestRelayedPlansAgree (relay B, HA follow-ups 7): whatever relays the
+// Hub asks for, every pair's two plans still agree (R36-11), only
+// enrolled keys are peers, no peer is added or loses its key, a /32 sits
+// on one peer only, and an accepted relay is exactly the pair's two
+// plans through via (forwarding), its hops direct.
+func TestRelayedPlansAgree(t *testing.T) {
+	n1, n2, n3 := n("n1", "main", 1, true), n("n2", "main", 2, false), n("n3", "main", 3, true)
+	e1, e2 := n("e1", "edge", 5, true), n("e2", "edge", 6, false)
+	t1, t2 := n("t1", "tb", 7, true), n("t2", "tb", 8, false)
+	all := []Node{n1, n2, n3, e1, e2, t1, t2}
+	ids := []string{"n1", "n2", "n3", "e1", "e2", "t1", "t2", "zz"}
+	var cand []Relay
+	for _, a := range ids {
+		for _, b := range ids {
+			for _, g := range ids {
+				cand = append(cand, Relay{A: a, B: b, Via: g})
+			}
+		}
+	}
+	base, _, err := Degraded(all)
+	if err != nil {
+		t.Fatal(err)
+	}
+	accepted := 0
+	// Every single relay, then a sliding window of three at a time.
+	for i := range cand {
+		set := cand[i : i+1]
+		if i+3 <= len(cand) && i%7 == 0 {
+			set = cand[i : i+3]
+		}
+		plans, _, err := DegradedRelayed(all, set)
+		if err != nil {
+			t.Fatal(err)
+		}
+		label := fmt.Sprintf("%v", set)
+		symmetric(t, label, all, plans)
+		for _, x := range all {
+			if len(plans[x.ID].Peers) > len(base[x.ID].Peers) {
+				t.Errorf("%s: %s gained a peer", label, x.ID)
+			}
+			seen := map[netip.Prefix]string{}
+			for _, q := range plans[x.ID].Peers {
+				bq, ok := peerOf(base[x.ID], q.ID)
+				if !ok || bq.Pub != q.Pub || bq.Endpoint != q.Endpoint || bq.Keepalive != q.Keepalive {
+					t.Errorf("%s: %s's peer %s changed beyond its allowed ips: %+v vs %+v", label, x.ID, q.ID, q, bq)
+				}
+				for _, c := range q.AllowedIPs {
+					if o, dup := seen[c]; dup {
+						t.Errorf("%s: %s lists %s on %s and %s", label, x.ID, c, o, q.ID)
+					}
+					seen[c] = q.ID
+				}
+			}
+		}
+		if len(set) != 1 {
+			continue
+		}
+		r := set[0]
+		var a, b Node
+		for _, x := range all {
+			if x.ID == r.A {
+				a = x
+			}
+			if x.ID == r.B {
+				b = x
+			}
+		}
+		if a.ID == "" || b.ID == "" {
+			continue
+		}
+		if pairMode(plans[a.ID], b) == "via:"+r.Via && pairMode(base[a.ID], b) == "direct" {
+			accepted++
+			if !plans[r.Via].Forward || a.Site == b.Site {
+				t.Errorf("%s: accepted, via forwards %v, sites %s/%s", label, plans[r.Via].Forward, a.Site, b.Site)
+			}
+			for _, x := range []Node{a, b} {
+				var g Node
+				for _, y := range all {
+					if y.ID == r.Via {
+						g = y
+					}
+				}
+				if pairMode(plans[x.ID], g) != "direct" || !g.Public.IsValid() {
+					t.Errorf("%s: %s's hop to %s isn't direct to a reachable node", label, x.ID, r.Via)
+				}
+			}
+		} else if !reflect.DeepEqual(plans, base) {
+			t.Errorf("%s: refused, yet the plans changed", label)
+		}
+	}
+	if accepted < 10 {
+		t.Errorf("only %d relays accepted (the test pins nothing)", accepted)
+	}
+}
+
+// TestRelayNeverReplacesGatewayRelay: a NAT↔NAT pair is the gateway's
+// (C2); relay B never re-plans it, nor the hops it rides on.
+func TestRelayNeverReplacesGatewayRelay(t *testing.T) {
+	n1, n2 := n("n1", "main", 1, true), n("n2", "main", 2, false)
+	e1, e2 := n("e1", "edge", 5, true), n("e2", "edge", 6, false)
+	all := []Node{n1, n2, e1, e2}
+	base, _, _ := Degraded(all)
+	for _, r := range []Relay{{"n2", "e2", "n1"}, {"e2", "n2", "n1"}, {"n2", "e1", "n1"}, {"e2", "e1", "n1"}} {
+		got, _, err := DegradedRelayed(all, []Relay{r})
+		if err != nil || !reflect.DeepEqual(got, base) {
+			t.Errorf("%v: %v, plans changed %v", r, err, !reflect.DeepEqual(got, base))
+		}
 	}
 }

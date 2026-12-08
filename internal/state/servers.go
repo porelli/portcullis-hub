@@ -153,6 +153,21 @@ type OwedSerial struct {
 	Since  time.Time `json:"since" yaml:"since"`
 }
 
+// MeshRelay is relay B's record for one cross-site pair (HA follow-ups 7,
+// contract §20.11; State.MeshRelays' key "<a>|<b>", a < b): the pair's direct
+// path was silent while both held fresh handshakes with Via, so both its
+// plans go through Via until RetryAt; then the direct path is tried again
+// (Trial, since TrialAt). Silent again: relayed again, BackoffMin doubled
+// (30 min, at most 240); answering: the record goes.
+type MeshRelay struct {
+	Via        string    `json:"via,omitempty" yaml:"via,omitempty"`
+	Since      time.Time `json:"since,omitempty" yaml:"since,omitempty"`
+	RetryAt    time.Time `json:"retry_at,omitempty" yaml:"retry_at,omitempty"`
+	BackoffMin int       `json:"backoff_min,omitempty" yaml:"backoff_min,omitempty"`
+	Trial      bool      `json:"trial,omitempty" yaml:"trial,omitempty"`
+	TrialAt    time.Time `json:"trial_at,omitempty" yaml:"trial_at,omitempty"`
+}
+
 // MeshNode is the Hub's record of a node's place in the pcmesh peer plan
 // (contract §20.11), persisted so a Hub restart plans with what it knew:
 // for a node of init (no Server entry) its key, mesh address and site,

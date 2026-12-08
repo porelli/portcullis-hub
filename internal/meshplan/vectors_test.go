@@ -31,10 +31,18 @@ type meshNodePlan struct {
 	Forward bool       `json:"forward"`
 }
 
+// meshRelay is a relay-B input (HA follow-ups 7): pair a ↔ b through via.
+type meshRelay struct {
+	A   string `json:"a"`
+	B   string `json:"b"`
+	Via string `json:"via"`
+}
+
 type meshPlanVector struct {
 	Name      string                                       `json:"name"`
 	Bootstrap string                                       `json:"bootstrap,omitempty"`
 	Nodes     []meshNode                                   `json:"nodes"`
+	Relays    []meshRelay                                  `json:"relays,omitempty"`
 	Want      jsonstrict.Nullable[map[string]meshNodePlan] `json:"want,omitempty"`
 	WantError string                                       `json:"want_error,omitempty"`
 }
@@ -215,6 +223,18 @@ func TestMeshPlanVectorsShape(t *testing.T) {
 				t.Errorf("%s: %s's peers %v not sorted by id", v.Name, n.ID, ids)
 			}
 		}
+	}
+	relayed := 0
+	for _, v := range vs {
+		if len(v.Relays) > 0 {
+			relayed++
+			if v.Bootstrap != "" || v.WantError != "" {
+				t.Errorf("%s: a relay case is a steady-state plan", v.Name)
+			}
+		}
+	}
+	if relayed < 5 {
+		t.Errorf("%d relay-B cases, want ≥ 5 (taken, with a NAT relay, refused on a NAT relay's hop, through a NATed node, same site, chained)", relayed)
 	}
 	if boots < 2 {
 		t.Errorf("%d bootstrap cases, want ≥ 2 (as if NATed; a new site without a gateway yet)", boots)
