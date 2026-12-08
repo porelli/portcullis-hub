@@ -288,6 +288,10 @@ func main() {
 	if len(os.Args) > 1 && os.Args[1] == "ha" {
 		os.Exit(haMain(os.Args[2:], os.Stdout, os.Stderr, hostSocket))
 	}
+	// `hub db core-postgres …` (contract §13.19): `./portcullis db …`.
+	if len(os.Args) > 1 && os.Args[1] == "db" {
+		os.Exit(dbMain(os.Args[2:], os.Stdout, os.Stderr, hostSocket))
+	}
 	// `hub ssh status` (contract §18): `./portcullis status`'s SSH block.
 	if len(os.Args) > 1 && os.Args[1] == "ssh" {
 		os.Exit(sshMain(os.Args[2:], os.Stdout, os.Stderr, hostSocket))

@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"strconv"
 	"syscall"
 	"time"
 
@@ -329,6 +330,45 @@ func hostClusterNodes(mux *http.ServeMux, h *hub.Hub) {
 			return
 		}
 		writeJSON(w, a)
+	})
+	// `hub db core-postgres <cmd>` (`./portcullis db status|upgrade`,
+	// contract §13.19 "Core databases"): the job's lines streamed as text,
+	// the last "PCU exit=<n>"; refusals are plain HTTP errors. Actor host,
+	// audited core.db_upgrade.
+	mux.HandleFunc("POST /host/db/core-postgres", func(w http.ResponseWriter, r *http.Request) {
+		noStore(w)
+		var b struct {
+			Cmd   string `json:"cmd"`
+			From  int    `json:"from"`
+			To    int    `json:"to"`
+			Check bool   `json:"check"`
+		}
+		if !hostBody(w, r, &b, `{"cmd", "from", "to", "check"}`) {
+			return
+		}
+		fl, _ := w.(http.Flusher)
+		started := false
+		line := func(l string) {
+			if !started {
+				w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+				w.WriteHeader(http.StatusOK)
+				started = true
+			}
+			io.WriteString(w, l+"\n")
+			if fl != nil {
+				fl.Flush()
+			}
+		}
+		code, err := h.CorePostgres(r.Context(), hub.CorePGRequest{Cmd: b.Cmd, From: b.From, To: b.To, Check: b.Check}, directory.Human(hub.HostActor), line)
+		if err != nil {
+			if !started {
+				hostErr(w, err)
+				return
+			}
+			line("PCU error=" + err.Error())
+			code = 1
+		}
+		line("PCU exit=" + strconv.Itoa(code))
 	})
 	mux.HandleFunc("GET /host/servers/{id}/op", func(w http.ResponseWriter, r *http.Request) {
 		noStore(w)
