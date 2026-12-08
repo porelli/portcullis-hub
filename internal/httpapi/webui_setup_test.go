@@ -23,7 +23,7 @@ func setupJS(t *testing.T, expr string) any {
 	page := hubIndex(t)
 	var src strings.Builder
 	src.WriteString(`let catalogCache = {nextcloud: {manifest: {name: "Nextcloud", icon: "☁️", instances: "multi"}}};
-const PortcullisSettings = { setupEditorHtml: o => '<span data-ed data-key="' + escapeHtml(o.key) + '"></span>' };
+const PortcullisSettings = { setupEditorHtml: o => '<span data-ed data-key="' + escapeHtml(o.key) + '"></span>', memoryHintHtml: (o, free) => o.profile_memory ? '<i data-mem-hint="' + o.key + ':' + free + '"></i>' : '' };
 `)
 	for _, c := range []string{"    const SLUG_FOLD = "} {
 		j := strings.Index(page, c)
@@ -447,7 +447,7 @@ let hostDiskFree = %d;
 	var sb strings.Builder
 	sb.WriteString(src)
 	// Add stub for PortcullisSettings.setupEditorHtml
-	sb.WriteString(`const PortcullisSettings = { setupEditorHtml: o => '<span data-ed data-key="' + (o.key || '') + '"></span>' };` + "\n")
+	sb.WriteString(`const PortcullisSettings = { setupEditorHtml: o => '<span data-ed data-key="' + (o.key || '') + '"></span>', memoryHintHtml: () => '' };` + "\n")
 	for _, fn := range []string{"escapeHtml", "appName", "templateLabel", "modalHead", "setupGroupNames", "setupDerivedText", "setupFormHtml"} {
 		sb.WriteString(hubFunc(t, page, fn))
 	}
@@ -467,4 +467,50 @@ try {
 func jsonQ(s string) string {
 	b, _ := json.Marshal(s)
 	return string(b)
+}
+
+// TestSettingsMemoryHint: settings.js's memory hint (contract §13.18) —
+// one line per value of a profiles option that starts services, amber
+// with the free figure when the value adds more than the server has
+// free, plain without a figure; nothing for options without the field.
+func TestSettingsMemoryHint(t *testing.T) {
+	src := webAsset(t, "settings.js")
+	got := runNode(t, `const window = {escapeHtml: s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;')};
+`+src+`
+const S = window.PortcullisSettings;
+const o = {key: "fulltext_search", type: "enum", options: [{value: "off", label: "Off"}, {value: "on", label: "On"}],
+  profile_memory: {on: {bytes: 2147483648, services: ["nextcloud-search", "nextcloud-search-indexer"]}}};
+const db = {key: "database", type: "enum", options: [{value: "postgres", label: "PostgreSQL <x>"}],
+  profile_memory: {postgres: {bytes: 536870912, services: ["nextcloud-postgres"], unlimited: ["helper"]}}};
+process.stdout.write(JSON.stringify([S.memoryHintHtml(o, null), S.memoryHintHtml(o, 1610612736), S.memoryHintHtml(o, 4294967296),
+  S.memoryHintHtml(db, null), S.memoryHintHtml({key: "x", type: "enum", options: []}, 0)]));
+`)
+	var l []string
+	if err := json.Unmarshal([]byte(got), &l); err != nil || len(l) != 5 {
+		t.Fatalf("hints = %s (%v)", got, err)
+	}
+	if want := `<div class="ps-hint" data-mem-hint="on">On adds up to 2 GiB of memory (nextcloud-search, nextcloud-search-indexer).</div>`; l[0] != want {
+		t.Errorf("no figure:\n got %s\nwant %s", l[0], want)
+	}
+	if !strings.Contains(l[1], `class="ps-warn setup-warn"`) || !strings.Contains(l[1], "more than this server has free (1.5 GiB)") {
+		t.Errorf("low memory = %s", l[1])
+	}
+	if strings.Contains(l[2], "warn") {
+		t.Errorf("enough memory warns: %s", l[2])
+	}
+	if !strings.Contains(l[3], "PostgreSQL &lt;x> adds up to 512 MiB of memory (nextcloud-postgres), plus helper without a memory limit.") {
+		t.Errorf("database hint = %s", l[3])
+	}
+	if l[4] != "" {
+		t.Errorf("an option without profile_memory = %q", l[4])
+	}
+}
+
+// TestSetupFormMemoryHint: the setup form shows each setup choice's
+// memory hint with the server's free memory.
+func TestSetupFormMemoryHint(t *testing.T) {
+	v := setupJS(t, `setupFormHtml({tid: "nextcloud", first: true, setup: [{key: "fulltext_search", type: "enum", setup: true, options: [], profile_memory: {on: {bytes: 1}}}], freeMem: 42})`)
+	if s, _ := v.(string); !strings.Contains(s, `data-mem-hint="fulltext_search:42"`) {
+		t.Errorf("setup form = %v", v)
+	}
 }

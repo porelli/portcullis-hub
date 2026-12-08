@@ -87,6 +87,10 @@ type Option struct {
 	// profilesNull: the option wrote profiles: with a null value (Profiles
 	// stays nil); validateSetup refuses it like any bad mapping.
 	profilesNull bool
+	// ProfileMemory: per value of a profiles option, the memory its
+	// profiles' long-running services add (§13.18 memory hint); computed
+	// at discovery from compose.yml (setProfileMemory), never decoded.
+	ProfileMemory map[string]ProfileMemory `yaml:"-" json:"profile_memory,omitempty"`
 
 	// Shared folders (§13.15): a path option's folder block (it replaces
 	// mode, needs and writes_as) and the option's doctor checks.

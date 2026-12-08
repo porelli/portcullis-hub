@@ -298,6 +298,7 @@
       const prev = states.get(el);
       const st = newState(el, id, panel);
       st.folders = folders;
+      st.freeMem = (panel.options || []).some(o => o.profile_memory) ? await hostFreeMemory() : null;
       st.signin = await signin;
       if (prev && prev.id === id) st.flash = prev.flash;
       states.set(el, st);
@@ -392,6 +393,7 @@
     if (o.description) h += '<div class="ps-desc">' + esc(o.description) + '</div>';
     if ((o.requires || []).length) h += '<div class="ps-hint">Needs ' + o.requires.map(k => '<em>' + esc((st.opts[k] || {}).label || k) + '</em>').join(', ') + '.</div>';
     if (sc === 'instance') h += o.type === 'secret' ? secretHtml(st, o) : instanceHtml(st, o);
+    if (sc === 'instance') h += memoryHintHtml(o, st.freeMem);
     else if (sc === 'person') h += personHtml(st, o);
     else if (sc === 'group') h += groupScopeHtml(st, o);
     else if (sc === 'person_entered') h += enteredHtml(st, o);
@@ -1662,6 +1664,46 @@
     });
   }
 
+  // ── memory hint (contract §13.18) ─────────────────────────────────
+
+  // fmtMem: bytes as MiB / GiB (one decimal when not whole).
+  function fmtMem(n) {
+    const g = n / (1 << 30);
+    if (g >= 1) return (Number.isInteger(g) ? String(g) : g.toFixed(1)) + ' GiB';
+    return Math.round(n / 1048576) + ' MiB';
+  }
+
+  // memoryHintHtml: one line per value of a profiles option that starts
+  // long-running services ("On adds up to 2 GiB of memory (a, b)"), amber
+  // when it is more than free (the server's memory minus what is in use;
+  // null = not known: no warning). Never blocks anything.
+  function memoryHintHtml(o, free) {
+    const pm = o && o.profile_memory;
+    if (!pm) return '';
+    let h = '';
+    for (const c of o.options || []) {
+      const m = pm[c.value];
+      if (!m) continue;
+      let t = esc(c.label || c.value) + ' adds up to ' + fmtMem(m.bytes) + ' of memory (' + esc((m.services || []).join(', ')) + ')';
+      if ((m.unlimited || []).length) t += ', plus ' + esc(m.unlimited.join(', ')) + ' without a memory limit';
+      const low = typeof free === 'number' && m.bytes > free;
+      if (low) t += ': more than this server has free (' + fmtMem(Math.max(free, 0)) + ')';
+      h += '<div class="' + (low ? 'ps-warn setup-warn' : 'ps-hint') + '" data-mem-hint="' + esc(c.value) + '">' + (low ? '⚠ ' : '') + t + '.</div>';
+    }
+    return h;
+  }
+
+  // hostFreeMemory: the primary server's memory minus what is in use
+  // (GET /api/usage, the usage page's figures); null when not known.
+  async function hostFreeMemory() {
+    try {
+      const v = await window.apiGet('/api/usage');
+      const p = v && v.hosts && v.hosts.primary;
+      if (p && typeof p.memory_bytes === 'number' && typeof p.mem_used_bytes === 'number') return p.memory_bytes - p.mem_used_bytes;
+    } catch (_) { /* no figure: no warning */ }
+    return null;
+  }
+
   // setupEditorHtml / readSetupEditor: one setup option's editor in the
   // Hub's setup form (contract §13.18), with the manifest's default (a
   // size or duration default written as "10GiB" / "30d" shown in its
@@ -1674,5 +1716,5 @@
   }
   function setupEditorHtml(o, v) { return editorHtml(null, o, v === undefined ? setupDefault(o) : v, 'setup', '', null); }
 
-  window.PortcullisSettings = { render, setupEditorHtml, readSetupEditor: readEditor };
+  window.PortcullisSettings = { render, setupEditorHtml, readSetupEditor: readEditor, memoryHintHtml, hostFreeMemory };
 })();

@@ -4418,7 +4418,10 @@
         kind: 'setup', tid, first, idEdited: false, edited: {}, domains: [], routers: [], busy: false,
         access: !!auth.access_group, admin: !!auth.admin_group, accessName: auth.access_group || '', adminName: auth.admin_group || '',
         setup: ((m.settings && m.settings.options) || []).filter(o => o.setup),
+        freeMem: null,
       };
+      // The memory hint (§13.18) warns against the server's free memory.
+      if (instCtx.setup.some(o => o.profile_memory)) instCtx.freeMem = await PortcullisSettings.hostFreeMemory();
       openInstModal(setupFormHtml(instCtx));
       document.getElementById('setup-label').focus();
       await refreshSetupDefaults();
@@ -4513,7 +4516,8 @@
             PortcullisSettings.setupEditorHtml(o) +
             (o.fixed_after_start ? '<span class="setup-lock">🔒 fixed after the first start (changing it would mean moving the data)</span>'
               : '<small>Change it any time in Settings.</small>') +
-            (o.description ? '<small>' + escapeHtml(o.description) + '</small>' : '') + err('setup:' + o.key) + '</div>';
+            (o.description ? '<small>' + escapeHtml(o.description) + '</small>' : '') +
+            PortcullisSettings.memoryHintHtml(o, ctx.freeMem) + err('setup:' + o.key) + '</div>';
         }
         h += '</div>';
       }
