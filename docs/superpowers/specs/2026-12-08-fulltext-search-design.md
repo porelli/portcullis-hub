@@ -1,15 +1,42 @@
 # Full-text search for file apps — design
 
-Status: design for the user's review (2026-12-08). No code yet. Facts were checked on 2026-12-07 against upstream sources: Nextcloud's app store for platform 34.0.6, `nextcloud/fulltextsearch*` at tags v34.0.3 / v34.0.2, OxiCloud v0.10.1 (`AtalayaLabs/OxiCloud` bf1b808), and the Docker Hub tags of `elasticsearch` and `opensearchproject/opensearch`.
+Status: **approved** by the user on 2026-12-07 with the rulings below (they win over anything else in this file; the sections they change say so). Facts were checked on 2026-12-07 against upstream sources: Nextcloud's app store for platform 34.0.6, `nextcloud/fulltextsearch*` at tags v34.0.3 / v34.0.2, OxiCloud v0.10.1 (`AtalayaLabs/OxiCloud` bf1b808), and the Docker Hub tags of `elasticsearch` and `opensearchproject/opensearch`.
 
 Linked design: guided database major upgrades (Hub branch `design-db-upgrades` at 3022226, `2026-12-08-database-major-upgrades-design.md`, "DBU" below). It lists Elasticsearch and OpenSearch as engines and notes that no template bundles one yet. This design would be the first. §8 maps it onto DBU's `databases:` block.
+
+## Rulings (user, 2026-12-07)
+
+- **R1 (Q1). Elasticsearch 9.5 under the Elastic License 2.0 is accepted.** The template (compose comment, manifest notes and long description) and the docs (the Nextcloud app page) state the licence.
+- **R2 (Q3). The PostgreSQL-only option (`fulltextsearch_postgresql`) comes later:** a follow-up, not part of this build.
+- **R3 (Q4). Indexing uses Nextcloud's own mechanisms, as designed:** the framework's background job (`cron.php`) for new and changed files (about 12–15 min), and a separate container, `nextcloud-search-indexer`, that runs Nextcloud's own `occ fulltextsearch:index` for the initial and rebuild passes (`occ fulltextsearch:reset` before a rebuild). No custom indexer logic beyond invoking Nextcloud's commands: the indexer's script only decides **when** to call them (§4.3). After the initial pass it doesn't index again until a rebuild is due (the background job keeps the index current).
+- **R4 (Q9). Ship before the database-upgrades feature (DBU).** Until DBU ships, `elasticsearch` majors are ignored by Dependabot (§8 stays the plan for later).
+- **R5 (Q2). The search index is excluded from backups and rebuilt after a restore.** A new manifest field, **`derived_volumes`**, names the compose volumes whose contents the app rebuilds by itself; the Hub's backups skip them and a restore leaves them empty; `tests/validate.py` and the Hub's manifest validation check it, with the same messages (§6).
+- **R6 (Q5). Indexing progress: logs only for now** (the indexer's log). The "Indexing: N of M accounts" badge is a follow-up.
+- **R7 (Q6). Elasticsearch's own disk watermarks stay on;** they are not disabled (§3.2: `cluster.routing.allocation.disk.threshold_enabled` is not set). Near a full disk the index goes read-only, which is Elasticsearch's own protection.
+- **R8 (Q7). OxiCloud: content search stays always on, with no setting.** It is documented, and a test finds a file by its content as a person with access and not as one without (§7.2, §9).
+- **R9 (Q8). Search memory is fixed** (a 512 MiB heap, 1 GiB limit), with the Hub's memory hint on the choice (§5, contract §13.18).
+
+### Built differently from the text below (implementation notes, 2026-12-07)
+
+- **Kubernetes:** the Nextcloud template was already `refused` by `validate.py --runtime` on Kubernetes before this design (`nextcloud` has no numeric user, `nextcloud-cron` runs as `www-data`). The new services add no reason of their own (`nextcloud-search` runs as `1000:1000`, the init job as `1000:1000`, the indexer as `33:33`, www-data's numeric id), so the line is unchanged and Podman stays `ok`.
+- **Lockstep images:** `validate.py` had no "same image" rule yet; it gains a general one: within one template, every service that uses the same image repository uses the same `tag@digest` (so `nextcloud`, `nextcloud-cron` and `nextcloud-search-indexer` move together, as do `nextcloud-search` and `nextcloud-search-init`).
+
+### Follow-ups (not in this build)
+
+- `fulltextsearch_postgresql` as a third value, "On (light, PostgreSQL only)" (R2).
+- An "Indexing: N of M accounts" badge on the instance page (R6).
+- A weekly check that opens an issue when a newer patch of the three Nextcloud apps exists for the pinned Nextcloud major (§6; today the CI pin check catches a major bump that forgot them).
+- Live settings for `files_fulltextsearch` (per-file size limit, PDF / Office switches) through `apply-settings.php` (§4.4).
+- Team folders and external storage indexing (non-goal for now).
+- DBU's `databases:` entry and the `fts-check` hook (§8), once DBU's contract lands.
+- OpenSearch, if Nextcloud's app ever supports it.
 
 ## Intent
 
 The user said: "the reason for elasticsearch, we might want to extend the nextcloud template to offer fulltextsearch. If there is an equivalent for oxicloud, we should do that too".
 
 - **Nextcloud** gets an optional setup choice, **Full-text search: Off / On**, default **Off** because of the RAM it costs. With it on, Nextcloud's own full-text search apps index file contents into an Elasticsearch server that only that instance can reach. People then find files by what they contain, and only files they can access.
-- **OxiCloud** already has it: content search is built in (an embedded Tantivy index), and it is **on by default** in the version we pin (0.10.1). We add no service. We make the switch explicit, document it, and test it (§7).
+- **OxiCloud** already has it: content search is built in (an embedded Tantivy index), and it is **on by default** in the version we pin (0.10.1). We add no service and no setting (R8). We document it and test it (§7).
 
 ## Goals
 
@@ -18,7 +45,7 @@ The user said: "the reason for elasticsearch, we might want to extend the nextcl
 - The search server is never reachable from outside the instance: it has no Traefik router, no host port, no `portcullis-proxy`, and no egress.
 - Authentication is always on, with generated credentials. Nextcloud gets a least-privilege account, not the superuser.
 - The image is pinned by digest, runs as non-root, and works the same on Docker, rootless Podman and Kubernetes.
-- The index survives a restart and a backup/restore. If it is lost (an upgrade, a wiped volume, or Off→On), it rebuilds itself with no admin step.
+- The index survives a restart. It is not in backups (R5): after a restore, and whenever it is lost (an upgrade, a wiped volume, or Off→On), it rebuilds itself with no admin step.
 
 ## Non-goals
 
@@ -134,7 +161,7 @@ OxiCloud has **built-in content search**: an embedded Tantivy (BM25) index over 
         - `node.store.allow_mmap: "false"`, so no `vm.max_map_count` is needed at all (niofs).
         - `ES_JAVA_OPTS: -Xms512m -Xmx512m`.
         - `xpack.security.enabled: "true"`, `xpack.security.http.ssl.enabled: "false"`, `xpack.security.transport.ssl.enabled: "false"`. Plain HTTP on an internal-only network, as the instance's PostgreSQL. Single-node allows transport without TLS.
-        - `xpack.ml.enabled: "false"`, `xpack.watcher.enabled: "false"`, `ingest.geoip.downloader.enabled: "false"` (it would dial Elastic), `cluster.routing.allocation.disk.threshold_enabled: "false"`, so a full host disk doesn't make the index read-only behind our back. The doctor's disk check covers the disk instead (open: Q6).
+        - `xpack.ml.enabled: "false"`, `xpack.watcher.enabled: "false"`, `ingest.geoip.downloader.enabled: "false"` (it would dial Elastic). **R7:** the disk watermarks stay on (no `cluster.routing.allocation.disk.threshold_enabled`): near a full disk Elasticsearch makes the index read-only, and the doctor's disk check warns before that.
         - `ELASTIC_PASSWORD: ${NEXTCLOUD_SEARCH_ADMIN_PASSWORD:?…}`, which bootstraps the `elastic` superuser at first start.
     - Volume `nextcloud-search-data:/usr/share/elasticsearch/data`.
     - Healthcheck with no credential on argv: `curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:9200/ | grep -qx 401`. 401 means HTTP is up and security is on; a 200 would fail the check. `start_period: 120s`.
@@ -147,7 +174,7 @@ OxiCloud has **built-in content search**: an embedded Tantivy (BM25) index over 
         - it `PUT`s the user `nextcloud` with that role and the password `NEXTCLOUD_SEARCH_PASSWORD`, which keeps it in step with the env.
     - Credentials go through `curl --config -` on stdin, never argv (as `basic_cfg` in the tests).
 - **`nextcloud-search-indexer`** (a long-running service, `restart: unless-stopped`):
-    - It uses the Nextcloud image (the same digest as `nextcloud`, kept in lockstep), `user: www-data`, the volume `nextcloud-data`, `depends_on` `nextcloud` and `nextcloud-search-init: service_completed_successfully`, and the `search` network only. Nextcloud's database is on `default`, so it is on `default` too.
+    - It uses the Nextcloud image (the same digest as `nextcloud`, kept in lockstep), `user: "33:33"` (www-data's numeric id, so it adds no Kubernetes reason), the volume `nextcloud-data`, `depends_on` `nextcloud` and `nextcloud-search-init: service_completed_successfully`, and the `search` network only. Nextcloud's database is on `default`, so it is on `default` too.
     - `mem_limit: 1g`, `PHP_MEMORY_LIMIT: 1G`: big PDFs go through PHP as base64.
     - It runs `search/indexer.sh` (§4.3).
 - **Secrets** (manifest `env`, `generate: random`): `NEXTCLOUD_SEARCH_ADMIN_PASSWORD` (only on `nextcloud-search` and `nextcloud-search-init`) and `NEXTCLOUD_SEARCH_PASSWORD` (also on `nextcloud` and the indexer). Both are generated for every instance, so turning it on later needs no new secret.
@@ -189,12 +216,12 @@ OxiCloud has **built-in content search**: an embedded Tantivy (BM25) index over 
 
 ### 4.3 Initial indexing and rebuilds (`nextcloud-search-indexer`)
 
-`search/indexer.sh` runs a loop that never blocks the Hub's start (it isn't a job, so the start's `healthy` step only needs it running):
+`search/indexer.sh` runs a loop that never blocks the Hub's start (it isn't a job, so the start's `healthy` step only needs it running). **R3:** it only invokes Nextcloud's own commands; its own logic is when to call them:
 
 1. Wait until Nextcloud is installed, out of maintenance and has no pending DB upgrade (as `cron.sh`), and the apps are enabled.
-2. Decide whether a rebuild is needed: `fts_rebuild=1`, **or** the ES index `nextcloud` is missing. A PHP probe with the `nextcloud` credential from env catches a wiped volume, a restore without the index, and an ES major rebuild (§8). If so, run `occ fulltextsearch:reset`, clear the flag, and continue.
-3. Run `occ fulltextsearch:index --no-readline` (output to the log, one line per account). It is incremental, so a restart mid-run resumes. When it completes, write `fts_initial_done=<UTC>` in app config.
-4. Sleep 10 min and go back to 2. This catches a lost index while running. Ongoing updates stay with `cron.php`'s job, and the framework's runner lock keeps the two from overlapping.
+2. Decide whether a rebuild is due: `fts_rebuild=1` (set by `setup.sh` after Off), **or** the ES index `nextcloud` is missing. The one check it makes itself is that existence check: `HEAD http://nextcloud-search:9200/nextcloud` with the `nextcloud` credential from env, given to curl on stdin (`--config -`), never argv. It catches a wiped volume, a restore (R5: the volume is restored empty), and an ES major rebuild (§8). If so, run `occ fulltextsearch:reset`, clear the flag and `fts_initial_done`, and continue.
+3. If `fts_initial_done` isn't set: run `occ fulltextsearch:index` (output to the log, one line per account; the indexer's log is the progress, R6). It is incremental, so a restart mid-run resumes. When it completes, write `fts_initial_done=<UTC>` in app config.
+4. Sleep 10 min and go back to 2. This catches a lost index while running. Ongoing updates stay with `cron.php`'s job (R3), and the framework's runner lock keeps the two from overlapping (a pass refused by the lock is retried at the next round).
 
 Why not `occ fulltextsearch:live`: it draws an interactive panel and would hold the runner lock for good. The 12-minute queue is acceptable for home use (Q4).
 
@@ -209,16 +236,24 @@ Nothing changes in `apply-settings.php`. Per-file size, PDF and Office switches 
 - When the host's memory minus what's already in use (the usage page's figures) is less than that, it shows the existing amber `setup-warn`. It never blocks, as today.
 - On Kubernetes it uses the requests. It needs no new manifest field, and it works for the database choices too (MariaDB vs PostgreSQL).
 - Turning it on in Settings shows the same line and the usual "applies on restart" confirmation. The description says the first indexing takes a while.
-- Status: the instance page lists the three services. While the first indexing runs, the indexer's log is the progress. An "Indexing: N of M accounts" badge is a follow-up (Q5).
+- Status: the instance page lists the three services. While the first indexing runs, the indexer's log is the progress (R6). An "Indexing: N of M accounts" badge is a follow-up.
+- **R9:** the size is fixed (no "Search memory" setting); the hint is the only memory UI.
 - Docs (portcullis-docs app page, generated): what's indexed, the delay, the memory, how to rebuild (restart, or delete the search volume), and the ELv2 note.
 
 ## 6. Backups, restore, Dependabot
 
-- **Backups:** the Hub stops the instance and archives every volume that exists, so `nextcloud-search-data` is included while it is on. It is consistent (ES is stopped), and a restore searches at once.
-- After Off, the volume stays (§13.18: a choice never drops data) and stays in archives. Removing it is by hand (`docker volume rm`), and the docs say so.
-- No ES snapshot API is used: a single node stopped for a cold copy needs none, and a snapshot repository would need a shared path.
-- If an archive's index is unusable, the indexer's missing-index probe rebuilds it.
-- Alternative: mark the volume derived and skip it, which makes archives smaller and rebuilds after every restore (Q2).
+- **Backups (R5):** the manifest lists the index volume as derived:
+
+    ```yaml
+    # manifest.yaml
+    derived_volumes: [nextcloud-search-data]
+    ```
+
+    - **Field:** `derived_volumes` is a list of compose volume keys whose contents the app rebuilds by itself. Rules (the Hub's manifest validation and `tests/validate.py`, the same messages): each entry is a volume key of `compose.yml`'s top-level `volumes:` ("derived_volumes: <v> is not a volume of compose.yml"), not `external` ("derived_volumes: <v> is external: the instance doesn't own it"), listed once ("derived_volumes: <v> is listed twice").
+    - **Backups** (every reason: manual, delete, restore, move, scheduled, core) skip a derived volume: no `volumes/<key>.tar`, no `MANIFEST.json` `volumes` entry, no `volume:<key>` progress step. Archives stay the same format.
+    - **Restore, same instance:** a derived volume is emptied, as any volume an archive lacks is, but without the "is not in the archive" warning. **New id:** compose creates it empty. The app rebuilds it (here: the indexer's missing-index check, §4.3).
+- After Off, the volume stays (§13.18: a choice never drops data). It is never in archives. Removing it is by hand (`docker volume rm`), and the docs say so.
+- No ES snapshot API is used.
 - **Dependabot:**
     - `elasticsearch` is tracked in `/nextcloud`. Majors are ignored until DBU ships, then they are manual PRs (§8). Minors and patches are auto-merged once Test Apps passes; the app's CI covers 9.x minors with the 9 client.
     - The three Nextcloud apps aren't images, so Dependabot can't see them. A new `tests/apps/nextcloud.sh` check compares each pinned app's `info.xml` `max-version` with the image's major and fails a Nextcloud major bump that forgot them. A weekly check (`craft-releases.sh`-style) opens an issue when a newer patch of the three exists for our major.
@@ -252,7 +287,7 @@ A new block runs with `NEXTCLOUD_FULLTEXT_SEARCH=on COMPOSE_PROFILES=db-postgres
 5. **Off→On:**
     - restart with Off: the apps are disabled, unified search has no `fulltextsearch` provider, and the ES container is not running (drift `inactive_service_running` is absent);
     - upload a new file while Off, then restart with On: the indexer rebuilds and the new file is found.
-6. **Lost index:** remove the `nextcloud-search-data` volume and restart. The index is rebuilt and the file is found again.
+6. **Lost index (also what a restore does, R5):** remove the `nextcloud-search-data` volume and restart. The index is rebuilt and the file is found again.
 7. **Pins:** the three apps' `info.xml` max-version equals the image major, and the sha256 matches.
 
 Runtime variants: CI's rootless-Podman and k3s app jobs run step 3 (find and not-find) with `fts` on. Static checks: `validate.py --runtime` stays ok on both.
@@ -262,7 +297,7 @@ Runtime variants: CI's rootless-Podman and k3s app jobs run step 3 (find and not
 - Two people with drives: alice uploads a txt and a PDF with unique words.
 - `GET /api/search?query=<word>` as alice returns the files with `meta.via == "content"`. As bob, it returns no items and `total` 0.
 - After alice shares the txt with bob, bob finds it, and only it.
-- With content search off (if Q7 adds the switch), alice's content query returns nothing, and a name query still works.
+- No switch (R8): the compose doesn't set `OXICLOUD_ENABLE_CONTENT_SEARCH` (upstream's default, on), and the test checks that.
 
 ## 8. Fit with the DB-upgrade design (DBU)
 
@@ -297,8 +332,8 @@ databases:
 
 ## 9. OxiCloud changes
 
-- **Setting (Q7):** `content_search` (bool, default **true** = upstream's default, section Search, `applies: restart`, env `OXICLOUD_ENABLE_CONTENT_SEARCH`). There is no setup choice and no RAM warning: it costs about 64 MiB and no service.
-- `auth.notes` and `long_description`: the content search, what's indexed, the limits, permissions, and that the index lives in the storage volume, is backed up with it, and rebuilds itself if deleted.
+- **No setting (R8):** content search stays on, upstream's default. There is no setup choice and no RAM warning: it costs about 64 MiB and no service.
+- `auth.notes` and `long_description`: the content search, what's indexed, the limits, permissions, and that the index lives in the storage volume, is backed up with it, and rebuilds itself if deleted. (It is not a separate volume, so `derived_volumes` doesn't apply.)
 - Dependabot: nothing new. An OxiCloud minor may change the index schema; OxiCloud reseeds the index itself.
 - The test in §7.2.
 
@@ -329,7 +364,7 @@ databases:
 
 Total about 4–5 days, with merge order docs → templates → Hub (the Hub hint is independent and can go first).
 
-## 12. Questions for the user
+## 12. Questions for the user (answered: see Rulings)
 
 - **Q1.** Is Elasticsearch's ELv2 image acceptable in the public templates repo, given that OpenSearch isn't supported by Nextcloud's app?
 - **Q2.** Should the search volume be backed up (restores search at once, bigger archives), or marked derived and skipped (smaller archives, a rebuild after a restore; needs a new manifest field)?
