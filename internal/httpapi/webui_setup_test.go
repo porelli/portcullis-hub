@@ -440,10 +440,7 @@ func setupFormWithResources(t *testing.T, page, catalog string, memBytes, diskFr
 	t.Helper()
 	src := fmt.Sprintf(`
 let catalogCache = JSON.parse(%s);
-// hostMem and hostDiskFree need to be accessible to setupFormHtml
-let hostMem = %d;
-let hostDiskFree = %d;
-`, jsonQ(catalog), memBytes, diskFreeBytes)
+`, jsonQ(catalog))
 	var sb strings.Builder
 	sb.WriteString(src)
 	// Add stub for PortcullisSettings.setupEditorHtml
@@ -451,16 +448,16 @@ let hostDiskFree = %d;
 	for _, fn := range []string{"escapeHtml", "appName", "templateLabel", "modalHead", "setupGroupNames", "setupDerivedText", "setupFormHtml"} {
 		sb.WriteString(hubFunc(t, page, fn))
 	}
-	sb.WriteString(`
+	sb.WriteString(fmt.Sprintf(`
 try {
-  const ctx = { tid: 'nextcloud', first: true, access: true, admin: true, setup: [] };
+  const ctx = { tid: 'nextcloud', first: true, access: true, admin: true, setup: [], freeMem: %d, freeDisk: %d };
   const h = setupFormHtml(ctx);
   process.stdout.write(h);
 } catch (e) {
   process.stderr.write('Error: ' + String(e && e.stack || e));
   process.exit(1);
 }
-`)
+`, memBytes, diskFreeBytes))
 	return runNode(t, sb.String())
 }
 

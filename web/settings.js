@@ -2068,6 +2068,31 @@
     return null;
   }
 
+  // hostFreeDisk: the primary server's free disk space
+  // (GET /api/usage); null when not known.
+  async function hostFreeDisk() {
+    try {
+      const v = await window.apiGet('/api/usage');
+      const p = v && v.hosts && v.hosts.primary;
+      if (p && typeof p.disk_free_bytes === 'number') return p.disk_free_bytes;
+    } catch (_) { /* no figure: no warning */ }
+    return null;
+  }
+
+  // hostResources: both free memory and free disk in one call
+  // (GET /api/usage); {freeMem, freeDisk}, each null when not known.
+  async function hostResources() {
+    try {
+      const v = await window.apiGet('/api/usage');
+      const p = v && v.hosts && v.hosts.primary;
+      return {
+        freeMem: (p && typeof p.memory_bytes === 'number' && typeof p.mem_used_bytes === 'number') ? p.memory_bytes - p.mem_used_bytes : null,
+        freeDisk: (p && typeof p.disk_free_bytes === 'number') ? p.disk_free_bytes : null,
+      };
+    } catch (_) { /* no figure: no warning */ }
+    return { freeMem: null, freeDisk: null };
+  }
+
   // setupEditorHtml / readSetupEditor: one setup option's editor in the
   // Hub's setup form (contract §13.18), with the manifest's default (a
   // size or duration default written as "10GiB" / "30d" shown in its
@@ -2080,5 +2105,5 @@
   }
   function setupEditorHtml(o, v) { return editorHtml(null, o, v === undefined ? setupDefault(o) : v, 'setup', '', null); }
 
-  window.PortcullisSettings = { render, setupEditorHtml, readSetupEditor: readEditor, memoryHintHtml, hostFreeMemory };
+  window.PortcullisSettings = { render, setupEditorHtml, readSetupEditor: readEditor, memoryHintHtml, hostFreeMemory, hostFreeDisk, hostResources };
 })();
