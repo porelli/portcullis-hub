@@ -103,12 +103,9 @@ func (h *Hub) CorePostgres(ctx context.Context, req CorePGRequest, actor directo
 		if pr.Major != from {
 			return 0, statusErr(409, "the data is PostgreSQL %s, not %d", pr.Major, req.From)
 		}
-	case dbupgrade.CmdReverse, dbupgrade.CmdFinalize:
-		if pr.Journal == "" {
-			onLine("PCU result=nothing-to-do")
-			return 0, nil
-		}
 	}
+	// reverse and finalize: the helper reads its own journal (nothing to
+	// do without one).
 	if err := h.rt.EnsureImage(ctx, helper); err != nil {
 		return 0, statusErr(503, "image %s: %v", helper, err)
 	}
