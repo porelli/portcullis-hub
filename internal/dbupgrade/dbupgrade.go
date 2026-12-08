@@ -356,7 +356,9 @@ type Output struct {
 	Inventory string
 	Databases string
 	Check     string
-	Fields    map[string]string // the last line's fields
+	// FCV: mongo.sh's featureCompatibilityVersion line.
+	FCV    string
+	Fields map[string]string // the last line's fields
 }
 
 // ParseLine reads one output line into o; false: not a "PCU " line.
@@ -401,6 +403,8 @@ func (o *Output) ParseLine(line string) bool {
 		o.Error = v
 	case "superuser":
 		o.Superuser = v
+	case "fcv":
+		o.FCV = v
 	default:
 		o.Fields = map[string]string{k: v}
 	}
@@ -466,7 +470,7 @@ func ProbePaths() []string {
 // Probe is what the version files say.
 type Probe struct {
 	Major    Major  // zero: no data
-	Layout   string // flat | versioned
+	Layout   string // flat | versioned (PostgreSQL); present (a rebuilt index with data)
 	UID, GID int    // PG_VERSION's owner: the job's user
 	Journal  string // the helper's journal ("" = none): an upgrade stopped mid-way
 }

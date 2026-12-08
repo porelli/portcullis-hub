@@ -301,6 +301,9 @@ func checkDatabases(m *Manifest, compose []byte) (*dbCheck, error) {
 		if _, ok := doc.Volumes[d.Volume]; d.Volume == "" || !ok {
 			return nil, fmt.Errorf("%s: volume %q is not one of the template's named volumes", at, d.Volume)
 		}
+		if d.EffectiveMethod() == MethodRebuild && !slices.Contains(m.DerivedVolumes, d.Volume) {
+			return nil, fmt.Errorf("%s: method rebuild needs volume %q in derived_volumes (its data is emptied and rebuilt by the app, never migrated)", at, d.Volume)
+		}
 		mounted := false
 		for _, mt := range parseMounts(svc.Volumes) {
 			if mt.source == d.Volume && path.Clean(mt.target) == d.DataPath {

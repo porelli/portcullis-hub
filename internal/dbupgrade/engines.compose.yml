@@ -1,8 +1,9 @@
 # The engine catalogue (contract §13.19, design 2026-12-08 §2.0): the
 # official server images of the release series an upgrade may step
-# through when the template's own images don't cover a hop (MariaDB
-# 11.4 → 11.8 → 12.3: 11.8 from here). One service per engine and
-# series, named <engine>-<series>, pinned by digest. This file is never
+# through when the template's own images don't cover a hop (MariaDB 11.4
+# → 11.8 → 12.3: 11.8 from here; MongoDB 6.0 → 7.0 → 8.0: 7.0). One
+# service per engine and series, named <engine>-<series>, pinned by
+# digest. This file is never
 # run: it is here so that Dependabot keeps the patch digests current
 # (.github/dependabot.yml ignores the minor and major updates: each
 # service is one series). catalog.go embeds it; TestEngineCatalogue
@@ -18,3 +19,9 @@ services:
     image: mysql:8.4.13@sha256:32e5836cf9530d670b55a27114f647c7d6bca27efacb87b47f83b41e7362c378
   mysql-9.7:
     image: mysql:9.7.4@sha256:b0007ee20ed1ad58819dda860ec0c5959bb649f2bcfaf5f772ba568a7b950afb
+  mongo-6.0:
+    image: mongo:6.0.28@sha256:8b6d8f5bbedb25cb73517b65cf99f13aeb75ad5b157a56c479287a840bbad3ac
+  mongo-7.0:
+    image: mongo:7.0.48@sha256:41e8195b2791692695e1dc9bd21cd51d0a3af05fff8ace9304a5c1acf94f1ae1
+  mongo-8.0:
+    image: mongo:8.0.38@sha256:9441accde1ef1963cd2c03f8b375d0e68fd0eec1ee087fb5735a4a688023e4f4
