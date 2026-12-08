@@ -124,6 +124,9 @@ type meshState struct {
 	ackedAt map[string]time.Time
 	// allowDoc admits the documentation ranges as public (tests only).
 	allowDoc bool
+	// pairModes: each pair's mode in the plans both nodes hold, and since
+	// when (relay B: a pair is judged only once held so for 3 min).
+	pairModes map[string]pairModeSince
 }
 
 func (m *meshState) init() {
@@ -398,6 +401,8 @@ type meshInputs struct {
 	// hold (core Task 36 ruling R36-3: a cache built by earlier drills
 	// never decides a fresh node's fate); every other pair keeps it.
 	held map[string]netip.AddrPort
+	// relays: relay B's pairs relayed now (State.MeshRelays).
+	relays []meshplan.Relay
 }
 
 func (h *Hub) meshInputsOf(snap nodeadm.Snapshot) meshInputs {
@@ -554,6 +559,7 @@ func (h *Hub) meshInputsOf(snap nodeadm.Snapshot) meshInputs {
 		in.joining = append(in.joining, meshplan.Node{ID: e.ID, Site: nonEmpty(s.Site, servers.PrimarySite), MeshIP: a, LAN: l, Public: p, Pub: pub})
 	}
 	sort.Slice(in.joining, func(i, j int) bool { return in.joining[i].ID < in.joining[j].ID })
+	in.relays = relaysOf(h.st.MeshRelays)
 	return in
 }
 
@@ -1017,7 +1023,7 @@ func planMesh(in meshInputs) (plans map[string]meshplan.NodePlan, noGateway []st
 		}
 		include = trial
 	}
-	plans, noGateway, err = meshplan.Degraded(include)
+	plans, noGateway, err = meshplan.DegradedRelayed(include, in.relays)
 	if err == nil {
 		plans = freshPairs(plans, include, in)
 	}
@@ -1176,6 +1182,8 @@ func (h *Hub) syncMesh(ctx context.Context, snap nodeadm.Snapshot, force bool) e
 	}
 	in = h.meshInputsOf(snap)
 	h.updateReach(ctx, in)
+	in = h.meshInputsOf(snap)
+	h.updateRelays(ctx, in)
 	in = h.meshInputsOf(snap)
 	for id, why := range keyless {
 		in.flags[id] = "its nodeagent didn't give its pcmesh key (" + why + "): left out of the mesh plan until it does"

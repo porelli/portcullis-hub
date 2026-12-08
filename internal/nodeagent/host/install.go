@@ -106,10 +106,16 @@ const (
 	LogindDropIn                 = "/etc/systemd/logind.conf.d/zz-portcullis-kubelet.conf"
 )
 
-// KubeletDropInText: the kubelet's graceful node shutdown.
+// NodeLeaseSeconds: the kubelet's node lease (HA follow-ups 7, item 3; as
+// core's kube_shutdown_dropins writes it): renewed every 5 s (a quarter of
+// it), so the kube-controller-manager's node-monitor-grace-period of 40 s
+// marks a lost node NotReady after ~8 missed renewals, not ~60 s.
+const NodeLeaseSeconds = 20
+
+// KubeletDropInText: the kubelet's graceful node shutdown and its node lease.
 func KubeletDropInText() string {
-	return fmt.Sprintf("apiVersion: kubelet.config.k8s.io/v1beta1\nkind: KubeletConfiguration\nshutdownGracePeriod: %ds\nshutdownGracePeriodCriticalPods: %ds\n",
-		ShutdownGraceSeconds, ShutdownGraceCriticalSeconds)
+	return fmt.Sprintf("apiVersion: kubelet.config.k8s.io/v1beta1\nkind: KubeletConfiguration\nshutdownGracePeriod: %ds\nshutdownGracePeriodCriticalPods: %ds\nnodeLeaseDurationSeconds: %d\n",
+		ShutdownGraceSeconds, ShutdownGraceCriticalSeconds, NodeLeaseSeconds)
 }
 
 // LogindDropInText: InhibitDelayMaxSec = the shutdown grace.

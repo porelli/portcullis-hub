@@ -598,7 +598,7 @@ func TestInstallK3s(t *testing.T) {
 	// inhibitor (90 s, 0644, a name after Ubuntu's unattended-upgrades
 	// drop-in and the kubelet's 99-kubelet.conf), logind reloaded before
 	// the installer runs.
-	if b, _ := os.ReadFile(filepath.Join(r.root, KubeletDropIn)); string(b) != "apiVersion: kubelet.config.k8s.io/v1beta1\nkind: KubeletConfiguration\nshutdownGracePeriod: 90s\nshutdownGracePeriodCriticalPods: 30s\n" {
+	if b, _ := os.ReadFile(filepath.Join(r.root, KubeletDropIn)); string(b) != "apiVersion: kubelet.config.k8s.io/v1beta1\nkind: KubeletConfiguration\nshutdownGracePeriod: 90s\nshutdownGracePeriodCriticalPods: 30s\nnodeLeaseDurationSeconds: 20\n" {
 		t.Errorf("kubelet drop-in %q", b)
 	}
 	for p, want := range map[string]os.FileMode{KubeletDropIn: 0o600, KubeletDropInDir: 0o700, "/var/lib/rancher/k3s/agent": 0o700, "/var/lib/rancher/k3s/agent/etc": 0o700, LogindDropIn: 0o644} {

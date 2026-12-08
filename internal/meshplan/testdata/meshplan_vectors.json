@@ -2365,5 +2365,1127 @@
    }
   ],
   "want_error": "node n2: its pcmesh key isn't a WireGuard key"
+ },
+ {
+  "name": "relay B: a silent direct pair (n2 ↔ e1) goes both ways through the common reachable node n1",
+  "nodes": [
+   {
+    "id": "n1",
+    "site": "main",
+    "mesh_ip": "10.215.0.1",
+    "lan": "192.0.2.1:51830",
+    "public": "203.0.113.1:51830",
+    "pub": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="
+   },
+   {
+    "id": "n2",
+    "site": "main",
+    "mesh_ip": "10.215.0.2",
+    "lan": "192.0.2.2:51830",
+    "public": "203.0.113.2:51830",
+    "pub": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI="
+   },
+   {
+    "id": "e1",
+    "site": "edge",
+    "mesh_ip": "10.215.0.5",
+    "lan": "198.18.0.5:51830",
+    "public": "203.0.113.5:51830",
+    "pub": "BQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQU="
+   }
+  ],
+  "want": {
+   "e1": {
+    "peers": [
+     {
+      "id": "n1",
+      "endpoint": "203.0.113.1:51830",
+      "allowed_ips": [
+       "10.215.0.1/32",
+       "10.215.0.2/32"
+      ],
+      "keepalive": 0
+     }
+    ],
+    "forward": false
+   },
+   "n1": {
+    "peers": [
+     {
+      "id": "e1",
+      "endpoint": "203.0.113.5:51830",
+      "allowed_ips": [
+       "10.215.0.5/32"
+      ],
+      "keepalive": 0
+     },
+     {
+      "id": "n2",
+      "endpoint": "192.0.2.2:51830",
+      "allowed_ips": [
+       "10.215.0.2/32"
+      ],
+      "keepalive": 0
+     }
+    ],
+    "forward": true
+   },
+   "n2": {
+    "peers": [
+     {
+      "id": "n1",
+      "endpoint": "192.0.2.1:51830",
+      "allowed_ips": [
+       "10.215.0.1/32",
+       "10.215.0.5/32"
+      ],
+      "keepalive": 0
+     }
+    ],
+    "forward": false
+   }
+  },
+  "relays": [
+   {
+    "a": "n2",
+    "b": "e1",
+    "via": "n1"
+   }
+  ]
+ },
+ {
+  "name": "relay B: a NATed node's direct pair (n1 ↔ e2) through edge's gateway e1, which already relays n2 ↔ e2",
+  "nodes": [
+   {
+    "id": "n1",
+    "site": "main",
+    "mesh_ip": "10.215.0.1",
+    "lan": "192.0.2.1:51830",
+    "public": "203.0.113.1:51830",
+    "pub": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="
+   },
+   {
+    "id": "n2",
+    "site": "main",
+    "mesh_ip": "10.215.0.2",
+    "lan": "192.0.2.2:51830",
+    "public": null,
+    "pub": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI="
+   },
+   {
+    "id": "e1",
+    "site": "edge",
+    "mesh_ip": "10.215.0.5",
+    "lan": "198.18.0.5:51830",
+    "public": "203.0.113.5:51830",
+    "pub": "BQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQU="
+   },
+   {
+    "id": "e2",
+    "site": "edge",
+    "mesh_ip": "10.215.0.6",
+    "lan": "198.18.0.6:51830",
+    "public": null,
+    "pub": "BgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgY="
+   }
+  ],
+  "want": {
+   "e1": {
+    "peers": [
+     {
+      "id": "e2",
+      "endpoint": "198.18.0.6:51830",
+      "allowed_ips": [
+       "10.215.0.6/32"
+      ],
+      "keepalive": 0
+     },
+     {
+      "id": "n1",
+      "endpoint": "203.0.113.1:51830",
+      "allowed_ips": [
+       "10.215.0.1/32"
+      ],
+      "keepalive": 0
+     },
+     {
+      "id": "n2",
+      "endpoint": null,
+      "allowed_ips": [
+       "10.215.0.2/32"
+      ],
+      "keepalive": 0
+     }
+    ],
+    "forward": true
+   },
+   "e2": {
+    "peers": [
+     {
+      "id": "e1",
+      "endpoint": "198.18.0.5:51830",
+      "allowed_ips": [
+       "10.215.0.1/32",
+       "10.215.0.2/32",
+       "10.215.0.5/32"
+      ],
+      "keepalive": 25
+     }
+    ],
+    "forward": false
+   },
+   "n1": {
+    "peers": [
+     {
+      "id": "e1",
+      "endpoint": "203.0.113.5:51830",
+      "allowed_ips": [
+       "10.215.0.5/32",
+       "10.215.0.6/32"
+      ],
+      "keepalive": 0
+     },
+     {
+      "id": "n2",
+      "endpoint": "192.0.2.2:51830",
+      "allowed_ips": [
+       "10.215.0.2/32"
+      ],
+      "keepalive": 0
+     }
+    ],
+    "forward": false
+   },
+   "n2": {
+    "peers": [
+     {
+      "id": "e1",
+      "endpoint": "203.0.113.5:51830",
+      "allowed_ips": [
+       "10.215.0.5/32",
+       "10.215.0.6/32"
+      ],
+      "keepalive": 25
+     },
+     {
+      "id": "n1",
+      "endpoint": "192.0.2.1:51830",
+      "allowed_ips": [
+       "10.215.0.1/32"
+      ],
+      "keepalive": 25
+     }
+    ],
+    "forward": false
+   }
+  },
+  "relays": [
+   {
+    "a": "e2",
+    "b": "n1",
+    "via": "e1"
+   }
+  ]
+ },
+ {
+  "name": "relay B: a pair that carries a gateway's relay (n2 ↔ e1 carries n2 ↔ e2) is never relayed",
+  "nodes": [
+   {
+    "id": "n1",
+    "site": "main",
+    "mesh_ip": "10.215.0.1",
+    "lan": "192.0.2.1:51830",
+    "public": "203.0.113.1:51830",
+    "pub": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="
+   },
+   {
+    "id": "n2",
+    "site": "main",
+    "mesh_ip": "10.215.0.2",
+    "lan": "192.0.2.2:51830",
+    "public": null,
+    "pub": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI="
+   },
+   {
+    "id": "e1",
+    "site": "edge",
+    "mesh_ip": "10.215.0.5",
+    "lan": "198.18.0.5:51830",
+    "public": "203.0.113.5:51830",
+    "pub": "BQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQU="
+   },
+   {
+    "id": "e2",
+    "site": "edge",
+    "mesh_ip": "10.215.0.6",
+    "lan": "198.18.0.6:51830",
+    "public": null,
+    "pub": "BgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgY="
+   }
+  ],
+  "want": {
+   "e1": {
+    "peers": [
+     {
+      "id": "e2",
+      "endpoint": "198.18.0.6:51830",
+      "allowed_ips": [
+       "10.215.0.6/32"
+      ],
+      "keepalive": 0
+     },
+     {
+      "id": "n1",
+      "endpoint": "203.0.113.1:51830",
+      "allowed_ips": [
+       "10.215.0.1/32"
+      ],
+      "keepalive": 0
+     },
+     {
+      "id": "n2",
+      "endpoint": null,
+      "allowed_ips": [
+       "10.215.0.2/32"
+      ],
+      "keepalive": 0
+     }
+    ],
+    "forward": true
+   },
+   "e2": {
+    "peers": [
+     {
+      "id": "e1",
+      "endpoint": "198.18.0.5:51830",
+      "allowed_ips": [
+       "10.215.0.2/32",
+       "10.215.0.5/32"
+      ],
+      "keepalive": 25
+     },
+     {
+      "id": "n1",
+      "endpoint": "203.0.113.1:51830",
+      "allowed_ips": [
+       "10.215.0.1/32"
+      ],
+      "keepalive": 25
+     }
+    ],
+    "forward": false
+   },
+   "n1": {
+    "peers": [
+     {
+      "id": "e1",
+      "endpoint": "203.0.113.5:51830",
+      "allowed_ips": [
+       "10.215.0.5/32"
+      ],
+      "keepalive": 0
+     },
+     {
+      "id": "e2",
+      "endpoint": null,
+      "allowed_ips": [
+       "10.215.0.6/32"
+      ],
+      "keepalive": 0
+     },
+     {
+      "id": "n2",
+      "endpoint": "192.0.2.2:51830",
+      "allowed_ips": [
+       "10.215.0.2/32"
+      ],
+      "keepalive": 0
+     }
+    ],
+    "forward": false
+   },
+   "n2": {
+    "peers": [
+     {
+      "id": "e1",
+      "endpoint": "203.0.113.5:51830",
+      "allowed_ips": [
+       "10.215.0.5/32",
+       "10.215.0.6/32"
+      ],
+      "keepalive": 25
+     },
+     {
+      "id": "n1",
+      "endpoint": "192.0.2.1:51830",
+      "allowed_ips": [
+       "10.215.0.1/32"
+      ],
+      "keepalive": 25
+     }
+    ],
+    "forward": false
+   }
+  },
+  "relays": [
+   {
+    "a": "n2",
+    "b": "e1",
+    "via": "n1"
+   }
+  ]
+ },
+ {
+  "name": "relay B: never through a NATed node (n2)",
+  "nodes": [
+   {
+    "id": "n1",
+    "site": "main",
+    "mesh_ip": "10.215.0.1",
+    "lan": "192.0.2.1:51830",
+    "public": "203.0.113.1:51830",
+    "pub": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="
+   },
+   {
+    "id": "n2",
+    "site": "main",
+    "mesh_ip": "10.215.0.2",
+    "lan": "192.0.2.2:51830",
+    "public": null,
+    "pub": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI="
+   },
+   {
+    "id": "e1",
+    "site": "edge",
+    "mesh_ip": "10.215.0.5",
+    "lan": "198.18.0.5:51830",
+    "public": "203.0.113.5:51830",
+    "pub": "BQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQU="
+   },
+   {
+    "id": "e2",
+    "site": "edge",
+    "mesh_ip": "10.215.0.6",
+    "lan": "198.18.0.6:51830",
+    "public": null,
+    "pub": "BgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgY="
+   }
+  ],
+  "want": {
+   "e1": {
+    "peers": [
+     {
+      "id": "e2",
+      "endpoint": "198.18.0.6:51830",
+      "allowed_ips": [
+       "10.215.0.6/32"
+      ],
+      "keepalive": 0
+     },
+     {
+      "id": "n1",
+      "endpoint": "203.0.113.1:51830",
+      "allowed_ips": [
+       "10.215.0.1/32"
+      ],
+      "keepalive": 0
+     },
+     {
+      "id": "n2",
+      "endpoint": null,
+      "allowed_ips": [
+       "10.215.0.2/32"
+      ],
+      "keepalive": 0
+     }
+    ],
+    "forward": true
+   },
+   "e2": {
+    "peers": [
+     {
+      "id": "e1",
+      "endpoint": "198.18.0.5:51830",
+      "allowed_ips": [
+       "10.215.0.2/32",
+       "10.215.0.5/32"
+      ],
+      "keepalive": 25
+     },
+     {
+      "id": "n1",
+      "endpoint": "203.0.113.1:51830",
+      "allowed_ips": [
+       "10.215.0.1/32"
+      ],
+      "keepalive": 25
+     }
+    ],
+    "forward": false
+   },
+   "n1": {
+    "peers": [
+     {
+      "id": "e1",
+      "endpoint": "203.0.113.5:51830",
+      "allowed_ips": [
+       "10.215.0.5/32"
+      ],
+      "keepalive": 0
+     },
+     {
+      "id": "e2",
+      "endpoint": null,
+      "allowed_ips": [
+       "10.215.0.6/32"
+      ],
+      "keepalive": 0
+     },
+     {
+      "id": "n2",
+      "endpoint": "192.0.2.2:51830",
+      "allowed_ips": [
+       "10.215.0.2/32"
+      ],
+      "keepalive": 0
+     }
+    ],
+    "forward": false
+   },
+   "n2": {
+    "peers": [
+     {
+      "id": "e1",
+      "endpoint": "203.0.113.5:51830",
+      "allowed_ips": [
+       "10.215.0.5/32",
+       "10.215.0.6/32"
+      ],
+      "keepalive": 25
+     },
+     {
+      "id": "n1",
+      "endpoint": "192.0.2.1:51830",
+      "allowed_ips": [
+       "10.215.0.1/32"
+      ],
+      "keepalive": 25
+     }
+    ],
+    "forward": false
+   }
+  },
+  "relays": [
+   {
+    "a": "n1",
+    "b": "e1",
+    "via": "n2"
+   }
+  ]
+ },
+ {
+  "name": "relay B: a same-site pair is never relayed",
+  "nodes": [
+   {
+    "id": "n1",
+    "site": "main",
+    "mesh_ip": "10.215.0.1",
+    "lan": "192.0.2.1:51830",
+    "public": "203.0.113.1:51830",
+    "pub": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="
+   },
+   {
+    "id": "n2",
+    "site": "main",
+    "mesh_ip": "10.215.0.2",
+    "lan": "192.0.2.2:51830",
+    "public": "203.0.113.2:51830",
+    "pub": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI="
+   },
+   {
+    "id": "e1",
+    "site": "edge",
+    "mesh_ip": "10.215.0.5",
+    "lan": "198.18.0.5:51830",
+    "public": "203.0.113.5:51830",
+    "pub": "BQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQU="
+   }
+  ],
+  "want": {
+   "e1": {
+    "peers": [
+     {
+      "id": "n1",
+      "endpoint": "203.0.113.1:51830",
+      "allowed_ips": [
+       "10.215.0.1/32"
+      ],
+      "keepalive": 0
+     },
+     {
+      "id": "n2",
+      "endpoint": "203.0.113.2:51830",
+      "allowed_ips": [
+       "10.215.0.2/32"
+      ],
+      "keepalive": 0
+     }
+    ],
+    "forward": false
+   },
+   "n1": {
+    "peers": [
+     {
+      "id": "e1",
+      "endpoint": "203.0.113.5:51830",
+      "allowed_ips": [
+       "10.215.0.5/32"
+      ],
+      "keepalive": 0
+     },
+     {
+      "id": "n2",
+      "endpoint": "192.0.2.2:51830",
+      "allowed_ips": [
+       "10.215.0.2/32"
+      ],
+      "keepalive": 0
+     }
+    ],
+    "forward": false
+   },
+   "n2": {
+    "peers": [
+     {
+      "id": "e1",
+      "endpoint": "203.0.113.5:51830",
+      "allowed_ips": [
+       "10.215.0.5/32"
+      ],
+      "keepalive": 0
+     },
+     {
+      "id": "n1",
+      "endpoint": "192.0.2.1:51830",
+      "allowed_ips": [
+       "10.215.0.1/32"
+      ],
+      "keepalive": 0
+     }
+    ],
+    "forward": false
+   }
+  },
+  "relays": [
+   {
+    "a": "n1",
+    "b": "n2",
+    "via": "e1"
+   }
+  ]
+ },
+ {
+  "name": "relay B: a relay never rides on a relayed pair (by pair order, e1 ↔ n1 through n2 first; e1 ↔ n2 is its hop)",
+  "nodes": [
+   {
+    "id": "n1",
+    "site": "main",
+    "mesh_ip": "10.215.0.1",
+    "lan": "192.0.2.1:51830",
+    "public": "203.0.113.1:51830",
+    "pub": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="
+   },
+   {
+    "id": "n2",
+    "site": "main",
+    "mesh_ip": "10.215.0.2",
+    "lan": "192.0.2.2:51830",
+    "public": "203.0.113.2:51830",
+    "pub": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI="
+   },
+   {
+    "id": "e1",
+    "site": "edge",
+    "mesh_ip": "10.215.0.5",
+    "lan": "198.18.0.5:51830",
+    "public": "203.0.113.5:51830",
+    "pub": "BQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQU="
+   }
+  ],
+  "want": {
+   "e1": {
+    "peers": [
+     {
+      "id": "n2",
+      "endpoint": "203.0.113.2:51830",
+      "allowed_ips": [
+       "10.215.0.1/32",
+       "10.215.0.2/32"
+      ],
+      "keepalive": 0
+     }
+    ],
+    "forward": false
+   },
+   "n1": {
+    "peers": [
+     {
+      "id": "n2",
+      "endpoint": "192.0.2.2:51830",
+      "allowed_ips": [
+       "10.215.0.2/32",
+       "10.215.0.5/32"
+      ],
+      "keepalive": 0
+     }
+    ],
+    "forward": false
+   },
+   "n2": {
+    "peers": [
+     {
+      "id": "e1",
+      "endpoint": "203.0.113.5:51830",
+      "allowed_ips": [
+       "10.215.0.5/32"
+      ],
+      "keepalive": 0
+     },
+     {
+      "id": "n1",
+      "endpoint": "192.0.2.1:51830",
+      "allowed_ips": [
+       "10.215.0.1/32"
+      ],
+      "keepalive": 0
+     }
+    ],
+    "forward": true
+   }
+  },
+  "relays": [
+   {
+    "a": "n2",
+    "b": "e1",
+    "via": "n1"
+   },
+   {
+    "a": "n1",
+    "b": "e1",
+    "via": "n2"
+   }
+  ]
+ },
+ {
+  "name": "relay B: a relay through one of the pair, or an unknown node, is ignored",
+  "nodes": [
+   {
+    "id": "n1",
+    "site": "main",
+    "mesh_ip": "10.215.0.1",
+    "lan": "192.0.2.1:51830",
+    "public": "203.0.113.1:51830",
+    "pub": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="
+   },
+   {
+    "id": "n2",
+    "site": "main",
+    "mesh_ip": "10.215.0.2",
+    "lan": "192.0.2.2:51830",
+    "public": "203.0.113.2:51830",
+    "pub": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI="
+   },
+   {
+    "id": "e1",
+    "site": "edge",
+    "mesh_ip": "10.215.0.5",
+    "lan": "198.18.0.5:51830",
+    "public": "203.0.113.5:51830",
+    "pub": "BQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQU="
+   }
+  ],
+  "want": {
+   "e1": {
+    "peers": [
+     {
+      "id": "n1",
+      "endpoint": "203.0.113.1:51830",
+      "allowed_ips": [
+       "10.215.0.1/32"
+      ],
+      "keepalive": 0
+     },
+     {
+      "id": "n2",
+      "endpoint": "203.0.113.2:51830",
+      "allowed_ips": [
+       "10.215.0.2/32"
+      ],
+      "keepalive": 0
+     }
+    ],
+    "forward": false
+   },
+   "n1": {
+    "peers": [
+     {
+      "id": "e1",
+      "endpoint": "203.0.113.5:51830",
+      "allowed_ips": [
+       "10.215.0.5/32"
+      ],
+      "keepalive": 0
+     },
+     {
+      "id": "n2",
+      "endpoint": "192.0.2.2:51830",
+      "allowed_ips": [
+       "10.215.0.2/32"
+      ],
+      "keepalive": 0
+     }
+    ],
+    "forward": false
+   },
+   "n2": {
+    "peers": [
+     {
+      "id": "e1",
+      "endpoint": "203.0.113.5:51830",
+      "allowed_ips": [
+       "10.215.0.5/32"
+      ],
+      "keepalive": 0
+     },
+     {
+      "id": "n1",
+      "endpoint": "192.0.2.1:51830",
+      "allowed_ips": [
+       "10.215.0.1/32"
+      ],
+      "keepalive": 0
+     }
+    ],
+    "forward": false
+   }
+  },
+  "relays": [
+   {
+    "a": "n1",
+    "b": "e1",
+    "via": "n1"
+   },
+   {
+    "a": "n2",
+    "b": "e1",
+    "via": "x9"
+   }
+  ]
+ },
+ {
+  "name": "relay B: a relay never re-plans a taken relay's hop (n1 ↔ t1 carries e1 ↔ n1)",
+  "nodes": [
+   {
+    "id": "n1",
+    "site": "main",
+    "mesh_ip": "10.215.0.1",
+    "lan": "192.0.2.1:51830",
+    "public": "203.0.113.1:51830",
+    "pub": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="
+   },
+   {
+    "id": "n3",
+    "site": "main",
+    "mesh_ip": "10.215.0.3",
+    "lan": "192.0.2.3:51830",
+    "public": "203.0.113.3:51830",
+    "pub": "AwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwM="
+   },
+   {
+    "id": "e1",
+    "site": "edge",
+    "mesh_ip": "10.215.0.5",
+    "lan": "198.18.0.5:51830",
+    "public": "203.0.113.5:51830",
+    "pub": "BQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQU="
+   },
+   {
+    "id": "t1",
+    "site": "tb",
+    "mesh_ip": "10.215.0.9",
+    "lan": "198.51.100.9:51830",
+    "public": "203.0.113.9:51830",
+    "pub": "CQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQk="
+   }
+  ],
+  "want": {
+   "n1": {
+    "peers": [
+     {
+      "id": "n3",
+      "endpoint": "192.0.2.3:51830",
+      "allowed_ips": [
+       "10.215.0.3/32"
+      ],
+      "keepalive": 0
+     },
+     {
+      "id": "t1",
+      "endpoint": "203.0.113.9:51830",
+      "allowed_ips": [
+       "10.215.0.5/32",
+       "10.215.0.9/32"
+      ],
+      "keepalive": 0
+     }
+    ],
+    "forward": false
+   },
+   "n3": {
+    "peers": [
+     {
+      "id": "e1",
+      "endpoint": "203.0.113.5:51830",
+      "allowed_ips": [
+       "10.215.0.5/32"
+      ],
+      "keepalive": 0
+     },
+     {
+      "id": "n1",
+      "endpoint": "192.0.2.1:51830",
+      "allowed_ips": [
+       "10.215.0.1/32"
+      ],
+      "keepalive": 0
+     },
+     {
+      "id": "t1",
+      "endpoint": "203.0.113.9:51830",
+      "allowed_ips": [
+       "10.215.0.9/32"
+      ],
+      "keepalive": 0
+     }
+    ],
+    "forward": false
+   },
+   "e1": {
+    "peers": [
+     {
+      "id": "n3",
+      "endpoint": "203.0.113.3:51830",
+      "allowed_ips": [
+       "10.215.0.3/32"
+      ],
+      "keepalive": 0
+     },
+     {
+      "id": "t1",
+      "endpoint": "203.0.113.9:51830",
+      "allowed_ips": [
+       "10.215.0.1/32",
+       "10.215.0.9/32"
+      ],
+      "keepalive": 0
+     }
+    ],
+    "forward": false
+   },
+   "t1": {
+    "peers": [
+     {
+      "id": "e1",
+      "endpoint": "203.0.113.5:51830",
+      "allowed_ips": [
+       "10.215.0.5/32"
+      ],
+      "keepalive": 0
+     },
+     {
+      "id": "n1",
+      "endpoint": "203.0.113.1:51830",
+      "allowed_ips": [
+       "10.215.0.1/32"
+      ],
+      "keepalive": 0
+     },
+     {
+      "id": "n3",
+      "endpoint": "203.0.113.3:51830",
+      "allowed_ips": [
+       "10.215.0.3/32"
+      ],
+      "keepalive": 0
+     }
+    ],
+    "forward": true
+   }
+  },
+  "relays": [
+   {
+    "a": "e1",
+    "b": "n1",
+    "via": "t1"
+   },
+   {
+    "a": "n1",
+    "b": "t1",
+    "via": "n3"
+   }
+  ]
+ },
+ {
+  "name": "relay B: a relay never rides on a relayed pair (e1 ↔ n3 through n1, while e1 ↔ n1 is relayed)",
+  "nodes": [
+   {
+    "id": "n1",
+    "site": "main",
+    "mesh_ip": "10.215.0.1",
+    "lan": "192.0.2.1:51830",
+    "public": "203.0.113.1:51830",
+    "pub": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="
+   },
+   {
+    "id": "n3",
+    "site": "main",
+    "mesh_ip": "10.215.0.3",
+    "lan": "192.0.2.3:51830",
+    "public": "203.0.113.3:51830",
+    "pub": "AwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwM="
+   },
+   {
+    "id": "e1",
+    "site": "edge",
+    "mesh_ip": "10.215.0.5",
+    "lan": "198.18.0.5:51830",
+    "public": "203.0.113.5:51830",
+    "pub": "BQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQU="
+   },
+   {
+    "id": "t1",
+    "site": "tb",
+    "mesh_ip": "10.215.0.9",
+    "lan": "198.51.100.9:51830",
+    "public": "203.0.113.9:51830",
+    "pub": "CQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQk="
+   }
+  ],
+  "want": {
+   "n1": {
+    "peers": [
+     {
+      "id": "n3",
+      "endpoint": "192.0.2.3:51830",
+      "allowed_ips": [
+       "10.215.0.3/32"
+      ],
+      "keepalive": 0
+     },
+     {
+      "id": "t1",
+      "endpoint": "203.0.113.9:51830",
+      "allowed_ips": [
+       "10.215.0.5/32",
+       "10.215.0.9/32"
+      ],
+      "keepalive": 0
+     }
+    ],
+    "forward": false
+   },
+   "n3": {
+    "peers": [
+     {
+      "id": "e1",
+      "endpoint": "203.0.113.5:51830",
+      "allowed_ips": [
+       "10.215.0.5/32"
+      ],
+      "keepalive": 0
+     },
+     {
+      "id": "n1",
+      "endpoint": "192.0.2.1:51830",
+      "allowed_ips": [
+       "10.215.0.1/32"
+      ],
+      "keepalive": 0
+     },
+     {
+      "id": "t1",
+      "endpoint": "203.0.113.9:51830",
+      "allowed_ips": [
+       "10.215.0.9/32"
+      ],
+      "keepalive": 0
+     }
+    ],
+    "forward": false
+   },
+   "e1": {
+    "peers": [
+     {
+      "id": "n3",
+      "endpoint": "203.0.113.3:51830",
+      "allowed_ips": [
+       "10.215.0.3/32"
+      ],
+      "keepalive": 0
+     },
+     {
+      "id": "t1",
+      "endpoint": "203.0.113.9:51830",
+      "allowed_ips": [
+       "10.215.0.1/32",
+       "10.215.0.9/32"
+      ],
+      "keepalive": 0
+     }
+    ],
+    "forward": false
+   },
+   "t1": {
+    "peers": [
+     {
+      "id": "e1",
+      "endpoint": "203.0.113.5:51830",
+      "allowed_ips": [
+       "10.215.0.5/32"
+      ],
+      "keepalive": 0
+     },
+     {
+      "id": "n1",
+      "endpoint": "203.0.113.1:51830",
+      "allowed_ips": [
+       "10.215.0.1/32"
+      ],
+      "keepalive": 0
+     },
+     {
+      "id": "n3",
+      "endpoint": "203.0.113.3:51830",
+      "allowed_ips": [
+       "10.215.0.3/32"
+      ],
+      "keepalive": 0
+     }
+    ],
+    "forward": true
+   }
+  },
+  "relays": [
+   {
+    "a": "e1",
+    "b": "n1",
+    "via": "t1"
+   },
+   {
+    "a": "e1",
+    "b": "n3",
+    "via": "n1"
+   }
+  ]
  }
 ]

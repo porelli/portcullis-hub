@@ -710,8 +710,11 @@ type Hub struct {
 	// clock and its throttle timer (nil: time.Now / time.AfterFunc;
 	// test-settable — apart from the delivery engine's afterFunc, whose
 	// tests count its timers).
-	opRunsMu      sync.Mutex
-	opRuns        map[string]*opRun
+	opRunsMu sync.Mutex
+	opRuns   map[string]*opRun
+	// reasks: the cluster nodes whose revoke re-ask runs in the
+	// background (settleRevoked; under opRunsMu).
+	reasks        map[string]bool
 	progressNow   func() time.Time
 	progressAfter func(d time.Duration, f func()) (stop func() bool)
 	// testHookStepStart, if set, runs at the end of every Progress.Start

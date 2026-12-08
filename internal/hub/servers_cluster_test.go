@@ -47,6 +47,9 @@ type fakeNodeadm struct {
 	// liar: nodes whose health claims a handshake on every endpoint.
 	closed map[string]bool
 	liar   map[string]bool
+	// silent: pairs ("a|b", relayKey) whose direct path drops everything:
+	// neither reports a handshake with the other (relay B).
+	silent map[string]bool
 	// outbound: a node's source address as its peers see it when it dials;
 	// claims: forged handshakes a node reports (node → peer → endpoint).
 	outbound map[string]string
@@ -205,6 +208,10 @@ func (a fakeNodeagent) Health(context.Context) (nodeagent.Health, error) {
 	a.f.mu.Lock()
 	for _, q := range a.f.mesh[a.id].Peers {
 		ps := nodeagent.PeerStatus{}
+		if a.f.silent[relayKey(a.id, q.ID)] {
+			peers[q.ID] = ps
+			continue
+		}
 		switch {
 		case q.Endpoint.Valid && (!a.f.closed[q.Endpoint.V] || a.f.liar[a.id]):
 			ps.LatestHandshake, ps.Endpoint = fresh, q.Endpoint

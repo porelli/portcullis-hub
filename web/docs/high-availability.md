@@ -355,7 +355,8 @@ A node that loses power is noticed and fenced in phases, bounded at
 **5 minutes** from the crash to its stateful pods running elsewhere (the
 drills measured 3 to 4.5 minutes):
 
-1. k3s marks the node NotReady (up to about 40 s);
+1. k3s marks the node NotReady (about 40 s after its last lease renewal;
+   each node renews every 5 s);
 2. `nodeadm` opens a remediation once it has been NotReady for 30 s;
 3. Self Node Remediation's safe time, `T_fence` (150 s), passes: by then a
    node that is still running has reset itself through its watchdog;
@@ -825,6 +826,15 @@ narrow:
   released, and the code can be used again for 15 minutes once the port is
   open. An endpoint is never trusted without the check. Endpoints are judged only while a node at
   another site can judge them; with none, each keeps its last verdict.
+- **A blocked direct path goes through a relay.** When two nodes at
+  different sites that should talk directly see no handshake from each
+  other for over 3 minutes (a firewall or a NAT drops their path), while
+  both still reach a third, reachable node, the Hub plans that pair through
+  that node, in both directions. It tries the direct path again after 30
+  minutes; still blocked, it relays again for 60, 120, then up to 240
+  minutes at a time. The relay forwards only mesh traffic between enrolled
+  nodes, as a site's gateway does. The Hub's log says when a pair is
+  relayed and when it goes direct again.
 - **Round trips.** Measured over the mesh (the 95th percentile of 20
   rounds): a server needs 100 ms or less to every server, an agent 250 ms or
   less; 80 % of the limit warns (`mesh_rtt_high`). Too far, the node can't

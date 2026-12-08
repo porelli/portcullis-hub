@@ -1428,31 +1428,46 @@ func (h *Hub) settleRevoked(ctx context.Context, api NodeadmAPI, id string, n *n
 	hubActor := directory.Human("hub")
 	again := !s.RevokeConfirmed || (n != nil && s.RevokeParked == "")
 	if again {
-		c, cancel := context.WithTimeout(ctx, 20*time.Minute)
-		if n != nil {
-			log.Printf("servers: %s is listed after its revocation (its kubelet still runs): revoking it again", id)
-		}
-		mesh := s.MeshIP
-		if n != nil && n.Addresses.Mesh != "" {
-			mesh = n.Addresses.Mesh
-		}
-		// A voided code whose machine registered: its material was out.
-		uninstall := s.RevokeVoidOnly && n != nil
-		parked, confirmed, err := h.revokeNode(c, api, id, n, mesh, uninstall)
-		cancel()
-		if err != nil {
-			log.Printf("servers: revoking %s again: %v (retried at the next tick)", id, err)
-		} else {
-			detail := "kind cluster-node, revoked again"
+		// The re-ask runs in the background (HA follow-ups 2, M3 follow-up):
+		// nodeadm may hold it up to T_fence + a minute while it proves the
+		// cut off, and the tick (the other nodes, the mesh, the round trips)
+		// mustn't wait on it. The tick waits reaskInline for a quick answer;
+		// one re-ask per node at a time.
+		done := h.startReask(id, func() {
+			c, cancel := context.WithTimeout(ctx, 20*time.Minute)
 			if n != nil {
-				detail = "kind cluster-node, listed again after its revocation"
+				log.Printf("servers: %s is listed after its revocation (its kubelet still runs): revoking it again", id)
 			}
-			if parked != "" {
-				detail += ", parked: " + parked
+			mesh := s.MeshIP
+			if n != nil && n.Addresses.Mesh != "" {
+				mesh = n.Addresses.Mesh
 			}
-			if n != nil || !s.RevokeConfirmed && confirmed {
-				h.auditOp(hubActor, "server.revoked", id, detail, nil)
+			// A voided code whose machine registered: its material was out.
+			uninstall := s.RevokeVoidOnly && n != nil
+			parked, confirmed, err := h.revokeNode(c, api, id, n, mesh, uninstall)
+			cancel()
+			if err != nil {
+				log.Printf("servers: revoking %s again: %v (retried at the next tick)", id, err)
+			} else {
+				detail := "kind cluster-node, revoked again"
+				if n != nil {
+					detail = "kind cluster-node, listed again after its revocation"
+				}
+				if parked != "" {
+					detail += ", parked: " + parked
+				}
+				if n != nil || !s.RevokeConfirmed && confirmed {
+					h.auditOp(hubActor, "server.revoked", id, detail, nil)
+				}
 			}
+		})
+		if done == nil {
+			return // a re-ask runs: settled when it ends
+		}
+		select {
+		case <-done:
+		case <-time.After(reaskInline):
+			return
 		}
 		s, _ = h.serverEntry(id)
 	}
@@ -1468,6 +1483,35 @@ func (h *Hub) settleRevoked(ctx context.Context, api NodeadmAPI, id string, n *n
 	case s.RevokeConfirmed && now.Sub(s.NodeGoneSince) >= NodeGoneWait:
 		h.dropClusterNode(id) // confirmed, and no Node for 10 min
 	}
+}
+
+// reaskInline: how long a settle tick waits for a revoke's re-ask before
+// going on (it finishes in the background). A var for the tests.
+var reaskInline = 10 * time.Second
+
+// startReask runs f in the background as node id's re-ask and returns a
+// channel closed when it ends; nil when one already runs for id.
+func (h *Hub) startReask(id string, f func()) <-chan struct{} {
+	h.opRunsMu.Lock()
+	defer h.opRunsMu.Unlock()
+	if h.reasks == nil {
+		h.reasks = map[string]bool{}
+	}
+	if h.reasks[id] {
+		return nil
+	}
+	h.reasks[id] = true
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		defer func() {
+			h.opRunsMu.Lock()
+			delete(h.reasks, id)
+			h.opRunsMu.Unlock()
+		}()
+		f()
+	}()
+	return done
 }
 
 func (h *Hub) setNodeGone(id string, t time.Time) {
