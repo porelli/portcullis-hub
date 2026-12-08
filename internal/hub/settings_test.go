@@ -95,7 +95,7 @@ settings:
       type: list
       items: {type: string}
       max_items: 3
-      delivery: [{env: "DISK_{n}"}]
+      delivery: [{env: DISKS}]
     - key: quota
       label: Quota
       type: size
@@ -127,9 +127,7 @@ const immichCompose = "services:\n" +
 	"      V: ${IMMICH_VERSION}\n" +
 	"      VS: ${IMMICH_VERSION_SHA}\n" +
 	"      APP_UID: ${IMMICH_UID}\n" +
-	"      D1: ${DISK_1:-}\n" +
-	"      D2: ${DISK_2:-}\n" +
-	"      D3: ${DISK_3:-}\n" +
+	"      D1: ${DISKS:-}\n" +
 	"    labels:\n" +
 	"      traefik.enable: \"true\"\n" +
 	"      traefik.http.routers.immich.rule: Host(`${PORTCULLIS_HOST_IMMICH:-immich.portcullis.local}`)\n" +
@@ -240,7 +238,7 @@ func TestSaveValidatesTypes(t *testing.T) {
 		"requires":       {SettingsUpdate{Values: vals("version_sha", "abc")}, []string{"version_sha", "version"}},
 		"quote in env":   {SettingsUpdate{Values: vals("version", "it's")}, []string{"version", "IMMICH_VERSION"}},
 		"backslash":      {SettingsUpdate{Values: vals("version", `x\`)}, []string{"version", "IMMICH_VERSION", "backslash"}},
-		"backslash item": {SettingsUpdate{Values: vals("disks", []string{`C:\d`})}, []string{"disks", "DISK_1"}},
+		"backslash item": {SettingsUpdate{Values: vals("disks", []string{`C:\d`})}, []string{"disks", "DISKS"}},
 		"too many items": {SettingsUpdate{Values: vals("disks", []string{"a", "b", "c", "d"})}, []string{"disks"}},
 		"secret change":  {SettingsUpdate{Secrets: map[string]SecretChange{"motd": {Generate: true}}}, []string{"motd"}},
 		"person default": {SettingsUpdate{Person: map[string]PersonChange{"quota": {Default: json.RawMessage(`"lots"`)}}}, []string{"quota", "default"}},
@@ -289,12 +287,12 @@ func TestEnvDeliveryRendered(t *testing.T) {
 		t.Fatal(err)
 	}
 	env := envOf(t, f, "immich")
-	for _, want := range []string{"\nIMMICH_TRASH_DAYS='30'\n", "\nIMMICH_ML='1'\n", "\nDISK_1='/dev/sda'\n", "\nDISK_2='/dev/a b$c'\n", "\nDISK_3=\n", "\nIMMICH_UID='1000'\n", "\nIMMICH_VERSION=\n"} {
+	for _, want := range []string{"\nIMMICH_TRASH_DAYS='30'\n", "\nIMMICH_ML='1'\n", "\nDISKS='/dev/sda,/dev/a b$c'\n", "\nIMMICH_UID='1000'\n", "\nIMMICH_VERSION=\n"} {
 		if !strings.Contains(env, want) {
 			t.Errorf("env lacks %q:\n%s", want, env)
 		}
 	}
-	if got := readEnvFile(f.h.envPath("immich")); got["DISK_2"] != "/dev/a b$c" || got["IMMICH_TRASH_DAYS"] != "30" {
+	if got := readEnvFile(f.h.envPath("immich")); got["DISKS"] != "/dev/sda,/dev/a b$c" || got["IMMICH_TRASH_DAYS"] != "30" {
 		t.Errorf("read back: %v", got)
 	}
 	// null: back to the default, written at once; a bool's false render.
@@ -303,7 +301,7 @@ func TestEnvDeliveryRendered(t *testing.T) {
 	}
 	f.h.Wait()
 	env = envOf(t, f, "immich")
-	for _, want := range []string{"\nIMMICH_TRASH_DAYS='7'\n", "\nIMMICH_ML='0'\n", "\nDISK_1=\n", "\nDISK_2=\n"} {
+	for _, want := range []string{"\nIMMICH_TRASH_DAYS='7'\n", "\nIMMICH_ML='0'\n", "\nDISKS=\n"} {
 		if !strings.Contains(env, want) {
 			t.Errorf("after reset, env lacks %q:\n%s", want, env)
 		}

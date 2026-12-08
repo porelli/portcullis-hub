@@ -1,6 +1,6 @@
 # File Sharing
 
-Portcullis provides SMB3 file sharing through the Samba and Time Machine templates. Each person creates their own file-share password after a fresh sign-in, sees it once, and can regenerate or revoke it at any time.
+Portcullis provides SMB3 file sharing through the Samba template, Time Machine backups included. Each person creates their own file-share password after a fresh sign-in, sees it once, and can regenerate or revoke it at any time.
 
 ## How It Works
 
@@ -13,10 +13,9 @@ Portcullis provides SMB3 file sharing through the Samba and Time Machine templat
 
 | App | What it serves |
 |-----|----------------|
-| **Samba** | Eight configurable share slots (readers/writers per slot, each pointing at a shared folder) plus a private Home share per person |
-| **Time Machine** | One private backup share per person with a size limit |
+| **Samba** | As many shares as you add (up to 64 per instance), each pointing at a shared folder with its own readers and writers, read-only switch, Time Machine switch and IP filter, plus a private Home share per person |
 
-Both use hardened SMB3 (encryption required, NTLMv2 only, SMB2 refused) and trust only the Local networks you configure.
+Samba uses hardened SMB3 (encryption required, NTLMv2 only, SMB2 refused) and trust only the Local networks you configure.
 
 ## Setup
 
@@ -35,28 +34,29 @@ When you save a changed list, every enabled app that reads it (the file-sharing 
 
 ### 3. Create an Instance
 
-Create a Samba or Time Machine instance from the catalog and give it an id (e.g. `samba-office`). File-sharing apps have no web page, so there is no hostname to choose.
+Create a Samba instance from the catalog and give it an id (e.g. `samba-office`). File-sharing apps have no web page, so there is no hostname to choose.
 
-File-sharing apps have `instances: multi`, so you can run several Samba or Time Machine instances for different groups.
+File-sharing apps have `instances: multi`, so you can run several Samba instances for different groups (each with its own passwords).
 
 ### 4. Configure It
 
-Each app has settings:
-
-**Samba:**
+Samba has these settings:
 
 - **Connect address** (required): the hostname or IPv4 address people connect to (e.g. `nas.home.arpa` or `192.168.1.10`). IPv6 addresses and single-label names like `nas` are refused.
 - **Home folders:** the host directory holding each person's private folder (`<username>`, owned by their uid, mode `0700`), shared as `Home`. Empty = a Docker volume.
-- **Eight share slots:** for each slot, a [shared folder](hub.md#shared-folders) assignment (the host path), a share name (what people see in `smb://<address>/<name>`), and reader/writer groups (expanded to the members with access to the instance).
+- **Shared folders:** a list of shares. **Add share** adds one and opens its card at once, so you pick its [shared folder](hub.md#shared-folders) straight away (the assignment preview runs, then Samba restarts). Then give it:
+    - a **share name** (what people see in `smb://<address>/<name>`; not `global`, `homes`, `printers`, `print$`, `ipc$` or `home`, and not another share's name, compared case-insensitively);
+    - **readers** and **writers** groups (expanded to the members with access to the instance). A share with nobody in them isn't served;
+    - **Read-only:** the folder is mounted read-only for this share (a write fails at the filesystem, not only in Samba);
+    - **File owner:** *Each person* (files are owned by the person who wrote them, with the folder's group), or *The app that owns the folder* (every file written over SMB belongs to the app that owns the shared folder, e.g. Nextcloud; people can't tell who wrote what). Refused unless an app owns the folder;
+    - **Time Machine:** the share becomes a Time Machine destination. Each person gets their own subfolder that nobody else in the share can read, and an optional **backup size limit** (per person, cooperative: Time Machine prunes to fit). Give it a shared folder of its own: a Time Machine share on a folder another share also serves isn't served (that share's members would see everyone's backups). A subfolder whose owner, group or mode was changed by hand (it must be the person's uid, the folder's group, mode 0700) isn't served for that person, and the doctor shows it;
+    - **Allowed networks** (IP filter): narrow the share to some of your Local networks. **It is not a security boundary** while Docker's userland proxy hides client addresses (the default; see [Hosts Allow and the Userland Proxy](#hosts-allow-and-the-userland-proxy)): the doctor warns when it can't tell clients apart. Who can reach port 445 is decided by its bind address and your firewall;
+    - **Hidden:** not listed when people browse the server;
+    - a **comment** shown next to the share.
 
-**Time Machine:**
+    A change that narrows a share (its folder, allowed networks, file owner, Read-only or Time Machine) ends the open sessions on it, so nobody keeps the access they connected with; people reconnect. A new comment or Hidden ends none.
 
-- **Connect address** (required): as above.
-- **Backup storage:** the host directory holding each person's backup folder. Empty = a Docker volume.
-- **Backup size limit:** per person (cooperative: Time Machine prunes to fit).
-- **Share name prefix:** each person's share is `<prefix>-<username>` (default `TimeMachine`).
-
-Both apps also have:
+    A share that isn't complete (no name, no folder, nobody to serve) is kept but shows "Not served". **Move up** / **Move down** change the order (no restart). **Remove share** asks for a confirmation listing who loses access: removing a share never deletes a file, the shared folder stays as it is.
 
 - **Username rule:** usernames the app can serve (a pattern plus reserved names). A person whose username fails sees "File sharing isn't available for your username: …" on My apps, with no button.
 - **Bonjour (optional):** advertise shares to the local network. Off by default. Enable it by mounting your host's Avahi services directory (usually `/etc/avahi/services`) and ticking "Advertise". macOS and iOS clients then see the shares in Finder → Network. **Warning:** advertising shows every share name and username to the local network. Turn it off before clearing the Avahi directory.
@@ -72,7 +72,7 @@ access, pick `users_<id>` as its reader group.
 
 ### 6. Bind the Port
 
-Each app publishes port 445/tcp, marked `lan_only: true`. The Hub's [doctor](hub.md#doctor) warns if the bind makes it reachable from outside your local networks:
+Samba publishes port 445/tcp, marked `lan_only: true`. The Hub's [doctor](hub.md#doctor) warns if the bind makes it reachable from outside your local networks:
 
 - **Bound to `0.0.0.0`:** Warning. The doctor offers a one-click rebind to a LAN address you type.
 - **Bound to a public address:** Problem.
@@ -90,10 +90,10 @@ Once the app is enabled, people visit [My apps](hub.md#my-apps) (`https://people
 
 The card then shows two lines:
 
-- **Connect:** `smb://<connect address>/Home` on Samba, or `smb://<connect address>/<prefix>-<username>` on Time Machine (`TimeMachine-<username>` by default). A port other than 445 is part of the address.
+- **Connect:** `smb://<connect address>/Home`. A port other than 445 is part of the address.
 - **Username:** the person's username.
 
-The card doesn't list Samba's shared folders. A share's address is `smb://<connect address>/<share name>`: tell people the share names they may use.
+The card doesn't list the shared folders. A share's address is `smb://<connect address>/<share name>`: tell people the share names they may use.
 
 ### macOS
 
@@ -107,11 +107,11 @@ macOS then mounts it in `/Volumes/<share name>`.
 
 **Time Machine:**
 
-1. Connect to the server as above and mount your share (`TimeMachine-<username>`).
+1. Connect to the server as above and mount the Time Machine share (a share with **Time Machine** on; you land in your own subfolder).
 2. Open **System Settings → General → Time Machine**.
 3. Click **+** (Add Backup Disk).
-4. Select your share.
-5. Time Machine keeps backups within the size limit you set in the Hub.
+4. Select the share.
+5. Time Machine keeps backups within the share's size limit.
 
 ### Windows
 
@@ -209,13 +209,13 @@ See also [Hardening](hardening.md#file-sharing) for the capabilities and contain
 
 ### Hosts Allow and the Userland Proxy
 
-**Measured on the test server** (Docker 29.9.3, default settings: `userland-proxy` on): a connection to a published Samba / Time Machine port, even one bound to `127.0.0.1`, reached smbd from the **bridge gateway of the instance's own network** (for example `192.168.64.1`), not from the client's address: Docker's `docker-proxy` relayed it. The gateway sits in Docker's default address pools (`172.17.0.0/16`–`172.31.0.0/16`, then `192.168.x.0/20` once those are used), which are inside the default Local networks (`172.16.0.0/12`, `192.168.0.0/16`). So with the userland proxy on, **`hosts allow` can't tell clients apart**: every client looks local.
+**Measured on the test server** (Docker 29.9.3, default settings: `userland-proxy` on): a connection to a published Samba port, even one bound to `127.0.0.1`, reached smbd from the **bridge gateway of the instance's own network** (for example `192.168.64.1`), not from the client's address: Docker's `docker-proxy` relayed it. The gateway sits in Docker's default address pools (`172.17.0.0/16`–`172.31.0.0/16`, then `192.168.x.0/20` once those are used), which are inside the default Local networks (`172.16.0.0/12`, `192.168.0.0/16`). So with the userland proxy on, **`hosts allow` can't tell clients apart**: every client looks local.
 
 What actually limits who can connect:
 
 - **Who can reach the published port.** Publish on a LAN address only (rebind the port in the Hub), and keep the host firewall closed to anything outside your LAN. This is the real boundary.
 - **Disabling the userland proxy** (`"userland-proxy": false` in `/etc/docker/daemon.json`, then restart Docker) lets Docker forward with NAT, so smbd should see the real client address and `hosts allow` works as defence in depth. This was not measured for a LAN client here (the test server can't publish SMB beyond loopback).
-- Narrowing Local networks does **not** help while the proxy is on: the gateway is still in a range you probably also use for the LAN.
+- Narrowing Local networks does **not** help while the proxy is on: the gateway is still in a range you probably also use for the LAN. The same holds for a share's **Allowed networks**: it admits everyone (gateway inside the list) or nobody (gateway outside it), and the doctor's `share_filter_ineffective` warning says so when every session comes from the gateway.
 
 ## Credentials
 
@@ -225,8 +225,8 @@ What actually limits who can connect:
 
 - **Status:** none, active (with the creation date), voided (by a restore), revoked (self / admin / leave / deleted), or unavailable: the username doesn't meet the template's rule (its pattern and reserved names) or the hard rules every file-sharing app applies: no `/`, no `..`, no leading `.` or `-`, and not `pfg<digits>`.
 - **Person ids:** each person's Unix uid.
-- **Per-person values:** their displayed person-scope settings (e.g. the Time Machine size limit).
-- **Former members' folders:** top-level directories in per-person trees (Home, Time Machine storage) whose owner isn't the person's current uid, with sizes (or "size unknown").
+- **Per-person values:** their displayed person-scope settings.
+- **Former members' folders:** top-level directories in the per-person Home tree whose owner isn't the person's current uid, with sizes (or "size unknown").
 - **Last sync:** when the app's `sync` hook last ran (ok / skipped / failed).
 
 ### Regenerating
@@ -253,7 +253,7 @@ The two restores stop the apps differently:
 
 ## Filesystems
 
-Per-person trees (Home, Time Machine storage) and Samba share folders need:
+The Home tree and the shares' folders need:
 
 - **Extended attributes:** macOS clients store metadata (Finder tags, resource forks) in `com.apple.*` xattrs.
 - **Not NFS, CIFS or FUSE:** The Hub can't keep ownership consistent where a server or VM host decides it, or under virtiofs.

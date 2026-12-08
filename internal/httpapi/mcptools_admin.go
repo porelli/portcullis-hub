@@ -48,20 +48,26 @@ func init() {
 	// (400), the schemas have no secrets field, and set_env_override's
 	// twin refuses secret and secret-looking variables (§11.9).
 	for k, why := range map[string]string{
-		"create_instance.hosts":            "host router → hostname (the routers the template declares)",
-		"create_instance.setup":            "setup option key → its JSON value (setup options are never secrets)",
-		"set_hosts.hosts":                  "host router → hostname (the routers the template declares)",
-		"preview_settings.values":          "option key → its JSON value (a secret option's value is refused by the Hub)",
-		"save_settings.values":             "option key → its JSON value (a secret option's value is refused by the Hub)",
-		"preview_settings.value_group_ids": "option key → group name → the LLDAP group id the panel showed",
-		"save_settings.value_group_ids":    "option key → group name → the LLDAP group id the panel showed",
-		"preview_settings.person":          "per-person option key → its default and group rows (values of non-secret options)",
-		"save_settings.person":             "per-person option key → its default and group rows (values of non-secret options)",
-		"preview_settings.groups":          "group-scope option key → its group records (secret options take none)",
-		"save_settings.groups":             "group-scope option key → its group records (secret options take none)",
-		"preview_settings.ports":           "port key or <KEY>_BIND → port / bind address",
-		"save_settings.ports":              "port key or <KEY>_BIND → port / bind address",
-		"set_person_value.value":           "a person-entered option's JSON value (never a secret: person_entered options aren't secrets)",
+		"create_instance.hosts":                    "host router → hostname (the routers the template declares)",
+		"create_instance.setup":                    "setup option key → its JSON value (setup options are never secrets)",
+		"set_hosts.hosts":                          "host router → hostname (the routers the template declares)",
+		"preview_settings.values":                  "option key → its JSON value (a secret option's value is refused by the Hub)",
+		"save_settings.values":                     "option key → its JSON value (a secret option's value is refused by the Hub)",
+		"preview_settings.value_group_ids":         "option key → group name → the LLDAP group id the panel showed",
+		"save_settings.value_group_ids":            "option key → group name → the LLDAP group id the panel showed",
+		"preview_settings.person":                  "per-person option key → its default and group rows (values of non-secret options)",
+		"save_settings.person":                     "per-person option key → its default and group rows (values of non-secret options)",
+		"preview_settings.groups":                  "group-scope option key → its group records (secret options take none)",
+		"save_settings.groups":                     "group-scope option key → its group records (secret options take none)",
+		"preview_settings.ports":                   "port key or <KEY>_BIND → port / bind address",
+		"save_settings.ports":                      "port key or <KEY>_BIND → port / bind address",
+		"set_person_value.value":                   "a person-entered option's JSON value (never a secret: person_entered options aren't secrets)",
+		"preview_settings.records":                 "records option key → its records change (rev, the whole order, removed ids; never a secret)",
+		"save_settings.records":                    "records option key → its records change (rev, the whole order, removed ids; never a secret)",
+		"preview_settings.records.items.values":    "record field key → its JSON value (a secret field's value is refused by the Hub)",
+		"save_settings.records.items.values":       "record field key → its JSON value (a secret field's value is refused by the Hub)",
+		"preview_settings.records.items.group_ids": "record group field key → group name → the LLDAP group id the panel showed",
+		"save_settings.records.items.group_ids":    "record group field key → group name → the LLDAP group id the panel showed",
 	} {
 		mcpFreeFormAllow[k] = why
 	}
@@ -407,7 +413,9 @@ func (s *Server) registerAdminTools() {
 				}
 				return s.Hub.PreviewSettings(ctx, in.ID, in.update())
 			}),
-		perCall(admin("save_settings", "Save settings previewed with preview_settings (the same arguments and its plan_hash; a change since the preview is refused). Secrets are set with set_secret_setting; the sign-in mode and public access with their own tools; an app's sign-in template has its own tool (set_sign_in_template). A save with ports needs your confirmation in the browser.",
+		// save_settings also stands for the panel's one-step add: a
+		// records item without an id adds a record (class D).
+		alsoTwins(perCall(admin("save_settings", "Save settings previewed with preview_settings (the same arguments and its plan_hash; a change since the preview is refused). Secrets are set with set_secret_setting; the sign-in mode and public access with their own tools; an app's sign-in template has its own tool (set_sign_in_template). A save with ports needs your confirmation in the browser.",
 			ClassWrite, "PUT /api/instances/{id}/settings", "settings.change", func(ctx context.Context, a directory.Actor, in saveSettingsArgs) (any, error) {
 				if err := instanceIDOK(in.ID); err != nil {
 					return nil, err
@@ -420,7 +428,7 @@ func (s *Server) registerAdminTools() {
 				u := in.update()
 				u.ExpectPlanHash = in.PlanHash
 				return s.saveSettings(a, in.ID, u)
-			}), s.settingsClass, idOf, settingsConsequences),
+			}), s.settingsClass, idOf, settingsConsequences), "POST /api/instances/{id}/settings/records/{key}"),
 		{Name: "set_secret_setting", Description: "Set a secret setting: the value is entered on the Hub's settings page, never in the chat. After you entered it, this reports whether it is set and when.",
 			Class: ClassSecret, Scope: ScopeAdmin, Twin: "PUT /api/instances/{id}/settings", In: secretSettingArgs{},
 			SecretForm: func(args json.RawMessage) string {
@@ -1402,4 +1410,10 @@ func (s *Server) publicClass(args json.RawMessage) ToolClass {
 		}
 	}
 	return ClassDestructive
+}
+
+// alsoTwins adds routes t mirrors besides its Twin.
+func alsoTwins(t Tool, routes ...string) Tool {
+	t.AlsoTwins = append(t.AlsoTwins, routes...)
+	return t
 }

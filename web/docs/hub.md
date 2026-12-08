@@ -198,9 +198,9 @@ A choice that starts extra services shows the memory each value adds, from the s
 Inline errors show refused values (label, id shape, hostname collisions, unknown groups, bad setup values) under their fields. The Hub is the authority: typing a built-in group in the Users field is sent and refused inline.
 
 !!! warning "LAN-only ports (file sharing and other apps)"
-    Apps with `lan_only` ports (Samba port 445, Time Machine port 445, Pi-hole DNS port 53, NetBird's STUN/TURN ports) publish those ports directly on the host, **bypassing Docker's network isolation and any firewall rules like ufw**. Anyone on your network (or the internet, if the port is exposed through your router) can reach the port. See [LAN-only ports](hardening.md#lan-only-ports-and-host-firewalls) in the hardening guide.
+    Apps with `lan_only` ports (Samba port 445, Pi-hole DNS port 53, NetBird's STUN/TURN ports) publish those ports directly on the host, **bypassing Docker's network isolation and any firewall rules like ufw**. Anyone on your network (or the internet, if the port is exposed through your router) can reach the port. See [LAN-only ports](hardening.md#lan-only-ports-and-host-firewalls) in the hardening guide.
 
-    File-sharing apps (Samba, Time Machine) also require [Local networks](file-sharing.md#2-configure-local-networks) to be configured: an empty Local networks list **keeps the app from starting** (its container exits at boot, and the doctor reports `local_networks_empty`). Set Local networks before enabling a file-sharing app.
+    File-sharing apps (Samba) also require [Local networks](file-sharing.md#2-configure-local-networks) to be configured: an empty Local networks list **keeps the app from starting** (its container exits at boot, and the doctor reports `local_networks_empty`). Set Local networks before enabling a file-sharing app.
 
 ### What happens when you enable
 
@@ -417,7 +417,7 @@ Each instance has its own page (`#apps/<id>`, or `#apps/<id>/<tab>` for a specif
 - **Doctor line** (when the [doctor](#doctor) has findings): "Doctor: …" with a link to the Doctor tab
 - **Tabs**: Overview · Settings · Groups · (File sharing) · Logs · Backups · AI · (VPN) · Expert · Delete
 
-The File sharing tab appears only for templates with `person_secret` credentials (Samba, Time Machine), the VPN tab only for templates with a [`vpn:` block](../guides/manifest-reference.md#vpn) (Headscale).
+The File sharing tab appears only for templates with `person_secret` credentials (Samba), the VPN tab only for templates with a [`vpn:` block](../guides/manifest-reference.md#vpn) (Headscale).
 
 Every instance, including the default instance, gets the same page structure, at `#apps/<id>/<tab>`.
 
@@ -895,7 +895,7 @@ Each option is one of four kinds, depending on its scope:
 
 | Scope | What you set | Example |
 |-------|--------------|---------|
-| instance | One value for the whole instance | Immich's trash days, Jellyfin's library folders, Nextcloud's default quota |
+| instance | One value for the whole instance | Immich's trash days, Nextcloud's default quota |
 | per person | A value for "everyone else with access" plus rows for groups; the Hub resolves one value per person | Immich's storage quota and role, Grafana's role |
 | per group | One record per group you add; the app gets the records, the Hub doesn't resolve them per person | A library or room per group |
 | entered by each person | Nothing: each person enters their own value on [My apps](#my-apps) | Firefox Sync's Mozilla account ID |
@@ -903,12 +903,41 @@ Each option is one of four kinds, depending on its scope:
 The editor fits the option's type: a text box (with the template's pattern
 or format), a number with its unit, a size (a number plus MiB / GiB / TiB,
 with an **unlimited** box where the template allows it), a duration, a
-checkbox, a dropdown, a multi-select, a list, a table, a group or user
+checkbox, a dropdown, a multi-select, a list, a group or user
 picker, or a host path (with "the app writes here as uid:gid" when the
 template says which identity the app writes as). Options the template pairs
 with `requires` (a Craft app's version and its SHA-256) sit side by side:
 setting one without the other is refused. Leaving an instance option empty
 (or resetting it) goes back to the template's default.
+
+### Repeatable groups (records)
+
+Some settings are a list of **records** the template lets you add as many
+of as you need, each a group of fields: Samba's shares, Jellyfin's and
+Plex's libraries, Scrutiny's disks, motionEye's cameras. Each record is a
+card, in your order, headed by its title (for example the share name;
+"Untitled share" until you set one), with a summary (its folder, readers
+and writers, and badges such as read-only or Time Machine).
+
+- **Add share** (the template names the button) adds a card and stores it
+  at once, so its folder picker works straight away: pick the shared
+  folder, then fill in the rest and **Save**. A card that isn't complete
+  yet (a required field empty, nobody to serve) shows **Not served** and
+  the app doesn't get it.
+- **Move up** / **Move down** change the order (no restart).
+- **Remove share** asks you to confirm, listing who loses access. It never
+  deletes a file: the shared folder stays as it is. Add the share again to
+  serve it again.
+- Each card's fields use the editors above. Errors show on the field; a
+  save the Hub refuses names the card ("Share 2 (Scans): Share name: already
+  used by share 1 (Family)").
+- A card's folder shows the path the app sees it at (for example
+  `/data/libraries/k3j2m7qa`): point the app's own library at it.
+
+Adding or removing a card with a folder or a device restarts the app; most
+other fields apply live. Each record has a stable id the Hub gives it, so a
+rename keeps its folder and history. An AI assistant can change records
+only with your confirmation.
 
 ### Per-group values
 
@@ -1811,7 +1840,7 @@ Users & Groups). The rules behind it are in
   60000–60999, and not 10001 or 10002 (the Hub's and enroll's). Anything
   else mounted with that gid becomes reachable by the folder's apps, and the
   Hub says so.
-- **Used by**: every app instance with a path setting. Tick the ones that
+- **Used by**: every app instance with a path setting, and every record with a folder field (shown as "Samba › Shared folders › Family"; new records are added from the app's settings). Tick the ones that
   use this folder and optionally give a **subfolder** (`movies`, created by
   the apply when missing). An app whose template doesn't declare how it
   uses folders is mounted **read-only unless you tick "allow writing"**.
@@ -1904,7 +1933,7 @@ of what it rewrote, but offers no undo of itself.
 
 ## File Sharing
 
-File-sharing apps (Samba, Time Machine) have a **File sharing** tab in
+File-sharing apps (Samba) have a **File sharing** tab in
 their instance's detail view on `hub.<domain>`. It is for admins only, one
 instance at a time. People create their own file-share passwords on
 [My apps](#my-apps). Admins list and revoke passwords, but never create
@@ -1919,8 +1948,7 @@ For each file-share password option of the instance, the tab shows:
 - **One row per person:**
     - **Person:** their username.
     - **Ids:** their Hub uid (`uid`). My apps never shows it.
-    - **Values:** their person-scope values, such as Time Machine's size
-      limit.
+    - **Values:** their person-scope values.
     - **Password:** one of these statuses:
         - **no password** (`none`): they never created one.
         - **password since <date>** (`active`): it works.
@@ -1939,7 +1967,7 @@ For each file-share password option of the instance, the tab shows:
       `credential.revoke` with you as the actor. The person must create a
       new password to connect again.
 - **Former members' folders:** top-level folders in the per-person tree
-  (Samba's home folders, Time Machine's storage) owned by an account that
+  (Samba's home folders) owned by an account that
   is gone, with their uid and size. They are kept on disk and never
   served.
 - **Last sync:** the app's last `sync` hook run (ok, skipped or failed,
@@ -1976,7 +2004,8 @@ The doctor's file-sharing findings
 - a per-person folder with the wrong group or mode (one-click fix);
 - an account the Hub can't verify (no LLDAP uuid);
 - Local networks saved empty;
-- a share slot served to nobody;
+- a share (a record) that isn't served: incomplete or invalid (`record_invalid`), or refused by the app (`record_refused`);
+- a share's IP filter that can't tell clients apart (`share_filter_ineffective`);
 - a refused share name or username, as reported by the app.
 
 ## Mail
@@ -2928,7 +2957,7 @@ link and only those entries. Apps with something personal also show:
       person can still change or clear it, and saving it makes it theirs;
     - the Hub's refusal, e.g. "this value is already registered for Firefox
       Sync by another person". It never says who.
-- **file-share passwords** (Samba and Time Machine apps): the person's own
+- **file-share passwords** (Samba apps): the person's own
   SMB password, for connecting from macOS, Windows or Linux. There is one
   password per app instance. The card shows the address to connect to
   (for example `smb://nas.home.arpa/Home`) and the username.

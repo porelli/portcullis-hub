@@ -51,16 +51,18 @@ func fullSettings(t *testing.T) InstanceSettings {
 	t.Helper()
 	at := time.Date(2026, 11, 4, 12, 0, 0, 0, time.UTC)
 	s := InstanceSettings{
-		Ports:          map[string]string{"SMB": "445", "SMB_BIND": "192.168.1.2"},
-		Values:         map[string]any{"share1_writers": []any{"users_smb"}},
-		Types:          map[string]string{"share1_writers": "groups"},
-		Person:         map[string]PersonSetting{"quota": {Default: "1GiB", Rows: []GroupValue{{Group: "office", GroupID: 7, Value: "2GiB"}}}},
-		Groups:         map[string][]GroupValue{"seats": {{Group: "office", GroupID: 7, Value: 3}}},
-		Secrets:        map[string]SecretMeta{"api_key": {UpdatedAt: at, Generated: true}},
-		Entered:        map[string]map[string]EnteredValue{"ext_id": {"alice": {Value: "a1", UUID: "u-1", UpdatedAt: at}}},
-		GroupIDs:       map[string]map[string]int{"share1_writers": {"users_smb": 12}},
-		FirstStartedAt: &at,
-		FixedKeys:      []string{"database"},
+		Ports:            map[string]string{"SMB": "445", "SMB_BIND": "192.168.1.2"},
+		Values:           map[string]any{"share1_writers": []any{"users_smb"}},
+		Types:            map[string]string{"share1_writers": "groups"},
+		Person:           map[string]PersonSetting{"quota": {Default: "1GiB", Rows: []GroupValue{{Group: "office", GroupID: 7, Value: "2GiB"}}}},
+		Groups:           map[string][]GroupValue{"seats": {{Group: "office", GroupID: 7, Value: 3}}},
+		Secrets:          map[string]SecretMeta{"api_key": {UpdatedAt: at, Generated: true}},
+		Entered:          map[string]map[string]EnteredValue{"ext_id": {"alice": {Value: "a1", UUID: "u-1", UpdatedAt: at}}},
+		GroupIDs:         map[string]map[string]int{"share1_writers": {"users_smb": 12}},
+		FirstStartedAt:   &at,
+		FixedKeys:        []string{"database"},
+		Records:          map[string][]Record{"shares": {{ID: "k3j2m7qa"}}},
+		RecordTombstones: map[string][]string{"shares": {"p7t4c2vb"}},
 	}
 	v := reflect.ValueOf(s)
 	for i := 0; i < v.NumField(); i++ {

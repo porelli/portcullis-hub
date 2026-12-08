@@ -161,11 +161,12 @@
     const st = {
       el, id, panel, opts: {}, values: {}, person: {}, groups: {}, secrets: {}, ports: Object.assign({}, panel.ports || {}),
       base: {}, errors: {}, rowErrors: {}, barError: '', preview: null, previewFor: '', previewSeq: 0, timer: 0,
-      saving: false, retrying: false, who: {}, flash: null, accessBase: null, drag: null
+      saving: false, retrying: false, who: {}, flash: null, accessBase: null, drag: null, records: {}, adding: ''
     };
     for (const o of panel.options || []) {
       st.opts[o.key] = o;
       if (o.type === 'verified_email') continue; // set by the Hub: no admin value
+      if (o.type === 'records') { st.records[o.key] = recordsFrom(o, (panel.records || {})[o.key]); continue; }
       const sc = scopeOf(o);
       if (sc === 'instance' && o.type !== 'secret') {
         st.values[o.key] = o.key in (panel.instance || {}) ? panel.instance[o.key] : null;
@@ -262,6 +263,8 @@
     if (pk.length) { b.person = {}; for (const k of pk) b.person[k] = personBody(st.person[k]); }
     const gk = changedGroupKeys(st);
     if (gk.length) { b.groups = {}; for (const k of gk) b.groups[k] = rowsBody(st.groups[k]); }
+    const rb = recordsBody(st);
+    if (rb) b.records = rb;
     if (Object.keys(st.secrets).length) b.secrets = Object.assign({}, st.secrets);
     if (JSON.stringify(st.ports) !== st.base.ports) b.ports = Object.assign({}, st.ports);
     const a = accessChanges(st);
@@ -277,7 +280,7 @@
 
   // Draft keys whose option changed, for the effect wording.
   function changedOptions(st) {
-    return [...changedValueKeys(st), ...changedPersonKeys(st), ...changedGroupKeys(st), ...Object.keys(st.secrets)]
+    return [...changedValueKeys(st), ...changedPersonKeys(st), ...changedGroupKeys(st), ...changedRecordKeys(st), ...Object.keys(st.secrets)]
       .map(k => st.opts[k]).filter(Boolean);
   }
 
@@ -392,7 +395,7 @@
     h += appliesBadge(o) + '</div>';
     if (o.description) h += '<div class="ps-desc">' + esc(o.description) + '</div>';
     if ((o.requires || []).length) h += '<div class="ps-hint">Needs ' + o.requires.map(k => '<em>' + esc((st.opts[k] || {}).label || k) + '</em>').join(', ') + '.</div>';
-    if (sc === 'instance') h += o.type === 'secret' ? secretHtml(st, o) : instanceHtml(st, o);
+    if (sc === 'instance') h += o.type === 'secret' ? secretHtml(st, o) : o.type === 'records' ? recordsHtml(st, o) : instanceHtml(st, o);
     if (sc === 'instance') h += memoryHintHtml(o, st.freeMem);
     else if (sc === 'person') h += personHtml(st, o);
     else if (sc === 'group') h += groupScopeHtml(st, o);
@@ -410,6 +413,12 @@
     const o = st.opts[key];
     if (!box || !o) return;
     if (o.type === 'secret' && st.secrets[key] && 'value' in st.secrets[key]) delete st.secrets[key];
+    if (o.rec) {
+      // A record field: its card's field box.
+      const r = st.records[o.rec.key], it = recordItem(st, o.rec);
+      if (it) box.innerHTML = recordFieldInner(st, o, it, recordLabelOf(st.opts[o.rec.key]) + ' ' + (r.items.indexOf(it) + 1));
+      return;
+    }
     box.innerHTML = optionInner(st, o, scopeOf(o));
   }
 
@@ -593,7 +602,9 @@
     const fs = st.folders || [];
     if (!window.PortcullisFolders || (!fs.length && !ref)) return '';
     let h = '<div class="ps-folder-pick"><select data-folder-pick data-key="' + esc(o.key) + '" aria-label="' + esc((o.label || o.key) + ': path source') + '">' +
-      '<option value=""' + (ref ? '' : ' selected') + '>Custom path</option>';
+      // A folder-only field (records' path fields, §13.19) takes a
+      // shared folder only: no custom path.
+      '<option value=""' + (ref ? '' : ' selected') + '>' + (o.folder_only ? 'Choose a shared folder…' : 'Custom path') + '</option>';
     let found = false;
     for (const f of fs) {
       const sel = ref && ref.id === f.id;
@@ -631,11 +642,18 @@
     return instanceInner(st, o, v) + (o.type === 'path' ? pathHint(st, o) : '');
   }
 
+  // storedValue: key's stored value (an instance option's, or a record
+  // field's by its address).
+  function storedValue(st, key) {
+    const o = st.opts[key];
+    return o && o.rec ? recordStored(st, o) : (st.panel.instance || {})[key];
+  }
+
   // openFolderAssign runs the assignment preview for option key (folder
   // id chosen, or "" = leave the stored folder), then redraws: the panel
   // from the server after an apply, else the option as stored.
   async function openFolderAssign(st, key, folder) {
-    const ref = folderRefOf((st.panel.instance || {})[key]);
+    const ref = folderRefOf(storedValue(st, key));
     let spec;
     if (folder) spec = { folder, add: [{ instance: st.id, key, subpath: ref && ref.id === folder ? ref.sub : '' }] };
     else if (ref) spec = { folder: ref.id, remove: [{ instance: st.id, key }] };
@@ -1101,6 +1119,273 @@
     if (s) s.innerHTML = stripHtml(st);
   }
 
+  // ── records (§13.19) ───────────────────────────────────────────────
+  //
+  // st.records[key]: a records option's draft — rev (the revision the
+  // panel read), items (the draft's order: {id, values, gids}), removed
+  // (ids removed in the draft), views (the stored records as the panel
+  // read them, by id) and base (the stored state as a save body part, to
+  // tell what changed). Every record is stored: "Add" reserves one at once
+  // (POST …/settings/records/<key>, ruling R10), so a record always has its
+  // id and its folder can be picked before the first save. A field acts as
+  // an option keyed by its setting address <key>/<id>/<field>.
+
+  const recordFields = o => (o.record && o.record.fields) || [];
+  const recordLabelOf = o => (o.record && o.record.label) || 'Item';
+  const lowerFirst = s => s.charAt(0).toLowerCase() + s.slice(1);
+
+  function recordsFrom(o, view) {
+    const v = view || { rev: '', items: [] };
+    const r = { rev: v.rev || '', items: [], removed: [], views: {} };
+    for (const it of v.items || []) {
+      r.items.push({ id: it.id, values: Object.assign({}, it.values || {}), gids: it.group_ids || {} });
+      r.views[it.id] = it;
+    }
+    r.base = recordsPart(o, r);
+    return r;
+  }
+
+  // recordItemBody: one record as a save sends it — every field value but
+  // secrets and folder values (a folder changes only through an
+  // assignment), and per group field the ids the panel showed for the
+  // names still there.
+  function recordItemBody(o, it) {
+    const out = { id: it.id, values: {} };
+    for (const f of recordFields(o)) {
+      const v = it.values[f.key];
+      if (f.type === 'secret' || v === undefined || v === null) continue;
+      if (f.type === 'path' && folderRefOf(v)) continue;
+      out.values[f.key] = v;
+      const ids = (it.gids || {})[f.key];
+      if (ids && (f.type === 'group' || f.type === 'groups')) {
+        const keep = {};
+        for (const n of Array.isArray(v) ? v : [v]) if (typeof n === 'string' && Object.prototype.hasOwnProperty.call(ids, n)) keep[n] = ids[n];
+        if (Object.keys(keep).length) { out.group_ids = out.group_ids || {}; out.group_ids[f.key] = keep; }
+      }
+    }
+    return out;
+  }
+
+  function recordsPart(o, r) {
+    return JSON.stringify({ items: r.items.map(it => recordItemBody(o, it)), remove: r.removed });
+  }
+
+  // recordsBody: the save body's records (null: none changed) — per
+  // changed option the rev, the whole order and the removed ids.
+  function recordsBody(st) {
+    let out = null;
+    for (const key of Object.keys(st.records || {})) {
+      const r = st.records[key], o = st.opts[key];
+      if (recordsPart(o, r) === r.base) continue;
+      const b = { rev: r.rev, items: r.items.map(it => recordItemBody(o, it)) };
+      if (r.removed.length) b.remove = r.removed.slice();
+      (out = out || {})[key] = b;
+    }
+    return out;
+  }
+
+  function changedRecordKeys(st) {
+    return Object.keys(st.records || {}).filter(k => recordsPart(st.opts[k], st.records[k]) !== st.records[k].base);
+  }
+
+  // recordAdded: the one-step add answered {id, rev}: the record is
+  // stored (empty, not served yet), so it joins the draft and its base.
+  function recordAdded(o, r, res) {
+    const base = JSON.parse(r.base);
+    const it = { id: res.id, values: {}, gids: {} };
+    base.items.push(recordItemBody(o, it));
+    r.base = JSON.stringify(base);
+    r.rev = res.rev;
+    r.items.push(it);
+    const mounts = {};
+    for (const f of recordFields(o)) if (f.type === 'path' && f.target && f.target.mount) mounts[f.key] = f.target.mount.replace('{id}', res.id);
+    r.views[res.id] = { id: res.id, values: {}, group_ids: {}, served: false, why: 'new: fill it in and save', mounts };
+  }
+
+  // recordFieldOption: field f of record id acting as an option (its key
+  // the address; a path field's mount with the id), kept in st.opts.
+  function recordFieldOption(st, o, id, f) {
+    const addr = o.key + '/' + id + '/' + f.key;
+    if (!st.opts[addr]) {
+      const fo = Object.assign({}, f, { key: addr, rec: { key: o.key, id, field: f.key }, applies: o.applies, effect: o.effect });
+      if (f.target && f.target.mount) fo.target = Object.assign({}, f.target, { mount: f.target.mount.replace('{id}', id) });
+      st.opts[addr] = fo;
+    }
+    return st.opts[addr];
+  }
+
+  function recordItem(st, rec) {
+    const r = st.records[rec.key];
+    return r ? r.items.find(x => x.id === rec.id) || null : null;
+  }
+
+  // recordEdit puts an editor's reading r into the record's values (an
+  // empty value clears the field).
+  function recordEdit(st, fo, r) {
+    const it = recordItem(st, fo.rec);
+    if (!it) return;
+    if (r.empty || r.value === null || r.value === undefined) delete it.values[fo.rec.field];
+    else it.values[fo.rec.field] = r.value;
+  }
+
+  // recordStored: an address's stored value (folder values as stored).
+  function recordStored(st, fo) {
+    const v = ((st.records[fo.rec.key] || {}).views || {})[fo.rec.id];
+    return v && v.values ? v.values[fo.rec.field] : undefined;
+  }
+
+  function recordTitle(o, it) {
+    const t = o.record && o.record.title;
+    const v = t && it ? it.values[t] : null;
+    return typeof v === 'string' && v.trim() ? v.trim() : '';
+  }
+
+  // recordLabel: "Share 2 › Share name" for an address (its position in
+  // the draft), else the option's label.
+  function recordLabel(st, key) {
+    const fo = st.opts[key];
+    if (!fo || !fo.rec) return (fo && fo.label) || key;
+    const o = st.opts[fo.rec.key];
+    const i = st.records[fo.rec.key].items.findIndex(x => x.id === fo.rec.id);
+    return recordLabelOf(o) + ' ' + (i + 1) + ' › ' + (fo.label || fo.rec.field);
+  }
+
+  // recordErrorKey: the field address a refusal names ("setting
+  // <key>/<id>/<field>: …"), when it is a field of a record in the draft.
+  function recordErrorKey(st, msg) {
+    const m = /^setting ([a-z][a-z0-9_]*)\/([a-z2-7]{8})\/([a-z][a-z0-9_]*):/.exec(msg || '');
+    if (m) {
+      if (!st.records[m[1]] || !recordItem(st, { key: m[1], id: m[2] })) return null;
+      const o = st.opts[m[1]];
+      const f = recordFields(o).find(x => x.key === m[3]);
+      return f ? recordFieldOption(st, o, m[2], f).key : null;
+    }
+    // "setting <key>: <Label> <n>: <field label>: …" — n is the record's
+    // position in the order the save (or preview) sent: the draft's.
+    const p = /^setting ([a-z][a-z0-9_]*): (.+?) ([1-9][0-9]*): (.+?):/.exec(msg || '');
+    if (!p || !st.records[p[1]]) return null;
+    const o = st.opts[p[1]];
+    const it = st.records[p[1]].items[Number(p[3]) - 1];
+    if (!it || recordLabelOf(o) !== p[2]) return null;
+    const f = recordFields(o).find(x => (x.label || x.key) === p[4]);
+    return f ? recordFieldOption(st, o, it.id, f).key : null;
+  }
+
+  function recordsHtml(st, o) {
+    const r = st.records[o.key];
+    const label = recordLabelOf(o);
+    const many = lowerFirst(label) + 's';
+    const max = typeof o.max_items === 'number' ? o.max_items : 0;
+    let h = '<div class="ps-records" data-records="' + esc(o.key) + '">';
+    if (!r.items.length) h += '<p class="ps-hint">No ' + esc(many) + ' yet.</p>';
+    r.items.forEach((it, i) => { h += recordCardHtml(st, o, it, i, r.items.length); });
+    if (r.removed.length) {
+      h += '<div class="ps-records-removed">';
+      for (const id of r.removed) {
+        const v = r.views[id] || {};
+        h += '<div class="ps-pending">Removed when you save: ' + esc(label) + ' ' + esc(v.title || id) + ' (no file is deleted). ' +
+          '<button type="button" class="btn btn-sm btn-secondary" data-action="record-undo" data-key="' + esc(o.key) + '" data-id="' + esc(id) + '">Undo</button></div>';
+      }
+      h += '</div>';
+    }
+    const full = max > 0 && r.items.length + r.removed.length >= max;
+    h += '<div class="ps-records-actions"><button type="button" class="btn btn-sm btn-secondary" data-action="record-add" data-key="' + esc(o.key) + '"' +
+      (full || st.adding ? ' disabled' : '') + '>' + (st.adding === o.key ? 'Adding…' : 'Add ' + esc(lowerFirst(label))) + '</button>';
+    if (full) h += '<span class="ps-hint ps-inline">At most ' + esc(max) + ' ' + esc(many) + '.</span>';
+    h += '</div>';
+    const any = (o.record && o.record.requires_any) || [];
+    if (any.length) {
+      const names = any.map(k => (recordFields(o).find(f => f.key === k) || {}).label || k);
+      h += '<div class="ps-hint">A ' + esc(lowerFirst(label)) + ' is served once its required fields are set and it has ' + names.map(n => '<em>' + esc(n) + '</em>').join(' or ') + '.</div>';
+    }
+    return h + '</div>';
+  }
+
+  function recordCardHtml(st, o, it, i, n) {
+    const label = recordLabelOf(o);
+    const title = recordTitle(o, it);
+    const view = st.records[o.key].views[it.id] || {};
+    const name = label + ' ' + (i + 1);
+    const btn = (action, text, aria, off, cls) => '<button type="button" class="btn btn-sm ' + (cls || 'btn-secondary') + '" data-action="' + action + '" data-key="' + esc(o.key) + '" data-id="' + esc(it.id) + '" aria-label="' + esc(aria) + '"' + (off ? ' disabled' : '') + '>' + text + '</button>';
+    let h = '<div class="ps-record" data-record="' + esc(it.id) + '" data-key="' + esc(o.key) + '">';
+    h += '<div class="ps-record-head"><span class="ps-record-title" data-record-title>' + esc(name) + ' · ' + (title ? esc(title) : '<em>Untitled</em>') + '</span>';
+    h += view.served ? '<span class="ps-scope">served</span>' : '<span class="ps-scope ps-priv">Not served: ' + esc(view.why || 'not saved yet') + '</span>';
+    h += '<span class="ps-record-actions">' + btn('record-up', '↑', 'Move ' + name + ' up', i === 0) + btn('record-down', '↓', 'Move ' + name + ' down', i === n - 1) +
+      btn('record-remove', 'Remove', 'Remove ' + name, false, 'btn-danger') + '</span></div>';
+    for (const f of recordFields(o)) {
+      const fo = recordFieldOption(st, o, it.id, f);
+      h += '<div class="ps-record-field" data-opt="' + esc(fo.key) + '">' + recordFieldInner(st, fo, it, name) + '</div>';
+    }
+    return h + '</div>';
+  }
+
+  function recordFieldInner(st, fo, it, name) {
+    const v = it.values[fo.rec.field];
+    let h = '<div class="ps-opt-head"><span class="ps-opt-label">' + esc(fo.label || fo.rec.field) + '</span>' + (fo.required ? '<span class="ps-scope">required</span>' : '') + '</div>';
+    if (fo.description) h += '<div class="ps-desc">' + esc(fo.description) + '</div>';
+    if (fo.type === 'secret') {
+      h += '<div class="ps-hint">A secret field: not editable in this panel.</div>';
+    } else if (fo.type === 'path') {
+      const ref = folderRefOf(v);
+      const pick = folderPickHtml(st, fo, ref);
+      if (ref) h += pick;
+      else if (fo.folder_only) h += pick || '<div class="ps-hint">Add a shared folder under Settings → Storage first.</div>';
+      else h += pick + recordEditorHtml(st, fo, v, name);
+      h += pathHint(st, fo);
+    } else {
+      h += recordEditorHtml(st, fo, v, name);
+    }
+    h += '<div class="ps-err" data-err-for="' + esc(fo.key) + '"' + (st.errors[fo.key] ? '' : ' hidden') + '>' + esc(st.errors[fo.key] || '') + '</div>';
+    return h;
+  }
+
+  function recordEditorHtml(st, fo, v, name) {
+    const unset = v === undefined || v === null;
+    return '<div class="ps-inst">' + editorHtml(st, fo, unset ? canonical(fo, fo.default) : v, 'record', '', { label: name + ' ' + (fo.label || fo.rec.field) }) + '</div>';
+  }
+
+  // moveRecord / removeRecord / undoRemove change the draft's order.
+  function moveRecord(st, key, id, by) {
+    const items = st.records[key].items;
+    const i = items.findIndex(x => x.id === id), to = i + by;
+    if (i < 0 || to < 0 || to >= items.length) return false;
+    const [it] = items.splice(i, 1);
+    items.splice(to, 0, it);
+    return true;
+  }
+  function removeRecord(st, key, id) {
+    const r = st.records[key];
+    const i = r.items.findIndex(x => x.id === id);
+    if (i < 0) return;
+    r.items.splice(i, 1);
+    r.removed.push(id);
+    for (const k of Object.keys(st.errors)) if (k.startsWith(key + '/' + id + '/')) delete st.errors[k];
+  }
+  function undoRemove(st, key, id) {
+    const r = st.records[key];
+    const i = r.removed.indexOf(id);
+    if (i < 0) return;
+    r.removed.splice(i, 1);
+    const v = r.views[id] || {};
+    const pos = Math.min(Math.max((v.position || r.items.length + 1) - 1, 0), r.items.length);
+    r.items.splice(pos, 0, { id, values: Object.assign({}, v.values || {}), gids: v.group_ids || {} });
+  }
+  // changedLabel: how the save's flash names a changed key — an option's
+  // label, a record field's "Share 2 › Share name", a record added,
+  // moved or removed ("<key>/<id>") as "Shared folders › Family".
+  function changedLabel(st, k) {
+    if (st.opts[k] && st.opts[k].rec) return recordLabel(st, k);
+    const m = /^([a-z][a-z0-9_]*)\/([a-z2-7]{8})$/.exec(k);
+    if (m && st.records[m[1]]) {
+      const o = st.opts[m[1]], r = st.records[m[1]];
+      const it = r.items.find(x => x.id === m[2]);
+      const title = it ? recordTitle(o, it) : ((r.views[m[2]] || {}).title || '');
+      return (o.label || o.key) + ' › ' + (title || recordLabelOf(o) + ' ' + m[2]);
+    }
+    return (st.opts[k] && st.opts[k].label) || k;
+  }
+  // ── end records
+
   // ── save bar ───────────────────────────────────────────────────────
 
   function effectText(st, b) {
@@ -1158,6 +1443,9 @@
       h += '<div class="ps-effect" data-ps-effect>' + esc(effectText(st, b)) + '</div>';
       const c = changesText(st, b);
       if (c) h += '<div class="ps-changes" data-ps-changes>' + esc(c) + '</div>';
+      // What the save does to records (adds, removes; who loses access).
+      const rl = st.preview && st.previewFor === JSON.stringify(b) ? st.preview.records || [] : [];
+      if (rl.length) h += '<ul class="ps-changes ps-record-lines" data-ps-records>' + rl.map(l => '<li>' + esc(l) + '</li>').join('') + '</ul>';
       if (blocked && !st.barError) h += '<div class="ps-err">Fix the marked values first.</div>';
     }
     if (st.barError) h += '<div class="ps-err" data-ps-bar-error>' + esc(st.barError) + '</div>';
@@ -1171,7 +1459,11 @@
     const dirty = Object.keys(b).length > 0;
     const saveBtn = bar.querySelector('[data-action="save"]');
     saveBtn.disabled = st.saving || !dirty;
-    saveBtn.innerHTML = st.saving ? '<span class="ps-spin" aria-hidden="true"></span> Saving…' : 'Save';
+    // Written only when it changes: a blur's redraw replacing the label
+    // under the pointer between mousedown and mouseup makes WebKit drop
+    // the click (Save did nothing in Safari).
+    const label = st.saving ? '<span class="ps-spin" aria-hidden="true"></span> Saving…' : 'Save';
+    if (saveBtn.innerHTML !== label) saveBtn.innerHTML = label;
     bar.querySelector('[data-action="discard"]').disabled = st.saving || !dirty;
     bar.querySelector('[data-ps-bar-text]').innerHTML = barText(st, b, dirty);
     bar.classList.toggle('ps-busy', st.saving);
@@ -1202,6 +1494,13 @@
   // else in the save bar. 409s say so.
   function placeError(st, err) {
     const msg = (err.status === 409 ? 'Refused (409): ' : err.status === 400 ? '' : (err.status ? 'Error ' + err.status + ': ' : '')) + (err.message || String(err));
+    // A record field's refusal ("setting <key>/<id>/<field>: …"): at the field.
+    const addr = recordErrorKey(st, err.message);
+    if (addr) {
+      setOptionError(st, addr, Object.assign(new String(msg), { server: true }));
+      st.barError = (err.status === 409 ? 'Refused (409): see ' : 'See ') + recordLabel(st, addr) + '.';
+      return;
+    }
     const m = /^setting ([a-z][a-z0-9_]*):\s*(.*)$/s.exec(err.message || '');
     if (m && st.opts[m[1]]) {
       const key = m[1];
@@ -1284,6 +1583,31 @@
     return true;
   }
 
+  // addRecord: the one-step add (ruling R10) — the Hub stores an empty
+  // record at once and answers its id and the new rev; the draft keeps
+  // its other edits.
+  async function addRecord(st, key) {
+    const r = st.records[key], o = st.opts[key];
+    if (!r || st.adding || st.saving) return;
+    st.adding = key;
+    redrawOption(st, key);
+    try {
+      const res = await window.apiPost('/api/instances/' + encodeURIComponent(st.id) + '/settings/records/' + encodeURIComponent(key), { rev: r.rev });
+      if (states.get(st.el) !== st) return;
+      recordAdded(o, r, res);
+      setOptionError(st, key, null);
+    } catch (err) {
+      if (states.get(st.el) !== st) return;
+      setOptionError(st, key, Object.assign(new String((err.status === 409 ? 'Refused (409): ' : '') + (err.message || String(err))), { server: true }));
+    }
+    st.adding = '';
+    redrawOption(st, key);
+    const cards = st.el.querySelectorAll('[data-records="' + CSS.escape(key) + '"] [data-record]');
+    const last = cards[cards.length - 1];
+    if (last) last.querySelector('input:not([type="checkbox"]), select, textarea')?.focus();
+    schedulePreview(st);
+  }
+
   async function save(st) {
     if (st.saving) return;
     clearTimeout(st.timer);
@@ -1302,7 +1626,7 @@
       // The draft (typed secret values included) is dropped: the panel
       // is rebuilt from the server, its password inputs empty.
       st.secrets = {};
-      let flash = '<strong>Saved.</strong> ' + esc(res.changed && res.changed.length ? 'Changed: ' + res.changed.join(', ') + '.' : '');
+      let flash = '<strong>Saved.</strong> ' + esc(res.changed && res.changed.length ? 'Changed: ' + res.changed.map(k => changedLabel(st, k)).join(', ') + '.' : '');
       for (const w of res.warnings || []) flash += '<div class="ps-warn">⚠ ' + esc(w) + '</div>';
       st.flash = flash;
       window.showToast && window.showToast('Settings saved', 'success');
@@ -1356,7 +1680,16 @@
     const lbl = ed.querySelector('.ps-check');
     if (o.type === 'bool' && lbl) lbl.lastChild.textContent = r.value ? ' on' : ' off';
     let v = r.value;
-    if (where === 'value') {
+    if (where === 'record') {
+      recordEdit(st, o, r);
+      // The card's title follows its title field.
+      const ro = st.opts[o.rec.key];
+      if (ro.record && ro.record.title === o.rec.field) {
+        const card = ed.closest('[data-record]'), t = card && card.querySelector('[data-record-title]');
+        const items = st.records[o.rec.key].items, it = recordItem(st, o.rec);
+        if (t && it) t.innerHTML = esc(recordLabelOf(ro) + ' ' + (items.indexOf(it) + 1)) + ' · ' + (recordTitle(ro, it) ? esc(recordTitle(ro, it)) : '<em>Untitled</em>');
+      }
+    } else if (where === 'value') {
       if (r.empty) v = null;
       st.values[key] = v;
     } else if (where === 'default') {
@@ -1562,6 +1895,37 @@
           }
           return;
         }
+        case 'record-add': addRecord(st, key); return;
+        case 'record-up': case 'record-down': {
+          const id = b.dataset.id;
+          if (moveRecord(st, key, id, b.dataset.action === 'record-up' ? -1 : 1)) {
+            redrawOption(st, key);
+            const other = b.dataset.action === 'record-up' ? 'record-down' : 'record-up';
+            const sel = a => '[data-action="' + a + '"][data-id="' + CSS.escape(id) + '"]';
+            refocus(st, sel(b.dataset.action), sel(other));
+            schedulePreview(st);
+          }
+          return;
+        }
+        case 'record-remove': {
+          const r = st.records[key];
+          const it = r && r.items.find(x => x.id === b.dataset.id);
+          if (!it) return;
+          const name = recordLabelOf(o) + ' ' + (r.items.indexOf(it) + 1) + (recordTitle(o, it) ? ' (' + recordTitle(o, it) + ')' : '');
+          // A plain confirmation (ruling R7); the save then removes it.
+          if (!window.confirm('Remove ' + name + '? It stops being served when you save. No file is deleted.')) return;
+          removeRecord(st, key, it.id);
+          redrawOption(st, key);
+          refocus(st, '[data-action="record-undo"][data-id="' + CSS.escape(it.id) + '"]');
+          schedulePreview(st);
+          return;
+        }
+        case 'record-undo': {
+          undoRemove(st, key, b.dataset.id);
+          redrawOption(st, key);
+          schedulePreview(st);
+          return;
+        }
         case 'who-prev': case 'who-next': {
           st.who[key].page += b.dataset.action === 'who-next' ? 1 : -1;
           const list = el.querySelector('[data-who-list="' + CSS.escape(key) + '"]');
@@ -1569,7 +1933,7 @@
           return;
         }
         case 'folder-change': {
-          const ref = folderRefOf((st.panel.instance || {})[key]);
+          const ref = folderRefOf(storedValue(st, key));
           if (ref) openFolderAssign(st, key, ref.id);
           return;
         }

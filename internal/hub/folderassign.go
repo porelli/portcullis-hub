@@ -561,7 +561,7 @@ func (h *Hub) planAssignLocked(id string, req AssignRequest, pending *state.Fold
 			continue
 		}
 		s := plannedOf(w.u.Instance)
-		for _, o2 := range mountOptions(w.t) {
+		for _, o2 := range mountOptionsFor(w.t, s) {
 			if o2.Key == w.o.Key || o2.Target.Service != w.o.Target.Service || o2.Folder == nil || o2.Folder.RunsAs == nil ||
 				o2.Folder.RunsAs.GIDEnv != w.o.Folder.RunsAs.GIDEnv {
 				continue

@@ -200,7 +200,7 @@ The Hub detects it, and refuses with "<app> can't run on a worker:
 
 | Reason | Why |
 |--------|-----|
-| mounts the core volume `<v>` | Core volumes (`hub_data`, `hub_secrets`, the mail volumes, …) are on the primary. This covers the file-sharing apps (Samba, Time Machine) |
+| mounts the core volume `<v>` | Core volumes (`hub_data`, `hub_secrets`, the mail volumes, …) are on the primary. This covers the file-sharing apps (Samba) |
 | has a Traefik TCP/UDP router | A relay carries HTTP only |
 | has a per-person secret option | Per-person secrets live in the primary's `hub_secrets` |
 | has AI companions | `mcp-gate` reaches companions on the primary's networks |

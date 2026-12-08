@@ -103,6 +103,38 @@ settings:
       section: Shares
       target: {service: smb, mount: /homes}
       folder: {access: write, runs_as: {uid_from: uid, gid_from: uid}, joins_group: template}
+    - key: shares
+      label: Shared folders
+      type: records
+      max_items: 4
+      section: Shares
+      applies: live
+      delivery: [{file: {name: people}}]
+      record:
+        label: Share
+        title: name
+        unique: [{field: name, fold: case}]
+        requires_any: [readers, writers]
+        fields:
+          - key: folder
+            label: Folder
+            type: path
+            required: true
+            folder_only: true
+            target: {service: smb, mount: "/records/{id}"}
+            folder: {access: write, runs_as: {uid_from: uid}, joins_group: template, read_only_from: read_only}
+            applies: restart
+          - key: name
+            label: Share name
+            type: string
+            required: true
+            pattern: "^[A-Za-z0-9][A-Za-z0-9 _.-]{0,62}$"
+            reserved: [global, homes, home]
+            applies: live
+          - {key: readers, label: Readers, type: groups, applies: live, render: {expand_members: true}}
+          - {key: writers, label: Writers, type: groups, applies: live, render: {expand_members: true}}
+          - {key: read_only, label: Read-only, type: bool, default: false, applies: restart}
+          - {key: comment, label: Comment, type: string, max_len: 64, applies: live}
     - key: connect_address
       label: Address people connect to
       type: string

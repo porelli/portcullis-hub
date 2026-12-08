@@ -3498,7 +3498,7 @@ Under `HUB_CONTAINER_RUNTIME=podman` and (**NEW, Kubernetes**) `kubernetes` (§6
 
 - **Compatibility (rootless Podman).** `{status, reasons}`, where `status` is `ok`, `degraded` or `refused`, and `reasons` lists plain-English strings in rule order: service by service in compose order (its devices, then `cap_add`, then `user` / `group_add`, then `network_mode`), then each manifest port in manifest order (below the port start, then UDP), then each folder option's `runs_as` in option order; each reason appears once. The rules read the template's `compose.yml` and manifest, with `${VAR:-default}` resolved from the instance's effective values (its env, then the default), and the host's `PORTCULLIS_UNPRIVILEGED_PORT_START` (§2):
     - **refused:** a host device (any `devices:` source other than `/dev/null` and `/dev/net/tun`), `cap_add` `SYS_RAWIO` or `SYS_ADMIN`, a `user:`, `group_add` or folder `runs_as` id above 65535, or a published host port (TCP or UDP, host networking included) below the port start;
-    - **degraded:** an empty device slot (a `/dev/null` source), `/dev/net/tun` or `NET_ADMIN`, a UDP port (clients appear with a rewritten source address), host networking.
+    - **degraded:** an empty device slot (a `/dev/null` source) or (**NEW, records**) a `device` record field ("device slots": the Hub never writes record devices here, and refuses to store one, §13.2), `/dev/net/tun` or `NET_ADMIN`, a UDP port (clients appear with a rewritten source address), host networking.
 
     Any refused reason makes the result `refused` with every refused reason. Otherwise any degraded reason makes it `degraded`, else it is `ok`. A reason names a device source only when it looks like a device path (`/dev/…`); otherwise it says `a non-device source`, so no other instance value reaches the answer. The reason strings are shared byte for byte between the Hub and the templates validator (`runtime_vectors.json`, each vector naming its `runtime`), and the templates repo commits each template's result for both runtimes, rootless at port start 80 (`tests/runtime.txt`).
 
@@ -3904,7 +3904,7 @@ Every option has these fields:
 | `label` | single line, non-empty, ≤ 64 characters (runes, also for choice and column labels) | Yes | Display label |
 | `description` | text, ≤ 500 | No | Help text shown in the panel |
 | `section` | `^[A-Za-z0-9][A-Za-z0-9 ]{0,31}$` | No | Panel section name. Options in the same section are grouped |
-| `type` | enum | Yes | `string`, `int`, `size`, `duration`, `bool`, `enum`, `multi_enum`, `list`, `table`, `path`, `secret`, `group`, `groups`, `user`, `users`, `person_secret`, `person_id`. See §13.2 |
+| `type` | enum | Yes | `string`, `int`, `size`, `duration`, `bool`, `enum`, `multi_enum`, `list`, `records`, `path`, `secret`, `group`, `groups`, `user`, `users`, `person_secret`, `person_id` (and `device`, for record fields only). See §13.2 |
 | `scope` | `instance`, `person`, `group` or `person_entered` | No (default `instance`) | Who the option applies to. See §13.3. Refused on `person_secret` and `person_id`, whose effective scope is always `person` (one value per person, set by the Hub) |
 | `required` | boolean | No (default `false`) | The value must be non-empty. For `person` scope the default must be non-empty (the validator refuses an empty one), so every person in the population gets a non-empty resolved value. Not for `group` scope (its records are optional) |
 | `default` | typed value | Contextual | Fallback value. Required for `person` scope; refused for `person_entered` and `group` scopes. For other scopes it is optional |
@@ -3913,6 +3913,8 @@ Every option has these fields:
 | `applies` | enum | No | When a change takes effect: `live`, `reload`, `next_request`, `next_sign_in`, `restart`, `account_creation`. See §13.9. The default is `restart` for `scope: instance`, `next_sign_in` for claims and `next_request` for headers |
 | `requires` | list of option keys | No | Other instance options that must be non-empty when this one is. See §13.9 |
 | `requires_any` | list of option keys | No | **NEW (file sharing).** Instance options only: when this one is non-empty, **at least one** of the listed instance options must be non-empty. See §13.9 |
+
+**No numbered series (NEW, records).** Option keys may not form a numbered series: two or more keys of a template that differ only in a run of digits (`foo1` / `foo2`, `share1_name` / `share2_name`) are refused by both validators ("a numbered series of settings: use a records option, §13.20"). A repeatable group of settings is a `records` option.
 | `delivery` | list | Yes, except an instance option (default `env: <UPPER(key)>`) and `path` (delivered as its `target`) | How the value reaches the app. See §13.6. `person_secret` takes only the scalar `delivery: file` (§13.2) |
 | `setup` | boolean | No (default `false`) | **NEW (apps).** A setup choice, asked before the first start. Scope instance, not `secret`. See §13.18 |
 | `fixed_after_start` | boolean | No (default `false`) | **NEW (apps).** The value can't change after the instance's first successful start (`409`). Only with `setup`. See §13.18 |
@@ -3928,6 +3930,7 @@ Each type has validation constraints:
 
 - `pattern`: anchored regex `^...$`, ≤ 500 characters. Applied to the whole value
 - `min_len` / `max_len`: character bounds (0–65535)
+- `reserved` (**NEW**, records): a list of values refused case-insensitively at save (one line each, ≤ 64 characters, at most 32). Samba's reserved share names are data, not script-only knowledge
 - `format`: `hostname`, `ip`, `cidr`, `url`, `email`, `iana_tz`, `locale`, `cron`, `semver`, `hex`. Formats give specialized UI pickers. `hostname` is a valid hostname in the §4 sense (lowercase, at least two labels, ≤ 253 characters); a dotted IPv4 address such as `192.168.1.10` matches it too, so an "address people connect to" option uses `hostname`. An IPv6 address and a single-label name (`nas`) don't
 
 **int**
@@ -3970,11 +3973,19 @@ Each type has validation constraints:
 - `min_items` / `max_items`: bounds (0–1000)
 - `unique`: boolean. When true, items must be unique (compared in canonical form)
 
-**table**
+**records** (**NEW**, records; replaces `table`)
 
-- Records with typed columns
-- `columns`: list of `{name, label, type, …}`, at least one. Column names match `^[a-z][a-z0-9_]{0,31}$` and are unique. Each column's type is `string`, `int`, `bool` or `enum`, with the same constraints as those scalar types
-- `key_column`: optional column name. When set, that column's values must be unique across rows (the column becomes the row key). Records are delivered as a map keyed by that column when this is set
+- An ordered list of records, each a group of typed fields, with Hub-assigned stable ids. The admin adds, removes and reorders them. Full rules in §13.20
+- `record`: `{label, title, unique, requires_any, fields}`; `min_items` (0–256, default 0) and `max_items` (1–256, **required**)
+- Scope `instance` only. Delivered whole to exactly one data file or hook (§13.6), never to env; a mount-only records option (every field a `path` or `device`, plus panel-only scalars) may have no delivery
+- The type `table` is gone: a template declaring it is refused ("use records, §13.20")
+
+**device** (**NEW**, records; record fields only)
+
+- A host device the app needs (a disk for SMART, a camera): an absolute path under `/dev/`, segments `[A-Za-z0-9_+-][A-Za-z0-9._+-]*`, never `..`. The field may narrow it with `pattern`
+- `target: {service}` (the compose service; the device has the same path in the container) and `mode: ro | rw` (compose permissions `r` / `rw`; `m`, device creation, is never given)
+- Refused values, whatever the pattern: `/dev/mem`, `/dev/kmem`, `/dev/port`, `/dev/kmsg`, `/dev/console`, `/dev/tty*`, `/dev/null`, `/dev/zero`, `/dev/full`, `/dev/random`, `/dev/urandom`, `/dev/fuse`, `/dev/kvm`, `/dev/vhost-*`, `/dev/net/tun`, `/dev/mapper/control`, and anything under `/dev/shm`, `/dev/pts` or `/dev/mqueue`
+- The Hub writes each record's device into its override (§13.6 "devices"); `compose.yml` declares no `devices:` for it. Refused on rootless Podman and Kubernetes (§11.10): such a template is `degraded` ("device slots"), and a save of a device value for an instance there is refused (`409`)
 
 **path**
 
@@ -4135,7 +4146,7 @@ Values are stored in canonical form (bytes, seconds, typed JSON). Each delivery 
 
 A value that doesn't fit a delivery's granularity (e.g. 1.5 GiB rendered as an integer-GiB claim) is refused at save, naming the app and its unit.
 
-**Checked at discovery.** The validator renders the default and every `group_values` value through every delivery (the implicit `env: <UPPER(key)>` and each `NAME_{n}` item included), with the env rule below: a template whose own values can't be delivered is refused. On an env delivery, `render.true`, `false`, `unlimited` and `join` may not contain `'` or `\`. With `allow_unlimited`, a numeric `render.unlimited` that a size within the option's `min`/`max` also renders as (e.g. `"0"` with no `min`) is refused: the app would take that value for unlimited.
+**Checked at discovery.** The validator renders the default and every `group_values` value through every delivery (the implicit `env: <UPPER(key)>` included; for a records option, each field's default through the field's render), with the env rule below: a template whose own values can't be delivered is refused. On an env delivery, `render.true`, `false`, `unlimited` and `join` may not contain `'` or `\`. With `allow_unlimited`, a numeric `render.unlimited` that a size within the option's `min`/`max` also renders as (e.g. `"0"` with no `min`) is refused: the app would take that value for unlimited.
 
 **Env values** are single-quoted. Values containing `'`, `\` or newlines are refused at save, naming the option and the variable (structured values use `format: json`; JSON escapes a `"` or `\` inside a string with a backslash, so such items can't go in an env value either). Env, header and claim values are one line; a header value is at most 1024 bytes and a claim value 4096 bytes.
 
@@ -4145,19 +4156,25 @@ Each option has at least one delivery. The value is rendered per delivery.
 
 **env**
 
-- Form: `{env: <NAME>}` or `{env: <NAME_{n}>}` (indexed, for `type: list` with `scope: instance`)
+- Form: `{env: <NAME>}`
 - The variable name (env key). An instance option with no `delivery` defaults to `env: <UPPER(key)>`
 - Reserved names (§2) and names hard-coded in `compose.yml` are refused. Duplicate env names across the template's settings are refused
 - `person` options may not use env delivery (per-person env is refused). A `person_entered` option may deliver as env with `render.join` or `render.format: json` (the collection, not per-person values)
 - Instance and group options are written to the `.env` on save and before every start (empty when unset; secrets from the secrets store). A group env value is one JSON list `[{"group", "value"}]` of the records whose group id matches the run's directory snapshot
 - **Person-entered env lists** are written by the delivery engine: the values of the delivered entries (§13.13) in user order, no usernames. With `render.format: json` the variable is a JSON list `[<item>, …]` (each item JSON-encoded, without HTML escaping); otherwise the items' text joined with `render.join` (default `,`). An item the list can't carry (it holds the separator, or can't be single-quoted) is refused at save; one that slipped through (stored before a template change) is left out and logged with its user, and the other items are still delivered — one bad item never drops the whole list. If the list as a whole can't be written, the variable is left as it was (never emptied)
-- **Indexed env delivery** (for `type: list`, `scope: instance`): the form `{env: NAME_{n}}` writes `NAME_1`, `NAME_2`, ..., `NAME_<max_items>` as separate variables (1-indexed). Unused indices are written as empty strings. The validator requires `max_items` and that every index `{n}` the template references in `compose.yml` is declared (through `max_items`). Used for device lists (scrutiny `SCRUTINY_DISK_1..8`, motioneye `MOTIONEYE_VIDEO_1..4`) where compose needs separate variables for `devices:` entries
+- **No indexed env (NEW, records).** The indexed form `NAME_{n}` is gone: an env name holding `{` is refused by both validators ("numbered env series are gone: use a records option with device or path fields, §13.20"). Devices and folders a template needs in variable numbers are record fields the Hub writes into its override
 
 **path (mounts)**
 
 - The same bind mount mechanism as today's `path` settings. The Hub writes the bind mount into its override
 - Only for `type: path`, `scope: instance`
 - Read-only whenever the option's `folder.access` is `read`; shared-folder values in compose's long syntax with `create_host_path: false`, plus the folder's group (§13.15)
+- **NEW (records):** each stored record's `path` fields with a value are mounted the same way, at `<base>/<record id>` (§13.20)
+
+**devices (NEW, records)**
+
+- Each stored record's `device` field with a value becomes one override `devices:` entry on the field's `target.service`: `"<path>:<path>:r"` (`mode: ro`) or `"<path>:<path>:rw"` (`mode: rw`), in record order, each path once
+- Never on rootless Podman or Kubernetes (§13.2 `device`)
 
 **claim**
 
@@ -4167,7 +4184,7 @@ Each option has at least one delivery. The value is rendered per delivery.
 - `json_type`: the claim's JSON type in the token: `string` (default), `int`, `bool` or `json`. Keycloak converts the attribute, so:
     - `int` is a **32-bit** integer: a size must be rendered in a unit (`render.unit: GiB`), and `render.unlimited` must be a 32-bit integer;
     - `bool` needs a `bool` option rendering exactly `true` / `false`;
-    - `json` must be valid JSON: `render.format: json`, a table, or numbers (a `render.unlimited` such as `-1` or `null`).
+    - `json` must be valid JSON: `render.format: json`, or numbers (a `render.unlimited` such as `-1` or `null`).
 
     The validator refuses every mismatch it can see in the manifest. At delivery each value is checked again; a value that doesn't fit is not delivered (that person's attribute is cleared)
 
@@ -4252,7 +4269,8 @@ Every file is owned by the Hub (uid 10001) and written atomically. Secret values
   "values": {"<key>": <rendered>},
   "people": {"<lowercase user>": {"<field>": <rendered>}},
   "groups": {"<key>": [{"group": "<name>", "value": <rendered>}]},
-  "entries": {"<field>": [{"user": "<lowercase user>", "value": <rendered>}]}
+  "entries": {"<field>": [{"user": "<lowercase user>", "value": <rendered>}]},
+  "records": {"<key>": [{"id": "<record id>", "position": 1, "values": {"<field>": <rendered>}, "folders": {"<path field>": {"mount", "gid", "uid", "read_only"}}}]}
 }
 ```
 
@@ -4260,6 +4278,7 @@ Every file is owned by the Hub (uid 10001) and written atomically. Secret values
 - `people`: per-person resolved values, keyed by lowercase username. Each user maps to their fields. **NEW (Firefox own accounts):** A person without a verified email (§9.8) is left out of the file when a `verified_email` option is delivered: the person is in the population but has no entry in `people` (no row in `tsv` either)
 - `groups`: per-group records for `scope: group` options. Each option key maps to an array of `{group, value}` records
 - `entries`: person-entered values for `scope: person_entered` options. Each field (the delivery's `field`, default the option key) maps to an array of `{user, value}` entries, sorted by user. Only population members whose stored LLDAP uuid matches their current account; under `unique`, only the earliest of equal values (§13.13). Person-entered values never appear under `people`
+- `records` (**NEW**, records): each records option delivered into the file → its **served** records in the admin's order (§13.20): `id`, the 1-based `position`, `values` (each field rendered through its own `render`; a field without a value is absent) and, for each `path` field, `folders.<field>` = `{mount: <base>/<id>, gid: <the shared folder's gid, or null>, uid: <the folder's must_own uid, or null>, read_only: <bool>}`. An incomplete or invalid record (§13.20) is left out, logged with its id and shown in the panel; the others are still delivered
 - Every section is always an object (never `null`); `version` is 1
 
 **Secrets file format (SecretsFileDoc):**
@@ -4283,12 +4302,13 @@ value	<key>	<rendered>
 person	<user>	<field>	<rendered>
 group	<key>	<group>	<rendered>
 entry	<field>	<user>	<rendered>
+record	<key>	<id>	<field>	<rendered>
 ```
 
 - `value`: an instance option's rendered value (the JSON `values`); `person`: a person's resolved value (the JSON `people`; `person_id` values are here, e.g. `person	alice	uid	20000`); `group`: one `scope: group` record (the JSON `groups`); `entry`: one person-entered value (the JSON `entries`; `<field>` is the delivery's field, default the option key), one line per (field, user) pair. People and users are lowercase usernames.
-- Lists and sets render comma-joined (so `expand_members` gives `value	share1_readers	alice,bob`). An empty value is an empty last field.
+- Lists and sets render comma-joined (so `expand_members` gives `record	shares	k3j2m7qa	readers	alice,bob`). An empty value is an empty last field.
 - No field may hold a tab or a newline, and no list item a comma: such a value is refused when the file is rendered, naming the option and field (the unit fails, the last delivery stays). There is no escaping and no quoting.
-- There are no table-row lines: a `table` option delivered into a `tsv` file is refused at validation (deliver it to a JSON file).
+- **`record` lines (NEW, records):** one line per (record, field) of a served record: the template's fields with their rendered value, and the Hub-derived fields, which start with `@` (a template field can't): `@position`, and for each `path` field `<f>`: `@<f>.mount`, `@<f>.gid` (empty when the value isn't a shared folder), `@<f>.uid` (the folder's `must_own` uid, else empty) and `@<f>.read_only` (`true` / `false`). For example `record	shares	k3j2m7qa	@folder.gid	60003` and `record	shares	k3j2m7qa	readers	alice,bob`. A record with a value the file can't carry (a tab, say) is left out whole, logged with its id: one bad record never drops the set and is never served half-rendered. A `secret` record field can't go into a `tsv` file (refused at validation).
 - A delivery into a `tsv` file may not set `render.format` (the Hub's and the templates repo's validators refuse every `format`): values render only as the default text, a scalar as is and a list comma-joined. A value the tsv renderer has no text for is an error (the unit fails), never a fallback text.
 
 **Reading.** The service runs as root or, when not root, with `group_add: ["10001"]` to read the 0640 data file. The 0600 secrets file is readable only by root or `user: "10001"`. The validator warns when a service that is neither reads a secrets file.
@@ -4342,13 +4362,15 @@ The Hub runs the command verbatim (never through a shell) with Docker exec in a 
   "people": {"<lowercase user>": {"<field>": <rendered>}},
   "groups": {"<key>": [{"group": "<name>", "value": <rendered>}]},
   "entries": {"<field>": [{"user": "<lowercase user>", "value": <rendered>}]},
+  "records": {"<key>": [{"id": "<record id>", "position": 1, "values": {…}, "folders": {…}}]},
   "secrets": {"<key>": "<value>"},
   "credentials": {"<key>": {"<lowercase user>": {"id": "<hex>", "version": <n>}}}
 }
 ```
 
 - `trigger`: the run's trigger when the hook declares it, else `settings_change` if declared, else its first `when`. It is always the **first** key of the JSON object, so a script can read the trigger from the start of stdin without parsing the whole document
-- `secrets`: the secret options delivered to the hook. **Secrets reach a hook only on stdin**: never in argv, its environment, logs, op records or errors
+- `records` (**NEW**, records): the served records of the records options delivered to the hook, as in the data file (§13.7)
+- `secrets`: the secret options delivered to the hook (**NEW, records:** a record's `secret` field under its setting address `<key>/<id>/<field>`; a data file's `<name>.secrets.json` likewise). **Secrets reach a hook only on stdin**: never in argv, its environment, logs, op records or errors
 - `credentials` (**NEW**, file sharing): for every `person_secret` option of the template, the people with an **active** credential, each with the credential's `id` (hex, new on every create and regenerate) and `version` (1 on create, +1 on every regenerate). Never a hash or a password: the hook reads the hashes from its own read-only mount (§6). Always an object (`{}` without such options)
 
 Hooks must be idempotent. Exit 0 means applied. Any other exit code (or the timeout) is "failed", recorded in the instance's op record (`hook`; a later success clears it). The output is redacted (the secrets sent, the instance's stored secrets in their JSON and HTML encodings, and the instance's current hashes as §13.16 says), then clipped.
@@ -4357,12 +4379,12 @@ Hooks must be idempotent. Exit 0 means applied. Any other exit code (or the time
 
 ```json
 {"version": 1,
- "findings": [{"code": "former_account", "severity": "warning", "subject": "alice", "message": "alice's Time Machine folder belongs to a former account (uid 20023)", "uid": 20023}],
- "folders": [{"option": "storage", "name": "alice", "uid": 20000, "former": false, "bytes": 107374182400}]}
+ "findings": [{"code": "former_account", "severity": "warning", "subject": "alice", "message": "alice's home folder belongs to a former account (uid 20023)", "uid": 20023}],
+ "folders": [{"option": "homes", "name": "alice", "uid": 20000, "former": false, "bytes": 107374182400}]}
 ```
 
 - exactly one such line, at most 64 KiB, strict JSON (unknown fields refused, one document), `version` 1; at most 500 `findings` and 500 `folders`;
-- `code` is one of `former_account`, `wrong_owner`, `name_refused`, `owner_unwritable`; `severity` `problem`, `warning` or `info`; `subject` (a username; for `name_refused` a share name or a username the script refuses), `message`, `option` and `name` are one line, at most 200 runes, without control characters; `uid` a whole number; `bytes` a whole number or `null` (unknown); `former` true when the folder's owner isn't the person's current id;
+- `code` is one of `former_account`, `wrong_owner`, `name_refused`, `owner_unwritable` and (**NEW, records**) `record_refused` and `share_filter_ineffective` (both with `option` = a stored record's setting address, `<key>/<id>/<field>`, and the record's title as `subject`; one naming no stored record is dropped); `severity` `problem`, `warning` or `info`; `subject` (a username; for `name_refused` a share name or a username the script refuses), `message`, `option` and `name` are one line, at most 200 runes, without control characters; `uid` a whole number; `bytes` a whole number or `null` (unknown); `former` true when the folder's owner isn't the person's current id;
 - a `folders` entry describes one top-level directory of a per-person tree (§13.17): `option` is the `path` option, `name` the directory (a username);
 - findings whose subject isn't in the population, and folders of an unknown option, are dropped; a `name_refused` is kept when its subject is a share name the instance's settings hold or a population member (a username the script won't serve: doctor Info naming the user); a malformed report is logged and ignored, and the hook unit stays OK;
 - the Hub stores the last accepted report with the time it received it (`<data>/settings/<id>/hook-report.json`) for the File sharing tab and the doctor (§14.5). A report never drives revocation or authorization;
@@ -4435,13 +4457,15 @@ Defaults:
 
 The delivery engine picks the strongest effect among changed options: `live`, `next_request`, `next_sign_in` and `account_creation` need no action; then `reload`; then `restart`. Several reloads in one save become one reload, and a restart covers them. Restarts always run in the background. On an enabled instance a changed port, path, env-delivered option or override always restarts. A disabled instance stores the values and delivers nothing.
 
+**Records (NEW, records; §13.20).** A save takes the strongest effect among its record changes too: adding or removing a record that has a mounted `path` value or a `device` value is a **restart** (a running container can't gain or lose a bind mount or a device); a field change takes that field's `applies` (a `path`, `device` or `read_only_from` field: `restart`); a reorder takes the records option's own `applies` (no mount changes). Record fields go through the option's one delivery, so a `live` field needs that delivery to be a hook or a file with `on_membership_change: hook`.
+
 **Membership deliveries** (people joining or leaving, person-entered values) are debounced **60 s per instance**, so a batch of changes gives one effect; the Hub also runs them after every directory sync and every 10 minutes. A changed data file then applies its `on_membership_change`, and hooks with `membership_change` run.
 
 **Requires.** An instance option with `requires: [<key>, …]` is refused at save when it is non-empty and any listed key is empty. The listed keys must exist, be instance-scoped, and not self-reference. The panel shows the pair together. Used for Craft version + sha256 pairs.
 
-**Requires any (NEW, file sharing).** An instance option with `requires_any: [<key>, …]` is refused at save (`400`, naming the option) when it is non-empty and **every** listed key is empty. The listed keys must exist, be instance-scoped and not self-reference. A save judges `requires_any` only for the options it touches and for the options whose `requires_any` lists an option it touches, so a slot left without groups by a group purge (§13.11; the doctor's `served_to_nobody`) doesn't block an unrelated save. Used by the Samba share slots: a slot's folder needs at least one reader or writer group (§13.17).
+**Requires any (NEW, file sharing).** An instance option with `requires_any: [<key>, …]` is refused at save (`400`, naming the option) when it is non-empty and **every** listed key is empty. The listed keys must exist, be instance-scoped and not self-reference. A save judges `requires_any` only for the options it touches and for the options whose `requires_any` lists an option it touches, so an option left without groups by a group purge (§13.11) doesn't block an unrelated save. **NEW (records):** a record's `record.requires_any` works the same inside the record, and an unmet one makes the record incomplete (not served), not a save error (§13.20).
 
-**Credential changes (NEW, file sharing).** A credential mutation (§13.16) queues an immediate delivery with the trigger `credential_change`, which ranks above `settings_change`: a queued run that merges it keeps it, so hooks declaring `credential_change` still run. **Removals are immediate:** for an instance with `person_secret` options, a membership removal from its access group or from any group one of its instance `group` / `groups` options names delivers that instance's data files and runs its hooks at once, skipping the 60 s debounce above. Additions keep the debounce.
+**Credential changes (NEW, file sharing).** A credential mutation (§13.16) queues an immediate delivery with the trigger `credential_change`, which ranks above `settings_change`: a queued run that merges it keeps it, so hooks declaring `credential_change` still run. **Removals are immediate:** for an instance with `person_secret` options, a membership removal from its access group or from any group a record field names (**NEW, records**), or from any group one of its instance `group` / `groups` options names delivers that instance's data files and runs its hooks at once, skipping the 60 s debounce above. Additions keep the debounce.
 
 **Order of a run.** Data files, then claims, then headers, then hooks, then the effect (one reload or one background restart). A run whose settings change under it stops at its next write (`superseded`) and is re-queued with the strongest effect it still owed. A run superseded after it wrote a data file with `on_membership_change: hook` carries a forced run of those hooks into its re-queue: the re-run runs them even though the file is now unchanged, and records the delivered members (§13.16) only when they succeeded.
 
@@ -4476,6 +4500,8 @@ Settings are read and edited only on the Hub listener by admins. Settings need U
 
 - `GET /api/instances/{id}/settings` → the settings panel: options with their defaults and warnings, stored values (never secrets), per-person and group rows with their `group_id`, secrets as `{set, updated_at, generated}`, ports, `population {count, why}`, `deliveries`, `entries`, `directory_groups`
 - `PUT /api/instances/{id}/settings` → save: `values`, `person` (`{default, resolve, rows: [{group, value, group_id}]}`), `groups`, `secrets` (`{value}` / `{generate}` / `{clear}`), `ports`, `sign_in_template` (**NEW, sign-in:** a template id, `""` = the default, §8.1), `public_access`, `public_mode`, `public_tokens`, `sign_in`; only what changed. Unknown fields, trailing data and bodies over 256 KiB are refused with a fixed message (never echoing a value). Answers `{effect, changed, warnings, deliveries}`. A row sent with a `group_id` no stored row of that group has (purged or re-created since the panel loaded) is `409`; a row without one is new. **NEW (apps):** a change of a `fixed_after_start` value after the instance's first start is `409` (§13.18), and so is a preview of one.
+- **NEW (records):** the save and preview bodies take `records`: `{"<key>": {"rev": "<the panel's records.<key>.rev>", "items": [{"id"?, "values": {"<field>": <value>}, "group_ids": {"<field>": {"<group>": <id>}}}], "remove": ["<id>"], "secrets": {"<id>": {"<field>": {"value"|"generate"|"clear"}}}}}`. `items` is the **whole desired order**; an item without `id` is new (the answer's `records.<key>.ids` gives the ids in item order). Every stored id must be in `items` or in `remove`: one missing from both is `400` ("record Family (k3j2m7qa) is missing: list it in remove to delete it"). A stale `rev` is `409` ("the shares changed since you opened the panel"). An item's `values` replace that record's non-secret, non-folder values; a folder field's value must equal the stored one or be absent (a change is `409` "assign through Settings → Storage"). Errors name the record by label, position and title, and the field: "Share 2 (Scans): Share name: already used by share 1 (Family)". Record field values are never taken through `values` (`400`).
+- **NEW (records):** `POST /api/instances/{id}/settings/records/{key}` → the one-step add: the Hub stores an empty record at the end and answers `{id, rev}` (audited `settings.record_add`), so the admin picks its shared folder at once (§14.3, address `<key>/<id>/<field>`). The record stays incomplete, and is not served, until its required fields are set (§13.20). `409` at `max_items`.
 - `POST /api/instances/{id}/settings/preview` → the same body, nothing stored: per person option every member's value and reason (including the losing rows, only here), `changes`, `no_access`, `population`, the effect and (**NEW**, AI support) `plan_hash` (a digest of the update and this preview; the Portcullis MCP's `save_settings` requires it and recomputes it before saving, `409` when it differs; the HTTP `PUT` doesn't take it) and `warnings` (e.g. a sign-in template pick that needs a certificate on every alternative switches AI support off, §15.11)
 - `POST /api/instances/{id}/settings/retry` → run the delivery again (every hook included except `ai` hooks, §13.8), audited `settings.retry`; answers the `DeliveryReport`
 - `PUT /api/instances/{id}/settings/entries/{key}/{user}` `{"value": …}` and `DELETE …` → an admin sets (only with `admin_override`, else 403) or clears (always) a person-entered value (§13.13)
@@ -4496,10 +4522,12 @@ A failed unit is also logged: `settings: <id>: delivery unit <unit> failed: <red
 
 Every change is audited as `settings.change` with:
 
-- instance and key
+- instance and key (**NEW, records:** a record field's setting address, `<key>/<id>/<field>`)
 - scope and group (for per-group rows)
 - before → after (secrets: "replaced")
 - the actor
+
+**NEW (records):** adding, removing and moving a record are audited `settings.record_add` (key, id, title), `settings.record_remove` (key, id, title, the shared folder it stopped serving) and `settings.record_move` (key, id, old → new position).
 
 ### 13.13 Person-entered values
 
@@ -4579,7 +4607,8 @@ Three optional template fields (a MINOR addition to contract v3, §1) let a `pat
 |-------|----------|-------------|
 | `access` | Yes | `read` or `write`: what the app does on this mount. `read` is **always** mounted read-only, on a shared folder and on a custom host path alike |
 | `runs_as` | Yes | The uid and gid the app's process uses on this mount. Each of `uid` and `gid` has exactly one source: a number (`uid`, `gid`), or the env name of an instance `int` option of the same template (`uid_env`, `gid_env`; e.g. `PUID` / `PGID` images), or (**NEW**, file sharing) `uid_from` / `gid_from`: the key of a `person_id` option of the same template, meaning "each person's own id" (below). Both ids need a source, except that `uid_from` with `joins_group: template` needs no gid source (the template applies the folder gid itself) |
-| `joins_group` | No (default `group_add`) | How the app joins the folder's group: `group_add` (the Hub adds the folder gid as a supplementary group of the target service), `gid_env` (the folder gid becomes the app's primary group through `runs_as.gid_env`, which is then required), or `template` (the template does it itself, e.g. Samba's `force group`, from `PORTCULLIS_FOLDER_GID_<KEY>`) |
+| `joins_group` | No (default `group_add`) | How the app joins the folder's group: `group_add` (the Hub adds the folder gid as a supplementary group of the target service), `gid_env` (the folder gid becomes the app's primary group through `runs_as.gid_env`, which is then required), or `template` (the template does it itself, e.g. Samba's `force group`, from `PORTCULLIS_FOLDER_GID_<KEY>`; **NEW, records:** on a record field, from the data file's `@<field>.gid`) |
+| `read_only_from` | No | **NEW (records), record fields only.** The key of a `bool` field of the same record: when it is true, the Hub mounts that record's folder read-only |
 | `must_own` | No (default `false`) | The app refuses files it doesn't own: the Hub also sets the owner to the app's uid. Only with `access: write`; at most one `must_own` use per folder (§14.3) |
 
 The validator refuses, naming the option and the reason:
@@ -4598,8 +4627,8 @@ The validator refuses, naming the option and the reason:
 
 **Per-person owners (NEW, file sharing).** `uid_from` / `gid_from` say that the app writes on this mount as **each person's** Hub-allocated id (§13.16), not as one fixed process id. Two forms:
 
-- **A shared folder written by every person** (the Samba share slots, §13.17): `runs_as: {uid_from: <person_id key>}` with `joins_group: template` and no gid source. Files land as `<person's uid>:<folder gid>`; the group is the folder gid the template applies itself from `PORTCULLIS_FOLDER_GID_<KEY>` (Samba's `force group`). This is project 2's full model: assignment, plan, undo, probes and the doctor work unchanged, with the owner unknown (`OwnerKnown` false: the plan is group-only, no principal uid).
-- **A per-person tree** (Time Machine storage, Samba homes): `runs_as: {uid_from: <person_id key>, gid_from: <person_id key>}` (each person's private group equals their uid) with `joins_group: template`. Such an option can't take a `folder:<id>` value: a settings save, its preview and an assignment refuse one with `409`. It gets no `PORTCULLIS_FOLDER_GID_<KEY>` (empty), no setgid / group ACL / mask plan, and is never a `shared_path` or `folder_owner` subject; the doctor checks each top-level directory instead (§13.17, §14.5).
+- **A shared folder written by every person** (Samba's shares, §13.17): `runs_as: {uid_from: <person_id key>}` with `joins_group: template` and no gid source. Files land as `<person's uid>:<folder gid>`; the group is the folder gid the template applies itself from `PORTCULLIS_FOLDER_GID_<KEY>` (Samba's `force group`). This is project 2's full model: assignment, plan, undo, probes and the doctor work unchanged, with the owner unknown (`OwnerKnown` false: the plan is group-only, no principal uid).
+- **A per-person tree** (Samba homes): `runs_as: {uid_from: <person_id key>, gid_from: <person_id key>}` (each person's private group equals their uid) with `joins_group: template`. Such an option can't take a `folder:<id>` value: a settings save, its preview and an assignment refuse one with `409`. It gets no `PORTCULLIS_FOLDER_GID_<KEY>` (empty), no setgid / group ACL / mask plan, and is never a `shared_path` or `folder_owner` subject; the doctor checks each top-level directory instead (§13.17, §14.5).
 
 **The folder gid range.** Gids **60000–60999** are the folder groups (§14.1); only a folder assignment gives them to an app. Every **gid reference** is range-checked; uid sources never are (a uid in that range is harmless). The gid references are: a numeric `runs_as.gid`, `runs_as.gid_env`, a numeric `writes_as.gid` or the option a `writes_as` gid key names, and on **every** service the compose `user:` gid part and each `group_add` entry. The validator refuses, without a `setting` prefix and before the options are checked (services in sorted order):
 
@@ -4621,6 +4650,14 @@ The Hub enforces the same range at run time: a settings save and its preview ref
 - **`template`:** no `group_add`; the template reads the variable below.
 - **Variables:** for **every** `path` option of the instance, every `.env` write carries `PORTCULLIS_FOLDER_GID_<UPPER(key)>` (the folder gid when the value is a folder value, else empty) and `PORTCULLIS_FOLDER_UID_<UPPER(key)>` (the `must_own` use's uid when the folder has one, else empty), single-quoted like every Hub-written value. Writing them empty clears them when a folder is unassigned. The prefix `PORTCULLIS_FOLDER_` is reserved (§2): no template may declare a name under it, and the Expert env editor refuses to change one ("set by the Hub"). **NEW (file sharing):** a template may pass the folder gid to its container: `${PORTCULLIS_FOLDER_GID_<KEY>}` is allowed in a service's compose `environment:` values, in exactly that form (no default or alternate), only when `<KEY>` is a `path` option with a `folder` block that targets that service. Everywhere else a `PORTCULLIS_FOLDER_*` reference stays refused.
 - Before every `up` of an instance with a folder value that has a subpath, a read-only probe checks the subpath (§14.2).
+
+**Record path fields (NEW, records; §13.20).** A `path` field of a records option:
+
+- `target.mount` holds the placeholder `{id}` exactly once, as the last segment (`/shares/{id}`); the base (`/shares`) is clean and absolute, doesn't overlap another option's or data file's mount on that service, and **is a `tmpfs` of the service** (so only mounted records have anything to serve);
+- is `required: true` (no "empty = a Docker volume": a record never owns a volume, so removing one never destroys data);
+- may set **`folder_only: true`**: only shared folders, a hand-typed host path is refused at save and preview ("… use shared folders: add one under Settings → Storage");
+- its folder use is keyed by the **setting address** `<key>/<id>/<field>` everywhere a use names an option (assignment, snapshot, undo, the doctor);
+- gets no `PORTCULLIS_FOLDER_GID_*` / `UID_*` variables (compose can't name per-record variables): the data file carries them (§13.7).
 
 **Settings saves.** Folder values change only through an assignment (§14.3). A settings save **and** its preview (§13.12) refuse (`409`):
 
@@ -4646,7 +4683,7 @@ An unknown kind is refused, listing the catalog; `kind: lan_only` is refused wit
 
 **`ports[].lan_only`** (boolean, default `false`): the port should be reachable only from the local networks (LAN, VPN). It changes nothing in how the port is bound; the doctor judges its binding (§14.7). A Hub without §14 ignores it. Ports without it are never an exposure finding. **NEW (VPN):** Local networks never count for VPN-only access (§4). A VPN provider range may overlap Local networks; its addresses then also reach `lan_only` ports, but only the binding opens a VPN-only app or core host (§14.7). **NEW (Kubernetes):** under Kubernetes a manifest port is a `LoadBalancer` Service (§3.4, `allocateLoadBalancerNodePorts: false`), and a `lan_only` port's Service gets `loadBalancerSourceRanges` = the Local networks' IPv4 entries (the cluster is single-stack). When Local networks has no IPv4 entry (empty: loopback only), a `lan_only` port is **refused**: no LoadBalancer Service is created for it, the instance's op record names the port, and nothing opens it (an empty source-range list would mean every address).
 
-**Example** (`jellyfin`, as converted):
+**Example** (a media app with one read-only library option; jellyfin and plex use a records option for their libraries instead, §13.20):
 
 ```yaml
 # manifest.yaml (excerpt)
@@ -4658,7 +4695,7 @@ settings:
       description: Host path to your movies library
       section: Libraries
       type: path
-      target: {service: jellyfin, mount: /data/movies}
+      target: {service: media, mount: /data/movies}
       folder:
         access: read                  # always mounted read-only
         runs_as: {uid: 0, gid: 0}     # the image runs as root (no compose user:)
@@ -4670,7 +4707,7 @@ With `movies_path` = `folder:media/movies` (folder `media` at `/srv/media`, gid 
 
 ```yaml
 services:
-  jellyfin:
+  media:
     group_add: ["60001"]
     volumes:
       - type: bind
@@ -4682,26 +4719,40 @@ services:
 
 and the `.env` `PORTCULLIS_FOLDER_GID_MOVIES_PATH='60001'` and an empty `PORTCULLIS_FOLDER_UID_MOVIES_PATH` (no `must_own` use).
 
-**Example** (Samba, one of its share slots, §13.17):
+**Example** (Samba's shares, §13.17, a records option):
 
 ```yaml
 # manifest.yaml (excerpt)
 settings:
   options:
-    - key: share1_folder
-      label: Share 1 folder
-      type: path
-      target: {service: samba, mount: /shares/1}
-      folder:
-        access: write
-        runs_as: {uid_from: uid}                  # each person's Hub-allocated uid (person_id option uid)
-        joins_group: template                     # reads PORTCULLIS_FOLDER_GID_SHARE1_FOLDER
-      requires_any: [share1_readers, share1_writers]
-      checks:                                     # option level, next to folder
-        - kind: filesystem
-          needs: [xattr, acl]
-          not: [nfs, cifs, fuse]
-          reason: macOS clients store metadata in extended attributes
+    - key: shares
+      label: Shared folders
+      type: records
+      max_items: 64
+      applies: live
+      delivery: [{file: {name: people}}]
+      record:
+        label: Share
+        title: name
+        unique: [{field: name, fold: case}]
+        requires_any: [readers, writers]
+        fields:
+          - key: folder
+            label: Folder
+            type: path
+            required: true
+            folder_only: true
+            target: {service: samba, mount: "/shares/{id}"}
+            folder:
+              access: write
+              runs_as: {uid_from: uid}                  # each person's Hub-allocated uid
+              joins_group: template                     # from the data file's @folder.gid
+              read_only_from: read_only
+            checks:
+              - {kind: filesystem, needs: [xattr, acl], not: [nfs, cifs, fuse], reason: macOS clients store metadata in extended attributes}
+            applies: restart
+          - {key: read_only, label: Read-only, type: bool, default: false, applies: restart}
+          # … name, readers, writers and the other fields (§13.17)
 ports:
   - key: SAMBA_SMB
     label: SMB
@@ -4712,13 +4763,7 @@ ports:
     lan_only: true
 ```
 
-```yaml
-# compose.yml (excerpt)
-services:
-  samba:
-    environment:
-      SHARE1_GID: ${PORTCULLIS_FOLDER_GID_SHARE1_FOLDER}   # the one allowed form (§13.15 Variables)
-```
+With the record `k3j2m7qa` assigned `folder:family` (gid 60003), the override mounts `/srv/family` at `/shares/k3j2m7qa` (long syntax, `create_host_path: false`, read-only when `read_only` is true), and the people file holds `record	shares	k3j2m7qa	@folder.gid	60003`.
 
 ### 13.16 Per-person credentials and ids — NEW (file sharing)
 
@@ -4786,11 +4831,11 @@ Refused creates count toward the people listener's per-caller limit (10 refusals
 - **State:** `state.yaml` `person_ids`: pool → `{next, entries: [{user, uuid, id, retired_at}], seen_owners: [{id, at}]}` (`seen_owners`: ids inside the range that a hook report or a per-person-tree scan found owning files, first-seen time; sorted, at most 4096, the earliest dropped first; never allocated). Carried by core's backup with `state.yaml`; not in instance archives, so an instance restore keeps everyone's id.
 - Never shown on My apps; the admin panel and the File sharing tab show it.
 
-### 13.17 File-sharing templates (Samba, Time Machine) — NEW (file sharing)
+### 13.17 The file-sharing template (Samba) — NEW (file sharing)
 
-The templates repo's `samba` (ServerContainers, `smbd-only`) and `timemachine` (`mbentley/timemachine`) templates implement this section; their CI asserts it. The Hub enforces none of it beyond §13.2–13.16: these are the templates' obligations.
+The templates repo's `samba` template (ServerContainers, `smbd-only`) implements this section; its CI asserts it. **NEW (records):** the separate Time Machine template is retired: a Samba share with `time_machine` on is a Time Machine destination (below). The Hub enforces none of it beyond §13.2–13.16: these are the templates' obligations.
 
-**Common shape.**
+**Shape.**
 
 - `instances: multi`, `auth.method: custom` with **no** Traefik router, `group_access: true`, `access_group: users_<id>` (§3); `auth.notes` "No web page: file sharing over SMB …".
 - A `person_secret` option `share_password` (`hash: nt`, `length: 24`, `delivery: file`, `mount` at `/portcullis/secrets`, `revoke_on_leave: true`, `on_restore: void`, `username` `^[a-z_][a-z0-9_.-]{0,31}$` plus every account of the image, `info` with `smb://{value:connect_address}{port_suffix:<PORT KEY>:445}/<share>` and `{user}`) and a `person_id` option `uid` (pool `posix_uid`, `self_visible: false`, delivered to the people file).
@@ -4798,7 +4843,7 @@ The templates repo's `samba` (ServerContainers, `smbd-only`) and `timemachine` (
 - `connect_address`: `string`, `format: hostname` (an IPv4 address matches too, §13.2), `required`, `self_visible: true`.
 - One port, 445/tcp, `lan_only: true` (no 137–139).
 
-**The converge script `portcullis-sync`** (busybox sh; one copy shared by both templates, kept identical by a test) runs before smbd starts and as the hook, idempotently:
+**The converge script `portcullis-sync`** (busybox sh) runs before smbd starts and as the hook, idempotently:
 
 - It owns `smb.conf` entirely; the effective configuration may hold no `include`, `config backend` or `registry shares` (exit 4).
 - `[global]` has exactly: `server min protocol = SMB3`, `server smb encrypt = required`, `server signing = mandatory`, `ntlm auth = ntlmv2-only`, `lanman auth = no`, `map to guest = never`, `restrict anonymous = 2`, `disable netbios = yes`, `smb ports = 445`, `wide links = no`, `follow symlinks = no`, `smb3 unix extensions = no`, `hosts allow = <PORTCULLIS_LOCAL_NETWORKS, space-separated>`, `hosts deny = 0.0.0.0/0 ::/0`. Every share has `guest ok = no`. `testparm -s` must show these values (as it normalises them), otherwise the script exits non-zero and nothing serves.
@@ -4806,27 +4851,37 @@ The templates repo's `samba` (ServerContainers, `smbd-only`) and `timemachine` (
 - **No share is ever rendered with an empty `valid users`** (Samba reads it as "everyone"): a share whose user list is empty is left out.
 - The passdb and Samba's state are on tmpfs (`/var/lib/samba`, `/var/cache/samba`, `/run/samba`, `/run/portcullis`), so no hash reaches a Docker volume or an instance backup. It reads the Hub's files as uid/gid 10001 (a privilege drop, not `DAC_OVERRIDE` / `DAC_READ_SEARCH`, which the cap set doesn't have) and imports hashes from a `0600` root-owned temp file on tmpfs, never from argv.
 - Unix users get their Hub uid; every account not in the desired state is removed; a name that fails the username rule is skipped and reported.
-- **Neither image's own entrypoint runs** (Time Machine: s6 started directly; Samba: runit's `runsvdir`): no default account, share or throwaway password, and none of the images' config switches apply. A fail-closed stop writes a down marker that `--check` (the healthcheck) refuses until a good run, whatever the supervisor restarts. Samba's smbd runs in its own process group (under runit, smbd's group signal would otherwise take `runsv` down); Time Machine's runs with `--no-process-group`, since s6-supervise already makes its run script a session leader.
-- It ends a user's open sessions (the smbd PIDs `smbstatus -p -n` lists for their uid — by number, since a removed account no longer resolves by name —: `TERM`, then `KILL` after 2 s; if the session list can't be read, or a targeted session survives, the hook exits non-zero and the Hub stops the app, §13.16) when their account goes, when their `.nt` changed (it keeps each hash's sha256 on tmpfs, never printed), and when the set of shares served to them shrank or a share's access went from write to read (the served state records `user`, `share`, the slot (`1`–`8`, or `Home`) and `rw|ro`, so a share name moved to another slot, another folder behind the same name, also ends the sessions; Samba checks `write list` only at connect).
+- **The image's own entrypoint never runs** (runit's `runsvdir` is started directly): no default account, share or throwaway password, and none of the image's config switches apply. A fail-closed stop writes a down marker that `--check` (the healthcheck) refuses until a good run, whatever the supervisor restarts. smbd runs in its own process group (under runit, smbd's group signal would otherwise take `runsv` down).
+- It ends a user's open sessions (the smbd PIDs `smbstatus -p -n` lists for their uid — by number, since a removed account no longer resolves by name —: `TERM`, then `KILL` after 2 s; if the session list can't be read, or a targeted session survives, the hook exits non-zero and the Hub stops the app, §13.16) when their account goes, when their `.nt` changed (it keeps each hash's sha256 on tmpfs, never printed), when the set of shares served to them shrank, a share's access went from write to read, or a share's effective policy changed (the served state records `user`, `share`, the record id (or `Home`), `rw|ro` and the share's policy — its path, `force user`, `hosts allow`, Time Machine, read-only and size limit —, so a renamed share, another record behind the same name, a narrowed allowed network or Time Machine switched on also end the sessions; Samba checks `write list`, `hosts allow` and the path only at connect; a comment or the hidden flag ends none).
 - It prints one hook report (§13.8): former accounts, wrong owners, refused share and user names, unwritable owners, and each per-person folder with its size. **Sizes are measured off the hook's path:** a detached background job runs `du -sk` as each folder's owner (at most 20 s per folder, 30 s per job) and caches the results (their age goes to the hook's log only — the report has no field for it; the Hub's receive time stands in); it starts after boot and after every hook run but a `credential_change` one, one job at a time; the hook exits after the converge without waiting for it, so the Hub's delivery lock is never held while `du` runs and a revocation never waits behind it. Every hook run reports the cached sizes (`bytes: null` for a folder not measured yet). The report line stays below **60 KiB**: entries that wouldn't fit are dropped before the cap (folders first, then findings from the lowest severity) and the hook prints one plain line `report truncated: <n> entries dropped` outside the report (the report format has no field for it); a line over the cap is never printed.
 
-**Per-person trees** (Time Machine `storage`, Samba `homes`): `path` options with `runs_as: {uid_from: uid, gid_from: uid}` and `joins_group: template` (§13.15). Each top-level `<username>` directory must be `<uid>:<uid>`, mode `0700`. Before serving one the script checks its owner: another uid (a deleted account whose name was created again) is **not** served and is reported `former_account`; the right uid with another gid or mode is `wrong_owner` (the doctor offers the one-click `person_tree_owner`, §14.6). Former members' folders stay on disk.
+**Per-person trees** (`homes`): `path` options with `runs_as: {uid_from: uid, gid_from: uid}` and `joins_group: template` (§13.15). Each top-level `<username>` directory must be `<uid>:<uid>`, mode `0700`. Before serving one the script checks its owner: another uid (a deleted account whose name was created again) is **not** served and is reported `former_account`; the right uid with another gid or mode is `wrong_owner` (the doctor offers the one-click `person_tree_owner`, §14.6). Former members' folders stay on disk.
 
-**Samba.**
+**Shares (NEW, records).** One records option `shares` (§13.20), `max_items: 64`, delivered to the people file. Its fields:
 
-- **Eight fixed share slots** `share<n>_*`, n = 1–8 (no table rows): `share<n>_folder` (`type: path`, `target.mount: /shares/<n>`, `folder: {access: write, runs_as: {uid_from: uid}, joins_group: template}`, `requires_any: [share<n>_readers, share<n>_writers]`), `share<n>_name` (`string`, the share name pattern), `share<n>_readers` and `share<n>_writers` (`groups`, instance scope, delivered to the people file with `expand_members`, §13.5). A slot's folder is assigned like any shared folder (§14.3).
-- A slot is served only when `/shares/<n>` is a mount point (an assigned shared folder; `/shares` itself is a small tmpfs), so a slot without a folder serves nothing.
-- A slot's share: `valid users` = readers ∪ writers (population members only), `write list` = writers, `read only = yes`, `force group` = the folder gid (from `${PORTCULLIS_FOLDER_GID_SHARE<n>_FOLDER}` in compose `environment:`, §13.15), `create mask = 0660`, `directory mask = 2770`: files land as `<person uid>:<folder gid>`. Other people of the instance can't open it; to share with everyone who has access, pick `users_<id>` as a reader group. A slot without a folder, a name or a served user is not rendered.
-- Share names are refused, case-insensitively, when they are `global`, `homes`, `printers`, `print$`, `ipc$` or `home`, or a duplicate of another slot's: such a share isn't served and is reported `name_refused` (doctor Info). A username the script refuses is reported `name_refused` with the username as subject.
+| Field | Type | Default | Applies | Renders as |
+|---|---|---|---|---|
+| `folder` | `path`, required, `folder_only`, `folder: {access: write, runs_as: {uid_from: uid}, joins_group: template, read_only_from: read_only}`, target `/shares/{id}` | — | restart | `path = /shares/<id>` |
+| `name` | `string`, required, `^[A-Za-z0-9][A-Za-z0-9 _.-]{0,62}$`, `reserved: [global, homes, printers, print$, ipc$, home]`, unique (`fold: case`) | — | live | `[<name>]` |
+| `comment` | `string`, ≤ 64, printable | empty | live | `comment =` |
+| `readers` / `writers` | `groups`, `expand_members` | empty | live | `valid users` = readers ∪ writers, `write list` = writers |
+| (record) `requires_any: [readers, writers]` | | | | no members: not served |
+| `read_only` | `bool` | false | restart | the mount is read-only (`read_only_from`) and `write list` is empty |
+| `owner` | `enum` `person` / `folder_owner` | `person` | live | `person`: files are `<person uid>:<folder gid>` (`force group`); `folder_owner`: `force user` = the folder's `must_own` uid (`@folder.uid`; without one the share isn't served) |
+| `time_machine` | `bool` | false | live | `fruit:time machine = yes`, `path = /shares/<id>/%u` |
+| `time_machine_limit` | `size`, `allow_unlimited`, step 1 GiB, `requires: [time_machine]` | unlimited | live | `fruit:time machine max size` (cooperative, per person) |
+| `allow_from` | `list` of `cidr`, ≤ 32, unique | empty (= Local networks) | live | share-level `hosts allow` |
+| `hidden` | `bool` | false | live | `browseable = no` |
+
+- A share is served only when its record is complete and valid, `/shares/<id>` is a mount point (an assigned shared folder; `/shares` itself is a small tmpfs) and not a symlink, `@folder.gid` is in 60000–60999 and it has a member. Its `[<name>]` has `valid users` = readers ∪ writers (population members only), `write list` = writers (empty when `read_only`), `read only = yes`, `force group` = the folder gid, `create mask = 0660`, `directory mask = 2770`. Other people of the instance can't open it; to share with everyone who has access, pick `users_<id>` as a reader group. Section order is the records' `@position`.
+- **The script checks every record again** (defence in depth): the id `^[a-z2-7]{8}$`, the name pattern, the reserved names and case-folded uniqueness (`home` is taken by `[Home]`), the gid range, the mount, the members, `owner`, and that every `allow_from` entry is a CIDR inside a Local network. Any failure: the record isn't rendered and is reported (`name_refused` for a name, else `record_refused` with the record's address as `option`).
+- **`allow_from`** narrows Local networks for one share (Samba checks `[global]`'s `hosts allow` first, so a share can never admit an address Local networks refuses). An entry outside every Local network is refused at save; when Local networks later shrinks the script drops the entries now outside it, and a share left with none isn't served (never "back to everyone"). **It is not a boundary under Docker's userland proxy** (§14.7): with the proxy on, every client reaches smbd from the bridge gateway, so the list admits everyone or nobody. The panel says so. When a share has `allow_from` and every current session's peer is the container's default gateway (`/proc/net/route`), the report carries the Warning `share_filter_ineffective` (subject the share name, `option` the record's `allow_from` address). The script never adds the gateway to a list itself.
+- **Time Machine per share.** `time_machine` makes the share a Time Machine destination: `path = /shares/<id>/%u`, `valid users` = the explicit served list, `fruit:time machine = yes` and, with a limit, `fruit:time machine max size = <MiB>M` (cooperative: Time Machine prunes to fit; not a quota). Each served person gets their own subfolder `/shares/<id>/<username>`, created by the script as that person (`<uid>:<folder gid>`, mode `0700`), so one person's backups are never readable by another member. An existing subfolder is served only when it is exactly `<uid>:<folder gid>` mode `0700` (no group or other bits): one owned by another uid is not served for that person and is reported `former_account`, one of another group or mode is not served and is reported `wrong_owner` (warning). A Time Machine share whose shared folder another share of the instance (not Time Machine) also serves is refused (`record_refused`): that share's members would see everyone's backups. `owner: folder_owner` is refused with `time_machine`. With Bonjour on, Time Machine shares are advertised with `_adisk._tcp`.
 - `[Home]`: `path = /homes/%u`, `valid users` = the explicit list of people served (never empty, never `%U`).
+- There are **no per-share passwords**: SMB authenticates the session before the client names a share, so one username has one NT hash. Per-share access is the readers and writers groups. Separate credentials mean a second Samba instance (`instances: multi`).
 - No `ACCOUNT_*` env (it would put hashes in `docker inspect`); with no `ACCOUNT_*` the image creates no account or share, and never re-adds defaults on restart.
 
-**Time Machine.**
-
-- **mbentley's entrypoint never runs.** The start command is `portcullis-sync --boot`, then `exec s6-svscan` over a copy of `/etc/s6` without `avahi`, `dbus` and `nmbd`. There are no throwaway passwords and no `EXTERNAL_CONF`; the image's default `timemachine` account is never created, with nobody eligible or with people (CI asserts both).
-- One share per person with a password: `<share_prefix>-<username>`, with `fruit:time machine max size` = their resolved limit (cooperative: Time Machine prunes to fit; not a hard quota).
-
-**Bonjour (both).** Off by default: people connect with the `smb://` address on My apps. Opt-in: a `path` option mounts the host's Avahi services directory at `/portcullis/avahi`, and a `bool` option `advertise` (`applies: live`) controls the file `portcullis-<instance>.service` there: `_smb._tcp` on the published port (Time Machine also `_adisk._tcp` and `_device-info._tcp`). With `advertise` false (while the directory is mounted) the script removes the file; it also removes it when the container stops, first thing on a stop (both templates set `stop_grace_period: 30s`, so the stop finishes inside Docker's grace). The option's help says that advertising shows every share name, usernames included, to the local network, and to turn advertising off before clearing the directory.
+**Bonjour.** Off by default: people connect with the `smb://` address on My apps. Opt-in: a `path` option mounts the host's Avahi services directory at `/portcullis/avahi`, and a `bool` option `advertise` (`applies: live`) controls the file `portcullis-<instance>.service` there: `_smb._tcp` on the published port (with a Time Machine share also `_adisk._tcp` and `_device-info._tcp`). With `advertise` false (while the directory is mounted) the script removes the file; it also removes it when the container stops, first thing on a stop (the template sets `stop_grace_period: 30s`, so the stop finishes inside Docker's grace). The option's help says that advertising shows every share name, usernames included, to the local network, and to turn advertising off before clearing the directory.
 
 ### 13.18 Setup options and compose profiles — NEW (apps)
 
@@ -4918,7 +4973,7 @@ Entries are strict (an unknown key is refused); at most 8. The rules, each answe
 
 #### Data versions
 
-`state.yaml` `data_versions.<instance>.<service>` = `{engine, major, image, data_path, source, recorded_at}`: the major the data is in, the image that last ran it and its mount target. `source` is `probe` (the data's own version file), `start` (a successful start of a fresh volume: the template's major and image), `template` (a source sync: the previous template version's major and image, for data that existed before a record), or `op` (the upgrade). Backups carry them (`config/instance.yaml` `data_versions`); a restore puts the archived ones back.
+`state.yaml` `data_versions.<instance>.<service>` = `{engine, major, image, data_path, source, recorded_at}`: the major the data is in, the image that last ran it and its mount target. `source` is `probe` (the data's own version file), `start` (a successful start of a fresh volume: the template's major and image), `template` (a source sync: the previous template version's major and image, for data that existed before a record), or `op` (the upgrade). Backups carry them (`config/instance.yaml` `data_versions`); a restore puts the archived ones back **only as the template allows them** (an archive is input: its image and mount target reach the pin): a declared database service of the same engine, a major 9–99, an image pinned by digest from the engine's repositories (PostgreSQL: the official image) or none, a mount target of a known layout (`/var/lib/postgresql/data`, `/var/lib/postgresql`) or none, a known `source`. Anything else is dropped (the probe reads the data's own version again), audited `instance.db_records_refused` (detail `dropped=<service>: <why>; … held=true`) and the instance is **held** (`db_upgrade_failed`: "the restored archive's database records were refused (…)"); an enabled instance's restore then fails at its start and is rolled back to its pre-restore backup.
 
 - **The probe**, before every up of an instance with `databases:` (Docker and Podman; Kubernetes and workers keep the record): `GET /containers/{id}/archive` of a never-started read-only helper (§11.5 "Helper") for `PG_VERSION` (flat) and `<m>/docker/PG_VERSION` for majors 9–30, and the helper's journal `.portcullis-upgrade/state`. A volume that doesn't exist yet is fresh (never created by the probe). What the data says wins over the record (logged). An unreadable `PG_VERSION` refuses the up (`409`). A journal (an upgrade stopped part-way, not the running op's own) refuses the up (`409` "an upgrade of <s> stopped part-way (step <k>): …").
 - **The verdict**, per service, data major `d` vs the template's `major` `m`:
@@ -4933,7 +4988,7 @@ Entries are strict (an unknown key is refused); at most 8. The rules, each answe
 | `d > m` | `newer` | held: "the data of <s> is PostgreSQL <d> but the template runs <m>: restore a backup or update the template (a major is never lowered)" |
 
 - **The pin** (pending): the Hub override (§11, "Compose files") sets the service's and its `clients:`' `image:` to the recorded image, and — the layout changed (a flat old major under an 18+ template) — `volumes: !override` with the template's list, the data volume's target set back to the recorded `data_path`, plus `environment: PGDATA: <the old major's default>`. Compose merges it; the custom override's rules are unchanged.
-- **Held**: every up (enable, restart, a settings restart, the doctor's, reconcile) is refused `409` with the reason; running containers are left alone; disable, backup, restore and delete work. Also held: an instance whose upgrade's rollback failed (`state.yaml` `db_upgrade_failed.<id>` = the reason naming its backup) until an administrator restores a backup into it (a restore clears it).
+- **Held**: every up (enable, restart, a settings restart, the doctor's, reconcile) is refused `409` with the reason; running containers are left alone; disable, backup, restore and delete work. Also held: an instance whose upgrade's rollback failed (`state.yaml` `db_upgrade_failed.<id>` = the reason naming its backup), until an administrator restores a backup into it (a restore clears it) or releases the hold: `POST /api/instances/{id}/db-hold/release` `{"confirm": "<id>"}` (Hub listener, administrators, `409` when not held or while an interrupted upgrade's marker waits for its recovery; audited `instance.db_hold_release`; no MCP tool: it stays a human decision). The probe still judges the data afterwards.
 - **Kept versions (ruling 9).** At a source sync (§11.8), an instance whose new template version would be `keep` (or `pending` off the primary's Docker/Podman) is kept on its previous version: `git archive <previous commit> -- <template>` is unpacked into `<data>/kept/<instance>/<template>/` (only files and directories under `<template>/`; a symlink or anything outside refuses) and must load; `state.yaml` `kept_templates.<instance>` = `{template, source, commit, since, reason}`. The instance's view (everything the Hub renders, starts and checks for it) is built from the snapshot; the catalog and every other instance move on. The upgrade's target is the catalog's current version; its finalize drops the snapshot. The sync's status lists them (`sources[].kept_for`). A snapshot that no longer loads leaves the instance broken (fail closed). Delete removes it.
 
 #### The helper image and job
@@ -4952,6 +5007,56 @@ Entries are strict (an unknown key is refused); at most 8. The rules, each answe
 #### Source sync (§11.8)
 
 Before the pull the Hub notes every instance's declared majors (a kept instance's aren't: it moves only with its upgrade). After it, for each instance whose template's major moved: data without a record gets the previous version's major and image (`source: template`) — when its volume exists; then the verdict: `no_path` on an enabled instance keeps the previous commit for the source (the "no valid template" revert, with the message "version <c> can't upgrade the database of <ids> (<why>) — the previous version <c> is kept"); `keep` (and `pending` off the primary's Docker/Podman, or with no recorded image) keeps the instance on its previous version. A pending upgrade never blocks the rest of a sync.
+### 13.20 Records — NEW (records)
+
+A **records** option (`type: records`) is a repeatable group of settings: an ordered list of records, each a group of typed fields, which the admin adds, removes and reorders. It replaces numbered setting series (`share1_*` … `share8_*`): no count is hardcoded in a manifest, a compose file, a script or the UI. Samba's shares (§13.17), scrutiny's disks, motioneye's cameras and the media servers' libraries are records.
+
+**Manifest.**
+
+```yaml
+- key: shares
+  label: Shared folders
+  type: records
+  min_items: 0                         # 0–256, default 0
+  max_items: 64                        # required, 1–256, ≥ min_items
+  applies: live                        # the effect of a reorder (and of fields without their own)
+  delivery: [{file: {name: people}}]   # exactly one file or hook delivery (or none: mount-only, below)
+  record:
+    label: Share                       # one line, ≤ 32 runes: "Add share", "Remove share"
+    title: name                        # a string field shown as each record's heading
+    unique: [{field: name, fold: case}]  # string fields whose values differ across records (fold: case | none)
+    requires_any: [readers, writers]   # when the record is complete, at least one of these is non-empty
+    fields: [ … ]
+```
+
+- **Fields** are options without the option-only keys. Allowed: `key` (`^[a-z][a-z0-9_]{0,31}$`, unique in the record), `label`, `description`, `type`, `required`, `default`, the type's own constraints (`pattern`, `reserved`, `format`, `min_len` / `max_len`, `min` / `max` / `step`, `unit`, `allow_unlimited`, `options`, `items`, `unique`, `min_items` / `max_items`), `applies`, `requires` (naming fields of the same record), `checks`, `folder`, `folder_only`, `target`, `mode` (devices), `generate` (secrets) and `render` (the per-field render keys of §13.5: `unit`, `integer`, `true` / `false`, `unlimited`, `join`, `expand_members`; never `format`). Refused on a field: `scope`, `section`, `delivery`, `group_values`, `resolve`, `resolve_choices`, `setup`, `fixed_after_start`, `profiles`, `self_visible`, `admin_override`, `privileged` (a record can't grant an app role).
+- **Field types:** `string`, `int`, `size`, `duration`, `bool`, `enum`, `multi_enum`, `list`, `group`, `groups`, `user`, `users`, `path`, `secret` and `device` (§13.2). Refused: `records` (no nesting), `person_secret`, `person_id`, `verified_email`.
+- `title` names a `string` field; `unique` entries name `string` fields; `requires_any` names fields of the record; a `read_only_from` (§13.15) names a `bool` field.
+- **Delivery.** Exactly one `file` (a declared data file, `json` or `tsv`) or `hook` delivery. **Env is refused** (compose can't iterate, and a JSON blob would show in `docker inspect`). A **mount-only** records option, whose fields are all `path` or `device` fields plus scalars only the panel shows (the title), may have no delivery. A `secret` field can't go into a `tsv` file.
+- **Scope:** `instance` only; `privileged`, `setup` and `required` are refused on the option (`min_items` bounds the count).
+
+**Ids.** The Hub assigns each record an **id** when it is created: 8 characters of lowercase RFC 4648 base32 (`^[a-z2-7]{8}$`, 40 random bits from `crypto/rand`). An id is never derived from a field, so renaming a share keeps its id, its mount, its folder use and its audit trail. Ids are unique per (instance, option) and **never reused**: the ids of removed records are kept (`state.yaml` `settings.<instance>.record_tombstones.<key>`, in removal order, at most 4096, the oldest dropped first) and a new id that collides with a stored or removed one is drawn again. A restore keeps the ids. Ids appear in container paths, data files, audit entries and the doctor; they are not secrets.
+
+**Setting addresses.** A record field is addressed `<key>/<id>/<field>` (`shares/k3j2m7qa/folder`; `/` can't appear in option keys or ids). Addresses stand wherever the Hub names "an option of an instance": folder uses (§14.3), hook report options (§13.8), doctor subjects and mutes, audit targets, stored values (`state.yaml` `settings.<instance>.values` holds record field values under their addresses; `records.<key>` is the ordered list of `{id}`).
+
+**Order.** Storage order is the admin's order; each record is delivered with its 1-based `position`. A reorder never changes ids, so it never restarts anything.
+
+**Complete, incomplete, invalid.**
+
+- A save refuses (`400`) any record value that fails its field: its type, `pattern`, `reserved`, `format`, bounds, `unique` across records, a `folder_only` host path, or a device the deny list refuses (§13.2).
+- A record whose `required` fields aren't all set, or whose `requires_any` / `requires` is unmet, is **incomplete**. It is stored (the one-step add, §13.12, creates one), shown "Not served: <reason>" in the panel, and never delivered. A save that leaves records incomplete answers a warning naming them.
+- A stored record can become **invalid** without a save (a template update tightened a field, a group was purged and `requires_any` is now unmet, a folder was deleted). An invalid or incomplete record is not delivered: it is left out of the data file and the hook stdin (logged with its id; the other records are still delivered) and the doctor shows a Config Warning **`record_invalid`** with its address and a link to its card. It is never repaired with defaults. The template's script validates again and refuses any record it doesn't fully understand (`record_refused`, §13.8).
+- At most `max_items` records: a save or an add beyond it is `409` ("at most 64 shares").
+
+**Groups.** `group` / `groups` fields are id-bound like instance `groups` values (§13.2): a deleted or re-created group is purged from every record field (audited `settings.purge` with the address), and a membership removal from a group any record field names is an immediate delivery (§13.9). `expand_members` works per field.
+
+**Secrets.** A `secret` field is write-only like a `secret` option (§13.10): the panel shows `{set, updated_at, generated}`; it is stored in the instance's secrets store under its address, delivered only into a JSON data file's secrets file or hook stdin (under its address), never written to `.env`, logged or audited with its value. Removing a record removes its secrets; a restore into a new id regenerates `generate`-declared record secrets.
+
+**Removing a record** stops serving it and **never deletes a file**: a record never owns a Docker volume (record `path` fields are required). Its values, secrets and folder use go in the save (no disk change; the folder's change history records it), and its id joins the tombstones. The panel asks for one plain confirmation listing who loses access and the folder that stays. Adding it again is one step (Add, then pick the folder). **AI / MCP:** a `save_settings` that adds, removes or reorders records, or changes any record field, is class **D** (§15.10). A later template whose records would own data (a per-record volume) needs a contract change first and follows the delete / backup rule: a backup by default, skipping it an audited admin opt-in, never by the AI.
+
+**Prune (§13.14).** After a template update, an option removed or retyped drops its records (audited `settings.purge`); a field removed or retyped drops that field in every record; a field newly `required` leaves records incomplete, never filled.
+
+**The panel.** A records option is a list of cards in the admin's order: the heading is the title field ("Untitled share" until set), the summary its folder and counts. **Add share** stores an empty record at once (§13.12) and opens its card with the folder picker live; **Remove share** asks the plain confirmation; **Move up** / **Move down** are buttons. Errors show on the card's field; the server's `400` names the record and field.
 
 ## 14. Shared folders and the doctor
 
@@ -5027,7 +5132,7 @@ Under a non-identity map, `apply`, `restore` and `childfix` refuse (exit `2`, no
 ### 14.3 Assignment and apply
 
 - **The definition** (name, id, path, description) is a plain synchronous save: it allocates the gid and changes nothing on disk or in any app.
-- **Assigning** is one previewed, asynchronous operation, like a doctor fix. The request is the **full desired set** of uses of the folder: `{"uses": [{"instance", "key", "subpath", "write"}]}` (`write` only for options without a `folder` block: the admin's write confirmation).
+- **Assigning** is one previewed, asynchronous operation, like a doctor fix. The request is the **full desired set** of uses of the folder: `{"uses": [{"instance", "key", "subpath", "write"}]}` (**NEW, records:** `key` may be a record field's setting address `<key>/<id>/<field>`, §13.20; the record must be stored, else `400`) (`write` only for options without a `folder` block: the admin's write confirmation).
 - **Preview** (`POST /api/folders/{id}/assign/preview`) changes nothing (a probe and a scan capped at 30 s run). It answers the plan: per use `add` / `remove` / `keep` with its access, read-only flag, `joins_group` and env; the disk plan (files `rw`/`r`, owner under `must_own`, subpaths to create, counts per change: group, setgid, default ACL, owner, narrowed entries, previous groups and owners kept); the instances restarted; the downtime; the preview text (e.g. "gid 60001 is allocated for this folder (shown as *Family photos*). 12,410 files and 312 folders change group 1000 → 60001; group 1000 keeps read/write through an ACL. … Immich mounts it read-only. Samba and Immich are stopped for about 1 minute, then started. A permissions snapshot is saved first."), warnings and the **plan hash**. Only removals: no disk plan, no fixer run.
 - **Refusals** (`400` for an unknown instance or key or a non-`path` option; otherwise `409`): two options of one service whose `uid_env` / `gid_env` would get different values ("point both settings at the same shared folder", no `group_add` fallback: PUID images drop supplementary groups); two `must_own` uses; an option that already uses another folder ("unassign it from <name> first"); a change that would remove someone's access on a filesystem without ACLs (explain-only); a rendering or custom-override problem (below).
 - **Plan hash:** sha256 of the canonical JSON of the plan's decisions (folder id, path, gid, every use without its label, the disk plan without its counts, the restarts) plus the current values of every affected option and port. Apply (`POST /api/folders/{id}/assign/apply` `{plan_hash, uses}`) recomputes the plan: any difference is `409` "the setup changed since the preview", before the operation is accepted. Then `202` (§14.8).
@@ -5091,12 +5196,13 @@ Under a non-identity map, `apply`, `restore` and `childfix` refuse (exit `2`, no
     - `lan_only_exposed`, `host_network` (§14.7). `scan_failed`.
 - **File sharing (NEW)** registers more kinds through the same check interface (§13.16–13.17):
     - `credential_without_access`: an active credential whose holder the holder check would revoke (a canary for a failed revocation; it should never fire) → Problem, one-click `revoke_leaver`;
-    - `former_account_folder`: a per-person tree's top-level directory owned by another uid than the person's ("alice's Time Machine folder belongs to a former account (uid 20023)"), from the tree scan or the hook report (same fingerprint) → Warning, explain-only (moving or deleting it is the admin's call);
+    - `former_account_folder`: a per-person tree's top-level directory owned by another uid than the person's ("alice's home folder belongs to a former account (uid 20023)"), from the tree scan or the hook report (same fingerprint) → Warning, explain-only (moving or deleting it is the admin's call);
     - `person_tree_owner`: the person's uid but another gid or a mode other than `0700` → Warning, one-click `person_tree_owner`; anything else at a tree's top level → Info; files inside a person's tree aren't checked;
     - `local_networks_empty`: Local networks saved empty while an enabled instance references `PORTCULLIS_LOCAL_NETWORKS` → Problem, linking to Settings → Network → Local networks ("Local networks is empty; file sharing is off");
     - `unverifiable_account`: an active credential whose holder LLDAP lists with an empty uuid → Problem "can't verify <user>'s account", explain-only;
-    - `served_to_nobody` (Warning): a `person_secret` instance's folder option with `requires_any` set but none of those options holding a group ("<label> of <app> is served to nobody");
+    - `served_to_nobody` (Warning): a `person_secret` instance's folder option with `requires_any` set but none of those options holding a group ("<label> of <app> is served to nobody") (**NEW, records:** a record in that state is `record_invalid` instead);
     - the hook report's `name_refused` (a share name, or a username the template's script won't serve) and `owner_unwritable` findings (kinds named after the codes), with the report's severity and text (the templates send `name_refused` as `info`); its `former_account` and `wrong_owner` findings feed the two tree kinds above.
+    - **NEW (records):** the hook report's `record_refused` (Warning) and `share_filter_ineffective` (Warning, explain-only: "the share's IP filter can't tell clients apart while Docker's userland proxy hides their addresses; who reaches port 445 is decided by its bind address and your firewall"), keyed by the record's setting address; and the Hub's own `record_invalid` (Config, Warning, explain-only, linked to the record's card): a stored record that is incomplete or invalid and so not delivered (§13.20)
 
     Per-person trees (`gid_from` options with a value) are scan targets with their top-level children read (owner, group, mode); they are never `shared_path` or `folder_owner` subjects.
 
@@ -5887,7 +5993,7 @@ The only MCP server Portcullis writes: the Hub's, at `https://hub.<d>/mcp` (`/mc
 - **NEW (operation progress)** **`stop_op`** is **classified per call by what the undo turns back on** (§11.7 `before`), not flat W. It is **D** (needs confirmation) when the undo re-enables or switches something on: a disable; a delete or a same-instance restore of an enabled instance (unless `before.enabled` is `"false"` and, for restore, `before.restoring` is not set); an AI switch-off; an AI record whose `before` isn't written yet (fail closed). It is **W** otherwise (an enable's or a create's undo removes what they made; a restart's and a backup's start only what was running; every AI companion goes back off). A **D call needs `op_id`**: the confirmation names that operation (§15.6), and the Hub refuses any other operation under its lock (`409` "the operation changed"). Refused `stop_op` calls (any 4xx, 404 included) are audited `<op>.stop` refused. It answers the record (`stopping: true`); audited `<op>.stop` with `via` / `client`.
 - **`save_settings`** requires the preview's `plan_hash` (§13.12); `save_hub_settings` may turn the Portcullis admin MCP off, never on.
 - Read-only MCP resources: the docs pages the Hub ships (`portcullis://docs/…`), each loaded template's manifest (`portcullis://templates/<id>`, generated env values never included) and the doctor's check catalogue; prompts "Diagnose this app", "Set up an app for a team", "Why can't <person> open <app>?".
-- **Tool list** (the Hub's registry; `TestAdminToolsSameAsHTTP` and the parity tests check every twin both ways). "D or W per call" tools are registered D and decide per call from their canonical arguments, failing closed to D (G37): `create_instance` / `enable_instance` when the instance's derived groups already exist with people: members, the people their rule matches before the evaluator runs, or active include exceptions (a group with a rule counts even when it matches nobody yet) — **NEW (apps):** and `create_instance` when it binds an existing group (§11.9) that has people by the same measure; `save_settings` unless it changes only non-privileged string, int, size, duration, bool, enum or multi_enum options (no ports, no value group ids): anything else, unknown options and new types included, is D; `stop_op` when the undo re-enables or switches something on (§15.10, above); `set_sign_in_template`, `set_default_template` and `set_core_template` unless the new template's rule implies the current one (with the switched-on methods and with every available method on), nobody is newly blocked and nobody is unknown (§15.10, above); `set_add_stronger` switching on; `save_sign_in_template` unless it creates a template or meets that same rule; `set_sign_in_method` switching on (always D) and switching off unless nobody is newly blocked and nobody is unknown; `set_sign_in_mode` to `native`; `set_public_access` turning it on; `set_local_networks` unless every network is inside the current list (back to the defaults is judged as that list); `set_ai_support` on; `set_ai_mode` to `read_write`; `set_ai_providers` when it adds a provider; `save_model_provider` on a destination change; `save_hub_settings` unless it only turns things off or lowers limits and days; `set_details` / `import_apply` setting a field a guarding group's rule, or the rule of an existing instance's access or admin group, uses (and `import_apply` remove rows); `update_field` of a guarded field's `admin_only: false`, `kind`, `values` or `multi`; `add_member`, `remove_member`, `set_member_expiry`, `add_exception`, `remove_exception`, `set_group_rule`, `convert_group` on an administrator, permission or guarding group (`Membership.Guarding`, `GuardedFields`, `Administrators`), and `set_group_rule`, `convert_group`, `add_exception` and `remove_exception` on an existing instance's access or admin group (`add_member` on a rule-based group stores an "added by hand" entry, so it is classed exactly as `add_exception` with `include: true`: D there too); `doctor_apply_fix` when its plan `touches_data` (judged on the plan with the call's hash) or its fix is `dnssec_sign` (**NEW (DNS hardening)**); `doctor_mute` of a Problem or an `ai_credentials_revoking` finding (or one it can't find); `folder_apply` unless the plan only removes uses; `folder_recheck_apply` for a different directory. An unreadable template, directory or plan is D.
+- **Tool list** (the Hub's registry; `TestAdminToolsSameAsHTTP` and the parity tests check every twin both ways). "D or W per call" tools are registered D and decide per call from their canonical arguments, failing closed to D (G37): `create_instance` / `enable_instance` when the instance's derived groups already exist with people: members, the people their rule matches before the evaluator runs, or active include exceptions (a group with a rule counts even when it matches nobody yet) — **NEW (apps):** and `create_instance` when it binds an existing group (§11.9) that has people by the same measure; `save_settings` unless it changes only non-privileged string, int, size, duration, bool, enum or multi_enum options (no ports, no value group ids): anything else, unknown options and new types included, is D (**NEW, records:** any `records` argument, adding, removing, reordering or changing a record, is D, §13.20); `stop_op` when the undo re-enables or switches something on (§15.10, above); `set_sign_in_template`, `set_default_template` and `set_core_template` unless the new template's rule implies the current one (with the switched-on methods and with every available method on), nobody is newly blocked and nobody is unknown (§15.10, above); `set_add_stronger` switching on; `save_sign_in_template` unless it creates a template or meets that same rule; `set_sign_in_method` switching on (always D) and switching off unless nobody is newly blocked and nobody is unknown; `set_sign_in_mode` to `native`; `set_public_access` turning it on; `set_local_networks` unless every network is inside the current list (back to the defaults is judged as that list); `set_ai_support` on; `set_ai_mode` to `read_write`; `set_ai_providers` when it adds a provider; `save_model_provider` on a destination change; `save_hub_settings` unless it only turns things off or lowers limits and days; `set_details` / `import_apply` setting a field a guarding group's rule, or the rule of an existing instance's access or admin group, uses (and `import_apply` remove rows); `update_field` of a guarded field's `admin_only: false`, `kind`, `values` or `multi`; `add_member`, `remove_member`, `set_member_expiry`, `add_exception`, `remove_exception`, `set_group_rule`, `convert_group` on an administrator, permission or guarding group (`Membership.Guarding`, `GuardedFields`, `Administrators`), and `set_group_rule`, `convert_group`, `add_exception` and `remove_exception` on an existing instance's access or admin group (`add_member` on a rule-based group stores an "added by hand" entry, so it is classed exactly as `add_exception` with `include: true`: D there too); `doctor_apply_fix` when its plan `touches_data` (judged on the plan with the call's hash) or its fix is `dnssec_sign` (**NEW (DNS hardening)**); `doctor_mute` of a Problem or an `ai_credentials_revoking` finding (or one it can't find); `folder_apply` unless the plan only removes uses; `folder_recheck_apply` for a different directory. An unreadable template, directory or plan is D.
 - **Names before a confirmation.** A tool that may ask for a confirmation first checks the names in its arguments, nested ones included (import rows, convert previews, `attrs` keys): usernames and group names must be valid or known to the directory (`400`), field names valid (`400`), instance, template and folder ids and doctor finding fingerprints in the twin route's form (`404`, as the route answers); the typed check must be a valid id, username, group name or hostname, or known to the directory (`400`). A refused call creates no confirmation.
 
     Admin (`/mcp/admin`):

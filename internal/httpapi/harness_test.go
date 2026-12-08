@@ -60,7 +60,7 @@ import (
 // Settings panel fixtures (the Hub's internal/hub/testdata/settings
 // templates, each a default instance):
 //
-//   - tmfixture (Time Machine): per-person size_limit (unlimited allowed,
+//   - tmfixture (backup quotas): per-person size_limit (unlimited allowed,
 //     resolve_choices max / min / priority added here,
 //     data file restarting on membership changes) with rows for
 //     office_milan and it_staff, a file-delivered string and a set secret;

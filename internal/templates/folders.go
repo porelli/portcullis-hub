@@ -280,8 +280,17 @@ func gidEnvLeaks(m *Manifest, users map[string]string, groupAdd map[string][]str
 		return nil
 	}
 	targets := map[string]map[string]bool{}
+	opts := make([]*Option, 0, len(m.Settings.Options))
 	for i := range m.Settings.Options {
-		o := &m.Settings.Options[i]
+		opts = append(opts, &m.Settings.Options[i])
+	}
+	// Record path fields join like options (§13.19).
+	for _, rec := range m.RecordsOptions() {
+		for i := range rec.Record.Fields {
+			opts = append(opts, &rec.Record.Fields[i])
+		}
+	}
+	for _, o := range opts {
 		if o.Folder == nil || o.Folder.JoinsGroup != JoinGIDEnv || o.Folder.RunsAs == nil || o.Folder.RunsAs.GIDEnv == "" || o.Target == nil {
 			continue
 		}

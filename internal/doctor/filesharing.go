@@ -374,7 +374,12 @@ func (c hookReportCheck) Run(in *Inputs) []Finding {
 			if msg == "" {
 				msg = f.Code + ": " + subject
 			}
+			var link *Link
+			if key, _, ok := strings.Cut(f.Option, "/"); ok && (f.Code == KindRecordRefused || f.Code == KindShareFilterIneffective) {
+				link = &Link{Instance: fs.Instance, Option: key} // the record's card
+			}
 			out = append(out, Finding{
+				Link:     link,
 				FP:       Fingerprint(f.Code, "instance:"+fs.Instance, "subject:"+f.Subject, "option:"+f.Option),
 				Kind:     f.Code,
 				Severity: sev,

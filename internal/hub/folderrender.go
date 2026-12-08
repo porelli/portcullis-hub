@@ -201,7 +201,7 @@ func folderBindEntry(fm *folderMount) string {
 // folder gid (env name → gid) for t's folder values. Caller must hold mu.
 func (h *Hub) folderGIDEnvIn(rv renderView, t *templates.Template, s state.InstanceSettings) map[string]int {
 	out := map[string]int{}
-	for _, o := range mountOptions(t) {
+	for _, o := range mountOptionsFor(t, s) {
 		if o.Folder == nil || o.Folder.Join() != templates.JoinGIDEnv || o.Folder.RunsAs == nil || o.Folder.RunsAs.GIDEnv == "" {
 			continue
 		}
@@ -474,8 +474,7 @@ func folderSaveCheck(t *templates.Template, cur state.InstanceSettings, folders 
 		}
 	}
 	opts := t.Manifest.Options()
-	for i := range opts {
-		o := &opts[i]
+	for _, o := range mountOptionsFor(t, cur) {
 		if o.Folder == nil || o.Folder.Join() != templates.JoinGIDEnv || o.Folder.RunsAs == nil {
 			continue
 		}

@@ -316,8 +316,8 @@ func (v *specCheck) records(o *Option) error {
 		}
 	}
 	if r.Title != "" {
-		if t := fields[r.Title]; t == nil || t.Type != TypeString {
-			return fmt.Errorf("record.title %s must name a string field of the record", r.Title)
+		if t := fields[r.Title]; t == nil || (t.Type != TypeString && t.Type != TypeDevice) {
+			return fmt.Errorf("record.title %s must name a string or device field of the record", r.Title)
 		}
 	}
 	seen := map[string]bool{}
@@ -563,9 +563,6 @@ func (v *specCheck) recordPath(o, f *Option, fields map[string]*Option, bases ma
 	}
 	bases[f.Target.Service+"\x00"+base] = o.Key + "." + f.Key
 	if fd := f.Folder; fd != nil {
-		if fd.Join() == JoinGIDEnv {
-			return fmt.Errorf("folder.joins_group: gid_env can't be per record (compose can't name per-record variables): use group_add or template")
-		}
 		if fd.MustOwn {
 			return fmt.Errorf("folder.must_own is not for record fields")
 		}

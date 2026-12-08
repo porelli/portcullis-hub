@@ -166,6 +166,10 @@ func defaultLink(f *Finding) *Link {
 		return page(PageSettingsStorage)
 	case fileSharingKinds[k]:
 		return tabOr(f, "filesharing", "")
+	case k == KindRecordInvalid, k == KindRecordRefused, k == KindShareFilterIneffective:
+		// The records option's card (record_invalid sets it), else the
+		// instance's settings.
+		return tabOr(f, "settings", "")
 	case serverInstanceKinds[k]:
 		return tabOr(f, "overview", PageSettingsServers)
 	case serverKinds[k]:
