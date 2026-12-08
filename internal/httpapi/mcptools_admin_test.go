@@ -480,6 +480,11 @@ func TestAdminToolsSameAsHTTP(t *testing.T) {
 			method: "POST", path: "/api/instances/secretapp/backups", body: ``, instance: "secretapp"},
 		{tool: "restore_instance", args: map[string]any{"id": "secretapp", "archive": "secretapp/20990101T000000Z.tar"},
 			method: "POST", path: "/api/instances/secretapp/restore", body: `{"archive":"secretapp/20990101T000000Z.tar"}`},
+		// A database upgrade (§11.7): no database to upgrade, the plan
+		// hash isn't the preview's — the same refusal both ways (the route
+		// refuses before its fresh sign-in).
+		{tool: "upgrade_database", args: map[string]any{"id": "secretapp", "plan_hash": "nope"},
+			method: "POST", path: "/api/instances/secretapp/db-upgrade", body: `{"plan_hash":"nope"}`, instance: "secretapp"},
 		{tool: "restore_as", args: map[string]any{"archive": "secretapp/20990101T000000Z.tar", "id": "notes-b"},
 			method: "POST", path: "/api/instances/restore", body: `{"archive":"secretapp/20990101T000000Z.tar","id":"notes-b"}`},
 		{tool: "delete_domain", args: map[string]any{"name": "team-b.example.net"},

@@ -1002,3 +1002,14 @@ func parsePrefix(s string) ([]netip.Prefix, error) {
 	}
 	return []netip.Prefix{p.Masked()}, nil
 }
+
+// VolumeRead and RunJob (upgrade jobs, contract §13.19): not on
+// Kubernetes in plan 1 (P1-R3) — the probe falls back to the recorded
+// data version and the op refuses.
+func (b *Backend) VolumeRead(context.Context, string, string, []string, int64) (map[string]runtime.VolumeFile, error) {
+	return nil, runtime.ErrUnsupported
+}
+
+func (b *Backend) RunJob(context.Context, runtime.JobSpec, func(string)) (*runtime.JobResult, error) {
+	return nil, runtime.ErrUnsupported
+}

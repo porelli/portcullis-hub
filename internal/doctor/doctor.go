@@ -293,6 +293,9 @@ type Inputs struct {
 	// none fire; Unavailable: mailctl couldn't be read, no mail findings
 	// and Report.MailUnavailable).
 	Mail *MailIn
+	// Databases: every instance's declared database services whose state
+	// fires a database kind (§13.19).
+	Databases []DatabaseIn
 	// MailSendersUnwired: the enabled instances whose template has
 	// mail_sender while no provider is wired or mail is off (§19.14).
 	MailSendersUnwired []string

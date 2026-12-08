@@ -603,6 +603,8 @@ var adminToolFixtures = []struct {
 	{"list_backups", map[string]any{"id": "secretapp"}},
 	{"list_backups_all", nil},
 	{"restore_instance", map[string]any{"id": "secretapp", "archive": archivePH}},
+	{"preview_database_upgrade", map[string]any{"id": "secretapp"}},
+	{"upgrade_database", map[string]any{"id": "secretapp", "plan_hash": strings.Repeat("0", 64)}},
 	{"restore_as", map[string]any{"archive": archivePH, "id": "secretapp-b"}},
 	{"delete_instance", map[string]any{"id": "secretapp-b"}},
 	{"list_domains", nil},

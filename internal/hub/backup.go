@@ -71,6 +71,8 @@ const (
 	// BackupCore is `./portcullis backup`'s backup of the wired mail
 	// provider (POST /host/mail/backup, contract §19.11).
 	BackupCore = "core"
+	// BackupDBUpgrade (dbupgrade_op.go) is a database upgrade's: never
+	// pruned, the rollback's source.
 )
 
 const (
@@ -100,6 +102,10 @@ type BackupManifest struct {
 	Reason         string            `json:"reason"`
 	Volumes        map[string]string `json:"volumes"`
 	Files          map[string]string `json:"files"`
+	// Scope is "database" for a database upgrade's database-only backup
+	// (§11.5; "" = the whole instance): a restore of it keeps the other
+	// volumes as they are.
+	Scope string `json:"scope,omitempty"`
 }
 
 // BackupEntry is one archive as GET /api/backups lists it (§11.7).
@@ -149,6 +155,10 @@ type instanceConfig struct {
 	// EnvOverrides are the instance's env overrides (§11.9, never a
 	// secret); both restores check each against the restored template.
 	EnvOverrides map[string]string `yaml:"env_overrides,omitempty"`
+	// DataVersions are its database services' data versions (§13.19): a
+	// restore puts back what the archived data is (the probe corrects it
+	// at the next up).
+	DataVersions map[string]state.DataVersion `yaml:"data_versions,omitempty"`
 }
 
 func (h *Hub) backupsDir() string { return filepath.Join(h.cfg.DataDir, "backups") }
@@ -208,6 +218,9 @@ func (h *Hub) instanceConfigLocked(tg *target) instanceConfig {
 	if p, ok := h.st.Published[id]; ok {
 		c.Published = &p
 	}
+	if dv := h.st.DataVersions[id]; len(dv) > 0 {
+		c.DataVersions = maps.Clone(dv)
+	}
 	return c
 }
 
@@ -215,6 +228,20 @@ func (h *Hub) instanceConfigLocked(tg *target) instanceConfig {
 // (hostnames, enabled and published snapshot are not touched). Caller
 // must hold mu (write).
 func (h *Hub) applyConfigLocked(id string, c instanceConfig) {
+	// A restore (or a delete) ends a failed upgrade's hold (§13.19).
+	delete(h.st.DBUpgradeFailed, id)
+	// The archived data versions only as the template allows them (an
+	// archive is input: its image and mount target reach the override's
+	// pin). A refused entry is dropped (the probe reads the data's own
+	// version again) and the instance held until an administrator
+	// releases it; the drops are audited by the restore (dbArchiveDrops).
+	if kept, dropped := h.archivedDataVersionsLocked(id, c); len(kept) > 0 {
+		h.st.DataVersions[id] = kept
+		h.noteDBArchiveDropsLocked(id, dropped)
+	} else {
+		delete(h.st.DataVersions, id)
+		h.noteDBArchiveDropsLocked(id, dropped)
+	}
 	if c.Settings != nil && !c.Settings.IsZero() {
 		h.st.Settings[id] = c.Settings.Clone()
 	} else {
@@ -416,6 +443,13 @@ func (h *Hub) backupLocked(id, reason string, keepStopped bool) (*BackupEntry, e
 // reporter and closes its Stop gate right before the archive's rename
 // (its commit); a delete's or restore's is one step of theirs.
 func (h *Hub) backupCtx(ctx context.Context, id, reason string, keepStopped bool) (*BackupEntry, error) {
+	return h.backupCtxScoped(ctx, id, reason, keepStopped, nil)
+}
+
+// backupCtxScoped is backupCtx; only (nil = every volume) limits the
+// archive to those volume keys — a database upgrade's database-only
+// backup (MANIFEST.json scope "database").
+func (h *Hub) backupCtxScoped(ctx context.Context, id, reason string, keepStopped bool, only map[string]bool) (*BackupEntry, error) {
 	op := progressFrom(ctx)
 	var p *Progress // the backup's own steps: a manual backup's only
 	if reason == BackupManual || reason == BackupCore {
@@ -442,6 +476,18 @@ func (h *Hub) backupCtx(ctx context.Context, id, reason string, keepStopped bool
 	for k := range vols {
 		if tg.view.Derived(k) {
 			delete(vols, k)
+		}
+	}
+	if only != nil {
+		for k := range only {
+			if _, ok := vols[k]; !ok {
+				return nil, statusErr(409, "volume %s of %s doesn't exist: nothing to back up", k, id)
+			}
+		}
+		for k := range vols {
+			if !only[k] {
+				delete(vols, k)
+			}
 		}
 	}
 	running, err := h.projectRunning(ctx, id)
@@ -487,6 +533,9 @@ func (h *Hub) backupCtx(ctx context.Context, id, reason string, keepStopped bool
 
 	m := &BackupManifest{Version: backupVersion, Instance: id, Template: tg.templateID, Reason: reason,
 		Volumes: map[string]string{}, Files: map[string]string{}}
+	if only != nil {
+		m.Scope = ScopeDatabase
+	}
 	if tg.view != nil {
 		m.TemplateCommit = templateCommit(tg.view.Path)
 	}
@@ -1004,9 +1053,18 @@ func (m *BackupManifest) validate() error {
 		return fmt.Errorf("%s: invalid instance or template id", manifestMember)
 	}
 	switch m.Reason {
-	case BackupManual, BackupDelete, BackupRestore, BackupMove, BackupScheduled, BackupCore:
+	case BackupManual, BackupDelete, BackupRestore, BackupMove, BackupScheduled, BackupCore, BackupDBUpgrade:
 	default:
 		return fmt.Errorf("%s: invalid reason %q", manifestMember, m.Reason)
+	}
+	switch m.Scope {
+	case "":
+	case ScopeDatabase:
+		if m.Reason != BackupDBUpgrade {
+			return fmt.Errorf("%s: scope database is a database upgrade's only", manifestMember)
+		}
+	default:
+		return fmt.Errorf("%s: invalid scope %q", manifestMember, m.Scope)
 	}
 	if _, ok := m.Files["config/instance.yaml"]; !ok {
 		return fmt.Errorf("%s: config/instance.yaml is not listed", manifestMember)

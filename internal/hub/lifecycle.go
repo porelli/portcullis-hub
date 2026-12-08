@@ -106,6 +106,7 @@ func (h *Hub) composeUp(ctx context.Context, t *templates.Template) error {
 	if err := h.startUp(ctx, live); err != nil {
 		return err
 	}
+	h.recordDataAfterUp(live)
 	// The containers run what is configured now: nothing is owed.
 	h.clearOwed(t.ID, seq, settings.EffectRestart)
 	return nil
@@ -154,6 +155,14 @@ func (h *Hub) prepareUpCtx(ctx context.Context, t *templates.Template) (*templat
 			return nil, statusErr(503, "can't read the container engine's security options (SELinux): %v", err)
 		}
 	}
+	// The database services' data versions, read from the data before
+	// anything is rendered (contract §13.19): the pin and the held gate
+	// below judge them.
+	if !h.noEngine() {
+		if err := h.probeDatabases(ctx, t); err != nil {
+			return nil, err
+		}
+	}
 	h.mu.Lock()
 	live := t
 	if l := h.findLocked(t.ID); l != nil {
@@ -162,6 +171,11 @@ func (h *Hub) prepareUpCtx(ctx context.Context, t *templates.Template) (*templat
 	}
 	// A held mail provider's changed tree never starts (R-HH3).
 	err := h.mailHoldGateLocked(live)
+	if err == nil {
+		// A database the template can't run on its data never starts
+		// (§13.19 "Held").
+		err = h.dbGateLocked(live)
+	}
 	if err == nil {
 		// The secrets volume's hash directories first (F14: unusable =
 		// refused, 503).

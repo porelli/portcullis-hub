@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/portcullis/hub/internal/dbupgrade"
 	"log"
 	"maps"
 	"net/http"
@@ -1423,6 +1424,9 @@ func knownGroup(m *directory.Membership, g string) bool {
 func (s *Server) validTyped(ctx context.Context, typed string) bool {
 	switch {
 	case templates.ValidID(typed), lldap.ValidUsername(typed), lldap.ValidGroupName(typed), templates.ValidHostname(typed):
+		return true
+	case dbupgrade.TypedRe.MatchString(typed):
+		// upgrade_database's plan line (ruling 3): ASCII names and numbers.
 		return true
 	}
 	return knownGroup(s.guards(ctx), typed) || knownUser(s.guards(ctx), typed)

@@ -10,7 +10,8 @@ import (
 )
 
 // TestRoutesCoverInstances: one route per runtime.Instances method but
-// Kind, Env and RestartService (the backend answers them: core never
+// Kind, Env, RestartService, VolumeRead and RunJob (the backend answers
+// them: database upgrades don't run on workers yet, plan 1; core never
 // runs on a worker; the usage verbs Stats, LayerSize and ImageSize have
 // routes since ux3), no route for anything else, every pattern unique and
 // valid for http.ServeMux (with the extra routes).
@@ -20,12 +21,12 @@ func TestRoutesCoverInstances(t *testing.T) {
 	for i := 0; i < it.NumMethod(); i++ {
 		methods[it.Method(i).Name] = true
 	}
-	if len(methods) != 30 {
+	if len(methods) != 32 {
 		t.Fatalf("runtime.Instances has %d methods: update Routes", len(methods))
 	}
 	for m := range methods {
 		_, ok := Routes[m]
-		if m == "Kind" || m == "Env" || m == "RestartService" {
+		if m == "Kind" || m == "Env" || m == "RestartService" || m == "VolumeRead" || m == "RunJob" {
 			if ok {
 				t.Errorf("%s has a route (the backend answers it)", m)
 			}

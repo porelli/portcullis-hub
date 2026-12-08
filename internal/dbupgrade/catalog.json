@@ -1,0 +1,6 @@
+{
+  "postgres": {
+    "16-to-18": "ghcr.io/porelli/portcullis-pg-upgrade:16-to-18@sha256:69b77d5512e5757d0c7b984d60b9fdb734d570b10ab8c0e5ec58a4a751b00aab",
+    "17-to-18": "ghcr.io/porelli/portcullis-pg-upgrade:17-to-18@sha256:c615a3072f2591a8e4ed2630d644494c6864fcd3fd5db3ed70ea536e71e4e6b7"
+  }
+}

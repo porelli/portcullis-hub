@@ -1061,6 +1061,7 @@
   <script src="/static/freshauth.js"></script>
   <script src="/static/servers.js"></script>
   <script src="/static/ha.js"></script>
+  <script src="/static/dbupgrade.js"></script>
   <script src="/static/doctor.js"></script>
   <script src="/static/ssh.js"></script>
   <script src="/static/access.js"></script>
@@ -4202,6 +4203,8 @@
         ((inst.keycloak_clients || []).length ? '<dt>Keycloak clients</dt><dd>' + inst.keycloak_clients.map(c => '<code>' + escapeHtml(c) + '</code>').join(', ') + '</dd>' : '') +
         (setupOpts ? '<dt>Setup choices</dt><dd>' + (inst.setup && inst.setup.locked ? 'fixed since the first start (🔒 the locked ones say why under Settings)' : 'not started yet: every choice can still change under Settings') + '</dd>' : '') +
         '</dl></div>';
+      // Database major upgrades (§13.19; web/dbupgrade.js).
+      if (window.PortcullisDBUpgrade) h += PortcullisDBUpgrade.section(inst);
       const hosts = Object.keys(inst.hosts || {}).sort();
       h += '<div class="inst-section"><h4>Addresses</h4>' +
         (hosts.length ? '<p>' + hosts.map(r => '<a class="group-link" href="https://' + escapeHtml(inst.hosts[r]) + '/" target="_blank" rel="noopener noreferrer">' + escapeHtml(inst.hosts[r]) + ' &#8599;</a>').join(' · ') + '</p>' : '') +
@@ -4212,6 +4215,7 @@
       h += '<div class="inst-section"><h4>Last operation</h4><div id="inst-lastop"><p class="settings-empty">Loading…</p></div></div>';
       h += '<div data-srv-inst-box></div>';
       pane.innerHTML = h;
+      if (window.PortcullisDBUpgrade) PortcullisDBUpgrade.wire(pane, inst, () => openInstancePage(inst.id, 'overview'));
       if (window.PortcullisServers) {
         // The servers list (names, targets, fresh sign-in) first.
         PortcullisServers.load().then(() => {

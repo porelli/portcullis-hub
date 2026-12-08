@@ -231,6 +231,9 @@ type SourceSyncResult struct {
 	// instance's template, RolledBackFor).
 	RolledBack    bool     `json:"rolled_back,omitempty"`
 	RolledBackFor []string `json:"rolled_back_for,omitempty"`
+	// KeptFor: instances kept on the previous version of their template
+	// until their database upgrade (contract §13.19).
+	KeptFor []string `json:"kept_for,omitempty"`
 	// Error is fixed text (no git output: it may carry a credential URL;
 	// the Hub log has the details).
 	Error string `json:"error,omitempty"`
@@ -312,6 +315,10 @@ func (h *Hub) syncSources(trigger string, timeout time.Duration) SourceSyncStatu
 	h.mu.RLock()
 	before := h.enabledSourcesLocked()
 	gens := h.deliveryGensLocked()
+	// Every instance's database declarations before the pull (contract
+	// §13.19): a new version that moves a major keeps the instance on its
+	// previous version, or the source on its previous commit.
+	dbPrev := h.dbSyncSnapshotLocked()
 	h.mu.RUnlock()
 
 	byName := map[string]int{}
@@ -345,6 +352,16 @@ func (h *Hub) syncSources(trigger string, timeout time.Duration) SourceSyncStatu
 			broke[src] = append(broke[src], id)
 		}
 	}
+	// A version that can't upgrade an enabled instance's database is
+	// reverted the same way (§13.19 "Source sync").
+	dbOut := h.dbAfterSync(context.Background(), dbPrev)
+	dbWhy := map[string]string{}
+	for src, ids := range dbOut.noPath {
+		if _, already := broke[src]; !already {
+			dbWhy[src] = strings.Join(dbOut.why[src], "; ")
+		}
+		broke[src] = append(broke[src], ids...)
+	}
 	reverted := false
 	for src, ids := range broke {
 		i, ok := byName[src]
@@ -365,13 +382,40 @@ func (h *Hub) syncSources(trigger string, timeout time.Duration) SourceSyncStatu
 			r.Error = fmt.Sprintf("the new version has no valid template for enabled %s, and going back to %s failed (see the Hub log) — those apps stay denied until fixed", strings.Join(ids, ", "), short(r.Before))
 			continue
 		}
-		log.Printf("sync %s: the new version %s has no valid template for enabled %s — kept %s", src, short(r.After), strings.Join(ids, ", "), short(r.Before))
 		r.OK, r.Updated, r.RolledBack, r.RolledBackFor = false, false, true, ids
-		r.Error = fmt.Sprintf("version %s has no valid template for enabled %s (a newer Hub may be needed, or disable them first) — the previous version %s is kept", short(r.After), strings.Join(ids, ", "), short(r.Before))
+		if why := dbWhy[src]; why != "" {
+			log.Printf("sync %s: the new version %s can't upgrade the database of enabled %s — kept %s: %s", src, short(r.After), strings.Join(ids, ", "), short(r.Before), why)
+			r.Error = fmt.Sprintf("version %s can't upgrade the database of %s (%s) — the previous version %s is kept", short(r.After), strings.Join(ids, ", "), why, short(r.Before))
+		} else {
+			log.Printf("sync %s: the new version %s has no valid template for enabled %s — kept %s", src, short(r.After), strings.Join(ids, ", "), short(r.Before))
+			r.Error = fmt.Sprintf("version %s has no valid template for enabled %s (a newer Hub may be needed, or disable them first) — the previous version %s is kept", short(r.After), strings.Join(ids, ", "), short(r.Before))
+		}
 		r.After = gitHead(path)
 		reverted = true
 	}
-	if reverted {
+	// Instances whose app no longer runs on their data's major keep their
+	// previous template version (its source moved on, unless reverted).
+	keptAny := false
+	for _, id := range sortedServices(dbOut.keep) {
+		k := dbOut.keep[id]
+		i, ok := byName[k.source]
+		if !ok || !st.Sources[i].Updated || st.Sources[i].Before == "" {
+			continue
+		}
+		var path string
+		for _, s := range h.Sources() {
+			if s.Name == k.source {
+				path = s.Path
+			}
+		}
+		if err := h.keepPrevious(id, k.source, path, k.template, st.Sources[i].Before, k.reason); err != nil {
+			log.Printf("sync %s: keeping %s on %s failed: %v (it is held until its database is upgraded)", k.source, id, short(st.Sources[i].Before), err)
+			continue
+		}
+		st.Sources[i].KeptFor = append(st.Sources[i].KeptFor, id)
+		keptAny = true
+	}
+	if reverted || keptAny {
 		h.Discover()
 	}
 	// The wired mail provider's template changed (or no longer

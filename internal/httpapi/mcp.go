@@ -358,6 +358,7 @@ func (s *Server) registerMCPTools() {
 	s.registerServerTools()
 	s.registerAvailabilityTools()
 	s.registerHATools()
+	s.registerDBUpgradeTools()
 	s.registerMailTools()
 	s.registerSSHTools()
 	s.registerUsageTools()
