@@ -108,8 +108,8 @@ const (
 
 // NodeLeaseSeconds: the kubelet's node lease (HA follow-ups 7, item 3; as
 // core's kube_shutdown_dropins writes it): renewed every 5 s (a quarter of
-// it), so the kube-controller-manager's node-monitor-grace-period of 20 s
-// marks a lost node NotReady after three missed renewals, not ~40 s.
+// it), so the kube-controller-manager's node-monitor-grace-period of 40 s
+// marks a lost node NotReady after ~8 missed renewals, not ~60 s.
 const NodeLeaseSeconds = 20
 
 // KubeletDropInText: the kubelet's graceful node shutdown and its node lease.

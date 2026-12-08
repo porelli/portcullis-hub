@@ -633,9 +633,10 @@ func checkServerURL(u string, srv []string) error {
 const (
 	UnlabelledTaintFlag = "--node-taint=nodeadm.portcullis/unlabelled=true:NoSchedule"
 	NoForceDetachFlag   = "--kube-controller-manager-arg=disable-force-detach-on-timeout=true"
-	// NodeMonitorFlag (HA follow-ups 7, item 3): a lost node NotReady after
-	// 20 s (the kubelet's 20 s lease, renewed every 5 s: NodeLeaseSeconds).
-	NodeMonitorFlag = "--kube-controller-manager-arg=node-monitor-grace-period=20s"
+	// NodeMonitorFlag (HA follow-ups 7, item 3): a lost node NotReady 40 s
+	// after its last lease renewal (the kubelet renews its 20 s lease every
+	// 5 s: NodeLeaseSeconds).
+	NodeMonitorFlag = "--kube-controller-manager-arg=node-monitor-grace-period=40s"
 )
 
 // checkFlags is an allowlist (core's join flags, nodeadm/flags.go and the

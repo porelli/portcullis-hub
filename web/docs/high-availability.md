@@ -355,8 +355,8 @@ A node that loses power is noticed and fenced in phases, bounded at
 **5 minutes** from the crash to its stateful pods running elsewhere (the
 drills measured 3 to 4.5 minutes):
 
-1. k3s marks the node NotReady (about 20 s: each node renews its lease
-   every 5 s, and three renewals may fail first);
+1. k3s marks the node NotReady (about 40 s after its last lease renewal;
+   each node renews every 5 s);
 2. `nodeadm` opens a remediation once it has been NotReady for 30 s;
 3. Self Node Remediation's safe time, `T_fence` (150 s), passes: by then a
    node that is still running has reset itself through its watchdog;
@@ -426,7 +426,7 @@ Traefik reaches Keycloak, group-gate, forward-auth and forward-auth-ext by
 replica: a replica on a lost node fails to connect within 1 s, the request
 is retried on another one, and the replica that failed is left out for 10 s
 and then tried again (a replica whose name no longer resolves counts the same). So a lost node doesn't fail sign-ins for
-the ~20 s Kubernetes takes to notice it. With every replica of a sign-in
+the ~40 s Kubernetes takes to notice it. With every replica of a sign-in
 check unreachable the request is refused (503), never let through.
 Core clients reach their own node's Traefik first. This is HA only.
 
@@ -541,7 +541,7 @@ within the pods' disruption budgets.
 A clean reboot stops the node's pods first (up to 90 s,
 [above](#sign-in-through-a-node-loss)), but `nodeadm` still can't tell a
 planned reboot from a lost node. A node that stays
-NotReady for more than 30 s (k3s itself takes about 20 s to mark it, and a
+NotReady for more than 30 s (k3s itself takes about 40 s to mark it, and a
 server's shutdown alone can take over a minute) gets a remediation, and Self
 Node Remediation **fences it once more as it boots**: one extra reset, so
 the reboot may take a second boot. Nothing is lost.
