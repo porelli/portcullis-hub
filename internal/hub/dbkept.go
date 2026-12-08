@@ -72,23 +72,32 @@ type dbPrev struct {
 	server           bool // placed, or on Kubernetes: never pinned
 }
 
-// dbSyncSnapshotLocked are every instance view's declarations (kept ones
-// skipped: they move only with their upgrade). Caller holds mu.
+// dbSyncSnapshotLocked are every instance view's database services
+// before a sync: its declarations, and for a template that declares none
+// yet, every official PostgreSQL server with a data volume (a version that
+// adds the block and moves the major at once still knows the data's major
+// and image). Kept instances are skipped: they move only with their
+// upgrade. Caller holds mu.
 func (h *Hub) dbSyncSnapshotLocked() map[string]dbPrev {
 	out := map[string]dbPrev{}
 	for i := range h.instances {
 		v := &h.instances[i]
-		if len(v.Manifest.Databases) == 0 {
-			continue
-		}
 		if _, kept := h.st.KeptTemplates[v.ID]; kept {
 			continue
 		}
-		p := dbPrev{source: v.Source, template: v.TemplateID, decls: map[string]templates.Database{}, images: templates.ServiceImages(v.ReadCompose()), server: !h.dbPinLocal(v.ID)}
+		compose := v.ReadCompose()
+		p := dbPrev{source: v.Source, template: v.TemplateID, decls: map[string]templates.Database{}, images: templates.ServiceImages(compose), server: !h.dbPinLocal(v.ID)}
 		for _, d := range h.dbDeclsLocked(v) {
 			p.decls[d.Service] = d
 		}
-		out[v.ID] = p
+		for svc, d := range templates.UndeclaredPostgres(&v.Manifest, compose) {
+			if _, ok := p.decls[svc]; !ok {
+				p.decls[svc] = d
+			}
+		}
+		if len(p.decls) > 0 {
+			out[v.ID] = p
+		}
 	}
 	return out
 }

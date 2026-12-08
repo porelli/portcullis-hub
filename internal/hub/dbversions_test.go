@@ -363,3 +363,26 @@ func TestKeptArchiveRefusesOutside(t *testing.T) {
 		t.Fatalf("symlink: %v", err)
 	}
 }
+
+// A version that adds the databases: block and moves the major at once
+// (the first install of plan 1's templates): the previous compose's image
+// gives the data's major and image, so the instance is pending, pinned —
+// never held for want of a record.
+func TestDBSyncBlockAndBumpTogether(t *testing.T) {
+	d := newDBSync(t)
+	// The previous version declares nothing.
+	m17 := vikManifest(17, "", "")
+	writeTpl(t, filepath.Join(d.upstream, "vik"), map[string]string{"manifest.yaml": m17[:strings.Index(m17, "databases:")], "compose.yml": vikCompose(17)})
+	git(t, d.upstream, "commit", "-qam", "no block")
+	git(t, d.clone, "pull", "-q", "--ff-only")
+	h := d.start(t, false)
+	d.bump("[17, 18]", "[17]")
+	h.SyncSourcesAs(SyncAPI)
+	h.mu.RLock()
+	rec := h.st.DataVersions["vik"]["vik-db"]
+	why := h.dbHeldReasonLocked(h.findLocked("vik"))
+	h.mu.RUnlock()
+	if rec.Major != 17 || rec.Image != pg17Img || rec.DataPath != "/var/lib/postgresql/data" || rec.Source != state.DataTemplate || why != "" {
+		t.Fatalf("record %+v, held %q", rec, why)
+	}
+}

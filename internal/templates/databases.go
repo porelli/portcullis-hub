@@ -425,3 +425,32 @@ func (c *dbCheck) complete() error {
 	}
 	return nil
 }
+
+// UndeclaredPostgres are compose's official PostgreSQL servers with a data
+// volume that m doesn't declare, as the declaration their image and mount
+// imply (the Hub's sync reads the data's major from them when a version
+// adds the block and moves the major at once).
+func UndeclaredPostgres(m *Manifest, compose []byte) map[string]Database {
+	var doc dbComposeDoc
+	if yaml.Unmarshal(compose, &doc) != nil {
+		return nil
+	}
+	out := map[string]Database{}
+	for n, s := range doc.Services {
+		if m.Database(n) != nil || !PostgresImage(s.Image) {
+			continue
+		}
+		major := PostgresMajor(s.Image)
+		if major == 0 {
+			continue
+		}
+		for _, mt := range parseMounts(s.Volumes) {
+			t := path.Clean(mt.target)
+			if isNamedVolume(mt.source) && (t == PGDataFlat || t == PGDataVersioned) {
+				out[n] = Database{Service: n, Engine: EnginePostgres, Major: major, Volume: mt.source, DataPath: t}
+				break
+			}
+		}
+	}
+	return out
+}
