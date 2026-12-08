@@ -292,3 +292,27 @@ func TestMeshRelayNotWhileOffered(t *testing.T) {
 		t.Fatalf("relayed while n3 is offered: %+v", r)
 	}
 }
+
+// TestMeshRelayTrialKeptAcrossRestart: a trial's record (its back-off) is
+// kept across a Hub restart, before the new Hub holds any plan.
+func TestMeshRelayTrialKeptAcrossRestart(t *testing.T) {
+	cf := newClusterFixture(t, fourPublic()...)
+	advance := fakeClockHub(cf)
+	confirmAll(t, cf, "n1", "n3", "e1", "e3")
+	cf.setSilent("n3", "e1", true)
+	pushN(t, cf, 1)
+	advance(MeshPairSilent + time.Second)
+	pushN(t, cf, 1)
+	advance(MeshRelayRetry)
+	pushN(t, cf, 1)
+	if r, _ := cf.relayRec("n3", "e1"); !r.Trial {
+		t.Fatalf("%+v", r)
+	}
+	advance(10 * time.Minute)
+	cf.h.cl.ms = meshState{allowDoc: true} // a restart: no plan held yet
+	cf.na.setRefuse("health:e1", context.DeadlineExceeded)
+	pushN(t, cf, 1)
+	if r, ok := cf.relayRec("n3", "e1"); !ok || r.BackoffMin != 30 {
+		t.Fatalf("the trial's record lost at a restart: %+v %v", r, ok)
+	}
+}

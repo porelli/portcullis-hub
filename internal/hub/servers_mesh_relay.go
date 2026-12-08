@@ -307,8 +307,11 @@ func (h *Hub) updateRelays(ctx context.Context, in meshInputs) {
 			recs[k] = state.MeshRelay{Via: g, Since: now, RetryAt: now.Add(time.Duration(back) * time.Minute), BackoffMin: back}
 			changed = true
 			log.Printf("servers: the node mesh: %s ↔ %s: the direct path is still silent: relayed through %s again, retried in %d min", a, b, g, back)
-		case mode(a, b) != "direct" && now.Sub(r.TrialAt) >= 2*MeshPairSilent:
-			delete(recs, k) // the plan never had the pair direct again
+		case mode(a, b) != "direct" && now.Sub(r.TrialAt) >= 2*MeshPairSilent && viewed(views, a, b):
+			// Both hold their plans and answer, yet the plans never had the
+			// pair direct again: the record goes (a Hub just started holds no
+			// plan yet: no verdict).
+			delete(recs, k)
 			changed = true
 		}
 	}
