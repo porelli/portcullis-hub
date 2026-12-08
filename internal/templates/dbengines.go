@@ -18,20 +18,30 @@ const (
 	EnginePostgres = "postgres"
 	EngineMariaDB  = "mariadb"
 	EngineMySQL    = "mysql"
+	EngineMongo    = "mongo"
+	// EngineElasticsearch: a search index the app rebuilds (method
+	// rebuild, its volume in derived_volumes): a major upgrade empties it.
+	EngineElasticsearch = "elasticsearch"
 )
 
 // Database methods.
 const (
 	MethodPGUpgrade     = "pg_upgrade"
 	MethodServerUpgrade = "server_upgrade"
+	MethodFCVStepwise   = "fcv_stepwise"
+	MethodRebuild       = "rebuild"
 )
 
 // Engines are the supported engines, in the order messages list them.
-var Engines = []string{EnginePostgres, EngineMariaDB, EngineMySQL}
+var Engines = []string{EnginePostgres, EngineMariaDB, EngineMySQL, EngineMongo, EngineElasticsearch}
 
 // MySQLDataPath is MariaDB's and MySQL's data directory (the official
-// images').
-const MySQLDataPath = "/var/lib/mysql"
+// images'); MongoDataPath MongoDB's.
+const (
+	MySQLDataPath = "/var/lib/mysql"
+	MongoDataPath = "/data/db"
+	ESDataPath    = "/usr/share/elasticsearch/data"
+)
 
 // DatabasePairs are the PostgreSQL hops the helper images carry (from
 // major → to majors): internal/dbupgrade's catalogue pins exactly these
@@ -53,7 +63,10 @@ func short(v string) SeriesInfo { return SeriesInfo{Major: MustMajor(v)} }
 // (checked 2026-12-08 against mariadb.org's maintenance policy — LTS
 // 10.6, 10.11, 11.4, 11.8, 12.3 (GA 2026-05-28), 13.0–13.2 rolling — and
 // the MySQL 9.7 manual's "Upgrade Paths": LTS 8.0, 8.4, 9.7, innovation
-// 9.0–9.6). A series not listed has no path.
+// 9.0–9.6; MongoDB's majors (checked 2026-12-08 against its "Upgrade a
+// Standalone" pages: one major at a time, 6.0 → 7.0 → 8.0 → 9.0, the FCV
+// raised each time; the rapid releases are not listed). A series not
+// listed has no path.
 var EngineSeries = map[string][]SeriesInfo{
 	EngineMariaDB: {
 		lts("10.6"), short("10.7"), short("10.8"), short("10.9"), short("10.10"), lts("10.11"),
@@ -66,6 +79,7 @@ var EngineSeries = map[string][]SeriesInfo{
 		lts("8.0"), lts("8.4"),
 		short("9.0"), short("9.1"), short("9.2"), short("9.3"), short("9.4"), short("9.5"), short("9.6"), lts("9.7"),
 	},
+	EngineMongo: {lts("5.0"), lts("6.0"), lts("7.0"), lts("8.0"), lts("9.0")},
 }
 
 // engineSpec is what the rules know about an engine.
@@ -84,6 +98,7 @@ func officialRepos(name string) map[string]bool {
 var (
 	pgTagRe     = regexp.MustCompile(`^([0-9]{1,2})(\.[0-9]+)?(-.*)?$`)
 	seriesTagRe = regexp.MustCompile(`^([0-9]{1,3})\.([0-9]{1,3})(\.[0-9]+)*(-.*)?$`)
+	esTagRe     = regexp.MustCompile(`^([0-9]{1,2})\.[0-9]+\.[0-9]+(-.*)?$`)
 )
 
 var engineSpecs = map[string]engineSpec{
@@ -92,6 +107,9 @@ var engineSpecs = map[string]engineSpec{
 	EnginePostgres: {display: "PostgreSQL", repos: officialRepos("postgres"), method: MethodPGUpgrade, tagRe: pgTagRe},
 	EngineMariaDB:  {display: "MariaDB", repos: officialRepos("mariadb"), series: true, method: MethodServerUpgrade, tagRe: seriesTagRe},
 	EngineMySQL:    {display: "MySQL", repos: officialRepos("mysql"), series: true, method: MethodServerUpgrade, tagRe: seriesTagRe},
+	EngineMongo:    {display: "MongoDB", repos: officialRepos("mongo"), series: true, method: MethodFCVStepwise, tagRe: seriesTagRe},
+	// The official image on Docker Hub, or Elastic's own registry.
+	EngineElasticsearch: {display: "Elasticsearch", repos: map[string]bool{"elasticsearch": true, "library/elasticsearch": true, "docker.io/library/elasticsearch": true, "docker.elastic.co/elasticsearch/elasticsearch": true}, method: MethodRebuild, tagRe: esTagRe},
 }
 
 // KnownEngine reports whether e is a supported engine.
@@ -150,6 +168,10 @@ func EngineDataPaths(e string) []string {
 		return []string{PGDataFlat, PGDataVersioned}
 	case EngineMariaDB, EngineMySQL:
 		return []string{MySQLDataPath}
+	case EngineMongo:
+		return []string{MongoDataPath}
+	case EngineElasticsearch:
+		return []string{ESDataPath}
 	}
 	return nil
 }
@@ -184,10 +206,16 @@ func nextLTS(e string, i int) int {
 //   - postgres: a hop the helper images carry;
 //   - mariadb: the next series, or an LTS to the next LTS;
 //   - mysql: an LTS to the next LTS; an innovation release to the next
-//     innovation release or the next LTS (never skipping an LTS).
+//     innovation release or the next LTS (never skipping an LTS);
+//   - mongo: the next major only;
+//   - elasticsearch (method rebuild): any older major (the index is
+//     emptied and rebuilt by the app, never migrated).
 func HopAllowed(e string, a, b Major) bool {
 	if e == EnginePostgres {
 		return !a.Series && !b.Series && slices.Contains(DatabasePairs[e][a.N], b.N)
+	}
+	if e == EngineElasticsearch {
+		return !a.Series && !b.Series && a.N >= 5 && a.N < b.N
 	}
 	ia, ib := seriesIndex(e, a), seriesIndex(e, b)
 	if ia < 0 || ib <= ia {
@@ -202,6 +230,8 @@ func HopAllowed(e string, a, b Major) bool {
 			return ss[ib].LTS && ib == nextLTS(e, ia)
 		}
 		return ib == ia+1 || ib == nextLTS(e, ia)
+	case EngineMongo:
+		return ib == ia+1
 	}
 	return false
 }
@@ -216,7 +246,7 @@ func EnginePath(e string, a, b Major, via func(Major) bool) []Major {
 	if HopAllowed(e, a, b) {
 		return []Major{b}
 	}
-	if e == EnginePostgres {
+	if e == EnginePostgres || e == EngineElasticsearch {
 		return nil
 	}
 	type node struct {
@@ -259,6 +289,10 @@ func hopRulesText(e string) string {
 		return "MariaDB upgrades to the next release series, or from an LTS to the next LTS"
 	case EngineMySQL:
 		return "MySQL upgrades from an LTS to the next LTS, or from an innovation release to the next one or the next LTS"
+	case EngineMongo:
+		return "MongoDB upgrades one major at a time"
+	case EngineElasticsearch:
+		return "Elasticsearch's index is rebuilt from any older major"
 	}
 	return "unknown engine"
 }

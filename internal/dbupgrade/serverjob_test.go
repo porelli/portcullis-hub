@@ -81,7 +81,7 @@ func TestMariaDBPlanner(t *testing.T) {
 
 func TestMySQLJobIsolation(t *testing.T) {
 	img := "mysql:9.7.4@sha256:" + strings.Repeat("a", 64)
-	s := MySQLJob(img, "mysql", "portcullis-guacamole_guacamole-db-data", 999, 999, CmdUpgrade, mj("8.4"), mj("9.7"), true, "guacamole")
+	s := ServerJob(img, "mysql", "portcullis-guacamole_guacamole-db-data", 999, 999, CmdUpgrade, mj("8.4"), mj("9.7"), true, "guacamole")
 	if s.Image != img || s.User != "999:999" || s.Volume.Target != "/var/lib/mysql" || s.Volume.Name != "portcullis-guacamole_guacamole-db-data" {
 		t.Fatalf("%+v", s)
 	}
@@ -97,7 +97,7 @@ func TestMySQLJobIsolation(t *testing.T) {
 	if s.Pids <= 0 || s.Memory <= 0 || s.Timeout <= 0 || s.Label != "dbupgrade:guacamole" {
 		t.Fatalf("limits %+v", s)
 	}
-	if s2 := MySQLJob(img, "mariadb", "v", 999, 999, CmdTrial, mj("11.8"), mj("11.8"), false, "g"); s2.Env[3] != "PCU_CHECK=0" || s2.Env[0] != "PCU_ENGINE=mariadb" {
+	if s2 := ServerJob(img, "mariadb", "v", 999, 999, CmdTrial, mj("11.8"), mj("11.8"), false, "g"); s2.Env[3] != "PCU_CHECK=0" || s2.Env[0] != "PCU_ENGINE=mariadb" {
 		t.Fatal("check off")
 	}
 	// No secret, ever: the script reads none and the env carries none.
@@ -119,8 +119,10 @@ func TestMySQLScriptSyntax(t *testing.T) {
 		if err != nil {
 			continue
 		}
-		if out, err := exec.Command(p, "-n", "-c", mysqlScript).CombinedOutput(); err != nil {
-			t.Fatalf("%s -n: %v %s", sh, err, out)
+		for _, script := range []string{mysqlScript, mongoScript} {
+			if out, err := exec.Command(p, "-n", "-c", script).CombinedOutput(); err != nil {
+				t.Fatalf("%s -n: %v %s", sh, err, out)
+			}
 		}
 	}
 	for _, must := range []string{"--skip-networking", "--skip-grant-tables", "set -eu", "step=started", "exit 5"} {
@@ -194,4 +196,59 @@ func mustJSON(t *testing.T, v any) []byte {
 		t.Fatal(err)
 	}
 	return b
+}
+
+func TestMongoJobAndProbe(t *testing.T) {
+	img := "mongo:8.0.38@sha256:" + strings.Repeat("a", 64)
+	s := ServerJob(img, "mongo", "portcullis-ai-chat_mongodb-data", 999, 999, CmdUpgrade, mj("7.0"), mj("8.0"), true, "ai-chat")
+	if s.Volume.Target != "/data/db" || len(s.Tmpfs) != 1 || s.Tmpfs["/tmp"] == 0 || s.Entrypoint[2] != mongoScript || !reflect.DeepEqual(s.Env, []string{"PCU_ENGINE=mongo", "PCU_FROM=7.0", "PCU_TO=8.0", "PCU_CHECK=1"}) {
+		t.Fatalf("%+v", s)
+	}
+	for _, must := range []string{"--bind_ip 127.0.0.1", "confirm: true", "step=started", "exit 5", "featureCompatibilityVersion"} {
+		if !strings.Contains(mongoScript, must) {
+			t.Errorf("mongo.sh lacks %q", must)
+		}
+	}
+	if strings.Contains(mongoScript, "--auth") || strings.Contains(mongoScript, "MONGO_INITDB_ROOT_PASSWORD") {
+		t.Fatal("mongo.sh reads a password or turns access control on")
+	}
+	f := runtime.VolumeFile{Data: []byte("WiredTiger\n"), UID: 999, GID: 999}
+	p, err := ReadProbeFor("mongo", map[string]runtime.VolumeFile{"WiredTiger": f, ServerJournal: {Data: []byte("step=started\n")}})
+	if err != nil || !p.Major.IsZero() || p.UID != 999 || JournalStep(p.Journal) != "started" {
+		t.Fatalf("%+v %v", p, err)
+	}
+	if VersionRecorded("mongo") || !VersionRecorded("mysql") || !ServerEngine("mongo") || ServerEngine("postgres") {
+		t.Fatal("engine kinds")
+	}
+	d := &templates.Database{Service: "db", Engine: "mongo", Major: mj("8.0"), UpgradeFrom: []Major{mj("6.0"), mj("7.0")}}
+	hops := Hops(d, mj("6.0"), img)
+	cat, _ := EngineImage("mongo", mj("7.0"))
+	if len(hops) != 2 || hops[0].Image != cat || hops[1].Image != img {
+		t.Fatalf("6.0 → 8.0: %+v", hops)
+	}
+	if out := ParseOutput([]byte("PCU fcv=6.0\n")); out.FCV != "6.0" {
+		t.Fatal(out)
+	}
+}
+
+func TestHostRefusal(t *testing.T) {
+	for _, c := range []struct {
+		engine, to, kernel string
+		refused            bool
+	}{
+		{"mongo", "8.0", "7.0.0-1014-aws", true},
+		{"mongo", "8.0", "6.19.2", true},
+		{"mongo", "8.0", "7.0.12-generic", true},
+		{"mongo", "8.0", "7.0.13", false},
+		{"mongo", "8.0", "6.18.9", false},
+		{"mongo", "8.0", "6.8.0-1017-azure", false},
+		{"mongo", "8.0", "", true},
+		{"mongo", "7.0", "7.0.0", false},
+		{"mongo", "9.0", "7.0.0", false},
+		{"mysql", "9.7", "", false},
+	} {
+		if got := HostRefusal(c.engine, mj(c.to), c.kernel); (got != "") != c.refused {
+			t.Errorf("%s %s on %q: %q", c.engine, c.to, c.kernel, got)
+		}
+	}
 }

@@ -28,16 +28,20 @@ const (
 )
 
 func gqFiles(engine, major, image, runsWith, upgradeFrom string) map[string]string {
+	path := templates.EngineDataPath(engine, templates.MustMajor(major))
 	m := "name: Gq\ncategory: productivity\nai: {unsupported: \"test fixture\"}\nauth:\n  method: forward-auth\n  group_access: true\n  access_group: users_gq\n" +
-		"databases:\n  - service: gq-db\n    engine: " + engine + "\n    major: \"" + major + "\"\n    volume: gq-db-data\n    data_path: /var/lib/mysql\n"
+		"databases:\n  - service: gq-db\n    engine: " + engine + "\n    major: \"" + major + "\"\n    volume: gq-db-data\n    data_path: " + path + "\n"
 	if runsWith != "" {
 		m += "    runs_with: " + runsWith + "\n"
 	}
 	if upgradeFrom != "" {
 		m += "    upgrade_from: " + upgradeFrom + "\n"
 	}
+	if engine == "elasticsearch" {
+		m += "    method: rebuild\nderived_volumes: [gq-db-data]\n"
+	}
 	c := "services:\n  web:\n    image: nginx\n    labels:\n      traefik.http.routers.gq.rule: Host(`gq.${PORTCULLIS_DOMAIN}`)\n      traefik.http.routers.gq.entrypoints: websecure\n      traefik.http.routers.gq.middlewares: portcullis-auth@docker,portcullis-groups@docker\n" +
-		"  gq-db:\n    image: " + image + "\n    volumes:\n      - gq-db-data:/var/lib/mysql\nvolumes:\n  gq-db-data: {}\n"
+		"  gq-db:\n    image: " + image + "\n    volumes:\n      - gq-db-data:" + path + "\nvolumes:\n  gq-db-data: {}\n"
 	return map[string]string{"manifest.yaml": m, "compose.yml": c}
 }
 
@@ -56,6 +60,8 @@ type myOpFixture struct {
 	mu      sync.Mutex
 	upgrade func(s runtime.JobSpec) (*runtime.JobResult, error)
 	cmds    []string // "<cmd> <image> <volume> <from>-<to>"
+	// fcv: the fake MongoDB data's featureCompatibilityVersion (mongo).
+	fcv string
 }
 
 // newMyOpFixture: gq on MySQL 9.7 (runs_with 8.4: pending), its data 8.4
@@ -69,19 +75,35 @@ func newMyOpFixture(t *testing.T, files map[string]string, dataVersion, oldImage
 	if strings.Contains(files["manifest.yaml"], "engine: mariadb") {
 		d.engineN = "mariadb"
 	}
+	if strings.Contains(files["manifest.yaml"], "engine: mongo") {
+		d.engineN = "mongo"
+	}
+	if strings.Contains(files["manifest.yaml"], "engine: elasticsearch") {
+		d.engineN = "elasticsearch"
+	}
 	if dataVersion == "" {
 		dataVersion = "8.4.13"
 	}
-	if d.engineN == "mysql" {
+	switch d.engineN {
+	case "elasticsearch":
+		d.engine.addVolume(gqVol, "portcullis-gq", "gq-db-data", 1000, fakeFile{Name: "node.lock", Mode: 0600, UID: 1000, GID: 1000, Body: ""}, fakeFile{Name: "ibdata1", Mode: 0640, UID: 1000, GID: 1000, Body: "index"})
+	case "mongo":
+		d.fcv = dataVersion
+		d.engine.addVolume(gqVol, "portcullis-gq", "gq-db-data", 999, fakeFile{Name: "WiredTiger", Mode: 0600, UID: 999, GID: 999, Body: "WiredTiger\n"}, fakeFile{Name: "ibdata1", Mode: 0640, UID: 999, GID: 999, Body: "rows"})
+	case "mysql":
 		d.engine.addVolume(gqVol, "portcullis-gq", "gq-db-data", 999, fakeFile{Name: "mysql_upgrade_history", Mode: 0640, UID: 999, GID: 999, Body: mysqlHistory(dataVersion)}, fakeFile{Name: "auto.cnf", Mode: 0640, UID: 999, GID: 999, Body: "[auto]\n"}, fakeFile{Name: "ibdata1", Mode: 0640, UID: 999, GID: 999, Body: "rows"})
-	} else {
+	default:
 		d.engine.addVolume(gqVol, "portcullis-gq", "gq-db-data", 999, fakeFile{Name: "mariadb_upgrade_info", Mode: 0644, UID: 999, GID: 999, Body: dataVersion + "-MariaDB"}, fakeFile{Name: "aria_log_control", Mode: 0660, UID: 999, GID: 999, Body: "x"}, fakeFile{Name: "ibdata1", Mode: 0640, UID: 999, GID: 999, Body: "rows"})
 	}
 	if oldImage == "" {
 		oldImage = my84Img
 	}
 	d.h.mu.Lock()
-	d.h.recordDataVersionLocked("gq", "gq-db", state.DataVersion{Engine: d.engineN, Major: dbupgrade.ParseSeries(dataVersion), Image: oldImage, DataPath: "/var/lib/mysql", Source: state.DataStart})
+	dv := dbupgrade.ParseSeries(dataVersion)
+	if d.engineN == "elasticsearch" {
+		dv = templates.MustMajor(dataVersion)
+	}
+	d.h.recordDataVersionLocked("gq", "gq-db", state.DataVersion{Engine: d.engineN, Major: dv, Image: oldImage, DataPath: templates.EngineDataPath(d.engineN, dv), Source: state.DataStart})
 	d.h.mu.Unlock()
 	d.runner.upHook = func(project string) {
 		if project != "portcullis-gq" {
@@ -119,7 +141,23 @@ func newMyOpFixture(t *testing.T, files map[string]string, dataVersion, oldImage
 		up := d.upgrade
 		d.mu.Unlock()
 		switch s.Cmd[0] {
+		case dbupgrade.CmdRebuild:
+			d.engine.setVolumeFile(s.Volume.Name, "node.lock", "\x00", 1000)
+			d.engine.setVolumeFile(s.Volume.Name, "ibdata1", "\x00", 1000)
+			return &runtime.JobResult{Output: []byte("PCU phase=done pct=100\nPCU result=ok method=rebuild\n")}, nil
+		case dbupgrade.CmdPrepare:
+			d.mu.Lock()
+			d.fcv = env["PCU_FROM"]
+			d.mu.Unlock()
+			d.engine.setVolumeFile(s.Volume.Name, dbupgrade.ServerJournal, "engine=mongo\nstep=done\nto="+env["PCU_FROM"]+"\n", 999)
+			return &runtime.JobResult{Output: []byte("PCU fcv=" + env["PCU_FROM"] + "\nPCU result=ok\n")}, nil
 		case dbupgrade.CmdTrial:
+			if d.engineN == "mongo" {
+				d.mu.Lock()
+				f := d.fcv
+				d.mu.Unlock()
+				return &runtime.JobResult{Output: []byte("PCU fcv=" + f + "\nPCU inventory=" + gqInv + " databases=1\nPCU result=ok\n")}, nil
+			}
 			if d.dataSeries(s.Volume.Name) != env["PCU_FROM"] {
 				return &runtime.JobResult{ExitCode: 2, Output: []byte("PCU refused=the copy is not " + env["PCU_FROM"] + "\n")}, nil
 			}
@@ -131,7 +169,18 @@ func newMyOpFixture(t *testing.T, files map[string]string, dataVersion, oldImage
 			if j, ok := d.engine.volumeFile(s.Volume.Name, dbupgrade.MySQLJournal); ok && !strings.Contains(j, "step=done\n") {
 				return &runtime.JobResult{ExitCode: 2, Output: []byte("PCU refused=an earlier upgrade stopped part-way\n")}, nil
 			}
-			if d.dataSeries(s.Volume.Name) != env["PCU_FROM"] {
+			if d.engineN == "mongo" {
+				d.mu.Lock()
+				f := d.fcv
+				d.mu.Unlock()
+				if f != env["PCU_FROM"] {
+					d.toSeries(s.Volume.Name, env["PCU_FROM"], env["PCU_TO"], "started")
+					return &runtime.JobResult{ExitCode: 5, Output: []byte("PCU error=the data's featureCompatibilityVersion is " + f + "\nPCU result=committed\n")}, nil
+				}
+				d.mu.Lock()
+				d.fcv = env["PCU_TO"]
+				d.mu.Unlock()
+			} else if d.dataSeries(s.Volume.Name) != env["PCU_FROM"] {
 				return &runtime.JobResult{ExitCode: 2, Output: []byte("PCU refused=the data is not " + env["PCU_FROM"] + "\n")}, nil
 			}
 			onLine("PCU phase=upgrade pct=20")
@@ -166,9 +215,11 @@ func (d *myOpFixture) dataSeries(vol string) string {
 // toSeries: the volume as mysql.sh leaves it after a hop (step: the
 // journal's).
 func (d *myOpFixture) toSeries(vol, from, to, step string) {
-	if d.engineN == "mysql" {
+	switch d.engineN {
+	case "mongo":
+	case "mysql":
 		d.engine.setVolumeFile(vol, "mysql_upgrade_history", mysqlHistory(from+".13", to+".4"), 999)
-	} else {
+	default:
 		d.engine.setVolumeFile(vol, "mariadb_upgrade_info", to+".4-MariaDB", 999)
 	}
 	d.engine.setVolumeFile(vol, "ibdata1", "rows upgraded to "+to, 999)
@@ -404,13 +455,97 @@ func TestDBProbeMySQL(t *testing.T) {
 	}
 }
 
+// MongoDB 6.0 → 8.0, declared stepwise: 7.0 from the catalogue, the FCV
+// raised hop by hop; the data's FCV 5.0 (under a 6.0 server) is raised to
+// 6.0 first, in the old image; a host kernel MongoDB 8 refuses refuses
+// the plan.
+func TestDBUpgradeMongoStepwise(t *testing.T) {
+	const m60 = "mongo:6.0.28@sha256:6060606060606060606060606060606060606060606060606060606060606060"
+	const m80 = "mongo:8.0.38@sha256:8080808080808080808080808080808080808080808080808080808080808080"
+	old := hostKernel
+	t.Cleanup(func() { hostKernel = old })
+	hostKernel = func() string { return "7.0.0-1014-aws" }
+	files := gqFiles("mongo", "8.0", m80, `["6.0", "8.0"]`, `["6.0", "7.0"]`)
+	d := newMyOpFixture(t, files, "6.0", m60)
+	if pv, _ := d.h.DBUpgradePreview("gq"); len(pv.Refusals) != 1 || !strings.Contains(pv.Refusals[0], "MongoDB 8 refuses Linux kernels") {
+		t.Fatalf("kernel: %v", pv.Refusals)
+	}
+	hostKernel = func() string { return "6.8.0-1017-azure" }
+	d.mu.Lock()
+	d.fcv = "5.0"
+	d.mu.Unlock()
+	cat70, _ := dbupgrade.EngineImage("mongo", templates.MustMajor("7.0"))
+	rec, err := d.start()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !rec.OK {
+		t.Fatalf("record %+v", rec)
+	}
+	cmds := d.jobCmds()
+	want := []string{"prepare " + m60 + " " + gqVol + " 6.0-6.0", "upgrade " + cat70 + " " + gqVol + " 6.0-7.0", "upgrade " + m80 + " " + gqVol + " 7.0-8.0", "finalize " + m80 + " " + gqVol + " 7.0-8.0"}
+	if len(cmds) != 5 || !strings.HasPrefix(cmds[0], "trial "+m60) || !slices.Equal(cmds[1:], want) {
+		t.Fatalf("jobs %v", cmds)
+	}
+	if v := d.record(); v.Major != templates.MustMajor("8.0") || v.Source != state.DataOp || v.DataPath != "/data/db" {
+		t.Fatalf("record %+v", v)
+	}
+	if d.fcv != "8.0" {
+		t.Fatalf("fcv %s", d.fcv)
+	}
+}
+
+// MongoDB has no version record: the preflight doesn't compare one, and a
+// failure after the job touched the data (journal) restores the backup.
+func TestDBUpgradeMongoFailureRestores(t *testing.T) {
+	const m70 = "mongo:7.0.48@sha256:7070707070707070707070707070707070707070707070707070707070707070"
+	const m80 = "mongo:8.0.38@sha256:8080808080808080808080808080808080808080808080808080808080808080"
+	old := hostKernel
+	t.Cleanup(func() { hostKernel = old })
+	hostKernel = func() string { return "6.8.0" }
+	d := newMyOpFixture(t, gqFiles("mongo", "8.0", m80, `["7.0", "8.0"]`, `["7.0"]`), "7.0", m70)
+	d.upgrade = func(s runtime.JobSpec) (*runtime.JobResult, error) {
+		d.toSeries(s.Volume.Name, "7.0", "8.0", "started")
+		d.engine.setVolumeFile(s.Volume.Name, "ibdata1", "half", 999)
+		return &runtime.JobResult{ExitCode: 5, Output: []byte("PCU error=setting the featureCompatibilityVersion to 8.0 failed\nPCU result=committed\n")}, nil
+	}
+	rec, _ := d.start()
+	if rec.OK || !rec.RolledBack || stepStates(rec)[UndoRestoreDB] != StepDone {
+		t.Fatalf("record %+v", rec)
+	}
+	if body, _ := d.engine.volumeFile(gqVol, "ibdata1"); body != "rows" {
+		t.Fatalf("not restored: %q", body)
+	}
+	if _, ok := d.engine.volumeFile(gqVol, dbupgrade.ServerJournal); ok {
+		t.Fatal("journal left")
+	}
+}
+
+// A trial that doesn't read an FCV refuses (rolled back before the data
+// is touched: no restore).
+func TestDBUpgradeMongoTrialNeedsFCV(t *testing.T) {
+	const m70 = "mongo:7.0.48@sha256:7070707070707070707070707070707070707070707070707070707070707070"
+	const m80 = "mongo:8.0.38@sha256:8080808080808080808080808080808080808080808080808080808080808080"
+	old := hostKernel
+	t.Cleanup(func() { hostKernel = old })
+	hostKernel = func() string { return "6.8.0" }
+	d := newMyOpFixture(t, gqFiles("mongo", "8.0", m80, `["7.0", "8.0"]`, `["7.0"]`), "7.0", m70)
+	d.mu.Lock()
+	d.fcv = ""
+	d.mu.Unlock()
+	rec, _ := d.start()
+	if rec.OK || !strings.Contains(rec.Error, "featureCompatibilityVersion") || stepStates(rec)[UndoRestoreDB] != "" {
+		t.Fatalf("record %+v", rec)
+	}
+}
+
 // Data whose version moved without a journal (whatever left it so) isn't
 // "untouched": the rollback restores it.
 func TestDBUpgradeMySQLChangedWithoutJournalRestores(t *testing.T) {
 	d := newMyOpFixture(t, nil, "", "")
 	d.upgrade = func(s runtime.JobSpec) (*runtime.JobResult, error) {
 		d.toSeries(s.Volume.Name, "8.4", "9.7", "started")
-		d.engine.setVolumeFile(s.Volume.Name, dbupgrade.MySQLJournal, "\x00", 999)
+		d.engine.setVolumeFile(s.Volume.Name, dbupgrade.ServerJournal, "\x00", 999)
 		return &runtime.JobResult{ExitCode: 2, Output: []byte("PCU refused=something\n")}, nil
 	}
 	rec, _ := d.start()
@@ -446,5 +581,53 @@ func TestDBUpgradeMySQLVerifyNeedsDoneJournal(t *testing.T) {
 	rec, _ := d.start()
 	if rec.OK || !rec.RolledBack || !strings.Contains(rec.Error, `says "upgraded", not done`) {
 		t.Fatalf("record %+v", rec)
+	}
+}
+
+// Elasticsearch (method rebuild): the derived index isn't in the backup
+// and has no trial; the job empties it in the new image as its owner, the
+// app rebuilds it; no journal, no finalize.
+func TestDBUpgradeElasticsearchRebuild(t *testing.T) {
+	const es9 = "elasticsearch:9.5.7@sha256:9595959595959595959595959595959595959595959595959595959595959595"
+	d := newMyOpFixture(t, gqFiles("elasticsearch", "9", es9, "[8, 9]", "[8]"), "8", "elasticsearch:8.19.3")
+	pv, _ := d.h.DBUpgradePreview("gq")
+	if len(pv.Refusals) != 0 || pv.Typed != "upgrade gq gq-db elasticsearch 8 to 9" {
+		t.Fatalf("%+v", pv)
+	}
+	rec, err := d.start()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !rec.OK {
+		t.Fatalf("record %+v", rec)
+	}
+	if cmds := d.jobCmds(); len(cmds) != 1 || cmds[0] != "rebuild "+es9+" "+gqVol+" -" {
+		t.Fatalf("jobs %v", cmds)
+	}
+	if s := d.engine.jobCalls()[0].Spec; s.User != "1000:1000" || s.Volume.Target != "/usr/share/elasticsearch/data" {
+		t.Fatalf("job %+v", s)
+	}
+	if _, ok := d.engine.volumeFile(gqVol, "ibdata1"); ok {
+		t.Fatal("the index wasn't emptied")
+	}
+	if v := d.record(); v.Major != templates.PG(9) || v.Source != state.DataOp {
+		t.Fatalf("record %+v", v)
+	}
+}
+
+// An empty index (nothing written yet): no job; a root-owned one refuses.
+func TestDBUpgradeElasticsearchEmptyAndRoot(t *testing.T) {
+	const es9 = "elasticsearch:9.5.7@sha256:9595959595959595959595959595959595959595959595959595959595959595"
+	d := newMyOpFixture(t, gqFiles("elasticsearch", "9", es9, "[8, 9]", "[8]"), "8", "elasticsearch:8.19.3")
+	d.engine.setVolumeFile(gqVol, "node.lock", "\x00", 1000)
+	rec, _ := d.start()
+	if !rec.OK || len(d.jobCmds()) != 0 {
+		t.Fatalf("record %+v jobs %v", rec, d.jobCmds())
+	}
+	d2 := newMyOpFixture(t, gqFiles("elasticsearch", "9", es9, "[8, 9]", "[8]"), "8", "elasticsearch:8.19.3")
+	d2.engine.setVolumeFile(gqVol, "node.lock", "", 0)
+	rec, _ = d2.start()
+	if rec.OK || !strings.Contains(rec.Error, "owned by root") || len(d2.jobCmds()) != 0 {
+		t.Fatalf("root: %+v", rec)
 	}
 }
