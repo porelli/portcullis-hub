@@ -201,10 +201,16 @@ func (r refusedRT) Down(context.Context, runtime.Project) error                 
 func (r refusedRT) DownByName(context.Context, string) error                            { return r.err }
 func (r refusedRT) RestartService(context.Context, string, string, time.Duration) error { return r.err }
 func (r refusedRT) EnsureImage(context.Context, string) error                           { return r.err }
-func (r refusedRT) RemoveVolume(context.Context, string) error                          { return r.err }
-func (r refusedRT) RemoveHelper(context.Context, string) error                          { return r.err }
-func (r refusedRT) CreateVolume(context.Context, runtime.Volume) error                  { return r.err }
-func (r refusedRT) Signal(context.Context, string, string) error                        { return r.err }
+func (r refusedRT) VolumeRead(context.Context, string, string, []string, int64) (map[string]runtime.VolumeFile, error) {
+	return nil, r.err
+}
+func (r refusedRT) RunJob(context.Context, runtime.JobSpec, func(string)) (*runtime.JobResult, error) {
+	return nil, r.err
+}
+func (r refusedRT) RemoveVolume(context.Context, string) error         { return r.err }
+func (r refusedRT) RemoveHelper(context.Context, string) error         { return r.err }
+func (r refusedRT) CreateVolume(context.Context, runtime.Volume) error { return r.err }
+func (r refusedRT) Signal(context.Context, string, string) error       { return r.err }
 func (r refusedRT) Up(context.Context, runtime.Project, func(string, int64, int64, bool)) error {
 	return r.err
 }

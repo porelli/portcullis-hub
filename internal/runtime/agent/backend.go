@@ -555,3 +555,13 @@ func (b *Backend) HostUsage(ctx context.Context) (usage.HostCounters, error) {
 	}
 	return c.Usage(), nil
 }
+
+// VolumeRead and RunJob (upgrade jobs, contract §13.19): not on workers in
+// plan 1 (P1-R3).
+func (b *Backend) VolumeRead(context.Context, string, string, []string, int64) (map[string]runtime.VolumeFile, error) {
+	return nil, runtime.ErrUnsupported
+}
+
+func (b *Backend) RunJob(context.Context, runtime.JobSpec, func(string)) (*runtime.JobResult, error) {
+	return nil, runtime.ErrUnsupported
+}

@@ -164,6 +164,50 @@ type BindMount struct {
 	ReadOnly bool
 }
 
+// JobSpec is an upgrade job (contract §6 "Upgrade jobs", §13.19): a
+// started one-shot container running an engine's own tool against one
+// database volume, read-write. It runs as the data's owner (never root),
+// with no network, every capability dropped, no-new-privileges, a
+// read-only root filesystem plus the tmpfs mounts, and pids / memory
+// limits; the runtime streams its output lines and kills it when ctx
+// ends or Timeout passes.
+type JobSpec struct {
+	// Image: a reference pinned by digest (…@sha256:…), never a tag alone.
+	Image string
+	// Cmd is the argv after the image's entrypoint (the helper's
+	// subcommand); Entrypoint (nil = the image's) replaces it.
+	Entrypoint []string
+	Cmd        []string
+	// User is "<uid>:<gid>", never 0.
+	User string
+	// Env is added to the image's environment (never a secret).
+	Env []string
+	// Volume is the one named volume, mounted read-write at Target.
+	Volume VolumeMount
+	// Tmpfs: target → size in bytes.
+	Tmpfs   map[string]int64
+	Label   string // the helper label's value, e.g. "dbupgrade:<instance>"
+	Pids    int64
+	Memory  int64
+	Timeout time.Duration
+}
+
+// JobResult is a finished job: its exit code and the last lines of its
+// output (stdout and stderr interleaved, ≤ MaxRunStdout).
+type JobResult struct {
+	ExitCode int
+	Output   []byte
+	Clipped  bool
+}
+
+// VolumeFile is one file read from a volume by VolumeRead: its content
+// (≤ the caller's max), owner and mode.
+type VolumeFile struct {
+	Data     []byte
+	UID, GID int
+	Mode     int64
+}
+
 // FixerSpec is a started helper: the shared-folder fixer (contract §6).
 // Every isolation field the runtime would otherwise take from the image or
 // its defaults is set here.

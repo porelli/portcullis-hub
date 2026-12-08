@@ -104,6 +104,7 @@ var serverNoToolRoutes = map[string]string{
 	"POST /api/servers":                        "a join code must never land in a transcript",
 	"POST /api/servers/{id}/revoke":            "revocation stays a human action",
 	"POST /api/ha/maintenance":                 "a planned reboot's maintenance mode stays a human action (fresh sign-in)",
+	"POST /api/instances/{id}/db-hold/release": "ending a database hold (a failed rollback, refused archived records) stays a human decision",
 	"DELETE /api/servers/{id}":                 "revocation stays a human action",
 	"GET /api/servers/{id}/op":                 "admin UI only (the enrolment's progress)",
 	"POST /api/servers/{id}/op/stop":           "admin UI only (stopping an enrolment)",
@@ -245,6 +246,8 @@ var destructiveTwins = map[string]string{
 	"POST /api/ssh/certificates/revoke": "revokes a person's SSH certificate keys",
 	// Servers (§15.10, Task 12).
 	"POST /api/instances/{id}/move": "moves an instance between servers: down for the move, typed on the instance id",
+	// Database upgrades (§15.10, ruling 3).
+	"POST /api/instances/{id}/db-upgrade": "upgrades a database's data to a new major: down for the upgrade, typed on the whole plan line",
 }
 
 // accessWidening are the tools that are D only for some arguments (G37,

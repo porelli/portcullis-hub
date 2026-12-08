@@ -272,6 +272,11 @@ type Manifest struct {
 	// or primary_only (contract §3 "Worker-placeable templates"; Placement).
 	Placement string `yaml:"placement" json:"placement,omitempty"`
 
+	// Databases are the database servers the template bundles (contract
+	// §13.19): their majors, the majors the app runs with and the ones it
+	// upgrades from (databases.go).
+	Databases []Database `yaml:"databases" json:"databases,omitempty"`
+
 	// routerless: compose.yml has no HTTP router (set by Discover;
 	// Routerless).
 	routerless bool

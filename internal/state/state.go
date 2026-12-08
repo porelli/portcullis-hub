@@ -263,6 +263,18 @@ type AppState struct {
 	// no Portcullis in front. No entry = Portcullis sign-in, then the
 	// app's own login.
 	SignInMode map[string]string `json:"sign_in_mode,omitempty" yaml:"sign_in_mode,omitempty"`
+	// DataVersions are each instance's database services' data versions
+	// (contract §13.19): instance → service → version. Recorded from the
+	// data's own version file (probe), at a successful start, at a sync
+	// (the previous template's major) and by the upgrade op.
+	DataVersions map[string]map[string]DataVersion `json:"data_versions,omitempty" yaml:"data_versions,omitempty"`
+	// KeptTemplates are the instances kept on their previous template
+	// version until their database upgrade (ruling 9, P1-R5): instance →
+	// the snapshot.
+	KeptTemplates map[string]KeptTemplate `json:"kept_templates,omitempty" yaml:"kept_templates,omitempty"`
+	// DBUpgradeFailed: instances whose upgrade's rollback failed (held
+	// until an administrator restores the named backup): instance → reason.
+	DBUpgradeFailed map[string]string `json:"db_upgrade_failed,omitempty" yaml:"db_upgrade_failed,omitempty"`
 	// SignIn is Settings → Sign-in (contract §8.1, D12): the methods, the
 	// templates, the default, the core pages' picks, the add-stronger
 	// switch and the Hub-set password records. EnsureSignIn fills a fresh
@@ -763,6 +775,15 @@ func (s *AppState) init() {
 	if s.SignInMode == nil {
 		s.SignInMode = make(map[string]string)
 	}
+	if s.DataVersions == nil {
+		s.DataVersions = make(map[string]map[string]DataVersion)
+	}
+	if s.KeptTemplates == nil {
+		s.KeptTemplates = make(map[string]KeptTemplate)
+	}
+	if s.DBUpgradeFailed == nil {
+		s.DBUpgradeFailed = make(map[string]string)
+	}
 	if s.PersonIDs == nil {
 		s.PersonIDs = make(map[string]PersonIDPool)
 	}
@@ -939,4 +960,35 @@ func (s *AppState) SetEnabled(id string, on bool) {
 		}
 	}
 	s.Enabled = out
+}
+
+// Data version sources (DataVersion.Source).
+const (
+	DataProbe    = "probe"    // the data's own version file
+	DataStart    = "start"    // a successful start of the template's server
+	DataTemplate = "template" // the previous template's major, at a sync
+	DataOp       = "op"       // the upgrade op
+)
+
+// DataVersion is one database service's data version (contract §13.19).
+type DataVersion struct {
+	Engine string `json:"engine" yaml:"engine"`
+	Major  int    `json:"major" yaml:"major"`
+	// Image is the server image that last ran on the data ("" = unknown);
+	// DataPath its mount target then. A pending pin uses both.
+	Image      string    `json:"image,omitempty" yaml:"image,omitempty"`
+	DataPath   string    `json:"data_path,omitempty" yaml:"data_path,omitempty"`
+	Source     string    `json:"source" yaml:"source"`
+	RecordedAt time.Time `json:"recorded_at" yaml:"recorded_at"`
+}
+
+// KeptTemplate is an instance kept on its previous template version:
+// the snapshot of the template's directory at Commit, under
+// <data>/kept/<instance>/<template>/.
+type KeptTemplate struct {
+	Template string    `json:"template" yaml:"template"`
+	Source   string    `json:"source" yaml:"source"`
+	Commit   string    `json:"commit" yaml:"commit"`
+	Since    time.Time `json:"since" yaml:"since"`
+	Reason   string    `json:"reason" yaml:"reason"`
 }

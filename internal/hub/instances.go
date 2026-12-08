@@ -78,6 +78,9 @@ type InstanceView struct {
 	// protection (bypassLocked: open hosts and routers, public paths, a
 	// weaker TLS tier); always an array (contract §11.7).
 	Bypass []Bypass `json:"bypass"`
+	// Databases are its declared database services' data versions and
+	// upgrade states (contract §13.19; absent: none declared).
+	Databases []DatabaseView `json:"databases,omitempty"`
 }
 
 // MoveView is a running move as the views show it.
@@ -132,6 +135,11 @@ func (h *Hub) rebuildLocked() {
 	broken := map[string]string{}
 	for i := range h.templates {
 		t := &h.templates[i]
+		// An instance kept on its previous template version (dbkept.go)
+		// is built from its snapshot.
+		if k := h.keptViewLocked(t.ID); k != nil {
+			t = k
+		}
 		var hosts map[string]string
 		if e, ok := h.st.Instances[t.ID]; ok && e.Template == t.ID && len(e.Hosts) > 0 {
 			hosts = e.Hosts
@@ -156,6 +164,9 @@ func (h *Hub) rebuildLocked() {
 			continue // the default instance with stored hosts: above
 		}
 		t := h.catalogLocked(e.Template)
+		if k := h.keptViewLocked(id); k != nil {
+			t = k
+		}
 		if t == nil {
 			// Fail-closed via the published snapshot; listed as error.
 			broken[id] = "template " + e.Template + " is missing"
@@ -339,7 +350,7 @@ func (h *Hub) instanceViewLocked(t *templates.Template) InstanceView {
 	v := InstanceView{ID: t.ID, Template: t.TemplateID, Default: t.IsDefault(), Hosts: copyMap(t.Hosts),
 		AccessGroup: users, AdminGroup: admins, KeycloakClients: append([]string{}, n.Clients...), Project: n.Project,
 		Label: instanceLabel(t), Name: instanceName(t), GroupsMode: groupsMode(h.st.Instances[t.ID]), Setup: h.setupViewLocked(t.ID),
-		Bypass: h.bypassLocked(t)}
+		Bypass: h.bypassLocked(t), Databases: h.instanceDatabasesLocked(t.ID)}
 	if h.compatOn() {
 		c := h.instanceCompat(t, h.st.Settings[t.ID])
 		v.Compat = &c

@@ -380,6 +380,9 @@ type Hub struct {
 	// moveOwners: instance ids a move, an undo or a move recovery is
 	// running for (the only ones composeUp starts while moving).
 	moveOwners sync.Map
+	// dbOwners: instances whose database upgrade (or its recovery) runs:
+	// its own probes and ups pass the stopped-upgrade journal check.
+	dbOwners sync.Map
 	// overridePreflight: instance → the server and overridden image
 	// refs its last start preflight-pulled (placedImages).
 	overridePreflight sync.Map
@@ -564,7 +567,13 @@ type Hub struct {
 	// and skipped ones included): their default names are reserved
 	// (§11.1). templateIDs are their ids.
 	allTemplates []templates.Template
-	templateIDs  map[string]bool
+	// keptViews: the kept template versions (dbkept.go), instance → its
+	// template as its snapshot has it; loaded by Discover.
+	keptViews map[string]templates.Template
+	// dbArchiveDrops: a restore's refused archived data versions, until it
+	// audits them (dbversions.go).
+	dbArchiveDrops map[string][]string
+	templateIDs    map[string]bool
 
 	// appOps serialises lifecycle operations per app so the slow parts can
 	// run without holding mu.
@@ -1049,6 +1058,7 @@ func (h *Hub) Init() {
 	h.pruneAI(false)
 	// Interrupted same-instance restores are rolled back (background).
 	h.RecoverRestores()
+	h.RecoverDBUpgrades()
 	// Interrupted shared-folder applies and undos: their stopped apps are
 	// started again with what state.yaml holds (background; never a
 	// fixer run, contract §14.3).
@@ -1252,6 +1262,7 @@ func (h *Hub) Discover() {
 	h.mu.RLock()
 	sources := append([]state.Source(nil), h.st.Sources...)
 	domain, kinds := h.cfg.Domain, h.kinds
+	keptState := maps.Clone(h.st.KeptTemplates)
 	h.mu.RUnlock()
 	var ts []templates.Template
 	for _, src := range sources {
@@ -1259,8 +1270,10 @@ func (h *Hub) Discover() {
 			ts = append(ts, templates.Discover(src.Path, src.Name, domain, kinds)...)
 		}
 	}
+	keptViews := h.loadKept(keptState, domain, kinds)
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	h.keptViews = keptViews
 	h.allTemplates = append([]templates.Template(nil), ts...)
 	h.templateIDs = map[string]bool{}
 	for _, t := range ts {

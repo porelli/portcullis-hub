@@ -328,6 +328,13 @@ func (h *Hub) renderOverrideIn(rv renderView, t *templates.Template, s state.Ins
 	for svc := range restartAlways {
 		services[svc] = true
 	}
+	// Pending database upgrades (contract §13.19): the service and its
+	// clients stay on the recorded old server image (its old mount target
+	// and PGDATA too) until the upgrade.
+	pins := h.dbPinsLocked(t)
+	for svc := range pins {
+		services[svc] = true
+	}
 	names := make([]string, 0, len(services))
 	for svc := range services {
 		names = append(names, svc)
@@ -341,11 +348,27 @@ func (h *Hub) renderOverrideIn(rv renderView, t *templates.Template, s state.Ins
 	}
 	for _, svc := range names {
 		fmt.Fprintf(&b, "  %s:\n", svc)
-		if mounts := serviceMounts[svc]; len(mounts) > 0 {
+		pin, pinned := pins[svc]
+		if pinned {
+			fmt.Fprintf(&b, "    image: %s\n", yamlQuote(composeLiteral(pin.image)))
+		}
+		if pinned && pin.key != "" {
+			items, err := pinnedVolumes(t.ReadCompose(), svc, pin.key, pin.from, pin.to)
+			if err != nil {
+				return "", fmt.Errorf("database pin of %s: %w", svc, err)
+			}
+			b.WriteString("    volumes: !override\n")
+			for _, m := range append(items, serviceMounts[svc]...) {
+				fmt.Fprintf(&b, "      - %s\n", m)
+			}
+		} else if mounts := serviceMounts[svc]; len(mounts) > 0 {
 			b.WriteString("    volumes:\n")
 			for _, m := range mounts {
 				fmt.Fprintf(&b, "      - %s\n", m)
 			}
+		}
+		if pinned && pin.pgdata != "" {
+			serviceEnv = withEnvLine(serviceEnv, svc, "PGDATA: "+yamlQuote(pin.pgdata))
 		}
 		if env := serviceEnv[svc]; len(env) > 0 {
 			b.WriteString("    environment:\n")
@@ -1094,4 +1117,13 @@ func (h *Hub) desiredMCPAliasesLocked(t *templates.Template) map[string]map[stri
 		}
 	}
 	return out
+}
+
+// withEnvLine adds an environment line for svc (m may be nil).
+func withEnvLine(m map[string][]string, svc, line string) map[string][]string {
+	if m == nil {
+		m = map[string][]string{}
+	}
+	m[svc] = append(m[svc], line)
+	return m
 }

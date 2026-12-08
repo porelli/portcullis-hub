@@ -435,3 +435,35 @@ func (b *Backend) ImageSize(ctx context.Context, ref string) (int64, error) {
 func (b *Backend) EnsureImage(ctx context.Context, ref string) error {
 	return b.engine.EnsureImage(ctx, ref)
 }
+
+// jobEngine is the engine part upgrade jobs need (contract §6 "Upgrade
+// jobs"): *docker.Client has it; a test engine without it answers
+// ErrUnsupported.
+type jobEngine interface {
+	RunJob(ctx context.Context, s runtime.JobSpec, onLine func(string)) (*runtime.JobResult, error)
+	ReadVolumeFiles(ctx context.Context, id, root string, paths []string, max int64) (map[string]runtime.VolumeFile, error)
+}
+
+// VolumeRead reads files of volume through a read-only, never-started
+// helper mounting it at /data.
+func (b *Backend) VolumeRead(ctx context.Context, instance, volume string, paths []string, max int64) (map[string]runtime.VolumeFile, error) {
+	je, ok := b.engine.(jobEngine)
+	if !ok {
+		return nil, runtime.ErrUnsupported
+	}
+	hid, err := b.createHelper(ctx, instance, volume, "/data", true)
+	if err != nil {
+		return nil, err
+	}
+	defer b.removeHelper(ctx, instance, hid)
+	return je.ReadVolumeFiles(ctx, hid, "/data", paths, max)
+}
+
+// RunJob runs an upgrade job (runtime.JobSpec).
+func (b *Backend) RunJob(ctx context.Context, s runtime.JobSpec, onLine func(string)) (*runtime.JobResult, error) {
+	je, ok := b.engine.(jobEngine)
+	if !ok {
+		return nil, runtime.ErrUnsupported
+	}
+	return je.RunJob(ctx, s, onLine)
+}

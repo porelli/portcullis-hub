@@ -152,6 +152,16 @@ type Instances interface {
 	RunFixer(ctx context.Context, s FixerSpec, out func(tar io.Reader) error) (*RunResult, error)
 	EnsureImage(ctx context.Context, ref string) error
 
+	// VolumeRead reads files of volume (paths relative to its root)
+	// through a never-started helper; a missing file is absent from the
+	// map. Each is read up to max bytes (more: an error).
+	VolumeRead(ctx context.Context, instance, volume string, paths []string, max int64) (map[string]VolumeFile, error)
+	// RunJob runs an upgrade job (JobSpec) to its end, calling onLine
+	// (nil: none) with every output line as it comes. A non-zero exit is
+	// not an error: the caller reads ExitCode. Kubernetes and workers
+	// answer ErrUnsupported (plan 1).
+	RunJob(ctx context.Context, s JobSpec, onLine func(string)) (*JobResult, error)
+
 	// Stats is one usage sample of a unit (contract §6 "Resource
 	// usage"); LayerSize its writable layer's size and ImageSize an
 	// image's. A *NotMeasuredError: the runtime can't tell.

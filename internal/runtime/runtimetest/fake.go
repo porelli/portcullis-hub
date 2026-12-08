@@ -59,6 +59,11 @@ type Fake struct {
 	ImageSizes map[string]int64
 	// FixerFn answers RunFixer (nil: exit 0, no output).
 	FixerFn func(s runtime.FixerSpec) (*runtime.RunResult, error)
+	// JobFn answers RunJob (nil: ErrUnsupported); it may call onLine.
+	JobFn func(s runtime.JobSpec, onLine func(string)) (*runtime.JobResult, error)
+	// VolumeFiles answers VolumeRead: volume → path → file (a volume
+	// missing from the map: ErrUnsupported).
+	VolumeFiles map[string]map[string]runtime.VolumeFile
 	// ErrOn fails a call whose record starts with a key ("pull ghcr.io/x",
 	// "down portcullis-app"): fault injection at the engine.
 	ErrOn map[string]error
@@ -437,6 +442,40 @@ func (f *Fake) SetStats(id string, s runtime.UnitStats) {
 }
 
 func (f *Fake) EnsureImage(_ context.Context, ref string) error { return f.rec("ensure-image %s", ref) }
+
+// VolumeRead answers from VolumeFiles.
+func (f *Fake) VolumeRead(_ context.Context, instance, volume string, paths []string, _ int64) (map[string]runtime.VolumeFile, error) {
+	if err := f.rec("volume-read %s %s", instance, volume); err != nil {
+		return nil, err
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	files, ok := f.VolumeFiles[volume]
+	if !ok {
+		return nil, runtime.ErrUnsupported
+	}
+	out := map[string]runtime.VolumeFile{}
+	for _, p := range paths {
+		if v, ok := files[p]; ok {
+			out[p] = v
+		}
+	}
+	return out, nil
+}
+
+// RunJob answers from JobFn.
+func (f *Fake) RunJob(_ context.Context, s runtime.JobSpec, onLine func(string)) (*runtime.JobResult, error) {
+	if err := f.rec("run-job %s %s %v", s.Volume.Name, s.Image, s.Cmd); err != nil {
+		return nil, err
+	}
+	f.mu.Lock()
+	fn := f.JobFn
+	f.mu.Unlock()
+	if fn == nil {
+		return nil, runtime.ErrUnsupported
+	}
+	return fn(s, onLine)
+}
 
 // Lock / Unlock guard the exported fields while a test changes them
 // under running calls.

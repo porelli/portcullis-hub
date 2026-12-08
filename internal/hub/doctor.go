@@ -133,6 +133,7 @@ func (h *Hub) doctorInputs(ctx context.Context) (*doctor.Inputs, error) {
 		in.Kube.APIPublic, in.Kube.APIUnchecked = api.public, api.unchecked
 	}
 	in.MailSendersUnwired = h.mailSendersUnwiredLocked(mailOn)
+	in.Databases = h.doctorDatabasesLocked()
 	for _, u := range h.pathUsagesLocked() {
 		in.Paths = append(in.Paths, pathIn(u))
 	}

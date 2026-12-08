@@ -351,6 +351,9 @@ func (h *Hub) restoreSteps(ctx context.Context, p *Progress, id, archive string,
 			res.Warnings = append(res.Warnings, fmt.Sprintf("volume %s is not in the archive: it was emptied (its data is in the pre-restore backup)", pl.vol.Name))
 		}
 	}
+	if sb.m.Scope == ScopeDatabase {
+		res.Warnings = append(res.Warnings, "a database-only backup (a database upgrade's): only its database volumes were restored, the instance's other volumes are kept as they are")
+	}
 	wasEnabled := view.Enabled
 	p.Before(beforeEnabled, strconv.FormatBool(wasEnabled))
 	p.Before(beforeState, e.State)
@@ -743,9 +746,13 @@ func (h *Hub) restorePlan(id string, view *templates.Template, sb *staged) ([]vo
 	for k := range sb.volumes {
 		keys = append(keys, k)
 	}
-	for k := range cur {
-		if _, ok := sb.volumes[k]; !ok {
-			keys = append(keys, k)
+	// A database-only archive (a database upgrade's, §11.6) restores its
+	// volumes alone: the instance's others are kept as they are.
+	if sb.m.Scope != ScopeDatabase {
+		for k := range cur {
+			if _, ok := sb.volumes[k]; !ok {
+				keys = append(keys, k)
+			}
 		}
 	}
 	sort.Strings(keys)
@@ -813,6 +820,8 @@ func composeVolume(id, key, name string) docker.Volume {
 // cancelled ctx (a Stop) ends it between them — and aborts a volume's
 // upload — with ctx's error, nothing rolled back here.
 func (h *Hub) applyRestore(ctx context.Context, id string, sb *staged, plan []volumePlan, wasEnabled, void bool, actor directory.Actor, rep *Progress) (air aiRestore, err error) {
+	// Archived data versions the template refused are audited (§13.19).
+	defer h.auditDBArchiveDrops(actor, id)
 	h.mu.Lock()
 	h.st.SetEnabled(id, false)
 	h.rebuildLocked()
@@ -1157,6 +1166,7 @@ func (h *Hub) restoreInstanceAs(ctx context.Context, archive, newID string, acto
 // undo, below) unless a Stop was accepted first: then it returns ctx's
 // error and the Stop's undo removes it from the record.
 func (h *Hub) restoreAsSteps(ctx context.Context, p *Progress, archive, newID string, actor directory.Actor, hosts map[string]string, label string, res *RestoreResult) (err error) {
+	defer h.auditDBArchiveDrops(actor, newID)
 	p.Start(StepVerify)
 	if err := h.checkFree(archivePathOf(h, archive), "staging the archive"); err != nil {
 		return err

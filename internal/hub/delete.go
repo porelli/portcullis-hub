@@ -783,6 +783,9 @@ func (h *Hub) deleteSteps(stopCtx context.Context, p *Progress, id string, actor
 	h.st.SetEnabled(id, false)
 	delete(h.st.Instances, id)
 	h.applyConfigLocked(id, instanceConfig{})
+	// Its database records and kept template version (§13.19).
+	keptDropped := h.dropKeptLocked(id)
+	delete(h.st.DBUpgradeFailed, id)
 	delete(h.st.Published, id)
 	// Its folder uses went with its values; its write confirmations go
 	// too (contract §14.1).
@@ -794,6 +797,9 @@ func (h *Hub) deleteSteps(stopCtx context.Context, p *Progress, id string, actor
 	h.refreshPublishedLocked()
 	saveErr := h.st.Save(h.statePath())
 	h.mu.Unlock()
+	if keptDropped {
+		h.removeKeptDir(id)
+	}
 	if vpnDropped {
 		h.vpnrt.mu.Lock()
 		delete(h.vpnrt.maps, id)

@@ -152,6 +152,9 @@ func build(id, source, path string, data, compose []byte, domain string, kinds K
 		return Template{}, err
 	}
 
+	if err := ValidateDatabases(&m, compose); err != nil {
+		return Template{}, err
+	}
 	if err := checkVolumeNames(compose, id, m.Multi()); err != nil {
 		return Template{}, err
 	}
