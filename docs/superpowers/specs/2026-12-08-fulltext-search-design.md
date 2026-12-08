@@ -2,7 +2,7 @@
 
 Status: design for the user's review (2026-12-08). No code yet. Facts were checked on 2026-12-07 against upstream sources: Nextcloud's app store for platform 34.0.6, `nextcloud/fulltextsearch*` at tags v34.0.3 / v34.0.2, OxiCloud v0.10.1 (`AtalayaLabs/OxiCloud` bf1b808), and the Docker Hub tags of `elasticsearch` and `opensearchproject/opensearch`.
 
-Linked design: guided database major upgrades (Hub branch `design-db-upgrades`, `2026-12-08-database-major-upgrades-design.md`). That spec was not written yet when this one was. §8 lists what this design needs from it.
+Linked design: guided database major upgrades (Hub branch `design-db-upgrades` at 3022226, `2026-12-08-database-major-upgrades-design.md`, "DBU" below). It lists Elasticsearch and OpenSearch as engines and notes that no template bundles one yet. This design would be the first. §8 maps it onto DBU's `databases:` block.
 
 ## Intent
 
@@ -220,7 +220,7 @@ Nothing changes in `apply-settings.php`. Per-file size, PDF and Office switches 
 - If an archive's index is unusable, the indexer's missing-index probe rebuilds it.
 - Alternative: mark the volume derived and skip it, which makes archives smaller and rebuilds after every restore (Q2).
 - **Dependabot:**
-    - `elasticsearch` is tracked in `/nextcloud`, with `ignore` on semver-major (like the databases). Minors and patches are auto-merged once Test Apps passes; the app's CI covers 9.x minors with the 9 client.
+    - `elasticsearch` is tracked in `/nextcloud`. Majors are ignored until DBU ships, then they are manual PRs (§8). Minors and patches are auto-merged once Test Apps passes; the app's CI covers 9.x minors with the 9 client.
     - The three Nextcloud apps aren't images, so Dependabot can't see them. A new `tests/apps/nextcloud.sh` check compares each pinned app's `info.xml` `max-version` with the image's major and fails a Nextcloud major bump that forgot them. A weekly check (`craft-releases.sh`-style) opens an issue when a newer patch of the three exists for our major.
 - **Images in lockstep:** `nextcloud-search-indexer` joins `nextcloud` / `nextcloud-cron` in the "same image" rule, and `validate.py` gains that pair.
 
@@ -264,19 +264,36 @@ Runtime variants: CI's rootless-Podman and k3s app jobs run step 3 (find and not
 - After alice shares the txt with bob, bob finds it, and only it.
 - With content search off (if Q7 adds the switch), alice's content query returns nothing, and a name query still works.
 
-## 8. What the DB-upgrade design needs to cover for Elasticsearch
+## 8. Fit with the DB-upgrade design (DBU)
 
-- **Classify ES as a rebuildable store**, not a database. Its major upgrade (9→10) needs no dump and restore:
-    1. take a backup (the normal pre-upgrade one);
-    2. stop the instance;
-    3. delete `nextcloud-search-data`;
-    4. bump the image;
-    5. start.
-    The indexer sees the missing index and rebuilds it. Search is partial until it finishes; files are never at risk.
-- ES's own in-place path also exists (N-1 indices readable, through the last minor of the previous major), but it adds nothing for a derived index.
-- Before offering the bump, check that the pinned `fulltextsearch_elasticsearch` release supports the target major (its client).
-- The guided flow should say "search will be rebuilt (about X for Y files)", not "your data will be migrated".
-- Dependabot keeps majors ignored. The guided upgrade is the only way across a major.
+DBU offers two ways across an Elasticsearch major:
+
+- `method: snapshot_stepwise`: a snapshot repository volume, green health with `number_of_replicas: 0`, one hop per major from the last minor;
+- **`method: rebuild`**: what ai-chat's Meilisearch uses. The volume is emptied (it is in the backup), and the app rebuilds the index, checked by a `db_upgraded` hook.
+
+Nextcloud's index is derived (the files and Nextcloud's database are the truth), so this design declares **`rebuild`**:
+
+```yaml
+databases:
+  - service: nextcloud-search
+    engine: elasticsearch
+    major: 9
+    volume: nextcloud-search-data
+    data_path: /usr/share/elasticsearch/data
+    runs_with: [9]
+    upgrade_from: [8]            # trivially true for rebuild: the old data is discarded
+    method: rebuild
+    credentials: {user_env: …, password_env: NEXTCLOUD_SEARCH_ADMIN_PASSWORD}   # DBU's probe (GET /, _nodes)
+    clients: [nextcloud-search-init]   # same image, lockstep
+    verify:
+      - hook: fts-check          # when: [db_upgraded]: the index exists and occ fulltextsearch:check passes
+```
+
+- With `rebuild` there is no snapshot volume, no green requirement (a single node with the app's default replicas stays yellow; that is fine), no deprecation preflight and no stepwise hops.
+- After the bump, the indexer's missing-index probe (§4.3) runs `fulltextsearch:reset` and the full index by itself. `fts-check` only confirms that the index exists and that the platform answers. It doesn't wait for the full index, which can take hours. The guided flow should say "search will be rebuilt", not "migrated".
+- DBU's preflight should also check that the pinned `fulltextsearch_elasticsearch` release supports the target major (its vendored clients). DBU's validator gets `fulltextsearch_elasticsearch`'s supported majors from this template's notes, or a small table.
+- The block is declared only for the `fts` profile's service. DBU must skip a `databases:` entry whose service the instance's choices leave off (question for DBU, raised in Q9).
+- **Dependabot:** DBU turns database majors into manual PRs instead of ignores. The `elasticsearch` major follows that rule (a `major-update` PR, merged by hand, then the guided rebuild). Until DBU ships, `elasticsearch` majors are ignored like the databases' today.
 
 ## 9. OxiCloud changes
 
@@ -308,7 +325,7 @@ Runtime variants: CI's rootless-Podman and k3s app jobs run step 3 (find and not
 | templates: oxicloud setting + notes + `oxicloud.sh` search test | S (≈ 0.5 day) |
 | Hub: per-choice memory hint in setup form and Settings, contract §13.18 text | S (≈ 0.5–1 day) |
 | docs: app pages regenerated, a search section, the ELv2 note | S |
-| DB-upgrade design: ES as a rebuildable store (§8) | in that design |
+| DBU: the `databases:` entry + `fts-check` hook (§8), once DBU's contract lands | S, in DBU's Elasticsearch plan |
 
 Total about 4–5 days, with merge order docs → templates → Hub (the Hub hint is independent and can go first).
 
@@ -322,3 +339,4 @@ Total about 4–5 days, with merge order docs → templates → Hub (the Hub hin
 - **Q6.** Should ES's disk watermarks be turned off and the doctor's disk check relied on, or should they stay on (the index goes read-only when the disk is nearly full)?
 - **Q7.** OxiCloud: should a "Search file contents" setting be added (default on, as upstream), or should it be left always on and just documented and tested?
 - **Q8.** Should a 512 MiB heap / 1 GiB limit be the fixed size, or should a "Search memory" setting (for example 1, 2 or 4 GiB) be offered from the start?
+- **Q9.** DBU has Elasticsearch as its last plan, built against a fixture. Should Nextcloud's search ship before DBU, with majors ignored until then, or wait for DBU? And should DBU's `databases:` entries be allowed on profiled services that may be off? That question is for DBU.
