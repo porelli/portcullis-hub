@@ -131,4 +131,5 @@ jobs:
         if: env.PUSH == 'true'
         env:
           DIGEST: ${{ steps.build.outputs.digest }}
-        run: echo "pin: \"$PAIR\": \"$IMAGE:$PAIR@$DIGEST\"" | tee -a "$GITHUB_STEP_SUMMARY"
+        run: |
+          echo "pin $PAIR = $IMAGE:$PAIR@$DIGEST" | tee -a "$GITHUB_STEP_SUMMARY"
