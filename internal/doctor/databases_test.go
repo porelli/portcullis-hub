@@ -1,16 +1,17 @@
 package doctor
 
 import (
+	"github.com/portcullis/hub/internal/templates"
 	"strings"
 	"testing"
 )
 
 func TestDoctorDBKinds(t *testing.T) {
 	in := &Inputs{Databases: []DatabaseIn{
-		{Instance: "vik", Service: "vik-db", Engine: "PostgreSQL", From: 17, To: 18, Kind: KindDBUpgradePending, Reason: "database upgrade available"},
-		{Instance: "gitea", Service: "gitea-db", Engine: "PostgreSQL", From: 16, To: 18, Kind: KindDBUpgradeKept, Reason: "kept"},
-		{Instance: "wiki", Service: "wiki-db", Engine: "PostgreSQL", From: 19, To: 18, Kind: KindDBUpgradeHeld, Reason: "never lowered"},
-		{Instance: "mm", Service: "mm-db", Engine: "PostgreSQL", From: 17, To: 18, Kind: KindDBUpgradeFailed, Reason: "restore backup mm/x.tar"},
+		{Instance: "vik", Service: "vik-db", Engine: "PostgreSQL", From: templates.PG(17), To: templates.PG(18), Kind: KindDBUpgradePending, Reason: "database upgrade available"},
+		{Instance: "gitea", Service: "gitea-db", Engine: "PostgreSQL", From: templates.PG(16), To: templates.PG(18), Kind: KindDBUpgradeKept, Reason: "kept"},
+		{Instance: "wiki", Service: "wiki-db", Engine: "PostgreSQL", From: templates.PG(19), To: templates.PG(18), Kind: KindDBUpgradeHeld, Reason: "never lowered"},
+		{Instance: "mm", Service: "mm-db", Engine: "PostgreSQL", From: templates.PG(17), To: templates.PG(18), Kind: KindDBUpgradeFailed, Reason: "restore backup mm/x.tar"},
 		{Instance: "ok", Service: "ok-db", Kind: ""},
 	}}
 	r := Run(in, nil)

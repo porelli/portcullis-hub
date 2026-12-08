@@ -60,6 +60,22 @@ updates:
       - dependency-name: "postgres"
         update-types: ["version-update:semver-major"]
 
+  # The engine catalogue (internal/dbupgrade/engines.compose.yml, contract
+  # §13.19): each service is one release series (mariadb-11.8, mysql-9.7),
+  # so only patch and digest updates move here; a new series is a new
+  # service, added by hand with its rules (templates.EngineSeries). MariaDB
+  # and MySQL series are semver X.Y: minors are ignored as well as majors.
+  - package-ecosystem: docker-compose
+    directory: /internal/dbupgrade
+    schedule:
+      interval: weekly
+    groups:
+      engine-catalogue:
+        patterns: ["*"]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+
   - package-ecosystem: github-actions
     directory: /
     schedule:

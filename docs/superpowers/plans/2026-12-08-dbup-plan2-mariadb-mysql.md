@@ -2,7 +2,7 @@
 
 > **For agentic workers:** implement task by task, test first (each test named below fails before its code exists, and a mutation of the guarded line makes it fail again). Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Status:** planned (2026-12-08), not started: plan 1 shipped first; this is the next plan.
+**Status:** built 2026-12-08 (rulings P2-R9 – P2-R12 below were made while building).
 
 **Goal:** the guided upgrade of plan 1 for the templates' MariaDB and MySQL servers: nextcloud's `nextcloud-mariadb` (11.8), guacamole's `guacamole-db` (MySQL 8.4) and firefox-sync-fxa's `fxa-db` (MySQL 9.7). Same op, steps, backup, verification, Stop and rollback; the engine step is the server's own upgrade at start, in the template's (or the catalogue's) image, as a no-network job.
 
@@ -22,12 +22,17 @@
 
 - **P2-R8 — majors as X.Y.** MySQL and MariaDB majors are release series (`8.4`, `11.8`): the manifest takes them as quoted strings (`major: "8.4"`; a YAML float would read `11.10` as `11.1`), PostgreSQL keeps integers; internally a `Major` type orders them (series, then minor) and prints them as written. Plan 1's int majors become that type (vectors and texts unchanged for PostgreSQL).
 
+- **P2-R9 — no credentials at all** (replaces P2-R5's root password env): every server the job starts runs `--skip-networking` on a private socket, and `--skip-grant-tables` where a login is needed (MariaDB's upgrade, the checks, the trial). `mysqlcheck` is not in MySQL 9's image, so the check is `CHECK TABLE` on every user table, through the client. The Hub's verify after the start reads the engine's own version record (and the finished journal) instead of logging in. `credentials:` is not part of the block.
+- **P2-R10 — the inventory.** The trial start on the backup's copy prints the sha256 of every user table's (schema, name, engine); each hop must end with the same, else it fails and rolls back.
+- **P2-R11 — the journal is a file** (`/var/lib/mysql/.portcullis-upgrade.state`): a directory in the data directory would read as a database. A stepwise path's next hop accepts the previous hop's `step=done` journal whose `to` is its `from`.
+- **P2-R12 — the templates' first moves:** guacamole MySQL 8.4 → 9.7 (runs_with both: pending, pinned). nextcloud's MariaDB stays 11.8 (declared): Nextcloud 34's own setup check suggests MariaDB 10.6–11.8; 12.3 LTS (one hop from 11.8; 13.x would be a second hop through 12.3) comes with the Nextcloud version that lists it (35). firefox-sync-fxa's `fxa-db` is declared at 9.7 with its three clients. MySQL Shell's checker (P2-R6) is parked: the server's own upgrade refuses what it can't upgrade, and the rollback is the backup.
+
 ## Tasks (outline; each with its tests, as plan 1)
 
-- [ ] Docs: §13.19 engines `mariadb`, `mysql`, method `server_upgrade`, `credentials`, the rules table; §6 the job's shape (the server image, its own uid, the fixed script).
-- [ ] Hub `internal/templates`: engines and repos (`mariadb`, `mysql`), majors as X.Y strings, the layouts (`/var/lib/mysql`), `credentials`; vectors extended.
-- [ ] Hub `internal/dbupgrade`: rules and planner for both, the catalogue's MariaDB series pins, `MySQLJob`, the script and its output lines; `TestMySQLRules`, `TestMariaDBPlanner`, `TestMySQLJobIsolation`.
-- [ ] Hub op: engine dispatch (pg / mysql-family), the backup-only rollback, verify; `TestDBUpgradeMySQLRefusedRestores`, `TestDBUpgradeMySQLVerifyFails`.
-- [ ] Real-Docker e2e: MySQL 8.4 → 9.7 with a data digest and a forced failure restored; MariaDB 11.4 → 11.8.
-- [ ] Templates: `databases:` for the three servers; guacamole 8.4 → 9.7; Dependabot ignores removed.
-- [ ] Test server: guacamole upgraded from the Hub.
+- [x] Docs: §13.19 engines `mariadb`, `mysql`, method `server_upgrade`, `credentials`, the rules table; §6 the job's shape (the server image, its own uid, the fixed script).
+- [x] Hub `internal/templates`: engines and repos (`mariadb`, `mysql`), majors as X.Y strings, the layouts (`/var/lib/mysql`), `credentials`; vectors extended.
+- [x] Hub `internal/dbupgrade`: rules and planner for both, the catalogue's MariaDB series pins, `MySQLJob`, the script and its output lines; `TestMySQLRules`, `TestMariaDBPlanner`, `TestMySQLJobIsolation`.
+- [x] Hub op: engine dispatch (pg / mysql-family), the backup-only rollback, verify; `TestDBUpgradeMySQLRefusedRestores`, `TestDBUpgradeMySQLVerifyFails`.
+- [x] Real-Docker e2e: MySQL 8.4 → 9.7 with a data digest and a forced failure restored; MariaDB 11.4 → 11.8.
+- [x] Templates: `databases:` for the three servers; guacamole 8.4 → 9.7; Dependabot ignores removed.
+- [ ] Test server: guacamole upgraded from the Hub (an admin, with the security key).

@@ -177,7 +177,7 @@ func (h *Hub) dbPinsLocked(t *templates.Template) map[string]dbPin {
 			p.key, p.from, p.to = s.Decl.Volume, s.Data.DataPath, s.Decl.DataPath
 		}
 		if s.Decl.Engine == templates.EnginePostgres {
-			p.pgdata = templates.PGDataFor(s.Data.Major)
+			p.pgdata = templates.PGDataFor(s.Data.Major.N)
 		}
 		out[s.Decl.Service] = p
 		for _, c := range s.Decl.Clients {
@@ -250,7 +250,7 @@ func (h *Hub) probeDatabases(ctx context.Context, t *templates.Template) error {
 	svcs := h.dbServicesLocked(t)
 	h.mu.RUnlock()
 	for _, s := range svcs {
-		if s.Decl.Engine != templates.EnginePostgres || s.Volume == "" {
+		if !templates.KnownEngine(s.Decl.Engine) || s.Volume == "" {
 			continue
 		}
 		rt := h.rtOf(t.ID)
@@ -260,34 +260,34 @@ func (h *Hub) probeDatabases(ctx context.Context, t *templates.Template) error {
 			}
 			return statusErr(503, "can't read volume %s of %s: %v", s.Volume, t.ID, err)
 		}
-		files, err := rt.VolumeRead(ctx, t.ID, s.Volume, dbupgrade.ProbePaths(), dbupgrade.MaxVersionFileSize)
+		files, err := rt.VolumeRead(ctx, t.ID, s.Volume, dbupgrade.ProbePathsFor(s.Decl.Engine), dbupgrade.MaxVersionFileSize)
 		if errors.Is(err, runtime.ErrUnsupported) {
 			continue
 		}
 		if err != nil {
 			return statusErr(503, "can't read the database version of %s (%s): %v", s.Decl.Service, t.ID, err)
 		}
-		p, err := dbupgrade.ReadProbe(files)
+		p, err := dbupgrade.ReadProbeFor(s.Decl.Engine, files)
 		if err != nil {
-			return statusErr(409, "the data of %s (%s) is not readable as PostgreSQL data: %v", s.Decl.Service, t.ID, err)
+			return statusErr(409, "the data of %s (%s) is not readable as %s data: %v", s.Decl.Service, t.ID, dbupgrade.EngineName(s.Decl.Engine), err)
 		}
 		if p.Journal != "" && !h.dbUpgradeOwns(t.ID) {
 			return statusErr(409, "an upgrade of %s stopped part-way (step %s): open the instance's Database card to finish or undo it", s.Decl.Service, dbupgrade.JournalStep(p.Journal))
 		}
-		if p.Major == 0 {
+		if p.Major.IsZero() {
 			continue
 		}
 		h.mu.Lock()
 		old := h.st.DataVersions[t.ID][s.Decl.Service]
-		v := state.DataVersion{Engine: s.Decl.Engine, Major: p.Major, Source: state.DataProbe, DataPath: templates.PGLayoutPath(p.Major)}
+		v := state.DataVersion{Engine: s.Decl.Engine, Major: p.Major, Source: state.DataProbe, DataPath: templates.EngineDataPath(s.Decl.Engine, p.Major)}
 		if old.Major == p.Major {
 			// The same major: the recorded image and path stay.
 			v.Image, v.Source, v.RecordedAt = old.Image, old.Source, old.RecordedAt
 			if old.DataPath != "" {
 				v.DataPath = old.DataPath
 			}
-		} else if old.Major != 0 {
-			log.Printf("instance %s: %s's data is %s %d, recorded %d — corrected from the data", t.ID, s.Decl.Service, dbupgrade.EngineName(s.Decl.Engine), p.Major, old.Major)
+		} else if !old.Major.IsZero() {
+			log.Printf("instance %s: %s's data is %s %s, recorded %s — corrected from the data", t.ID, s.Decl.Service, dbupgrade.EngineName(s.Decl.Engine), p.Major, old.Major)
 		}
 		if p.Layout == "flat" {
 			v.DataPath = templates.PGDataFlat
@@ -327,13 +327,13 @@ func (h *Hub) recordDataAfterUp(t *templates.Template) {
 // DatabaseView is one database service as the instance view shows it
 // (contract §11.7 "Instance view", §13.19).
 type DatabaseView struct {
-	Service     string `json:"service"`
-	Engine      string `json:"engine"`
-	DataMajor   int    `json:"data_major,omitempty"`
-	TargetMajor int    `json:"target_major"`
-	Image       string `json:"image,omitempty"`
-	Status      string `json:"status"`
-	Reason      string `json:"reason,omitempty"`
+	Service     string           `json:"service"`
+	Engine      string           `json:"engine"`
+	DataMajor   *templates.Major `json:"data_major,omitempty"`
+	TargetMajor templates.Major  `json:"target_major"`
+	Image       string           `json:"image,omitempty"`
+	Status      string           `json:"status"`
+	Reason      string           `json:"reason,omitempty"`
 	// Upgradable: the op can run (a path and a helper exist).
 	Upgradable bool `json:"upgradable"`
 }
@@ -359,7 +359,8 @@ func (h *Hub) instanceDatabasesLocked(id string) []DatabaseView {
 	for _, s := range h.dbServicesLocked(target) {
 		dv := DatabaseView{Service: s.Decl.Service, Engine: s.Decl.Engine, TargetMajor: s.Decl.Major, Status: s.Verdict.Status, Reason: s.Verdict.Reason}
 		if s.Data != nil {
-			dv.DataMajor, dv.Image = s.Data.Major, s.Data.Image
+			m := s.Data.Major
+			dv.DataMajor, dv.Image = &m, s.Data.Image
 		}
 		if dv.Status == dbupgrade.StatusKeep {
 			if _, kept := h.st.KeptTemplates[id]; kept {
@@ -430,7 +431,10 @@ func (h *Hub) doctorDatabasesLocked() []doctor.DatabaseIn {
 	for i := range h.instances {
 		id := h.instances[i].ID
 		for _, d := range h.instanceDatabasesLocked(id) {
-			in := doctor.DatabaseIn{Instance: id, Service: d.Service, Engine: dbupgrade.EngineName(d.Engine), From: d.DataMajor, To: d.TargetMajor, Reason: d.Reason}
+			in := doctor.DatabaseIn{Instance: id, Service: d.Service, Engine: dbupgrade.EngineName(d.Engine), To: d.TargetMajor, Reason: d.Reason}
+			if d.DataMajor != nil {
+				in.From = *d.DataMajor
+			}
 			_, kept := h.st.KeptTemplates[id]
 			switch {
 			case d.Status == "failed":
@@ -492,13 +496,13 @@ func dataVersionProblem(t *templates.Template, svc string, v state.DataVersion) 
 		return "not a database service the template declares"
 	case v.Engine != d.Engine:
 		return "another engine than the template's"
-	case v.Major < 9 || v.Major > 99:
+	case v.Major.Series != templates.EngineSeriesUnit(d.Engine) || v.Major.N < 5 || v.Major.N > 99 || v.Major.M > 99:
 		return "not a major version"
 	case v.Image != "" && !docker.DigestRef(v.Image):
 		return "an image that isn't pinned by digest"
 	case v.Image != "" && !engineImage(d.Engine, v.Image):
 		return "an image that isn't the engine's"
-	case v.DataPath != "" && v.DataPath != templates.PGDataFlat && v.DataPath != templates.PGDataVersioned:
+	case v.DataPath != "" && !slices.Contains(templates.EngineDataPaths(d.Engine), v.DataPath):
 		return "an unknown data path"
 	}
 	switch v.Source {
@@ -510,13 +514,7 @@ func dataVersionProblem(t *templates.Template, svc string, v state.DataVersion) 
 }
 
 // engineImage reports whether ref is an image of engine's servers.
-func engineImage(engine, ref string) bool {
-	switch engine {
-	case templates.EnginePostgres:
-		return templates.PostgresImage(ref)
-	}
-	return false
-}
+func engineImage(engine, ref string) bool { return templates.EngineImage(engine, ref) }
 
 // DBArchiveHoldText starts the hold a refused archived data version sets.
 const DBArchiveHoldText = "the restored archive's database records were refused"

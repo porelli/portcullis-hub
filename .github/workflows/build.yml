@@ -141,8 +141,8 @@ jobs:
         env:
           PORTCULLIS_DOCKER_TEST: require
         run: |
-          go vet -tags docker ./internal/hub/
-          go test -tags docker -count=1 -v -run 'TestDocker' ./internal/hub/
+          go vet -tags docker ./internal/hub/ ./internal/dbupgrade/
+          go test -tags docker -count=1 -v -timeout 60m -run 'TestDocker' ./internal/hub/ ./internal/dbupgrade/
 
       # The Portcullis CLI's host agent against real sshd (Debian 13,
       # Ubuntu 24.04, Rocky 9; pinned bases): enrol against a fake Hub,

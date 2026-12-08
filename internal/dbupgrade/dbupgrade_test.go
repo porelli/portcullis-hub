@@ -69,7 +69,7 @@ func TestPGUpgradeDockerfileTargets(t *testing.T) {
 }
 
 func db18() *templates.Database {
-	return &templates.Database{Service: "db", Engine: "postgres", Major: 18, Volume: "v", DataPath: "/var/lib/postgresql", RunsWith: []int{16, 18}, UpgradeFrom: []int{16, 17}}
+	return &templates.Database{Service: "db", Engine: "postgres", Major: templates.PG(18), Volume: "v", DataPath: "/var/lib/postgresql", RunsWith: []Major{templates.PG(16), templates.PG(18)}, UpgradeFrom: []Major{templates.PG(16), templates.PG(17)}}
 }
 
 func TestJudge(t *testing.T) {
@@ -79,11 +79,11 @@ func TestJudge(t *testing.T) {
 		want string
 	}{
 		{nil, StatusFresh},
-		{&Version{Major: 18}, StatusCurrent},
-		{&Version{Major: 16}, StatusPending},
-		{&Version{Major: 17}, StatusKeep},
-		{&Version{Major: 15}, StatusNoPath},
-		{&Version{Major: 19}, StatusNewer},
+		{&Version{Major: templates.PG(18)}, StatusCurrent},
+		{&Version{Major: templates.PG(16)}, StatusPending},
+		{&Version{Major: templates.PG(17)}, StatusKeep},
+		{&Version{Major: templates.PG(15)}, StatusNoPath},
+		{&Version{Major: templates.PG(19)}, StatusNewer},
 	} {
 		if got := Judge(d, c.data); got.Status != c.want {
 			t.Errorf("%v: %s, want %s (%s)", c.data, got.Status, c.want, got.Reason)
@@ -91,19 +91,19 @@ func TestJudge(t *testing.T) {
 	}
 	// Declared but without a helper: no path.
 	d2 := *d
-	d2.Major, d2.UpgradeFrom, d2.RunsWith = 19, []int{18}, []int{18, 19}
-	if got := Judge(&d2, &Version{Major: 18}); got.Status != StatusNoPath {
+	d2.Major, d2.UpgradeFrom, d2.RunsWith = templates.PG(19), []Major{templates.PG(18)}, []Major{templates.PG(18), templates.PG(19)}
+	if got := Judge(&d2, &Version{Major: templates.PG(18)}); got.Status != StatusNoPath {
 		t.Fatalf("no helper: %s", got.Status)
 	}
-	if r := Judge(d, &Version{Major: 19}).Reason; !strings.Contains(r, "never lowered") {
+	if r := Judge(d, &Version{Major: templates.PG(19)}).Reason; !strings.Contains(r, "never lowered") {
 		t.Fatal(r)
 	}
 }
 
 func plan() Plan {
 	return Plan{Instance: "gitea", Template: "gitea", Commit: "abc", Services: []ServicePlan{
-		{Service: "z-db", Engine: "postgres", From: 17, To: 18},
-		{Service: "gitea-db", Engine: "postgres", From: 16, To: 18, DatabaseOnlyBackup: true},
+		{Service: "z-db", Engine: "postgres", From: templates.PG(17), To: templates.PG(18)},
+		{Service: "gitea-db", Engine: "postgres", From: templates.PG(16), To: templates.PG(18), DatabaseOnlyBackup: true},
 	}}
 }
 
@@ -144,7 +144,7 @@ func TestTyped(t *testing.T) {
 
 // The job's isolation (contract §6 "Upgrade jobs").
 func TestJobSpecIsolation(t *testing.T) {
-	s := PGJob("ghcr.io/porelli/portcullis-pg-upgrade:16-to-18@sha256:"+strings.Repeat("a", 64), "portcullis_gitea-db-data", 70, 70, CmdUpgrade, 16, 18, true, "gitea")
+	s := PGJob("ghcr.io/porelli/portcullis-pg-upgrade:16-to-18@sha256:"+strings.Repeat("a", 64), "portcullis_gitea-db-data", 70, 70, CmdUpgrade, templates.PG(16), templates.PG(18), true, "gitea")
 	if s.User != "70:70" || s.Volume.Name != "portcullis_gitea-db-data" || s.Volume.Target != PGJobMount {
 		t.Fatalf("%+v", s)
 	}
@@ -160,7 +160,7 @@ func TestJobSpecIsolation(t *testing.T) {
 	if s.Pids <= 0 || s.Memory <= 0 || s.Timeout <= 0 || s.Label != "dbupgrade:gitea" {
 		t.Fatalf("limits %+v", s)
 	}
-	if s2 := PGJob("x", "v", 70, 70, CmdUpgrade, 16, 18, false, "g"); s2.Env[3] != "PCU_AMCHECK=0" {
+	if s2 := PGJob("x", "v", 70, 70, CmdUpgrade, templates.PG(16), templates.PG(18), false, "g"); s2.Env[3] != "PCU_AMCHECK=0" {
 		t.Fatal("amcheck off")
 	}
 }
@@ -190,18 +190,18 @@ func TestParsePGVersion(t *testing.T) {
 func TestReadProbe(t *testing.T) {
 	f := func(s string) runtime.VolumeFile { return runtime.VolumeFile{Data: []byte(s), UID: 70, GID: 70} }
 	p, err := ReadProbe(map[string]runtime.VolumeFile{"PG_VERSION": f("16\n")})
-	if err != nil || p.Major != 16 || p.Layout != "flat" || p.UID != 70 {
+	if err != nil || p.Major != templates.PG(16) || p.Layout != "flat" || p.UID != 70 {
 		t.Fatalf("%+v %v", p, err)
 	}
 	p, err = ReadProbe(map[string]runtime.VolumeFile{"17/docker/PG_VERSION": f("17\n"), "18/docker/PG_VERSION": f("18\n")})
-	if err != nil || p.Major != 18 || p.Layout != "versioned" {
+	if err != nil || p.Major != templates.PG(18) || p.Layout != "versioned" {
 		t.Fatalf("%+v %v", p, err)
 	}
 	if _, err = ReadProbe(map[string]runtime.VolumeFile{"18/docker/PG_VERSION": f("17\n")}); err == nil {
 		t.Fatal("a mismatched versioned PG_VERSION")
 	}
 	p, err = ReadProbe(map[string]runtime.VolumeFile{})
-	if err != nil || p.Major != 0 {
+	if err != nil || !p.Major.IsZero() {
 		t.Fatal("empty")
 	}
 	p, _ = ReadProbe(map[string]runtime.VolumeFile{"16/docker/PG_VERSION": f("16\n"), JournalPath: f("from=16\nto=18\nlayout=flat\nstep=linked\n")})

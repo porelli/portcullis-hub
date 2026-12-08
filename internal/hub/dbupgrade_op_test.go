@@ -3,6 +3,7 @@ package hub
 import (
 	"encoding/json"
 	"errors"
+	"github.com/portcullis/hub/internal/templates"
 	"os"
 	"path/filepath"
 	"slices"
@@ -184,7 +185,7 @@ func TestDBUpgradePreview(t *testing.T) {
 		t.Fatalf("%+v", pv)
 	}
 	s := pv.Services[0]
-	if s.From != 17 || s.To != 18 || s.FromImage != pg17Img || s.ToImage != pg18Img || s.Helper != helper1718 || s.Volume != vikVol || s.FromPath != "/var/lib/postgresql/data" || s.ToPath != "/var/lib/postgresql" {
+	if s.From != templates.PG(17) || s.To != templates.PG(18) || s.FromImage != pg17Img || s.ToImage != pg18Img || s.Helper != helper1718 || s.Volume != vikVol || s.FromPath != "/var/lib/postgresql/data" || s.ToPath != "/var/lib/postgresql" {
 		t.Fatalf("%+v", s)
 	}
 	if !slices.Equal(pv.BackupScopes, []string{ScopeInstance}) || pv.DataCheckSkippable {
@@ -214,7 +215,7 @@ func TestDBUpgradeSteps(t *testing.T) {
 			t.Errorf("no step %s", k)
 		}
 	}
-	if v := d.record(); v.Major != 18 || v.Image != pg18Img || v.DataPath != "/var/lib/postgresql" || v.Source != state.DataOp {
+	if v := d.record(); v.Major != templates.PG(18) || v.Image != pg18Img || v.DataPath != "/var/lib/postgresql" || v.Source != state.DataOp {
 		t.Fatalf("record %+v", v)
 	}
 	cmds := d.jobCmds()
@@ -301,7 +302,7 @@ func TestDBUpgradeRefusedJobStartsOld(t *testing.T) {
 	if rec.OK || !strings.Contains(rec.Error, "found a blocker") || !strings.Contains(rec.Error, "rolled back") || !rec.RolledBack {
 		t.Fatalf("record %+v", rec)
 	}
-	if v := d.record(); v.Major != 17 || v.Image != pg17Img {
+	if v := d.record(); v.Major != templates.PG(17) || v.Image != pg17Img {
 		t.Fatalf("record %+v", v)
 	}
 	if st := stepStates(rec); st["upgrade:vik-db:17-18"] != StepFailed || st[UndoStartOld] != StepDone || st[UndoRestoreDB] != "" {
@@ -348,7 +349,7 @@ func TestDBUpgradeCommittedFailureRestores(t *testing.T) {
 	if body, _ := d.engine.volumeFile("portcullis-vik_files", "doc.txt"); body != "hello" {
 		t.Fatal("another volume was touched")
 	}
-	if v := d.record(); v.Major != 17 {
+	if v := d.record(); v.Major != templates.PG(17) {
 		t.Fatalf("record %+v", v)
 	}
 }
@@ -364,7 +365,7 @@ func TestDBUpgradeVerifyFailureRestores(t *testing.T) {
 	if rec.OK || !strings.Contains(rec.Error, "runs PostgreSQL 17, not 18") || stepStates(rec)[UndoRestoreDB] != StepDone {
 		t.Fatalf("record %+v", rec)
 	}
-	if body, _ := d.engine.volumeFile(vikVol, "PG_VERSION"); body != "17\n" || d.record().Major != 17 {
+	if body, _ := d.engine.volumeFile(vikVol, "PG_VERSION"); body != "17\n" || d.record().Major != templates.PG(17) {
 		t.Fatal("not restored")
 	}
 }
@@ -397,7 +398,7 @@ func TestDBUpgradeStopDuringJob(t *testing.T) {
 	if !slices.Contains(d.jobCmds(), "reverse "+vikVol) {
 		t.Fatalf("no reverse: %v", d.jobCmds())
 	}
-	if body, _ := d.engine.volumeFile(vikVol, "PG_VERSION"); body != "17\n" || d.record().Major != 17 {
+	if body, _ := d.engine.volumeFile(vikVol, "PG_VERSION"); body != "17\n" || d.record().Major != templates.PG(17) {
 		t.Fatal("not as before")
 	}
 	if c := d.runner.Calls(); c[len(c)-1] != "up:portcullis-vik" {
@@ -561,21 +562,21 @@ func TestDBMarkerRoundTrip(t *testing.T) {
 // mount target). Only what the template allows is restored; the rest is
 // dropped and the instance held until an administrator releases it.
 func TestRestoreDataVersionsSanitized(t *testing.T) {
-	good := state.DataVersion{Engine: "postgres", Major: 17, Image: pg17Img, DataPath: "/var/lib/postgresql/data", Source: state.DataStart}
+	good := state.DataVersion{Engine: "postgres", Major: templates.PG(17), Image: pg17Img, DataPath: "/var/lib/postgresql/data", Source: state.DataStart}
 	for name, c := range map[string]struct {
 		svc  string
 		v    state.DataVersion
 		want string
 	}{
-		"foreign image":     {"vik-db", state.DataVersion{Engine: "postgres", Major: 17, Image: "evil.example/x:17@sha256:" + strings.Repeat("e", 64), Source: state.DataStart}, "isn't the engine's"},
-		"non-digest image":  {"vik-db", state.DataVersion{Engine: "postgres", Major: 17, Image: "postgres:17", Source: state.DataStart}, "isn't pinned by digest"},
-		"unknown path":      {"vik-db", state.DataVersion{Engine: "postgres", Major: 17, Image: pg17Img, DataPath: "/etc", Source: state.DataStart}, "unknown data path"},
+		"foreign image":     {"vik-db", state.DataVersion{Engine: "postgres", Major: templates.PG(17), Image: "evil.example/x:17@sha256:" + strings.Repeat("e", 64), Source: state.DataStart}, "isn't the engine's"},
+		"non-digest image":  {"vik-db", state.DataVersion{Engine: "postgres", Major: templates.PG(17), Image: "postgres:17", Source: state.DataStart}, "isn't pinned by digest"},
+		"unknown path":      {"vik-db", state.DataVersion{Engine: "postgres", Major: templates.PG(17), Image: pg17Img, DataPath: "/etc", Source: state.DataStart}, "unknown data path"},
 		"undeclared":        {"web", good, "not a database service"},
-		"other engine":      {"vik-db", state.DataVersion{Engine: "mysql", Major: 17, Source: state.DataStart}, "another engine"},
-		"not a major":       {"vik-db", state.DataVersion{Engine: "postgres", Major: 1000, Source: state.DataStart}, "not a major"},
-		"unknown source":    {"vik-db", state.DataVersion{Engine: "postgres", Major: 17, Source: "archive"}, "unknown source"},
+		"other engine":      {"vik-db", state.DataVersion{Engine: "mysql", Major: templates.PG(17), Source: state.DataStart}, "another engine"},
+		"not a major":       {"vik-db", state.DataVersion{Engine: "postgres", Major: templates.PG(1000), Source: state.DataStart}, "not a major"},
+		"unknown source":    {"vik-db", state.DataVersion{Engine: "postgres", Major: templates.PG(17), Source: "archive"}, "unknown source"},
 		"accepted (as is)":  {"vik-db", good, ""},
-		"accepted (no img)": {"vik-db", state.DataVersion{Engine: "postgres", Major: 17, Source: state.DataProbe}, ""},
+		"accepted (no img)": {"vik-db", state.DataVersion{Engine: "postgres", Major: templates.PG(17), Source: state.DataProbe}, ""},
 	} {
 		f := vikFixture(t, 18, "[17, 18]", "[17]")
 		f.h.mu.Lock()
@@ -654,7 +655,7 @@ func TestRestoreCraftedArchiveDataVersions(t *testing.T) {
 			}
 			continue
 		}
-		if rerr != nil || !strings.Contains(hold, "isn't the engine's") || v.Major != 0 {
+		if rerr != nil || !strings.Contains(hold, "isn't the engine's") || v.Major != templates.PG(0) {
 			t.Fatalf("disabled: restore %v, hold %q, record %+v", rerr, hold, v)
 		}
 		if err := prepareErr(t, d.fixture); errStatus(err) != 409 {

@@ -120,16 +120,27 @@ func (h *Hub) dbPlanLocked(id string) (dbupgrade.Plan, *templates.Template, []st
 			}
 			continue
 		}
-		helper, _ := dbupgrade.Helper(s.Decl.Engine, s.Data.Major, s.Decl.Major)
 		from := s.Data.DataPath
 		if from == "" {
-			from = templates.PGLayoutPath(s.Data.Major)
+			from = templates.EngineDataPath(s.Decl.Engine, s.Data.Major)
 		}
-		plan.Services = append(plan.Services, dbupgrade.ServicePlan{
+		sp := dbupgrade.ServicePlan{
 			Service: s.Decl.Service, Engine: s.Decl.Engine, From: s.Data.Major, To: s.Decl.Major,
 			Volume: vols[s.Decl.Volume], VolumeKey: s.Decl.Volume, FromImage: s.Data.Image, ToImage: images[s.Decl.Service],
-			Helper: helper, FromPath: from, ToPath: s.Decl.DataPath, DatabaseOnlyBackup: s.Decl.DatabaseOnlyBackup,
-		})
+			FromPath: from, ToPath: s.Decl.DataPath, DatabaseOnlyBackup: s.Decl.DatabaseOnlyBackup,
+		}
+		hops := dbupgrade.Hops(&s.Decl, s.Data.Major, sp.ToImage)
+		if s.Decl.Engine == templates.EnginePostgres {
+			if len(hops) == 1 {
+				sp.Helper = hops[0].Image
+			}
+		} else {
+			sp.Hops = hops
+			if len(hops) == 0 {
+				refusals = append(refusals, fmt.Sprintf("no upgrade path for %s %s → %s (an intermediate series has no catalogue image)", dbupgrade.EngineName(sp.Engine), sp.From, sp.To))
+			}
+		}
+		plan.Services = append(plan.Services, sp)
 	}
 	plan.Sort()
 	if len(plan.Services) == 0 && len(refusals) == 0 {
@@ -148,8 +159,20 @@ func (h *Hub) dbPlanLocked(id string) (dbupgrade.Plan, *templates.Template, []st
 		if !docker.DigestRef(sp.ToImage) {
 			refusals = append(refusals, fmt.Sprintf("%s's new image %q is not pinned by digest", sp.Service, sp.ToImage))
 		}
+		if sp.Engine != templates.EnginePostgres {
+			// The trial start runs the old server's image on the copy.
+			if !docker.DigestRef(sp.FromImage) {
+				refusals = append(refusals, fmt.Sprintf("%s's old server image isn't known by digest (it is recorded at its next start): the backup's trial start needs it", sp.Service))
+			}
+			for _, hp := range sp.Hops {
+				if !docker.DigestRef(hp.Image) {
+					refusals = append(refusals, fmt.Sprintf("no pinned image for %s %s", dbupgrade.EngineName(sp.Engine), hp.To))
+				}
+			}
+			continue
+		}
 		if !docker.DigestRef(sp.Helper) {
-			refusals = append(refusals, fmt.Sprintf("no pinned upgrade helper for %s %d → %d", dbupgrade.EngineName(sp.Engine), sp.From, sp.To))
+			refusals = append(refusals, fmt.Sprintf("no pinned upgrade helper for %s %s → %s", dbupgrade.EngineName(sp.Engine), sp.From, sp.To))
 		}
 		if sp.ToPath != templates.PGDataVersioned {
 			refusals = append(refusals, fmt.Sprintf("%s's new data path must be %s", sp.Service, templates.PGDataVersioned))
@@ -167,7 +190,13 @@ func dbPlanSteps(plan dbupgrade.Plan) []Step {
 		{Key: StepVerifyBackup, Label: "Verifying the backup (checksums and a trial start)"},
 	}
 	for _, s := range plan.Services {
-		steps = append(steps, Step{Key: dbStepKey(s), Label: fmt.Sprintf("Upgrading %s: %s %d → %d", s.Service, dbupgrade.EngineName(s.Engine), s.From, s.To)})
+		if len(s.Hops) == 0 {
+			steps = append(steps, Step{Key: dbStepKey(s), Label: fmt.Sprintf("Upgrading %s: %s %s → %s", s.Service, dbupgrade.EngineName(s.Engine), s.From, s.To)})
+			continue
+		}
+		for _, hp := range s.Hops {
+			steps = append(steps, Step{Key: dbHopKey(s, hp), Label: fmt.Sprintf("Upgrading %s: %s %s → %s", s.Service, dbupgrade.EngineName(s.Engine), hp.From, hp.To)})
+		}
 	}
 	return append(steps,
 		Step{Key: StepStart, Label: "Starting the app on the new database"},
@@ -178,7 +207,12 @@ func dbPlanSteps(plan dbupgrade.Plan) []Step {
 }
 
 func dbStepKey(s dbupgrade.ServicePlan) string {
-	return fmt.Sprintf("%s%s:%d-%d", StepUpgradeAt, s.Service, s.From, s.To)
+	return fmt.Sprintf("%s%s:%s-%s", StepUpgradeAt, s.Service, s.From, s.To)
+}
+
+// dbHopKey is one hop's step (the engines other than PostgreSQL).
+func dbHopKey(s dbupgrade.ServicePlan, hp dbupgrade.Hop) string {
+	return fmt.Sprintf("%s%s:%s-%s", StepUpgradeAt, s.Service, hp.From, hp.To)
 }
 
 // databaseBytes is the measured size of the plan's volumes (nil: one is
@@ -236,6 +270,10 @@ type dbMarker struct {
 	Upgraded map[string]bool              `json:"upgraded,omitempty"`
 	// Superusers: each service's bootstrap superuser (the job said).
 	Superusers map[string]string `json:"superusers,omitempty"`
+	// Inventory: the MySQL family's table inventory of each service, as
+	// the trial start read it from the backup (the upgrade must end with
+	// the same).
+	Inventory map[string]string `json:"inventory,omitempty"`
 }
 
 func (h *Hub) dbMarkerDir() string { return filepath.Join(h.cfg.DataDir, "dbupgrade") }
@@ -366,18 +404,18 @@ func (h *Hub) runDBUpgrade(ctx context.Context, id string, req DBUpgradeRequest,
 	// The data as it is now: its owner (the job's user) and no journal.
 	owners := map[string][2]int{}
 	for _, s := range plan.Services {
-		files, err := h.rtOf(id).VolumeRead(ctx, id, s.Volume, dbupgrade.ProbePaths(), dbupgrade.MaxVersionFileSize)
+		files, err := h.rtOf(id).VolumeRead(ctx, id, s.Volume, dbupgrade.ProbePathsFor(s.Engine), dbupgrade.MaxVersionFileSize)
 		if err != nil {
 			return nil, nil, statusErr(503, "can't read the data of %s: %v", s.Service, err)
 		}
-		pr, err := dbupgrade.ReadProbe(files)
+		pr, err := dbupgrade.ReadProbeFor(s.Engine, files)
 		switch {
 		case err != nil:
-			return nil, nil, statusErr(409, "the data of %s isn't readable as PostgreSQL data: %v", s.Service, err)
+			return nil, nil, statusErr(409, "the data of %s isn't readable as %s data: %v", s.Service, dbupgrade.EngineName(s.Engine), err)
 		case pr.Journal != "":
 			return nil, nil, statusErr(409, "an earlier upgrade of %s stopped part-way (step %s): it is undone at the next start of the Hub, or by Stop on its record", s.Service, dbupgrade.JournalStep(pr.Journal))
 		case pr.Major != s.From:
-			return nil, nil, statusErr(409, "the data of %s is %s %d, not %d: preview it again", s.Service, dbupgrade.EngineName(s.Engine), pr.Major, s.From)
+			return nil, nil, statusErr(409, "the data of %s is %s %s, not %s: preview it again", s.Service, dbupgrade.EngineName(s.Engine), pr.Major, s.From)
 		case pr.UID == 0:
 			return nil, nil, statusErr(409, "the data of %s is owned by root: the upgrade never runs as root", s.Service)
 		}
@@ -391,7 +429,13 @@ func (h *Hub) runDBUpgrade(ctx context.Context, id string, req DBUpgradeRequest,
 	p.Start(StepPull)
 	refs := []string{}
 	for _, s := range plan.Services {
-		refs = append(refs, s.Helper, s.ToImage)
+		if s.Helper != "" {
+			refs = append(refs, s.Helper)
+		}
+		for _, hp := range s.Hops {
+			refs = append(refs, hp.Image)
+		}
+		refs = append(refs, s.ToImage)
 		if s.FromImage != "" {
 			refs = append(refs, s.FromImage)
 		}
@@ -473,8 +517,13 @@ func (h *Hub) runDBUpgrade(ctx context.Context, id string, req DBUpgradeRequest,
 	}
 
 	p.Start(StepVerifyBackup)
-	if err := h.verifyDBBackup(ctx, id, entry.Archive, plan, owners, p); err != nil {
+	inv, err := h.verifyDBBackup(ctx, id, entry.Archive, plan, owners, p)
+	if err != nil {
 		return fail(StepVerifyBackup, err)
+	}
+	if len(inv) > 0 {
+		m.Inventory = inv
+		_ = h.writeDBMarker(id, m)
 	}
 	p.Detail(StepVerifyBackup, "verified: sha256 + trial start")
 	p.Done(StepVerifyBackup)
@@ -483,6 +532,17 @@ func (h *Hub) runDBUpgrade(ctx context.Context, id string, req DBUpgradeRequest,
 	}
 
 	for _, s := range plan.Services {
+		if m.Upgraded == nil {
+			m.Upgraded, m.Superusers = map[string]bool{}, map[string]string{}
+		}
+		if s.Engine != templates.EnginePostgres {
+			if key, err := h.upgradeMySQLService(ctx, id, s, owners[s.Service], !req.SkipDataCheck, m.Inventory[s.Service], p); err != nil {
+				return fail(key, err)
+			}
+			m.Upgraded[s.Service] = true
+			_ = h.writeDBMarker(id, m)
+			continue
+		}
 		key := dbStepKey(s)
 		p.Start(key)
 		o, err := h.runPGJob(ctx, id, s, owners[s.Service], dbupgrade.CmdUpgrade, !req.SkipDataCheck, func(o dbupgrade.Output) {
@@ -495,9 +555,6 @@ func (h *Hub) runDBUpgrade(ctx context.Context, id string, req DBUpgradeRequest,
 			p.Detail(key, "done ("+o.Method+")")
 		}
 		p.Done(key)
-		if m.Upgraded == nil {
-			m.Upgraded, m.Superusers = map[string]bool{}, map[string]string{}
-		}
 		m.Upgraded[s.Service] = true
 		m.Superusers[s.Service] = o.Superuser
 		_ = h.writeDBMarker(id, m)
@@ -506,8 +563,8 @@ func (h *Hub) runDBUpgrade(ctx context.Context, id string, req DBUpgradeRequest,
 		}
 	}
 	if req.SkipDataCheck {
-		p.Warn("the data check (pg_amcheck) was skipped, as asked")
-		warnings = append(warnings, "the data check (pg_amcheck) was skipped, as asked")
+		p.Warn("the data check was skipped, as asked")
+		warnings = append(warnings, "the data check was skipped, as asked")
 	}
 
 	// The new records: the instance runs its target version from here.
@@ -575,7 +632,15 @@ func (h *Hub) runDBUpgrade(ctx context.Context, id string, req DBUpgradeRequest,
 func dbAuditDetail(plan dbupgrade.Plan, archive string, req DBUpgradeRequest) string {
 	var parts []string
 	for _, s := range plan.Services {
-		parts = append(parts, fmt.Sprintf("service=%s engine=%s from=%d to=%d method=%s", s.Service, s.Engine, s.From, s.To, templates.MethodPGUpgrade))
+		part := fmt.Sprintf("service=%s engine=%s from=%s to=%s method=%s", s.Service, s.Engine, s.From, s.To, templates.EngineMethod(s.Engine))
+		if len(s.Hops) > 1 {
+			path := s.From.String()
+			for _, hp := range s.Hops {
+				path += ">" + hp.To.String()
+			}
+			part += " path=" + path
+		}
+		parts = append(parts, part)
 	}
 	d := strings.Join(parts, " ")
 	if archive != "" {
@@ -658,7 +723,7 @@ func (h *Hub) dbStartAgain(id string, running bool) error {
 // MANIFEST.json, every inner volume tar walked to its end) and starts the
 // old major on a scratch copy of each database volume (contract §11.7
 // "verify-backup", ruling 5).
-func (h *Hub) verifyDBBackup(ctx context.Context, id, archive string, plan dbupgrade.Plan, owners map[string][2]int, p *Progress) error {
+func (h *Hub) verifyDBBackup(ctx context.Context, id, archive string, plan dbupgrade.Plan, owners map[string][2]int, p *Progress) (map[string]string, error) {
 	keep := map[string]bool{}
 	for _, s := range plan.Services {
 		keep[s.VolumeKey] = true
@@ -670,19 +735,27 @@ func (h *Hub) verifyDBBackup(ctx context.Context, id, archive string, plan dbupg
 		defer fsutil.RemoveAll(dir)
 	}
 	if err != nil {
-		return err
+		return nil, err
 	}
+	inv := map[string]string{}
 	for i, s := range plan.Services {
 		tarPath, ok := tars[s.VolumeKey]
 		if !ok {
-			return fmt.Errorf("the backup has no volume %s", s.VolumeKey)
+			return nil, fmt.Errorf("the backup has no volume %s", s.VolumeKey)
 		}
 		p.Percent(StepVerifyBackup, 50+50*i/len(plan.Services), "trial start of "+s.Service)
-		if err := h.trialStart(ctx, id, s, owners[s.Service], tarPath); err != nil {
-			return fmt.Errorf("the trial start of %s on a copy of the backup failed: %w", s.Service, err)
+		o, err := h.trialStart(ctx, id, s, owners[s.Service], tarPath)
+		if err != nil {
+			return nil, fmt.Errorf("the trial start of %s on a copy of the backup failed: %w", s.Service, err)
+		}
+		if s.Engine != templates.EnginePostgres {
+			if o.Inventory == "" {
+				return nil, fmt.Errorf("the trial start of %s didn't list its tables", s.Service)
+			}
+			inv[s.Service] = o.Inventory
 		}
 	}
-	return nil
+	return inv, nil
 }
 
 // stageDBVolumes reads archive once: every member's sha256 checked, every
@@ -821,14 +894,14 @@ func (h *Hub) stageDBVolumes(ctx context.Context, archive string, keep map[strin
 // trialStart fills a scratch volume from the staged tar and runs the
 // helper's trial (the old major starts on the copy and answers); the
 // scratch volume is always removed.
-func (h *Hub) trialStart(ctx context.Context, id string, s dbupgrade.ServicePlan, owner [2]int, tarPath string) error {
+func (h *Hub) trialStart(ctx context.Context, id string, s dbupgrade.ServicePlan, owner [2]int, tarPath string) (dbupgrade.Output, error) {
 	var rb [6]byte
 	_, _ = rand.Read(rb[:])
 	name := "portcullis-dbtrial-" + id + "-" + hex.EncodeToString(rb[:])
 	rt := h.rtOf(id)
 	vol := docker.Volume{Name: name, Driver: "local", Labels: map[string]string{docker.LabelHelper: dbupgrade.JobLabelPrefix + id}}
 	if err := rt.CreateVolume(ctx, vol); err != nil {
-		return fmt.Errorf("creating the scratch volume: %w", err)
+		return dbupgrade.Output{}, fmt.Errorf("creating the scratch volume: %w", err)
 	}
 	defer func() {
 		if err := rt.RemoveVolume(context.WithoutCancel(ctx), name); err != nil && !docker.IsNotFound(err) {
@@ -837,16 +910,18 @@ func (h *Hub) trialStart(ctx context.Context, id string, s dbupgrade.ServicePlan
 	}()
 	f, err := os.Open(tarPath)
 	if err != nil {
-		return err
+		return dbupgrade.Output{}, err
 	}
 	defer f.Close()
 	if err := rt.VolumeIn(ctx, id, name, helperMount, &ctxReader{ctx: ctx, r: f}); err != nil {
-		return fmt.Errorf("filling the scratch volume: %w", err)
+		return dbupgrade.Output{}, fmt.Errorf("filling the scratch volume: %w", err)
 	}
 	trial := s
 	trial.Volume = name
-	_, err = h.runPGJob(ctx, id, trial, owner, dbupgrade.CmdTrial, false, nil)
-	return err
+	if s.Engine != templates.EnginePostgres {
+		return h.runMySQLJob(ctx, id, trial, dbupgrade.Hop{From: s.From, To: s.From, Image: s.FromImage}, owner, dbupgrade.CmdTrial, false, nil)
+	}
+	return h.runPGJob(ctx, id, trial, owner, dbupgrade.CmdTrial, false, nil)
 }
 
 // verifyDBUpgrade checks the running engine's version (and that it
@@ -863,6 +938,12 @@ func (h *Hub) verifyDBUpgrade(ctx context.Context, id string, plan dbupgrade.Pla
 		return errors.New("its template can't be resolved")
 	}
 	for _, s := range plan.Services {
+		if s.Engine != templates.EnginePostgres {
+			if err := h.verifyMySQLRunning(ctx, id, s); err != nil {
+				return err
+			}
+			continue
+		}
 		units, err := h.rtOf(id).List(ctx, runtime.Filter{Instance: id, Service: s.Service})
 		if err != nil {
 			return fmt.Errorf("listing %s: %w", s.Service, err)
@@ -898,8 +979,8 @@ func (h *Hub) verifyDBUpgrade(ctx context.Context, id string, plan dbupgrade.Pla
 		if res.ExitCode != 0 {
 			return fmt.Errorf("%s doesn't answer: %s", s.Service, clip(strings.TrimSpace(string(res.Output)), 300))
 		}
-		if got := strings.TrimSpace(string(res.Output)); got != strconv.Itoa(s.To) {
-			return fmt.Errorf("%s runs %s %s, not %d", s.Service, dbupgrade.EngineName(s.Engine), got, s.To)
+		if got := strings.TrimSpace(string(res.Output)); got != s.To.String() {
+			return fmt.Errorf("%s runs %s %s, not %s", s.Service, dbupgrade.EngineName(s.Engine), got, s.To)
 		}
 	}
 	// The template's checks (when: [db_upgraded]): every one must pass.
@@ -925,8 +1006,18 @@ func (h *Hub) finalizeDBUpgrade(id string, m *dbMarker) []string {
 	var warnings []string
 	ctx := context.Background()
 	for _, s := range m.Plan.Services {
+		if s.Engine != templates.EnginePostgres {
+			if len(s.Hops) == 0 {
+				continue
+			}
+			last := s.Hops[len(s.Hops)-1]
+			if _, err := h.runMySQLJob(ctx, id, s, last, m.Owners[s.Service], dbupgrade.CmdFinalize, false, nil); err != nil {
+				warnings = append(warnings, fmt.Sprintf("removing the upgrade journal of %s failed (its next start refuses until it is gone): %v", s.Service, err))
+			}
+			continue
+		}
 		if _, err := h.runPGJob(ctx, id, s, m.Owners[s.Service], dbupgrade.CmdFinalize, false, nil); err != nil {
-			warnings = append(warnings, fmt.Sprintf("removing the old %s %d files of %s failed (they stay in its volume): %v", dbupgrade.EngineName(s.Engine), s.From, s.Service, err))
+			warnings = append(warnings, fmt.Sprintf("removing the old %s %s files of %s failed (they stay in its volume): %v", dbupgrade.EngineName(s.Engine), s.From, s.Service, err))
 		}
 	}
 	if m.Kept != nil {
@@ -968,15 +1059,15 @@ func (h *Hub) rollbackDBUpgrade(id string, p *Progress, why string) error {
 	p.AddStep(UndoReverse, "Undoing the upgrade of the data")
 	p.Start(UndoReverse)
 	for _, s := range m.Plan.Services {
-		files, err := h.rtOf(id).VolumeRead(ctx, id, s.Volume, dbupgrade.ProbePaths(), dbupgrade.MaxVersionFileSize)
+		files, err := h.rtOf(id).VolumeRead(ctx, id, s.Volume, dbupgrade.ProbePathsFor(s.Engine), dbupgrade.MaxVersionFileSize)
 		if err != nil {
 			return held(fmt.Errorf("reading %s: %w", s.Service, err))
 		}
-		pr, perr := dbupgrade.ReadProbe(files)
+		pr, perr := dbupgrade.ReadProbeFor(s.Engine, files)
 		switch {
 		case perr == nil && pr.Journal == "" && pr.Major == s.From:
 			continue // untouched, or reversed
-		case perr == nil && pr.Journal != "" && !dbupgrade.JournalCommitted(pr.Journal):
+		case perr == nil && dbupgrade.Reversible(s.Engine, pr.Journal):
 			if _, err := h.runPGJob(ctx, id, s, m.Owners[s.Service], dbupgrade.CmdReverse, false, nil); err == nil {
 				continue
 			}
@@ -1018,7 +1109,7 @@ func (h *Hub) rollbackDBUpgrade(id string, p *Progress, why string) error {
 	// The old records and kept version.
 	h.mu.Lock()
 	for svc, v := range m.Prior {
-		if v.Major == 0 {
+		if v.Major.IsZero() {
 			delete(h.st.DataVersions[id], svc)
 			continue
 		}

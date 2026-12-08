@@ -1068,8 +1068,8 @@ const (
 
 // DataVersion is one database service's data version (contract §13.19).
 type DataVersion struct {
-	Engine string `json:"engine" yaml:"engine"`
-	Major  int    `json:"major" yaml:"major"`
+	Engine string          `json:"engine" yaml:"engine"`
+	Major  templates.Major `json:"major" yaml:"major"`
 	// Image is the server image that last ran on the data ("" = unknown);
 	// DataPath its mount target then. A pending pin uses both.
 	Image      string    `json:"image,omitempty" yaml:"image,omitempty"`

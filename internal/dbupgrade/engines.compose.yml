@@ -1,0 +1,20 @@
+# The engine catalogue (contract §13.19, design 2026-12-08 §2.0): the
+# official server images of the release series an upgrade may step
+# through when the template's own images don't cover a hop (MariaDB
+# 11.4 → 11.8 → 12.3: 11.8 from here). One service per engine and
+# series, named <engine>-<series>, pinned by digest. This file is never
+# run: it is here so that Dependabot keeps the patch digests current
+# (.github/dependabot.yml ignores the minor and major updates: each
+# service is one series). catalog.go embeds it; TestEngineCatalogue
+# keeps it in step with templates.EngineSeries.
+services:
+  mariadb-11.4:
+    image: mariadb:11.4.14@sha256:221c31c85c2243416cd7067326bc803694243bcf1d1edd3e655bee3e3124a476
+  mariadb-11.8:
+    image: mariadb:11.8.10@sha256:f9c8e1499321d4fef75cd16828bfa6e64a108710ab50c27a27e27812f22afc24
+  mariadb-12.3:
+    image: mariadb:12.3.4@sha256:627879448e584e4483ca080e2278c504e222324a745185b4e313a4e9a5ae3bba
+  mysql-8.4:
+    image: mysql:8.4.13@sha256:32e5836cf9530d670b55a27114f647c7d6bca27efacb87b47f83b41e7362c378
+  mysql-9.7:
+    image: mysql:9.7.4@sha256:b0007ee20ed1ad58819dda860ec0c5959bb649f2bcfaf5f772ba568a7b950afb

@@ -1,6 +1,7 @@
 package hub
 
 import (
+	"github.com/portcullis/hub/internal/templates"
 	"os"
 	"path/filepath"
 	"strings"
@@ -120,7 +121,7 @@ func TestDBNewerDataHeld(t *testing.T) {
 		t.Fatalf("err = %v", err)
 	}
 	f.h.mu.Lock()
-	f.h.st.DataVersions["vik"]["vik-db"] = state.DataVersion{Engine: "postgres", Major: 18}
+	f.h.st.DataVersions["vik"]["vik-db"] = state.DataVersion{Engine: "postgres", Major: templates.PG(18)}
 	f.h.st.DBUpgradeFailed["vik"] = "the rollback of the database upgrade failed: restore backup vik/x.tar"
 	f.h.mu.Unlock()
 	if err := prepareErr(t, f); errStatus(err) != 409 || !strings.Contains(err.Error(), "restore backup") {
@@ -138,7 +139,7 @@ func TestDBRecordAfterUp(t *testing.T) {
 	f.h.mu.RLock()
 	v, ok := f.h.st.DataVersions["vik"]["vik-db"]
 	f.h.mu.RUnlock()
-	if !ok || v.Major != 18 || v.Image != pg18Img || v.DataPath != "/var/lib/postgresql" || v.Source != state.DataStart {
+	if !ok || v.Major != templates.PG(18) || v.Image != pg18Img || v.DataPath != "/var/lib/postgresql" || v.Source != state.DataStart {
 		t.Fatalf("recorded %+v %v", v, ok)
 	}
 }
@@ -152,7 +153,7 @@ func TestDBProbeCorrectsRecord(t *testing.T) {
 	f.h.mu.RLock()
 	v := f.h.st.DataVersions["vik"]["vik-db"]
 	f.h.mu.RUnlock()
-	if v.Major != 17 || v.Source != state.DataProbe || v.DataPath != "/var/lib/postgresql/data" || v.Image != "" {
+	if v.Major != templates.PG(17) || v.Source != state.DataProbe || v.DataPath != "/var/lib/postgresql/data" || v.Image != "" {
 		t.Fatalf("after the probe %+v", v)
 	}
 	// 17 with no known image: held, not started on 18.
@@ -168,7 +169,7 @@ func TestDBProbeCorrectsRecord(t *testing.T) {
 	f.h.mu.RLock()
 	v = f.h.st.DataVersions["vik"]["vik-db"]
 	f.h.mu.RUnlock()
-	if v.Major != 18 || v.DataPath != "/var/lib/postgresql" {
+	if v.Major != templates.PG(18) || v.DataPath != "/var/lib/postgresql" {
 		t.Fatalf("%+v", v)
 	}
 	// A stopped upgrade's journal refuses the up.
@@ -253,7 +254,7 @@ func vikMajor(h *Hub) int {
 	if t == nil || len(t.Manifest.Databases) == 0 {
 		return 0
 	}
-	return t.Manifest.Databases[0].Major
+	return t.Manifest.Databases[0].Major.N
 }
 
 // 17 ∉ the new runs_with: vik keeps its previous template version (the
@@ -274,13 +275,13 @@ func TestDBSyncKeepsPreviousVersion(t *testing.T) {
 	if !kept || k.Commit != before || k.Template != "vik" || !strings.Contains(k.Reason, "no longer runs on PostgreSQL 17") {
 		t.Fatalf("kept %+v %v", k, kept)
 	}
-	if rec.Major != 17 || rec.Image != pg17Img || rec.Source != state.DataTemplate {
+	if rec.Major != templates.PG(17) || rec.Image != pg17Img || rec.Source != state.DataTemplate {
 		t.Fatalf("record %+v", rec)
 	}
 	if vikMajor(h) != 17 {
 		t.Fatalf("vik's view runs %d, want its kept 17", vikMajor(h))
 	}
-	if c, _ := h.CatalogTemplate("vik"); c.Manifest.Databases[0].Major != 18 {
+	if c, _ := h.CatalogTemplate("vik"); c.Manifest.Databases[0].Major != templates.PG(18) {
 		t.Fatal("the catalog didn't move on")
 	}
 	if !strings.Contains(string(mustRead(t, filepath.Join(d.data, "kept", "vik", "vik", "compose.yml"))), pg17Img) {
@@ -291,7 +292,7 @@ func TestDBSyncKeepsPreviousVersion(t *testing.T) {
 		t.Fatal(err)
 	}
 	dbs := h.InstanceDatabases("vik")
-	if len(dbs) != 1 || dbs[0].TargetMajor != 18 || dbs[0].DataMajor != 17 || dbs[0].Status != dbupgrade.StatusKeep || !dbs[0].Upgradable || !strings.Contains(dbs[0].Reason, "previous template version") {
+	if len(dbs) != 1 || dbs[0].TargetMajor != templates.PG(18) || dbs[0].DataMajor == nil || *dbs[0].DataMajor != templates.PG(17) || dbs[0].Status != dbupgrade.StatusKeep || !dbs[0].Upgradable || !strings.Contains(dbs[0].Reason, "previous template version") {
 		t.Fatalf("databases %+v", dbs)
 	}
 	// It survives a restart.
@@ -382,7 +383,7 @@ func TestDBSyncBlockAndBumpTogether(t *testing.T) {
 	rec := h.st.DataVersions["vik"]["vik-db"]
 	why := h.dbHeldReasonLocked(h.findLocked("vik"))
 	h.mu.RUnlock()
-	if rec.Major != 17 || rec.Image != pg17Img || rec.DataPath != "/var/lib/postgresql/data" || rec.Source != state.DataTemplate || why != "" {
+	if rec.Major != templates.PG(17) || rec.Image != pg17Img || rec.DataPath != "/var/lib/postgresql/data" || rec.Source != state.DataTemplate || why != "" {
 		t.Fatalf("record %+v, held %q", rec, why)
 	}
 }

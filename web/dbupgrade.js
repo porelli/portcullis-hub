@@ -20,7 +20,8 @@
     failed: ['bad', 'rollback failed'],
   };
 
-  function engineName(e) { return e === 'postgres' ? 'PostgreSQL' : e; }
+  const ENGINES = { postgres: 'PostgreSQL', mariadb: 'MariaDB', mysql: 'MySQL', mongo: 'MongoDB', elasticsearch: 'Elasticsearch' };
+  function engineName(e) { return ENGINES[e] || e; }
 
   // section is the card (none when the template declares no database).
   function section(inst) {
@@ -47,13 +48,21 @@
     return h;
   }
 
+  // method is how a service is upgraded: pg_upgrade in our helper, or the
+  // new server's own upgrade, hop by hop through each image.
+  function method(s) {
+    if (s.helper) return '(pg_upgrade in <code>' + esc(s.helper.split('@')[0]) + '</code>)';
+    const hops = s.hops || [];
+    return '(the server\'s own upgrade' + (hops.length > 1 ? ', via ' + hops.slice(0, -1).map(x => esc(x.to)).join(', ') : '') + ')';
+  }
+
   function dialogHtml(p) {
     let h = '<div class="dbup-dialog" data-dbup-dialog>';
     if ((p.refusals || []).length) {
       h += '<div class="op-msg inst-error" data-dbup-refusals>' + p.refusals.map(esc).join('<br>') + '</div>';
     }
     h += '<ul>' + (p.services || []).map(s => '<li><code>' + esc(s.service) + '</code>: ' + esc(engineName(s.engine)) + ' ' + esc(s.from) + ' → ' + esc(s.to) +
-      ' <small>(pg_upgrade in <code>' + esc((s.helper || '').split('@')[0]) + '</code>)</small></li>').join('') + '</ul>';
+      ' <small>' + method(s) + '</small></li>').join('') + '</ul>';
     h += '<p class="public-warn">The app is <strong>down</strong> for the whole upgrade. First a backup is taken and verified (its checksums and a trial start of the old database on a copy): it can\'t be skipped and is kept afterwards. ' +
       'Any failure, or Stop, puts the database back as it was and starts the app on its old database.</p>';
     if ((p.backup_scopes || []).length > 1) {
@@ -62,7 +71,7 @@
         '<label><input type="radio" name="dbup-backup" value="database" data-dbup-backup> Only the database volumes (shorter downtime; the app\'s other data isn\'t in this backup)</label></fieldset>';
     }
     if (p.data_check_skippable) {
-      h += '<label class="block"><input type="checkbox" data-dbup-skip> Skip the data check (pg_amcheck) before and after: only for very big databases — a corruption would then go unnoticed</label>';
+      h += '<label class="block"><input type="checkbox" data-dbup-skip> Skip the data check (pg_amcheck, CHECK TABLE) before and after: only for very big databases — a corruption would then go unnoticed</label>';
     }
     h += '<ol class="dbup-steps">' + (p.steps || []).map(s => '<li>' + esc(s.label) + '</li>').join('') + '</ol>';
     h += '<label class="block" for="dbup-typed">Type <code data-dbup-typed-want>' + esc(p.typed) + '</code> to confirm</label>' +
