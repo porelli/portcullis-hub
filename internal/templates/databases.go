@@ -3,10 +3,8 @@ package templates
 import (
 	"fmt"
 	"path"
-	"regexp"
 	"slices"
 	"sort"
-	"strconv"
 	"strings"
 
 	"gopkg.in/yaml.v3"
@@ -19,12 +17,6 @@ import (
 // check_databases rule for rule (the shared vectors in
 // testdata/dbupgrade_vectors.json: TestDatabasesVectors).
 
-// Database engines (plan 1: postgres; the others come with their plans).
-const EnginePostgres = "postgres"
-
-// Database methods.
-const MethodPGUpgrade = "pg_upgrade"
-
 // HookDBUpgraded runs after a database major upgrade, before it is
 // committed (§13.8, §13.19): a failure rolls the upgrade back. Not
 // exclusive (it may be combined with start).
@@ -32,18 +24,6 @@ const HookDBUpgraded = "db_upgraded"
 
 // MaxDatabases bounds the block.
 const MaxDatabases = 8
-
-// DatabasePairs are the upgrade hops each engine's helper images carry
-// (engine → from major → to majors): internal/dbupgrade's catalogue pins
-// exactly these (TestPGUpgradePins), and the shared vectors list them.
-var DatabasePairs = map[string]map[int][]int{
-	EnginePostgres: {16: {18}, 17: {18}},
-}
-
-// postgresRepos are the image repositories the Hub knows as PostgreSQL
-// servers (the official image; extension images such as immich's are
-// not: they need method dump, a later plan).
-var postgresRepos = map[string]bool{"postgres": true, "library/postgres": true, "docker.io/library/postgres": true}
 
 // Postgres data paths (the official images' layouts).
 const (
@@ -53,14 +33,14 @@ const (
 
 // Database is one databases[] entry.
 type Database struct {
-	Service     string `yaml:"service" json:"service"`
-	Engine      string `yaml:"engine" json:"engine"`
-	Major       int    `yaml:"major" json:"major"`
-	Volume      string `yaml:"volume" json:"volume"`
-	DataPath    string `yaml:"data_path" json:"data_path"`
-	RunsWith    []int  `yaml:"runs_with" json:"runs_with,omitempty"`
-	UpgradeFrom []int  `yaml:"upgrade_from" json:"upgrade_from,omitempty"`
-	Method      string `yaml:"method" json:"method,omitempty"`
+	Service     string  `yaml:"service" json:"service"`
+	Engine      string  `yaml:"engine" json:"engine"`
+	Major       Major   `yaml:"major" json:"major"`
+	Volume      string  `yaml:"volume" json:"volume"`
+	DataPath    string  `yaml:"data_path" json:"data_path"`
+	RunsWith    []Major `yaml:"runs_with" json:"runs_with,omitempty"`
+	UpgradeFrom []Major `yaml:"upgrade_from" json:"upgrade_from,omitempty"`
+	Method      string  `yaml:"method" json:"method,omitempty"`
 	// Clients are services on the server's image (one-shot tools) that
 	// move in lockstep with it: the pin pins them too.
 	Clients []string `yaml:"clients" json:"clients,omitempty"`
@@ -91,26 +71,36 @@ func (v *DatabaseVerify) UnmarshalYAML(n *yaml.Node) error {
 // EffectiveMethod is the method, or the engine's default.
 func (d *Database) EffectiveMethod() string {
 	if d.Method == "" {
-		return MethodPGUpgrade
+		return EngineMethod(d.Engine)
 	}
 	return d.Method
 }
 
 // EffectiveRunsWith is runs_with, or [major].
-func (d *Database) EffectiveRunsWith() []int {
+func (d *Database) EffectiveRunsWith() []Major {
 	if len(d.RunsWith) == 0 {
-		return []int{d.Major}
+		return []Major{d.Major}
 	}
 	return d.RunsWith
 }
 
 // RunsWithMajor reports whether the template's app works with major m.
-func (d *Database) RunsWithMajor(m int) bool { return slices.Contains(d.EffectiveRunsWith(), m) }
+func (d *Database) RunsWithMajor(m Major) bool { return slices.Contains(d.EffectiveRunsWith(), m) }
 
 // CanUpgradeFrom reports whether the template declares major m as one it
-// upgrades from and a helper carries the hop.
-func (d *Database) CanUpgradeFrom(m int) bool {
-	return slices.Contains(d.UpgradeFrom, m) && slices.Contains(DatabasePairs[d.Engine][m], d.Major)
+// upgrades from and the engine's rules have a path from it (the
+// catalogue's images for an intermediate series are internal/dbupgrade's
+// check).
+func (d *Database) CanUpgradeFrom(m Major) bool {
+	return slices.Contains(d.UpgradeFrom, m) && d.Path(m) != nil
+}
+
+// Path is the hops from m to the template's major (their targets, the
+// major last; nil: none): every hop allowed by the engine's rules, every
+// intermediate series one the template declares in upgrade_from (a
+// stepwise path is declared hop by hop, P2-R3).
+func (d *Database) Path(m Major) []Major {
+	return EnginePath(d.Engine, m, d.Major, func(c Major) bool { return slices.Contains(d.UpgradeFrom, c) })
 }
 
 // PGLayoutPath is the data path of PostgreSQL major m's official image.
@@ -164,21 +154,12 @@ func ImageTag(ref string) string {
 	return ""
 }
 
-var pgTagRe = regexp.MustCompile(`^([0-9]{1,2})(\.[0-9]+)?(-.*)?$`)
-
 // PostgresImage reports whether ref is an image the Hub knows as a
 // PostgreSQL server.
-func PostgresImage(ref string) bool { return postgresRepos[ImageRepo(ref)] }
+func PostgresImage(ref string) bool { return EngineImage(EnginePostgres, ref) }
 
 // PostgresMajor is the major of a PostgreSQL image's tag (0 = none).
-func PostgresMajor(ref string) int {
-	m := pgTagRe.FindStringSubmatch(ImageTag(ref))
-	if m == nil {
-		return 0
-	}
-	n, _ := strconv.Atoi(m[1])
-	return n
-}
+func PostgresMajor(ref string) int { return ImageMajor(EnginePostgres, ref).N }
 
 // volumeMount is one service mount: a named volume key (or "" for a
 // bind / anonymous mount) and its target.
@@ -229,30 +210,6 @@ func envValue(n *yaml.Node, k string) (string, bool) {
 		}
 	}
 	return "", false
-}
-
-func intsText(xs []int) string {
-	s := make([]string, len(xs))
-	for i, x := range xs {
-		s[i] = strconv.Itoa(x)
-	}
-	return strings.Join(s, ", ")
-}
-
-// pairsText lists an engine's hops ("16 → 18, 17 → 18").
-func pairsText(engine string) string {
-	var hops []string
-	froms := make([]int, 0, len(DatabasePairs[engine]))
-	for f := range DatabasePairs[engine] {
-		froms = append(froms, f)
-	}
-	sort.Ints(froms)
-	for _, f := range froms {
-		for _, t := range DatabasePairs[engine][f] {
-			hops = append(hops, fmt.Sprintf("%d → %d", f, t))
-		}
-	}
-	return strings.Join(hops, ", ")
 }
 
 type dbComposeDoc struct {
@@ -316,17 +273,30 @@ func checkDatabases(m *Manifest, compose []byte) (*dbCheck, error) {
 		}
 		listed[d.Service] = true
 		at = fmt.Sprintf("%s (%s)", at, d.Service)
-		if d.Engine != EnginePostgres {
-			return nil, fmt.Errorf("%s: engine %q is not supported (postgres)", at, d.Engine)
+		if !KnownEngine(d.Engine) {
+			return nil, fmt.Errorf("%s: engine %q is not supported (%s)", at, d.Engine, strings.Join(Engines, ", "))
 		}
-		if d.EffectiveMethod() != MethodPGUpgrade {
-			return nil, fmt.Errorf("%s: method %q is not supported (pg_upgrade)", at, d.Method)
+		name := EngineDisplayName(d.Engine)
+		if d.EffectiveMethod() != EngineMethod(d.Engine) {
+			return nil, fmt.Errorf("%s: method %q is not supported (%s)", at, d.Method, EngineMethod(d.Engine))
 		}
-		if !PostgresImage(svc.Image) {
-			return nil, fmt.Errorf("%s: its image %q is not a postgres image (docker.io/library/postgres)", at, svc.Image)
+		if !EngineImage(d.Engine, svc.Image) {
+			return nil, fmt.Errorf("%s: its image %q is not a %s image (docker.io/library/%s)", at, svc.Image, d.Engine, d.Engine)
 		}
-		if got := PostgresMajor(svc.Image); got == 0 || got != d.Major {
-			return nil, fmt.Errorf("%s: major %d doesn't match its image %q", at, d.Major, svc.Image)
+		series := EngineSeriesUnit(d.Engine)
+		for _, mj := range append(append([]Major{d.Major}, d.RunsWith...), d.UpgradeFrom...) {
+			if mj.Series != series {
+				if series {
+					return nil, fmt.Errorf("%s: %s majors are release series, written quoted (\"8.4\"), not %s", at, name, mj)
+				}
+				return nil, fmt.Errorf("%s: %s majors are numbers, not %s", at, name, mj)
+			}
+		}
+		if got := ImageMajor(d.Engine, svc.Image); got.IsZero() || got != d.Major {
+			return nil, fmt.Errorf("%s: major %s doesn't match its image %q", at, d.Major, svc.Image)
+		}
+		if series && seriesIndex(d.Engine, d.Major) < 0 {
+			return nil, fmt.Errorf("%s: %s %s is not a release series the Hub knows", at, name, d.Major)
 		}
 		if _, ok := doc.Volumes[d.Volume]; d.Volume == "" || !ok {
 			return nil, fmt.Errorf("%s: volume %q is not one of the template's named volumes", at, d.Volume)
@@ -340,34 +310,36 @@ func checkDatabases(m *Manifest, compose []byte) (*dbCheck, error) {
 		if !mounted {
 			return nil, fmt.Errorf("%s: the service doesn't mount volume %q at data_path %q", at, d.Volume, d.DataPath)
 		}
-		if want := PGLayoutPath(d.Major); d.DataPath != want {
-			return nil, fmt.Errorf("%s: PostgreSQL %d's data_path must be %s (the official image's layout)", at, d.Major, want)
+		if want := EngineDataPath(d.Engine, d.Major); d.DataPath != want {
+			return nil, fmt.Errorf("%s: %s %s's data_path must be %s (the official image's layout)", at, name, d.Major, want)
 		}
-		if v, ok := envValue(&svc.Environment, "PGDATA"); ok && v != PGDataFor(d.Major) {
-			return nil, fmt.Errorf("%s: PGDATA must be %s (or unset)", at, PGDataFor(d.Major))
+		if d.Engine == EnginePostgres {
+			if v, ok := envValue(&svc.Environment, "PGDATA"); ok && v != PGDataFor(d.Major.N) {
+				return nil, fmt.Errorf("%s: PGDATA must be %s (or unset)", at, PGDataFor(d.Major.N))
+			}
 		}
 		if !d.RunsWithMajor(d.Major) {
-			return nil, fmt.Errorf("%s: runs_with must contain major %d", at, d.Major)
+			return nil, fmt.Errorf("%s: runs_with must contain major %s", at, d.Major)
 		}
 		for _, r := range d.EffectiveRunsWith() {
-			if r > d.Major {
-				return nil, fmt.Errorf("%s: runs_with %d is newer than major %d", at, r, d.Major)
+			if d.Major.Less(r) {
+				return nil, fmt.Errorf("%s: runs_with %s is newer than major %s", at, r, d.Major)
 			}
 			if r != d.Major && !slices.Contains(d.UpgradeFrom, r) {
-				return nil, fmt.Errorf("%s: runs_with %d is neither major nor in upgrade_from", at, r)
+				return nil, fmt.Errorf("%s: runs_with %s is neither major nor in upgrade_from", at, r)
 			}
 		}
-		seen := map[int]bool{}
+		seen := map[Major]bool{}
 		for _, f := range d.UpgradeFrom {
 			if seen[f] {
-				return nil, fmt.Errorf("%s: upgrade_from lists %d twice", at, f)
+				return nil, fmt.Errorf("%s: upgrade_from lists %s twice", at, f)
 			}
 			seen[f] = true
-			if f >= d.Major {
-				return nil, fmt.Errorf("%s: upgrade_from %d must be older than major %d", at, f, d.Major)
+			if !f.Less(d.Major) {
+				return nil, fmt.Errorf("%s: upgrade_from %s must be older than major %s", at, f, d.Major)
 			}
-			if !slices.Contains(DatabasePairs[d.Engine][f], d.Major) {
-				return nil, fmt.Errorf("%s: there is no upgrade path from PostgreSQL %d to %d (supported: %s)", at, f, d.Major, pairsText(d.Engine))
+			if d.Path(f) == nil {
+				return nil, fmt.Errorf("%s: there is no upgrade path from %s %s to %s (%s)", at, name, f, d.Major, hopRulesText(d.Engine))
 			}
 		}
 		for _, c := range d.Clients {
@@ -399,7 +371,7 @@ func checkDatabases(m *Manifest, compose []byte) (*dbCheck, error) {
 	return &dbCheck{doc: doc, listed: listed, clientOf: clientOf, serverImages: serverImages}, nil
 }
 
-// complete: every Postgres server with a data volume is declared; every
+// complete: every engine's server with a data volume is declared; every
 // other service on a declared server's image is one of its clients.
 func (c *dbCheck) complete() error {
 	doc, listed, clientOf, serverImages := c.doc, c.listed, c.clientOf, c.serverImages
@@ -410,13 +382,14 @@ func (c *dbCheck) complete() error {
 	sort.Strings(names)
 	for _, n := range names {
 		s := doc.Services[n]
-		if listed[n] || !PostgresImage(s.Image) {
+		e := ImageEngine(s.Image)
+		if listed[n] || e == "" {
 			continue
 		}
 		for _, mt := range parseMounts(s.Volumes) {
 			t := path.Clean(mt.target)
-			if isNamedVolume(mt.source) && (t == PGDataFlat || t == PGDataVersioned) {
-				return fmt.Errorf("service %q runs PostgreSQL with a data volume: declare it in databases", n)
+			if isNamedVolume(mt.source) && slices.Contains(EngineDataPaths(e), t) {
+				return fmt.Errorf("service %q runs %s with a data volume: declare it in databases", n, EngineDisplayName(e))
 			}
 		}
 		if db, ok := serverImages[s.Image]; ok && !clientOf[n] {
@@ -426,28 +399,29 @@ func (c *dbCheck) complete() error {
 	return nil
 }
 
-// UndeclaredPostgres are compose's official PostgreSQL servers with a data
-// volume that m doesn't declare, as the declaration their image and mount
-// imply (the Hub's sync reads the data's major from them when a version
-// adds the block and moves the major at once).
-func UndeclaredPostgres(m *Manifest, compose []byte) map[string]Database {
+// UndeclaredDatabases are compose's official database servers with a
+// data volume that m doesn't declare, as the declaration their image and
+// mount imply (the Hub's sync reads the data's major from them when a
+// version adds the block and moves the major at once).
+func UndeclaredDatabases(m *Manifest, compose []byte) map[string]Database {
 	var doc dbComposeDoc
 	if yaml.Unmarshal(compose, &doc) != nil {
 		return nil
 	}
 	out := map[string]Database{}
 	for n, s := range doc.Services {
-		if m.Database(n) != nil || !PostgresImage(s.Image) {
+		e := ImageEngine(s.Image)
+		if m.Database(n) != nil || e == "" {
 			continue
 		}
-		major := PostgresMajor(s.Image)
-		if major == 0 {
+		major := ImageMajor(e, s.Image)
+		if major.IsZero() {
 			continue
 		}
 		for _, mt := range parseMounts(s.Volumes) {
 			t := path.Clean(mt.target)
-			if isNamedVolume(mt.source) && (t == PGDataFlat || t == PGDataVersioned) {
-				out[n] = Database{Service: n, Engine: EnginePostgres, Major: major, Volume: mt.source, DataPath: t}
+			if isNamedVolume(mt.source) && slices.Contains(EngineDataPaths(e), t) {
+				out[n] = Database{Service: n, Engine: e, Major: major, Volume: mt.source, DataPath: t}
 				break
 			}
 		}

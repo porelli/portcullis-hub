@@ -15,8 +15,10 @@ import (
 // portcullis-templates tests/dbupgrade_vectors.json (validate.py runs the
 // same cases; its lint compares the two byte for byte).
 type dbVectors struct {
-	Pairs map[string]map[string][]int `json:"pairs"`
-	Cases []struct {
+	Pairs  map[string]map[string][]int `json:"pairs"`
+	Series json.RawMessage             `json:"series"`
+	Hops   json.RawMessage             `json:"hops"`
+	Cases  []struct {
 		Name     string          `json:"name"`
 		Compose  string          `json:"compose"`
 		Manifest json.RawMessage `json:"manifest"`
@@ -142,5 +144,120 @@ func TestDatabasesLoadSkipsCompleteness(t *testing.T) {
 	}
 	if n < 3 {
 		t.Fatalf("%d completeness vectors", n)
+	}
+}
+
+// The vectors' series are EngineSeries, and their hops HopAllowed's
+// answers (validate.py runs the same).
+func TestDatabasesVectorHops(t *testing.T) {
+	b, err := os.ReadFile("testdata/dbupgrade_vectors.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var v struct {
+		Series map[string][][2]any `json:"series"`
+		Hops   []struct {
+			Engine, From, To string
+			Allowed          bool
+		} `json:"hops"`
+	}
+	if err := json.Unmarshal(b, &v); err != nil {
+		t.Fatal(err)
+	}
+	if len(v.Series) != len(EngineSeries) {
+		t.Fatalf("series for %d engines, EngineSeries %d", len(v.Series), len(EngineSeries))
+	}
+	for e, ss := range v.Series {
+		if len(ss) != len(EngineSeries[e]) {
+			t.Fatalf("%s: %d series, EngineSeries %d", e, len(ss), len(EngineSeries[e]))
+		}
+		for i, s := range ss {
+			want := EngineSeries[e][i]
+			if s[0].(string) != want.Major.String() || s[1].(bool) != want.LTS || !want.Major.Series {
+				t.Errorf("%s[%d] = %v, EngineSeries %v", e, i, s, want)
+			}
+		}
+	}
+	if len(v.Hops) < 20 {
+		t.Fatalf("%d hop vectors", len(v.Hops))
+	}
+	for _, h := range v.Hops {
+		if got := HopAllowed(h.Engine, MustMajor(h.From), MustMajor(h.To)); got != h.Allowed {
+			t.Errorf("%s %s → %s: %v, want %v", h.Engine, h.From, h.To, got, h.Allowed)
+		}
+	}
+}
+
+func TestEnginePathStepwise(t *testing.T) {
+	d := Database{Engine: EngineMariaDB, Major: MustMajor("12.3"), UpgradeFrom: []Major{MustMajor("11.4"), MustMajor("11.8")}}
+	if got := d.Path(MustMajor("11.4")); len(got) != 2 || got[0] != MustMajor("11.8") || got[1] != MustMajor("12.3") {
+		t.Fatalf("11.4 → 12.3 = %v", got)
+	}
+	d.UpgradeFrom = []Major{MustMajor("11.4")}
+	if got := d.Path(MustMajor("11.4")); got != nil {
+		t.Fatalf("an undeclared intermediate: %v", got)
+	}
+	if got := (&Database{Engine: EnginePostgres, Major: PG(18), UpgradeFrom: []Major{PG(16)}}).Path(PG(16)); len(got) != 1 || got[0] != PG(18) {
+		t.Fatalf("pg 16 → 18 = %v", got)
+	}
+}
+
+func TestMajorText(t *testing.T) {
+	for _, c := range []struct {
+		yaml string
+		want Major
+		err  string
+	}{
+		{"major: 18", PG(18), ""},
+		{`major: "11.8"`, SeriesOf(11, 8), ""},
+		{`major: "11.10"`, SeriesOf(11, 10), ""},
+		{"major: 11.10", Major{}, "quoted"},
+		{"major: 8.4", Major{}, "quoted"},
+		{`major: "8.x"`, Major{}, "release series"},
+		{"major: [1]", Major{}, "scalar"},
+	} {
+		var v struct{ Major Major }
+		err := yaml.Unmarshal([]byte(c.yaml), &v)
+		switch {
+		case c.err == "" && err != nil:
+			t.Errorf("%s: %v", c.yaml, err)
+		case c.err != "" && (err == nil || !strings.Contains(err.Error(), c.err)):
+			t.Errorf("%s: err %v, want %q", c.yaml, err, c.err)
+		case c.err == "" && v.Major != c.want:
+			t.Errorf("%s: %v", c.yaml, v.Major)
+		}
+	}
+	if !SeriesOf(11, 10).Less(SeriesOf(12, 0)) || !SeriesOf(11, 8).Less(SeriesOf(11, 10)) || PG(18).Less(PG(17)) {
+		t.Fatal("order")
+	}
+	for in, want := range map[Major]string{PG(18): "18", SeriesOf(8, 4): `"8.4"`} {
+		b, _ := json.Marshal(in)
+		if string(b) != want {
+			t.Errorf("json %v = %s", in, b)
+		}
+		var back Major
+		if err := json.Unmarshal(b, &back); err != nil || back != in {
+			t.Errorf("json back %s = %v %v", b, back, err)
+		}
+	}
+}
+
+func TestImageMajorSeries(t *testing.T) {
+	for ref, want := range map[string]string{
+		"mysql:8.4.13.1@sha256:" + strings.Repeat("a", 64): "8.4",
+		"mysql:9.7.4":                            "9.7",
+		"mariadb:11.8.10":                        "11.8",
+		"docker.io/library/mariadb:12.3.4-noble": "12.3",
+		"mariadb:11":                             "",
+		"mysql:lts":                              "",
+	} {
+		e := ImageEngine(ref)
+		got := ImageMajor(e, ref)
+		if (want == "" && !got.IsZero()) || (want != "" && got != MustMajor(want)) {
+			t.Errorf("%s (%s): %v, want %s", ref, e, got, want)
+		}
+	}
+	if ImageEngine("bitnami/mariadb:11.8") != "" || ImageEngine("mysql:9") != EngineMySQL {
+		t.Fatal("ImageEngine")
 	}
 }

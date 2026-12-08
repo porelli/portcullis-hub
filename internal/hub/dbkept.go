@@ -90,7 +90,7 @@ func (h *Hub) dbSyncSnapshotLocked() map[string]dbPrev {
 		for _, d := range h.dbDeclsLocked(v) {
 			p.decls[d.Service] = d
 		}
-		for svc, d := range templates.UndeclaredPostgres(&v.Manifest, compose) {
+		for svc, d := range templates.UndeclaredDatabases(&v.Manifest, compose) {
 			if _, ok := p.decls[svc]; !ok {
 				p.decls[svc] = d
 			}

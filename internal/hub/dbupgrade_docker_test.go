@@ -163,7 +163,7 @@ func (d *dkEnv) upgrade() OpRecord {
 func (d *dkEnv) moveTo18(hook bool) {
 	d.write(18, hook)
 	d.h.Discover()
-	if t := d.h.Template(d.id); t == nil || t.Manifest.Databases[0].Major != 18 {
+	if t := d.h.Template(d.id); t == nil || t.Manifest.Databases[0].Major.N != 18 {
 		d.t.Fatal("the template didn't move to 18")
 	}
 }

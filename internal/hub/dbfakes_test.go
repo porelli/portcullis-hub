@@ -3,6 +3,7 @@ package hub
 import (
 	"context"
 	"errors"
+	"github.com/portcullis/hub/internal/templates"
 	"path/filepath"
 	"strconv"
 	"sync"
@@ -169,7 +170,7 @@ func vikFiles(major int, runsWith, upgradeFrom string) map[string]string {
 func setDataVersion(h *Hub, id string, major int, image, path string) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	h.recordDataVersionLocked(id, "vik-db", state.DataVersion{Engine: "postgres", Major: major, Image: image, DataPath: path, Source: state.DataStart})
+	h.recordDataVersionLocked(id, "vik-db", state.DataVersion{Engine: "postgres", Major: templates.PG(major), Image: image, DataPath: path, Source: state.DataStart})
 }
 
 func writeTpl(t *testing.T, dir string, files map[string]string) {

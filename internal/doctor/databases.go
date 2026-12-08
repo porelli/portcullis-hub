@@ -3,6 +3,8 @@ package doctor
 import (
 	"fmt"
 	"sort"
+
+	"github.com/portcullis/hub/internal/templates"
 )
 
 // Database kinds (contract §14.5 "Databases", §13.19): judged on every
@@ -21,7 +23,7 @@ var DatabaseKinds = []string{KindDBUpgradePending, KindDBUpgradeKept, KindDBUpgr
 // Kind is the kind it fires ("" = none), Reason the Hub's fixed text.
 type DatabaseIn struct {
 	Instance, Service, Engine string
-	From, To                  int
+	From, To                  templates.Major
 	Kind                      string
 	Reason                    string
 }
@@ -56,9 +58,9 @@ func (c dbCheck) Run(in *Inputs) []Finding {
 			FP: Fingerprint(c.kind, d.Instance, d.Service), Inputs: Digest([]string{d.Service, d.Engine, fmt.Sprint(d.From), fmt.Sprint(d.To), d.Reason}), Why: d.Reason}
 		switch c.kind {
 		case KindDBUpgradePending:
-			f.Severity, f.Title, f.Steps = Warning, fmt.Sprintf("%s: database upgrade available (%s %d → %d)", d.Instance, d.Engine, d.From, d.To), []string{DBUpgradeStep}
+			f.Severity, f.Title, f.Steps = Warning, fmt.Sprintf("%s: database upgrade available (%s %s → %s)", d.Instance, d.Engine, d.From, d.To), []string{DBUpgradeStep}
 		case KindDBUpgradeKept:
-			f.Severity, f.Title, f.Steps = Warning, fmt.Sprintf("%s: kept on its previous template version until its database is upgraded (%s %d → %d)", d.Instance, d.Engine, d.From, d.To), []string{DBUpgradeStep}
+			f.Severity, f.Title, f.Steps = Warning, fmt.Sprintf("%s: kept on its previous template version until its database is upgraded (%s %s → %s)", d.Instance, d.Engine, d.From, d.To), []string{DBUpgradeStep}
 		case KindDBUpgradeHeld:
 			f.Severity, f.Title, f.Steps = Problem, d.Instance+": it won't start until its database is upgraded or a backup restored", []string{DBUpgradeStep}
 		case KindDBUpgradeFailed:

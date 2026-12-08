@@ -19,9 +19,65 @@ import (
 	"strings"
 	"time"
 
+	"gopkg.in/yaml.v3"
+
 	"github.com/portcullis/hub/internal/runtime"
 	"github.com/portcullis/hub/internal/templates"
 )
+
+// Major is templates.Major.
+type Major = templates.Major
+
+//go:embed engines.compose.yml
+var enginesYAML []byte
+
+// engineImages is engines.compose.yml: engine → series → the official
+// image, pinned by digest.
+var engineImages = func() map[string]map[Major]string {
+	var doc struct {
+		Services map[string]struct {
+			Image string `yaml:"image"`
+		} `yaml:"services"`
+	}
+	if err := yaml.Unmarshal(enginesYAML, &doc); err != nil {
+		panic("dbupgrade: engines.compose.yml: " + err.Error())
+	}
+	out := map[string]map[Major]string{}
+	for name, svc := range doc.Services {
+		e, v, ok := strings.Cut(name, "-")
+		if !ok {
+			panic("dbupgrade: engines.compose.yml: service " + name)
+		}
+		m, err := templates.ParseMajor(v)
+		if err != nil || templates.ImageMajor(e, svc.Image) != m {
+			panic("dbupgrade: engines.compose.yml: service " + name + " runs " + svc.Image)
+		}
+		if out[e] == nil {
+			out[e] = map[Major]string{}
+		}
+		out[e][m] = svc.Image
+	}
+	return out
+}()
+
+// EngineImage is the catalogue's image of engine's series m ("", false:
+// none).
+func EngineImage(engine string, m Major) (string, bool) {
+	ref, ok := engineImages[engine][m]
+	return ref, ok
+}
+
+// EngineImages is a copy of the catalogue's images.
+func EngineImages() map[string]map[Major]string {
+	out := map[string]map[Major]string{}
+	for e, m := range engineImages {
+		out[e] = map[Major]string{}
+		for k, v := range m {
+			out[e][k] = v
+		}
+	}
+	return out
+}
 
 //go:embed catalog.json
 var catalogJSON []byte
@@ -56,15 +112,18 @@ func Pins() Catalog {
 func PairKey(from, to int) string { return fmt.Sprintf("%d-to-%d", from, to) }
 
 // Helper is the helper image of engine's hop from → to ("", false: none).
-func Helper(engine string, from, to int) (string, bool) {
-	ref, ok := catalog[engine][PairKey(from, to)]
+func Helper(engine string, from, to Major) (string, bool) {
+	if from.Series || to.Series {
+		return "", false
+	}
+	ref, ok := catalog[engine][PairKey(from.N, to.N)]
 	return ref, ok
 }
 
 // Version is a database service's data version as the Hub knows it.
 type Version struct {
 	Engine   string
-	Major    int
+	Major    Major
 	Image    string // the server image that last ran it ("" = unknown)
 	DataPath string // its mount target then
 }
@@ -87,12 +146,45 @@ type Verdict struct {
 }
 
 // EngineName is the engine's display name.
-func EngineName(engine string) string {
-	switch engine {
-	case templates.EnginePostgres:
-		return "PostgreSQL"
+func EngineName(engine string) string { return templates.EngineDisplayName(engine) }
+
+// Hops is the path of d's service from data major m: every hop's target
+// and the image it runs (PostgreSQL: one hop, its helper; the others: the
+// template's image for its major, the catalogue's for an intermediate
+// series). Nil: no path (none declared, or an image missing).
+func Hops(d *templates.Database, m Major, targetImage string) []Hop {
+	if !d.CanUpgradeFrom(m) {
+		return nil
 	}
-	return engine
+	path := d.Path(m)
+	if d.Engine == templates.EnginePostgres {
+		ref, ok := Helper(d.Engine, m, d.Major)
+		if !ok || len(path) != 1 {
+			return nil
+		}
+		return []Hop{{From: m, To: d.Major, Image: ref}}
+	}
+	var out []Hop
+	from := m
+	for _, to := range path {
+		ref := targetImage
+		if to != d.Major {
+			var ok bool
+			if ref, ok = EngineImage(d.Engine, to); !ok {
+				return nil
+			}
+		}
+		out = append(out, Hop{From: from, To: to, Image: ref})
+		from = to
+	}
+	return out
+}
+
+// Hop is one step of a service's upgrade.
+type Hop struct {
+	From  Major  `json:"from"`
+	To    Major  `json:"to"`
+	Image string `json:"image"` // the job's image: the helper, or the server of To
 }
 
 // Judge compares a service's data version (nil: no data yet) with the
@@ -105,32 +197,32 @@ func Judge(d *templates.Database, data *Version) Verdict {
 	switch {
 	case data.Major == d.Major:
 		return Verdict{Status: StatusCurrent}
-	case data.Major > d.Major:
-		return Verdict{Status: StatusNewer, Reason: fmt.Sprintf("the data of %s is %s %d but the template runs %d: restore a backup or update the template (a major is never lowered)", d.Service, name, data.Major, d.Major)}
+	case d.Major.Less(data.Major):
+		return Verdict{Status: StatusNewer, Reason: fmt.Sprintf("the data of %s is %s %s but the template runs %s: restore a backup or update the template (a major is never lowered)", d.Service, name, data.Major, d.Major)}
 	}
-	if _, ok := Helper(d.Engine, data.Major, d.Major); !ok || !d.CanUpgradeFrom(data.Major) {
+	if Hops(d, data.Major, "") == nil {
 		from := "nothing"
 		if len(d.UpgradeFrom) > 0 {
 			parts := make([]string, len(d.UpgradeFrom))
 			for i, f := range d.UpgradeFrom {
-				parts[i] = strconv.Itoa(f)
+				parts[i] = f.String()
 			}
 			from = strings.Join(parts, ", ")
 		}
-		return Verdict{Status: StatusNoPath, Reason: fmt.Sprintf("this template version can't upgrade the data of %s from %s %d (it upgrades from %s)", d.Service, name, data.Major, from)}
+		return Verdict{Status: StatusNoPath, Reason: fmt.Sprintf("this template version can't upgrade the data of %s from %s %s (it upgrades from %s)", d.Service, name, data.Major, from)}
 	}
 	if d.RunsWithMajor(data.Major) {
-		return Verdict{Status: StatusPending, Reason: fmt.Sprintf("database upgrade available: %s %s %d → %d", d.Service, name, data.Major, d.Major)}
+		return Verdict{Status: StatusPending, Reason: fmt.Sprintf("database upgrade available: %s %s %s → %s", d.Service, name, data.Major, d.Major)}
 	}
-	return Verdict{Status: StatusKeep, Reason: fmt.Sprintf("the app of this template version no longer runs on %s %d: %s needs its database upgrade to %d first", name, data.Major, d.Service, d.Major)}
+	return Verdict{Status: StatusKeep, Reason: fmt.Sprintf("the app of this template version no longer runs on %s %s: %s needs its database upgrade to %s first", name, data.Major, d.Service, d.Major)}
 }
 
 // ServicePlan is one service's part of an upgrade.
 type ServicePlan struct {
 	Service   string `json:"service"`
 	Engine    string `json:"engine"`
-	From      int    `json:"from"`
-	To        int    `json:"to"`
+	From      Major  `json:"from"`
+	To        Major  `json:"to"`
 	Volume    string `json:"volume"`     // the volume's (engine) name
 	VolumeKey string `json:"volume_key"` // its compose key
 	FromImage string `json:"from_image"`
@@ -138,6 +230,9 @@ type ServicePlan struct {
 	Helper    string `json:"helper"`
 	FromPath  string `json:"from_path"`
 	ToPath    string `json:"to_path"`
+	// Hops: the engines other than PostgreSQL, each hop's job (PostgreSQL:
+	// one hop, Helper).
+	Hops []Hop `json:"hops,omitempty"`
 	// DatabaseOnlyBackup: the template allows a database-only backup.
 	DatabaseOnlyBackup bool `json:"database_only_backup"`
 }
@@ -171,14 +266,16 @@ func (p Plan) Typed() string {
 	p.Sort()
 	parts := make([]string, len(p.Services))
 	for i, s := range p.Services {
-		parts[i] = fmt.Sprintf("%s %s %d to %d", s.Service, s.Engine, s.From, s.To)
+		parts[i] = fmt.Sprintf("%s %s %s to %s", s.Service, s.Engine, s.From, s.To)
 	}
 	return "upgrade " + p.Instance + " " + strings.Join(parts, ", ")
 }
 
 // TypedRe is the grammar of Typed's lines (ASCII names and numbers only):
 // the MCP confirmation accepts a typed check of this shape (§15.6).
-var TypedRe = regexp.MustCompile(`^upgrade [a-z0-9][a-z0-9_-]{0,63} [a-zA-Z0-9][a-zA-Z0-9_.-]{0,63} [a-z]{1,16} [0-9]{1,2} to [0-9]{1,2}(, [a-zA-Z0-9][a-zA-Z0-9_.-]{0,63} [a-z]{1,16} [0-9]{1,2} to [0-9]{1,2}){0,7}$`)
+var TypedRe = regexp.MustCompile(`^upgrade [a-z0-9][a-z0-9_-]{0,63} [a-zA-Z0-9][a-zA-Z0-9_.-]{0,63} [a-z]{1,16} ` + typedMajor + ` to ` + typedMajor + `(, [a-zA-Z0-9][a-zA-Z0-9_.-]{0,63} [a-z]{1,16} ` + typedMajor + ` to ` + typedMajor + `){0,7}$`)
+
+const typedMajor = `[0-9]{1,3}(\.[0-9]{1,3})?`
 
 // DatabaseOnlyAllowed: every service allows a database-only backup.
 func (p Plan) DatabaseOnlyAllowed() bool {
@@ -224,8 +321,8 @@ const (
 // PGJob is the job running the helper's cmd on volume as uid:gid
 // (contract §6 "Upgrade jobs"): no network, no capability, read-only root,
 // tmpfs /tmp and /var/run/postgresql, only the volume.
-func PGJob(helper, volume string, uid, gid int, cmd string, from, to int, amcheck bool, instance string) runtime.JobSpec {
-	env := []string{"PCU_FROM=" + strconv.Itoa(from), "PCU_TO=" + strconv.Itoa(to), "PCU_VOLUME=" + PGJobMount}
+func PGJob(helper, volume string, uid, gid int, cmd string, from, to Major, amcheck bool, instance string) runtime.JobSpec {
+	env := []string{"PCU_FROM=" + from.String(), "PCU_TO=" + to.String(), "PCU_VOLUME=" + PGJobMount}
 	if amcheck {
 		env = append(env, "PCU_AMCHECK=1")
 	} else {
@@ -254,6 +351,11 @@ type Output struct {
 	Error     string
 	Method    string
 	Superuser string
+	// Inventory: the MySQL family's sha256 of the user tables, Databases
+	// their databases' count (mysql.sh's "inventory=" line).
+	Inventory string
+	Databases string
+	Check     string
 	Fields    map[string]string // the last line's fields
 }
 
@@ -280,6 +382,18 @@ func (o *Output) ParseLine(line string) bool {
 			if m := f["method"]; m != "" {
 				o.Method = m
 			}
+		}
+	case "inventory", "check":
+		f := map[string]string{}
+		for _, kv := range strings.Fields(rest) {
+			a, b, _ := strings.Cut(kv, "=")
+			f[a] = b
+		}
+		o.Fields = f
+		if k == "inventory" {
+			o.Inventory, o.Databases = f["inventory"], f["databases"]
+		} else {
+			o.Check = f["check"]
 		}
 	case "refused":
 		o.Refused = v
@@ -351,7 +465,7 @@ func ProbePaths() []string {
 
 // Probe is what the version files say.
 type Probe struct {
-	Major    int    // 0: no data
+	Major    Major  // zero: no data
 	Layout   string // flat | versioned
 	UID, GID int    // PG_VERSION's owner: the job's user
 	Journal  string // the helper's journal ("" = none): an upgrade stopped mid-way
@@ -383,7 +497,7 @@ func ReadProbe(files map[string]runtime.VolumeFile) (Probe, error) {
 		if m == 0 {
 			return p, fmt.Errorf("PG_VERSION is unreadable")
 		}
-		p.Major, p.Layout, p.UID, p.GID = m, "flat", f.UID, f.GID
+		p.Major, p.Layout, p.UID, p.GID = templates.PG(m), "flat", f.UID, f.GID
 		return p, nil
 	}
 	for m := 30; m >= 9; m-- {
@@ -394,7 +508,7 @@ func ReadProbe(files map[string]runtime.VolumeFile) (Probe, error) {
 		if ParsePGVersion(f.Data) != m {
 			return p, fmt.Errorf("%d/docker/PG_VERSION says %q", m, strings.TrimSpace(string(f.Data)))
 		}
-		p.Major, p.Layout, p.UID, p.GID = m, "versioned", f.UID, f.GID
+		p.Major, p.Layout, p.UID, p.GID = templates.PG(m), "versioned", f.UID, f.GID
 		return p, nil
 	}
 	return p, nil
