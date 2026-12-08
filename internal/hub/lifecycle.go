@@ -626,6 +626,16 @@ func (h *Hub) redirectURIs(c templates.KeycloakClient) []string {
 	return out
 }
 
+// postLogoutURIs expands {{DOMAIN}} in a client's post-logout redirect
+// URIs (nil: the template declares none).
+func (h *Hub) postLogoutURIs(c templates.KeycloakClient) []string {
+	var out []string
+	for _, u := range c.PostLogoutURIs() {
+		out = append(out, strings.ReplaceAll(u, "{{DOMAIN}}", h.cfg.Domain))
+	}
+	return out
+}
+
 func (h *Hub) clientSpec(t *templates.Template, c templates.KeycloakClient) keycloak.ClientSpec {
 	bcl := strings.ReplaceAll(c.BackchannelLogoutURL, "{{DOMAIN}}", h.cfg.Domain)
 	// Secret: per-app .env first, then core .env.
@@ -644,8 +654,9 @@ func (h *Hub) clientSpec(t *templates.Template, c templates.KeycloakClient) keyc
 		TemplateID:   t.ID, // the owner tag: the instance id (§11.2)
 		// Most apps get the realm's email scope; email_verified_claim: false
 		// swaps it for email-unverified.
-		OmitEmailVerified:    !c.SendsEmailVerified(),
-		BackchannelLogoutURL: bcl,
+		OmitEmailVerified:      !c.SendsEmailVerified(),
+		BackchannelLogoutURL:   bcl,
+		PostLogoutRedirectURIs: h.postLogoutURIs(c),
 	}
 }
 

@@ -22,6 +22,9 @@ var (
 	// backchannelRe: an https URL on one of the instance's own hosts, no
 	// query, fragment, whitespace or userinfo.
 	backchannelRe = regexp.MustCompile(`^https://(\{\{HOST_[A-Z0-9_]+\}\}|[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.\{\{DOMAIN\}\})(/[A-Za-z0-9._~!$&'()*+,;=:@%/-]*)?$`)
+	// postLogoutRe: backchannelRe without "*" (Keycloak's wildcard) in
+	// the path; never "+" (it fails the https:// prefix).
+	postLogoutRe = regexp.MustCompile(`^https://(\{\{HOST_[A-Z0-9_]+\}\}|[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.\{\{DOMAIN\}\})(/[A-Za-z0-9._~!$&'()+,;=:@%/-]*)?$`)
 )
 
 // ValidID reports whether s is an acceptable template / source identifier.
@@ -173,6 +176,19 @@ func ValidateManifest(m *Manifest) error {
 	for _, c := range m.Clients {
 		if u := c.BackchannelLogoutURL; u != "" && !backchannelRe.MatchString(u) {
 			return fmt.Errorf("client %s: backchannel_logout_url %q must be https://{{HOST_<ROUTER>}}/<path> (or https://<sub>.{{DOMAIN}}/<path>)", c.ClientID, u)
+		}
+	}
+	for _, c := range m.Clients {
+		if c.PostLogoutRedirectURI != "" && c.PostLogoutRedirectURIs != nil {
+			return fmt.Errorf("client %s: set post_logout_redirect_uri or post_logout_redirect_uris, not both", c.ClientID)
+		}
+		if c.PostLogoutRedirectURIs != nil && len(c.PostLogoutRedirectURIs) == 0 {
+			return fmt.Errorf("client %s: post_logout_redirect_uris is empty (omit it)", c.ClientID)
+		}
+		for _, u := range c.PostLogoutURIs() {
+			if !postLogoutRe.MatchString(u) {
+				return fmt.Errorf("client %s: post-logout redirect URI %q must be https://{{HOST_<ROUTER>}}/<path> (or https://<sub>.{{DOMAIN}}/<path>), no wildcard, query or fragment", c.ClientID, u)
+			}
 		}
 	}
 	if m.Hosts != nil && len(m.Hosts.Immutable) == 0 && len(m.Hosts.Reasons) == 0 {
