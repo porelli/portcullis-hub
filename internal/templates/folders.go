@@ -27,6 +27,9 @@ type FolderSpec struct {
 	RunsAs     *RunsAs `yaml:"runs_as" json:"runs_as"`
 	JoinsGroup string  `yaml:"joins_group" json:"joins_group"` // "" = JoinGroupAdd
 	MustOwn    bool    `yaml:"must_own" json:"must_own"`
+	// ReadOnlyFrom (record fields, §13.19): a bool field of the record;
+	// true mounts that record's folder read-only.
+	ReadOnlyFrom string `yaml:"read_only_from" json:"read_only_from,omitempty"`
 }
 
 // RunsAs is the uid and gid the app's process uses on the mount: each a

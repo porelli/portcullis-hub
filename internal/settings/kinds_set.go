@@ -1,11 +1,10 @@
 package settings
 
 import (
+	"errors"
 	"fmt"
-	"regexp"
 	"sort"
 	"strings"
-	"unicode/utf8"
 
 	"github.com/portcullis/hub/internal/lldap"
 	"github.com/portcullis/hub/internal/templates"
@@ -121,7 +120,7 @@ type listKind struct{}
 
 func (listKind) Name() string { return templates.TypeList }
 
-// listItemTypes are the item types a list (and a table column) may have.
+// listItemTypes are the item types a list may have.
 var listItemTypes = map[string]Kind{
 	templates.TypeString: stringKind{}, templates.TypeInt: intKind{},
 	templates.TypeBool: boolKind{}, templates.TypeEnum: enumKind{},
@@ -206,145 +205,69 @@ func (listKind) Display(o *templates.Option, v Value) string {
 
 func (listKind) Compare(*templates.Option, Value, Value) (int, bool) { return 0, false }
 
-// ── table ────────────────────────────────────────────────
+// ── records ──────────────────────────────────────────────
 
-type tableKind struct{}
+// recordsKind is a records option (§13.19). Its fields are checked by
+// Registry.CheckOption through their own kinds (templates.FieldOption);
+// a records option never parses as one value: its records are stored
+// field by field under their setting addresses.
+type recordsKind struct{}
 
-func (tableKind) Name() string { return templates.TypeTable }
+func (recordsKind) Name() string { return templates.TypeRecords }
 
-var columnNameRe = regexp.MustCompile(`^[a-z][a-z0-9_]{0,31}$`)
-
-func columnOption(o *templates.Option, c *templates.Column) *templates.Option {
-	return &templates.Option{
-		Key: o.Key, Type: c.Type, Pattern: c.Pattern, Format: c.Format,
-		MinLen: c.MinLen, MaxLen: c.MaxLen, Min: c.Min, Max: c.Max, Choices: c.Choices,
-	}
+func (recordsKind) CheckOption(o *templates.Option) error {
+	return onlyFields(o, "min_items", "max_items")
 }
 
-func (tableKind) CheckOption(o *templates.Option) error {
-	if err := onlyFields(o, "columns", "key_column", "min_items", "max_items"); err != nil {
+// ErrRecordsValue: a records option has no single value.
+var ErrRecordsValue = errors.New("a records option has no single value: its records are saved through records")
+
+func (recordsKind) Parse(*templates.Option, any) (Value, error) { return nil, ErrRecordsValue }
+
+func (recordsKind) Display(*templates.Option, Value) string { return "" }
+
+func (recordsKind) Compare(*templates.Option, Value, Value) (int, bool) { return 0, false }
+
+// ── device ───────────────────────────────────────────────
+
+// deviceKind is a record field's host device (§13.2): a /dev path the
+// deny list allows, matching the field's pattern when it has one.
+type deviceKind struct{}
+
+func (deviceKind) Name() string { return templates.TypeDevice }
+
+func (deviceKind) CheckOption(o *templates.Option) error {
+	if err := onlyFields(o, "pattern", "target", "mode"); err != nil {
 		return err
 	}
-	if len(o.Columns) == 0 {
-		return fmt.Errorf("a table needs at least one column")
-	}
-	seen := map[string]bool{}
-	for i := range o.Columns {
-		c := &o.Columns[i]
-		if !columnNameRe.MatchString(c.Name) {
-			return fmt.Errorf("columns: name %q must match %s", c.Name, columnNameRe)
-		}
-		if seen[c.Name] {
-			return fmt.Errorf("columns: %s listed twice", c.Name)
-		}
-		seen[c.Name] = true
-		if c.Label == "" || utf8.RuneCountInString(c.Label) > 64 || checkText(c.Label) != nil {
-			return fmt.Errorf("columns: %s needs a single-line label of at most 64 characters", c.Name)
-		}
-		k := listItemTypes[c.Type]
-		if k == nil {
-			return fmt.Errorf("columns: %s: type %q must be string, int, bool or enum", c.Name, c.Type)
-		}
-		if err := k.CheckOption(columnOption(o, c)); err != nil {
-			return fmt.Errorf("columns: %s: %w", c.Name, err)
+	if o.Pattern != "" {
+		if _, err := compilePattern(o.Pattern); err != nil {
+			return err
 		}
 	}
-	if o.KeyColumn != "" && !seen[o.KeyColumn] {
-		return fmt.Errorf("key_column %s is not a column", o.KeyColumn)
-	}
-	return checkItemBounds(o)
+	return nil
 }
 
-func toRow(raw any) (map[string]any, bool) {
-	switch x := raw.(type) {
-	case map[string]any:
-		return x, true
-	case map[string]string:
-		out := make(map[string]any, len(x))
-		for k, v := range x {
-			out[k] = v
-		}
-		return out, true
+func (deviceKind) Parse(o *templates.Option, raw any) (Value, error) {
+	s, ok := raw.(string)
+	if !ok {
+		return nil, fmt.Errorf("want a device path such as /dev/sda, not %T", raw)
 	}
-	return nil, false
+	if why := templates.DeviceRefusal(s); why != "" {
+		return nil, errors.New(why)
+	}
+	if o.Pattern != "" {
+		re, err := compilePattern(o.Pattern)
+		if err != nil || !re.MatchString(s) {
+			return nil, fmt.Errorf("%s doesn't match the pattern %s", s, o.Pattern)
+		}
+	}
+	return s, nil
 }
 
-func toRows(raw any) ([]any, error) {
-	if rs, ok := raw.([]map[string]Value); ok {
-		out := make([]any, len(rs))
-		for i, r := range rs {
-			out[i] = r
-		}
-		return out, nil
-	}
-	return toList(raw)
-}
+func (deviceKind) Display(_ *templates.Option, v Value) string { s, _ := v.(string); return s }
 
-// Parse: rows of typed columns; a required column (and the key column)
-// must be present and non-empty; key_column values are unique.
-func (tableKind) Parse(o *templates.Option, raw any) (Value, error) {
-	rows, err := toRows(raw)
-	if err != nil {
-		return nil, err
-	}
-	if err := countItems(o, len(rows)); err != nil {
-		return nil, err
-	}
-	cols := map[string]*templates.Column{}
-	for i := range o.Columns {
-		cols[o.Columns[i].Name] = &o.Columns[i]
-	}
-	keys := map[string]int{}
-	out := make([]map[string]Value, 0, len(rows))
-	for i, r := range rows {
-		row, ok := toRow(r)
-		if !ok {
-			return nil, fmt.Errorf("row %d: want a record {column: value}, not %T", i+1, r)
-		}
-		for _, name := range sortedKeys(row) {
-			if cols[name] == nil {
-				return nil, fmt.Errorf("row %d: %s is not a column", i+1, name)
-			}
-		}
-		rec := map[string]Value{}
-		for ci := range o.Columns {
-			c := &o.Columns[ci]
-			cv, present := row[c.Name]
-			if !present || cv == nil || cv == "" {
-				if c.Required || c.Name == o.KeyColumn {
-					return nil, fmt.Errorf("row %d: %s is required", i+1, c.Name)
-				}
-				if !present || cv == nil {
-					continue
-				}
-			}
-			v, err := listItemTypes[c.Type].Parse(columnOption(o, c), cv)
-			if err != nil {
-				return nil, fmt.Errorf("row %d: %s: %w", i+1, c.Name, err)
-			}
-			rec[c.Name] = v
-		}
-		if o.KeyColumn != "" {
-			k := itemKey(rec[o.KeyColumn])
-			if j, dup := keys[k]; dup {
-				return nil, fmt.Errorf("row %d: duplicate %s %v (also in row %d)", i+1, o.KeyColumn, rec[o.KeyColumn], j)
-			}
-			keys[k] = i + 1
-		}
-		out = append(out, rec)
-	}
-	return out, nil
-}
-
-func (tableKind) Display(_ *templates.Option, v Value) string {
-	rs, _ := v.([]map[string]Value)
-	if len(rs) == 1 {
-		return "1 row"
-	}
-	return fmt.Sprintf("%d rows", len(rs))
-}
-
-func (tableKind) Compare(*templates.Option, Value, Value) (int, bool) { return 0, false }
+func (deviceKind) Compare(*templates.Option, Value, Value) (int, bool) { return 0, false }
 
 // ── group / groups / user / users ────────────────────────
 

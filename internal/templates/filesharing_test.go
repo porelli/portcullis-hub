@@ -373,7 +373,7 @@ func TestCredentialChangeTrigger(t *testing.T) {
 func TestDataFileFormat(t *testing.T) {
 	format := func(f string) string { return strings.Replace(smbHead, ", format: tsv}", f+"}", 1) }
 	secretOpt := "{key: api, label: API, type: secret, delivery: [{file: {name: people}}]}"
-	tableOpt := "{key: shares, label: Shares, type: table, columns: [{name: name, label: Name, type: string}], delivery: [{file: {name: people}}]}"
+	recSecret := "{key: shares, label: Shares, type: records, max_items: 4, delivery: [{file: {name: people}}], record: {label: Share, fields: [{key: name, label: Name, type: string}, {key: token, label: Token, type: secret}]}}"
 	runSettingsCases(t, []settingsCase{
 		{"tsv", format(", format: tsv") + opts(connectOpt), smbCompose, "", ""},
 		{"json", format(", format: json") + opts(connectOpt), smbCompose, "", ""},
@@ -381,8 +381,8 @@ func TestDataFileFormat(t *testing.T) {
 		{"xml", format(", format: xml") + opts(connectOpt), smbCompose, "", `files[people]: format "xml" must be json or tsv`},
 		{"secret into tsv", smbHead + opts(connectOpt, secretOpt), smbCompose, "api", "tsv"},
 		{"secret into json", format(", format: json") + opts(connectOpt, secretOpt), smbCompose, "", ""},
-		{"table into tsv", smbHead + opts(connectOpt, tableOpt), smbCompose, "shares", "tsv"},
-		{"table into json", format("") + opts(connectOpt, tableOpt), smbCompose, "", ""},
+		{"record secret into tsv", smbHead + opts(connectOpt, recSecret), smbCompose, "shares", "tsv: a secret field (token)"},
+		{"record secret into json", format("") + opts(connectOpt, recSecret), smbCompose, "", ""},
 	})
 }
 

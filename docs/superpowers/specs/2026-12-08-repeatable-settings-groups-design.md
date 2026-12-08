@@ -174,9 +174,9 @@ JSON (`DataFileDoc` gains `records`, always an object):
 ```json
 "records": {
   "shares": [
-    {"id": "k3j2m9qa", "position": 1,
+    {"id": "k3j2m7qa", "position": 1,
      "values": {"name": "Family", "readers": ["alice", "bob"], "time_machine": false},
-     "folders": {"folder": {"mount": "/shares/k3j2m9qa", "gid": 60003, "uid": null, "read_only": false}}}
+     "folders": {"folder": {"mount": "/shares/k3j2m7qa", "gid": 60003, "uid": null, "read_only": false}}}
   ]
 }
 ```
@@ -184,12 +184,12 @@ JSON (`DataFileDoc` gains `records`, always an object):
 tsv (new record lines; the existing rules apply: no tab or newline in a field, no comma in a list item, lines sorted by bytes):
 
 ```text
-record	shares	k3j2m9qa	@position	1
-record	shares	k3j2m9qa	@folder.gid	60003
-record	shares	k3j2m9qa	@folder.mount	/shares/k3j2m9qa
-record	shares	k3j2m9qa	@folder.read_only	false
-record	shares	k3j2m9qa	name	Family
-record	shares	k3j2m9qa	readers	alice,bob
+record	shares	k3j2m7qa	@position	1
+record	shares	k3j2m7qa	@folder.gid	60003
+record	shares	k3j2m7qa	@folder.mount	/shares/k3j2m7qa
+record	shares	k3j2m7qa	@folder.read_only	false
+record	shares	k3j2m7qa	name	Family
+record	shares	k3j2m7qa	readers	alice,bob
 ```
 
 - Hub-derived fields start with `@`. A template field can't, so they never collide.
@@ -220,7 +220,7 @@ record	shares	k3j2m9qa	readers	alice,bob
   - a field newly `required` with no default leaves records **invalid** (call 18), never silently filled.
 
 **14. Addresses.**
-- One record field has a **setting address**: `<key>/<id>/<field>` (for example `shares/k3j2m9qa/folder`). `/` can't appear in option keys or ids, so an address is unambiguous.
+- One record field has a **setting address**: `<key>/<id>/<field>` (for example `shares/k3j2m7qa/folder`). `/` can't appear in option keys or ids, so an address is unambiguous.
 - Addresses replace bare keys wherever the Hub names "an option of an instance":
   - `FolderUse.Key` (§14.3; assignment, snapshot and undo);
   - `HookFinding.Option` and `HookFolder.Option` (§13.8);
@@ -236,17 +236,17 @@ record	shares	k3j2m9qa	readers	alice,bob
   "shares": {
     "rev": "<the panel's records revision>",
     "items": [
-      {"id": "k3j2m9qa", "values": {"name": "Family", "readers": ["office_milan"]}, "group_ids": {"readers": {"office_milan": 12}}},
+      {"id": "k3j2m7qa", "values": {"name": "Family", "readers": ["office_milan"]}, "group_ids": {"readers": {"office_milan": 12}}},
       {"values": {"name": "Scans", "writers": ["users_samba"]}}
     ],
     "remove": ["p7t4c2vb"],
-    "secrets": {"k3j2m9qa": {"token": {"generate": true}}}
+    "secrets": {"k3j2m7qa": {"token": {"generate": true}}}
   }
 }
 ```
 
 - `items` is the **whole desired order**. An item without `id` is new, and the Hub assigns its id. The answer returns `ids` in item order.
-- **Fail-closed removal.** Every stored id must appear either in `items` or in `remove`. A stored id missing from both is `400` "record Family (k3j2m9qa) is missing: list it in remove to delete it". A partial list, whether from a stale tab, a bug or a model, never deletes a share.
+- **Fail-closed removal.** Every stored id must appear either in `items` or in `remove`. A stored id missing from both is `400` "record Family (k3j2m7qa) is missing: list it in remove to delete it". A partial list, whether from a stale tab, a bug or a model, never deletes a share.
 - `rev` is the records revision the panel read. If it is stale, the answer is `409` "the shares changed since you opened the panel" (two admins, or an assignment in between).
 - `values` within an item replaces that record's non-secret, non-folder field values. A folder field's value in the body must equal the stored one, or be absent. A changed one is `409` "assign through Settings → Storage".
 - Per-record validation runs on save and on preview. Errors name the record by title and position, and the field: "Share 2 (Scans): Share name: already used by share 1 (Family)". Field types parse through the existing kinds (`internal/settings`), so every scalar rule is shared.
@@ -296,7 +296,7 @@ record	shares	k3j2m9qa	readers	alice,bob
 - **If a later template needs records that own data** (a per-record volume), that is a new contract change. It follows the delete/backup ruling: removing such a record takes a backup by default, skipping it is an admin opt-in (audited), and the AI never skips it. It is out of scope here and noted so nobody adds per-record volumes casually.
 
 **21. Audit.**
-- `settings.change` gets the address as key (`shares/k3j2m9qa/readers`) and shows before → after (secrets: "replaced").
+- `settings.change` gets the address as key (`shares/k3j2m7qa/readers`) and shows before → after (secrets: "replaced").
 - New actions:
   - `settings.record_add` (key, id, title);
   - `settings.record_remove` (key, id, title, the folder use it ended);
@@ -412,7 +412,7 @@ record	shares	k3j2m9qa	readers	alice,bob
 ### F. Migration
 
 **30. No migration code** (rule: no back-compat until a public release; old test-server data is fixed by hand). Concretely:
-- There is no code that maps `share<n>_*` onto records, no "slot 3 became share k3j2m9qa" logic, and no compatibility reading of `PORTCULLIS_FOLDER_GID_SHARE<n>_FOLDER` in the script.
+- There is no code that maps `share<n>_*` onto records, no "slot 3 became share k3j2m7qa" logic, and no compatibility reading of `PORTCULLIS_FOLDER_GID_SHARE<n>_FOLDER` in the script.
 - **The existing generic prune does the clean-up, and is not migration code.**
   - After the template update, `pruneSettings` drops the stored `share<n>_*` values, folder values included (removed options, audited `settings.purge`).
   - Because the folder uses are derived from those values, the folders simply become unassigned.

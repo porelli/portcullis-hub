@@ -1,6 +1,7 @@
 package settings
 
 import (
+	"errors"
 	"reflect"
 	"testing"
 )
@@ -59,43 +60,50 @@ func TestMultiEnumAndList(t *testing.T) {
 	}
 }
 
-func TestTableParse(t *testing.T) {
-	o := opt(t, `type: table
-key_column: name
-columns:
-  - {name: name, label: Name, type: string, required: true, max_len: 16}
-  - {name: port, label: Port, type: int, min: 1, max: 65535}
-  - {name: tls, label: TLS, type: bool}
-  - {name: mode, label: Mode, type: enum, options: [{value: ro, label: RO}, {value: rw, label: RW}]}
-`)
+// TestRecordsAndDeviceKinds: a records option never parses as one value
+// (its records are saved field by field); a device is a /dev path the
+// deny list allows, within the field's pattern.
+func TestRecordsAndDeviceKinds(t *testing.T) {
+	r := opt(t, "type: records\nmax_items: 4\n")
+	if err := NewRegistry().CheckOption(r); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := NewRegistry().Parse(r, []any{}); !errors.Is(err, ErrRecordsValue) {
+		t.Errorf("records Parse = %v, want ErrRecordsValue", err)
+	}
+	d := opt(t, "type: device\nmode: ro\npattern: '^/dev/(sd[a-z]+|nvme[0-9]+)$'\n")
+	if err := NewRegistry().CheckOption(d); err != nil {
+		t.Fatal(err)
+	}
+	if v := mustParse(t, d, "/dev/sda"); v != "/dev/sda" {
+		t.Errorf("device = %#v", v)
+	}
+	refused(t, d, "/dev/sda1", "pattern")
+	any := opt(t, "type: device\nmode: rw\n")
+	for _, ok := range []string{"/dev/video0", "/dev/ttyUSB0", "/dev/serial/by-id/usb-x", "/dev/dri/renderD128"} {
+		mustParse(t, any, ok)
+	}
+	for _, bad := range []string{"/dev/mem", "/dev/kmem", "/dev/null", "/dev/zero", "/dev/net/tun", "/dev/tty", "/dev/tty1", "/dev/console",
+		"/dev/kvm", "/dev/vhost-net", "/dev/fuse", "/dev/shm/x", "/dev/pts/0", "/dev/mapper/control", "/dev/../etc/passwd", "/etc/passwd", "dev/sda", "/dev/a b"} {
+		if _, err := NewRegistry().Parse(any, bad); err == nil {
+			t.Errorf("device %q accepted", bad)
+		}
+	}
+	if NewRegistry().CheckOption(opt(t, "type: device\nmode: ro\nmin_len: 1\n")) == nil {
+		t.Error("device took min_len")
+	}
+}
+
+// TestStringReserved: reserved values are refused case-insensitively.
+func TestStringReserved(t *testing.T) {
+	o := opt(t, "type: string\nreserved: [global, homes, \"print$\"]\n")
 	if err := NewRegistry().CheckOption(o); err != nil {
 		t.Fatal(err)
 	}
-	v := mustParse(t, o, []any{
-		map[string]any{"name": "a", "port": 80, "tls": true, "mode": "ro"},
-		map[string]any{"name": "b"},
-	})
-	want := []map[string]Value{{"name": "a", "port": int64(80), "tls": true, "mode": "ro"}, {"name": "b"}}
-	if !reflect.DeepEqual(v, want) {
-		t.Errorf("table = %#v", v)
-	}
-	refused(t, o, []any{map[string]any{"port": 80}}, "row 1", "name", "required")
-	refused(t, o, []any{map[string]any{"name": "a"}, map[string]any{"name": "a"}}, "duplicate", "name")
-	refused(t, o, []any{map[string]any{"name": "a", "port": 0}}, "row 1", "port")
-	refused(t, o, []any{map[string]any{"name": "a", "extra": 1}}, "extra")
-	refused(t, o, []any{"a"}, "row 1")
-	if got := NewRegistry().Display(o, want); got != "2 rows" {
-		t.Errorf("Display = %q", got)
-	}
-	for _, bad := range []string{
-		"type: table\n",
-		"type: table\ncolumns: [{name: Bad, label: B, type: string}]\n",
-		"type: table\ncolumns: [{name: a, label: A, type: string}, {name: a, label: A, type: int}]\n",
-		"type: table\ncolumns: [{name: a, label: A, type: list}]\n",
-		"type: table\ncolumns: [{name: a, label: A, type: string}]\nkey_column: b\n",
-		"type: table\ncolumns: [{name: a, label: A, type: enum}]\n",
-		"type: table\ncolumns: [{name: a, label: '', type: string}]\n",
-	} {
+	refused(t, o, "Global", "reserved")
+	refused(t, o, "PRINT$", "reserved")
+	mustParse(t, o, "Family")
+	for _, bad := range []string{"type: string\nreserved: []\n", "type: string\nreserved: [a, A]\n", "type: int\nreserved: [a]\n"} {
 		if NewRegistry().CheckOption(opt(t, bad)) == nil {
 			t.Errorf("CheckOption accepted %q", bad)
 		}
