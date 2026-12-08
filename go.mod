@@ -37,7 +37,7 @@ require (
 	github.com/prometheus/procfs v0.23.0
 	github.com/robfig/cron/v3 v3.0.1
 	github.com/spf13/cobra v1.10.2
-	github.com/vjeantet/ldapserver v1.0.2-0.20260725103726-663e6b9910fb
+	github.com/vjeantet/ldapserver v1.3.0
 	github.com/wneessen/go-mail v0.8.2
 	github.com/xhit/go-str2duration/v2 v2.2.0
 	github.com/yuin/goldmark v1.8.7
@@ -133,7 +133,7 @@ require (
 	github.com/segmentio/ksuid v1.0.4 // indirect
 	github.com/sirupsen/logrus v1.10.2 // indirect
 	github.com/spf13/pflag v1.0.10 // indirect
-	github.com/vjeantet/goldap v0.0.0-20260720153039-a51461838017 // indirect
+	github.com/vjeantet/goldap v0.0.0-20261205103822-aade2d6f67dc // indirect
 	github.com/x448/float16 v0.8.4 // indirect
 	github.com/yosida95/uritemplate/v3 v3.0.2 // indirect
 	go.opentelemetry.io/auto/sdk v1.2.1 // indirect

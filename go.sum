@@ -277,10 +277,10 @@ github.com/stretchr/objx v0.5.3/go.mod h1:rDQraq+vQZU7Fde9LOZLr8Tax6zZvy4kuNKF+Q
 github.com/stretchr/testify v1.3.0/go.mod h1:M5WIy9Dh21IEIfnGCwXGc5bZfKNJtfHm1UVUgZn+9EI=
 github.com/stretchr/testify v1.12.1 h1:EuwCh5fleGS7H32xRwO3wRGT7DxrDhLAT6FF8MpWDWE=
 github.com/stretchr/testify v1.12.1/go.mod h1:MDEgiDPPsNp5cuIrHPPCyornHKgEVbtFUmoNlxoYthg=
-github.com/vjeantet/goldap v0.0.0-20260720153039-a51461838017 h1:mxK/9vZpUOR0cbPGIbWBVSXbtlU1WyiI1LCHDUVmRDw=
-github.com/vjeantet/goldap v0.0.0-20260720153039-a51461838017/go.mod h1:aj1IFnuSzoqIC0eLF+d92jyaS8j+zYMnxL6uj5cIlh0=
-github.com/vjeantet/ldapserver v1.0.2-0.20260725103726-663e6b9910fb h1:UtJy8LPJQqlroFRWLVNlrfMxlyK+2HOh8Dmj1q20KCQ=
-github.com/vjeantet/ldapserver v1.0.2-0.20260725103726-663e6b9910fb/go.mod h1:vXBy4rYGoovObq42JufxFhi2CH9d09EaYnBZC64MULo=
+github.com/vjeantet/goldap v0.0.0-20261205103822-aade2d6f67dc h1:INMROwx5CtlfBZDSJHeLUP0kErwD/j8ZGcpTl2QIy8A=
+github.com/vjeantet/goldap v0.0.0-20261205103822-aade2d6f67dc/go.mod h1:aj1IFnuSzoqIC0eLF+d92jyaS8j+zYMnxL6uj5cIlh0=
+github.com/vjeantet/ldapserver v1.3.0 h1:rS3f+uA2mlL5PNPjwVJpgd8HMxID7Fy33fYwzdS61ko=
+github.com/vjeantet/ldapserver v1.3.0/go.mod h1:AGat7MDe8xGvvJhsT6dtEKPX/GZiuTLbBphQ6Q4PEgY=
 github.com/wneessen/go-mail v0.8.2 h1:JVeSmRX9oPjYFH77irWIFy8t1vJRDU/+ri4H38FMAK8=
 github.com/wneessen/go-mail v0.8.2/go.mod h1:rJb+LDvSMcOzSeNZ4rFyS7PLMy0DEFz/uU3A0T5JY50=
 github.com/x448/float16 v0.8.4 h1:qLwI1I70+NjRFUR3zs1JPUCgaCXSh3SW62uAKT1mSBM=
