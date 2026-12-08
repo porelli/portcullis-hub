@@ -1,6 +1,6 @@
 # Database major-version upgrades — design
 
-Status: design for the user's review (2026-12-08). No code yet. The open decisions are listed at the end, in "Questions for the user".
+Status: approved (2026-12-08). The user's rulings and the coordinator's decisions on the open questions are in "Rulings (2026-12-08)" below; they win over the text of the sections where they differ. Plans: `docs/superpowers/plans/2026-12-08-dbup-plan1-app-postgres.md` and its successors.
 
 The user asked: "we should support and help databases major version upgrades". Later they added: "elasticsearch should be supported too".
 
@@ -25,6 +25,31 @@ A template update, or a core update, can move a database server to a new major v
 Template authors declare which majors their template runs and can upgrade from. CI proves each declared path with a real upgrade. Dependabot majors arrive as PRs that the author either marks as supported or closes.
 
 This is a forward feature: a tool that ships with the product. It is not legacy compat code. It adds no shim for any old install. The test server's instances get their database versions recorded from the data on disk, the same way every new install does (see Detection).
+
+## Rulings (2026-12-08)
+
+**The user's rulings:**
+
+1. **Four plans, shipped one at a time** (this replaces the split of §8):
+   - **plan 1: app Postgres** (detection, the manifest block, validator and guard, probes, pending and kept versions, the helper image, the Postgres engine, the op, UI and MCP, the template tests, and the first real upgrades);
+   - **plan 2: MariaDB and MySQL**;
+   - **plan 3: MongoDB** (Redis/Valkey and Meilisearch, which have no data step, ride with plans 2–3 as they need them);
+   - **plan 4: core databases**, Kubernetes/CloudNativePG and HA included (and app databases on Kubernetes and on workers, see P1-R3).
+   Elasticsearch upgrades ship with the Nextcloud full-text search feature, which another agent builds now (Hub branch `design-fulltext-search`). The two meet in the docs contract (§13.x `databases:`, method `rebuild`); Elasticsearch is added as an engine when that template lands.
+2. **The Postgres tool** is our own small pg_upgrade image: two majors (old and new) plus pg_upgrade, built and published by our CI, pinned by digest and scanned. The community images are not used (Q2).
+3. **The AI/MCP may start an upgrade** (Q6), but only with a full typed confirmation (the human types the whole plan line, not just the instance id), and the backup can never be skipped.
+4. **Backups** (Q7): the whole instance by default. Big apps (immich, nextcloud and the like) may offer a database-only backup, declared by the template; the admin chooses it per upgrade.
+
+**The coordinator's decisions on the other questions:**
+
+5. **Verified restore point** (Q3): the backup is verified by its checksums and a trial start of the old database on a copy, so it can really be restored.
+6. **Core orchestration** (Q4): core reuses the Hub's code — one implementation (the helper image's upgrade script, and the Hub's Go orchestration through a `hub dbupgrade` subcommand). No bash re-implementation.
+7. **Data checks** (Q5): `pg_amcheck` (and the engine equivalents) run by default before and after the upgrade. They can be skipped only for very big databases, with a warning.
+8. **`./portcullis upgrade` meeting a core major** (Q8) asks for confirmation and runs it inline; `./portcullis db upgrade` exists too.
+9. **Held vs pending** (Q9): when the app can't run on the old major, the instance **keeps the previous template version** until its upgrade is done, rather than refusing restarts. "Held" remains only for the cases with no previous version to keep (data newer than the template, an old archive restored).
+10. **Dependabot majors** (Q10): each engine's major ignore is removed only when its plan ships.
+11. **First real upgrades** (Q11): plan 1 includes them — Postgres 16/17 → 18 in the templates that bundle them. (MySQL 8.4 → 9.7 moves to plan 2.)
+12. **"(verify)" facts** are checked against the current docs and versions (for example CloudNativePG 1.30) before code relies on them; each plan records what it checked.
 
 ## Goals
 

@@ -1,0 +1,460 @@
+#!/bin/sh
+# portcullis-pg-upgrade — one PostgreSQL major upgrade of one data volume,
+# with PostgreSQL's own pg_upgrade (contract §13.19 "Postgres", §6 "Upgrade
+# jobs"; design 2026-12-08). The Hub (and, from plan 4, core through the
+# Hub's code) runs it as a one-shot job: the data owner's uid:gid, no
+# network, every capability dropped, no-new-privileges, a read-only root
+# filesystem with tmpfs /tmp and /var/run/postgresql, and only the
+# database volume mounted, at $PCU_VOLUME (default /var/lib/postgresql).
+#
+#   upgrade   the whole hop PCU_FROM → PCU_TO (the image's two majors)
+#   reverse   undo an upgrade that stopped before its commit point
+#   finalize  remove the old cluster once the Hub verified the new one
+#   trial     start the old major on a copy (the backup's trial restore)
+#   status    print the journal (or "step=none")
+#   version   print the majors this image carries
+#
+# Every step is journalled in $PCU_VOLUME/.portcullis-upgrade/state
+# (key=value lines, replaced atomically), so a killed job is reversed or
+# reported, never guessed at. Output lines the Hub reads start with
+# "PCU " (phase=<name> pct=<n>, result=…, refused=…, error=…); everything
+# else is PostgreSQL's own output, clipped and redacted by the Hub.
+#
+# Exit codes: 0 done; 2 refused, nothing changed (or changed and reversed:
+# the old cluster is as it was); 3 failed and reversed; 4 failed and the
+# reverse failed too (the Hub restores the backup); 5 reverse refused: the
+# new cluster started on linked files (the Hub restores the backup).
+#
+# Environment: PCU_FROM, PCU_TO (majors), PCU_AMCHECK (1 = default: run
+# pg_amcheck before and after; 0 = skip), PCU_VOLUME. No secret is ever
+# needed: the servers run on a private socket with a temporary trust-only
+# pg_hba.conf, unreachable from any network (the job has none).
+set -eu
+umask 077
+export LC_ALL=C
+
+VOL="${PCU_VOLUME:-/var/lib/postgresql}"
+J="$VOL/.portcullis-upgrade"
+SOCK=/var/run/postgresql
+WORK=/tmp/pcu
+NEWBIN=/usr/local/bin
+MAXTIME="${PCU_START_TIMEOUT:-600}"
+
+say() { printf 'PCU %s\n' "$*"; }
+phase() { say "phase=$1 pct=$2"; }
+die() { say "error=$*"; exit 1; }
+
+major_of_bin() { "$1/postgres" -V | sed -n 's/.* \([0-9][0-9]*\)\..*/\1/p'; }
+
+new_major() { major_of_bin "$NEWBIN"; }
+old_majors() {
+  for d in /opt/pg/*/bin; do
+    [ -x "$d/postgres" ] && major_of_bin "$d"
+  done
+}
+
+valid_major() { case "$1" in ''|*[!0-9]*) return 1 ;; esac; [ "$1" -ge 9 ] && [ "$1" -le 99 ]; }
+
+# --- journal --------------------------------------------------------------
+
+jget() { [ -f "$J/state" ] && sed -n "s/^$1=//p" "$J/state" | tail -n 1; }
+
+jset() { # jset key=value … (replaces the whole state with the old keys + these)
+  mkdir -p "$J"
+  tmp="$J/state.tmp"
+  : >"$tmp"
+  if [ -f "$J/state" ]; then cat "$J/state" >"$tmp"; fi
+  for kv in "$@"; do
+    k="${kv%%=*}"
+    grep -v "^$k=" "$tmp" >"$tmp.2" || true
+    mv "$tmp.2" "$tmp"
+    printf '%s\n' "$kv" >>"$tmp"
+  done
+  sync "$tmp" 2>/dev/null || sync
+  mv "$tmp" "$J/state"
+  sync "$J" 2>/dev/null || sync
+  crash_at "$@"
+}
+
+# A killed job, for test.sh: PCU_TEST_CRASH_AT=<step> ends the job with
+# 137 right after that step is journalled, running no trap and stopping no
+# server — exactly what a Stop's or a Hub crash's SIGKILL leaves (the job
+# is PID 1 of its container, which ignores its own SIGKILL). It can only
+# make the job fail, never succeed.
+crash_at() {
+  [ -n "${PCU_TEST_CRASH_AT:-}" ] || return 0
+  for kv in "$@"; do
+    if [ "$kv" = "step=$PCU_TEST_CRASH_AT" ]; then
+      say "test-crash=$PCU_TEST_CRASH_AT"
+      trap - EXIT
+      exit 137
+    fi
+  done
+}
+
+# --- servers ----------------------------------------------------------------
+
+HBA="$WORK/pcu_hba.conf"
+server_opts() { printf "%s" "-c listen_addresses='' -c unix_socket_directories=$SOCK -c hba_file=$HBA -c jit=off -c max_wal_senders=0 -c archive_mode=off"; }
+
+prepare_work() {
+  mkdir -p "$WORK"
+  printf 'local all all trust\n' >"$HBA"
+}
+
+start_server() { # bindir datadir log
+  "$1/pg_ctl" -D "$2" -w -t "$MAXTIME" -l "$3" -o "$(server_opts)" start >/dev/null || {
+    tail -n 30 "$3" >&2 || true
+    return 1
+  }
+}
+
+stop_server() { # bindir datadir
+  "$1/pg_ctl" -D "$2" -w -t "$MAXTIME" -m fast stop >/dev/null
+}
+
+sql() { # bindir user db query
+  "$1/psql" -X -q -A -t -v ON_ERROR_STOP=1 -h "$SOCK" -U "$2" -d "$3" -c "$4"
+}
+
+# The bootstrap superuser (oid 10, the official image's POSTGRES_USER):
+# read in single-user mode, which needs no role, socket or password.
+find_superuser() { # bindir datadir
+  # Single-user mode needs no role at all and no socket.
+  out="$("$1/postgres" --single -D "$2" -j template1 <<'EOF' 2>/dev/null || true
+select rolname from pg_authid where oid = 10;
+EOF
+)"
+  printf '%s\n' "$out" | sed -n 's/^[[:space:]]*1: rolname = "\(.*\)".*/\1/p' | head -n 1
+}
+
+# --- data-check (pg_amcheck) --------------------------------------------------
+
+amcheck() { # bindir superuser label
+  [ "${PCU_AMCHECK:-1}" = 1 ] || { say "amcheck=skipped stage=$3"; return 0; }
+  dbs="$(sql "$1" "$2" postgres "select datname from pg_database where datallowconn order by 1")"
+  added=""
+  for db in $dbs; do
+    has="$(sql "$1" "$2" "$db" "select count(*) from pg_extension where extname = 'amcheck'")"
+    if [ "$has" = 0 ]; then added="$added $db"; fi
+  done
+  rc=0
+  "$1/pg_amcheck" -h "$SOCK" -U "$2" --all --install-missing --heapallindexed --no-strict-names >"$WORK/amcheck-$3.log" 2>&1 || rc=$?
+  for db in $added; do
+    sql "$1" "$2" "$db" "drop extension if exists amcheck" || true
+  done
+  if [ "$rc" != 0 ]; then
+    tail -n 40 "$WORK/amcheck-$3.log" >&2 || true
+    say "amcheck=failed stage=$3"
+    return 1
+  fi
+  say "amcheck=ok stage=$3"
+}
+
+# --- layout -------------------------------------------------------------------
+
+# The old cluster's data directory, by layout: flat (the volume root is
+# PGDATA: templates before 18) or versioned (<major>/docker, 18+).
+detect_old() {
+  if [ -f "$VOL/PG_VERSION" ]; then
+    [ "$(cat "$VOL/PG_VERSION")" = "$FROM" ] || { say "refused=the data is PostgreSQL $(cat "$VOL/PG_VERSION"), not $FROM"; exit 2; }
+    LAYOUT=flat
+  elif [ -f "$VOL/$FROM/docker/PG_VERSION" ]; then
+    [ "$(cat "$VOL/$FROM/docker/PG_VERSION")" = "$FROM" ] || { say "refused=$FROM/docker is not PostgreSQL $FROM data"; exit 2; }
+    LAYOUT=versioned
+  else
+    say "refused=no PostgreSQL $FROM data in the volume"
+    exit 2
+  fi
+}
+
+move_flat_in() { # flat volume root → $VOL/$FROM/docker (journalled per entry)
+  stage="$VOL/.pcu-stage"
+  mkdir -p "$stage"
+  chmod 700 "$stage"
+  : >>"$J/moved"
+  for p in "$VOL"/* "$VOL"/.[!.]* "$VOL"/..?*; do
+    [ -e "$p" ] || [ -L "$p" ] || continue
+    n="${p##*/}"
+    case "$n" in .portcullis-upgrade|.pcu-stage) continue ;; esac
+    case "$n" in *'
+'*) die "an entry of the data directory has a newline in its name" ;; esac
+    printf '%s\n' "$n" >>"$J/moved"
+    mv "$p" "$stage/$n"
+  done
+  mkdir -p "$VOL/$FROM"
+  chmod 700 "$VOL/$FROM"
+  mv "$stage" "$VOL/$FROM/docker"
+  chmod 700 "$VOL/$FROM/docker"
+}
+
+move_flat_out() { # undo move_flat_in (idempotent)
+  src=""
+  if [ -d "$VOL/.pcu-stage" ]; then src="$VOL/.pcu-stage"; elif [ -d "$VOL/$FROM/docker" ]; then src="$VOL/$FROM/docker"; fi
+  if [ -n "$src" ]; then
+    for p in "$src"/* "$src"/.[!.]* "$src"/..?*; do
+      [ -e "$p" ] || [ -L "$p" ] || continue
+      n="${p##*/}"
+      [ -e "$VOL/$n" ] && die "can't move $n back: the volume root has one"
+      mv "$p" "$VOL/$n"
+    done
+    rmdir "$src"
+  fi
+  [ -d "$VOL/$FROM" ] && rmdir "$VOL/$FROM" 2>/dev/null || true
+}
+
+# --- the settings the new cluster keeps ------------------------------------
+
+# pg_hba.conf and pg_ident.conf as they were; every active line of the old
+# postgresql.conf and postgresql.auto.conf whose parameter the new server
+# knows, after initdb's own (later lines win in PostgreSQL's files).
+carry_config() {
+  cp "$OLD/pg_hba.conf" "$NEW/pg_hba.conf"
+  [ -f "$OLD/pg_ident.conf" ] && cp "$OLD/pg_ident.conf" "$NEW/pg_ident.conf"
+  "$NEWBIN/postgres" --describe-config 2>/dev/null | cut -f1 | tr '[:upper:]' '[:lower:]' | sort -u >"$WORK/known"
+  for f in postgresql.conf postgresql.auto.conf; do
+    [ -f "$OLD/$f" ] || continue
+    { printf '\n# Carried over from PostgreSQL %s by portcullis-pg-upgrade.\n' "$FROM"
+      sed -n 's/^[[:space:]]*\([A-Za-z_][A-Za-z0-9_.]*\)[[:space:]]*=\(.*\)$/\1=\2/p' "$OLD/$f" | while IFS= read -r line; do
+        k="$(printf '%s' "${line%%=*}" | tr '[:upper:]' '[:lower:]')"
+        case "$k" in data_directory|hba_file|ident_file|config_file|external_pid_file|include|include_dir|include_if_exists) continue ;; esac
+        if grep -qx "$k" "$WORK/known"; then printf '%s = %s\n' "$k" "$(printf '%s' "${line#*=}" | sed 's/^[[:space:]]*//')"; else say "dropped-setting=$k"; fi
+      done
+    } >>"$NEW/postgresql.conf"
+  done
+}
+
+# --- upgrade --------------------------------------------------------------
+
+cmd_upgrade() {
+  [ "$(id -u)" != 0 ] || die "never runs as root: run as the data owner"
+  valid_major "$FROM" && valid_major "$TO" || die "PCU_FROM / PCU_TO must be majors"
+  [ "$TO" = "$(new_major)" ] || die "this image upgrades to $(new_major), not $TO"
+  # The target is always the versioned layout (<major>/docker): the
+  # official images' default from 18 on (contract §13.19).
+  [ "$TO" -ge 18 ] || die "the target must be PostgreSQL 18 or later"
+  OLDBIN="/opt/pg/$FROM/bin"
+  [ -x "$OLDBIN/postgres" ] && [ "$(major_of_bin "$OLDBIN")" = "$FROM" ] || die "this image has no PostgreSQL $FROM"
+  [ "$FROM" -lt "$TO" ] || die "never a downgrade"
+  if [ -f "$J/state" ]; then say "refused=a previous run left a journal (step $(jget step)): reverse or finalize it first"; exit 2; fi
+  prepare_work
+  phase preflight 2
+  detect_old
+  if [ "$LAYOUT" = flat ]; then OLD="$VOL/$FROM/docker"; probe="$VOL"; else OLD="$VOL/$FROM/docker"; probe="$OLD"; fi
+  NEW="$VOL/$TO/docker"
+  [ ! -e "$NEW" ] || { say "refused=$TO/docker already exists in the volume"; exit 2; }
+  st="$("$OLDBIN/pg_controldata" -D "$probe" | sed -n 's/^Database cluster state:[[:space:]]*//p')"
+  [ "$st" = "shut down" ] || { say "refused=the old cluster was not shut down cleanly (state: $st): start and stop the app once, then retry"; exit 2; }
+  sums="$("$OLDBIN/pg_controldata" -D "$probe" | sed -n 's/^Data page checksum version:[[:space:]]*//p')"
+  seg="$("$OLDBIN/pg_controldata" -D "$probe" | sed -n 's/^Bytes per WAL segment:[[:space:]]*//p')"
+  jset "from=$FROM" "to=$TO" "layout=$LAYOUT" "step=start"
+  trap 'on_fail' EXIT
+
+  if [ "$LAYOUT" = flat ]; then
+    phase layout 5
+    jset step=moving
+    move_flat_in
+    jset step=moved
+  fi
+
+  phase old-start 8
+  su="$(find_superuser "$OLDBIN" "$OLD")"
+  [ -n "$su" ] || die "can't read the bootstrap superuser of the old cluster"
+  say "superuser=$su"
+  start_server "$OLDBIN" "$OLD" "$WORK/old.log"
+  enc="$(sql "$OLDBIN" "$su" template1 "select pg_encoding_to_char(encoding) from pg_database where datname = 'template0'")"
+  coll="$(sql "$OLDBIN" "$su" template1 "select datcollate from pg_database where datname = 'template0'")"
+  ctype="$(sql "$OLDBIN" "$su" template1 "select datctype from pg_database where datname = 'template0'")"
+  prov="$(sql "$OLDBIN" "$su" template1 "select datlocprovider from pg_database where datname = 'template0'")"
+  icu=""
+  if [ "$prov" = i ]; then
+    if [ "$FROM" -ge 17 ]; then icu="$(sql "$OLDBIN" "$su" template1 "select datlocale from pg_database where datname = 'template0'")"
+    else icu="$(sql "$OLDBIN" "$su" template1 "select daticulocale from pg_database where datname = 'template0'")"; fi
+  fi
+  [ "$prov" = c ] || [ "$prov" = i ] || [ "$prov" = b ] || die "unknown locale provider $prov"
+  sql "$OLDBIN" "$su" postgres "select datname || ':' || pg_encoding_to_char(encoding) from pg_database order by 1" >"$WORK/dbs-before"
+  phase amcheck-before 12
+  amcheck "$OLDBIN" "$su" before
+  stop_server "$OLDBIN" "$OLD"
+
+  phase initdb 20
+  jset step=initdb
+  mkdir -p "$VOL/$TO"
+  chmod 700 "$VOL/$TO"
+  set -- -D "$NEW" -U "$su" --encoding="$enc" --lc-collate="$coll" --lc-ctype="$ctype" --wal-segsize=$((seg / 1048576)) --auth=trust
+  case "$prov" in
+    i) set -- "$@" --locale-provider=icu --icu-locale="$icu" ;;
+    b) set -- "$@" --locale-provider=builtin --builtin-locale="$(sql_builtin)" ;;
+  esac
+  if [ "$sums" != 0 ]; then set -- "$@" --data-checksums
+  elif [ "$TO" -ge 18 ]; then set -- "$@" --no-data-checksums; fi
+  "$NEWBIN/initdb" "$@" >"$WORK/initdb.log" 2>&1 || { cat "$WORK/initdb.log" >&2; die "initdb failed"; }
+
+  phase check 30
+  mkdir -p "$WORK/run"
+  cd "$WORK/run"
+  method="link"
+  pgu() { "$NEWBIN/pg_upgrade" -b "$OLDBIN" -B "$NEWBIN" -d "$OLD" -D "$NEW" -U "$su" -s "$SOCK" -o "$(server_opts)" -O "$(server_opts)" "$@"; }
+  if pgu --check --clone >"$WORK/check-clone.log" 2>&1; then
+    method=clone
+  elif ! pgu --check --link >"$WORK/check.log" 2>&1; then
+      tail -n 40 "$WORK/check.log" >&2 || true
+    say "refused=pg_upgrade --check found a blocker (see the job output)"
+    jset step=refused
+    reverse_now
+    trap - EXIT
+    exit 2
+  fi
+  jset "method=$method" step=checked
+
+  phase upgrade 40
+  jset step=linking
+  pgu "--$method" >"$WORK/upgrade.log" 2>&1 || { tail -n 40 "$WORK/upgrade.log" >&2; die "pg_upgrade failed"; }
+  jset step=linked
+  carry_config
+
+  # The commit point of link mode: from the new server's first start on,
+  # the old cluster is unusable (rollback = the backup). Clone mode kept
+  # the old cluster untouched.
+  phase start 60
+  jset step=started
+  start_server "$NEWBIN" "$NEW" "$WORK/new.log"
+  phase analyze 70
+  # PostgreSQL 18 carries the optimizer statistics over (pg_upgrade docs
+  # step 15: --missing-stats-only, then --analyze-only); before 18 they
+  # are rebuilt in stages.
+  if [ "$TO" -ge 18 ]; then
+    "$NEWBIN/vacuumdb" -h "$SOCK" -U "$su" --all --analyze-in-stages --missing-stats-only >"$WORK/vacuum.log" 2>&1 || { tail -n 20 "$WORK/vacuum.log" >&2; die "vacuumdb failed"; }
+  else
+    "$NEWBIN/vacuumdb" -h "$SOCK" -U "$su" --all --analyze-in-stages >"$WORK/vacuum.log" 2>&1 || { tail -n 20 "$WORK/vacuum.log" >&2; die "vacuumdb failed"; }
+  fi
+  "$NEWBIN/vacuumdb" -h "$SOCK" -U "$su" --all --analyze-only >"$WORK/vacuum2.log" 2>&1 || { tail -n 20 "$WORK/vacuum2.log" >&2; die "vacuumdb --analyze-only failed"; }
+  if [ -f "$WORK/run/update_extensions.sql" ]; then
+    phase extensions 78
+    "$NEWBIN/psql" -X -q -v ON_ERROR_STOP=1 -h "$SOCK" -U "$su" -d postgres -f "$WORK/run/update_extensions.sql" >/dev/null || die "update_extensions.sql failed"
+  fi
+  phase collations 82
+  for db in $(sql "$NEWBIN" "$su" postgres "select datname from pg_database where datallowconn and datcollversion is distinct from pg_database_collation_actual_version(oid) order by 1"); do
+    say "reindex=$db"
+    "$NEWBIN/reindexdb" -h "$SOCK" -U "$su" -d "$db" >/dev/null || die "reindex of $db failed"
+    sql "$NEWBIN" "$su" "$db" "alter database \"$db\" refresh collation version" >/dev/null || die "refresh collation version of $db failed"
+  done
+  sql "$NEWBIN" "$su" postgres "select datname || ':' || pg_encoding_to_char(encoding) from pg_database order by 1" >"$WORK/dbs-after"
+  cmp -s "$WORK/dbs-before" "$WORK/dbs-after" || die "the databases after the upgrade differ from before"
+  phase amcheck-after 88
+  amcheck "$NEWBIN" "$su" after
+  stop_server "$NEWBIN" "$NEW"
+  jset step=done
+  trap - EXIT
+  phase "done" 100
+  say "result=ok method=$method from=$FROM to=$TO layout=$LAYOUT"
+}
+
+sql_builtin() { sql "$OLDBIN" "$su" template1 "select datlocale from pg_database where datname = 'template0'"; }
+
+on_fail() {
+  code=$?
+  trap - EXIT
+  [ "$code" = 0 ] && return 0
+  for b in "${NEWBIN}" "/opt/pg/${FROM:-x}/bin"; do
+    for d in "${NEW:-}" "${OLD:-}"; do
+      [ -n "$d" ] && [ -f "$d/postmaster.pid" ] && "$b/pg_ctl" -D "$d" -w -t 60 -m fast stop >/dev/null 2>&1 || true
+    done
+  done
+  rc=0
+  ( reverse_now ) || rc=$?
+  case "$rc" in
+    0) say "result=reversed"; exit 3 ;;
+    5) say "result=committed"; exit 5 ;;
+  esac
+  say "result=reverse-failed"
+  exit 4
+}
+
+# --- reverse / finalize -------------------------------------------------------
+
+reverse_now() {
+  [ -f "$J/state" ] || return 0
+  FROM="$(jget from)"; TO="$(jget to)"
+  step="$(jget step)"; method="$(jget method)"; layout="$(jget layout)"
+  valid_major "$FROM" && valid_major "$TO" || { say "error=the journal is unreadable"; return 1; }
+  OLD="$VOL/$FROM/docker"
+  NEW="$VOL/$TO/docker"
+  if { [ "$step" = started ] || [ "$step" = "done" ]; } && [ "$method" != clone ]; then
+    say "refused=the new cluster started on linked files: the old cluster is unusable, restore the backup"
+    return 5
+  fi
+  # Link mode renames the old pg_control once it has linked; not started
+  # yet, renaming it back makes the old cluster usable (pg_upgrade docs).
+  if [ -f "$OLD/global/pg_control.old" ] && [ ! -f "$OLD/global/pg_control" ]; then
+    mv "$OLD/global/pg_control.old" "$OLD/global/pg_control"
+  fi
+  if [ -d "$NEW" ]; then rm -rf "$NEW"; fi
+  [ -d "$VOL/$TO" ] && rmdir "$VOL/$TO" 2>/dev/null || true
+  if [ "$layout" = flat ]; then move_flat_out; fi
+  rm -f "$J/moved" "$J/state.tmp" "$J/state.tmp.2"
+  rm -f "$J/state"
+  rmdir "$J" 2>/dev/null || true
+  say "reversed=$step"
+}
+
+cmd_reverse() {
+  [ "$(id -u)" != 0 ] || die "never runs as root"
+  if [ ! -f "$J/state" ]; then say "result=nothing-to-reverse"; exit 0; fi
+  rc=0
+  reverse_now || rc=$?
+  case "$rc" in
+    0) say "result=reversed"; exit 0 ;;
+    5) exit 5 ;;
+    *) exit 4 ;;
+  esac
+}
+
+cmd_finalize() {
+  [ "$(id -u)" != 0 ] || die "never runs as root"
+  [ -f "$J/state" ] || { say "result=nothing-to-finalize"; exit 0; }
+  [ "$(jget step)" = "done" ] || { say "refused=the upgrade is not done (step $(jget step))"; exit 2; }
+  FROM="$(jget from)"
+  valid_major "$FROM" || die "the journal is unreadable"
+  rm -rf "${VOL:?}/$FROM"
+  rm -rf "$J"
+  say "result=finalized"
+}
+
+# The backup's trial restore: the old major starts on a scratch copy of
+# the archived volume, answers a query, and stops (it writes only to the
+# scratch copy).
+cmd_trial() {
+  [ "$(id -u)" != 0 ] || die "never runs as root"
+  valid_major "$FROM" || die "PCU_FROM must be a major"
+  bin="/opt/pg/$FROM/bin"
+  [ "$FROM" = "$(new_major)" ] && bin="$NEWBIN"
+  [ -x "$bin/postgres" ] || die "this image has no PostgreSQL $FROM"
+  prepare_work
+  if [ -f "$VOL/PG_VERSION" ]; then d="$VOL"; elif [ -f "$VOL/$FROM/docker/PG_VERSION" ]; then d="$VOL/$FROM/docker"; else say "refused=no PostgreSQL $FROM data in the copy"; exit 2; fi
+  [ "$(cat "$d/PG_VERSION")" = "$FROM" ] || { say "refused=the copy is PostgreSQL $(cat "$d/PG_VERSION"), not $FROM"; exit 2; }
+  phase trial-start 20
+  su="$(find_superuser "$bin" "$d")"
+  [ -n "$su" ] || die "can't read the bootstrap superuser of the copy"
+  start_server "$bin" "$d" "$WORK/trial.log" || die "PostgreSQL $FROM did not start on the copy"
+  n="$(sql "$bin" "$su" postgres "select count(*) from pg_database")" || { stop_server "$bin" "$d" || true; die "the copy answered no query"; }
+  stop_server "$bin" "$d"
+  phase trial-done 100
+  say "result=ok databases=$n"
+}
+
+cmd_status() {
+  if [ -f "$J/state" ]; then cat "$J/state"; else echo step=none; fi
+}
+
+FROM="${PCU_FROM:-}"
+TO="${PCU_TO:-}"
+case "${1:-}" in
+  upgrade) cmd_upgrade ;;
+  reverse) cmd_reverse ;;
+  finalize) cmd_finalize ;;
+  trial) cmd_trial ;;
+  status) cmd_status ;;
+  version) printf 'new=%s old=%s\n' "$(new_major)" "$(old_majors | tr '\n' ' ' | sed 's/ $//')" ;;
+  *) echo "usage: portcullis-pg-upgrade upgrade|reverse|finalize|trial|status|version" >&2; exit 64 ;;
+esac
