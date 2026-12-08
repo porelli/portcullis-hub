@@ -1007,7 +1007,7 @@ func (v *specCheck) hooks() error {
 			return fmt.Errorf("%s: user contains control characters", w)
 		}
 		if len(h.When) == 0 {
-			return fmt.Errorf("%s: when must list at least one trigger (start, settings_change, membership_change, credential_change, db_upgraded, ai, vpn)", w)
+			return fmt.Errorf("%s: when must list at least one trigger (start, settings_change, membership_change, credential_change, ai, vpn, db_upgraded)", w)
 		}
 		for _, tr := range h.When {
 			if !HookTriggers[tr] {
