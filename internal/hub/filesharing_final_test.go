@@ -250,13 +250,13 @@ func TestSupersededAfterHookFileForcesHooks(t *testing.T) {
 		t.Fatal(err)
 	}
 	settle(c.f)
-	if lines := tsvLines(t, c.f, smbID); !slices.Contains(lines, "value\tshare1_readers\talice") {
+	if lines := tsvLines(t, c.f, smbID); !slices.Contains(lines, "value\tfamily_readers\talice") {
 		t.Fatalf("file not written:\n%s", strings.Join(lines, "\n"))
 	}
 	if got := len(credExecs(c.f, templates.HookMembershipChange)); got <= before {
 		t.Error("the membership hook never ran after the superseded run wrote the file")
 	}
-	if got := c.f.h.loadDelivered(smbID).Members["share1_readers"]; !slices.Equal(got, []string{"alice"}) {
+	if got := c.f.h.loadDelivered(smbID).Members["family_readers"]; !slices.Equal(got, []string{"alice"}) {
 		t.Errorf("recorded members = %v", got)
 	}
 }
@@ -339,18 +339,18 @@ func TestHardUsernameRulesUnavailable(t *testing.T) {
 func TestRequiresAnyOnlyTouchedKeys(t *testing.T) {
 	c := credSvcFixture(t)
 	c.people.addGroup("family", "alice")
-	if _, err := c.f.h.SaveSettings(smbID, SettingsUpdate{Values: vals("share1_folder", "/srv/share1", "share1_readers", []string{"family"})}, directory.Human("root")); err != nil {
+	if _, err := c.f.h.SaveSettings(smbID, SettingsUpdate{Values: vals("family_folder", "/srv/share1", "family_readers", []string{"family"})}, directory.Human("root")); err != nil {
 		t.Fatal(err)
 	}
 	old := c.people.id("family")
 	c.people.deleteGroup("family")
 	c.f.h.PurgeGroupSettings(context.Background(), directory.Human("root"), "family", old)
 	settle(c.f)
-	if _, err := c.f.h.SaveSettings(smbID, SettingsUpdate{Values: vals("share2_name", "Photos")}, directory.Human("root")); err != nil {
+	if _, err := c.f.h.SaveSettings(smbID, SettingsUpdate{Values: vals("photos_name", "Photos")}, directory.Human("root")); err != nil {
 		t.Errorf("an unrelated save after the purge = %v", err)
 	}
 	// Touching the slot still judges it.
-	if _, err := c.f.h.SaveSettings(smbID, SettingsUpdate{Values: vals("share1_writers", []string{})}, directory.Human("root")); statusOf(err) != 400 {
+	if _, err := c.f.h.SaveSettings(smbID, SettingsUpdate{Values: vals("family_writers", []string{})}, directory.Human("root")); statusOf(err) != 400 {
 		t.Errorf("touching the slot = %v, want 400", err)
 	}
 	settle(c.f)

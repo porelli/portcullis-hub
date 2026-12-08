@@ -949,8 +949,10 @@ func TestToolClassPerCall(t *testing.T) {
 		{"save_settings", map[string]any{"id": "teamapp", "values": map[string]any{"title": "Ops"}, "plan_hash": "x"}, false},
 		{"save_settings", map[string]any{"id": "teamapp", "values": map[string]any{"nosuch": "x"}, "plan_hash": "x"}, true},
 		{"save_settings", map[string]any{"id": "smbfixture", "person": map[string]any{"uid": map[string]any{"default": 1, "rows": []any{}}}, "plan_hash": "x"}, true},
-		{"save_settings", map[string]any{"id": "smbfixture", "values": map[string]any{"share1_readers": []string{"helpers"}}, "plan_hash": "x"}, true},
-		{"save_settings", map[string]any{"id": "smbfixture", "values": map[string]any{"share1_name": "Docs"}, "plan_hash": "x"}, false},
+		{"save_settings", map[string]any{"id": "smbfixture", "values": map[string]any{"family_readers": []string{"helpers"}}, "plan_hash": "x"}, true},
+		{"save_settings", map[string]any{"id": "smbfixture", "values": map[string]any{"family_name": "Docs"}, "plan_hash": "x"}, false},
+		// Any records change is D (ruling R7): even a comment edit.
+		{"save_settings", map[string]any{"id": "smbfixture", "records": map[string]any{"shares": map[string]any{"rev": "x", "items": []any{}}}, "plan_hash": "x"}, true},
 		// Fail closed: only gateway / off / a closed default are W.
 		{"set_sign_in_mode", map[string]any{"id": "nativeapp", "mode": "bogus"}, true},
 		{"set_public_access", map[string]any{"id": "cloud", "access": "default"}, true},

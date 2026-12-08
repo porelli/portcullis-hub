@@ -378,13 +378,13 @@ func TestUnverifiableAccountProblem(t *testing.T) {
 
 func TestServedToNobodyWarning(t *testing.T) {
 	c := credSvcFixture(t)
-	setStored(c.f, smbID, "share1_folder", "/srv/share1")
+	setStored(c.f, smbID, "family_folder", "/srv/share1")
 	got := findingsOf(t, c.f, doctor.KindServedToNobody)
-	if len(got) != 1 || got[0].Severity != doctor.Warning || got[0].Title != "Share 1 folder of SMB Fixture is served to nobody." ||
+	if len(got) != 1 || got[0].Severity != doctor.Warning || got[0].Title != "Family folder of SMB Fixture is served to nobody." ||
 		got[0].Link == nil || got[0].Link.Instance != smbID {
 		t.Fatalf("served_to_nobody = %+v", got)
 	}
-	setStored(c.f, smbID, "share1_writers", []any{"users_" + smbID})
+	setStored(c.f, smbID, "family_writers", []any{"users_" + smbID})
 	if got := findingsOf(t, c.f, doctor.KindServedToNobody); len(got) != 0 {
 		t.Errorf("with writers: %+v", got)
 	}
@@ -423,8 +423,8 @@ func TestGIDFromRefusesFolderValue(t *testing.T) {
 	if _, ok := env[templates.FolderGIDVar("homes")]; ok {
 		t.Errorf("env has %s", templates.FolderGIDVar("homes"))
 	}
-	if _, ok := env[templates.FolderGIDVar("share1_folder")]; !ok {
-		t.Errorf("env lacks %s", templates.FolderGIDVar("share1_folder"))
+	if _, ok := env[templates.FolderGIDVar("family_folder")]; !ok {
+		t.Errorf("env lacks %s", templates.FolderGIDVar("family_folder"))
 	}
 	n := 0
 	for _, tg := range targets {

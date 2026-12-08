@@ -21,7 +21,7 @@ other output`,
 		},
 		{
 			name: "valid with findings and folders",
-			output: `PORTCULLIS-REPORT {"version": 1, "findings": [{"code": "former_account", "severity": "warning", "subject": "alice", "message": "alice's Time Machine folder belongs to a former account (uid 20023)", "uid": 20023, "former": true}], "folders": [{"option": "storage", "name": "alice", "uid": 20000, "former": false, "bytes": 107374182400}]}
+			output: `PORTCULLIS-REPORT {"version": 1, "findings": [{"code": "former_account", "severity": "warning", "subject": "alice", "message": "alice's home folder belongs to a former account (uid 20023)", "uid": 20023, "former": true}], "folders": [{"option": "storage", "name": "alice", "uid": 20000, "former": false, "bytes": 107374182400}]}
 `,
 			wantErr: "",
 		},

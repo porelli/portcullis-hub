@@ -39,26 +39,32 @@ type Option struct {
 	Section     string `yaml:"section" json:"section,omitempty"`
 	Type        string `yaml:"type" json:"type"`
 	// Scope "" = ScopeInstance (EffectiveScope).
-	Scope          string         `yaml:"scope" json:"scope,omitempty"`
-	Applies        string         `yaml:"applies" json:"applies,omitempty"`
-	Required       bool           `yaml:"required" json:"required,omitempty"`
-	Default        any            `yaml:"default" json:"default,omitempty"`
-	Pattern        string         `yaml:"pattern" json:"pattern,omitempty"`
-	Format         string         `yaml:"format" json:"format,omitempty"`
-	MinLen         *int           `yaml:"min_len" json:"min_len,omitempty"`
-	MaxLen         *int           `yaml:"max_len" json:"max_len,omitempty"`
-	MinItems       *int           `yaml:"min_items" json:"min_items,omitempty"`
-	MaxItems       *int           `yaml:"max_items" json:"max_items,omitempty"`
-	Min            any            `yaml:"min" json:"min,omitempty"` // numbers, or "1GiB" / "30d" strings
-	Max            any            `yaml:"max" json:"max,omitempty"`
-	Step           any            `yaml:"step" json:"step,omitempty"`
-	Unit           string         `yaml:"unit" json:"unit,omitempty"`
-	AllowUnlimited bool           `yaml:"allow_unlimited" json:"allow_unlimited,omitempty"`
-	Choices        []EnumOption   `yaml:"options" json:"options,omitempty"`
-	Items          *ItemSpec      `yaml:"items" json:"items,omitempty"` // list
-	Unique         bool           `yaml:"unique" json:"unique,omitempty"`
-	Columns        []Column       `yaml:"columns" json:"columns,omitempty"` // table
-	KeyColumn      string         `yaml:"key_column" json:"key_column,omitempty"`
+	Scope          string       `yaml:"scope" json:"scope,omitempty"`
+	Applies        string       `yaml:"applies" json:"applies,omitempty"`
+	Required       bool         `yaml:"required" json:"required,omitempty"`
+	Default        any          `yaml:"default" json:"default,omitempty"`
+	Pattern        string       `yaml:"pattern" json:"pattern,omitempty"`
+	Format         string       `yaml:"format" json:"format,omitempty"`
+	MinLen         *int         `yaml:"min_len" json:"min_len,omitempty"`
+	MaxLen         *int         `yaml:"max_len" json:"max_len,omitempty"`
+	MinItems       *int         `yaml:"min_items" json:"min_items,omitempty"`
+	MaxItems       *int         `yaml:"max_items" json:"max_items,omitempty"`
+	Min            any          `yaml:"min" json:"min,omitempty"` // numbers, or "1GiB" / "30d" strings
+	Max            any          `yaml:"max" json:"max,omitempty"`
+	Step           any          `yaml:"step" json:"step,omitempty"`
+	Unit           string       `yaml:"unit" json:"unit,omitempty"`
+	AllowUnlimited bool         `yaml:"allow_unlimited" json:"allow_unlimited,omitempty"`
+	Choices        []EnumOption `yaml:"options" json:"options,omitempty"`
+	Items          *ItemSpec    `yaml:"items" json:"items,omitempty"` // list
+	Unique         bool         `yaml:"unique" json:"unique,omitempty"`
+	// Records (§13.20): a records option's record block; Reserved
+	// (string options and fields): values refused case-insensitively;
+	// FolderOnly (path): shared folders only; Render (record fields):
+	// the field's own render.
+	Record         *RecordSpec    `yaml:"record" json:"record,omitempty"`
+	Reserved       []string       `yaml:"reserved" json:"reserved,omitempty"`
+	FolderOnly     bool           `yaml:"folder_only" json:"folder_only,omitempty"`
+	Render         *Render        `yaml:"render" json:"render,omitempty"`
 	Target         *SettingTarget `yaml:"target" json:"target,omitempty"` // path
 	Mode           string         `yaml:"mode" json:"mode,omitempty"`     // ro | rw
 	Needs          string         `yaml:"needs" json:"needs,omitempty"`   // read | write
@@ -173,21 +179,6 @@ type ItemSpec struct {
 	Min     any          `yaml:"min" json:"min,omitempty"`
 	Max     any          `yaml:"max" json:"max,omitempty"`
 	Choices []EnumOption `yaml:"options" json:"options,omitempty"`
-}
-
-// Column is one typed table column.
-type Column struct {
-	Name     string       `yaml:"name" json:"name"`
-	Label    string       `yaml:"label" json:"label"`
-	Type     string       `yaml:"type" json:"type"`
-	Pattern  string       `yaml:"pattern" json:"pattern,omitempty"`
-	Format   string       `yaml:"format" json:"format,omitempty"`
-	MinLen   *int         `yaml:"min_len" json:"min_len,omitempty"`
-	MaxLen   *int         `yaml:"max_len" json:"max_len,omitempty"`
-	Min      any          `yaml:"min" json:"min,omitempty"`
-	Max      any          `yaml:"max" json:"max,omitempty"`
-	Required bool         `yaml:"required" json:"required,omitempty"`
-	Choices  []EnumOption `yaml:"options" json:"options,omitempty"`
 }
 
 // Owner is a path option's writes_as: the identity the app writes as.
@@ -455,7 +446,8 @@ const (
 	TypeEnum         = "enum"
 	TypeMultiEnum    = "multi_enum"
 	TypeList         = "list"
-	TypeTable        = "table"
+	TypeRecords      = "records" // §13.20
+	TypeDevice       = "device"  // record fields only (§13.2)
 	TypePath         = "path"
 	TypeSecret       = "secret"
 	TypeGroup        = "group"
@@ -474,7 +466,7 @@ const (
 // Discover uses them when it is given no registry (settings.Registry.Known).
 var BuiltinTypes = map[string]bool{
 	TypeString: true, TypeInt: true, TypeSize: true, TypeDuration: true, TypeBool: true,
-	TypeEnum: true, TypeMultiEnum: true, TypeList: true, TypeTable: true, TypePath: true,
+	TypeEnum: true, TypeMultiEnum: true, TypeList: true, TypeRecords: true, TypeDevice: true, TypePath: true,
 	TypeSecret: true, TypeGroup: true, TypeGroups: true, TypeUser: true, TypeUsers: true,
 	TypePersonSecret: true, TypePersonID: true, TypeVerifiedEmail: true,
 }
@@ -485,6 +477,7 @@ var oldTypes = map[string]string{
 	"boolean": "use bool",
 	"select":  "use enum (options: [{value, label}])",
 	"paths":   "use path (one option per directory)",
+	"table":   "use records (§13.20)",
 }
 
 // Scopes (§13.3).
@@ -626,19 +619,15 @@ func (o *Option) EffectiveScope() string {
 	return o.Scope
 }
 
-// IndexSuffix marks an indexed env delivery (NAME_{n}, §13.6).
-const IndexSuffix = "_{n}"
-
 // EnvName is the env variable an instance option delivers to ("" =
 // none): its first env delivery, or UPPER(key) for an option without
-// deliveries (a path is mounted, never in the env). An indexed delivery
-// returns its NAME_{n} form (EnvNames expands it).
+// deliveries (a path is mounted, never in the env).
 func (o *Option) EnvName() string {
 	if o.EffectiveScope() != ScopeInstance {
 		return ""
 	}
 	if len(o.Delivery) == 0 {
-		if o.Type == TypePath {
+		if o.Type == TypePath || o.Type == TypeRecords || o.Type == TypeDevice {
 			return ""
 		}
 		return strings.ToUpper(o.Key)
@@ -651,37 +640,22 @@ func (o *Option) EnvName() string {
 	return ""
 }
 
-// EnvNames are every env variable o's env deliveries write (any scope),
-// indexed ones expanded to NAME_1 … NAME_<max_items>.
+// EnvNames are every env variable o's env deliveries write (any scope).
 func (o *Option) EnvNames() []string {
 	var out []string
-	add := func(n string) {
-		if p, ok := strings.CutSuffix(n, IndexSuffix); ok {
-			if o.MaxItems != nil {
-				for i := 1; i <= *o.MaxItems && i <= maxIndexed; i++ {
-					out = append(out, p+"_"+strconv.Itoa(i))
-				}
-			}
-			return
-		}
-		out = append(out, n)
-	}
 	if o.EffectiveScope() == ScopeInstance && len(o.Delivery) == 0 {
 		if n := o.EnvName(); n != "" {
-			add(n)
+			out = append(out, n)
 		}
 		return out
 	}
 	for _, d := range o.Delivery {
 		if d.Env != "" {
-			add(d.Env)
+			out = append(out, d.Env)
 		}
 	}
 	return out
 }
-
-// maxIndexed caps an indexed env delivery's max_items.
-const maxIndexed = 64
 
 // ReservedFeature names the reserved feature o uses ("" = none): only
 // type folder is left (a shared folder is a path option with a folder
@@ -858,6 +832,9 @@ func ValidateSettingsSpec(t *Template, compose []byte, routes *Routes, kinds Kin
 		v.opts[o.Key] = o
 	}
 	if err := v.envNames(); err != nil {
+		return err
+	}
+	if err := v.checkNumberedSeries(); err != nil {
 		return err
 	}
 	v.routerless = routerlessOf(m.Auth.Method, routes)
@@ -1183,17 +1160,21 @@ func (v *specCheck) envNames() error {
 		if o.Type == TypePersonSecret || o.Type == TypePersonID || o.Type == TypeVerifiedEmail {
 			continue // no env: their own checks refuse an env delivery
 		}
+		if o.Type == TypeRecords {
+			for _, d := range o.Delivery {
+				if d.Env != "" {
+					return fmt.Errorf("setting %s: a records option can't be delivered through env (compose can't iterate over it): deliver it to a data file or a hook", o.Key)
+				}
+			}
+			continue
+		}
 		var names []string
 		for _, d := range o.Delivery {
 			if d.Env == "" {
 				continue
 			}
-			if p, ok := strings.CutSuffix(d.Env, IndexSuffix); ok {
-				if err := v.indexed(o, p); err != nil {
-					return fmt.Errorf("setting %s: %w", o.Key, err)
-				}
-			} else if strings.Contains(d.Env, "{") {
-				return fmt.Errorf("setting %s: env name %q: the only indexed form is NAME_{n}", o.Key, d.Env)
+			if strings.Contains(d.Env, "{") {
+				return fmt.Errorf("setting %s: env name %q: numbered env series are gone: use a records option with device or path fields (§13.20)", o.Key, d.Env)
 			}
 		}
 		names = o.EnvNames()
@@ -1215,25 +1196,6 @@ func (v *specCheck) envNames() error {
 			}
 			if !v.interpolatedAnywhere(n) {
 				return fmt.Errorf("setting %s: env name %s is not referenced as ${%s} in compose.yml", o.Key, n, n)
-			}
-		}
-	}
-	return nil
-}
-
-// indexed checks an indexed env delivery prefix_{n}.
-func (v *specCheck) indexed(o *Option, prefix string) error {
-	if o.Type != TypeList || o.EffectiveScope() != ScopeInstance {
-		return fmt.Errorf("indexed env %s%s is for instance list options only", prefix, IndexSuffix)
-	}
-	if o.MaxItems == nil || *o.MaxItems < 1 || *o.MaxItems > maxIndexed {
-		return fmt.Errorf("indexed env %s%s needs max_items (1-%d)", prefix, IndexSuffix, maxIndexed)
-	}
-	re := regexp.MustCompile(`\$\{` + regexp.QuoteMeta(prefix) + `_([0-9]+)(\}|:?[-?+])`)
-	for _, sc := range v.scalars {
-		for _, mm := range interpolations(sc, re) {
-			if n, _ := strconv.Atoi(mm[1]); n < 1 || n > *o.MaxItems {
-				return fmt.Errorf("compose.yml references %s_%s, beyond max_items %d", prefix, mm[1], *o.MaxItems)
 			}
 		}
 	}
@@ -1312,6 +1274,21 @@ func (v *specCheck) option(o *Option) error {
 	case ScopeInstance, ScopePerson, ScopeGroup, ScopePersonEntered:
 	default:
 		return fmt.Errorf("scope %q must be instance, person, group or person_entered", o.Scope)
+	}
+	if o.Type == TypeRecords {
+		return v.records(o)
+	}
+	if o.Type == TypeDevice {
+		return fmt.Errorf("type device is for record fields only (a records option's fields, §13.20)")
+	}
+	if o.Folder != nil && o.Folder.ReadOnlyFrom != "" {
+		return fmt.Errorf("folder.read_only_from is for record fields only (§13.20)")
+	}
+	if o.FolderOnly && o.Type != TypePath {
+		return fmt.Errorf("folder_only is for path options")
+	}
+	if o.Render != nil {
+		return fmt.Errorf("render goes inside a delivery (only a record field has its own render)")
 	}
 	if err := v.folderOption(o); err != nil {
 		return err
@@ -1797,8 +1774,8 @@ func claimTypeFits(o *Option, c *ClaimDelivery) error {
 	case "bool":
 		return boolean()
 	case "json":
-		if rd.Format == RenderJSON || (o.Type == TypeTable && rd.Format == "") {
-			return nil // a table renders JSON by default
+		if rd.Format == RenderJSON {
+			return nil
 		}
 		switch o.Type {
 		case TypeInt, TypeSize, TypeDuration:
@@ -1929,8 +1906,6 @@ func (v *specCheck) file(o *Option, fd *FileDelivery) error {
 	}
 	if f.EffectiveFormat() == FormatTSV {
 		switch o.Type {
-		case TypeTable:
-			return fmt.Errorf("file %s is tsv, which has no table rows: deliver a table to a JSON file", fd.Name)
 		case TypeSecret:
 			return fmt.Errorf("file %s is tsv: a secret goes only to a JSON file's %s.secrets.json", fd.Name, fd.Name)
 		}

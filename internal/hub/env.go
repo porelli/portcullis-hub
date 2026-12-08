@@ -14,7 +14,6 @@ import (
 	"path/filepath"
 	"slices"
 	"sort"
-	"strconv"
 	"strings"
 
 	"github.com/portcullis/hub/internal/directory"
@@ -340,20 +339,9 @@ func (h *Hub) optionEnvLocked(t *templates.Template, m *directory.Membership) (m
 	return out, nil
 }
 
-// envDeliveryNames are the variables env delivery d of o writes (an
-// indexed NAME_{n}: each NAME_<i>).
-func envDeliveryNames(o *templates.Option, d *templates.Delivery) []string {
-	prefix, ok := strings.CutSuffix(d.Env, templates.IndexSuffix)
-	if !ok {
-		return []string{d.Env}
-	}
-	var out []string
-	for _, n := range o.EnvNames() {
-		if strings.HasPrefix(n, prefix+"_") {
-			out = append(out, n)
-		}
-	}
-	return out
+// envDeliveryNames are the variables env delivery d of o writes.
+func envDeliveryNames(_ *templates.Option, d *templates.Delivery) []string {
+	return []string{d.Env}
 }
 
 // setEnvProblems records instance id's option env values written empty
@@ -433,30 +421,6 @@ func renderOptionEnv(o *templates.Option, v any) (map[string]string, error) {
 // renderEnvDelivery is renderOptionEnv for one env delivery d.
 func renderEnvDelivery(o *templates.Option, v any, d *templates.Delivery) (map[string]string, error) {
 	out := map[string]string{}
-	if prefix, ok := strings.CutSuffix(d.Env, templates.IndexSuffix); ok {
-		var items []string
-		if v != nil {
-			var err error
-			if items, err = settings.RenderIndexed(o, v, d); err != nil {
-				return nil, err
-			}
-		}
-		for _, n := range o.EnvNames() {
-			if !strings.HasPrefix(n, prefix+"_") {
-				continue
-			}
-			i, _ := strconv.Atoi(strings.TrimPrefix(n, prefix+"_"))
-			x := ""
-			if i >= 1 && i <= len(items) {
-				x = items[i-1]
-			}
-			if _, err := envQuote(x); err != nil {
-				return nil, fmt.Errorf("env %s: %w", n, err)
-			}
-			out[n] = x
-		}
-		return out, nil
-	}
 	x := ""
 	if v != nil {
 		r, err := settings.RenderDelivery(o, v, d)

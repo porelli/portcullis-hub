@@ -357,6 +357,12 @@ func (c hookReportCheck) Run(in *Inputs) []Finding {
 				steps = []string{"A share name: pick another one in the app's settings — the app refuses names it reserves and names another of its shares already has.", "A person's username: the app can't serve that account; give the person a username it accepts in Users & Groups (they create a new password then)."}
 			case codeOwnerUnwritable:
 				steps = []string{"Check the folder's owner and permissions on the host (and the app's settings), then run the doctor again."}
+			case KindRecordRefused:
+				steps = []string{"Open the app's settings and fix the record (its name, folder, groups or networks); the app serves it again once it accepts it."}
+			case KindShareFilterIneffective:
+				steps = []string{"The share's Allowed networks can't tell clients apart while Docker's userland proxy hides their addresses: every session comes from the container's gateway.",
+					"Who can reach port 445 is decided by its bind address and your firewall: rebind the port to a LAN address and keep the firewall closed to anything else.",
+					"To make the filter work, turn the userland proxy off (\"userland-proxy\": false in /etc/docker/daemon.json) or reach the server over a direct VPN route."}
 			default:
 				continue // former_account / wrong_owner: the tree kinds
 			}
@@ -368,7 +374,12 @@ func (c hookReportCheck) Run(in *Inputs) []Finding {
 			if msg == "" {
 				msg = f.Code + ": " + subject
 			}
+			var link *Link
+			if key, _, ok := strings.Cut(f.Option, "/"); ok && (f.Code == KindRecordRefused || f.Code == KindShareFilterIneffective) {
+				link = &Link{Instance: fs.Instance, Option: key} // the record's card
+			}
 			out = append(out, Finding{
+				Link:     link,
 				FP:       Fingerprint(f.Code, "instance:"+fs.Instance, "subject:"+f.Subject, "option:"+f.Option),
 				Kind:     f.Code,
 				Severity: sev,

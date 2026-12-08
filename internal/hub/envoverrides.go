@@ -128,6 +128,14 @@ func (h *Hub) envRulesFor(t *templates.Template) (*envRules, error) {
 			owners[o.Folder.RunsAs.GIDEnv] = o.Key
 		}
 	}
+	// Record path fields join the same way (§13.20).
+	for _, rec := range t.Manifest.RecordsOptions() {
+		for i := range rec.Record.Fields {
+			if f := &rec.Record.Fields[i]; f.Type == templates.TypePath && f.Folder != nil && f.Folder.Join() == templates.JoinGIDEnv && f.Folder.RunsAs != nil && f.Folder.RunsAs.GIDEnv != "" {
+				owners[f.Folder.RunsAs.GIDEnv] = rec.Key
+			}
+		}
+	}
 	cv := t.ComposeVars
 	if cv == nil {
 		// A view built without Discover: computed here. A compose file

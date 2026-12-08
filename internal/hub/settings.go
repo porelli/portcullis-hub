@@ -131,6 +131,9 @@ type parsedSettings struct {
 	groupIDs map[string]map[string]int
 	// sentValueIDs: SettingsUpdate.ValueGroupIDs of the parsed values.
 	sentValueIDs map[string]map[string]int
+	// records: the records plans by option key (§13.20); their field
+	// values are in values, groupIDs and secrets under their addresses.
+	records map[string]*recordsPlan
 }
 
 // secretOp is one parsed secret change.
@@ -150,8 +153,18 @@ func ValidateSettings(t *templates.Template, kinds *settings.Registry, u Setting
 	return err
 }
 
-// optionByKey is t's option key, or nil.
+// optionByKey is t's option key, or nil. A record field's setting
+// address (<key>/<id>/<field>, §13.20) is the field acting as an option
+// (addressOption); whether that record is stored is the caller's check.
 func optionByKey(t *templates.Template, key string) *templates.Option {
+	if templates.IsAddress(key) {
+		return addressOption(t, key)
+	}
+	return plainOptionByKey(t, key)
+}
+
+// plainOptionByKey is t's manifest option key, or nil.
+func plainOptionByKey(t *templates.Template, key string) *templates.Option {
 	opts := t.Manifest.Options()
 	for i := range opts {
 		if opts[i].Key == key {
@@ -333,9 +346,15 @@ func parseSettings(t *templates.Template, kinds *settings.Registry, folders Fold
 		return o, nil
 	}
 	for _, k := range slices.Sorted(maps.Keys(u.Values)) {
+		if templates.IsAddress(k) && !u.addresses {
+			return nil, statusErr(400, "setting %s is a record field: save records through records (§13.20)", clip(k, 64))
+		}
 		o, err := scoped(k, templates.ScopeInstance)
 		if err != nil {
 			return nil, err
+		}
+		if o.Type == templates.TypeRecords {
+			return nil, statusErr(400, "setting %s is a records option: save it through records (§13.20)", k)
 		}
 		if o.Type == templates.TypeSecret {
 			// Write-only secrets (contract §13.10) have their own store;
@@ -424,7 +443,13 @@ func parseSettings(t *templates.Template, kinds *settings.Registry, folders Fold
 		}
 		out.groups[k] = rows
 	}
+	if err := parseRecords(t, kinds, folders, u, out); err != nil {
+		return nil, err
+	}
 	for _, k := range slices.Sorted(maps.Keys(u.Secrets)) {
+		if templates.IsAddress(k) && !u.addresses {
+			return nil, statusErr(400, "setting %s is a record field: set record secrets through records (§13.20)", clip(k, 64))
+		}
 		o := optionByKey(t, k)
 		if o == nil || o.Type != templates.TypeSecret {
 			return nil, statusErr(400, "setting %q is not a secret option", clip(k, 64))
@@ -686,6 +711,11 @@ type SettingsUpdate struct {
 	// SignIn: SignInGateway or SignInNative (apps with auth.native_login);
 	// nil = unchanged.
 	SignIn *string
+	// Records: records options' changes (§13.12, §13.20), by option key.
+	Records map[string]RecordsChange
+	// addresses: Values may hold record field addresses (a restore's
+	// archived settings, never an API body).
+	addresses bool
 	// ExpectPlanHash (G46; the Portcullis MCP's save_settings, never the
 	// HTTP save): the PlanHash of the preview the admin saw. SaveSettings
 	// recomputes the preview first (409 when its hash differs) and, in
@@ -728,6 +758,15 @@ type SaveResult struct {
 	Changed    []string        `json:"changed"`
 	Warnings   []string        `json:"warnings,omitempty"`
 	Deliveries *DeliveryReport `json:"deliveries,omitempty"`
+	// Records: per records option the save changed, the ids in item
+	// order and the new revision (§13.12).
+	Records map[string]RecordsSaved `json:"records,omitempty"`
+}
+
+// RecordsSaved is a records option after a save.
+type RecordsSaved struct {
+	IDs []string `json:"ids"`
+	Rev string   `json:"rev"`
 }
 
 // Trigger is why a delivery runs (§13.8 hook triggers).
@@ -773,6 +812,9 @@ type DeliveryReport struct {
 type settingChange struct {
 	key, scope, group string
 	before, after     string
+	// action (records, §13.20): settings.record_add | record_remove |
+	// record_move, with detail as the audit detail.
+	action, detail string
 	// secret: a secret's change (replaced, generated, cleared) instead
 	// of before -> after.
 	secret string
@@ -916,6 +958,22 @@ func (h *Hub) SaveSettings(id string, u SettingsUpdate, actor directory.Actor) (
 	}
 	if out.Changed == nil {
 		out.Changed = []string{}
+	}
+	if touched := recordsTouched(parsed); len(touched) > 0 {
+		h.mu.RLock()
+		st := h.st.Settings[id]
+		out.Warnings = append(out.Warnings, h.recordWarningsLocked(t, st, touched)...)
+		for key := range parsed.records {
+			rs := RecordsSaved{IDs: []string{}, Rev: recordsRev(st, key)}
+			for _, r := range st.Records[key] {
+				rs.IDs = append(rs.IDs, r.ID)
+			}
+			if out.Records == nil {
+				out.Records = map[string]RecordsSaved{}
+			}
+			out.Records[key] = rs
+		}
+		h.mu.RUnlock()
 	}
 	if !enabled {
 		return out, nil
@@ -1158,6 +1216,14 @@ func (h *Hub) nextSettingsLocked(t *templates.Template, cur state.InstanceSettin
 	next := cur.Clone()
 	var effects, own []string
 	var changes []settingChange
+	re, rown, rchanges, err := h.applyRecordsLocked(t, cur, &next, parsed)
+	if err != nil {
+		return next, nil, nil, nil, err
+	}
+	effects, own = append(effects, re...), append(own, rown...)
+	for _, c := range rchanges {
+		changes = append(changes, recordAuditChange(c))
+	}
 	if parsed.ports != nil {
 		next.Ports = nil
 		if len(parsed.ports) > 0 {
@@ -1198,7 +1264,9 @@ func (h *Hub) nextSettingsLocked(t *templates.Template, cur state.InstanceSettin
 			next.Types[k] = o.Type
 		}
 		after, okA := h.effectiveValue(t, o, next)
-		if okA && o.Required && settingsEmpty(after) || !okA && o.Required {
+		// A record field may be left empty: its record is then incomplete,
+		// stored and not served (§13.20, ruling R10).
+		if (okA && o.Required && settingsEmpty(after) || !okA && o.Required) && !templates.IsAddress(k) {
 			return next, nil, nil, nil, statusErr(400, "setting %s is required", k)
 		}
 		if okA == okB && reflect.DeepEqual(after, before) {
@@ -1216,6 +1284,9 @@ func (h *Hub) nextSettingsLocked(t *templates.Template, cur state.InstanceSettin
 		// restart (§13.18), whatever its own deliveries.
 		if o.Type == templates.TypePath || len(envDeliveries(o)) > 0 || o.Profiles != nil {
 			e = settings.EffectRestart
+		}
+		if templates.IsAddress(k) {
+			e = recordFieldEffect(t, k, o)
 		}
 		effects = append(effects, e)
 	}
@@ -1299,6 +1370,11 @@ func (h *Hub) nextSettingsLocked(t *templates.Template, cur state.InstanceSettin
 			return next, nil, nil, nil, statusErr(400, "%v", err)
 		}
 	}
+	if touched := recordsTouched(parsed); len(touched) > 0 {
+		if err := h.checkRecordsLocked(t, next, touched); err != nil {
+			return next, nil, nil, nil, err
+		}
+	}
 	if len(next.Values) == 0 {
 		next.Values = nil
 	}
@@ -1361,6 +1437,10 @@ func settingsEmpty(v any) bool {
 func (h *Hub) auditSettings(id string, actor directory.Actor, u SettingsUpdate, changes []settingChange, err error) {
 	if len(changes) > 0 {
 		for _, c := range changes {
+			if c.action != "" {
+				h.auditOp(actor, c.action, id+"/"+c.key, c.detail, nil)
+				continue
+			}
 			d := "scope=" + c.scope
 			if c.group != "" {
 				d += " group=" + c.group
@@ -1407,6 +1487,9 @@ func (h *Hub) auditSettings(id string, actor directory.Actor, u SettingsUpdate, 
 			keys = append(keys, k)
 		}
 		for k := range u.Secrets {
+			keys = append(keys, k)
+		}
+		for k := range u.Records {
 			keys = append(keys, k)
 		}
 		slices.Sort(keys)

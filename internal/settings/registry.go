@@ -84,7 +84,7 @@ func NewRegistry() *Registry {
 	r := &Registry{kinds: map[string]Kind{}}
 	for _, k := range []Kind{
 		stringKind{}, intKind{}, sizeKind{}, durationKind{}, boolKind{}, enumKind{},
-		multiEnumKind{}, listKind{}, tableKind{},
+		multiEnumKind{}, listKind{}, recordsKind{}, deviceKind{},
 		nameKind{name: templates.TypeGroup}, nameKind{name: templates.TypeGroups, set: true},
 		nameKind{name: templates.TypeUser, user: true}, nameKind{name: templates.TypeUsers, user: true, set: true},
 		pathKind{}, secretKind{}, personSecretKind{}, personIDKind{}, verifiedEmailKind{},
@@ -157,6 +157,18 @@ func (r *Registry) CheckOption(o *templates.Option) error {
 	if err := k.CheckOption(o); err != nil {
 		return err
 	}
+	if o.Type == templates.TypeRecords && o.Record != nil {
+		// Each field through its own kind, as the option it acts as
+		// (templates.FieldOption: the records option's delivery with the
+		// field's render).
+		for i := range o.Record.Fields {
+			f := &o.Record.Fields[i]
+			if err := r.CheckOption(templates.FieldOption(o, f, "")); err != nil {
+				return fmt.Errorf("record field %s: %w", f.Key, err)
+			}
+		}
+		return nil
+	}
 	if err := checkChecks(o); err != nil {
 		return err
 	}
@@ -222,8 +234,7 @@ func onlyFields(o *templates.Option, allowed ...string) error {
 		{"allow_unlimited", o.AllowUnlimited},
 		{"options", o.Choices != nil},
 		{"items", o.Items != nil},
-		{"columns", o.Columns != nil},
-		{"key_column", o.KeyColumn != ""},
+		{"reserved", o.Reserved != nil},
 		{"target", o.Target != nil},
 		{"mode", o.Mode != ""},
 		{"needs", o.Needs != ""},

@@ -227,7 +227,10 @@ func checkLens(minLen, maxLen *int) error {
 }
 
 func (stringKind) CheckOption(o *templates.Option) error {
-	if err := onlyFields(o, "pattern", "format", "min_len", "max_len"); err != nil {
+	if err := onlyFields(o, "pattern", "format", "min_len", "max_len", "reserved"); err != nil {
+		return err
+	}
+	if err := checkReserved(o.Reserved); err != nil {
 		return err
 	}
 	if o.Pattern != "" {
@@ -258,6 +261,11 @@ func (stringKind) Parse(o *templates.Option, raw any) (Value, error) {
 	}
 	if o.MaxLen != nil && n > *o.MaxLen {
 		return nil, fmt.Errorf("must be at most %d characters", *o.MaxLen)
+	}
+	for _, r := range o.Reserved {
+		if strings.EqualFold(s, r) {
+			return nil, fmt.Errorf("%q is reserved", s)
+		}
 	}
 	if o.Format != "" {
 		f := formats[o.Format]
@@ -654,4 +662,33 @@ func (enumKind) Compare(o *templates.Option, a, b Value) (int, bool) {
 		return 0, false
 	}
 	return cmpInt(int64(x), int64(y)), true
+}
+
+// Reserved values (§13.2 string reserved).
+const (
+	reservedMax    = 32
+	reservedLenMax = 64
+)
+
+// checkReserved: at most 32 distinct (case-insensitively) single-line
+// values of 1-64 characters.
+func checkReserved(l []string) error {
+	if l == nil {
+		return nil
+	}
+	if len(l) == 0 || len(l) > reservedMax {
+		return fmt.Errorf("reserved must list 1-%d values", reservedMax)
+	}
+	seen := map[string]bool{}
+	for _, r := range l {
+		if r == "" || utf8.RuneCountInString(r) > reservedLenMax || checkText(r) != nil {
+			return fmt.Errorf("reserved: %q must be one line of 1-%d characters", r, reservedLenMax)
+		}
+		k := strings.ToLower(r)
+		if seen[k] {
+			return fmt.Errorf("reserved: %q is listed twice", r)
+		}
+		seen[k] = true
+	}
+	return nil
 }

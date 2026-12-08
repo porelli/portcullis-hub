@@ -19,10 +19,6 @@ func TestJSONRenderNoHTMLEscape(t *testing.T) {
 	if r, err := Render(s, "R&D", &templates.Render{Format: templates.RenderJSON}); err != nil || r.Text != `"R&D"` {
 		t.Errorf("string json = %q, %v", r.Text, err)
 	}
-	tb := opt(t, "type: table\ncolumns: [{name: a, label: A, type: string}]\n")
-	if r, err := Render(tb, []map[string]Value{{"a": "x&y"}}, nil); err != nil || r.Text != `[{"a":"x&y"}]` {
-		t.Errorf("table json = %q, %v", r.Text, err)
-	}
 	if err := CheckEnvText(`["a\"b"]`, true); err == nil || !strings.Contains(err.Error(), "JSON escapes") {
 		t.Errorf("CheckEnvText(JSON with an escape) = %v", err)
 	}

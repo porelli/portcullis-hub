@@ -277,16 +277,13 @@
 
   // ── Add / Edit ─────────────────────────────────────────────────────
 
-  // SLOT_RE: a numbered slot's path option (share1_folder … share8_folder):
-  // its prefix and number. Two or more with one prefix in one instance are
-  // interchangeable slots; <prefix><n>_name, when the template has it, is
-  // the slot's name.
-  const SLOT_RE = /^(.*?[a-z_])(\d+)_folder$/;
-
   // pathOptions: every instance's path options (instance scope), from the
-  // catalog and the instances list. A numbered slot carries its group
-  // (slot), its number and the instance's stored folder and name values
-  // (values: GET /api/instances/{id}/settings, best effort).
+  // catalog and the instances list, and each stored record's path fields
+  // (records options, §13.20): one entry per record field, keyed by its
+  // setting address <key>/<id>/<field>, labelled with the record's title
+  // (else "<Label> <n>"), read from GET /api/instances/{id}/settings (best
+  // effort: unreadable, the instance notes it). notes: per instance what
+  // its records options need ("add one in <app>'s Settings").
   async function pathOptions() {
     const cat = await window.loadCatalogInfo();
     let insts = [];
@@ -297,84 +294,51 @@
     for (const i of insts.slice().sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0)) {
       const t = cat[i.template];
       const opts = (t && t.manifest && t.manifest.settings && t.manifest.settings.options) || [];
-      const keys = new Set(opts.map(o => o.key));
-      const labelOf = k => { const x = opts.find(y => y.key === k); return (x && x.label) || k; };
-      const mine = [];
+      const app = (t && t.manifest && t.manifest.name) || i.template;
+      const entry = o => ({ instance: i.id, app, key: o.key, label: o.label || o.key, description: o.description || '', folder: o.folder || null, state: i.state || '' });
+      const perPerson = o => !!(o.folder && o.folder.runs_as && o.folder.runs_as.gid_from);
       for (const o of opts) {
         if (o.type !== 'path' || (o.scope && o.scope !== 'instance')) continue;
         // A per-person tree (runs_as gid_from) never uses a shared folder (F34).
-        if (o.folder && o.folder.runs_as && o.folder.runs_as.gid_from) continue;
-        mine.push({ instance: i.id, app: (t.manifest.name || i.template), key: o.key, label: o.label || o.key, description: o.description || '', folder: o.folder || null, state: i.state || '' });
+        if (perPerson(o)) continue;
+        out.push(entry(o));
       }
-      const prefixes = {};
-      for (const o of mine) {
-        const m = SLOT_RE.exec(o.key);
-        if (m) prefixes[m[1]] = (prefixes[m[1]] || 0) + 1;
-      }
-      let slotted = false;
-      for (const o of mine) {
-        const m = SLOT_RE.exec(o.key);
-        if (!m || prefixes[m[1]] < 2) continue;
-        o.slot = m[1];
-        o.slotN = Number(m[2]);
-        o.nameKey = keys.has(m[1] + m[2] + '_name') ? m[1] + m[2] + '_name' : '';
-        // What the slot still needs in the app's Settings to serve the
-        // folder: its name, and one of its requires_any partners.
-        const src = opts.find(y => y.key === o.key) || {};
-        o.needs = [];
-        if (o.nameKey) o.needs.push(labelOf(o.nameKey));
-        if ((src.requires_any || []).length) o.needs.push(src.requires_any.map(labelOf).join(' or '));
-        slotted = true;
-      }
-      if (slotted) {
-        reads.push(window.apiGet('/api/instances/' + enc(i.id) + '/settings').then(p => {
-          const v = (p && p.instance) || {};
-          for (const o of mine) {
-            if (!o.slot) continue;
-            o.value = typeof v[o.key] === 'string' ? v[o.key] : '';
-            o.name = o.nameKey && typeof v[o.nameKey] === 'string' ? v[o.nameKey] : '';
+      const recs = opts.filter(o => o.type === 'records' && o.record && (o.record.fields || []).some(f => f.type === 'path' && !perPerson(f)));
+      if (!recs.length) continue;
+      const notes = recs.map(o => 'To use this folder for a new ' + String(o.record.label || 'item').toLowerCase() + ', add one in ' + app + "'s Settings (" + (o.label || o.key) + ') and pick the folder there.');
+      const marker = { instance: i.id, app, notes, rows: [] };
+      out.push(marker);
+      reads.push(window.apiGet('/api/instances/' + enc(i.id) + '/settings').then(p => {
+        for (const o of recs) {
+          for (const it of ((p && p.records && p.records[o.key]) || {}).items || []) {
+            const name = it.title || ((o.record.label || 'Item') + ' ' + it.position);
+            for (const f of o.record.fields) {
+              if (f.type !== 'path' || perPerson(f)) continue;
+              const e = entry(f);
+              e.key = o.key + '/' + it.id + '/' + f.key;
+              e.label = (o.label || o.key) + ' › ' + name + ' › ' + (f.label || f.key);
+              marker.rows.push(e);
+            }
           }
-        }).catch(() => { /* names unknown: every slot listed by number */ for (const o of mine) if (o.slot) o.unknown = true; }));
-      }
-      out.push(...mine);
+        }
+      }).catch(() => { marker.notes = [app + "'s settings couldn't be read: its records aren't listed here; pick the folder in its Settings."]; }));
     }
     await Promise.all(reads);
-    return out;
+    // A records marker's rows take its place, in the instance's order.
+    return out.flatMap(o => o.rows ? [Object.assign({ notesOnly: true }, o, { rows: undefined }), ...o.rows] : [o]);
   }
 
-  // usedByGroups: the "Used by" rows grouped by instance. A plain path
-  // option is one row (its label). Numbered slots: every slot in use (a
-  // folder value, a name, or bound to a folder) is a row labelled with its
-  // share name (or "unnamed"), then one "free slot" row per slot
-  // group (the lowest free one); the other free slots are left out. A slot
-  // this folder already uses is always a row. used and before as in
+  // usedByGroups: the "Used by" rows grouped by instance (one row per
+  // entry, its label), with the instance's notes. used and before as in
   // openEdit; id the folder edited ('' for a new one).
   function usedByGroups(opts, used, before, id) {
     const groups = [];
     const byInst = {};
     for (const o of opts) {
       let g = byInst[o.instance];
-      if (!g) { g = byInst[o.instance] = { instance: o.instance, app: o.app, rows: [] }; groups.push(g); }
-      if (!o.slot) { g.rows.push({ opt: o, label: o.label }); continue; }
-      const k = o.instance + '/' + o.key;
-      const inUse = !!before[k] || !!used[k] || !!o.value || !!o.name || o.unknown;
-      if (inUse) {
-        g.rows.push({ opt: o, label: o.unknown ? o.label : (o.name ? '“' + o.name + '”' : 'unnamed') + ' — ' + o.label, slot: true });
-        continue;
-      }
-      const free = g.free = g.free || {};
-      if (!free[o.slot] || o.slotN < free[o.slot].slotN) free[o.slot] = o;
-    }
-    for (const g of groups) {
-      for (const o of Object.values(g.free || {})) {
-        g.rows.push({ opt: o, label: 'free slot — ' + o.label + ' (the next free one)', slot: true, next: true });
-      }
-      g.rows.sort((a, b) => {
-        if (!a.slot !== !b.slot) return a.slot ? 1 : -1; // plain options first, in manifest order
-        if (!a.slot) return 0;
-        return a.opt.slotN - b.opt.slotN;
-      });
-      delete g.free;
+      if (!g) { g = byInst[o.instance] = { instance: o.instance, app: o.app, rows: [], notes: [] }; groups.push(g); }
+      if (o.notesOnly) { g.notes.push(...o.notes); continue; }
+      g.rows.push({ opt: o, label: o.label });
     }
     return groups;
   }
@@ -431,14 +395,15 @@
         const cur = ctx.before[k];
         const other = ctx.used[k] && ctx.used[k].folder !== id ? ctx.used[k] : null;
         const access = o.folder ? (o.folder.access === 'write' ? 'writes' : 'reads') : null;
-        h += '<div class="fd-use" data-fd-use="' + esc(k) + '"' + (row.next ? ' data-fd-next' : '') + (o.description ? ' title="' + esc(o.description) + '"' : '') + '><label class="ps-check"><input type="checkbox" data-fd-tick' + (cur ? ' checked' : '') + (other ? ' disabled' : '') + '> ' +
+        h += '<div class="fd-use" data-fd-use="' + esc(k) + '"' + (o.description ? ' title="' + esc(o.description) + '"' : '') + '><label class="ps-check"><input type="checkbox" data-fd-tick' + (cur ? ' checked' : '') + (other ? ' disabled' : '') + '> ' +
           esc(row.label) + '</label>' +
           (access ? ' <span class="settings-empty">(' + access + ')</span>' :
             ' <span class="settings-empty">(read-only unless you allow writing)</span> <label class="ps-check"><input type="checkbox" data-fd-write' + (cur && cur.write ? ' checked' : '') + (other ? ' disabled' : '') + '> allow writing</label>') +
           ' <input type="text" data-fd-sub placeholder="subfolder (optional)" spellcheck="false" value="' + esc(cur ? cur.subpath : '') + '"' + (other ? ' disabled' : '') + '>' +
           (other ? ' <span class="public-warn">uses shared folder ' + esc(folderName(other.folder)) + ': unassign it there first</span>' : '') +
-          (row.next && (o.needs || []).length ? '<small class="fd-hint" data-fd-next-hint>It serves the folder only once you also set ' + esc(o.needs.join(' and ')) + ' in ' + esc(g.app) + '\'s Settings.</small>' : '') + '</div>';
+          '</div>';
       }
+      for (const n of g.notes || []) h += '<small class="fd-hint" data-fd-note>' + esc(n) + '</small>';
       h += '</div>';
     }
     h += '</div></div><div data-fd-save-result></div>';
@@ -452,7 +417,10 @@
     box.querySelectorAll('[data-fd-use]').forEach(row => {
       const tick = row.querySelector('[data-fd-tick]');
       if (!tick.checked || tick.disabled) return;
-      const [instance, key] = row.dataset.fdUse.split('/');
+      // instance/key: an instance id has no slash, a record field's key
+      // (its setting address) has two.
+      const k = row.dataset.fdUse, cut = k.indexOf('/');
+      const instance = k.slice(0, cut), key = k.slice(cut + 1);
       const u = { instance, key };
       const sub = row.querySelector('[data-fd-sub]').value.trim().replace(/^\/+|\/+$/g, '');
       if (sub) u.subpath = sub;

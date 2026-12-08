@@ -148,11 +148,10 @@ func CheckEnvText(text string, fromJSON bool) error {
 	return fmt.Errorf("the value contains a single quote, a backslash or a line break, which an env value can't carry (use a file or hook delivery)")
 }
 
-// EnvJSON: env delivery d of o carries JSON text (format json; a table's
-// default rendering).
+// EnvJSON: env delivery d of o carries JSON text (format json).
 func EnvJSON(o *templates.Option, d *templates.Delivery) bool {
 	r := RenderOf(d)
-	return (r != nil && r.Format == templates.RenderJSON) || (o.Type == templates.TypeTable && (r == nil || r.Format == ""))
+	return r != nil && r.Format == templates.RenderJSON
 }
 
 // valueDeliveries are o's deliveries, the implicit env UPPER(key) of an
@@ -171,18 +170,6 @@ func valueDeliveries(o *templates.Option) []templates.Delivery {
 // included: a value no delivery can take is refused up front.
 func checkValueDeliveries(o *templates.Option, v Value) error {
 	for _, d := range valueDeliveries(o) {
-		if strings.HasSuffix(d.Env, templates.IndexSuffix) {
-			items, err := RenderIndexed(o, v, &d)
-			if err != nil {
-				return err
-			}
-			for i, it := range items {
-				if err := CheckEnvText(it, false); err != nil {
-					return fmt.Errorf("%s: item %d: %w", DeliveryName(&d), i+1, err)
-				}
-			}
-			continue
-		}
 		r, err := RenderDelivery(o, v, &d)
 		if err != nil {
 			return err
@@ -289,11 +276,11 @@ func checkRender(o *templates.Option, d *templates.Delivery, r *templates.Render
 	case templates.RenderYAML, templates.RenderCSV:
 		// Only env carries a person_entered collection; elsewhere it is
 		// the person's own (scalar) value.
-		if !listLike(t) && t != templates.TypeTable {
+		if !listLike(t) {
 			if pe {
-				return fmt.Errorf("format %s is for list and table values: outside env a person_entered %s is the person's own value", r.Format, t)
+				return fmt.Errorf("format %s is for list values: outside env a person_entered %s is the person's own value", r.Format, t)
 			}
-			return fmt.Errorf("format %s is for list, multi_enum, groups, users and table options (and person_entered collections)", r.Format)
+			return fmt.Errorf("format %s is for list, multi_enum, groups and users options (and person_entered collections)", r.Format)
 		}
 	default:
 		return fmt.Errorf("format %q must be json, yaml or csv", r.Format)
@@ -360,8 +347,12 @@ func Render(o *templates.Option, v Value, rd *templates.Render) (Rendered, error
 		out = Rendered{Text: s, JSON: s}
 	case templates.TypeList, templates.TypeMultiEnum, templates.TypeGroups, templates.TypeUsers:
 		return renderList(v, rd)
-	case templates.TypeTable:
-		return renderTable(o, v, rd)
+	case templates.TypeDevice:
+		s, ok := v.(string)
+		if !ok {
+			return Rendered{}, fmt.Errorf("not a string: %T", v)
+		}
+		out = Rendered{Text: s, JSON: s}
 	default:
 		return Rendered{}, fmt.Errorf("type %s has no renderer", o.Type)
 	}
@@ -377,7 +368,7 @@ func Render(o *templates.Option, v Value, rd *templates.Render) (Rendered, error
 		}
 		out.Text = t
 	default:
-		return Rendered{}, fmt.Errorf("format %s is for list and table options", rd.Format)
+		return Rendered{}, fmt.Errorf("format %s is for list options", rd.Format)
 	}
 	if hasControl(out.Text) {
 		return Rendered{}, fmt.Errorf("the rendered value contains a newline or control characters")
@@ -529,62 +520,6 @@ func csvLines(rows [][]string) (string, error) {
 	return b.String(), nil
 }
 
-func renderTable(o *templates.Option, v Value, rd *templates.Render) (Rendered, error) {
-	rows, ok := v.([]map[string]Value)
-	if !ok {
-		return Rendered{}, fmt.Errorf("not a table: %T", v)
-	}
-	var structured any
-	if o.KeyColumn != "" {
-		m := map[string]any{}
-		for _, r := range rows {
-			m[itemText(r[o.KeyColumn])] = map[string]any(r)
-		}
-		structured = m
-	} else {
-		l := make([]any, len(rows))
-		for i, r := range rows {
-			l[i] = map[string]any(r)
-		}
-		structured = l
-	}
-	switch rd.Format {
-	case "", templates.RenderJSON:
-		t, err := JSONText(structured)
-		if err != nil {
-			return Rendered{}, err
-		}
-		return Rendered{Text: t, JSON: structured}, nil
-	case templates.RenderYAML:
-		b, err := yaml.Marshal(structured)
-		if err != nil {
-			return Rendered{}, err
-		}
-		return multiLine(string(b)), nil
-	case templates.RenderCSV:
-		header := make([]string, len(o.Columns))
-		for i, c := range o.Columns {
-			header[i] = c.Name
-		}
-		lines := [][]string{header}
-		for _, r := range rows {
-			line := make([]string, len(o.Columns))
-			for i, c := range o.Columns {
-				if cv, ok := r[c.Name]; ok {
-					line[i] = itemText(cv)
-				}
-			}
-			lines = append(lines, line)
-		}
-		s, err := csvLines(lines)
-		if err != nil {
-			return Rendered{}, err
-		}
-		return multiLine(s), nil
-	}
-	return Rendered{}, fmt.Errorf("unknown format %q", rd.Format)
-}
-
 // RenderDelivery renders v for delivery d with d's render. Env, header
 // and claim values are single lines; a header is at most MaxHeaderValue
 // bytes and a claim attribute MaxClaimValue. Errors name the delivery.
@@ -608,30 +543,6 @@ func RenderDelivery(o *templates.Option, v Value, d *templates.Delivery) (Render
 		return Rendered{}, fmt.Errorf("%s: the rendered value is %d bytes, over the %d-byte header limit", name, len(out.Text), MaxHeaderValue)
 	case d.Claim != nil && len(out.Text) > MaxClaimValue:
 		return Rendered{}, fmt.Errorf("%s: the rendered value is %d bytes, over the %d-byte claim attribute limit", name, len(out.Text), MaxClaimValue)
-	}
-	return out, nil
-}
-
-// RenderIndexed renders a list v for an indexed env delivery d
-// (NAME_{n}, §13.6): one single-line text per item, each rendered on its
-// own (never joined, so no separator can clash). More items than
-// max_items are refused.
-func RenderIndexed(o *templates.Option, v Value, d *templates.Delivery) ([]string, error) {
-	name := DeliveryName(d)
-	l, ok := v.([]Value)
-	if !ok {
-		return nil, fmt.Errorf("%s: not a list: %T", name, v)
-	}
-	if o.MaxItems == nil || len(l) > *o.MaxItems {
-		return nil, fmt.Errorf("%s: %d items don't fit its max_items", name, len(l))
-	}
-	out := make([]string, len(l))
-	for i, it := range l {
-		s := itemText(it)
-		if hasControl(s) {
-			return nil, fmt.Errorf("%s: item %d contains a newline or control characters", name, i+1)
-		}
-		out[i] = s
 	}
 	return out, nil
 }

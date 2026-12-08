@@ -1,4 +1,4 @@
-name: Time Machine Fixture
+name: Backup Quota Fixture
 category: tools
 instances: multi
 ai: {unsupported: "test fixture"}

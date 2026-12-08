@@ -106,7 +106,7 @@ func (h *Hub) renderOverrideIn(rv renderView, t *templates.Template, s state.Ins
 	}
 	serviceMounts := make(map[string][]string)
 	var folderMounts []*folderMount
-	for _, o := range mountOptions(t) {
+	for _, o := range mountOptionsFor(t, s) {
 		v, ok := h.effectiveValue(t, o, s)
 		if !ok {
 			continue
@@ -127,7 +127,7 @@ func (h *Hub) renderOverrideIn(rv renderView, t *templates.Template, s state.Ins
 			return "", fmt.Errorf("setting %s: %w", o.Key, err)
 		}
 		vol := composeLiteral(host) + ":" + o.Target.Mount
-		if o.EffectiveMode() == "ro" {
+		if o.EffectiveMode() == "ro" || o.Folder != nil && o.Folder.ReadOnlyFrom != "" && h.recordBool(t, s, o.Key, o.Folder.ReadOnlyFrom) {
 			vol += ":ro"
 		}
 		// JSON string == valid YAML double-quoted scalar: safe for spaces,
@@ -136,6 +136,12 @@ func (h *Hub) renderOverrideIn(rv renderView, t *templates.Template, s state.Ins
 		serviceMounts[o.Target.Service] = append(serviceMounts[o.Target.Service], string(mountJSON))
 	}
 	serviceGroups := folderGroupAdd(folderMounts)
+	// Record devices (§13.20, call C5): never on rootless Podman or
+	// Kubernetes (a save refuses them there; fail closed here too).
+	serviceDevices := map[string][]string{}
+	if !h.compatOnFor(t.ID) {
+		serviceDevices = h.recordDeviceEntries(t, s)
+	}
 
 	// Settings data files (contract §13.7): each file's directory,
 	// read-only at its mount (deliver_files.go).
@@ -228,6 +234,9 @@ func (h *Hub) renderOverrideIn(rv renderView, t *templates.Template, s state.Ins
 		services[svc] = true
 	}
 	for svc := range serviceGroups {
+		services[svc] = true
+	}
+	for svc := range serviceDevices {
 		services[svc] = true
 	}
 	for svc := range serviceEnv {
@@ -374,6 +383,12 @@ func (h *Hub) renderOverrideIn(rv renderView, t *templates.Template, s state.Ins
 			b.WriteString("    environment:\n")
 			for _, l := range env {
 				fmt.Fprintf(&b, "      %s\n", l)
+			}
+		}
+		if devs := serviceDevices[svc]; len(devs) > 0 {
+			b.WriteString("    devices:\n")
+			for _, d := range devs {
+				fmt.Fprintf(&b, "      - %s\n", d)
 			}
 		}
 		if gids := serviceGroups[svc]; len(gids) > 0 {

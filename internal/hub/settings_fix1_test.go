@@ -53,7 +53,7 @@ func TestEnvBackslashNeverBreaksALine(t *testing.T) {
 	got := composeReads(t, f.h.envPath("immich"))
 	for k, want := range map[string]string{
 		"IMMICH_VERSION": `a$b #c "d"`, "IMMICH_VERSION_SHA": "x y", "IMMICH_BANNER": "%PATH% ;$$",
-		"DISK_1": "/dev/a b", "DISK_2": "#x", "DISK_3": "", "IMMICH_TRASH_DAYS": "7",
+		"DISKS": "/dev/a b,#x", "IMMICH_TRASH_DAYS": "7",
 		"PORTCULLIS_INSTANCE": "immich", "PORTCULLIS_HOST_IMMICH": "immich.example.org",
 	} {
 		if got[k] != want {

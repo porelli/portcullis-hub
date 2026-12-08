@@ -173,7 +173,7 @@ func TestReservedTypesRefused(t *testing.T) {
 			t.Errorf("builtin %s is reserved: %q", typ, f)
 		}
 	}
-	if len(BuiltinTypes) != 18 || BuiltinTypes[TypeFolder] || !BuiltinTypes[TypePersonSecret] || !BuiltinTypes[TypePersonID] || !BuiltinTypes[TypeVerifiedEmail] {
+	if len(BuiltinTypes) != 19 || BuiltinTypes[TypeFolder] || !BuiltinTypes[TypePersonSecret] || !BuiltinTypes[TypePersonID] || !BuiltinTypes[TypeVerifiedEmail] {
 		t.Errorf("BuiltinTypes = %v", BuiltinTypes)
 	}
 	// A Hub whose registry knows the type still refuses a reserved one
@@ -229,12 +229,9 @@ func TestEnvNames(t *testing.T) {
 		{"not referenced", hdrHead + opts("{key: missing, label: M, type: string}"), hdrCompose, "missing", "not referenced"},
 		{"only in a comment", hdrHead + opts("{key: missing, label: M, type: string}"), "# uses ${MISSING}\n" + hdrCompose, "missing", "not referenced"},
 		{"hard-coded", hdrHead + opts("{key: hard, label: H, type: string}"), hdrCompose, "hard", "hard-codes"},
-		{"indexed", hdrHead + opts("{key: disks, label: D, type: list, items: {type: string, pattern: '^/dev/.+$'}, max_items: 2, delivery: [{env: 'DISK_{n}'}]}"), hdrCompose, "", ""},
-		{"indexed no max_items", hdrHead + opts("{key: disks, label: D, type: list, items: {type: string}, delivery: [{env: 'DISK_{n}'}]}"), hdrCompose, "disks", "max_items"},
-		{"indexed unreferenced", hdrHead + opts("{key: disks, label: D, type: list, items: {type: string}, max_items: 3, delivery: [{env: 'DISK_{n}'}]}"), hdrCompose, "disks", "DISK_3"},
-		{"indexed beyond max_items", hdrHead + opts("{key: disks, label: D, type: list, items: {type: string}, max_items: 1, delivery: [{env: 'DISK_{n}'}]}"), hdrCompose, "disks", "DISK_2"},
-		{"indexed on string", hdrHead + opts("{key: disks, label: D, type: string, max_items: 2, delivery: [{env: 'DISK_{n}'}]}"), hdrCompose, "disks", "list"},
-		{"indexed dup", hdrHead + opts("{key: disks, label: D, type: list, items: {type: string}, max_items: 2, delivery: [{env: 'DISK_{n}'}]}", "{key: d1, label: D, type: string, delivery: [{env: DISK_1}]}"), hdrCompose, "d1", "DISK_1"},
+		// R8: the indexed form NAME_{n} is gone (no numbered series).
+		{"indexed refused", hdrHead + opts("{key: disks, label: D, type: list, items: {type: string, pattern: '^/dev/.+$'}, max_items: 2, delivery: [{env: 'DISK_{n}'}]}"), hdrCompose, "disks", "numbered env series are gone"},
+		{"braces refused", hdrHead + opts("{key: disks, label: D, type: string, delivery: [{env: 'DISK_{x}'}]}"), hdrCompose, "disks", "numbered env series are gone"},
 	})
 	// The list form: "- THEME=dark" hard-codes THEME.
 	c := strings.Replace(hdrCompose, "      THEME: ${THEME:-dark}\n", "", 1)
@@ -248,10 +245,8 @@ func TestEnvNames(t *testing.T) {
 	if (&Option{Key: "m", Type: TypePath}).EnvName() != "" || (&Option{Key: "q", Scope: ScopePerson}).EnvName() != "" {
 		t.Error("path / person options deliver no env by default")
 	}
-	n := 2
-	l := &Option{Key: "disks", Type: TypeList, MaxItems: &n, Delivery: Deliveries{{Env: "DISK_{n}"}}}
-	if strings.Join(l.EnvNames(), ",") != "DISK_1,DISK_2" {
-		t.Errorf("EnvNames = %v", l.EnvNames())
+	if (&Option{Key: "shares", Type: TypeRecords}).EnvName() != "" || (&Option{Key: "d", Type: TypeDevice}).EnvName() != "" {
+		t.Error("records and device options deliver no env by default")
 	}
 }
 
@@ -646,12 +641,7 @@ func TestInterpolationEscapes(t *testing.T) {
 			t.Errorf("referenced(%q) = %v, want %v", s, got, want)
 		}
 	}
-	// An escaped index beyond max_items doesn't count; an interpolated one does.
-	c := strings.Replace(hdrCompose, "      DISK_2: ${DISK_2:-}\n", "      DISK_2: ${DISK_2:-}\n      X: $${DISK_3}\n", 1)
-	o := "{key: disks, label: D, type: list, items: {type: string}, max_items: 2, delivery: [{env: 'DISK_{n}'}]}"
 	runSettingsCases(t, []settingsCase{
-		{"escaped beyond", hdrHead + opts(o), c, "", ""},
-		{"interpolated beyond", hdrHead + opts(o), strings.Replace(c, "$${DISK_3}", "$$${DISK_3}", 1), "disks", "DISK_3"},
 		{"escaped only", hdrHead + opts("{key: theme, label: T, type: string}"), strings.Replace(hdrCompose, "THEME: ${THEME:-dark}", "THEME: $${THEME}", 1), "theme", "hard-codes"},
 	})
 }
@@ -986,7 +976,6 @@ func TestClaimJSONTypeFitsRender(t *testing.T) {
 		{"json size in bytes ok", c("size", "default: 1GiB", "json_type: json"), oidcCompose, "", ""},
 		{"json unlimited null ok", c("size", "default: 1GiB, allow_unlimited: true", "json_type: json, render: {unlimited: 'null'}"), oidcCompose, "", ""},
 		{"json unlimited text", c("size", "default: 1GiB, allow_unlimited: true", "json_type: json, render: {unlimited: none}"), oidcCompose, "v", "unlimited"},
-		{"json table ok", c("table", "default: [], columns: [{name: a, label: A, type: string}]", "json_type: json"), oidcCompose, "", ""},
 		{"string anything", c("enum", "default: a, options: [{value: a, label: A}]", "json_type: string"), oidcCompose, "", ""},
 	})
 }
@@ -1012,7 +1001,7 @@ func TestFinalReviewValidatorRules(t *testing.T) {
 		{"env render join with a backslash", hdr("{key: theme, label: T, type: list, items: {type: string}, delivery: [{env: THEME, render: {join: '\\'}}]}"), hdrCompose, "theme", "an env value is single-quoted"},
 		{"header render true with a quote", hdr("{key: quota, label: Q, type: bool, scope: person, default: false, resolve: any, applies: next_request, delivery: [{header: {name: X-Forwarded-Attr-Quota, render: {true: \"it's\"}}}]}"), hdrCompose, "", ""},
 		{"env yaml", hdr("{key: theme, label: T, type: list, items: {type: string}, delivery: [{env: THEME, render: {format: yaml}}]}"), hdrCompose, "theme", "format yaml is multi-line"},
-		{"env csv table", hdr("{key: theme, label: T, type: table, columns: [{name: a, label: A, type: string}], delivery: [{env: THEME, render: {format: csv}}]}"), hdrCompose, "theme", "format csv is multi-line"},
+		{"env csv list", hdr("{key: theme, label: T, type: list, items: {type: string}, delivery: [{env: THEME, render: {format: csv}}]}"), hdrCompose, "theme", "format csv is multi-line"},
 		{"header yaml", hdr("{key: quota, label: Q, type: list, items: {type: string}, scope: person, default: [], resolve: union, applies: next_request, delivery: [{header: {name: X-Forwarded-Attr-Quota, render: {format: yaml}}}]}"), hdrCompose, "quota", "format yaml is multi-line"},
 		{"file yaml list", hdr("{key: quota, label: Q, type: list, items: {type: string}, scope: person, default: [], resolve: union, delivery: [{file: {name: people, render: {format: yaml}}}]}") + "files:\n  - {name: people, service: web, mount: /portcullis}\n", hdrCompose, "", ""},
 		{"person_entered scalar file yaml", firefoxHead + strings.Replace(firefoxSettings, "delivery: [{file: {name: allowlist}}]\n    - key: extra", "delivery: [{file: {name: allowlist, render: {format: yaml}}}]\n    - key: extra", 1), firefoxCompose, "mozilla_uid", "format yaml"},

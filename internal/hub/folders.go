@@ -1054,7 +1054,7 @@ func (h *Hub) folderUsesLocked(id string) []FolderUseView {
 			seen[inst+"/"+key] = true
 			u := FolderUseView{Instance: inst, Key: key, Label: key, Subpath: sub, Access: templates.FolderRead}
 			if o != nil {
-				u.Label = o.Label
+				u.Label = h.useLabelLocked(t, s, key, o)
 			}
 			switch {
 			case o != nil && o.Folder != nil:

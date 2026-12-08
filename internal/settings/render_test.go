@@ -51,12 +51,6 @@ func TestRender(t *testing.T) {
 		{"list json", opt(t, "type: list\nitems: {type: string}\n"), []Value{"eng", "ita"}, "{format: json}", `["eng","ita"]`, []any{"eng", "ita"}},
 		{"list default join", opt(t, "type: list\nitems: {type: int}\n"), []Value{int64(1), int64(2)}, "{}", "1,2", []any{int64(1), int64(2)}},
 		{"list csv", opt(t, "type: list\nitems: {type: string}\n"), []Value{"a,b", "c"}, "{format: csv}", `"a,b",c`, `"a,b",c`},
-		{"table csv", opt(t, "type: table\ncolumns: [{name: name, label: N, type: string}, {name: port, label: P, type: int}]\n"),
-			[]map[string]Value{{"name": "a", "port": int64(80)}, {"name": "b"}}, "{format: csv}",
-			"name,port\na,80\nb,\n", "name,port\na,80\nb,\n"},
-		{"table json keyed", opt(t, "type: table\nkey_column: name\ncolumns: [{name: name, label: N, type: string}, {name: port, label: P, type: int}]\n"),
-			[]map[string]Value{{"name": "a", "port": int64(80)}}, "{format: json}",
-			`{"a":{"name":"a","port":80}}`, map[string]any{"a": map[string]any{"name": "a", "port": int64(80)}}},
 		{"multi_enum yaml", opt(t, "type: multi_enum\noptions: [{value: a, label: A}, {value: b, label: B}]\n"), []Value{"a", "b"}, "{format: yaml}", "- a\n- b\n", "- a\n- b\n"},
 	}
 	for _, c := range cases {
@@ -104,9 +98,9 @@ func TestRender(t *testing.T) {
 }
 
 func TestRenderRefusesNewlinesAndOversize(t *testing.T) {
-	tbl := opt(t, "type: table\ncolumns: [{name: n, label: N, type: string}]\n")
-	two := []map[string]Value{{"n": "a"}, {"n": "b"}}
-	csv := &templates.Render{Format: "csv"}
+	tbl := opt(t, "type: list\nitems: {type: string}\n")
+	two := []Value{"a", "b"}
+	csv := &templates.Render{Format: "yaml"}
 	for _, d := range []templates.Delivery{
 		{Env: "ROWS", Render: csv},
 		{Header: &templates.HeaderDelivery{Name: "X-Forwarded-Attr-Rows", Render: csv}},
@@ -168,7 +162,6 @@ func TestCheckOptionRenders(t *testing.T) {
 		"type: list\nitems: {type: string}\ndelivery: [{env: L, render: {join: \" \"}}]\n",
 		"type: bool\ndelivery: [{env: B, render: {true: \"on\", false: \"off\"}}]\n",
 		"type: string\nscope: person_entered\nmax_len: 10\ndelivery: [{env: L, render: {join: \",\"}}]\n",
-		"type: table\ncolumns: [{name: a, label: A, type: string}]\ndelivery: [{file: {name: f}}]\n",
 	}
 	for _, s := range ok {
 		if err := NewRegistry().CheckOption(opt(t, s)); err != nil {

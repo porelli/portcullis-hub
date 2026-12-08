@@ -27,6 +27,9 @@ type FolderSpec struct {
 	RunsAs     *RunsAs `yaml:"runs_as" json:"runs_as"`
 	JoinsGroup string  `yaml:"joins_group" json:"joins_group"` // "" = JoinGroupAdd
 	MustOwn    bool    `yaml:"must_own" json:"must_own"`
+	// ReadOnlyFrom (record fields, §13.20): a bool field of the record;
+	// true mounts that record's folder read-only.
+	ReadOnlyFrom string `yaml:"read_only_from" json:"read_only_from,omitempty"`
 }
 
 // RunsAs is the uid and gid the app's process uses on the mount: each a
@@ -277,8 +280,17 @@ func gidEnvLeaks(m *Manifest, users map[string]string, groupAdd map[string][]str
 		return nil
 	}
 	targets := map[string]map[string]bool{}
+	opts := make([]*Option, 0, len(m.Settings.Options))
 	for i := range m.Settings.Options {
-		o := &m.Settings.Options[i]
+		opts = append(opts, &m.Settings.Options[i])
+	}
+	// Record path fields join like options (§13.20).
+	for _, rec := range m.RecordsOptions() {
+		for i := range rec.Record.Fields {
+			opts = append(opts, &rec.Record.Fields[i])
+		}
+	}
+	for _, o := range opts {
 		if o.Folder == nil || o.Folder.JoinsGroup != JoinGIDEnv || o.Folder.RunsAs == nil || o.Folder.RunsAs.GIDEnv == "" || o.Target == nil {
 			continue
 		}
