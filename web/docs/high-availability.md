@@ -357,10 +357,7 @@ drills measured 3 to 4.5 minutes):
 
 1. k3s marks the node NotReady (about 20 s: each node renews its lease
    every 5 s, and three renewals may fail first);
-2. `nodeadm` opens a remediation once it has been NotReady for 30 s (a
-   server only: an agent's Self Node Remediation can't tell it is isolated,
-   so an agent is never fenced this way; its workloads move once it is
-   back, or once you revoke it);
+2. `nodeadm` opens a remediation once it has been NotReady for 30 s;
 3. Self Node Remediation's safe time, `T_fence` (150 s), passes: by then a
    node that is still running has reset itself through its watchdog;
 4. the out-of-service taint goes on, its volumes detach and reattach on a
