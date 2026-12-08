@@ -114,7 +114,12 @@ func (h *Hub) folderMountIn(rv renderView, t *templates.Template, o *templates.O
 	if err != nil {
 		return nil, err
 	}
-	return &folderMount{o: o, id: id, sub: sub, folder: f, host: host, readOnly: folderReadOnly(o, &f, t.ID, o.Key)}, nil
+	ro := folderReadOnly(o, &f, t.ID, o.Key)
+	// A record's read_only_from field (§13.19): true mounts it read-only.
+	if o.Folder != nil && o.Folder.ReadOnlyFrom != "" && h.recordBool(t, rv.settings[t.ID], o.Key, o.Folder.ReadOnlyFrom) {
+		ro = true
+	}
+	return &folderMount{o: o, id: id, sub: sub, folder: f, host: host, readOnly: ro}, nil
 }
 
 func (h *Hub) folderMountLocked(t *templates.Template, o *templates.Option, v any) (*folderMount, error) {
@@ -140,7 +145,7 @@ func mountOptions(t *templates.Template) []*templates.Option {
 // mu.
 func (h *Hub) folderMountsIn(rv renderView, t *templates.Template, s state.InstanceSettings) ([]*folderMount, error) {
 	var out []*folderMount
-	for _, o := range mountOptions(t) {
+	for _, o := range mountOptionsFor(t, s) {
 		v, ok := h.effectiveValue(t, o, s)
 		if !ok {
 			continue
@@ -568,7 +573,7 @@ func restoredFolderWarnings(t *templates.Template, newID string, c *instanceConf
 		return nil
 	}
 	var out []string
-	for _, o := range mountOptions(t) {
+	for _, o := range mountOptionsFor(t, *c.Settings) {
 		id, _, isRef, err := folderRefOf(c.Settings.Values[o.Key])
 		if !isRef || err != nil {
 			continue

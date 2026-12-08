@@ -463,6 +463,9 @@ func (v *specCheck) recordField(o, f *Option, fields map[string]*Option, bases m
 	if err := checkRecordRender(f); err != nil {
 		return err
 	}
+	if f.Render != nil && f.Render.ExpandMembers && !recordsFileDelivered(o) {
+		return fmt.Errorf("render.expand_members needs the records' file delivery (a data file holds the members)")
+	}
 	if f.FolderOnly && f.Type != TypePath {
 		return fmt.Errorf("folder_only is for path fields")
 	}
@@ -503,6 +506,16 @@ func checkRecordRender(f *Option) error {
 		return fmt.Errorf("render.expand_members is for group and groups fields")
 	}
 	return nil
+}
+
+// recordsFileDelivered: records option o is delivered to a data file.
+func recordsFileDelivered(o *Option) bool {
+	for _, d := range o.Delivery {
+		if d.File != nil {
+			return true
+		}
+	}
+	return false
 }
 
 // recordPath checks a record path field: required, target.mount

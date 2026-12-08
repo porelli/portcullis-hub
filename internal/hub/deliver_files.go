@@ -140,6 +140,9 @@ func fileNeedsPeople(t *templates.Template, name string) bool {
 		if opts[i].EffectiveScope() != templates.ScopeInstance && len(ds) > 0 {
 			return true
 		}
+		if len(ds) > 0 && recordsExpand(&opts[i]) {
+			return true // the members of its records' groups
+		}
 		for j := range ds {
 			if expandsMembers(&ds[j]) {
 				return true // the members of its groups
@@ -216,7 +219,7 @@ func (h *Hub) buildFilesLocked(t *templates.Template, m *directory.Membership) [
 func fileHasSecret(t *templates.Template, name string) bool {
 	opts := t.Manifest.Options()
 	for i := range opts {
-		if opts[i].Type == templates.TypeSecret && len(fileDeliveries(&opts[i], name)) > 0 {
+		if (opts[i].Type == templates.TypeSecret || recordsHaveSecret(&opts[i])) && len(fileDeliveries(&opts[i], name)) > 0 {
 			return true
 		}
 	}
@@ -242,6 +245,7 @@ func (h *Hub) renderDataFileLocked(t *templates.Template, name string, m *direct
 			// secrets file.
 			return nil, nil, fmt.Errorf("data file %s: a tsv file can't carry secret options", name)
 		}
+		dropUncarriedRecords(t, &doc)
 		if data, err = settings.EncodeTSV(doc); err != nil {
 			return nil, nil, fmt.Errorf("data file %s: %w", name, err)
 		}
@@ -313,6 +317,12 @@ func (h *Hub) renderDocLocked(t *templates.Template, target docTarget, m *direct
 		o := &opts[i]
 		ds := target.deliveries(o)
 		if len(ds) == 0 {
+			continue
+		}
+		if o.Type == templates.TypeRecords {
+			if o.Record != nil {
+				h.renderRecordsLocked(t, o, s, m, carried, secrets, &doc, &sec)
+			}
 			continue
 		}
 		switch o.EffectiveScope() {

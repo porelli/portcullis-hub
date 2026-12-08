@@ -55,7 +55,9 @@ func (h *Hub) configProblem(t *templates.Template, c *instanceConfig, archive st
 	if c.Settings != nil {
 		s = c.Settings.Clone()
 	}
-	u := SettingsUpdate{Ports: s.Ports, PublicAccess: c.PublicAccess, Values: map[string]json.RawMessage{}}
+	// Record field values are archived under their addresses (§13.19):
+	// a restore takes them (and keeps the ids), a save never does.
+	u := SettingsUpdate{Ports: s.Ports, PublicAccess: c.PublicAccess, Values: map[string]json.RawMessage{}, addresses: true}
 	if u.Ports == nil {
 		u.Ports = map[string]string{}
 	}
@@ -179,6 +181,36 @@ func (h *Hub) configProblem(t *templates.Template, c *instanceConfig, archive st
 	for k := range s.Secrets {
 		if o := optionByKey(t, k); o == nil || o.Type != templates.TypeSecret {
 			problems = append(problems, statusErr(400, "setting %s is not a secret option of the template", clip(k, 64)))
+		}
+	}
+	// Records: each archived records option is one of t's, its ids
+	// valid and once each, every address names a stored record.
+	for _, k := range slices.Sorted(maps.Keys(s.Records)) {
+		if recordsOption(t, k) == nil {
+			problems = append(problems, statusErr(400, "setting %s is not a records option of the template", clip(k, 64)))
+			continue
+		}
+		seen := map[string]bool{}
+		for _, r := range s.Records[k] {
+			if !templates.RecordIDRe.MatchString(r.ID) || seen[r.ID] {
+				problems = append(problems, statusErr(400, "setting %s: record id %q is invalid or listed twice", k, clip(r.ID, 16)))
+			}
+			seen[r.ID] = true
+		}
+		if n := len(s.Records[k]); n > *recordsOption(t, k).MaxItems {
+			problems = append(problems, statusErr(400, "setting %s: %d records, at most %d", k, n, *recordsOption(t, k).MaxItems))
+		}
+	}
+	for _, m := range []map[string]any{s.Values} {
+		for k := range m {
+			if key, rid, _, ok := templates.ParseAddress(k); ok && !s.HasRecord(key, rid) {
+				problems = append(problems, statusErr(400, "setting %s: its record isn't in the archive's records", clip(k, 64)))
+			}
+		}
+	}
+	for k := range s.Secrets {
+		if key, rid, _, ok := templates.ParseAddress(k); ok && !s.HasRecord(key, rid) {
+			problems = append(problems, statusErr(400, "setting %s: its record isn't in the archive's records", clip(k, 64)))
 		}
 	}
 	if len(problems) == 0 {

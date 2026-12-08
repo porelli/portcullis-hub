@@ -342,6 +342,17 @@ func (h *Hub) expandedMembersLocked(t *templates.Template, m *directory.Membersh
 			out[o.Key] = h.boundMembersLocked(t, o, s, m, members)
 		}
 	}
+	// Record group fields (§13.19): each stored record's expanded field,
+	// by address, so leaving a share's group is a removal too.
+	for _, rec := range t.Manifest.RecordsOptions() {
+		for _, r := range s.Records[rec.Key] {
+			for fi := range rec.Record.Fields {
+				if o := templates.FieldOption(rec, &rec.Record.Fields[fi], r.ID); isGroupOption(o) && optionExpands(o) {
+					out[o.Key] = h.boundMembersLocked(t, o, s, m, members)
+				}
+			}
+		}
+	}
 	return out
 }
 

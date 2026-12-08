@@ -260,6 +260,8 @@ type Inputs struct {
 	Unverifiable []UnverifiableIn
 	// FileSharing: the file-sharing instances (filesharing.go).
 	FileSharing []FileSharingIn
+	// Records: stored records the Hub doesn't deliver (records.go).
+	Records []RecordIn
 	// AI: the companions the AI checks judge (ai.go, plan 4 Task 20).
 	AI []AIIn
 	// SignInMDS: the FIDO list is unavailable (signin.go; nil = fine).

@@ -102,6 +102,9 @@ func kubeCompat(compose []byte, m Manifest, env map[string]string) Compat {
 	}
 	for _, s := range services {
 		c.kubeService(s.name, s.node, env, roots, k)
+		if deviceFieldService(m, s.name) {
+			c.degrade("service %s has device slots: host devices can't be passed on Kubernetes", s.name)
+		}
 	}
 	c.kubeAliases(services, k, env)
 	c.kubeVolumeTypes(services, env)

@@ -118,6 +118,9 @@ type SettingsPanel struct {
 	// pickers; empty while the directory is unavailable). Privileged
 	// options carry GroupChoices instead.
 	DirectoryGroups []string `json:"directory_groups"`
+	// Records: each records option's stored records and revision
+	// (§13.19; never a secret value).
+	Records map[string]RecordsView `json:"records"`
 }
 
 // PersonPreview is one person's value under a draft. Reason.Others (the
@@ -153,6 +156,9 @@ type Preview struct {
 	// Warnings: what the save does first (AI support switched off by a
 	// sign-in template needing a client certificate, G43).
 	Warnings []string `json:"warnings"`
+	// Records: what the save does to records (§13.19, design call 16):
+	// "Adds share Scans (restarts Samba …)", "Removes share Family: …".
+	Records []string `json:"records,omitempty"`
 	// PlanHash (G46) is doctor.Digest of the update (secret values never:
 	// only which secret changes how), this preview and the instance's
 	// stored settings, sign-in mode and access choices it was computed
@@ -358,6 +364,7 @@ func (h *Hub) SettingsPanel(ctx context.Context, id string) (*SettingsPanel, err
 		p.Options = append(p.Options, h.optionViewLocked(t, o, m, why))
 	}
 	p.Entries = h.entriesViewLocked(t, m)
+	p.Records = h.recordsViewsLocked(t, s)
 	h.mu.RUnlock()
 	p.Deliveries = h.DeliveryStatus(id)
 	return p, nil
@@ -523,6 +530,7 @@ func (h *Hub) previewSettings(ctx context.Context, id string, u SettingsUpdate, 
 	if live.Enabled {
 		out.Effect = settings.Strongest(effects...)
 	}
+	out.Records = h.recordPreviewLinesLocked(live, cur, next, m)
 	if m == nil {
 		if hasPersonOptions(live) {
 			out.Population.Why = "Users & Groups unavailable"

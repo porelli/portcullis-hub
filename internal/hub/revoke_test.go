@@ -341,12 +341,12 @@ func deliveryRuns(h *Hub, id string) *atomic.Int32 {
 	return &n
 }
 
-// shareGroup puts share1_readers on smbfixture = [office] (alice, bob)
+// shareGroup puts family_readers on smbfixture = [office] (alice, bob)
 // and delivers, so the last delivered file holds them.
 func shareGroup(t *testing.T, c *credSvc) {
 	t.Helper()
 	c.people.addGroup("office", "alice", "bob")
-	if err := c.f.h.save(smbID, SettingsUpdate{Values: vals("share1_readers", []string{"office"})}); err != nil {
+	if err := c.f.h.save(smbID, SettingsUpdate{Values: vals("family_readers", []string{"office"})}); err != nil {
 		t.Fatal(err)
 	}
 	settle(c.f)
@@ -355,8 +355,8 @@ func shareGroup(t *testing.T, c *credSvc) {
 	}
 	settle(c.f)
 	d := c.f.h.loadDelivered(smbID)
-	if got := d.Members["share1_readers"]; !slices.Equal(got, []string{"alice", "bob"}) {
-		t.Fatalf("delivered share1_readers members = %v (%+v)", got, d.Members)
+	if got := d.Members["family_readers"]; !slices.Equal(got, []string{"alice", "bob"}) {
+		t.Fatalf("delivered family_readers members = %v (%+v)", got, d.Members)
 	}
 }
 
@@ -376,7 +376,7 @@ func TestShareRemovalDeliversAtOnce(t *testing.T) {
 	if runs.Load() == 0 {
 		t.Fatal("no immediate delivery after a share-group removal")
 	}
-	if got := c.f.h.loadDelivered(smbID).Members["share1_readers"]; !slices.Equal(got, []string{"alice"}) {
+	if got := c.f.h.loadDelivered(smbID).Members["family_readers"]; !slices.Equal(got, []string{"alice"}) {
 		t.Errorf("delivered members after = %v", got)
 	}
 	before := runs.Load()
@@ -426,7 +426,7 @@ func TestAdditionsStayDebounced(t *testing.T) {
 	if runs.Load() == 0 {
 		t.Error("the debounced delivery never ran")
 	}
-	if got := c.f.h.loadDelivered(smbID).Members["share1_readers"]; !slices.Equal(got, []string{"alice", "bob", "root"}) {
+	if got := c.f.h.loadDelivered(smbID).Members["family_readers"]; !slices.Equal(got, []string{"alice", "bob", "root"}) {
 		t.Errorf("delivered members = %v", got)
 	}
 }

@@ -450,6 +450,22 @@
   "want": "render.expand_members is for group and groups fields"
  },
  {
+  "name": "expand_members ok",
+  "settings": "settings:\n  options:\n    - {key: shares, label: Shares, type: records, max_items: 8, applies: restart, delivery: [{file: {name: data}}], record: {label: Share, title: name, fields: [{key: name, label: Name, type: string, required: true}, {key: readers, label: R, type: groups, render: {expand_members: true}}]}}\nfiles:\n  - {name: data, service: demo, mount: /portcullis/data}\n",
+  "service": "",
+  "env": [],
+  "key": "",
+  "want": ""
+ },
+ {
+  "name": "expand_members on a hook",
+  "settings": "settings:\n  options:\n    - {key: shares, label: Shares, type: records, max_items: 8, applies: restart, delivery: [{hook: sync}], record: {label: Share, title: name, fields: [{key: name, label: Name, type: string, required: true}, {key: readers, label: R, type: groups, render: {expand_members: true}}]}}\nhooks:\n  - {name: sync, service: demo, command: [/bin/true], when: [start, settings_change]}\n",
+  "service": "",
+  "env": [],
+  "key": "shares",
+  "want": "needs the records' file delivery"
+ },
+ {
   "name": "render on an option",
   "settings": "settings:\n  options:\n    - {key: theme, label: T, type: string, render: {join: x}, delivery: [{file: {name: data}}]}\nfiles:\n  - {name: data, service: demo, mount: /portcullis/data}\n",
   "service": "",

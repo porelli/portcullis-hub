@@ -186,6 +186,7 @@ func (h *Hub) doctorInputs(ctx context.Context) (*doctor.Inputs, error) {
 	// File sharing (Task 11): the canary's holders, per-person trees,
 	// hook reports, an empty Local networks, slots served to nobody.
 	in.FileSharing = h.fileSharingInputsLocked(m, in.Paths, reports)
+	in.Records = h.recordInputsLocked()
 	return in, nil
 }
 

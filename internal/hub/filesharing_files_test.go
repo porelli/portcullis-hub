@@ -47,9 +47,9 @@ func shareSetup(t *testing.T, c *credSvc) *SaveResult {
 	t.Helper()
 	c.people.addGroup("office_milan", "alice", "bob", "carol")
 	res, err := c.f.h.SaveSettings(smbID, SettingsUpdate{Values: vals(
-		"share1_name", "Family",
-		"share1_readers", []string{"office_milan"},
-		"share1_writers", []string{"users_" + smbID},
+		"family_name", "Family",
+		"family_readers", []string{"office_milan"},
+		"family_writers", []string{"users_" + smbID},
 	)}, directory.Human("root"))
 	if err != nil {
 		t.Fatal(err)
@@ -86,11 +86,11 @@ func TestTSVPeopleFile(t *testing.T) {
 	alice, bob, root := mustPersonID(t, f.h, "alice"), mustPersonID(t, f.h, "bob"), mustPersonID(t, f.h, "root")
 	for _, want := range []string{
 		"value\tconnect_address\tfiles.example.org",
-		"value\tshare1_name\tFamily",
-		"value\tshare1_readers\talice,bob",
-		"value\tshare1_writers\talice,bob,root",
-		"value\tshare2_readers\t",
-		"value\tshare2_writers\t",
+		"value\tfamily_name\tFamily",
+		"value\tfamily_readers\talice,bob",
+		"value\tfamily_writers\talice,bob,root",
+		"value\tphotos_readers\t",
+		"value\tphotos_writers\t",
 		"person\talice\tuid\t" + strconv.Itoa(alice),
 		"person\tbob\tuid\t" + strconv.Itoa(bob),
 		"person\troot\tuid\t" + strconv.Itoa(root),
@@ -127,7 +127,7 @@ func TestPersonIDsAllocatedAtStart(t *testing.T) {
 	c.people.set(func(p *fakePeople) { p.uuids = map[string]string{"dave": ""} })
 	c.people.addGroup("users_"+smbID, "dave")
 	c.people.addGroup("office_milan", "alice", "dave")
-	if err := c.f.h.save(smbID, SettingsUpdate{Values: vals("share1_readers", []string{"office_milan"})}); err != nil {
+	if err := c.f.h.save(smbID, SettingsUpdate{Values: vals("family_readers", []string{"office_milan"})}); err != nil {
 		t.Fatal(err)
 	}
 	settle(c.f)
@@ -156,13 +156,13 @@ func TestPersonIDsAllocatedAtStart(t *testing.T) {
 			t.Errorf("dave (no uuid, no id) in the file: %q", l)
 		}
 	}
-	if !slices.Contains(lines, "value\tshare1_readers\talice") {
+	if !slices.Contains(lines, "value\tfamily_readers\talice") {
 		t.Errorf("readers:\n%s", strings.Join(lines, "\n"))
 	}
 	c.f.h.mu.RLock()
 	got := c.f.h.expandedMembersLocked(c.f.h.findLocked(smbID), mustMembership(t, c.f.h))
 	c.f.h.mu.RUnlock()
-	if !slices.Equal(got["share1_readers"], []string{"alice"}) || slices.Contains(got[membersPopulation], "dave") {
+	if !slices.Equal(got["family_readers"], []string{"alice"}) || slices.Contains(got[membersPopulation], "dave") {
 		t.Errorf("expandedMembersLocked = %v, not what the file holds", got)
 	}
 }
@@ -185,21 +185,21 @@ func TestExpandMembersPopulationOnly(t *testing.T) {
 	}
 	// The stored value is bound to the group's LLDAP id.
 	s := storedSettings(c.f, smbID)
-	if got := s.GroupIDs["share1_readers"]["office_milan"]; got == 0 || got != c.people.id("office_milan") {
-		t.Errorf("share1_readers bound to %d, want %d (%+v)", got, c.people.id("office_milan"), s.GroupIDs)
+	if got := s.GroupIDs["family_readers"]["office_milan"]; got == 0 || got != c.people.id("office_milan") {
+		t.Errorf("family_readers bound to %d, want %d (%+v)", got, c.people.id("office_milan"), s.GroupIDs)
 	}
 	// Unknown groups are refused.
-	if _, err := c.f.h.SaveSettings(smbID, SettingsUpdate{Values: vals("share2_readers", []string{"nope"})}, directory.Human("root")); statusOf(err) != 400 || !strings.Contains(err.Error(), "nope") {
+	if _, err := c.f.h.SaveSettings(smbID, SettingsUpdate{Values: vals("photos_readers", []string{"nope"})}, directory.Human("root")); statusOf(err) != 400 || !strings.Contains(err.Error(), "nope") {
 		t.Errorf("unknown group = %v", err)
 	}
 	// What the holder check compares is what the file holds.
 	c.f.h.mu.RLock()
 	got := c.f.h.expandedMembersLocked(c.f.h.findLocked(smbID), mustMembership(t, c.f.h))
 	c.f.h.mu.RUnlock()
-	if !slices.Equal(got["share1_readers"], []string{"alice", "bob"}) || !slices.Equal(got["share1_writers"], []string{"alice", "bob", "root"}) {
+	if !slices.Equal(got["family_readers"], []string{"alice", "bob"}) || !slices.Equal(got["family_writers"], []string{"alice", "bob", "root"}) {
 		t.Errorf("expandedMembersLocked = %v", got)
 	}
-	if d := c.f.h.loadDelivered(smbID).Members; !slices.Equal(d["share1_readers"], []string{"alice", "bob"}) {
+	if d := c.f.h.loadDelivered(smbID).Members; !slices.Equal(d["family_readers"], []string{"alice", "bob"}) {
 		t.Errorf("delivered members = %v", d)
 	}
 }
@@ -222,16 +222,16 @@ func TestShareGroupRecreatedGrantsNothing(t *testing.T) {
 	}
 	settle(c.f)
 	lines := tsvLines(t, c.f, smbID)
-	if !slices.Contains(lines, "value\tshare1_readers\t") {
+	if !slices.Contains(lines, "value\tfamily_readers\t") {
 		t.Errorf("a re-created group still grants the share:\n%s", strings.Join(lines, "\n"))
 	}
 	c.f.h.mu.RLock()
 	got := c.f.h.expandedMembersLocked(c.f.h.findLocked(smbID), mustMembership(t, c.f.h))
 	c.f.h.mu.RUnlock()
-	if len(got["share1_readers"]) != 0 {
+	if len(got["family_readers"]) != 0 {
 		t.Errorf("expandedMembersLocked = %v", got)
 	}
-	_, err := c.f.h.SaveSettings(smbID, SettingsUpdate{Values: vals("share1_readers", []string{"office_milan", "users_" + smbID})}, directory.Human("root"))
+	_, err := c.f.h.SaveSettings(smbID, SettingsUpdate{Values: vals("family_readers", []string{"office_milan", "users_" + smbID})}, directory.Human("root"))
 	if statusOf(err) != 409 || !strings.Contains(err.Error(), "office_milan was re-created") {
 		t.Errorf("stale rebind = %v", err)
 	}
@@ -250,14 +250,14 @@ func TestShareGroupPurged(t *testing.T) {
 	}
 	settle(c.f)
 	s := storedSettings(c.f, smbID)
-	if v := s.Values["share1_readers"]; v == nil || len(v.([]any)) != 0 {
-		t.Errorf("share1_readers after the purge = %#v", v)
+	if v := s.Values["family_readers"]; v == nil || len(v.([]any)) != 0 {
+		t.Errorf("family_readers after the purge = %#v", v)
 	}
-	if _, ok := s.GroupIDs["share1_readers"]["office_milan"]; ok {
+	if _, ok := s.GroupIDs["family_readers"]["office_milan"]; ok {
 		t.Errorf("binding kept: %+v", s.GroupIDs)
 	}
 	purges := auditsOf(c.audit, "settings.purge")
-	if len(purges) != 1 || purges[0].Actor != "root" || purges[0].Target != smbID+"/share1_readers" || !strings.Contains(purges[0].Detail, "office_milan") {
+	if len(purges) != 1 || purges[0].Actor != "root" || purges[0].Target != smbID+"/family_readers" || !strings.Contains(purges[0].Detail, "office_milan") {
 		t.Errorf("purge audit = %+v", purges)
 	}
 	c.people.addGroup("office_milan", "alice", "bob")
@@ -265,7 +265,7 @@ func TestShareGroupPurged(t *testing.T) {
 		t.Fatal(err)
 	}
 	settle(c.f)
-	if lines := tsvLines(t, c.f, smbID); !slices.Contains(lines, "value\tshare1_readers\t") {
+	if lines := tsvLines(t, c.f, smbID); !slices.Contains(lines, "value\tfamily_readers\t") {
 		t.Errorf("the re-created group grants the share:\n%s", strings.Join(lines, "\n"))
 	}
 }
@@ -280,14 +280,14 @@ func TestShareGroupReconciled(t *testing.T) {
 	c.people.addGroup("office_milan", "alice")
 	c.f.h.reconcileGroupRows(context.Background(), smbID)
 	s := storedSettings(c.f, smbID)
-	if v, _ := s.Values["share1_readers"].([]any); len(v) != 0 {
-		t.Errorf("share1_readers = %v", s.Values["share1_readers"])
+	if v, _ := s.Values["family_readers"].([]any); len(v) != 0 {
+		t.Errorf("family_readers = %v", s.Values["family_readers"])
 	}
-	if w := s.Values["share1_writers"].([]any); len(w) != 1 {
-		t.Errorf("share1_writers touched: %v", w)
+	if w := s.Values["family_writers"].([]any); len(w) != 1 {
+		t.Errorf("family_writers touched: %v", w)
 	}
 	purges := auditsOf(c.audit, "settings.purge")
-	if len(purges) != 1 || purges[0].Actor != "hub" || purges[0].Target != smbID+"/share1_readers" {
+	if len(purges) != 1 || purges[0].Actor != "hub" || purges[0].Target != smbID+"/family_readers" {
 		t.Errorf("purge audit = %+v", purges)
 	}
 }
@@ -304,7 +304,7 @@ func TestShareRemovalChangesTheFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	c.f.h.Wait()
-	if lines := tsvLines(t, c.f, smbID); !slices.Contains(lines, "value\tshare1_readers\talice") {
+	if lines := tsvLines(t, c.f, smbID); !slices.Contains(lines, "value\tfamily_readers\talice") {
 		t.Errorf("readers after the removal:\n%s", strings.Join(lines, "\n"))
 	}
 	calls := c.f.engine.ExecCalls()
@@ -319,16 +319,16 @@ func TestShareRemovalChangesTheFile(t *testing.T) {
 
 func TestRequiresAnyOnSave(t *testing.T) {
 	c := credSvcFixture(t)
-	_, err := c.f.h.SaveSettings(smbID, SettingsUpdate{Values: vals("share1_folder", "/srv/share1")}, directory.Human("root"))
-	if statusOf(err) != 400 || !strings.Contains(err.Error(), "share1_folder") {
+	_, err := c.f.h.SaveSettings(smbID, SettingsUpdate{Values: vals("family_folder", "/srv/share1")}, directory.Human("root"))
+	if statusOf(err) != 400 || !strings.Contains(err.Error(), "family_folder") {
 		t.Fatalf("a folder without readers or writers = %v", err)
 	}
 	c.people.addGroup("office_milan", "alice")
-	if _, err := c.f.h.SaveSettings(smbID, SettingsUpdate{Values: vals("share1_folder", "/srv/share1", "share1_writers", []string{"office_milan"})}, directory.Human("root")); err != nil {
+	if _, err := c.f.h.SaveSettings(smbID, SettingsUpdate{Values: vals("family_folder", "/srv/share1", "family_writers", []string{"office_milan"})}, directory.Human("root")); err != nil {
 		t.Fatalf("with writers: %v", err)
 	}
-	_, err = c.f.h.SaveSettings(smbID, SettingsUpdate{Values: vals("share1_writers", []string{})}, directory.Human("root"))
-	if statusOf(err) != 400 || !strings.Contains(err.Error(), "share1_folder") {
+	_, err = c.f.h.SaveSettings(smbID, SettingsUpdate{Values: vals("family_writers", []string{})}, directory.Human("root"))
+	if statusOf(err) != 400 || !strings.Contains(err.Error(), "family_folder") {
 		t.Errorf("emptying the last group = %v", err)
 	}
 }
@@ -404,7 +404,7 @@ const goodReport = `PORTCULLIS-REPORT {"version": 1, "findings": [` +
 	`{"code": "wrong_owner", "severity": "warning", "subject": "mallory", "message": "not in the population"},` +
 	`{"code": "name_refused", "severity": "info", "subject": "Family", "message": "Family is reserved"},` +
 	`{"code": "name_refused", "severity": "info", "subject": "Nope", "message": "no such share"}],` +
-	` "folders": [{"option": "share1_folder", "name": "alice", "uid": 20556, "former": true, "bytes": 1024},` +
+	` "folders": [{"option": "family_folder", "name": "alice", "uid": 20556, "former": true, "bytes": 1024},` +
 	`{"option": "nope", "name": "bob", "uid": 20000, "former": false, "bytes": null}]}`
 
 func TestHookReportStored(t *testing.T) {
@@ -435,7 +435,7 @@ func TestHookReportStored(t *testing.T) {
 	if !slices.Equal(subjects, []string{"alice", "Family"}) {
 		t.Errorf("findings kept = %v", subjects)
 	}
-	if len(got.Report.Folders) != 1 || got.Report.Folders[0].Option != "share1_folder" || got.Report.Folders[0].Name != "alice" {
+	if len(got.Report.Folders) != 1 || got.Report.Folders[0].Option != "family_folder" || got.Report.Folders[0].Name != "alice" {
 		t.Errorf("folders kept = %+v", got.Report.Folders)
 	}
 	fi, err := os.Stat(filepath.Join(f.data, "settings", smbID, "hook-report.json"))
@@ -521,7 +521,7 @@ func TestRecreatedAccountNoOldUID(t *testing.T) {
 	c.f.h.mu.RLock()
 	got := c.f.h.expandedMembersLocked(c.f.h.findLocked(smbID), mustMembership(t, c.f.h))
 	c.f.h.mu.RUnlock()
-	if slices.Contains(got[membersPopulation], "alice") || slices.Contains(got["share1_readers"], "alice") {
+	if slices.Contains(got[membersPopulation], "alice") || slices.Contains(got["family_readers"], "alice") {
 		t.Errorf("expandedMembersLocked = %v", got)
 	}
 }
@@ -538,7 +538,7 @@ func TestShareGroupStalePanel(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := p.InstanceGroupIDs["share1_readers"]["office_milan"]; got != old {
+	if got := p.InstanceGroupIDs["family_readers"]["office_milan"]; got != old {
 		t.Fatalf("panel instance_group_ids = %+v", p.InstanceGroupIDs)
 	}
 	// Purged and re-created meanwhile; the panel resends what it showed.
@@ -547,8 +547,8 @@ func TestShareGroupStalePanel(t *testing.T) {
 	c.people.addGroup("office_milan", "alice")
 	settle(c.f)
 	stale := SettingsUpdate{
-		Values:        vals("share1_readers", []string{"office_milan"}),
-		ValueGroupIDs: map[string]map[string]int{"share1_readers": {"office_milan": old}},
+		Values:        vals("family_readers", []string{"office_milan"}),
+		ValueGroupIDs: map[string]map[string]int{"family_readers": {"office_milan": old}},
 	}
 	if _, err := c.f.h.SaveSettings(smbID, stale, directory.Human("root")); statusOf(err) != 409 || !strings.Contains(err.Error(), "re-created since it was saved") {
 		t.Errorf("stale panel save = %v", err)
@@ -557,16 +557,16 @@ func TestShareGroupStalePanel(t *testing.T) {
 		t.Errorf("stale panel preview = %v", err)
 	}
 	// Without an id: a new name, bound to the group's current id.
-	if _, err := c.f.h.SaveSettings(smbID, SettingsUpdate{Values: vals("share1_readers", []string{"office_milan"})}, directory.Human("root")); err != nil {
+	if _, err := c.f.h.SaveSettings(smbID, SettingsUpdate{Values: vals("family_readers", []string{"office_milan"})}, directory.Human("root")); err != nil {
 		t.Fatalf("a new name: %v", err)
 	}
-	if got := storedSettings(c.f, smbID).GroupIDs["share1_readers"]["office_milan"]; got != c.people.id("office_milan") {
+	if got := storedSettings(c.f, smbID).GroupIDs["family_readers"]["office_milan"]; got != c.people.id("office_milan") {
 		t.Errorf("bound to %d", got)
 	}
 	// The current id sent back: accepted.
 	cur := SettingsUpdate{
-		Values:        vals("share1_readers", []string{"office_milan", "users_" + smbID}),
-		ValueGroupIDs: map[string]map[string]int{"share1_readers": {"office_milan": c.people.id("office_milan")}},
+		Values:        vals("family_readers", []string{"office_milan", "users_" + smbID}),
+		ValueGroupIDs: map[string]map[string]int{"family_readers": {"office_milan": c.people.id("office_milan")}},
 	}
 	if _, err := c.f.h.SaveSettings(smbID, cur, directory.Human("root")); err != nil {
 		t.Errorf("the current id: %v", err)
@@ -584,7 +584,7 @@ func TestExpiredShareMemberLeftOut(t *testing.T) {
 	}
 	settle(c.f)
 	lines := tsvLines(t, c.f, smbID)
-	if !slices.Contains(lines, "value\tshare1_readers\talice") || !slices.Contains(lines, "value\tshare1_writers\talice,bob,root") {
+	if !slices.Contains(lines, "value\tfamily_readers\talice") || !slices.Contains(lines, "value\tfamily_writers\talice,bob,root") {
 		t.Errorf("readers / writers:\n%s", strings.Join(lines, "\n"))
 	}
 }
@@ -654,18 +654,18 @@ func TestLocalNetworksUnchangedNoRestart(t *testing.T) {
 // TestSaveOfHookFileRunsItsHooks (e2e Hub bug 1): a save that changes a
 // data file with on_membership_change: hook runs the hooks that file
 // names in the same run, once — even when the hook's own input (no
-// deliveries of its own) did not change. Emptying share1_writers must
+// deliveries of its own) did not change. Emptying family_writers must
 // reach Samba's sync hook.
 func TestSaveOfHookFileRunsItsHooks(t *testing.T) {
 	c := credSvcFixture(t)
 	shareSetup(t, c)
 	execs := len(c.f.engine.ExecCalls())
-	res, err := c.f.h.SaveSettings(smbID, SettingsUpdate{Values: vals("share1_writers", []string{})}, directory.Human("root"))
+	res, err := c.f.h.SaveSettings(smbID, SettingsUpdate{Values: vals("family_writers", []string{})}, directory.Human("root"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	settle(c.f)
-	if lines := tsvLines(t, c.f, smbID); !slices.Contains(lines, "value\tshare1_writers\t") {
+	if lines := tsvLines(t, c.f, smbID); !slices.Contains(lines, "value\tfamily_writers\t") {
 		t.Fatalf("people.tsv after the save:\n%s", strings.Join(lines, "\n"))
 	}
 	if res.Deliveries == nil {

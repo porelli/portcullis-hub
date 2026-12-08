@@ -26,6 +26,8 @@ func (s *Server) registerSettings(mux routeMux) {
 	mux.HandleFunc("PUT /api/instances/{id}/settings", s.handleSaveSettings)
 	mux.HandleFunc("POST /api/instances/{id}/settings/preview", s.handlePreviewSettings)
 	mux.HandleFunc("POST /api/instances/{id}/settings/retry", s.handleRetryDeliveries)
+	// The one-step add of a record (§13.12, §13.19, ruling R10).
+	mux.HandleFunc("POST /api/instances/{id}/settings/records/{key}", s.handleAddRecord)
 	// Person-entered values (Task 15A): admins view them in the panel,
 	// set one with admin_override, and can always clear one.
 	mux.HandleFunc("PUT /api/instances/{id}/settings/entries/{key}/{user}", s.handlePutEntry)
@@ -93,6 +95,24 @@ type settingsBody struct {
 	PublicMode     *string          `json:"public_mode"`
 	PublicTokens   *[]string        `json:"public_tokens"`
 	SignIn         *string          `json:"sign_in"`
+	// Records: records options' changes (§13.12).
+	Records map[string]recordsBody `json:"records"`
+}
+
+// recordsBody is one records option's change: the panel's rev, the whole
+// desired order and the removed ids.
+type recordsBody struct {
+	Rev    string           `json:"rev"`
+	Items  []recordItemBody `json:"items"`
+	Remove []string         `json:"remove"`
+}
+
+// recordItemBody is one record of the order (no id = new).
+type recordItemBody struct {
+	ID       string                     `json:"id"`
+	Values   map[string]json.RawMessage `json:"values"`
+	GroupIDs map[string]map[string]int  `json:"group_ids"`
+	Secrets  map[string]secretBody      `json:"secrets"`
 }
 
 // secretBody is one secret change: exactly one of value, generate, clear
@@ -106,7 +126,8 @@ type secretBody struct {
 // settingsUsage is the fixed message of a body that doesn't decode.
 const settingsUsage = `body must be {"values": {"<key>": <value>}, "value_group_ids": {"<key>": {"<group>": <id>}}, "person": {"<key>": {"default", "resolve", "rows": [{"group", "value", "group_id"}]}}, ` +
 	`"groups": {"<key>": [{"group", "value", "group_id"}]}, "secrets": {"<key>": {"value" | "generate": true | "clear": true}}, ` +
-	`"ports": {"<KEY>": "<port>"}, "sign_in_template": "<template id>" | "", "public_access": true | false | "default", "public_mode", "public_tokens", "sign_in"}`
+	`"ports": {"<KEY>": "<port>"}, "sign_in_template": "<template id>" | "", "public_access": true | false | "default", "public_mode", "public_tokens", "sign_in", ` +
+	`"records": {"<key>": {"rev", "items": [{"id", "values": {"<field>": <value>}, "group_ids", "secrets"}], "remove": ["<id>"]}}}`
 
 // settingsAdmin: a signed-in admin (no user 401; see adminOnly).
 func (s *Server) settingsAdmin(w http.ResponseWriter, r *http.Request) (string, bool) {
@@ -140,6 +161,23 @@ func readSettingsBody(w http.ResponseWriter, r *http.Request) (hub.SettingsUpdat
 		PublicMode:     b.PublicMode,
 		PublicTokens:   b.PublicTokens,
 		SignIn:         b.SignIn,
+	}
+	if len(b.Records) > 0 {
+		u.Records = make(map[string]hub.RecordsChange, len(b.Records))
+		for k, rb := range b.Records {
+			rc := hub.RecordsChange{Rev: rb.Rev, Remove: rb.Remove, Items: make([]hub.RecordItemInput, 0, len(rb.Items))}
+			for _, it := range rb.Items {
+				in := hub.RecordItemInput{ID: it.ID, Values: it.Values, GroupIDs: it.GroupIDs}
+				if len(it.Secrets) > 0 {
+					in.Secrets = make(map[string]hub.SecretChange, len(it.Secrets))
+					for f, sc := range it.Secrets {
+						in.Secrets[f] = hub.SecretChange{Value: sc.Value, Generate: sc.Generate, Clear: sc.Clear}
+					}
+				}
+				rc.Items = append(rc.Items, in)
+			}
+			u.Records[k] = rc
+		}
 	}
 	if len(b.Secrets) > 0 {
 		u.Secrets = make(map[string]hub.SecretChange, len(b.Secrets))
@@ -253,4 +291,37 @@ func (s *Server) handleRetryDeliveries(w http.ResponseWriter, r *http.Request) {
 func (s *Server) retryDeliveries(ctx context.Context, a directory.Actor, id string) (*hub.DeliveryReport, error) {
 	s.rec("RetryDeliveries", id)
 	return s.Hub.RetryDeliveries(ctx, id, a)
+}
+
+// handleAddRecord is the one-step add (ruling R10): body {"rev": "<the
+// panel's records revision>"} → 200 {id, rev}; audited
+// settings.record_add by the Hub.
+func (s *Server) handleAddRecord(w http.ResponseWriter, r *http.Request) {
+	id, ok := s.settingsAdmin(w, r)
+	if !ok {
+		return
+	}
+	var b struct {
+		Rev string `json:"rev"`
+	}
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&b); err != nil || dec.Decode(&struct{}{}) != io.EOF {
+		http.Error(w, `body must be {"rev": "<the panel's records revision>"}`, http.StatusBadRequest)
+		return
+	}
+	res, err := s.addRecord(requestActor(r), id, r.PathValue("key"), b.Rev)
+	if err != nil {
+		writeErr(w, err, http.StatusInternalServerError)
+		return
+	}
+	noStore(w)
+	writeJSON(w, res)
+}
+
+// addRecord is the one-step add's work (route only: the MCP adds records
+// through save_settings).
+func (s *Server) addRecord(a directory.Actor, id, key, rev string) (*hub.RecordAdded, error) {
+	s.rec("AddRecord", id, key, rev)
+	return s.Hub.AddRecord(id, key, rev, a)
 }

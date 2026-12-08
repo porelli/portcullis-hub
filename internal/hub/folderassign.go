@@ -393,6 +393,11 @@ func (h *Hub) planAssignLocked(id string, req AssignRequest, pending *state.Fold
 		if o == nil {
 			return nil, statusErr(http.StatusBadRequest, "%s has no setting %q", u.Instance, clipRunes(u.Key, 64))
 		}
+		// A record field (§13.19): its record must be stored (an added
+		// record is, at once: the one-step add).
+		if key, rid, _, isAddr := templates.ParseAddress(u.Key); isAddr && !h.st.Settings[u.Instance].HasRecord(key, rid) {
+			return nil, statusErr(http.StatusBadRequest, "%s has no record %s in %s (removed meanwhile?): reload", u.Instance, rid, key)
+		}
 		if o.Type != templates.TypePath || o.EffectiveScope() != templates.ScopeInstance || o.Target == nil || o.Target.Mount == "" {
 			return nil, statusErr(http.StatusBadRequest, "setting %s of %s is not a folder the app mounts: only path settings can use a shared folder", u.Key, u.Instance)
 		}
@@ -475,7 +480,7 @@ func (h *Hub) planAssignLocked(id string, req AssignRequest, pending *state.Fold
 		if change == "add" {
 			c.adds++
 			if fmt.Sprint(h.st.Settings[w.u.Instance].Values[w.u.Key]) != v {
-				c.edits = append(c.edits, valueEdit{Instance: w.u.Instance, Key: w.u.Key, Value: v, label: w.o.Label, before: showBefore(w.u.Instance, w.u.Key)})
+				c.edits = append(c.edits, valueEdit{Instance: w.u.Instance, Key: w.u.Key, Value: v, label: h.useLabelLocked(w.t, h.st.Settings[w.u.Instance], w.u.Key, w.o), before: showBefore(w.u.Instance, w.u.Key)})
 			}
 			setPlanned(w.u.Instance, w.u.Key, v)
 		}
@@ -486,7 +491,7 @@ func (h *Hub) planAssignLocked(id string, req AssignRequest, pending *state.Fold
 				delete(c.wc, k)
 			}
 		}
-		up := UsePlan{FolderUse: w.u, Label: w.o.Label, Change: change, Access: templates.FolderRead, JoinsGroup: templates.JoinGroupAdd}
+		up := UsePlan{FolderUse: w.u, Label: h.useLabelLocked(w.t, h.st.Settings[w.u.Instance], w.u.Key, w.o), Change: change, Access: templates.FolderRead, JoinsGroup: templates.JoinGroupAdd}
 		if w.o.Folder != nil {
 			up.Declared, up.Access, up.JoinsGroup = true, w.o.Folder.Access, w.o.Folder.Join()
 		} else if w.u.Write {

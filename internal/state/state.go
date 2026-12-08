@@ -409,6 +409,88 @@ type InstanceSettings struct {
 	// drops them: an instance whose fixed choice no longer fits its
 	// template is refused at start instead (§13.18).
 	FixedKeys []string `json:"fixed_keys,omitempty" yaml:"fixed_keys,omitempty"`
+	// Records (contract §13.19): records option key → its records in the
+	// admin's order. A record's field values are stored flat under their
+	// setting addresses (<key>/<id>/<field>) in Values, Types, GroupIDs
+	// and Secrets; an address whose record isn't listed here has no value.
+	Records map[string][]Record `json:"records,omitempty" yaml:"records,omitempty"`
+	// RecordTombstones: records option key → the ids of removed records
+	// (in removal order, at most 4096, the oldest dropped first), never
+	// reused.
+	RecordTombstones map[string][]string `json:"record_tombstones,omitempty" yaml:"record_tombstones,omitempty"`
+}
+
+// Record is one record of a records option (§13.19): its Hub-assigned
+// id. Its values are InstanceSettings' address keys.
+type Record struct {
+	ID string `json:"id" yaml:"id"`
+}
+
+// RecordPrefix is the address prefix of record id of option key.
+func RecordPrefix(key, id string) string { return key + "/" + id + "/" }
+
+// HasRecord reports whether s stores record id of option key.
+func (s InstanceSettings) HasRecord(key, id string) bool {
+	for _, r := range s.Records[key] {
+		if r.ID == id {
+			return true
+		}
+	}
+	return false
+}
+
+// RecordPosition is record id's 1-based position in option key (0 =
+// not stored).
+func (s InstanceSettings) RecordPosition(key, id string) int {
+	for i, r := range s.Records[key] {
+		if r.ID == id {
+			return i + 1
+		}
+	}
+	return 0
+}
+
+// DropRecordValues removes every value, type, group binding and secret
+// metadata stored under record id of option key.
+func (s *InstanceSettings) DropRecordValues(key, id string) {
+	p := RecordPrefix(key, id)
+	for k := range s.Values {
+		if strings.HasPrefix(k, p) {
+			delete(s.Values, k)
+		}
+	}
+	for k := range s.Types {
+		if strings.HasPrefix(k, p) {
+			delete(s.Types, k)
+		}
+	}
+	for k := range s.GroupIDs {
+		if strings.HasPrefix(k, p) {
+			delete(s.GroupIDs, k)
+		}
+	}
+	for k := range s.Secrets {
+		if strings.HasPrefix(k, p) {
+			delete(s.Secrets, k)
+		}
+	}
+}
+
+// AddTombstone records id as removed from option key (in removal order,
+// at most max: the oldest go first).
+func (s *InstanceSettings) AddTombstone(key, id string, max int) {
+	if s.RecordTombstones == nil {
+		s.RecordTombstones = map[string][]string{}
+	}
+	l := s.RecordTombstones[key]
+	if slices.Contains(l, id) {
+		return
+	}
+	l = append(slices.Clone(l), id)
+	if len(l) > max {
+		l = l[len(l)-max:]
+	}
+	s.RecordTombstones[key] = l
 }
 
 // PersonSetting is a per-person option's configuration: the default
@@ -445,7 +527,7 @@ type EnteredValue struct {
 }
 
 // instanceSettingsKeys are InstanceSettings' YAML keys.
-var instanceSettingsKeys = map[string]bool{"ports": true, "values": true, "types": true, "person": true, "groups": true, "secrets": true, "entered": true, "group_ids": true, "first_started_at": true, "fixed_keys": true}
+var instanceSettingsKeys = map[string]bool{"ports": true, "values": true, "types": true, "person": true, "groups": true, "secrets": true, "entered": true, "group_ids": true, "first_started_at": true, "fixed_keys": true, "records": true, "record_tombstones": true}
 
 // IsLegacySettings reports whether n (one instance's settings) is not the
 // InstanceSettings form: the old flat KEY: value map (contract v2), or
@@ -479,7 +561,7 @@ func (s *InstanceSettings) UnmarshalYAML(n *yaml.Node) error {
 
 // IsZero reports whether s holds nothing.
 func (s InstanceSettings) IsZero() bool {
-	return len(s.Ports)+len(s.Values)+len(s.Types)+len(s.Person)+len(s.Groups)+len(s.Secrets)+len(s.Entered)+len(s.GroupIDs)+len(s.FixedKeys) == 0 && s.FirstStartedAt == nil
+	return len(s.Ports)+len(s.Values)+len(s.Types)+len(s.Person)+len(s.Groups)+len(s.Secrets)+len(s.Entered)+len(s.GroupIDs)+len(s.FixedKeys)+len(s.Records)+len(s.RecordTombstones) == 0 && s.FirstStartedAt == nil
 }
 
 // Clone is a deep copy of s (values are copied structurally: lists and
@@ -549,6 +631,18 @@ func (s InstanceSettings) Clone() InstanceSettings {
 	}
 	if s.FixedKeys != nil {
 		c.FixedKeys = append([]string(nil), s.FixedKeys...)
+	}
+	if s.Records != nil {
+		c.Records = make(map[string][]Record, len(s.Records))
+		for k, l := range s.Records {
+			c.Records[k] = append([]Record(nil), l...)
+		}
+	}
+	if s.RecordTombstones != nil {
+		c.RecordTombstones = make(map[string][]string, len(s.RecordTombstones))
+		for k, l := range s.RecordTombstones {
+			c.RecordTombstones[k] = append([]string(nil), l...)
+		}
 	}
 	return c
 }

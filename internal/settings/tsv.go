@@ -90,6 +90,18 @@ func EncodeTSV(doc DataFileDoc) ([]byte, error) {
 		}
 	}
 
+	// Records (§13.19): a record that can't be carried never gets here
+	// (RecordTSVLines is checked first, the record left out).
+	for key, recs := range doc.Records {
+		for _, r := range recs {
+			l, err := RecordTSVLines(key, r)
+			if err != nil {
+				return nil, fmt.Errorf("record %s/%s: %w", key, r.ID, err)
+			}
+			lines = append(lines, l...)
+		}
+	}
+
 	// Sort the lines
 	sort.Strings(lines)
 
@@ -148,4 +160,46 @@ func checkTSVString(s string) error {
 		return fmt.Errorf("value contains tab or newline")
 	}
 	return nil
+}
+
+// RecordTSVLines are record r's lines of option key (§13.7): one per
+// rendered field, plus the Hub-derived @position and, per path field f,
+// @f.mount, @f.gid, @f.uid (empty when unknown) and @f.read_only. An
+// error means the record can't be carried: the caller leaves it out.
+func RecordTSVLines(key string, r RecordOut) ([]string, error) {
+	if err := checkTSVString(key); err != nil {
+		return nil, err
+	}
+	if err := checkTSVString(r.ID); err != nil {
+		return nil, err
+	}
+	p := "record\t" + key + "\t" + r.ID + "\t"
+	out := []string{fmt.Sprintf("%s@position\t%d", p, r.Position)}
+	for f, v := range r.Values {
+		if err := checkTSVString(f); err != nil {
+			return nil, fmt.Errorf("field %q: %w", f, err)
+		}
+		rendered, err := renderTSVValue(v)
+		if err != nil {
+			return nil, fmt.Errorf("field %s: %w", f, err)
+		}
+		out = append(out, p+f+"\t"+rendered)
+	}
+	opt := func(n *int) string {
+		if n == nil {
+			return ""
+		}
+		return fmt.Sprint(*n)
+	}
+	for f, fo := range r.Folders {
+		if err := checkTSVString(f); err != nil {
+			return nil, err
+		}
+		if err := checkTSVString(fo.Mount); err != nil {
+			return nil, fmt.Errorf("field %s: %w", f, err)
+		}
+		out = append(out, p+"@"+f+".mount\t"+fo.Mount, p+"@"+f+".gid\t"+opt(fo.GID), p+"@"+f+".uid\t"+opt(fo.UID),
+			fmt.Sprintf("%s@%s.read_only\t%t", p, f, fo.ReadOnly))
+	}
+	return out, nil
 }

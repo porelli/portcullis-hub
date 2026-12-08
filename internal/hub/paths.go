@@ -117,7 +117,7 @@ func (h *Hub) instanceUsagesIn(v renderView, t *templates.Template) []PathUsage 
 	var mounts []*folderMount
 	gidEnv := h.folderGIDEnvIn(v, t, s)
 	var used []PathUsage
-	for _, o := range mountOptions(t) {
+	for _, o := range mountOptionsFor(t, s) {
 		val, ok := h.effectiveValue(t, o, s)
 		if !ok {
 			continue

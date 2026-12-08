@@ -139,6 +139,28 @@ func (h *Hub) acceptHookReport(ctx context.Context, t *templates.Template, hk te
 			}
 		}
 	}
+	// Records (§13.19): every field address of a stored record, and the
+	// records' string values (share names).
+	records := map[string]bool{}
+	for _, rec := range live.Manifest.RecordsOptions() {
+		for _, r := range s.Records[rec.Key] {
+			for i := range rec.Record.Fields {
+				f := &rec.Record.Fields[i]
+				addr := templates.Address(rec.Key, r.ID, f.Key)
+				records[addr] = true
+				if f.Type == templates.TypePath {
+					paths[addr] = true
+				}
+				if f.Type == templates.TypeString {
+					if v, ok := h.effectiveValue(live, templates.FieldOption(rec, f, r.ID), s); ok {
+						if str, _ := v.(string); str != "" {
+							shares[str] = true
+						}
+					}
+				}
+			}
+		}
+	}
 	var pools []string
 	for _, o := range personIDOptions(live) {
 		if !slices.Contains(pools, o.Pool) {
@@ -160,7 +182,10 @@ func (h *Hub) acceptHookReport(ctx context.Context, t *templates.Template, hk te
 				f.Severity = "info"
 			}
 		}
-		if f.Option != "" && !paths[f.Option] {
+		if f.Code == "record_refused" || f.Code == "share_filter_ineffective" {
+			// About a stored record, named by one of its addresses.
+			ok = records[f.Option]
+		} else if f.Option != "" && !paths[f.Option] {
 			ok = false
 		}
 		if !ok {

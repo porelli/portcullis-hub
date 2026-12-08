@@ -35,7 +35,7 @@ func TestRestartRefusedAfterVoidAppliesIt(t *testing.T) {
 	addFolder(t, c.f, d, "media", "Family media", "/srv/media", 60001)
 	d.add("/srv/media/s1", "ext4")
 	c.people.addGroup("office_milan", "alice")
-	setStored(c.f, smbID, "share1_folder", "folder:media/s1", "share1_readers", []any{"office_milan"})
+	setStored(c.f, smbID, "family_folder", "folder:media/s1", "family_readers", []any{"office_milan"})
 	settle(c.f)
 	// The hash file vanishes; the subpath changes on disk.
 	os.Remove(filepath.Join(c.secrets, smbID, smbKey, "alice.nt"))
@@ -154,7 +154,7 @@ func TestSupersededForcedHookFailsNotRecorded(t *testing.T) {
 	if got := len(credExecs(c.f, templates.HookMembershipChange)); got <= before {
 		t.Fatal("the forced hook never ran")
 	}
-	if got := c.f.h.loadDelivered(smbID).Members["share1_readers"]; slices.Contains(got, "alice") && !slices.Contains(got, "bob") {
+	if got := c.f.h.loadDelivered(smbID).Members["family_readers"]; slices.Contains(got, "alice") && !slices.Contains(got, "bob") {
 		t.Errorf("the reduced members were recorded although the hook failed: %v", got)
 	}
 	// Retried: the next holder check sees the old record and delivers
@@ -168,7 +168,7 @@ func TestSupersededForcedHookFailsNotRecorded(t *testing.T) {
 	if len(credExecs(c.f, templates.HookMembershipChange)) <= failed {
 		t.Error("the failed hook was not retried")
 	}
-	if got := c.f.h.loadDelivered(smbID).Members["share1_readers"]; !slices.Equal(got, []string{"alice"}) {
+	if got := c.f.h.loadDelivered(smbID).Members["family_readers"]; !slices.Equal(got, []string{"alice"}) {
 		t.Errorf("recorded members after the retry = %v", got)
 	}
 }

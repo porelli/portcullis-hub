@@ -996,7 +996,37 @@ func (h *Hub) pruneSettingsLocked() (audits []func()) {
 				s, changed, pinned = p, true, true
 			}
 		}
+		// Records (§13.19): an option removed or no longer records drops
+		// its records (their values go below: no stored record).
+		for _, k := range slices.Sorted(maps.Keys(s.Records)) {
+			if recordsOption(t, k) == nil {
+				delete(s.Records, k)
+				delete(s.RecordTombstones, k)
+				drop(k, "the records option was removed from the template or retyped: its records are dropped")
+			}
+		}
+		if len(s.Records) == 0 {
+			s.Records = nil
+		}
+		for _, k := range slices.Sorted(maps.Keys(s.RecordTombstones)) {
+			if recordsOption(t, k) == nil {
+				delete(s.RecordTombstones, k)
+				changed = true
+			}
+		}
+		if len(s.RecordTombstones) == 0 {
+			s.RecordTombstones = nil
+		}
+		recordGone := func(k string) bool {
+			key, rid, _, ok := templates.ParseAddress(k)
+			return ok && !s.HasRecord(key, rid)
+		}
 		for _, k := range slices.Sorted(maps.Keys(s.Values)) {
+			if recordGone(k) {
+				delete(s.Values, k)
+				drop(k, "its record is not stored")
+				continue
+			}
 			if started && slices.Contains(s.FixedKeys, k) {
 				// Never dropped (§13.18): a choice that no longer fits
 				// refuses the instance's start instead.
@@ -1030,6 +1060,9 @@ func (h *Hub) pruneSettingsLocked() (audits []func()) {
 		var secretGone []string
 		for _, k := range slices.Sorted(maps.Keys(s.Secrets)) {
 			why := staleKey(t, k, templates.ScopeInstance, "")
+			if recordGone(k) {
+				why = "its record is not stored"
+			}
 			if o := optionByKey(t, k); why == "" && o.Type != templates.TypeSecret {
 				why = "the option is no longer a secret"
 			}

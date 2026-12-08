@@ -45,6 +45,27 @@ type DataFileDoc struct {
 	Groups   map[string][]GroupRecordOut `json:"groups"`
 	// Entries: person-entered values per field, sorted by user (Task 15A).
 	Entries map[string][]EntryOut `json:"entries"`
+	// Records (§13.7, §13.19): per records option delivered here, its
+	// served records in order; absent when the document carries none.
+	Records map[string][]RecordOut `json:"records,omitempty"`
+}
+
+// RecordOut is one served record in a data file or hook input: its id,
+// 1-based position, rendered field values and, per path field, its
+// mount and the shared folder's gid, owner uid and read-only flag.
+type RecordOut struct {
+	ID       string                     `json:"id"`
+	Position int                        `json:"position"`
+	Values   map[string]any             `json:"values"`
+	Folders  map[string]RecordFolderOut `json:"folders"`
+}
+
+// RecordFolderOut is a record path field's mount.
+type RecordFolderOut struct {
+	Mount    string `json:"mount"`
+	GID      *int   `json:"gid"`
+	UID      *int   `json:"uid"`
+	ReadOnly bool   `json:"read_only"`
 }
 
 // NewDataFileDoc is an empty data file of instance.
@@ -95,11 +116,11 @@ type HookReport struct {
 // reports (a former account, a wrong owner, a refused share name, an
 // unwritable folder).
 type HookFinding struct {
-	Code     string `json:"code"`             // former_account, wrong_owner, name_refused, owner_unwritable
+	Code     string `json:"code"`             // former_account, wrong_owner, name_refused, owner_unwritable, record_refused, share_filter_ineffective
 	Severity string `json:"severity"`         // problem, warning, info
 	Subject  string `json:"subject"`          // username or share name
 	Message  string `json:"message"`          // one line, ≤ 200 runes
-	Option   string `json:"option,omitempty"` // the path option key
+	Option   string `json:"option,omitempty"` // the path option key, or a record field's setting address
 	UID      *int64 `json:"uid,omitempty"`    // the folder's owner uid
 	Former   *bool  `json:"former,omitempty"` // true when the owner isn't the person's current id
 }
@@ -189,6 +210,10 @@ func ParseHookReport(output []byte) (*HookReport, error) {
 		"wrong_owner":      true,
 		"name_refused":     true,
 		"owner_unwritable": true,
+		// Records (§13.19): a record the script refused, and a share
+		// whose IP filter can't tell clients apart (R4).
+		"record_refused":           true,
+		"share_filter_ineffective": true,
 	}
 	validSeverities := map[string]bool{
 		"problem": true,

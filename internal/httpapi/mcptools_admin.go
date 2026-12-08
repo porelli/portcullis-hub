@@ -202,6 +202,7 @@ type (
 		Person        map[string]hub.PersonChange      `json:"person,omitempty" jsonschema:"per-person option key → {default, resolve, rows: [{group, value, group_id}]}"`
 		Groups        map[string][]hub.GroupValueInput `json:"groups,omitempty" jsonschema:"group-scope option key → [{group, value, group_id}]"`
 		Ports         map[string]string                `json:"ports,omitempty" jsonschema:"the whole port configuration: port key / <KEY>_BIND → value"`
+		Records       map[string]hub.RecordsChange     `json:"records,omitempty" jsonschema:"records option key → {rev (get_settings' records.<key>.rev), items (the whole desired order: [{id (absent = a new record), values: {field: value}, group_ids}]), remove: [ids]}; every stored id must be in items or remove; secrets can't be set here"`
 	}
 	saveSettingsArgs struct {
 		settingsArgs
@@ -763,6 +764,11 @@ func (s *Server) settingsClass(args json.RawMessage) ToolClass {
 	if json.Unmarshal(args, &raw) != nil || raw.Ports != nil || len(a.ValueGroupIDs) > 0 {
 		return ClassDestructive
 	}
+	// Records (§13.19, ruling R7): adding, removing, reordering or
+	// changing a record always needs the full confirmation.
+	if a.Records != nil {
+		return ClassDestructive
+	}
 	t := s.Hub.Template(a.ID)
 	if t == nil {
 		return ClassDestructive
@@ -797,6 +803,9 @@ func settingsConsequences(args json.RawMessage) []string {
 		for k := range m {
 			named = append(named, k)
 		}
+	}
+	for _, k := range slices.Sorted(maps.Keys(a.Records)) {
+		lines = append(lines, "Changes "+a.ID+"'s "+strconv.Quote(k)+" records (adds, removes, reorders or edits them): who can open what may change, and a removed record stops being served (no file is deleted).")
 	}
 	slices.Sort(named)
 	if len(named) > 0 {
@@ -972,7 +981,7 @@ func (s *Server) setupChoicesText(templateID string, setup map[string]json.RawMe
 // update is the SettingsUpdate the arguments stand for (no secrets, no
 // policy, sign-in or public access: those have their own tools).
 func (a settingsArgs) update() hub.SettingsUpdate {
-	return hub.SettingsUpdate{Values: a.Values, ValueGroupIDs: a.ValueGroupIDs, Person: a.Person, Groups: a.Groups, Ports: a.Ports}
+	return hub.SettingsUpdate{Values: a.Values, ValueGroupIDs: a.ValueGroupIDs, Person: a.Person, Groups: a.Groups, Ports: a.Ports, Records: a.Records}
 }
 
 // hubStatus is hub_status: GET /api/status's counts, the last drift
