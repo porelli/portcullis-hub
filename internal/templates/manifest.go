@@ -168,10 +168,30 @@ type KeycloakClient struct {
 	// there when a session ends, so the app ends its own session too
 	// (e.g. Nextcloud user_oidc, Synapse).
 	BackchannelLogoutURL string `yaml:"backchannel_logout_url" json:"backchannel_logout_url,omitempty"`
+	// PostLogoutRedirectURI / PostLogoutRedirectURIs (at most one of the
+	// two) are where the app's logout sends the browser after Keycloak's
+	// end-session endpoint (its post_logout_redirect_uri), each
+	// https://{{HOST_<ROUTER>}}/<path>: the Hub registers them as the
+	// client's valid post logout redirect URIs (contract §8). Without
+	// either, the Hub leaves Keycloak's setting as it is.
+	PostLogoutRedirectURI  string   `yaml:"post_logout_redirect_uri" json:"post_logout_redirect_uri,omitempty"`
+	PostLogoutRedirectURIs []string `yaml:"post_logout_redirect_uris" json:"post_logout_redirect_uris,omitempty"`
 	// AIClient marks the AI page's MCP client (contract §3.2, §8): only in
 	// a template with ai.chat, exactly one there; the Hub registers it
 	// through the AI client path, not as an app client.
 	AIClient bool `yaml:"ai_client" json:"ai_client,omitempty"`
+}
+
+// PostLogoutURIs is the client's post-logout redirect URIs: the list if
+// set, else the single one, else nil.
+func (c KeycloakClient) PostLogoutURIs() []string {
+	if c.PostLogoutRedirectURIs != nil {
+		return append([]string(nil), c.PostLogoutRedirectURIs...)
+	}
+	if c.PostLogoutRedirectURI != "" {
+		return []string{c.PostLogoutRedirectURI}
+	}
+	return nil
 }
 
 // SendsEmailVerified reports whether the client gets the email_verified

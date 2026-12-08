@@ -456,6 +456,13 @@ type ClientSpec struct {
 	// the app ends its own session too. "" = leave the client's setting as
 	// it is.
 	BackchannelLogoutURL string
+	// PostLogoutRedirectURIs (manifest keycloak_clients[].
+	// post_logout_redirect_uri(s), hosts expanded) are the client's valid
+	// post logout redirect URIs: where the app's logout may send the
+	// browser after Keycloak's end-session endpoint. Each must be an https
+	// URL on one of AllowedHosts, no wildcard (checkPostLogoutURIs). nil =
+	// leave the client's setting as it is.
+	PostLogoutRedirectURIs []string
 }
 
 // Backchannel logout client attributes.
@@ -463,6 +470,68 @@ const (
 	attrBackchannelURL     = "backchannel.logout.url"
 	attrBackchannelSession = "backchannel.logout.session.required"
 )
+
+// attrPostLogout is Keycloak's "Valid post logout redirect URIs" client
+// attribute; its entries are separated by postLogoutSep.
+const (
+	attrPostLogout = "post.logout.redirect.uris"
+	postLogoutSep  = "##"
+)
+
+// checkPostLogoutURIs refuses any post-logout redirect URI that isn't a
+// plain https URL on one of allowed (exact host, any case): no wildcard
+// ("*", "+" or "-" mean patterns or "same as the redirect URIs" to
+// Keycloak), no userinfo, query or fragment, no separator.
+func checkPostLogoutURIs(clientID string, uris, allowed []string) error {
+	own := map[string]bool{}
+	for _, h := range allowed {
+		own[strings.ToLower(h)] = true
+	}
+	for _, raw := range uris {
+		u, err := url.Parse(raw)
+		if err != nil || u.Scheme != "https" || u.User != nil || u.Opaque != "" || u.RawQuery != "" || u.ForceQuery ||
+			u.Fragment != "" || strings.ContainsAny(raw, "*# \t\r\n") || !own[strings.ToLower(u.Hostname())] {
+			return fmt.Errorf("client %s: post-logout redirect URI %q must be an https URL on one of the app's own hosts, without a wildcard", clientID, raw)
+		}
+	}
+	return nil
+}
+
+// withPostLogout sets the client's valid post logout redirect URIs to
+// s.PostLogoutRedirectURIs if s declares any (checked by the caller).
+func withPostLogout(client *gocloak.Client, s ClientSpec) {
+	if len(s.PostLogoutRedirectURIs) == 0 {
+		return
+	}
+	if client.Attributes == nil {
+		client.Attributes = map[string]string{}
+	}
+	client.Attributes[attrPostLogout] = strings.Join(s.PostLogoutRedirectURIs, postLogoutSep)
+}
+
+// movePostLogout moves the client's post-logout redirect URIs whose host
+// is a key of hostMap to the new host, then adds each of want it doesn't
+// hold yet. A client with none and a spec with none stay so.
+func movePostLogout(client *gocloak.Client, want []string, hostMap map[string]string) {
+	cur := ""
+	if client.Attributes != nil {
+		cur = client.Attributes[attrPostLogout]
+	}
+	if cur == "" && len(want) == 0 {
+		return
+	}
+	var list []string
+	for _, e := range strings.Split(cur, postLogoutSep) {
+		if e != "" {
+			list = append(list, moveURLHost(e, hostMap))
+		}
+	}
+	list = replaceEntries(list, nil, want)
+	if client.Attributes == nil {
+		client.Attributes = map[string]string{}
+	}
+	client.Attributes[attrPostLogout] = strings.Join(list, postLogoutSep)
+}
 
 // withBackchannel sets the client's backchannel logout URL (with "session
 // required": the logout token carries the sid) if s declares one.
@@ -485,6 +554,9 @@ func (c *Client) RegisterClient(ctx context.Context, s ClientSpec) (created bool
 	if protectedClient(s.ClientID) {
 		return false, &ConflictError{ClientID: s.ClientID, TemplateID: s.TemplateID, Owner: "core"}
 	}
+	if err := checkPostLogoutURIs(s.ClientID, s.PostLogoutRedirectURIs, s.AllowedHosts); err != nil {
+		return false, err
+	}
 	tok, err := c.token(ctx)
 	if err != nil {
 		return false, err
@@ -506,6 +578,7 @@ func (c *Client) RegisterClient(ctx context.Context, s ClientSpec) (created bool
 		DefaultClientScopes: append([]string{"openid", "profile", wantEmail}, DefaultScopes...),
 	}
 	withBackchannel(&rep, s)
+	withPostLogout(&rep, s)
 	_, err = c.api().CreateClient(ctx, tok, Realm, rep)
 	switch code := statusCode(err); {
 	case err == nil:
@@ -538,6 +611,7 @@ func (c *Client) RegisterClient(ctx context.Context, s ClientSpec) (created bool
 			existing.RedirectURIs = s.RedirectURIs
 		}
 		withBackchannel(existing, s)
+		withPostLogout(existing, s)
 		if err := c.putClient(ctx, tok, existing); err != nil {
 			return false, err
 		}
@@ -561,6 +635,9 @@ func (c *Client) RegisterClient(ctx context.Context, s ClientSpec) (created bool
 func (c *Client) UpdateClientHosts(ctx context.Context, s ClientSpec, oldURIs []string, hostMap map[string]string) error {
 	if protectedClient(s.ClientID) {
 		return &ConflictError{ClientID: s.ClientID, TemplateID: s.TemplateID, Owner: "core"}
+	}
+	if err := checkPostLogoutURIs(s.ClientID, s.PostLogoutRedirectURIs, s.AllowedHosts); err != nil {
+		return err
 	}
 	tok, err := c.token(ctx)
 	if err != nil {
@@ -590,6 +667,8 @@ func (c *Client) UpdateClientHosts(ctx context.Context, s ClientSpec, oldURIs []
 	if u := existing.Attributes[attrBackchannelURL]; u != "" {
 		existing.Attributes[attrBackchannelURL] = moveURLHost(u, hostMap)
 	}
+	// So do the post-logout redirect URIs; the spec's are (re-)added.
+	movePostLogout(existing, s.PostLogoutRedirectURIs, hostMap)
 	if err := c.putClient(ctx, tok, existing); err != nil {
 		return err
 	}

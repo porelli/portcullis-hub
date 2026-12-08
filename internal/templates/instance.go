@@ -349,6 +349,14 @@ func (t *Template) InstanceOn(id string, hosts map[string]string, domain string,
 		kc.ClientID = names.Clients[i]
 		kc.RedirectURI = expand(kc.RedirectURI)
 		kc.BackchannelLogoutURL = expand(kc.BackchannelLogoutURL)
+		kc.PostLogoutRedirectURI = expand(kc.PostLogoutRedirectURI)
+		if kc.PostLogoutRedirectURIs != nil {
+			uris := make([]string, len(kc.PostLogoutRedirectURIs))
+			for j, u := range kc.PostLogoutRedirectURIs {
+				uris[j] = expand(u)
+			}
+			kc.PostLogoutRedirectURIs = uris
+		}
 		if kc.RedirectURIs != nil {
 			uris := make([]string, len(kc.RedirectURIs))
 			for j, u := range kc.RedirectURIs {
@@ -464,7 +472,14 @@ func checkInstanceRules(m *Manifest, r *Routes) error {
 				return err
 			}
 		}
-		for _, u := range append([]string{c.RedirectURI, c.BackchannelLogoutURL}, c.RedirectURIs...) {
+		for _, u := range c.PostLogoutURIs() {
+			// The app's own hosts only: a multi template names them as
+			// {{HOST_<ROUTER>}}, never {{DOMAIN}} (not even a core host).
+			if m.Multi() && strings.Contains(u, "{{DOMAIN}}") {
+				return fmt.Errorf("keycloak client %s: a multi template names its post-logout redirect URI hosts as {{HOST_<ROUTER>}}", c.ClientID)
+			}
+		}
+		for _, u := range append(append([]string{c.RedirectURI, c.BackchannelLogoutURL}, c.RedirectURIs...), c.PostLogoutURIs()...) {
 			if err := check("keycloak client "+c.ClientID, u); err != nil {
 				return err
 			}

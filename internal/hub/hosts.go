@@ -534,6 +534,9 @@ type hostsChange struct {
 type clientHosts struct {
 	clientID         string
 	oldURIs, newURIs []string
+	// oldPL, newPL: the post-logout redirect URIs for the old and the
+	// new hostnames (nil: the template declares none).
+	oldPL, newPL []string
 }
 
 // hostsDetail renders a change for the audit log: "r: old -> new, ...".
@@ -757,7 +760,8 @@ func (h *Hub) planHostsLocked(id string, hosts map[string]string, runtime map[st
 	sort.Strings(ch.allowed)
 	for i, c := range view.Manifest.Clients {
 		ch.clients = append(ch.clients, clientHosts{clientID: c.ClientID,
-			oldURIs: h.redirectURIs(cur.Manifest.Clients[i]), newURIs: h.redirectURIs(c)})
+			oldURIs: h.redirectURIs(cur.Manifest.Clients[i]), newURIs: h.redirectURIs(c),
+			oldPL: h.postLogoutURIs(cur.Manifest.Clients[i]), newPL: h.postLogoutURIs(c)})
 	}
 	ch.scopesOld, ch.scopesNew = map[string]keycloak.MCPScope{}, map[string]keycloak.MCPScope{}
 	h.instanceScopesLocked(cur, ch.scopesOld)
@@ -777,9 +781,9 @@ func (h *Hub) planHostsLocked(id string, hosts map[string]string, runtime map[st
 
 func (ch *hostsChange) spec(i int, back bool) (keycloak.ClientSpec, []string, map[string]string) {
 	c := ch.clients[i]
-	s := keycloak.ClientSpec{ClientID: c.clientID, TemplateID: ch.id, AllowedHosts: ch.allowed, RedirectURIs: c.newURIs}
+	s := keycloak.ClientSpec{ClientID: c.clientID, TemplateID: ch.id, AllowedHosts: ch.allowed, RedirectURIs: c.newURIs, PostLogoutRedirectURIs: c.newPL}
 	if back {
-		s.RedirectURIs = c.oldURIs
+		s.RedirectURIs, s.PostLogoutRedirectURIs = c.oldURIs, c.oldPL
 		return s, c.newURIs, ch.toOld
 	}
 	return s, c.oldURIs, ch.toNew
