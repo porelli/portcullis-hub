@@ -264,6 +264,10 @@ type Manifest struct {
 	// "One-off jobs"); JobServices adds the service_completed_successfully
 	// dependencies.
 	Jobs []string `yaml:"jobs" json:"jobs,omitempty"`
+	// DerivedVolumes are compose volume keys whose contents the app
+	// rebuilds by itself (contract §3, §11.5): backups skip them and a
+	// restore leaves them empty (e.g. a search index).
+	DerivedVolumes []string `yaml:"derived_volumes" json:"derived_volumes,omitempty"`
 	// Placement is "" / any (worker-placeable unless detected otherwise)
 	// or primary_only (contract §3 "Worker-placeable templates"; Placement).
 	Placement string `yaml:"placement" json:"placement,omitempty"`

@@ -187,6 +187,8 @@ Only shown when the manifest declares an `access_group` or `admin_group`. Two ch
 
 The template's `setup: true` options with their defaults. Each shows whether it can change later in Settings or is **🔒 fixed after the first start** (changing it would mean moving the data). Examples: database engine (fixed), trash retention days (changeable).
 
+A choice that starts extra services shows the memory each value adds, from the services' memory limits, e.g. "On adds up to 2 GiB of memory (nextcloud-search, nextcloud-search-indexer)" for Nextcloud's full-text search. The line turns amber when that is more than the server has free (its memory minus what is in use, as on the Usage page). It is a warning only: Start stays enabled. Settings shows the same line next to the option.
+
 ### Buttons
 
 - **Start**: creates the instance, then enables it (opens the instance page and shows the progress panel; a LAN-only confirmation may appear first)

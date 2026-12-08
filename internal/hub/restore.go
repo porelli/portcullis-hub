@@ -345,7 +345,9 @@ func (h *Hub) restoreSteps(ctx context.Context, p *Progress, id, archive string,
 		return err
 	}
 	for _, pl := range plan {
-		if pl.tar == "" {
+		// A derived volume is never archived: emptied without a warning
+		// (the app rebuilds it, §11.6).
+		if pl.tar == "" && !view.Derived(pl.key) {
 			res.Warnings = append(res.Warnings, fmt.Sprintf("volume %s is not in the archive: it was emptied (its data is in the pre-restore backup)", pl.vol.Name))
 		}
 	}

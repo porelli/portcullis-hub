@@ -47,7 +47,7 @@ Back those up per app instance in the Hub (**instance backups**): the Hub's
 **Backups** tab (per instance) can back up, restore and delete instances
 ([Hub Management](hub.md#instance-backups)). An instance backup archives:
 
-- the instance's Docker volumes (via helper containers, with owner uid/gid preserved)
+- the instance's Docker volumes (via helper containers, with owner uid/gid preserved), except the volumes its template marks as **derived** (`derived_volumes`, e.g. Nextcloud's search index): the app rebuilds them, so a backup skips them and a restore leaves them empty
 - its state, settings, `.env` (including generated secrets), custom override and published policy
 - its AI state (`config/ai.json`: which companions are on, their modes, an AI page's provider selection). Never an AI credential: model provider variables are blanked in the archived `.env` and rewritten from the Hub's store on restore, and every restore revokes the app's earlier AI credentials (`revoke_all`) before its companions are used again. The app's own data can still carry what the app keeps there: Home Assistant's `/config` holds the hook user's token, rotated at the next container start after a restore
 

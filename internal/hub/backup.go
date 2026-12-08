@@ -436,6 +436,14 @@ func (h *Hub) backupCtx(ctx context.Context, id, reason string, keepStopped bool
 	if err != nil {
 		return nil, statusErr(503, "cannot list the volumes of %s: %v", id, err)
 	}
+	// Derived volumes (contract §3 derived_volumes, §11.5): the app
+	// rebuilds them, so no backup copies them (a template that can't be
+	// resolved has none known: everything is copied).
+	for k := range vols {
+		if tg.view.Derived(k) {
+			delete(vols, k)
+		}
+	}
 	running, err := h.projectRunning(ctx, id)
 	if err != nil {
 		return nil, statusErr(503, "cannot check whether %s runs: %v", id, err)

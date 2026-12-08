@@ -192,6 +192,9 @@ func build(id, source, path string, data, compose []byte, domain string, kinds K
 	if err := validateSetup(&t.Manifest, compose, routes); err != nil {
 		return Template{}, err
 	}
+	if err := validateDerivedVolumes(&t.Manifest, compose); err != nil {
+		return Template{}, err
+	}
 	if err := ValidateAI(&t, compose, routes); err != nil {
 		return Template{}, err
 	}
@@ -210,6 +213,7 @@ func build(id, source, path string, data, compose []byte, domain string, kinds K
 		return Template{}, err
 	}
 	t.Jobs = JobServices(&t.Manifest, compose)
+	setProfileMemory(&t.Manifest, compose, t.Jobs)
 	if t.ProfiledServices, err = ServiceProfiles(compose); err != nil {
 		return Template{}, err
 	}
