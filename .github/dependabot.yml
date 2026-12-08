@@ -43,6 +43,23 @@ updates:
       - dependency-name: "golang"
         versions: [">= 1.28.a, < 1.28", ">= 1.29.a, < 1.29", ">= 1.30.a, < 1.30"]
 
+  # The pg-upgrade helper's stages (images/pg-upgrade, contract §13.19):
+  # each stage is one Postgres major, so majors never move here — a new
+  # major is a new stage and pair, added by hand. Minor (= Postgres patch)
+  # and digest updates auto-merge like every other; pg-upgrade.yml runs its
+  # real upgrades on the PR and again on main before anything is pushed, so
+  # a base that breaks an upgrade is never published.
+  - package-ecosystem: docker
+    directory: /images/pg-upgrade
+    schedule:
+      interval: weekly
+    groups:
+      pg-upgrade:
+        patterns: ["*"]
+    ignore:
+      - dependency-name: "postgres"
+        update-types: ["version-update:semver-major"]
+
   - package-ecosystem: github-actions
     directory: /
     schedule:
