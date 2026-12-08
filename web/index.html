@@ -4431,9 +4431,19 @@
         access: !!auth.access_group, admin: !!auth.admin_group, accessName: auth.access_group || '', adminName: auth.admin_group || '',
         setup: ((m.settings && m.settings.options) || []).filter(o => o.setup),
         freeMem: null,
+        freeDisk: null,
       };
-      // The memory hint (§13.18) warns against the server's free memory.
-      if (instCtx.setup.some(o => o.profile_memory)) instCtx.freeMem = await PortcullisSettings.hostFreeMemory();
+      // The memory hint (§13.18) warns against the server's free memory;
+      // the resource warnings need both free memory and free disk.
+      const needsMemory = instCtx.setup.some(o => o.profile_memory);
+      const needsResources = needsMemory || (m.resources && (typeof m.resources.min_memory_mib === 'number' || typeof m.resources.min_disk_gib === 'number'));
+      if (needsResources) {
+        const res = await PortcullisSettings.hostResources();
+        instCtx.freeMem = res.freeMem;
+        instCtx.freeDisk = res.freeDisk;
+      } else if (needsMemory) {
+        instCtx.freeMem = await PortcullisSettings.hostFreeMemory();
+      }
       openInstModal(setupFormHtml(instCtx));
       document.getElementById('setup-label').focus();
       await refreshSetupDefaults();
@@ -4536,13 +4546,13 @@
       // Resource warnings (contract §11.7): warn if the template needs more
       // RAM or free disk than the host has; warnings never block.
       const r = (catalogCache[ctx.tid] && catalogCache[ctx.tid].manifest && catalogCache[ctx.tid].manifest.resources) || {};
-      if (typeof r.min_memory_mib === 'number' && typeof hostMem === 'number' && hostMem < r.min_memory_mib * 1048576) {
-        const hostGiB = (hostMem / (1 << 30)).toFixed(hostMem % (1 << 30) === 0 ? 0 : 1);
+      if (typeof r.min_memory_mib === 'number' && typeof ctx.freeMem === 'number' && ctx.freeMem < r.min_memory_mib * 1048576) {
+        const hostGiB = (ctx.freeMem / (1 << 30)).toFixed(ctx.freeMem % (1 << 30) === 0 ? 0 : 1);
         const needGiB = (r.min_memory_mib / 1024).toFixed(r.min_memory_mib % 1024 === 0 ? 0 : 1);
         h += '<div class="inst-section"><div class="setup-warn">This app needs about ' + needGiB + ' GiB of RAM; this server has ' + hostGiB + ' GiB. It may not start or may slow other apps.</div></div>';
       }
-      if (typeof r.min_disk_gib === 'number' && typeof hostDiskFree === 'number' && hostDiskFree < r.min_disk_gib * (1 << 30)) {
-        const hostGiB = (hostDiskFree / (1 << 30)).toFixed(hostDiskFree % (1 << 30) === 0 ? 0 : 1);
+      if (typeof r.min_disk_gib === 'number' && typeof ctx.freeDisk === 'number' && ctx.freeDisk < r.min_disk_gib * (1 << 30)) {
+        const hostGiB = (ctx.freeDisk / (1 << 30)).toFixed(ctx.freeDisk % (1 << 30) === 0 ? 0 : 1);
         h += '<div class="inst-section"><div class="setup-warn">This app needs about ' + r.min_disk_gib + ' GiB of free disk; this server has ' + hostGiB + ' GiB free.</div></div>';
       }
       return h + err('general') +
