@@ -409,7 +409,7 @@ type InstanceSettings struct {
 	// drops them: an instance whose fixed choice no longer fits its
 	// template is refused at start instead (§13.18).
 	FixedKeys []string `json:"fixed_keys,omitempty" yaml:"fixed_keys,omitempty"`
-	// Records (contract §13.19): records option key → its records in the
+	// Records (contract §13.20): records option key → its records in the
 	// admin's order. A record's field values are stored flat under their
 	// setting addresses (<key>/<id>/<field>) in Values, Types, GroupIDs
 	// and Secrets; an address whose record isn't listed here has no value.
@@ -420,7 +420,7 @@ type InstanceSettings struct {
 	RecordTombstones map[string][]string `json:"record_tombstones,omitempty" yaml:"record_tombstones,omitempty"`
 }
 
-// Record is one record of a records option (§13.19): its Hub-assigned
+// Record is one record of a records option (§13.20): its Hub-assigned
 // id. Its values are InstanceSettings' address keys.
 type Record struct {
 	ID string `json:"id" yaml:"id"`

@@ -12,7 +12,7 @@ import (
 	"github.com/portcullis/hub/internal/templates"
 )
 
-// Records (contract §13.19, plan 2026-12-08): the smbfixture's shares
+// Records (contract §13.20, plan 2026-12-08): the smbfixture's shares
 // option (max_items 4, delivered to the tsv people file, folder at
 // /records/{id}).
 

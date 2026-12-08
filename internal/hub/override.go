@@ -136,7 +136,7 @@ func (h *Hub) renderOverrideIn(rv renderView, t *templates.Template, s state.Ins
 		serviceMounts[o.Target.Service] = append(serviceMounts[o.Target.Service], string(mountJSON))
 	}
 	serviceGroups := folderGroupAdd(folderMounts)
-	// Record devices (§13.19, call C5): never on rootless Podman or
+	// Record devices (§13.20, call C5): never on rootless Podman or
 	// Kubernetes (a save refuses them there; fail closed here too).
 	serviceDevices := map[string][]string{}
 	if !h.compatOnFor(t.ID) {

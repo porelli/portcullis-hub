@@ -12,7 +12,7 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// Records (contract §13.19): a repeatable group of settings. A records
+// Records (contract §13.20): a repeatable group of settings. A records
 // option holds an ordered list of records, each a group of typed fields
 // with a Hub-assigned id (RecordIDRe). A field is an option without the
 // option-only keys; the Hub addresses one record field as
@@ -53,7 +53,7 @@ const (
 	FoldNone = "none"
 )
 
-// Record limits (§13.19).
+// Record limits (§13.20).
 const (
 	RecordsMaxItems    = 256
 	RecordLabelMax     = 32
@@ -83,7 +83,7 @@ var recordFieldTypes = map[string]bool{
 	TypePath: true, TypeSecret: true, TypeDevice: true,
 }
 
-// Address is the setting address of a record field (§13.19).
+// Address is the setting address of a record field (§13.20).
 func Address(key, id, field string) string { return key + "/" + id + "/" + field }
 
 // ParseAddress splits a setting address; ok is false for a plain option
@@ -193,7 +193,7 @@ func (o *Option) MountOnly() bool {
 
 // ErrNumberedSeries refuses option keys that differ only in a run of
 // digits (§13.1, R8).
-const numberedSeriesText = "a numbered series of settings: use a records option (§13.19)"
+const numberedSeriesText = "a numbered series of settings: use a records option (§13.20)"
 
 // numberedSeries reports the first pair of option keys of m that differ
 // only in their digit runs ("share1_name" / "share2_name").
@@ -262,7 +262,7 @@ func fieldOnlyRefused(f *Option) error {
 	return nil
 }
 
-// records checks records option o (§13.19). Its fields go through the
+// records checks records option o (§13.20). Its fields go through the
 // type checks with the option's delivery (FieldOption): Registry's
 // CheckOption runs them.
 func (v *specCheck) records(o *Option) error {

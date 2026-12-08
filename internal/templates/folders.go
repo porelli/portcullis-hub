@@ -27,7 +27,7 @@ type FolderSpec struct {
 	RunsAs     *RunsAs `yaml:"runs_as" json:"runs_as"`
 	JoinsGroup string  `yaml:"joins_group" json:"joins_group"` // "" = JoinGroupAdd
 	MustOwn    bool    `yaml:"must_own" json:"must_own"`
-	// ReadOnlyFrom (record fields, §13.19): a bool field of the record;
+	// ReadOnlyFrom (record fields, §13.20): a bool field of the record;
 	// true mounts that record's folder read-only.
 	ReadOnlyFrom string `yaml:"read_only_from" json:"read_only_from,omitempty"`
 }
@@ -284,7 +284,7 @@ func gidEnvLeaks(m *Manifest, users map[string]string, groupAdd map[string][]str
 	for i := range m.Settings.Options {
 		opts = append(opts, &m.Settings.Options[i])
 	}
-	// Record path fields join like options (§13.19).
+	// Record path fields join like options (§13.20).
 	for _, rec := range m.RecordsOptions() {
 		for i := range rec.Record.Fields {
 			opts = append(opts, &rec.Record.Fields[i])

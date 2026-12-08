@@ -16,7 +16,7 @@ import (
 	"github.com/portcullis/hub/internal/templates"
 )
 
-// Records (contract §13.19, plan 2026-12-08): a records option's records
+// Records (contract §13.20, plan 2026-12-08): a records option's records
 // are stored as InstanceSettings.Records[key] (the order and the ids) and
 // their field values flat under setting addresses <key>/<id>/<field>
 // (calls C1). optionByKey resolves an address to the field acting as an
@@ -152,7 +152,7 @@ func (h *Hub) recordName(t *templates.Template, s state.InstanceSettings, rec *t
 }
 
 // recordProblem is why stored record id of rec isn't delivered ("" = it
-// is complete and valid, §13.19): a required field without a value, an
+// is complete and valid, §13.20): a required field without a value, an
 // unmet requires / requires_any, a value its field no longer accepts.
 func (h *Hub) recordProblem(t *templates.Template, s state.InstanceSettings, rec *templates.Option, id string) string {
 	has := map[string]bool{}

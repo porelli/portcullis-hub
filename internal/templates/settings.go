@@ -57,7 +57,7 @@ type Option struct {
 	Choices        []EnumOption `yaml:"options" json:"options,omitempty"`
 	Items          *ItemSpec    `yaml:"items" json:"items,omitempty"` // list
 	Unique         bool         `yaml:"unique" json:"unique,omitempty"`
-	// Records (§13.19): a records option's record block; Reserved
+	// Records (§13.20): a records option's record block; Reserved
 	// (string options and fields): values refused case-insensitively;
 	// FolderOnly (path): shared folders only; Render (record fields):
 	// the field's own render.
@@ -446,7 +446,7 @@ const (
 	TypeEnum         = "enum"
 	TypeMultiEnum    = "multi_enum"
 	TypeList         = "list"
-	TypeRecords      = "records" // §13.19
+	TypeRecords      = "records" // §13.20
 	TypeDevice       = "device"  // record fields only (§13.2)
 	TypePath         = "path"
 	TypeSecret       = "secret"
@@ -477,7 +477,7 @@ var oldTypes = map[string]string{
 	"boolean": "use bool",
 	"select":  "use enum (options: [{value, label}])",
 	"paths":   "use path (one option per directory)",
-	"table":   "use records (§13.19)",
+	"table":   "use records (§13.20)",
 }
 
 // Scopes (§13.3).
@@ -1174,7 +1174,7 @@ func (v *specCheck) envNames() error {
 				continue
 			}
 			if strings.Contains(d.Env, "{") {
-				return fmt.Errorf("setting %s: env name %q: numbered env series are gone: use a records option with device or path fields (§13.19)", o.Key, d.Env)
+				return fmt.Errorf("setting %s: env name %q: numbered env series are gone: use a records option with device or path fields (§13.20)", o.Key, d.Env)
 			}
 		}
 		names = o.EnvNames()
@@ -1279,10 +1279,10 @@ func (v *specCheck) option(o *Option) error {
 		return v.records(o)
 	}
 	if o.Type == TypeDevice {
-		return fmt.Errorf("type device is for record fields only (a records option's fields, §13.19)")
+		return fmt.Errorf("type device is for record fields only (a records option's fields, §13.20)")
 	}
 	if o.Folder != nil && o.Folder.ReadOnlyFrom != "" {
-		return fmt.Errorf("folder.read_only_from is for record fields only (§13.19)")
+		return fmt.Errorf("folder.read_only_from is for record fields only (§13.20)")
 	}
 	if o.FolderOnly && o.Type != TypePath {
 		return fmt.Errorf("folder_only is for path options")

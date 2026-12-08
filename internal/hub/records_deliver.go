@@ -10,7 +10,7 @@ import (
 	"github.com/portcullis/hub/internal/templates"
 )
 
-// Records in data files and hook stdin (contract §13.7, §13.19): each
+// Records in data files and hook stdin (contract §13.7, §13.20): each
 // served record of a records option delivered to the document, in the
 // admin's order, with its position, its rendered fields and, per path
 // field, the mount, the shared folder's gid and owner uid and the

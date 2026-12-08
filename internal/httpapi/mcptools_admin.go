@@ -772,7 +772,7 @@ func (s *Server) settingsClass(args json.RawMessage) ToolClass {
 	if json.Unmarshal(args, &raw) != nil || raw.Ports != nil || len(a.ValueGroupIDs) > 0 {
 		return ClassDestructive
 	}
-	// Records (§13.19, ruling R7): adding, removing, reordering or
+	// Records (§13.20, ruling R7): adding, removing, reordering or
 	// changing a record always needs the full confirmation.
 	if a.Records != nil {
 		return ClassDestructive

@@ -21,14 +21,14 @@ Branch `records` in every repo (the CI jobs pick up same-named branches). Work o
 **D1 Contract** (`docs/guides/integration-contracts.md`):
 
 - §13.1 type list: `records` replaces `table`.
-- §13.2: `table` removed; `records` (pointer to the new §13.19); `string` gains `reserved`; new `device` (records only).
+- §13.2: `table` removed; `records` (pointer to the new §13.20); `string` gains `reserved`; new `device` (records only).
 - §13.6: indexed env `NAME_{n}` removed; records deliveries; path (mounts) per record; devices per record.
 - §13.7: `DataFileDoc.records`; tsv `record` lines; a record the file can't carry is left out.
 - §13.9: record effects; immediate revocation through record groups.
 - §13.12: the API body (`records: {key: {rev, items, remove}}`), the reserve route, 400 / 409 rules.
 - §13.15: record path fields (`{id}`, `folder_only`, `read_only_from`, tmpfs base), addresses.
 - §13.17: Samba rewritten (shares records, per-share fields, Time Machine per share); Time Machine template gone.
-- §13.19 **new**: Records (schema, fields, counts, ids and tombstones, order, item secrets, incomplete vs invalid, the one-step add, removal, audit).
+- §13.20 **new**: Records (schema, fields, counts, ids and tombstones, order, item secrets, incomplete vs invalid, the one-step add, removal, audit).
 - §14.3 / §14.5: addresses in folder uses; doctor `record_invalid`, `share_filter_ineffective`.
 - §15.10: records changes are class D.
 

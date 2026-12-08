@@ -393,7 +393,7 @@ func (h *Hub) planAssignLocked(id string, req AssignRequest, pending *state.Fold
 		if o == nil {
 			return nil, statusErr(http.StatusBadRequest, "%s has no setting %q", u.Instance, clipRunes(u.Key, 64))
 		}
-		// A record field (§13.19): its record must be stored (an added
+		// A record field (§13.20): its record must be stored (an added
 		// record is, at once: the one-step add).
 		if key, rid, _, isAddr := templates.ParseAddress(u.Key); isAddr && !h.st.Settings[u.Instance].HasRecord(key, rid) {
 			return nil, statusErr(http.StatusBadRequest, "%s has no record %s in %s (removed meanwhile?): reload", u.Instance, rid, key)

@@ -26,7 +26,7 @@ func (s *Server) registerSettings(mux routeMux) {
 	mux.HandleFunc("PUT /api/instances/{id}/settings", s.handleSaveSettings)
 	mux.HandleFunc("POST /api/instances/{id}/settings/preview", s.handlePreviewSettings)
 	mux.HandleFunc("POST /api/instances/{id}/settings/retry", s.handleRetryDeliveries)
-	// The one-step add of a record (§13.12, §13.19, ruling R10).
+	// The one-step add of a record (§13.12, §13.20, ruling R10).
 	mux.HandleFunc("POST /api/instances/{id}/settings/records/{key}", s.handleAddRecord)
 	// Person-entered values (Task 15A): admins view them in the panel,
 	// set one with admin_override, and can always clear one.

@@ -139,7 +139,7 @@ func (h *Hub) acceptHookReport(ctx context.Context, t *templates.Template, hk te
 			}
 		}
 	}
-	// Records (§13.19): every field address of a stored record, and the
+	// Records (§13.20): every field address of a stored record, and the
 	// records' string values (share names).
 	records := map[string]bool{}
 	for _, rec := range live.Manifest.RecordsOptions() {

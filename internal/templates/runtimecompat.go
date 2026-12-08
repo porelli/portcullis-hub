@@ -386,7 +386,7 @@ func (c *compatReasons) runsAs(m Manifest) {
 }
 
 // deviceFieldService: a records option of m has a device field targeting
-// service svc (§13.19): the Hub passes no device there on rootless Podman
+// service svc (§13.20): the Hub passes no device there on rootless Podman
 // or Kubernetes, so the template is degraded ("device slots").
 func deviceFieldService(m Manifest, svc string) bool {
 	for _, o := range m.RecordsOptions() {

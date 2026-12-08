@@ -46,7 +46,7 @@ func recordsCompose(service string, env []string) string {
 		"      traefik.http.routers.app.middlewares: portcullis-auth@docker,portcullis-groups@docker\n"
 }
 
-// TestRecordsVectors: the shared records rules (§13.19, R8), case for
+// TestRecordsVectors: the shared records rules (§13.20, R8), case for
 // case with the templates validator.
 func TestRecordsVectors(t *testing.T) {
 	b, err := os.ReadFile("testdata/records_vectors.json")

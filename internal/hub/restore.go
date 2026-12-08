@@ -55,7 +55,7 @@ func (h *Hub) configProblem(t *templates.Template, c *instanceConfig, archive st
 	if c.Settings != nil {
 		s = c.Settings.Clone()
 	}
-	// Record field values are archived under their addresses (§13.19):
+	// Record field values are archived under their addresses (§13.20):
 	// a restore takes them (and keeps the ids), a save never does.
 	u := SettingsUpdate{Ports: s.Ports, PublicAccess: c.PublicAccess, Values: map[string]json.RawMessage{}, addresses: true}
 	if u.Ports == nil {

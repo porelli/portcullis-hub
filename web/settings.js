@@ -602,7 +602,7 @@
     const fs = st.folders || [];
     if (!window.PortcullisFolders || (!fs.length && !ref)) return '';
     let h = '<div class="ps-folder-pick"><select data-folder-pick data-key="' + esc(o.key) + '" aria-label="' + esc((o.label || o.key) + ': path source') + '">' +
-      // A folder-only field (records' path fields, §13.19) takes a
+      // A folder-only field (records' path fields, §13.20) takes a
       // shared folder only: no custom path.
       '<option value=""' + (ref ? '' : ' selected') + '>' + (o.folder_only ? 'Choose a shared folder…' : 'Custom path') + '</option>';
     let found = false;
@@ -1119,7 +1119,7 @@
     if (s) s.innerHTML = stripHtml(st);
   }
 
-  // ── records (§13.19) ───────────────────────────────────────────────
+  // ── records (§13.20) ───────────────────────────────────────────────
   //
   // st.records[key]: a records option's draft — rev (the revision the
   // panel read), items (the draft's order: {id, values, gids}), removed

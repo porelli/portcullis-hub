@@ -131,7 +131,7 @@ type parsedSettings struct {
 	groupIDs map[string]map[string]int
 	// sentValueIDs: SettingsUpdate.ValueGroupIDs of the parsed values.
 	sentValueIDs map[string]map[string]int
-	// records: the records plans by option key (§13.19); their field
+	// records: the records plans by option key (§13.20); their field
 	// values are in values, groupIDs and secrets under their addresses.
 	records map[string]*recordsPlan
 }
@@ -154,7 +154,7 @@ func ValidateSettings(t *templates.Template, kinds *settings.Registry, u Setting
 }
 
 // optionByKey is t's option key, or nil. A record field's setting
-// address (<key>/<id>/<field>, §13.19) is the field acting as an option
+// address (<key>/<id>/<field>, §13.20) is the field acting as an option
 // (addressOption); whether that record is stored is the caller's check.
 func optionByKey(t *templates.Template, key string) *templates.Option {
 	if templates.IsAddress(key) {
@@ -347,14 +347,14 @@ func parseSettings(t *templates.Template, kinds *settings.Registry, folders Fold
 	}
 	for _, k := range slices.Sorted(maps.Keys(u.Values)) {
 		if templates.IsAddress(k) && !u.addresses {
-			return nil, statusErr(400, "setting %s is a record field: save records through records (§13.19)", clip(k, 64))
+			return nil, statusErr(400, "setting %s is a record field: save records through records (§13.20)", clip(k, 64))
 		}
 		o, err := scoped(k, templates.ScopeInstance)
 		if err != nil {
 			return nil, err
 		}
 		if o.Type == templates.TypeRecords {
-			return nil, statusErr(400, "setting %s is a records option: save it through records (§13.19)", k)
+			return nil, statusErr(400, "setting %s is a records option: save it through records (§13.20)", k)
 		}
 		if o.Type == templates.TypeSecret {
 			// Write-only secrets (contract §13.10) have their own store;
@@ -448,7 +448,7 @@ func parseSettings(t *templates.Template, kinds *settings.Registry, folders Fold
 	}
 	for _, k := range slices.Sorted(maps.Keys(u.Secrets)) {
 		if templates.IsAddress(k) && !u.addresses {
-			return nil, statusErr(400, "setting %s is a record field: set record secrets through records (§13.19)", clip(k, 64))
+			return nil, statusErr(400, "setting %s is a record field: set record secrets through records (§13.20)", clip(k, 64))
 		}
 		o := optionByKey(t, k)
 		if o == nil || o.Type != templates.TypeSecret {
@@ -711,7 +711,7 @@ type SettingsUpdate struct {
 	// SignIn: SignInGateway or SignInNative (apps with auth.native_login);
 	// nil = unchanged.
 	SignIn *string
-	// Records: records options' changes (§13.12, §13.19), by option key.
+	// Records: records options' changes (§13.12, §13.20), by option key.
 	Records map[string]RecordsChange
 	// addresses: Values may hold record field addresses (a restore's
 	// archived settings, never an API body).
@@ -812,7 +812,7 @@ type DeliveryReport struct {
 type settingChange struct {
 	key, scope, group string
 	before, after     string
-	// action (records, §13.19): settings.record_add | record_remove |
+	// action (records, §13.20): settings.record_add | record_remove |
 	// record_move, with detail as the audit detail.
 	action, detail string
 	// secret: a secret's change (replaced, generated, cleared) instead
@@ -1265,7 +1265,7 @@ func (h *Hub) nextSettingsLocked(t *templates.Template, cur state.InstanceSettin
 		}
 		after, okA := h.effectiveValue(t, o, next)
 		// A record field may be left empty: its record is then incomplete,
-		// stored and not served (§13.19, ruling R10).
+		// stored and not served (§13.20, ruling R10).
 		if (okA && o.Required && settingsEmpty(after) || !okA && o.Required) && !templates.IsAddress(k) {
 			return next, nil, nil, nil, statusErr(400, "setting %s is required", k)
 		}

@@ -115,7 +115,7 @@ func (h *Hub) folderMountIn(rv renderView, t *templates.Template, o *templates.O
 		return nil, err
 	}
 	ro := folderReadOnly(o, &f, t.ID, o.Key)
-	// A record's read_only_from field (§13.19): true mounts it read-only.
+	// A record's read_only_from field (§13.20): true mounts it read-only.
 	if o.Folder != nil && o.Folder.ReadOnlyFrom != "" && h.recordBool(t, rv.settings[t.ID], o.Key, o.Folder.ReadOnlyFrom) {
 		ro = true
 	}

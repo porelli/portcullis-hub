@@ -119,7 +119,7 @@ type SettingsPanel struct {
 	// options carry GroupChoices instead.
 	DirectoryGroups []string `json:"directory_groups"`
 	// Records: each records option's stored records and revision
-	// (§13.19; never a secret value).
+	// (§13.20; never a secret value).
 	Records map[string]RecordsView `json:"records"`
 }
 
@@ -156,7 +156,7 @@ type Preview struct {
 	// Warnings: what the save does first (AI support switched off by a
 	// sign-in template needing a client certificate, G43).
 	Warnings []string `json:"warnings"`
-	// Records: what the save does to records (§13.19, design call 16):
+	// Records: what the save does to records (§13.20, design call 16):
 	// "Adds share Scans (restarts Samba …)", "Removes share Family: …".
 	Records []string `json:"records,omitempty"`
 	// PlanHash (G46) is doctor.Digest of the update (secret values never:

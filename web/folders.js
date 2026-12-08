@@ -279,7 +279,7 @@
 
   // pathOptions: every instance's path options (instance scope), from the
   // catalog and the instances list, and each stored record's path fields
-  // (records options, §13.19): one entry per record field, keyed by its
+  // (records options, §13.20): one entry per record field, keyed by its
   // setting address <key>/<id>/<field>, labelled with the record's title
   // (else "<Label> <n>"), read from GET /api/instances/{id}/settings (best
   // effort: unreadable, the instance notes it). notes: per instance what

@@ -45,7 +45,7 @@ type DataFileDoc struct {
 	Groups   map[string][]GroupRecordOut `json:"groups"`
 	// Entries: person-entered values per field, sorted by user (Task 15A).
 	Entries map[string][]EntryOut `json:"entries"`
-	// Records (§13.7, §13.19): per records option delivered here, its
+	// Records (§13.7, §13.20): per records option delivered here, its
 	// served records in order; absent when the document carries none.
 	Records map[string][]RecordOut `json:"records,omitempty"`
 }
@@ -210,7 +210,7 @@ func ParseHookReport(output []byte) (*HookReport, error) {
 		"wrong_owner":      true,
 		"name_refused":     true,
 		"owner_unwritable": true,
-		// Records (§13.19): a record the script refused, and a share
+		// Records (§13.20): a record the script refused, and a share
 		// whose IP filter can't tell clients apart (R4).
 		"record_refused":           true,
 		"share_filter_ineffective": true,

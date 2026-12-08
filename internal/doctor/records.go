@@ -6,7 +6,7 @@ import (
 	"sort"
 )
 
-// Records (contract §13.19, §14.5): a stored record that is incomplete
+// Records (contract §13.20, §14.5): a stored record that is incomplete
 // or invalid is not delivered (record_invalid, the Hub's own judgement);
 // the template's script refusing a record (record_refused) and a share's
 // IP filter that can't tell clients apart (share_filter_ineffective,

@@ -90,7 +90,7 @@ func EncodeTSV(doc DataFileDoc) ([]byte, error) {
 		}
 	}
 
-	// Records (§13.19): a record that can't be carried never gets here
+	// Records (§13.20): a record that can't be carried never gets here
 	// (RecordTSVLines is checked first, the record left out).
 	for key, recs := range doc.Records {
 		for _, r := range recs {

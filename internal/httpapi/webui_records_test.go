@@ -32,7 +32,7 @@ func recCanonJSON(t *testing.T, s string) string {
 func recordsJS(t *testing.T, body string) string {
 	t.Helper()
 	js := webAsset(t, "settings.js")
-	block := jsBlock(t, js, "  // ── records (§13.19)", "  // ── end records\n")
+	block := jsBlock(t, js, "  // ── records (§13.20)", "  // ── end records\n")
 	helpers := ""
 	for _, fn := range []string{
 		"  function sizeBytes(v) {", "  function durSeconds(v) {", "  function canonical(o, raw) {",

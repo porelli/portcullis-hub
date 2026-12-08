@@ -996,7 +996,7 @@ func (h *Hub) pruneSettingsLocked() (audits []func()) {
 				s, changed, pinned = p, true, true
 			}
 		}
-		// Records (§13.19): an option removed or no longer records drops
+		// Records (§13.20): an option removed or no longer records drops
 		// its records (their values go below: no stored record).
 		for _, k := range slices.Sorted(maps.Keys(s.Records)) {
 			if recordsOption(t, k) == nil {

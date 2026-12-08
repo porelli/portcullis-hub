@@ -14,7 +14,7 @@ import (
 	"github.com/portcullis/hub/internal/templates"
 )
 
-// Saving records (contract §13.12, §13.19): a save's records part names
+// Saving records (contract §13.12, §13.20): a save's records part names
 // the whole desired order of each records option it changes (items) and
 // the ids it removes; every stored id must be in one of the two (a
 // partial list never deletes a record), and rev must be the revision the
@@ -321,7 +321,7 @@ func (h *Hub) applyRecordsLocked(t *templates.Template, cur state.InstanceSettin
 }
 
 // checkRecordsLocked are the cross-record rules of next after a save
-// (§13.19): unique fields (case-folded where the template says), one
+// (§13.20): unique fields (case-folded where the template says), one
 // device once per option, devices only where the engine can pass them.
 // Errors name the record and the field. Caller holds mu.
 func (h *Hub) checkRecordsLocked(t *templates.Template, next state.InstanceSettings, touched map[string]bool) error {

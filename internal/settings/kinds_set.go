@@ -207,7 +207,7 @@ func (listKind) Compare(*templates.Option, Value, Value) (int, bool) { return 0,
 
 // ── records ──────────────────────────────────────────────
 
-// recordsKind is a records option (§13.19). Its fields are checked by
+// recordsKind is a records option (§13.20). Its fields are checked by
 // Registry.CheckOption through their own kinds (templates.FieldOption);
 // a records option never parses as one value: its records are stored
 // field by field under their setting addresses.
