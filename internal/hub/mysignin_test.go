@@ -40,7 +40,10 @@ func mineRow(v *MySignIn, m signin.Method) MethodRow {
 // listed for their kind; certificates unknown → unknown.
 func TestMySignInMethodStates(t *testing.T) {
 	later := time.Now().Add(100 * 24 * time.Hour)
-	c := newCertFixture(t, invite.CertRecord{User: "alice", Serial: "0a:02", Kind: invite.KindBrowser, NotBefore: time.Now().Add(-30 * 24 * time.Hour), NotAfter: later})
+	// NotBefore fixed before the inventory's own clock (wireSignIn: 2026-11-09):
+	// relative to the real now it passed that clock on 2026-12-09 and the
+	// certificate read as not yet valid.
+	c := newCertFixture(t, invite.CertRecord{User: "alice", Serial: "0a:02", Kind: invite.KindBrowser, NotBefore: time.Date(2026, 10, 1, 0, 0, 0, 0, time.UTC), NotAfter: later})
 	v, err := c.f.h.MySignInView(c.ctx, "ALICE")
 	if err != nil {
 		t.Fatal(err)
