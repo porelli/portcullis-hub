@@ -70,6 +70,7 @@ var externalWriters = map[string]string{
 	"cmd/hub/vpn.go:mailMain":                           "`hub mail …`, its own process: a client of the host control socket (LeaderGate)",
 	"cmd/hub/servers.go:serversMain":                    "`hub servers …`, its own process: a client of the host control socket (LeaderGate)",
 	"cmd/hub/ha.go:haMain":                              "`hub ha checklist`, its own process: a client of the host control socket (LeaderGate)",
+	"cmd/hub/db.go:dbMain":                              "`hub db core-postgres`, its own process: a client of the host control socket (LeaderGate)",
 	"cmd/hub/ha.go:haMaintenanceMain":                   "`hub ha maintenance`, its own process: a client of the host control socket (LeaderGate)",
 	"cmd/hub/gate.go:realGateDeps":                      "`hub descheduler-gate`, its own process in the rebalancer's pod (never the Hub server): execs the descheduler (core ruling R36-21)",
 }
