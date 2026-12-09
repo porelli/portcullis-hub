@@ -132,3 +132,53 @@ func (h *Hub) auditMaintenanceExpired(snap nodeadm.Snapshot) {
 		h.mu.Unlock()
 	}
 }
+
+// HADBHold takes (or renews) or releases nodeadm's database-upgrade hold
+// (POST /v1/holds/db-upgrade): core's `./portcullis db upgrade` on an HA
+// cluster holds nodeadm's op lock for the whole CloudNativePG major
+// upgrade (Hub design 2026-12-08 §4.2, plan 4 part B). nodeadm refuses it
+// while a revocation, a removal or a maintenance window is under way, and
+// refuses node operations (but a revoke) while it holds. Audited
+// ha.db_upgrade_hold. An answer cut is asked again (both directions are
+// idempotent), a refusal never.
+func (h *Hub) HADBHold(ctx context.Context, actor directory.Actor, on bool) (a nodeadm.DBHoldAnswer, err error) {
+	if err := h.HAOn(); err != nil {
+		return a, err
+	}
+	detail := "off"
+	if on {
+		detail = "on"
+	}
+	defer func() {
+		d := detail
+		if err == nil && on {
+			d += ", until " + a.Until
+		}
+		h.auditOp(actor, "ha.db_upgrade_hold", "cluster", clipRunes(d, 500), err)
+	}()
+	api, err := h.nodeadmAPI(ctx)
+	if err != nil {
+		return a, err
+	}
+	c, cancel := context.WithTimeout(ctx, 2*time.Minute)
+	defer cancel()
+	for {
+		a, err = api.DBHold(c, on)
+		if err == nil || !maintenanceRetryable(err) {
+			break
+		}
+		log.Printf("ha: database upgrade hold %s: nodeadm's answer was cut (%v): asking again in %s", detail, err, maintenanceRetry)
+		select {
+		case <-c.Done():
+			return a, nodeadmErr(err)
+		case <-time.After(maintenanceRetry):
+		}
+		if next, e := h.nodeadmAPI(c); e == nil {
+			api = next
+		}
+	}
+	if err != nil {
+		return a, nodeadmErr(err)
+	}
+	return a, nil
+}

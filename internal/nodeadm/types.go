@@ -289,6 +289,19 @@ type MaintenanceRequest struct {
 
 // MaintenanceAnswer is its answer: the window's end, what happened to
 // Postgres and to the storage ("" when nothing to do).
+// DBHoldRequest / DBHoldAnswer are POST /v1/holds/db-upgrade (core's
+// database upgrade on an HA cluster: nodeadm's op lock as a recorded
+// hold; since / until only while on).
+type DBHoldRequest struct {
+	On bool `json:"on"`
+}
+
+type DBHoldAnswer struct {
+	On    bool   `json:"on"`
+	Since string `json:"since,omitempty"`
+	Until string `json:"until,omitempty"`
+}
+
 type MaintenanceAnswer struct {
 	Node     string `json:"node"`
 	On       bool   `json:"on"`

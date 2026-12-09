@@ -82,6 +82,14 @@ func (f *clusterNodeadm) Maintenance(_ context.Context, id string, on, confirm b
 	return a, nil
 }
 func (f *clusterNodeadm) Drain(_ context.Context, id string) error { f.rec("drain:" + id); return nil }
+func (f *clusterNodeadm) DBHold(_ context.Context, on bool) (nodeadm.DBHoldAnswer, error) {
+	f.rec(fmt.Sprintf("dbhold:%v", on))
+	a := nodeadm.DBHoldAnswer{On: on}
+	if on {
+		a.Since, a.Until = "2026-12-04T10:00:00Z", "2026-12-04T12:00:00Z"
+	}
+	return a, nil
+}
 func (f *clusterNodeadm) Remove(_ context.Context, id string, m nodeadm.RemoveMode) error {
 	f.rec("remove:" + id + ":" + string(m))
 	f.mu.Lock()
@@ -425,6 +433,34 @@ func TestHAMaintenanceRoutes(t *testing.T) {
 		t.Errorf("calls %s", got)
 	}
 	if got := e.auditActions(t, "ha.maintenance"); len(got) != 3 || got[0] != "ha.maintenance:refused:root:n2" || got[1] != "ha.maintenance:ok:root:n2" || got[2] != "ha.maintenance:ok:host:n2" {
+		t.Errorf("audit %v", got)
+	}
+}
+
+// TestHADBHoldRoute: the host twin POST /host/ha/db-hold runs as host
+// (strict body), answers nodeadm's answer, audits ha.db_upgrade_hold.
+func TestHADBHoldRoute(t *testing.T) {
+	e := newClusterEnv(t)
+	srv := httptest.NewServer(HostHandler(e.s.Hub))
+	defer srv.Close()
+	for _, c := range []struct {
+		body string
+		want int
+	}{{`{"on":true,"force":true}`, 400}, {`{"on":true}`, 200}, {`{"on":false}`, 200}} {
+		resp, err := http.Post(srv.URL+"/host/ha/db-hold", "application/json", strings.NewReader(c.body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		b, _ := io.ReadAll(resp.Body)
+		resp.Body.Close()
+		if resp.StatusCode != c.want {
+			t.Errorf("%s: %d %s", c.body, resp.StatusCode, b)
+		}
+	}
+	if got := strings.Join(e.na.Calls(), ","); got != "dbhold:true,dbhold:false" && !strings.HasSuffix(got, "dbhold:true,dbhold:false") {
+		t.Errorf("calls %s", got)
+	}
+	if got := e.auditActions(t, "ha.db_upgrade_hold"); len(got) != 2 || got[0] != "ha.db_upgrade_hold:ok:host:cluster" {
 		t.Errorf("audit %v", got)
 	}
 }

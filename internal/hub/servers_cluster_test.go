@@ -140,6 +140,27 @@ func (f *fakeNodeadm) SetLabels(_ context.Context, id string, l nodeadm.Labels) 
 func (f *fakeNodeadm) Cordon(_ context.Context, id string) error   { return f.record("cordon:" + id) }
 func (f *fakeNodeadm) Uncordon(_ context.Context, id string) error { return f.record("uncordon:" + id) }
 func (f *fakeNodeadm) Drain(_ context.Context, id string) error    { return f.record("drain:" + id) }
+func (f *fakeNodeadm) DBHold(_ context.Context, on bool) (nodeadm.DBHoldAnswer, error) {
+	c := "dbhold:off"
+	if on {
+		c = "dbhold:on"
+	}
+	f.mu.Lock()
+	err := f.refuse[c]
+	if once := f.failOnce[c]; len(once) > 0 {
+		err, f.failOnce[c] = once[0], once[1:]
+	}
+	f.calls = append(f.calls, c)
+	f.mu.Unlock()
+	if err != nil {
+		return nodeadm.DBHoldAnswer{}, err
+	}
+	a := nodeadm.DBHoldAnswer{On: on}
+	if on {
+		a.Since, a.Until = "2026-12-09T10:00:00Z", "2026-12-09T12:00:00Z"
+	}
+	return a, nil
+}
 func (f *fakeNodeadm) Maintenance(_ context.Context, id string, on, confirm bool) (nodeadm.MaintenanceAnswer, error) {
 	c := "maintenance:" + id + ":off"
 	if on {
