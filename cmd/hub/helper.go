@@ -7,6 +7,7 @@ import (
 	"net"
 	"os"
 	"os/signal"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -23,6 +24,7 @@ import (
 //	hub helper dial <ip:port>       connect within 3 s; exit 0 = reached
 //	hub volcopy out <dir>           <dir> as a tar on stdout ("data/…" entries)
 //	hub volcopy in <dir>            extract a tar from stdin into <dir>
+//	hub volcopy read <dir> <max> <path>…  files of <dir> as JSON (the database upgrade's probe)
 //	hub seed <src> <dst>            copy src/. into dst when dst is empty (K4)
 //	hub seed-self <dir>             copy only this binary to <dir>/hub (0555, atomic)
 //	hub rev <dir>                   print <dir>/.rev (exit 1 when missing)
@@ -45,6 +47,13 @@ func helperMain(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		err = volcopy.Out(args[2], stdout)
 	case args[0] == "volcopy" && len(args) == 3 && args[1] == "in":
 		err = volcopy.In(args[2], stdin)
+	case args[0] == "volcopy" && len(args) >= 5 && args[1] == "read":
+		var max int64
+		if max, err = strconv.ParseInt(args[3], 10, 64); err != nil || max <= 0 || max > 1<<20 {
+			fmt.Fprintln(stderr, "hub volcopy read: max must be 1–1048576 bytes")
+			return 2
+		}
+		err = volcopy.Read(args[2], max, args[4:], stdout)
 	case args[0] == "descheduler-gate":
 		return deschedulerGate(context.Background(), args[1:], stdout, stderr, realGateDeps())
 	case args[0] == "seed-self" && len(args) == 2:

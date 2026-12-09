@@ -3,6 +3,7 @@ package kube
 import (
 	"context"
 	"fmt"
+	"strconv"
 	"strings"
 
 	corev1 "k8s.io/api/core/v1"
@@ -94,10 +95,22 @@ func (b *Backend) CreateVolume(ctx context.Context, v runtime.Volume) error {
 		return fmt.Errorf("volume %s: its owner is unknown (deploy the instance once, or restore from a backup made on Kubernetes)", v.Name)
 	}
 	sc := StorageClassApps
+	size := resource.MustParse("1Gi")
+	if s := v.Options[OptionSize]; s != "" {
+		// A database upgrade's scratch copy (its trial start) is sized
+		// for the data it holds; never below the default.
+		n, err := strconv.ParseInt(s, 10, 64)
+		if err != nil || n <= 0 || n > 1<<44 {
+			return fmt.Errorf("volume %s: size %q", v.Name, s)
+		}
+		if q := resource.NewQuantity(n, resource.BinarySI); q.Cmp(size) > 0 {
+			size = *q
+		}
+	}
 	pvc := &corev1.PersistentVolumeClaim{ObjectMeta: metav1.ObjectMeta{Name: v.Name, Namespace: b.cfg.Namespace,
 		Labels: map[string]string{LabelInstance: inst, LabelVolume: sanitizeLabel(key), LabelOwner: OwnerHub}, Annotations: ann},
 		Spec: corev1.PersistentVolumeClaimSpec{AccessModes: []corev1.PersistentVolumeAccessMode{corev1.ReadWriteOnce}, StorageClassName: &sc,
-			Resources: corev1.VolumeResourceRequirements{Requests: corev1.ResourceList{corev1.ResourceStorage: resource.MustParse("1Gi")}}}}
+			Resources: corev1.VolumeResourceRequirements{Requests: corev1.ResourceList{corev1.ResourceStorage: size}}}}
 	_, err := b.cfg.Client.CoreV1().PersistentVolumeClaims(b.cfg.Namespace).Create(ctx, pvc, metav1.CreateOptions{FieldManager: FieldManager})
 	return err
 }

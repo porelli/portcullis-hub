@@ -3,6 +3,8 @@ package volcopy
 import (
 	"archive/tar"
 	"bytes"
+	"encoding/json"
+	"io"
 	"os"
 	"path/filepath"
 	"testing"
@@ -177,5 +179,47 @@ func TestSeedFileRetried(t *testing.T) {
 	}
 	if fi, _ := os.Stat(filepath.Join(dst, "hub")); fi.Mode().Perm() != 0o555 {
 		t.Errorf("mode %o", fi.Mode().Perm())
+	}
+}
+
+// TestRead: `hub volcopy read` — regular files with owner and mode, a
+// missing path left out, a symlink, a directory, a file over max and an
+// unclean path refused (plan 4 part C: the probe on Kubernetes).
+func TestRead(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(dir, "17", "docker"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "17", "docker", "PG_VERSION"), []byte("17\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "big"), make([]byte, 100), 0600); err != nil {
+		t.Fatal(err)
+	}
+	outside := filepath.Join(t.TempDir(), "secret")
+	_ = os.WriteFile(outside, []byte("x"), 0600)
+	_ = os.Symlink(outside, filepath.Join(dir, "link"))
+	_ = os.Symlink("/", filepath.Join(dir, "up"))
+	var b bytes.Buffer
+	if err := Read(dir, 64, []string{"17/docker/PG_VERSION", "PG_VERSION", "18/docker/PG_VERSION"}, &b); err != nil {
+		t.Fatal(err)
+	}
+	var doc struct {
+		Files map[string]struct {
+			Data []byte
+			UID  int
+			Mode int64
+		}
+	}
+	if err := json.Unmarshal(b.Bytes(), &doc); err != nil {
+		t.Fatal(err)
+	}
+	if f, ok := doc.Files["17/docker/PG_VERSION"]; !ok || string(f.Data) != "17\n" || f.Mode != 0600 || f.UID != os.Getuid() || len(doc.Files) != 1 {
+		t.Fatalf("read %+v", doc.Files)
+	}
+	for _, bad := range [][]string{{"link"}, {"up/etc/passwd"}, {"17"}, {"big"}, {"../x"}, {"/abs"}, {"a//b"}, {""}} {
+		if err := Read(dir, 64, bad, io.Discard); err == nil {
+			t.Errorf("%v read", bad)
+		}
 	}
 }

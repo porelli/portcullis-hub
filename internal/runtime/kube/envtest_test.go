@@ -666,6 +666,45 @@ func TestHelperAndProbePodsAdmitted(t *testing.T) {
 	}
 }
 
+// TestDBJobAdmitted (plan 4 part C): a database upgrade job's pod and a
+// trial start's scratch PVC pass the apps policies as the Hub's
+// ServiceAccount; the same pod as root, or on another instance's claim,
+// is refused by them too (not only by dbJobPod).
+func TestDBJobAdmitted(t *testing.T) {
+	e := startEnv(t)
+	b := &Backend{cfg: Config{Namespace: ns, Client: e.hubK}}
+	p, err := b.dbJobPod(dbSpec())
+	if err != nil {
+		t.Fatal(err)
+	}
+	dry := metav1.CreateOptions{DryRun: []string{metav1.DryRunAll}}
+	if _, err := e.hubK.CoreV1().Pods(ns).Create(context.Background(), p, dry); err != nil {
+		t.Fatalf("the job pod denied: %v", err)
+	}
+	root := p.DeepCopy()
+	zero := int64(0)
+	root.Spec.Containers[0].SecurityContext.RunAsUser, root.Spec.SecurityContext.RunAsUser = &zero, &zero
+	f := false
+	root.Spec.Containers[0].SecurityContext.RunAsNonRoot, root.Spec.SecurityContext.RunAsNonRoot = &f, &f
+	if _, err := e.hubK.CoreV1().Pods(ns).Create(context.Background(), root, dry); err == nil {
+		t.Error("the job pod as root admitted")
+	}
+	other := p.DeepCopy()
+	other.Spec.Volumes[0].PersistentVolumeClaim.ClaimName = "other--data"
+	if _, err := e.hubK.CoreV1().Pods(ns).Create(context.Background(), other, dry); err == nil {
+		t.Error("the job pod on another instance's claim admitted")
+	}
+	v := runtime.Volume{Name: PVCName("vik", "dbtrial-0123456789ab"), Labels: map[string]string{composeProject: "portcullis-vik", composeVolume: "dbtrial-0123456789ab"},
+		Options: map[string]string{AnnotationUID: "70", AnnotationGID: "70", AnnotationMode: "0700", OptionSize: "3221225472"}}
+	if err := b.CreateVolume(context.Background(), v); err != nil {
+		t.Fatalf("the trial PVC denied: %v", err)
+	}
+	got, err := e.hubK.CoreV1().PersistentVolumeClaims(ns).Get(context.Background(), v.Name, metav1.GetOptions{})
+	if err != nil || got.Spec.Resources.Requests.Storage().Value() != 3221225472 {
+		t.Fatalf("the trial PVC: %v %v", got, err)
+	}
+}
+
 // TestSelfTestRequiresPolicyRejection: with the policies the self-test
 // passes; without a binding it reports the guard missing (an accepted
 // object), and a deny-all webhook's rejection doesn't count either.

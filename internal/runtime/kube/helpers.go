@@ -226,14 +226,19 @@ func (b *Backend) RemoveHelper(ctx context.Context, id string) error {
 	return b.cfg.Client.CoreV1().Pods(b.cfg.Namespace).Delete(ctx, pod, metav1.DeleteOptions{})
 }
 
-// SweepHelpers deletes every helper pod (Hub start).
+// SweepHelpers deletes every helper pod and every database upgrade job's
+// pod a stopped Hub left behind (Hub start).
 func (b *Backend) SweepHelpers(ctx context.Context) error {
 	l, err := b.cfg.Client.CoreV1().Pods(b.cfg.Namespace).List(ctx, metav1.ListOptions{LabelSelector: LabelHelper})
 	if err != nil {
 		return err
 	}
+	jobs, err := b.cfg.Client.CoreV1().Pods(b.cfg.Namespace).List(ctx, metav1.ListOptions{LabelSelector: LabelDBJob + "=true"})
+	if err != nil {
+		return err
+	}
 	var errs []error
-	for _, p := range l.Items {
+	for _, p := range append(l.Items, jobs.Items...) {
 		if err := b.cfg.Client.CoreV1().Pods(b.cfg.Namespace).Delete(ctx, p.Name, metav1.DeleteOptions{}); err != nil && !apierrors.IsNotFound(err) {
 			errs = append(errs, err)
 		}

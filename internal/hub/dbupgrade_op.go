@@ -23,6 +23,7 @@ import (
 	"github.com/portcullis/hub/internal/docker"
 	"github.com/portcullis/hub/internal/fsutil"
 	"github.com/portcullis/hub/internal/runtime"
+	"github.com/portcullis/hub/internal/runtime/kube"
 	"github.com/portcullis/hub/internal/settings"
 	"github.com/portcullis/hub/internal/state"
 	"github.com/portcullis/hub/internal/templates"
@@ -98,6 +99,15 @@ type DBUpgradeRequest struct {
 	ViaAI bool
 }
 
+// workerDBUpgradeRefusal: an instance placed on a worker server isn't
+// upgraded there (plan 4 part C): the job would run through the worker's
+// agent, whose API re-checks every container the Hub asks for against the
+// instance's bundle and admits no upgrade job (a job's image, script and
+// mount aren't part of a bundle; letting the Hub name them would widen
+// what a stolen Hub certificate can run on a worker). Moving the instance
+// keeps its data.
+const workerDBUpgradeRefusal = "database upgrades run on the primary server (Docker, Podman or Kubernetes), not on a worker: move the instance to the primary (Servers → the instance → Move), upgrade it there, then move it back"
+
 // dbPlanLocked is id's upgrade plan, the view the instance has now and
 // the refusals. Caller holds mu.
 func (h *Hub) dbPlanLocked(id string) (dbupgrade.Plan, *templates.Template, []string) {
@@ -146,8 +156,8 @@ func (h *Hub) dbPlanLocked(id string) (dbupgrade.Plan, *templates.Template, []st
 	if len(plan.Services) == 0 && len(refusals) == 0 {
 		refusals = append(refusals, "no database of "+id+" needs an upgrade")
 	}
-	if h.kubeOn() || h.serverOf(id) != "" {
-		refusals = append(refusals, "database upgrades run on Docker and Podman servers for now (Kubernetes and workers come later)")
+	if h.serverOf(id) != "" {
+		refusals = append(refusals, workerDBUpgradeRefusal)
 	}
 	if h.st.DBUpgradeFailed[id] != "" {
 		refusals = append(refusals, h.st.DBUpgradeFailed[id])
@@ -929,6 +939,20 @@ func (h *Hub) trialStart(ctx context.Context, id string, s dbupgrade.ServicePlan
 	name := "portcullis-dbtrial-" + id + "-" + hex.EncodeToString(rb[:])
 	rt := h.rtOf(id)
 	vol := docker.Volume{Name: name, Driver: "local", Labels: map[string]string{docker.LabelHelper: dbupgrade.JobLabelPrefix + id}}
+	if h.kubeOn() {
+		// Kubernetes (plan 4 part C): one of the instance's own PVCs
+		// (<instance>--dbtrial-<hex>, its compose labels), owned like the
+		// data (the provisioner sets the owner), sized for the copy.
+		key := "dbtrial-" + hex.EncodeToString(rb[:])
+		name = kube.PVCName(id, key)
+		vol = composeVolume(id, key, name)
+		size := int64(256 << 20)
+		if fi, err := os.Stat(tarPath); err == nil {
+			size += fi.Size() + fi.Size()/4
+		}
+		vol.Options = map[string]string{kube.AnnotationUID: strconv.Itoa(owner[0]), kube.AnnotationGID: strconv.Itoa(owner[1]),
+			kube.AnnotationMode: "0700", kube.OptionSize: strconv.FormatInt(size, 10)}
+	}
 	if err := rt.CreateVolume(ctx, vol); err != nil {
 		return dbupgrade.Output{}, fmt.Errorf("creating the scratch volume: %w", err)
 	}

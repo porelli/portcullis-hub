@@ -174,6 +174,8 @@ func (f *fakeRunner) Overlaps() []string {
 // fakeEngine serves canned containers/logs/exec results.
 type fakeEngine struct {
 	mu sync.Mutex
+	// onCreateVolume sees every CreateVolume (the database trial's tests).
+	onCreateVolume func(docker.Volume)
 	// networks / networksErr: ListNetworks' answer.
 	networks    []docker.Network
 	networksErr error
@@ -1072,6 +1074,9 @@ func (e *fakeEngine) InspectVolume(ctx context.Context, name string) (docker.Vol
 }
 
 func (e *fakeEngine) CreateVolume(ctx context.Context, vol docker.Volume) error {
+	if e.onCreateVolume != nil {
+		e.onCreateVolume(vol)
+	}
 	v := e.vol()
 	v.vmu.Lock()
 	defer v.vmu.Unlock()
