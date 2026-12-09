@@ -1,11 +1,15 @@
 package hub
 
 import (
+	"archive/tar"
+	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"github.com/portcullis/hub/internal/templates"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -16,6 +20,7 @@ import (
 	"github.com/portcullis/hub/internal/directory"
 	"github.com/portcullis/hub/internal/docker"
 	"github.com/portcullis/hub/internal/runtime"
+	"github.com/portcullis/hub/internal/runtime/kube"
 	"github.com/portcullis/hub/internal/state"
 )
 
@@ -661,5 +666,70 @@ func TestRestoreCraftedArchiveDataVersions(t *testing.T) {
 		if err := prepareErr(t, d.fixture); errStatus(err) != 409 {
 			t.Fatalf("disabled: not held: %v", err)
 		}
+	}
+}
+
+// Plan 4 part C: an instance on a worker is refused with the reason and
+// the way around it (move it to the primary); on Kubernetes the op isn't
+// refused for its runtime.
+func TestDBUpgradeRuntimeRefusals(t *testing.T) {
+	d := newDBOpFixture(t, nil)
+	pv, err := d.h.DBUpgradePreview("vik")
+	if err != nil || slices.ContainsFunc(pv.Refusals, func(r string) bool { return strings.Contains(r, "worker") || strings.Contains(r, "Kubernetes") }) {
+		t.Fatalf("primary Docker: %v %v", pv.Refusals, err)
+	}
+	r := d.h.reg()
+	r.mu.Lock()
+	r.override = map[string]string{"vik": "w1"}
+	r.mu.Unlock()
+	pv, _ = d.h.DBUpgradePreview("vik")
+	if !slices.Contains(pv.Refusals, workerDBUpgradeRefusal) {
+		t.Fatalf("worker: %v", pv.Refusals)
+	}
+	r.mu.Lock()
+	r.override = nil
+	r.mu.Unlock()
+	d.h.cfg.Runtime = runtime.KindKubernetes
+	pv, _ = d.h.DBUpgradePreview("vik")
+	if slices.ContainsFunc(pv.Refusals, func(r string) bool { return strings.Contains(r, "primary server") || strings.Contains(r, "for now") }) {
+		t.Fatalf("kubernetes refused for its runtime: %v", pv.Refusals)
+	}
+}
+
+// On Kubernetes the backup's trial start runs on one of the instance's own
+// PVCs (<instance>--dbtrial-<hex>, compose labels, the data's owner, sized
+// for the copy), removed after it.
+func TestDBTrialVolumeOnKubernetes(t *testing.T) {
+	d := newDBOpFixture(t, nil)
+	d.h.cfg.Runtime = runtime.KindKubernetes
+	tarPath := filepath.Join(t.TempDir(), "v.tar")
+	var buf bytes.Buffer
+	tw := tar.NewWriter(&buf)
+	_ = tw.WriteHeader(&tar.Header{Name: "data/", Typeflag: tar.TypeDir, Mode: 0700, Uid: 70, Gid: 70})
+	_ = tw.WriteHeader(&tar.Header{Name: "data/PG_VERSION", Typeflag: tar.TypeReg, Mode: 0600, Uid: 70, Gid: 70, Size: 3})
+	_, _ = tw.Write([]byte("17\n"))
+	_ = tw.Close()
+	if err := os.WriteFile(tarPath, buf.Bytes(), 0600); err != nil {
+		t.Fatal(err)
+	}
+	var made []docker.Volume
+	d.engine.onCreateVolume = func(v docker.Volume) { made = append(made, v) }
+	pv, _ := d.h.DBUpgradePreview("vik")
+	if _, err := d.h.trialStart(context.Background(), "vik", pv.Services[0], [2]int{70, 70}, tarPath); err != nil {
+		t.Fatal(err)
+	}
+	if len(made) != 1 {
+		t.Fatalf("volumes made: %+v", made)
+	}
+	v := made[0]
+	if !regexp.MustCompile(`^vik--dbtrial-[0-9a-f]{12}$`).MatchString(v.Name) || v.Labels[docker.LabelProject] != "portcullis-vik" ||
+		v.Labels[docker.LabelVolume] != strings.TrimPrefix(v.Name, "vik--") || v.Labels[docker.LabelHelper] != "" {
+		t.Fatalf("the scratch PVC: %+v", v)
+	}
+	if v.Options[kube.AnnotationUID] != "70" || v.Options[kube.AnnotationGID] != "70" || v.Options[kube.AnnotationMode] != "0700" || v.Options[kube.OptionSize] == "" {
+		t.Fatalf("its options: %v", v.Options)
+	}
+	if _, ok := d.engine.volumeFile(v.Name, "PG_VERSION"); ok {
+		t.Fatal("the scratch volume is still there")
 	}
 }

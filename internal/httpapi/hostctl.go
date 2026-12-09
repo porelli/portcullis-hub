@@ -370,6 +370,24 @@ func hostClusterNodes(mux *http.ServeMux, h *hub.Hub) {
 		}
 		writeJSON(w, a)
 	})
+	// `hub ha db-hold on|off` (`./portcullis db upgrade` on an HA
+	// cluster): nodeadm's database-upgrade hold, actor host, audited
+	// ha.db_upgrade_hold.
+	mux.HandleFunc("POST /host/ha/db-hold", func(w http.ResponseWriter, r *http.Request) {
+		noStore(w)
+		var b struct {
+			On bool `json:"on"`
+		}
+		if !hostBody(w, r, &b, `{"on"}`) {
+			return
+		}
+		a, err := h.HADBHold(r.Context(), cli, b.On)
+		if err != nil {
+			hostErr(w, err)
+			return
+		}
+		writeJSON(w, a)
+	})
 	mux.HandleFunc("GET /host/servers/{id}/op", func(w http.ResponseWriter, r *http.Request) {
 		noStore(w)
 		rec := h.ServerOp(r.PathValue("id"), r.URL.Query().Get("op_id"))

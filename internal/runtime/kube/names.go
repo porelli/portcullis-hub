@@ -46,6 +46,9 @@ const (
 	AnnotationUID  = "portcullis.io/uid"
 	AnnotationGID  = "portcullis.io/gid"
 	AnnotationMode = "portcullis.io/mode"
+	// OptionSize is a CreateVolume option (never an annotation): the
+	// PVC's request in bytes (a database upgrade's scratch copy).
+	OptionSize = "size"
 	// FieldManager is the Hub's server-side apply field manager.
 	FieldManager = "portcullis-hub"
 	// StorageClassApps is the StorageClass of app PVCs.

@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -46,6 +47,10 @@ func (v *volExecer) Exec(ctx context.Context, ns, pod, container string, cmd []s
 	v.calls = append(v.calls, cmd)
 	if v.fail != nil {
 		return v.fail
+	}
+	if len(cmd) >= 5 && cmd[1] == "volcopy" && cmd[2] == "read" {
+		max, _ := strconv.ParseInt(cmd[4], 10, 64)
+		return volcopy.Read(v.dir, max, cmd[5:], stdout)
 	}
 	if len(cmd) == 4 && cmd[1] == "volcopy" {
 		if cmd[2] == "out" {

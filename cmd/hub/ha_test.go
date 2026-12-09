@@ -140,3 +140,60 @@ func TestHubHAMaintenance(t *testing.T) {
 		t.Errorf("requests %q", bodies)
 	}
 }
+
+// TestHubHADBHold: `hub ha db-hold on|off` posts {"on"} to
+// /host/ha/db-hold and prints the answer; a 4xx is 1 with the text, a 5xx
+// 3, usage 2.
+func TestHubHADBHold(t *testing.T) {
+	dir, err := os.MkdirTemp("", "ha")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer os.RemoveAll(dir)
+	sock := filepath.Join(dir, "s.sock")
+	var stdout, stderr bytes.Buffer
+	for _, bad := range [][]string{{"db-hold"}, {"db-hold", "up"}, {"db-hold", "on", "--force"}} {
+		if code := haMain(bad, &stdout, &stderr, sock); code != 2 {
+			t.Errorf("%v: %d", bad, code)
+		}
+	}
+	if code := haMain([]string{"db-hold", "on"}, &stdout, &stderr, sock); code != 3 {
+		t.Errorf("no Hub: %d", code)
+	}
+	l, err := net.Listen("unix", sock)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var bodies []string
+	refuse := 409
+	srv := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		bodies = append(bodies, r.Method+" "+r.URL.Path+" "+string(b))
+		if refuse != 0 {
+			http.Error(w, "a revocation is under way ([n4]): revocation comes first", refuse)
+			return
+		}
+		w.Write([]byte(`{"on":true,"until":"2026-12-09T12:00:00Z"}`))
+	})}
+	go srv.Serve(l)
+	defer srv.Close()
+	stderr.Reset()
+	if code := haMain([]string{"db-hold", "on"}, &stdout, &stderr, sock); code != 1 || !strings.Contains(stderr.String(), "revocation comes first") {
+		t.Errorf("refused: %d %q", code, stderr.String())
+	}
+	refuse = 502
+	if code := haMain([]string{"db-hold", "on"}, &stdout, &stderr, sock); code != 3 {
+		t.Errorf("5xx: %d", code)
+	}
+	refuse = 0
+	stdout.Reset()
+	if code := haMain([]string{"db-hold", "on"}, &stdout, &stderr, sock); code != 0 || !strings.Contains(stdout.String(), `"until"`) {
+		t.Errorf("on: %d %q", code, stdout.String())
+	}
+	if code := haMain([]string{"db-hold", "off"}, &stdout, &stderr, sock); code != 0 {
+		t.Errorf("off: %d", code)
+	}
+	if len(bodies) != 4 || bodies[2] != `POST /host/ha/db-hold {"on":true}` || bodies[3] != `POST /host/ha/db-hold {"on":false}` {
+		t.Errorf("requests %q", bodies)
+	}
+}

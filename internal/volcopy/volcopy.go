@@ -6,6 +6,7 @@ package volcopy
 import (
 	"archive/tar"
 	"crypto/sha256"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -456,4 +457,65 @@ func Seed(src, dst string) error {
 		return err
 	}
 	return os.WriteFile(marker, nil, 0o644)
+}
+
+// Read writes paths of dir (relative, clean) as one JSON document on w:
+// {"files": {path: {data (base64), uid, gid, mode}}} — the database
+// upgrade's probe on Kubernetes (contract §13.19: the kube runtime's
+// VolumeRead). Read through os.Root: a symlink anywhere on the way never
+// leads outside dir. A missing path is left out; anything but a regular
+// file, or one over max bytes, refuses the read.
+func Read(dir string, max int64, paths []string, w io.Writer) error {
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+	type file struct {
+		Data []byte `json:"data"`
+		UID  int    `json:"uid"`
+		GID  int    `json:"gid"`
+		Mode int64  `json:"mode"`
+	}
+	out := map[string]file{}
+	for _, p := range paths {
+		if p == "" || path.Clean(p) != p || path.IsAbs(p) || p == "." || strings.HasPrefix(p, "../") || p == ".." {
+			return fmt.Errorf("path %q is not clean", p)
+		}
+		fi, err := root.Lstat(filepath.FromSlash(p))
+		if errors.Is(err, fs.ErrNotExist) || errors.Is(err, syscall.ENOTDIR) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		if !fi.Mode().IsRegular() {
+			return fmt.Errorf("%s: not a regular file", p)
+		}
+		if fi.Size() > max {
+			return fmt.Errorf("%s: larger than %d bytes", p, max)
+		}
+		f, err := root.OpenFile(filepath.FromSlash(p), os.O_RDONLY|syscall.O_NOFOLLOW, 0)
+		if err != nil {
+			return err
+		}
+		b, err := io.ReadAll(io.LimitReader(f, max+1))
+		f.Close()
+		if err != nil {
+			return err
+		}
+		if int64(len(b)) > max {
+			return fmt.Errorf("%s: larger than %d bytes", p, max)
+		}
+		uid, gid := ownerOf(fi)
+		out[p] = file{Data: b, UID: uid, GID: gid, Mode: int64(fi.Mode().Perm())}
+	}
+	return json.NewEncoder(w).Encode(map[string]any{"files": out})
+}
+
+func ownerOf(fi fs.FileInfo) (int, int) {
+	if st, ok := fi.Sys().(*syscall.Stat_t); ok {
+		return int(st.Uid), int(st.Gid)
+	}
+	return -1, -1
 }

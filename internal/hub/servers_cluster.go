@@ -72,6 +72,7 @@ type NodeadmAPI interface {
 	Uncordon(ctx context.Context, id string) error
 	Drain(ctx context.Context, id string) error
 	Maintenance(ctx context.Context, id string, on, confirm bool) (nodeadm.MaintenanceAnswer, error)
+	DBHold(ctx context.Context, on bool) (nodeadm.DBHoldAnswer, error)
 	Remove(ctx context.Context, id string, mode nodeadm.RemoveMode) error
 }
 

@@ -64,6 +64,11 @@ const (
 	KindQuorumLost    = "quorum_lost"
 	KindLastServer    = "last_server"
 	KindBeingRemoved  = "being_removed"
+	// The database-upgrade hold's (POST /v1/holds/db-upgrade): a
+	// revocation first, a maintenance window on, the cluster held.
+	KindRevocationPending = "revocation_pending"
+	KindMaintenanceOn     = "maintenance_on"
+	KindDBUpgrade         = "db_upgrade"
 )
 
 // APIError is an answer outside 2xx: its status, nodeadm's kind ("" when
@@ -166,6 +171,14 @@ func (c *Client) Uncordon(ctx context.Context, id string) error {
 func (c *Client) Maintenance(ctx context.Context, id string, on, confirm bool) (MaintenanceAnswer, error) {
 	var a MaintenanceAnswer
 	err := c.do(ctx, http.MethodPost, "/v1/nodes/"+url.PathEscape(id)+"/maintenance", MaintenanceRequest{On: on, Confirm: confirm}, &a, http.StatusOK, maxBody, longTimeout)
+	return a, err
+}
+
+// DBHold is POST /v1/holds/db-upgrade: the database upgrade's hold on (or
+// renewed) or off.
+func (c *Client) DBHold(ctx context.Context, on bool) (DBHoldAnswer, error) {
+	var a DBHoldAnswer
+	err := c.do(ctx, http.MethodPost, "/v1/holds/db-upgrade", DBHoldRequest{On: on}, &a, http.StatusOK, maxBody, callTimeout)
 	return a, err
 }
 

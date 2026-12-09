@@ -446,6 +446,22 @@ Core clients reach their own node's Traefik first. This is HA only.
   `up` then makes it again and takes the running pods over. Fresh installs
   and `ha enable` need nothing.
 
+- **A new PostgreSQL major (core's CloudNativePG).** A core update
+  whose `images.json` names a newer PostgreSQL major never upgrades the
+  Cluster by itself: the release keeps the running image (the chart
+  refuses any other major), and `./portcullis upgrade` asks to run
+  [`./portcullis db upgrade`](cli.md#db-upgrade) at its end. On an HA
+  cluster it takes nodeadm's **database-upgrade hold** first (no drain,
+  maintenance window, cordon, label change or node removal meanwhile; a
+  revocation is never held up, and none may be under way when it
+  starts), checks that every main server is Ready and the instances
+  stand where the chart places them with a server free for each
+  re-clone, and refuses with nothing changed otherwise. Sign-in and
+  directory changes are down while it runs (signing people out still
+  works); the archive moves to `portcullis-pg-<id>-pg<new>`. A failure
+  before CloudNativePG's Job completed is rolled back by setting the old
+  image back. The hold ends at the end, or on its own after 2 hours.
+
 ### Postgres durability: the trade-off
 
 Postgres runs with one synchronous standby, `dataDurability: preferred`:

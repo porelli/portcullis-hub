@@ -143,3 +143,50 @@ func TestHAMaintenanceRetriesCutAnswer(t *testing.T) {
 		t.Fatalf("a refusal asked %d times (want once)", n)
 	}
 }
+
+// TestHADBHold: the database-upgrade hold goes to nodeadm, audited
+// ha.db_upgrade_hold (on with its end, off, a refusal as an error); a cut
+// answer is asked again; Docker / Podman refuse (HA needs Kubernetes).
+func TestHADBHold(t *testing.T) {
+	nodes := []nodeadm.Node{serverNode("n1", "10.215.0.1", true), serverNode("n2", "10.215.0.2", true), serverNode("n3", "10.215.0.3", true)}
+	cf := newClusterFixture(t, nodes...)
+	maintenanceRetry = time.Millisecond
+	defer func() { maintenanceRetry = 5 * time.Second }()
+	cf.na.failOnce["dbhold:on"] = []error{io.ErrUnexpectedEOF}
+	a, err := cf.h.HADBHold(context.Background(), admin, true)
+	if err != nil || !a.On || a.Until == "" {
+		t.Fatalf("on: %+v %v", a, err)
+	}
+	if _, err := cf.h.HADBHold(context.Background(), admin, false); err != nil {
+		t.Fatalf("off: %v", err)
+	}
+	if c := cf.na.Calls(); !slices.Equal(c, []string{"dbhold:on", "dbhold:on", "dbhold:off"}) {
+		t.Errorf("calls %v", c)
+	}
+	cf.na.refuse["dbhold:on"] = &nodeadm.APIError{Status: 409, Kind: nodeadm.KindRevocationPending, Text: "a revocation is under way ([n3]): revocation comes first — upgrade once it is done"}
+	if _, err := cf.h.HADBHold(context.Background(), admin, true); errStatus(err) != 409 || !strings.Contains(err.Error(), "revocation comes first") {
+		t.Fatalf("refused: %d %v", errStatus(err), err)
+	}
+	if c := cf.na.Calls(); len(c) != 4 {
+		t.Errorf("a refusal was asked again: %v", c)
+	}
+	cf.audit.mu.Lock()
+	es := slices.Clone(cf.audit.entries)
+	cf.audit.mu.Unlock()
+	var got []string
+	for _, e := range es {
+		if e.Action == "ha.db_upgrade_hold" {
+			got = append(got, e.Detail)
+		}
+	}
+	if len(got) != 3 || !strings.HasPrefix(got[0], "on, until ") || got[1] != "off" || !strings.HasPrefix(got[2], "on") {
+		t.Fatalf("audit %q", got)
+	}
+	if a := cf.actions(); a[len(a)-1] != "ha.db_upgrade_hold:refused" {
+		t.Fatalf("audit %v", a)
+	}
+	f := newFixture(t)
+	if _, err := f.h.HADBHold(context.Background(), admin, true); errStatus(err) != http.StatusConflict {
+		t.Fatalf("docker: %v", err)
+	}
+}
