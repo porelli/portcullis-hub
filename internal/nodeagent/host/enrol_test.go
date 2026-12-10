@@ -612,6 +612,22 @@ func TestInstallK3s(t *testing.T) {
 	if names := []string{"99-kubelet.conf", "unattended-upgrades-logind-maxdelay.conf", filepath.Base(LogindDropIn)}; slices.Max(names) != filepath.Base(LogindDropIn) {
 		t.Errorf("logind drop-in %s doesn't sort last: %v", LogindDropIn, names)
 	}
+	// HA follow-ups 7: the watchdog at every boot (Ubuntu deny-lists softdog
+	// for modules-load): core's portcullis-watchdog.service, enabled --now
+	// before the installer.
+	want := "[Unit]\nDescription=Portcullis: a watchdog for fencing (softdog when the machine has none)\nDefaultDependencies=no\nAfter=systemd-modules-load.service systemd-udev-trigger.service\nBefore=k3s.service k3s-agent.service portcullis-nodeagent.service\n[Service]\nType=oneshot\nExecStart=/bin/sh -c 'test -e /dev/watchdog || exec /usr/sbin/modprobe softdog'\nRemainAfterExit=yes\n[Install]\nWantedBy=multi-user.target\n"
+	if b, _ := os.ReadFile(filepath.Join(r.root, WatchdogUnit)); string(b) != want {
+		t.Errorf("watchdog unit %q", b)
+	}
+	if fi, err := os.Stat(filepath.Join(r.root, WatchdogUnit)); err != nil || fi.Mode().Perm() != 0o644 {
+		t.Errorf("watchdog unit mode %v %v", fi, err)
+	}
+	enabled := -1
+	for i, c := range r.run.cmds {
+		if c.Name == "systemctl" && strings.Join(c.Args, " ") == "enable --now portcullis-watchdog.service" && enabled < 0 {
+			enabled = i
+		}
+	}
 	reload, install := -1, -1
 	for i, c := range r.run.cmds {
 		if c.Name == "systemctl" && strings.Join(c.Args, " ") == "kill -s HUP systemd-logind.service" && reload < 0 {
@@ -620,6 +636,9 @@ func TestInstallK3s(t *testing.T) {
 		if c.Name == "sh" && install < 0 {
 			install = i
 		}
+	}
+	if enabled < 0 || enabled > install {
+		t.Errorf("the watchdog unit enabled at %d, the installer at %d: %+v", enabled, install, r.run.cmds)
 	}
 	if reload < 0 || install < 0 || reload > install {
 		t.Errorf("logind reloaded at %d, the installer at %d (want the reload first): %+v", reload, install, r.run.cmds)
