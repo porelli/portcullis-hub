@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/portcullis/hub/internal/dbupgrade"
+	"github.com/portcullis/hub/internal/doctor"
 	"github.com/portcullis/hub/internal/state"
 )
 
@@ -30,19 +31,29 @@ func renderVik(t *testing.T, f *fixture) (string, error) {
 	return f.h.renderOverrideLocked(v, f.h.st.Settings["vik"])
 }
 
-// Pending (17 ∈ runs_with): the server and its client run the recorded
-// old image, on the old mount target, with the old PGDATA.
+// pg17Patched is the catalogue's newer PostgreSQL 17 patch release the
+// pin tests install (a Dependabot digest bump of engines.compose.yml).
+const pg17Patched = "postgres:17.13-alpine@sha256:" + "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+
+// Pending (17 ∈ runs_with): the server and its client run the old major —
+// its newest patch release from the catalogue, in the recorded image's
+// flavour (security updates continue while the upgrade waits) — on the old
+// mount target, with the old PGDATA.
 func TestDBPinRendered(t *testing.T) {
 	f := vikFixture(t, 18, "[17, 18]", "[17]")
+	t.Cleanup(dbupgrade.SetEngineImageForTest("postgres", templates.PG(17), pg17Patched))
 	setDataVersion(f.h, "vik", 17, pg17Img, "/var/lib/postgresql/data")
 	out, err := renderVik(t, f)
 	if err != nil {
 		t.Fatal(err)
 	}
+	if strings.Contains(out, pg17Img) || strings.Contains(out, "postgres:18") {
+		t.Fatalf("pinned to the recorded image or to another major:\n%s", out)
+	}
 	for _, want := range []string{
-		"  vik-db:\n    image: \"" + pg17Img + "\"\n    volumes: !override\n      - \"vik-db-data:/var/lib/postgresql/data\"\n",
+		"  vik-db:\n    image: \"" + pg17Patched + "\"\n    volumes: !override\n      - \"vik-db-data:/var/lib/postgresql/data\"\n",
 		"PGDATA: \"/var/lib/postgresql/data\"",
-		"  vik-init:\n    image: \"" + pg17Img + "\"\n",
+		"  vik-init:\n    image: \"" + pg17Patched + "\"\n",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("override lacks %q:\n%s", want, out)
@@ -60,12 +71,13 @@ func TestDBPinRendered(t *testing.T) {
 // mount): only the image, no volumes override.
 func TestDBPinSameLayout(t *testing.T) {
 	f := vikFixture(t, 18, "[17, 18]", "[17]")
+	t.Cleanup(dbupgrade.SetEngineImageForTest("postgres", templates.PG(17), pg17Patched))
 	setDataVersion(f.h, "vik", 17, pg17Img, "/var/lib/postgresql")
 	out, err := renderVik(t, f)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(out, "image: \""+pg17Img+"\"") || strings.Contains(out, "!override") {
+	if !strings.Contains(out, "image: \""+pg17Patched+"\"") || strings.Contains(out, "!override") {
 		t.Fatalf("override:\n%s", out)
 	}
 }
@@ -318,8 +330,39 @@ func TestDBSyncPendingKeepsSource(t *testing.T) {
 	h.mu.RLock()
 	out, err := h.renderOverrideLocked(h.findLocked("vik"), h.st.Settings["vik"])
 	h.mu.RUnlock()
-	if err != nil || !strings.Contains(out, "image: \""+pg17Img+"\"") {
+	if want, _ := dbupgrade.PatchPin("postgres", templates.PG(17), pg17Img); err != nil || !strings.Contains(out, "image: \""+want+"\"") {
 		t.Fatalf("no pin (%v):\n%s", err, out)
+	}
+}
+
+// No catalogue image of the data's major in the recorded flavour: the pin
+// keeps the recorded image (never another major or flavour) and the doctor
+// says its security updates stopped; with one, no such finding.
+func TestDBPinWithoutPatches(t *testing.T) {
+	f := vikFixture(t, 18, "[17, 18]", "[17]")
+	bookworm := "postgres:17.6-bookworm@sha256:" + strings.Repeat("e", 64)
+	setDataVersion(f.h, "vik", 17, bookworm, "/var/lib/postgresql/data")
+	out, err := renderVik(t, f)
+	if err != nil || !strings.Contains(out, "image: \""+bookworm+"\"") {
+		t.Fatalf("pin (%v):\n%s", err, out)
+	}
+	stopped := func() []doctor.DatabaseIn {
+		f.h.mu.RLock()
+		defer f.h.mu.RUnlock()
+		var out []doctor.DatabaseIn
+		for _, d := range f.h.doctorDatabasesLocked() {
+			if d.PatchesStopped {
+				out = append(out, d)
+			}
+		}
+		return out
+	}
+	if s := stopped(); len(s) != 1 || s[0].Instance != "vik" || s[0].Service != "vik-db" {
+		t.Fatalf("patches stopped: %+v", s)
+	}
+	setDataVersion(f.h, "vik", 17, pg17Img, "/var/lib/postgresql/data")
+	if s := stopped(); len(s) != 0 {
+		t.Fatalf("patched, yet: %+v", s)
 	}
 }
 

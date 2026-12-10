@@ -14,10 +14,13 @@ const (
 	KindDBUpgradeKept    = "db_upgrade_kept"    // warn: older data, the instance keeps its previous template version
 	KindDBUpgradeHeld    = "db_upgrade_held"    // problem: every start is refused until it is upgraded or restored
 	KindDBUpgradeFailed  = "db_upgrade_failed"  // problem: an upgrade's rollback failed: restore its backup
+	// warn: a pending server runs its recorded image, the catalogue having
+	// no current image of its major in its flavour: no security updates
+	KindDBPatchesStopped = "db_patches_stopped"
 )
 
-// DatabaseKinds are the four kinds, in contract order.
-var DatabaseKinds = []string{KindDBUpgradePending, KindDBUpgradeKept, KindDBUpgradeHeld, KindDBUpgradeFailed}
+// DatabaseKinds are the five kinds, in contract order.
+var DatabaseKinds = []string{KindDBUpgradePending, KindDBUpgradeKept, KindDBUpgradeHeld, KindDBUpgradeFailed, KindDBPatchesStopped}
 
 // DatabaseIn is one instance's database service as the Hub judged it:
 // Kind is the kind it fires ("" = none), Reason the Hub's fixed text.
@@ -26,6 +29,9 @@ type DatabaseIn struct {
 	From, To                  templates.Major
 	Kind                      string
 	Reason                    string
+	// PatchesStopped: a pending service pinned to its recorded image
+	// (db_patches_stopped, beside its db_upgrade_pending).
+	PatchesStopped bool
 }
 
 // DBUpgradeStep is the one step of the warn kinds.
@@ -51,6 +57,17 @@ func (c dbCheck) Run(in *Inputs) []Finding {
 		return dbs[i].Service < dbs[j].Service
 	})
 	for _, d := range dbs {
+		if c.kind == KindDBPatchesStopped {
+			if !d.PatchesStopped {
+				continue
+			}
+			out = append(out, Finding{Kind: c.kind, Class: FixExplain, Instances: []string{d.Instance}, Severity: Warning,
+				FP: Fingerprint(c.kind, d.Instance, d.Service), Inputs: Digest([]string{d.Service, d.Engine, fmt.Sprint(d.From)}),
+				Title: fmt.Sprintf("%s: security updates stopped for %s %s: upgrade recommended", d.Instance, d.Engine, d.From),
+				Why:   fmt.Sprintf("%s runs pinned on the image that last ran its data: the Hub has no newer patch release of %s %s in that image's flavour, so it gets no security updates until its database is upgraded", d.Service, d.Engine, d.From),
+				Steps: []string{DBUpgradeStep}})
+			continue
+		}
 		if d.Kind != c.kind {
 			continue
 		}

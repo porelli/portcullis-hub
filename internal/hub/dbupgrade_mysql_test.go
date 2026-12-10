@@ -274,7 +274,7 @@ func TestDBUpgradeMySQLPreview(t *testing.T) {
 	d.h.mu.RLock()
 	out, _ := d.h.renderOverrideLocked(d.h.findLocked("gq"), d.h.st.Settings["gq"])
 	d.h.mu.RUnlock()
-	if !strings.Contains(out, my84Img) || strings.Contains(out, "!override") || strings.Contains(out, "PGDATA") {
+	if want, _ := dbupgrade.PatchPin("mysql", templates.MustMajor("8.4"), my84Img); !strings.Contains(out, want) || strings.Contains(out, "!override") || strings.Contains(out, "PGDATA") {
 		t.Fatalf("pin:\n%s", out)
 	}
 }

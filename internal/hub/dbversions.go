@@ -172,7 +172,11 @@ func (h *Hub) dbPinsLocked(t *templates.Template) map[string]dbPin {
 		if out == nil {
 			out = map[string]dbPin{}
 		}
-		p := dbPin{image: s.Data.Image}
+		// The data's own major's newest patch release (the catalogue's,
+		// same repository and flavour): security updates continue while
+		// the upgrade waits; never another major (dbupgrade.PatchPin).
+		img, _ := dbupgrade.PatchPin(s.Decl.Engine, s.Data.Major, s.Data.Image)
+		p := dbPin{image: img}
 		if s.Data.DataPath != "" && s.Data.DataPath != s.Decl.DataPath {
 			p.key, p.from, p.to = s.Decl.Volume, s.Data.DataPath, s.Decl.DataPath
 		}
@@ -181,10 +185,27 @@ func (h *Hub) dbPinsLocked(t *templates.Template) map[string]dbPin {
 		}
 		out[s.Decl.Service] = p
 		for _, c := range s.Decl.Clients {
-			out[c] = dbPin{image: s.Data.Image}
+			out[c] = dbPin{image: img}
 		}
 	}
 	return out
+}
+
+// dbPatchesStoppedLocked reports whether service svc of t runs pinned on
+// its recorded image because the catalogue has no current image of its
+// major in that flavour (its security updates stopped: doctor
+// db_patches_stopped). Caller holds mu.
+func (h *Hub) dbPatchesStoppedLocked(t *templates.Template, svc string) bool {
+	if !h.dbPinLocal(t.ID) {
+		return false
+	}
+	for _, s := range h.dbServicesLocked(t) {
+		if s.Decl.Service == svc && s.Verdict.Status == dbupgrade.StatusPending && s.Data.Image != "" {
+			_, patched := dbupgrade.PatchPin(s.Decl.Engine, s.Data.Major, s.Data.Image)
+			return !patched
+		}
+	}
+	return false
 }
 
 // pinnedVolumes is service svc's volumes list from compose with the data
@@ -443,6 +464,7 @@ func (h *Hub) doctorDatabasesLocked() []doctor.DatabaseIn {
 				in.Kind = doctor.KindDBUpgradeKept
 			case d.Status == dbupgrade.StatusPending && h.dbHeldReasonLocked(&h.instances[i]) == "":
 				in.Kind = doctor.KindDBUpgradePending
+				in.PatchesStopped = h.dbPatchesStoppedLocked(&h.instances[i], d.Service)
 			case d.Status == dbupgrade.StatusPending, d.Status == dbupgrade.StatusKeep, d.Status == dbupgrade.StatusNewer, d.Status == dbupgrade.StatusNoPath:
 				in.Kind = doctor.KindDBUpgradeHeld
 				if r := h.dbHeldReasonLocked(&h.instances[i]); r != "" {
