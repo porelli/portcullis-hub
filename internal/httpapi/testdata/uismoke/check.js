@@ -151,7 +151,7 @@ async function shareBehaviour(p, base) {
   await p.goto(base + '/#settings');
   await p.waitForTimeout(1500);
   const secs = await p.$$eval('[data-settings-tab]', es => es.map(e => e.dataset.settingsTab));
-  if (secs.length !== 8) all.push('settings: ' + secs.length + ' subtabs rendered');
+  if (secs.length !== 9) all.push('settings: ' + secs.length + ' subtabs rendered');
   for (const id of secs) {
     await p.click('[data-settings-tab="' + id + '"]');
     await p.waitForTimeout(1500);
