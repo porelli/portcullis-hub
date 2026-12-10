@@ -19,13 +19,22 @@ var mj = templates.MustMajor
 // rules know, named <engine>-<series>.
 func TestEngineCatalogue(t *testing.T) {
 	digest := regexp.MustCompile(`^[a-z]+:[0-9][0-9.]*@sha256:[0-9a-f]{64}$`)
+	// PostgreSQL's (the pending pin's): the official alpine image of each
+	// major the helper upgrades from or to.
+	pgDigest := regexp.MustCompile(`^postgres:[0-9]+\.[0-9]+-alpine@sha256:[0-9a-f]{64}$`)
 	n := 0
 	for e, m := range EngineImages() {
-		if !templates.KnownEngine(e) || e == templates.EnginePostgres {
+		if !templates.KnownEngine(e) || e == templates.EngineElasticsearch {
 			t.Fatalf("engine %s in the catalogue", e)
 		}
 		for s, ref := range m {
 			n++
+			if e == templates.EnginePostgres {
+				if !pgDigest.MatchString(ref) || templates.ImageMajor(e, ref) != s {
+					t.Errorf("%s %s: %q", e, s, ref)
+				}
+				continue
+			}
 			if !digest.MatchString(ref) || !templates.EngineImage(e, ref) || templates.ImageMajor(e, ref) != s {
 				t.Errorf("%s %s: %q", e, s, ref)
 			}
@@ -250,5 +259,43 @@ func TestHostRefusal(t *testing.T) {
 		if got := HostRefusal(c.engine, mj(c.to), c.kernel); (got != "") != c.refused {
 			t.Errorf("%s %s on %q: %q", c.engine, c.to, c.kernel, got)
 		}
+	}
+}
+
+// TestPatchPin (contract §13.19 "The pin"): a pending server follows its
+// own major's newest patch release in the catalogue, in the recorded
+// image's flavour; never another major, never another flavour; without a
+// matching entry it keeps the recorded image and says its updates stopped.
+func TestPatchPin(t *testing.T) {
+	pg17, _ := EngineImage("postgres", templates.PG(17))
+	recorded := "postgres:17.6-alpine@sha256:" + strings.Repeat("a", 64)
+	if ref, ok := PatchPin("postgres", templates.PG(17), recorded); !ok || ref != pg17 || templates.ImageMajor("postgres", ref) != templates.PG(17) {
+		t.Fatalf("17-alpine: %q %v (want the catalogue's %q)", ref, ok, pg17)
+	}
+	// A catalogue patch bump moves the pin; the major never.
+	restore := SetEngineImageForTest("postgres", templates.PG(17), "postgres:17.13-alpine@sha256:"+strings.Repeat("d", 64))
+	if ref, ok := PatchPin("postgres", templates.PG(17), recorded); !ok || ref != "postgres:17.13-alpine@sha256:"+strings.Repeat("d", 64) {
+		t.Fatalf("after a patch bump: %q %v", ref, ok)
+	}
+	restore()
+	for name, c := range map[string]struct {
+		engine   string
+		m        templates.Major
+		recorded string
+	}{
+		"another flavour":                     {"postgres", templates.PG(17), "postgres:17.6-bookworm@sha256:" + strings.Repeat("a", 64)},
+		"another alpine":                      {"postgres", templates.PG(17), "postgres:17.6-alpine3.21@sha256:" + strings.Repeat("a", 64)},
+		"no tag":                              {"postgres", templates.PG(17), "postgres@sha256:" + strings.Repeat("a", 64)},
+		"a major not catalogued":              {"postgres", templates.PG(15), "postgres:15.9-alpine@sha256:" + strings.Repeat("a", 64)},
+		"the record's major isn't the data's": {"postgres", templates.PG(16), recorded},
+		"not the official image":              {"postgres", templates.PG(17), "ghcr.io/x/postgres:17.6-alpine@sha256:" + strings.Repeat("a", 64)},
+	} {
+		if ref, ok := PatchPin(c.engine, c.m, c.recorded); ok || ref != c.recorded {
+			t.Errorf("%s: %q %v (want the recorded image, not patched)", name, ref, ok)
+		}
+	}
+	my, _ := EngineImage("mysql", mj("8.4"))
+	if ref, ok := PatchPin("mysql", mj("8.4"), "mysql:8.4.9@sha256:"+strings.Repeat("e", 64)); !ok || ref != my {
+		t.Fatalf("mysql 8.4: %q %v", ref, ok)
 	}
 }

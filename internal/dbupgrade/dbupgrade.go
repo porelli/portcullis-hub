@@ -67,6 +67,36 @@ func EngineImage(engine string, m Major) (string, bool) {
 	return ref, ok
 }
 
+// PatchPin is the image a pending service is pinned to (contract §13.19
+// "The pin"): the catalogue's current image of the data's own major m
+// when it is an official image of engine with the recorded image's tag
+// flavour (the tag after its version numbers: "-alpine", "" …) — only the
+// patch release and the digest move, so the server keeps receiving
+// security updates while its upgrade waits. Never another major, never
+// another flavour (the data's distribution, its collations). Without such
+// an entry: the recorded image, and patched false (its updates stopped).
+func PatchPin(engine string, m Major, recorded string) (ref string, patched bool) {
+	cat, ok := EngineImage(engine, m)
+	if !ok || cat == "" || !templates.EngineImage(engine, recorded) || templates.ImageMajor(engine, recorded) != m ||
+		templates.ImageMajor(engine, cat) != m || tagFlavour(templates.ImageTag(cat)) != tagFlavour(templates.ImageTag(recorded)) {
+		return recorded, false
+	}
+	return cat, true
+}
+
+// tagFlavour is a tag without its leading version numbers ("17.12-alpine"
+// → "-alpine", "8.4.13" → ""); an empty tag has no flavour to match.
+func tagFlavour(tag string) string {
+	if tag == "" {
+		return "\x00none"
+	}
+	i := 0
+	for i < len(tag) && (tag[i] == '.' || (tag[i] >= '0' && tag[i] <= '9')) {
+		i++
+	}
+	return tag[i:]
+}
+
 // EngineImages is a copy of the catalogue's images.
 func EngineImages() map[string]map[Major]string {
 	out := map[string]map[Major]string{}
@@ -544,6 +574,23 @@ func JournalCommitted(journal string) bool {
 // MinSkipDataCheck is the database volumes' size from which the data
 // check may be skipped (P1-R7).
 const MinSkipDataCheck = 20 << 30
+
+// SetEngineImageForTest replaces one catalogue image (tests of other
+// packages: a Dependabot patch bump) and returns the restore.
+func SetEngineImageForTest(engine string, m Major, ref string) func() {
+	old, had := engineImages[engine][m]
+	if engineImages[engine] == nil {
+		engineImages[engine] = map[Major]string{}
+	}
+	engineImages[engine][m] = ref
+	return func() {
+		if had {
+			engineImages[engine][m] = old
+		} else {
+			delete(engineImages[engine], m)
+		}
+	}
+}
 
 // SetHelperForTest replaces one helper pin (tests of other packages) and
 // returns the restore.
