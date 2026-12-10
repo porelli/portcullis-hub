@@ -24,7 +24,7 @@ require (
 	github.com/gorilla/websocket v1.5.4-0.20250319132907-e064f32e3674
 	github.com/gowebpki/jcs v1.0.2
 	github.com/hasura/go-graphql-client v0.16.0
-	github.com/hiddeco/sshsig v0.5.1
+	github.com/hiddeco/sshsig v0.6.0
 	github.com/microcosm-cc/bluemonday v1.0.27
 	github.com/mileusna/useragent v1.3.5
 	github.com/moby/moby/api v1.57.0
