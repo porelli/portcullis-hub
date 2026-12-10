@@ -531,6 +531,28 @@ The **Backups** tab shows:
 
 See [Instance backups](#instance-backups) and [Restoring an instance](#restoring-an-instance).
 
+### Updates
+
+Every app keeps running the template version and images it was installed or last updated with. When the template source moves on (Dependabot bumps merged in the templates repository, then **Settings → Template sources → Sync**, `./portcullis upgrade`, or the Hub's start), the app is **held**: a restart still runs what it ran, and the **Updates** card on the Overview tab says what an update would change:
+
+- each service's image, from → to (tag and digest), and whether it's a **patch**, **minor** or **major** change (a new repository, a new major version, a distribution change, or the template's own major raised);
+- database majors, which the [database upgrade](#overview) handles: when the app can't run on its old database, the card says to run the database upgrade first (it applies the app update too);
+- advisories the update fixes, when the template names them; a patch or minor security update held longer than the security delay (7 days by default) shows in the doctor.
+
+**Update mode** (per instance, audited):
+
+- **Automatic: patch and minor updates** (the default): applied in the maintenance window;
+- **Automatic: majors too**;
+- **Manual**: only when you click **Update now**.
+
+**Update now** stops the app, backs it up (always: no way to skip it), starts the new version and checks it (every container healthy, plus the template's own `updated` checks). If anything fails, the backup is put back and the previous version starts again; automatic updates of that app are then **paused** until you click **Resume automatic updates** (or update it by hand successfully). The progress panel shows each step; **Stop** puts the previous version back. The backup stays in the Backups tab (reason `update`).
+
+**Settings → Updates** has the maintenance window (03:00–05:00 server time by default; it may cross midnight), the security delay, and the list of every app's update with **Check for updates** (a template sync) and **Update all minors** (every patch and minor update, one app at a time; **Stop after the current app**).
+
+Not held: the server's mail provider (its own confirm on the Mail tab), and apps from a local path source. Two instances of one app on different versions share the template's support files: update them together.
+
+AI tools: `list_updates`, `preview_update`, `update_instance` (a major needs your confirmation), `update_all_minors`, `set_update_mode`, `resume_auto_updates`, `set_update_window` ([contract §11.12](../guides/integration-contracts.md)).
+
 ### AI
 
 The **AI** tab (deep link `#apps/<id>/ai`) shows:

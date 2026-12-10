@@ -190,7 +190,7 @@ func (h *Hub) dbAfterSync(ctx context.Context, prev map[string]dbPrev) dbSyncOut
 // keepPrevious snapshots template tid of source src at commit into
 // <data>/kept/<id>/ and records it (an existing snapshot is replaced only
 // by a new one that loaded).
-func (h *Hub) keepPrevious(id, src, srcPath, tid, commit, reason string) error {
+func (h *Hub) keepPrevious(id, src, srcPath, tid, commit, reason, kind string) error {
 	if !templates.ValidID(tid) {
 		return fmt.Errorf("template id %q", tid)
 	}
@@ -230,10 +230,14 @@ func (h *Hub) keepPrevious(id, src, srcPath, tid, commit, reason string) error {
 	}
 	fsutil.RemoveAll(old)
 	h.mu.Lock()
-	h.st.KeptTemplates[id] = state.KeptTemplate{Template: tid, Source: src, Commit: commit, Since: time.Now().UTC(), Reason: reason}
+	h.st.KeptTemplates[id] = state.KeptTemplate{Template: tid, Source: src, Commit: commit, Since: time.Now().UTC(), Reason: reason, Kind: kind}
 	h.saveLocked()
 	h.mu.Unlock()
-	log.Printf("instance %s: kept on %s at %s until its database upgrade: %s", id, tid, short(commit), reason)
+	if kind == state.KeptUpdate {
+		log.Printf("instance %s: held on %s at %s until it is updated: %s", id, tid, short(commit), reason)
+	} else {
+		log.Printf("instance %s: kept on %s at %s until its database upgrade: %s", id, tid, short(commit), reason)
+	}
 	return nil
 }
 

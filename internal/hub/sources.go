@@ -234,6 +234,9 @@ type SourceSyncResult struct {
 	// KeptFor: instances kept on the previous version of their template
 	// until their database upgrade (contract §13.19).
 	KeptFor []string `json:"kept_for,omitempty"`
+	// HeldFor: instances held on their recorded version until they are
+	// updated (contract §11.12).
+	HeldFor []string `json:"held_for,omitempty"`
 	// Error is fixed text (no git output: it may carry a credential URL;
 	// the Hub log has the details).
 	Error string `json:"error,omitempty"`
@@ -312,6 +315,8 @@ func (h *Hub) syncSources(trigger string, timeout time.Duration) SourceSyncStatu
 	st := SourceSyncStatus{Trigger: trigger, Running: true, StartedAt: now, StartedUnix: now.Unix(), Sources: []SourceSyncResult{}}
 	h.publishSourceSync(st)
 
+	// Every instance's record before anything moves (§11.12).
+	h.recordRevisions()
 	h.mu.RLock()
 	before := h.enabledSourcesLocked()
 	gens := h.deliveryGensLocked()
@@ -408,7 +413,7 @@ func (h *Hub) syncSources(trigger string, timeout time.Duration) SourceSyncStatu
 				path = s.Path
 			}
 		}
-		if err := h.keepPrevious(id, k.source, path, k.template, st.Sources[i].Before, k.reason); err != nil {
+		if err := h.keepPrevious(id, k.source, path, k.template, st.Sources[i].Before, k.reason, state.KeptDatabase); err != nil {
 			log.Printf("sync %s: keeping %s on %s failed: %v (it is held until its database is upgraded)", k.source, id, short(st.Sources[i].Before), err)
 			continue
 		}
@@ -418,6 +423,12 @@ func (h *Hub) syncSources(trigger string, timeout time.Duration) SourceSyncStatu
 	if reverted || keptAny {
 		h.Discover()
 	}
+	// Every other instance keeps running its recorded version: held until
+	// it is updated (§11.12).
+	if h.holdAfterSync(&st) {
+		h.Discover()
+	}
+	h.noteUpdates()
 	// The wired mail provider's template changed (or no longer
 	// validates): held, no up (contract §19.9, P4).
 	h.checkMailHold()

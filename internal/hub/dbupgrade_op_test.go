@@ -523,6 +523,18 @@ func TestDBUpgradeKeptFinalizes(t *testing.T) {
 	d.h.mu.Lock()
 	d.h.st.KeptTemplates["vik"] = state.KeptTemplate{Template: "vik", Source: "local", Commit: "abc", Reason: "x"}
 	d.h.mu.Unlock()
+	// A git source (app updates, §11.12): the op re-records what it runs.
+	git(t, d.src, "init", "-q", "-b", "main")
+	git(t, d.src, "add", "-A")
+	git(t, d.src, "commit", "-qm", "18")
+	head := git(t, d.src, "rev-parse", "HEAD")
+	d.h.mu.Lock()
+	for i := range d.h.st.Sources {
+		if d.h.st.Sources[i].Name == "local" {
+			d.h.st.Sources[i].URL = d.src
+		}
+	}
+	d.h.mu.Unlock()
 	d.h.Discover()
 	if vikMajor(d.h) != 17 {
 		t.Fatal("not kept")
@@ -542,6 +554,12 @@ func TestDBUpgradeKeptFinalizes(t *testing.T) {
 	}
 	if _, err := os.Stat(d.h.keptDir("vik")); !errors.Is(err, os.ErrNotExist) {
 		t.Fatal("the snapshot is left")
+	}
+	d.h.mu.RLock()
+	r := d.h.st.Revisions["vik"]
+	d.h.mu.RUnlock()
+	if r.Commit != head || !strings.Contains(r.Images["vik-db"], "postgres:18") {
+		t.Fatalf("record after the upgrade %+v (head %s)", r, head)
 	}
 }
 

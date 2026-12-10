@@ -547,8 +547,11 @@ const (
 	HookVPN = "vpn"
 )
 
+// hookTriggerList names the triggers in the "at least one" refusal.
+const hookTriggerList = "start, settings_change, membership_change, credential_change, ai, vpn, db_upgraded, updated"
+
 // HookTriggers are the accepted hooks[].when values.
-var HookTriggers = map[string]bool{HookDBUpgraded: true, HookStart: true, HookSettingsChange: true, HookMembershipChange: true, HookCredentialChange: true, HookAI: true, HookVPN: true}
+var HookTriggers = map[string]bool{HookUpdated: true, HookDBUpgraded: true, HookStart: true, HookSettingsChange: true, HookMembershipChange: true, HookCredentialChange: true, HookAI: true, HookVPN: true}
 
 // IsAI reports whether h is an ai hook (when: [ai]): the settings
 // delivery engine never builds its input nor runs it.
@@ -984,7 +987,7 @@ func (v *specCheck) hooks() error {
 			return fmt.Errorf("%s: user contains control characters", w)
 		}
 		if len(h.When) == 0 {
-			return fmt.Errorf("%s: when must list at least one trigger (start, settings_change, membership_change, credential_change, ai, vpn, db_upgraded)", w)
+			return fmt.Errorf("%s: when must list at least one trigger (%s)", w, hookTriggerList)
 		}
 		for _, tr := range h.When {
 			if !HookTriggers[tr] {

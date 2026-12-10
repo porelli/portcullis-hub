@@ -298,6 +298,8 @@ type Inputs struct {
 	// Databases: every instance's declared database services whose state
 	// fires a database kind (§13.19).
 	Databases []DatabaseIn
+	// Updates are the app-update kinds' inputs (§11.12).
+	Updates []UpdateIn
 	// MailSendersUnwired: the enabled instances whose template has
 	// mail_sender while no provider is wired or mail is off (§19.14).
 	MailSendersUnwired []string

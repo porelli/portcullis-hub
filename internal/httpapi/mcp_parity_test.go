@@ -26,6 +26,14 @@ var noToolRoutes = map[string]string{
 	importReviewPath:        "the multipart CSV upload; import_review takes the CSV as JSON instead",
 }
 
+// updatesNoToolRoutes (app updates, contract §15.10): the batch's Stop
+// stays in the browser (each instance's update has stop_op), and
+// list_updates answers the settings' read.
+var updatesNoToolRoutes = map[string]string{
+	"POST /api/updates/stop":    "the update batch's Stop: from the browser (each instance's update is stopped with stop_op)",
+	"GET /api/settings/updates": "list_updates answers the window and the security delay",
+}
+
 // backupNoToolRoutes (user ruling 2026-11-26, contract §11.5 "Deleting a
 // backup"): backups are the undo of a delete or a restore; only an
 // administrator in the browser removes one, never the AI channel.
@@ -247,6 +255,8 @@ var destructiveTwins = map[string]string{
 	// Servers (§15.10, Task 12).
 	"POST /api/instances/{id}/move": "moves an instance between servers: down for the move, typed on the instance id",
 	// Database upgrades (§15.10, ruling 3).
+	"POST /api/instances/{id}/update":     "replaces what an instance runs with a new version (per call: D for a major, typed id)",
+	"PUT /api/instances/{id}/update-mode": "lets the window apply majors unattended (per call: D for auto_all, typed id)",
 	"POST /api/instances/{id}/db-upgrade": "upgrades a database's data to a new major: down for the upgrade, typed on the whole plan line",
 }
 
@@ -343,7 +353,8 @@ func TestToolParity(t *testing.T) {
 		_, catalogNo := catalogNoToolRoutes[r]
 		_, emailNo := emailNoToolRoutes[r]
 		_, backupNo := backupNoToolRoutes[r]
-		conf = conf || help || imp || vpnNo || guardNo || mailNo || sshNo || usageNo || serverNo || catalogNo || emailNo || backupNo
+		_, updatesNo := updatesNoToolRoutes[r]
+		conf = conf || help || imp || vpnNo || guardNo || mailNo || sshNo || usageNo || serverNo || catalogNo || emailNo || backupNo || updatesNo
 		task, pending := pendingToolRoutes[r]
 		n := 0
 		for _, b := range []bool{len(twins[r]) > 0, none, conf, pending} {

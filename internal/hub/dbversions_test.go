@@ -4,6 +4,7 @@ import (
 	"github.com/portcullis/hub/internal/templates"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -314,16 +315,37 @@ func TestDBSyncKeepsPreviousVersion(t *testing.T) {
 	}
 }
 
-// 17 ∈ the new runs_with: no kept version, the source moves on, the pin
-// keeps the old server.
+// 17 ∈ the new runs_with: no database keep, the source moves on; the
+// instance is held on its recorded version (app updates, §11.12) and its
+// update may run: once it moved, the pin keeps the old server.
 func TestDBSyncPendingKeepsSource(t *testing.T) {
 	d := newDBSync(t)
 	h := d.start(t, false)
 	d.bump("[17, 18]", "[17]")
 	st := h.SyncSourcesAs(SyncAPI)
-	if !st.Sources[0].Updated || len(st.Sources[0].KeptFor) != 0 {
+	if !st.Sources[0].Updated || len(st.Sources[0].KeptFor) != 0 || !slices.Contains(st.Sources[0].HeldFor, "vik") {
 		t.Fatalf("status %+v", st.Sources[0])
 	}
+	if vikMajor(h) != 17 {
+		t.Fatal("not held on its recorded version")
+	}
+	u, err := h.UpdatePreviewOf("vik")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if u.Status != UpdateAvailable || len(u.Refusals) != 0 || len(u.Databases) != 1 || u.Databases[0].From != "17" || u.Databases[0].To != "18" {
+		t.Fatalf("preview %+v", u)
+	}
+	for _, c := range u.Changes {
+		if c.Service == "vik-db" && c.Change != ChangeDatabase {
+			t.Fatalf("the database's major counts as the app's: %+v", c)
+		}
+	}
+	// What the update's switch does: the pin keeps the old server.
+	h.mu.Lock()
+	h.dropKeptLocked("vik")
+	h.rebuildLocked()
+	h.mu.Unlock()
 	if vikMajor(h) != 18 {
 		t.Fatal("not on the new version")
 	}

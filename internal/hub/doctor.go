@@ -134,6 +134,7 @@ func (h *Hub) doctorInputs(ctx context.Context) (*doctor.Inputs, error) {
 	}
 	in.MailSendersUnwired = h.mailSendersUnwiredLocked(mailOn)
 	in.Databases = h.doctorDatabasesLocked()
+	in.Updates = h.doctorUpdatesLocked()
 	for _, u := range h.pathUsagesLocked() {
 		in.Paths = append(in.Paths, pathIn(u))
 	}

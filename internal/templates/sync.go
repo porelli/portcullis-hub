@@ -208,3 +208,7 @@ func treeHash(dir string) (string, error) {
 // Hub's shared-folder plan hash binds it, so a source sync between a
 // preview and its apply is a "setup changed" refusal (T8 M1).
 func SourceHash(t *Template) (string, error) { return treeHash(t.Path) }
+
+// TreeHash is the content hash of a template directory (its files, names
+// and modes): an app update's plan hash names the target with it.
+func TreeHash(dir string) (string, error) { return treeHash(dir) }

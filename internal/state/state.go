@@ -277,6 +277,19 @@ type AppState struct {
 	// DBUpgradeFailed: instances whose upgrade's rollback failed (held
 	// until an administrator restores the named backup): instance → reason.
 	DBUpgradeFailed map[string]string `json:"db_upgrade_failed,omitempty" yaml:"db_upgrade_failed,omitempty"`
+	// Revisions are what each instance runs (contract §11.12): the
+	// template revision and its image pins, recorded at the first start
+	// and before every sync's pull, moved only by an update.
+	Revisions map[string]Revision `json:"revisions,omitempty" yaml:"revisions,omitempty"`
+	// UpdateModes: instance → manual | auto_all (no entry: auto_minor,
+	// the default; §11.12).
+	UpdateModes map[string]string `json:"update_modes,omitempty" yaml:"update_modes,omitempty"`
+	// UpdateFailed: instances whose last update failed (rolled back):
+	// their automatic updates are paused until an administrator resumes
+	// them or updates them by hand.
+	UpdateFailed map[string]UpdateFailure `json:"update_failed,omitempty" yaml:"update_failed,omitempty"`
+	// Updates is Hub Settings → Updates (the window, the security delay).
+	Updates UpdateSettings `json:"updates" yaml:"updates"`
 	// SignIn is Settings → Sign-in (contract §8.1, D12): the methods, the
 	// templates, the default, the core pages' picks, the add-stronger
 	// switch and the Hub-set password records. EnsureSignIn fills a fresh
@@ -877,6 +890,15 @@ func (s *AppState) init() {
 	if s.KeptTemplates == nil {
 		s.KeptTemplates = make(map[string]KeptTemplate)
 	}
+	if s.Revisions == nil {
+		s.Revisions = make(map[string]Revision)
+	}
+	if s.UpdateModes == nil {
+		s.UpdateModes = make(map[string]string)
+	}
+	if s.UpdateFailed == nil {
+		s.UpdateFailed = make(map[string]UpdateFailure)
+	}
 	if s.DBUpgradeFailed == nil {
 		s.DBUpgradeFailed = make(map[string]string)
 	}
@@ -1087,4 +1109,82 @@ type KeptTemplate struct {
 	Commit   string    `json:"commit" yaml:"commit"`
 	Since    time.Time `json:"since" yaml:"since"`
 	Reason   string    `json:"reason" yaml:"reason"`
+	// Kind is why it is kept: KeptDatabase (its database upgrade) or
+	// KeptUpdate (a held app update, §11.12).
+	Kind string `json:"kind" yaml:"kind"`
+	// SecuritySince: when a security update for it was first seen
+	// (KeptUpdate; the doctor's delay counts from it).
+	SecuritySince *time.Time `json:"security_since,omitempty" yaml:"security_since,omitempty"`
+}
+
+// The kinds of kept versions.
+const (
+	KeptDatabase = "database"
+	KeptUpdate   = "update"
+)
+
+// Revision is what an instance runs (§11.12): the source and commit its
+// template's files come from, the git tree id of the template's
+// directory at that commit, and every service's image as its compose
+// names it.
+type Revision struct {
+	Template   string            `json:"template" yaml:"template"`
+	Source     string            `json:"source" yaml:"source"`
+	Commit     string            `json:"commit" yaml:"commit"`
+	Tree       string            `json:"tree" yaml:"tree"`
+	Images     map[string]string `json:"images,omitempty" yaml:"images,omitempty"`
+	RecordedAt time.Time         `json:"recorded_at" yaml:"recorded_at"`
+}
+
+// The update modes (§11.12).
+const (
+	UpdateManual    = "manual"
+	UpdateAutoMinor = "auto_minor"
+	UpdateAutoAll   = "auto_all"
+)
+
+// UpdateFailure is a failed (rolled back) update.
+type UpdateFailure struct {
+	At      time.Time `json:"at" yaml:"at"`
+	Error   string    `json:"error" yaml:"error"`
+	Archive string    `json:"archive,omitempty" yaml:"archive,omitempty"`
+	Target  string    `json:"target,omitempty" yaml:"target,omitempty"`
+	OpID    string    `json:"op_id,omitempty" yaml:"op_id,omitempty"`
+}
+
+// UpdateSettings is Hub Settings → Updates; empty fields are the defaults
+// (Window* "03:00"–"05:00", SecurityDays 7).
+type UpdateSettings struct {
+	WindowStart  string `json:"window_start,omitempty" yaml:"window_start,omitempty"`
+	WindowEnd    string `json:"window_end,omitempty" yaml:"window_end,omitempty"`
+	SecurityDays int    `json:"security_days,omitempty" yaml:"security_days,omitempty"`
+}
+
+// The defaults of UpdateSettings.
+const (
+	DefaultWindowStart  = "03:00"
+	DefaultWindowEnd    = "05:00"
+	DefaultSecurityDays = 7
+)
+
+// Effective is s with the defaults filled in.
+func (s UpdateSettings) Effective() UpdateSettings {
+	if s.WindowStart == "" {
+		s.WindowStart = DefaultWindowStart
+	}
+	if s.WindowEnd == "" {
+		s.WindowEnd = DefaultWindowEnd
+	}
+	if s.SecurityDays == 0 {
+		s.SecurityDays = DefaultSecurityDays
+	}
+	return s
+}
+
+// UpdateMode is instance id's mode (the default when none is stored).
+func (s *AppState) UpdateMode(id string) string {
+	if m := s.UpdateModes[id]; m != "" {
+		return m
+	}
+	return UpdateAutoMinor
 }

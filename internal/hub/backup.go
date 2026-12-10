@@ -1053,7 +1053,7 @@ func (m *BackupManifest) validate() error {
 		return fmt.Errorf("%s: invalid instance or template id", manifestMember)
 	}
 	switch m.Reason {
-	case BackupManual, BackupDelete, BackupRestore, BackupMove, BackupScheduled, BackupCore, BackupDBUpgrade:
+	case BackupManual, BackupDelete, BackupRestore, BackupMove, BackupScheduled, BackupCore, BackupDBUpgrade, BackupUpdate:
 	default:
 		return fmt.Errorf("%s: invalid reason %q", manifestMember, m.Reason)
 	}

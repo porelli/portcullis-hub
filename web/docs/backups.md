@@ -55,7 +55,8 @@ Back those up per app instance in the Hub (**instance backups**): the Hub's
 
 These are stored in `<hub data>/backups/<instance-id>/<UTC timestamp>.tar`
 (sha256-checksummed). The Hub also takes an automatic backup before every
-instance restore and delete. Instance backups live in `hub_data`, so the **core
+instance restore and delete, and before every [app update](hub.md#updates)
+(reason `update`) and database upgrade (reason `db_upgrade`). Instance backups live in `hub_data`, so the **core
 backup** (and `--offsite`) includes every instance backup taken so far. They
 hold app secrets in clear: protect them like the rest of the backup. Only
 [scheduled](#scheduled-instance-backups) archives are ever pruned; the others
@@ -111,7 +112,8 @@ the Hub (Settings → Servers → *Settings*; MCP `set_backup_schedule`):
   with reason `scheduled`, under the usual consistency rule (each app stops
   briefly);
 - the **3 newest scheduled archives** per instance are kept; manual, move,
-  pre-restore and pre-delete archives are never pruned;
+  pre-restore, pre-delete, update and database-upgrade archives are never
+  pruned;
 - a server that isn't ready is skipped, with a note on each of its
   instances' last operation ("scheduled backup skipped: server NAS is
   offline").

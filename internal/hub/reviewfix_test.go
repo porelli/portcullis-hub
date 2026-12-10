@@ -766,8 +766,9 @@ func TestForgetDeliveriesClearsHookState(t *testing.T) {
 	}
 }
 
-// H17: a source sync that changes an enabled instance's delivery
-// generation queues its delivery.
+// H17: a template change that changes an enabled instance's delivery
+// generation queues its delivery — at the update that applies it (a sync
+// holds the instance on its recorded version, §11.12: no delivery then).
 func TestSourceSyncQueuesDelivery(t *testing.T) {
 	f := newSyncFixture(t, grafanaManifest)
 	h := f.start(t, false)
@@ -787,9 +788,26 @@ func TestSourceSyncQueuesDelivery(t *testing.T) {
 	}
 	h.Wait()
 	mu.Lock()
+	if runs["grafana"] != 0 {
+		t.Error("a delivery for a held instance (its version didn't change)")
+	}
+	mu.Unlock()
+	pv, err := h.UpdatePreviewOf("grafana")
+	if err != nil || pv.PlanHash == "" {
+		t.Fatalf("preview %+v %v", pv, err)
+	}
+	a, err := h.StartUpdate("grafana", UpdateRequest{PlanHash: pv.PlanHash}, directory.Human("root"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rec := waitOp(t, h, "grafana", a.OpID); !rec.OK {
+		t.Fatalf("update %+v", rec)
+	}
+	h.Wait()
+	mu.Lock()
 	defer mu.Unlock()
 	if runs["grafana"] == 0 {
-		t.Error("no delivery after the sync changed grafana's generation")
+		t.Error("no delivery after the update changed grafana's generation")
 	}
 }
 

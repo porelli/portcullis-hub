@@ -754,6 +754,9 @@ func main() {
 	go h.RunServers(loops, 30*time.Second)
 	// Scheduled backups (per server, the Hub's TZ), every minute.
 	go h.RunBackupSchedules(loops, time.Minute)
+	// App updates: the maintenance window's run (the Hub's TZ), every
+	// minute (contract §11.12).
+	go h.RunAutoUpdates(loops, time.Minute)
 	// Kubernetes: the VPN gateway pods, watched (K5: vpn.json follows them
 	// at once; nothing published while the watch isn't confirmed).
 	go h.RunKubeGateways(loops)

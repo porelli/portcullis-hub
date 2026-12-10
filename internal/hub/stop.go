@@ -828,6 +828,8 @@ func (h *Hub) undoerFor(op string) func(id string, p *Progress) error {
 		return h.undoDelete
 	case OpDBUpgrade:
 		return h.undoDBUpgrade
+	case OpUpdate:
+		return h.undoUpdate
 	}
 	return nil
 }

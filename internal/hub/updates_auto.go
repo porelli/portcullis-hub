@@ -1,0 +1,199 @@
+package hub
+
+import (
+	"context"
+	"fmt"
+	"log"
+	"net/http"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/portcullis/hub/internal/directory"
+	"github.com/portcullis/hub/internal/state"
+	"github.com/portcullis/hub/internal/templates"
+)
+
+// The maintenance window and the batch (contract §11.12; design
+// 2026-12-09): every minute, inside Hub Settings → Updates' window (the
+// Hub's local time, TZ), the instances whose update the window may run
+// (UpdateView.Automatic: enabled, mode allows the kind, not paused, no
+// database first, not the mail provider) are updated one at a time by one
+// batch (op update_batch under _updates), each once per window and day.
+// An administrator's "update all minors" is the same batch.
+
+// updatesActor is the window's actor (audits, op records).
+var updatesActor = directory.Actor{User: "hub", Via: "schedule"}
+
+func hhmm(s string) int {
+	h, _ := strconv.Atoi(s[:2])
+	m, _ := strconv.Atoi(s[3:])
+	return h*60 + m
+}
+
+// inWindow reports whether now (local) is inside s's window (it may cross
+// midnight; the end is excluded).
+func inWindow(s state.UpdateSettings, now time.Time) bool {
+	s = s.Effective()
+	if !hhmmRe.MatchString(s.WindowStart) || !hhmmRe.MatchString(s.WindowEnd) {
+		return false
+	}
+	start, end, m := hhmm(s.WindowStart), hhmm(s.WindowEnd), now.Hour()*60+now.Minute()
+	if start < end {
+		return m >= start && m < end
+	}
+	return m >= start || m < end
+}
+
+// windowSlot names the window now is in: the date it started.
+func windowSlot(s state.UpdateSettings, now time.Time) string {
+	s = s.Effective()
+	if hhmm(s.WindowStart) > hhmm(s.WindowEnd) && now.Hour()*60+now.Minute() < hhmm(s.WindowEnd) {
+		return now.AddDate(0, 0, -1).Format("2006-01-02")
+	}
+	return now.Format("2006-01-02")
+}
+
+// RunAutoUpdates checks the window every `every` until ctx ends.
+func (h *Hub) RunAutoUpdates(ctx context.Context, every time.Duration) {
+	t := time.NewTicker(every)
+	defer t.Stop()
+	for {
+		h.autoUpdatesTick(h.now().Local())
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		}
+	}
+}
+
+// autoUpdatesTick starts the window's batch when now is inside it and an
+// instance's update may run (none tried in this window yet). Returns the
+// batch it started (nil: none).
+func (h *Hub) autoUpdatesTick(now time.Time) *AsyncOp {
+	set := h.UpdateSettingsOf()
+	if !inWindow(set, now) {
+		return nil
+	}
+	if r := h.LastOp(opKeyUpdates); r != nil && r.Running {
+		return nil
+	}
+	slot := windowSlot(set, now)
+	var ids []string
+	for _, u := range h.Updates().Instances {
+		if !u.Automatic || u.Failed != nil {
+			continue
+		}
+		if last, ok := h.autoTried.Load(u.Instance); ok && last.(string) == slot {
+			continue
+		}
+		ids = append(ids, u.Instance)
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	a, err := h.startUpdateBatch(ids, updatesActor, true)
+	if err != nil {
+		log.Printf("app updates: the window's run didn't start: %v", err)
+		return nil
+	}
+	for _, id := range ids {
+		h.autoTried.Store(id, slot)
+	}
+	return a
+}
+
+// StartUpdateBatch is "update all minors" (kind minor: every patch and
+// minor update that can run now, enabled or not, not paused).
+func (h *Hub) StartUpdateBatch(kind string, actor directory.Actor) (*AsyncOp, error) {
+	if kind != string(templates.ChangeMinor) {
+		return nil, statusErr(400, "kind %q: only minor (every patch and minor update) is offered", clip(kind, 20))
+	}
+	var ids []string
+	for _, u := range h.Updates().Instances {
+		if u.Status == UpdateAvailable && u.Failed == nil && templates.Change(u.Kind).Rank() <= templates.ChangeMinor.Rank() {
+			ids = append(ids, u.Instance)
+		}
+	}
+	if len(ids) == 0 {
+		return nil, statusErr(409, "no patch or minor update to apply")
+	}
+	return h.startUpdateBatch(ids, actor, false)
+}
+
+func batchStepKey(id string) string { return "instance:" + id }
+
+func (h *Hub) startUpdateBatch(ids []string, actor directory.Actor, auto bool) (*AsyncOp, error) {
+	steps := make([]Step, 0, len(ids))
+	for _, id := range ids {
+		steps = append(steps, Step{Key: batchStepKey(id), Label: "Updating " + id})
+	}
+	return h.startAsync(opKeyUpdates, OpUpdateBatch, actor, steps, func(ctx context.Context, ready func()) (map[string]string, []string, error) {
+		ready()
+		p := progressFrom(ctx)
+		var updated, failed, skipped []string
+		var warnings []string
+		for i, id := range ids {
+			key := batchStepKey(id)
+			if ctx.Err() != nil {
+				for _, rest := range ids[i:] {
+					p.Detail(batchStepKey(rest), "not started: the batch was stopped")
+				}
+				return map[string]string{"updated": strings.Join(updated, ","), "failed": strings.Join(failed, ","), "skipped": strings.Join(skipped, ",")}, warnings, ErrStopped
+			}
+			p.Start(key)
+			pv, err := h.UpdatePreviewOf(id)
+			if err == nil && len(pv.Refusals) > 0 {
+				err = statusErr(http.StatusConflict, "%s", strings.Join(pv.Refusals, "; "))
+			}
+			if err == nil && auto && !pv.Automatic {
+				err = statusErr(http.StatusConflict, "the window no longer runs it")
+			}
+			if err != nil {
+				skipped = append(skipped, id)
+				p.Detail(key, "skipped: "+clipRunes(h.RedactErr(id, err), 200))
+				p.Done(key)
+				continue
+			}
+			req := UpdateRequest{PlanHash: pv.PlanHash, Auto: auto}
+			_, _, err = h.runOpSync(id, OpUpdate, actor, updateSteps(pv.Enabled), func(octx context.Context, oready func()) (map[string]string, []string, error) {
+				return h.runUpdate(octx, id, req, actor, oready)
+			})
+			if err != nil {
+				failed = append(failed, id)
+				msg := clipRunes(h.RedactErr(id, err), 200)
+				p.Detail(key, "failed: "+msg)
+				warnings = append(warnings, fmt.Sprintf("%s: %s", id, msg))
+			} else {
+				updated = append(updated, id)
+				p.Detail(key, "updated ("+pv.Kind+")")
+			}
+			p.Done(key)
+		}
+		return map[string]string{"updated": strings.Join(updated, ","), "failed": strings.Join(failed, ","), "skipped": strings.Join(skipped, ",")}, warnings, nil
+	})
+}
+
+// StopUpdateBatch stops the running batch after the instance it updates
+// (expectedOpID: that one only): 404 none recorded, 409 not running or
+// another op. Each instance's update is stopped on its own record.
+// Audited update_batch.stop.
+func (h *Hub) StopUpdateBatch(actor directory.Actor, expectedOpID string) (*OpRecord, error) {
+	rec := h.LastOp(opKeyUpdates)
+	var err error
+	var stopping *OpRecord
+	switch {
+	case rec == nil:
+		err = statusErr(http.StatusNotFound, "no update batch was recorded")
+	case expectedOpID != "" && rec.OpID != expectedOpID:
+		err = ErrOpChanged
+	default:
+		stopping, err = h.cancelOpRecord(opKeyUpdates, actor, expectedOpID)
+	}
+	h.auditOp(actor, "update_batch.stop", "updates", "", err)
+	if err != nil {
+		return rec, err
+	}
+	return stopping, nil
+}
