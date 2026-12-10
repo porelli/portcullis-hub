@@ -812,8 +812,25 @@ func (h *Hub) updateReach(ctx context.Context, in meshInputs) {
 	}
 	var mu sync.Mutex
 	views := map[string]nodeagent.Health{}
+	// alive: the established nodes that answered this round, confirmers or
+	// not (R-FU7-REACH: a judge the Hub can't read is no evidence).
+	alive := map[string]bool{}
+	asked := map[string]bool{}
 	var wg sync.WaitGroup
+	probe := slices.Clone(confirmers)
 	for _, n := range confirmers {
+		asked[n.ID] = true
+	}
+	for _, n := range est {
+		if !asked[n.ID] {
+			probe = append(probe, n)
+		}
+	}
+	isConfirmer := map[string]bool{}
+	for _, n := range confirmers {
+		isConfirmer[n.ID] = true
+	}
+	for _, n := range probe {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
@@ -826,12 +843,36 @@ func (h *Hub) updateReach(ctx context.Context, in meshInputs) {
 			cancel()
 			if err == nil && hl.ID == n.ID {
 				mu.Lock()
-				views[n.ID] = hl
+				alive[n.ID] = true
+				if isConfirmer[n.ID] {
+					views[n.ID] = hl
+				}
 				mu.Unlock()
 			}
 		}()
 	}
 	wg.Wait()
+	// Ruling R-FU7-REACH (VM run 48231531491: main's one public node and
+	// edge's one node judged only each other; with one of them out of the
+	// Hub's reach both were found unreachable and every cross-site pair left
+	// the plans): only a judge whose health the Hub read this round is
+	// evidence. With none answering, an endpoint keeps its last verdict — a
+	// reachable one isn't offered again, an offered one is never found
+	// unreachable — as R36-9 keeps it with no judge at all.
+	answering := func(x string) bool {
+		judge := judged(x)
+		for y := range views {
+			if siteOfID[y] != siteOfID[x] && !(boot[y] && judge) {
+				return true
+			}
+		}
+		for y := range alive {
+			if siteOfID[y] != siteOfID[x] {
+				return true
+			}
+		}
+		return false
+	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	changed = false
@@ -854,8 +895,8 @@ func (h *Hub) updateReach(ctx context.Context, in meshInputs) {
 				log.Printf("servers: the node mesh: %s's public endpoint %s answers (a handshake from %s)", x, r.Public, confirmed)
 			}
 			r.Reach, r.CheckedAt, r.Recheck = state.ReachReachable, now, false
-		case !canJudge(x):
-			continue // no judge, no verdict (R36-9)
+		case !canJudge(x) || !answering(x):
+			continue // no (answering) judge, no verdict (R36-9, R-FU7-REACH)
 		case r.Reach == state.ReachOffered && func() bool {
 			t, ok := since(x, r)
 			if !estJudge(x) {
