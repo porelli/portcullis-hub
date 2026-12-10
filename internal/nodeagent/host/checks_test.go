@@ -2,6 +2,8 @@ package host
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -63,6 +65,22 @@ func TestHostChecksList(t *testing.T) {
 		if x := checkByID(c, id); !x.OK {
 			t.Errorf("%s fails on a prepared host: %s", id, x.Detail)
 		}
+	}
+	// HA follow-ups 7: softdog loaded now but not at boot (Ubuntu deny-lists
+	// it) fails: after a reboot the node has no watchdog; with the unit
+	// enabled, or a hardware watchdog, it passes.
+	writeFile(t, r.root, "/sys/class/watchdog/watchdog0/identity", "Software Watchdog\n", 0o644)
+	if x := checkByID(r.a.HostChecks(ctx), "watchdog"); x.OK || !strings.Contains(x.Detail, "not at boot") {
+		t.Errorf("softdog without the boot unit: %+v", x)
+	}
+	writeFile(t, r.root, "/etc/systemd/system/multi-user.target.wants/portcullis-watchdog.service", "", 0o644)
+	if x := checkByID(r.a.HostChecks(ctx), "watchdog"); !x.OK {
+		t.Errorf("softdog with the boot unit: %+v", x)
+	}
+	os.Remove(filepath.Join(r.root, "/etc/systemd/system/multi-user.target.wants/portcullis-watchdog.service"))
+	writeFile(t, r.root, "/sys/class/watchdog/watchdog0/identity", "iTCO_wdt\n", 0o644)
+	if x := checkByID(r.a.HostChecks(ctx), "watchdog"); !x.OK {
+		t.Errorf("a hardware watchdog: %+v", x)
 	}
 	// multipathd without the blacklist, then with it.
 	writeFile(t, r.root, "/usr/sbin/multipathd", "", 0o755)

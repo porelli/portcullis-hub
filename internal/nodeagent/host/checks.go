@@ -245,9 +245,17 @@ func (a *Agent) checkLonghornPath() na.Check {
 	return c
 }
 
+// checkWatchdog: a watchdog now and after a reboot (HA follow-ups 7:
+// softdog loaded by hand is gone at the next boot on kernels that deny-list
+// it; portcullis-watchdog.service loads it at every boot).
 func (a *Agent) checkWatchdog() na.Check {
-	c := na.Check{ID: "watchdog", Detail: "no watchdog device (/dev/watchdog): fencing needs one (modprobe softdog provides it)"}
-	if a.fs.exists("/dev/watchdog") {
+	c := na.Check{ID: "watchdog", Detail: "no watchdog device (/dev/watchdog): fencing needs one (portcullis-watchdog.service loads softdog at every boot)"}
+	switch {
+	case !a.fs.exists("/dev/watchdog"):
+	case a.fs.readTrim("/sys/class/watchdog/watchdog0/identity") == "Software Watchdog" &&
+		!a.fs.exists("/etc/systemd/system/multi-user.target.wants/portcullis-watchdog.service"):
+		c.Detail = "softdog is loaded now but not at boot (portcullis-watchdog.service is not enabled): after a reboot this node has no watchdog"
+	default:
 		c.OK, c.Detail = true, "watchdog device /dev/watchdog"
 	}
 	return c

@@ -123,6 +123,37 @@ func LogindDropInText() string {
 	return fmt.Sprintf("[Login]\nInhibitDelayMaxSec=%d\n", ShutdownGraceSeconds)
 }
 
+// The watchdog at every boot (HA follow-ups 7, found on Ubuntu's linux-aws
+// kernel: softdog is deny-listed for modules-load, so after its first
+// reboot a node had no watchdog and SNR couldn't fence it): core's
+// portcullis-watchdog.service (scripts/lib/kube_install.sh
+// kube_watchdog_unit_text), byte for byte; an explicit modprobe (the deny
+// list stops only automatic loading) when the machine has none of its own.
+const WatchdogUnit = "/etc/systemd/system/portcullis-watchdog.service"
+
+// WatchdogUnitText is the unit.
+func WatchdogUnitText() string {
+	return "[Unit]\nDescription=Portcullis: a watchdog for fencing (softdog when the machine has none)\nDefaultDependencies=no\n" +
+		"After=systemd-modules-load.service systemd-udev-trigger.service\nBefore=k3s.service k3s-agent.service portcullis-nodeagent.service\n" +
+		"[Service]\nType=oneshot\nExecStart=/bin/sh -c 'test -e /dev/watchdog || exec /usr/sbin/modprobe softdog'\nRemainAfterExit=yes\n" +
+		"[Install]\nWantedBy=multi-user.target\n"
+}
+
+// writeWatchdogUnit writes, enables and starts it. A unit that doesn't
+// start is told (the host check then says so), not refused.
+func (a *Agent) writeWatchdogUnit(ctx context.Context, out io.Writer) error {
+	if err := a.fs.write(WatchdogUnit, []byte(WatchdogUnitText()), 0o644, 0o755); err != nil {
+		return err
+	}
+	if _, err := a.cfg.Run.Run(ctx, Cmd{Name: "systemctl", Args: []string{"daemon-reload"}}); err != nil {
+		fmt.Fprintf(out, "systemd didn't reload (%v)\n", err)
+	}
+	if _, err := a.cfg.Run.Run(ctx, Cmd{Name: "systemctl", Args: []string{"enable", "--now", "portcullis-watchdog.service"}}); err != nil {
+		fmt.Fprintf(out, "portcullis-watchdog.service didn't start (%v): this node may have no watchdog after a reboot (fencing needs one)\n", err)
+	}
+	return nil
+}
+
 // writeShutdownDropIns: k3s's directories as k3s makes them (agent/ and
 // below 0700), the kubelet's drop-in 0600, logind's 0644, then logind
 // reloaded (SIGHUP re-reads its configuration). A logind that doesn't
@@ -187,6 +218,9 @@ func (a *Agent) installK3s(ctx context.Context, c *http.Client, out io.Writer, j
 	unit := k3sUnit(j.Role)
 	dropIn := "[Unit]\nAfter=" + UnitName + "\nWants=" + UnitName + "\n"
 	if err := a.fs.write("/etc/systemd/system/"+unit+".service.d/10-pcmesh.conf", []byte(dropIn), 0o644, 0o755); err != nil {
+		return err
+	}
+	if err := a.writeWatchdogUnit(ctx, out); err != nil {
 		return err
 	}
 	if err := a.writeShutdownDropIns(ctx, out); err != nil {
