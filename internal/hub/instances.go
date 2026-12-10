@@ -153,6 +153,32 @@ func (h *Hub) rebuildLocked() {
 		v.Enabled = h.st.IsEnabled(t.ID)
 		out = append(out, v)
 	}
+	// A default instance kept on a version of a template the catalog no
+	// longer has (§11.12: it keeps running its recorded version).
+	for _, id := range sortedServices(h.keptViews) {
+		if h.catalogLocked(id) != nil {
+			continue
+		}
+		k := h.keptViews[id]
+		if k.ID != id {
+			continue
+		}
+		if e, ok := h.st.Instances[id]; ok && e.Template != id {
+			continue
+		}
+		var hosts map[string]string
+		if e, ok := h.st.Instances[id]; ok && len(e.Hosts) > 0 {
+			hosts = e.Hosts
+		}
+		v, err := h.newViewLocked(&k, id, hosts, extra)
+		if err != nil {
+			log.Printf("instance %s: %v", id, err)
+			broken[id] = err.Error()
+			continue
+		}
+		v.Enabled = h.st.IsEnabled(id)
+		out = append(out, v)
+	}
 	ids := make([]string, 0, len(h.st.Instances))
 	for id := range h.st.Instances {
 		ids = append(ids, id)

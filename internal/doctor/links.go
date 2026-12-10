@@ -186,8 +186,9 @@ func defaultLink(f *Finding) *Link {
 		return page(PageAccessSSHCerts)
 	case k == KindSignInTOTPPolicyDrift, k == KindSignInLoginErrorsCapped, k == KindSignInFIDOUnavailable:
 		return page(PageSettingsSignIn)
-	case strings.HasPrefix(k, "db_upgrade_"), k == KindDBPatchesStopped:
-		// The instance's page: its Database card (§13.19).
+	case strings.HasPrefix(k, "db_upgrade_"), k == KindDBPatchesStopped, k == KindUpdateFailed, k == KindUpdateSecurityHeld:
+		// The instance's page: its Database card (§13.19), its Updates
+		// card (§11.12).
 		return tabOr(f, "overview", "")
 	case strings.HasPrefix(k, "ai_"):
 		// The checks set the AI tab themselves; this is the fallback.

@@ -786,6 +786,10 @@ func (h *Hub) deleteSteps(stopCtx context.Context, p *Progress, id string, actor
 	// Its database records and kept template version (§13.19).
 	keptDropped := h.dropKeptLocked(id)
 	delete(h.st.DBUpgradeFailed, id)
+	// Its app-update record, mode and failure (§11.12).
+	delete(h.st.Revisions, id)
+	delete(h.st.UpdateModes, id)
+	delete(h.st.UpdateFailed, id)
 	delete(h.st.Published, id)
 	// Its folder uses went with its values; its write confirmations go
 	// too (contract §14.1).

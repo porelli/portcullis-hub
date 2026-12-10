@@ -277,6 +277,10 @@ type Manifest struct {
 	// upgrades from (databases.go).
 	Databases []Database `yaml:"databases" json:"databases,omitempty"`
 
+	// Updates is the optional updates: block (contract §13.21): the
+	// template's own major and the updates that fix advisories.
+	Updates *UpdatesSpec `yaml:"updates" json:"updates,omitempty"`
+
 	// routerless: compose.yml has no HTTP router (set by Discover;
 	// Routerless).
 	routerless bool

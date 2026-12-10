@@ -606,6 +606,8 @@ func (h *Hub) runDBUpgrade(ctx context.Context, id string, req DBUpgradeRequest,
 		h.saveLocked()
 	}
 	h.mu.Unlock()
+	// What it runs from here (§11.12).
+	h.rerecord(id)
 
 	if running {
 		p.Start(StepStart)
@@ -1186,6 +1188,7 @@ func (h *Hub) rollbackDBUpgrade(id string, p *Progress, why string) error {
 	if keptBack {
 		h.Discover()
 	}
+	h.rerecord(id)
 	if m.Running {
 		p.AddStep(UndoStartOld, "Starting the app on its old database")
 		p.Start(UndoStartOld)

@@ -579,6 +579,12 @@ type Hub struct {
 	// run without holding mu.
 	appOps    sync.Map
 	sourceOps sync.Map
+	// holdFailed: instances whose app-update hold failed at a sync
+	// (updates_hold.go): their ups are refused until a sync holds them.
+	holdFailed sync.Map
+	// autoTried: instance → the window (its date) the window's run tried
+	// it in (updates_auto.go).
+	autoTried sync.Map
 	// sourceSyncMu serialises source syncs; sourceSyncSt (guarded by
 	// sourceSyncStMu) is the last one's status (sources.go).
 	sourceSyncMu   sync.Mutex
@@ -1044,6 +1050,9 @@ func (h *Hub) Init() {
 	}
 	h.autoLoadDefaultTemplates()
 	h.Discover()
+	// What every instance runs, before anything can move it (§11.12: the
+	// first start after app updates shipped records it).
+	h.recordRevisions()
 	// Fresh templates before the first policy write: the policy file the
 	// previous run wrote keeps serving meanwhile. A failed pull keeps the
 	// checkout as it is (sources.go).
@@ -1062,6 +1071,9 @@ func (h *Hub) Init() {
 	// Interrupted same-instance restores are rolled back (background).
 	h.RecoverRestores()
 	h.RecoverDBUpgrades()
+	h.RecoverUpdates()
+	// Held updates that fix advisories: since when (the doctor's delay).
+	h.noteUpdates()
 	// Interrupted shared-folder applies and undos: their stopped apps are
 	// started again with what state.yaml holds (background; never a
 	// fixer run, contract §14.3).

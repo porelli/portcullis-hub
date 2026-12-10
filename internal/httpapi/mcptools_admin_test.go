@@ -485,6 +485,23 @@ func TestAdminToolsSameAsHTTP(t *testing.T) {
 		// refuses before its fresh sign-in).
 		{tool: "upgrade_database", args: map[string]any{"id": "secretapp", "plan_hash": "nope"},
 			method: "POST", path: "/api/instances/secretapp/db-upgrade", body: `{"plan_hash":"nope"}`, instance: "secretapp"},
+		// App updates (§11.12): nothing held here — the same refusals both
+		// ways; the per-call classes: no update (W) / an unknown instance
+		// (D), manual (W) / auto_all (D).
+		{tool: "update_instance", args: map[string]any{"id": "secretapp", "plan_hash": "nope"},
+			method: "POST", path: "/api/instances/secretapp/update", body: `{"plan_hash":"nope"}`},
+		{tool: "update_instance", args: map[string]any{"id": "nope", "plan_hash": "nope"},
+			method: "POST", path: "/api/instances/nope/update", body: `{"plan_hash":"nope"}`},
+		{tool: "update_all_minors", args: map[string]any{},
+			method: "POST", path: "/api/updates/apply", body: `{"kind":"minor"}`},
+		{tool: "set_update_mode", args: map[string]any{"id": "secretapp", "mode": "manual"},
+			method: "PUT", path: "/api/instances/secretapp/update-mode", body: `{"mode":"manual"}`},
+		{tool: "set_update_mode", args: map[string]any{"id": "secretapp", "mode": "auto_all"},
+			method: "PUT", path: "/api/instances/secretapp/update-mode", body: `{"mode":"auto_all"}`},
+		{tool: "resume_auto_updates", args: map[string]any{"id": "secretapp"},
+			method: "POST", path: "/api/instances/secretapp/update/resume", body: `{}`},
+		{tool: "set_update_window", args: map[string]any{"window_start": "02:00", "window_end": "04:00", "security_days": 5},
+			method: "PUT", path: "/api/settings/updates", body: `{"window_start":"02:00","window_end":"04:00","security_days":5}`},
 		{tool: "restore_as", args: map[string]any{"archive": "secretapp/20990101T000000Z.tar", "id": "notes-b"},
 			method: "POST", path: "/api/instances/restore", body: `{"archive":"secretapp/20990101T000000Z.tar","id":"notes-b"}`},
 		{tool: "delete_domain", args: map[string]any{"name": "team-b.example.net"},

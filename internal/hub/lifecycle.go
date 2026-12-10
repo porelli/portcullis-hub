@@ -163,6 +163,10 @@ func (h *Hub) prepareUpCtx(ctx context.Context, t *templates.Template) (*templat
 			return nil, err
 		}
 	}
+	// A template version nobody chose never starts (§11.12).
+	if err := h.holdGate(t.ID); err != nil {
+		return nil, err
+	}
 	h.mu.Lock()
 	live := t
 	if l := h.findLocked(t.ID); l != nil {
