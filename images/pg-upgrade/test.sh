@@ -31,6 +31,7 @@ alp() { sed -n 's/.*-\(alpine[0-9.]*\)@.*/\1/p' <<<"$1"; }
 case "$FROM" in
   16) STALE_IMG=docker.io/library/postgres:16.15-alpine3.24@sha256:aa6cb33cf4c19c765cefcf48d96176258800870a9a1e930ad126200f9d825139 ;;
   17) STALE_IMG=docker.io/library/postgres:17.11-alpine3.24@sha256:e5d2edd28b1f8d40a0a6c0c9cdc545b19b56a0d5d88f94bc11a97d970d4700d0 ;;
+  18) STALE_IMG=docker.io/library/postgres:18.6-alpine3.24@sha256:9ba53c7d41ea093baf5c1ba635ba5434c4f979880527d49bb7d9237d3193085b ;;
   *) STALE_IMG="" ;;
 esac
 [ -z "$STALE_IMG" ] || [ "$(alp "$STALE_IMG")" = "$(alp "$OLD_IMG")" ] || { echo "the stale-minor image's Alpine differs: $STALE_IMG"; exit 1; }
@@ -134,10 +135,19 @@ start_old() { # name → the old image on the (restored) old data
   echo "$c"
 }
 
-# flat_again <name>: the volume is the old flat cluster again (PG_VERSION
-# at its root, no journal, no new cluster).
-flat_again() {
-  docker run --rm --network none -v "$PFX-$1:/v:ro" "$NEW_IMG" sh -c "test \"\$(cat /v/PG_VERSION)\" = $FROM && test ! -e /v/.portcullis-upgrade && test ! -e /v/$TO && test ! -e /v/$FROM && test ! -e /v/.pcu-stage"
+# The old cluster's directory in the volume: its root (flat, before 18)
+# or <from>/docker (18+, the versioned layout).
+old_rel() { if [ "$FROM" -ge 18 ]; then echo "$FROM/docker"; else echo .; fi; }
+
+# as_before <name>: the volume is the old cluster again, in its own layout
+# (flat: PG_VERSION at the root; versioned: <from>/docker), no journal,
+# no new cluster.
+as_before() {
+  if [ "$FROM" -ge 18 ]; then
+    docker run --rm --network none -v "$PFX-$1:/v:ro" "$NEW_IMG" sh -c "test \"\$(cat /v/$FROM/docker/PG_VERSION)\" = $FROM && test ! -e /v/PG_VERSION && test ! -e /v/.portcullis-upgrade && test ! -e /v/$TO && test ! -e /v/.pcu-stage"
+  else
+    docker run --rm --network none -v "$PFX-$1:/v:ro" "$NEW_IMG" sh -c "test \"\$(cat /v/PG_VERSION)\" = $FROM && test ! -e /v/.portcullis-upgrade && test ! -e /v/$TO && test ! -e /v/$FROM && test ! -e /v/.pcu-stage"
+  fi
 }
 
 upgrade_and_check() { # name [initdb args]
@@ -145,7 +155,8 @@ upgrade_and_check() { # name [initdb args]
   seed "$name" "${2:-}"
   job "$PFX-$name" upgrade >"/tmp/$PFX-$name.log" 2>&1 || { cat "/tmp/$PFX-$name.log"; fail "$name: upgrade failed"; }
   grep -q '^PCU result=ok' "/tmp/$PFX-$name.log" || fail "$name: no result=ok"
-  job "$PFX-$name" finalize >/dev/null
+  job "$PFX-$name" finalize >"/tmp/$PFX-$name.fin" 2>&1 || { cat "/tmp/$PFX-$name.fin"; fail "$name: finalize failed"; }
+  grep -qx 'PCU result=finalized' "/tmp/$PFX-$name.fin" || fail "$name: no result=finalized"
   local c; c="$(start_new "$name")"
   [ "$(psql_in "$c" "show server_version_num" | cut -c1-2)" = "$TO" ] || fail "$name: not PostgreSQL $TO"
   [ "$(digest "$c")" = "$(cat "/tmp/$PFX-$name.digest")" ] || fail "$name: the data differ after the upgrade"
@@ -153,18 +164,20 @@ upgrade_and_check() { # name [initdb args]
   [ "$(psql_in "$c" "set enable_seqscan = off; select count(*) from items where name like '%item 1999%'")" = 11 ] || fail "$name: the trigram index"
   # pg_hba.conf came over: a password login over the network.
   docker run --rm --network "$NET" -e PGPASSWORD="$PW" "$NEW_IMG" psql -X -A -t -h "$c" -U app -d app -c "select 1" >/dev/null || fail "$name: no password login over the network"
-  # The old cluster is gone, the journal too.
-  docker run --rm -v "$PFX-$name:/v:ro" "$NEW_IMG" sh -c "test ! -e /v/$FROM && test ! -e /v/.portcullis-upgrade && test -f /v/$TO/docker/PG_VERSION" || fail "$name: leftovers after finalize"
+  # The old cluster is gone, the journal too. From 18 on the official
+  # image made <major>/ root's: the empty docker/ in it stays, nothing else.
+  docker run --rm -v "$PFX-$name:/v:ro" "$NEW_IMG" sh -c "test ! -e /v/.portcullis-upgrade && test -f /v/$TO/docker/PG_VERSION && { test ! -e /v/$FROM || test -z \"\$(find /v/$FROM ! -type d)\"; }" || fail "$name: leftovers after finalize"
+  if [ "$FROM" -ge 18 ]; then grep -qx "PCU kept-empty=$FROM/docker" "/tmp/$PFX-$name.fin" || fail "$name: no kept-empty=$FROM/docker"; fi
   echo "$c"
 }
 
 echo "== $IMG: $FROM → $TO ($OLD_IMG → $NEW_IMG)"
 grep -qx "new=$TO old=$FROM" <<<"$(docker run --rm "$IMG" version)" || fail "the image's majors"
 
-# 1. Plain, checksums off (the old default), musl libc locale.
-c="$(upgrade_and_check plain)"
+# 1. Plain, checksums off (the default before 18), musl libc locale.
+c="$(upgrade_and_check plain "$( [ "$FROM" -ge 18 ] && echo --no-data-checksums)")"
 [ "$(psql_in "$c" "show data_checksums")" = off ] || fail "plain: checksums turned on"
-ok "flat → versioned, checksums off, data intact"
+ok "$( [ "$FROM" -ge 18 ] && echo "versioned → versioned" || echo "flat → versioned"), checksums off, data intact"
 
 # 2. Checksums on, an ICU locale.
 c="$(upgrade_and_check icu "--data-checksums --locale-provider=icu --icu-locale=de-DE")"
@@ -182,7 +195,7 @@ docker stop -t 60 "$PFX-blk" >/dev/null && docker rm "$PFX-blk" >/dev/null
 set +e; job "$PFX-blocked" upgrade >"/tmp/$PFX-blocked.log" 2>&1; rc=$?; set -e
 [ "$rc" = 2 ] || { cat "/tmp/$PFX-blocked.log"; fail "blocked: exit $rc, want 2 (refused)"; }
 grep -q '^PCU refused=pg_upgrade --check' "/tmp/$PFX-blocked.log" || fail "blocked: no refusal line"
-flat_again blocked || fail "blocked: the layout wasn't put back"
+as_before blocked || fail "blocked: the layout wasn't put back"
 c="$(start_old blocked)"
 [ "$(psql_in "$c" "select count(*) from items")" = 20000 ] || fail "blocked: data lost"
 docker rm -f "$c" >/dev/null
@@ -190,14 +203,17 @@ ok "a pg_upgrade --check blocker is refused, nothing changed"
 
 # 4. Crashes the journal reverses: killed after the layout move, after
 #    initdb, during and after the link (before the new server started).
-for at in moved initdb linking linked; do
+# (moved: only the flat layout is moved into <from>/docker.)
+crash_steps="initdb linking linked"
+[ "$FROM" -ge 18 ] || crash_steps="moved $crash_steps"
+for at in $crash_steps; do
   seed "crash-$at"
   set +e; job "$PFX-crash-$at" upgrade PCU_TEST_CRASH_AT="$at" >"/tmp/$PFX-crash.log" 2>&1; rc=$?; set -e
   [ "$rc" = 137 ] || { cat "/tmp/$PFX-crash.log"; fail "crash at $at: exit $rc, want 137 (killed)"; }
   st="$(job "$PFX-crash-$at" status)"
   grep -qx "step=$at" <<<"$st" || fail "crash at $at: journal says $st"
   grep -q '^PCU result=reversed' <<<"$(job "$PFX-crash-$at" reverse)" || fail "crash at $at: reverse"
-  flat_again "crash-$at" || fail "crash at $at: the layout wasn't put back"
+  as_before "crash-$at" || fail "crash at $at: the layout wasn't put back"
   c="$(start_old "crash-$at")"
   [ "$(digest "$c")" = "$(cat "/tmp/$PFX-crash-$at.digest")" ] || fail "crash at $at: data differ after reverse"
   docker stop -t 60 "$c" >/dev/null && docker rm "$c" >/dev/null
@@ -305,7 +321,7 @@ e="$(grep '^PCU error=' "/tmp/$PFX-corrupt.log" | head -n 1 || true)"
 grep -q 'items_bad' <<<"$e" && grep -q 'pg_amcheck' <<<"$e" && grep -q 'failing' <<<"$e" || { cat "/tmp/$PFX-corrupt.log"; fail "corrupt: the error doesn't name the index: $e"; }
 [ "${#e}" -le 420 ] || fail "corrupt: the error isn't clipped (${#e} bytes)"
 ! grep -q '^PCU reindexed=' "/tmp/$PFX-corrupt.log" || fail "corrupt: something was rebuilt"
-flat_again corrupt || fail "corrupt: the layout wasn't put back"
+as_before corrupt || fail "corrupt: the layout wasn't put back"
 c="$(start_old corrupt)"
 [ "$(psql_in "$c" "select count(*) from items")" = 20000 ] || fail "corrupt: data lost"
 [ "$(psql_in "$c" "select count(*) from pg_extension where extname = 'amcheck'")" = 0 ] || fail "corrupt: the amcheck extension was left"
@@ -321,7 +337,7 @@ if [ -n "$STALE_IMG" ]; then
   [ "$rc" = 3 ] || { cat "/tmp/$PFX-mixed.log"; fail "mixed: exit $rc, want 3"; }
   grep -q '^PCU error=.*items_bad' "/tmp/$PFX-mixed.log" || { cat "/tmp/$PFX-mixed.log"; fail "mixed: the error doesn't name the real problem"; }
   ! grep -q '^PCU reindexed=' "/tmp/$PFX-mixed.log" || fail "mixed: something was rebuilt"
-  flat_again mixed || fail "mixed: the layout wasn't put back"
+  as_before mixed || fail "mixed: the layout wasn't put back"
   c="$(start_old mixed)"
   [ "$(relfiles "$c" app "${STALE_IDX[@]}")" = "$b" ] || fail "mixed: an index was rebuilt"
   docker rm -f "$c" >/dev/null
@@ -331,11 +347,11 @@ fi
 # 10. A failure without its own die (the old server doesn't start: an
 #     impossible max_connections): error= still says why.
 seed nostart
-docker run --rm --network none --user 70:70 --entrypoint sh -v "$PFX-nostart:/v" "$NEW_IMG" -c 'echo "max_connections = 3" >>/v/postgresql.conf'
+docker run --rm --network none --user 70:70 --entrypoint sh -v "$PFX-nostart:/v" "$NEW_IMG" -c "echo 'max_connections = 3' >>/v/$(old_rel)/postgresql.conf"
 set +e; job "$PFX-nostart" upgrade >"/tmp/$PFX-nostart.log" 2>&1; rc=$?; set -e
 [ "$rc" = 3 ] || { cat "/tmp/$PFX-nostart.log"; fail "nostart: exit $rc, want 3"; }
 grep -q '^PCU error=.*did not start.*max_connections' "/tmp/$PFX-nostart.log" || { cat "/tmp/$PFX-nostart.log"; fail "nostart: no reason in error="; }
-flat_again nostart || fail "nostart: the layout wasn't put back"
+as_before nostart || fail "nostart: the layout wasn't put back"
 ok "the old server not starting: error= says why, reversed"
 
 # 11. No text of the data passes for a protocol line: an event trigger
