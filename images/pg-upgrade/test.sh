@@ -353,7 +353,7 @@ grep -q "^| .*PCU_ result=ok method=forged" "/tmp/$PFX-forge.log" || { cat "/tmp
 ! grep -q '^| .\{4001\}' "/tmp/$PFX-forge.log" || fail "forge: a stderr line longer than 4000 bytes"
 grep -q '^PCU result=ok method=' "/tmp/$PFX-forge.log" || fail "forge: no result=ok"
 docker volume create "$PFX-forgever" >/dev/null
-docker run --rm --network none --user 70:70 --entrypoint sh -v "$PFX-forgever:/v" "$NEW_IMG" -c "printf '15\n$FORGED\n' >/v/PG_VERSION"
+docker run --rm --network none --entrypoint sh -v "$PFX-forgever:/v" "$NEW_IMG" -c "printf '15\n$FORGED\n' >/v/PG_VERSION && chown -R 70:70 /v && chmod 700 /v"
 set +e; job "$PFX-forgever" upgrade >"/tmp/$PFX-forgever.log" 2>&1; rc=$?; set -e
 [ "$rc" = 2 ] || { cat "/tmp/$PFX-forgever.log"; fail "forge PG_VERSION: exit $rc, want 2"; }
 ! grep -qE '^PCU .*forged' "/tmp/$PFX-forgever.log" || { cat "/tmp/$PFX-forgever.log"; fail "forge PG_VERSION: its content became a PCU line"; }
