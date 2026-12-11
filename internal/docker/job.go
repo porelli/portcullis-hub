@@ -3,7 +3,6 @@ package docker
 import (
 	"archive/tar"
 	"bufio"
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -120,14 +119,18 @@ func (c *Client) RunJob(ctx context.Context, s JobSpec, onLine func(string)) (*J
 	}
 	out := &tailBuffer{max: MaxRunStdout}
 	var mu sync.Mutex
-	lw := &lineWriter{fn: func(l string) {
+	line := func(l string) {
 		mu.Lock()
 		out.Write([]byte(l + "\n"))
 		mu.Unlock()
 		if onLine != nil {
 			onLine(l)
 		}
-	}}
+	}
+	// The protocol is stdout's alone (runtime.StderrPrefix): the streams
+	// are split, each line cut at runtime.MaxJobLine with its rest dropped.
+	stdout := &runtime.LineSplitter{Fn: line}
+	stderr := &runtime.LineSplitter{Fn: func(l string) { line(runtime.StderrPrefix + l) }}
 	lctx, lcancel := context.WithCancel(context.WithoutCancel(ctx))
 	followed := make(chan struct{})
 	go func() {
@@ -137,8 +140,9 @@ func (c *Client) RunJob(ctx context.Context, s JobSpec, onLine func(string)) (*J
 			return
 		}
 		defer rc.Close()
-		_, _ = stdcopy.StdCopy(lw, lw, rc)
-		lw.flush()
+		_, _ = stdcopy.StdCopy(stdout, stderr, rc)
+		stdout.Flush()
+		stderr.Flush()
 	}()
 	code, werr := c.waitHelper(ctx, id, s.Timeout)
 	// The follow ends with the container; bounded anyway.
@@ -156,44 +160,6 @@ func (c *Client) RunJob(ctx context.Context, s JobSpec, onLine func(string)) (*J
 		return res, werr
 	}
 	return res, nil
-}
-
-// lineWriter calls fn for every complete line written (a partial last
-// line on flush); lines are cut at 4 KiB.
-type lineWriter struct {
-	mu  sync.Mutex
-	buf bytes.Buffer
-	fn  func(string)
-}
-
-func (w *lineWriter) Write(p []byte) (int, error) {
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	w.buf.Write(p)
-	for {
-		b := w.buf.Bytes()
-		i := bytes.IndexByte(b, '\n')
-		if i < 0 {
-			if w.buf.Len() > 4096 {
-				w.fn(string(b[:4096]))
-				w.buf.Next(4096)
-				continue
-			}
-			return len(p), nil
-		}
-		l := string(b[:min(i, 4096)])
-		w.buf.Next(i + 1)
-		w.fn(l)
-	}
-}
-
-func (w *lineWriter) flush() {
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	if w.buf.Len() > 0 {
-		w.fn(w.buf.String())
-		w.buf.Reset()
-	}
 }
 
 // ReadVolumeFiles reads paths (relative to the volume root) out of a

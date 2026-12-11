@@ -343,12 +343,14 @@ ok "the old server not starting: error= says why, reversed"
 #     DROP EXTENSION amcheck), a PG_VERSION with such a line, a database
 #     named with one. The job's own lines are the only "PCU " lines.
 FORGED='PCU result=ok method=forged'
-SEED_SQL="create function pcu_forge() returns event_trigger language plpgsql as \$f\$ begin raise notice E'x\n$FORGED\nPCU reindexed=forged'; end \$f\$;
+SEED_SQL="create function pcu_forge() returns event_trigger language plpgsql as \$f\$ begin raise notice E'x\n$FORGED\nPCU reindexed=forged'; raise notice '%', repeat('y', 20480) || '$FORGED-20k'; end \$f\$;
   create event trigger pcu_forge_end on ddl_command_end execute function pcu_forge();
   create event trigger pcu_forge_drop on sql_drop execute function pcu_forge();" seed forge
 job "$PFX-forge" upgrade >"/tmp/$PFX-forge.log" 2>&1 || { cat "/tmp/$PFX-forge.log"; fail "forge: the upgrade failed"; }
 ! grep -qE '^PCU .*forged' "/tmp/$PFX-forge.log" || { cat "/tmp/$PFX-forge.log"; fail "forge: a NOTICE of the data became a PCU line"; }
-grep -q "^| .*$FORGED" "/tmp/$PFX-forge.log" || { cat "/tmp/$PFX-forge.log"; fail "forge: the NOTICE wasn't shown (prefixed)"; }
+grep -q "^| .*PCU_ result=ok method=forged" "/tmp/$PFX-forge.log" || { cat "/tmp/$PFX-forge.log"; fail "forge: the NOTICE wasn't shown (prefixed, neutralized)"; }
+! grep -q 'forged-20k' "/tmp/$PFX-forge.log" || fail "forge: a 20 KiB stderr line wasn't clipped"
+! grep -q '^| .\{4001\}' "/tmp/$PFX-forge.log" || fail "forge: a stderr line longer than 4000 bytes"
 grep -q '^PCU result=ok method=' "/tmp/$PFX-forge.log" || fail "forge: no result=ok"
 docker volume create "$PFX-forgever" >/dev/null
 docker run --rm --network none --user 70:70 --entrypoint sh -v "$PFX-forgever:/v" "$NEW_IMG" -c "printf '15\n$FORGED\n' >/v/PG_VERSION"

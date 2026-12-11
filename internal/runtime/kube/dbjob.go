@@ -1,7 +1,6 @@
 package kube
 
 import (
-	"bufio"
 	"context"
 	"encoding/base64"
 	"encoding/json"
@@ -250,30 +249,23 @@ func jobExit(p *corev1.Pod) (int, bool) {
 	return 0, false
 }
 
-// followJobLog streams the job container's log, one line at a time
-// (lines cut at 4 KiB), until it ends or ctx does.
+// followJobLog streams the job container's stdout (the protocol travels
+// there only, runtime.StderrPrefix), one line at a time, each cut at
+// runtime.MaxJobLine with its rest dropped, until it ends or ctx does.
+// Stream needs the cluster's PodLogsQuerySplitStreams feature gate;
+// without it the API returns both streams interleaved, and the
+// helpers' own guard holds: every stderr line they print is prefixed "| "
+// and clipped below MaxJobLine, protocol lines are one line each.
 func (b *Backend) followJobLog(ctx context.Context, pod string, line func(string)) {
-	rc, err := b.cfg.Client.CoreV1().Pods(b.cfg.Namespace).GetLogs(pod, &corev1.PodLogOptions{Container: "job", Follow: true}).Stream(ctx)
+	stdout := corev1.LogStreamStdout
+	rc, err := b.cfg.Client.CoreV1().Pods(b.cfg.Namespace).GetLogs(pod, &corev1.PodLogOptions{Container: "job", Follow: true, Stream: &stdout}).Stream(ctx)
 	if err != nil {
 		return
 	}
 	defer rc.Close()
-	sc := bufio.NewScanner(rc)
-	sc.Buffer(make([]byte, 0, 4096), 4096)
-	sc.Split(scanLinesCut)
-	for sc.Scan() {
-		line(sc.Text())
-	}
-}
-
-// scanLinesCut is bufio.ScanLines with lines longer than the buffer cut
-// (never an error that stops the follow).
-func scanLinesCut(data []byte, atEOF bool) (int, []byte, error) {
-	adv, tok, err := bufio.ScanLines(data, atEOF)
-	if adv == 0 && tok == nil && err == nil && len(data) >= 4096 {
-		return 4096, data[:4096], nil
-	}
-	return adv, tok, err
+	ls := &runtime.LineSplitter{Fn: line}
+	_, _ = io.Copy(ls, rc)
+	ls.Flush()
 }
 
 // VolumeRead reads files of an instance's PVC through a read-only volume

@@ -37,13 +37,17 @@ export LC_ALL=C
 # them. Everything a child process writes to stderr (psql's notices — an
 # event trigger's or an index expression's RAISE —, reindexdb's, pg_ctl's,
 # mv's errors naming a file of the data, …) can carry text of the data, and
-# the Hub reads stdout and stderr together: so the helper runs itself again
-# with its whole stderr prefixed "| " (no such line can pass for a protocol
-# line), keeping its exit code (pipefail).
+# the Hub may read stdout and stderr together (the Kubernetes logs API
+# without split streams): so the helper runs itself again with its whole
+# stderr prefixed "| ", each line clipped to 4000 bytes (below the Hub's
+# line limit, runtime.MaxJobLine: no cut can start a new line) and any
+# "PCU " inside it written "PCU_ ", keeping its exit code (pipefail). The
+# Hub itself reads the protocol from stdout only where it can (Docker,
+# Podman, Kubernetes with split streams).
 if [ -z "${PCU_STDERR_PREFIXED:-}" ]; then
   set -o pipefail
   rc=0
-  { PCU_STDERR_PREFIXED=1 "$0" "$@" 2>&1 1>&3 3>&- | awk '{ print "| " $0; fflush() }' >&2 3>&-; } 3>&1 || rc=$?
+  { PCU_STDERR_PREFIXED=1 "$0" "$@" 2>&1 1>&3 3>&- | awk '{ l = substr($0, 1, 4000); gsub(/PCU /, "PCU_ ", l); print "| " l; fflush() }' >&2 3>&-; } 3>&1 || rc=$?
   exit "$rc"
 fi
 
