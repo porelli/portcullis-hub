@@ -33,6 +33,20 @@ set -eu
 umask 077
 export LC_ALL=C
 
+# The job's protocol is its stdout's "PCU " lines, and only say() writes
+# them. Everything a child process writes to stderr (psql's notices — an
+# event trigger's or an index expression's RAISE —, reindexdb's, pg_ctl's,
+# mv's errors naming a file of the data, …) can carry text of the data, and
+# the Hub reads stdout and stderr together: so the helper runs itself again
+# with its whole stderr prefixed "| " (no such line can pass for a protocol
+# line), keeping its exit code (pipefail).
+if [ -z "${PCU_STDERR_PREFIXED:-}" ]; then
+  set -o pipefail
+  rc=0
+  { PCU_STDERR_PREFIXED=1 "$0" "$@" 2>&1 1>&3 3>&- | awk '{ print "| " $0; fflush() }' >&2 3>&-; } 3>&1 || rc=$?
+  exit "$rc"
+fi
+
 VOL="${PCU_VOLUME:-/var/lib/postgresql}"
 J="$VOL/.portcullis-upgrade"
 SOCK=/var/run/postgresql
@@ -46,9 +60,9 @@ MAXTIME="${PCU_START_TIMEOUT:-600}"
 SAID=""
 PHASE=start
 DOING=""
-say() {
+say() { # one protocol line: a value's newline or CR never starts another
   case "$*" in error=* | refused=*) SAID=1 ;; esac
-  printf 'PCU %s\n' "$*"
+  printf 'PCU %s\n' "$(printf '%s' "$*" | tr '\n\r' '  ')"
 }
 phase() { PHASE="$1"; DOING=""; say "phase=$1 pct=$2"; }
 doing() { DOING="$*"; }
@@ -75,10 +89,8 @@ on_exit() {
   exit "$code"
 }
 
-# dump: a raw log to stderr, every line prefixed: no line of the data's
-# (an index name, a NOTICE an index expression raised) can pass for a
-# "PCU " line of the job's (the Hub reads stdout and stderr together).
-dump() { sed 's/^/| /' >&2; }
+# dump: a raw log to stderr (prefixed "| " by the wrapper above).
+dump() { cat >&2; }
 
 # oneline <max bytes>: stdin on one line (control characters as spaces,
 # runs of spaces as one), clipped with "…".
@@ -391,7 +403,7 @@ amcheck() { # bindir superuser stage (before | after)
 # PGDATA: templates before 18) or versioned (<major>/docker, 18+).
 detect_old() {
   if [ -f "$VOL/PG_VERSION" ]; then
-    [ "$(cat "$VOL/PG_VERSION")" = "$FROM" ] || { say "refused=the data is PostgreSQL $(cat "$VOL/PG_VERSION"), not $FROM"; exit 2; }
+    [ "$(cat "$VOL/PG_VERSION")" = "$FROM" ] || { say "refused=the data is PostgreSQL $(head -c 16 "$VOL/PG_VERSION" | oneline 16), not $FROM"; exit 2; }
     LAYOUT=flat
   elif [ -f "$VOL/$FROM/docker/PG_VERSION" ]; then
     [ "$(cat "$VOL/$FROM/docker/PG_VERSION")" = "$FROM" ] || { say "refused=$FROM/docker is not PostgreSQL $FROM data"; exit 2; }
@@ -675,7 +687,7 @@ cmd_trial() {
   [ -x "$bin/postgres" ] || die "this image has no PostgreSQL $FROM"
   prepare_work
   if [ -f "$VOL/PG_VERSION" ]; then d="$VOL"; elif [ -f "$VOL/$FROM/docker/PG_VERSION" ]; then d="$VOL/$FROM/docker"; else say "refused=no PostgreSQL $FROM data in the copy"; exit 2; fi
-  [ "$(cat "$d/PG_VERSION")" = "$FROM" ] || { say "refused=the copy is PostgreSQL $(cat "$d/PG_VERSION"), not $FROM"; exit 2; }
+  [ "$(cat "$d/PG_VERSION")" = "$FROM" ] || { say "refused=the copy is PostgreSQL $(head -c 16 "$d/PG_VERSION" | oneline 16), not $FROM"; exit 2; }
   phase trial-start 20
   su="$(find_superuser "$bin" "$d")"
   [ -n "$su" ] || die "can't read the bootstrap superuser of the copy"

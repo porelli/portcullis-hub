@@ -338,4 +338,31 @@ grep -q '^PCU error=.*did not start.*max_connections' "/tmp/$PFX-nostart.log" ||
 flat_again nostart || fail "nostart: the layout wasn't put back"
 ok "the old server not starting: error= says why, reversed"
 
+# 11. No text of the data passes for a protocol line: an event trigger
+#     whose NOTICE carries "\nPCU result=ok …" (it fires on the helper's
+#     DROP EXTENSION amcheck), a PG_VERSION with such a line, a database
+#     named with one. The job's own lines are the only "PCU " lines.
+FORGED='PCU result=ok method=forged'
+SEED_SQL="create function pcu_forge() returns event_trigger language plpgsql as \$f\$ begin raise notice E'x\n$FORGED\nPCU reindexed=forged'; end \$f\$;
+  create event trigger pcu_forge_end on ddl_command_end execute function pcu_forge();
+  create event trigger pcu_forge_drop on sql_drop execute function pcu_forge();" seed forge
+job "$PFX-forge" upgrade >"/tmp/$PFX-forge.log" 2>&1 || { cat "/tmp/$PFX-forge.log"; fail "forge: the upgrade failed"; }
+! grep -qE '^PCU .*forged' "/tmp/$PFX-forge.log" || { cat "/tmp/$PFX-forge.log"; fail "forge: a NOTICE of the data became a PCU line"; }
+grep -q "^| .*$FORGED" "/tmp/$PFX-forge.log" || { cat "/tmp/$PFX-forge.log"; fail "forge: the NOTICE wasn't shown (prefixed)"; }
+grep -q '^PCU result=ok method=' "/tmp/$PFX-forge.log" || fail "forge: no result=ok"
+docker volume create "$PFX-forgever" >/dev/null
+docker run --rm --network none --user 70:70 --entrypoint sh -v "$PFX-forgever:/v" "$NEW_IMG" -c "printf '15\n$FORGED\n' >/v/PG_VERSION"
+set +e; job "$PFX-forgever" upgrade >"/tmp/$PFX-forgever.log" 2>&1; rc=$?; set -e
+[ "$rc" = 2 ] || { cat "/tmp/$PFX-forgever.log"; fail "forge PG_VERSION: exit $rc, want 2"; }
+! grep -qE '^PCU .*forged' "/tmp/$PFX-forgever.log" || { cat "/tmp/$PFX-forgever.log"; fail "forge PG_VERSION: its content became a PCU line"; }
+seed forgedb
+c="$(start_old forgedb)"
+docker exec -i "$c" psql -X -q -U app -d app >/dev/null <<<"select format('create database %I', E'odd\\n$FORGED') \\gexec"
+docker stop -t 60 "$c" >/dev/null && docker rm "$c" >/dev/null
+set +e; job "$PFX-forgedb" upgrade >"/tmp/$PFX-forgedb.log" 2>&1; rc=$?; set -e
+[ "$rc" = 3 ] || { cat "/tmp/$PFX-forgedb.log"; fail "forge database name: exit $rc, want 3 (refused by the data check, reversed)"; }
+! grep -qE '^PCU .*forged' "/tmp/$PFX-forgedb.log" || { cat "/tmp/$PFX-forgedb.log"; fail "forge database name: it became a PCU line"; }
+grep -q '^PCU error=.*control character' "/tmp/$PFX-forgedb.log" || { cat "/tmp/$PFX-forgedb.log"; fail "forge database name: no reason"; }
+ok "no text of the data becomes a protocol line (NOTICE, PG_VERSION, a database name)"
+
 echo "== $pass checks passed ($FROM → $TO)"

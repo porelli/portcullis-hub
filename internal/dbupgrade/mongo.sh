@@ -49,9 +49,9 @@ CHECK="${PCU_CHECK:-1}"
 # or — a command that failed under set -e — the phase it stopped in.
 SAID=""
 PHASE=start
-say() {
+say() { # one protocol line: a value's newline or CR never starts another
   case "$*" in error=* | refused=*) SAID=1 ;; esac
-  printf 'PCU %s\n' "$*"
+  printf 'PCU %s\n' "$(printf '%s' "$*" | tr '\n\r' '  ')"
 }
 phase() { PHASE="$1"; say "phase=$1 pct=$2"; }
 # A stray exit code (a failed command's own under set -e) is never taken

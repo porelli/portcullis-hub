@@ -49,9 +49,9 @@ CHECK="${PCU_CHECK:-1}"
 # or — a command that failed under set -e — the phase it stopped in.
 SAID=""
 PHASE=start
-say() {
+say() { # one protocol line: a value's newline or CR never starts another
   case "$*" in error=* | refused=*) SAID=1 ;; esac
-  printf 'PCU %s\n' "$*"
+  printf 'PCU %s\n' "$(printf '%s' "$*" | tr '\n\r' '  ')"
 }
 phase() { PHASE="$1"; say "phase=$1 pct=$2"; }
 # A stray exit code (a failed command's own under set -e) is never taken
@@ -212,7 +212,15 @@ stop_server() { # a clean shutdown (SIGTERM), waited for
   [ "$rc" = 0 ]
 }
 
-sql() { "$CLIENT" --no-defaults --socket="$SOCK" -N -B -e "$1"; }
+# The client's errors go to a file, shown prefixed on a failure: a table's
+# name in them never passes for a "PCU " line.
+sql() {
+  "$CLIENT" --no-defaults --socket="$SOCK" -N -B -e "$1" 2>/tmp/pcu-sql.err || {
+    rc=$?
+    sed 's/^/| /' /tmp/pcu-sql.err >&2 || true
+    return "$rc"
+  }
+}
 
 SYSTEM="'mysql','information_schema','performance_schema','sys'"
 
