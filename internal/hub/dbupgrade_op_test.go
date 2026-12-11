@@ -751,3 +751,95 @@ func TestDBTrialVolumeOnKubernetes(t *testing.T) {
 		t.Fatal("the scratch volume is still there")
 	}
 }
+
+// The helper's reason reaches the op's error and the failed step's
+// detail: pg_amcheck's summary (error=), and — a job that said none — the
+// phase it stopped in and its last line, never "see the job output"
+// (contract §13.19: the job's output is discarded).
+func TestDBUpgradeFailureReason(t *testing.T) {
+	const amErr = `pg_amcheck before the upgrade: 1 failing object: btree index "vik.public.items_bad": ERROR: heap tuple (0,1) from table "items" lacks matching index tuple within index "items_bad"`
+	for name, c := range map[string]struct {
+		out  string
+		want []string
+	}{
+		"said": {
+			out:  "PCU phase=amcheck-before pct=12\nbtree index \"vik.public.items_bad\":\n    ERROR: …\nPCU amcheck=failed stage=before\nPCU error=" + amErr + "\nPCU reversed=moved\nPCU result=reversed\n",
+			want: []string{"failed and reversed", amErr},
+		},
+		"unsaid": {
+			out:  "PCU phase=amcheck-before pct=12\npg_amcheck: error: connection to server failed\nPCU result=reversed\n",
+			want: []string{"failed and reversed", "the job gave no reason", "checking the data (pg_amcheck) before the upgrade", "pg_amcheck: error: connection to server failed"},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			d := newDBOpFixture(t, nil)
+			d.upgrade = func(s runtime.JobSpec) (*runtime.JobResult, error) {
+				return &runtime.JobResult{ExitCode: dbupgrade.ExitReversed, Output: []byte(c.out)}, nil
+			}
+			rec, err := d.start(DBUpgradeRequest{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if rec.OK || !rec.RolledBack {
+				t.Fatalf("record %+v", rec)
+			}
+			step := stepDetail(&rec, "upgrade:vik-db:17-18")
+			for _, w := range c.want {
+				if !strings.Contains(rec.Error, w) || !strings.Contains(step, w) {
+					t.Errorf("want %q in the op's error %q and the step's detail %q", w, rec.Error, step)
+				}
+			}
+			if strings.Contains(rec.Error, "see the job output") {
+				t.Errorf("a dead end: %s", rec.Error)
+			}
+		})
+	}
+}
+
+// The helper rebuilt indexes with a stale "deduplication is safe"
+// metapage before the upgrade (contract §13.19): the step's detail and
+// the audit name them; the upgrade goes on.
+func TestDBUpgradeReindexedShown(t *testing.T) {
+	d := newDBOpFixture(t, nil)
+	audit := &fakeAudit{}
+	d.h.SetAudit(audit)
+	const list = "vik.public.schema_version_lock_key,vik.public.pads_v"
+	d.upgrade = func(s runtime.JobSpec) (*runtime.JobResult, error) {
+		d.toUpgraded(s.Volume.Name, "done")
+		return &runtime.JobResult{Output: []byte("PCU superuser=vik\nPCU phase=amcheck-before pct=12\nPCU amcheck=failed stage=before\nPCU reindexed=" + list + "\nPCU amcheck=ok stage=before reindexed=2\nPCU phase=done pct=100\nPCU result=ok method=link from=17 to=18 layout=flat\n")}, nil
+	}
+	rec, err := d.start(DBUpgradeRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !rec.OK {
+		t.Fatalf("record %+v", rec)
+	}
+	if dt := stepDetail(&rec, "upgrade:vik-db:17-18"); !strings.Contains(dt, "done (link)") || !strings.Contains(dt, list) || !strings.Contains(dt, "stale deduplication flag") {
+		t.Fatalf("step detail %q", dt)
+	}
+	if e := audit.last(); e.Action != "instance.db_upgrade" || !strings.Contains(e.Detail, "reindexed=vik-db:"+list) || !strings.HasSuffix(e.Detail, " result=ok") {
+		t.Fatalf("audit %+v", e)
+	}
+}
+
+// A failure after the rebuild: the op's error says the indexes were
+// rebuilt (a reverse keeps them), and so does the audit.
+func TestDBUpgradeReindexedThenFailed(t *testing.T) {
+	d := newDBOpFixture(t, nil)
+	audit := &fakeAudit{}
+	d.h.SetAudit(audit)
+	d.upgrade = func(s runtime.JobSpec) (*runtime.JobResult, error) {
+		return &runtime.JobResult{ExitCode: dbupgrade.ExitReversed, Output: []byte("PCU reindexed=vik.public.pads_v\nPCU error=pg_upgrade failed\nPCU result=reversed\n")}, nil
+	}
+	rec, err := d.start(DBUpgradeRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rec.OK || !strings.Contains(rec.Error, "pg_upgrade failed") || !strings.Contains(rec.Error, "vik.public.pads_v") {
+		t.Fatalf("record %+v", rec)
+	}
+	if e := audit.last(); !strings.Contains(e.Detail, "reindexed=vik-db:vik.public.pads_v") {
+		t.Fatalf("audit %+v", e)
+	}
+}

@@ -45,8 +45,31 @@ LOG=/tmp/pcu-mongod.log
 MAXTIME="${PCU_START_TIMEOUT:-900}"
 CHECK="${PCU_CHECK:-1}"
 
-say() { printf 'PCU %s\n' "$*"; }
-phase() { say "phase=$1 pct=$2"; }
+# Every failure ends with a reason the Hub shows: fail's or refuse's own,
+# or — a command that failed under set -e — the phase it stopped in.
+SAID=""
+PHASE=start
+say() {
+  case "$*" in error=* | refused=*) SAID=1 ;; esac
+  printf 'PCU %s\n' "$*"
+}
+phase() { PHASE="$1"; say "phase=$1 pct=$2"; }
+# A stray exit code (a failed command's own under set -e) is never taken
+# for a refusal: 5 once the data was touched (the Hub restores the
+# backup), else 1.
+on_exit() {
+  code=$?
+  trap - EXIT
+  [ "$code" != 0 ] && [ -z "$SAID" ] || exit "$code"
+  say "error=stopped in phase $PHASE (exit $code)"
+  if [ "$TOUCHED" = 1 ]; then
+    stop_server || true
+    say "result=committed"
+    exit 5
+  fi
+  exit 1
+}
+trap on_exit EXIT
 TOUCHED=0
 SERVER_PID=""
 fail() {
@@ -99,6 +122,7 @@ crash_at() {
   for kv in "$@"; do
     if [ "$kv" = "step=$PCU_TEST_CRASH_AT" ]; then
       say "test-crash=$PCU_TEST_CRASH_AT"
+      trap - EXIT
       exit 137
     fi
   done
@@ -156,7 +180,7 @@ set_fcv() { # version
     r=$(js "db.adminCommand({setFeatureCompatibilityVersion: '$1'}).ok")
   fi
   [ "$r" = 1 ] || {
-    cat /tmp/pcu-js.err >&2 || true
+    sed 's/^/| /' /tmp/pcu-js.err >&2 || true
     return 1
   }
 }
@@ -211,7 +235,8 @@ check_collections() {
   case "$r" in
   ok\ *) say "check=ok collections=${r#ok }" ;;
   *)
-    printf '%s\n' "$r" >&2
+    printf '%s\n' "$r" | sed 's/^/| /' >&2
+    CHECK_WHY="$(printf '%s' "${r#bad }" | tr '\n' ' ' | cut -c1-240)"
     return 1
     ;;
   esac
@@ -281,7 +306,8 @@ cmd_upgrade() {
   say "fcv=$PCU_TO"
   fail_at fcv
   phase check 70
-  check_collections || fail "validating the collections found problems"
+  CHECK_WHY=""
+  check_collections || fail "validating the collections found problems${CHECK_WHY:+ (not valid: $CHECK_WHY)}"
   fail_at check
   inventory || fail "listing the collections failed"
   stop_server || fail "the new server didn't stop cleanly"

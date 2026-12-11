@@ -40,9 +40,52 @@ WORK=/tmp/pcu
 NEWBIN=/usr/local/bin
 MAXTIME="${PCU_START_TIMEOUT:-600}"
 
-say() { printf 'PCU %s\n' "$*"; }
-phase() { say "phase=$1 pct=$2"; }
+# Every failure ends with a reason the Hub shows (error=, or refused= for
+# exit 2): die's own, or — a command that failed under set -e — the phase
+# it stopped in and what it was doing (on_exit, on_fail).
+SAID=""
+PHASE=start
+DOING=""
+say() {
+  case "$*" in error=* | refused=*) SAID=1 ;; esac
+  printf 'PCU %s\n' "$*"
+}
+phase() { PHASE="$1"; DOING=""; say "phase=$1 pct=$2"; }
+doing() { DOING="$*"; }
 die() { say "error=$*"; exit 1; }
+
+# The reason of a failure that said none (one line).
+unsaid_reason() { # exit code
+  r="stopped in phase $PHASE (exit $1)"
+  [ -z "$DOING" ] || r="$r while $DOING"
+  printf '%s' "$r"
+}
+
+# The trap outside an upgrade's journalled part: a failure that said
+# nothing gets its reason; a stray exit 2-5 (a failed command's own code
+# under set -e) is never taken for a refusal or a reverse.
+on_exit() {
+  code=$?
+  trap - EXIT
+  [ "$code" != 0 ] || exit 0
+  if [ -z "$SAID" ]; then
+    say "error=$(unsaid_reason "$code")"
+    exit 1
+  fi
+  exit "$code"
+}
+
+# dump: a raw log to stderr, every line prefixed: no line of the data's
+# (an index name, a NOTICE an index expression raised) can pass for a
+# "PCU " line of the job's (the Hub reads stdout and stderr together).
+dump() { sed 's/^/| /' >&2; }
+
+# oneline <max bytes>: stdin on one line (control characters as spaces,
+# runs of spaces as one), clipped with "…".
+oneline() {
+  awk '{ printf "%s%s", (NR > 1 ? " " : ""), $0 }' | sed 's/[[:cntrl:]]/ /g; s/  */ /g; s/^ //; s/ $//' |
+    awk -v max="$1" '{ if (length($0) > max) $0 = substr($0, 1, max) "…"; printf "%s", $0 }'
+}
 
 major_of_bin() { "$1/postgres" -V | sed -n 's/.* \([0-9][0-9]*\)\..*/\1/p'; }
 
@@ -95,17 +138,22 @@ crash_at() {
 # --- servers ----------------------------------------------------------------
 
 HBA="$WORK/pcu_hba.conf"
-server_opts() { printf "%s" "-c listen_addresses='' -c unix_socket_directories=$SOCK -c hba_file=$HBA -c jit=off -c max_wal_senders=0 -c archive_mode=off"; }
+# lc_messages=C: the messages amcheck() reads are PostgreSQL's untranslated ones.
+server_opts() { printf "%s" "-c listen_addresses='' -c unix_socket_directories=$SOCK -c hba_file=$HBA -c jit=off -c max_wal_senders=0 -c archive_mode=off -c lc_messages=C"; }
 
 prepare_work() {
   mkdir -p "$WORK"
   printf 'local all all trust\n' >"$HBA"
 }
 
-start_server() { # bindir datadir log
+start_server() { # bindir datadir log what (dies with the log's last error)
   "$1/pg_ctl" -D "$2" -w -t "$MAXTIME" -l "$3" -o "$(server_opts)" start >/dev/null || {
-    tail -n 30 "$3" >&2 || true
-    return 1
+    tail -n 30 "$3" | dump || true
+    # Its last errors, else its last lines (a setting rejected before
+    # logging starts has no level: "postgres: … must be less than …").
+    why="$(grep -E '(FATAL|PANIC|ERROR):' "$3" 2>/dev/null | tail -n 2 | sed -E 's/^.*(FATAL|PANIC|ERROR):/\1:/' | oneline 240)"
+    [ -n "$why" ] || why="$(grep -v '^[[:space:]]*$' "$3" 2>/dev/null | tail -n 2 | oneline 240)"
+    die "PostgreSQL $(major_of_bin "$1") did not start on $4${why:+: $why}"
   }
 }
 
@@ -113,8 +161,27 @@ stop_server() { # bindir datadir
   "$1/pg_ctl" -D "$2" -w -t "$MAXTIME" -m fast stop >/dev/null
 }
 
+# Every client of the job's sessions starts with search_path pg_catalog,
+# pg_temp: a client's startup option wins over the data's own ALTER
+# DATABASE / ALTER ROLE settings, so no object of the data shadows what
+# the job calls as the superuser.
+export PGOPTIONS='-c search_path=pg_catalog,pg_temp'
+
+# conninfo <database>: the name as a connection string (a name with "=" or
+# a URI prefix is never read as connection options).
+conninfo() { printf "dbname='%s'" "$(printf '%s' "$1" | sed "s/[\\\\']/\\\\&/g")"; }
+
 sql() { # bindir user db query
-  "$1/psql" -X -q -A -t -v ON_ERROR_STOP=1 -h "$SOCK" -U "$2" -d "$3" -c "$4"
+  "$1/psql" -X -q -A -t -v ON_ERROR_STOP=1 -h "$SOCK" -U "$2" -d "$(conninfo "$3")" -c "$4" </dev/null
+}
+
+# list_dbs <bindir> <superuser> <file> [where]: the connectable databases,
+# one per line (a name with a control character refuses: it couldn't be
+# listed safely).
+list_dbs() {
+  bad="$(sql "$1" "$2" postgres "select count(*) from pg_database where datallowconn and datname ~ '[[:cntrl:]]'")" || die "listing the databases failed"
+  [ "$bad" = 0 ] || die "a database name has a control character: rename it first"
+  sql "$1" "$2" postgres "select datname from pg_database where datallowconn ${4:-} order by 1" >"$3" || die "listing the databases failed"
 }
 
 # The bootstrap superuser (oid 10, the official image's POSTGRES_USER):
@@ -130,25 +197,192 @@ EOF
 
 # --- data-check (pg_amcheck) --------------------------------------------------
 
-amcheck() { # bindir superuser label
-  [ "${PCU_AMCHECK:-1}" = 1 ] || { say "amcheck=skipped stage=$3"; return 0; }
-  dbs="$(sql "$1" "$2" postgres "select datname from pg_database where datallowconn order by 1")"
-  added=""
-  for db in $dbs; do
-    has="$(sql "$1" "$2" "$db" "select count(*) from pg_extension where extname = 'amcheck'")"
-    if [ "$has" = 0 ]; then added="$added $db"; fi
-  done
-  rc=0
-  "$1/pg_amcheck" -h "$SOCK" -U "$2" --all --install-missing --heapallindexed --no-strict-names >"$WORK/amcheck-$3.log" 2>&1 || rc=$?
-  for db in $added; do
+# pg_amcheck's exact report of a btree metapage whose "every key is
+# equal-image" flag (btm_allequalimage: the index may deduplicate) the
+# running server no longer agrees with. PostgreSQL's 2026-11-12 minor
+# releases (16.16, 17.12, 18.7, …; commit 80c32ab93 "Rescind unsafe
+# deduplication support", https://postgr.es/c/80c32ab93, bug #19749)
+# stopped allowing deduplication for bpchar_ops and bpchar_pattern_ops:
+# bpchar equality ignores trailing spaces, so equal values can differ
+# bytewise. Every btree index on a character column built before keeps the
+# flag, and amcheck reports each one (as it did for interval indexes built
+# before the 2023-11 releases). The release notes' remedy is a REINDEX of
+# those indexes: a rebuild from the table, which doesn't change the
+# table's data (char(n) indexes were never at risk; an unconstrained
+# bpchar one gets its posting lists rebuilt). It is the one amcheck
+# failure the helper repairs itself (contract §13.19): only when it is the
+# only one reported, only those indexes, on the old cluster, and only if
+# pg_amcheck is clean afterwards.
+DEDUP_MSG='metapage incorrectly indicates that deduplication is safe'
+
+amcheck_drop_added() { # bindir superuser: drop amcheck where pg_amcheck installed it
+  [ -f "$WORK/amcheck-added" ] || return 0
+  while IFS= read -r db; do
     sql "$1" "$2" "$db" "drop extension if exists amcheck" || true
-  done
-  if [ "$rc" != 0 ]; then
-    tail -n 40 "$WORK/amcheck-$3.log" >&2 || true
-    say "amcheck=failed stage=$3"
-    return 1
+  done <"$WORK/amcheck-added"
+  rm -f "$WORK/amcheck-added"
+}
+
+run_amcheck() { # bindir superuser log → pg_amcheck's status (the extension kept)
+  list_dbs "$1" "$2" "$WORK/dbs"
+  : >"$WORK/amcheck-added"
+  while IFS= read -r db; do
+    has="$(sql "$1" "$2" "$db" "select count(*) from pg_extension where extname = 'amcheck'")" || die "reading the extensions of a database failed"
+    if [ "$has" = 0 ]; then printf '%s\n' "$db" >>"$WORK/amcheck-added"; fi
+  done <"$WORK/dbs"
+  rc=0
+  "$1/pg_amcheck" -h "$SOCK" -U "$2" --all --install-missing --heapallindexed --no-strict-names >"$3" 2>&1 || rc=$?
+  return "$rc"
+}
+
+# only_stale_dedup <log>: every report in pg_amcheck's log is a stale
+# dedup flag — the header 'btree index "<db>.<schema>.<index>":' followed
+# by exactly one line 'ERROR:  index "<index>" <DEDUP_MSG>' naming the
+# header's own index — and there is at least one. Any other line, report
+# or message (a heap report, a second line, pg_amcheck's own) fails it.
+only_stale_dedup() {
+  awk -v msg="$DEDUP_MSG" '
+    BEGIN { pre = "    ERROR:  index \""; suf = "\" " msg }
+    /^[[:space:]]*$/ { next }
+    /^btree index ".*":$/ {
+      if (hdr != "") bad = 1
+      hdr = substr($0, 14, length($0) - 15); n++; next
+    }
+    hdr != "" && substr($0, 1, length(pre)) == pre && length($0) > length(pre) + length(suf) && substr($0, length($0) - length(suf) + 1) == suf {
+      name = substr($0, length(pre) + 1, length($0) - length(pre) - length(suf))
+      if (!(length(hdr) > length(name) + 1 && substr(hdr, length(hdr) - length(name)) == "." name)) bad = 1
+      hdr = ""; next
+    }
+    { bad = 1 }
+    END { exit (bad || hdr != "" || n == 0) ? 1 : 0 }
+  ' "$1"
+}
+
+# amcheck_summary <log> <what>: one clipped line — the number of failing
+# objects and the first reports ('btree index "…": ERROR: …').
+amcheck_summary() {
+  awk '
+    function emit() {
+      if (shown < 3) { msgs = msgs (shown ? "; " : "") cur (first != "" ? ": " first : ""); shown++ } else more++
+      cur = ""
+    }
+    /^[[:space:]]*$/ { next }
+    /^[^[:space:]]/ {
+      if (cur != "") emit()
+      cur = $0; sub(/:$/, "", cur); first = ""
+      obj = cur; sub(/, block [0-9]+.*$/, "", obj)
+      if (!(obj in seen)) { seen[obj] = 1; objs++ }
+      next
+    }
+    first == "" { first = $0; sub(/^[[:space:]]+/, "", first) }
+    END {
+      if (cur != "") emit()
+      printf "%d failing object%s: %s%s", objs, objs == 1 ? "" : "s", msgs, more ? "; and " more " more" : ""
+    }
+  ' "$1" | { printf '%s: ' "$2"; cat; } | oneline 360
+}
+
+# reindex_stale <bindir> <superuser> <log>: REINDEX INDEX, on the old
+# cluster, of exactly the indexes the log reports with a stale dedup flag:
+# in each database, the btree indexes whose "<db>.<schema>.<index>" is one
+# of the log's headers and whose bt_index_check fails again with exactly
+# that message (the catalog decides, not the parsed text alone). Appends
+# the rebuilt ones to $WORK/reindexed, one per line; dies on any error.
+reindex_stale() {
+  sed -n 's/^btree index "\(.*\)":$/\1/p' "$3" >"$WORK/stale-headers"
+  : >"$WORK/reindexed"
+  list_dbs "$1" "$2" "$WORK/dbs"
+  while IFS= read -r db; do
+    "$1/psql" -X -q -A -t -v ON_ERROR_STOP=1 -h "$SOCK" -U "$2" -d "$(conninfo "$db")" -v dedup_msg="$DEDUP_MSG" -v headers_file="$WORK/stale-headers" \
+      -f "$WORK/reindex.sql" >>"$WORK/reindexed" 2>"$WORK/reindex.err" </dev/null || {
+      dump <"$WORK/reindex.err"
+      die "rebuilding the indexes with a stale deduplication flag failed: $(oneline 200 <"$WORK/reindex.err")"
+    }
+  done <"$WORK/dbs"
+}
+
+# The rebuild, per database. search_path is pg_catalog then pg_temp
+# (PGOPTIONS, and again here): no object of the data shadows what it calls;
+# bt_index_check takes a regclass (no overload by oid can catch the call). bt_index_check and REINDEX
+# evaluate index expressions as the table's owner in a security-restricted
+# operation (PostgreSQL's own rule since CVE-2022-1552), as pg_amcheck did.
+write_reindex_sql() {
+  cat >"$WORK/reindex.sql" <<'SQL'
+\set headers `cat :'headers_file'`
+select pg_catalog.set_config('search_path', 'pg_catalog, pg_temp', false), pg_catalog.set_config('pcu.headers', :'headers', false), pg_catalog.set_config('pcu.msg', :'dedup_msg', false) \g /dev/null
+create temporary table pcu_reindexed (name text not null);
+do $pcu$
+declare
+  r record;
+  fn text;
+begin
+  select format('%I.bt_index_check', n.nspname) into strict fn
+    from pg_extension e join pg_namespace n on n.oid = e.extnamespace where e.extname = 'amcheck';
+  for r in
+    select c.oid, n.nspname, c.relname
+      from pg_index i
+      join pg_class c on c.oid = i.indexrelid
+      join pg_namespace n on n.oid = c.relnamespace
+      join pg_am a on a.oid = c.relam
+     where a.amname = 'btree' and c.relkind = 'i' and c.relpersistence <> 't' and i.indisvalid and i.indisready
+       and current_database() || '.' || n.nspname || '.' || c.relname = any (string_to_array(current_setting('pcu.headers'), E'\n'))
+     order by n.nspname, c.relname
+  loop
+    begin
+      execute format('select %s($1::pg_catalog.regclass, false)', fn) using r.oid;
+    exception when index_corrupted then
+      if sqlerrm = format('index "%s" %s', r.relname, current_setting('pcu.msg')) then
+        execute format('reindex index %I.%I', r.nspname, r.relname);
+        insert into pcu_reindexed values (current_database() || '.' || r.nspname || '.' || r.relname);
+      else
+        raise;
+      end if;
+    end;
+  end loop;
+end
+$pcu$;
+select regexp_replace(name, '[[:cntrl:],]', '?', 'g') from pcu_reindexed order by 1;
+SQL
+}
+
+amcheck() { # bindir superuser stage (before | after)
+  [ "${PCU_AMCHECK:-1}" = 1 ] || { say "amcheck=skipped stage=$3"; return 0; }
+  log="$WORK/amcheck-$3.log"
+  rc=0
+  run_amcheck "$1" "$2" "$log" || rc=$?
+  if [ "$rc" = 0 ]; then
+    amcheck_drop_added "$1" "$2"
+    say "amcheck=ok stage=$3"
+    return 0
   fi
-  say "amcheck=ok stage=$3"
+  tail -n 40 "$log" | dump || true
+  if [ "$3" = before ] && only_stale_dedup "$log"; then
+    n="$(grep -c '^btree index ".*":$' "$log")"
+    doing "rebuilding $n indexes with a stale deduplication flag"
+    write_reindex_sql
+    reindex_stale "$1" "$2" "$log"
+    amcheck_drop_added "$1" "$2"
+    got="$(grep -c . "$WORK/reindexed" || true)"
+    list="$(tr '\n' , <"$WORK/reindexed" | sed 's/,$//')"
+    if [ "$got" != 0 ]; then
+      say "reindexed=$(printf '%s' "$list" | oneline 300)"
+      jset "reindexed=$(printf '%s' "$list" | oneline 2000)"
+    fi
+    [ "$got" = "$n" ] || die "pg_amcheck reported $n indexes with a stale deduplication flag, but $got matched the catalog"
+    rc=0
+    run_amcheck "$1" "$2" "$WORK/amcheck-$3-again.log" || rc=$?
+    amcheck_drop_added "$1" "$2"
+    if [ "$rc" != 0 ]; then
+      tail -n 40 "$WORK/amcheck-$3-again.log" | dump || true
+      say "amcheck=failed stage=$3"
+      die "$(amcheck_summary "$WORK/amcheck-$3-again.log" "pg_amcheck still failed after rebuilding $n indexes with a stale deduplication flag")"
+    fi
+    say "amcheck=ok stage=$3 reindexed=$n"
+    return 0
+  fi
+  amcheck_drop_added "$1" "$2"
+  say "amcheck=failed stage=$3"
+  die "$(amcheck_summary "$log" "pg_amcheck $3 the upgrade")"
 }
 
 # --- layout -------------------------------------------------------------------
@@ -253,6 +487,7 @@ cmd_upgrade() {
   if [ "$LAYOUT" = flat ]; then
     phase layout 5
     jset step=moving
+    doing "moving the data into $FROM/docker"
     move_flat_in
     jset step=moved
   fi
@@ -261,21 +496,22 @@ cmd_upgrade() {
   su="$(find_superuser "$OLDBIN" "$OLD")"
   [ -n "$su" ] || die "can't read the bootstrap superuser of the old cluster"
   say "superuser=$su"
-  start_server "$OLDBIN" "$OLD" "$WORK/old.log"
-  enc="$(sql "$OLDBIN" "$su" template1 "select pg_encoding_to_char(encoding) from pg_database where datname = 'template0'")"
-  coll="$(sql "$OLDBIN" "$su" template1 "select datcollate from pg_database where datname = 'template0'")"
-  ctype="$(sql "$OLDBIN" "$su" template1 "select datctype from pg_database where datname = 'template0'")"
-  prov="$(sql "$OLDBIN" "$su" template1 "select datlocprovider from pg_database where datname = 'template0'")"
+  start_server "$OLDBIN" "$OLD" "$WORK/old.log" "the old cluster"
+  t0="from pg_database where datname = 'template0'"
+  enc="$(sql "$OLDBIN" "$su" template1 "select pg_encoding_to_char(encoding) $t0")" || die "reading the old cluster's encoding failed"
+  coll="$(sql "$OLDBIN" "$su" template1 "select datcollate $t0")" || die "reading the old cluster's collation failed"
+  ctype="$(sql "$OLDBIN" "$su" template1 "select datctype $t0")" || die "reading the old cluster's ctype failed"
+  prov="$(sql "$OLDBIN" "$su" template1 "select datlocprovider $t0")" || die "reading the old cluster's locale provider failed"
   icu=""
   if [ "$prov" = i ]; then
-    if [ "$FROM" -ge 17 ]; then icu="$(sql "$OLDBIN" "$su" template1 "select datlocale from pg_database where datname = 'template0'")"
-    else icu="$(sql "$OLDBIN" "$su" template1 "select daticulocale from pg_database where datname = 'template0'")"; fi
+    if [ "$FROM" -ge 17 ]; then icu="$(sql "$OLDBIN" "$su" template1 "select datlocale $t0")" || die "reading the old cluster's ICU locale failed"
+    else icu="$(sql "$OLDBIN" "$su" template1 "select daticulocale $t0")" || die "reading the old cluster's ICU locale failed"; fi
   fi
   [ "$prov" = c ] || [ "$prov" = i ] || [ "$prov" = b ] || die "unknown locale provider $prov"
-  sql "$OLDBIN" "$su" postgres "select datname || ':' || pg_encoding_to_char(encoding) from pg_database order by 1" >"$WORK/dbs-before"
+  sql "$OLDBIN" "$su" postgres "select datname || ':' || pg_encoding_to_char(encoding) from pg_database order by 1" >"$WORK/dbs-before" || die "listing the old cluster's databases failed"
   phase amcheck-before 12
   amcheck "$OLDBIN" "$su" before
-  stop_server "$OLDBIN" "$OLD"
+  stop_server "$OLDBIN" "$OLD" || die "PostgreSQL $FROM did not stop cleanly after the data check"
 
   phase initdb 20
   jset step=initdb
@@ -284,11 +520,12 @@ cmd_upgrade() {
   set -- -D "$NEW" -U "$su" --encoding="$enc" --lc-collate="$coll" --lc-ctype="$ctype" --wal-segsize=$((seg / 1048576)) --auth=trust
   case "$prov" in
     i) set -- "$@" --locale-provider=icu --icu-locale="$icu" ;;
-    b) set -- "$@" --locale-provider=builtin --builtin-locale="$(sql_builtin)" ;;
+    b) bl="$(sql_builtin)" || die "reading the old cluster's builtin locale failed"; set -- "$@" --locale-provider=builtin --builtin-locale="$bl" ;;
   esac
   if [ "$sums" != 0 ]; then set -- "$@" --data-checksums
   elif [ "$TO" -ge 18 ]; then set -- "$@" --no-data-checksums; fi
-  "$NEWBIN/initdb" "$@" >"$WORK/initdb.log" 2>&1 || { cat "$WORK/initdb.log" >&2; die "initdb failed"; }
+  doing "running initdb"
+  "$NEWBIN/initdb" "$@" >"$WORK/initdb.log" 2>&1 || { dump <"$WORK/initdb.log"; die "initdb failed"; }
 
   phase check 30
   mkdir -p "$WORK/run"
@@ -298,7 +535,7 @@ cmd_upgrade() {
   if pgu --check --clone >"$WORK/check-clone.log" 2>&1; then
     method=clone
   elif ! pgu --check --link >"$WORK/check.log" 2>&1; then
-      tail -n 40 "$WORK/check.log" >&2 || true
+      tail -n 40 "$WORK/check.log" | dump || true
     say "refused=pg_upgrade --check found a blocker (see the job output)"
     jset step=refused
     reverse_now
@@ -309,41 +546,45 @@ cmd_upgrade() {
 
   phase upgrade 40
   jset step=linking
-  pgu "--$method" >"$WORK/upgrade.log" 2>&1 || { tail -n 40 "$WORK/upgrade.log" >&2; die "pg_upgrade failed"; }
+  pgu "--$method" >"$WORK/upgrade.log" 2>&1 || { tail -n 40 "$WORK/upgrade.log" | dump; die "pg_upgrade failed"; }
   jset step=linked
+  doing "carrying the settings over"
   carry_config
+  doing ""
 
   # The commit point of link mode: from the new server's first start on,
   # the old cluster is unusable (rollback = the backup). Clone mode kept
   # the old cluster untouched.
   phase start 60
   jset step=started
-  start_server "$NEWBIN" "$NEW" "$WORK/new.log"
+  start_server "$NEWBIN" "$NEW" "$WORK/new.log" "the new cluster"
   phase analyze 70
   # PostgreSQL 18 carries the optimizer statistics over (pg_upgrade docs
   # step 15: --missing-stats-only, then --analyze-only); before 18 they
   # are rebuilt in stages.
   if [ "$TO" -ge 18 ]; then
-    "$NEWBIN/vacuumdb" -h "$SOCK" -U "$su" --all --analyze-in-stages --missing-stats-only >"$WORK/vacuum.log" 2>&1 || { tail -n 20 "$WORK/vacuum.log" >&2; die "vacuumdb failed"; }
+    "$NEWBIN/vacuumdb" -h "$SOCK" -U "$su" --all --analyze-in-stages --missing-stats-only >"$WORK/vacuum.log" 2>&1 || { tail -n 20 "$WORK/vacuum.log" | dump; die "vacuumdb failed"; }
   else
-    "$NEWBIN/vacuumdb" -h "$SOCK" -U "$su" --all --analyze-in-stages >"$WORK/vacuum.log" 2>&1 || { tail -n 20 "$WORK/vacuum.log" >&2; die "vacuumdb failed"; }
+    "$NEWBIN/vacuumdb" -h "$SOCK" -U "$su" --all --analyze-in-stages >"$WORK/vacuum.log" 2>&1 || { tail -n 20 "$WORK/vacuum.log" | dump; die "vacuumdb failed"; }
   fi
-  "$NEWBIN/vacuumdb" -h "$SOCK" -U "$su" --all --analyze-only >"$WORK/vacuum2.log" 2>&1 || { tail -n 20 "$WORK/vacuum2.log" >&2; die "vacuumdb --analyze-only failed"; }
+  "$NEWBIN/vacuumdb" -h "$SOCK" -U "$su" --all --analyze-only >"$WORK/vacuum2.log" 2>&1 || { tail -n 20 "$WORK/vacuum2.log" | dump; die "vacuumdb --analyze-only failed"; }
   if [ -f "$WORK/run/update_extensions.sql" ]; then
     phase extensions 78
     "$NEWBIN/psql" -X -q -v ON_ERROR_STOP=1 -h "$SOCK" -U "$su" -d postgres -f "$WORK/run/update_extensions.sql" >/dev/null || die "update_extensions.sql failed"
   fi
   phase collations 82
-  for db in $(sql "$NEWBIN" "$su" postgres "select datname from pg_database where datallowconn and datcollversion is distinct from pg_database_collation_actual_version(oid) order by 1"); do
+  list_dbs "$NEWBIN" "$su" "$WORK/stale-coll" "and datcollversion is distinct from pg_database_collation_actual_version(oid)"
+  while IFS= read -r db; do
     say "reindex=$db"
-    "$NEWBIN/reindexdb" -h "$SOCK" -U "$su" -d "$db" >/dev/null || die "reindex of $db failed"
-    sql "$NEWBIN" "$su" "$db" "alter database \"$db\" refresh collation version" >/dev/null || die "refresh collation version of $db failed"
-  done
-  sql "$NEWBIN" "$su" postgres "select datname || ':' || pg_encoding_to_char(encoding) from pg_database order by 1" >"$WORK/dbs-after"
+    "$NEWBIN/reindexdb" -h "$SOCK" -U "$su" -d "$(conninfo "$db")" </dev/null >/dev/null || die "reindex of $db failed"
+    printf '%s\n' 'alter database :"d" refresh collation version;' |
+      "$NEWBIN/psql" -X -q -v ON_ERROR_STOP=1 -h "$SOCK" -U "$su" -d "$(conninfo "$db")" -v d="$db" >/dev/null || die "refresh collation version of $db failed"
+  done <"$WORK/stale-coll"
+  sql "$NEWBIN" "$su" postgres "select datname || ':' || pg_encoding_to_char(encoding) from pg_database order by 1" >"$WORK/dbs-after" || die "listing the new cluster's databases failed"
   cmp -s "$WORK/dbs-before" "$WORK/dbs-after" || die "the databases after the upgrade differ from before"
   phase amcheck-after 88
   amcheck "$NEWBIN" "$su" after
-  stop_server "$NEWBIN" "$NEW"
+  stop_server "$NEWBIN" "$NEW" || die "PostgreSQL $TO did not stop cleanly after the upgrade"
   jset step=done
   trap - EXIT
   phase "done" 100
@@ -356,6 +597,8 @@ on_fail() {
   code=$?
   trap - EXIT
   [ "$code" = 0 ] && return 0
+  # A command that failed under set -e said nothing: its phase does.
+  [ -n "$SAID" ] || say "error=$(unsaid_reason "$code")"
   for b in "${NEWBIN}" "/opt/pg/${FROM:-x}/bin"; do
     for d in "${NEW:-}" "${OLD:-}"; do
       [ -n "$d" ] && [ -f "$d/postmaster.pid" ] && "$b/pg_ctl" -D "$d" -w -t 60 -m fast stop >/dev/null 2>&1 || true
@@ -436,9 +679,9 @@ cmd_trial() {
   phase trial-start 20
   su="$(find_superuser "$bin" "$d")"
   [ -n "$su" ] || die "can't read the bootstrap superuser of the copy"
-  start_server "$bin" "$d" "$WORK/trial.log" || die "PostgreSQL $FROM did not start on the copy"
+  start_server "$bin" "$d" "$WORK/trial.log" "the copy"
   n="$(sql "$bin" "$su" postgres "select count(*) from pg_database")" || { stop_server "$bin" "$d" || true; die "the copy answered no query"; }
-  stop_server "$bin" "$d"
+  stop_server "$bin" "$d" || die "PostgreSQL $FROM did not stop cleanly on the copy"
   phase trial-done 100
   say "result=ok databases=$n"
 }
@@ -449,6 +692,7 @@ cmd_status() {
 
 FROM="${PCU_FROM:-}"
 TO="${PCU_TO:-}"
+trap on_exit EXIT
 case "${1:-}" in
   upgrade) cmd_upgrade ;;
   reverse) cmd_reverse ;;

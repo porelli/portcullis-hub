@@ -75,7 +75,7 @@ func seedMongo(t *testing.T, image string) string {
 func mongoJob(t *testing.T, image, vol, user, cmd, from, to string, env ...string) (string, int) {
 	t.Helper()
 	args := []string{"run", "--rm", "--network", "none", "--cap-drop", "ALL", "--security-opt", "no-new-privileges:true", "--read-only",
-		"--tmpfs", "/tmp:rw,nosuid,nodev,noexec,mode=1777,size=512m", "--pids-limit", "512", "--memory", "3g", "-u", user, "-v", vol + ":/data/db",
+		"--tmpfs", "/tmp:rw,nosuid,nodev,noexec,mode=1777,size=512m", "--pids-limit", "512", "--memory", "3g", "-u", user, "-v", vol + ":/data/db" + jobVolOpts,
 		"-e", "PCU_ENGINE=mongo", "-e", "PCU_FROM=" + from, "-e", "PCU_TO=" + to}
 	for _, e := range env {
 		args = append(args, "-e", e)
@@ -152,5 +152,14 @@ func TestDockerMongoScriptFCVAndFailures(t *testing.T) {
 	}
 	if out, code := mongoJob(t, mongoImage(t, "6.0"), vol, "999:999", "upgrade", "5.0", "6.0"); code != 2 || !strings.Contains(out, "stopped part-way") {
 		t.Fatalf("after the crash %d:\n%s", code, out)
+	}
+	// A command failing under set -e (a read-only volume: the journal
+	// can't be written) still ends with a reason, never a stray exit 2.
+	vol = seedMongo(t, mongo50)
+	jobVolOpts = ":ro"
+	out, code := mongoJob(t, mongoImage(t, "6.0"), vol, "999:999", "upgrade", "5.0", "6.0")
+	jobVolOpts = ""
+	if code != 5 || !strings.Contains(out, "PCU error=stopped in phase preflight") || field(out, "result") != "committed" {
+		t.Fatalf("an unsaid failure %d:\n%s", code, out)
 	}
 }
