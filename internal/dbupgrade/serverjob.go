@@ -267,16 +267,19 @@ func Reversible(engine, journal string) bool {
 }
 
 // kernelExclusions are host kernels an engine's major refuses (design
-// §2.4 "host requirements"): every MongoDB 8.x release refuses to start
-// (or crashes) on Linux 6.19 to 7.0.13 (tcmalloc and the kernel's rseq
-// change, SERVER-121912; the templates' Dependabot notes).
+// §2.4 "host requirements"): every MongoDB 8.x and 9.x release refuses to
+// start (or crashes) on Linux 6.19 to 7.0.13 inclusive, 7.0.14 being the
+// first fixed kernel (tcmalloc and the kernel's rseq change,
+// SERVER-121912; the table of SERVER-125742; the templates' Dependabot
+// notes). to is exclusive.
 var kernelExclusions = []struct {
 	engine   string
 	major    int // the majors' first number
 	from, to [3]int
 	why      string
 }{
-	{templates.EngineMongo, 8, [3]int{6, 19, 0}, [3]int{7, 0, 13}, "MongoDB 8 refuses Linux kernels 6.19 to 7.0.12 (SERVER-121912)"},
+	{templates.EngineMongo, 8, [3]int{6, 19, 0}, [3]int{7, 0, 14}, "MongoDB 8 refuses Linux kernels 6.19 to 7.0.13 (SERVER-121912)"},
+	{templates.EngineMongo, 9, [3]int{6, 19, 0}, [3]int{7, 0, 14}, "MongoDB 9 refuses Linux kernels 6.19 to 7.0.13 (SERVER-121912)"},
 }
 
 var kernelRe = regexp.MustCompile(`^([0-9]+)\.([0-9]+)(?:\.([0-9]+))?`)

@@ -248,12 +248,19 @@ func TestHostRefusal(t *testing.T) {
 		{"mongo", "8.0", "7.0.0-1014-aws", true},
 		{"mongo", "8.0", "6.19.2", true},
 		{"mongo", "8.0", "7.0.12-generic", true},
-		{"mongo", "8.0", "7.0.13", false},
+		// SERVER-125742: 7.0.14 is the first fixed kernel; 7.0.13 still exits.
+		{"mongo", "8.0", "7.0.13", true},
+		{"mongo", "8.0", "7.0.14", false},
+		{"mongo", "8.0", "7.1.0", false},
 		{"mongo", "8.0", "6.18.9", false},
 		{"mongo", "8.0", "6.8.0-1017-azure", false},
 		{"mongo", "8.0", "", true},
 		{"mongo", "7.0", "7.0.0", false},
-		{"mongo", "9.0", "7.0.0", false},
+		// MongoDB 9.0 (all versions) exits on the same kernels (SERVER-125742).
+		{"mongo", "9.0", "7.0.0", true},
+		{"mongo", "9.0", "7.0.13-generic", true},
+		{"mongo", "9.0", "7.0.14", false},
+		{"mongo", "9.0", "6.18.9", false},
 		{"mysql", "9.7", "", false},
 	} {
 		if got := HostRefusal(c.engine, mj(c.to), c.kernel); (got != "") != c.refused {
