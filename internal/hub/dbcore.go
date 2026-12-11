@@ -110,7 +110,16 @@ func (h *Hub) CorePostgres(ctx context.Context, req CorePGRequest, actor directo
 		return 0, statusErr(503, "image %s: %v", helper, err)
 	}
 	spec := dbupgrade.PGJob(helper, vol, pr.UID, pr.GID, req.Cmd, from, to, req.Check, "core")
-	res, err := h.rt.RunJob(ctx, spec, func(l string) { onLine(h.redactCoreLine(l)) })
+	var o dbupgrade.Output
+	res, err := h.rt.RunJob(ctx, spec, func(l string) {
+		o.ParseLine(l)
+		onLine(h.redactCoreLine(l))
+	})
+	if o.Reindexed != "" {
+		// The audit names the indexes the helper rebuilt on the old cluster
+		// (a stale "deduplication is safe" metapage, contract §13.19).
+		detail += reindexedAudit([]string{"postgres:" + o.Reindexed})
+	}
 	if err != nil {
 		return 0, statusErr(503, "the job: %v", err)
 	}

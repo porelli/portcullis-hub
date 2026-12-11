@@ -104,11 +104,14 @@ func seed(t *testing.T, c myCase) string {
 	return vol
 }
 
+// jobVolOpts: the volume mount's options (":ro" for a test).
+var jobVolOpts = ""
+
 func job(t *testing.T, c myCase, image, vol, user, cmd, from, to string, env ...string) (string, int) {
 	t.Helper()
 	args := []string{"run", "--rm", "--network", "none", "--cap-drop", "ALL", "--security-opt", "no-new-privileges:true", "--read-only",
 		"--tmpfs", "/tmp:rw,nosuid,nodev,noexec,mode=1777,size=512m", "--tmpfs", "/run/mysqld:rw,nosuid,nodev,noexec,mode=1777,size=16m",
-		"--pids-limit", "512", "--memory", "3g", "-u", user, "-v", vol + ":/var/lib/mysql",
+		"--pids-limit", "512", "--memory", "3g", "-u", user, "-v", vol + ":/var/lib/mysql" + jobVolOpts,
 		"-e", "PCU_ENGINE=" + c.engine, "-e", "PCU_FROM=" + from, "-e", "PCU_TO=" + to}
 	for _, e := range env {
 		args = append(args, "-e", e)
@@ -219,6 +222,16 @@ func TestDockerMySQLScriptFailures(t *testing.T) {
 			out, code = job(t, c, c.new, vol3, "999:999", "upgrade", c.from, c.to, "PCU_TEST_FAIL_AT=check")
 			if code != 5 {
 				t.Fatalf("fail at check %d:\n%s", code, out)
+			}
+			// A command failing under set -e (the journal can't be written:
+			// a read-only volume) still ends with a reason, and never with
+			// a stray exit 2 ("refused, nothing changed").
+			vol4 := seed(t, c)
+			jobVolOpts = ":ro"
+			out, code = job(t, c, c.new, vol4, "999:999", "upgrade", c.from, c.to)
+			jobVolOpts = ""
+			if code != 5 || !strings.Contains(out, "PCU error=stopped in phase preflight") || field(out, "result") != "committed" {
+				t.Fatalf("an unsaid failure %d:\n%s", code, out)
 			}
 		})
 	}

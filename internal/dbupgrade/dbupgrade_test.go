@@ -216,3 +216,15 @@ func TestReadProbe(t *testing.T) {
 		t.Fatalf("%d probe paths", len(ProbePaths()))
 	}
 }
+
+// Every error= is kept (a failure's, then its reverse's); reindexed= and
+// the last non-PCU line are read.
+func TestParseOutputReasons(t *testing.T) {
+	o := ParseOutput([]byte("PCU error=pg_amcheck before the upgrade: 2 failing objects\nserver: FATAL: x\nPCU error=can't move base back\nPCU error=can't move base back\nPCU reindexed=app.public.a,other.public.b\nPCU result=reverse-failed\n"))
+	if o.Error != "pg_amcheck before the upgrade: 2 failing objects; can't move base back" {
+		t.Fatalf("error %q", o.Error)
+	}
+	if o.Reindexed != "app.public.a,other.public.b" || o.Last != "server: FATAL: x" {
+		t.Fatalf("%+v", o)
+	}
+}

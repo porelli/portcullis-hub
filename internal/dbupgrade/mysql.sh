@@ -45,8 +45,31 @@ MAXTIME="${PCU_START_TIMEOUT:-900}"
 ENGINE="${PCU_ENGINE:-}"
 CHECK="${PCU_CHECK:-1}"
 
-say() { printf 'PCU %s\n' "$*"; }
-phase() { say "phase=$1 pct=$2"; }
+# Every failure ends with a reason the Hub shows: fail's or refuse's own,
+# or — a command that failed under set -e — the phase it stopped in.
+SAID=""
+PHASE=start
+say() { # one protocol line: a value's newline or CR never starts another
+  case "$*" in error=* | refused=*) SAID=1 ;; esac
+  printf 'PCU %s\n' "$(printf '%s' "$*" | tr '\n\r' '  ')"
+}
+phase() { PHASE="$1"; say "phase=$1 pct=$2"; }
+# A stray exit code (a failed command's own under set -e) is never taken
+# for a refusal: 5 once the data was touched (the Hub restores the
+# backup), else 1.
+on_exit() {
+  code=$?
+  trap - EXIT
+  [ "$code" != 0 ] && [ -z "$SAID" ] || exit "$code"
+  say "error=stopped in phase $PHASE (exit $code)"
+  if [ "$TOUCHED" = 1 ]; then
+    stop_server || true
+    say "result=committed"
+    exit 5
+  fi
+  exit 1
+}
+trap on_exit EXIT
 TOUCHED=0
 fail() {
   say "error=$*"
@@ -132,6 +155,7 @@ crash_at() {
   for kv in "$@"; do
     if [ "$kv" = "step=$PCU_TEST_CRASH_AT" ]; then
       say "test-crash=$PCU_TEST_CRASH_AT"
+      trap - EXIT
       exit 137
     fi
   done
@@ -188,7 +212,15 @@ stop_server() { # a clean shutdown (SIGTERM), waited for
   [ "$rc" = 0 ]
 }
 
-sql() { "$CLIENT" --no-defaults --socket="$SOCK" -N -B -e "$1"; }
+# The client's errors go to a file, shown prefixed on a failure: a table's
+# name in them never passes for a "PCU " line.
+sql() {
+  "$CLIENT" --no-defaults --socket="$SOCK" -N -B -e "$1" 2>/tmp/pcu-sql.err || {
+    rc=$?
+    sed 's/^/| /' /tmp/pcu-sql.err >&2 || true
+    return "$rc"
+  }
+}
 
 SYSTEM="'mysql','information_schema','performance_schema','sys'"
 
@@ -214,13 +246,15 @@ check_tables() {
   n=$(wc -l </tmp/pcu-check.sql | tr -d ' ')
   if [ "$n" -gt 0 ]; then
     "$CLIENT" --no-defaults --socket="$SOCK" -N -B </tmp/pcu-check.sql >"$out" 2>&1 || {
-      tail -n 20 "$out" >&2 || true
+      tail -n 20 "$out" | sed 's/^/| /' >&2 || true
+      CHECK_WHY="CHECK TABLE failed: $(tail -n 2 "$out" | tr '\t\n' '  ' | cut -c1-240)"
       return 1
     }
     # Columns: table, op, msg_type, msg_text.
     bad=$(awk -F '\t' '$3 == "error" || ($3 == "status" && $4 != "OK") { print }' "$out" | head -n 20)
     if [ -n "$bad" ]; then
-      printf '%s\n' "$bad" >&2
+      printf '%s\n' "$bad" | sed 's/^/| /' >&2
+      CHECK_WHY="$(printf '%s\n' "$bad" | wc -l | tr -d ' ') problem rows, the first: $(printf '%s\n' "$bad" | head -n 3 | tr '\t\n' ' ;' | cut -c1-240)"
       return 1
     fi
   fi
@@ -274,7 +308,7 @@ cmd_upgrade() {
     # series, the system tables upgraded, mariadb_upgrade_info written).
     start_server --skip-grant-tables --loose-innodb_buffer_pool_dump_at_shutdown=0 || fail "the new server didn't start on the data"
     "$CLIENT-upgrade" --no-defaults --socket="$SOCK" --force >/tmp/pcu-upgrade.out 2>&1 || {
-      tail -n 30 /tmp/pcu-upgrade.out >&2 || true
+      tail -n 30 /tmp/pcu-upgrade.out | sed 's/^/| /' >&2 || true
       fail "mariadb-upgrade failed"
     }
   else
@@ -289,7 +323,8 @@ cmd_upgrade() {
   [ "$nv" = "$PCU_TO" ] || fail "after the upgrade the data says $nv, not $PCU_TO"
   phase check 60
   start_server --skip-grant-tables || fail "the new server didn't start again for the checks"
-  check_tables || fail "the table check found problems"
+  CHECK_WHY=""
+  check_tables || fail "the table check found problems${CHECK_WHY:+: $CHECK_WHY}"
   fail_at check
   inventory || fail "listing the tables failed"
   stop_server || fail "the new server didn't stop cleanly after the checks"

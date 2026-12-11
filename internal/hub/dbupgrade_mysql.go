@@ -58,11 +58,11 @@ func (h *Hub) runServerJob(ctx context.Context, id string, s dbupgrade.ServicePl
 		}
 		return o, nil
 	case dbupgrade.ExitRefused:
-		return o, fmt.Errorf("refused, nothing changed: %s", clip(firstNonEmpty(o.Refused, o.Error, "see the job output"), 400))
+		return o, fmt.Errorf("refused, nothing changed: %s", jobReason(o, o.Refused, o.Error))
 	case dbupgrade.ExitCommitted:
-		return o, fmt.Errorf("failed after the new server started on the data (restoring the backup): %s", clip(firstNonEmpty(o.Error, o.Refused, "see the job output"), 400))
+		return o, fmt.Errorf("failed after the new server started on the data (restoring the backup): %s", jobReason(o, o.Error, o.Refused))
 	}
-	return o, fmt.Errorf("the job ended with exit %d: %s", res.ExitCode, clip(firstNonEmpty(o.Error, o.Refused, "see the job output"), 400))
+	return o, fmt.Errorf("the job ended with exit %d: %s", res.ExitCode, jobReason(o, o.Error, o.Refused))
 }
 
 // upgradeServerService runs every hop of s (one step each); the failing
@@ -182,7 +182,7 @@ func (h *Hub) rebuildService(ctx context.Context, id string, s dbupgrade.Service
 	}
 	o := dbupgrade.ParseOutput(res.Output)
 	if res.ExitCode != 0 || o.Result != "ok" {
-		return key, fmt.Errorf("emptying the index failed (exit %d): %s", res.ExitCode, clip(firstNonEmpty(o.Error, o.Refused, "see the job output"), 400))
+		return key, fmt.Errorf("emptying the index failed (exit %d): %s", res.ExitCode, jobReason(o, o.Error, o.Refused))
 	}
 	p.Detail(key, "the index was emptied: the app rebuilds it")
 	p.Done(key)

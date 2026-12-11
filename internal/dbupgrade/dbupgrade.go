@@ -387,7 +387,14 @@ type Output struct {
 	Databases string
 	Check     string
 	// FCV: mongo.sh's featureCompatibilityVersion line.
-	FCV    string
+	FCV string
+	// Reindexed: the indexes the PostgreSQL helper rebuilt on the old
+	// cluster before the upgrade (a stale "deduplication is safe"
+	// metapage, contract §13.19): "<db>.<schema>.<index>,…", clipped.
+	Reindexed string
+	// Last: the last line that isn't a "PCU " one (the reason of last
+	// resort when a job said none).
+	Last   string
 	Fields map[string]string // the last line's fields
 }
 
@@ -395,6 +402,9 @@ type Output struct {
 func (o *Output) ParseLine(line string) bool {
 	rest, ok := strings.CutPrefix(line, "PCU ")
 	if !ok {
+		if t := strings.TrimSpace(line); t != "" {
+			o.Last = t
+		}
 		return false
 	}
 	k, v, _ := strings.Cut(rest, "=")
@@ -430,7 +440,15 @@ func (o *Output) ParseLine(line string) bool {
 	case "refused":
 		o.Refused = v
 	case "error":
-		o.Error = v
+		// Every reason is kept (a failure's, then its reverse's).
+		switch {
+		case o.Error == "":
+			o.Error = v
+		case v != "" && !strings.Contains(o.Error, v):
+			o.Error += "; " + v
+		}
+	case "reindexed":
+		o.Reindexed = v
 	case "superuser":
 		o.Superuser = v
 	case "fcv":

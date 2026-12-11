@@ -17,6 +17,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/portcullis/hub/internal/dbupgrade"
 	"github.com/portcullis/hub/internal/directory"
@@ -294,6 +295,10 @@ type dbMarker struct {
 	// trial start read it (lower than the data's major: the first hop
 	// raises it first).
 	FCV map[string]string `json:"fcv,omitempty"`
+	// Reindexed: each PostgreSQL service's indexes the helper rebuilt on
+	// the old cluster before the upgrade (a stale "deduplication is safe"
+	// metapage, contract §13.19): kept by a reverse, undone by a restore.
+	Reindexed map[string]string `json:"reindexed,omitempty"`
 }
 
 func (h *Hub) dbMarkerDir() string { return filepath.Join(h.cfg.DataDir, "dbupgrade") }
@@ -521,6 +526,7 @@ func (h *Hub) runDBUpgrade(ctx context.Context, id string, req DBUpgradeRequest,
 		return nil, nil, statusErr(500, "recording the upgrade failed — nothing was upgraded: %v", err)
 	}
 	detail = dbAuditDetail(plan, entry.Archive, req)
+	var reindexed []string // service:<the helper's reindexed= list>
 	// From here on, any failure or Stop rolls back (marker-driven).
 	fail := func(step string, cause error) (map[string]string, []string, error) {
 		if isStopErr(cause) || ctx.Err() != nil {
@@ -576,10 +582,29 @@ func (h *Hub) runDBUpgrade(ctx context.Context, id string, req DBUpgradeRequest,
 		o, err := h.runPGJob(ctx, id, s, owners[s.Service], dbupgrade.CmdUpgrade, !req.SkipDataCheck, func(o dbupgrade.Output) {
 			p.Percent(key, o.Pct, dbupgrade.PhaseLabel(o.Phase))
 		})
+		o.Reindexed = oneLineText(o.Reindexed)
+		if o.Reindexed != "" {
+			// Recorded whatever the outcome: a reverse keeps the rebuilt
+			// indexes (the table data is the same).
+			if m.Reindexed == nil {
+				m.Reindexed = map[string]string{}
+			}
+			m.Reindexed[s.Service] = o.Reindexed
+			_ = h.writeDBMarker(id, m)
+			reindexed = append(reindexed, s.Service+":"+o.Reindexed)
+			detail = dbAuditDetail(plan, entry.Archive, req) + reindexedAudit(reindexed)
+			log.Printf("instance %s: %s: rebuilt indexes with a stale deduplication flag before the upgrade: %q", id, s.Service, o.Reindexed)
+		}
 		if err != nil {
+			if o.Reindexed != "" {
+				err = fmt.Errorf("%w (before it, the indexes with a stale deduplication flag were rebuilt on the old cluster: %s)", err, clipRunes(o.Reindexed, 200))
+			}
 			return fail(key, err)
 		}
-		if o.Method != "" {
+		switch {
+		case o.Reindexed != "":
+			p.Detail(key, fmt.Sprintf("done (%s); rebuilt first, on the old cluster (a stale deduplication flag, PostgreSQL's 2026-11 minor releases): %s", firstNonEmpty(o.Method, "upgraded"), clipRunes(o.Reindexed, 300)))
+		case o.Method != "":
 			p.Detail(key, "done ("+o.Method+")")
 		}
 		p.Done(key)
@@ -653,9 +678,18 @@ func (h *Hub) runDBUpgrade(ctx context.Context, id string, req DBUpgradeRequest,
 	_ = h.writeDBMarker(id, m)
 	warnings = append(warnings, h.finalizeDBUpgrade(id, m)...)
 	p.Done(StepFinalize)
-	detail = dbAuditDetail(plan, entry.Archive, req) + " result=ok"
+	detail = dbAuditDetail(plan, entry.Archive, req) + reindexedAudit(reindexed) + " result=ok"
 	log.Printf("instance %s: database upgrade done (%s), backup %s", id, plan.Typed(), entry.Archive)
 	return map[string]string{"archive": entry.Archive, "result": "ok"}, warnings, nil
+}
+
+// reindexedAudit is the audit detail's part for the indexes the helper
+// rebuilt (" reindexed=<service>:<db>.<schema>.<index>,…;…"), "" for none.
+func reindexedAudit(rs []string) string {
+	if len(rs) == 0 {
+		return ""
+	}
+	return " reindexed=" + strings.ReplaceAll(clipRunes(oneLineText(strings.Join(rs, ";")), 600), " ", "_")
 }
 
 // dbAuditDetail is the audit entry's detail (contract §11.7 "Audit").
@@ -713,13 +747,43 @@ func (h *Hub) runPGJob(ctx context.Context, id string, s dbupgrade.ServicePlan, 
 	case dbupgrade.ExitOK:
 		return o, nil
 	case dbupgrade.ExitRefused:
-		return o, fmt.Errorf("refused, nothing changed: %s", clip(firstNonEmpty(o.Refused, o.Error, "see the job output"), 400))
+		return o, fmt.Errorf("refused, nothing changed: %s", jobReason(o, o.Refused, o.Error))
 	case dbupgrade.ExitReversed:
-		return o, fmt.Errorf("failed and reversed (the old cluster is as it was): %s", clip(firstNonEmpty(o.Error, "see the job output"), 400))
+		return o, fmt.Errorf("failed and reversed (the old cluster is as it was): %s", jobReason(o, o.Error))
 	case dbupgrade.ExitCommitted:
-		return o, fmt.Errorf("failed after the new cluster started (restoring the backup): %s", clip(firstNonEmpty(o.Error, o.Refused, "see the job output"), 400))
+		return o, fmt.Errorf("failed after the new cluster started (restoring the backup): %s", jobReason(o, o.Error, o.Refused))
 	}
-	return o, fmt.Errorf("the job ended with exit %d: %s", res.ExitCode, clip(firstNonEmpty(o.Error, o.Refused, "see the job output"), 400))
+	return o, fmt.Errorf("the job ended with exit %d: %s", res.ExitCode, jobReason(o, o.Error, o.Refused))
+}
+
+// jobReason is a failed job's reason for the op's error and step: the
+// first of its said ones (error=, refused=) — else, a job that said none,
+// the phase it stopped in and its last line of output, so the reason is
+// never only in output nobody sees (contract §13.19). One line, clipped.
+func jobReason(o dbupgrade.Output, said ...string) string {
+	r := firstNonEmpty(said...)
+	if r == "" {
+		r = "the job gave no reason"
+		if o.Phase != "" {
+			r += " (it stopped at: " + dbupgrade.PhaseLabel(o.Phase) + ")"
+		}
+		if o.Last != "" {
+			r += "; its last output: " + clipRunes(o.Last, 200)
+		}
+	}
+	return clipRunes(oneLineText(r), 400)
+}
+
+// oneLineText is s as one printable line: invalid UTF-8 and control
+// characters (a terminal escape, a CR) replaced, runs of spaces as one.
+func oneLineText(s string) string {
+	s = strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) {
+			return ' '
+		}
+		return r
+	}, strings.ToValidUTF8(s, "?"))
+	return strings.Join(strings.Fields(s), " ")
 }
 
 func firstNonEmpty(xs ...string) string {
