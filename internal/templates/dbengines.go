@@ -47,7 +47,7 @@ const (
 // major → to majors): internal/dbupgrade's catalogue pins exactly these
 // (TestPGUpgradePins), and the shared vectors list them.
 var DatabasePairs = map[string]map[int][]int{
-	EnginePostgres: {16: {18}, 17: {18}},
+	EnginePostgres: {16: {18, 19}, 17: {18, 19}, 18: {19}},
 }
 
 // SeriesInfo is one release series of a series engine.
@@ -297,7 +297,7 @@ func hopRulesText(e string) string {
 	return "unknown engine"
 }
 
-// pairsText lists PostgreSQL's hops ("16 → 18, 17 → 18").
+// pairsText lists PostgreSQL's hops ("16 → 18, 16 → 19, …").
 func pairsText(engine string) string {
 	var hops []string
 	froms := make([]int, 0, len(DatabasePairs[engine]))

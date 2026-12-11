@@ -91,8 +91,8 @@ func TestJudge(t *testing.T) {
 	}
 	// Declared but without a helper: no path.
 	d2 := *d
-	d2.Major, d2.UpgradeFrom, d2.RunsWith = templates.PG(19), []Major{templates.PG(18)}, []Major{templates.PG(18), templates.PG(19)}
-	if got := Judge(&d2, &Version{Major: templates.PG(18)}); got.Status != StatusNoPath {
+	d2.Major, d2.UpgradeFrom, d2.RunsWith = templates.PG(20), []Major{templates.PG(19)}, []Major{templates.PG(19), templates.PG(20)}
+	if got := Judge(&d2, &Version{Major: templates.PG(19)}); got.Status != StatusNoPath {
 		t.Fatalf("no helper: %s", got.Status)
 	}
 	if r := Judge(d, &Version{Major: templates.PG(19)}).Reason; !strings.Contains(r, "never lowered") {

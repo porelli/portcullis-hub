@@ -1,6 +1,9 @@
 {
   "postgres": {
-    "16-to-18": "ghcr.io/porelli/portcullis-pg-upgrade:16-to-18@sha256:262688f4e67c3d60a10dff39d008fa76a14de52768b86dd4868bc484ae9476f1",
-    "17-to-18": "ghcr.io/porelli/portcullis-pg-upgrade:17-to-18@sha256:ef5c78c97d0ffc454c826f36a1a9875b32c74b8b84dcd03a843008ea207fae12"
+    "16-to-18": "ghcr.io/porelli/portcullis-pg-upgrade:16-to-18@sha256:ce275cb65c0e25feb1f6c3f003d9b569a1df2dc09502d96e0a997f33050c610a",
+    "16-to-19": "ghcr.io/porelli/portcullis-pg-upgrade:16-to-19@sha256:2f75d5bc60f12a3f82fc39c562b4bb63e60545453c30406c11513dbc412fa989",
+    "17-to-18": "ghcr.io/porelli/portcullis-pg-upgrade:17-to-18@sha256:b998d9aa5218d82da5d8668110223e1dcfe07af4b12316091a1613dd2cb8b9fe",
+    "17-to-19": "ghcr.io/porelli/portcullis-pg-upgrade:17-to-19@sha256:8ed1a0965ee6cb966f0d4120acf78bfc35dfa78ac0903198cb65d07d08a1af03",
+    "18-to-19": "ghcr.io/porelli/portcullis-pg-upgrade:18-to-19@sha256:a43abf7d4ef7b324b6b9d73c38a32f2c02b866a3a4b058dc40a5c5fff774b980"
   }
 }
