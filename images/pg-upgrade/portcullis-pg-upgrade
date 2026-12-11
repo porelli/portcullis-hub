@@ -682,11 +682,12 @@ cmd_finalize() {
   # helper (never root) removes all of the data, and the empty docker/
   # stays in the root-owned directory. Nothing but empty directories may
   # stay (no probe reads them: no PG_VERSION).
-  rm -rf "${VOL:?}/$FROM" 2>"$J/finalize.err" || true
-  if [ -e "$VOL/$FROM" ]; then
+  err="${TMPDIR:-/tmp}/pcu-finalize.err"
+  rm -rf "${VOL:?}/$FROM" 2>"$err" || true
+  if [ -e "$VOL/$FROM" ] || [ -L "$VOL/$FROM" ]; then
     left="$(find "$VOL/$FROM" ! -type d -print 2>&1 | head -n 3 | oneline 200)"
-    [ -z "$left" ] || die "removing the old cluster $FROM failed: $(oneline 200 <"$J/finalize.err") (left: $left)"
-    say "kept-empty=$FROM/docker"
+    [ -z "$left" ] || die "removing the old cluster $FROM failed: $(oneline 200 <"$err") (left: $left)"
+    if [ -d "$VOL/$FROM/docker" ]; then say "kept-empty=$FROM/docker"; fi
   fi
   rm -rf "$J"
   say "result=finalized"
