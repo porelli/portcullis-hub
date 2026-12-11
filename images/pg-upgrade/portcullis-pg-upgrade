@@ -677,7 +677,18 @@ cmd_finalize() {
   [ "$(jget step)" = "done" ] || { say "refused=the upgrade is not done (step $(jget step))"; exit 2; }
   FROM="$(jget from)"
   valid_major "$FROM" || die "the journal is unreadable"
-  rm -rf "${VOL:?}/$FROM"
+  # The official images from 18 on create <major>/ as root and only its
+  # docker/ (PGDATA) as the data's owner: of an old cluster there, the
+  # helper (never root) removes all of the data, and the empty docker/
+  # stays in the root-owned directory. Nothing but empty directories may
+  # stay (no probe reads them: no PG_VERSION).
+  err="${TMPDIR:-/tmp}/pcu-finalize.err"
+  rm -rf "${VOL:?}/$FROM" 2>"$err" || true
+  if [ -e "$VOL/$FROM" ] || [ -L "$VOL/$FROM" ]; then
+    left="$(find "$VOL/$FROM" ! -type d -print 2>&1 | head -n 3 | oneline 200)"
+    [ -z "$left" ] || die "removing the old cluster $FROM failed: $(oneline 200 <"$err") (left: $left)"
+    if [ -d "$VOL/$FROM/docker" ]; then say "kept-empty=$FROM/docker"; fi
+  fi
   rm -rf "$J"
   say "result=finalized"
 }
