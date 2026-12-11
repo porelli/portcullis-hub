@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -279,7 +280,14 @@ func (h *Hub) markVoidOwedLocked(reason string) error {
 // that owes a void goes through it. Caller must hold mu (write).
 func (h *Hub) raiseVoidDebtLocked(reason string) {
 	// Every sender is voided with the credentials (§19.14): new uuids
-	// and passwords at the next document.
+	// and passwords at the next document. Their old uuids stay with the
+	// debt until a void is verified (the verification lists them).
+	var voided []string
+	for _, x := range h.st.MailSenders {
+		if x.UUID != "" {
+			voided = append(voided, x.UUID)
+		}
+	}
 	h.voidSendersLocked()
 	h.st.Mail.VoidGen++
 	next := state.MailVoid{Reason: reason, Since: h.mailNow().UTC()}
@@ -289,6 +297,13 @@ func (h *Hub) raiseVoidDebtLocked(reason string) {
 			next.Reason = reason
 		}
 	}
+	next.Senders = slices.Clone(next.Senders)
+	for _, u := range voided {
+		if !slices.Contains(next.Senders, u) {
+			next.Senders = append(next.Senders, u)
+		}
+	}
+	slices.Sort(next.Senders)
 	h.st.Mail.VoidOwed = &next
 }
 
@@ -319,15 +334,32 @@ func (h *Hub) mailVoidUUIDs(ctx context.Context) ([]string, error) {
 			out = append(out, u)
 		}
 	}
+	// The senders too (§19.14): owing the void drops their uuids from
+	// state, but the provider still knows them by the last document's,
+	// and a password kept under one would pass a verification that never
+	// asks (core e2e-mail 12: the hostile fake kept the Hub's sender's).
 	if last, _ := h.loadMailLast(); last != nil {
 		for _, a := range last.Accounts {
 			add(a.UUID)
+		}
+		if last.Senders != nil {
+			for _, x := range *last.Senders {
+				add(x.UUID)
+			}
 		}
 	}
 	h.mu.RLock()
 	for _, rows := range h.st.MailCredentials {
 		for _, r := range rows {
 			add(r.UUID)
+		}
+	}
+	for _, x := range h.st.MailSenders {
+		add(x.UUID)
+	}
+	if o := h.st.Mail.VoidOwed; o != nil {
+		for _, u := range o.Senders {
+			add(u)
 		}
 	}
 	h.mu.RUnlock()
@@ -343,6 +375,11 @@ func (h *Hub) mailVoidUUIDs(ctx context.Context) ([]string, error) {
 	if doc != nil {
 		for _, a := range doc.Accounts {
 			add(a.UUID)
+		}
+		if doc.Senders != nil {
+			for _, x := range *doc.Senders {
+				add(x.UUID)
+			}
 		}
 	}
 	return out, nil

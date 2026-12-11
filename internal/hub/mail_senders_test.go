@@ -753,3 +753,67 @@ func TestSenderPrecheckFirst(t *testing.T) {
 		t.Fatalf("wanted %v, puts %d → %d, creds %v", wanted, puts, f.mc.Puts(), f.mc.Creds("portcullis-app-fxapp"))
 	}
 }
+
+// TestVoidVerifiesSenders (core e2e-mail 12's flake): a provider that
+// ignores the void keeps every credential, the senders' too. The Hub
+// drops the senders' uuids when it owes the void (§19.14), so its
+// verification must still list the uuids the provider knew them by (the
+// last document's senders): every leftover is revoked, or the void fails.
+// Before, a hostile provider that kept only a sender's password passed
+// the verification (no debt, no mail_void_pending, the provider kept
+// serving with it).
+func TestVoidVerifiesSenders(t *testing.T) {
+	f := newSenderFixture(t)
+	f.h.mailBootstrapWait, f.h.mailPollEvery = 200*time.Millisecond, time.Millisecond
+	f.sync(t)
+	for _, u := range []string{"portcullis-app-fxapp", "portcullis-hub-mail"} {
+		if len(f.mc.Creds(u)) == 0 {
+			t.Fatalf("no first credential for %s", u)
+		}
+	}
+	// Ignores the void; revokes still work: the verification must find
+	// and revoke each sender's leftover.
+	f.mc.Lock(func(s *mailprovidertest.Server) { s.VoidKeeps = true })
+	if err := runVoidNow(t, f); err != nil {
+		t.Fatal(err)
+	}
+	for _, u := range []string{"portcullis-app-fxapp", "portcullis-hub-mail"} {
+		if c := f.mc.Creds(u); len(c) != 0 {
+			t.Fatalf("%s's password survived a verified void: %+v", u, c)
+		}
+	}
+	// Ignores the void and the revoke: the void fails (still holds).
+	f.sync(t)
+	if len(f.mc.Creds("portcullis-app-fxapp")) == 0 {
+		t.Fatal("no new sender credential")
+	}
+	f.mc.Lock(func(s *mailprovidertest.Server) { s.VoidKeeps, s.RevokeStatus = true, 500 })
+	if err := runVoidNow(t, f); err == nil || !strings.Contains(err.Error(), "still holds") {
+		t.Fatalf("a kept sender password: void err %v (want still holds)", err)
+	}
+	// The voided senders' uuids are kept with the debt (security review):
+	// with mail-last.json lost, the next try still lists them and fails;
+	// a verified void drops them with the debt.
+	f.h.mu.RLock()
+	kept := 0
+	if o := f.h.st.Mail.VoidOwed; o != nil {
+		kept = len(o.Senders)
+	}
+	f.h.mu.RUnlock()
+	if kept == 0 {
+		t.Fatal("the owed void doesn't keep the voided senders' uuids")
+	}
+	os.Remove(f.h.mailLastPath())
+	if err := runVoidNow(t, f); err == nil || !strings.Contains(err.Error(), "still holds") {
+		t.Fatalf("mail-last.json lost: void err %v (want still holds)", err)
+	}
+	f.mc.Lock(func(s *mailprovidertest.Server) { s.RevokeStatus = 0 })
+	if err := runVoidNow(t, f); err != nil {
+		t.Fatal(err)
+	}
+	f.h.mu.RLock()
+	defer f.h.mu.RUnlock()
+	if f.h.st.Mail.VoidOwed != nil {
+		t.Fatalf("debt kept after a verified void: %+v", f.h.st.Mail.VoidOwed)
+	}
+}

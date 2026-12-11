@@ -164,6 +164,9 @@ type MailProvider struct {
 type MailVoid struct {
 	Reason string    `json:"reason" yaml:"reason"`
 	Since  time.Time `json:"since" yaml:"since"`
+	// Senders are the uuids of the senders voided with this debt (§19.14):
+	// the verification lists them even when mail-last.json is lost.
+	Senders []string `json:"senders,omitempty" yaml:"senders,omitempty"`
 }
 
 // Void reasons (MailVoid.Reason).
