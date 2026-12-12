@@ -194,12 +194,15 @@
       ' <button type="button" class="btn btn-primary btn-sm" data-upd-settings-save>Save</button></div></div>';
     const items = l.instances || [];
     const offer = items.some(u => u.status === 'available' && (u.kind === 'patch' || u.kind === 'minor') && !u.failed);
+    // The majors the majors-too batch would apply (named in its confirmation).
+    const majors = items.filter(u => u.status === 'available' && u.kind === 'major' && !u.failed).map(u => u.instance);
     const b = l.batch;
     const running = !!(b && b.running);
     const bySteps = batchSteps(b);
     h += '<div class="inst-section" data-upd-fleet><h4>Updates</h4><div class="inst-row">' +
       '<button type="button" class="btn btn-secondary btn-sm" data-upd-check>Check for updates</button> ' +
       '<button type="button" class="btn btn-primary btn-sm" data-upd-all' + (offer ? '' : ' disabled') + '>Update all minors</button>' +
+      (majors.length && !running ? ' <button type="button" class="btn btn-secondary btn-sm" data-upd-all-major data-majors="' + esc(majors.join(',')) + '">Update all (majors too)</button>' : '') +
       (running ? ' <button type="button" class="btn btn-secondary btn-sm" data-upd-batch-stop data-op="' + esc(b.op_id) + '">Stop after the current app</button>' : '') + '</div>';
     if (b && (b.steps || []).length) {
       const steps = b.steps || [];
@@ -307,6 +310,12 @@
         } else if (t.matches('[data-upd-check]')) {
           await window.apiPost('/api/sources/sync', {});
           window.showToast('Templates checked', 'success');
+        } else if (t.matches('[data-upd-all-major]')) {
+          const majors = String(t.dataset.majors || '').split(',').filter(Boolean);
+          if (!window.confirm('Apply every update now, majors included, one app at a time?\n\nMajor updates may change how these apps behave:\n  ' + majors.join('\n  ') +
+            '\n\nEach app stops while it is backed up and updated, and is rolled back on failure.')) { delete t.dataset.busy; return; }
+          await window.apiPost('/api/updates/apply', { kind: 'major' });
+          window.showToast('Updating…', 'success');
         } else if (t.matches('[data-upd-all]')) {
           if (!window.confirm('Apply every patch and minor update now, one app at a time? Each app stops while it is backed up and updated.')) { delete t.dataset.busy; return; }
           await window.apiPost('/api/updates/apply', { kind: 'minor' });

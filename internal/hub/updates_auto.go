@@ -105,18 +105,24 @@ func (h *Hub) autoUpdatesTick(now time.Time) *AsyncOp {
 }
 
 // StartUpdateBatch is "update all minors" (kind minor: every patch and
-// minor update that can run now, enabled or not, not paused).
+// minor update that can run now, enabled or not, not paused) or "update
+// all, majors too" (kind major: every patch, minor and major update; the
+// browser only — no AI tool starts it).
 func (h *Hub) StartUpdateBatch(kind string, actor directory.Actor) (*AsyncOp, error) {
-	if kind != string(templates.ChangeMinor) {
-		return nil, statusErr(400, "kind %q: only minor (every patch and minor update) is offered", clip(kind, 20))
+	if kind != string(templates.ChangeMinor) && kind != string(templates.ChangeMajor) {
+		return nil, statusErr(400, "kind %q: only minor (every patch and minor update) or major (majors too) is offered", clip(kind, 20))
 	}
+	limit := templates.Change(kind).Rank()
 	var ids []string
 	for _, u := range h.Updates().Instances {
-		if u.Status == UpdateAvailable && u.Failed == nil && templates.Change(u.Kind).Rank() <= templates.ChangeMinor.Rank() {
+		if u.Status == UpdateAvailable && u.Failed == nil && templates.Change(u.Kind).Rank() <= limit {
 			ids = append(ids, u.Instance)
 		}
 	}
 	if len(ids) == 0 {
+		if kind == string(templates.ChangeMajor) {
+			return nil, statusErr(409, "no update to apply")
+		}
 		return nil, statusErr(409, "no patch or minor update to apply")
 	}
 	return h.startUpdateBatch(ids, actor, false)

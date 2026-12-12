@@ -1,6 +1,7 @@
 package hub
 
 import (
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -113,8 +114,11 @@ func TestUpdateBatch(t *testing.T) {
 	if _, err := u.h.StartUpdateBatch("minor", updAdmin); errStatus(err) != 409 {
 		t.Fatalf("nothing to do: %v", err)
 	}
-	if _, err := u.h.StartUpdateBatch("major", updAdmin); errStatus(err) != 400 {
-		t.Fatalf("major: %v", err)
+	if _, err := u.h.StartUpdateBatch("major", updAdmin); errStatus(err) != 409 {
+		t.Fatalf("major, nothing to do: %v", err)
+	}
+	if _, err := u.h.StartUpdateBatch("patch", updAdmin); errStatus(err) != 400 {
+		t.Fatalf("patch: %v", err)
 	}
 	u.bump(false)
 	// Manual instances too: the batch is the administrator's.
@@ -131,6 +135,32 @@ func TestUpdateBatch(t *testing.T) {
 	}
 	if l := u.h.Updates(); l.Counts[UpdateCurrent] != 1 || l.Batch == nil || l.Batch.OpID != a.OpID {
 		t.Fatalf("list %+v", l)
+	}
+}
+
+// TestUpdateBatchMajors: "update all minors" leaves a major alone; the
+// majors-too batch applies it.
+func TestUpdateBatchMajors(t *testing.T) {
+	u := newUpdOp(t)
+	writeFile(t, filepath.Join(u.f.upstream, "grafana", "manifest.yaml"), grafanaManifest+"updates:\n  major: 2\n")
+	u.f.commitFile(t, "grafana/compose.yml", updCompose(updNewImage))
+	u.h.SyncSourcesAs(SyncAPI)
+	if v, _ := u.h.UpdateViewOf("grafana"); v.Kind != "major" || v.Status != UpdateAvailable {
+		t.Fatalf("view %+v", v)
+	}
+	if _, err := u.h.StartUpdateBatch("minor", updAdmin); errStatus(err) != 409 {
+		t.Fatalf("minor batch took a major: %v", err)
+	}
+	a, err := u.h.StartUpdateBatch("major", updAdmin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec := waitOp(t, u.h, opKeyUpdates, a.OpID)
+	if !rec.OK || rec.Result["updated"] != "grafana" {
+		t.Fatalf("batch %+v", rec)
+	}
+	if v, _ := u.h.UpdateViewOf("grafana"); v.Status != UpdateCurrent {
+		t.Fatalf("after %+v", v)
 	}
 }
 

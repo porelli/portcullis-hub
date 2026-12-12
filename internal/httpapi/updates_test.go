@@ -36,12 +36,13 @@ const now = U.fleetHtml({ instances: [{ instance: 'gr<f>', status: 'available', 
     steps: [{ key: 'preflight', label: 'Checking', state: 'done', detail: 'minor <update>' }, { key: 'pull', label: 'Downloading', state: 'running' }, { key: 'backup', label: 'Backing up', state: 'waiting' }] } },
   { instance: 'ok1', status: 'current', mode: 'manual', changes: [] }] }, SET);
 const allCurrent = U.fleetHtml({ instances: [{ instance: 'ok1', status: 'current', mode: 'auto_all', changes: [] }] }, SET);
+const withMajor = U.fleetHtml({ instances: [{ instance: 'im<m>', status: 'available', kind: 'major', mode: 'auto_minor', changes: [] }, { instance: 'pz', status: 'available', kind: 'major', mode: 'manual', changes: [], failed: { at: 'x' } }] }, SET);
 const badges = JSON.stringify(U.badgeCounts({ instances: [
   { status: 'available', kind: 'patch' }, { status: 'available', kind: 'minor' }, { status: 'available', kind: 'major' }, { status: 'database', kind: 'major' },
   { status: 'failed', kind: 'minor' }, { status: 'mail', mail_held: true }, { status: 'mail' }, { status: 'current' }] }));
-process.stdout.write(JSON.stringify({ avail, cur, failed, fleet, quiet, lastBatch, now, allCurrent, badges, section: U.section() }));
+process.stdout.write(JSON.stringify({ avail, cur, failed, fleet, quiet, lastBatch, now, allCurrent, badges, withMajor, section: U.section() }));
 `)
-	var got struct{ Avail, Cur, Failed, Fleet, Quiet, LastBatch, Now, AllCurrent, Badges, Section string }
+	var got struct{ Avail, Cur, Failed, Fleet, Quiet, LastBatch, Now, AllCurrent, Badges, WithMajor, Section string }
 	if err := json.Unmarshal([]byte(out), &got); err != nil {
 		t.Fatalf("%v: %s", err, out)
 	}
@@ -88,6 +89,15 @@ process.stdout.write(JSON.stringify({ avail, cur, failed, fleet, quiet, lastBatc
 		if !strings.Contains(idxBadge, w) {
 			t.Errorf("index.html lacks %q", w)
 		}
+	}
+	// Update all (majors too): offered with a major pending (a paused one
+	// not named), never while a batch runs; the minors' button disabled.
+	if !strings.Contains(got.WithMajor, `data-upd-all-major data-majors="im&lt;m&gt;"`) || !strings.Contains(got.WithMajor, "data-upd-all disabled") ||
+		strings.Contains(got.Now, "data-upd-all-major") || strings.Contains(got.Fleet, "data-upd-all-major") {
+		t.Errorf("majors button: %s", got.WithMajor)
+	}
+	if !strings.Contains(webAsset(t, "updates.js"), "apiPost('/api/updates/apply', { kind: 'major' })") {
+		t.Error("the majors button doesn't start the majors batch")
 	}
 	// No per-app button while a batch or the app's own update runs.
 	if strings.Contains(got.Fleet, "data-upd-one") || strings.Contains(got.Now, "data-upd-one") {
@@ -167,8 +177,11 @@ func TestUpdateRoutes(t *testing.T) {
 	if code, _ := e.do(t, "root", "POST", "/api/instances/secretapp/update/resume", ``); code != 409 {
 		t.Errorf("resume when not paused: %d", code)
 	}
-	if code, _ := e.do(t, "root", "POST", "/api/updates/apply", `{"kind":"major"}`); code != 400 {
-		t.Errorf("batch major: %d", code)
+	if code, _ := e.do(t, "root", "POST", "/api/updates/apply", `{"kind":"patch"}`); code != 400 {
+		t.Errorf("batch patch: %d", code)
+	}
+	if code, _ := e.do(t, "root", "POST", "/api/updates/apply", `{"kind":"major"}`); code != 409 {
+		t.Errorf("batch majors too, with nothing: %d", code)
 	}
 	if code, _ := e.do(t, "root", "POST", "/api/updates/apply", `{"kind":"minor"}`); code != 409 {
 		t.Errorf("batch with nothing: %d", code)
