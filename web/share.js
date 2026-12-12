@@ -16,8 +16,10 @@
 // "not measured" with its reason, never 0; a host with a why (a worker
 // unreachable, Kubernetes) shows that text instead of its donuts.
 // Accessibility: every slice is a row of the legend table (label, value,
-// share), colour is never the only cue; an app's slice and its legend
-// name are keyboard focusable and open its containers.
+// share), colour is never the only cue; an app's legend name opens its
+// containers, its slice (keyboard focusable) selects it, then opens them.
+// Hovering or focusing a slice shows a tooltip (name, figure, share) and
+// marks its row; clicking a slice or a row selects the pair (others dim).
 // Rules: markup only from esc()/num() and the *Html helpers; no inline
 // styles (the colours are CSS classes); the HTML is replaced only when it
 // changed, and focus is put back on the control with the same key.
@@ -68,7 +70,7 @@
     const pcts = D.shares(d.slices.map(s => s.value), d.total);
     const rowsHtml = d.slices.map((s, i) => {
       const nameHtml = s.app ? '<button type="button" class="share-link" data-share-app="' + esc(s.app) + '">' + esc(s.label) + '</button>' : esc(s.label);
-      return '<tr><td><span class="share-swatch ' + esc(s.cls) + '" aria-hidden="true"></span>' + nameHtml + '</td><td>' + esc(fmtVal(s.value, d.unit)) + '</td><td>' + esc(pcts[i]) + '</td></tr>';
+      return '<tr data-share-row="' + esc(s.key) + '"><td><span class="share-swatch ' + esc(s.cls) + '" aria-hidden="true"></span>' + nameHtml + '</td><td>' + esc(fmtVal(s.value, d.unit)) + '</td><td>' + esc(pcts[i]) + '</td></tr>';
     });
     for (const m of d.missing) rowsHtml.push('<tr class="share-nm"><td><span class="share-swatch share-none" aria-hidden="true"></span>' + esc(m.label) + '</td><td colspan="2">' + esc(D.nm(m.why)) + '</td></tr>');
     if (!rowsHtml.length) return '';
@@ -81,11 +83,21 @@
   }
   // cardHtml: tab: the donut's app slices are in the tab order (the first
   // donut only: the legend buttons are every donut's keyboard route).
+  // tipped: each slice with its figure as the legend shows it ("1.2 GiB
+  // · 30 %", the same largest-remainder share), for the tooltip.
+  function tipped(d) {
+    const pcts = D.shares(d.slices.map(s => s.value), d.total);
+    return d.slices.map((s, i) => Object.assign({}, s, { sub: fmtVal(s.value, d.unit) + (pcts[i] ? ' · ' + pcts[i] : '') }));
+  }
+  // The tooltip is filled with textContent only (tipShow), hidden until a
+  // slice is hovered or focused; aria-hidden: each slice's aria-label
+  // already says the same.
+  const TIP_HTML = '<div class="share-tip" data-share-tipbox hidden aria-hidden="true"><strong></strong><span></span></div>';
   function cardHtml(title, d, tab) {
     const whyHtml = d.why ? '<p class="share-cap usage-nm">' + esc(D.nm(d.why)) + '</p>' : '';
     const noteHtml = d.note ? '<p class="share-cap share-note">' + esc(d.note) + '</p>' : '';
-    return '<figure class="share-card"><figcaption class="share-title">' + esc(title) + '</figcaption>' +
-      D.svg(d.slices, { size: 160, hole: 0.62, total: d.total, why: d.why, center: centerOf(d), label: title + ' donut', tab: !!tab }) +
+    return '<figure class="share-card" data-share-card="' + esc(title) + '"><figcaption class="share-title">' + esc(title) + '</figcaption>' +
+      '<div class="share-donut-wrap">' + D.svg(tipped(d), { size: 160, hole: 0.62, total: d.total, why: d.why, center: centerOf(d), label: title + ' donut', tab: !!tab }) + TIP_HTML + '</div>' +
       (d.caption ? '<p class="share-cap">' + esc(d.caption) + '</p>' : '') + whyHtml + noteHtml + legendHtml(d) + '</figure>';
   }
   // diskTitle: a disk by its role (contract §11.11 "Disk roles").
@@ -153,6 +165,7 @@
     const key = focusKey();
     st.el.innerHTML = html;
     st.html = html;
+    applySel();
     if (key && st.el.querySelectorAll) {
       for (const n of st.el.querySelectorAll('[' + key[0] + ']')) {
         if (n.getAttribute(key[0]) === key[1] && n.tagName === key[2]) { n.focus(); break; }
@@ -160,9 +173,69 @@
     }
   }
 
+  // ── tooltip and selection ──────────────────────────────────
+  // A slice and its legend row share a key inside one card (the donut's
+  // title): hovering or focusing a slice shows its tooltip and marks its
+  // row; a click on a slice or a row selects that pair (the others dim),
+  // the same click again clears it. st.sel survives redraws.
+  function byAttr(root, sel, attr, val) {
+    for (const n of root.querySelectorAll(sel)) if (n.getAttribute(attr) === val) return n;
+    return null;
+  }
+  function cardOf(n) { return n && n.closest ? n.closest('[data-share-card]') : null; }
+  function applySel() {
+    if (!st || !st.el.querySelectorAll) return;
+    for (const c of st.el.querySelectorAll('[data-share-card]')) {
+      for (const n of c.querySelectorAll('.share-sel')) n.classList.remove('share-sel');
+      const svgEl = c.querySelector('svg');
+      const on = st.sel && c.getAttribute('data-share-card') === st.sel.card;
+      const slice = on ? byAttr(c, 'path[data-share-key]', 'data-share-key', st.sel.key) : null;
+      const row = on ? byAttr(c, 'tr[data-share-row]', 'data-share-row', st.sel.key) : null;
+      if (slice) slice.classList.add('share-sel');
+      if (row) row.classList.add('share-sel');
+      if (svgEl) svgEl.classList.toggle('share-has-sel', !!slice);
+    }
+  }
+  function select(card, key) {
+    const name = card.getAttribute('data-share-card');
+    st.sel = st.sel && st.sel.card === name && st.sel.key === key ? null : { card: name, key };
+    applySel();
+    const row = st.sel ? byAttr(card, 'tr[data-share-row]', 'data-share-row', key) : null;
+    if (row && row.scrollIntoView) row.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }
+  function tipShow(slice) {
+    const card = cardOf(slice);
+    const box = card && card.querySelector('[data-share-tipbox]');
+    if (!box) return;
+    box.firstChild.textContent = slice.getAttribute('data-share-tip') || '';
+    box.lastChild.textContent = slice.getAttribute('data-share-sub') || '';
+    box.className = 'share-tip share-tip-' + (slice.getAttribute('data-share-side') || 'top');
+    box.hidden = false;
+    for (const n of card.querySelectorAll('.share-hot')) n.classList.remove('share-hot');
+    const row = byAttr(card, 'tr[data-share-row]', 'data-share-row', slice.getAttribute('data-share-key'));
+    if (row) row.classList.add('share-hot');
+  }
+  function tipHide(card) {
+    if (!card) return;
+    const box = card.querySelector('[data-share-tipbox]');
+    if (box) box.hidden = true;
+    for (const n of card.querySelectorAll('.share-hot')) n.classList.remove('share-hot');
+  }
+  // sliceAct: a click (or Enter / Space) on a slice selects it; on an
+  // app's slice already selected it opens the app's containers.
+  function sliceAct(n) {
+    const card = cardOf(n);
+    if (!card) return;
+    const key = n.getAttribute('data-share-key');
+    const app = n.getAttribute('data-share-app');
+    if (app && st.sel && st.sel.card === card.getAttribute('data-share-card') && st.sel.key === key) { act('app', app); return; }
+    select(card, key);
+  }
+
   function act(kind, value) {
     if (!st) return;
     const was = st.app;
+    if (kind !== 'window') st.sel = null;
     if (kind === 'back') st.app = '';
     else if (kind === 'app') st.app = String(value || '');
     else if (kind === 'server') { st.server = String(value || 'primary'); st.app = ''; }
@@ -190,15 +263,27 @@
       if (!t.closest) return;
       let n;
       if ((n = t.closest('[data-share-back]'))) act('back');
+      else if ((n = t.closest('path[data-share-key]'))) sliceAct(n);
       else if ((n = t.closest('[data-share-app]'))) act('app', n.getAttribute('data-share-app'));
       else if ((n = t.closest('[data-share-window]'))) act('window', n.getAttribute('data-share-window'));
+      else if ((n = t.closest('tr[data-share-row]')) && cardOf(n)) select(cardOf(n), n.getAttribute('data-share-row'));
     });
     el.addEventListener('keydown', e => {
       if (e.key !== 'Enter' && e.key !== ' ') return;
-      const n = e.target.closest && e.target.closest('[data-share-app]');
-      // A slice (an SVG path) isn't a button: Enter and Space open it.
-      if (n && n.tagName.toLowerCase() === 'path') { e.preventDefault(); act('app', n.getAttribute('data-share-app')); }
+      const n = e.target.closest && e.target.closest('path[data-share-key]');
+      // A slice (an SVG path) isn't a button: Enter and Space act on it.
+      if (n) { e.preventDefault(); sliceAct(n); }
     });
+    const sliceOf = t => (t && t.closest ? t.closest('path[data-share-key]') : null);
+    el.addEventListener('mouseover', e => { const n = sliceOf(e.target); if (n) tipShow(n); });
+    el.addEventListener('mouseout', e => {
+      const n = sliceOf(e.target);
+      // Kept only for keyboard focus (WebKit focuses a clicked slice too).
+      const kbd = !!n && document.activeElement === n && !!n.matches && n.matches(':focus-visible');
+      if (n && sliceOf(e.relatedTarget) !== n && !kbd) tipHide(cardOf(n));
+    });
+    el.addEventListener('focusin', e => { const n = sliceOf(e.target); if (n) tipShow(n); });
+    el.addEventListener('focusout', e => { const n = sliceOf(e.target); if (n) tipHide(cardOf(n)); });
     el.addEventListener('change', e => {
       if (e.target.hasAttribute && e.target.hasAttribute('data-share-server')) act('server', e.target.value);
     });
@@ -208,7 +293,7 @@
     const same = st && st.el === el;
     st = {
       el, view: o.view, storage: o.storage, server: o.server || (same ? st.server : 'primary'), window: o.window || 'last',
-      app: o.app != null ? o.app : (same ? st.app : ''), onWindow: o.onWindow, onState: o.onState, html: same ? st.html : null, wait: false,
+      app: o.app != null ? o.app : (same ? st.app : ''), onWindow: o.onWindow, onState: o.onState, html: same ? st.html : null, wait: false, sel: same ? st.sel : null,
     };
     if (el.dataset) bind(el);
     draw();

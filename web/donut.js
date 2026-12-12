@@ -4,14 +4,17 @@
 // .share-free, …), so the page's CSP needs nothing more.
 //
 //   PortcullisDonut.svg(slices, opts) → string
-//       slices: [{key, label, value, cls, app?, text?}] (a value that
-//       isn't a finite number ≥ 0 is dropped); opts {size, hole, total?,
+//       slices: [{key, label, value, cls, app?, sub?}] (a value that
+//       isn't a finite number ≥ 0 is dropped; sub: its figure as shown,
+//       "1.2 GiB · 30 %"); opts {size, hole, total?,
 //       center?, why?, label?, tab?}. Each slice is a stroked arc (one A
 //       command; a single 100 % slice is two half arcs, an arc from a
 //       point to itself drawing nothing); a 2px gap between slices. The
-//       SVG is role="group" named by opts.label; an app's slice is a
-//       button with an accessible name (aria-label) and a <title>,
-//       in the tab order only when opts.tab (the first donut). Nothing to
+//       SVG is role="group" named by opts.label; every slice carries
+//       data-share-key / -tip / -sub / -side (share.js's tooltip and
+//       selection) and an accessible name (aria-label); an app's slice is
+//       a button, in the tab order only when opts.tab (the first donut);
+//       the others role="img". No <title> (the tooltip replaces it). Nothing to
 //       draw: the empty ring and "nothing measured", or the reason.
 //   PortcullisDonut.slices(view, metric, server, opts) → donut
 //       metric cpu | mem | io | net | storage; opts {storage, dev} for
@@ -59,6 +62,14 @@
     const largeHtml = a1 - a0 > Math.PI ? '1' : '0';
     return 'M ' + num(x0) + ' ' + num(y0) + ' A ' + num(r) + ' ' + num(r) + ' 0 ' + largeHtml + ' 1 ' + num(x1) + ' ' + num(y1);
   }
+  // sideOf: the ring's side an angle points to (top, right, bottom, left).
+  function sideOf(m) {
+    const q = ((m % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+    if (q < Math.PI / 4 || q >= 7 * Math.PI / 4) return 'top';
+    if (q < 3 * Math.PI / 4) return 'right';
+    if (q < 5 * Math.PI / 4) return 'bottom';
+    return 'left';
+  }
   function svg(slices, opts) {
     const o = opts || {};
     const size = isNum(o.size) && o.size > 0 ? o.size : 160;
@@ -83,16 +94,21 @@
     for (const s of drawn) {
       const sweep = (s.value / total) * 2 * Math.PI;
       const clsHtml = 'share-slice ' + esc(s.cls || 'share-more');
-      const tip = s.text ? s.label + ': ' + s.text : s.label;
-      const dataHtml = s.app ? ' data-share-app="' + esc(s.app) + '" tabindex="' + (o.tab ? '0' : '-1') + '" role="button" aria-label="' + esc(tip + ', open its containers') + '"' : '';
-      const titleHtml = '<title>' + esc(tip) + '</title>';
+      const sub = s.sub || s.text || '';
+      const tip = sub ? s.label + ': ' + sub : s.label;
+      // The hover / focus tooltip (share.js fills it with textContent):
+      // the slice's key, label, figure and the side of the ring it sits
+      // on (its middle angle), so the tooltip opens next to it.
+      const sideHtml = sideOf(sweep >= 2 * Math.PI - 1e-9 ? 0 : a + sweep / 2);
+      const tipHtml = ' data-share-key="' + esc(s.key) + '" data-share-tip="' + esc(s.label) + '" data-share-sub="' + esc(sub) + '" data-share-side="' + sideHtml + '"';
+      const dataHtml = s.app ? ' data-share-app="' + esc(s.app) + '" tabindex="' + (o.tab ? '0' : '-1') + '" role="button" aria-label="' + esc(tip + ', select it; again: open its containers') + '"' : ' role="img" aria-label="' + esc(tip) + '"';
       if (sweep >= 2 * Math.PI - 1e-9) {
         // One slice of 100 %: two half arcs.
         const topHtml = num(c) + ' ' + num(c - r), bottomHtml = num(c) + ' ' + num(c + r), rrHtml = num(r) + ' ' + num(r);
-        out += '<path class="' + clsHtml + '"' + dataHtml + ' stroke-width="' + num(thick) + '" d="M ' + topHtml + ' A ' + rrHtml + ' 0 0 1 ' + bottomHtml + ' A ' + rrHtml + ' 0 0 1 ' + topHtml + '">' + titleHtml + '</path>';
+        out += '<path class="' + clsHtml + '"' + tipHtml + dataHtml + ' stroke-width="' + num(thick) + '" d="M ' + topHtml + ' A ' + rrHtml + ' 0 0 1 ' + bottomHtml + ' A ' + rrHtml + ' 0 0 1 ' + topHtml + '"></path>';
       } else if (sweep > gap) {
         const from = a + gap / 2, to = a + sweep - gap / 2;
-        out += '<path class="' + clsHtml + '"' + dataHtml + ' stroke-width="' + num(thick) + '" d="' + arcHtml(c, c, r, from, to) + '">' + titleHtml + '</path>';
+        out += '<path class="' + clsHtml + '"' + tipHtml + dataHtml + ' stroke-width="' + num(thick) + '" d="' + arcHtml(c, c, r, from, to) + '"></path>';
       }
       a += sweep;
     }
@@ -368,5 +384,5 @@
     return d;
   }
 
-  window.PortcullisDonut = { svg, slices, drill, disks, shares, nm, num, esc };
+  window.PortcullisDonut = { svg, slices, drill, disks, shares, nm, num, esc, side: sideOf };
 })();
