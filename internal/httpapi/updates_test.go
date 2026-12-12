@@ -21,16 +21,37 @@ const avail = U.cardHtml({ instance: 'vik', status: 'available', kind: 'minor', 
   security: { advisories: ['CVE-<x>'], overdue: true } });
 const cur = U.cardHtml({ instance: 'vik', status: 'current', mode: 'manual', current: { images: {} }, changes: [] });
 const failed = U.cardHtml({ instance: 'vik', status: 'failed', kind: 'patch', mode: 'auto_minor', current: { images: {} }, changes: [], failed: { at: '2026-12-10T03:00:00Z', error: '<y>hook</y>', archive: 'vik/<z>.tar' } });
-const fleet = U.fleetHtml({ instances: [{ instance: 'v<q>ik', status: 'available', kind: 'minor', mode: 'auto_minor', changes: [{ service: 'w<r>', from: 'x:1', to: 'x:2' }] }], batch: { running: true, op_id: 'ab<c>', steps: [{ label: '<l>', detail: '<d>' }] } }, { window_start: '03:00', window_end: '05:00', security_days: 7 });
+const fleet = U.fleetHtml({ instances: [{ instance: 'v<q>ik', status: 'available', kind: 'minor', mode: 'auto_minor', changes: [{ service: 'w<r>', from: 'x:1', to: 'x:2' }] }], batch: { running: true, op_id: 'ab<c>', steps: [{ label: '<l>', detail: '<d>' }, { key: 'instance:v<q>ik', label: 'Updating v<q>ik', state: 'running' }] } }, { window_start: '03:00', window_end: '05:00', security_days: 7 });
+const lastBatch = U.fleetHtml({ instances: [
+  { instance: 'a', status: 'current', mode: 'manual', changes: [] },
+  { instance: 'b', status: 'available', kind: 'patch', mode: 'manual', changes: [] },
+  { instance: 'mx', status: 'mail', mail_held: true, mode: 'manual', changes: [] },
+  { instance: 'my', status: 'mail', mode: 'manual', changes: [] }],
+  batch: { running: false, op_id: 'o', steps: [{ key: 'instance:a', state: 'done', detail: 'updated (patch)' }, { key: 'instance:b', state: 'done', detail: 'failed: <e>' }, { key: 'instance:gone', state: 'done', label: 'Updating gone', detail: 'updated (minor)' }] } },
+  { window_start: '03:00', window_end: '05:00', security_days: 7 });
 const quiet = U.fleetHtml({ instances: [{ instance: 'vik', status: 'current', mode: 'manual', changes: [] }] }, { window_start: '03:00', window_end: '05:00', security_days: 7 });
-process.stdout.write(JSON.stringify({ avail, cur, failed, fleet, quiet, section: U.section() }));
+process.stdout.write(JSON.stringify({ avail, cur, failed, fleet, quiet, lastBatch, section: U.section() }));
 `)
-	var got struct{ Avail, Cur, Failed, Fleet, Quiet, Section string }
+	var got struct{ Avail, Cur, Failed, Fleet, Quiet, LastBatch, Section string }
 	if err := json.Unmarshal([]byte(out), &got); err != nil {
 		t.Fatalf("%v: %s", err, out)
 	}
-	for _, s := range []string{got.Avail, got.Failed, got.Fleet} {
-		for _, bad := range []string{"<b>", "<i>", "<u>", "<s>", "<x>", "<y>", "<z>", "<q>", "<r>", "<c>", "<l>", "<d>"} {
+	// The batch shows in the table: each app's state in its own row, the
+	// Stop next to the batch's button, no separate list but for apps no
+	// longer listed; the mail provider with the usual pills.
+	if !strings.Contains(got.Fleet, `data-upd-batch-state="running"`) || strings.Contains(got.LastBatch, "data-upd-batch-stop") {
+		t.Errorf("running batch: %s / %s", got.Fleet, got.LastBatch)
+	}
+	for _, w := range []string{`data-upd-row="a"`, "updated (patch)", `upd-batch-detail bad`, "failed: &lt;e&gt;", `class="upd-batch-rest"`, "Updating gone", `update available</span><br><small class="upd-mail-note">applied in its Mail tab`, `up to date</span><br><small class="upd-mail-note">applied in its Mail tab`} {
+		if !strings.Contains(got.LastBatch, w) {
+			t.Errorf("last batch lacks %q: %s", w, got.LastBatch)
+		}
+	}
+	if strings.Contains(got.LastBatch, "through its Mail tab") {
+		t.Errorf("mail row still a status of its own: %s", got.LastBatch)
+	}
+	for _, s := range []string{got.Avail, got.Failed, got.Fleet, got.LastBatch} {
+		for _, bad := range []string{"<b>", "<i>", "<u>", "<s>", "<x>", "<y>", "<z>", "<q>", "<r>", "<c>", "<l>", "<d>", "<e>"} {
 			if strings.Contains(s, bad) {
 				t.Errorf("unescaped %s in %s", bad, s)
 			}

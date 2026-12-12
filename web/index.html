@@ -187,7 +187,9 @@
     .si-row select, .si-t select, .si-ed select, .si-pick select { padding: 0.25rem 0.5rem; background: #1e293b; border: 1px solid #334155; border-radius: 0.375rem; color: #e2e8f0; font-size: 0.8125rem; font-family: inherit; }
     .si-switch-wrap { position: relative; display: inline-block; width: 30px; height: 16px; vertical-align: middle; }
     .si-switch { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; z-index: 1; }
-    .si-switch:disabled { cursor: not-allowed; }
+    .si-switch:disabled { cursor: not-allowed; pointer-events: none; }
+    .si-switch-locked { cursor: not-allowed; }
+    .si-why { cursor: help; text-decoration: underline dotted; text-underline-offset: 2px; }
     .si-switch-ui { position: absolute; inset: 0; border-radius: 9px; background: #334155; transition: background 0.15s; }
     .si-switch-ui::after { content: ''; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: #e2e8f0; transition: left 0.15s; }
     .si-switch:checked + .si-switch-ui { background: #16a34a; }
@@ -511,6 +513,31 @@
     .host-row input[readonly] { background: #0b1220; color: #94a3b8; border-style: dashed; cursor: not-allowed; }
     .host-row small { grid-column: 2; color: #64748b; font-size: 0.75rem; margin-top: -0.25rem; }
     .inst-form label.block { display: block; font-size: 0.8125rem; font-weight: 500; margin-bottom: 0.25rem; }
+    /* The database upgrade dialog (web/dbupgrade.js): the global reset
+       strips list and fieldset padding, so give them their own. */
+    .dbup-dialog { margin-top: 0.75rem; padding-top: 0.75rem; border-top: 1px solid #1e293b; }
+    .dbup-dialog ul, .dbup-dialog ol { padding-left: 1.25rem; margin: 0.5rem 0; }
+    .dbup-dialog li { margin: 0.125rem 0; }
+    .dbup-dialog li small { color: #94a3b8; }
+    .dbup-dialog code { font-family: 'SF Mono', 'Fira Code', monospace; color: #e2e8f0; }
+    .dbup-dialog fieldset { border: 1px solid #334155; border-radius: 0.375rem; padding: 0.5rem 0.75rem 0.625rem; margin: 0.75rem 0; }
+    .dbup-dialog legend { padding: 0 0.375rem; color: #94a3b8; font-weight: 500; }
+    .dbup-dialog fieldset label { display: flex; gap: 0.5rem; align-items: baseline; margin: 0.25rem 0; }
+    .dbup-dialog fieldset br { display: none; }
+    .dbup-dialog label.block { display: flex; gap: 0.5rem; align-items: baseline; margin: 0.75rem 0 0.375rem; }
+    .dbup-dialog label.block[for] { display: block; }
+    .dbup-dialog input[type="text"] { padding: 0.5rem 0.75rem; background: #1e293b; border: 1px solid #334155; border-radius: 0.375rem; color: #e2e8f0; font-size: 0.875rem; font-family: inherit; }
+    .dbup-dialog .inst-row { margin-top: 0.75rem; }
+    /* A card's own bare lists keep their markers inside it (the reset
+       strips list padding). */
+    .inst-section > ul:not([class]), .inst-section > ol:not([class]), .upd-batch-rest { padding-left: 1.25rem; margin: 0.5rem 0; }
+    /* Inline form rows (Settings → Updates' window): inputs at their own
+       size, on one line with their labels. */
+    .inst-form.inst-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+    .inst-form.inst-row input[type="text"], .inst-form.inst-row input[type="number"] { width: auto; margin-bottom: 0; }
+    .upd-mail-note { color: #94a3b8; }
+    .upd-batch-detail { color: #94a3b8; }
+    .upd-batch-detail.bad { color: #fca5a5; }
     .inst-form input[type="text"], .inst-form input[type="password"], .inst-form select { width: 100%; padding: 0.5rem 0.75rem; background: #1e293b; border: 1px solid #334155; border-radius: 0.375rem; color: #e2e8f0; font-size: 0.875rem; font-family: inherit; margin-bottom: 0.25rem; }
     .inst-form small { display: block; color: #64748b; font-size: 0.75rem; margin-bottom: 0.75rem; }
     .setup-form .setup-err { color: #fca5a5; font-size: 0.75rem; margin: 0 0 0.5rem; }

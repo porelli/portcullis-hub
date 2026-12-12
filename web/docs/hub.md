@@ -547,7 +547,7 @@ Every app keeps running the template version and images it was installed or last
 
 **Update now** stops the app, backs it up (always: no way to skip it), starts the new version and checks it (every container healthy, plus the template's own `updated` checks). If anything fails, the backup is put back and the previous version starts again; automatic updates of that app are then **paused** until you click **Resume automatic updates** (or update it by hand successfully). The progress panel shows each step; **Stop** puts the previous version back. The backup stays in the Backups tab (reason `update`).
 
-**Settings → Updates** has the maintenance window (03:00–05:00 server time by default; it may cross midnight), the security delay, and the list of every app's update with **Check for updates** (a template sync) and **Update all minors** (every patch and minor update, one app at a time; **Stop after the current app**).
+**Settings → Updates** has the maintenance window (03:00–05:00 server time by default; it may cross midnight), the security delay, and the list of every app's update with **Check for updates** (a template sync) and **Update all minors** (every patch and minor update, one app at a time; **Stop after the current app**). While it runs, each app's row shows whether it is queued, updating, or what happened to it; the last batch's outcome stays in the rows. The mail provider has the same up to date / update available states, applied in its Mail tab.
 
 Not held: the server's mail provider (its own confirm on the Mail tab), and apps from a local path source. Two instances of one app on different versions share the template's support files: update them together.
 
@@ -1620,7 +1620,10 @@ opens the section shown last (Sign-in at first).
       people's authenticator apps: they stop counting and work again when it
       is switched back on.
       Switching off a method an enabled template needs is refused and lists the
-      templates and their uses.
+      templates and their uses; so is switching off the method the
+      administrators sign in to the Hub with. Such a switch is greyed out
+      up front: hover it (or **why?** next to it) to see the reason. A
+      template in use is greyed out the same way, with what uses it.
     - **Templates**: the built-in Basic, Standard, Strong, YubiKey +
       certificate and Password + authenticator code (disabled at the start;
       it can be enabled once both its methods are on), and your own

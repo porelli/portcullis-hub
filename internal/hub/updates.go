@@ -86,6 +86,9 @@ type UpdateView struct {
 	// revision and the template has support files (they are shared:
 	// update them together).
 	SharedFilesMixed bool `json:"shared_files_mixed"`
+	// MailHeld (status mail): the mail provider waits for a template
+	// change to be confirmed in its Mail tab.
+	MailHeld bool `json:"mail_held,omitempty"`
 }
 
 // TemplateMajorChange is the template's own major moving.
@@ -135,6 +138,7 @@ func (h *Hub) updateViewLocked(id string, now time.Time) *UpdateView {
 		u.Reason = "the mail provider updates through its Mail tab (it is held after a template change until it is confirmed there)"
 		if h.st.Mail.Held != nil {
 			u.Reason = h.st.Mail.Held.Reason
+			u.MailHeld = true
 		}
 		return u
 	}
@@ -444,6 +448,10 @@ func (h *Hub) updatePreviewLocked(id string) (*UpdatePreview, error) {
 	if target != nil {
 		p.PlanHash = h.updatePlanHashLocked(id, target)
 		p.DroppedSettings = droppedSettings(target, h.st.Settings[id])
+	} else if u.Status == UpdateAvailable {
+		// Never an update without a target to name: say why up front
+		// instead of a "changed since the preview" at the start.
+		p.Refusals = append(p.Refusals, "its template's new version can't be built for this instance: check the template and the instance's hostnames")
 	}
 	p.Steps = updateSteps(u.Enabled)
 	return p, nil

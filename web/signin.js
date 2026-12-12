@@ -99,9 +99,14 @@
 
   // ── Settings → Sign-in ─────────────────────────────────────────────
 
-  function switchHtml(action, attrs, checked, disabled, label) {
-    return '<label class="si-switch-wrap"><input type="checkbox" class="si-switch" data-signin-action="' + action + '"' + attrs +
-      (checked ? ' checked' : '') + (disabled ? ' disabled' : '') + ' aria-label="' + esc(label) + '"><span class="si-switch-ui" aria-hidden="true"></span></label>';
+  // switchHtml is a switch; why (when disabled) is the reason, shown as the
+  // wrapper's tooltip (a disabled input gets no hover) and read out as
+  // the input's description.
+  function switchHtml(action, attrs, checked, disabled, label, why) {
+    const tip = disabled && why ? ' title="' + esc(why) + '"' : '';
+    return '<label class="si-switch-wrap' + (disabled ? ' si-switch-locked' : '') + '"' + tip + '><input type="checkbox" class="si-switch" data-signin-action="' + action + '"' + attrs +
+      (checked ? ' checked' : '') + (disabled ? ' disabled' : '') + ' aria-label="' + esc(label) + '"' + (disabled && why ? ' aria-description="' + esc(why) + '"' : '') +
+      '><span class="si-switch-ui" aria-hidden="true"></span></label>';
   }
   // errSlot: a control's refusal and, below it, the Apply / Cancel of a
   // change that blocks people.
@@ -121,7 +126,8 @@
       else people = m.people + ' of ' + total;
       h += '<tr data-signin-method-row="' + esc(m.id) + '"><td>' + esc(m.label) + '</td>' +
         '<td><span class="si-score">' + esc(num(m.tenths)) + '</span>' + barHtml(m.tenths) + '</td>' +
-        '<td>' + switchHtml('method', ' data-method="' + esc(m.id) + '"', m.on, false, m.label) + '</td>' +
+        '<td class="si-nowrap">' + switchHtml('method', ' data-method="' + esc(m.id) + '"', m.on, !!(m.on && m.off_blocked), m.label, m.off_blocked ? "Can't be switched off: " + m.off_blocked : '') +
+        (m.on && m.off_blocked ? ' <span class="si-sub si-why" title="' + esc("Can't be switched off: " + m.off_blocked) + '">why?</span>' : '') + '</td>' +
         '<td class="si-sub">' + esc(people) + errSlot('method:' + m.id) + '</td></tr>';
     }
     h += '</tbody></table><p class="si-sub">Switching off a method an enabled template needs, or one the last administrators sign in with, is refused: the Hub says which templates, apps and people first.</p></section>';
@@ -168,6 +174,11 @@
     return u.length ? u.map(x => x.name).join(', ') : '—';
   }
 
+  // inUseWhy is why template t (enabled, in use) can't be disabled.
+  function inUseWhy(t) {
+    return "Can't be disabled: used by " + usedByText(t) + '. Pick another template there first (Default for everything below, or the app or page that uses it).';
+  }
+
   function templatesHtml(view) {
     let h = '<section class="policy-section si-block"><div class="policy-title">Templates</div>' +
       '<p class="si-sub">Named rules over the methods. Only enabled ones appear in the drop-downs; one in use can\'t be disabled.</p>' +
@@ -179,8 +190,9 @@
         '<td class="si-sub">' + esc(t.sentence) + (t.problem ? '<div class="si-warn-text">' + esc(t.problem) + '</div>' : '') + '</td>' +
         '<td class="si-nowrap"><span class="si-score">' + esc(scoreText(t.score)) + '</span>' + barHtml(t.score ? t.score.tenths : 0) + '</td>' +
         '<td class="si-sub">' + esc(usedByText(t)) + '</td>' +
-        '<td class="si-nowrap">' + switchHtml('template-enabled', ' data-id="' + esc(t.id) + '"' + (inUse ? ' title="In use by ' + esc(usedByText(t)) + ': pick another template there first"' : ''),
-          t.enabled, inUse, (t.enabled ? 'Disable ' : 'Enable ') + t.name) + (inUse ? ' <span class="si-sub">in use</span>' : '') + errSlot('template:' + t.id) + '</td>' +
+        '<td class="si-nowrap">' + switchHtml('template-enabled', ' data-id="' + esc(t.id) + '"',
+          t.enabled, inUse, (t.enabled ? 'Disable ' : 'Enable ') + t.name, inUse ? inUseWhy(t) : '') +
+          (inUse ? ' <span class="si-sub si-why" title="' + esc(inUseWhy(t)) + '">in use</span>' : '') + errSlot('template:' + t.id) + '</td>' +
         '<td><button type="button" class="btn btn-secondary btn-sm" data-signin-action="edit" data-id="' + esc(t.id) + '">Edit</button></td></tr>';
     }
     h += '</tbody></table>';
