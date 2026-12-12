@@ -65,10 +65,22 @@ async function shareBehaviour(p, base) {
   say(!!id, 'no focusable app slice');
   if (id) {
     await p.focus('#usage-root path[data-share-app="' + id + '"]');
+    // The first Enter selects the slice (its legend row highlighted, the
+    // tooltip shown on focus), the second opens the app's containers.
+    await p.keyboard.press('Enter');
+    await p.waitForTimeout(300);
+    const sel = await p.evaluate(i => {
+      const s = document.activeElement;
+      const card = s && s.closest('[data-share-card]');
+      const row = card && [...card.querySelectorAll('tr[data-share-row]')].find(r => r.getAttribute('data-share-row') === 'app:' + i);
+      const tip = card && card.querySelector('[data-share-tipbox]');
+      return [!!(s && s.classList.contains('share-sel')), !!(row && row.classList.contains('share-sel')), !!(tip && !tip.hidden && tip.textContent.length > 0)];
+    }, id);
+    say(sel[0] && sel[1] && sel[2], 'Enter on a slice selects it (slice, row, tooltip): ' + JSON.stringify(sel));
     await p.keyboard.press('Enter');
     await p.waitForTimeout(300);
     const drill = await p.evaluate(() => [!!document.querySelector('#usage-root [data-share-back]'), document.activeElement && document.activeElement.hasAttribute('data-share-back')]);
-    say(drill[0] && drill[1], 'Enter on a slice: ' + JSON.stringify(drill));
+    say(drill[0] && drill[1], 'second Enter on a slice opens the app: ' + JSON.stringify(drill));
     await p.keyboard.press('Enter');
     await p.waitForTimeout(300);
     say(await p.evaluate(i => !document.querySelector('#usage-root [data-share-back]') && document.activeElement && document.activeElement.getAttribute('data-share-app') === i, id), 'back: focus not on the app');
