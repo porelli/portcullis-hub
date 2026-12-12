@@ -81,7 +81,8 @@ r.zero = D.svg([{ key: 'a', label: 'A', value: 0 }, { key: 'b', label: 'B', valu
 r.nil = D.svg([{ key: 'a', label: 'A', value: null }, { key: 'b', label: 'B', value: 'x' }], { size: 160, hole: 0.6, why: 'not measured on Kubernetes' });
 r.over = D.slices({ hosts: { primary: { cpus: 2, cpu_used_cores: 1 } }, apps: [{ instance: 'a', name: 'A', server: 'primary', totals: { cpu_cores: 1.5 } }, { instance: 'b', name: 'B', server: 'primary', totals: { cpu_cores: 1.5 } }], core: null }, 'cpu', 'primary');
 r.overSvg = D.svg(r.over.slices, { size: 160, hole: 0.6, total: r.over.total });
-r.mixed = D.svg([{ key: 'a', label: '<script>x</script>', value: 1, cls: 'share-c1', app: 'a"b' }, { key: 'b', label: 'B & co', value: 2, cls: 'share-c2' }, { key: 'c', label: 'C', value: NaN }, { key: 'd', label: 'D', value: Infinity }, { key: 'e', label: 'E', value: -3 }], { size: 120, hole: 0.5, center: '3 <i>', tab: true, label: 'CPU <x> donut' });
+r.sides = [0, Math.PI / 2, Math.PI, 3 * Math.PI / 2, 2 * Math.PI].map(D.side);
+r.mixed = D.svg([{ key: 'a', label: '<script>x</script>', value: 1, cls: 'share-c1', app: 'a"b', sub: '1.0 <u> · 33 %' }, { key: 'b"', label: 'B & co', value: 2, cls: 'share-c2' }, { key: 'c', label: 'C', value: NaN }, { key: 'd', label: 'D', value: Infinity }, { key: 'e', label: 'E', value: -3 }], { size: 120, hole: 0.5, center: '3 <i>', tab: true, label: 'CPU <x> donut' });
 `)
 	one, _ := r["one"].(string)
 	if n := strings.Count(one, " A "); n != 2 || strings.Contains(one, "NaN") || strings.Count(one, "<path") != 1 {
@@ -127,14 +128,153 @@ r.mixed = D.svg([{ key: 'a', label: '<script>x</script>', value: 1, cls: 'share-
 		}
 	}
 	mixed, _ := r["mixed"].(string)
-	if strings.Contains(mixed, "<script>") || !strings.Contains(mixed, "<title>&lt;script&gt;x&lt;/script&gt;</title>") || !strings.Contains(mixed, "<title>B &amp; co</title>") ||
-		!strings.Contains(mixed, `data-share-app="a&quot;b" tabindex="0" role="button" aria-label="&lt;script&gt;x&lt;/script&gt;, open its containers"`) ||
+	if strings.Contains(mixed, "<script>") || strings.Contains(mixed, "<title>") ||
+		!strings.Contains(mixed, `data-share-key="a" data-share-tip="&lt;script&gt;x&lt;/script&gt;" data-share-sub="1.0 &lt;u&gt; · 33 %" data-share-side="right" data-share-app="a&quot;b" tabindex="0" role="button" aria-label="&lt;script&gt;x&lt;/script&gt;: 1.0 &lt;u&gt; · 33 %, select it; again: open its containers"`) ||
+		!strings.Contains(mixed, `data-share-key="b&quot;" data-share-tip="B &amp; co" data-share-sub="" data-share-side="left" role="img" aria-label="B &amp; co"`) ||
 		!strings.Contains(mixed, `role="group" aria-label="CPU &lt;x&gt; donut"`) || strings.Contains(mixed, `<svg class="share-donut" viewBox="0 0 120.00 120.00" width="120.00" height="120.00" role="img"`) || regexp.MustCompile(`<svg[^>]*aria-hidden`).MatchString(mixed) || strings.Count(mixed, "<path") != 2 || !strings.Contains(mixed, ">3 &lt;i&gt;</text>") {
 		t.Errorf("mixed:\n%s", mixed)
 	}
-	// Outside <title> and the center text, no label text.
-	if strings.Contains(regexp.MustCompile(`<title>.*?</title>`).ReplaceAllString(mixed, ""), "B &amp; co") {
-		t.Errorf("a label outside <title>:\n%s", mixed)
+	// Labels only in attribute values (the tooltip's data, the accessible
+	// name) and the center text: never as markup.
+	if strings.Contains(regexp.MustCompile(`"[^"]*"`).ReplaceAllString(mixed, ""), "B &amp; co") {
+		t.Errorf("a label outside an attribute:\n%s", mixed)
+	}
+	// The side the tooltip opens on follows each slice's middle angle.
+	for _, c := range []struct{ got, want string }{{jsonOf(r["sides"]), `["top","right","bottom","left","top"]`}} {
+		if c.got != c.want {
+			t.Errorf("sides %s, want %s", c.got, c.want)
+		}
+	}
+}
+
+// TestShareTooltipSelectNode: a slice and its legend row share a key in
+// one card; the tooltip's text goes in through textContent (escaped by
+// construction), a click selects the pair (others dim), the same click
+// clears it, a row click selects its slice, an app's selected slice opens
+// its containers, and the selection survives a redraw.
+func TestShareTooltipSelectNode(t *testing.T) {
+	out := nodeEval(t, shareFixture+`
+// A tiny DOM: enough for share.js's draw / tooltip / selection.
+function parse(html) {
+  const root = mk('div');
+  const stack = [root];
+  const re = /<(\/?)([a-zA-Z][\w-]*)([^>]*?)(\/?)>|([^<]+)/g;
+  let m;
+  while ((m = re.exec(html))) {
+    if (m[5] !== undefined) { stack[stack.length - 1].kids.push({ text: m[5] }); continue; }
+    if (m[1]) { stack.pop(); continue; }
+    const n = mk(m[2].toLowerCase());
+    for (const a of m[3].matchAll(/([\w-]+)(?:="([^"]*)")?/g)) n.attrs[a[1]] = a[2] === undefined ? '' : a[2].replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
+    n.parent = stack[stack.length - 1];
+    n.parent.kids.push(n);
+    if (!m[4] && !['input', 'br', 'img'].includes(n.tagName.toLowerCase())) stack.push(n);
+  }
+  return root.kids;
+}
+function mk(tag) {
+  const n = { tagName: tag.toUpperCase(), attrs: {}, kids: [], parent: null, _text: '' };
+  n.getAttribute = k => (k in n.attrs ? n.attrs[k] : null);
+  n.hasAttribute = k => k in n.attrs;
+  n.classList = {
+    list: () => (n.attrs.class || '').split(/\s+/).filter(Boolean),
+    add: c => { const l = n.classList.list(); if (!l.includes(c)) l.push(c); n.attrs.class = l.join(' '); },
+    remove: c => { n.attrs.class = n.classList.list().filter(x => x !== c).join(' '); },
+    toggle: (c, on) => (on ? n.classList.add(c) : n.classList.remove(c)),
+    contains: c => n.classList.list().includes(c),
+  };
+  Object.defineProperty(n, 'className', { get: () => n.attrs.class || '', set: v => { n.attrs.class = v; } });
+  Object.defineProperty(n, 'hidden', { get: () => 'hidden' in n.attrs, set: v => { if (v) n.attrs.hidden = ''; else delete n.attrs.hidden; } });
+  Object.defineProperty(n, 'textContent', { get: () => n._text, set: v => { n._text = String(v); n.kids = []; } });
+  Object.defineProperty(n, 'firstChild', { get: () => n.kids.filter(k => k.tagName)[0] });
+  Object.defineProperty(n, 'lastChild', { get: () => { const e = n.kids.filter(k => k.tagName); return e[e.length - 1]; } });
+  Object.defineProperty(n, 'innerHTML', { set: h => { n.kids = parse(h); for (const k of n.kids) if (k.tagName) k.parent = n; } });
+  n.dataset = {};
+  n.all = () => { const o = []; const walk = x => { for (const k of x.kids) if (k.tagName) { o.push(k); walk(k); } }; walk(n); return o; };
+  const match = (x, sel) => sel.split(',').some(s => {
+    const mm = s.trim().match(/^([a-z]*)((?:\.[\w-]+)*)((?:\[[\w-]+\])*)$/);
+    if (!mm) throw new Error('selector ' + s);
+    if (mm[1] && x.tagName.toLowerCase() !== mm[1]) return false;
+    for (const c of mm[2].split('.').filter(Boolean)) if (!x.classList.contains(c)) return false;
+    for (const a of mm[3].match(/[\w-]+/g) || []) if (!x.hasAttribute(a)) return false;
+    return true;
+  });
+  n.querySelectorAll = sel => n.all().filter(x => match(x, sel));
+  n.querySelector = sel => n.querySelectorAll(sel)[0] || null;
+  n.closest = sel => { for (let x = n; x && x.tagName; x = x.parent) if (match(x, sel)) return x; return null; };
+  n.contains = x => { for (; x; x = x.parent) if (x === n) return true; return false; };
+  n.focus = () => { global.document.activeElement = n; };
+  n.scrollIntoView = () => { n.scrolled = (n.scrolled || 0) + 1; };
+  n.listeners = {};
+  n.addEventListener = (t, f) => { (n.listeners[t] = n.listeners[t] || []).push(f); };
+  return n;
+}
+global.document = { activeElement: null };
+global.window.CSS = { escape: s => s };
+`+webAsset(t, "donut.js")+webAsset(t, "share.js")+`
+const el = mk('div');
+const S = window.PortcullisShare;
+VIEW.apps[1].name = 'Be<ta> "q"';
+S.render(el, { view: VIEW, storage: STORAGE, server: 'primary', window: 'last' });
+const fire = (type, target, extra) => { for (const f of el.listeners[type] || []) f(Object.assign({ target, preventDefault() {} }, extra || {})); };
+const card = el.querySelectorAll('figure[data-share-card]').find(c => c.getAttribute('data-share-card') === 'Memory');
+const slice = k => card.querySelectorAll('path[data-share-key]').find(p => p.getAttribute('data-share-key') === k);
+const row = k => card.querySelectorAll('tr[data-share-row]').find(p => p.getAttribute('data-share-row') === k);
+const box = card.querySelector('div[data-share-tipbox]');
+const r = {};
+r.cards = el.querySelectorAll('figure[data-share-card]').length;
+r.rowsMatch = card.querySelectorAll('path[data-share-key]').every(p => !!row(p.getAttribute('data-share-key')));
+r.hiddenAtFirst = box.hidden;
+fire('mouseover', slice('app:b'));
+r.tip = [box.firstChild.textContent, box.lastChild.textContent, box.className, box.hidden, row('app:b').classList.contains('share-hot')];
+fire('mouseout', slice('app:b'), { relatedTarget: null });
+r.afterOut = [box.hidden, row('app:b').classList.contains('share-hot')];
+fire('click', slice('free'));
+r.sel = [slice('free').classList.contains('share-sel'), row('free').classList.contains('share-sel'), card.querySelector('svg').classList.contains('share-has-sel'), row('free').scrolled || 0];
+S.update(JSON.parse(JSON.stringify(Object.assign({}, VIEW, { hosts: Object.assign({}, VIEW.hosts, { primary: Object.assign({}, VIEW.hosts.primary, { mem_used_bytes: 9 * 1073741824 }) }) }))), STORAGE);
+const card2 = el.querySelectorAll('figure[data-share-card]').find(c => c.getAttribute('data-share-card') === 'Memory');
+r.redrawKept = card2 !== card && card2.querySelectorAll('.share-sel').length === 2;
+const slice2 = k => card2.querySelectorAll('path[data-share-key]').find(p => p.getAttribute('data-share-key') === k);
+const row2 = k => card2.querySelectorAll('tr[data-share-row]').find(p => p.getAttribute('data-share-row') === k);
+fire('click', slice2('free'));
+r.cleared = card2.querySelectorAll('.share-sel').length;
+fire('click', row2('core').kids.find(k => k.tagName));
+r.rowSel = [slice2('core').classList.contains('share-sel'), row2('core').classList.contains('share-sel')];
+fire('click', slice2('app:a'));
+r.appFirst = [S.state().app, slice2('app:a').classList.contains('share-sel')];
+fire('click', slice2('app:a'));
+r.appSecond = S.state().app;
+process.stdout.write(JSON.stringify(r));
+`)
+	var r struct {
+		Cards         int
+		RowsMatch     bool
+		HiddenAtFirst bool
+		Tip           []any
+		AfterOut      []bool
+		Sel           []any
+		RedrawKept    bool
+		Cleared       int
+		RowSel        []bool
+		AppFirst      []any
+		AppSecond     string
+	}
+	if err := json.Unmarshal([]byte(out), &r); err != nil {
+		t.Fatalf("%v: %s", err, out)
+	}
+	if r.Cards < 4 || !r.RowsMatch || !r.HiddenAtFirst {
+		t.Errorf("cards %d, every slice has its row %v, tooltip hidden at first %v", r.Cards, r.RowsMatch, r.HiddenAtFirst)
+	}
+	if jsonOf(r.Tip) != `["Be<ta> \"q\"","1.0 GiB · 6 %","share-tip share-tip-right",false,true]` {
+		t.Errorf("tooltip %s", jsonOf(r.Tip))
+	}
+	if jsonOf(r.AfterOut) != `[true,false]` {
+		t.Errorf("after mouseout %v", r.AfterOut)
+	}
+	if jsonOf(r.Sel) != `[true,true,true,1]` || !r.RedrawKept || r.Cleared != 0 {
+		t.Errorf("select %s, kept after a redraw %v, cleared %d", jsonOf(r.Sel), r.RedrawKept, r.Cleared)
+	}
+	if jsonOf(r.RowSel) != `[true,true]` || jsonOf(r.AppFirst) != `["",true]` || r.AppSecond != "a" {
+		t.Errorf("row select %v, app first click %s, second %q", r.RowSel, jsonOf(r.AppFirst), r.AppSecond)
 	}
 }
 
