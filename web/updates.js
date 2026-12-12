@@ -19,6 +19,8 @@
     failed: ['bad', 'update failed: paused'],
   };
   const KIND = { patch: 'info', minor: 'warn', major: 'bad' };
+  const modeLabel = m => ((MODES.find(x => x[0] === m) || [])[1] || m) + ' — change it on the app\'s page';
+  const MODE_SHORT = { auto_minor: 'automatic: patch + minor', auto_all: 'automatic: every update', manual: 'manual' };
   const MODES = [['auto_minor', 'Automatic: patch and minor updates (the default)'], ['auto_all', 'Automatic: majors too'], ['manual', 'Manual: only when I click Update']];
 
   function pill(map, k, label) {
@@ -145,14 +147,42 @@
 
   // batchCell is an instance's part in the batch, shown in its row: queued,
   // updating, or what happened to it.
-  function batchCell(b, s) {
+  function batchCell(b, s, u) {
+    if (u && u.updating) return nowCell(u.instance, u.updating);
     if (!s) return '';
-    if (s.state === 'running') return ' <span class="pill warn" data-upd-batch-state="running">updating…</span>';
+    if (s.state === 'running') {
+      // The batch checks the app before its own update op starts.
+      return '<br><small class="upd-now" data-upd-batch-state="running" title="Checking that ' + esc(u ? u.instance : '') + ' can be updated">' +
+        '<span class="upd-spin" aria-hidden="true"></span>checking…</small>';
+    }
     if (!s.state && b.running) return ' <span class="pill info" data-upd-batch-state="queued">queued</span>';
     if (!s.detail) return '';
     // A failed or skipped app's step ends "done" too: its detail says so.
     const bad = s.state === 'failed' || /^(failed|skipped|not started)/.test(String(s.detail));
     return '<br><small class="upd-batch-detail' + (bad ? ' bad' : '') + '" data-upd-batch-state="' + esc(s.state || 'done') + '">' + esc(s.detail) + '</small>';
+  }
+
+  // since is a short elapsed time ("45s", "3m 05s", "1h 02m").
+  function since(at) {
+    const t = Date.parse(at);
+    if (isNaN(t)) return '';
+    const s = Math.max(0, Math.floor((Date.now() - t) / 1000));
+    if (s < 60) return s + 's';
+    const m = Math.floor(s / 60);
+    if (m < 60) return m + 'm ' + String(s % 60).padStart(2, '0') + 's';
+    return Math.floor(m / 60) + 'h ' + String(m % 60).padStart(2, '0') + 'm';
+  }
+
+  // nowCell is a running update: a spinner, its step (n of total) and
+  // how long it runs; the tooltip lists every step with its state.
+  const MARK = { done: '✓', running: '◐', failed: '✗', stopped: '■', undone: '↶', waiting: '·' };
+  function nowCell(id, n) {
+    const tip = ['Updating ' + id + ' — started ' + new Date(n.started_at).toLocaleTimeString() + ' (' + since(n.started_at) + ' ago)']
+      .concat((n.steps || []).map(st => (MARK[st.state] || '·') + ' ' + st.label + (st.detail ? ': ' + st.detail : '')))
+      .join('\n');
+    const step = n.step ? n.step + ' (' + n.index + ' of ' + n.total + ')' : 'updating';
+    return '<br><small class="upd-now" data-upd-batch-state="running" data-upd-now="' + esc(id) + '" title="' + esc(tip) + '">' +
+      '<span class="upd-spin" aria-hidden="true"></span>' + esc(step) + ' · ' + esc(since(n.step_at || n.started_at)) + '</small>';
   }
 
   function fleetHtml(l, set) {
@@ -173,33 +203,77 @@
     if (b && (b.steps || []).length) {
       const steps = b.steps || [];
       const done = steps.filter(s => s.state && s.state !== 'running').length;
-      h += '<p data-upd-batch><small>' + (running ? 'Updating: ' + done + ' of ' + steps.length + ' apps done.' : 'Last batch: ' + steps.length + ' apps, the outcome of each in its row.') + '</small></p>';
+      h += '<p data-upd-batch><small>' + (running ? 'Updating: ' + done + ' of ' + steps.length + ' apps done.' : 'Last batch: ' + steps.length + ' apps, the outcome of each in its row (or below, for apps now up to date).') + '</small></p>';
     }
     if (l.last_sync && l.last_sync.finished_at) h += '<p><small>Templates last checked ' + esc(new Date(l.last_sync.finished_at).toLocaleString()) + '.</small></p>';
+    // Up-to-date apps are hidden unless asked for (or being updated).
+    const isCurrent = u => !u.updating && (u.status === 'current' || (u.status === 'mail' && !u.mail_held));
+    const nCurrent = items.filter(isCurrent).length;
+    const shown = showCurrent ? items : items.filter(u => !isCurrent(u));
     if (!items.length) {
       h += '<p class="settings-empty">No instances.</p>';
     } else {
-      h += '<table class="inst-table"><thead><tr><th>Instance</th><th>Status</th><th>Kind</th><th>Changes</th><th>Mode</th></tr></thead><tbody>';
-      for (const u of items) {
+      if (!shown.length) h += '<p class="settings-empty">Every app is up to date.</p>';
+      if (nCurrent) {
+        h += '<p><small class="upd-current-note">' + nCurrent + (nCurrent === 1 ? ' app is' : ' apps are') + ' up to date' + (showCurrent ? '' : ' (hidden)') + '.</small> ' +
+          '<button type="button" class="opp-link" data-upd-toggle-current>' + (showCurrent ? 'Hide them' : 'Show them') + '</button></p>';
+      }
+    }
+    if (shown.length) {
+      h += '<table class="inst-table"><thead><tr><th>Instance</th><th>Status</th><th>Kind</th><th>Changes</th><th>Mode</th><th></th></tr></thead><tbody>';
+      for (const u of shown) {
         const ch = (u.changes || []).map(c => esc(c.service) + ' ' + esc(tagOf(c.from).split(':').pop() || '—') + ' → ' + esc(tagOf(c.to).split(':').pop() || '—')).join('<br>');
-        // The mail provider shows like any other app; only where its
-        // update is applied differs.
-        const st = u.status === 'mail' ? pill(STATUS, u.mail_held ? 'available' : 'current') + '<br><small class="upd-mail-note">applied in its Mail tab</small>' : pill(STATUS, u.status);
+        // The mail provider shows like any other app; its Update opens the
+        // confirmation on its Mail tab (a fresh sign-in and the typed id:
+        // the updated app gets every mailbox and mail password).
+        const st = u.status === 'mail' ? pill(STATUS, u.mail_held ? 'available' : 'current') : pill(STATUS, u.status);
+        let act = '';
+        if (u.updating || running) act = '';
+        else if (u.status === 'mail' && u.mail_held) act = '<a class="btn btn-secondary btn-sm" data-upd-mail href="#apps/' + esc(enc(u.instance)) + '/mail" title="The mail server holds everyone\'s mail: confirm its update with a fresh sign-in">Update…</a>';
+        else if (u.status === 'available' && !u.failed) act = '<button type="button" class="btn btn-secondary btn-sm" data-upd-one="' + esc(u.instance) + '" data-kind="' + esc(u.kind || '') + '">Update</button>';
         h += '<tr data-upd-row="' + esc(u.instance) + '"><td><a class="group-link" href="#apps/' + esc(enc(u.instance)) + '">' + esc(u.instance) + '</a></td>' +
-          '<td>' + st + (u.security && u.security.overdue ? ' <span class="pill bad">security</span>' : '') + batchCell(b || {}, bySteps.get(u.instance)) + '</td>' +
+          '<td>' + st + (u.security && u.security.overdue ? ' <span class="pill bad">security</span>' : '') + batchCell(b || {}, bySteps.get(u.instance), u) + '</td>' +
           '<td>' + (u.kind && u.status !== 'current' ? pill(KIND, u.kind, u.kind) : '') + '</td><td><small>' + ch + '</small></td>' +
-          '<td><small>' + esc(u.mode) + (u.automatic ? ' (in the window)' : '') + '</small></td></tr>';
+          '<td><small title="' + esc(modeLabel(u.mode)) + '">' + esc(MODE_SHORT[u.mode] || u.mode) + '</small>' +
+          (u.automatic ? '<br><small class="upd-current-note" title="Applied automatically in the next maintenance window (' + esc(set.window_start) + '–' + esc(set.window_end) + ' server time), backed up first">next window ' + esc(set.window_start) + '–' + esc(set.window_end) + '</small>' : '') + '</td><td>' + act + '</td></tr>';
         bySteps.delete(u.instance);
       }
       h += '</tbody></table>';
     }
     // Steps of instances no longer listed (deleted meanwhile).
     const rest = [...bySteps.values()].concat(((b && b.steps) || []).filter(s => !String(s.key || '').startsWith('instance:')));
-    if (rest.length) h += '<ul class="upd-batch-rest">' + rest.map(s => '<li>' + esc(s.label) + (s.detail ? ' — <small>' + esc(s.detail) + '</small>' : '') + '</li>').join('') + '</ul>';
+    if (rest.length) h += '<ul class="upd-batch-rest">' + rest.map(s => '<li>' + esc(s.label || String(s.key || '').replace(/^instance:/, 'Updating ')) + (s.detail ? ' — <small>' + esc(s.detail) + '</small>' : '') + '</li>').join('') + '</ul>';
     return h + '</div>';
   }
 
   let pollTimer = null;
+  let showCurrent = false;
+
+  // updateOne is a row's Update: the instance page's flow (a fresh
+  // preview, its refusals, a confirmation, then the op with its progress).
+  async function updateOne(root, t) {
+    const id = t.dataset.updOne;
+    t.dataset.busy = '1';
+    t.disabled = true;
+    try {
+      const p = await window.apiGet('/api/instances/' + enc(id) + '/update');
+      if ((p.refusals || []).length) { window.showToast(p.refusals.join('; '), 'error'); return; }
+      const what = (p.changes || []).map(c => c.service + ' ' + (tagOf(c.from).split(':').pop() || '—') + ' → ' + (tagOf(c.to).split(':').pop() || '—')).join(', ');
+      const msg = (p.kind === 'major' ? 'This is a major update of ' + id + ': it may change how the app behaves.\n\n' : 'Update ' + id + ' (' + (p.kind || 'update') + ')?\n\n') +
+        (what ? what + '\n\n' : '') + id + ' stops while it is backed up and updated, and is rolled back on failure.';
+      if (!window.confirm(msg)) return;
+      // Once the op runs, the row shows it (and the page polls while it does).
+      setTimeout(() => { if (document.body.contains(root)) renderFleet(root); }, 1500);
+      const op = await window.runInstanceOp('/api/instances/' + enc(id) + '/update', 'POST', { plan_hash: p.plan_hash || '' }, id);
+      window.showToast(id + ' updated (backup ' + ((op.result && op.result.archive) || '') + ')', 'success');
+    } catch (err) {
+      if (!err.shown) window.showToast((err && err.message) || 'Failed', 'error');
+    } finally {
+      delete t.dataset.busy;
+      t.disabled = false;
+      if (document.body.contains(root)) renderFleet(root);
+    }
+  }
 
   async function renderFleet(root) {
     if (!root) return;
@@ -209,12 +283,14 @@
       [l, set] = await Promise.all([window.apiGet('/api/updates'), window.apiGet('/api/settings/updates')]);
     } catch (e) { root.innerHTML = window.errorBox(e); return; }
     root.innerHTML = fleetHtml(l, set);
-    if (l.batch && l.batch.running) pollTimer = setTimeout(() => { if (document.body.contains(root)) renderFleet(root); }, 3000);
+    if ((l.batch && l.batch.running) || (l.instances || []).some(u => u.updating)) pollTimer = setTimeout(() => { if (document.body.contains(root)) renderFleet(root); }, 3000);
     if (root.dataset.wired) return;
     root.dataset.wired = '1';
     root.addEventListener('click', async e => {
       const t = e.target.closest && e.target.closest('button');
       if (!t || !root.contains(t) || t.dataset.busy) return;
+      if (t.matches('[data-upd-toggle-current]')) { showCurrent = !showCurrent; renderFleet(root); return; }
+      if (t.matches('[data-upd-one]')) { updateOne(root, t); return; }
       t.dataset.busy = '1';
       try {
         if (t.matches('[data-upd-settings-save]')) {

@@ -30,9 +30,15 @@ const lastBatch = U.fleetHtml({ instances: [
   batch: { running: false, op_id: 'o', steps: [{ key: 'instance:a', state: 'done', detail: 'updated (patch)' }, { key: 'instance:b', state: 'done', detail: 'failed: <e>' }, { key: 'instance:gone', state: 'done', label: 'Updating gone', detail: 'updated (minor)' }] } },
   { window_start: '03:00', window_end: '05:00', security_days: 7 });
 const quiet = U.fleetHtml({ instances: [{ instance: 'vik', status: 'current', mode: 'manual', changes: [] }] }, { window_start: '03:00', window_end: '05:00', security_days: 7 });
-process.stdout.write(JSON.stringify({ avail, cur, failed, fleet, quiet, lastBatch, section: U.section() }));
+const SET = { window_start: '03:00', window_end: '05:00', security_days: 7 };
+const now = U.fleetHtml({ instances: [{ instance: 'gr<f>', status: 'available', kind: 'minor', mode: 'auto_minor', automatic: true, changes: [],
+  updating: { op_id: 'x', step: 'Downloading <the> new images', index: 2, total: 8, started_at: '2026-12-12T10:00:00Z', step_at: '2026-12-12T10:01:00Z',
+    steps: [{ key: 'preflight', label: 'Checking', state: 'done', detail: 'minor <update>' }, { key: 'pull', label: 'Downloading', state: 'running' }, { key: 'backup', label: 'Backing up', state: 'waiting' }] } },
+  { instance: 'ok1', status: 'current', mode: 'manual', changes: [] }] }, SET);
+const allCurrent = U.fleetHtml({ instances: [{ instance: 'ok1', status: 'current', mode: 'auto_all', changes: [] }] }, SET);
+process.stdout.write(JSON.stringify({ avail, cur, failed, fleet, quiet, lastBatch, now, allCurrent, section: U.section() }));
 `)
-	var got struct{ Avail, Cur, Failed, Fleet, Quiet, LastBatch, Section string }
+	var got struct{ Avail, Cur, Failed, Fleet, Quiet, LastBatch, Now, AllCurrent, Section string }
 	if err := json.Unmarshal([]byte(out), &got); err != nil {
 		t.Fatalf("%v: %s", err, out)
 	}
@@ -42,12 +48,38 @@ process.stdout.write(JSON.stringify({ avail, cur, failed, fleet, quiet, lastBatc
 	if !strings.Contains(got.Fleet, `data-upd-batch-state="running"`) || strings.Contains(got.LastBatch, "data-upd-batch-stop") {
 		t.Errorf("running batch: %s / %s", got.Fleet, got.LastBatch)
 	}
-	for _, w := range []string{`data-upd-row="a"`, "updated (patch)", `upd-batch-detail bad`, "failed: &lt;e&gt;", `class="upd-batch-rest"`, "Updating gone", `update available</span><br><small class="upd-mail-note">applied in its Mail tab`, `up to date</span><br><small class="upd-mail-note">applied in its Mail tab`} {
+	// A running update: a spinner, its step n of total and the time it
+	// runs; the tooltip lists the steps. Up-to-date apps are hidden behind
+	// a toggle; modes read as words, the window as its hours.
+	for _, w := range []string{`class="upd-spin"`, "Downloading &lt;the&gt; new images (2 of 8)", `data-upd-now="gr&lt;f&gt;"`, "✓ Checking: minor &lt;update&gt;", "◐ Downloading", "· Backing up",
+		"1 app is up to date (hidden)", "data-upd-toggle-current", "automatic: patch + minor", "next window 03:00–05:00"} {
+		if !strings.Contains(got.Now, w) {
+			t.Errorf("running update lacks %q: %s", w, got.Now)
+		}
+	}
+	if strings.Contains(got.Now, `data-upd-row="ok1"`) || strings.Contains(got.Now, "auto_minor<") {
+		t.Errorf("up-to-date row shown or raw mode: %s", got.Now)
+	}
+	if !strings.Contains(got.AllCurrent, "Every app is up to date.") || strings.Contains(got.AllCurrent, "<table") {
+		t.Errorf("all current: %s", got.AllCurrent)
+	}
+	for _, s := range []string{got.Now, got.AllCurrent} {
+		for _, bad := range []string{"<f>", "<the>", "<update>"} {
+			if strings.Contains(s, bad) {
+				t.Errorf("unescaped %s in %s", bad, s)
+			}
+		}
+	}
+	for _, w := range []string{`data-upd-row="b"`, "Updating a — <small>updated (patch)", "updated (patch)", `upd-batch-detail bad`, "failed: &lt;e&gt;", `class="upd-batch-rest"`, "Updating gone", `data-upd-one="b"`, `data-upd-mail href="#apps/mx/mail"`, "2 apps are up to date (hidden)"} {
 		if !strings.Contains(got.LastBatch, w) {
 			t.Errorf("last batch lacks %q: %s", w, got.LastBatch)
 		}
 	}
-	if strings.Contains(got.LastBatch, "through its Mail tab") {
+	// No per-app button while a batch or the app's own update runs.
+	if strings.Contains(got.Fleet, "data-upd-one") || strings.Contains(got.Now, "data-upd-one") {
+		t.Errorf("Update offered while updating: %s / %s", got.Fleet, got.Now)
+	}
+	if strings.Contains(got.LastBatch, "through its Mail tab") || strings.Contains(got.LastBatch, "applied in its Mail tab") {
 		t.Errorf("mail row still a status of its own: %s", got.LastBatch)
 	}
 	for _, s := range []string{got.Avail, got.Failed, got.Fleet, got.LastBatch} {
