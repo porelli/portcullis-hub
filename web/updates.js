@@ -1,8 +1,9 @@
 // App updates (contract §11.12, §11.7 "update"): the instance page's
 // Updates card (what it runs, the update available and what it changes,
-// its mode, Update now, Resume after a failure) and Settings → Updates
-// (the maintenance window and the security delay, the fleet list, Check
-// for updates, Update all minors and the batch's progress and Stop). An
+// its mode, Update now, Resume after a failure) and the Updates tab
+// (the maintenance window and the security delay, the fleet list with a
+// per-app Update, Check for updates, Update all minors and the batch's
+// progress and Stop; the tab's minor / major badges). An
 // update runs as the instance's operation: the usual progress panel, Stop
 // puts the previous version back. Every value is escaped; no inline
 // handlers.
@@ -132,7 +133,7 @@
     });
   }
 
-  // ── Settings → Updates ────────────────────────────────────
+  // ── The Updates tab ───────────────────────────────────────
 
   // batchSteps maps a batch's steps to their instances (step key
   // "instance:<id>"); a step of no listed instance is kept aside.
@@ -283,7 +284,10 @@
       [l, set] = await Promise.all([window.apiGet('/api/updates'), window.apiGet('/api/settings/updates')]);
     } catch (e) { root.innerHTML = window.errorBox(e); return; }
     root.innerHTML = fleetHtml(l, set);
-    if ((l.batch && l.batch.running) || (l.instances || []).some(u => u.updating)) pollTimer = setTimeout(() => { if (document.body.contains(root)) renderFleet(root); }, 3000);
+    setBadges(document.getElementById('updates-tab'), l);
+    // Polls while something runs and the page is shown (a hidden tab has
+    // no layout box).
+    if ((l.batch && l.batch.running) || (l.instances || []).some(u => u.updating)) pollTimer = setTimeout(() => { if (document.body.contains(root) && root.offsetParent !== null) renderFleet(root); }, 3000);
     if (root.dataset.wired) return;
     root.dataset.wired = '1';
     root.addEventListener('click', async e => {
@@ -317,5 +321,33 @@
     });
   }
 
-  window.PortcullisUpdates = { section, wire, cardHtml, fleetHtml, render: renderFleet };
+  // badgeCounts: pending updates by kind — major, and minor (patch and
+  // minor, a held mail provider's too). Paused (failed) ones count: they
+  // still wait.
+  function badgeCounts(l) {
+    const c = { minor: 0, major: 0 };
+    for (const u of (l && l.instances) || []) {
+      const pending = u.status === 'available' || u.status === 'database' || u.status === 'failed' || (u.status === 'mail' && u.mail_held);
+      if (pending) c[u.kind === 'major' ? 'major' : 'minor']++;
+    }
+    return c;
+  }
+
+  function setBadges(tab, l) {
+    if (!tab) return;
+    const c = l ? badgeCounts(l) : { minor: 0, major: 0 };
+    for (const k of ['minor', 'major']) {
+      const b = tab.querySelector('[data-upd-badge="' + k + '"]');
+      if (!b) continue;
+      b.textContent = c[k] ? String(c[k]) : '';
+      b.hidden = !c[k];
+      b.title = c[k] ? c[k] + (k === 'major' ? ' major update' : ' patch or minor update') + (c[k] === 1 ? '' : 's') + ' pending' : '';
+    }
+  }
+
+  function badge(tab) {
+    return window.apiGet('/api/updates').then(l => setBadges(tab, l)).catch(() => setBadges(tab, null));
+  }
+
+  window.PortcullisUpdates = { section, wire, cardHtml, fleetHtml, render: renderFleet, badge, badgeCounts };
 })();

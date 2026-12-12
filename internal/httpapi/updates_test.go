@@ -36,9 +36,12 @@ const now = U.fleetHtml({ instances: [{ instance: 'gr<f>', status: 'available', 
     steps: [{ key: 'preflight', label: 'Checking', state: 'done', detail: 'minor <update>' }, { key: 'pull', label: 'Downloading', state: 'running' }, { key: 'backup', label: 'Backing up', state: 'waiting' }] } },
   { instance: 'ok1', status: 'current', mode: 'manual', changes: [] }] }, SET);
 const allCurrent = U.fleetHtml({ instances: [{ instance: 'ok1', status: 'current', mode: 'auto_all', changes: [] }] }, SET);
-process.stdout.write(JSON.stringify({ avail, cur, failed, fleet, quiet, lastBatch, now, allCurrent, section: U.section() }));
+const badges = JSON.stringify(U.badgeCounts({ instances: [
+  { status: 'available', kind: 'patch' }, { status: 'available', kind: 'minor' }, { status: 'available', kind: 'major' }, { status: 'database', kind: 'major' },
+  { status: 'failed', kind: 'minor' }, { status: 'mail', mail_held: true }, { status: 'mail' }, { status: 'current' }] }));
+process.stdout.write(JSON.stringify({ avail, cur, failed, fleet, quiet, lastBatch, now, allCurrent, badges, section: U.section() }));
 `)
-	var got struct{ Avail, Cur, Failed, Fleet, Quiet, LastBatch, Now, AllCurrent, Section string }
+	var got struct{ Avail, Cur, Failed, Fleet, Quiet, LastBatch, Now, AllCurrent, Badges, Section string }
 	if err := json.Unmarshal([]byte(out), &got); err != nil {
 		t.Fatalf("%v: %s", err, out)
 	}
@@ -73,6 +76,17 @@ process.stdout.write(JSON.stringify({ avail, cur, failed, fleet, quiet, lastBatc
 	for _, w := range []string{`data-upd-row="b"`, "Updating a — <small>updated (patch)", "updated (patch)", `upd-batch-detail bad`, "failed: &lt;e&gt;", `class="upd-batch-rest"`, "Updating gone", `data-upd-one="b"`, `data-upd-mail href="#apps/mx/mail"`, "2 apps are up to date (hidden)"} {
 		if !strings.Contains(got.LastBatch, w) {
 			t.Errorf("last batch lacks %q: %s", w, got.LastBatch)
+		}
+	}
+	// The Updates tab's badges: pending minor (patch, minor, paused, a
+	// held mail provider) and major (a database-first one included).
+	if got.Badges != `{"minor":4,"major":2}` {
+		t.Errorf("badges %s", got.Badges)
+	}
+	idxBadge := webAsset(t, "index.html")
+	for _, w := range []string{`data-tab="updates" id="updates-tab"`, `data-upd-badge="minor"`, `class="tab-badge bad" data-upd-badge="major"`, `id="tab-updates"`, "[/^updates$/, () => showTab('updates')]", "PortcullisUpdates.badge(document.getElementById('updates-tab'))"} {
+		if !strings.Contains(idxBadge, w) {
+			t.Errorf("index.html lacks %q", w)
 		}
 	}
 	// No per-app button while a batch or the app's own update runs.

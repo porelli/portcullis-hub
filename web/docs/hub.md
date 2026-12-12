@@ -10,12 +10,15 @@ membership of `lldap_admin`.
 
 ## Navigation
 
-The Hub has six tabs under the shared navigation (Portal · Hub · People ·
+The Hub has seven tabs under the shared navigation (Portal · Hub · People ·
 Sign-in, with "Signed in as &lt;your username&gt;" and **Sign out** on the right;
 see [Signing out](#signing-out)), in this order:
 
 - **Apps**: installed apps and their instances; **+ Add app** opens the
   [Marketplace](#marketplace) in its place
+- **Updates**: [every app's pending update, the maintenance window and
+  Update all minors](#updates), with badges for the pending minor and
+  major updates
 - **Doctor**: [system health checks and fixes](#doctor)
 - **Usage**: [CPU, memory, network, disk IO and storage per app, per
   container and per server](#usage), with the [Share](#share) donuts
@@ -36,7 +39,7 @@ opens it directly:
 |---------|-------|
 | `#apps/<id>[/<tab>[/<option>]]` | an [instance page](#instance-page) at a tab (`settings/<option>` scrolls to that option) |
 | `#marketplace`, `#marketplace?filter=<category>`, `#marketplace/<template>` | the Marketplace, at a category chip (`?filter=mail`: mail servers), or with a template's detail drawer open |
-| `#doctor`, `#audit` | those tabs |
+| `#updates`, `#doctor`, `#audit` | those tabs |
 | `#usage[/<view>]` | Usage: `apps` (the default), `containers`, `storage` or `share` |
 | `#access[/ssh[/<section>]]`, `#access/vpn`, `#access/signins[?user=<name>]` | Access at SSH access (`hosts`, `hostgroups`, `grants`, `access`, `certs`), VPN devices, or a person's sign-in history |
 | `#settings[/<section>]` | Settings at `signin`, `network`, `storage`, `mail`, `ai`, `servers`, `ssh` or `sources` |
@@ -547,7 +550,7 @@ Every app keeps running the template version and images it was installed or last
 
 **Update now** stops the app, backs it up (always: no way to skip it), starts the new version and checks it (every container healthy, plus the template's own `updated` checks). If anything fails, the backup is put back and the previous version starts again; automatic updates of that app are then **paused** until you click **Resume automatic updates** (or update it by hand successfully). The progress panel shows each step; **Stop** puts the previous version back. The backup stays in the Backups tab (reason `update`).
 
-**Settings → Updates** has the maintenance window (03:00–05:00 server time by default; it may cross midnight), the security delay, and the list of every app's update with **Check for updates** (a template sync) and **Update all minors** (every patch and minor update, one app at a time; **Stop after the current app**). While it runs, each app's row shows whether it is queued or what happened to it; an app being updated (by the batch or on its own) shows a spinner with its current step (n of total) and how long that step has run, and its tooltip lists every step with its state and when the update started. The last batch's outcome stays in the rows (apps now up to date list theirs below the table). Up-to-date apps are hidden behind **Show them**. Each app with an update has its own **Update** (the instance page's flow: a fresh preview, its refusals, a confirmation naming the image changes — majors warned — then the update with its progress). The mail provider has the same up to date / update available states; its **Update…** opens the confirmation on its Mail tab (a fresh sign-in and the typed id: the updated app gets every mailbox and mail password). The Mode column says the mode in words (automatic: patch + minor, automatic: every update, manual) and, when the window would apply the update, *next window* with its hours.
+The **Updates** tab (between Apps and Doctor; its amber badge counts the pending patch and minor updates, its red one the majors) has the maintenance window (03:00–05:00 server time by default; it may cross midnight), the security delay, and the list of every app's update with **Check for updates** (a template sync) and **Update all minors** (every patch and minor update, one app at a time; **Stop after the current app**). While it runs, each app's row shows whether it is queued or what happened to it; an app being updated (by the batch or on its own) shows a spinner with its current step (n of total) and how long that step has run, and its tooltip lists every step with its state and when the update started. The last batch's outcome stays in the rows (apps now up to date list theirs below the table). Up-to-date apps are hidden behind **Show them**. Each app with an update has its own **Update** (the instance page's flow: a fresh preview, its refusals, a confirmation naming the image changes — majors warned — then the update with its progress). The mail provider has the same up to date / update available states; its **Update…** opens the confirmation on its Mail tab (a fresh sign-in and the typed id: the updated app gets every mailbox and mail password). The Mode column says the mode in words (automatic: patch + minor, automatic: every update, manual) and, when the window would apply the update, *next window* with its hours.
 
 Not held: the server's mail provider (its own confirm on the Mail tab), and apps from a local path source. Two instances of one app on different versions share the template's support files: update them together.
 

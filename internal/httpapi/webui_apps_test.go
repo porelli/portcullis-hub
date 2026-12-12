@@ -200,7 +200,7 @@ func TestHubAppsPageStatic(t *testing.T) {
 	for _, m := range tabs {
 		names = append(names, m[1])
 	}
-	if strings.Join(names, ",") != "apps,doctor,usage,access,settings,audit" || strings.Contains(b, "data-people-link") {
+	if strings.Join(names, ",") != "apps,updates,doctor,usage,access,settings,audit" || strings.Contains(b, "data-people-link") {
 		t.Errorf("top tabs = %v", names)
 	}
 	for _, gone := range []string{`class="app-detail"`, "toggleDetail(", "openInstance(", "showInstTab(", `data-tab="catalog"`, `data-tab="sources"`, `id="tab-sources"`,

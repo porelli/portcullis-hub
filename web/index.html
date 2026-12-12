@@ -837,10 +837,11 @@
     </header>
 
     <!-- Apps (what runs here; "+ Add app" opens the Marketplace) ·
-         Doctor · Usage · Access (SSH access, VPN devices, sign-in
+         Updates · Doctor · Usage · Access (SSH access, VPN devices, sign-in
          history) · Settings · Audit. People is the site bar's. -->
     <div class="tabs">
       <button type="button" class="tab active" data-tab="apps">Apps</button>
+      <button type="button" class="tab" data-tab="updates" id="updates-tab">Updates <span class="tab-badge" data-upd-badge="minor" hidden></span><span class="tab-badge bad" data-upd-badge="major" hidden></span></button>
       <button type="button" class="tab" data-tab="doctor" id="doctor-tab">Doctor <span class="tab-badge" hidden></span></button>
       <button type="button" class="tab" data-tab="usage">Usage</button>
       <button type="button" class="tab" data-tab="access">Access</button>
@@ -906,6 +907,15 @@
     <!-- One page per instance, the default one included (#apps/<id>[/<tab>], renderInstancePage) -->
     <div class="tab-content" id="tab-instance"><div id="instance-page"></div></div>
 
+    <!-- Updates Tab (web/updates.js: PortcullisUpdates.render) -->
+    <div class="tab-content" id="tab-updates">
+      <div class="category-title" style="margin-bottom: 1rem;">Updates</div>
+      <p style="color: #94a3b8; font-size: 0.875rem; margin-bottom: 1rem;">
+        Every app keeps running the template version and images it was installed or last updated with. A template update is held until the app is updated: by hand, or in the maintenance window for the apps whose mode allows it.
+      </p>
+      <div id="updates-root"><p class="settings-empty">Loading…</p></div>
+    </div>
+
     <!-- Doctor Tab (web/doctor.js) -->
     <div class="tab-content" id="tab-doctor">
       <div class="category-title" style="margin-bottom: 1rem;">Doctor</div>
@@ -959,7 +969,6 @@
         <button type="button" role="tab" id="settings-tab-servers" aria-controls="settings-servers" aria-selected="false" tabindex="-1" data-settings-tab="servers">Servers</button>
         <button type="button" role="tab" id="settings-tab-ssh" aria-controls="settings-ssh" aria-selected="false" tabindex="-1" data-settings-tab="ssh">SSH</button>
         <button type="button" role="tab" id="settings-tab-sources" aria-controls="settings-sources" aria-selected="false" tabindex="-1" data-settings-tab="sources">Template sources</button>
-        <button type="button" role="tab" id="settings-tab-updates" aria-controls="settings-updates" aria-selected="false" tabindex="-1" data-settings-tab="updates">Updates</button>
       </div>
 
       <section data-settings-section="signin" id="settings-signin" role="tabpanel" aria-labelledby="settings-tab-signin">
@@ -1051,13 +1060,6 @@
 
       </section>
 
-      <section data-settings-section="updates" id="settings-updates" role="tabpanel" aria-labelledby="settings-tab-updates" hidden>
-        <div class="category-title" style="margin-bottom: 1rem;">App updates</div>
-        <p style="color: #94a3b8; font-size: 0.875rem; margin-bottom: 1rem;">
-          Every app keeps running the template version and images it was installed or last updated with. A template update is held until the app is updated: by hand, or in the maintenance window for the apps whose mode allows it.
-        </p>
-        <div id="updates-root"><p class="settings-empty">Loading…</p></div>
-      </section>
       <section data-settings-section="sources" id="settings-sources" role="tabpanel" aria-labelledby="settings-tab-sources" hidden>
         <div class="category-title" style="margin-bottom: 1rem;">Template sources</div>
         <p style="color: #94a3b8; font-size: 0.875rem; margin-bottom: 1rem;">
@@ -1169,6 +1171,7 @@
       document.querySelectorAll('.tab-content').forEach(t => t.classList.toggle('active', t.id === 'tab-' + name));
       if (name === 'settings') PortcullisSettingsNav.show(settingsView.section, '');
       if (name === 'doctor') PortcullisDoctor.render(document.getElementById('doctor-root'));
+      if (name === 'updates' && window.PortcullisUpdates) PortcullisUpdates.render(document.getElementById('updates-root'));
       if (name === 'access' && window.PortcullisAccess) PortcullisAccess.render(document.getElementById('access-root'), accessView.section, accessView);
       // The Usage tab polls while shown; leaving it (or an instance's
       // Usage tab) stops the poll.
@@ -1267,6 +1270,7 @@
       [/^apps\/([a-z0-9-]+)(?:\/([a-z]+)(?:\/([A-Za-z0-9_.-]+))?)?$/, m => openInstancePage(m[1], m[2] || 'overview', m[3] || '')],
       [/^marketplace(?:\?filter=([a-z0-9-]{1,63}))?$/, m => showMarketplace({ filter: m[1] || '', open: '' })],
       [/^marketplace\/([a-z0-9-]+)$/, m => showMarketplace({ filter: '', open: m[1] })],
+      [/^updates$/, () => showTab('updates')],
       [/^doctor$/, () => showTab('doctor')],
       [/^usage(?:\/(share|apps|containers|storage))?$/, m => { usageView = m[1] || 'apps'; showTab('usage'); }],
       [/^access(?:\/ssh(?:\/([a-z]+))?)?$/, m => { accessView = { section: 'ssh', sub: m[1] || '', user: '' }; showTab('access'); }],
@@ -5573,6 +5577,9 @@
     // The Doctor tab's badge: Problems + Warnings.
     PortcullisDoctor.badge(document.getElementById('doctor-tab'));
     setInterval(() => PortcullisDoctor.refreshBadge(), 60000);
+    // The Updates tab's badges: pending minor (patch and minor) and major updates.
+    PortcullisUpdates.badge(document.getElementById('updates-tab'));
+    setInterval(() => PortcullisUpdates.badge(document.getElementById('updates-tab')), 60000);
 
   </script>
 </body>
