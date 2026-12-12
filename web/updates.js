@@ -132,11 +132,27 @@
 
   // ── Settings → Updates ────────────────────────────────────
 
-  function batchHtml(b) {
-    if (!b) return '';
-    const steps = (b.steps || []).map(s => '<li>' + esc(s.label) + (s.detail ? ' — <small>' + esc(s.detail) + '</small>' : '') + '</li>').join('');
-    return '<div class="inst-section" data-upd-batch><h4>' + (b.running ? 'Updating…' : 'Last batch') + '</h4><ol>' + steps + '</ol>' +
-      (b.running ? '<div class="inst-row"><button type="button" class="btn btn-secondary btn-sm" data-upd-batch-stop data-op="' + esc(b.op_id) + '">Stop after the current app</button></div>' : '') + '</div>';
+  // batchSteps maps a batch's steps to their instances (step key
+  // "instance:<id>"); a step of no listed instance is kept aside.
+  function batchSteps(b) {
+    const by = new Map();
+    for (const s of (b && b.steps) || []) {
+      const k = String(s.key || '');
+      if (k.startsWith('instance:')) by.set(k.slice(9), s);
+    }
+    return by;
+  }
+
+  // batchCell is an instance's part in the batch, shown in its row: queued,
+  // updating, or what happened to it.
+  function batchCell(b, s) {
+    if (!s) return '';
+    if (s.state === 'running') return ' <span class="pill warn" data-upd-batch-state="running">updating…</span>';
+    if (!s.state && b.running) return ' <span class="pill info" data-upd-batch-state="queued">queued</span>';
+    if (!s.detail) return '';
+    // A failed or skipped app's step ends "done" too: its detail says so.
+    const bad = s.state === 'failed' || /^(failed|skipped|not started)/.test(String(s.detail));
+    return '<br><small class="upd-batch-detail' + (bad ? ' bad' : '') + '" data-upd-batch-state="' + esc(s.state || 'done') + '">' + esc(s.detail) + '</small>';
   }
 
   function fleetHtml(l, set) {
@@ -147,9 +163,18 @@
       ' <button type="button" class="btn btn-primary btn-sm" data-upd-settings-save>Save</button></div></div>';
     const items = l.instances || [];
     const offer = items.some(u => u.status === 'available' && (u.kind === 'patch' || u.kind === 'minor') && !u.failed);
+    const b = l.batch;
+    const running = !!(b && b.running);
+    const bySteps = batchSteps(b);
     h += '<div class="inst-section" data-upd-fleet><h4>Updates</h4><div class="inst-row">' +
       '<button type="button" class="btn btn-secondary btn-sm" data-upd-check>Check for updates</button> ' +
-      '<button type="button" class="btn btn-primary btn-sm" data-upd-all' + (offer ? '' : ' disabled') + '>Update all minors</button></div>';
+      '<button type="button" class="btn btn-primary btn-sm" data-upd-all' + (offer ? '' : ' disabled') + '>Update all minors</button>' +
+      (running ? ' <button type="button" class="btn btn-secondary btn-sm" data-upd-batch-stop data-op="' + esc(b.op_id) + '">Stop after the current app</button>' : '') + '</div>';
+    if (b && (b.steps || []).length) {
+      const steps = b.steps || [];
+      const done = steps.filter(s => s.state && s.state !== 'running').length;
+      h += '<p data-upd-batch><small>' + (running ? 'Updating: ' + done + ' of ' + steps.length + ' apps done.' : 'Last batch: ' + steps.length + ' apps, the outcome of each in its row.') + '</small></p>';
+    }
     if (l.last_sync && l.last_sync.finished_at) h += '<p><small>Templates last checked ' + esc(new Date(l.last_sync.finished_at).toLocaleString()) + '.</small></p>';
     if (!items.length) {
       h += '<p class="settings-empty">No instances.</p>';
@@ -157,14 +182,21 @@
       h += '<table class="inst-table"><thead><tr><th>Instance</th><th>Status</th><th>Kind</th><th>Changes</th><th>Mode</th></tr></thead><tbody>';
       for (const u of items) {
         const ch = (u.changes || []).map(c => esc(c.service) + ' ' + esc(tagOf(c.from).split(':').pop() || '—') + ' → ' + esc(tagOf(c.to).split(':').pop() || '—')).join('<br>');
+        // The mail provider shows like any other app; only where its
+        // update is applied differs.
+        const st = u.status === 'mail' ? pill(STATUS, u.mail_held ? 'available' : 'current') + '<br><small class="upd-mail-note">applied in its Mail tab</small>' : pill(STATUS, u.status);
         h += '<tr data-upd-row="' + esc(u.instance) + '"><td><a class="group-link" href="#apps/' + esc(enc(u.instance)) + '">' + esc(u.instance) + '</a></td>' +
-          '<td>' + pill(STATUS, u.status) + (u.security && u.security.overdue ? ' <span class="pill bad">security</span>' : '') + '</td>' +
+          '<td>' + st + (u.security && u.security.overdue ? ' <span class="pill bad">security</span>' : '') + batchCell(b || {}, bySteps.get(u.instance)) + '</td>' +
           '<td>' + (u.kind && u.status !== 'current' ? pill(KIND, u.kind, u.kind) : '') + '</td><td><small>' + ch + '</small></td>' +
           '<td><small>' + esc(u.mode) + (u.automatic ? ' (in the window)' : '') + '</small></td></tr>';
+        bySteps.delete(u.instance);
       }
       h += '</tbody></table>';
     }
-    return h + '</div><div data-upd-batch-box>' + batchHtml(l.batch) + '</div>';
+    // Steps of instances no longer listed (deleted meanwhile).
+    const rest = [...bySteps.values()].concat(((b && b.steps) || []).filter(s => !String(s.key || '').startsWith('instance:')));
+    if (rest.length) h += '<ul class="upd-batch-rest">' + rest.map(s => '<li>' + esc(s.label) + (s.detail ? ' — <small>' + esc(s.detail) + '</small>' : '') + '</li>').join('') + '</ul>';
+    return h + '</div>';
   }
 
   let pollTimer = null;

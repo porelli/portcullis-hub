@@ -133,3 +133,41 @@ func TestUpdateBatch(t *testing.T) {
 		t.Fatalf("list %+v", l)
 	}
 }
+
+// TestUpdateLabelledInstance: an instance with its own record (a label)
+// updates like any other — its preview's plan hash is stable from the
+// preview to the run (test server 2026-12-12: homeassistant, nextcloud
+// and vikunja, each labelled, failed "the update changed since the
+// preview").
+func TestUpdateLabelledInstance(t *testing.T) {
+	u := newUpdOp(t)
+	if err := u.h.SetLabel(t.Context(), "grafana", "dashboards", updAdmin); err != nil {
+		t.Fatal(err)
+	}
+	// The record as state.yaml had it: `hosts: {}` (empty, not absent).
+	u.h.mu.Lock()
+	e := u.h.st.Instances["grafana"]
+	e.Hosts = map[string]string{}
+	u.h.st.Instances["grafana"] = e
+	u.h.mu.Unlock()
+	u.bump(false)
+	p1, err := u.h.UpdatePreviewOf("grafana")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p2, err := u.h.UpdatePreviewOf("grafana")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p1.PlanHash == "" || p1.PlanHash != p2.PlanHash {
+		t.Fatalf("plan hash %q then %q (refusals %v)", p1.PlanHash, p2.PlanHash, p1.Refusals)
+	}
+	a, err := u.h.StartUpdateBatch("minor", updAdmin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec := waitOp(t, u.h, opKeyUpdates, a.OpID)
+	if !rec.OK || rec.Result["updated"] != "grafana" {
+		t.Fatalf("batch %+v (steps %+v)", rec, rec.Steps)
+	}
+}

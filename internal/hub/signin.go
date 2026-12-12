@@ -21,6 +21,7 @@ import (
 
 	"github.com/portcullis/hub/internal/directory"
 	"github.com/portcullis/hub/internal/fidomds"
+	"github.com/portcullis/hub/internal/lldap"
 	"github.com/portcullis/hub/internal/settings"
 	"github.com/portcullis/hub/internal/signin"
 	"github.com/portcullis/hub/internal/state"
@@ -59,6 +60,9 @@ type SignInMethodView struct {
 	// People who have it set up (the inventory, signin_people.go); -1
 	// while unknown.
 	People int `json:"people"`
+	// OffBlocked: why switching it off would be refused ("" = it can
+	// be): a hint for the page; the switch runs the full checks.
+	OffBlocked string `json:"off_blocked,omitempty"`
 }
 
 // SignInTemplateView is one template of Settings → Sign-in. Sentence and
@@ -184,8 +188,10 @@ func (h *Hub) SignInView(ctx context.Context) (*SignInView, error) {
 	// none yet); unknown stays -1.
 	_, _ = h.inventoryBase(ctx, false)
 	h.mu.RLock()
-	defer h.mu.RUnlock()
-	return h.signInViewLocked(), nil
+	v := h.signInViewLocked()
+	h.mu.RUnlock()
+	h.addOffHints(ctx, v)
+	return v, nil
 }
 
 // compiledLocked is template id's compiled rule while it is enabled and
@@ -360,6 +366,7 @@ func (h *Hub) changeSignIn(actor directory.Actor, action, target, attempt string
 	if err == nil && !p.changed {
 		v := h.signInViewLocked()
 		h.mu.RUnlock()
+		h.addOffHints(context.Background(), v)
 		return &SignInChange{View: v, Restarts: []string{}, Warnings: []string{}}, nil
 	}
 	var aiOff map[string][]string
@@ -446,6 +453,7 @@ func (h *Hub) changeSignIn(actor directory.Actor, action, target, attempt string
 	v := h.signInViewLocked()
 	h.mu.Unlock()
 	detail = p.detail
+	h.addOffHints(context.Background(), v)
 	ch = &SignInChange{View: v, Restarts: restarts, Warnings: warnings}
 	if werr := h.WritePolicy(); werr != nil {
 		log.Printf("signin: %s: policy file: %v", action, werr)
@@ -462,6 +470,74 @@ func onOff(b bool) string {
 		return "on"
 	}
 	return "off"
+}
+
+// methodNeedersLocked is why switched-on method m can't be switched off
+// under cur because enabled templates need it ("" = none does): "no way
+// in would be left for <templates>; change them first". Caller holds mu.
+func (h *Hub) methodNeedersLocked(cur state.SignIn, m signin.Method) string {
+	methods := cur.MethodsOn()
+	var needers []string
+	for _, id := range templateOrder(cur) {
+		t := cur.Templates[id]
+		if !t.Enabled || !slices.Contains(signin.Needs(t.Rule, methods), m) {
+			continue
+		}
+		uses := h.usesLocked(cur, id)
+		if len(uses) == 0 {
+			needers = append(needers, fmt.Sprintf("%q (not in use: disable it)", t.Name))
+		} else {
+			needers = append(needers, fmt.Sprintf("%q (used by %s)", t.Name, useNames(uses)))
+		}
+	}
+	if len(needers) == 0 {
+		return ""
+	}
+	return "no way in would be left for " + strings.Join(needers, ", ") + "; change them first"
+}
+
+// addOffHints fills each switched-on method's OffBlocked in v: the
+// templates that need it, else — from the cached inventory and the
+// administrators (best effort: unreadable = no hint) — that no
+// administrator could sign in to the Hub without it. A hint only: the
+// switch itself runs the full checks (SetMethod, lockoutCheck).
+func (h *Hub) addOffHints(ctx context.Context, v *SignInView) {
+	if v == nil {
+		return
+	}
+	h.mu.RLock()
+	cur := h.st.SignIn.Clone()
+	for i := range v.Methods {
+		if mv := &v.Methods[i]; mv.On {
+			mv.OffBlocked = h.methodNeedersLocked(cur, mv.ID)
+		}
+	}
+	h.mu.RUnlock()
+	inv := h.cachedInventory()
+	if inv == nil {
+		return
+	}
+	mem, err := h.membership(ctx)
+	if err != nil {
+		return
+	}
+	admins := unexpiredMembers(mem, lldap.AdminGroup)
+	bRule, bOK := compiledIn(cur, hubTemplateIn(cur))
+	if ableAdmins(inv, admins, bRule, bOK, cur.MethodsOn()) == 0 {
+		return // already none: the switch warns instead (lockoutCheck)
+	}
+	for i := range v.Methods {
+		mv := &v.Methods[i]
+		if !mv.On || mv.OffBlocked != "" {
+			continue
+		}
+		after := cur.Clone()
+		after.Methods[string(mv.ID)] = false
+		aRule, aOK := compiledIn(after, hubTemplateIn(after))
+		if ableAdmins(inv, admins, aRule, aOK, after.MethodsOn()) == 0 {
+			mv.OffBlocked = "the administrators sign in to the Hub with it: without it none could; set up another method the Hub's template accepts first"
+		}
+	}
 }
 
 // SetMethod switches method m on or off for the whole server: 404 for an
@@ -484,22 +560,8 @@ func (h *Hub) SetMethod(ctx context.Context, m signin.Method, on bool, actor dir
 			return signInPlan{}, nil
 		}
 		if !on {
-			methods := cur.MethodsOn()
-			var needers []string
-			for _, id := range templateOrder(cur) {
-				t := cur.Templates[id]
-				if !t.Enabled || !slices.Contains(signin.Needs(t.Rule, methods), m) {
-					continue
-				}
-				uses := h.usesLocked(cur, id)
-				if len(uses) == 0 {
-					needers = append(needers, fmt.Sprintf("%q (not in use: disable it)", t.Name))
-				} else {
-					needers = append(needers, fmt.Sprintf("%q (used by %s)", t.Name, useNames(uses)))
-				}
-			}
-			if len(needers) > 0 {
-				return signInPlan{}, statusErr(http.StatusConflict, "%s can't be switched off: no way in would be left for %s; change them first", info.Label, strings.Join(needers, ", "))
+			if why := h.methodNeedersLocked(cur, m); why != "" {
+				return signInPlan{}, statusErr(http.StatusConflict, "%s can't be switched off: %s", info.Label, why)
 			}
 		}
 		next := cur.Clone()

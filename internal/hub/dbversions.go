@@ -417,7 +417,7 @@ func (h *Hub) dbTargetLocked(id string) *templates.Template {
 		return nil
 	}
 	var hosts map[string]string
-	if ok {
+	if ok && len(e.Hosts) > 0 {
 		hosts = e.Hosts
 	}
 	v, err := h.newViewLocked(cat, id, hosts, extraFunc(h.enrolledLocked()))

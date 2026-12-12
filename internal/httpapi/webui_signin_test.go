@@ -106,6 +106,41 @@ func TestSignInRenderEscapes(t *testing.T) {
 	}
 }
 
+// TestSignInSwitchWhy: a switch that can't be used says why on hover —
+// the wrapper's title (a disabled input gets no hover) and the input's
+// description — for a method the Hub says can't be switched off and an
+// enabled template in use; the others stay plain switches.
+func TestSignInSwitchWhy(t *testing.T) {
+	v := strings.Replace(signInView("Evil"), `"people":5}`, `"people":5,"off_blocked":`+jsonString(hostile)+`}`, 1)
+	out := signInJS(t, `S.render(`+v+`, [])`).(string)
+	if strings.Contains(out, "<img") {
+		t.Fatalf("unescaped reason:\n%s", out)
+	}
+	row := func(attr string) string {
+		i := strings.Index(out, attr)
+		if i < 0 {
+			t.Fatalf("no %s in:\n%s", attr, out)
+		}
+		j := strings.Index(out[i:], "</tr>")
+		return out[i : i+j]
+	}
+	key := row(`data-signin-method-row="security_key"`)
+	want := `title="Can&#39;t be switched off: &lt;img src=x onerror=alert(1)&gt;"`
+	if !strings.Contains(key, `class="si-switch-wrap si-switch-locked" `+want) || !strings.Contains(key, " disabled ") || !strings.Contains(key, "aria-description=") || !strings.Contains(key, ">why?</span>") {
+		t.Errorf("blocked method row:\n%s", key)
+	}
+	if pw := row(`data-signin-method-row="password"`); strings.Contains(pw, "disabled") || strings.Contains(pw, "title=") {
+		t.Errorf("a free method is locked:\n%s", pw)
+	}
+	std := row(`data-signin-template-row="standard"`)
+	if !strings.Contains(std, `class="si-switch-wrap si-switch-locked" title="Can&#39;t be disabled: used by the default.`) || !strings.Contains(std, `si-why" title=`) {
+		t.Errorf("in-use template row:\n%s", std)
+	}
+	if strong := row(`data-signin-template-row="strong"`); strings.Contains(strong, "si-switch-locked") {
+		t.Errorf("a template not in use is locked:\n%s", strong)
+	}
+}
+
 // TestSignInEditorRoundTrip: editorHtml(nested example) → ruleFromEditor
 // gives the same JSON; so does every built-in shape.
 func TestSignInEditorRoundTrip(t *testing.T) {

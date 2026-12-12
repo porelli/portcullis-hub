@@ -252,7 +252,9 @@ func (t *Template) InstanceOn(id string, hosts map[string]string, domain string,
 	if tid == "" {
 		tid = t.ID
 	}
-	if hosts == nil {
+	// No hosts (nil or empty, as a stored record's `hosts: {}`): the
+	// defaults.
+	if len(hosts) == 0 {
 		hosts = t.DefaultHosts(domain)
 	}
 	raw := t.rawManifest()

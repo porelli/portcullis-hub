@@ -126,6 +126,59 @@ func TestSignInLockoutGuard(t *testing.T) {
 
 // The guard runs before AI support is switched off (controller ruling,
 // Task 4 review): a refused change leaves AI on and commits nothing.
+// TestSignInViewOffHints: the view says up front which methods can't be
+// switched off and why — the administrators' only way into the Hub
+// (the lockout guard's case) and a method an enabled template needs —
+// and leaves the others free; each hint matches what the switch does.
+func TestSignInViewOffHints(t *testing.T) {
+	f, _ := signInFixture(t)
+	ctx := context.Background()
+	p := newFakePeople("bob")
+	p.addGroup(lldap.AdminGroup, "ann")
+	src := &fakeSignInSrc{keys: map[string][]signin.Method{"ann": {signin.SecurityKey}}}
+	wireSignIn(f.h, p, src)
+	for _, k := range []string{"hub", "people"} {
+		if _, err := f.h.SetCoreTemplate(ctx, k, "standard", siAdmin); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := f.h.SetTemplateEnabled(ctx, "strong", false, siAdmin); err != nil {
+		t.Fatal(err)
+	}
+	v, err := f.h.SignInView(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if why := methodRow(v, signin.SecurityKey).OffBlocked; !strings.Contains(why, "administrators sign in to the Hub with it") {
+		t.Errorf("security_key hint %q", why)
+	}
+	if _, err := f.h.SetMethod(ctx, signin.SecurityKey, false, siAdmin); statusOf(err) != 409 {
+		t.Errorf("the hinted switch-off went through: %v", err)
+	}
+	for _, m := range []signin.Method{signin.PasskeySynced, signin.BrowserCert} {
+		if r := methodRow(v, m); r.On && r.OffBlocked != "" {
+			t.Errorf("%s hint %q, want none", m, r.OffBlocked)
+		}
+	}
+	// A template that needs a method: only a YubiKey certificate is left
+	// for YubiKey + certificate once it is enabled.
+	if _, err := f.h.SetTemplateEnabled(ctx, certOnlyTemplate, true, siAdmin); err != nil {
+		t.Fatal(err)
+	}
+	v, _ = f.h.SignInView(ctx)
+	if why := methodRow(v, signin.YubiKeyCert).OffBlocked; !strings.Contains(why, "no way in would be left for") {
+		t.Errorf("yubikey_cert hint %q", why)
+	}
+	// The change's own view carries the hints too.
+	ch, err := f.h.SetMethod(ctx, signin.PasskeySynced, false, siAdmin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if why := methodRow(ch.View, signin.SecurityKey).OffBlocked; why == "" {
+		t.Error("the change's view lost the security_key hint")
+	}
+}
+
 func TestLockoutGuardBeforeAIOff(t *testing.T) {
 	a := newInstAIFixture(t, nil)
 	a.enable(t, "aiapp")
