@@ -24,7 +24,7 @@ func TestTopTabsOrder(t *testing.T) {
 	for _, m := range regexp.MustCompile(`class="tab[^"]*" data-tab="([a-z]+)"`).FindAllStringSubmatch(src, -1) {
 		names = append(names, m[1])
 	}
-	if got := strings.Join(names, " "); got != "apps doctor usage access settings audit" {
+	if got := strings.Join(names, " "); got != "apps updates doctor usage access settings audit" {
 		t.Errorf("top tabs = %q", got)
 	}
 	for _, gone := range []string{"data-people-link", `data-tab="marketplace"`, `data-tab="ssh"`, `id="tab-ssh"`} {

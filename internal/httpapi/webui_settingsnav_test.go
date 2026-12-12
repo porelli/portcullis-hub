@@ -15,7 +15,7 @@ import (
 // (web/settingsnav.js), each at #settings/<section>; only the shown
 // section loads; the SSH settings and the template sources moved in.
 
-var settingsSections = []string{"signin", "network", "storage", "mail", "ai", "servers", "ssh", "sources", "updates"}
+var settingsSections = []string{"signin", "network", "storage", "mail", "ai", "servers", "ssh", "sources"}
 
 // TestSettingsSectionsOrder: the subtab buttons, in order, with their
 // slugs and labels; one tablist; settingsnav.js embedded and loaded.
@@ -29,7 +29,7 @@ func TestSettingsSectionsOrder(t *testing.T) {
 	if got := strings.Join(slugs, " "); got != strings.Join(settingsSections, " ") {
 		t.Errorf("subtab slugs = %q", got)
 	}
-	if got := strings.Join(labels, ", "); got != "Sign-in, Network, Storage, Mail, AI, Servers, SSH, Template sources, Updates" {
+	if got := strings.Join(labels, ", "); got != "Sign-in, Network, Storage, Mail, AI, Servers, SSH, Template sources" {
 		t.Errorf("subtab labels = %q", got)
 	}
 	if !strings.Contains(src, `class="settings-nav" role="tablist"`) || !strings.Contains(src, `<script src="/static/settingsnav.js"></script>`) {
@@ -68,7 +68,6 @@ func TestSettingsNetworkHolds(t *testing.T) {
 		"servers": {`id="servers-root"`},
 		"ssh":     {`id="ssh-settings-root"`},
 		"sources": {`id="sources-list"`, `id="source-name"`, `id="source-url"`, `data-src-add`, `data-src-sync`, `id="source-sync-status"`},
-		"updates": {`id="updates-root"`},
 	}
 	for slug, ids := range holds {
 		sec := settingsSection(t, src, slug)
@@ -97,7 +96,7 @@ func TestSettingsNetworkHolds(t *testing.T) {
 const settingsNavDOM = `
 const calls = [];
 const mk = (attrs) => ({ attrs, hidden: false, dataset: {}, setAttribute(k, v) { this.attrs[k] = v; }, getAttribute(k) { return this.attrs[k]; }, focus() { calls.push(['focus', this.dataset.settingsTab]); }, addEventListener() {} });
-const SLUGS = ['signin', 'network', 'storage', 'mail', 'ai', 'servers', 'ssh', 'sources', 'updates'];
+const SLUGS = ['signin', 'network', 'storage', 'mail', 'ai', 'servers', 'ssh', 'sources'];
 const tabs = SLUGS.map(s => { const b = mk({}); b.dataset.settingsTab = s; return b; });
 const secs = SLUGS.map(s => { const b = mk({}); b.dataset.settingsSection = s; return b; });
 const listeners = {};
@@ -136,7 +135,7 @@ r.mail2 = take(() => N.show('mail', ''));
 r.ai = take(() => N.show('ai', ''));
 r.network = take(() => N.show('network', ''));
 r.sources = take(() => N.show('sources', ''));
-r.updates = take(() => N.show('updates', ''));
+r.updates = take(() => N.show('updates', '')); // a top tab now: not a section
 r.bogus = take(() => N.show('bogus', ''));
 r.empty = take(() => N.show('', ''));
 r.current = N.current();
@@ -149,13 +148,13 @@ process.stdout.write(JSON.stringify(r));
 	s := func(k string) string { b, _ := json.Marshal(r[k]); return string(b) }
 	want := map[string]string{
 		"mail":       `[["mail","mail-settings-root"],["hash","#settings/mail"]]`,
-		"mailHidden": `[true,true,true,false,true,true,true,true,true]`,
-		"mailSel":    `["false","false","false","true","false","false","false","false","false"]`,
+		"mailHidden": `[true,true,true,false,true,true,true,true]`,
+		"mailSel":    `["false","false","false","true","false","false","false","false"]`,
 		"mail2":      `[["mail","mail-settings-root"],["hash","#settings/mail"]]`,
 		"ai":         `[["loadAISettings"],["hash","#settings/ai"]]`,
 		"network":    `[["loadDomains"],["localnets","localnets-root"],["loadVPNSettings","vpn-settings-root"],["hash","#settings/network"]]`,
 		"sources":    `[["loadSources"],["loadSourceSync"],["hash","#settings/sources"]]`,
-		"updates":    `[["updates","updates-root"],["hash","#settings/updates"]]`,
+		"updates":    `[["signin","signin-root"],["hash","#settings/signin"]]`,
 		"bogus":      `[["signin","signin-root"],["hash","#settings/signin"]]`,
 		"empty":      `[["signin","signin-root"],["hash","#settings/signin"]]`,
 		"current":    `"signin"`,
@@ -177,7 +176,7 @@ const key = (k, from) => { calls.length = 0; let prevented = false; listeners.ke
 const click = s => { calls.length = 0; listeners.click({ target: { closest: q => q === '[data-settings-tab]' ? tabs[SLUGS.indexOf(s)] : null } }); return calls.find(c => c[0] === 'hash'); };
 process.stdout.write(JSON.stringify([key('ArrowRight', 'signin'), key('ArrowLeft', 'signin'), key('Home', 'ssh'), key('End', 'mail'), key('x', 'mail'), click('storage')]));
 `)
-	if want := `[["network",true],["updates",true],["signin",true],["updates",true],["updates",false],["hash","#settings/storage"]]`; strings.TrimSpace(out) != want {
+	if want := `[["network",true],["sources",true],["signin",true],["sources",true],["sources",false],["hash","#settings/storage"]]`; strings.TrimSpace(out) != want {
 		t.Errorf("keys: %s, want %s", out, want)
 	}
 }

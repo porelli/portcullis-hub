@@ -351,7 +351,7 @@ func (s *Server) updateTools() []Tool {
 				}
 				return s.resumeUpdates(in.ID, a)
 			}),
-		admin("set_update_window", "Set Hub Settings → Updates: the maintenance window for automatic updates (HH:MM to HH:MM of the server's time) and the days a held security update may wait before the doctor warns.",
+		admin("set_update_window", "Set the Hub's Updates tab settings: the maintenance window for automatic updates (HH:MM to HH:MM of the server's time) and the days a held security update may wait before the doctor warns.",
 			ClassWrite, "PUT /api/settings/updates", "settings.updates", func(_ context.Context, a directory.Actor, in updateWindowArgs) (any, error) {
 				return s.setUpdateSettings(updateSettingsBody(in), a)
 			}),

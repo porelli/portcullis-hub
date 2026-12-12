@@ -89,6 +89,38 @@ type UpdateView struct {
 	// MailHeld (status mail): the mail provider waits for a template
 	// change to be confirmed in its Mail tab.
 	MailHeld bool `json:"mail_held,omitempty"`
+	// Updating: the instance's update op is running (alone or in a
+	// batch): where it is.
+	Updating *UpdateNow `json:"updating,omitempty"`
+}
+
+// UpdateNow is a running update's position: its running step (1-based
+// Index of Total), when that step and the update started, and every
+// step's label and state in order.
+type UpdateNow struct {
+	OpID      string     `json:"op_id"`
+	Step      string     `json:"step"`
+	Index     int        `json:"index"`
+	Total     int        `json:"total"`
+	StartedAt time.Time  `json:"started_at"`
+	StepAt    *time.Time `json:"step_at,omitempty"`
+	Steps     []Step     `json:"steps"`
+}
+
+// updateNow reads id's running update op (nil: none running).
+func (h *Hub) updateNow(id string) *UpdateNow {
+	r := h.LastOp(id)
+	if r == nil || !r.Running || r.Op != OpUpdate {
+		return nil
+	}
+	n := &UpdateNow{OpID: r.OpID, Total: len(r.Steps), StartedAt: r.At, Steps: r.Steps}
+	for i, s := range r.Steps {
+		if s.State == StepRunning {
+			n.Step, n.Index, n.StepAt = s.Label, i+1, s.StartedAt
+			break
+		}
+	}
+	return n
 }
 
 // TemplateMajorChange is the template's own major moving.
@@ -346,6 +378,7 @@ func (h *Hub) Updates() *UpdatesList {
 	for i := range out.Instances {
 		u := &out.Instances[i]
 		out.Counts[u.Status]++
+		u.Updating = h.updateNow(u.Instance)
 		if u.Target == nil {
 			continue
 		}

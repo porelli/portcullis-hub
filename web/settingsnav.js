@@ -2,7 +2,7 @@
 //
 //   window.PortcullisSettingsNav.show(section, query)
 //       shows one section (signin network storage mail ai servers ssh
-//       sources updates; anything else → signin), loads it (each visit loads
+//       sources; anything else → signin), loads it (each visit loads
 //       fresh; the hidden ones aren't loaded) and replaces the hash with
 //       #settings/<section>. query is the deep link's (the forms it opens
 //       are openSettingsForm's, index.html).
@@ -16,7 +16,7 @@
 (function () {
   'use strict';
 
-  const SECTIONS = ['signin', 'network', 'storage', 'mail', 'ai', 'servers', 'ssh', 'sources', 'updates'];
+  const SECTIONS = ['signin', 'network', 'storage', 'mail', 'ai', 'servers', 'ssh', 'sources'];
   const byId = id => document.getElementById(id);
   const LOADERS = {
     signin: () => PortcullisSignIn.mount(byId('signin-root')),
@@ -37,7 +37,6 @@
     },
     ssh: () => { if (window.PortcullisSSH) window.PortcullisSSH.renderSettings(byId('ssh-settings-root')); },
     sources: () => { loadSources(); loadSourceSync(); },
-    updates: () => { if (window.PortcullisUpdates) window.PortcullisUpdates.render(byId('updates-root')); },
   };
 
   let current = 'signin';
