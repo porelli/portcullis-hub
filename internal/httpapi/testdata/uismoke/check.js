@@ -163,12 +163,17 @@ async function shareBehaviour(p, base) {
   await p.goto(base + '/#settings');
   await p.waitForTimeout(1500);
   const secs = await p.$$eval('[data-settings-tab]', es => es.map(e => e.dataset.settingsTab));
-  if (secs.length !== 9) all.push('settings: ' + secs.length + ' subtabs rendered');
+  if (secs.length !== 8) all.push('settings: ' + secs.length + ' subtabs rendered');
   for (const id of secs) {
     await p.click('[data-settings-tab="' + id + '"]');
     await p.waitForTimeout(1500);
     all = all.concat(await audit('settings-' + id));
   }
+  // The Updates tab (its own top tab since 2026-12-12).
+  await p.goto(base + '/#updates');
+  await p.waitForTimeout(1500);
+  if (!(await p.$('#updates-root [data-upd-fleet]'))) all.push('updates: the list did not render');
+  all = all.concat(await audit('updates'));
   await p.goto(base + '/#access/ssh');
   await p.waitForTimeout(1500);
   const ids = await p.$$eval('#ssh-root [data-ssh-section]', es => es.map(e => e.dataset.sshSection));
