@@ -277,79 +277,21 @@
 
   // ── Add / Edit ─────────────────────────────────────────────────────
 
-  // pathOptions: every instance's path options (instance scope), from the
-  // catalog and the instances list, and each stored record's path fields
-  // (records options, §13.20): one entry per record field, keyed by its
-  // setting address <key>/<id>/<field>, labelled with the record's title
-  // (else "<Label> <n>"), read from GET /api/instances/{id}/settings (best
-  // effort: unreadable, the instance notes it). notes: per instance what
-  // its records options need ("add one in <app>'s Settings").
-  async function pathOptions() {
-    const cat = await window.loadCatalogInfo();
-    let insts = [];
-    try { insts = await window.apiGet('/api/instances'); } catch (e) { /* the catalog's default instances */ }
-    if (!insts.length) insts = Object.keys(cat).map(id => ({ id, template: id, default: true }));
-    const out = [];
-    const reads = [];
-    for (const i of insts.slice().sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0)) {
-      const t = cat[i.template];
-      const opts = (t && t.manifest && t.manifest.settings && t.manifest.settings.options) || [];
-      const app = (t && t.manifest && t.manifest.name) || i.template;
-      const entry = o => ({ instance: i.id, app, key: o.key, label: o.label || o.key, description: o.description || '', folder: o.folder || null, state: i.state || '' });
-      const perPerson = o => !!(o.folder && o.folder.runs_as && o.folder.runs_as.gid_from);
-      for (const o of opts) {
-        if (o.type !== 'path' || (o.scope && o.scope !== 'instance')) continue;
-        // A per-person tree (runs_as gid_from) never uses a shared folder (F34).
-        if (perPerson(o)) continue;
-        out.push(entry(o));
-      }
-      const recs = opts.filter(o => o.type === 'records' && o.record && (o.record.fields || []).some(f => f.type === 'path' && !perPerson(f)));
-      if (!recs.length) continue;
-      const notes = recs.map(o => 'To use this folder for a new ' + String(o.record.label || 'item').toLowerCase() + ', add one in ' + app + "'s Settings (" + (o.label || o.key) + ') and pick the folder there.');
-      const marker = { instance: i.id, app, notes, rows: [] };
-      out.push(marker);
-      reads.push(window.apiGet('/api/instances/' + enc(i.id) + '/settings').then(p => {
-        for (const o of recs) {
-          for (const it of ((p && p.records && p.records[o.key]) || {}).items || []) {
-            const name = it.title || ((o.record.label || 'Item') + ' ' + it.position);
-            for (const f of o.record.fields) {
-              if (f.type !== 'path' || perPerson(f)) continue;
-              const e = entry(f);
-              e.key = o.key + '/' + it.id + '/' + f.key;
-              e.label = (o.label || o.key) + ' › ' + name + ' › ' + (f.label || f.key);
-              marker.rows.push(e);
-            }
-          }
-        }
-      }).catch(() => { marker.notes = [app + "'s settings couldn't be read: its records aren't listed here; pick the folder in its Settings."]; }));
+  // usedByHtml: the edited folder's uses, read only (assigning happens in
+  // each app's Settings: a folder setting's "Shared folder" choice opens
+  // the assignment preview there). Each line links to that app's Settings.
+  function usedByHtml(f) {
+    const uses = (f && f.uses) || [];
+    let h = '<div class="form-group"><label>Used by</label>';
+    if (!uses.length) {
+      return h + '<small data-fd-usedby-none>No app uses this folder yet. To use it, open an app\'s Settings and choose this folder in one of its folder settings.</small></div>';
     }
-    await Promise.all(reads);
-    // A records marker's rows take its place, in the instance's order.
-    return out.flatMap(o => o.rows ? [Object.assign({ notesOnly: true }, o, { rows: undefined }), ...o.rows] : [o]);
-  }
-
-  // usedByGroups: the "Used by" rows grouped by instance (one row per
-  // entry, its label), with the instance's notes. used and before as in
-  // openEdit; id the folder edited ('' for a new one).
-  function usedByGroups(opts, used, before, id) {
-    const groups = [];
-    const byInst = {};
-    for (const o of opts) {
-      let g = byInst[o.instance];
-      if (!g) { g = byInst[o.instance] = { instance: o.instance, app: o.app, rows: [], notes: [] }; groups.push(g); }
-      if (o.notesOnly) { g.notes.push(...o.notes); continue; }
-      g.rows.push({ opt: o, label: o.label });
+    h += '<small>To change or remove a use, open that app\'s Settings.</small><div class="fd-usedby">';
+    for (const u of uses) {
+      h += '<div class="fd-use" data-fd-use="' + esc(u.instance + '/' + u.key) + '"><a href="#apps/' + esc(enc(u.instance)) + '/settings" data-fd-goto>' + esc(u.instance) + '</a> → ' + esc(u.label || u.key) +
+        (u.subpath ? ' <code>' + esc(u.subpath) + '</code>' : '') + ' <span class="settings-empty">(' + (u.read_only ? 'read-only' : 'read/write') + ')</span></div>';
     }
-    return groups;
-  }
-
-  // usedBy: instance/key → {folder, subpath, write} over every folder.
-  function usedBy() {
-    const m = {};
-    for (const f of folders) for (const u of f.uses || []) {
-      m[u.instance + '/' + u.key] = { folder: f.id, subpath: u.subpath || '', write: !u.declared && u.access === 'write' };
-    }
-    return m;
+    return h + '</div></div>';
   }
 
   function slug(name) {
@@ -361,15 +303,10 @@
   async function openEdit(id) {
     const ctx = { kind: 'edit', id, isNew: !id, idEdited: false };
     openDialog(ctx, head(id ? 'Edit shared folder' : 'Add shared folder') + '<p class="settings-empty">Loading…</p>');
-    let opts;
-    try { await list(); opts = await pathOptions(); } catch (err) { if (dialog === ctx) dialogBox().innerHTML = head('Shared folder') + window.errorBox(err); return; }
+    try { await list(); } catch (err) { if (dialog === ctx) dialogBox().innerHTML = head('Shared folder') + window.errorBox(err); return; }
     if (dialog !== ctx) return;
     const f = id ? folders.find(x => x.id === id) : null;
     if (id && !f) { dialogBox().innerHTML = head('Shared folder') + window.errorBox({ status: 404, message: 'no such shared folder' }); return; }
-    ctx.opts = opts;
-    ctx.used = usedBy();
-    ctx.before = {};
-    if (f) for (const u of f.uses || []) ctx.before[u.instance + '/' + u.key] = { subpath: u.subpath || '', write: !u.declared && u.access === 'write' };
     let h = head(id ? 'Edit shared folder <code>' + esc(id) + '</code>' : 'Add shared folder');
     h += '<form class="settings-form fd-form" data-fd-form novalidate>';
     h += '<div class="form-group"><label for="fd-name">Name</label><input type="text" id="fd-name" maxlength="64" required value="' + esc(f ? f.name : '') + '" placeholder="Family photos"></div>';
@@ -384,61 +321,11 @@
         '<small>Leave empty to allocate one (60000–60999). An adopted gid: at least 1000, not 65534, outside 60000–60999. Anything mounted with that gid becomes reachable by this folder\'s apps.</small>' +
         '<input type="number" id="fd-gid" min="1000" step="1"></div></details>';
     }
-    h += '<div class="form-group"><label>Used by</label><small>Ticking an app here doesn\'t change anything yet: Save opens the assignment preview, and only its Apply changes the apps and the disk.</small>';
-    if (!opts.length) h += '<p class="settings-empty">No app has a path setting.</p>';
-    h += '<div class="fd-usedby">';
-    for (const g of usedByGroups(opts, ctx.used, ctx.before, id)) {
-      h += '<div class="fd-inst" data-fd-inst="' + esc(g.instance) + '"><div class="fd-inst-head">' + esc(g.app) + ' <code>' + esc(g.instance) + '</code></div>';
-      for (const row of g.rows) {
-        const o = row.opt;
-        const k = o.instance + '/' + o.key;
-        const cur = ctx.before[k];
-        const other = ctx.used[k] && ctx.used[k].folder !== id ? ctx.used[k] : null;
-        const access = o.folder ? (o.folder.access === 'write' ? 'writes' : 'reads') : null;
-        h += '<div class="fd-use" data-fd-use="' + esc(k) + '"' + (o.description ? ' title="' + esc(o.description) + '"' : '') + '><label class="ps-check"><input type="checkbox" data-fd-tick' + (cur ? ' checked' : '') + (other ? ' disabled' : '') + '> ' +
-          esc(row.label) + '</label>' +
-          (access ? ' <span class="settings-empty">(' + access + ')</span>' :
-            ' <span class="settings-empty">(read-only unless you allow writing)</span> <label class="ps-check"><input type="checkbox" data-fd-write' + (cur && cur.write ? ' checked' : '') + (other ? ' disabled' : '') + '> allow writing</label>') +
-          ' <input type="text" data-fd-sub placeholder="subfolder (optional)" spellcheck="false" value="' + esc(cur ? cur.subpath : '') + '"' + (other ? ' disabled' : '') + '>' +
-          (other ? ' <span class="public-warn">uses shared folder ' + esc(folderName(other.folder)) + ': unassign it there first</span>' : '') +
-          '</div>';
-      }
-      for (const n of g.notes || []) h += '<small class="fd-hint" data-fd-note>' + esc(n) + '</small>';
-      h += '</div>';
-    }
-    h += '</div></div><div data-fd-save-result></div>';
+    if (f) h += usedByHtml(f);
+    h += '<div data-fd-save-result></div>';
     h += '<div class="op-modal-actions"><button type="button" class="btn btn-secondary btn-sm" data-fd-close>Cancel</button><button type="submit" class="btn btn-primary btn-sm" data-fd-save>Save</button></div></form>';
     dialogBox().innerHTML = h;
     dialogBox().querySelector('#fd-name').focus();
-  }
-
-  function collectUses(box) {
-    const uses = [];
-    box.querySelectorAll('[data-fd-use]').forEach(row => {
-      const tick = row.querySelector('[data-fd-tick]');
-      if (!tick.checked || tick.disabled) return;
-      // instance/key: an instance id has no slash, a record field's key
-      // (its setting address) has two.
-      const k = row.dataset.fdUse, cut = k.indexOf('/');
-      const instance = k.slice(0, cut), key = k.slice(cut + 1);
-      const u = { instance, key };
-      const sub = row.querySelector('[data-fd-sub]').value.trim().replace(/^\/+|\/+$/g, '');
-      if (sub) u.subpath = sub;
-      const w = row.querySelector('[data-fd-write]');
-      if (w && w.checked) u.write = true;
-      uses.push(u);
-    });
-    return uses;
-  }
-
-  function usesChanged(before, uses) {
-    const keys = Object.keys(before);
-    if (keys.length !== uses.length) return true;
-    for (const u of uses) {
-      const b = before[u.instance + '/' + u.key];
-      if (!b || b.subpath !== (u.subpath || '') || b.write !== !!u.write) return true;
-    }
-    return false;
   }
 
   function checkLine(pc) {
@@ -491,7 +378,6 @@
     const name = box.querySelector('#fd-name').value.trim();
     const p = box.querySelector('#fd-path').value.trim();
     const description = box.querySelector('#fd-desc').value.trim();
-    const uses = collectUses(box);
     let id = ctx.id;
     const body = { name, path: p, description };
     if (ctx.isNew) {
@@ -524,16 +410,8 @@
     }
     ctx.saved = true;
     window.showToast('Shared folder ' + name + ' saved', 'success');
-    if (!usesChanged(ctx.before, uses)) {
-      if (warnings.length) { out.innerHTML = window.warningsList(warnings); btn.disabled = false; ctx.isNew = false; ctx.id = id; return; }
-      closeDialog();
-      return;
-    }
-    // The uses changed: the assignment preview (closing it changes nothing).
-    dialog = null;
-    try { await list(); } catch (e) { /* the id then */ }
-    openAssignWith({ folder: id, uses, notice: warnings });
-    refresh();
+    if (warnings.length) { out.innerHTML = window.warningsList(warnings); btn.disabled = false; ctx.isNew = false; ctx.id = id; refresh(); return; }
+    closeDialog();
   }
 
   // ── the assignment preview ─────────────────────────────────────────
@@ -724,6 +602,8 @@
       const ctx = dialog;
       const t = e.target;
       if (t === m || t.closest('[data-fd-close]')) { closeDialog(); return; }
+      // A use's app link: leave the dialog for that app's Settings.
+      if (t.closest('[data-fd-goto]')) { closeDialog(); return; }
       if (!ctx) return;
       if (t.closest('[data-fd-check]')) { checkPath(false); return; }
       if (t.closest('[data-fd-create]')) { createAsk(t.closest('[data-fd-create]')); return; }
@@ -764,10 +644,6 @@
           if (idIn) idIn.value = slug(t.value);
         }
         if (t.id === 'fd-path') dialogBox().querySelector('[data-fd-check-result]').innerHTML = '';
-        if (t.matches('[data-fd-sub]') || t.matches('[data-fd-write]')) {
-          const tick = t.closest('[data-fd-use]').querySelector('[data-fd-tick]');
-          if (!tick.disabled && (t.type !== 'checkbox' || t.checked) && t.value !== '') tick.checked = true;
-        }
       }
     });
     m.addEventListener('change', e => {
@@ -860,5 +736,5 @@
     return window.apiGet('/api/settings/local-networks').then(v => drawNets(el, v)).catch(err => { el.innerHTML = window.errorBox(err); });
   }
 
-  window.PortcullisFolders = { render, renderLocalNetworks, openAssign, openUndo, list, planHtml, runOp, opResultHtml, md, pathOptions, usedByGroups };
+  window.PortcullisFolders = { render, renderLocalNetworks, openAssign, openUndo, list, planHtml, runOp, opResultHtml, md, usedByHtml };
 })();
