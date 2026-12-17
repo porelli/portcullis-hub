@@ -19,6 +19,57 @@ func (s *Server) registerDBUpgrade(mux routeMux) {
 	mux.HandleFunc("GET /api/instances/{id}/db-upgrade", s.handleDBUpgradePreview)
 	mux.HandleFunc("POST /api/instances/{id}/db-upgrade", s.handleDBUpgrade)
 	mux.HandleFunc("POST /api/instances/{id}/db-hold/release", s.handleDBHoldRelease)
+	mux.HandleFunc("GET /api/updates/db-upgrades", s.handleDBBatchPreview)
+	mux.HandleFunc("POST /api/updates/db-upgrades", s.handleDBBatch)
+}
+
+// handleDBBatchPreview is "Upgrade all databases"' preview: every app
+// with a database upgrade waiting, the batch plan hash and typed line.
+func (s *Server) handleDBBatchPreview(w http.ResponseWriter, r *http.Request) {
+	noStore(w)
+	if !s.adminOnly(w, r) {
+		return
+	}
+	writeJSON(w, struct {
+		*hub.DBBatchPreview
+		FreshAuth *freshauth.AuthorizeInfo `json:"fresh_auth"`
+	}{s.Hub.DBUpgradeBatchPreview(), s.Hub.AdminFreshAuthInfo()})
+}
+
+type dbBatchBody struct {
+	PlanHash string `json:"plan_hash"`
+	Typed    string `json:"typed"`
+	freshBody
+}
+
+const dbBatchUsage = `{"plan_hash": "<the preview's>", "typed": "<the preview's typed line>", ` + freshUsage + `}`
+
+// handleDBBatch starts it: administrators, a fresh sign-in, the browser
+// only (no MCP tool).
+func (s *Server) handleDBBatch(w http.ResponseWriter, r *http.Request) {
+	noStore(w)
+	if !s.adminOnly(w, r) {
+		return
+	}
+	var b dbBatchBody
+	if !decodeStrict(w, r, &b, dbBatchUsage) {
+		return
+	}
+	req := hub.DBBatchRequest{PlanHash: b.PlanHash, Typed: b.Typed}
+	s.rec("StartDBUpgradeBatch", req.PlanHash)
+	if err := s.Hub.CheckDBUpgradeBatch(req); err != nil {
+		writeErr(w, defaultStatus(err, http.StatusInternalServerError), http.StatusInternalServerError)
+		return
+	}
+	if !s.fresh(w, r, "updates.db_upgrade_batch", "databases", b.freshBody) {
+		return
+	}
+	op, err := s.Hub.StartDBUpgradeBatch(req, requestActor(r))
+	if err != nil {
+		writeErr(w, defaultStatus(err, http.StatusInternalServerError), http.StatusInternalServerError)
+		return
+	}
+	writeAccepted(w, op)
 }
 
 // handleDBHoldRelease ends a database hold (a failed rollback, refused

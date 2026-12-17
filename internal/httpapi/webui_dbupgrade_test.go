@@ -104,3 +104,33 @@ func TestDBHoldReleaseRoute(t *testing.T) {
 		t.Errorf("not held: %d %s", code, b)
 	}
 }
+
+// TestDBBatchRoutes: "Upgrade all databases" — administrators only, never
+// on the people listener, a strict body (no field skips a backup or the
+// data check), and what the start refuses (nothing to run) answered before
+// the fresh sign-in.
+func TestDBBatchRoutes(t *testing.T) {
+	e := newToolEnv(t, nil, nil)
+	if code, b := e.do(t, "root", "GET", "/api/updates/db-upgrades", ""); code != 200 || !strings.Contains(b, `"items":[]`) || !strings.Contains(b, `"fresh_auth"`) {
+		t.Fatalf("preview: %d %s", code, b)
+	}
+	for _, user := range []string{"alice", "nobody", ""} {
+		if code, _ := e.do(t, user, "GET", "/api/updates/db-upgrades", ""); code != 403 {
+			t.Errorf("%q preview: %d", user, code)
+		}
+		if code, _ := e.do(t, user, "POST", "/api/updates/db-upgrades", `{"plan_hash":"x","typed":"y"}`); code != 403 {
+			t.Errorf("%q start: %d", user, code)
+		}
+	}
+	if resp, _ := doAs(t, e.ppl, "root", "GET", "/api/updates/db-upgrades", ""); resp.StatusCode != 404 {
+		t.Errorf("people listener: %d", resp.StatusCode)
+	}
+	for _, body := range []string{`{"plan_hash":"x","skip_data_check":true}`, `{"plan_hash":"x","backup":"database"}`, `{"plan_hash":"x","kind":"major"}`} {
+		if code, b := e.do(t, "root", "POST", "/api/updates/db-upgrades", body); code != 400 {
+			t.Errorf("%s: %d %s", body, code, b)
+		}
+	}
+	if code, b := e.do(t, "root", "POST", "/api/updates/db-upgrades", `{"plan_hash":"x","typed":"y"}`); code != 409 || !strings.Contains(b, "no database upgrade can run now") {
+		t.Errorf("nothing to run: %d %s", code, b)
+	}
+}
