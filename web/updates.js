@@ -356,25 +356,33 @@
 
   // badgeCounts: pending updates by kind — major, and minor (patch and
   // minor, a held mail provider's too). Paused (failed) ones count: they
-  // still wait.
+  // still wait. db is the database major upgrades waiting (shown in the
+  // major badge); a "kept" one is already counted as its app's update.
   function badgeCounts(l) {
-    const c = { minor: 0, major: 0 };
+    const c = { minor: 0, major: 0, db: 0 };
     for (const u of (l && l.instances) || []) {
       const pending = u.status === 'available' || u.status === 'database' || u.status === 'failed' || (u.status === 'mail' && u.mail_held);
       if (pending) c[u.kind === 'major' ? 'major' : 'minor']++;
     }
+    for (const d of (l && l.databases) || []) if (d.state !== 'kept') c.db++;
     return c;
   }
 
+  function plural(n, one) { return n + ' ' + one + (n === 1 ? '' : 's'); }
+
   function setBadges(tab, l) {
     if (!tab) return;
-    const c = l ? badgeCounts(l) : { minor: 0, major: 0 };
+    const c = l ? badgeCounts(l) : { minor: 0, major: 0, db: 0 };
     for (const k of ['minor', 'major']) {
       const b = tab.querySelector('[data-upd-badge="' + k + '"]');
       if (!b) continue;
-      b.textContent = c[k] ? String(c[k]) : '';
-      b.hidden = !c[k];
-      b.title = c[k] ? c[k] + (k === 'major' ? ' major update' : ' patch or minor update') + (c[k] === 1 ? '' : 's') + ' pending' : '';
+      const n = k === 'major' ? c.major + c.db : c.minor;
+      const parts = k === 'major'
+        ? [c.major ? plural(c.major, 'major update') : '', c.db ? plural(c.db, 'database upgrade') : ''].filter(Boolean)
+        : [c.minor ? plural(c.minor, 'patch or minor update') : ''].filter(Boolean);
+      b.textContent = n ? String(n) : '';
+      b.hidden = !n;
+      b.title = n ? parts.join(', ') + ' pending' : '';
     }
   }
 
@@ -382,5 +390,5 @@
     return window.apiGet('/api/updates').then(l => setBadges(tab, l)).catch(() => setBadges(tab, null));
   }
 
-  window.PortcullisUpdates = { section, wire, cardHtml, fleetHtml, render: renderFleet, badge, badgeCounts };
+  window.PortcullisUpdates = { section, wire, cardHtml, fleetHtml, render: renderFleet, badge, badgeCounts, setBadges };
 })();

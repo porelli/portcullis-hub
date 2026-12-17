@@ -201,3 +201,25 @@ func TestUpdateLabelledInstance(t *testing.T) {
 		t.Fatalf("batch %+v (steps %+v)", rec, rec.Steps)
 	}
 }
+
+// TestUpdateBatchSkipsBusyApp: an app another operation holds (an update
+// started by hand moments before the window, test server 2026-12-17) is
+// skipped, not failed — nothing was changed.
+func TestUpdateBatchSkipsBusyApp(t *testing.T) {
+	u := newUpdOp(t)
+	u.bump(false)
+	unlock, err := u.h.lockApp("grafana")
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, err := u.h.startUpdateBatch([]string{"grafana"}, updAdmin, false)
+	if err != nil {
+		unlock()
+		t.Fatal(err)
+	}
+	rec := waitOp(t, u.h, opKeyUpdates, a.OpID)
+	unlock()
+	if !rec.OK || rec.Result["skipped"] != "grafana" || rec.Result["failed"] != "" || rec.Result["updated"] != "" {
+		t.Fatalf("batch %+v", rec)
+	}
+}

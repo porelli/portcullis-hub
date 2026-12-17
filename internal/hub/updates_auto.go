@@ -2,6 +2,7 @@ package hub
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
 	"net/http"
@@ -82,7 +83,8 @@ func (h *Hub) autoUpdatesTick(now time.Time) *AsyncOp {
 	slot := windowSlot(set, now)
 	var ids []string
 	for _, u := range h.Updates().Instances {
-		if !u.Automatic || u.Failed != nil {
+		// One being updated (by hand, say) is left to that update.
+		if !u.Automatic || u.Failed != nil || u.Updating != nil {
 			continue
 		}
 		if last, ok := h.autoTried.Load(u.Instance); ok && last.(string) == slot {
@@ -115,7 +117,7 @@ func (h *Hub) StartUpdateBatch(kind string, actor directory.Actor) (*AsyncOp, er
 	limit := templates.Change(kind).Rank()
 	var ids []string
 	for _, u := range h.Updates().Instances {
-		if u.Status == UpdateAvailable && u.Failed == nil && templates.Change(u.Kind).Rank() <= limit {
+		if u.Status == UpdateAvailable && u.Failed == nil && u.Updating == nil && templates.Change(u.Kind).Rank() <= limit {
 			ids = append(ids, u.Instance)
 		}
 	}
@@ -166,6 +168,15 @@ func (h *Hub) startUpdateBatch(ids []string, actor directory.Actor, auto bool) (
 			_, _, err = h.runOpSync(id, OpUpdate, actor, updateSteps(pv.Enabled), func(octx context.Context, oready func()) (map[string]string, []string, error) {
 				return h.runUpdate(octx, id, req, actor, oready)
 			})
+			var busy ErrBusy
+			if errors.As(err, &busy) {
+				// Another operation (an update started by hand, a backup)
+				// holds the app: nothing was changed, so it isn't a failure.
+				skipped = append(skipped, id)
+				p.Detail(key, "skipped: another operation on "+id+" was running (its own result is on the app's page)")
+				p.Done(key)
+				continue
+			}
 			if err != nil {
 				failed = append(failed, id)
 				msg := clipRunes(h.RedactErr(id, err), 200)
