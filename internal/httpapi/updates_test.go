@@ -39,10 +39,17 @@ const allCurrent = U.fleetHtml({ instances: [{ instance: 'ok1', status: 'current
 const withMajor = U.fleetHtml({ instances: [{ instance: 'im<m>', status: 'available', kind: 'major', mode: 'auto_minor', changes: [] }, { instance: 'pz', status: 'available', kind: 'major', mode: 'manual', changes: [], failed: { at: 'x' } }] }, SET);
 const badges = JSON.stringify(U.badgeCounts({ instances: [
   { status: 'available', kind: 'patch' }, { status: 'available', kind: 'minor' }, { status: 'available', kind: 'major' }, { status: 'database', kind: 'major' },
-  { status: 'failed', kind: 'minor' }, { status: 'mail', mail_held: true }, { status: 'mail' }, { status: 'current' }] }));
-process.stdout.write(JSON.stringify({ avail, cur, failed, fleet, quiet, lastBatch, now, allCurrent, badges, withMajor, section: U.section() }));
+  { status: 'failed', kind: 'minor' }, { status: 'mail', mail_held: true }, { status: 'mail' }, { status: 'current' }],
+  databases: [{ state: 'pending' }, { state: 'held' }, { state: 'kept' }] }));
+// Only database upgrades waiting (test server 2026-12-17: oxicloud and
+// vikunja on PG 18, no app update): the major badge shows them.
+const bEls = {};
+const fakeTab = { querySelector: sel => (bEls[sel] = bEls[sel] || { textContent: '', hidden: true, title: '' }) };
+U.setBadges(fakeTab, { instances: [{ status: 'current' }], databases: [{ state: 'pending' }, { state: 'pending' }] });
+const dbBadge = JSON.stringify([bEls['[data-upd-badge="major"]'], bEls['[data-upd-badge="minor"]']]);
+process.stdout.write(JSON.stringify({ avail, cur, failed, fleet, quiet, lastBatch, now, allCurrent, badges, dbBadge, withMajor, section: U.section() }));
 `)
-	var got struct{ Avail, Cur, Failed, Fleet, Quiet, LastBatch, Now, AllCurrent, Badges, WithMajor, Section string }
+	var got struct{ Avail, Cur, Failed, Fleet, Quiet, LastBatch, Now, AllCurrent, Badges, DbBadge, WithMajor, Section string }
 	if err := json.Unmarshal([]byte(out), &got); err != nil {
 		t.Fatalf("%v: %s", err, out)
 	}
@@ -80,9 +87,13 @@ process.stdout.write(JSON.stringify({ avail, cur, failed, fleet, quiet, lastBatc
 		}
 	}
 	// The Updates tab's badges: pending minor (patch, minor, paused, a
-	// held mail provider) and major (a database-first one included).
-	if got.Badges != `{"minor":4,"major":2}` {
+	// held mail provider) and major (a database-first one included); db:
+	// the database upgrades waiting but a kept one (its app's update counts).
+	if got.Badges != `{"minor":4,"major":2,"db":2}` {
 		t.Errorf("badges %s", got.Badges)
+	}
+	if want := `[{"textContent":"2","hidden":false,"title":"2 database upgrades pending"},{"textContent":"","hidden":true,"title":""}]`; got.DbBadge != want {
+		t.Errorf("database-only badge %s", got.DbBadge)
 	}
 	idxBadge := webAsset(t, "index.html")
 	for _, w := range []string{`data-tab="updates" id="updates-tab"`, `data-upd-badge="minor"`, `class="tab-badge bad" data-upd-badge="major"`, `id="tab-updates"`, "[/^updates$/, () => showTab('updates')]", "PortcullisUpdates.badge(document.getElementById('updates-tab'))"} {
