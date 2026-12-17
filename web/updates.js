@@ -247,7 +247,31 @@
     // Steps of instances no longer listed (deleted meanwhile).
     const rest = [...bySteps.values()].concat(((b && b.steps) || []).filter(s => !String(s.key || '').startsWith('instance:')));
     if (rest.length) h += '<ul class="upd-batch-rest">' + rest.map(s => '<li>' + esc(s.label || String(s.key || '').replace(/^instance:/, 'Updating ')) + (s.detail ? ' — <small>' + esc(s.detail) + '</small>' : '') + '</li>').join('') + '</ul>';
-    return h + '</div>';
+    return h + '</div>' + databasesHtml(l.databases || []);
+  }
+
+  // databasesHtml: the database majors waiting on their own upgrade
+  // (§13.19). The upgrade runs from the instance's Database card (a
+  // backup, a preview and a fresh sign-in), never from here.
+  const DB_STATE = {
+    pending: ['warn', 'upgrade available', 'The app runs pinned on its old database server until you upgrade it'],
+    kept: ['warn', 'app update waiting', 'The app keeps its previous template version until its database is upgraded'],
+    held: ['bad', "won't start", "The app won't start until its database is upgraded or a backup is restored"],
+    failed: ['bad', 'rollback failed', 'A database upgrade\'s rollback failed: restore the backup it names'],
+  };
+  function databasesHtml(dbs) {
+    if (!dbs.length) return '';
+    let h = '<div class="inst-section" data-upd-databases><h4>Database upgrades</h4><p><small>A database major is upgraded on its own, from the app\'s Database card: it stops the app, takes and verifies a backup, and rolls back on any failure.</small></p>' +
+      '<table class="inst-table"><thead><tr><th>Instance</th><th>Database</th><th>Version</th><th>State</th><th></th></tr></thead><tbody>';
+    for (const d of dbs) {
+      const st = DB_STATE[d.state] || ['warn', d.state, ''];
+      h += '<tr data-upd-db="' + esc(d.instance + '/' + d.service) + '"><td><a class="group-link" href="#apps/' + esc(enc(d.instance)) + '">' + esc(d.instance) + '</a></td>' +
+        '<td><code>' + esc(d.service) + '</code> <small>' + esc(d.engine) + '</small></td>' +
+        '<td>' + esc(d.from || '?') + ' → ' + esc(d.to || '?') + '</td>' +
+        '<td><span class="pill ' + st[0] + '" title="' + esc(d.reason || st[2]) + '">' + esc(st[1]) + '</span></td>' +
+        '<td><a class="btn btn-secondary btn-sm" href="#apps/' + esc(enc(d.instance)) + '" data-upd-db-open>Open</a></td></tr>';
+    }
+    return h + '</tbody></table></div>';
   }
 
   let pollTimer = null;

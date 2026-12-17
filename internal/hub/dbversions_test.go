@@ -452,3 +452,23 @@ func TestDBSyncBlockAndBumpTogether(t *testing.T) {
 		t.Fatalf("record %+v, held %q", rec, why)
 	}
 }
+
+// The Updates list names a pending database major (vik-db 17 → 18), so
+// the Updates page shows it although the app has no template update; a
+// current database is not listed.
+func TestUpdatesListsPendingDatabase(t *testing.T) {
+	f := vikFixture(t, 18, "[17, 18]", "[17]")
+	setDataVersion(f.h, "vik", 17, pg17Img, "/var/lib/postgresql/data")
+	got := f.h.Updates().Databases
+	if len(got) != 1 {
+		t.Fatalf("databases = %+v", got)
+	}
+	want := DatabaseUpgradeView{Instance: "vik", Service: "vik-db", Engine: got[0].Engine, From: "17", To: "18", State: "pending", Reason: got[0].Reason}
+	if got[0] != want || got[0].Engine == "" {
+		t.Fatalf("database = %+v, want %+v", got[0], want)
+	}
+	setDataVersion(f.h, "vik", 18, pg18Img, "/var/lib/postgresql")
+	if got := f.h.Updates().Databases; got == nil || len(got) != 0 {
+		t.Fatalf("current database listed: %#v", got)
+	}
+}

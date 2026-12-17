@@ -354,6 +354,32 @@ type UpdatesList struct {
 	Instances    []UpdateView      `json:"instances"`
 	Batch        *OpRecord         `json:"batch,omitempty"`
 	Counts       map[string]int    `json:"counts"`
+	// Databases: the database majors waiting on their own upgrade (the
+	// doctor's db_upgrade_* inputs, §13.19), so the Updates page lists
+	// them; the upgrade itself runs from the instance's Database card.
+	Databases []DatabaseUpgradeView `json:"databases"`
+}
+
+// DatabaseUpgradeView is one database service waiting on its upgrade:
+// State pending (the app runs pinned on its old server), kept (the
+// instance keeps its previous template version), held (no start until it
+// is upgraded or restored) or failed (a rollback failed).
+type DatabaseUpgradeView struct {
+	Instance string `json:"instance"`
+	Service  string `json:"service"`
+	Engine   string `json:"engine"`
+	From     string `json:"from"`
+	To       string `json:"to"`
+	State    string `json:"state"`
+	Reason   string `json:"reason,omitempty"`
+}
+
+// dbUpgradeStates maps the doctor's kinds to DatabaseUpgradeView.State.
+var dbUpgradeStates = map[string]string{
+	doctor.KindDBUpgradePending: "pending",
+	doctor.KindDBUpgradeKept:    "kept",
+	doctor.KindDBUpgradeHeld:    "held",
+	doctor.KindDBUpgradeFailed:  "failed",
 }
 
 // UpdateWindow is the maintenance window.
@@ -373,7 +399,29 @@ func (h *Hub) Updates() *UpdatesList {
 			out.Instances = append(out.Instances, *u)
 		}
 	}
+	out.Databases = []DatabaseUpgradeView{}
+	for _, d := range h.doctorDatabasesLocked() {
+		st, ok := dbUpgradeStates[d.Kind]
+		if !ok {
+			continue
+		}
+		v := DatabaseUpgradeView{Instance: d.Instance, Service: d.Service, Engine: d.Engine, State: st, Reason: d.Reason}
+		if !d.From.IsZero() {
+			v.From = d.From.String()
+		}
+		if !d.To.IsZero() {
+			v.To = d.To.String()
+		}
+		out.Databases = append(out.Databases, v)
+	}
 	h.mu.RUnlock()
+	sort.Slice(out.Databases, func(i, j int) bool {
+		a, b := out.Databases[i], out.Databases[j]
+		if a.Instance != b.Instance {
+			return a.Instance < b.Instance
+		}
+		return a.Service < b.Service
+	})
 	heads := map[string]string{}
 	for i := range out.Instances {
 		u := &out.Instances[i]

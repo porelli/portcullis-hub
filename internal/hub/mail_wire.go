@@ -558,6 +558,10 @@ type MailProviderView struct {
 	// §19.13); Label names the provider in its link.
 	AdminView bool   `json:"admin_view"`
 	Label     string `json:"label"`
+	// SwitchPhrase: while another instance is the wired provider, the
+	// exact phrase a switch to this one is typed with ("<n> mailboxes
+	// start empty", n = the mailboxes the Hub last delivered); "" else.
+	SwitchPhrase string `json:"switch_phrase,omitempty"`
 }
 
 // MailVoidView is an owed void with the last attempt's error.
@@ -608,7 +612,15 @@ func (h *Hub) InstanceMailProvider(ctx context.Context, id string) (*MailProvide
 	if v.Wired {
 		api = h.mailProviderAPILocked()
 	}
+	switchTo := !v.Wired && h.st.Mail.Provider != nil && h.st.Mail.Provider.Instance != id
 	h.mu.RUnlock()
+	if switchTo {
+		n := 0
+		if last, _ := h.loadMailLast(); last != nil {
+			n = len(last.Accounts)
+		}
+		v.SwitchPhrase = mailEmptyPhrase(n)
+	}
 	if api != nil && api.Available() == nil {
 		pctx, cancel := context.WithTimeout(ctx, 5e9)
 		if info, err := api.Provider(pctx); err == nil {

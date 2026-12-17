@@ -139,6 +139,40 @@ process.stdout.write(JSON.stringify({ avail, cur, failed, fleet, quiet, lastBatc
 // TestUpdateRoutes: administrators only, never on the people listener;
 // strict bodies (no field skips the backup); the refusals and the
 // settings' validation answered as the Hub's.
+// TestWebUpdatesDatabases: Settings → Updates lists the database majors
+// waiting on their own upgrade (escaped), each linking to its instance's
+// page (the Database card); no section without any, and nothing here
+// starts an upgrade.
+func TestWebUpdatesDatabases(t *testing.T) {
+	out := nodeEval(t, `
+global.window = { escapeHtml: s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;') };
+`+webAsset(t, "updates.js")+`
+const U = window.PortcullisUpdates;
+const SET = { window_start: '03:00', window_end: '05:00', security_days: 7 };
+const cur = [{ instance: 'vikunja', status: 'current', mode: 'auto_minor', changes: [] }];
+const withDB = U.fleetHtml({ instances: cur, databases: [
+  { instance: 'vikunja', service: 'vikunja-db', engine: 'postgres', from: '18', to: '19', state: 'pending', reason: '<r>' },
+  { instance: 'o<x>', service: 'db', engine: 'mysql', from: '8.4', to: '9.7', state: 'held' }] }, SET);
+const none = U.fleetHtml({ instances: cur, databases: [] }, SET);
+process.stdout.write(JSON.stringify({ withDB, none }));`)
+	var got struct{ WithDB, None string }
+	if err := json.Unmarshal([]byte(out), &got); err != nil {
+		t.Fatalf("%v: %s", err, out)
+	}
+	for _, w := range []string{"Database upgrades", `href="#apps/vikunja"`, "<code>vikunja-db</code>", "18 → 19", "upgrade available", `title="&lt;r&gt;"`,
+		`href="#apps/o%3Cx%3E"`, "o&lt;x&gt;", "won't start", "8.4 → 9.7"} {
+		if !strings.Contains(got.WithDB, w) {
+			t.Errorf("databases section lacks %q:\n%s", w, got.WithDB)
+		}
+	}
+	if strings.Contains(got.WithDB, "<x>") || strings.Contains(got.WithDB, "<r>") || strings.Contains(got.WithDB, "<button type=\"button\" class=\"btn btn-secondary btn-sm\" data-upd-db") {
+		t.Errorf("unescaped value or an upgrade button:\n%s", got.WithDB)
+	}
+	if strings.Contains(got.None, "Database upgrades") {
+		t.Errorf("section without databases:\n%s", got.None)
+	}
+}
+
 func TestUpdateRoutes(t *testing.T) {
 	e := newToolEnv(t, nil, nil)
 	if code, b := e.do(t, "root", "GET", "/api/updates", ""); code != 200 || !strings.Contains(b, `"window":{"start":"03:00","end":"05:00"}`) {
