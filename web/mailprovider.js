@@ -261,16 +261,25 @@
   // mailboxes start empty"), then the fresh sign-in.
   async function switchDialog(from, candidates) {
     const dlg = document.createElement('dialog');
-    dlg.className = 'modal';
+    dlg.className = 'lan-dialog mailsw-dialog';
     dlg.setAttribute('data-mail-switch', '');
-    const opts = (candidates || []).filter(c => c !== from).map(c => '<option value="' + esc(c) + '">' + esc(c) + '</option>').join('');
+    const others = (candidates || []).filter(c => c !== from);
+    if (!others.length) {
+      dlg.innerHTML = '<h3>Switch the mail server</h3><p>There is no other mail server to switch to. Add one from the Marketplace first (it stays unwired until you switch), then come back here.</p>' +
+        '<div class="inst-row"><button type="button" class="btn btn-secondary btn-sm" data-mail-switch-cancel>Close</button></div>';
+      document.body.appendChild(dlg);
+      dlg.querySelector('[data-mail-switch-cancel]').addEventListener('click', () => { dlg.close(); dlg.remove(); });
+      dlg.showModal();
+      return;
+    }
+    const opts = others.map(c => '<option value="' + esc(c) + '">' + esc(c) + '</option>').join('');
     dlg.innerHTML = '<form method="dialog" class="inst-form"><h3>Switch the mail server</h3>' +
-      '<p class="public-warn" data-mail-warning></p>' +
+      '<p class="public-warn" data-mail-warning hidden></p>' +
       '<label class="block" for="mailsw-to">New mail server</label><select id="mailsw-to" data-mail-switch-to>' + opts + '</select>' +
-      '<label class="block" for="mailsw-confirm">Type its instance id</label><input id="mailsw-confirm" data-mail-switch-confirm autocomplete="off">' +
-      '<label class="block" for="mailsw-empty">Type "&lt;n&gt; mailboxes start empty"</label><input id="mailsw-empty" data-mail-switch-empty autocomplete="off">' +
+      '<label class="block" for="mailsw-confirm">Type its instance id</label><input type="text" id="mailsw-confirm" data-mail-switch-confirm autocomplete="off" spellcheck="false">' +
+      '<label class="block" for="mailsw-empty">Type <code data-mail-switch-phrase>…</code></label><input type="text" id="mailsw-empty" data-mail-switch-empty autocomplete="off" spellcheck="false">' +
       '<div data-mail-switch-status></div>' +
-      '<div class="inst-row"><button type="button" class="btn btn-danger btn-sm" data-mail-switch-go>Switch</button> <button type="button" class="btn btn-secondary btn-sm" data-mail-switch-cancel>Cancel</button></div></form>';
+      '<div class="inst-row"><button type="button" class="btn btn-secondary btn-sm" data-mail-switch-cancel>Cancel</button> <button type="button" class="btn btn-danger btn-sm" data-mail-switch-go>Switch</button></div></form>';
     document.body.appendChild(dlg);
     const status = (t, warn) => { const el = dlg.querySelector('[data-mail-switch-status]'); el.className = warn ? 'public-warn' : ''; el.textContent = t; };
     let fa = null;
@@ -281,7 +290,11 @@
       try {
         const v = await window.apiGet('/api/instances/' + enc(sel.value) + '/mail-provider');
         fa = v.fresh_auth;
-        dlg.querySelector('[data-mail-warning]').textContent = v.warning || '';
+        const w = dlg.querySelector('[data-mail-warning]');
+        w.textContent = v.warning || '';
+        w.hidden = !v.warning;
+        dlg.querySelector('[data-mail-switch-phrase]').textContent = v.switch_phrase || '<n> mailboxes start empty';
+        status('');
       } catch (e) { status(e.message, true); }
     };
     sel.addEventListener('change', load);

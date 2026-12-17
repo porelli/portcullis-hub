@@ -689,6 +689,13 @@
     .lan-dialog h3 { font-size: 1rem; margin-bottom: 0.5rem; }
     .lan-dialog label { display: flex; gap: 0.5rem; align-items: flex-start; font-size: 0.875rem; margin: 0.75rem 0; cursor: pointer; }
     .lan-dialog .inst-row { justify-content: flex-end; }
+    /* Settings → Mail's Switch… (web/mailprovider.js switchDialog). */
+    .mailsw-dialog label.block { display: block; margin: 0.75rem 0 0.25rem; cursor: default; }
+    .mailsw-dialog select, .mailsw-dialog input[type="text"] { width: 100%; padding: 0.5rem 0.75rem; background: #0f172a; border: 1px solid #334155; border-radius: 0.375rem; color: #e2e8f0; font-size: 0.875rem; font-family: inherit; }
+    .mailsw-dialog code { font-family: 'SF Mono', 'Fira Code', monospace; color: #e2e8f0; }
+    .mailsw-dialog .public-warn { margin: 0.5rem 0; }
+    .mailsw-dialog [data-mail-switch-status]:not(:empty) { margin-top: 0.75rem; }
+    .mailsw-dialog .inst-row { margin-top: 1rem; }
     .doctor-line-box { margin: 0 0 0.75rem; font-size: 0.8125rem; }
     .doctor-line { text-decoration: none; padding: 0.25rem 0.625rem; border-radius: 0.375rem; border: 1px solid #334155; }
     .doctor-line.bad { color: #ef4444; border-color: #ef444455; background: #ef444411; }

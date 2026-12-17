@@ -1158,3 +1158,21 @@ func rewireExtraFix(t *testing.T) (*wireFix, *mailprovidertest.Server, []string)
 	}
 	return w, mc2, ids
 }
+
+// TestSwitchPhraseShown: the switch target's provider view carries the
+// exact phrase the switch wants (what the Switch… dialog shows); the wired
+// provider's own view has none.
+func TestSwitchPhraseShown(t *testing.T) {
+	w := switchFix(t)
+	v, err := w.h.InstanceMailProvider(context.Background(), otherMailID)
+	if err != nil || v.SwitchPhrase != "3 mailboxes start empty" {
+		t.Fatalf("target view: %v %q", err, v.SwitchPhrase)
+	}
+	if v, _ := w.h.InstanceMailProvider(context.Background(), mailProviderID); v.SwitchPhrase != "" {
+		t.Fatalf("wired view has a phrase: %q", v.SwitchPhrase)
+	}
+	in := SwitchRequest{Confirm: otherMailID, ConfirmEmpty: v.SwitchPhrase, Proof: &wireProof}
+	if err := w.switchTo(t, otherMailID, in, rootActor()); err != nil {
+		t.Fatalf("switch with the shown phrase: %v", err)
+	}
+}
