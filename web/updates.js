@@ -207,7 +207,8 @@
     if (b && (b.steps || []).length) {
       const steps = b.steps || [];
       const done = steps.filter(s => s.state && s.state !== 'running').length;
-      h += '<p data-upd-batch><small>' + (running ? 'Updating: ' + done + ' of ' + steps.length + ' apps done.' : 'Last batch: ' + steps.length + ' apps, the outcome of each in its row (or below, for apps now up to date).') + '</small></p>';
+      const dbBatch = b.op === 'db_upgrade_batch';
+      h += '<p data-upd-batch><small>' + (running ? (dbBatch ? 'Upgrading databases: ' : 'Updating: ') + done + ' of ' + steps.length + ' apps done.' : (dbBatch ? 'Last batch (database upgrades): ' : 'Last batch: ') + steps.length + ' apps, the outcome of each in its row (or below, for apps now up to date).') + '</small></p>';
     }
     if (l.last_sync && l.last_sync.finished_at) h += '<p><small>Templates last checked ' + esc(new Date(l.last_sync.finished_at).toLocaleString()) + '.</small></p>';
     // Up-to-date apps are hidden unless asked for (or being updated).
@@ -245,9 +246,10 @@
       h += '</tbody></table>';
     }
     // Steps of instances no longer listed (deleted meanwhile).
-    const rest = [...bySteps.values()].concat(((b && b.steps) || []).filter(s => !String(s.key || '').startsWith('instance:')));
+    const dbListed = new Set((l.databases || []).map(d => 'database:' + d.instance));
+    const rest = [...bySteps.values()].concat(((b && b.steps) || []).filter(s => !String(s.key || '').startsWith('instance:') && !dbListed.has(String(s.key || ''))));
     if (rest.length) h += '<ul class="upd-batch-rest">' + rest.map(s => '<li>' + esc(s.label || String(s.key || '').replace(/^instance:/, 'Updating ')) + (s.detail ? ' — <small>' + esc(s.detail) + '</small>' : '') + '</li>').join('') + '</ul>';
-    return h + '</div>' + databasesHtml(l.databases || []);
+    return h + '</div>' + databasesHtml(l.databases || [], b);
   }
 
   // databasesHtml: the database majors waiting on their own upgrade
@@ -259,19 +261,84 @@
     held: ['bad', "won't start", "The app won't start until its database is upgraded or a backup is restored"],
     failed: ['bad', 'rollback failed', 'A database upgrade\'s rollback failed: restore the backup it names'],
   };
-  function databasesHtml(dbs) {
+  // databasesHtml is the Database upgrades section: every database major
+  // waiting on its own upgrade, Upgrade all databases (pending and kept
+  // ones; one confirmation, a fresh sign-in), and the database batch's
+  // outcome in each row.
+  function databasesHtml(dbs, b) {
     if (!dbs.length) return '';
-    let h = '<div class="inst-section" data-upd-databases><h4>Database upgrades</h4><p><small>A database major is upgraded on its own, from the app\'s Database card: it stops the app, takes and verifies a backup, and rolls back on any failure.</small></p>' +
+    const running = !!(b && b.running);
+    const steps = new Map();
+    if (b && b.op === 'db_upgrade_batch') for (const s of b.steps || []) steps.set(String(s.key || ''), s);
+    const offer = !running && dbs.some(d => d.state === 'pending' || d.state === 'kept');
+    let h = '<div class="inst-section" data-upd-databases><h4>Database upgrades</h4><p><small>Each upgrade stops its app, takes and verifies a backup, and rolls back on any failure. Run one from the app\'s Database card, or all of them, one app after another (the first failure stops the rest).</small></p>' +
+      (offer ? '<div class="inst-row"><button type="button" class="btn btn-secondary btn-sm" data-upd-db-all>Upgrade all databases…</button></div><div data-upd-db-box></div>' : '') +
       '<table class="inst-table"><thead><tr><th>Instance</th><th>Database</th><th>Version</th><th>State</th><th></th></tr></thead><tbody>';
     for (const d of dbs) {
       const st = DB_STATE[d.state] || ['warn', d.state, ''];
+      const s = steps.get('database:' + d.instance);
+      const out = s ? (s.state === 'running' ? ' <small data-upd-db-step>upgrading…</small>' : (s.detail ? ' <small data-upd-db-step>' + esc(s.detail) + '</small>' : '')) : '';
       h += '<tr data-upd-db="' + esc(d.instance + '/' + d.service) + '"><td><a class="group-link" href="#apps/' + esc(enc(d.instance)) + '">' + esc(d.instance) + '</a></td>' +
         '<td><code>' + esc(d.service) + '</code> <small>' + esc(d.engine) + '</small></td>' +
         '<td>' + esc(d.from || '?') + ' → ' + esc(d.to || '?') + '</td>' +
-        '<td><span class="pill ' + st[0] + '" title="' + esc(d.reason || st[2]) + '">' + esc(st[1]) + '</span></td>' +
+        '<td><span class="pill ' + st[0] + '" title="' + esc(d.reason || st[2]) + '">' + esc(st[1]) + '</span>' + out + '</td>' +
         '<td><a class="btn btn-secondary btn-sm" href="#apps/' + esc(enc(d.instance)) + '" data-upd-db-open>Open</a></td></tr>';
     }
     return h + '</tbody></table></div>';
+  }
+
+  // dbBatchHtml is Upgrade all databases' confirmation: each app's plan
+  // (or why it won't run), the typed line.
+  function dbBatchHtml(p) {
+    const items = p.items || [];
+    let h = '<div class="inst-form" data-upd-db-dialog><p>These upgrades run one app after another. Each app stops while its database is backed up, verified and upgraded, and is rolled back on failure; the first failure stops the rest.</p><ul>';
+    for (const it of items) {
+      const what = (it.services || []).map(s => '<code>' + esc(s.service) + '</code> ' + esc(s.engine) + ' ' + esc(s.from) + ' → ' + esc(s.to)).join(', ');
+      h += '<li data-upd-db-item="' + esc(it.instance) + '"><strong>' + esc(it.instance) + '</strong>' + (what ? ': ' + what : '') +
+        ((it.refusals || []).length ? ' — <span class="pill warn">won\'t run</span> <small>' + esc(it.refusals.join('; ')) + '</small>' : '') + '</li>';
+    }
+    h += '</ul>';
+    if (!p.plan_hash) return h + '<p>None of them can run now.</p><div class="inst-row"><button type="button" class="btn btn-secondary btn-sm" data-upd-db-cancel>Close</button></div></div>';
+    return h + '<p><label for="upd-db-typed">Type <code data-upd-db-phrase>' + esc(p.typed) + '</code> to confirm</label></p>' +
+      '<div class="inst-row"><input type="text" id="upd-db-typed" data-upd-db-typed autocomplete="off" spellcheck="false" size="40"> ' +
+      '<button type="button" class="btn btn-secondary btn-sm" data-upd-db-cancel>Cancel</button> ' +
+      '<button type="button" class="btn btn-danger btn-sm" data-upd-db-go disabled>Upgrade</button></div></div>';
+  }
+
+  async function openDBBatch(root) {
+    const box = root.querySelector('[data-upd-db-box]');
+    if (!box) return;
+    box.innerHTML = '<p class="settings-empty">Checking…</p>';
+    let p;
+    try { p = await window.apiGet('/api/updates/db-upgrades'); } catch (e) { box.innerHTML = window.errorBox(e); return; }
+    box.innerHTML = dbBatchHtml(p);
+    box.querySelector('[data-upd-db-cancel]').addEventListener('click', () => { box.innerHTML = ''; });
+    const typed = box.querySelector('[data-upd-db-typed]');
+    const go = box.querySelector('[data-upd-db-go]');
+    if (!typed || !go) return;
+    typed.addEventListener('input', () => { go.disabled = typed.value.trim() !== p.typed; });
+    go.addEventListener('click', () => {
+      if (go.disabled || go.dataset.busy) return;
+      const fa = p.fresh_auth;
+      if (!fa || !window.PortcullisFreshAuth) { window.showToast('Fresh sign-in isn\'t available: try again in a moment.', 'error'); return; }
+      const body = { plan_hash: p.plan_hash, typed: typed.value.trim() };
+      go.dataset.busy = '1';
+      // The fresh sign-in starts from the click (no await before it).
+      window.PortcullisFreshAuth.start(fa, {
+        ctx: { db_upgrade_batch: true },
+        status: (t, warn) => { if (warn) window.showToast(t, 'error'); },
+        busy: () => {},
+        end: () => { delete go.dataset.busy; },
+        proof: async pr => {
+          try {
+            await window.apiPost('/api/updates/db-upgrades', Object.assign({}, body, { code: pr.code, code_verifier: pr.code_verifier, nonce: pr.nonce }));
+            window.showToast('Upgrading databases…', 'success');
+            renderFleet(root);
+          } catch (e) { box.innerHTML = dbBatchHtml(p) + window.errorBox(e); }
+          delete go.dataset.busy;
+        },
+      });
+    });
   }
 
   let pollTimer = null;
@@ -322,6 +389,8 @@
       if (!t || !root.contains(t) || t.dataset.busy) return;
       if (t.matches('[data-upd-toggle-current]')) { showCurrent = !showCurrent; renderFleet(root); return; }
       if (t.matches('[data-upd-one]')) { updateOne(root, t); return; }
+      if (t.matches('[data-upd-db-all]')) { openDBBatch(root); return; }
+      if (t.closest('[data-upd-db-box]')) return;
       t.dataset.busy = '1';
       try {
         if (t.matches('[data-upd-settings-save]')) {
@@ -390,5 +459,5 @@
     return window.apiGet('/api/updates').then(l => setBadges(tab, l)).catch(() => setBadges(tab, null));
   }
 
-  window.PortcullisUpdates = { section, wire, cardHtml, fleetHtml, render: renderFleet, badge, badgeCounts, setBadges };
+  window.PortcullisUpdates = { section, wire, cardHtml, fleetHtml, render: renderFleet, badge, badgeCounts, setBadges, databasesHtml, dbBatchHtml };
 })();

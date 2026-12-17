@@ -165,8 +165,22 @@ const withDB = U.fleetHtml({ instances: cur, databases: [
   { instance: 'vikunja', service: 'vikunja-db', engine: 'postgres', from: '18', to: '19', state: 'pending', reason: '<r>' },
   { instance: 'o<x>', service: 'db', engine: 'mysql', from: '8.4', to: '9.7', state: 'held' }] }, SET);
 const none = U.fleetHtml({ instances: cur, databases: [] }, SET);
-process.stdout.write(JSON.stringify({ withDB, none }));`)
-	var got struct{ WithDB, None string }
+// Only held ones: nothing to offer.
+const heldOnly = U.fleetHtml({ instances: cur, databases: [{ instance: 'o', service: 'db', engine: 'mysql', from: '8.4', to: '9.7', state: 'held' }] }, SET);
+// A database batch running: no offer, each row's outcome, Stop.
+const batch = { op: 'db_upgrade_batch', op_id: 'abcd', running: true, steps: [
+  { key: 'database:vikunja', label: 'Upgrading the database of vikunja', state: 'running' },
+  { key: 'database:gone', label: 'Upgrading the database of gone', state: 'done', detail: 'upgraded' },
+  { key: 'database:o<x>', label: 'Upgrading the database of o<x>', state: 'done', detail: 'failed: <why>' }] };
+const running = U.fleetHtml({ instances: cur, batch, databases: [
+  { instance: 'vikunja', service: 'vikunja-db', engine: 'postgres', from: '18', to: '19', state: 'pending' },
+  { instance: 'o<x>', service: 'db', engine: 'mysql', from: '8.4', to: '9.7', state: 'failed' }] }, SET);
+const dialog = U.dbBatchHtml({ plan_hash: 'h', typed: 'upgrade the databases of 2 apps', items: [
+  { instance: 'vikunja', plan_hash: 'a', refusals: [], services: [{ service: 'vikunja-db', engine: 'postgres', from: '18', to: '19' }] },
+  { instance: 'ox', plan_hash: 'b', refusals: ['another operation on ox is in progress <now>'], services: [] }] });
+const dialogNone = U.dbBatchHtml({ plan_hash: '', typed: '', items: [{ instance: 'ox', refusals: ['busy'], services: [] }] });
+process.stdout.write(JSON.stringify({ withDB, none, heldOnly, running, dialog, dialogNone }));`)
+	var got struct{ WithDB, None, HeldOnly, Running, Dialog, DialogNone string }
 	if err := json.Unmarshal([]byte(out), &got); err != nil {
 		t.Fatalf("%v: %s", err, out)
 	}
@@ -176,8 +190,33 @@ process.stdout.write(JSON.stringify({ withDB, none }));`)
 			t.Errorf("databases section lacks %q:\n%s", w, got.WithDB)
 		}
 	}
-	if strings.Contains(got.WithDB, "<x>") || strings.Contains(got.WithDB, "<r>") || strings.Contains(got.WithDB, "<button type=\"button\" class=\"btn btn-secondary btn-sm\" data-upd-db") {
-		t.Errorf("unescaped value or an upgrade button:\n%s", got.WithDB)
+	if strings.Contains(got.WithDB, "<x>") || strings.Contains(got.WithDB, "<r>") {
+		t.Errorf("unescaped value:\n%s", got.WithDB)
+	}
+	// Upgrade all databases: offered with a pending (or kept) one, not for
+	// held ones only, not while a batch runs.
+	if !strings.Contains(got.WithDB, "data-upd-db-all>Upgrade all databases…</button>") || !strings.Contains(got.WithDB, "data-upd-db-box") {
+		t.Errorf("no Upgrade all databases:\n%s", got.WithDB)
+	}
+	if strings.Contains(got.HeldOnly, "data-upd-db-all") || strings.Contains(got.Running, "data-upd-db-all") {
+		t.Errorf("offered with nothing to run or a batch running:\n%s\n%s", got.HeldOnly, got.Running)
+	}
+	for _, w := range []string{"Upgrading databases: 2 of 3 apps done.", "data-upd-batch-stop", "<small data-upd-db-step>upgrading…</small>", "<small data-upd-db-step>failed: &lt;why&gt;</small>", "Upgrading the database of gone — <small>upgraded</small>"} {
+		if !strings.Contains(got.Running, w) {
+			t.Errorf("running batch lacks %q:\n%s", w, got.Running)
+		}
+	}
+	if strings.Contains(got.Running, "<why>") || strings.Contains(got.Running, "Upgrading the database of vikunja —") {
+		t.Errorf("unescaped, or a listed app's outcome below the table:\n%s", got.Running)
+	}
+	for _, w := range []string{"<strong>vikunja</strong>: <code>vikunja-db</code> postgres 18 → 19", "<strong>ox</strong> — <span class=\"pill warn\">won't run</span> <small>another operation on ox is in progress &lt;now&gt;</small>",
+		"<code data-upd-db-phrase>upgrade the databases of 2 apps</code>", "data-upd-db-typed", "data-upd-db-go disabled>Upgrade</button>", "the first failure stops the rest"} {
+		if !strings.Contains(got.Dialog, w) {
+			t.Errorf("dialog lacks %q:\n%s", w, got.Dialog)
+		}
+	}
+	if !strings.Contains(got.DialogNone, "None of them can run now.") || strings.Contains(got.DialogNone, "data-upd-db-go") {
+		t.Errorf("dialog with none runnable:\n%s", got.DialogNone)
 	}
 	if strings.Contains(got.None, "Database upgrades") {
 		t.Errorf("section without databases:\n%s", got.None)

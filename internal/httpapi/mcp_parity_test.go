@@ -113,6 +113,8 @@ var serverNoToolRoutes = map[string]string{
 	"POST /api/servers/{id}/revoke":            "revocation stays a human action",
 	"POST /api/ha/maintenance":                 "a planned reboot's maintenance mode stays a human action (fresh sign-in)",
 	"POST /api/instances/{id}/db-hold/release": "ending a database hold (a failed rollback, refused archived records) stays a human decision",
+	"GET /api/updates/db-upgrades":             "the Upgrade all databases dialog (the browser only; preview_database_upgrade previews one app)",
+	"POST /api/updates/db-upgrades":            "upgrading several apps' databases at once stays a human action (a fresh sign-in; upgrade_database runs one app's)",
 	"DELETE /api/servers/{id}":                 "revocation stays a human action",
 	"GET /api/servers/{id}/op":                 "admin UI only (the enrolment's progress)",
 	"POST /api/servers/{id}/op/stop":           "admin UI only (stopping an enrolment)",
