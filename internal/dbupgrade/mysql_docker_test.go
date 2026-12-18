@@ -71,6 +71,9 @@ func myCases(t *testing.T) []myCase {
 
 // seed makes the data with the official entrypoint (a user database, a
 // table with rows) and stops it cleanly; the volume's name is returned.
+// The SQL starts by dropping its tables: the client can fail after the
+// server ran it (the entrypoint swaps its startup server for the real
+// one), so a retry must not hit "Table 'items' already exists".
 func seed(t *testing.T, c myCase) string {
 	t.Helper()
 	var b [5]byte
@@ -87,7 +90,7 @@ func seed(t *testing.T, c myCase) string {
 	}
 	var last string
 	for i := 0; i < 90; i++ {
-		out, code := dk(t, "exec", "-e", "MYSQL_PWD=test-only", name, c.client, "-uapp", "app", "-e", "create table items (id int primary key, name varchar(64) not null, key (name)); insert into items values (1,'a'),(2,'héllo'),(3,'c'); create table notes (id int primary key, body text) engine=InnoDB")
+		out, code := dk(t, "exec", "-e", "MYSQL_PWD=test-only", name, c.client, "-uapp", "app", "-e", "drop table if exists items, notes; create table items (id int primary key, name varchar(64) not null, key (name)); insert into items values (1,'a'),(2,'héllo'),(3,'c'); create table notes (id int primary key, body text) engine=InnoDB")
 		if code == 0 {
 			last = ""
 			break
