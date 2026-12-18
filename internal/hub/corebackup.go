@@ -17,6 +17,7 @@ import (
 	"github.com/prometheus/common/model"
 	"golang.org/x/sys/unix"
 
+	"github.com/portcullis/hub/internal/fsutil"
 	"github.com/portcullis/hub/internal/servers"
 	"github.com/portcullis/hub/internal/state"
 )
@@ -111,7 +112,7 @@ func (h *Hub) CoreBackupStatus(ctx context.Context) CoreBackupStatus {
 		}
 		return st
 	}
-	root, err := os.OpenRoot(h.coreTextfileDir())
+	root, err := fsutil.OpenRoot(h.coreTextfileDir())
 	if errors.Is(err, fs.ErrNotExist) {
 		return CoreBackupStatus{Source: CoreBackupNone}
 	}
@@ -158,7 +159,7 @@ func errClass(err error) string {
 // file doesn't exist. Only a regular file of at most coreTextfileMax
 // bytes inside root is read (OpenInRoot refuses a symlink out; a FIFO
 // never blocks the open: O_NONBLOCK, then refused as not regular).
-func readCoreTextfile(root *os.Root, name string) (map[string]*dto.MetricFamily, error) {
+func readCoreTextfile(root *fsutil.Root, name string) (map[string]*dto.MetricFamily, error) {
 	f, err := root.OpenFile(name, os.O_RDONLY|unix.O_NONBLOCK, 0)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
@@ -257,7 +258,7 @@ const (
 // readCoreRun is backup_<kind>.prom's run (nil: no file). The file holds
 // the three families with label kind = kind; a missing one is an error
 // (core always writes all three).
-func readCoreRun(root *os.Root, kind string, now time.Time) (*CoreBackupRun, error) {
+func readCoreRun(root *fsutil.Root, kind string, now time.Time) (*CoreBackupRun, error) {
 	file := coreBackupRunFilePrefx + kind + ".prom"
 	fams, err := readCoreTextfile(root, file)
 	if err != nil || fams == nil {
@@ -300,7 +301,7 @@ type coreConfig struct {
 // The write time and the offsite flag (0 or 1) are required; the timer's
 // next run is optional (no sample: no timer scheduled) and may be past
 // (the file wasn't rewritten since: the page says so).
-func readCoreConfig(root *os.Root, now time.Time) (*coreConfig, error) {
+func readCoreConfig(root *fsutil.Root, now time.Time) (*coreConfig, error) {
 	file := coreBackupConfigFile
 	fams, err := readCoreTextfile(root, file)
 	if err != nil || fams == nil {
