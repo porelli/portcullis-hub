@@ -334,6 +334,7 @@ func main() {
 		ProjectDir:          projectDir,
 		ProjectHostDir:      env("PROJECT_HOST_DIR", projectDir),
 		DataDir:             env("HUB_DATA_DIR", filepath.Join(projectDir, ".hub")),
+		CoreTextfileDir:     os.Getenv("HUB_CORE_TEXTFILE_DIR"),
 		Domain:              env("PORTCULLIS_DOMAIN", "portcullis.local"),
 		DefaultTemplatesURL: os.Getenv("DEFAULT_TEMPLATES_URL"),
 		OverrideBindRoots:   os.Getenv("HUB_OVERRIDE_BIND_ROOTS"),

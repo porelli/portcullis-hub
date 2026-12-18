@@ -37,6 +37,8 @@ const (
 	PageAccessVPN       = "access/vpn"
 	PageUsage           = "usage"
 	PageUsageStorage    = "usage/storage"
+	PageBackups         = "backups"
+	PageBackupsCore     = "backups/core"
 )
 
 var linkPages = map[string]bool{
@@ -44,6 +46,7 @@ var linkPages = map[string]bool{
 	PageSettingsAI: true, PageSettingsServers: true, PageSettingsSSH: true, PageSettingsSources: true,
 	PageAccessSSH: true, PageAccessSSHHosts: true, PageAccessSSHGroups: true, PageAccessSSHGrants: true,
 	PageAccessSSHCerts: true, PageAccessVPN: true, PageUsage: true, PageUsageStorage: true,
+	PageBackups: true, PageBackupsCore: true,
 }
 
 var (
@@ -148,6 +151,9 @@ func set(ks ...string) map[string]bool {
 func defaultLink(f *Finding) *Link {
 	k := f.Kind
 	switch {
+	case k == KindBackupStale:
+		// The Backups tab's core card (the last offsite time it reads).
+		return page(PageBackupsCore)
 	case mailProviderKinds[k]:
 		// The wired provider's Mail tab (the check names it), else
 		// Settings → Mail.
@@ -221,4 +227,4 @@ func defaultLink(f *Finding) *Link {
 // LinkHashPattern is every hash Route can build, and nothing else: the
 // Hub UI (web/doctor.js LINK_RE, the same text; TestDoctorLinkPattern)
 // shows a finding's link only when its hash matches it.
-const LinkHashPattern = `^#(?:apps/[a-z0-9]+(?:-[a-z0-9]+)*(?:/(?:overview|settings|groups|filesharing|logs|usage|backups|ai|vpn|mail|expert)|/settings/[A-Za-z0-9_.-]{1,128})?|settings/(?:signin|network|storage|mail|ai|servers|ssh|sources)|access/(?:ssh(?:/(?:hosts|hostgroups|grants|certs))?|vpn)|usage(?:/storage)?)$`
+const LinkHashPattern = `^#(?:apps/[a-z0-9]+(?:-[a-z0-9]+)*(?:/(?:overview|settings|groups|filesharing|logs|usage|backups|ai|vpn|mail|expert)|/settings/[A-Za-z0-9_.-]{1,128})?|settings/(?:signin|network|storage|mail|ai|servers|ssh|sources)|access/(?:ssh(?:/(?:hosts|hostgroups|grants|certs))?|vpn)|usage(?:/storage)?|backups(?:/core)?)$`

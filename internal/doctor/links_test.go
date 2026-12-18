@@ -24,6 +24,9 @@ func TestLinkRoute(t *testing.T) {
 		{Link{Page: PageSettingsMail}, "#settings/mail"},
 		{Link{Page: PageAccessSSHHosts}, "#access/ssh/hosts"},
 		{Link{Page: PageUsageStorage}, "#usage/storage"},
+		{Link{Page: PageBackups}, "#backups"},
+		{Link{Page: PageBackupsCore}, "#backups/core"},
+		{Link{Page: "backups/other"}, ""},
 		// Refused: every one drops the link.
 		{Link{Instance: "Grafana", Tab: "mail"}, ""},
 		{Link{Instance: "a/../b"}, ""},
@@ -79,6 +82,7 @@ func TestDefaultLinks(t *testing.T) {
 		{Finding{Kind: KindSignInTOTPGuessing}, ""},
 		{Finding{Kind: KindDiskNearlyFull}, "#usage/storage"},
 		{Finding{Kind: KindUsageNotMeasured}, "#usage"},
+		{Finding{Kind: KindBackupStale}, "#backups/core"},
 		{Finding{Kind: KindCustomOverrideMount, Instances: []string{"immich"}}, "#apps/immich/expert"},
 		{Finding{Kind: KindLANOnlyExposed, Instances: []string{"samba"}}, "#apps/samba/settings"},
 		{Finding{Kind: KindRuntimeMismatch}, ""},

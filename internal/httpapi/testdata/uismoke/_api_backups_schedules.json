@@ -1,0 +1,2 @@
+[{"server": "primary", "name": "Primary", "state": "ready", "schedule": {"mode": "daily", "hour": 3, "weekday": 0}, "next_run": "2099-01-01T03:00:00Z", "instances": 1},
+ {"server": "w1", "name": "<i>w1</i>", "state": "offline", "schedule": {"mode": "off", "hour": 0, "weekday": 0}, "next_run": null, "instances": 0}]

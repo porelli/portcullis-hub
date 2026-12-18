@@ -852,11 +852,12 @@
     </header>
 
     <!-- Apps (what runs here; "+ Add app" opens the Marketplace) ·
-         Updates · Doctor · Usage · Access (SSH access, VPN devices, sign-in
+         Updates · Backups · Doctor · Usage · Access (SSH access, VPN devices, sign-in
          history) · Settings · Audit. People is the site bar's. -->
     <div class="tabs">
       <button type="button" class="tab active" data-tab="apps">Apps</button>
       <button type="button" class="tab" data-tab="updates" id="updates-tab">Updates <span class="tab-badge" data-upd-badge="minor" hidden></span><span class="tab-badge bad" data-upd-badge="major" hidden></span></button>
+      <button type="button" class="tab" data-tab="backups">Backups</button>
       <button type="button" class="tab" data-tab="doctor" id="doctor-tab">Doctor <span class="tab-badge" hidden></span></button>
       <button type="button" class="tab" data-tab="usage">Usage</button>
       <button type="button" class="tab" data-tab="access">Access</button>
@@ -929,6 +930,15 @@
         Every app keeps running the template version and images it was installed or last updated with. A template update is held until the app is updated: by hand, or in the maintenance window for the apps whose mode allows it.
       </p>
       <div id="updates-root"><p class="settings-empty">Loading…</p></div>
+    </div>
+
+    <!-- Backups Tab (web/backups.js: PortcullisBackups.render) -->
+    <div class="tab-content" id="tab-backups">
+      <div class="category-title" style="margin-bottom: 1rem;">Backups</div>
+      <p style="color: #94a3b8; font-size: 0.875rem; margin-bottom: 1rem;">
+        Where the copies of this server's data are, as far as the Hub can see: the core backup, the scheduled instance backups and every instance archive.
+      </p>
+      <div id="backups-root"><p class="settings-empty">Loading…</p></div>
     </div>
 
     <!-- Doctor Tab (web/doctor.js) -->
@@ -1146,6 +1156,7 @@
   <script src="/static/ha.js"></script>
   <script src="/static/dbupgrade.js"></script>
   <script src="/static/updates.js"></script>
+  <script src="/static/backups.js"></script>
   <script src="/static/doctor.js"></script>
   <script src="/static/ssh.js"></script>
   <script src="/static/access.js"></script>
@@ -1168,6 +1179,9 @@
     let usageView = 'apps';
     let accessView = { section: 'ssh', sub: '', user: '' };
     let settingsView = { section: '' };
+    // backupsView: the Backups tab's {instance filter, core: scroll to the
+    // core card} (#backups?instance=<id>, #backups/core).
+    let backupsView = { instance: '', core: false };
     function showTab(name, asked) {
       if (name !== 'instance' && pageCtx && !asked && !leavePageOK()) { history.replaceState(null, '', pageHash()); return false; }
       const top = name === 'instance' ? 'apps' : name;
@@ -1187,6 +1201,10 @@
       if (name === 'settings') PortcullisSettingsNav.show(settingsView.section, '');
       if (name === 'doctor') PortcullisDoctor.render(document.getElementById('doctor-root'));
       if (name === 'updates' && window.PortcullisUpdates) PortcullisUpdates.render(document.getElementById('updates-root'));
+      if (name === 'backups' && window.PortcullisBackups) {
+        PortcullisBackups.render(document.getElementById('backups-root'), { instance: backupsView.instance, core: backupsView.core,
+          opRunning: id => opRunning[id], instances: () => instancesCache });
+      }
       if (name === 'access' && window.PortcullisAccess) PortcullisAccess.render(document.getElementById('access-root'), accessView.section, accessView);
       // The Usage tab polls while shown; leaving it (or an instance's
       // Usage tab) stops the poll.
@@ -1203,6 +1221,7 @@
       tab.addEventListener('click', () => {
         if (tab.dataset.tab === 'access') accessView = { section: 'ssh', sub: '', user: '' };
         if (tab.dataset.tab === 'settings') settingsView = { section: '' };
+        if (tab.dataset.tab === 'backups') backupsView = { instance: '', core: false };
         if (!showTab(tab.dataset.tab)) return;
         // Settings names its section itself (#settings/<section>).
         if (tab.dataset.tab !== 'settings') history.replaceState(null, '', tab.dataset.tab === 'apps' ? location.pathname : '#' + tab.dataset.tab);
@@ -1214,6 +1233,8 @@
     //   #marketplace[?filter=<category>], #marketplace/<template-id>  the Marketplace
     //       (?filter=mail: the Mail chip);
     //   #doctor, #usage[/<view>], #audit;
+    //   #backups[?instance=<id>] (the archives filtered to one instance),
+    //       #backups/core (scrolled to the core card);
     //   #access[/ssh[/<ssh-section>]], #access/vpn, #access/signins[?user=<name>];
     //   #settings[/<section>]; #settings/network?add=<name>[&provider=<p>]
     //       and ?token=<name> open the Domains forms (add_domain,
@@ -1286,6 +1307,8 @@
       [/^marketplace(?:\?filter=([a-z0-9-]{1,63}))?$/, m => showMarketplace({ filter: m[1] || '', open: '' })],
       [/^marketplace\/([a-z0-9-]+)$/, m => showMarketplace({ filter: '', open: m[1] })],
       [/^updates$/, () => showTab('updates')],
+      [/^backups(?:\?instance=([a-z0-9-]{1,63}))?$/, m => { backupsView = { instance: m[1] || '', core: false }; showTab('backups'); }],
+      [/^backups\/core$/, () => { backupsView = { instance: '', core: true }; showTab('backups'); }],
       [/^doctor$/, () => showTab('doctor')],
       [/^usage(?:\/(share|apps|containers|storage))?$/, m => { usageView = m[1] || 'apps'; showTab('usage'); }],
       [/^access(?:\/ssh(?:\/([a-z]+))?)?$/, m => { accessView = { section: 'ssh', sub: m[1] || '', user: '' }; showTab('access'); }],
@@ -4085,8 +4108,7 @@
         h += '<span class="apps-chip" data-apps-chip>Showing ' + escapeHtml(appName(appsFilter)) + ' only' +
           '<button type="button" data-apps-filter-clear aria-label="Show every app" title="Show every app">&times;</button></span>';
       }
-      h += '<button type="button" class="btn btn-secondary btn-sm" data-all-backups>All backups</button>' +
-        '<button type="button" class="btn btn-primary btn-sm" data-add-app>+ Add app</button></div>';
+      h += '<button type="button" class="btn btn-primary btn-sm" data-add-app>+ Add app</button></div>';
       if (!tids.length) {
         h += '<p class="settings-empty">' + (appsFilter ? escapeHtml(appName(appsFilter)) + ' has no instances any more.'
           : 'No apps installed yet. “+ Add app” opens the Marketplace.') + '</p>';
@@ -5008,7 +5030,7 @@
     function deletedBackupLine(op) {
       const r = (op && op.result) || {};
       if (r.no_backup === 'true') return '<p class="public-danger">No backup was taken (as you chose): its data is gone for good.</p>';
-      return '<p>Automatic backup: <code>' + escapeHtml(r.backup || '') + '</code> — listed under All backups on Apps; it can be restored into a new instance.</p>';
+      return '<p>Automatic backup: <code>' + escapeHtml(r.backup || '') + '</code> — listed on the Backups tab; it can be restored into a new instance.</p>';
     }
 
     async function deleteInstance(btn) {
@@ -5038,40 +5060,29 @@
       }
     }
 
-    // ── backups and restore (§11.5, §11.6): the page's Backups tab and
-    // the all-backups dialog (Apps → All backups) ──
-    function openAllBackups() {
-      instCtx = { kind: 'backups', id: '' };
-      openInstModal(modalHead('Instance backups') +
-        '<p class="settings-empty" style="margin-bottom:0.75rem">Every archive under the Hub\'s backups directory, deleted instances\' included. Core\'s <code>./portcullis backup</code> ships them offsite with the Hub\'s data.</p>' +
-        '<div data-ipane="backups" class="detail-content active"></div>');
-      loadBackups(document.querySelector('#inst-modal-box [data-ipane="backups"]'), '');
-    }
-
+    // ── backups and restore (§11.5, §11.6): the page's Backups tab (every
+    // instance's archives are on the top Backups tab, web/backups.js,
+    // whose rows use the same restore and delete flows below) ──
     async function loadBackups(pane, id) {
       pane.innerHTML = '<p class="settings-empty">Loading…</p>';
       let list = [], problem = null;
-      try { list = await apiGet(id ? '/api/instances/' + encodeURIComponent(id) + '/backups' : '/api/backups'); } catch (err) { problem = err; }
-      let h = '';
-      if (id) {
-        h += '<div class="inst-row" style="margin:0 0 0.75rem"><button type="button" class="btn btn-primary btn-sm" data-bk-now="' + escapeHtml(id) + '">Back up now</button>' +
-          '<span class="settings-empty">A running instance is stopped while its volumes are copied (databases at rest), then started again.</span>' +
-          '<button type="button" class="btn btn-secondary btn-sm" data-all-backups style="margin-left:auto">All backups</button></div>';
-      }
+      try { list = await apiGet('/api/instances/' + encodeURIComponent(id) + '/backups'); } catch (err) { problem = err; }
+      let h = '<div class="inst-row" style="margin:0 0 0.75rem"><button type="button" class="btn btn-primary btn-sm" data-bk-now="' + escapeHtml(id) + '">Back up now</button>' +
+        '<span class="settings-empty">A running instance is stopped while its volumes are copied (databases at rest), then started again.</span>' +
+        '<a class="btn btn-secondary btn-sm" href="#backups?instance=' + escapeHtml(encodeURIComponent(id)) + '" style="margin-left:auto">All backups</a></div>';
       h += '<div data-bk-result></div>';
       if (problem) h += errorBox(problem);
       else if (!list.length) h += '<p class="settings-empty">No backups yet.</p>';
       else {
-        h += '<table class="inst-table"><thead><tr><th>Created</th>' + (id ? '' : '<th>Instance</th>') + '<th>Reason</th><th>Size</th><th>Archive</th><th></th></tr></thead><tbody>';
+        h += '<table class="inst-table"><thead><tr><th>Created</th><th>Reason</th><th>Size</th><th>Archive</th><th></th></tr></thead><tbody>';
         for (const b of list) {
           h += '<tr><td style="white-space:nowrap">' + escapeHtml(fmtTime(b.created_at)) + '</td>' +
-            (id ? '' : '<td><code>' + escapeHtml(b.instance) + '</code>' + (b.instance_exists ? '' : ' <span class="pill warn">deleted</span>') + '</td>') +
             '<td>' + escapeHtml(b.reason) + '</td><td style="white-space:nowrap">' + escapeHtml(fmtSize(b.size)) + '</td><td><code>' + escapeHtml(b.archive) + '</code></td>' +
             '<td style="white-space:nowrap;text-align:right">' +
             (b.instance_exists ? '<button type="button" class="btn btn-secondary btn-sm" data-bk-restore="' + escapeHtml(b.archive) + '" data-bk-instance="' + escapeHtml(b.instance) + '">Restore here</button> ' : '') +
             '<button type="button" class="btn btn-secondary btn-sm" data-bk-restore-as="' + escapeHtml(b.archive) + '" data-bk-template="' + escapeHtml(b.template) + '">Restore as new…</button> ' +
             '<button type="button" class="btn btn-danger btn-sm" data-bk-delete="' + escapeHtml(b.archive) + '" data-bk-instance="' + escapeHtml(b.instance) + '" data-bk-exists="' + (b.instance_exists ? '1' : '') + '">Delete…</button></td></tr>' +
-            '<tr data-bk-panel="' + escapeHtml(b.archive) + '" hidden><td colspan="' + (id ? 5 : 6) + '"></td></tr>';
+            '<tr data-bk-panel="' + escapeHtml(b.archive) + '" hidden><td colspan="5"></td></tr>';
         }
         h += '</tbody></table>';
       }
@@ -5147,7 +5158,8 @@
       try {
         await apiCall('/api/backups/' + archive.split('/').map(encodeURIComponent).join('/'), 'DELETE', { confirm: typed });
         showToast('Backup ' + archive + ' deleted', 'success');
-        if (pane) await loadBackups(pane, pane.closest('#inst-modal-box') ? '' : (pageCtx ? pageCtx.id : ''));
+        if (btn.closest('#backups-root') && window.PortcullisBackups) await PortcullisBackups.reload();
+        else if (pane && pageCtx) await loadBackups(pane, pageCtx.id);
       } catch (err) {
         out.innerHTML = errorBox(err);
         panel.querySelectorAll('button').forEach(b => b.disabled = false);
@@ -5218,7 +5230,6 @@
         return;
       }
       if ((el = t.closest('[data-bypass-toggle]'))) { toggleBypass(el); return; }
-      if (t.closest('[data-all-backups]')) { openAllBackups(); return; }
       if ((el = t.closest('[data-inst-toggle]'))) { toggleInstance(el.dataset.instToggle, el.dataset.enable === '1', el); return; }
       if ((el = t.closest('[data-apps-filter]'))) { e.preventDefault(); appsFilter = el.dataset.appsFilter; goTab('apps'); return; }
       if (t.closest('[data-apps-filter-clear]')) { appsFilter = ''; renderApps(); return; }

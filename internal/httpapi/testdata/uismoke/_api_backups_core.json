@@ -1,0 +1,4 @@
+{"source": "textfile",
+ "local": {"last_success": "2026-12-10T03:00:00Z", "duration_s": 100, "size": 1048576},
+ "offsite": {"last_success": "2026-12-10T03:10:00Z", "duration_s": 300, "size": 1048576},
+ "destination": true, "config_reported": true, "next_run": "2099-01-01T03:15:00Z", "config_at": "2026-12-10T03:10:05Z", "error": ""}

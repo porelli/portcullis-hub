@@ -210,6 +210,94 @@ async function updatesDetailBehaviour(p, base, engine) {
   return bad;
 }
 
+// backupsBehaviour: the Backups tab in a real browser (design
+// 2026-12-18; fixtures _api_backups*.json) — the three sections render,
+// markup in an instance's template or a reason stays text, the filters
+// narrow the rows, "In core backup" on both sides of the run's start,
+// Delete stays disabled until the archive name is typed, Restore opens
+// the op panel, and a core error or a list error never blanks the other
+// section. name: the browser, for the messages.
+async function backupsBehaviour(p, base, name) {
+  const bad = [];
+  const say = (ok, what) => { if (!ok) bad.push('backups (' + name + '): ' + what); };
+  await p.goto(base + '/#backups');
+  await p.waitForTimeout(1500);
+  const rows = () => p.$$eval('#backups-root tr[data-bk-row]', es => es.map(e => e.getAttribute('data-bk-row')));
+  const shape = await p.evaluate(() => [!!document.querySelector('#backups-root [data-bk-core] dl'), document.querySelectorAll('#backups-root tr[data-bk-sched]').length,
+    document.querySelectorAll('#backups-root tr[data-bk-row]').length, (document.querySelector('#backups-root [data-bk-total]') || {}).textContent || '',
+    document.querySelector('.tab[data-tab="backups"]').classList.contains('active')]);
+  say(shape[0] && shape[1] === 2 && shape[2] === 5 && shape[3].indexOf('5 archives') === 0 && shape[3].indexOf('2 instances') > 0 && shape[4], 'sections: ' + JSON.stringify(shape));
+  say(await p.$$eval('#backups-root img, #backups-root b, #backups-root i, #backups-root script', es => es.length) === 0, 'markup from a template, a reason or a server name');
+  say((await p.textContent('#backups-root')).indexOf('<img src=x') >= 0, 'the hostile reason isn\'t shown as text');
+  // In core backup: 02:58:19 is before the run's start (offsite), 02:58:20 is not.
+  const ic = await p.$$eval('#backups-root tr[data-bk-row]', es => Object.fromEntries(es.map(e => [e.getAttribute('data-bk-row'), e.querySelector('[data-bk-incore]').getAttribute('data-bk-incore')])));
+  say(ic['grafana/20261210T025819Z.tar'] === 'offsite' && ic['grafana/20261210T025820Z.tar'] === 'not yet' && ic['grafana/20261211T000000Z.tar'] === 'not yet' && ic['old-app/20261201T000000Z.tar'] === 'offsite', 'in core: ' + JSON.stringify(ic));
+  // Filters: a reason chip, the instance picker, deleted only.
+  await p.click('#backups-root [data-bk-f-reason="update"]');
+  await p.waitForTimeout(200);
+  say(JSON.stringify(await rows()) === '["grafana/20261210T025819Z.tar"]', 'reason update: ' + JSON.stringify(await rows()));
+  await p.click('#backups-root [data-bk-f-reason="update"]');
+  await p.selectOption('#backups-root [data-bk-f-instance]', 'old-app');
+  await p.waitForTimeout(200);
+  say((await rows()).length === 2 && (await rows()).every(r => r.indexOf('old-app/') === 0), 'instance old-app: ' + JSON.stringify(await rows()));
+  await p.selectOption('#backups-root [data-bk-f-instance]', '');
+  await p.check('#backups-root [data-bk-f-deleted]');
+  await p.waitForTimeout(200);
+  say((await rows()).length === 2, 'deleted only: ' + JSON.stringify(await rows()));
+  await p.uncheck('#backups-root [data-bk-f-deleted]');
+  await p.waitForTimeout(200);
+  // #backups?instance= filters from the start.
+  await p.goto(base + '/#backups?instance=grafana');
+  await p.waitForTimeout(1200);
+  say((await rows()).length === 3 && await p.$eval('#backups-root [data-bk-f-instance]', e => e.value) === 'grafana', '#backups?instance=grafana: ' + JSON.stringify(await rows()));
+  // Delete stays disabled until the archive name is typed.
+  const arch = 'grafana/20261211T000000Z.tar';
+  await p.click('#backups-root [data-bk-delete="' + arch + '"]');
+  await p.waitForTimeout(200);
+  const del = '#backups-root [data-bk-go-delete="' + arch + '"]';
+  say(await p.$eval(del, e => e.disabled), 'Delete enabled before typing');
+  await p.fill('#backups-root [data-bk-del-confirm]', 'grafana/20261211T000000Z');
+  say(await p.$eval(del, e => e.disabled), 'Delete enabled with a wrong name');
+  await p.fill('#backups-root [data-bk-del-confirm]', arch);
+  say(!(await p.$eval(del, e => e.disabled)), 'Delete still disabled with the name typed');
+  await p.click('#backups-root [data-bk-cancel]');
+  // Restore here opens the op panel (the restore and its record faked).
+  const posts = [];
+  await p.route('**/api/instances/grafana/restore', r => { posts.push(r.request().postData()); r.fulfill({ status: 202, contentType: 'application/json', body: JSON.stringify({ op_id: 'op1', op: 'restore', instance: 'grafana', poll: '/api/instances/grafana/op?op_id=op1' }) }); });
+  await p.route('**/api/instances/grafana/op*', r => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ op: 'restore', op_id: 'op1', running: true, stoppable: true, steps: [{ key: 'backup', label: 'Pre-restore backup', state: 'running' }] }) }));
+  await p.click('#backups-root [data-bk-restore="' + arch + '"]');
+  await p.waitForTimeout(200);
+  await p.click('#backups-root [data-bk-go-same="' + arch + '"]');
+  await p.waitForTimeout(1200);
+  say(await p.evaluate(() => document.getElementById('op-panel').open) && posts.length === 1 && JSON.parse(posts[0]).archive === arch, 'restore: panel ' + JSON.stringify(posts));
+  await p.keyboard.press('Escape');
+  await p.waitForTimeout(300);
+  await p.unroute('**/api/instances/grafana/restore');
+  await p.unroute('**/api/instances/grafana/op*');
+  // A core error keeps the list; a list error keeps the core card.
+  await p.route('**/api/backups/core', r => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ source: 'textfile', local: null, offsite: null, destination: null, config_reported: false, next_run: null, config_at: null, error: 'backup_local.prom isn\'t valid <b>metrics</b> text' }) }));
+  await p.goto(base + '/#backups');
+  await p.reload();
+  await p.waitForTimeout(1200);
+  const ce = await p.evaluate(() => [(document.querySelector('#backups-root [data-bk-core-error]') || {}).textContent || '', document.querySelectorAll('#backups-root tr[data-bk-row]').length,
+    [...document.querySelectorAll('#backups-root [data-bk-incore]')].every(e => e.getAttribute('data-bk-incore') === 'unknown')]);
+  say(ce[0].indexOf('can\'t be read: backup_local.prom isn\'t valid <b>metrics</b> text') >= 0 && ce[1] === 5 && ce[2], 'core error: ' + JSON.stringify(ce));
+  await p.unroute('**/api/backups/core');
+  await p.route('**/api/backups', r => r.fulfill({ status: 500, contentType: 'text/plain', body: 'the backups directory can\'t be read' }));
+  // The same hash again isn't a navigation: load the page anew.
+  await p.reload();
+  await p.waitForTimeout(1200);
+  const le = await p.evaluate(() => [!!document.querySelector('#backups-root [data-bk-core] dl'), ((document.querySelector('#backups-root [data-bk-archives]') || {}).textContent || '').indexOf('can\'t be read') >= 0,
+    document.querySelectorAll('#backups-root tr[data-bk-row]').length]);
+  say(le[0] && le[1] && le[2] === 0, 'list error: ' + JSON.stringify(le));
+  await p.unroute('**/api/backups');
+  // #backups/core lands on the tab with the core card.
+  await p.goto(base + '/#backups/core');
+  await p.waitForTimeout(1200);
+  say(await p.evaluate(() => document.getElementById('tab-backups').classList.contains('active') && !!document.querySelector('#backups-core')), '#backups/core');
+  return bad;
+}
+
 (async () => {
   const base = process.argv[2];
   const opts = process.env.PLAYWRIGHT_CHROMIUM ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM } : {};
@@ -289,21 +377,27 @@ async function updatesDetailBehaviour(p, base, engine) {
   // The Usage tab's Share view.
   all = all.concat(await shareBehaviour(p, base));
   all = all.concat(await audit('usage-share'));
-  // The Updates tab's batch details, in Chromium and (when installed)
-  // WebKit.
+  // The Updates tab's batch details and the Backups tab (its controls
+  // styled too), in Chromium and (when installed) WebKit.
   all = all.concat(await updatesDetailBehaviour(p, base, 'chromium'));
   all = all.concat(await audit('updates-details'));
+  all = all.concat(await backupsBehaviour(p, base, 'chromium'));
+  await p.goto(base + '/#backups');
+  await p.waitForTimeout(1200);
+  all = all.concat(await audit('backups'));
   try {
-    const wk = await webkit.launch();
+    const wk = await webkit.launch(process.env.PLAYWRIGHT_WEBKIT ? { executablePath: process.env.PLAYWRIGHT_WEBKIT } : {});
     const wp = await wk.newPage({ viewport: { width: 1400, height: 900 } });
     wp.on('pageerror', e => errs.push('webkit: ' + String(e)));
     all = all.concat(await updatesDetailBehaviour(wp, base, 'webkit'));
+    all = all.concat(await backupsBehaviour(wp, base, 'webkit'));
+    if (await wp.evaluate(() => window.__xss)) all.push('updates or backups (webkit): a hostile field ran script');
     await wk.close();
   } catch (e) {
-    if (!/Executable doesn't exist|browserType\.launch/.test(String(e.message))) all.push('updates details (webkit): ' + e.message);
+    if (!/Executable doesn't exist|browserType\.launch/.test(String(e.message))) all.push('updates details / backups (webkit): ' + e.message);
   }
   all = all.concat(errs.map(e => 'page error: ' + e));
-  if (await p.evaluate(() => window.__xss)) all.push('marketplace: a manifest field ran script');
-  process.stdout.write(JSON.stringify(all));
+  if (await p.evaluate(() => window.__xss)) all.push('marketplace, updates or backups: a hostile field ran script');
   await b.close();
+  process.stdout.write(JSON.stringify(all));
 })().catch(e => { process.stdout.write(JSON.stringify(['check failed: ' + e.message])); process.exit(0); });

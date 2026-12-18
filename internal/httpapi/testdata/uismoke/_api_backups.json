@@ -1,0 +1,7 @@
+[
+  {"archive": "grafana/20261211T000000Z.tar", "instance": "grafana", "template": "grafana", "created_at": "2026-12-11T00:00:00Z", "reason": "manual", "size": 4096, "instance_exists": true},
+  {"archive": "grafana/20261210T025820Z.tar", "instance": "grafana", "template": "grafana", "created_at": "2026-12-10T02:58:20Z", "reason": "scheduled", "size": 2048, "instance_exists": true},
+  {"archive": "grafana/20261210T025819Z.tar", "instance": "grafana", "template": "grafana", "created_at": "2026-12-10T02:58:19Z", "reason": "update", "size": 1024, "instance_exists": true},
+  {"archive": "old-app/20261201T000000Z.tar", "instance": "old-app", "template": "x<b>y</b>", "created_at": "2026-12-01T00:00:00Z", "reason": "<img src=x onerror=\"window.__xss=5\">", "size": 512, "instance_exists": false},
+  {"archive": "old-app/20261130T000000Z.tar", "instance": "old-app", "template": "x", "created_at": "2026-11-30T00:00:00Z", "reason": "delete", "size": 256, "instance_exists": false}
+]

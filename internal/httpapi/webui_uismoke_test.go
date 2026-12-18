@@ -18,13 +18,15 @@ import (
 // VPN provider, SSH on) is opened in headless Chromium, and no visible
 // input, textarea, select or button there may keep a light (browser
 // default) background, nor a link a dark colour. It also drives the
-// Updates tab's batch details on fixtures (updatesDetailBehaviour), in
-// Chromium and, when Playwright's WebKit is installed, WebKit.
+// Updates tab's batch details on fixtures (updatesDetailBehaviour) and the
+// Backups tab (fixtures _api_backups*.json, backupsBehaviour), in Chromium
+// and, when Playwright's WebKit is installed, WebKit.
 //
 // It needs node with Playwright resolvable (NODE_PATH, e.g. a
 // node_modules holding playwright) and a Chromium (Playwright's own, or
 // PLAYWRIGHT_CHROMIUM); without them it skips, unless
-// PORTCULLIS_UI_SMOKE=require.
+// PORTCULLIS_UI_SMOKE=require. WebKit (Playwright's own, or
+// PLAYWRIGHT_WEBKIT) is used when installed; CI installs it.
 func TestSettingsControlsStyled(t *testing.T) {
 	skip := func(why string) {
 		if os.Getenv("PORTCULLIS_UI_SMOKE") == "require" {

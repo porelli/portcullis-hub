@@ -73,8 +73,8 @@ are kept until you delete them.
   takes a backup first. If such a delete stops part-way, only an
   administrator can finish it: tick **Continue without a backup** on the
   Delete tab (a plain retry, and the AI's `delete_instance`, are refused).
-- **Delete a backup.** In a **Backups** list (an instance's tab, or Apps →
-  All backups), **Delete…** on an archive, type the archive name, then
+- **Delete a backup.** In a **Backups** list (an instance's tab, or the Hub's
+  [Backups tab](hub.md#backups-tab)), **Delete…** on an archive, type the archive name, then
   **Delete this backup**: that removes the archive from `<hub data>/backups/` for good (audited
   `instance.backup_delete`). The Hub refuses while any operation of its
   instance or a restore from it is running, and while it is still needed: the backup of an

@@ -206,7 +206,7 @@
   // it only when it matches LINK_RE (doctor.LinkHashPattern, the same
   // text: TestDoctorLinkPattern), as an escaped same-tab <a href>; the
   // hash route opens it. The label comes from the hash's shape only.
-  const LINK_RE = /^#(?:apps\/[a-z0-9]+(?:-[a-z0-9]+)*(?:\/(?:overview|settings|groups|filesharing|logs|usage|backups|ai|vpn|mail|expert)|\/settings\/[A-Za-z0-9_.-]{1,128})?|settings\/(?:signin|network|storage|mail|ai|servers|ssh|sources)|access\/(?:ssh(?:\/(?:hosts|hostgroups|grants|certs))?|vpn)|usage(?:\/storage)?)$/;
+  const LINK_RE = /^#(?:apps\/[a-z0-9]+(?:-[a-z0-9]+)*(?:\/(?:overview|settings|groups|filesharing|logs|usage|backups|ai|vpn|mail|expert)|\/settings\/[A-Za-z0-9_.-]{1,128})?|settings\/(?:signin|network|storage|mail|ai|servers|ssh|sources)|access\/(?:ssh(?:\/(?:hosts|hostgroups|grants|certs))?|vpn)|usage(?:\/storage)?|backups(?:\/core)?)$/;
   const TAB_LABEL = { settings: 'Settings', groups: 'Groups', filesharing: 'File sharing', logs: 'Logs', usage: 'Usage', backups: 'Backups', ai: 'AI', vpn: 'VPN', mail: 'Mail', expert: 'Expert' };
   const PAGE_LABEL = {
     'settings/signin': 'Settings → Sign-in', 'settings/network': 'Settings → Network', 'settings/storage': 'Settings → Storage',
@@ -214,6 +214,7 @@
     'settings/sources': 'Settings → Template sources', 'access/ssh': 'Access → SSH access', 'access/ssh/hosts': 'Access → SSH hosts',
     'access/ssh/hostgroups': 'Access → SSH host groups', 'access/ssh/grants': 'Access → SSH grants', 'access/ssh/certs': 'Access → SSH certificates',
     'access/vpn': 'Access → VPN devices', 'usage': 'Usage', 'usage/storage': 'Usage → Storage',
+    'backups': 'Backups', 'backups/core': 'Backups → Core backups',
   };
   function linkOf(f) {
     const hash = f && f.link && typeof f.link.hash === 'string' ? f.link.hash : '';
