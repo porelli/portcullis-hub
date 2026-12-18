@@ -102,7 +102,7 @@
     items.push(['Failed sign-ins (1 h)', s.failures_error ? 'can\u2019t be read' : (s.failures_incomplete ? '\u2265 ' : '') + (s.failures | 0)]);
     if (isNum(x.vpn_online)) items.push(['VPN devices online', x.vpn_online]);
     else if (x.vpn_error) items.push(['VPN devices online', 'can\u2019t be read']);
-    if (isNum(x.ai_active)) items.push(['AI clients active (15 min)', x.ai_active]);
+    if (isNum(x.ai_active)) items.push(['AI clients active (15 min)', (x.ai_incomplete ? '\u2265 ' : '') + x.ai_active]);
     else if (x.ai_error) items.push(['AI clients active (15 min)', 'can\u2019t be read']);
     return '<div class="live-strip" data-live-strip>' + items.map(([k, n]) =>
       '<div class="live-stat"><span class="live-num">' + esc(n) + '</span><span class="live-lbl">' + esc(k) + '</span></div>').join('') + '</div>';
@@ -124,6 +124,7 @@
     const rows = p.rows || [];
     if (!rows.length) return h + empty('Nobody is signed in.');
     if (p.marks_error) h += '<p class="usage-warn">Who started each session can\u2019t be read (' + esc(p.marks_error) + '): every person someone is signed in as is marked.</p>';
+    else if (p.marks_partial) h += '<p class="usage-warn" data-live-marks-partial>More people were signed in as someone else this hour than could be read: a session not matched is marked on its person instead.</p>';
     if (p.truncated) h += '<p class="usage-sub" data-live-truncated>Showing ' + esc(p.sessions) + ' of ' + (p.total > 0 ? esc(p.total) : 'more') + ' sessions.</p>';
     h += '<table class="usage-table live-table" data-live-people><thead><tr><th>Person</th><th>Sessions</th><th>Activity</th><th>Signed in</th></tr></thead><tbody>';
     for (const r of rows) {
@@ -150,7 +151,8 @@
     if (a.opened_error) h += cantRead('who opened which app: ' + a.opened_error);
     if (a.net_error) h += cantRead('the network figures: ' + a.net_error);
     if (a.oidc_error) h += cantRead('the native sign-in sessions: ' + a.oidc_error);
-    if (a.incomplete) h += '<p class="usage-warn" data-live-incomplete>Some replicas couldn\u2019t be read: who opened which app may be missing some.</p>';
+    if (a.incomplete) h += '<p class="usage-warn" data-live-incomplete>A replica couldn\u2019t be read: who opened which app may be missing some.</p>';
+    if (a.partial) h += '<p class="usage-warn" data-live-partial>The opened log is longer than one read: the earliest opens of the last 15 minutes may be missing.</p>';
     const rows = a.rows || [];
     if (!rows.length) return h + empty('No app is enabled.');
     const busy = rows.filter(r => !r.quiet), quiet = rows.filter(r => r.quiet);
@@ -174,7 +176,7 @@
     else if (o.link) act = '<a href="' + esc(o.link) + '">Open</a>';
     else if (o.instance) act = '<a href="#apps/' + enc(o.instance) + '">Open</a>';
     return '<tr data-live-op-row="' + esc(o.key) + '"><td>' + what + (failed && o.error ? '<div class="usage-sub">' + esc(o.error) + '</div>' : '') + (o.stopping ? ' <span class="usage-sub">stopping\u2026</span>' : '') +
-      '</td><td>' + esc(opActor(o)) + '</td><td>' + (failed ? esc(hhmm(o.started_at)) : esc(agoText(o.started_at, now))) + '</td><td>' + act + '</td></tr>';
+      '</td><td>' + esc(opActor(o)) + '</td><td>' + (failed ? esc(hhmm(o.at)) : esc(agoText(o.at, now))) + '</td><td>' + act + '</td></tr>';
   }
   function opsHtml(v, now, open) {
     let h = '<div class="live-h">Operations</div>';
@@ -218,7 +220,8 @@
     if (!evs.length) return h + empty('No sign-ins in the last hour.');
     h += '<table class="usage-table live-table" data-live-signins><thead><tr><th>Time</th><th>Person</th><th>What</th></tr></thead><tbody>';
     for (const e of evs) {
-      const who = e.removed ? '<span class="usage-sub">an account Keycloak no longer has</span>' :
+      const who = e.removed ? '<span class="usage-sub" data-live-removed>an account Keycloak no longer has</span>' :
+        (e.unresolved || !e.user) ? '<span class="usage-sub" data-live-unresolved>name unavailable</span>' :
         (e.kind === 'impersonation' ? whoHtml(e.user, e.by) : (e.by ? whoHtml(e.user, e.by) : personLink(e.user)));
       h += '<tr data-live-signin="' + esc(e.kind) + '"><td>' + esc(hhmm(e.at)) + '</td><td>' + who + '</td><td' + (e.kind === 'failed' ? ' class="usage-status-bad"' : '') + '>' + esc(signinWhat(e)) + '</td></tr>';
     }
@@ -260,8 +263,15 @@
       c.sig[k] = html[k];
     }
     if (focusKey) {
-      const t = focusKey[0] === 'summary' ? c.el.querySelector('details[data-live-details="' + focusKey[1] + '"] > summary') :
-        c.el.querySelector('[' + focusKey[0] + '="' + focusKey[1] + '"]');
+      // Found by comparing attribute values, never through a selector
+      // built from them (a quote in a key can't break the poll).
+      const attr = focusKey[0] === 'summary' ? 'data-live-details' : focusKey[0];
+      let t = null;
+      for (const n of c.el.querySelectorAll('[' + attr + ']')) {
+        if (n.getAttribute(attr) !== focusKey[1]) continue;
+        t = focusKey[0] === 'summary' ? (n.tagName === 'DETAILS' ? n.querySelector(':scope > summary') : null) : n;
+        if (t) break;
+      }
       if (t && document.activeElement !== t) t.focus();
     }
   }

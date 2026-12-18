@@ -2698,7 +2698,9 @@ reason, never "nobody".
 - **The strip**: people signed in, active now (used in the last 5
   minutes), operations running, failed sign-ins in the last hour, and,
   when there is a source for them, VPN devices online and AI clients active
-  in the last 15 minutes.
+  in the last 15 minutes. A count shown as "≥ 3" is a lower bound: part of
+  its source couldn't be read (a replica on a high-availability server, or
+  more than one read takes).
 - **Signed in as someone else** (amber, only while one runs): "root as
   carol since 14:02, until 14:32 — reason", with a link to Settings →
   Sign-in, where it can be stopped.
@@ -2715,16 +2717,23 @@ reason, never "nobody".
   container's traffic, the app's own database included: it shows activity,
   not web traffic. "Opened" is the first request of a session to the app,
   not continuous use. Apps with no activity are behind **Show quiet apps**.
+  A note says when the opens may be missing some: a replica couldn't be
+  read, or the log is longer than one read, so the earliest opens of the
+  15 minutes may be missing.
 - **Operations**: every running operation with its current step, who
   started it (or the maintenance window, the doctor or a schedule) and for
   how long. An app's operation has **Show progress** (the usual progress
   panel); the others link to where they live. Operations that failed in
-  the last hour are listed below, collapsed.
+  the last hour are listed below, collapsed, with when they ended (a
+  stopped operation is no failure, and a deleted app's are left out).
 - **Sign-ins, last hour**: the newest 50 sign-ins, failures and
   sign-ins as someone else, with their methods and, for a failure,
   Keycloak's reason. Failures for accounts that don't exist are only
   counted ("2 failed sign-ins for unknown accounts"): what was typed is
-  never shown, as it may be a password typed in the wrong field.
+  never shown, as it may be a password typed in the wrong field. A
+  deleted account reads "an account Keycloak no longer has"; a name that
+  couldn't be looked up this time reads "name unavailable" (the next
+  refresh tries again).
   **Failed sign-ins by address** groups every failure by IP address ("2
   failures from 203.0.113.7"); no address is shown for a successful
   sign-in.

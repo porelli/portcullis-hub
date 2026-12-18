@@ -112,8 +112,26 @@ func TestOpenedSinceSrc(t *testing.T) {
 	src.err = &gatelogs.Incomplete{Listed: 2, Unread: []string{"gate-1"}}
 	got, _, err = l.Since(context.Background(), now.Add(-15*time.Minute))
 	var inc *Incomplete
-	if !errors.As(err, &inc) || len(got) != 2 {
+	if !errors.As(err, &inc) || len(got) != 2 || inc.OverBudget || !strings.Contains(err.Error(), "replica") {
 		t.Errorf("a replica missed = %+v, %v", got, err)
+	}
+	// The byte budget spent, every replica read: *Partial, worded as a
+	// read limit — never as a replica that couldn't be read.
+	src.err = &gatelogs.Incomplete{Listed: 2, OverBudget: true, Why: "budget"}
+	got, _, err = l.Since(context.Background(), now.Add(-15*time.Minute))
+	var p *Partial
+	if !errors.As(err, &p) || errors.As(err, &inc) || len(got) != 2 || strings.Contains(err.Error(), "replica") || !strings.Contains(err.Error(), "limit") {
+		t.Errorf("over budget = %+v, %v", got, err)
+	}
+	// A replica missed and the budget spent: *Incomplete with OverBudget.
+	src.err = &gatelogs.Incomplete{Listed: 2, Unread: []string{"gate-1"}, OverBudget: true}
+	if _, _, err = l.Since(context.Background(), now.Add(-15*time.Minute)); !errors.As(err, &inc) || !inc.OverBudget {
+		t.Errorf("both = %v", err)
+	}
+	// None listed is a replica problem, not a budget one.
+	src.err = &gatelogs.Incomplete{Why: "no replica is running"}
+	if _, _, err = l.Since(context.Background(), now.Add(-15*time.Minute)); !errors.As(err, &inc) {
+		t.Errorf("none listed = %v", err)
 	}
 	src.err, src.b = errors.New("down"), nil
 	if _, _, err := l.Since(context.Background(), now.Add(-15*time.Minute)); err == nil || errors.As(err, &inc) {

@@ -16,20 +16,21 @@ const liveView = `{
    {"user": "carol", "by": "root", "impersonated_by": "", "sessions": 1, "started": "2026-12-18T14:20:00Z", "last_access": "2026-12-18T14:29:00Z", "active": true},
    {"user": "<img src=x onerror=alert(1)>", "by": "", "impersonated_by": "", "sessions": 2, "started": "2026-12-18T11:30:00Z", "last_access": "2026-12-18T14:29:30Z", "active": true},
    {"user": "dave", "by": "", "impersonated_by": "root", "sessions": 1, "started": "2026-12-18T10:00:00Z", "last_access": "2026-12-18T14:00:00Z", "active": false}
- ], "sessions": 4, "total": 4, "truncated": false},
+ ], "sessions": 4, "total": 4, "truncated": false, "marks_partial": true},
  "impersonations": [{"id": "abababababababababababababababab", "admin": "root", "person": "carol", "reason": "<b>help</b>", "started": "2026-12-18T14:20:00Z", "until": "2026-12-18T14:50:00Z"}],
  "apps": {"rows": [
    {"instance": "grafana", "name": "Grafana <script>x</script>", "opened": [{"user": "carol", "at": "2026-12-18T14:27:00Z", "by": "root"}], "net_rx_bps": 2048, "net_tx_bps": null, "net_partial": false, "oidc_active": 2, "oidc_offline": 1, "quiet": false},
    {"instance": "vikunja", "name": "Vikunja", "opened": [], "net_rx_bps": 10, "net_tx_bps": 10, "net_partial": false, "oidc_active": null, "oidc_offline": null, "quiet": true}
- ], "incomplete": true},
- "ops": [{"key": "grafana", "instance": "grafana", "name": "Grafana", "op": "enable", "op_id": "o1", "step": "Start <i>", "index": 2, "total": 3, "started_at": "2026-12-18T14:29:00Z", "actor": "", "stoppable": true, "stopping": false, "link": ""},
-         {"key": "_updates", "op": "update_batch", "op_id": "o2", "step": "", "index": 0, "total": 0, "started_at": "2026-12-18T14:28:00Z", "actor": "", "stoppable": false, "stopping": false, "link": "#updates"}],
- "failed_ops": [{"key": "chat", "instance": "chat", "name": "Chat", "op": "backup", "op_id": "o3", "step": "Archive", "index": 1, "total": 1, "started_at": "2026-12-18T14:00:00Z", "actor": "root", "stoppable": false, "stopping": false, "link": "", "error": "disk <full>"}],
+ ], "incomplete": true, "partial": true},
+ "ops": [{"key": "grafana", "instance": "grafana", "name": "Grafana", "op": "enable", "op_id": "o1", "step": "Start <i>", "index": 2, "total": 3, "at":"2026-12-18T14:29:00Z", "actor": "", "stoppable": true, "stopping": false, "link": ""},
+         {"key": "_updates", "op": "update_batch", "op_id": "o2", "step": "", "index": 0, "total": 0, "at":"2026-12-18T14:28:00Z", "actor": "", "stoppable": false, "stopping": false, "link": "#updates"}],
+ "failed_ops": [{"key": "chat", "instance": "chat", "name": "Chat", "op": "backup", "op_id": "o3", "step": "Archive", "index": 1, "total": 1, "at":"2026-12-18T14:00:00Z", "actor": "root", "stoppable": false, "stopping": false, "link": "", "error": "disk <full>"}],
  "signins": {"events": [
    {"at": "2026-12-18T14:25:00Z", "user": "alice", "kind": "sign_in", "methods": ["security_key"], "error": "", "by": ""},
    {"at": "2026-12-18T14:24:00Z", "user": "dave", "kind": "failed", "methods": ["password"], "error": "wrong password", "by": ""},
    {"at": "2026-12-18T14:20:00Z", "user": "carol", "kind": "impersonation", "methods": [], "error": "", "by": "root"},
-   {"at": "2026-12-18T14:10:00Z", "user": "", "removed": true, "kind": "sign_in", "methods": [], "error": "", "by": ""}
+   {"at": "2026-12-18T14:10:00Z", "user": "", "removed": true, "kind": "sign_in", "methods": [], "error": "", "by": ""},
+   {"at": "2026-12-18T14:05:00Z", "user": "", "unresolved": true, "kind": "sign_in", "methods": [], "error": "", "by": ""}
  ], "truncated": false, "failures": 3, "failures_incomplete": false, "unknown_failures": 2, "failed_ips": [{"ip": "203.0.113.7", "count": 2}]},
  "extras": {"vpn_online": 3, "ai_active": null}
 }`
@@ -66,10 +67,10 @@ func TestLiveSectionsRender(t *testing.T) {
 	for sec, wants := range map[string][]string{
 		"strip":   {"People signed in", ">2<", "Active now", "Operations running", "Failed sign-ins (1 h)", ">3<", "VPN devices online"},
 		"imp":     {"Signed in as someone else", "root as <code>carol</code>", "&lt;b&gt;help&lt;/b&gt;", `href="#settings/signin"`},
-		"people":  {"root as carol", "being impersonated by root", "active now", "idle 30 min", `href="#access/signins?user=dave"`},
-		"apps":    {"root as <code>carol</code>", "2.0 KiB/s in", "not measured", "2 <span class=\"usage-sub\">+ 1 offline</span>", "Show quiet apps (1)", "Some replicas couldn", "Grafana &lt;script&gt;"},
-		"ops":     {"Enabling Grafana", "step 2 of 3: Start &lt;i&gt;", `data-live-op="grafana"`, "Updating the update batch", `href="#updates"`, "the maintenance window", "Failed in the last hour (1)", "disk &lt;full&gt;"},
-		"signins": {"2 failed sign-ins for unknown accounts.", "2 failures from <code>203.0.113.7</code>", "Signed in · security key", "Sign-in failed · password: wrong password", "root as <code>carol</code>", "an account Keycloak no longer has"},
+		"people":  {"root as carol", "being impersonated by root", "active now", "idle 30 min", `href="#access/signins?user=dave"`, "data-live-marks-partial"},
+		"apps":    {"root as <code>carol</code>", "2.0 KiB/s in", "not measured", "2 <span class=\"usage-sub\">+ 1 offline</span>", "Show quiet apps (1)", "A replica couldn", "data-live-partial", "longer than one read", "Grafana &lt;script&gt;"},
+		"ops":     {"Enabling Grafana", "step 2 of 3: Start &lt;i&gt;", `data-live-op="grafana"`, "Updating the update batch", `href="#updates"`, "the maintenance window", "Failed in the last hour (1)", "disk &lt;full&gt;", "1 min"},
+		"signins": {"2 failed sign-ins for unknown accounts.", "2 failures from <code>203.0.113.7</code>", "Signed in · security key", "Sign-in failed · password: wrong password", "root as <code>carol</code>", "an account Keycloak no longer has", "data-live-unresolved", "name unavailable"},
 	} {
 		for _, w := range wants {
 			if !strings.Contains(s[sec], w) {
@@ -79,6 +80,14 @@ func TestLiveSectionsRender(t *testing.T) {
 	}
 	if strings.Contains(s["strip"], "AI clients") {
 		t.Error("the AI count shows without its source")
+	}
+	// Unresolved is never shown as removed, nor removed as unavailable.
+	if strings.Count(s["signins"], "name unavailable") != 1 || strings.Count(s["signins"], "no longer has") != 1 {
+		t.Errorf("removed / unresolved:\n%s", s["signins"])
+	}
+	// The AI count's lower bound.
+	if s := liveSections(t, strings.Replace(liveView, `"ai_active": null`, `"ai_active": 4, "ai_incomplete": true`, 1), "{}"); !strings.Contains(s["strip"], "≥ 4") {
+		t.Errorf("ai_incomplete not shown as a lower bound:\n%s", s["strip"])
 	}
 	if strings.Contains(s["apps"], "<details data-live-details=\"quiet\" open") {
 		t.Error("the quiet apps are open by default")

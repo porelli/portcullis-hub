@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -16,6 +17,7 @@ import (
 	"github.com/portcullis/hub/internal/keycloak"
 	"github.com/portcullis/hub/internal/signinhistory"
 	"github.com/portcullis/hub/internal/state"
+	"github.com/portcullis/hub/internal/templates"
 )
 
 // errIncompleteReplica: one of two group-gate replicas unread.
@@ -32,7 +34,9 @@ type fakeLiveKC struct {
 	more                                                  bool
 	stats                                                 []keycloak.ClientSessionStat
 	logins, failures, imps                                []keycloak.Event
+	impsMore                                              bool
 	names                                                 map[string]string
+	nameErrs                                              map[string]error
 	sessErr, statsErr, loginErr, failErr, impErr, nameErr error
 	calls                                                 atomic.Int64
 	nameCalls                                             atomic.Int64
@@ -73,7 +77,7 @@ func (k *fakeLiveKC) RealmImpersonateEvents(_ context.Context, _, _ time.Time) (
 	k.calls.Add(1)
 	k.mu.Lock()
 	defer k.mu.Unlock()
-	return k.imps, false, k.impErr
+	return k.imps, k.impsMore, k.impErr
 }
 
 func (k *fakeLiveKC) UsernameByID(_ context.Context, id string) (string, bool, error) {
@@ -82,6 +86,9 @@ func (k *fakeLiveKC) UsernameByID(_ context.Context, id string) (string, bool, e
 	defer k.mu.Unlock()
 	if k.nameErr != nil {
 		return "", false, k.nameErr
+	}
+	if err := k.nameErrs[id]; err != nil {
+		return "", false, err
 	}
 	n, ok := k.names[id]
 	return n, ok, nil
@@ -352,6 +359,155 @@ func TestLiveUnknownNamesNeverShown(t *testing.T) {
 	}
 }
 
+// TestLiveNamesUnresolved: a lookup that fails, or one past liveNamesMax,
+// is "unresolved" (name unavailable), never "removed" (only a confirmed
+// 404 is) and never the typed name; the next read resolves it.
+func TestLiveNamesUnresolved(t *testing.T) {
+	lf := newLiveFixture(t)
+	// u-000 … u-101 newest last, so the two past liveNamesMax lookups
+	// (u-100, u-101) and u-flaky are among the newest shown.
+	n := liveNamesMax + 2
+	var logins []keycloak.Event
+	for i := range n {
+		id := fmt.Sprintf("u-%03d", i)
+		logins = append(logins, keycloak.Event{Time: liveT.Add(-time.Duration(n-i+1) * time.Second), Type: "LOGIN", UserID: id,
+			Details: map[string]string{"pc_kind": "sign_in", "username": fmt.Sprintf("typed-%d", i)}})
+		lf.kc.names[id] = fmt.Sprintf("person%03d", i)
+	}
+	logins = append(logins, keycloak.Event{Time: liveT.Add(-500 * time.Millisecond), Type: "LOGIN", UserID: "u-flaky", Details: map[string]string{"pc_kind": "sign_in", "username": "typed-flaky"}})
+	lf.kc.names["u-flaky"] = "flaky"
+	lf.kc.nameErrs = map[string]error{"u-flaky": errors.New("keycloak: HTTP 503")}
+	lf.kc.logins = logins
+	v := lf.live(t)
+	if b, _ := json.Marshal(v); strings.Contains(string(b), "typed") {
+		t.Errorf("a typed name leaked: %s", b)
+	}
+	unresolved, removed, named := 0, 0, 0
+	for _, e := range v.SignIns.Events {
+		switch {
+		case e.Removed:
+			removed++
+		case e.Unresolved:
+			unresolved++
+			if e.User != "" {
+				t.Errorf("unresolved with a user: %+v", e)
+			}
+		default:
+			named++
+		}
+	}
+	// u-flaky, u-101 and u-100: unresolved; the rest shown named.
+	if removed != 0 || unresolved != 3 || named != len(v.SignIns.Events)-3 {
+		t.Errorf("removed %d, unresolved %d, named %d (of %d shown)", removed, unresolved, named, len(v.SignIns.Events))
+	}
+	if r := mustLiveRead(t, lf); r.names["u-flaky"] != (liveName{}) {
+		t.Errorf("a failed lookup was kept: %+v", r.names["u-flaky"])
+	}
+	// The next read (past the shared cache) resolves it once Keycloak
+	// answers.
+	lf.kc.mu.Lock()
+	lf.kc.nameErrs = nil
+	lf.kc.mu.Unlock()
+	lf.now = lf.now.Add(LiveCacheTTL)
+	v = lf.live(t)
+	if e := v.SignIns.Events[0]; e.User != "flaky" || e.Unresolved || e.Removed {
+		t.Errorf("u-flaky once Keycloak answers = %+v", e)
+	}
+}
+
+// TestLiveNamesTTL: a cached name is reused within liveNamesTTL and read
+// again past it, so a rename (or a deletion) shows.
+func TestLiveNamesTTL(t *testing.T) {
+	lf := newLiveFixture(t)
+	lf.kc.logins = []keycloak.Event{{Time: liveT.Add(-time.Minute), Type: "LOGIN", UserID: "u-dave", Details: map[string]string{"pc_kind": "sign_in"}}}
+	lf.kc.names["u-dave"] = "dave"
+	user := func() LiveSignIn {
+		t.Helper()
+		v := lf.live(t)
+		if len(v.SignIns.Events) != 1 {
+			t.Fatalf("sign-ins = %+v", v.SignIns.Events)
+		}
+		return v.SignIns.Events[0]
+	}
+	if e := user(); e.User != "dave" {
+		t.Fatalf("first = %+v", e)
+	}
+	lf.kc.mu.Lock()
+	lf.kc.names["u-dave"] = "david"
+	lf.kc.mu.Unlock()
+	calls := lf.kc.nameCalls.Load()
+	lf.now = lf.now.Add(LiveCacheTTL)
+	if e := user(); e.User != "dave" || lf.kc.nameCalls.Load() != calls {
+		t.Errorf("within the TTL: %+v, %d lookups", e, lf.kc.nameCalls.Load()-calls)
+	}
+	lf.now = lf.now.Add(liveNamesTTL)
+	if e := user(); e.User != "david" {
+		t.Errorf("past the TTL: %+v, want the new name", e)
+	}
+	lf.kc.mu.Lock()
+	delete(lf.kc.names, "u-dave")
+	lf.kc.mu.Unlock()
+	lf.now = lf.now.Add(liveNamesTTL)
+	if e := user(); !e.Removed || e.User != "" {
+		t.Errorf("deleted, past the TTL: %+v, want removed", e)
+	}
+}
+
+// mustLiveRead is the cached shared read.
+func mustLiveRead(t *testing.T, lf *liveFixture) *liveRead {
+	t.Helper()
+	lf.f.h.live.mu.Lock()
+	defer lf.f.h.live.mu.Unlock()
+	if lf.f.h.live.read == nil {
+		t.Fatal("no shared read")
+	}
+	return lf.f.h.live.read
+}
+
+// TestLiveImpersonationsPartial: more impersonation starts than were read
+// says so (marks_partial, the sign-ins truncated); an unmatched running
+// impersonation still marks its person.
+func TestLiveImpersonationsPartial(t *testing.T) {
+	lf := newLiveFixture(t)
+	lf.kc.sessions = []keycloak.UserSession{{ID: "s-c", UserID: "u-carol", Username: "carol", Start: liveT.Add(-time.Hour), LastAccess: liveT.Add(-time.Minute)}}
+	lf.kc.impsMore = true
+	v := lf.live(t)
+	if !v.People.MarksPartial || v.People.MarksError != "" || !v.SignIns.Truncated {
+		t.Errorf("people = %+v, sign-ins truncated %v", v.People, v.SignIns.Truncated)
+	}
+	if len(v.People.Rows) != 1 || v.People.Rows[0].ImpersonatedBy != "root" {
+		t.Errorf("rows = %+v, want carol marked by root", v.People.Rows)
+	}
+}
+
+// TestLiveAIIncomplete: the AI count from mcp-gate's replicas with one
+// unread is a lower bound (ai_incomplete), and so is one at the line cap.
+func TestLiveAIIncomplete(t *testing.T) {
+	lf := newLiveFixture(t)
+	h := lf.f.h
+	h.cfg.MCPGateDataDir = t.TempDir()
+	write := func(n int) {
+		t.Helper()
+		var b strings.Builder
+		for i := range n {
+			fmt.Fprintf(&b, `{"time":%q,"user":"u%d","client":"c","tool":"t","decision":"allow"}`+"\n", liveT.Add(-time.Minute).Format(time.RFC3339Nano), i%3)
+		}
+		if err := os.WriteFile(filepath.Join(h.cfg.MCPGateDataDir, AccessLogName), []byte(b.String()), 0o640); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(5)
+	v := lf.live(t)
+	if v.Extras.AIActive == nil || *v.Extras.AIActive != 3 || v.Extras.AIIncomplete {
+		t.Fatalf("extras = %+v", v.Extras)
+	}
+	write(liveAIRead + 1)
+	lf.now = lf.now.Add(LiveCacheTTL)
+	if v := lf.live(t); v.Extras.AIActive == nil || !v.Extras.AIIncomplete {
+		t.Errorf("at the cap: %+v, want ai_incomplete", v.Extras)
+	}
+}
+
 // TestLiveCache: two calls within 15 s make one Keycloak round; past it a
 // new one; concurrent callers share one.
 func TestLiveCache(t *testing.T) {
@@ -397,7 +553,18 @@ func TestLiveOps(t *testing.T) {
 	h.ops["chat"] = OpRecord{Op: "backup", OpID: "op3", At: liveT.Add(-10 * time.Minute), Error: "disk full", Steps: []Step{{Label: "Archive", State: "failed"}}}
 	h.ops["relay"] = OpRecord{Op: "backup", At: liveT.Add(-2 * time.Hour), Error: "old"}
 	h.ops["disks"] = OpRecord{Op: "restart", OK: true, At: liveT.Add(-time.Minute)}
+	// Stopped (Stop accepted, undone: no error) is no failure.
+	stopped := liveT.Add(-3 * time.Minute)
+	h.ops[serverOpPrefix+"w2"] = OpRecord{Op: "enrol", At: stopped, StoppedAt: &stopped, StoppedBy: "root"}
+	// A deleted instance's leftover failed record: no instance any more.
+	h.ops["grafana-gone"] = OpRecord{Op: "backup", At: liveT.Add(-5 * time.Minute), Error: "it was deleted"}
 	h.opsMu.Unlock()
+	h.mu.RLock()
+	absent := h.findLocked("grafana-gone") == nil
+	h.mu.RUnlock()
+	if !templates.ValidID("grafana-gone") || !absent {
+		t.Fatal("grafana-gone must be a valid, absent instance id")
+	}
 	v := lf.live(t)
 	want := map[string]string{"grafana": "", opKeyUpdates: "#updates", opKeyDoctor: "#doctor", "_folder.media": "#settings/storage",
 		"_domain.example.net": "#settings/network", "_server.w1": "#settings/servers", opKeyMail: "#settings/mail", opKeyUsage: "#usage/storage"}
@@ -412,8 +579,9 @@ func TestLiveOps(t *testing.T) {
 	if o := v.Ops[len(v.Ops)-1]; o.Key != "grafana" || o.Instance != "grafana" || o.Index != 2 || o.Total != 3 || o.Step != "Start" || !o.Stoppable || o.Actor != "root" || o.Name == "" {
 		t.Errorf("grafana's = %+v (newest last)", o)
 	}
-	if len(v.FailedOps) != 1 || v.FailedOps[0].Key != "chat" || v.FailedOps[0].Error != "disk full" || v.FailedOps[0].Step != "Archive" {
-		t.Errorf("failed = %+v", v.FailedOps)
+	if len(v.FailedOps) != 1 || v.FailedOps[0].Key != "chat" || v.FailedOps[0].Error != "disk full" || v.FailedOps[0].Step != "Archive" ||
+		!v.FailedOps[0].At.Equal(liveT.Add(-10*time.Minute)) {
+		t.Errorf("failed = %+v (not the stopped one, not the deleted instance's)", v.FailedOps)
 	}
 }
 
@@ -425,9 +593,25 @@ func TestLiveIncomplete(t *testing.T) {
 	lf.opened(t, liveT.Add(-time.Minute), "alice", "s1", host, "")
 	lf.f.h.cfg.GateLogs = &GateLogSources{Opened: fileSource{dir: lf.dir, err: errIncompleteReplica}}
 	v := lf.live(t)
-	if !v.Apps.Incomplete || v.Apps.OpenedError != "" {
+	if !v.Apps.Incomplete || v.Apps.Partial || v.Apps.OpenedError != "" {
 		t.Errorf("apps = %+v", v.Apps)
 	}
+	// The replicas' byte budget spent (every replica read): partial, not a
+	// replica unread.
+	lf.f.h.cfg.GateLogs = &GateLogSources{Opened: fileSource{dir: lf.dir, err: &gatelogs.Incomplete{Service: "group-gate", Listed: 2, OverBudget: true, Why: "budget"}}}
+	lf.now = lf.now.Add(LiveCacheTTL)
+	if v := lf.live(t); v.Apps.Incomplete || !v.Apps.Partial {
+		t.Errorf("over budget: incomplete %v partial %v, want partial only", v.Apps.Incomplete, v.Apps.Partial)
+	}
+	// Both: each said.
+	lf.f.h.cfg.GateLogs = &GateLogSources{Opened: fileSource{dir: lf.dir, err: &gatelogs.Incomplete{Service: "group-gate", Listed: 2, Unread: []string{"group-gate-1"}, OverBudget: true}}}
+	lf.now = lf.now.Add(LiveCacheTTL)
+	if v := lf.live(t); !v.Apps.Incomplete || !v.Apps.Partial {
+		t.Errorf("both: incomplete %v partial %v", v.Apps.Incomplete, v.Apps.Partial)
+	}
+	lf.f.h.cfg.GateLogs = &GateLogSources{Opened: fileSource{dir: lf.dir, err: errIncompleteReplica}}
+	lf.now = lf.now.Add(LiveCacheTTL)
+	v = lf.live(t)
 	found := false
 	for _, a := range v.Apps.Rows {
 		found = found || a.Instance == "grafana" && len(a.Opened) == 1

@@ -48,9 +48,15 @@ const (
 	// liveOpenedPerApp: the people listed per app.
 	liveOpenedPerApp = 20
 	// liveNamesMax: the user ids one read resolves; liveNamesCache the
-	// cache's size before it is dropped.
+	// cache's size before it is dropped; liveNamesTTL how long a cached
+	// name (or a confirmed missing account) is reused, so a rename or a
+	// deletion shows within it.
 	liveNamesMax   = 100
 	liveNamesCache = 4096
+	liveNamesTTL   = 10 * time.Minute
+	// liveAIRead: the access-log lines one read counts (more: a lower
+	// bound, ai_incomplete).
+	liveAIRead = 10000
 	// liveReadWait bounds one shared read.
 	liveReadWait = 20 * time.Second
 	// LiveQuietBps: an app moving less (in + out, bytes/s) and opened by
@@ -94,6 +100,10 @@ type LivePeople struct {
 	// session could be matched; every running impersonation marks its
 	// person's rows instead (impersonated_by).
 	MarksError string `json:"marks_error,omitempty"`
+	// MarksPartial: more impersonation starts happened in the hour than
+	// were read, so some sessions may not be matched (their person's rows
+	// are marked through impersonated_by instead).
+	MarksPartial bool `json:"marks_partial"`
 }
 
 // LivePerson is a person's gateway sessions. By: these sessions were
@@ -122,14 +132,17 @@ type LiveImpersonation struct {
 
 // LiveApps are the enabled instances. Each source's failure is its own:
 // OpenedError (the opened log), NetError (the usage sampler), OIDCError
-// (Keycloak's session counts). Incomplete: some of the opened log
-// couldn't be read (a replica, or a day file past its read bound).
+// (Keycloak's session counts). Incomplete: a group-gate replica's opened
+// log couldn't be read. Partial: the opened log is longer than one
+// read's limit (a day file, or the replicas' byte budget), so the
+// window's earliest opens may be missing.
 type LiveApps struct {
 	Rows        []LiveApp `json:"rows"`
 	OpenedError string    `json:"opened_error,omitempty"`
 	NetError    string    `json:"net_error,omitempty"`
 	OIDCError   string    `json:"oidc_error,omitempty"`
 	Incomplete  bool      `json:"incomplete"`
+	Partial     bool      `json:"partial"`
 }
 
 // LiveApp is one enabled instance: who opened it in the last 15 minutes,
@@ -157,8 +170,9 @@ type LiveOpened struct {
 
 // LiveOp is an operation record: running (Ops) or failed within the
 // hour (FailedOps). Instance: the instance id of an instance's record.
-// Step / Index / Total: its current step (1-based) of Total. Link: where
-// it lives in the Hub ("" for an instance's: its progress panel).
+// Step / Index / Total: its current step (1-based) of Total. At: when a
+// running one started, when a failed one ended (the record's at). Link:
+// where it lives in the Hub ("" for an instance's: its progress panel).
 type LiveOp struct {
 	Key       string    `json:"key"`
 	Instance  string    `json:"instance,omitempty"`
@@ -168,7 +182,7 @@ type LiveOp struct {
 	Step      string    `json:"step"`
 	Index     int       `json:"index"`
 	Total     int       `json:"total"`
-	StartedAt time.Time `json:"started_at"`
+	At        time.Time `json:"at"`
 	Actor     string    `json:"actor"`
 	Stoppable bool      `json:"stoppable"`
 	Stopping  bool      `json:"stopping"`
@@ -193,15 +207,19 @@ type LiveSignIns struct {
 }
 
 // LiveSignIn is one sign-in, failure or impersonation start. User "" with
-// Removed: an account Keycloak no longer has.
+// Removed: Keycloak answered that it has no such account (404); with
+// Unresolved: the name couldn't be looked up this time (a Keycloak
+// error, the read's time limit, or past liveNamesMax lookups). The
+// event's typed name is never shown in its place.
 type LiveSignIn struct {
-	At      time.Time `json:"at"`
-	User    string    `json:"user"`
-	Removed bool      `json:"removed,omitempty"`
-	Kind    string    `json:"kind"`
-	Methods []string  `json:"methods"`
-	Error   string    `json:"error"`
-	By      string    `json:"by"`
+	At         time.Time `json:"at"`
+	User       string    `json:"user"`
+	Removed    bool      `json:"removed,omitempty"`
+	Unresolved bool      `json:"unresolved,omitempty"`
+	Kind       string    `json:"kind"`
+	Methods    []string  `json:"methods"`
+	Error      string    `json:"error"`
+	By         string    `json:"by"`
 }
 
 // LiveIP is one IP's failed sign-ins in the hour.
@@ -211,11 +229,22 @@ type LiveIP struct {
 }
 
 // LiveExtras are counts shown when their source exists (nil: none).
+// AIIncomplete: AIActive is a lower bound (an mcp-gate replica couldn't
+// be read, or more than liveAIRead requests were in the window).
 type LiveExtras struct {
-	VPNOnline *int   `json:"vpn_online"`
-	VPNError  string `json:"vpn_error,omitempty"`
-	AIActive  *int   `json:"ai_active"`
-	AIError   string `json:"ai_error,omitempty"`
+	VPNOnline    *int   `json:"vpn_online"`
+	VPNError     string `json:"vpn_error,omitempty"`
+	AIActive     *int   `json:"ai_active"`
+	AIIncomplete bool   `json:"ai_incomplete"`
+	AIError      string `json:"ai_error,omitempty"`
+}
+
+// liveName is a resolved Keycloak user id: its username, or removed (a
+// confirmed 404), as of at.
+type liveName struct {
+	name    string
+	removed bool
+	at      time.Time
 }
 
 // liveState is the shared read's cache.
@@ -224,8 +253,8 @@ type liveState struct {
 	kc    LiveKeycloak
 	read  *liveRead
 	reads singleflight.Group
-	names map[string]string // Keycloak user id → username
-	now   func() time.Time  // tests
+	names map[string]liveName // Keycloak user id → username
+	now   func() time.Time    // tests
 }
 
 // SetLiveKeycloak wires the Keycloak reads (nil: the Keycloak sections
@@ -266,17 +295,20 @@ type liveRead struct {
 	failuresInc bool
 	failuresErr error
 
-	imps    []keycloak.Event
-	impsErr error
+	imps     []keycloak.Event
+	impsMore bool
+	impsErr  error
 
-	names map[string]string // user id → username ("" = Keycloak has none)
+	names map[string]liveName // user id → name; absent = unresolved
 
-	opened    []signinhistory.Opened
-	openedInc bool
-	openedErr error
-	openedOff bool
+	opened     []signinhistory.Opened
+	openedInc  bool // a replica couldn't be read
+	openedPart bool // past a read limit: the earliest may be missing
+	openedErr  error
+	openedOff  bool
 
 	aiActive int
+	aiInc    bool
 	aiErr    error
 	aiOff    bool
 }
@@ -357,7 +389,7 @@ func (h *Hub) liveReadOnce(ctx context.Context, now time.Time) *liveRead {
 			defer wg.Done()
 			// An impersonation lasts at most 30 minutes: the hour covers
 			// every running one's start.
-			r.imps, _, r.impsErr = kc.RealmImpersonateEvents(c, hour, to)
+			r.imps, r.impsMore, r.impsErr = kc.RealmImpersonateEvents(c, hour, to)
 		}()
 	}
 	wg.Add(1)
@@ -375,8 +407,11 @@ func (h *Hub) liveReadOnce(ctx context.Context, now time.Time) *liveRead {
 		var inc *signinhistory.Incomplete
 		switch {
 		case err == nil:
-		case errors.As(err, &p), errors.As(err, &inc):
+		case errors.As(err, &p):
+			r.openedPart = true
+		case errors.As(err, &inc):
 			r.openedInc = true
+			r.openedPart = inc.OverBudget
 		default:
 			r.openedErr = err
 			lines = nil
@@ -386,59 +421,65 @@ func (h *Hub) liveReadOnce(ctx context.Context, now time.Time) *liveRead {
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
-		r.aiActive, r.aiOff, r.aiErr = h.liveAIActive(now)
+		r.aiActive, r.aiInc, r.aiOff, r.aiErr = h.liveAIActive(now)
 	}()
 	wg.Wait()
 	if kc != nil {
-		r.names = h.liveNames(c, kc, r)
+		r.names = h.liveNames(c, kc, r, now)
 	}
 	return r
 }
 
 // liveAIActive counts the AI clients (person, client) with a request in
-// the last 15 minutes (from the access log's newest 4 MiB, a lower
-// bound when read from replicas that missed some); off: no access log is
+// the last 15 minutes, from the access log's newest 4 MiB. incomplete:
+// a lower bound (read from mcp-gate's replicas and one missed, or
+// liveAIRead lines matched and more may have); off: no access log is
 // configured.
-func (h *Hub) liveAIActive(now time.Time) (n int, off bool, err error) {
+func (h *Hub) liveAIActive(now time.Time) (n int, incomplete, off bool, err error) {
 	if h.accessTail() == nil && h.cfg.MCPGateDataDir == "" {
-		return 0, true, nil
+		return 0, false, true, nil
 	}
 	since := now.Add(-LiveAIWindow)
-	lines, _, err := h.AccessLog(func(l AccessLine) bool { return !l.Time.Before(since) }, 10000)
+	lines, inc, err := h.AccessLog(func(l AccessLine) bool { return !l.Time.Before(since) }, liveAIRead)
 	if err != nil {
-		return 0, false, err
+		return 0, false, false, err
 	}
 	seen := map[[2]string]bool{}
 	for _, l := range lines {
 		seen[[2]string{l.User, l.Client}] = true
 	}
-	return len(seen), false, nil
+	return len(seen), inc || len(lines) >= liveAIRead, false, nil
 }
 
-// liveNames resolves the user ids of r's events to usernames: the
-// sessions' own names first, then the cache, then Keycloak (at most
-// liveNamesMax lookups a read; one that fails stays unresolved and is
-// shown as such, never as the event's typed name).
-func (h *Hub) liveNames(ctx context.Context, kc LiveKeycloak, r *liveRead) map[string]string {
+// liveNames resolves the user ids of r's events: the sessions' own names
+// first, then the cache (entries younger than liveNamesTTL), then
+// Keycloak (at most liveNamesMax lookups a read). Only a confirmed 404 is
+// removed; a lookup that fails, runs out of time or isn't made leaves the
+// id out (unresolved), shown as such — never as the event's typed name.
+func (h *Hub) liveNames(ctx context.Context, kc LiveKeycloak, r *liveRead, now time.Time) map[string]liveName {
 	h.live.mu.Lock()
 	if h.live.names == nil || len(h.live.names) > liveNamesCache {
-		h.live.names = map[string]string{}
+		h.live.names = map[string]liveName{}
+	}
+	for id, n := range h.live.names {
+		if age := now.Sub(n.at); age >= liveNamesTTL || age < 0 {
+			delete(h.live.names, id)
+		}
 	}
 	for _, s := range r.sessions {
 		if s.UserID != "" && s.Username != "" {
-			h.live.names[s.UserID] = s.Username
+			h.live.names[s.UserID] = liveName{name: s.Username, at: now}
 		}
 	}
-	cache := h.live.names
-	out := map[string]string{}
+	out := map[string]liveName{}
 	var want []string
 	for _, evs := range [][]keycloak.Event{r.logins, r.imps} {
 		for _, ev := range evs {
 			if ev.UserID == "" {
 				continue
 			}
-			if name, ok := cache[ev.UserID]; ok {
-				out[ev.UserID] = name
+			if n, ok := h.live.names[ev.UserID]; ok {
+				out[ev.UserID] = n
 			} else if !slices.Contains(want, ev.UserID) {
 				want = append(want, ev.UserID)
 			}
@@ -446,40 +487,56 @@ func (h *Hub) liveNames(ctx context.Context, kc LiveKeycloak, r *liveRead) map[s
 	}
 	h.live.mu.Unlock()
 	for i, id := range want {
-		if i == liveNamesMax {
+		if i == liveNamesMax || ctx.Err() != nil {
 			break
 		}
 		name, found, err := kc.UsernameByID(ctx, id)
 		if err != nil {
 			continue
 		}
-		out[id] = name // "" when Keycloak has none
-		h.live.mu.Lock()
-		if found {
-			h.live.names[id] = name
+		n := liveName{name: name, removed: !found, at: now}
+		if found && name == "" {
+			continue
 		}
+		out[id] = n
+		h.live.mu.Lock()
+		h.live.names[id] = n
 		h.live.mu.Unlock()
 	}
 	return out
 }
 
-// liveInst is an enabled instance as the page needs it.
+// liveInst is an installed instance as the page needs it.
 type liveInst struct {
 	id, name string
+	enabled  bool
 	hosts    []string
 	clients  []string
 }
 
+// liveInstances are the enabled instances.
 func (h *Hub) liveInstances() []liveInst {
+	var out []liveInst
+	for _, in := range h.liveInstalled() {
+		if in.enabled {
+			out = append(out, in)
+		}
+	}
+	return out
+}
+
+// liveInstalled is every installed instance (the Apps page's: listed),
+// sorted by id.
+func (h *Hub) liveInstalled() []liveInst {
 	h.mu.RLock()
 	defer h.mu.RUnlock()
 	var out []liveInst
 	for i := range h.instances {
 		t := &h.instances[i]
-		if !t.Enabled {
+		if !h.installedLocked(t) {
 			continue
 		}
-		in := liveInst{id: t.ID, name: instanceName(t)}
+		in := liveInst{id: t.ID, name: instanceName(t), enabled: t.Enabled}
 		for _, host := range t.Hosts {
 			if host != "" {
 				in.hosts = append(in.hosts, strings.ToLower(host))
@@ -533,6 +590,7 @@ func livePeople(r *liveRead, running []ImpersonationView, now time.Time) LivePeo
 	if r.impsErr != nil {
 		p.MarksError = r.impsErr.Error()
 	} else {
+		p.MarksPartial = r.impsMore
 		for _, ev := range r.imps {
 			if admin := signinhistory.ActOf(ev); ev.SessionID != "" && admin != "" {
 				impBySession[ev.SessionID] = admin
@@ -629,7 +687,7 @@ func (h *Hub) liveApps(r *liveRead) LiveApps {
 	case r.openedErr != nil:
 		a.OpenedError = r.openedErr.Error()
 	default:
-		a.Incomplete = r.openedInc
+		a.Incomplete, a.Partial = r.openedInc, r.openedPart
 		type key struct{ user, by string }
 		seen := make([]map[key]bool, len(insts))
 		// Newest first: each person's (and administrator's) latest open.
@@ -722,11 +780,13 @@ func liveOpLink(key string) string {
 	return ""
 }
 
-// liveOps are every running record (oldest first) and those that ended
-// in failure within the hour (newest first).
+// liveOps are every running record (oldest first) and those that failed
+// within the hour (newest first): Failed — a stopped one is no failure —
+// and, for an instance's record, only while the instance is installed
+// (a deleted instance's leftover record is not listed).
 func (h *Hub) liveOps(now time.Time) (running, failed []LiveOp) {
 	names := map[string]string{}
-	for _, in := range h.liveInstances() {
+	for _, in := range h.liveInstalled() {
 		names[in.id] = in.name
 	}
 	h.opsMu.Lock()
@@ -737,11 +797,13 @@ func (h *Hub) liveOps(now time.Time) (running, failed []LiveOp) {
 	h.opsMu.Unlock()
 	running, failed = []LiveOp{}, []LiveOp{}
 	for k, r := range recs {
-		failedRecently := !r.Running && !r.OK && !r.At.IsZero() && now.Sub(r.At) < LiveSignInWindow && !deletedRecord(r)
+		_, installed := names[k]
+		gone := templates.ValidID(k) && !installed
+		failedRecently := r.Failed() && !r.At.IsZero() && now.Sub(r.At) < LiveSignInWindow && !gone
 		if !r.Running && !failedRecently {
 			continue
 		}
-		o := LiveOp{Key: k, Op: r.Op, OpID: r.OpID, StartedAt: r.At, Actor: r.Actor, Stoppable: r.Stoppable && r.Running, Stopping: r.Stopping, Link: liveOpLink(k), Total: len(r.Steps)}
+		o := LiveOp{Key: k, Op: r.Op, OpID: r.OpID, At: r.At, Actor: r.Actor, Stoppable: r.Stoppable && r.Running, Stopping: r.Stopping, Link: liveOpLink(k), Total: len(r.Steps)}
 		if templates.ValidID(k) {
 			o.Instance = k
 			o.Name = names[k]
@@ -755,14 +817,14 @@ func (h *Hub) liveOps(now time.Time) (running, failed []LiveOp) {
 		failed = append(failed, o)
 	}
 	sort.Slice(running, func(i, j int) bool {
-		if !running[i].StartedAt.Equal(running[j].StartedAt) {
-			return running[i].StartedAt.Before(running[j].StartedAt)
+		if !running[i].At.Equal(running[j].At) {
+			return running[i].At.Before(running[j].At)
 		}
 		return running[i].Key < running[j].Key
 	})
 	sort.Slice(failed, func(i, j int) bool {
-		if !failed[i].StartedAt.Equal(failed[j].StartedAt) {
-			return failed[i].StartedAt.After(failed[j].StartedAt)
+		if !failed[i].At.Equal(failed[j].At) {
+			return failed[i].At.After(failed[j].At)
 		}
 		return failed[i].Key < failed[j].Key
 	})
@@ -817,12 +879,20 @@ func liveSignIns(r *liveRead) LiveSignIns {
 		s.Error = r.loginsErr.Error()
 		return s
 	}
-	name := func(id string) (string, bool) {
+	// name: the user's name, else removed (a confirmed 404) or
+	// unresolved; never the event's typed name.
+	name := func(in *LiveSignIn, id string) {
 		n, ok := r.names[id]
-		if !ok || n == "" {
-			return "", true
+		switch {
+		case !ok:
+			in.Unresolved = true
+		case n.removed:
+			in.Removed = true
+		default:
+			if in.User = signinhistory.Clean(n.name, 128); in.User == "" {
+				in.Unresolved = true
+			}
 		}
-		return signinhistory.Clean(n, 128), false
 	}
 	var evs []LiveSignIn
 	for _, ev := range r.logins {
@@ -834,7 +904,7 @@ func liveSignIns(r *liveRead) LiveSignIns {
 			continue // single sign-on into an app: not a sign-in
 		}
 		in := LiveSignIn{At: e.Time, Kind: string(e.Kind), Methods: liveMethods(e), Error: e.Reason, By: signinhistory.ActOf(ev)}
-		in.User, in.Removed = name(ev.UserID)
+		name(&in, ev.UserID)
 		evs = append(evs, in)
 	}
 	if r.impsErr == nil {
@@ -843,12 +913,12 @@ func liveSignIns(r *liveRead) LiveSignIns {
 				continue
 			}
 			in := LiveSignIn{At: ev.Time.UTC(), Kind: string(signinhistory.KindImpersonation), Methods: []string{}, By: signinhistory.ActOf(ev)}
-			in.User, in.Removed = name(ev.UserID)
+			name(&in, ev.UserID)
 			evs = append(evs, in)
 		}
 	}
 	sort.SliceStable(evs, func(i, j int) bool { return evs[i].At.After(evs[j].At) })
-	s.Truncated = r.loginsMore || len(evs) > liveSignInsMax
+	s.Truncated = r.loginsMore || (r.impsErr == nil && r.impsMore) || len(evs) > liveSignInsMax
 	if len(evs) > liveSignInsMax {
 		evs = evs[:liveSignInsMax]
 	}
@@ -891,7 +961,7 @@ func (h *Hub) liveExtras(r *liveRead, now time.Time) LiveExtras {
 		x.AIError = r.aiErr.Error()
 	default:
 		n := r.aiActive
-		x.AIActive = &n
+		x.AIActive, x.AIIncomplete = &n, r.aiInc
 	}
 	return x
 }

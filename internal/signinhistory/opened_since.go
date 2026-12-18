@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"slices"
 	"strings"
 	"time"
@@ -31,7 +32,9 @@ type Opened struct {
 // missing mount is an error, a missing log no lines. A day file whose
 // newest OpenedScan bytes start after since answers *Partial (with the
 // lines read); from Src (Kubernetes HA) a replica that couldn't be read
-// answers *Incomplete (with the lines read).
+// answers *Incomplete (with the lines read; OverBudget when the byte
+// budget stopped a read too), and a read stopped only by its byte budget
+// *Partial.
 func (l OpenedLog) Since(ctx context.Context, since time.Time) (out []Opened, skipped int, err error) {
 	now := l.now()
 	out = []Opened{}
@@ -88,7 +91,18 @@ func (l OpenedLog) srcSince(ctx context.Context, since, now time.Time) ([]Opened
 	}
 	slices.SortStableFunc(out, func(a, b Opened) int { return b.Time.Compare(a.Time) })
 	if err != nil {
-		return out, bad, &Incomplete{Why: "a group-gate replica's opened log couldn't be read"}
+		var gi *gatelogs.Incomplete
+		errors.As(err, &gi)
+		// A replica missed (or none listed) vs. the byte budget spent:
+		// each is worded as what it is.
+		if gi.Listed == 0 || len(gi.Unread) > 0 {
+			return out, bad, &Incomplete{Why: "a group-gate replica's opened log couldn't be read", OverBudget: gi.OverBudget}
+		}
+		through := now
+		if len(out) > 0 {
+			through = out[len(out)-1].Time
+		}
+		return out, bad, &Partial{Through: through, Why: "the opened log is longer than one read's limit"}
 	}
 	return out, bad, nil
 }

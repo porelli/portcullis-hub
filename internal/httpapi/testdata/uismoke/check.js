@@ -324,6 +324,21 @@ async function liveBehaviour(p, base) {
   await p.click('#live-root details[data-live-details="quiet"] > summary');
   await p.waitForTimeout(2500);
   say(await p.evaluate(() => document.querySelector('#live-root details[data-live-details="quiet"]').open), 'a poll closed Show quiet apps');
+  // The focus survives a redraw: a section is redrawn (its data changed)
+  // while a button in it has the focus.
+  await p.route('**/api/live', async r => {
+    const res = await r.fetch();
+    const v = await res.json();
+    v.ops[0].step = 'Check ' + Date.now();
+    await r.fulfill({ response: res, json: v });
+  });
+  await p.focus('#live-root [data-live-op="grafana-a"]');
+  await p.waitForTimeout(2500);
+  say(await p.evaluate(() => (document.activeElement || {}).getAttribute && document.activeElement.getAttribute('data-live-op') === 'grafana-a'), 'a redraw lost the focus');
+  await p.unroute('**/api/live');
+  const texts = await p.evaluate(() => document.getElementById('live-root').textContent);
+  say(texts.indexOf('name unavailable') >= 0, 'an unresolved name isn\u2019t "name unavailable"');
+  say(texts.indexOf('\u2265 1') >= 0, 'the AI count isn\u2019t a lower bound');
   const shownAt = n;
   await p.waitForTimeout(2500);
   say(n > shownAt, 'no poll while the tab is shown');

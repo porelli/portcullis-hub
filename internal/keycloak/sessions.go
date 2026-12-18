@@ -222,7 +222,9 @@ func (c *Client) UsernameByID(ctx context.Context, id string) (name string, foun
 		return "", false, opErr("read a user", err)
 	}
 	if u == nil || str(u.Username) == "" {
-		return "", false, nil
+		// Only a 404 is "no such account": an answer without a name is
+		// an unreadable one.
+		return "", false, fmt.Errorf("read a user: Keycloak answered without a username")
 	}
 	return strings.ToLower(str(u.Username)), true, nil
 }
