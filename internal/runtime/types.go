@@ -316,6 +316,26 @@ type UnitStats struct {
 	BlkRead, BlkWrite *uint64
 }
 
+// EngineImage is one image on an engine's data disk, from its image list
+// (GET /images/json?shared-size=1) and its container list (contract §6
+// "Resource usage"). Size is the engine's figure for the whole image;
+// SharedSize the part in layers some other image also has (-1: the
+// engine didn't report it). Containers are the ids of every container,
+// running or not, made from it.
+type EngineImage struct {
+	ID         string
+	Size       int64
+	SharedSize int64
+	Tagged     bool
+	Containers []string
+}
+
+// ImageLister is a runtime that can list its engine's images (Docker and
+// Podman through the Hub's proxy; Kubernetes and workers can't).
+type ImageLister interface {
+	EngineImages(ctx context.Context) ([]EngineImage, error)
+}
+
 // NotMeasuredError: the runtime can't give this figure (Why is fixed
 // text, shown as "not measured: <why>").
 type NotMeasuredError struct{ Why string }

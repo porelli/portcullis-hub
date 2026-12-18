@@ -65,11 +65,18 @@
     h += '<span class="share-wins" role="group" aria-label="Window">' + winHtml('last', 'Last sample') + winHtml('1h', '1 h average') + '</span></div>';
     return h;
   }
+  // hintOf: a slice's explanation ("" none), with its upper bound.
+  function hintOf(s) {
+    if (!s.hint) return '';
+    return s.hint + (typeof s.upTo === 'number' && isFinite(s.upTo) ? ' (up to ' + fmtBytes(s.upTo) + ')' : '');
+  }
   function legendHtml(d) {
     // Largest remainder: the Share column sums to exactly 100 %.
     const pcts = D.shares(d.slices.map(s => s.value), d.total);
     const rowsHtml = d.slices.map((s, i) => {
-      const nameHtml = s.app ? '<button type="button" class="share-link" data-share-app="' + esc(s.app) + '">' + esc(s.label) + '</button>' : esc(s.label);
+      const hint = hintOf(s);
+      const nameHtml = (s.app ? '<button type="button" class="share-link" data-share-app="' + esc(s.app) + '">' + esc(s.label) + '</button>' : esc(s.label)) +
+        (hint ? '<span class="share-hint">' + esc(hint) + '</span>' : '');
       return '<tr data-share-row="' + esc(s.key) + '"><td><span class="share-swatch ' + esc(s.cls) + '" aria-hidden="true"></span>' + nameHtml + '</td><td>' + esc(fmtVal(s.value, d.unit)) + '</td><td>' + esc(pcts[i]) + '</td></tr>';
     });
     for (const m of d.missing) rowsHtml.push('<tr class="share-nm"><td><span class="share-swatch share-none" aria-hidden="true"></span>' + esc(m.label) + '</td><td colspan="2">' + esc(D.nm(m.why)) + '</td></tr>');
@@ -87,7 +94,10 @@
   // · 30 %", the same largest-remainder share), for the tooltip.
   function tipped(d) {
     const pcts = D.shares(d.slices.map(s => s.value), d.total);
-    return d.slices.map((s, i) => Object.assign({}, s, { sub: fmtVal(s.value, d.unit) + (pcts[i] ? ' · ' + pcts[i] : '') }));
+    return d.slices.map((s, i) => {
+      const hint = hintOf(s);
+      return Object.assign({}, s, { sub: fmtVal(s.value, d.unit) + (pcts[i] ? ' · ' + pcts[i] : '') + (hint ? ' — ' + hint : '') });
+    });
   }
   // The tooltip is filled with textContent only (tipShow), hidden until a
   // slice is hovered or focused; aria-hidden: each slice's aria-label
@@ -96,9 +106,10 @@
   function cardHtml(title, d, tab) {
     const whyHtml = d.why ? '<p class="share-cap usage-nm">' + esc(D.nm(d.why)) + '</p>' : '';
     const noteHtml = d.note ? '<p class="share-cap share-note">' + esc(d.note) + '</p>' : '';
+    const tipHtml = d.tip ? '<p class="share-cap share-reclaim" data-share-reclaim>' + esc(d.tip) + '</p>' : '';
     return '<figure class="share-card" data-share-card="' + esc(title) + '"><figcaption class="share-title">' + esc(title) + '</figcaption>' +
       '<div class="share-donut-wrap">' + D.svg(tipped(d), { size: 160, hole: 0.62, total: d.total, why: d.why, center: centerOf(d), label: title + ' donut', tab: !!tab }) + TIP_HTML + '</div>' +
-      (d.caption ? '<p class="share-cap">' + esc(d.caption) + '</p>' : '') + whyHtml + noteHtml + legendHtml(d) + '</figure>';
+      (d.caption ? '<p class="share-cap">' + esc(d.caption) + '</p>' : '') + whyHtml + noteHtml + legendHtml(d) + tipHtml + '</figure>';
   }
   // diskTitle: a disk by its role (contract §11.11 "Disk roles").
   function diskTitle(k, view) {

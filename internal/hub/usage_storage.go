@@ -17,6 +17,7 @@ import (
 	"log"
 	"maps"
 	"net/http"
+	"path/filepath"
 	"slices"
 	"sort"
 	"strconv"
@@ -561,6 +562,24 @@ func (h *Hub) measureStorage(ctx context.Context, instance string) (map[string]s
 		}
 		got[t.Key] = e
 	}
+	// A full run also lists the primary engine's images and walks the
+	// Hub's backups (§11.11 "Images", "App backups"): never on an
+	// instance's run, after a Stop or past the budget (the previous
+	// figures stay).
+	var imgs *imagesEntry
+	var bk *backupsEntry
+	if instance == "" && ctx.Err() == nil && s.now().Sub(start) <= storageRunBudget {
+		if p != nil {
+			p.Detail("measure", "the engine's images")
+		}
+		ie := h.measureImages(runCtx)
+		imgs = &ie
+		if p != nil {
+			p.Detail("measure", "app backups")
+		}
+		be := h.measureBackups()
+		bk = &be
+	}
 	var warns []string
 	if failed > 0 {
 		warns = append(warns, fmt.Sprintf("%d of %d targets couldn't be measured (Usage → Storage shows why)", failed, total))
@@ -577,7 +596,13 @@ func (h *Hub) measureStorage(ctx context.Context, instance string) (map[string]s
 	now := s.now()
 	s.storeMu.Lock()
 	sf := h.storageLoadLocked()
-	next2 := &storageFile{Version: storageCacheVersion, LastRun: sf.LastRun, Entries: map[string]storageEntry{}}
+	next2 := &storageFile{Version: storageCacheVersion, LastRun: sf.LastRun, Entries: map[string]storageEntry{}, Images: sf.Images, Backups: sf.Backups}
+	if imgs != nil {
+		next2.Images = map[string]imagesEntry{"": *imgs}
+	}
+	if bk != nil {
+		next2.Backups = bk
+	}
 	for k, e := range sf.Entries {
 		if owned[k] {
 			next2.Entries[k] = e
@@ -775,6 +800,10 @@ type StorageView struct {
 	Apps           []StorageGroup  `json:"apps"`
 	Folders        []FolderStorage `json:"folders"`
 	Core           []StorageItem   `json:"core"`
+	// Images: each measured server's image list, grouped (the primary's
+	// only); Backups: the Hub's instance backups (nil: never measured).
+	Images  []ImagesView    `json:"images"`
+	Backups *BackupsStorage `json:"backups"`
 }
 
 // serverIDOf is a server's id in the views: "" (the primary's internal
@@ -814,6 +843,11 @@ type DiskView struct {
 	TotalBytes  uint64   `json:"total_bytes"`
 	UsedPercent float64  `json:"used_percent"`
 	Owners      []string `json:"owners"`
+	// CoreBackups: the host path of core's own backups directory
+	// (<checkout>/backups) when the core checkout is on this disk. The
+	// Hub never sees inside it (masked, contract §6): named so the page
+	// can say where part of the unmeasured use is.
+	CoreBackups string `json:"core_backups,omitempty"`
 	// fsPath: a path on it (the doctor's fingerprint).
 	fsPath string
 }
@@ -841,7 +875,7 @@ const (
 
 // storageModel is the storage view with the disks' paths (the doctor).
 func (h *Hub) storageModel() StorageView {
-	v := StorageView{Disks: []DiskView{}, Apps: []StorageGroup{}, Folders: []FolderStorage{}, Core: []StorageItem{}, MetricsScraped: h.MetricsScrapedRecently()}
+	v := StorageView{Disks: []DiskView{}, Apps: []StorageGroup{}, Folders: []FolderStorage{}, Core: []StorageItem{}, Images: []ImagesView{}, MetricsScraped: h.MetricsScrapedRecently()}
 	sf := h.storageSnapshot()
 	v.MeasuredAt = sf.LastRun
 	if r := h.LastOp(opKeyUsage); r != nil && r.Running {
@@ -856,6 +890,9 @@ func (h *Hub) storageModel() StorageView {
 	// mounters: "<owner>\x00<kind>:<target>" → the owner's containers
 	// that mount it ("<service>.<number>"), for the items' services.
 	mounters := map[string][]string{}
+	// dataVolume: the core volume mounted at the Hub's data directory
+	// (its figure holds the instance backups).
+	dataVolume := ""
 	s := h.usage
 	s.mu.RLock()
 	// roots: each server's engine data root ("" the primary), the
@@ -878,6 +915,9 @@ func (h *Hub) storageModel() StorageView {
 			owner = usageCoreOwner
 		}
 		for _, m := range c.Mounts {
+			if c.Kind == usageCore && c.Service == hubService && m.Type == "volume" && m.Name != "" && m.Destination != "" && filepath.Clean(m.Destination) == filepath.Clean(h.cfg.DataDir) {
+				dataVolume = m.Name
+			}
 			var k string
 			switch {
 			case m.Type == "volume" && m.Name != "":
@@ -1096,7 +1136,47 @@ func (h *Hub) storageModel() StorageView {
 		v.Disks = append(v.Disks, DiskView{Server: usageServerID(dk.server), Dev: dev, Device: linuxDevice(dev), Role: role, Path: path,
 			FreeBytes: d.free, TotalBytes: d.total, UsedPercent: used, Owners: owners, fsPath: d.path})
 	}
+	h.storageExtras(&v, sf, dataVolume)
 	return v
+}
+
+// storageExtras adds the image lists, the backups and the core
+// checkout's disk to v (sf: the cache snapshot; dataVolume: the core
+// volume at the Hub's data directory, "" unknown).
+func (h *Hub) storageExtras(v *StorageView, sf storageFile, dataVolume string) {
+	for _, k := range slices.Sorted(maps.Keys(sf.Images)) {
+		e := sf.Images[k]
+		t := e.MeasuredAt
+		v.Images = append(v.Images, ImagesView{Server: serverIDOf(k), MeasuredAt: &t, Error: e.Error, Total: e.Total, Core: e.Core, Other: e.Other, Unused: e.Unused})
+	}
+	if b := sf.Backups; b != nil {
+		t := b.MeasuredAt
+		bs := &BackupsStorage{Archives: b.Archives, Partial: b.Partial, MeasuredAt: &t, Error: b.Error}
+		if b.Error == "" {
+			n, dev := b.AllocBytes, b.Dev
+			bs.AllocBytes, bs.Dev = &n, &dev
+			for _, it := range v.Core {
+				if it.Kind == "volume" && it.Target == dataVolume {
+					bs.Inside = dataVolume
+				}
+			}
+		}
+		v.Backups = bs
+	}
+	// The core checkout's filesystem (its read-only bind): core's own
+	// backups are under it, never measured.
+	if h.cfg.ProjectDir == "" || h.rt == nil || h.rt.Kind() == runtime.KindKubernetes {
+		return
+	}
+	dev, _, total, err := statDir(h.cfg.ProjectDir)
+	if err != nil || total == 0 {
+		return
+	}
+	for i := range v.Disks {
+		if v.Disks[i].Server == servers.PrimaryID && v.Disks[i].Dev == dev {
+			v.Disks[i].CoreBackups = filepath.Join(h.cfg.ProjectHostDir, "backups")
+		}
+	}
 }
 
 func without(xs []string, x string) []string {
