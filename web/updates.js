@@ -326,7 +326,7 @@
     }
     h += '</small></p>';
     // The backups the batch's apps took (their records' result.archive):
-    // each links to that app's Backups.
+    // each links to the Backups tab filtered to that app.
     const taken = [];
     for (const s of steps) {
       if (!s.op_id) continue;
@@ -336,7 +336,7 @@
     }
     if (taken.length) {
       h += '<p data-upd-batch-backups><small>' + plural(taken.length, 'backup') + ' taken: ' +
-        taken.map(id => '<a class="group-link" href="#apps/' + esc(enc(id)) + '/backups">' + esc(id) + '</a>').join(', ') + '.</small></p>';
+        taken.map(id => '<a class="group-link" href="#backups?instance=' + esc(enc(id)) + '">' + esc(id) + '</a>').join(', ') + '.</small></p>';
     }
     return h;
   }
