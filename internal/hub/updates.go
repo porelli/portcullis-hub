@@ -105,6 +105,12 @@ type UpdateNow struct {
 	StartedAt time.Time  `json:"started_at"`
 	StepAt    *time.Time `json:"step_at,omitempty"`
 	Steps     []Step     `json:"steps"`
+	// The record's actor and Stop state (§11.7), so a batch's inline
+	// details show the progress panel's notes without another request.
+	Actor           string `json:"actor,omitempty"`
+	Stoppable       bool   `json:"stoppable"`
+	Stopping        bool   `json:"stopping,omitempty"`
+	PointOfNoReturn bool   `json:"point_of_no_return,omitempty"`
 }
 
 // updateNow reads id's running update op (nil: none running).
@@ -113,7 +119,8 @@ func (h *Hub) updateNow(id string) *UpdateNow {
 	if r == nil || !r.Running || r.Op != OpUpdate {
 		return nil
 	}
-	n := &UpdateNow{OpID: r.OpID, Total: len(r.Steps), StartedAt: r.At, Steps: r.Steps}
+	n := &UpdateNow{OpID: r.OpID, Total: len(r.Steps), StartedAt: r.At, Steps: r.Steps,
+		Actor: r.Actor, Stoppable: r.Stoppable, Stopping: r.Stopping, PointOfNoReturn: r.PointOfNoReturn}
 	for i, s := range r.Steps {
 		if s.State == StepRunning {
 			n.Step, n.Index, n.StepAt = s.Label, i+1, s.StartedAt

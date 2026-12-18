@@ -3,7 +3,7 @@
 // dark background (no browser-default white or grey), and every link a
 // light colour. Run by TestSettingsControlsStyled with the Hub's URL;
 // prints a JSON list of the offenders.
-const { chromium } = require('playwright');
+const { chromium, webkit } = require('playwright');
 // marketplaceBehaviour: what the Marketplace must do in a real browser —
 // a search filters (the hostile template's name stays text), the drawer
 // opens with focus on its close button, focus survives polls, Esc closes
@@ -123,6 +123,93 @@ async function shareBehaviour(p, base) {
   return bad;
 }
 
+// updatesDetailBehaviour: the Updates tab's per-app batch details in a
+// real browser (bulk update detail), on fixtures for GET /api/updates and
+// the child records: the running app opens on its own from
+// updating.steps with no extra request; an ended failed app's record is
+// fetched once and its open Output survives two polls; the summary's
+// counts; markup in a step detail stays text; Open progress panel opens
+// the dialog on that app; once the batch ends, the failed app shows its
+// failing step, error and Output, and a 404 record "no longer kept".
+async function updatesDetailBehaviour(p, base, engine) {
+  const bad = [];
+  const say = (ok, what) => { if (!ok) bad.push('updates details (' + engine + '): ' + what); };
+  const T0 = new Date(Date.now() - 6 * 60000).toISOString();
+  const EVIL = '<img src=x onerror="window.__xss=9">';
+  const failedRec = (id, opId) => ({ op: 'update', op_id: opId, ok: false, running: false, actor: 'root', at: new Date().toISOString(), error: 'hook update-check failed', hint: 'check the hook',
+    rolled_back: true, output: 'step 1\nstep 2 ' + EVIL, steps: [{ key: 'preflight', label: 'Checking', state: 'done', started_at: T0, ended_at: T0 }, { key: 'verify', label: 'Verifying', state: 'failed', detail: 'exit 1 ' + EVIL }] });
+  const runningGrafana = { op_id: '1111111111111111', step: 'Downloading', index: 2, total: 3, started_at: T0, stoppable: true, actor: 'root',
+    steps: [{ key: 'preflight', label: 'Checking', state: 'done', started_at: T0, ended_at: T0, detail: EVIL }, { key: 'pull', label: 'Downloading', state: 'running', started_at: T0, percent: 40 }, { key: 'backup', label: 'Backing up', state: 'waiting' }] };
+  const inst = (id, extra) => Object.assign({ instance: id, status: 'available', kind: 'patch', mode: 'manual', changes: [] }, extra || {});
+  const fixtures = {
+    running: { instances: [inst('grafana', { kind: 'minor', updating: runningGrafana }), inst('gitea'), inst('vik', { status: 'failed', failed: { at: T0 } })],
+      batch: { op: 'update_batch', op_id: 'aaaaaaaaaaaaaaaa', running: true, actor: 'root', at: T0, steps: [
+        { key: 'instance:vik', label: 'Updating vik', state: 'done', started_at: T0, ended_at: T0, detail: 'failed: hook update-check failed', op_id: '3333333333333333' },
+        { key: 'instance:grafana', label: 'Updating grafana', state: 'running', started_at: T0, op_id: '1111111111111111' },
+        { key: 'instance:gitea', label: 'Updating gitea' }] }, counts: {}, databases: [] },
+    ended: { instances: [inst('grafana', { kind: 'minor', status: 'failed', failed: { at: T0 } }), inst('gitea'), inst('vik', { status: 'failed', failed: { at: T0 } })],
+      batch: { op: 'update_batch', op_id: 'aaaaaaaaaaaaaaaa', running: false, ok: true, actor: 'root', at: new Date().toISOString(), steps: [
+        { key: 'instance:vik', label: 'Updating vik', state: 'done', started_at: T0, ended_at: T0, detail: 'failed: hook update-check failed', op_id: '3333333333333333' },
+        { key: 'instance:grafana', label: 'Updating grafana', state: 'done', started_at: T0, detail: 'failed: hook update-check failed', op_id: '1111111111111111' },
+        { key: 'instance:gitea', label: 'Updating gitea', state: 'done', started_at: T0, detail: 'failed: x', op_id: '2222222222222222' }] }, counts: {}, databases: [] },
+  };
+  let phase = 'running';
+  const asked = {};
+  await p.route(/\/api\/updates$/, r => r.fulfill({ json: fixtures[phase] }));
+  await p.route(/\/api\/instances\/[a-z0-9-]+\/op(\?.*)?$/, r => {
+    const u = new URL(r.request().url());
+    const id = u.pathname.split('/')[3], opId = u.searchParams.get('op_id') || '';
+    asked[opId || id] = (asked[opId || id] || 0) + 1;
+    if (opId === '2222222222222222') return r.fulfill({ status: 404, body: 'no such operation' });
+    if (opId === '3333333333333333') return r.fulfill({ json: failedRec('vik', opId) });
+    if (id === 'grafana' && (phase === 'ended' || opId)) return r.fulfill({ json: failedRec('grafana', '1111111111111111') });
+    if (id === 'grafana') return r.fulfill({ json: { op: 'update', op_id: '1111111111111111', running: true, stoppable: true, actor: 'root', at: T0, steps: runningGrafana.steps } });
+    return r.fulfill({ status: 404, body: 'no record' });
+  });
+  await p.goto(base + '/#updates');
+  await p.waitForTimeout(1500);
+  const panel = key => '#updates-root [data-upd-det="' + key + '"]';
+  const st = await p.evaluate(sel => { const e = document.querySelector(sel); return e ? [!e.hidden, e.querySelectorAll('.opp-step').length, e.textContent] : null; }, panel('instance:grafana'));
+  say(st && st[0] && st[1] === 3 && st[2].indexOf('Open progress panel') >= 0, 'the running app is not open with its 3 steps: ' + JSON.stringify(st));
+  say(!asked['1111111111111111'] && !asked.grafana, 'a running row asked for its record: ' + JSON.stringify(asked));
+  const sum = await p.$eval('#updates-root [data-upd-batch]', e => e.textContent).catch(() => '');
+  say(/Update all — started by root at .* · running \d+ min · 1 of 3 apps done \(0 updated, 1 failed\)/.test(sum), 'summary: ' + sum);
+  // vik (failed earlier) is open on its own; open its Output, then two polls.
+  say(await p.$eval(panel('instance:vik'), e => !e.hidden && e.textContent.indexOf('Verifying — failed') >= 0).catch(() => false), 'the failed app is not open with its failing step');
+  await p.click(panel('instance:vik') + ' details summary');
+  await p.waitForTimeout(6800);
+  say(await p.$eval(panel('instance:vik') + ' details', e => e.open).catch(() => false), 'the open Output closed across polls');
+  say(asked['3333333333333333'] === 1, 'an ended record was not read exactly once: ' + JSON.stringify(asked));
+  say(await p.$eval(panel('instance:grafana'), e => !e.hidden).catch(() => false), 'the running app collapsed across polls');
+  // gitea (queued): Details from the keyboard opens "waiting for its
+  // turn", the focus stays on it (WebKit doesn't focus a clicked button).
+  await p.focus('#updates-root [data-upd-det-toggle="instance:gitea"]');
+  await p.keyboard.press('Enter');
+  await p.waitForTimeout(300);
+  say(await p.$eval(panel('instance:gitea'), e => !e.hidden && /Waiting for its turn \(1 app before it\)/.test(e.textContent)).catch(() => false), 'queued row');
+  say(await p.$eval('#updates-root [data-upd-det-toggle="instance:gitea"]', e => e.getAttribute('aria-expanded') === 'true' && document.activeElement === e).catch(() => false), 'Details toggle state or focus');
+  // Open progress panel: the dialog on grafana.
+  await p.click(panel('instance:grafana') + ' [data-upd-open-panel]');
+  await p.waitForTimeout(1200);
+  const dlg = await p.evaluate(() => { const d = document.getElementById('op-panel'); return [d.open, (d.querySelector('#opp-title') || {}).textContent || '']; });
+  say(dlg[0] && /grafana/.test(dlg[1]), 'Open progress panel: ' + JSON.stringify(dlg));
+  await p.keyboard.press('Escape');
+  await p.waitForTimeout(300);
+  // The batch ends.
+  phase = 'ended';
+  await p.waitForTimeout(3800);
+  const g = await p.evaluate(sel => { const e = document.querySelector(sel); return e ? [!e.hidden, e.textContent, !!e.querySelector('details summary')] : null; }, panel('instance:grafana'));
+  say(g && g[0] && g[1].indexOf('Verifying — failed') >= 0 && g[1].indexOf('hook update-check failed') >= 0 && g[2], 'the ended failed app: ' + JSON.stringify(g));
+  const gone = await p.$eval(panel('instance:gitea'), e => e.textContent).catch(() => '');
+  say(/no longer keeps this operation/.test(gone), '404 record: ' + gone);
+  const sum2 = await p.$eval('#updates-root [data-upd-batch]', e => e.textContent).catch(() => '');
+  say(/^Last batch: Update all — started by root at .*, ended .*\. 3 failed\.$/.test(sum2.trim()), 'ended summary: ' + sum2);
+  say(await p.$$eval('#updates-root img, #updates-root script', es => es.length) === 0 && !(await p.evaluate(() => window.__xss)), 'markup from a record ran or rendered');
+  await p.unroute(/\/api\/updates$/);
+  await p.unroute(/\/api\/instances\/[a-z0-9-]+\/op(\?.*)?$/);
+  return bad;
+}
+
 (async () => {
   const base = process.argv[2];
   const opts = process.env.PLAYWRIGHT_CHROMIUM ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM } : {};
@@ -202,6 +289,19 @@ async function shareBehaviour(p, base) {
   // The Usage tab's Share view.
   all = all.concat(await shareBehaviour(p, base));
   all = all.concat(await audit('usage-share'));
+  // The Updates tab's batch details, in Chromium and (when installed)
+  // WebKit.
+  all = all.concat(await updatesDetailBehaviour(p, base, 'chromium'));
+  all = all.concat(await audit('updates-details'));
+  try {
+    const wk = await webkit.launch();
+    const wp = await wk.newPage({ viewport: { width: 1400, height: 900 } });
+    wp.on('pageerror', e => errs.push('webkit: ' + String(e)));
+    all = all.concat(await updatesDetailBehaviour(wp, base, 'webkit'));
+    await wk.close();
+  } catch (e) {
+    if (!/Executable doesn't exist|browserType\.launch/.test(String(e.message))) all.push('updates details (webkit): ' + e.message);
+  }
   all = all.concat(errs.map(e => 'page error: ' + e));
   if (await p.evaluate(() => window.__xss)) all.push('marketplace: a manifest field ran script');
   process.stdout.write(JSON.stringify(all));

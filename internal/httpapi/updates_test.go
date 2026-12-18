@@ -201,7 +201,7 @@ process.stdout.write(JSON.stringify({ withDB, none, heldOnly, running, dialog, d
 	if strings.Contains(got.HeldOnly, "data-upd-db-all") || strings.Contains(got.Running, "data-upd-db-all") {
 		t.Errorf("offered with nothing to run or a batch running:\n%s\n%s", got.HeldOnly, got.Running)
 	}
-	for _, w := range []string{"Upgrading databases: 2 of 3 apps done.", "data-upd-batch-stop", "<small data-upd-db-step>upgrading…</small>", "<small data-upd-db-step>failed: &lt;why&gt;</small>", "Upgrading the database of gone — <small>upgraded</small>"} {
+	for _, w := range []string{"Upgrade all databases — started by the maintenance window", "2 of 3 apps done (", `data-upd-count="updated">1 upgraded</button>`, `data-upd-count="failed">1 failed</button>`, "data-upd-batch-stop", "<small data-upd-db-step>upgrading…</small>", "<small data-upd-db-step>failed: &lt;why&gt;</small>", "Upgrading the database of gone — <small>upgraded</small>"} {
 		if !strings.Contains(got.Running, w) {
 			t.Errorf("running batch lacks %q:\n%s", w, got.Running)
 		}

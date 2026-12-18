@@ -165,7 +165,7 @@ func (h *Hub) StartDBUpgradeBatch(req DBBatchRequest, actor directory.Actor) (*A
 			dreq := DBUpgradeRequest{PlanHash: it.PlanHash, Typed: plan.Typed(), Backup: ScopeInstance}
 			err := h.CheckDBUpgrade(id, dreq)
 			if err == nil {
-				_, _, err = h.runOpSync(id, OpDBUpgrade, actor, dbPlanSteps(plan), func(octx context.Context, oready func()) (map[string]string, []string, error) {
+				_, _, err = h.runOpSyncAccepted(id, OpDBUpgrade, actor, dbPlanSteps(plan), func(opID string) { p.Link(key, opID) }, func(octx context.Context, oready func()) (map[string]string, []string, error) {
 					return h.runDBUpgrade(octx, id, dreq, actor, oready)
 				})
 			}

@@ -135,17 +135,28 @@ func (h *Hub) startOp(id, op string, actor directory.Actor, steps []Step, fn fun
 // one code path — then it waits for the operation to end and returns
 // fn's own answer (a refusal before ready as startAsync returns it).
 func (h *Hub) runOpSync(id, op string, actor directory.Actor, steps []Step, fn func(ctx context.Context, ready func()) (map[string]string, []string, error)) (map[string]string, []string, error) {
+	return h.runOpSyncAccepted(id, op, actor, steps, nil, fn)
+}
+
+// runOpSyncAccepted is runOpSync calling accepted (when not nil) with
+// the operation's op id once it is accepted, before it ends (a batch
+// links its per-app step to the app's own record: Progress.Link). A
+// refusal before ready never calls it.
+func (h *Hub) runOpSyncAccepted(id, op string, actor directory.Actor, steps []Step, accepted func(opID string), fn func(ctx context.Context, ready func()) (map[string]string, []string, error)) (map[string]string, []string, error) {
 	var (
 		result   map[string]string
 		warnings []string
 		ferr     error
 	)
-	_, finished, err := h.startOp(id, op, actor, steps, func(ctx context.Context, ready func()) (map[string]string, []string, error) {
+	a, finished, err := h.startOp(id, op, actor, steps, func(ctx context.Context, ready func()) (map[string]string, []string, error) {
 		result, warnings, ferr = fn(ctx, ready)
 		return result, warnings, ferr
 	})
 	if err != nil {
 		return nil, nil, err
+	}
+	if accepted != nil {
+		accepted(a.OpID)
 	}
 	<-finished
 	return result, warnings, ferr

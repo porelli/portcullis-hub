@@ -165,7 +165,7 @@ func (h *Hub) startUpdateBatch(ids []string, actor directory.Actor, auto bool) (
 				continue
 			}
 			req := UpdateRequest{PlanHash: pv.PlanHash, Auto: auto}
-			_, _, err = h.runOpSync(id, OpUpdate, actor, updateSteps(pv.Enabled), func(octx context.Context, oready func()) (map[string]string, []string, error) {
+			_, _, err = h.runOpSyncAccepted(id, OpUpdate, actor, updateSteps(pv.Enabled), func(opID string) { p.Link(key, opID) }, func(octx context.Context, oready func()) (map[string]string, []string, error) {
 				return h.runUpdate(octx, id, req, actor, oready)
 			})
 			var busy ErrBusy

@@ -539,6 +539,13 @@
     .upd-batch-detail { color: #94a3b8; }
     .upd-batch-detail.bad { color: #fca5a5; }
     .upd-now { color: #93c5fd; cursor: help; white-space: nowrap; }
+    /* A batch's per-app details inline (the progress panel's body). */
+    .upd-det-btn { margin-left: 0.5rem; font-size: 0.75rem; }
+    .upd-det { background: #0f172a; border: 1px solid #334155; border-radius: 0.5rem; padding: 0.625rem 0.875rem; max-width: 640px; font-size: 0.8125rem; }
+    .upd-det-sub { color: #94a3b8; font-size: 0.75rem; margin: 0 0 0.375rem; }
+    .upd-det-acts { margin-top: 0.5rem; }
+    .upd-batch-rest .upd-det { margin: 0.375rem 0 0.5rem; }
+    .upd-summary .opp-link { font-size: inherit; }
     .upd-spin { display: inline-block; width: 0.7rem; height: 0.7rem; margin-right: 0.35rem; vertical-align: -0.05rem;
       border: 2px solid #93c5fd44; border-top-color: #93c5fd; border-radius: 50%; animation: opp-spin 0.9s linear infinite; }
     @media (prefers-reduced-motion: reduce) { .upd-spin { animation: opp-pulse 1.6s ease-in-out infinite; } }
@@ -1405,6 +1412,10 @@
       create:  { ing: 'Creating', ed: 'created', short: 'Creating', stopped: 'the new instance was removed' },
       delete:  { ing: 'Deleting', ed: 'deleted', short: 'Deleting', stopped: 'the delete was cancelled; the app is back as before' },
       usage_measure: { ing: 'Measuring storage', ed: 'measured', short: 'Measuring', stopped: 'stopped: the figures measured so far are kept' },
+      update:  { ing: 'Updating', ed: 'updated', short: 'Updating', stopped: 'the previous version is back' },
+      db_upgrade: { ing: 'Upgrading the database of', ed: 'upgraded', short: 'Upgrading the database', stopped: 'the previous database is back' },
+      update_batch: { ing: 'Updating apps', ed: 'updated', short: 'Updating apps', stopped: 'the batch stopped after the app it was updating' },
+      db_upgrade_batch: { ing: 'Upgrading databases', ed: 'upgraded', short: 'Upgrading databases', stopped: 'the batch stopped after the app it was upgrading' },
     };
     // The storage measurement's record key (contract §11.11): its own
     // routes, not an instance's.
@@ -1570,33 +1581,7 @@
       sub.textContent = subText;
       if (opp.sig.live !== phase) { dlg.querySelector('#opp-live').textContent = title.textContent; opp.sig.live = phase; }
 
-      let h = '';
-      if (phase === 'running' && r.point_of_no_return) h += '<div class="opp-note warn">past the point of no return — finishing</div>';
-      else if (phase === 'running' && !r.stoppable && (r.steps || []).length) h += '<div class="opp-note">finishing — it can\'t be stopped any more</div>';
-      if (phase === 'stopping' && OPP_UNDO_NOTE[r.op]) h += '<div class="opp-note">' + escapeHtml(OPP_UNDO_NOTE[r.op]) + '</div>';
-      if (phase === 'ok' && (r.stopped_by || opp.stopSent[r.op_id])) h += '<div class="opp-note">finished before Stop took effect</div>';
-      if (phase === 'interrupted') {
-        h += '<div class="opp-note warn">interrupted: the Hub stopped while this ran.' +
-          (r.stoppable ? ' Stop undoes what it did.' : ' It can\'t be stopped from here.') + '</div>';
-      }
-      if (phase === 'gone') h += '<div class="opp-note warn">The Hub no longer keeps this operation\'s record (it keeps the last 20 per app): its outcome can\'t be read. Check the app to see where it stands.</div>';
-      if (opp.notice) h += '<div class="opp-note bad" role="status">' + escapeHtml(opp.notice) + '</div>';
-      const steps = r.steps || [];
-      const fwd = steps.filter(s => !String(s.key).startsWith('undo:')), undo = steps.filter(s => String(s.key).startsWith('undo:'));
-      h += '<ul class="opp-steps" aria-label="Steps">' + fwd.map(oppStepHtml).join('') + '</ul>';
-      if (undo.length) h += '<div class="opp-sep">Undo</div><ul class="opp-steps" aria-label="Undo steps">' + undo.map(oppStepHtml).join('') + '</ul>';
-      if (phase === 'undo_failed') {
-        const left = undo.filter(s => s.state !== 'done').map(s => s.label || s.key);
-        h += '<div class="opp-note bad">Not undone yet: ' + escapeHtml(left.join(', ') || 'see the error') + '. ' +
-          (r.stoppable ? 'Stop again retries what is left.' : '') + '</div>';
-      }
-      if (phase === 'failed' || phase === 'undo_failed' || phase === 'interrupted') h += oppErrorHtml(r);
-      if (phase === 'ok') {
-        const res = r.result || {};
-        const keys = Object.keys(res).filter(k => res[k]).sort();
-        if (keys.length) h += '<div class="opp-result">' + keys.map(k => escapeHtml(OPP_RESULT[k] || k) + ': <code>' + escapeHtml(res[k]) + '</code>').join('<br>') + '</div>';
-      }
-      if ((phase === 'ok' || phase === 'stopped') && (r.warnings || []).length) h += '<h4 class="opp-sep">Warnings</h4>' + warningsList(r.warnings);
+      let h = oppBodyHtml(r, app, { notice: opp.notice, stopSent: !!opp.stopSent[r.op_id] });
       // A newer operation became the app's since this one (the panel
       // keeps this one's own outcome): "then: Restarting (running) show".
       const nx = !r.running && tr.then;
@@ -1627,6 +1612,46 @@
       else if (hadFocus) (acts.querySelector('[data-opp-stop]:not([disabled])') || acts.querySelector('[data-opp-close]')).focus();
     }
 
+    // oppBodyHtml is the body of the progress panel for record r of app
+    // (the notes, the forward and undo steps, the undo-failed note, the
+    // error with its Output, the result and warnings), shared by the
+    // panel and the Updates tab's inline batch details
+    // (window.PortcullisOpView). opts: notice (the panel's Stop refusal),
+    // stopSent (this panel sent a Stop). Everything goes through
+    // escapeHtml; percents are clamped (oppPct).
+    function oppBodyHtml(r, app, opts) {
+      opts = opts || {};
+      const phase = oppPhase(r);
+      let h = '';
+      if (phase === 'running' && r.point_of_no_return) h += '<div class="opp-note warn">past the point of no return — finishing</div>';
+      else if (phase === 'running' && !r.stoppable && (r.steps || []).length) h += '<div class="opp-note">finishing — it can\'t be stopped any more</div>';
+      if (phase === 'stopping' && OPP_UNDO_NOTE[r.op]) h += '<div class="opp-note">' + escapeHtml(OPP_UNDO_NOTE[r.op]) + '</div>';
+      if (phase === 'ok' && (r.stopped_by || opts.stopSent)) h += '<div class="opp-note">finished before Stop took effect</div>';
+      if (phase === 'interrupted') {
+        h += '<div class="opp-note warn">interrupted: the Hub stopped while this ran.' +
+          (r.stoppable ? ' Stop undoes what it did.' : ' It can\'t be stopped from here.') + '</div>';
+      }
+      if (phase === 'gone') h += '<div class="opp-note warn">The Hub no longer keeps this operation\'s record (it keeps the last 20 per app): its outcome can\'t be read. Check the app to see where it stands.</div>';
+      if (opts.notice) h += '<div class="opp-note bad" role="status">' + escapeHtml(opts.notice) + '</div>';
+      const steps = r.steps || [];
+      const fwd = steps.filter(s => !String(s.key).startsWith('undo:')), undo = steps.filter(s => String(s.key).startsWith('undo:'));
+      h += '<ul class="opp-steps" aria-label="Steps">' + fwd.map(oppStepHtml).join('') + '</ul>';
+      if (undo.length) h += '<div class="opp-sep">Undo</div><ul class="opp-steps" aria-label="Undo steps">' + undo.map(oppStepHtml).join('') + '</ul>';
+      if (phase === 'undo_failed') {
+        const left = undo.filter(s => s.state !== 'done').map(s => s.label || s.key);
+        h += '<div class="opp-note bad">Not undone yet: ' + escapeHtml(left.join(', ') || 'see the error') + '. ' +
+          (r.stoppable ? 'Stop again retries what is left.' : '') + '</div>';
+      }
+      if (phase === 'failed' || phase === 'undo_failed' || phase === 'interrupted') h += oppErrorHtml(r);
+      if (phase === 'ok') {
+        const res = r.result || {};
+        const keys = Object.keys(res).filter(k => res[k]).sort();
+        if (keys.length) h += '<div class="opp-result">' + keys.map(k => escapeHtml(OPP_RESULT[k] || k) + ': <code>' + escapeHtml(res[k]) + '</code>').join('<br>') + '</div>';
+      }
+      if ((phase === 'ok' || phase === 'stopped') && (r.warnings || []).length) h += '<h4 class="opp-sep">Warnings</h4>' + warningsList(r.warnings);
+      return h;
+    }
+
     // Opens the panel on id's operation (rec: a record already in hand,
     // e.g. a busy 409's).
     function openOpPanel(id, rec, seq) {
@@ -1645,6 +1670,12 @@
       const tr = opTracks[id];
       if (tr.ended) opThen(tr); else scheduleTrack(tr, 0);
     }
+    // The step view for other scripts (updates.js: a batch's per-app
+    // details inline): one renderer, the panel's.
+    window.PortcullisOpView = {
+      bodyHtml: oppBodyHtml, title: oppTitle, phase: oppPhase, words: opWords, started: oppStarted, stoppedBy: oppStoppedBy,
+      clock: oppClock, dur: oppDur, appName: opAppName, recordURL: opRecordURL, open: openOpPanel,
+    };
     function closeOpPanel() {
       const dlg = document.getElementById('op-panel');
       if (dlg.open) dlg.close();

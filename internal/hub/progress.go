@@ -51,6 +51,10 @@ type Step struct {
 	Detail    string     `json:"detail,omitempty"`
 	StartedAt *time.Time `json:"started_at,omitempty"`
 	EndedAt   *time.Time `json:"ended_at,omitempty"`
+	// OpID: a batch's per-app step only (update_batch, db_upgrade_batch):
+	// the op id of that app's own operation once it was accepted (Link);
+	// absent for an app skipped before its operation started.
+	OpID string `json:"op_id,omitempty"`
 }
 
 // Created is what an operation made, written as it happens: a Stop
@@ -275,6 +279,23 @@ func (p *Progress) Detail(key, detail string) {
 	defer p.mu.Unlock()
 	if s := p.stepLocked(key, false); s != nil && !frozen(s) {
 		s.Detail = detail
+		p.writeLocked()
+	}
+}
+
+// Link records on a batch's step key the op id of the operation it
+// started for that step (the app's own update or db_upgrade, once
+// accepted), written at once. Also on a step a Stop already settled: it
+// only says where that app's own record is. An op id that isn't 16
+// lowercase hex digits, or a key that isn't planned, changes nothing.
+func (p *Progress) Link(key, opID string) {
+	if p == nil || !OpIDRe.MatchString(opID) {
+		return
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if s := p.stepLocked(key, false); s != nil && s.OpID != opID {
+		s.OpID = opID
 		p.writeLocked()
 	}
 }
