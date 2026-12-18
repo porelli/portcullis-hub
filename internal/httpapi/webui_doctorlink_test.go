@@ -35,7 +35,7 @@ func TestDoctorLinkPattern(t *testing.T) {
 	for _, p := range []string{doctor.PageSettingsSignIn, doctor.PageSettingsNetwork, doctor.PageSettingsStorage, doctor.PageSettingsMail,
 		doctor.PageSettingsAI, doctor.PageSettingsServers, doctor.PageSettingsSSH, doctor.PageSettingsSources, doctor.PageAccessSSH,
 		doctor.PageAccessSSHHosts, doctor.PageAccessSSHGroups, doctor.PageAccessSSHGrants, doctor.PageAccessSSHCerts, doctor.PageAccessVPN,
-		doctor.PageUsage, doctor.PageUsageStorage} {
+		doctor.PageUsage, doctor.PageUsageStorage, doctor.PageBackups, doctor.PageBackupsCore} {
 		hashes = append(hashes, doctor.Link{Page: p}.Route())
 	}
 	for _, tab := range []string{"overview", "settings", "groups", "filesharing", "logs", "usage", "backups", "ai", "vpn", "mail", "expert"} {

@@ -56,7 +56,11 @@ type Config struct {
 	ProjectDir     string // core checkout as seen by the Hub (container path)
 	ProjectHostDir string // same checkout as seen by the Docker daemon (host path)
 	DataDir        string // writable state: state.yaml, env/, overrides/, repos/, policy file
-	Domain         string
+	// CoreTextfileDir is core's textfile metrics directory, read-only
+	// (HUB_CORE_TEXTFILE_DIR; "" = <ProjectDir>/monitoring/textfile): the
+	// Backups tab's core backup times (corebackup.go).
+	CoreTextfileDir string
+	Domain          string
 	// DefaultTemplatesURL is cloned as source "portcullis" when no source
 	// is configured.
 	DefaultTemplatesURL string

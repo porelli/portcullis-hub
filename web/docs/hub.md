@@ -10,7 +10,7 @@ membership of `lldap_admin`.
 
 ## Navigation
 
-The Hub has seven tabs under the shared navigation (Portal · Hub · People ·
+The Hub has eight tabs under the shared navigation (Portal · Hub · People ·
 Sign-in, with "Signed in as &lt;your username&gt;" and **Sign out** on the right;
 see [Signing out](#signing-out)), in this order:
 
@@ -19,6 +19,8 @@ see [Signing out](#signing-out)), in this order:
 - **Updates**: [every app's pending update, the maintenance window and
   Update all minors](#updates), with badges for the pending minor and
   major updates
+- **Backups**: [the core backup, the scheduled instance backups and every
+  instance archive](#backups-tab), with restore and delete
 - **Doctor**: [system health checks and fixes](#doctor)
 - **Usage**: [CPU, memory, network, disk IO and storage per app, per
   container and per server](#usage), with the [Share](#share) donuts
@@ -40,6 +42,7 @@ opens it directly:
 | `#apps/<id>[/<tab>[/<option>]]` | an [instance page](#instance-page) at a tab (`settings/<option>` scrolls to that option) |
 | `#marketplace`, `#marketplace?filter=<category>`, `#marketplace/<template>` | the Marketplace, at a category chip (`?filter=mail`: mail servers), or with a template's detail drawer open |
 | `#updates`, `#doctor`, `#audit` | those tabs |
+| `#backups`, `#backups?instance=<id>`, `#backups/core` | the [Backups tab](#backups-tab): every archive, the archives filtered to one instance, or scrolled to the core backup card |
 | `#usage[/<view>]` | Usage: `apps` (the default), `containers`, `storage` or `share` |
 | `#access[/ssh[/<section>]]`, `#access/vpn`, `#access/signins[?user=<name>]` | Access at SSH access (`hosts`, `hostgroups`, `grants`, `access`, `certs`), VPN devices, or a person's sign-in history |
 | `#settings[/<section>]` | Settings at `signin`, `network`, `storage`, `mail`, `ai`, `servers`, `ssh` or `sources` |
@@ -83,7 +86,6 @@ The **Apps** page lists every installed app (an app with at least one instance: 
 
 - **Drift / missing-groups / LLDAP-sweep banners** at the top (see [Drift detection](#drift-detection), [Missing groups](#missing-groups))
 - **"Installed apps"** heading with:
-    - **All backups** — list of every instance's backups across all apps
     - **+ Add app** — opens the [Marketplace](#marketplace) (`#marketplace`)
 - One **app block** per installed app, containing:
     - App icon, name, and "N instances" count
@@ -530,7 +532,7 @@ The **Backups** tab shows:
 - **Back up now** button
 - **Restore here** (same-instance restore) for each backup
 - **Restore as new** (restore into a new instance id, with an optional label)
-- **All backups** button (shows backups across all instances)
+- **All backups** link (the [Backups tab](#backups-tab) filtered to this instance, `#backups?instance=<id>`)
 
 See [Instance backups](#instance-backups) and [Restoring an instance](#restoring-an-instance).
 
@@ -550,7 +552,7 @@ Every app keeps running the template version and images it was installed or last
 
 **Update now** stops the app, backs it up (always: no way to skip it), starts the new version and checks it (every container healthy, plus the template's own `updated` checks). If anything fails, the backup is put back and the previous version starts again; automatic updates of that app are then **paused** until you click **Resume automatic updates** (or update it by hand successfully). The progress panel shows each step; **Stop** puts the previous version back. The backup stays in the Backups tab (reason `update`).
 
-The **Updates** tab (between Apps and Doctor; its amber badge counts the pending patch and minor updates, its red one the majors) has the maintenance window (03:00–05:00 server time by default; it may cross midnight), the security delay, and the list of every app's update with **Check for updates** (a template sync) and **Update all minors** (every patch and minor update, one app at a time; **Stop after the current app**). With a major pending, **Update all (majors too)** does the same for every update, majors included, after one confirmation naming each app with a major (an AI client can't start it: its tool applies patches and minors only). While it runs, each app's row shows whether it is queued or what happened to it; an app being updated (by the batch or on its own) shows a spinner with its current step (n of total) and how long that step has run, and its tooltip lists every step with its state and when the update started. The last batch's outcome stays in the rows (apps now up to date list theirs below the table). Up-to-date apps are hidden behind **Show them**. Each app with an update has its own **Update** (the instance page's flow: a fresh preview, its refusals, a confirmation naming the image changes — majors warned — then the update with its progress). The mail provider has the same up to date / update available states; its **Update…** opens the confirmation on its Mail tab (a fresh sign-in and the typed id: the updated app gets every mailbox and mail password). The Mode column says the mode in words (automatic: patch + minor, automatic: every update, manual) and, when the window would apply the update, *next window* with its hours.
+The **Updates** tab (between Apps and Doctor; its amber badge counts the pending patch and minor updates, its red one the majors and the database major upgrades waiting) has the maintenance window (03:00–05:00 server time by default; it may cross midnight), the security delay, and the list of every app's update with **Check for updates** (a template sync) and **Update all minors** (every patch and minor update, one app at a time; **Stop after the current app**). With a major pending, **Update all (majors too)** does the same for every update, majors included, after one confirmation naming each app with a major (an AI client can't start it: its tool applies patches and minors only). While it runs, each app's row shows whether it is queued or what happened to it; an app being updated (by the batch or on its own) shows a spinner with its current step (n of total) and how long that step has run, and its tooltip lists every step with its state and when the update started. A batch leaves out an app already being updated, and an app another operation holds when its turn comes (an update started by hand, a backup) is *skipped*, not failed: nothing was changed, and that operation's own result is on the app's page. The last batch's outcome stays in the rows (apps now up to date list theirs below the table). Up-to-date apps are hidden behind **Show them**. Below the list, **Database upgrades** names every database major waiting on its own upgrade (for example "vikunja-db postgres 18 → 19, upgrade available": the app already runs its latest template version, pinned to its old database server), each linking to the app, whose Database card runs the upgrade. **Upgrade all databases…** (shown while one is pending or waits for its app's update, and no batch runs) lists every app's plan — and why any can't run now, left out —, asks for the typed line ("upgrade the databases of 2 apps") and a fresh sign-in, then upgrades them one app after another, each exactly as its Database card would (whole-instance backup, data check, rollback on failure); the first failure stops the rest, and each row shows its outcome. **Stop after the current app** stops it. An AI client can't start it (it upgrades one app's database at a time). Each app with an update has its own **Update** (the instance page's flow: a fresh preview, its refusals, a confirmation naming the image changes — majors warned — then the update with its progress). The mail provider has the same up to date / update available states; its **Update…** opens the confirmation on its Mail tab (a fresh sign-in and the typed id: the updated app gets every mailbox and mail password). The Mode column says the mode in words (automatic: patch + minor, automatic: every update, manual) and, when the window would apply the update, *next window* with its hours.
 
 Not held: the server's mail provider (its own confirm on the Mail tab), and apps from a local path source. Two instances of one app on different versions share the template's support files: update them together.
 
@@ -1584,7 +1586,7 @@ The operation is audited as `instance.delete`. If any step fails after the
 backup, the instance stays in `state: deleting` and the error is shown; a retry
 continues from where it left off (it does not take another backup).
 
-The automatic backup is listed in the **All backups** list (Apps → All backups) with a
+The automatic backup is listed on the [Backups tab](#backups-tab) with a
 `reason: delete` label. The Hub shows the backup path and warnings (e.g., if
 some groups were kept because they're shared, or if no IdP is configured so
 client deletion was skipped).
@@ -1868,13 +1870,15 @@ Users & Groups). The rules behind it are in
   60000–60999, and not 10001 or 10002 (the Hub's and enroll's). Anything
   else mounted with that gid becomes reachable by the folder's apps, and the
   Hub says so.
-- **Used by**: every app instance with a path setting, and every record with a folder field (shown as "Samba › Shared folders › Family"; new records are added from the app's settings). Tick the ones that
-  use this folder and optionally give a **subfolder** (`movies`, created by
-  the apply when missing). An app whose template doesn't declare how it
-  uses folders is mounted **read-only unless you tick "allow writing"**.
+- **Used by** (editing a folder only, read only): the app settings on this
+  folder, each with its subfolder and access ("read-only" or "read/write"),
+  and a link to that app's Settings. A new folder has no uses yet.
 
-Saving the definition changes nothing on disk or in any app. If the **Used
-by** ticks changed, Save opens the assignment preview below.
+Saving the definition changes nothing on disk or in any app. **Apps choose
+a folder in their own Settings**: a folder setting's picker offers the shared
+folders, and choosing one opens the assignment preview below. A record with
+a folder field (a Samba share, a Jellyfin library) is added and given its
+folder in the app's Settings too.
 
 The folder table shows each folder's path, gid, the apps using it
 (read-only or read/write), its last check and last operation, with
@@ -1885,8 +1889,9 @@ refused while any app uses the folder, and never touches the files.
 
 ### Assigning apps (preview and apply)
 
-Assigning, changing or removing apps is one operation with a preview. The
-preview changes nothing; it says, for example:
+Assigning, changing or removing apps is one operation with a preview,
+started from an app's Settings (below). The preview changes nothing; it
+says, for example:
 
 > gid 60001 is allocated for this folder (shown as *Family photos*). 12,410
 > files and 312 folders change group 1000 → 60001; group 1000 keeps
@@ -1933,10 +1938,13 @@ applied". The preview estimates the downtime from the number of entries
 path** or **Shared folder: <name>**. Choosing a folder, or going back to a
 custom path, opens the same preview: it never goes through the panel's
 **Save**. A setting on a shared folder shows the folder and its host path,
-with **Change subfolder…**.
+with **Change subfolder…**. In the preview, give an optional **subfolder**
+(`movies`, created by the apply when missing). An app whose template doesn't
+declare how it uses folders is mounted **read-only unless you tick "allow
+writing"** there.
 
 **Moving a setting to another folder takes two steps:** remove it from the
-first folder (pick **Custom path**, or untick it there), then assign it to
+first folder (pick **Custom path** in the app's settings), then assign it to
 the second. The Hub refuses a setting that is still on another folder
 ("unassign it from <name> first").
 
@@ -2155,7 +2163,9 @@ Every instance of a mail template has a **Mail** tab (`#apps/<id>/mail`):
 Provider text (its name, checks, errors) is shown as plain text only. What
 each step does: [Mail operations → Wiring a provider](mail.md#wiring-a-provider).
 **Switch…** on Settings → Mail asks for the new mail server, its instance id
-and the phrase "&lt;n&gt; mailboxes start empty", then a fresh sign-in.
+and the phrase it shows (for example "3 mailboxes start empty": the number of
+mailboxes, which start empty on the new server), then a fresh sign-in. With no
+other mail server installed it says to add one from the Marketplace first.
 
 ### A person's mail
 
@@ -2210,6 +2220,65 @@ from the page; it is never shown again and Portcullis doesn't keep it
 to sign in to Portcullis. Revoking one, or leaving `mail_users`, stops it
 within 8 seconds, open sessions included. While an administrator is signed
 in as the person, the section is read-only.
+
+## Backups { #backups-tab }
+
+The **Backups** tab answers "is my data safe, and where are the copies?" in
+one place. It shows only what the Hub can see and says plainly what it
+can't. It has three sections; each loads on its own, so one that fails
+never blanks the others.
+
+**Core backups** (`#backups/core`): the [core backup](backups.md)
+(`./portcullis backup`, restic with `--offsite`) as far as core records it:
+
+- **Last local backup**: when, how long ago (a backup older than 26 hours is
+  marked), its size and how long it took, or "never recorded";
+- **Last offsite backup (restic)**: the same, or "never recorded";
+- **Offsite**: configured, not configured (the backups stay on this
+  server), or "not reported by this core";
+- **Next core backup**: the backup timer's next run, "no backup timer is
+  scheduled", "overdue" (the time passed and core hasn't reported since), or
+  "not reported by this core".
+
+The Hub reads core's textfile metrics (`monitoring/textfile/backup_*.prom`,
+see [Monitoring](monitoring.md#what-is-scraped)); it never sees the backups
+themselves, the restic repository or its retention, `secrets/` or a backup
+that failed. A failed run writes no record, so an old "last success" is the
+only sign of a failure. A record the Hub can't read shows "can't be read:
+&lt;why&gt;", never "never recorded". On Kubernetes only the offsite time
+exists ("not recorded on Kubernetes" for the local one) and whether a
+[backup destination](backups.md) is set.
+
+**Scheduled instance backups**: one row per server (the primary and every
+worker) with its schedule (off, daily at an hour, weekly on a day at an
+hour, in the Hub's time zone), the next slot and its instance count.
+**Change…** opens [Settings → Servers](#servers), where schedules are
+edited. A server that isn't ready says so (its slot is skipped). When the
+Doctor has `server_no_recent_backup` findings, a line links to it.
+
+**Instance archives**: every archive under the Hub's backups directory,
+deleted instances' included, newest first:
+
+- **Filters**: an instance picker (deleted ones marked), reason chips
+  (`manual`, `scheduled`, `update`, `db_upgrade`, `delete`, `restore`,
+  `move`, `core`) and **deleted instances only**; above the table, the
+  number of archives, their size and the number of instances.
+  `#backups?instance=<id>` opens the list filtered to one instance (the
+  instance page's **All backups** link).
+- **In core backup**: `offsite` when the archive is older than the start of
+  the last offsite run (and of the local copy that run uploaded), `local`
+  when it is older than the start of the last local run, else `not yet`
+  (`unknown` while the core records can't be read). It means "at least
+  once": core and restic retention may have pruned it since. On Kubernetes,
+  where no duration is recorded, a run is taken to have started up to 2 hours
+  before it ended.
+- **Back up an instance**: pick a running instance and **Back up now** (the
+  [progress panel](#progress-and-stop) shows it).
+- On each row, the same actions as on an instance's Backups tab: **Restore
+  here** (only while the instance exists), **Restore as new…** and
+  **Delete…** (type the archive name; see
+  [Deleting a backup](backups.md)). A row whose instance has a backup,
+  restore or delete running shows it with **Show progress**.
 
 ## Doctor
 

@@ -182,7 +182,7 @@ process.stdout.write(JSON.stringify({ runHtml, runWanted, endHtml, collapsed, vi
 		"The record can&#39;t be read right now: HTTP 500",
 		"Last batch: Maintenance window updates — started by the maintenance window at", "ended ",
 		`data-upd-count="updated">1 updated</button>`, `data-upd-count="failed">4 failed</button>`, `data-upd-count="not_started">1 not started</button>`,
-		"(stopped by alice at ", `1 backup taken: <a class="group-link" href="#apps/ok1/backups">ok1</a>`,
+		"(stopped by alice at ", `1 backup taken: <a class="group-link" href="#backups?instance=ok1">ok1</a>`,
 		`<li data-upd-rest="instance:ok1">Updating ok1 — <small>updated (minor)</small>`,
 	} {
 		if !strings.Contains(got.EndHTML, w) {

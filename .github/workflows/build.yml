@@ -76,16 +76,17 @@ jobs:
         run: command -v setfacl || { sudo apt-get update -q && sudo apt-get install -y -q acl; }
 
       # Playwright (pinned with its integrity in .github/uismoke's lockfile,
-      # npm ci without install scripts) and its pinned Chromium for the
-      # Settings + SSH access computed-style check (TestSettingsControlsStyled,
+      # npm ci without install scripts) and its pinned Chromium and WebKit for
+      # the Settings + SSH access computed-style check and the Backups tab
+      # in both engines (TestSettingsControlsStyled,
       # internal/httpapi/webui_uismoke_test.go): PORTCULLIS_UI_SMOKE=require
       # below makes a missing Playwright a failure, not a skip.
-      - name: install Playwright + Chromium
+      - name: install Playwright + Chromium + WebKit
         run: |
           mkdir -p "$RUNNER_TEMP/uismoke"
           cp .github/uismoke/package.json .github/uismoke/package-lock.json "$RUNNER_TEMP/uismoke/"
           npm ci --ignore-scripts --no-audit --no-fund --prefix "$RUNNER_TEMP/uismoke"
-          "$RUNNER_TEMP/uismoke/node_modules/.bin/playwright" install --with-deps chromium
+          "$RUNNER_TEMP/uismoke/node_modules/.bin/playwright" install --with-deps chromium webkit
 
       - name: go test -race
         env:

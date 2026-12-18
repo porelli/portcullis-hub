@@ -269,6 +269,14 @@ func (s *Server) registerAdminTools2() {
 			ClassRead, "GET /api/backups", "", func(context.Context, directory.Actor, noArgs) (any, error) {
 				return s.listBackups("")
 			}),
+		admin("core_backup_status", "The core backup (./portcullis backup) as far as the Hub can read it: the last local and offsite success (time, duration, size), whether offsite is configured and the backup timer's next run when core reports them. A failed run records nothing: an old time is the only sign of a failure.",
+			ClassRead, "GET /api/backups/core", "", func(ctx context.Context, _ directory.Actor, _ noArgs) (any, error) {
+				return s.Hub.CoreBackupStatus(ctx), nil
+			}),
+		admin("backup_schedules", "Each server's scheduled instance backups (off, daily or weekly at an hour of the Hub's time zone) and the next slot; changed under Settings → Servers.",
+			ClassRead, "GET /api/backups/schedules", "", func(context.Context, directory.Actor, noArgs) (any, error) {
+				return s.Hub.BackupSchedules(), nil
+			}),
 		admin("backup_instance", "Back up an instance now (a running one is stopped while its volumes are copied, then started again). Runs in the background: answers {op_id, op, instance, poll}; see wait_for_op.",
 			ClassWrite, "POST /api/instances/{id}/backups", "instance.backup", func(_ context.Context, a directory.Actor, in idArgs) (any, error) {
 				if err := instanceIDOK(in.ID); err != nil {

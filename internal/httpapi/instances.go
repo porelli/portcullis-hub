@@ -28,6 +28,9 @@ func (s *Server) registerInstances(mux routeMux) {
 	mux.HandleFunc("DELETE /api/instances/{id}/env/{name}", s.handleClearEnvOverride)
 	mux.HandleFunc("DELETE /api/instances/{id}", s.handleDeleteInstance)
 	mux.HandleFunc("GET /api/backups", s.handleBackups)
+	// The Backups tab (backups_tab.go).
+	mux.HandleFunc("GET /api/backups/core", s.handleCoreBackups)
+	mux.HandleFunc("GET /api/backups/schedules", s.handleBackupSchedules)
 	// Deleting a backup (§11.5): Hub listener, admins, no MCP tool.
 	mux.HandleFunc("DELETE /api/backups/{id}/{name}", s.handleDeleteBackup)
 	mux.HandleFunc("GET /api/instances/{id}/backups", s.handleBackups)

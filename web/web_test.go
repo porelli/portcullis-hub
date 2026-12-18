@@ -244,3 +244,26 @@ func TestSSHScriptsNoInnerHTMLWithData(t *testing.T) {
 		}
 	}
 }
+
+// TestBackupsTabEmbedded (Backups tab design 2026-12-18): the tab button
+// and script are there, Apps has no All backups button, and the doctor's
+// link pattern opens #backups and #backups/core.
+func TestBackupsTabEmbedded(t *testing.T) {
+	b, err := fs.ReadFile(FS, "backups.js")
+	if err != nil || len(b) < 1000 {
+		t.Fatalf("backups.js not embedded: %v", err)
+	}
+	idx, _ := fs.ReadFile(FS, "index.html")
+	for _, want := range []string{`data-tab="backups"`, `id="backups-root"`, `<script src="/static/backups.js"></script>`} {
+		if !strings.Contains(string(idx), want) {
+			t.Errorf("index.html lacks %s", want)
+		}
+	}
+	if strings.Contains(string(idx), "data-all-backups") {
+		t.Error("Apps still has data-all-backups")
+	}
+	dj, _ := fs.ReadFile(FS, "doctor.js")
+	if !strings.Contains(string(dj), `|backups(?:\/core)?)$/;`) {
+		t.Error("doctor.js LINK_RE doesn't accept #backups and #backups/core")
+	}
+}

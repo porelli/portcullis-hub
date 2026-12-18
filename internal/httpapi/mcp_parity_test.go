@@ -550,7 +550,7 @@ var admin18 = []string{
 // domains, AI, Hub settings and their G15 tools).
 var admin17b = []string{
 	"list_templates", "get_template", "list_sources", "sync_sources", "add_source", "remove_source",
-	"list_backups", "list_backups_all", "backup_instance", "restore_instance", "restore_as",
+	"list_backups", "list_backups_all", "core_backup_status", "backup_schedules", "backup_instance", "restore_instance", "restore_as",
 	"list_domains", "add_domain", "replace_domain_token", "delete_domain",
 	"ai_status", "set_ai_support", "set_ai_mode", "set_ai_providers", "revoke_ai_access", "dismiss_ai_revoke_problem", "ai_activity",
 	"list_model_providers", "add_model_provider", "save_model_provider", "set_model_provider_secret", "delete_model_provider",
