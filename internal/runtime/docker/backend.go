@@ -432,6 +432,15 @@ func (b *Backend) ImageSize(ctx context.Context, ref string) (int64, error) {
 	return b.engine.ImageSize(ctx, ref)
 }
 
+// EngineImages is runtime.ImageLister (*docker.Client has it; a test
+// engine without it answers not measured).
+func (b *Backend) EngineImages(ctx context.Context) ([]runtime.EngineImage, error) {
+	if l, ok := b.engine.(runtime.ImageLister); ok {
+		return l.EngineImages(ctx)
+	}
+	return nil, &runtime.NotMeasuredError{Why: "the engine can't list its images"}
+}
+
 func (b *Backend) EnsureImage(ctx context.Context, ref string) error {
 	return b.engine.EnsureImage(ctx, ref)
 }

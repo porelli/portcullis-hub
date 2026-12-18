@@ -19,7 +19,10 @@
 //   PortcullisDonut.slices(view, metric, server, opts) → donut
 //       metric cpu | mem | io | net | storage; opts {storage, dev} for
 //       storage (one disk). → {slices, total, unit, caption, missing:
-//       [{label, why}], why, note}. The slices sum to total.
+//       [{label, why}], why, note}. The slices sum to total. Storage
+//       slices may carry hint (what the row holds, plain text) and upTo
+//       (an upper bound in bytes for a lower-bound figure); storage
+//       donuts a tip (how to reclaim space on the host).
 //   PortcullisDonut.drill(view, app, metric, opts) → donut
 //       one app's containers ("<service>.<number>", one colour each in
 //       every metric); storage: its items by the containers mounting them.
@@ -244,7 +247,7 @@
   function storageSlices(view, server, opts) {
     const storage = opts.storage || {};
     const disk = disks(storage, server).find(k => k.dev === opts.dev);
-    const d = { slices: [], total: null, unit: 'bytes', caption: '', missing: [], why: '', note: '' };
+    const d = { slices: [], total: null, unit: 'bytes', caption: '', missing: [], why: '', note: '', tip: '' };
     if (!disk) { d.why = 'not measured yet'; return d; }
     const col = colours(view, server);
     // The storage view names each app's server (contract §11.11): never
@@ -271,15 +274,25 @@
     apps.sort((a, b) => b.value - a.value);
     d.slices = apps;
     if (moreN) d.slices.push({ key: 'more', label: moreN + (moreN === 1 ? ' more app' : ' more apps'), value: more, cls: 'share-more' });
+    // The Hub's instance backups (primary only), on the disk they are on;
+    // inside the Hub's data volume they come out of core's figure, so
+    // they count once.
+    const bk = server === 'primary' ? storage.backups : null;
+    const bkHere = !!bk && isNum(bk.alloc_bytes) && isNum(bk.dev) && bk.dev === disk.dev;
     if (server === 'primary') {
       let core = null;
       for (const it of storage.core || []) {
         if (!it.in_total || !onDisk(it, disk)) continue;
         if (!isNum(it.alloc_bytes)) { d.missing.push({ label: 'Portcullis core · ' + it.target, why: itemWhy(it) }); continue; }
-        core = (core || 0) + it.alloc_bytes;
+        const inBk = bkHere && it.kind === 'volume' && bk.inside && it.target === bk.inside;
+        core = (core || 0) + (inBk ? Math.max(0, it.alloc_bytes - bk.alloc_bytes) : it.alloc_bytes);
       }
       if (core !== null) d.slices.push({ key: 'core', label: 'Portcullis core', value: core, cls: 'share-c0' });
     }
+    if (bkHere) {
+      const n = bk.archives || 0;
+      d.slices.push({ key: 'backups', label: 'App backups', value: bk.alloc_bytes, cls: 'share-backups', hint: n + (n === 1 ? ' backup' : ' backups') + ' of app instances, kept by the Hub' + (bk.partial ? ' (partly measured)' : '') });
+    } else if (bk && bk.error && disk.role === 'docker_data') d.missing.push({ label: 'App backups', why: bk.error });
     // Volumes and paths several apps use: in no app's total, once each.
     const shared = new Map();
     for (const g of storage.apps || []) {
@@ -308,18 +321,58 @@
       else d.missing.push({ label: 'Shared folder · ' + (f.name || f.id), why: f.note || 'not measured yet' });
     }
     if (folders !== null) d.slices.push({ key: 'folders', label: 'Shared folders', value: folders, cls: 'share-folders' });
-    // Shared images: each image once, on the engine's data disk.
+    // Images, on the engine's data disk: the apps' (each image once, an
+    // image several apps use too), then the engine's list (§11.11
+    // "Images"): core's, other containers' and unused ones.
+    let engineImages = null;
     if (disk.role === 'docker_data') {
       const seen = new Map();
       const add = it => { if (it.kind === 'image' && isNum(it.alloc_bytes) && !seen.has(it.target)) seen.set(it.target, it.alloc_bytes); };
       if (server === 'primary') (storage.core || []).forEach(add);
       for (const g of storage.apps || []) if (mine(g)) (g.items || []).forEach(add);
-      if (seen.size) d.slices.push({ key: 'images', label: 'Shared images', value: [...seen.values()].reduce((x, y) => x + y, 0), cls: 'share-images' });
+      if (seen.size) d.slices.push({ key: 'images', label: 'App images', value: [...seen.values()].reduce((x, y) => x + y, 0), cls: 'share-images', hint: seen.size + (seen.size === 1 ? ' image' : ' images') + ' the apps\' containers use' });
+      const im = (storage.images || []).find(x => (x.server || 'primary') === server);
+      if (!im) d.missing.push({ label: 'Unused images', why: server === 'primary' ? 'not measured yet' : 'not measured on workers yet' });
+      else if (im.error) d.missing.push({ label: 'Unused images', why: im.error });
+      else {
+        engineImages = im;
+        // bytes: each image's own layers (a lower bound); null: the
+        // engine gave no shared sizes, its sizes summed instead.
+        const group = (key, label, cls, g, what) => {
+          if (!g || !(g.count > 0)) return;
+          const exact = isNum(g.bytes);
+          const v = exact ? g.bytes : g.bytes_max;
+          if (!isNum(v)) return;
+          const s = { key, label, value: Math.max(0, v), cls, hint: g.count + (g.count === 1 ? ' image' : ' images') + ' ' + what };
+          if (exact && isNum(g.bytes_max) && g.bytes_max > g.bytes) { s.hint += '; at least this much: layers shared with other images aren\'t counted'; s.upTo = g.bytes_max; }
+          else if (!exact) s.hint += '; layers they share may be counted more than once';
+          d.slices.push(s);
+        };
+        group('core-images', 'Core images', 'share-coreimg', im.core, 'Portcullis core\'s containers use');
+        group('other-images', 'Other containers\' images', 'share-otherimg', im.other, 'used only by containers Portcullis doesn\'t list');
+        const u = im.unused || {};
+        const untagged = u.untagged > 0 ? ', ' + u.untagged + ' without a tag' : '';
+        group('unused-images', 'Unused images', 'share-unused', u, 'no container uses (old versions left by updates, apps turned off or removed' + untagged + ')');
+      }
     }
     const sum = d.slices.reduce((x, s) => x + s.value, 0);
     const used = Math.max(0, disk.total_bytes - disk.free_bytes);
     if (sum > used) d.note = 'the listed items read above the disk\'s own used figure (measured at different times)';
-    d.slices.push({ key: 'other', label: 'Other used', value: Math.max(0, used - sum), cls: 'share-other' });
+    // Other used: the rest, with what it holds that the Hub can't measure.
+    const rest = ['the system and files outside Portcullis'];
+    if (disk.role === 'docker_data') rest.push('container logs', 'the writable layers of containers Portcullis doesn\'t list', 'the engine\'s build cache');
+    if (disk.core_backups) rest.push('Portcullis core\'s own backups (' + disk.core_backups + ')');
+    d.slices.push({ key: 'other', label: 'Other used', value: Math.max(0, used - sum), cls: 'share-other', hint: 'Not measured by the Hub: ' + rest.slice(0, -1).join(', ') + (rest.length > 1 ? ' and ' : '') + rest[rest.length - 1] });
+    // How to reclaim space (the Hub deletes none of it): the primary's
+    // engine data disk, the runtime's own commands, run on the host.
+    const rt = (view && view.engine && view.engine.runtime) || 'docker';
+    if (disk.role === 'docker_data' && server === 'primary' && rt !== 'kubernetes') {
+      const cmds = [];
+      // Unused images: unless the list says there are none.
+      if (!engineImages || (engineImages.unused && engineImages.unused.count > 0)) cmds.push(rt + ' image prune -a (unused images; an app you turn on again pulls its own back)');
+      if (rt === 'docker') cmds.push('docker builder prune (the build cache)');
+      if (cmds.length) d.tip = 'To free space, run on the host: ' + cmds.join(' and ') + '.';
+    }
     d.slices.push({ key: 'free', label: 'Free', value: Math.max(0, disk.total_bytes - Math.max(used, sum)), cls: 'share-free' });
     d.total = Math.max(disk.total_bytes, sum);
     d.caption = 'of this disk';

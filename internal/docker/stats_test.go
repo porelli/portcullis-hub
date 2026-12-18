@@ -3,6 +3,7 @@ package docker
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"os"
 	"strings"
@@ -192,5 +193,51 @@ func TestHostResources(t *testing.T) {
 	n, m, err := c.HostResources(context.Background())
 	if err != nil || n != 8 || m != 16777216000 {
 		t.Errorf("host = %d, %d, %v", n, m, err)
+	}
+}
+
+// TestEngineImages: the image list asks for shared sizes, every image is
+// kept with its containers (any state, the container list's ImageID with
+// or without "sha256:"), "<none>:<none>" is no tag, and an engine that
+// doesn't compute shared sizes answers -1.
+func TestEngineImages(t *testing.T) {
+	var query, contQuery string
+	c := newTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/_ping":
+		case "/images/json":
+			query = r.URL.RawQuery
+			w.Write([]byte(`[{"Id":"sha256:aaa","RepoTags":["app:1"],"Size":300,"SharedSize":100,"Containers":-1},` +
+				`{"Id":"sha256:bbb","RepoTags":["<none>:<none>"],"Size":200,"SharedSize":100},` +
+				`{"Id":"sha256:ccc","Size":50,"SharedSize":-1}]`))
+		case "/containers/json":
+			contQuery = r.URL.RawQuery
+			w.Write([]byte(`[{"Id":"c1","ImageID":"sha256:aaa","State":"running"},{"Id":"c2","ImageID":"aaa","State":"exited"}]`))
+		default:
+			http.Error(w, `{"message":"no"}`, 404)
+		}
+	}))
+	imgs, err := c.EngineImages(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(query, "shared-size=1") || !strings.Contains(contQuery, "all=1") {
+		t.Errorf("queries: images %q, containers %q", query, contQuery)
+	}
+	want := []runtime.EngineImage{
+		{ID: "aaa", Size: 300, SharedSize: 100, Tagged: true, Containers: []string{"c1", "c2"}},
+		{ID: "bbb", Size: 200, SharedSize: 100},
+		{ID: "ccc", Size: 50, SharedSize: -1},
+	}
+	if fmt.Sprint(imgs) != fmt.Sprint(want) {
+		t.Errorf("images = %+v, want %+v", imgs, want)
+	}
+	old := maxEngineImages
+	maxEngineImages = 2
+	t.Cleanup(func() { maxEngineImages = old })
+	var nm *runtime.NotMeasuredError
+	if _, err := c.EngineImages(context.Background()); !errors.As(err, &nm) {
+		t.Errorf("over the cap: %v", err)
 	}
 }

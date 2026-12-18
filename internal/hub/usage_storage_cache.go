@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"maps"
 	"os"
 	"path/filepath"
 	"time"
@@ -28,6 +29,11 @@ type storageFile struct {
 	Version int                     `json:"version"`
 	LastRun *time.Time              `json:"last_run"`
 	Entries map[string]storageEntry `json:"entries"`
+	// Images: the engine's image list by server ("" = the primary, the
+	// only one measured); Backups: the Hub's backups directory. Both
+	// from the last full run (usage_storage_extra.go).
+	Images  map[string]imagesEntry `json:"images,omitempty"`
+	Backups *backupsEntry          `json:"backups,omitempty"`
 }
 
 // storageEntry is one measured (or listed) target, keyed "<kind>:<target>".
@@ -116,9 +122,13 @@ func (h *Hub) storageSnapshot() storageFile {
 	s.storeMu.Lock()
 	defer s.storeMu.Unlock()
 	sf := h.storageLoadLocked()
-	out := storageFile{Version: sf.Version, LastRun: sf.LastRun, Entries: make(map[string]storageEntry, len(sf.Entries))}
+	out := storageFile{Version: sf.Version, LastRun: sf.LastRun, Entries: make(map[string]storageEntry, len(sf.Entries)), Images: maps.Clone(sf.Images)}
 	for k, e := range sf.Entries {
 		out.Entries[k] = e
+	}
+	if sf.Backups != nil {
+		b := *sf.Backups
+		out.Backups = &b
 	}
 	return out
 }

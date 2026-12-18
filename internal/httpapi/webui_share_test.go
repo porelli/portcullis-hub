@@ -609,7 +609,7 @@ r.drillMissing = dr.missing;
 	if g := jsonOf(r["keys"]); g != `"app:a=160 app:b=40 core=60 shared=25 images=300 other=115 free=300"` {
 		t.Errorf("slices %s", g)
 	}
-	if g := jsonOf(r["missing"]); g != `[{"label":"Beta · b_cache","why":"timed out"},{"label":"Gamma · c_broken","why":"not measured yet"}]` {
+	if g := jsonOf(r["missing"]); g != `[{"label":"Beta · b_cache","why":"timed out"},{"label":"Gamma · c_broken","why":"not measured yet"},{"label":"Unused images","why":"not measured yet"}]` {
 		t.Errorf("missing %s", g)
 	}
 	if jsonOf(r["sum"]) != "true" {

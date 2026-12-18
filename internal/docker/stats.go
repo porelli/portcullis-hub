@@ -208,6 +208,55 @@ func (c *Client) ImageSize(ctx context.Context, ref string) (int64, error) {
 	return res.Size, nil
 }
 
+// imageListTimeout bounds the image list with shared sizes (the daemon
+// counts every layer's references) and maxEngineImages the images it
+// may hold: a var for tests.
+var (
+	imageListTimeout = time.Minute
+	maxEngineImages  = 20000
+)
+
+// EngineImages is every image on the engine (GET /images/json?shared-size=1,
+// IMAGES) with the containers made from it (GET /containers/json?all=1,
+// CONTAINERS): only ids, sizes, whether it has a tag, and the containers'
+// ids are kept (contract §6 "Resource usage").
+func (c *Client) EngineImages(ctx context.Context) ([]runtime.EngineImage, error) {
+	lctx, cancel := context.WithTimeout(ctx, imageListTimeout)
+	defer cancel()
+	res, err := c.api.ImageList(lctx, client.ImageListOptions{SharedSize: true})
+	if err != nil {
+		return nil, engineErr("images", "", err)
+	}
+	if len(res.Items) > maxEngineImages {
+		return nil, &runtime.NotMeasuredError{Why: fmt.Sprintf("more than %d images", maxEngineImages)}
+	}
+	conts, err := c.list(ctx, Filters{})
+	if err != nil {
+		return nil, engineErr("containers", "", err)
+	}
+	by := map[string][]string{}
+	for _, s := range conts {
+		if id := imageIDOf(s.ImageID); id != "" {
+			by[id] = append(by[id], s.ID)
+		}
+	}
+	out := make([]runtime.EngineImage, 0, len(res.Items))
+	for _, s := range res.Items {
+		tagged := false
+		for _, t := range s.RepoTags {
+			if t != "" && t != "<none>:<none>" {
+				tagged = true
+			}
+		}
+		out = append(out, runtime.EngineImage{ID: imageIDOf(s.ID), Size: max(s.Size, 0), SharedSize: max(s.SharedSize, -1), Tagged: tagged, Containers: by[imageIDOf(s.ID)]})
+	}
+	return out, nil
+}
+
+// imageIDOf is an image id without its "sha256:" prefix (the container
+// list and the image list may differ in it).
+func imageIDOf(id string) string { return strings.TrimPrefix(id, "sha256:") }
+
 // HostResources are the host's CPUs and memory (Info NCPU / MemTotal).
 func (c *Client) HostResources(ctx context.Context) (int, int64, error) {
 	ctx, cancel := context.WithTimeout(ctx, requestTimeout)

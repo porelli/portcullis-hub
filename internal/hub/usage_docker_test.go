@@ -51,3 +51,50 @@ func TestDockerUsageHelper(t *testing.T) {
 		t.Errorf("helpers left: %s", left)
 	}
 }
+
+// TestDockerEngineImages: the real engine's image list with shared sizes
+// and its containers: a stopped container's image lists it; an image
+// committed from a removed container lists none, has its tag, and its
+// shared part is the base it shares with the helper image (0 < shared <
+// size).
+func TestDockerEngineImages(t *testing.T) {
+	c := dockerOrSkip(t)
+	n := time.Now().UnixNano()
+	stopped, tmp, tag := fmt.Sprintf("pcimgtest-s-%d", n), fmt.Sprintf("pcimgtest-t-%d", n), fmt.Sprintf("pcimgtest:%d", n)
+	t.Cleanup(func() {
+		exec.Command("docker", "rm", "-f", stopped, tmp).Run()
+		exec.Command("docker", "rmi", "-f", tag).Run()
+	})
+	sid := dockerCLI(t, "create", "--network", "none", "--name", stopped, HelperImage, "true")
+	dockerCLI(t, "run", "--network", "none", "--name", tmp, HelperImage, "sh", "-c", "head -c 262144 /dev/urandom > /f")
+	dockerCLI(t, "commit", tmp, tag)
+	dockerCLI(t, "rm", tmp)
+	base := strings.TrimPrefix(dockerCLI(t, "image", "inspect", "-f", "{{.Id}}", HelperImage), "sha256:")
+	mine := strings.TrimPrefix(dockerCLI(t, "image", "inspect", "-f", "{{.Id}}", tag), "sha256:")
+	imgs, err := c.EngineImages(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var b, m *runtime.EngineImage
+	for i := range imgs {
+		switch imgs[i].ID {
+		case base:
+			b = &imgs[i]
+		case mine:
+			m = &imgs[i]
+		}
+	}
+	if b == nil || m == nil {
+		t.Fatalf("images %s / %s not listed (%d images)", base, mine, len(imgs))
+	}
+	found := false
+	for _, id := range b.Containers {
+		found = found || id == sid
+	}
+	if !found {
+		t.Errorf("the helper image's containers %v miss %s", b.Containers, sid)
+	}
+	if len(m.Containers) != 0 || !m.Tagged || m.SharedSize <= 0 || m.SharedSize >= m.Size || m.Size-m.SharedSize < 200<<10 {
+		t.Errorf("committed image = %+v", *m)
+	}
+}

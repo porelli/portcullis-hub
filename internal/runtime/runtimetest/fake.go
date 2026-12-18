@@ -57,6 +57,8 @@ type Fake struct {
 	StatsDelay time.Duration
 	LayerSizes map[string]int64
 	ImageSizes map[string]int64
+	// EngineImageList answers EngineImages (nil: a NotMeasuredError).
+	EngineImageList []runtime.EngineImage
 	// FixerFn answers RunFixer (nil: exit 0, no output).
 	FixerFn func(s runtime.FixerSpec) (*runtime.RunResult, error)
 	// JobFn answers RunJob (nil: ErrUnsupported); it may call onLine.
@@ -428,6 +430,23 @@ func (f *Fake) ImageSize(_ context.Context, ref string) (int64, error) {
 		return n, nil
 	}
 	return 0, &runtime.NotMeasuredError{Why: "the engine didn't report a size"}
+}
+
+func (f *Fake) EngineImages(context.Context) ([]runtime.EngineImage, error) {
+	if err := f.rec("engine-images"); err != nil {
+		return nil, err
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.EngineImageList == nil {
+		return nil, &runtime.NotMeasuredError{Why: "the engine can't list its images"}
+	}
+	out := make([]runtime.EngineImage, len(f.EngineImageList))
+	for i, im := range f.EngineImageList {
+		im.Containers = append([]string(nil), im.Containers...)
+		out[i] = im
+	}
+	return out, nil
 }
 
 // SetStats changes one unit's stats answer (safe while the fake is in
