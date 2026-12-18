@@ -134,7 +134,9 @@ func (d *dkMyEnv) seed() string {
 	for i := 1; i <= 5000; i++ {
 		vals = append(vals, fmt.Sprintf("(%d,'item %d é')", i, i))
 	}
-	d.sql("create table items (id int primary key, name varchar(64) not null, key items_name (name)) default charset utf8mb4; insert into items values " + strings.Join(vals, ","))
+	// drop first: d.sql retries, and a try the server ran but the client
+	// lost (the entrypoint's server swap) would leave the table behind.
+	d.sql("drop table if exists items; create table items (id int primary key, name varchar(64) not null, key items_name (name)) default charset utf8mb4; insert into items values " + strings.Join(vals, ","))
 	return d.sql(dkMyDigest)
 }
 
