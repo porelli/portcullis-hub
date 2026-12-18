@@ -85,8 +85,13 @@ func (p *Partial) Error() string {
 // may be missing entries anywhere in its window (the impersonation
 // source when the audit scan didn't reach the oldest start its kept
 // records don't cover): the history shows its entries and names it in
-// Unknown.
-type Incomplete struct{ Why string }
+// Unknown. OverBudget: the read also stopped at its byte budget (the
+// opened log's Since from replicas), so the window's earliest lines may be
+// missing too.
+type Incomplete struct {
+	Why        string
+	OverBudget bool
+}
 
 func (e *Incomplete) Error() string { return "possibly incomplete: " + e.Why }
 

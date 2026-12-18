@@ -118,7 +118,10 @@ type Event struct {
 	UserID   string
 	IP       string
 	Error    string
-	Details  map[string]string
+	// SessionID is the event's user session (an IMPERSONATE event's: the
+	// impersonated session, contract §8.1); "" when Keycloak names none.
+	SessionID string
+	Details   map[string]string
 }
 
 // eventRep is Keycloak's EventRepresentation (time in epoch ms).
@@ -129,6 +132,7 @@ type eventRep struct {
 	UserID    string            `json:"userId"`
 	IPAddress string            `json:"ipAddress"`
 	Error     string            `json:"error"`
+	SessionID string            `json:"sessionId"`
 	Details   map[string]string `json:"details"`
 }
 
@@ -260,7 +264,8 @@ func (c *Client) RealmLoginErrors(ctx context.Context, from, to time.Time) (evs 
 }
 
 // eventsQuery reads one page of events of the given types; userID ""
-// means every user (RealmLoginErrors only), clientID "" every client.
+// means every user (RealmLoginErrors and the Live page's realm reads,
+// sessions.go), clientID "" every client.
 func (c *Client) eventsQuery(ctx context.Context, what string, types []string, userID, clientID string, from, to time.Time, first, max int) ([]Event, error) {
 	if max < 1 || first < 0 {
 		return nil, fmt.Errorf("%s: first %d, max %d", what, first, max)
@@ -301,7 +306,7 @@ func (c *Client) eventsQuery(ctx context.Context, what string, types []string, u
 			d = map[string]string{}
 		}
 		out = append(out, Event{Time: time.UnixMilli(r.Time).UTC(), Type: r.Type, ClientID: r.ClientID,
-			UserID: r.UserID, IP: r.IPAddress, Error: r.Error, Details: d})
+			UserID: r.UserID, IP: r.IPAddress, Error: r.Error, SessionID: r.SessionID, Details: d})
 	}
 	if len(out) > max {
 		out = out[:max]

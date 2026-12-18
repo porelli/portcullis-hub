@@ -364,6 +364,8 @@ type Hub struct {
 	cl clusterNodes
 	// ha is the HA page's reads (ha.go).
 	ha haPage
+	// live: the Live page's shared read and its cache (live.go).
+	live liveState
 	// revokeLocks: per server, the *sync.Mutex advanceRevoke holds.
 	revokeLocks sync.Map
 	// inflight: owed serials whose sign → send → pin op still runs

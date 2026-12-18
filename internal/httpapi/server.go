@@ -141,6 +141,8 @@ func (s *Server) hubMux() *recordingMux {
 	s.registerDoctor(mux)
 	// Usage (contract §11.11; Hub listener only).
 	s.registerUsage(mux)
+	// Live (contract §11.13; Hub listener only).
+	s.registerLive(mux)
 	s.registerAI(mux)
 	s.registerSignIn(mux)
 	// Signing in as someone else: the list and the switch (§8.1).
