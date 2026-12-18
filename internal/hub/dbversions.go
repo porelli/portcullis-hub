@@ -445,11 +445,15 @@ func sortedServices[V any](m map[string]V) []string {
 }
 
 // doctorDatabasesLocked are the database kinds' inputs (§14.5): every
-// instance's services that are pending, kept, held or failed. Caller
-// holds mu.
+// installed instance's services that are pending, kept, held or failed
+// (installedLocked: a template's default instance nobody installed has
+// no database to upgrade). Caller holds mu, not opsMu.
 func (h *Hub) doctorDatabasesLocked() []doctor.DatabaseIn {
 	var out []doctor.DatabaseIn
 	for i := range h.instances {
+		if !h.installedLocked(&h.instances[i]) {
+			continue
+		}
 		id := h.instances[i].ID
 		for _, d := range h.instanceDatabasesLocked(id) {
 			in := doctor.DatabaseIn{Instance: id, Service: d.Service, Engine: dbupgrade.EngineName(d.Engine), To: d.TargetMajor, Reason: d.Reason}

@@ -696,7 +696,10 @@ func (h *Hub) Enable(id string) error {
 		}
 	}
 	rolledBack, err := h.enableLocked(id)
-	return h.finishOp(id, OpEnable, err, rolledBack)
+	err = h.finishOp(id, OpEnable, err, rolledBack)
+	// Its app-update record from now (§11.12).
+	h.recordInstalled()
+	return err
 }
 
 func (h *Hub) enableLocked(id string) (rolledBack bool, err error) {

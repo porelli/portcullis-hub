@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/portcullis/hub/internal/runtime"
 	"github.com/portcullis/hub/internal/state"
@@ -171,6 +172,13 @@ func setDataVersion(h *Hub, id string, major int, image, path string) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.recordDataVersionLocked(id, "vik-db", state.DataVersion{Engine: "postgres", Major: templates.PG(major), Image: image, DataPath: path, Source: state.DataStart})
+}
+
+// markInstalled gives default instance id a finished enable record: it is
+// installed (listed's rule) without starting anything, as an instance
+// whose data has a recorded version is.
+func markInstalled(h *Hub, id string) {
+	h.recordOp(id, OpRecord{Op: OpEnable, OK: true, At: time.Now().UTC()})
 }
 
 func writeTpl(t *testing.T, dir string, files map[string]string) {

@@ -147,10 +147,13 @@ func (h *Hub) updateTargetLocked(id string) *templates.Template {
 	return h.dbTargetLocked(id)
 }
 
-// updateViewLocked computes id's view (nil: unknown instance). Caller
-// holds mu.
+// updateViewLocked computes id's view (nil: unknown instance, or one that
+// isn't installed — the default instance of a template nobody installed,
+// or whose install was deleted: listed's rule — so the fleet, the counts,
+// the batches, the window and a single update never see it). Caller
+// holds mu, not opsMu.
 func (h *Hub) updateViewLocked(id string, now time.Time) *UpdateView {
-	v := h.findLocked(id)
+	v := h.installedViewLocked(id)
 	if v == nil {
 		return nil
 	}
@@ -306,7 +309,7 @@ func (h *Hub) sharedFilesMixedLocked(v *templates.Template) bool {
 	mine := h.st.Revisions[v.ID].Tree
 	for i := range h.instances {
 		o := &h.instances[i]
-		if o.ID != v.ID && o.TemplateID == v.TemplateID {
+		if o.ID != v.ID && o.TemplateID == v.TemplateID && h.installedLocked(o) {
 			if t := h.st.Revisions[o.ID].Tree; t != "" && mine != "" && t != mine {
 				return true
 			}

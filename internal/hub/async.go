@@ -105,6 +105,10 @@ func (h *Hub) startOp(id, op string, actor directory.Actor, steps []Step, fn fun
 		case <-accepted:
 			h.finishAsync(id, op, p, result, warnings, err)
 			h.unregisterOp(id, run)
+			if installsInstance(op) {
+				// Its app-update record from now (§11.12).
+				h.recordInstalled()
+			}
 			close(fin)
 		default:
 		}
