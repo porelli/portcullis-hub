@@ -77,11 +77,15 @@ type dbPrev struct {
 // yet, every official PostgreSQL server with a data volume (a version that
 // adds the block and moves the major at once still knows the data's major
 // and image). Kept instances are skipped: they move only with their
-// upgrade. Caller holds mu.
+// upgrade, and so are instances that aren't installed (installedLocked).
+// Caller holds mu, not opsMu.
 func (h *Hub) dbSyncSnapshotLocked() map[string]dbPrev {
 	out := map[string]dbPrev{}
 	for i := range h.instances {
 		v := &h.instances[i]
+		if !h.installedLocked(v) {
+			continue
+		}
 		if _, kept := h.st.KeptTemplates[v.ID]; kept {
 			continue
 		}

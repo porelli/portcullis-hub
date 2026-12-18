@@ -363,6 +363,7 @@ func TestDBSyncPendingKeepsSource(t *testing.T) {
 func TestDBPinWithoutPatches(t *testing.T) {
 	f := vikFixture(t, 18, "[17, 18]", "[17]")
 	bookworm := "postgres:17.6-bookworm@sha256:" + strings.Repeat("e", 64)
+	markInstalled(f.h, "vik")
 	setDataVersion(f.h, "vik", 17, bookworm, "/var/lib/postgresql/data")
 	out, err := renderVik(t, f)
 	if err != nil || !strings.Contains(out, "image: \""+bookworm+"\"") {
@@ -458,6 +459,7 @@ func TestDBSyncBlockAndBumpTogether(t *testing.T) {
 // current database is not listed.
 func TestUpdatesListsPendingDatabase(t *testing.T) {
 	f := vikFixture(t, 18, "[17, 18]", "[17]")
+	markInstalled(f.h, "vik")
 	setDataVersion(f.h, "vik", 17, pg17Img, "/var/lib/postgresql/data")
 	got := f.h.Updates().Databases
 	if len(got) != 1 {

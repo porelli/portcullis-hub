@@ -49,11 +49,15 @@ type revisionTodo struct {
 	images                        map[string]string
 }
 
-// recordRevisions records every instance view of a git source that has no
-// record yet (the first start after app updates shipped, a new instance):
-// the commit its files come from now (its kept version's, else the
-// source's HEAD), the tree id there, its images. Called before every
-// sync's pull and at the start.
+// recordRevisions records every installed instance view of a git source
+// that has no record yet (the first start after app updates shipped, a
+// new instance): the commit its files come from now (its kept version's,
+// else the source's HEAD), the tree id there, its images. Installed is
+// the Apps page's rule (installedLocked): a template's default instance
+// nobody installed (or whose install was deleted) gets no record, so
+// nothing holds it, the fleet never lists it and no update runs on it.
+// Called at the start, before every sync's pull, and when an operation
+// that can install an instance ended (recordInstalled).
 func (h *Hub) recordRevisions() {
 	h.mu.RLock()
 	var todo []revisionTodo
@@ -61,6 +65,9 @@ func (h *Hub) recordRevisions() {
 	for i := range h.instances {
 		v := &h.instances[i]
 		if _, ok := h.st.Revisions[v.ID]; ok {
+			continue
+		}
+		if !h.installedLocked(v) {
 			continue
 		}
 		src, ok := h.gitSourceLocked(v.Source)
@@ -101,7 +108,7 @@ func (h *Hub) recordRevisions() {
 	h.mu.Lock()
 	n := 0
 	for id, rec := range recs {
-		if _, ok := h.st.Revisions[id]; !ok && h.findLocked(id) != nil {
+		if _, ok := h.st.Revisions[id]; !ok && h.installedViewLocked(id) != nil {
 			h.st.Revisions[id] = rec
 			n++
 		}
@@ -113,6 +120,25 @@ func (h *Hub) recordRevisions() {
 	if n > 0 {
 		log.Printf("app updates: recorded the template revision and images of %d instance(s)", n)
 	}
+}
+
+// recordInstalled records the instances an operation just installed
+// (create, enable, restore: recordRevisions) unless a sync runs: that
+// sync recorded every instance before its pull, and one installed
+// meanwhile is recorded before the next pull, from the view the pull
+// rebuilt (never a HEAD the pull moved under a view it didn't rebuild
+// yet).
+func (h *Hub) recordInstalled() {
+	if !h.sourceSyncMu.TryLock() {
+		return
+	}
+	defer h.sourceSyncMu.Unlock()
+	h.recordRevisions()
+}
+
+// installsInstance: op can make an instance installed (installedLocked).
+func installsInstance(op string) bool {
+	return op == OpCreate || op == OpEnable || op == OpRestore
 }
 
 // holdAfterSync applies the hold rule after a sync to every recorded

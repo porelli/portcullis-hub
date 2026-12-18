@@ -293,9 +293,46 @@ func keepsListed(ops map[string]OpRecord, id string) bool {
 // deletedRecord: r is a finished, successful delete's (or forget's) record.
 func deletedRecord(r OpRecord) bool { return r.Op == OpDelete && r.OK && !r.Running }
 
+// listed is the Apps page's rule for an instance view t: what "installed"
+// means everywhere (Instances, the app-update record, fleet, batches and
+// window, the database-upgrade fleet). Every instance but a template's
+// default one is installed (it has a state entry); the default instance
+// is installed when it is enabled, has a state entry (inState), or a
+// lifecycle record that keeps it listed (keepsListed). A default
+// instance of a template nobody installed, or whose install was deleted,
+// is not: the fleet-wide loops over h.instances skip it.
+func listed(t *templates.Template, inState bool, ops map[string]OpRecord) bool {
+	return !t.IsDefault() || t.Enabled || inState || keepsListed(ops, t.ID)
+}
+
+// installedLocked is listed for t with the Hub's own state and op
+// records. Caller holds mu (read or write), not opsMu.
+func (h *Hub) installedLocked(t *templates.Template) bool {
+	if t == nil {
+		return false
+	}
+	_, inState := h.st.Instances[t.ID]
+	if !t.IsDefault() || t.Enabled || inState {
+		return true
+	}
+	h.opsMu.Lock()
+	r, ok := h.ops[t.ID]
+	h.opsMu.Unlock()
+	return ok && !deletedRecord(r)
+}
+
+// installedViewLocked is id's view when id is installed (installedLocked),
+// else nil. Caller holds mu, not opsMu.
+func (h *Hub) installedViewLocked(id string) *templates.Template {
+	if v := h.findLocked(id); h.installedLocked(v) {
+		return v
+	}
+	return nil
+}
+
 // Instances lists every instance, sorted by id: the default instance of
 // each template that is enabled or has a lifecycle record (not a
-// finished delete's: keepsListed), and every instance in state.
+// finished delete's: keepsListed), and every instance in state (listed).
 func (h *Hub) Instances() []InstanceView {
 	h.mu.RLock()
 	defer h.mu.RUnlock()
@@ -309,7 +346,7 @@ func (h *Hub) Instances() []InstanceView {
 	for i := range h.instances {
 		t := &h.instances[i]
 		e, inState := h.st.Instances[t.ID]
-		if t.IsDefault() && !t.Enabled && !inState && !keepsListed(ops, t.ID) {
+		if !listed(t, inState, ops) {
 			continue
 		}
 		v := h.instanceViewLocked(t)

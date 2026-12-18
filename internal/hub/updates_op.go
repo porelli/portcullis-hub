@@ -610,7 +610,7 @@ func (h *Hub) SetUpdateMode(id, mode string, actor directory.Actor) (err error) 
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	if h.findLocked(id) == nil {
+	if h.installedViewLocked(id) == nil {
 		return statusErr(404, "instance not found: %s", id)
 	}
 	if mode == state.UpdateAutoMinor {
@@ -627,7 +627,7 @@ func (h *Hub) ResumeUpdates(id string, actor directory.Actor) (err error) {
 	defer func() { h.auditOp(actor, "instance.update_resume", id, "", err) }()
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	if h.findLocked(id) == nil {
+	if h.installedViewLocked(id) == nil {
 		return statusErr(404, "instance not found: %s", id)
 	}
 	if _, ok := h.st.UpdateFailed[id]; !ok {

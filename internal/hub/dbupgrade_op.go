@@ -110,10 +110,11 @@ type DBUpgradeRequest struct {
 const workerDBUpgradeRefusal = "database upgrades run on the primary server (Docker, Podman or Kubernetes), not on a worker: move the instance to the primary (Servers → the instance → Move), upgrade it there, then move it back"
 
 // dbPlanLocked is id's upgrade plan, the view the instance has now and
-// the refusals. Caller holds mu.
+// the refusals (no view: unknown, or not installed — installedViewLocked).
+// Caller holds mu, not opsMu.
 func (h *Hub) dbPlanLocked(id string) (dbupgrade.Plan, *templates.Template, []string) {
 	var refusals []string
-	view := h.findLocked(id)
+	view := h.installedViewLocked(id)
 	if view == nil {
 		return dbupgrade.Plan{Instance: id}, nil, []string{"instance not found (or its template is missing)"}
 	}
