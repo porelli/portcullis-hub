@@ -465,6 +465,8 @@ func TestReadTools17bAnswer(t *testing.T) {
 		{"list_sources", nil, `"sources"`},
 		{"list_backups", map[string]any{"id": "secretapp"}, `secretapp/`},
 		{"list_backups_all", nil, `secretapp/`},
+		{"core_backup_status", nil, `"source"`},
+		{"backup_schedules", nil, `"server":"primary"`},
 		{"list_domains", nil, `"domains"`},
 		{"ai_status", map[string]any{"id": "aiapp"}, `"companions"`},
 		{"ai_activity", nil, ""}, // no gate data dir here: 503 (TestAIRevokeAndActivityRoutes reads lines)
@@ -602,6 +604,8 @@ var adminToolFixtures = []struct {
 	{"backup_instance", map[string]any{"id": "secretapp"}},
 	{"list_backups", map[string]any{"id": "secretapp"}},
 	{"list_backups_all", nil},
+	{"core_backup_status", nil},
+	{"backup_schedules", nil},
 	{"restore_instance", map[string]any{"id": "secretapp", "archive": archivePH}},
 	{"preview_database_upgrade", map[string]any{"id": "secretapp"}},
 	{"upgrade_database", map[string]any{"id": "secretapp", "plan_hash": strings.Repeat("0", 64)}},
