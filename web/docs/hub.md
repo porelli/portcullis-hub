@@ -10,7 +10,7 @@ membership of `lldap_admin`.
 
 ## Navigation
 
-The Hub has eight tabs under the shared navigation (Portal · Hub · People ·
+The Hub has nine tabs under the shared navigation (Portal · Hub · People ·
 Sign-in, with "Signed in as &lt;your username&gt;" and **Sign out** on the right;
 see [Signing out](#signing-out)), in this order:
 
@@ -554,7 +554,7 @@ Every app keeps running the template version and images it was installed or last
 
 **Update now** stops the app, backs it up (always: no way to skip it), starts the new version and checks it (every container healthy, plus the template's own `updated` checks). If anything fails, the backup is put back and the previous version starts again; automatic updates of that app are then **paused** until you click **Resume automatic updates** (or update it by hand successfully). The progress panel shows each step; **Stop** puts the previous version back. The backup stays in the Backups tab (reason `update`).
 
-The **Updates** tab (between Apps and Doctor; its amber badge counts the pending patch and minor updates, its red one the majors and the database major upgrades waiting) has the maintenance window (03:00–05:00 server time by default; it may cross midnight), the security delay, and the list of every app's update with **Check for updates** (a template sync) and **Update all minors** (every patch and minor update, one app at a time; **Stop after the current app**). With a major pending, **Update all (majors too)** does the same for every update, majors included, after one confirmation naming each app with a major (an AI client can't start it: its tool applies patches and minors only). While it runs, each app's row shows whether it is queued or what happened to it; an app being updated (by the batch or on its own) shows a spinner with its current step (n of total) and how long that step has run, and its tooltip lists every step with its state and when the update started. A batch leaves out an app already being updated, and an app another operation holds when its turn comes (an update started by hand, a backup) is *skipped*, not failed: nothing was changed, and that operation's own result is on the app's page. The last batch's outcome stays in the rows (apps now up to date list theirs below the table). Up-to-date apps are hidden behind **Show them**. Below the list, **Database upgrades** names every database major waiting on its own upgrade (for example "vikunja-db postgres 18 → 19, upgrade available": the app already runs its latest template version, pinned to its old database server), each linking to the app, whose Database card runs the upgrade. **Upgrade all databases…** (shown while one is pending or waits for its app's update, and no batch runs) lists every app's plan — and why any can't run now, left out —, asks for the typed line ("upgrade the databases of 2 apps") and a fresh sign-in, then upgrades them one app after another, each exactly as its Database card would (whole-instance backup, data check, rollback on failure); the first failure stops the rest, and each row shows its outcome. **Stop after the current app** stops it. An AI client can't start it (it upgrades one app's database at a time). Each app with an update has its own **Update** (the instance page's flow: a fresh preview, its refusals, a confirmation naming the image changes — majors warned — then the update with its progress). The mail provider has the same up to date / update available states; its **Update…** opens the confirmation on its Mail tab (a fresh sign-in and the typed id: the updated app gets every mailbox and mail password). The Mode column says the mode in words (automatic: patch + minor, automatic: every update, manual) and, when the window would apply the update, *next window* with its hours.
+The **Updates** tab (between Apps and Doctor; its amber badge counts the pending patch and minor updates, its red one the majors and the database major upgrades waiting) has the maintenance window (03:00–05:00 server time by default; it may cross midnight), the security delay, and the list of every installed app's update — the apps the Apps page lists; a Marketplace template nobody installed, or an app that was deleted, is never listed, counted or updated by anything here, its database included — with **Check for updates** (a template sync) and **Update all minors** (every patch and minor update, one app at a time; **Stop after the current app**). With a major pending, **Update all (majors too)** does the same for every update, majors included, after one confirmation naming each app with a major (an AI client can't start it: its tool applies patches and minors only). While it runs, each app's row shows whether it is queued or what happened to it; an app being updated (by the batch or on its own) shows a spinner with its current step (n of total) and how long that step has run, and its tooltip lists every step with its state and when the update started. A batch leaves out an app already being updated, and an app another operation holds when its turn comes (an update started by hand, a backup) is *skipped*, not failed: nothing was changed, and that operation's own result is on the app's page. The last batch's outcome stays in the rows (apps now up to date list theirs below the table). Above the list, a summary says who or what started the batch (an admin, or the maintenance window), when, how long it has run or took, and the counts ("6 updated · 1 failed · 1 skipped · 1 not started", and who stopped it); each count opens those apps' details, and "N backups taken" links to each app's Backups. Each app of the batch, and an app being updated, has **Details**: it opens under the row the same view as the progress panel — every step with its state, duration, percent and detail, then the error with the hint and the Output, or the result and warnings — live while the app updates and kept after the batch. The app being updated and the failed apps open on their own; your own Details choice wins for as long as the page stays open. A queued app says how many apps are before it, a skipped or not-started one says why. **Open progress panel** opens the dialog on that app, with its Stop; the inline view has no Stop of its own (**Stop after the current app** stays the batch's). An app that has run 20 operations since says its record is no longer kept. The database batch's rows have the same **Details**. Up-to-date apps are hidden behind **Show them**. Below the list, **Database upgrades** names every database major waiting on its own upgrade (for example "vikunja-db postgres 18 → 19, upgrade available": the app already runs its latest template version, pinned to its old database server), each linking to the app, whose Database card runs the upgrade. **Upgrade all databases…** (shown while one is pending or waits for its app's update, and no batch runs) lists every app's plan — and why any can't run now, left out —, asks for the typed line ("upgrade the databases of 2 apps") and a fresh sign-in, then upgrades them one app after another, each exactly as its Database card would (whole-instance backup, data check, rollback on failure); the first failure stops the rest, and each row shows its outcome. **Stop after the current app** stops it. An AI client can't start it (it upgrades one app's database at a time). Each app with an update has its own **Update** (the instance page's flow: a fresh preview, its refusals, a confirmation naming the image changes — majors warned — then the update with its progress). The mail provider has the same up to date / update available states; its **Update…** opens the confirmation on its Mail tab (a fresh sign-in and the typed id: the updated app gets every mailbox and mail password). The Mode column says the mode in words (automatic: patch + minor, automatic: every update, manual) and, when the window would apply the update, *next window* with its hours.
 
 Not held: the server's mail provider (its own confirm on the Mail tab), and apps from a local path source. Two instances of one app on different versions share the template's support files: update them together.
 
@@ -2572,7 +2572,7 @@ not measured). The same data is in the Portcullis MCP as `usage_overview`
 | **Memory** | the server's RAM | the same |
 | **Disk IO** | the server's whole-disk reads and writes | each app, core, **Other disk IO on the host** |
 | **Network** | the apps' own measured traffic | each app and core: there is no host-wide network figure, so there is no "other" or "free" slice |
-| **Storage**, one per disk | that disk's size | each app, Portcullis core, **Shared between apps** (volumes and binds several apps use, counted once), **Shared folders**, **Shared images**, **Other used**, **Free** |
+| **Storage**, one per disk | that disk's size | each app, Portcullis core, **App backups**, **Shared between apps** (volumes and binds several apps use, counted once), **Shared folders**, **App images**, **Core images**, **Other containers' images**, **Unused images**, **Other used**, **Free** (see [What the storage slices hold](#what-the-storage-slices-hold)) |
 
 - The seven largest apps get their own slice; the rest fold into
   **N more apps**. Shares are rounded so a column sums to 100 %; a small
@@ -2607,6 +2607,48 @@ its path:
 
 A disk that holds more than one kind is titled by the first in this order.
 Images and writable layers always count on the engine's data disk.
+
+#### What the storage slices hold
+
+Each storage slice counts only what is on that disk, and nothing twice. The
+legend says under each name what the slice holds.
+
+| Slice | What it is |
+|-------|------------|
+| an app | the app's own volumes, host paths and containers' writable layers |
+| **Portcullis core** | core's volumes (on the primary), less the app backups inside the Hub's data volume |
+| **App backups** | the Hub's backups of app instances (in its data directory), on the disk they are on |
+| **Shared between apps** | volumes and host paths several apps use, once each |
+| **Shared folders** | the [shared folders](#shared-folders) on this disk |
+| **App images** | the images the apps' containers use, each once |
+| **Core images** | images only Portcullis core's containers (and the Hub's helpers) use |
+| **Other containers' images** | images used only by containers Portcullis doesn't list: other projects on the same engine, leftovers |
+| **Unused images** | images no container uses, running or stopped: old versions left behind by updates, apps turned off or removed, images without a tag |
+| **Other used** | the rest of the disk's used space |
+| **Free** | the disk's free space |
+
+The image rows come from the engine's image list, read once per storage
+measurement (every 24 h, or **Measure now**). Images share layers, so
+**Core images**, **Other containers' images** and **Unused images** count
+each image's own layers only: a lower bound, with the upper bound ("up to …",
+the images' sizes added up) in the legend. Under rootless Podman the engine
+gives no shared sizes, so the sizes are added up and the legend says layers
+may be counted more than once. Workers and Kubernetes list no images: the
+row reads "not measured on workers yet" or "not measured on Kubernetes".
+
+**Other used** is what the Hub can't measure within its limits (it never
+uses the engine's `system df`, build or host-wide APIs): the operating
+system and files outside Portcullis, container logs, the writable layers of
+containers Portcullis doesn't list, the engine's build cache, and core's own
+backups in `<core checkout>/backups` (the Hub can't see inside that
+directory; the legend names it on the disk the checkout is on).
+
+**Freeing space.** The Hub deletes none of these. The engine data disk's
+card names the commands to run on the host: `docker image prune -a` (unused
+images; an app you turn on again pulls its images back) and
+`docker builder prune` (the build cache), or `podman image prune -a` under
+Podman. Old app backups can be deleted under [Backups](#backups); core's own are
+described in [Backups](backups.md).
 
 **Host figures** come from the Hub's own `/proc` (CPU ticks, `MemTotal` and
 `MemAvailable`, whole-disk sector counters), and on a worker from its agent's;
