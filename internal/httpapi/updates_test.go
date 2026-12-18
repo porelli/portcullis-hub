@@ -228,6 +228,16 @@ func TestUpdateRoutes(t *testing.T) {
 	if code, b := e.do(t, "root", "GET", "/api/updates", ""); code != 200 || !strings.Contains(b, `"window":{"start":"03:00","end":"05:00"}`) {
 		t.Fatalf("list: %d %s", code, b)
 	}
+	// Never installed: unknown to every update route (§11.12).
+	if code, b := e.do(t, "root", "GET", "/api/instances/secretapp/update", ""); code != 404 {
+		t.Fatalf("preview of a never-installed app: %d %s", code, b)
+	}
+	if code, b := e.do(t, "root", "POST", "/api/instances/secretapp/update", `{"plan_hash":"x"}`); code != 404 {
+		t.Fatalf("start of a never-installed app: %d %s", code, b)
+	}
+	if err := e.s.Hub.Enable("secretapp"); err != nil {
+		t.Fatal(err)
+	}
 	if code, b := e.do(t, "root", "GET", "/api/instances/secretapp/update", ""); code != 200 || !strings.Contains(b, "no update available") {
 		t.Fatalf("preview: %d %s", code, b)
 	}

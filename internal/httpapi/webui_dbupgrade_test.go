@@ -64,6 +64,13 @@ process.stdout.write(JSON.stringify({ card, none, empty, dlg, dlg2, failed }));
 // fresh sign-in is refused (403).
 func TestDBUpgradeRoutes(t *testing.T) {
 	e := newToolEnv(t, nil, nil)
+	// Never installed: unknown (§11.12 "Installed instances only").
+	if code, b := e.do(t, "root", "GET", "/api/instances/secretapp/db-upgrade", ""); code != 404 {
+		t.Fatalf("preview of a never-installed app: %d %s", code, b)
+	}
+	if err := e.s.Hub.Enable("secretapp"); err != nil {
+		t.Fatal(err)
+	}
 	if code, b := e.do(t, "root", "GET", "/api/instances/secretapp/db-upgrade", ""); code != 200 || !strings.Contains(b, `"plan_hash"`) || !strings.Contains(b, "no database of secretapp needs an upgrade") || !strings.Contains(b, `"fresh_auth"`) {
 		t.Fatalf("preview: %d %s", code, b)
 	}
