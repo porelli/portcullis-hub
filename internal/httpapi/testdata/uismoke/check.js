@@ -298,6 +298,91 @@ async function backupsBehaviour(p, base, name) {
   return bad;
 }
 
+// liveBehaviour: the Live tab in a real browser (contract §11.13) — the
+// sections render, hostile names stay text, the impersonation badge
+// shows, an open <details> survives polls, a section's error shows next
+// to the others' data, and the poll runs only while the tab is shown and
+// the page visible (PORTCULLIS_TEST_POLL_MS: 1 s here).
+async function liveBehaviour(p, base) {
+  const bad = [];
+  const say = (ok, what) => { if (!ok) bad.push('live behaviour: ' + what); };
+  let n = 0;
+  const onReq = r => { if (/\/api\/live$/.test(r.url())) n++; };
+  p.on('request', onReq);
+  await p.goto(base + '/#live');
+  await p.waitForTimeout(1500);
+  const shape = await p.evaluate(() => {
+    const r = document.getElementById('live-root');
+    const q = s => !!r.querySelector(s);
+    return [q('[data-live-strip]'), q('[data-live-imp]'), q('[data-live-people]'), q('[data-live-apps]'), q('[data-live-ops]'), q('[data-live-signins]'),
+      r.querySelectorAll('img, b, script').length, (r.querySelector('[data-live-by="root"]') || {}).textContent || '', (r.querySelector('[data-live-imp]') || {}).textContent || ''];
+  });
+  say(shape.slice(0, 6).every(Boolean), 'a section is missing: ' + JSON.stringify(shape.slice(0, 6)));
+  say(shape[6] === 0, shape[6] + ' element(s) from a name');
+  say(!(await p.evaluate(() => window.__xss)), 'a name ran script');
+  say(shape[7].indexOf('root as carol') >= 0 && shape[8].indexOf('root as carol') >= 0 && shape[8].indexOf('<b onmouseover') >= 0, 'impersonation marks: ' + JSON.stringify(shape.slice(7)));
+  await p.click('#live-root details[data-live-details="quiet"] > summary');
+  await p.waitForTimeout(2500);
+  say(await p.evaluate(() => document.querySelector('#live-root details[data-live-details="quiet"]').open), 'a poll closed Show quiet apps');
+  const shownAt = n;
+  await p.waitForTimeout(2500);
+  say(n > shownAt, 'no poll while the tab is shown');
+  // The page hidden: no poll; shown again: it polls.
+  await p.evaluate(() => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' }); document.dispatchEvent(new Event('visibilitychange')); });
+  await p.waitForTimeout(300);
+  const hiddenAt = n;
+  await p.waitForTimeout(2500);
+  say(n === hiddenAt, (n - hiddenAt) + ' poll(s) while the page was hidden');
+  await p.evaluate(() => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' }); document.dispatchEvent(new Event('visibilitychange')); });
+  await p.waitForTimeout(1500);
+  say(n > hiddenAt, 'no poll once the page was visible again');
+  // One section's source failing: its error, the others kept.
+  await p.route('**/api/live', async r => {
+    const res = await r.fetch();
+    const v = await res.json();
+    v.people = { rows: [], sessions: 0, total: -1, truncated: false, error: 'keycloak auth failed: HTTP 503' };
+    await r.fulfill({ response: res, json: v });
+  });
+  await p.waitForTimeout(2000);
+  const err = await p.evaluate(() => {
+    const r = document.getElementById('live-root');
+    return [(r.querySelector('[data-live-sec="people"] [data-live-cant]') || {}).textContent || '', !!r.querySelector('[data-live-signins]'), !!r.querySelector('[data-live-people]'), !!r.querySelector('[data-live-sec="people"] [data-live-empty]')];
+  });
+  say(err[0].indexOf('keycloak auth failed') >= 0 && err[1] && !err[2] && !err[3], 'a section\'s error: ' + JSON.stringify(err));
+  await p.unroute('**/api/live');
+  // Another tab shown: the poll stops.
+  await p.click('.tab[data-tab="usage"]');
+  await p.waitForTimeout(300);
+  const leftAt = n;
+  await p.waitForTimeout(2500);
+  say(n === leftAt, (n - leftAt) + ' poll(s) after leaving the tab');
+  p.off('request', onReq);
+  return bad;
+}
+
+// liveWebKit: liveBehaviour in WebKit too (Playwright's own; skipped when
+// it isn't installed, unless PORTCULLIS_UI_SMOKE_WEBKIT=require).
+async function liveWebKit(base) {
+  let b;
+  try {
+    b = await webkit.launch(process.env.PLAYWRIGHT_WEBKIT ? { executablePath: process.env.PLAYWRIGHT_WEBKIT } : {});
+  } catch (e) {
+    if (process.env.PORTCULLIS_UI_SMOKE_WEBKIT === 'require') return ['webkit: ' + e.message.split('\n')[0]];
+    return [];
+  }
+  try {
+    const p = await b.newPage({ viewport: { width: 1400, height: 900 } });
+    await p.addInitScript(() => { window.PORTCULLIS_TEST_POLL_MS = 1000; });
+    const errs = [];
+    p.on('pageerror', e => errs.push(String(e)));
+    const bad = await liveBehaviour(p, base);
+    if (await p.evaluate(() => window.__xss)) bad.push('live: a name ran script');
+    return bad.concat(errs.map(e => 'page error: ' + e)).map(x => 'webkit: ' + x);
+  } finally {
+    await b.close();
+  }
+}
+
 (async () => {
   const base = process.argv[2];
   const opts = process.env.PLAYWRIGHT_CHROMIUM ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM } : {};
@@ -396,8 +481,14 @@ async function backupsBehaviour(p, base, name) {
   } catch (e) {
     if (!/Executable doesn't exist|browserType\.launch/.test(String(e.message))) all.push('updates details / backups (webkit): ' + e.message);
   }
+  // The Live tab (its controls styled too), in Chromium and WebKit.
+  all = all.concat(await liveBehaviour(p, base));
+  await p.goto(base + '/#live');
+  await p.waitForTimeout(1500);
+  all = all.concat(await audit('live'));
+  all = all.concat(await liveWebKit(base));
   all = all.concat(errs.map(e => 'page error: ' + e));
-  if (await p.evaluate(() => window.__xss)) all.push('marketplace, updates or backups: a hostile field ran script');
+  if (await p.evaluate(() => window.__xss)) all.push('marketplace, updates, backups or live: a hostile field ran script');
   await b.close();
   process.stdout.write(JSON.stringify(all));
 })().catch(e => { process.stdout.write(JSON.stringify(['check failed: ' + e.message])); process.exit(0); });

@@ -832,6 +832,21 @@
     .share-free { stroke: #334155; color: #334155; }
     .share-none { background: none; border: 1px dashed #64748b; }
     .usage-table a, .usage-strip a, .usage-nav a.usage-sub { color: #93c5fd; }
+    /* Live (web/live.js) */
+    .live-strip { display: flex; gap: 0.75rem; flex-wrap: wrap; margin-bottom: 1rem; }
+    .live-stat { background: #1e293b; border-radius: 6px; padding: 0.5rem 0.75rem; min-width: 8rem; display: flex; flex-direction: column; }
+    .live-num { font-size: 1.25rem; font-weight: 600; color: #f1f5f9; }
+    .live-lbl { font-size: 0.75rem; color: #94a3b8; }
+    .live-sec { margin-bottom: 1.25rem; }
+    .live-h { font-size: 0.95rem; font-weight: 600; color: #e2e8f0; margin-bottom: 0.5rem; }
+    .live-imp { background: #422006; color: #fde68a; border-radius: 6px; padding: 0.6rem 0.85rem; font-size: 0.85rem; }
+    .live-imp ul { margin: 0; padding-left: 1.1rem; }
+    .live-imp a { color: #fcd34d; }
+    .live-as { color: #fbbf24; }
+    .live-badge { margin-right: 0.25rem; }
+    .live-cant { color: #fca5a5; font-size: 0.85rem; margin: 0.25rem 0 0.5rem; }
+    .live-ips { margin: 0.25rem 0 0.5rem; padding-left: 1.1rem; font-size: 0.8125rem; }
+    .live-sec details summary { cursor: pointer; color: #93c5fd; font-size: 0.85rem; margin: 0.25rem 0; }
     .usage-nav a.btn { text-decoration: none; }
     .usage-disks { display: flex; flex-wrap: wrap; gap: 1rem 2rem; margin-bottom: 1rem; font-size: 0.8125rem; }
     .usage-disk .usage-bar { width: 12rem; }
@@ -852,7 +867,7 @@
     </header>
 
     <!-- Apps (what runs here; "+ Add app" opens the Marketplace) ·
-         Updates · Backups · Doctor · Usage · Access (SSH access, VPN devices, sign-in
+         Updates · Backups · Doctor · Usage · Live (what happens now) · Access (SSH access, VPN devices, sign-in
          history) · Settings · Audit. People is the site bar's. -->
     <div class="tabs">
       <button type="button" class="tab active" data-tab="apps">Apps</button>
@@ -860,6 +875,7 @@
       <button type="button" class="tab" data-tab="backups">Backups</button>
       <button type="button" class="tab" data-tab="doctor" id="doctor-tab">Doctor <span class="tab-badge" hidden></span></button>
       <button type="button" class="tab" data-tab="usage">Usage</button>
+      <button type="button" class="tab" data-tab="live">Live</button>
       <button type="button" class="tab" data-tab="access">Access</button>
       <button type="button" class="tab" data-tab="settings">Settings</button>
       <button type="button" class="tab" data-tab="audit">Audit</button>
@@ -966,6 +982,12 @@
         "not measured" means the Hub has no figure; "≥" marks a lower bound.
       </p>
       <div id="usage-root"></div>
+    </div>
+
+    <!-- Live Tab (web/live.js: PortcullisLive.render, contract §11.13) -->
+    <div class="tab-content" id="tab-live">
+      <div class="category-title" style="margin-bottom: 1rem;">Live</div>
+      <div id="live-root"></div>
     </div>
 
     <!-- Audit log Tab (web/directory.js: PortcullisDirectory.renderAudit) -->
@@ -1165,6 +1187,7 @@
   <script src="/static/donut.js"></script>
   <script src="/static/share.js"></script>
   <script src="/static/usage.js"></script>
+  <script src="/static/live.js"></script>
   <script>
     // ── Tab switching ─────────────────────────────────────
     // showTab(name): one of the top tabs (apps, doctor, usage, access,
@@ -1210,6 +1233,9 @@
       // Usage tab) stops the poll.
       if (window.PortcullisUsage) PortcullisUsage.stop();
       if (name === 'usage') PortcullisUsage.render(document.getElementById('usage-root'), usageView);
+      // The Live tab polls while shown (live.js stops itself once hidden).
+      if (window.PortcullisLive) PortcullisLive.stop();
+      if (name === 'live') PortcullisLive.render(document.getElementById('live-root'));
       if (name === 'audit') PortcullisDirectory.renderAudit(document.getElementById('audit-root'));
       // Apps shows its list; showMarketplace shows the Marketplace in its place.
       if (name === 'apps') { setMarketplaceShown(false); renderApps(); if (window.PortcullisServers) PortcullisServers.load().catch(() => {}); }
@@ -1232,7 +1258,7 @@
     //       (settings/<option> scrolled to an option);
     //   #marketplace[?filter=<category>], #marketplace/<template-id>  the Marketplace
     //       (?filter=mail: the Mail chip);
-    //   #doctor, #usage[/<view>], #audit;
+    //   #doctor, #usage[/<view>], #live, #audit;
     //   #backups[?instance=<id>] (the archives filtered to one instance),
     //       #backups/core (scrolled to the core card);
     //   #access[/ssh[/<ssh-section>]], #access/vpn, #access/signins[?user=<name>];
@@ -1311,6 +1337,7 @@
       [/^backups\/core$/, () => { backupsView = { instance: '', core: true }; showTab('backups'); }],
       [/^doctor$/, () => showTab('doctor')],
       [/^usage(?:\/(share|apps|containers|storage))?$/, m => { usageView = m[1] || 'apps'; showTab('usage'); }],
+      [/^live$/, () => showTab('live')],
       [/^access(?:\/ssh(?:\/([a-z]+))?)?$/, m => { accessView = { section: 'ssh', sub: m[1] || '', user: '' }; showTab('access'); }],
       [/^access\/vpn$/, () => { accessView = { section: 'vpn', sub: '', user: '' }; showTab('access'); }],
       [/^access\/signins(?:\?user=([a-z0-9._-]{1,64}))?$/, m => { accessView = { section: 'signins', sub: '', user: m[1] || '' }; showTab('access'); }],

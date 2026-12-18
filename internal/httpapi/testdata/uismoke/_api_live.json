@@ -1,0 +1,36 @@
+{
+  "generated_at": "2026-12-18T14:30:00Z",
+  "people": {
+    "rows": [
+      {"user": "carol", "by": "root", "impersonated_by": "", "sessions": 1, "started": "2026-12-18T14:20:00Z", "last_access": "2026-12-18T14:29:00Z", "active": true},
+      {"user": "<img src=x onerror=\"window.__xss=11\">", "by": "", "impersonated_by": "", "sessions": 2, "started": "2026-12-18T11:30:00Z", "last_access": "2026-12-18T14:29:30Z", "active": true},
+      {"user": "dave", "by": "", "impersonated_by": "root", "sessions": 1, "started": "2026-12-18T10:00:00Z", "last_access": "2026-12-18T14:00:00Z", "active": false}
+    ],
+    "sessions": 4, "total": 4, "truncated": false
+  },
+  "impersonations": [
+    {"id": "abababababababababababababababab", "admin": "root", "person": "carol", "reason": "<b onmouseover=\"window.__xss=12\">help</b>", "started": "2026-12-18T14:20:00Z", "until": "2026-12-18T14:50:00Z"}
+  ],
+  "apps": {
+    "rows": [
+      {"instance": "grafana-a", "name": "Grafana <img src=x onerror=\"window.__xss=13\">", "opened": [{"user": "carol", "at": "2026-12-18T14:27:00Z", "by": "root"}], "net_rx_bps": 2048, "net_tx_bps": null, "net_partial": false, "oidc_active": 2, "oidc_offline": 1, "quiet": false},
+      {"instance": "vikunja", "name": "Vikunja", "opened": [], "net_rx_bps": 10, "net_tx_bps": 10, "net_partial": false, "oidc_active": null, "oidc_offline": null, "quiet": true}
+    ],
+    "incomplete": false
+  },
+  "ops": [
+    {"key": "grafana-a", "instance": "grafana-a", "name": "Grafana · Team A", "op": "enable", "op_id": "o1", "step": "Start", "index": 2, "total": 3, "started_at": "2026-12-18T14:29:00Z", "actor": "root", "stoppable": true, "stopping": false, "link": ""}
+  ],
+  "failed_ops": [
+    {"key": "chat", "instance": "chat", "name": "Chat", "op": "backup", "op_id": "o3", "step": "Archive", "index": 1, "total": 1, "started_at": "2026-12-18T14:00:00Z", "actor": "root", "stoppable": false, "stopping": false, "link": "", "error": "disk full"}
+  ],
+  "signins": {
+    "events": [
+      {"at": "2026-12-18T14:25:00Z", "user": "alice", "kind": "sign_in", "methods": ["security_key"], "error": "", "by": ""},
+      {"at": "2026-12-18T14:20:00Z", "user": "carol", "kind": "impersonation", "methods": [], "error": "", "by": "root"}
+    ],
+    "truncated": false, "failures": 3, "failures_incomplete": false, "unknown_failures": 2,
+    "failed_ips": [{"ip": "203.0.113.7", "count": 2}]
+  },
+  "extras": {"vpn_online": 3, "ai_active": 1}
+}

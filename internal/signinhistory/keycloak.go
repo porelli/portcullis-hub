@@ -160,6 +160,18 @@ func FromEvent(ev keycloak.Event, clientNames map[string]string) (Entry, bool) {
 	return withScore(e), true
 }
 
+// ActOf is the administrator an event names as signed in as its person
+// (the extension's pc_act, part 3), cleaned; "" when none.
+func ActOf(ev keycloak.Event) string {
+	return Clean(ev.Details[detailAct], maxBy)
+}
+
+// ImpersonationOf is an IMPERSONATE event's impersonation id (the
+// extension's pc_imp detail, contract §8.1), cleaned; "" when none.
+func ImpersonationOf(ev keycloak.Event) string {
+	return Clean(ev.Details["pc_imp"], 64)
+}
+
 // KeycloakEvents reads a user's login events by username with from <=
 // time < to (main: keycloak.Client.UserLoginEventsPage), newest first,
 // from the first-th.

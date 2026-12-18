@@ -34,6 +34,13 @@ var updatesNoToolRoutes = map[string]string{
 	"GET /api/settings/updates": "list_updates answers the window and the security delay",
 }
 
+// liveNoToolRoutes (the Live page, contract §11.13, user ruling
+// 2026-12-18): no MCP tool in v1 — live activity of named people
+// doesn't flow into an AI's context by default.
+var liveNoToolRoutes = map[string]string{
+	"GET /api/live": "who is signed in and active now: the admin UI only, never an AI's context (user ruling 2026-12-18)",
+}
+
 // backupNoToolRoutes (user ruling 2026-11-26, contract §11.5 "Deleting a
 // backup"): backups are the undo of a delete or a restore; only an
 // administrator in the browser removes one, never the AI channel.
@@ -356,7 +363,8 @@ func TestToolParity(t *testing.T) {
 		_, emailNo := emailNoToolRoutes[r]
 		_, backupNo := backupNoToolRoutes[r]
 		_, updatesNo := updatesNoToolRoutes[r]
-		conf = conf || help || imp || vpnNo || guardNo || mailNo || sshNo || usageNo || serverNo || catalogNo || emailNo || backupNo || updatesNo
+		_, liveNo := liveNoToolRoutes[r]
+		conf = conf || help || imp || vpnNo || guardNo || mailNo || sshNo || usageNo || serverNo || catalogNo || emailNo || backupNo || updatesNo || liveNo
 		task, pending := pendingToolRoutes[r]
 		n := 0
 		for _, b := range []bool{len(twins[r]) > 0, none, conf, pending} {

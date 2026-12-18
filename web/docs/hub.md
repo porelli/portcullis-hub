@@ -24,6 +24,8 @@ see [Signing out](#signing-out)), in this order:
 - **Doctor**: [system health checks and fixes](#doctor)
 - **Usage**: [CPU, memory, network, disk IO and storage per app, per
   container and per server](#usage), with the [Share](#share) donuts
+- **Live**: [who is signed in and active, which apps are used, every
+  running operation and the last hour's sign-ins](#live)
 - **Access**: [SSH access, everyone's VPN devices and a person's sign-in
   history](#access)
 - **Settings**: [server-wide settings](#server-settings), in eight sections
@@ -41,7 +43,7 @@ opens it directly:
 |---------|-------|
 | `#apps/<id>[/<tab>[/<option>]]` | an [instance page](#instance-page) at a tab (`settings/<option>` scrolls to that option) |
 | `#marketplace`, `#marketplace?filter=<category>`, `#marketplace/<template>` | the Marketplace, at a category chip (`?filter=mail`: mail servers), or with a template's detail drawer open |
-| `#updates`, `#doctor`, `#audit` | those tabs |
+| `#updates`, `#doctor`, `#live`, `#audit` | those tabs |
 | `#backups`, `#backups?instance=<id>`, `#backups/core` | the [Backups tab](#backups-tab): every archive, the archives filtered to one instance, or scrolled to the core backup card |
 | `#usage[/<view>]` | Usage: `apps` (the default), `containers`, `storage` or `share` |
 | `#access[/ssh[/<section>]]`, `#access/vpn`, `#access/signins[?user=<name>]` | Access at SSH access (`hosts`, `hostgroups`, `grants`, `access`, `certs`), VPN devices, or a person's sign-in history |
@@ -2642,6 +2644,51 @@ fix. None fires from a missing figure:
 
 A core service near its limit is a Warning naming the service: core limits
 are compose values ([Security & Hardening](hardening.md#container-hardening)).
+
+## Live
+
+The **Live** tab (after Usage; administrators only) shows what is happening
+now. It refreshes every 10 seconds while it is shown and the browser tab is
+visible, and stops as soon as you leave it. Each part is read on its own:
+a part whose source can't be read says "Can't be read right now" with the
+reason, never "nobody".
+
+- **The strip**: people signed in, active now (used in the last 5
+  minutes), operations running, failed sign-ins in the last hour, and,
+  when there is a source for them, VPN devices online and AI clients active
+  in the last 15 minutes.
+- **Signed in as someone else** (amber, only while one runs): "root as
+  carol since 14:02, until 14:32 — reason", with a link to Settings →
+  Sign-in, where it can be stopped.
+- **People**: one row per person with a gateway session, linking to their
+  [sign-in history](#sign-in-history) (where IPs and browsers are), with the
+  number of sessions, "active now" or how long they have been idle, and when
+  they signed in. A session an administrator started by signing in as the
+  person has its own row with the badge "root as carol"; when no session
+  can be matched, the person's row says "being impersonated by root".
+- **Apps**: each enabled app with who opened it in the last 15 minutes
+  ("root as carol" for an open by an administrator signed in as the
+  person), its network in and out now, and its native sign-in sessions
+  (offline ones, such as AI and mobile tokens, apart). Network is every
+  container's traffic, the app's own database included: it shows activity,
+  not web traffic. "Opened" is the first request of a session to the app,
+  not continuous use. Apps with no activity are behind **Show quiet apps**.
+- **Operations**: every running operation with its current step, who
+  started it (or the maintenance window, the doctor or a schedule) and for
+  how long. An app's operation has **Show progress** (the usual progress
+  panel); the others link to where they live. Operations that failed in
+  the last hour are listed below, collapsed.
+- **Sign-ins, last hour**: the newest 50 sign-ins, failures and
+  sign-ins as someone else, with their methods and, for a failure,
+  Keycloak's reason. Failures for accounts that don't exist are only
+  counted ("2 failed sign-ins for unknown accounts"): what was typed is
+  never shown, as it may be a password typed in the wrong field.
+  **Failed sign-ins by address** groups every failure by IP address ("2
+  failures from 203.0.113.7"); no address is shown for a successful
+  sign-in.
+
+The page has no AI tool: who is signed in right now doesn't go to an AI
+client.
 
 ## Rootless Podman
 

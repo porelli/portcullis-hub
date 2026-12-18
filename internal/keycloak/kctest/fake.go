@@ -204,6 +204,12 @@ type Server struct {
 	// (epoch ms, inclusive), from first, at most max. EventsQuery is the last such query.
 	Events      []map[string]any
 	EventsQuery url.Values
+	// UserSessions: client uuid → its user sessions
+	// (UserSessionRepresentation maps), answered by GET
+	// …/clients/{uuid}/user-sessions from first, at most max (no max: all).
+	UserSessions map[string][]map[string]any
+	// SessionStats is GET …/client-session-stats' answer (nil: []).
+	SessionStats []map[string]any
 }
 
 const (
@@ -612,6 +618,33 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 	}
 	if strings.HasPrefix(r.URL.Path, realm+"/client-scopes") {
 		s.serveScopes(w, r)
+		return
+	}
+	if r.URL.Path == realm+"/client-session-stats" && r.Method == http.MethodGet {
+		out := s.SessionStats
+		if out == nil {
+			out = []map[string]any{}
+		}
+		json.NewEncoder(w).Encode(out)
+		return
+	}
+	if rest, ok := strings.CutPrefix(r.URL.Path, realm+"/clients/"); ok && strings.HasSuffix(rest, "/user-sessions") && r.Method == http.MethodGet {
+		id := strings.TrimSuffix(rest, "/user-sessions")
+		if s.Clients[id] == nil {
+			http.NotFound(w, r)
+			return
+		}
+		out := s.UserSessions[id]
+		q := r.URL.Query()
+		first, _ := strconv.Atoi(q.Get("first"))
+		out = out[min(max(first, 0), len(out)):]
+		if m, err := strconv.Atoi(q.Get("max")); err == nil && m >= 0 && m < len(out) {
+			out = out[:m]
+		}
+		if out == nil {
+			out = []map[string]any{}
+		}
+		json.NewEncoder(w).Encode(out)
 		return
 	}
 	if strings.HasPrefix(r.URL.Path, realm+"/clients") {

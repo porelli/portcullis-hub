@@ -373,6 +373,28 @@ func minTime(a, b time.Time) time.Time {
 // after. A missing file is no lines; a file that isn't a regular file (a
 // symlink included: never followed) is an error.
 func (l OpenedLog) readDay(day time.Time, user string) (lines []openedLine, n int64, err error) {
+	buf, n, err := l.readDayRaw(day)
+	if err != nil {
+		return nil, n, err
+	}
+	needle := []byte(user)
+	for _, raw := range bytes.Split(buf, []byte("\n")) {
+		if !bytes.Contains(raw, needle) {
+			continue
+		}
+		var ln openedLine
+		if json.Unmarshal(raw, &ln) == nil {
+			lines = append(lines, ln)
+		}
+	}
+	return lines, n, nil
+}
+
+// readDayRaw is day's file as readDay reads it, every line kept: its
+// newest OpenedScan bytes (n, the bytes read), the first line dropped
+// when the scan starts inside it. A missing file is no bytes; a file that
+// isn't a regular file (a symlink included: never followed) is an error.
+func (l OpenedLog) readDayRaw(day time.Time) (buf []byte, n int64, err error) {
 	p := filepath.Join(l.dir(), day.Format("2006-01-02")+".jsonl")
 	f, err := os.OpenFile(p, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -390,7 +412,7 @@ func (l OpenedLog) readDay(day time.Time, user string) (lines []openedLine, n in
 		return nil, 0, fmt.Errorf("opened log %s: not a regular file", filepath.Base(p))
 	}
 	off := max(st.Size()-OpenedScan, 0)
-	buf := make([]byte, st.Size()-off)
+	buf = make([]byte, st.Size()-off)
 	got, err := f.ReadAt(buf, off)
 	if err != nil && err != io.EOF {
 		return nil, int64(got), fmt.Errorf("opened log %s: %w", filepath.Base(p), err)
@@ -403,17 +425,7 @@ func (l OpenedLog) readDay(day time.Time, user string) (lines []openedLine, n in
 		}
 		buf = buf[nl+1:]
 	}
-	needle := []byte(user)
-	for _, raw := range bytes.Split(buf, []byte("\n")) {
-		if !bytes.Contains(raw, needle) {
-			continue
-		}
-		var ln openedLine
-		if json.Unmarshal(raw, &ln) == nil {
-			lines = append(lines, ln)
-		}
-	}
-	return lines, int64(got), nil
+	return buf, int64(got), nil
 }
 
 // Prune deletes the day files older than days (their day before today −

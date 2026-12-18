@@ -20,7 +20,11 @@ import (
 // default) background, nor a link a dark colour. It also drives the
 // Updates tab's batch details on fixtures (updatesDetailBehaviour) and the
 // Backups tab (fixtures _api_backups*.json, backupsBehaviour), in Chromium
-// and, when Playwright's WebKit is installed, WebKit.
+// and, when Playwright's WebKit is installed, WebKit. The Live tab
+// (_api_live.json) is checked too, in Chromium and — when Playwright's
+// WebKit is installed (PORTCULLIS_UI_SMOKE_WEBKIT=require: must be) — in
+// WebKit: its sections, hostile names as text, the impersonation marks, a
+// section's error beside the others, and the poll only while shown.
 //
 // It needs node with Playwright resolvable (NODE_PATH, e.g. a
 // node_modules holding playwright) and a Chromium (Playwright's own, or
