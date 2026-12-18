@@ -17,7 +17,9 @@ import (
 // testdata/uismoke (mail on with a wired provider, domains, two servers, a
 // VPN provider, SSH on) is opened in headless Chromium, and no visible
 // input, textarea, select or button there may keep a light (browser
-// default) background, nor a link a dark colour.
+// default) background, nor a link a dark colour. It also drives the
+// Updates tab's batch details on fixtures (updatesDetailBehaviour), in
+// Chromium and, when Playwright's WebKit is installed, WebKit.
 //
 // It needs node with Playwright resolvable (NODE_PATH, e.g. a
 // node_modules holding playwright) and a Chromium (Playwright's own, or

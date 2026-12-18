@@ -186,7 +186,166 @@
       '<span class="upd-spin" aria-hidden="true"></span>' + esc(step) + ' · ' + esc(since(n.step_at || n.started_at)) + '</small>';
   }
 
+  // ── A batch's per-app details ─────────────────────────────
+  // Each app of the current or last batch (update_batch, db_upgrade_batch;
+  // step keys instance:<id> / database:<id>) opens inline into the
+  // progress panel's body (window.PortcullisOpView: one renderer). The
+  // admin's own Details choice (detUser) wins for the page's life;
+  // otherwise the app being updated and the failed ones are open.
+  // recCache: child records by op id — an ended one is fetched once (it
+  // doesn't change), again when its row is reopened; a running one is
+  // read again on each poll. Nothing new is polled.
+  const detUser = new Map();   // step key → open (the admin's choice)
+  const recCache = new Map();  // op id → { rec } | { gone: true } | { err }
+  const recFetching = new Set();
+  const livePhase = new Map(); // step key → the phase last seen
+  let wanted = [];             // [{ id, opId, running }] the last render needs
+
+  // stepOutcome is what happened to an app in the batch, from its step.
+  function stepOutcome(s) {
+    const d = String((s && s.detail) || '');
+    if (/^(updated|upgraded)\b/.test(d)) return 'updated';
+    if (/^failed\b/.test(d) || (s && s.state === 'failed')) return 'failed';
+    if (/^skipped\b/.test(d)) return 'skipped';
+    if (/^not started\b/.test(d)) return 'not_started';
+    if (!s || !s.state) return 'queued';
+    if (s.state === 'running') return 'running';
+    if (s.state === 'stopped') return 'stopped';
+    return 'done';
+  }
+  function detAuto(s, u) { return !!((u && u.updating) || (s && s.state === 'running') || stepOutcome(s) === 'failed'); }
+  function detOpen(key, s, u) { return detUser.has(key) ? detUser.get(key) : detAuto(s, u); }
+  function detDomId(key) { return 'upd-det-' + String(key).replace(/[^A-Za-z0-9_-]/g, '_'); }
+  // A short signature: an expanded panel is replaced only when it changes
+  // (an open Output <details>, the focus and the scroll stay).
+  function sigOf(s) {
+    let h = 5381;
+    for (let i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0;
+    return h.toString(36) + '.' + s.length;
+  }
+  function detNote(text, cls) { return '<div class="opp-note' + (cls ? ' ' + cls : '') + '">' + esc(text) + '</div>'; }
+
+  // recHtml: a child record as the panel shows it (title, who and when,
+  // then the panel's body).
+  function recHtml(rec, app) {
+    const OV = window.PortcullisOpView;
+    if (!OV) return '';
+    const ph = OV.phase(rec), w = OV.words(rec.op);
+    let sub = '';
+    if (ph === 'stopped') sub = OV.stoppedBy(rec) + '; ' + (w.stopped || 'everything is back as before');
+    else if (ph === 'stopping' || ph === 'undo_failed') sub = OV.stoppedBy(rec);
+    else if (ph !== 'gone') sub = OV.started(rec) + (ph !== 'running' && rec.at ? ' · ended at ' + OV.clock(rec.at) : '');
+    return '<p class="upd-det-sub"><strong>' + esc(OV.title(rec, app)) + '</strong>' + (sub ? ' · ' + esc(sub) : '') + '</p>' + OV.bodyHtml(rec, app);
+  }
+
+  // detailFor is step key's inline details: { html, sig, phase }. s: the
+  // batch's step (or none), u: the app's UpdateView (its running update,
+  // read from this same response), b: the batch record.
+  function detailFor(key, s, u, b) {
+    const OV = window.PortcullisOpView;
+    const db = key.startsWith('database:');
+    const id = key.slice(key.indexOf(':') + 1);
+    const app = OV ? OV.appName(id) : id;
+    const openBtn = '<div class="upd-det-acts"><button type="button" class="opp-link" data-upd-open-panel="' + esc(id) + '">Open progress panel</button></div>';
+    const out = (phase, html, sig) => ({ phase, html, sig: sigOf(phase + '|' + (sig || html)) });
+    if (u && u.updating) {
+      const n = u.updating;
+      const rec = { op: 'update', op_id: n.op_id, running: true, stopping: !!n.stopping, stoppable: !!n.stoppable, point_of_no_return: !!n.point_of_no_return,
+        actor: n.actor || '', at: n.started_at, steps: n.steps || [] };
+      return out('running', recHtml(rec, app) + openBtn, JSON.stringify(rec) + app);
+    }
+    if (!s) return out('', '');
+    const outcome = stepOutcome(s);
+    if (outcome === 'queued') {
+      if (!(b && b.running)) return out('', s.detail ? '<p>' + esc(s.detail) + '</p>' : '');
+      const steps = (b && b.steps) || [];
+      const i = steps.indexOf(s);
+      const before = steps.slice(0, Math.max(i, 0)).filter(x => !x.state || x.state === 'running').length;
+      return out('queued', detNote('Waiting for its turn (' + plural(before, 'app') + ' before it).'));
+    }
+    if (s.state === 'running' && !s.op_id) {
+      return out('checking', detNote(db ? 'Checking that the database of ' + id + ' can be upgraded…' : 'Checking that ' + id + ' can be updated…'));
+    }
+    if (s.op_id) {
+      const c = recCache.get(s.op_id);
+      if (!c || (c.rec && c.rec.running)) wanted.push({ id, opId: s.op_id, running: !!(c && c.rec) });
+      if (!c) return out('loading', '<p class="settings-empty">Loading…</p>');
+      if (c.err) return out('error', detNote('The record can\'t be read right now: ' + c.err, 'bad'));
+      const rec = c.gone ? { op: db ? 'db_upgrade' : 'update', op_id: s.op_id, gone: true } : c.rec;
+      const ph = OV ? OV.phase(rec) : '';
+      return out(ph, recHtml(rec, app) + (ph === 'running' || ph === 'stopping' ? openBtn : ''), JSON.stringify(rec) + app);
+    }
+    // No operation of its own: skipped before it started, or not started.
+    if (outcome === 'skipped' || outcome === 'not_started') return out('none', '<p>' + esc(s.detail) + '</p>');
+    return out('none', (s.detail ? '<p>' + esc(s.detail) + '</p>' : '') + detNote('Details aren\'t kept for this batch.'));
+  }
+
+  // detToggleHtml is a row's Details button; detPanelHtml its panel (the
+  // container is always there, hidden when closed, for aria-controls).
+  function detToggleHtml(key, open) {
+    return ' <button type="button" class="opp-link upd-det-btn" data-upd-det-toggle="' + esc(key) + '" aria-expanded="' + (open ? 'true' : 'false') + '" aria-controls="' + esc(detDomId(key)) + '">Details</button>';
+  }
+  function detPanelHtml(key, open, s, u, b) {
+    const d = open ? detailFor(key, s, u, b) : { html: '', sig: '', phase: '' };
+    if (open && d.phase) detPhases.set(key, d.phase);
+    return '<div class="upd-det" id="' + esc(detDomId(key)) + '" data-upd-det="' + esc(key) + '" data-sig="' + esc(d.sig) + '"' + (open ? '' : ' hidden') + '>' + d.html + '</div>';
+  }
+  let detPhases = new Map(); // this render's phases of the open rows
+
+  // summaryHtml replaces the batch's one line: who or what started it,
+  // when, how long, the counts (each a link that opens those rows), the
+  // backups the batch took and, after a Stop, who stopped it.
+  function summaryHtml(b) {
+    const OV = window.PortcullisOpView;
+    const clock = OV ? OV.clock : (s => (s ? new Date(s).toLocaleTimeString() : ''));
+    const dur = (a, z) => { const ms = new Date(z) - new Date(a); if (!(ms >= 0)) return ''; const m = Math.round(ms / 60000); return m < 1 ? 'under a minute' : m + ' min'; };
+    const steps = b.steps || [];
+    const db = b.op === 'db_upgrade_batch';
+    const title = db ? 'Upgrade all databases' : (b.actor ? 'Update all' : 'Maintenance window updates');
+    const who = b.actor || 'the maintenance window';
+    const starts = steps.map(s => s.started_at).filter(Boolean).sort();
+    const start = b.running ? b.at : (starts[0] || b.at);
+    const n = { updated: 0, failed: 0, skipped: 0, not_started: 0, stopped: 0 };
+    let done = 0;
+    for (const s of steps) {
+      const o = stepOutcome(s);
+      if (o in n) n[o]++;
+      if (o !== 'queued' && o !== 'running') done++;
+    }
+    const WORDS = { updated: db ? 'upgraded' : 'updated', failed: 'failed', skipped: 'skipped', not_started: 'not started', stopped: 'stopped with the batch' };
+    const link = k => '<button type="button" class="opp-link" data-upd-count="' + k + '">' + n[k] + ' ' + WORDS[k] + '</button>';
+    let h = '<p class="upd-summary" data-upd-batch><small>';
+    if (b.running) {
+      h += esc(title) + ' — started by ' + esc(who) + ' at ' + esc(clock(start)) + ' · running ' + esc(dur(start, new Date().toISOString()) || 'under a minute') +
+        ' · ' + done + ' of ' + plural(steps.length, 'app') + ' done (' + link('updated') + ', ' + link('failed') + ').';
+    } else {
+      const parts = ['updated', 'failed', 'skipped', 'not_started', 'stopped'].filter(k => n[k]).map(link);
+      h += 'Last batch: ' + esc(title) + ' — started by ' + esc(who) + ' at ' + esc(clock(start)) + ', ended ' + esc(clock(b.at)) +
+        (dur(start, b.at) ? ' (' + esc(dur(start, b.at)) + ')' : '') + '. ' + (parts.join(' · ') || plural(steps.length, 'app')) +
+        (b.stopped_at ? ' (stopped by ' + esc(b.stopped_by || 'the Hub') + ' at ' + esc(clock(b.stopped_at)) + ')' : '') + '.';
+    }
+    h += '</small></p>';
+    // The backups the batch's apps took (their records' result.archive):
+    // each links to that app's Backups.
+    const taken = [];
+    for (const s of steps) {
+      if (!s.op_id) continue;
+      const c = recCache.get(s.op_id);
+      if (!c) { if (stepOutcome(s) !== 'running') wanted.push({ id: String(s.key).slice(String(s.key).indexOf(':') + 1), opId: s.op_id, running: false }); continue; }
+      if (c.rec && c.rec.result && c.rec.result.archive) taken.push(String(s.key).slice(String(s.key).indexOf(':') + 1));
+    }
+    if (taken.length) {
+      h += '<p data-upd-batch-backups><small>' + plural(taken.length, 'backup') + ' taken: ' +
+        taken.map(id => '<a class="group-link" href="#apps/' + esc(enc(id)) + '/backups">' + esc(id) + '</a>').join(', ') + '.</small></p>';
+    }
+    return h;
+  }
+
+  const batchStepKey = id => 'instance:' + id;
+
   function fleetHtml(l, set) {
+    wanted = [];
+    detPhases = new Map();
     let h = '<div class="inst-section"><h4>Maintenance window</h4><p><small>Automatic updates run in this window of the server\'s time, one app at a time, each backed up first and rolled back on failure.</small></p>' +
       '<div class="inst-form inst-row"><label for="upd-win-start">From</label> <input type="text" id="upd-win-start" data-upd-win-start value="' + esc(set.window_start) + '" size="5" maxlength="5" spellcheck="false">' +
       ' <label for="upd-win-end">to</label> <input type="text" id="upd-win-end" data-upd-win-end value="' + esc(set.window_end) + '" size="5" maxlength="5" spellcheck="false">' +
@@ -204,12 +363,7 @@
       '<button type="button" class="btn btn-primary btn-sm" data-upd-all' + (offer ? '' : ' disabled') + '>Update all minors</button>' +
       (majors.length && !running ? ' <button type="button" class="btn btn-secondary btn-sm" data-upd-all-major data-majors="' + esc(majors.join(',')) + '">Update all (majors too)</button>' : '') +
       (running ? ' <button type="button" class="btn btn-secondary btn-sm" data-upd-batch-stop data-op="' + esc(b.op_id) + '">Stop after the current app</button>' : '') + '</div>';
-    if (b && (b.steps || []).length) {
-      const steps = b.steps || [];
-      const done = steps.filter(s => s.state && s.state !== 'running').length;
-      const dbBatch = b.op === 'db_upgrade_batch';
-      h += '<p data-upd-batch><small>' + (running ? (dbBatch ? 'Upgrading databases: ' : 'Updating: ') + done + ' of ' + steps.length + ' apps done.' : (dbBatch ? 'Last batch (database upgrades): ' : 'Last batch: ') + steps.length + ' apps, the outcome of each in its row (or below, for apps now up to date).') + '</small></p>';
-    }
+    if (b && (b.steps || []).length) h += summaryHtml(b);
     if (l.last_sync && l.last_sync.finished_at) h += '<p><small>Templates last checked ' + esc(new Date(l.last_sync.finished_at).toLocaleString()) + '.</small></p>';
     // Up-to-date apps are hidden unless asked for (or being updated).
     const isCurrent = u => !u.updating && (u.status === 'current' || (u.status === 'mail' && !u.mail_held));
@@ -236,19 +390,32 @@
         if (u.updating || running) act = '';
         else if (u.status === 'mail' && u.mail_held) act = '<a class="btn btn-secondary btn-sm" data-upd-mail href="#apps/' + esc(enc(u.instance)) + '/mail" title="The mail server holds everyone\'s mail: confirm its update with a fresh sign-in">Update…</a>';
         else if (u.status === 'available' && !u.failed) act = '<button type="button" class="btn btn-secondary btn-sm" data-upd-one="' + esc(u.instance) + '" data-kind="' + esc(u.kind || '') + '">Update</button>';
+        const step = bySteps.get(u.instance);
+        const key = batchStepKey(u.instance);
+        const hasDet = !!(step || u.updating);
+        const open = hasDet && detOpen(key, step, u);
         h += '<tr data-upd-row="' + esc(u.instance) + '"><td><a class="group-link" href="#apps/' + esc(enc(u.instance)) + '">' + esc(u.instance) + '</a></td>' +
-          '<td>' + st + (u.security && u.security.overdue ? ' <span class="pill bad">security</span>' : '') + batchCell(b || {}, bySteps.get(u.instance), u) + '</td>' +
+          '<td>' + st + (u.security && u.security.overdue ? ' <span class="pill bad">security</span>' : '') + batchCell(b || {}, step, u) + (hasDet ? detToggleHtml(key, open) : '') + '</td>' +
           '<td>' + (u.kind && u.status !== 'current' ? pill(KIND, u.kind, u.kind) : '') + '</td><td><small>' + ch + '</small></td>' +
           '<td><small title="' + esc(modeLabel(u.mode)) + '">' + esc(MODE_SHORT[u.mode] || u.mode) + '</small>' +
           (u.automatic ? '<br><small class="upd-current-note" title="Applied automatically in the next maintenance window (' + esc(set.window_start) + '–' + esc(set.window_end) + ' server time), backed up first">next window ' + esc(set.window_start) + '–' + esc(set.window_end) + '</small>' : '') + '</td><td>' + act + '</td></tr>';
+        if (hasDet) h += '<tr class="upd-det-row" data-upd-det-row="' + esc(key) + '"' + (open ? '' : ' hidden') + '><td colspan="6">' + detPanelHtml(key, open, step, u, b) + '</td></tr>';
         bySteps.delete(u.instance);
       }
       h += '</tbody></table>';
     }
-    // Steps of instances no longer listed (deleted meanwhile).
+    // Steps of apps not in the table: up to date now (hidden), deleted
+    // meanwhile, or a database no longer waiting.
     const dbListed = new Set((l.databases || []).map(d => 'database:' + d.instance));
     const rest = [...bySteps.values()].concat(((b && b.steps) || []).filter(s => !String(s.key || '').startsWith('instance:') && !dbListed.has(String(s.key || ''))));
-    if (rest.length) h += '<ul class="upd-batch-rest">' + rest.map(s => '<li>' + esc(s.label || String(s.key || '').replace(/^instance:/, 'Updating ')) + (s.detail ? ' — <small>' + esc(s.detail) + '</small>' : '') + '</li>').join('') + '</ul>';
+    if (rest.length) {
+      h += '<ul class="upd-batch-rest">' + rest.map(s => {
+        const key = String(s.key || '');
+        const open = detOpen(key, s, null);
+        return '<li data-upd-rest="' + esc(key) + '">' + esc(s.label || key.replace(/^instance:/, 'Updating ')) + (s.detail ? ' — <small>' + esc(s.detail) + '</small>' : '') +
+          detToggleHtml(key, open) + detPanelHtml(key, open, s, null, b) + '</li>';
+      }).join('') + '</ul>';
+    }
     return h + '</div>' + databasesHtml(l.databases || [], b);
   }
 
@@ -274,15 +441,21 @@
     let h = '<div class="inst-section" data-upd-databases><h4>Database upgrades</h4><p><small>Each upgrade stops its app, takes and verifies a backup, and rolls back on any failure. Run one from the app\'s Database card, or all of them, one app after another (the first failure stops the rest).</small></p>' +
       (offer ? '<div class="inst-row"><button type="button" class="btn btn-secondary btn-sm" data-upd-db-all>Upgrade all databases…</button></div><div data-upd-db-box></div>' : '') +
       '<table class="inst-table"><thead><tr><th>Instance</th><th>Database</th><th>Version</th><th>State</th><th></th></tr></thead><tbody>';
+    const detShown = new Set(); // one Details per instance (its first service's row)
     for (const d of dbs) {
       const st = DB_STATE[d.state] || ['warn', d.state, ''];
-      const s = steps.get('database:' + d.instance);
+      const key = 'database:' + d.instance;
+      const s = steps.get(key);
       const out = s ? (s.state === 'running' ? ' <small data-upd-db-step>upgrading…</small>' : (s.detail ? ' <small data-upd-db-step>' + esc(s.detail) + '</small>' : '')) : '';
+      const hasDet = !!s && !detShown.has(key);
+      const open = hasDet && detOpen(key, s, null);
+      if (hasDet) detShown.add(key);
       h += '<tr data-upd-db="' + esc(d.instance + '/' + d.service) + '"><td><a class="group-link" href="#apps/' + esc(enc(d.instance)) + '">' + esc(d.instance) + '</a></td>' +
         '<td><code>' + esc(d.service) + '</code> <small>' + esc(d.engine) + '</small></td>' +
         '<td>' + esc(d.from || '?') + ' → ' + esc(d.to || '?') + '</td>' +
-        '<td><span class="pill ' + st[0] + '" title="' + esc(d.reason || st[2]) + '">' + esc(st[1]) + '</span>' + out + '</td>' +
+        '<td><span class="pill ' + st[0] + '" title="' + esc(d.reason || st[2]) + '">' + esc(st[1]) + '</span>' + out + (hasDet ? detToggleHtml(key, open) : '') + '</td>' +
         '<td><a class="btn btn-secondary btn-sm" href="#apps/' + esc(enc(d.instance)) + '" data-upd-db-open>Open</a></td></tr>';
+      if (hasDet) h += '<tr class="upd-det-row" data-upd-det-row="' + esc(key) + '"' + (open ? '' : ' hidden') + '><td colspan="5">' + detPanelHtml(key, open, s, null, b) + '</td></tr>';
     }
     return h + '</tbody></table></div>';
   }
@@ -370,6 +543,90 @@
     }
   }
 
+  let lastView = null; // the last GET /api/updates and settings, for repaints
+
+  // paintFleet renders lastView into root. An open panel whose signature
+  // is unchanged keeps its old node (an open Output <details>, the focus
+  // inside it); the focused Details button is focused again. poll: a
+  // poll's render (running child records are read again; a repaint after
+  // a fetch reads nothing).
+  function paintFleet(root, poll) {
+    if (!lastView) return;
+    const keep = new Map();
+    root.querySelectorAll('[data-upd-det]').forEach(el => keep.set(el.dataset.updDet, el));
+    const active = document.activeElement;
+    const activeToggle = active && active.dataset ? active.dataset.updDetToggle : undefined;
+    const activeOpen = active && active.dataset ? active.dataset.updOpenPanel : undefined;
+    root.innerHTML = fleetHtml(lastView.l, lastView.set);
+    root.querySelectorAll('[data-upd-det]').forEach(el => {
+      const old = keep.get(el.dataset.updDet);
+      if (old && !el.hidden && old.dataset.sig === el.dataset.sig && old.dataset.sig) el.replaceWith(old);
+    });
+    if (active && root.contains(active)) active.focus({ preventScroll: true });
+    else if (activeToggle !== undefined) root.querySelector('[data-upd-det-toggle="' + CSS.escape(activeToggle) + '"]')?.focus({ preventScroll: true });
+    else if (activeOpen !== undefined) root.querySelector('[data-upd-open-panel="' + CSS.escape(activeOpen) + '"]')?.focus({ preventScroll: true });
+    announce(root);
+    const need = new Map();
+    for (const w of wanted) if (!recFetching.has(w.opId) && (poll || !w.running)) need.set(w.opId, w);
+    for (const w of need.values()) fetchRec(root, w.id, w.opId);
+  }
+
+  // fetchRec reads a child record by op id (GET …/op?op_id=) into
+  // recCache, then repaints. Fail closed: an error is said, never "ok";
+  // 404 is "no longer kept"; a record of another op id is an error.
+  function fetchRec(root, id, opId) {
+    const OV = window.PortcullisOpView;
+    if (!OV) return;
+    recFetching.add(opId);
+    window.apiGet(OV.recordURL(id, opId)).then(rec => {
+      if (!rec || rec.op_id !== opId) recCache.set(opId, { err: 'the Hub answered another operation' });
+      else recCache.set(opId, { rec });
+    }, e => {
+      recCache.set(opId, e && e.status === 404 ? { gone: true } : { err: (e && e.message) || 'failed' });
+    }).finally(() => {
+      recFetching.delete(opId);
+      if (document.body.contains(root)) paintFleet(root, false);
+    });
+  }
+
+  // announce: one polite announcement when an open row's phase changes
+  // (running → ok or failed), not on every poll.
+  const QUIET = new Set(['', 'loading', 'queued', 'checking', 'none']);
+  let liveEl = null;
+  function announce(root) {
+    if (!liveEl || !liveEl.isConnected) {
+      liveEl = document.createElement('p');
+      liveEl.className = 'opp-sr';
+      liveEl.setAttribute('aria-live', 'polite');
+      liveEl.dataset.updLive = '';
+      root.after(liveEl);
+    }
+    const said = [];
+    for (const [key, ph] of detPhases) {
+      const prev = livePhase.get(key);
+      if (ph === 'loading') continue;
+      livePhase.set(key, ph);
+      if (prev === undefined || prev === ph || QUIET.has(ph)) continue;
+      const id = key.slice(key.indexOf(':') + 1);
+      const el = root.querySelector('[data-upd-det="' + CSS.escape(key) + '"] .upd-det-sub strong');
+      said.push(el ? el.textContent : id + ': ' + ph);
+    }
+    if (said.length) liveEl.textContent = said.join('. ');
+  }
+
+  // toggleDetail opens or closes step key's panel (the admin's choice,
+  // kept for the page's life); reopening an ended row reads its record
+  // again (a Stop resumed later).
+  function toggleDetail(root, key, open) {
+    detUser.set(key, open);
+    if (open) {
+      const steps = (lastView && lastView.l.batch && lastView.l.batch.steps) || [];
+      const s = steps.find(x => x.key === key);
+      if (s && s.op_id && recCache.has(s.op_id) && !recFetching.has(s.op_id)) recCache.delete(s.op_id);
+    }
+    paintFleet(root, false);
+  }
+
   async function renderFleet(root) {
     if (!root) return;
     if (pollTimer) { clearTimeout(pollTimer); pollTimer = null; }
@@ -377,7 +634,8 @@
     try {
       [l, set] = await Promise.all([window.apiGet('/api/updates'), window.apiGet('/api/settings/updates')]);
     } catch (e) { root.innerHTML = window.errorBox(e); return; }
-    root.innerHTML = fleetHtml(l, set);
+    lastView = { l, set };
+    paintFleet(root, true);
     setBadges(document.getElementById('updates-tab'), l);
     // Polls while something runs and the page is shown (a hidden tab has
     // no layout box).
@@ -388,6 +646,19 @@
       const t = e.target.closest && e.target.closest('button');
       if (!t || !root.contains(t) || t.dataset.busy) return;
       if (t.matches('[data-upd-toggle-current]')) { showCurrent = !showCurrent; renderFleet(root); return; }
+      if (t.matches('[data-upd-det-toggle]')) { toggleDetail(root, t.dataset.updDetToggle, t.getAttribute('aria-expanded') !== 'true'); return; }
+      if (t.matches('[data-upd-open-panel]')) { if (window.PortcullisOpView) window.PortcullisOpView.open(t.dataset.updOpenPanel); return; }
+      if (t.matches('[data-upd-count]')) {
+        // A count opens its rows and brings the first one into view.
+        const want = t.dataset.updCount;
+        const steps = (lastView && lastView.l.batch && lastView.l.batch.steps) || [];
+        const keys = steps.filter(s => stepOutcome(s) === want).map(s => String(s.key));
+        keys.forEach(k => detUser.set(k, true));
+        paintFleet(root, false);
+        const first = keys.map(k => root.querySelector('[data-upd-det-toggle="' + CSS.escape(k) + '"]')).find(Boolean);
+        if (first) { first.scrollIntoView({ block: 'center' }); first.focus({ preventScroll: true }); }
+        return;
+      }
       if (t.matches('[data-upd-one]')) { updateOne(root, t); return; }
       if (t.matches('[data-upd-db-all]')) { openDBBatch(root); return; }
       if (t.closest('[data-upd-db-box]')) return;
@@ -459,5 +730,6 @@
     return window.apiGet('/api/updates').then(l => setBadges(tab, l)).catch(() => setBadges(tab, null));
   }
 
-  window.PortcullisUpdates = { section, wire, cardHtml, fleetHtml, render: renderFleet, badge, badgeCounts, setBadges, databasesHtml, dbBatchHtml };
+  window.PortcullisUpdates = { section, wire, cardHtml, fleetHtml, render: renderFleet, badge, badgeCounts, setBadges, databasesHtml, dbBatchHtml,
+    summaryHtml, detailFor, stepOutcome, details: { cache: recCache, user: detUser, wanted: () => wanted.slice() } };
 })();
