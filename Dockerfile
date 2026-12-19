@@ -25,7 +25,7 @@ RUN --mount=type=cache,target=/go/pkg/mod \
  && CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w -X main.version=${VERSION}" -o /portcullis ./cmd/portcullis
 
 # alpine:3.25
-FROM alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
+FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
 # git: template sources. docker-cli + compose plugin: `compose up/down`
 # (everything else goes through the Engine API). Both talk to DOCKER_HOST,
 # i.e. the Hub's socket proxy over TCP, so no socket file and no root needed.
