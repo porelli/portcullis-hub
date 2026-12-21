@@ -3,7 +3,7 @@ module github.com/portcullis/hub
 go 1.27.0
 
 require (
-	cel.dev/cel-go v0.33.4
+	cel.dev/cel-go v0.33.5
 	filippo.io/age v1.4.0
 	github.com/Microsoft/go-winio v0.6.4
 	github.com/Nerzal/gocloak/v14 v14.0.4
