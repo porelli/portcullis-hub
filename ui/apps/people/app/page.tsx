@@ -1,5 +1,5 @@
-import { Placeholder } from './placeholder';
+import { PeopleHome } from './people-home';
 
 export default function PeoplePage() {
-  return <Placeholder title="People" />;
+  return <PeopleHome />;
 }

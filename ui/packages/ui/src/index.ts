@@ -23,6 +23,7 @@ export { AppShell, type AppShellProps, type NavItem } from './shell/app-shell';
 export { ImpersonationBanner, ImpersonationStop } from './shell/impersonation-banner';
 export { usePoll, useDocumentVisible } from './shell/use-poll';
 export { useQueryParam } from './shell/query-param';
+export { useLegacyRedirect } from './shell/legacy-redirect';
 export { AppProviders, createQueryClient } from './shell/providers';
 export {
   freshAuth,

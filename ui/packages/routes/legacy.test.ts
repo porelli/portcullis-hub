@@ -1,0 +1,175 @@
+import { describe, it, expect } from 'vitest';
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { LEGACY, ROUTES, ROUTE_PATHS, resolveLegacyHash, redirectLegacyHash, type App } from './legacy';
+
+const PEOPLE = 'https://people.example.test/';
+const hub = (hash: string, search = '') => redirectLegacyHash({ hash, search }, { app: 'hub', peopleURL: PEOPLE });
+const ppl = (hash: string, search = '') => redirectLegacyHash({ hash, search }, { app: 'people' });
+
+describe('legacy.json', () => {
+  it('has entries, each anchored, with a fixed path and at least one example', () => {
+    expect(LEGACY.length).toBeGreaterThan(20);
+    for (const e of LEGACY) {
+      expect(e.hash, e.hash).toMatch(/^\^.*\$$/);
+      expect(e.from.length, e.hash).toBeGreaterThan(0);
+      expect(e.examples.length, e.hash).toBeGreaterThan(0);
+      const path = e.to.split('?')[0]!;
+      expect(path, e.to).not.toContain('$');
+      // Static export: every target is one of the app's (planned) routes.
+      expect(ROUTE_PATHS[e.app], `${e.app} ${e.to}`).toContain(path);
+    }
+  });
+
+  it("a passed-through query never keeps one of the entry's fixed params", () => {
+    for (const e of LEGACY.filter((x) => x.query)) {
+      const fixed = (e.to.split('?')[1] ?? '').split('&').map((p) => p.split('=')[0]);
+      for (const k of e.query!.keep) expect(fixed, `${e.hash} keeps ${k}`).not.toContain(k);
+    }
+  });
+
+  it("every target marked 'built' has its page in the app's export source", () => {
+    for (const app of ['hub', 'people'] as const) {
+      for (const [path, state] of Object.entries(ROUTES[app])) {
+        if (state !== 'built') continue;
+        expect(existsSync(join(__dirname, '..', '..', 'apps', app, 'app', path, 'page.tsx')), `${app} ${path}`).toBe(true);
+      }
+    }
+  });
+
+  it('every example hash maps to its path, from every app the entry serves, and this entry wins', () => {
+    for (const e of LEGACY) {
+      for (const [hash, to] of e.examples) {
+        for (const from of e.from) {
+          expect(resolveLegacyHash(hash, from), `${from} #${hash}`).toEqual({ app: e.app, path: to });
+          const first = LEGACY.find((x) => x.from.includes(from) && new RegExp(x.hash).test(hash));
+          expect(first, `${from} #${hash}`).toBe(e);
+        }
+      }
+    }
+  });
+});
+
+describe('resolveLegacyHash', () => {
+  it.each<[App, string, App, string]>([
+    ['hub', 'apps', 'hub', '/apps/'],
+    ['hub', 'apps/nextcloud', 'hub', '/apps/instance/?id=nextcloud'],
+    ['hub', 'apps/nextcloud/settings/smtp_host', 'hub', '/apps/instance/?id=nextcloud&tab=settings&opt=smtp_host'],
+    ['hub', 'marketplace?filter=mail', 'hub', '/apps/marketplace/?filter=mail'],
+    ['hub', 'marketplace/stalwart', 'hub', '/apps/marketplace/?id=stalwart'],
+    ['hub', 'backups?instance=grafana', 'hub', '/backups/?instance=grafana'],
+    ['hub', 'backups/core', 'hub', '/backups/?section=core'],
+    ['hub', 'usage/storage', 'hub', '/usage/?view=storage'],
+    ['hub', 'access', 'hub', '/access/?section=ssh'],
+    ['hub', 'access/ssh/grants', 'hub', '/access/?section=ssh&sub=grants'],
+    ['hub', 'access/signins?user=alice', 'hub', '/access/?section=signins&user=alice'],
+    ['hub', 'settings/network?add=example.org&provider=porkbun', 'hub', '/settings/?section=network&add=example.org&provider=porkbun'],
+    ['hub', 'settings/ai?provider=openai&field=api_key', 'hub', '/settings/?section=ai&provider=openai&field=api_key'],
+    ['hub', 'settings/ssh', 'hub', '/settings/?section=ssh'],
+    ['hub', 'audit', 'hub', '/audit/'],
+    ['hub', 'users', 'people', '/'],
+    ['hub', 'users?create&username=bob&email=b%40x', 'people', '/people/?action=new&username=bob&email=b%40x'],
+    ['hub', 'users/b%C3%B6b', 'people', '/people/?name=b%C3%B6b'],
+    ['hub', 'users/bob?password', 'people', '/people/?name=bob&action=password'],
+    ['hub', 'groups/admins', 'people', '/groups/?name=admins'],
+    ['hub', 'people/bob', 'people', '/people/?name=bob'],
+    ['people', 'groups', 'people', '/groups/'],
+    ['people', 'invite?username=bob&groups=a,b', 'people', '/people/?action=new&username=bob&groups=a%2Cb'],
+    ['people', 'myapps', 'people', '/my-apps/'],
+  ])('from %s: #%s → %s %s', (from, hash, app, path) => {
+    expect(resolveLegacyHash(hash, from)).toEqual({ app, path });
+  });
+
+  it.each<[App, string]>([
+    ['hub', ''],
+    ['hub', 'bogus'],
+    ['hub', 'ssh'], // removed before the rewrite: no redirect
+    ['hub', 'sources'],
+    ['hub', 'app/grafana/settings'],
+    ['hub', 'usersx'],
+    ['hub', 'groupsx'],
+    ['hub', 'people'], // the old Hub never sent a bare #people anywhere
+    ['hub', 'users/bob?other'],
+    ['hub', 'invite'], // the people page's own route only
+    ['hub', 'apps/Bad_Id'],
+    ['people', 'apps/nextcloud'], // the people page never routed Hub hashes
+    ['people', 'users'],
+    ['people', 'bogus'],
+  ])('from %s: #%s is not an old link', (from, hash) => {
+    expect(resolveLegacyHash(hash, from)).toBeNull();
+  });
+
+  it('decodes a captured name once and encodes it into its query value', () => {
+    expect(resolveLegacyHash('people/a%20b', 'people')).toEqual({ app: 'people', path: '/people/?name=a%20b' });
+  });
+
+  it('a capture that is not valid percent-encoding goes to the app home', () => {
+    expect(resolveLegacyHash('users/%E0%A4%A', 'hub')).toEqual({ app: 'people', path: '/' });
+  });
+
+  describe('a captured name never injects params or path segments', () => {
+    it.each([
+      ['people/a&admin=1', '/people/?name=a%26admin%3D1'],
+      ['people/a%26admin%3D1', '/people/?name=a%26admin%3D1'],
+      ['people/a#b', '/people/?name=a%23b'],
+      ['people/100%25', '/people/?name=100%25'],
+      ['people/../../apps', '/people/?name=..%2F..%2Fapps'],
+      ['people/..%2F..%2Fapps', '/people/?name=..%2F..%2Fapps'],
+      ['groups/a?b=c&action=new', '/groups/?name=a%3Fb%3Dc%26action%3Dnew'],
+    ])('#%s → %s', (hash, path) => {
+      expect(resolveLegacyHash(hash, 'people')?.path ?? resolveLegacyHash(hash, 'hub')?.path).toBe(path);
+    });
+
+    it('a passed-through query keeps only its allowed keys, and the fixed ones win', () => {
+      expect(resolveLegacyHash('settings/network?section=audit&add=a.org&evil=1&token=t%26x%3D1', 'hub')).toEqual({
+        app: 'hub',
+        path: '/settings/?section=network&add=a.org&token=t%26x%3D1',
+      });
+      expect(resolveLegacyHash('invite?action=delete&name=root&username=a%2F..', 'people')).toEqual({
+        app: 'people',
+        path: '/people/?action=new&username=a%2F..',
+      });
+    });
+  });
+});
+
+describe('redirectLegacyHash', () => {
+  it('same app: a relative path', () => {
+    expect(hub('#apps/nextcloud/backups')).toBe('/apps/instance/?id=nextcloud&tab=backups');
+    expect(ppl('#groups/admins')).toBe('/groups/?name=admins');
+  });
+
+  it('from the Hub to people.<domain>: against the session people_url', () => {
+    expect(hub('#users/bob')).toBe('https://people.example.test/people/?name=bob');
+    expect(hub('#users')).toBe('https://people.example.test/');
+    expect(
+      redirectLegacyHash({ hash: '#groups', search: '' }, { app: 'hub', peopleURL: 'https://people.example.test' }),
+    ).toBe('https://people.example.test/groups/');
+  });
+
+  it.each([undefined, '', 'javascript:alert(1)', '//evil.test/', 'ftp://people.example.test/', 'people.example.test'])(
+    'no usable people_url (%j): no redirect',
+    (peopleURL) => {
+      expect(redirectLegacyHash({ hash: '#users/bob', search: '' }, { app: 'hub', peopleURL })).toBeNull();
+    },
+  );
+
+  it('http people_url only on an http page', () => {
+    const loc = { hash: '#users', search: '' };
+    expect(redirectLegacyHash({ ...loc, protocol: 'https:' }, { app: 'hub', peopleURL: 'http://p.test/' })).toBeNull();
+    expect(redirectLegacyHash({ ...loc, protocol: 'http:' }, { app: 'hub', peopleURL: 'http://p.test/' })).toBe('http://p.test/');
+  });
+
+  it('never while a fresh-auth ?code or state is in the URL', () => {
+    expect(hub('#apps', '?code=c&state=s')).toBeNull();
+    expect(hub('#apps', '?state=s')).toBeNull();
+    expect(hub('#users', '?code=c')).toBeNull();
+    expect(hub('#apps', '?other=1')).toBe('/apps/');
+  });
+
+  it('no hash, or an unknown one: null (the page renders)', () => {
+    expect(hub('')).toBeNull();
+    expect(hub('#')).toBeNull();
+    expect(hub('#bogus')).toBeNull();
+  });
+});

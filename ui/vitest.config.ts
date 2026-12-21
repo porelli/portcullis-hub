@@ -41,6 +41,14 @@ export default defineConfig({
       },
       {
         test: {
+          name: 'routes',
+          root: './packages/routes',
+          environment: 'happy-dom',
+          globals: true,
+        },
+      },
+      {
+        test: {
           name: 'scripts',
           root: './scripts',
           environment: 'happy-dom',
