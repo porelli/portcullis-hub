@@ -86,18 +86,37 @@ function StackedView<TData>({ table }: { table: TanStackTable<TData> }) {
     return <div className="p-8 text-center text-text-muted">No results.</div>;
   }
 
+  const headers = table.getFlatHeaders();
+
   return (
     <div className="space-y-4">
       {rows.map((row) => (
         <div key={row.id} className="rounded-lg border border-border bg-surface p-4 space-y-3">
-          {row.getVisibleCells().map((cell) => {
-            const header = cell.column.columnDef.header;
-            const headerText =
-              typeof header === 'string' ? header : typeof header === 'function' ? String(header) : '';
+          {row.getVisibleCells().map((cell, cellIndex) => {
+            const column = cell.column;
+            const header = column.columnDef.header;
+            const meta = column.columnDef.meta as { label?: string } | undefined;
+
+            // Get label: meta.label > string header > flexRender header > column id
+            let label: React.ReactNode;
+            if (meta?.label) {
+              label = meta.label;
+            } else if (typeof header === 'string') {
+              label = header;
+            } else if (typeof header === 'function') {
+              const headerContext = headers[cellIndex]?.getContext();
+              if (headerContext) {
+                label = flexRender(header, headerContext);
+              } else {
+                label = column.id;
+              }
+            } else {
+              label = column.id;
+            }
 
             return (
               <div key={cell.id} className="flex flex-col gap-1">
-                <div className="text-sm font-medium text-text-muted">{headerText}</div>
+                <div className="text-sm font-medium text-text-muted">{label}</div>
                 <div className="text-sm text-text">{flexRender(cell.column.columnDef.cell, cell.getContext())}</div>
               </div>
             );

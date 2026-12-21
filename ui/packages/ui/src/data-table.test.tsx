@@ -27,6 +27,18 @@ const columns = [
   }),
 ];
 
+const columnsWithFunctionHeader = [
+  columnHelper.accessor('id', {
+    header: () => <span>ID Column</span>,
+    cell: (info) => info.getValue(),
+    meta: { label: 'ID' },
+  }),
+  columnHelper.accessor('name', {
+    header: 'Name',
+    cell: (info) => info.getValue(),
+  }),
+];
+
 const data: TestData[] = [
   { id: '1', name: 'Item One', status: 'Active' },
   { id: '2', name: 'Item Two', status: 'Inactive' },
@@ -139,3 +151,24 @@ describe('DataTable', () => {
     expect(results.violations).toEqual([]);
   });
 });
+
+  it('renders function headers correctly in mobile view', () => {
+    // Mock matchMedia to return false (narrow viewport)
+    const narrowMock = vi.fn((query: string) => ({
+      matches: false,
+      media: query,
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    })) as unknown as (query: string) => MediaQueryList;
+    vi.stubGlobal('matchMedia', narrowMock);
+
+    render(<DataTable columns={columnsWithFunctionHeader} data={data} />);
+
+    // Should show meta.label not function source (ID appears once per row)
+    expect(screen.getAllByText('ID').length).toBeGreaterThan(0);
+    expect(screen.queryByText('() =>')).not.toBeInTheDocument();
+  });

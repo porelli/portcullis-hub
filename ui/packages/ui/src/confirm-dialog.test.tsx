@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { axe } from 'vitest-axe';
 import { ConfirmProvider, confirm } from './confirm-dialog';
@@ -125,3 +125,79 @@ describe('ConfirmDialog', () => {
     expect(results.violations).toEqual([]);
   });
 });
+
+  it('second confirm resolves first with false', async () => {
+    const user = userEvent.setup();
+    let result1: boolean | undefined;
+    let result2: boolean | undefined;
+    let triggerSecond: (() => void) | null = null;
+
+    const TestComponent = () => {
+      const handleFirst = async () => {
+        result1 = await confirm({ title: 'First', body: 'First dialog' });
+      };
+      const handleSecond = async () => {
+        result2 = await confirm({ title: 'Second', body: 'Second dialog' });
+      };
+      // Expose second handler for programmatic trigger
+      triggerSecond = handleSecond;
+      return (
+        <>
+          <button onClick={handleFirst}>First</button>
+        </>
+      );
+    };
+
+    render(
+      <ConfirmProvider>
+        <TestComponent />
+      </ConfirmProvider>
+    );
+
+    // Open first dialog
+    await user.click(screen.getByRole('button', { name: 'First' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: 'First' })).toBeInTheDocument();
+    });
+
+    // Trigger second dialog programmatically (button would be aria-hidden)
+    act(() => {
+      triggerSecond!();
+    });
+
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: 'Second' })).toBeInTheDocument();
+      // First should have resolved to false
+      expect(result1).toBe(false);
+    });
+
+    // Confirm second dialog
+    await user.click(screen.getByRole('button', { name: 'Confirm' }));
+
+    await waitFor(() => {
+      expect(result2).toBe(true);
+    });
+  });
+
+  it('dialog close button has touch target', async () => {
+    const user = userEvent.setup();
+    render(
+      <ConfirmProvider>
+        <button onClick={() => confirm({ title: 'Test', body: 'Body' })}>Trigger</button>
+      </ConfirmProvider>
+    );
+
+    // Open the dialog
+    await user.click(screen.getByRole('button', { name: 'Trigger' }));
+
+    // Wait for dialog to appear and check close button
+    await waitFor(() => {
+      const closeButton = screen.getByRole('button', { name: 'Close' });
+      expect(closeButton).toBeInTheDocument();
+      if (closeButton instanceof HTMLElement) {
+        expect(closeButton.style.minWidth).toBe('var(--pc-touch)');
+        expect(closeButton.style.minHeight).toBe('var(--pc-touch)');
+      }
+    });
+  });

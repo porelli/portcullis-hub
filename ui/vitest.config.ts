@@ -1,8 +1,41 @@
-import { defineConfig } from 'vite';
+import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
   test: {
-    environment: 'happy-dom',
-    exclude: ['**/node_modules/**', '**/dist/**', 'apps/**'],
+    projects: [
+      {
+        test: {
+          name: 'ui',
+          root: './packages/ui',
+          environment: 'jsdom',
+          setupFiles: ['./vitest.setup.ts'],
+          globals: true,
+        },
+      },
+      {
+        test: {
+          name: 'tokens',
+          root: './packages/tokens',
+          environment: 'happy-dom',
+          globals: true,
+        },
+      },
+      {
+        test: {
+          name: 'api',
+          root: './packages/api',
+          environment: 'happy-dom',
+          globals: true,
+        },
+      },
+      {
+        test: {
+          name: 'scripts',
+          root: './scripts',
+          environment: 'happy-dom',
+          globals: true,
+        },
+      },
+    ],
   },
 });
