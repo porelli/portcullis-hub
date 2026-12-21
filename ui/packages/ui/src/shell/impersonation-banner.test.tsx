@@ -2,7 +2,7 @@ import { describe, it, expect, afterEach, vi } from 'vitest';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { axe } from 'vitest-axe';
-import { ImpersonationBanner, bannerText } from './impersonation-banner';
+import { ImpersonationBanner, ImpersonationStop, bannerText } from './impersonation-banner';
 import { makeSession, mockApi, json, renderWithSession, IMPERSONATING } from '../../test/session-fixture';
 
 afterEach(() => {
@@ -53,7 +53,6 @@ describe('ImpersonationBanner', () => {
     expect(banner).toHaveTextContent('Read-only while impersonating');
     const stop = document.getElementById('pc-imp-stop')!;
     expect(stop).toHaveTextContent('Stop');
-    expect(stop).toBeEnabled();
     const results = await axe(baseElement, { rules: { 'color-contrast': { enabled: false } } });
     expect(results.violations).toEqual([]);
   });
@@ -88,7 +87,7 @@ describe('ImpersonationBanner', () => {
     const reload = vi.fn();
     vi.stubGlobal('location', { ...window.location, href: window.location.href, origin: window.location.origin, protocol: 'https:', reload });
     mockApi({
-      'GET /api/session': () => json(makeSession({ impersonation: IMPERSONATING })),
+      'GET /api/session': () => json(makeSession({ listener: 'people', impersonation: IMPERSONATING })),
       'POST /api/me/impersonation/stop': () => json({ sign_out: 'javascript:alert(1)' }),
     });
     renderWithSession(<ImpersonationBanner />);
@@ -99,7 +98,7 @@ describe('ImpersonationBanner', () => {
 
   it('a failed Stop says so and re-enables the button', async () => {
     mockApi({
-      'GET /api/session': () => json(makeSession({ impersonation: IMPERSONATING })),
+      'GET /api/session': () => json(makeSession({ listener: 'people', impersonation: IMPERSONATING })),
       'POST /api/me/impersonation/stop': () => json({ error: 'the Hub is busy' }, 500),
     });
     renderWithSession(<ImpersonationBanner />);
@@ -107,5 +106,77 @@ describe('ImpersonationBanner', () => {
     await userEvent.click(stop);
     expect(await screen.findByRole('status')).toHaveTextContent("Couldn't stop: the Hub is busy. Try again.");
     expect(stop).toBeEnabled();
+  });
+
+  describe('on the Hub listener', () => {
+    it("Stop is a link to the people listener's Stop page, and never POSTs the Hub", async () => {
+      const fetchMock = mockApi({
+        'GET /api/session': () =>
+          json(makeSession({ listener: 'hub', people_url: 'https://people.example.test/', impersonation: IMPERSONATING })),
+      });
+      renderWithSession(<ImpersonationBanner />);
+      const stop = await screen.findByRole('link', { name: 'Stop' });
+      expect(stop.id).toBe('pc-imp-stop');
+      expect(stop).toHaveAttribute('href', 'https://people.example.test/impersonation/stop');
+      expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull();
+      stop.addEventListener('click', (e) => e.preventDefault()); // jsdom can't navigate
+      await userEvent.click(stop);
+      expect(fetchMock.mock.calls.map(([req]) => `${req.method} ${new URL(req.url).pathname}`)).toEqual([
+        'GET /api/session',
+      ]);
+    });
+
+    it('adds the trailing slash people_url should carry', async () => {
+      mockApi({
+        'GET /api/session': () =>
+          json(makeSession({ listener: 'hub', people_url: 'https://people.example.test', impersonation: IMPERSONATING })),
+      });
+      renderWithSession(<ImpersonationBanner />);
+      expect(await screen.findByRole('link', { name: 'Stop' })).toHaveAttribute(
+        'href',
+        'https://people.example.test/impersonation/stop'
+      );
+    });
+
+    it.each(['', 'javascript:alert(1)', 'ftp://people.example.test/', '//evil.test/', '/impersonation/'])(
+      'with an unusable people_url %j: no link, a disabled Stop that says where to stop',
+      async (people_url) => {
+        mockApi({
+          'GET /api/session': () => json(makeSession({ listener: 'hub', people_url, impersonation: IMPERSONATING })),
+        });
+        renderWithSession(<ImpersonationBanner />);
+        const stop = await screen.findByRole('button', { name: 'Stop' });
+        expect(stop.id).toBe('pc-imp-stop');
+        expect(stop).toBeDisabled();
+        expect(screen.queryByRole('link', { name: 'Stop' })).toBeNull();
+        expect(document.getElementById('pc-imp-banner')).toHaveTextContent('Stop it on the people page.');
+      }
+    );
+  });
+});
+
+describe('ImpersonationStop (the people Stop page)', () => {
+  it('names who you are signed in as and stops through the people endpoint', async () => {
+    const submit = vi.spyOn(HTMLFormElement.prototype, 'submit').mockImplementation(() => {});
+    let posted = 0;
+    mockApi({
+      'GET /api/session': () => json(makeSession({ listener: 'people', impersonation: IMPERSONATING })),
+      'POST /api/me/impersonation/stop': () => {
+        posted += 1;
+        return json({ sign_out: 'https://auth.example.test/oauth2/sign_out' });
+      },
+    });
+    renderWithSession(<ImpersonationStop />);
+    expect(await screen.findByRole('heading', { name: 'Stop signing in as bob' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Stop' }));
+    await waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
+    expect(posted).toBe(1);
+  });
+
+  it('says Nothing to stop without an impersonation', async () => {
+    mockApi({ 'GET /api/session': () => json(makeSession({ listener: 'people' })) });
+    renderWithSession(<ImpersonationStop />);
+    expect(await screen.findByRole('heading', { name: 'Nothing to stop' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull();
   });
 });

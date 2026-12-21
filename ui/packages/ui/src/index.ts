@@ -20,7 +20,7 @@ export { SessionProvider, useSession, useSessionQuery, SESSION_QUERY_KEY } from 
 export { useCanWrite, READ_ONLY_REASON } from './shell/session-context';
 export { ThemeProvider, ThemeToggle, useTheme, type Theme } from './shell/theme';
 export { AppShell, type AppShellProps, type NavItem } from './shell/app-shell';
-export { ImpersonationBanner } from './shell/impersonation-banner';
+export { ImpersonationBanner, ImpersonationStop } from './shell/impersonation-banner';
 export { usePoll, useDocumentVisible } from './shell/use-poll';
 export { useQueryParam } from './shell/query-param';
 export { AppProviders, createQueryClient } from './shell/providers';

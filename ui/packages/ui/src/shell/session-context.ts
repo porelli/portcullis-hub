@@ -16,10 +16,10 @@ export const SessionContext = React.createContext<Session | null>(null);
 /**
  * false while the session is an impersonation: the Hub refuses every write
  * then (RefuseWhileImpersonated), so the UI disables them and says why.
- * Outside a SessionProvider there is no impersonation to know of (true);
- * SessionProvider renders its children only once the session is loaded.
+ * Fails closed: false without a session (outside a SessionProvider, which
+ * renders its children only once the session is loaded).
  */
 export function useCanWrite(): boolean {
   const session = React.useContext(SessionContext);
-  return !session?.impersonation;
+  return session !== null && !session.impersonation;
 }

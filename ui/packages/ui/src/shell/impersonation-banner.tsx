@@ -92,25 +92,14 @@ function useNow(expiresAt: string): number {
   return now;
 }
 
-export function ImpersonationBanner() {
-  const session = useSession();
-  const imp = session.impersonation;
-  if (!imp) return null;
-  return <Banner imp={imp} />;
-}
-
-function Banner({ imp }: { imp: SessionImpersonation }) {
-  const queryClient = useQueryClient();
-  const now = useNow(imp.expires_at);
+/**
+ * The Stop action of the people listener: POST /api/me/impersonation/stop
+ * (a people-only route), then the sign-out form. Shared by the banner and
+ * the people Stop page.
+ */
+function useStopImpersonation() {
   const [busy, setBusy] = React.useState(false);
   const [message, setMessage] = React.useState('');
-  const ending = minutesLeft(imp.expires_at, now) === 0;
-  const until = untilText(imp.expires_at);
-
-  // Ending: ask the Hub again (each RECHECK tick); the banner goes when it answers none.
-  React.useEffect(() => {
-    if (ending) void queryClient.invalidateQueries({ queryKey: SESSION_QUERY_KEY });
-  }, [ending, now, queryClient]);
 
   async function stop() {
     if (busy) return;
@@ -143,6 +132,53 @@ function Banner({ imp }: { imp: SessionImpersonation }) {
     else location.reload();
   }
 
+  return { stop, busy, message };
+}
+
+/**
+ * The people listener's Stop page for this session's people_url (the
+ * session carries it with a trailing slash; one is added if missing), or ''
+ * when people_url isn't a usable absolute http(s) URL.
+ */
+export function peopleStopURL(peopleURL: string): string {
+  const base = safeURL(peopleURL);
+  if (!base) return '';
+  return base.replace(/\/*$/, '/') + 'impersonation/stop';
+}
+
+const stopClass =
+  'inline-flex items-center justify-center rounded border border-warn-fg px-4 font-medium hover:bg-warn-fg/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-50';
+
+export function ImpersonationBanner() {
+  const session = useSession();
+  const imp = session.impersonation;
+  if (!imp) return null;
+  return <Banner imp={imp} listener={session.listener} peopleURL={session.people_url} />;
+}
+
+function Banner({
+  imp,
+  listener,
+  peopleURL,
+}: {
+  imp: SessionImpersonation;
+  listener: 'hub' | 'people';
+  peopleURL: string;
+}) {
+  const queryClient = useQueryClient();
+  const now = useNow(imp.expires_at);
+  const { stop, busy, message } = useStopImpersonation();
+  const ending = minutesLeft(imp.expires_at, now) === 0;
+  const until = untilText(imp.expires_at);
+
+  // Ending: ask the Hub again (each RECHECK tick); the banner goes when it answers none.
+  React.useEffect(() => {
+    if (ending) void queryClient.invalidateQueries({ queryKey: SESSION_QUERY_KEY });
+  }, [ending, now, queryClient]);
+
+  // The stop endpoint is a people-listener route: on the Hub, Stop goes to the people Stop page.
+  const hubStop = listener === 'hub' ? peopleStopURL(peopleURL) : '';
+
   return (
     <div
       id="pc-imp-banner"
@@ -156,18 +192,70 @@ function Banner({ imp }: { imp: SessionImpersonation }) {
         <span className="block font-medium">{READ_ONLY_REASON}</span>
       </span>
       <span role="status" className="text-sm">
-        {message}
+        {listener === 'hub' && !hubStop ? 'Stop it on the people page.' : message}
       </span>
-      <button
-        id="pc-imp-stop"
-        type="button"
-        onClick={() => void stop()}
-        disabled={busy}
-        className="inline-flex items-center justify-center rounded border border-warn-fg px-4 font-medium hover:bg-warn-fg/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-50"
-        style={{ minHeight: 'var(--pc-touch)' }}
-      >
-        Stop
-      </button>
+      {listener === 'people' ? (
+        <button
+          id="pc-imp-stop"
+          type="button"
+          onClick={() => void stop()}
+          disabled={busy}
+          className={stopClass}
+          style={{ minHeight: 'var(--pc-touch)' }}
+        >
+          Stop
+        </button>
+      ) : hubStop ? (
+        <a id="pc-imp-stop" href={hubStop} className={stopClass} style={{ minHeight: 'var(--pc-touch)' }}>
+          Stop
+        </a>
+      ) : (
+        <button id="pc-imp-stop" type="button" disabled className={stopClass} style={{ minHeight: 'var(--pc-touch)' }}>
+          Stop
+        </button>
+      )}
     </div>
+  );
+}
+
+/**
+ * The people listener's Stop page (/impersonation/stop: the Hub banner's
+ * Stop links here), as the old impersonation-stop.html: "Stop signing in
+ * as <person>", or "Nothing to stop".
+ */
+export function ImpersonationStop() {
+  const session = useSession();
+  const imp = session.impersonation;
+  const { stop, busy, message } = useStopImpersonation();
+  return (
+    <section id="imp-stop" className="mx-auto flex max-w-md flex-col gap-4 p-4 md:p-6">
+      {imp ? (
+        <>
+          <h1 className="text-xl font-semibold">Stop signing in as {imp.target}</h1>
+          <p className="text-text-muted">
+            You are signed in as {imp.target} (by {imp.admin}). Stopping signs this browser out.
+          </p>
+          <div>
+            <button
+              type="button"
+              onClick={() => void stop()}
+              disabled={busy}
+              className="inline-flex items-center justify-center rounded bg-danger px-4 font-medium text-danger-fg hover:bg-danger/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-50"
+              style={{ minHeight: 'var(--pc-touch)' }}
+            >
+              Stop
+            </button>
+          </div>
+          <p role="status" className="text-sm">
+            {message}
+          </p>
+        </>
+      ) : (
+        <>
+          <h1 className="text-xl font-semibold">Nothing to stop</h1>
+          <p className="text-text-muted">This browser isn&apos;t signed in as someone else.</p>
+        </>
+      )}
+    </section>
   );
 }
