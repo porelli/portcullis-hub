@@ -20,6 +20,7 @@ import (
 	"github.com/portcullis/hub/internal/docker"
 	"github.com/portcullis/hub/internal/hub"
 	"github.com/portcullis/hub/internal/templates"
+	"github.com/portcullis/hub/ui"
 )
 
 const maxBodyBytes = 1 << 20
@@ -53,6 +54,15 @@ type Server struct {
 	// CLI configures the CLI listener (cli_listener.go, contract §18.3).
 	CLI CLIOptions
 	Web fs.FS // contains index.html
+	// NextUI serves the Next.js exports (ui/dist, HUB_UI=next with
+	// HUB_DEV=1) at "/" of each listener instead of the old UI's pages
+	// (nextUIPages); every other route is unchanged.
+	NextUI bool
+	// uiFS replaces the embedded ui/dist with NextUI (tests; nil = the
+	// embed).
+	uiFS fs.FS
+	// uiHub / uiPeople: each listener's Next export handler (NextUI).
+	uiHub, uiPeople http.Handler
 	// Docs holds docs/*.md, the docs pages the Portcullis MCP serves as
 	// resources (web.Docs; nil = none).
 	Docs fs.FS
@@ -92,11 +102,19 @@ type Server struct {
 // Handler returns the full handler chain: proxy secret → 503 for writes
 // while standing by → read-only while impersonated → CSRF → routes.
 func (s *Server) Handler() (http.Handler, error) {
-	idx, err := template.ParseFS(s.Web, "index.html")
-	if err != nil {
-		return nil, err
+	if s.NextUI {
+		h, err := s.uiHandler(ui.Hub)
+		if err != nil {
+			return nil, err
+		}
+		s.uiHub = h
+	} else {
+		idx, err := template.ParseFS(s.Web, "index.html")
+		if err != nil {
+			return nil, err
+		}
+		s.index = idx
 	}
-	s.index = idx
 	// No-referrer on every answer (G11): the confirmation page's popup
 	// lands on https://hub.<d>/?code=…&state=… too.
 	return noReferrer(ProxySecret(s.Secret, s.leaderGate(RefuseWhileImpersonated(CSRF(s.hubMux().ServeMux))))), nil
@@ -106,7 +124,7 @@ func (s *Server) Handler() (http.Handler, error) {
 // (TestHubListenerRegistersFolderRoutes checks the shared-folder, doctor
 // and local-network routes are registered exactly once).
 func (s *Server) hubMux() *recordingMux {
-	mux := &recordingMux{ServeMux: http.NewServeMux()}
+	mux := s.newMux(s.uiHub)
 	mux.HandleFunc("/healthz", s.handleHealthz)
 	mux.HandleFunc("/", s.handleIndex)
 	mux.HandleFunc("/static/", s.handleStatic)
@@ -172,6 +190,15 @@ func (s *Server) hubMux() *recordingMux {
 // but only /healthz, the people page and the directory API. No app,
 // policy, drift, compose, settings, sources or template routes.
 func (s *Server) PeopleHandler() (http.Handler, error) {
+	if s.NextUI {
+		h, err := s.uiHandler(ui.People)
+		if err != nil {
+			return nil, err
+		}
+		s.uiPeople = h
+		mux := s.peopleMux()
+		return noReferrer(ProxySecret(s.Secret, s.leaderGate(RefuseWhileImpersonated(CSRF(markPeople(mux.ServeMux)))))), nil
+	}
 	pp, err := template.ParseFS(s.Web, "people.html")
 	if err != nil {
 		return nil, err
@@ -205,7 +232,7 @@ func noReferrer(next http.Handler) http.Handler {
 // peopleMux is the people listener's routes, recorded
 // (TestPeopleListenerHasNoAppRoutes compares them with the allowlist).
 func (s *Server) peopleMux() *recordingMux {
-	mux := &recordingMux{ServeMux: http.NewServeMux()}
+	mux := s.newMux(s.uiPeople)
 	mux.HandleFunc("/healthz", s.handleHealthz)
 	mux.HandleFunc("/", s.handlePeoplePage)
 	mux.HandleFunc("/static/", s.handlePeopleStatic)
@@ -219,6 +246,37 @@ func (s *Server) peopleMux() *recordingMux {
 	return mux
 }
 
+// nextUIPages are the old UI's page routes (html/template pages and
+// their assets) that NextUI drops: the Next export at "/" replaces them.
+var nextUIPages = map[string]bool{
+	"/": true, "/static/": true, "GET /confirm/{id}": true, "GET /signin": true,
+	"GET /impersonation/stop": true, "GET /vpn/{$}": true, "GET /vpn/assets/{file}": true,
+}
+
+// newMux is a listener's recordingMux: with NextUI, app (the listener's
+// Next export) answers "/" and the old pages (nextUIPages) are never
+// registered.
+func (s *Server) newMux(app http.Handler) *recordingMux {
+	mux := &recordingMux{ServeMux: http.NewServeMux()}
+	if s.NextUI {
+		mux.skip = nextUIPages
+		mux.patterns = append(mux.patterns, "/")
+		if app == nil { // a route listing only (tests): never served
+			app = http.NotFoundHandler()
+		}
+		mux.ServeMux.Handle("/", app)
+	}
+	return mux
+}
+
+// uiHandler is app's Next export handler (s.uiFS, else the embed).
+func (s *Server) uiHandler(app ui.App) (http.Handler, error) {
+	if s.uiFS != nil {
+		return ui.HandlerFS(s.uiFS, app)
+	}
+	return ui.Handler(app)
+}
+
 // routeMux is what route registration needs (a *http.ServeMux, or a
 // recordingMux around one).
 type routeMux interface {
@@ -229,9 +287,14 @@ type routeMux interface {
 type recordingMux struct {
 	*http.ServeMux
 	patterns []string
+	// skip: patterns never registered (NextUI's old pages).
+	skip map[string]bool
 }
 
 func (m *recordingMux) HandleFunc(pattern string, handler func(http.ResponseWriter, *http.Request)) {
+	if m.skip[pattern] {
+		return
+	}
 	m.patterns = append(m.patterns, pattern)
 	m.ServeMux.HandleFunc(pattern, handler)
 }

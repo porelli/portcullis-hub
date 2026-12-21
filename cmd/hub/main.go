@@ -78,6 +78,23 @@ func fixerImageFromEnv(getenv func(string) string) (string, error) {
 	return v, nil
 }
 
+// nextUIFromEnv is HUB_UI: unset = the old UI; "next" = the Next.js UI
+// (ui/dist), honoured only with HUB_DEV=1 like HUB_FIXER_IMAGE; anything
+// else refuses the start.
+func nextUIFromEnv(getenv func(string) string) (bool, error) {
+	switch v := getenv("HUB_UI"); v {
+	case "":
+		return false, nil
+	case "next":
+		if getenv("HUB_DEV") != "1" {
+			return false, fmt.Errorf("HUB_UI=next is for development only: set HUB_DEV=1 or unset it")
+		}
+		return true, nil
+	default:
+		return false, fmt.Errorf("HUB_UI must be unset or \"next\", got %q", v)
+	}
+}
+
 // runtimeFromEnv is HUB_CONTAINER_RUNTIME (contract §6; core's compose and
 // chart set it from CONTAINER_RUNTIME): docker, podman or kubernetes,
 // required — unset, empty or anything else refuses the start. There is
@@ -387,6 +404,10 @@ func main() {
 	if err != nil {
 		log.Fatalf("refusing to start: %v", err)
 	}
+	nextUI, err := nextUIFromEnv(os.Getenv)
+	if err != nil {
+		log.Fatalf("refusing to start: %v", err)
+	}
 	// Core's e2e clock hook: an e2etest build only; set on any other
 	// binary, the Hub refuses to start.
 	if cfg.ClockOffset, err = e2etest.ClockOffset(os.Getenv); err != nil {
@@ -684,6 +705,9 @@ func main() {
 		// The Portcullis MCP redacts every result with these too (G40).
 		RedactFiles:    []string{invites.SecretFile, dom.SecretFile, filepath.Join(ll.CredentialsDir, "password")},
 		RedactLiterals: []string{os.Getenv("KEYCLOAK_ADMIN_PASSWORD")},
+		// HUB_UI=next (dev only): the Next exports; a missing
+		// index.html refuses the start (Handler's error).
+		NextUI: nextUI,
 	}
 	handler, err := srv.Handler()
 	if err != nil {
