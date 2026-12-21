@@ -15,3 +15,6 @@ ui/apps/*/next-env.d.ts
 ui/apps/*/tsconfig.tsbuildinfo
 ui/packages/*/node_modules/
 ui/packages/*/tsconfig.tsbuildinfo
+ui/e2e/test-results/
+ui/e2e/playwright-report/
+ui/e2e/tsconfig.tsbuildinfo

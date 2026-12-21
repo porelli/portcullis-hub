@@ -8,14 +8,16 @@
   ],
   "scripts": {
     "build": "npm run build -w packages/tokens && node scripts/theme-init.mjs && npm run build -w apps/hub && npm run build -w apps/people && node scripts/copy-exports.mjs && node scripts/hoist-theme-init.mjs dist/hub dist/people && node scripts/csp-manifest.mjs dist/hub && node scripts/csp-manifest.mjs dist/people && node scripts/check-dist.mjs",
-    "typecheck": "npm run typecheck --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present && tsc -p e2e",
     "lint": "eslint .",
     "test": "vitest run",
     "gen:api": "openapi-typescript ../api/openapi.yaml -o packages/api/src/schema.d.ts"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
     "@fontsource-variable/inter": "5.3.2",
     "@fontsource-variable/jetbrains-mono": "5.3.1",
+    "@playwright/test": "1.65.1",
     "@types/node": "26.6.12",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
@@ -24,6 +26,7 @@
     "happy-dom": "21.0.4",
     "openapi-typescript": "7.13.0",
     "parse5": "7.2.1",
+    "playwright-core": "1.65.1",
     "typescript": "6.0.3",
     "vite": "6.4.4",
     "vitest": "5.1.2"

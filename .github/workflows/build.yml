@@ -40,7 +40,69 @@ concurrency:
   cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
 
 jobs:
+  # The Next.js UI (ui/, an npm workspace): the lockfile guard, the
+  # generated API types against api/openapi.yaml, typecheck, lint, the
+  # Vitest projects, the parity checklist and the two exports. ui/dist is
+  # handed to test as the `ui-dist` artifact (the image builds its own in
+  # the Dockerfile's ui stage). Plain `npm ci --ignore-scripts`: the
+  # committed lockfile only, no install scripts (the tokens test builds
+  # its CSS itself).
+  ui:
+    runs-on: ${{ github.event_name == 'workflow_dispatch' && inputs.runner == 'builder' && fromJSON('["self-hosted","linux","x64","pc-builder"]') || 'ubuntu-latest' }}
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: ui
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Node pinned to the Dockerfile's ui stage (node:26.15.1-alpine):
+      # move both together. The npm cache never from the builder.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26.15.1
+          cache: ${{ !(github.event_name == 'workflow_dispatch' && inputs.runner == 'builder') && 'npm' || '' }}
+          cache-dependency-path: ui/package-lock.json
+          package-manager-cache: false
+
+      - name: npm ci
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: Lockfile guard
+        run: node scripts/check-lockfile.mjs
+
+      - name: Generated API types match api/openapi.yaml
+        run: npm run gen:api && git diff --exit-code
+
+      - name: typecheck
+        run: npm run typecheck
+
+      - name: lint
+        run: npm run lint
+
+      - name: test (Vitest)
+        run: npm test
+
+      - name: Parity checklist up to date
+        run: node scripts/parity.mjs --check
+
+      - name: build (both exports, CSP manifests, check-dist)
+        run: npm run build
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ui-dist
+          path: ui/dist/
+          if-no-files-found: error
+          retention-days: 7
+
   test:
+    needs: ui
     runs-on: ${{ github.event_name == 'workflow_dispatch' && inputs.runner == 'builder' && fromJSON('["self-hosted","linux","x64","pc-builder"]') || 'ubuntu-latest' }}
     permissions:
       contents: read
@@ -48,6 +110,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      # The ui job's exports: package ui embeds them, and with
+      # PORTCULLIS_UI_REQUIRE=1 a missing build fails the tests instead of
+      # skipping (ui/serve_test.go).
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ui-dist
+          path: ui/dist
 
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
@@ -59,6 +129,14 @@ jobs:
           # .github/lint_builder_cache.sh checks every such step).
           cache: ${{ !(github.event_name == 'workflow_dispatch' && inputs.runner == 'builder') }}
           cache-dependency-path: go.sum
+
+      # The same Node as the ui job (the Next UI shell suite below).
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26.15.1
+          cache: ${{ !(github.event_name == 'workflow_dispatch' && inputs.runner == 'builder') && 'npm' || '' }}
+          cache-dependency-path: ui/package-lock.json
+          package-manager-cache: false
 
       - name: gofmt
         run: |
@@ -75,24 +153,61 @@ jobs:
       - name: install acl
         run: command -v setfacl || { sudo apt-get update -q && sudo apt-get install -y -q acl; }
 
+      # The Next UI's legacy-link table, shared nav and emitted-hash checks
+      # first (fast; go test ./... runs them again).
+      - name: UI routes, nav and legacy links
+        env:
+          PORTCULLIS_UI_REQUIRE: "1"
+        run: go test -count=1 ./internal/httpapi/ -run 'Legacy|Nav|NewRoute|EmittedHash'
+
       # Playwright (pinned with its integrity in .github/uismoke's lockfile,
-      # npm ci without install scripts) and its pinned Chromium and WebKit for
-      # the Settings + SSH access computed-style check and the Backups tab
-      # in both engines (TestSettingsControlsStyled,
-      # internal/httpapi/webui_uismoke_test.go): PORTCULLIS_UI_SMOKE=require
-      # below makes a missing Playwright a failure, not a skip.
-      - name: install Playwright + Chromium + WebKit
+      # npm ci without install scripts) and its pinned Chromium, WebKit and
+      # Firefox: the Settings + SSH access computed-style check and the
+      # Backups tab in Chromium and WebKit (TestSettingsControlsStyled,
+      # internal/httpapi/webui_uismoke_test.go; PORTCULLIS_UI_SMOKE=require
+      # below makes a missing Playwright a failure, not a skip), and the
+      # Next UI shell suite in all three (ui/e2e: ui's @playwright/test is
+      # the same version, checked there, so it uses these browsers).
+      - name: install Playwright + Chromium + WebKit + Firefox
         run: |
           mkdir -p "$RUNNER_TEMP/uismoke"
           cp .github/uismoke/package.json .github/uismoke/package-lock.json "$RUNNER_TEMP/uismoke/"
           npm ci --ignore-scripts --no-audit --no-fund --prefix "$RUNNER_TEMP/uismoke"
-          "$RUNNER_TEMP/uismoke/node_modules/.bin/playwright" install --with-deps chromium webkit
+          "$RUNNER_TEMP/uismoke/node_modules/.bin/playwright" install --with-deps chromium webkit firefox
 
       - name: go test -race
         env:
           NODE_PATH: ${{ runner.temp }}/uismoke/node_modules
           PORTCULLIS_UI_SMOKE: require
+          PORTCULLIS_UI_REQUIRE: "1"
         run: go test -race -count=1 -timeout 25m ./...
+
+      # The Next UI shell suite (ui/e2e): {chromium, webkit, firefox} ×
+      # {phone 390×844, desktop 1440×900} against the fixture Hub
+      # (TestUIFixtureHub: HUB_DEV=1 HUB_UI=next, the ui job's exports).
+      # Console errors and CSP violations fail it; axe in both themes.
+      - name: Next UI shell suite (Playwright)
+        env:
+          NEXT_TELEMETRY_DISABLED: "1"
+        run: |
+          cd ui
+          npm ci --ignore-scripts --no-audit --no-fund
+          # go ./... never walks into node_modules (as make ui).
+          echo 'module ignore' > node_modules/go.mod
+          want="$(jq -r .dependencies.playwright ../.github/uismoke/package.json)"
+          for p in @playwright/test playwright-core; do
+            got="$(jq -r .version "node_modules/$p/package.json")"
+            [ "$got" = "$want" ] || { echo "::error::ui's $p is $got but .github/uismoke's playwright is $want: move them together"; exit 1; }
+          done
+          cd e2e && npx playwright test
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: ui-e2e-results
+          path: ui/e2e/test-results/
+          if-no-files-found: ignore
+          retention-days: 7
 
       # Core's e2e hooks (internal/e2etest) exist only in -tags e2etest
       # builds: their tests run with the tag, and the default binaries

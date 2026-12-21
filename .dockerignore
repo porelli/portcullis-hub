@@ -2,3 +2,14 @@
 .github
 hub
 *.md
+# The UI: the ui stage installs and builds it (never a local install or build).
+ui/node_modules
+ui/apps/*/node_modules
+ui/packages/*/node_modules
+ui/apps/*/.next
+ui/apps/*/out
+ui/dist/*
+!ui/dist/README.md
+ui/e2e/test-results
+ui/e2e/playwright-report
+**/tsconfig.tsbuildinfo

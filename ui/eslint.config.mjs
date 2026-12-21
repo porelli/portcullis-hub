@@ -3,7 +3,7 @@ import nextConfig from 'eslint-config-next';
 const eslintConfig = [
   ...nextConfig,
   {
-    ignores: ['**/.next/**', '**/out/**', 'dist/**', 'node_modules/**'],
+    ignores: ['**/.next/**', '**/out/**', 'dist/**', 'node_modules/**', 'e2e/test-results/**', 'e2e/playwright-report/**'],
   },
   {
     rules: {

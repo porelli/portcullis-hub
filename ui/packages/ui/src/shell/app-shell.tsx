@@ -61,6 +61,8 @@ function NavList({ nav, onNavigate }: { nav: NavItem[]; onNavigate?: () => void 
       {nav.map((item) => {
         const current = isCurrent(pathname, item.href);
         const Icon = item.icon;
+        // The current item: text-accent on accent/10 (4.57:1 in the light
+        // theme; accent/15 was 4.26, axe in ui/e2e). tokens' contrast.test.ts.
         return (
           <li key={item.href}>
             <Link
@@ -69,7 +71,7 @@ function NavList({ nav, onNavigate }: { nav: NavItem[]; onNavigate?: () => void 
               aria-current={current ? 'page' : undefined}
               className={cn(
                 'flex items-center gap-3 rounded px-3 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus',
-                current ? 'bg-accent/15 text-accent' : 'text-text-muted hover:bg-surface-2 hover:text-text'
+                current ? 'bg-accent/10 text-accent' : 'text-text-muted hover:bg-surface-2 hover:text-text'
               )}
               style={{ minHeight: 'var(--pc-touch)' }}
             >

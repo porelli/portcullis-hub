@@ -140,3 +140,26 @@ describe('WCAG contrast ratios', () => {
     });
   });
 });
+
+/** `over` at `alpha` over `base` (a Tailwind `bg-x/NN` tint), as #rrggbb. */
+function tint(base: string, over: string, alpha: number): string {
+  const ch = (hex: string, i: number) => parseInt(hex.slice(1 + 2 * i, 3 + 2 * i), 16);
+  return (
+    '#' +
+    [0, 1, 2]
+      .map((i) => Math.round(ch(base, i) * (1 - alpha) + ch(over, i) * alpha).toString(16).padStart(2, '0'))
+      .join('')
+  );
+}
+
+// The current navigation item (AppShell's NavList: text-accent on
+// bg-accent/10 over the sidebar's and the drawer's surface). accent/15
+// was 4.26:1 in the light theme (axe, ui/e2e).
+describe('the current navigation item', () => {
+  for (const name of ['dark', 'light'] as const) {
+    it(`${name}: accent on accent/10 over surface reaches at least 4.5:1`, () => {
+      const theme = tokens.colors[name];
+      expect(contrastRatio(theme.accent, tint(theme.surface, theme.accent, 0.1))).toBeGreaterThanOrEqual(4.5);
+    });
+  }
+});
