@@ -10,6 +10,7 @@ ui/apps/*/node_modules/
 ui/apps/*/.next/
 ui/apps/*/out/
 ui/apps/*/public/theme-init.js
+ui/apps/*/public/freshauth-callback.js
 ui/apps/*/next-env.d.ts
 ui/apps/*/tsconfig.tsbuildinfo
 ui/packages/*/node_modules/

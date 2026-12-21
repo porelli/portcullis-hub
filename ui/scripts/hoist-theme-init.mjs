@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 /**
- * Move `<script src="/theme-init.js">` to the top of <head> in every
- * exported HTML file.
+ * Move `<script src="/freshauth-callback.js">` and then
+ * `<script src="/theme-init.js">` to the top of <head> in every exported
+ * HTML file (the callback first: it must run before any other script of
+ * the page, packages/ui/src/freshauth/callback.ts).
  *
  * Usage: node scripts/hoist-theme-init.mjs <app-dir> [...]   (e.g. dist/hub dist/people)
  *
@@ -12,7 +14,7 @@
  * before any stylesheet is even requested. React's hydration of <head>
  * tolerates the move (apps/<app>/test/layout.test.tsx checks it).
  *
- * Fails (exit 1) when a file has no such script in <head>, or more than one.
+ * Fails (exit 1) when a file lacks either script in <head>, or has more than one.
  */
 
 import { readFileSync, writeFileSync, readdirSync, statSync } from 'node:fs';
@@ -20,7 +22,8 @@ import { join, relative } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parse } from 'parse5';
 
-const SRC = '/theme-init.js';
+// In this order: the fresh-auth callback runs before anything else of the page.
+const SRCS = ['/freshauth-callback.js', '/theme-init.js'];
 
 const attr = (node, name) => node.attrs?.find((a) => a.name === name)?.value;
 
@@ -33,28 +36,38 @@ function find(node, name) {
   return null;
 }
 
-/** The HTML with the theme script first in <head> (after meta charset). Throws on a bad page. */
+/** The HTML with the head scripts first in <head> (after meta charset), in order. Throws on a bad page. */
 export function hoistThemeInit(html) {
   const doc = parse(html, { sourceCodeLocationInfo: true });
   const head = find(doc, 'head');
   if (!head || !head.sourceCodeLocation?.startTag) throw new Error('no <head> start tag');
-  const scripts = [];
-  const visit = (node) => {
-    if (node.nodeName === 'script' && attr(node, 'src') === SRC) scripts.push(node);
-    for (const child of node.childNodes ?? []) visit(child);
-  };
-  visit(doc);
-  if (scripts.length !== 1) throw new Error(`expected one <script src="${SRC}">, found ${scripts.length}`);
-  const script = scripts[0];
-  if (script.parentNode !== head) throw new Error(`<script src="${SRC}"> is not a child of <head>`);
+  const found = [];
+  for (const src of SRCS) {
+    const scripts = [];
+    const visit = (node) => {
+      if (node.nodeName === 'script' && attr(node, 'src') === src) scripts.push(node);
+      for (const child of node.childNodes ?? []) visit(child);
+    };
+    visit(doc);
+    if (scripts.length !== 1) throw new Error(`expected one <script src="${src}">, found ${scripts.length}`);
+    if (scripts[0].parentNode !== head) throw new Error(`<script src="${src}"> is not a child of <head>`);
+    found.push(scripts[0].sourceCodeLocation);
+  }
 
-  const loc = script.sourceCodeLocation;
-  const tag = html.slice(loc.startOffset, loc.endOffset);
   const charset = head.childNodes.find((n) => n.nodeName === 'meta' && attr(n, 'charset') !== undefined);
   const at = charset ? charset.sourceCodeLocation.endOffset : head.sourceCodeLocation.startTag.endOffset;
-  if (loc.startOffset <= at) return html; // already first (or before meta charset)
-  const without = html.slice(0, loc.startOffset) + html.slice(loc.endOffset);
-  return without.slice(0, at) + tag + without.slice(at);
+  // Already in place: right at `at`, back to back, in order.
+  let pos = at;
+  if (found.every((loc) => loc.startOffset === pos && ((pos = loc.endOffset), true))) return html;
+  const tags = found.map((loc) => html.slice(loc.startOffset, loc.endOffset)).join('');
+  let without = html;
+  for (const loc of [...found].sort((a, b) => b.startOffset - a.startOffset)) {
+    without = without.slice(0, loc.startOffset) + without.slice(loc.endOffset);
+  }
+  // `at` is before every removed tag (they are all after meta charset, or
+  // were before it: then the removal shifts it).
+  const shift = found.filter((loc) => loc.endOffset <= at).reduce((n, loc) => n + (loc.endOffset - loc.startOffset), 0);
+  return without.slice(0, at - shift) + tags + without.slice(at - shift);
 }
 
 function htmlFiles(dir) {
@@ -87,7 +100,7 @@ function main() {
         failed = true;
       }
     }
-    console.log(`${dir}: /theme-init.js first in <head> of ${n} HTML files`);
+    console.log(`${dir}: /freshauth-callback.js, /theme-init.js first in <head> of ${n} HTML files`);
   }
   if (failed) process.exit(1);
 }

@@ -9,6 +9,12 @@
  * (no async / defer / module), before any stylesheet. No inline script may
  * carry the theme logic: it is a same-origin file under `script-src 'self'`,
  * so csp.json needs no hash for it.
+ *
+ * Likewise /freshauth-callback.js (packages/ui/src/freshauth/callback.ts):
+ * it exists at the export's root, and every HTML file has it in <head> as
+ * a classic synchronous script and as the first script of the page, so the
+ * fresh-auth code and state are gone from the URL before any other script
+ * runs.
  */
 
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
@@ -17,6 +23,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parse } from 'parse5';
 
 const SRC = '/theme-init.js';
+const CALLBACK = '/freshauth-callback.js';
 
 const attr = (node, name) => node.attrs?.find((a) => a.name === name)?.value;
 const has = (node, name) => node.attrs?.some((a) => a.name === name) ?? false;
@@ -49,11 +56,28 @@ export function checkHtml(html) {
   // Document order inside <head>: the theme script, and the first stylesheet.
   let script = null;
   let stylesheetFirst = false;
+  let callback = null;
+  let firstScript = null;
   if (head) {
     walk(head, (node) => {
       if (!script && isStylesheet(node)) stylesheetFirst = true;
       if (!script && node.nodeName === 'script' && attr(node, 'src') === SRC) script = node;
+      if (node.nodeName === 'script') {
+        if (!firstScript) firstScript = node;
+        if (!callback && attr(node, 'src') === CALLBACK) callback = node;
+      }
     });
+  }
+
+  if (!callback) {
+    errors.push(`no <script src="${CALLBACK}"> in <head>`);
+  } else {
+    const type = (attr(callback, 'type') ?? '').trim().toLowerCase();
+    if (has(callback, 'async') || has(callback, 'defer') || !(type === '' || type === 'text/javascript')) {
+      errors.push(`${CALLBACK} must be a classic synchronous script (no async, defer or module)`);
+    } else if (firstScript !== callback) {
+      errors.push(`${CALLBACK} is not the first script in <head>`);
+    }
   }
 
   if (!script) {
@@ -93,6 +117,7 @@ function htmlFiles(dir) {
 export function checkApp(appDir) {
   const errors = [];
   if (!existsSync(join(appDir, 'theme-init.js'))) errors.push('theme-init.js: missing');
+  if (!existsSync(join(appDir, 'freshauth-callback.js'))) errors.push('freshauth-callback.js: missing');
   for (const file of htmlFiles(appDir)) {
     for (const e of checkHtml(readFileSync(file, 'utf8'))) {
       errors.push(`${relative(appDir, file)}: ${e}`);
@@ -109,7 +134,7 @@ function main() {
     const errors = checkApp(dir);
     for (const e of errors) console.error(`${relative(uiDir, dir)}/${e}`);
     if (errors.length) failed = true;
-    else console.log(`✓ ${relative(uiDir, dir)}: every HTML file loads ${SRC} first in <head>`);
+    else console.log(`✓ ${relative(uiDir, dir)}: every HTML file loads ${CALLBACK}, then ${SRC}, first in <head>`);
   }
   if (failed) process.exit(1);
 }

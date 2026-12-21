@@ -73,8 +73,8 @@ function checkFiles(dir, basePath) {
       if (basePath === 'shared' && entry === 'SHA256SUMS') {
         continue;
       }
-      // Allow each app's /theme-init.js (its root only; checked below)
-      if (apps.includes(basePath) && entry === 'theme-init.js') {
+      // Allow each app's /theme-init.js and /freshauth-callback.js (its root only; checked below)
+      if (apps.includes(basePath) && (entry === 'theme-init.js' || entry === 'freshauth-callback.js')) {
         continue;
       }
       const ext = extname(entry);
@@ -94,7 +94,7 @@ for (const app of apps) {
 // Check shared/ directory
 checkFiles(sharedDir, 'shared');
 
-// Every exported HTML file loads /theme-init.js first in <head> (no CSP hash needed)
+// Every exported HTML file loads /freshauth-callback.js, then /theme-init.js, first in <head> (no CSP hash needed)
 for (const app of apps) {
   for (const e of checkApp(join(distDir, app))) {
     console.error(`${app}/${e}`);
@@ -152,5 +152,5 @@ if (hasError) {
 }
 
 console.log('✓ Both exports exist');
-console.log('✓ Every HTML file loads /theme-init.js first in <head>');
+console.log('✓ Every HTML file loads /freshauth-callback.js, then /theme-init.js, first in <head>');
 console.log('✓ CSS contains required utilities and tokens');

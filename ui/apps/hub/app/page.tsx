@@ -1,5 +1,5 @@
-import { Placeholder } from './placeholder';
+import { HubHome } from './hub-home';
 
 export default function HomePage() {
-  return <Placeholder title="Overview" />;
+  return <HubHome />;
 }

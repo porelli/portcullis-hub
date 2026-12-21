@@ -24,3 +24,15 @@ export { ImpersonationBanner, ImpersonationStop } from './shell/impersonation-ba
 export { usePoll, useDocumentVisible } from './shell/use-poll';
 export { useQueryParam } from './shell/query-param';
 export { AppProviders, createQueryClient } from './shell/providers';
+export {
+  freshAuth,
+  cancelFreshAuth,
+  useFreshAuth,
+  FreshAuthError,
+  type FreshAuthInfo,
+  type FreshAuthOptions,
+  type FreshAuthProof,
+  type FreshAuthResult,
+  type FreshAuthFailure,
+} from './freshauth/opener';
+export { handleFreshAuthCallback, type FreshAuthMessage } from './freshauth/callback';

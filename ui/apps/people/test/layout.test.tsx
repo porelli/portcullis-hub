@@ -8,7 +8,8 @@ import { hoistThemeInit } from '../../../scripts/hoist-theme-init.mjs';
 /**
  * The export as the build ships it: Next puts meta charset, its stylesheet
  * and its async chunks ahead of the layout's <head> children, then
- * scripts/hoist-theme-init.mjs moves /theme-init.js right after meta charset.
+ * scripts/hoist-theme-init.mjs moves /freshauth-callback.js, then
+ * /theme-init.js, right after meta charset.
  */
 const asExported = (html: string) =>
   hoistThemeInit(
@@ -49,15 +50,20 @@ afterEach(() => {
 });
 
 describe('people root layout', () => {
-  it('loads /theme-init.js synchronously as the first thing in <head>', async () => {
+  it('loads /freshauth-callback.js, then /theme-init.js, synchronously as the first things in <head>', async () => {
     const { html, root: r } = await hydrateDocument(<RootLayout>page</RootLayout>, () => {});
     root = r;
     const head = new DOMParser().parseFromString(html, 'text/html').head;
     const first = head.firstElementChild;
     expect(first?.tagName).toBe('SCRIPT');
-    expect(first?.getAttribute('src')).toBe('/theme-init.js');
+    expect(first?.getAttribute('src')).toBe('/freshauth-callback.js');
     expect(first?.hasAttribute('async')).toBe(false);
     expect(first?.hasAttribute('defer')).toBe(false);
+    const second = first?.nextElementSibling;
+    expect(second?.tagName).toBe('SCRIPT');
+    expect(second?.getAttribute('src')).toBe('/theme-init.js');
+    expect(second?.hasAttribute('async')).toBe(false);
+    expect(second?.hasAttribute('defer')).toBe(false);
   });
 
   it('hydrates without a warning after theme-init set data-theme on <html> (script hoisted as exported)', async () => {
@@ -68,7 +74,9 @@ describe('people root layout', () => {
       },
       asExported
     );
-    expect(html).toContain('<head><meta charSet="utf-8"/><script src="/theme-init.js"></script><link rel="stylesheet"');
+    expect(html).toContain(
+      '<head><meta charSet="utf-8"/><script src="/freshauth-callback.js"></script><script src="/theme-init.js"></script><link rel="stylesheet"'
+    );
     root = r;
     expect(errors).toEqual([]);
     expect(document.documentElement.dataset.theme).toBe('light');
