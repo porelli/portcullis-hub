@@ -8,10 +8,13 @@
  *
  * It reads web/*.js and web/*.html (the frozen old UI) for:
  *   hooks      every data-* attribute name, once per file (first line);
+ *   actions    every literal value of a dispatch attribute (data-act,
+ *              data-action, data-msi-act, …: DISPATCH), once per file;
  *   ids        every literal id="…" (a dynamic id: its literal prefix);
  *   routes     index.html's ROUTES rows and every /^#…/ hash regex;
  *   confirms   every confirm( / window.confirm( / showConfirm( call;
- *   fresh-auth every PortcullisFreshAuth.start / .cancel call;
+ *   fresh-auth every PortcullisFreshAuth.start / .cancel call, and every
+ *              call site of a wrapper of it (servers.js fresh('add'), …);
  * and internal/httpapi/webui_*_test.go for every Test function.
  *
  * Each line: `- [ ] <area> | <item> | <old source file:line> | <old test
@@ -157,6 +160,11 @@ const ROUTE_WORDS = {
   invite: PEOPLE,
 };
 
+/** data-* attributes whose literal values are actions (one line each). */
+const DISPATCH = /(?:^|-)i?(?:act|action)$/;
+/** How far above a PortcullisFreshAuth.start call its wrapper may start. */
+const WRAP = 6;
+
 const byName = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 
 /** The area of each line of a file (index 0 = line 1). */
@@ -237,12 +245,40 @@ export function collect(root = REPO) {
     const rStart = file === 'index.html' ? lines.findIndex((l) => l.includes('const ROUTES = [')) : -1;
     const rEnd = rStart < 0 ? -1 : lines.findIndex((l, i) => i > rStart && /^\s*\];/.test(l));
     const seenHook = new Set();
+    const seenValue = new Set();
     const seenId = new Set();
+    // Fresh-auth wrappers: a function defined at most WRAP lines above a
+    // PortcullisFreshAuth.start call (servers.js fresh(), myapps.js
+    // startFreshAuth(), …); each of its call sites is a line of its own.
+    const wrappers = new Set();
+    lines.forEach((l, i) => {
+      if (!l.includes('PortcullisFreshAuth.start(')) return;
+      for (let d = i; d >= Math.max(0, i - WRAP); d--) {
+        const fn = /\bfunction (\w+)\(/.exec(lines[d]);
+        if (fn) {
+          wrappers.add(fn[1]);
+          break;
+        }
+      }
+    });
+    const wrapCall = wrappers.size
+      ? new RegExp(`(?<![\\w$.])(${[...wrappers].sort(byName).map(esc).join('|')})\\(`, 'g')
+      : null;
     lines.forEach((l, i) => {
       for (const m of l.matchAll(/\bdata-([a-z][a-z0-9-]*[a-z0-9])/g)) {
         if (seenHook.has(m[1])) continue;
         seenHook.add(m[1]);
         add('hook', `hook \`data-${m[1]}\``, i, [new RegExp(`data-${esc(m[1])}(?![a-z0-9-])`)]);
+      }
+      // A dispatch attribute (data-act, data-msi-act, data-signin-action,
+      // data-srv-iact, …): one line per literal value, each is an action.
+      for (const m of l.matchAll(/\bdata-([a-z][a-z0-9-]*[a-z0-9])=\\?["']([A-Za-z0-9_.:-]+)\\?["']/g)) {
+        if (!DISPATCH.test(m[1]) || seenValue.has(`${m[1]}=${m[2]}`)) continue;
+        seenValue.add(`${m[1]}=${m[2]}`);
+        add('action', `action \`data-${m[1]}="${m[2]}"\``, i, [
+          new RegExp(`data-${esc(m[1])}=\\\\?["']${esc(m[2])}\\\\?["']`),
+          new RegExp(`'${esc(m[2])}'`),
+        ]);
       }
       for (const m of l.matchAll(/\bid=\\?["']([A-Za-z][\w-]*)/g)) {
         if (seenId.has(m[1])) continue;
@@ -276,6 +312,14 @@ export function collect(root = REPO) {
       }
       for (const m of l.matchAll(/PortcullisFreshAuth\.(start|cancel)\(/g)) {
         add('freshauth', `fresh-auth \`PortcullisFreshAuth.${m[1]}\``, i, null);
+      }
+      for (const m of wrapCall ? l.matchAll(wrapCall) : []) {
+        if (/function\s+$/.test(l.slice(0, m.index))) continue;
+        const arg = callArg(l, m.index + m[0].length - 1);
+        const lit = /(['"])((?:\\.|(?!\1).)*)\1/.exec(arg);
+        const first = arg.split(',')[0].trim();
+        const shown = lit ? `'${lit[2]}'` : cut(first + (first.length < arg.trim().length ? ', …' : ''), 40).replace(/`/g, "'");
+        add('freshauth', `fresh-auth \`${m[1]}(${shown})\` (wraps PortcullisFreshAuth.start)`, i, null);
       }
     });
   }

@@ -11,7 +11,13 @@ import { join, dirname, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const distDir = join(__dirname, '../../dist/shared');
+// --out <dir>: write everything (theme.css too) into dir instead of
+// dist/shared and this folder (generated-css.test.ts builds into a temp dir).
+const outAt = process.argv.indexOf('--out');
+const outDir = outAt > 0 ? process.argv[outAt + 1] : '';
+if (outAt > 0 && !outDir) throw new Error('build.mjs: --out needs a directory');
+const distDir = outDir || join(__dirname, '../../dist/shared');
+const themeDir = outDir || __dirname;
 const fontsDir = join(__dirname, 'fonts');
 const distFontsDir = join(distDir, 'fonts');
 
@@ -334,7 +340,7 @@ const themeCSS = generateThemeCSS();
 
 writeFileSync(join(distDir, 'portcullis-tokens.css'), tokensCSS);
 writeFileSync(join(distDir, 'portcullis-base.css'), baseCSS);
-writeFileSync(join(__dirname, 'theme.css'), themeCSS);
+writeFileSync(join(themeDir, 'theme.css'), themeCSS);
 
 console.log('Copying fonts...');
 // Copy font files

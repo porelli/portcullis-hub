@@ -49,6 +49,31 @@ describe('parity.mjs', () => {
     ]);
   });
 
+  it('one line per literal value of a dispatch attribute, and per call site of a fresh-auth wrapper', () => {
+    const src = [
+      "const a = '<button data-act=\"save\">S</button><button data-act=\"delete\">D</button>';",
+      "const b = '<button data-act=\"save\">again</button><i data-srv-iact=\"lift\"></i><i data-state=\"on\"></i>';",
+      'function fresh(what, send) {',
+      '  window.PortcullisFreshAuth.start(fa, {});',
+      '}',
+      "fresh('add', p => 1);",
+      "fresh('undo', p => 2);",
+      'fresh(action, p => 3);',
+    ].join('\n');
+    const items = collect(fixture({ 'servers.js': src }));
+    expect(items.filter((i) => i.kind === 'action').map((i) => `${i.item} ${i.at}`)).toEqual([
+      'action `data-act="save"` web/servers.js:1',
+      'action `data-act="delete"` web/servers.js:1',
+      'action `data-srv-iact="lift"` web/servers.js:2',
+    ]);
+    expect(items.filter((i) => i.kind === 'freshauth').map((i) => `${i.item} ${i.at}`)).toEqual([
+      'fresh-auth `PortcullisFreshAuth.start` web/servers.js:4',
+      "fresh-auth `fresh('add')` (wraps PortcullisFreshAuth.start) web/servers.js:6",
+      "fresh-auth `fresh('undo')` (wraps PortcullisFreshAuth.start) web/servers.js:7",
+      'fresh-auth `fresh(action, …)` (wraps PortcullisFreshAuth.start) web/servers.js:8',
+    ]);
+  });
+
   it('a file it cannot map goes under Unassigned, never dropped', () => {
     const root = fixture({ 'brandnew.js': "const a = '<i data-new-thing></i>';\n" }, { 'webui_brandnew_test.go': 'func TestNew(t *testing.T) {}\n' });
     const md = render(collect(root));
@@ -88,8 +113,12 @@ describe('parity.mjs', () => {
 
   it('the real old UI yields every kind, nothing Unassigned, and every webui_* test file', () => {
     const items = collect();
-    for (const k of ['hook', 'id', 'route', 'confirm', 'freshauth', 'test']) expect(items.some((i) => i.kind === k), k).toBe(true);
+    for (const k of ['hook', 'action', 'id', 'route', 'confirm', 'freshauth', 'test']) expect(items.some((i) => i.kind === k), k).toBe(true);
     expect(items.filter((i) => i.area === 'Unassigned').map((i) => i.at)).toEqual([]);
     expect(new Set(items.filter((i) => i.kind === 'test').map((i) => i.tests)).size).toBe(39);
+    // The review's examples: each dispatch value and wrapped fresh-auth use is a line.
+    const at = (k, s) => items.filter((i) => i.kind === k && i.item.includes(s)).length;
+    expect(at('action', 'data-act="')).toBeGreaterThanOrEqual(52);
+    for (const w of ['add', 'undo', 'leftover', 'lift']) expect(at('freshauth', `fresh('${w}')`), w).toBeGreaterThan(0);
   });
 });

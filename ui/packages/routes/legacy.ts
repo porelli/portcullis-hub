@@ -127,11 +127,28 @@ export interface LegacyContext {
   hubURL?: string;
 }
 
-/** An absolute http(s) base URL, http only on an http page; else ''. */
+/**
+ * The session's people_url as a base for cross-app targets, or '' when it
+ * isn't safe: it must parse as an absolute URL, https (http only on an
+ * http page), with no ASCII control character or whitespace anywhere
+ * (browsers strip a tab or newline, so `https://\tevil` would land on
+ * evil), no userinfo, query or fragment, and it must spell its own origin
+ * exactly (no backslash, case or default-port tricks). Trailing slashes of
+ * its path are trimmed.
+ */
 function baseURL(u: string | undefined, protocol: string): string {
   const s = typeof u === 'string' ? u : '';
-  if (/^https:\/\/[^/]/i.test(s) || (/^http:\/\/[^/]/i.test(s) && protocol === 'http:')) return s.replace(/\/+$/, '');
-  return '';
+  if (!s || /[\u0000-\u0020\u007f]/.test(s)) return '';
+  let url: URL;
+  try {
+    url = new URL(s);
+  } catch {
+    return '';
+  }
+  if (url.protocol !== 'https:' && !(url.protocol === 'http:' && protocol === 'http:')) return '';
+  if (url.username || url.password || url.search || url.hash || s.includes('?') || s.includes('#')) return '';
+  if (!s.startsWith(url.origin + '/') && s !== url.origin) return '';
+  return (url.origin + url.pathname).replace(/\/+$/, '');
 }
 
 /**

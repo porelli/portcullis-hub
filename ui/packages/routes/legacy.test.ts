@@ -147,12 +147,48 @@ describe('redirectLegacyHash', () => {
     ).toBe('https://people.example.test/groups/');
   });
 
-  it.each([undefined, '', 'javascript:alert(1)', '//evil.test/', 'ftp://people.example.test/', 'people.example.test'])(
+  it.each([
+    undefined,
+    '',
+    'javascript:alert(1)',
+    '//evil.test/',
+    'ftp://people.example.test/',
+    'people.example.test',
+    'https://\tevil.test/',
+    'https://\nevil.test/',
+    'https://people.example.test\n/',
+    'https://people.example.test/\r',
+    'https://people.example.test /',
+    ' https://people.example.test/',
+    'https://people.exa\u0000mple.test/',
+    'https://people.example.test/\u007f',
+    'https://user:pw@people.example.test/',
+    'https://user@people.example.test/',
+    'https://@people.example.test/',
+    'https:\\\\evil.test\\',
+    'https:/evil.test/',
+    'https:evil.test',
+    'HTTPS://PEOPLE.EXAMPLE.TEST/',
+    'https://people.example.test:443/',
+    'https://people.example.test/?x=1',
+    'https://people.example.test/#x',
+    'https://people.example.test?',
+    'https://[::1/',
+  ])(
     'no usable people_url (%j): no redirect',
     (peopleURL) => {
       expect(redirectLegacyHash({ hash: '#users/bob', search: '' }, { app: 'hub', peopleURL })).toBeNull();
     },
   );
+
+  it('a people_url with a path keeps it (trailing slashes trimmed)', () => {
+    expect(
+      redirectLegacyHash({ hash: '#users', search: '' }, { app: 'hub', peopleURL: 'https://example.test/people//' }),
+    ).toBe('https://example.test/people/');
+    expect(
+      redirectLegacyHash({ hash: '#groups/a', search: '' }, { app: 'hub', peopleURL: 'https://people.example.test:8443/' }),
+    ).toBe('https://people.example.test:8443/groups/?name=a');
+  });
 
   it('http people_url only on an http page', () => {
     const loc = { hash: '#users', search: '' };

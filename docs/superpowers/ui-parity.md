@@ -13,14 +13,14 @@ Columns: area | item | old source file:line | old test files | new test.
 |---|---|
 | Shell, fresh-auth, old links (Plan 1) | 21 |
 | Updates (Plan 2) | 64 |
-| Apps, Marketplace, instance pages (Plan 3) | 442 |
+| Apps, Marketplace, instance pages (Plan 3) | 477 |
 | Backups (Plan 4) | 46 |
 | Doctor + Usage + Live (Plan 5) | 131 |
-| Access (Plan 6) | 42 |
-| Settings (Plan 7) | 407 |
-| Audit + confirm page (Plan 8) | 24 |
-| people.<domain> (Plan 9) | 313 |
-| Total | 1490 |
+| Access (Plan 6) | 49 |
+| Settings (Plan 7) | 449 |
+| Audit + confirm page (Plan 8) | 26 |
+| people.<domain> (Plan 9) | 420 |
+| Total | 1683 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -175,10 +175,13 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-avail-site` | web/availability.js:97 | webui_availability_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-avail-nodes` | web/availability.js:101 | webui_availability_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-avail-node` | web/availability.js:104 | webui_availability_test.go | new test: —
+- [ ] Apps, Marketplace, instance pages (Plan 3) | action `data-avail-act="save"` | web/availability.js:109 | webui_availability_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-avail-act` | web/availability.js:109 | webui_availability_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-avail-confirm` | web/availability.js:111 | webui_availability_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-avail-status` | web/availability.js:111 | webui_availability_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-avail-n1-error` | web/availability.js:160 | webui_availability_test.go | new test: —
+- [ ] Apps, Marketplace, instance pages (Plan 3) | action `data-avail-act="confirm"` | web/availability.js:161 | webui_availability_test.go | new test: —
+- [ ] Apps, Marketplace, instance pages (Plan 3) | action `data-avail-act="cancel"` | web/availability.js:162 | webui_availability_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-avail-error` | web/availability.js:171 | webui_availability_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | confirm `r.refused.error + '.\n\nRaise ' + id + ' to ' + priority + ' anyway?'` | web/availability.js:233 | webui_availability_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-check` | web/dbupgrade.js:5 | webui_dbupgrade_test.go | new test: —
@@ -345,6 +348,7 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Apps, Marketplace, instance pages (Plan 3) | id `#op-banner-` | web/index.html:4226 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-ptab` | web/index.html:4228 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-ps-form` | web/index.html:4278 | — | new test: —
+- [ ] Apps, Marketplace, instance pages (Plan 3) | action `data-action="discard"` | web/index.html:4304 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-action` | web/index.html:4304 | webui_records_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | confirm `'Leave ' + (inst ? instName(inst) : pageCtx.id) + '? Its unsaved changes are lo…` | web/index.html:4313 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-opt` | web/index.html:4320 | — | new test: —
@@ -431,13 +435,17 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-vpn-provider` | web/index.html:5536 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-vpn-wire` | web/index.html:5537 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-vpn-refresh` | web/index.html:5538 | — | new test: —
+- [ ] Apps, Marketplace, instance pages (Plan 3) | action `data-vpn-act="wire"` | web/index.html:5539 | webui_marketplace_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-vpn-act` | web/index.html:5539 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-vpn-static` | web/index.html:5551 | — | new test: —
+- [ ] Apps, Marketplace, instance pages (Plan 3) | action `data-vpn-act="unassign"` | web/index.html:5553 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-vpn-ip` | web/index.html:5553 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-vpn-s-ip` | web/index.html:5554 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-vpn-s-name` | web/index.html:5554 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-vpn-s-user` | web/index.html:5554 | — | new test: —
+- [ ] Apps, Marketplace, instance pages (Plan 3) | action `data-vpn-act="assign"` | web/index.html:5555 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-vpn-dns` | web/index.html:5557 | — | new test: —
+- [ ] Apps, Marketplace, instance pages (Plan 3) | action `data-vpn-act="dns-ack"` | web/index.html:5564 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-vpn-result` | web/index.html:5565 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | confirm `(dead.length ? 'These apps accept only ' + id + ' and become unreachable: ' + d…` | web/index.html:5587 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | confirm `'Use ' + id + ' for Portcullis access? Its devices become a way into VPN-only a…` | web/index.html:5588 | — | new test: —
@@ -460,6 +468,7 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-provider-info` | web/mailprovider.js:140 | webui_mail_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-void-text` | web/mailprovider.js:142 | webui_mail_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-void` | web/mailprovider.js:142 | webui_mail_test.go | new test: —
+- [ ] Apps, Marketplace, instance pages (Plan 3) | action `data-mailp-act="retry-void"` | web/mailprovider.js:143 | webui_mail_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-mailp-act` | web/mailprovider.js:143 | webui_mail_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-held-reason` | web/mailprovider.js:146 | webui_mail_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-held` | web/mailprovider.js:146 | webui_mail_test.go | new test: —
@@ -468,10 +477,13 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-wire-form` | web/mailprovider.js:151 | webui_mail_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-confirm` | web/mailprovider.js:153 | webui_mail_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | id `#mailp-confirm` | web/mailprovider.js:153 | webui_mail_test.go | new test: —
+- [ ] Apps, Marketplace, instance pages (Plan 3) | action `data-mailp-act="wire"` | web/mailprovider.js:154 | webui_marketplace_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-drain` | web/mailprovider.js:160 | webui_mail_test.go | new test: —
+- [ ] Apps, Marketplace, instance pages (Plan 3) | action `data-mailp-act="unwire"` | web/mailprovider.js:161 | webui_mail_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-mailp-status` | web/mailprovider.js:163 | webui_mail_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | fresh-auth `PortcullisFreshAuth.start` | web/mailprovider.js:198 | webui_mail_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-tab-error` | web/mailprovider.js:213 | webui_mail_test.go | new test: —
+- [ ] Apps, Marketplace, instance pages (Plan 3) | fresh-auth `fresh('wire:')` (wraps PortcullisFreshAuth.start) | web/mailprovider.js:228 | webui_mail_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | confirm `'Unwire ' + id + ' as the mail server? ' + how + ' Every mail password is voide…` | web/mailprovider.js:250 | webui_mail_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-switch` | web/mailprovider.js:265 | webui_mail_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-switch-cancel` | web/mailprovider.js:269 | webui_mail_test.go | new test: —
@@ -484,6 +496,7 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Apps, Marketplace, instance pages (Plan 3) | id `#mailsw-empty` | web/mailprovider.js:280 | webui_mail_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-switch-status` | web/mailprovider.js:281 | webui_mail_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-switch-go` | web/mailprovider.js:282 | webui_mail_test.go | new test: —
+- [ ] Apps, Marketplace, instance pages (Plan 3) | fresh-auth `fresh('switch:')` (wraps PortcullisFreshAuth.start) | web/mailprovider.js:306 | webui_mail_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | id `#mkt-drawer` | web/marketplace.js:9 | webui_marketplace_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-add-instance` | web/marketplace.js:26 | webui_apps_test.go, webui_filesharing_test.go, webui_mail_test.go, webui_marketplace_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-install` | web/marketplace.js:26 | webui_apps_test.go, webui_marketplace_test.go | new test: —
@@ -520,18 +533,32 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-pick-population` | web/settings.js:509 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-pick` | web/settings.js:509 | webui_setup_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-folder-pick` | web/settings.js:604 | webui_records_test.go | new test: —
+- [ ] Apps, Marketplace, instance pages (Plan 3) | action `data-action="folder-change"` | web/settings.js:618 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-action` | web/settings.js:618 | webui_records_test.go | new test: —
+- [ ] Apps, Marketplace, instance pages (Plan 3) | action `data-action="use-default"` | web/settings.js:672 | — | new test: —
+- [ ] Apps, Marketplace, instance pages (Plan 3) | action `data-action="secret-undo"` | web/settings.js:703 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-secret-input` | web/settings.js:706 | — | new test: —
+- [ ] Apps, Marketplace, instance pages (Plan 3) | action `data-action="secret-replace"` | web/settings.js:710 | — | new test: —
+- [ ] Apps, Marketplace, instance pages (Plan 3) | action `data-action="secret-generate"` | web/settings.js:711 | — | new test: —
+- [ ] Apps, Marketplace, instance pages (Plan 3) | action `data-action="secret-clear"` | web/settings.js:712 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-row-group` | web/settings.js:734 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-rows` | web/settings.js:754 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-handle` | web/settings.js:758 | — | new test: —
+- [ ] Apps, Marketplace, instance pages (Plan 3) | action `data-action="row-up"` | web/settings.js:764 | — | new test: —
+- [ ] Apps, Marketplace, instance pages (Plan 3) | action `data-action="row-down"` | web/settings.js:765 | — | new test: —
+- [ ] Apps, Marketplace, instance pages (Plan 3) | action `data-action="row-remove"` | web/settings.js:767 | — | new test: —
+- [ ] Apps, Marketplace, instance pages (Plan 3) | action `data-action="row-add"` | web/settings.js:780 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-refused-group` | web/settings.js:793 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-resolve` | web/settings.js:799 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-who-list` | web/settings.js:806 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-who` | web/settings.js:806 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-entry-edit` | web/settings.js:838 | — | new test: —
+- [ ] Apps, Marketplace, instance pages (Plan 3) | action `data-action="entry-save"` | web/settings.js:840 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-user` | web/settings.js:840 | webui_emailverify_test.go, webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
+- [ ] Apps, Marketplace, instance pages (Plan 3) | action `data-action="entry-cancel"` | web/settings.js:841 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-entry-row` | web/settings.js:847 | — | new test: —
+- [ ] Apps, Marketplace, instance pages (Plan 3) | action `data-action="entry-edit"` | web/settings.js:856 | — | new test: —
+- [ ] Apps, Marketplace, instance pages (Plan 3) | action `data-action="entry-clear"` | web/settings.js:857 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-entries` | web/settings.js:868 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-entries-count` | web/settings.js:870 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-entry-search` | web/settings.js:871 | — | new test: —
@@ -541,12 +568,20 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-entries-stored` | web/settings.js:884 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-entries-notset` | web/settings.js:888 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-who-search` | web/settings.js:965 | — | new test: —
+- [ ] Apps, Marketplace, instance pages (Plan 3) | action `data-action="who-prev"` | web/settings.js:1022 | — | new test: —
+- [ ] Apps, Marketplace, instance pages (Plan 3) | action `data-action="who-next"` | web/settings.js:1024 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-port` | web/settings.js:1063 | — | new test: —
+- [ ] Apps, Marketplace, instance pages (Plan 3) | action `data-action="port-reset"` | web/settings.js:1071 | — | new test: —
+- [ ] Apps, Marketplace, instance pages (Plan 3) | action `data-action="retry"` | web/settings.js:1103 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-unit` | web/settings.js:1111 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-records` | web/settings.js:1279 | — | new test: —
+- [ ] Apps, Marketplace, instance pages (Plan 3) | action `data-action="record-undo"` | web/settings.js:1287 | webui_records_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-id` | web/settings.js:1287 | webui_mail_test.go, webui_records_test.go | new test: —
+- [ ] Apps, Marketplace, instance pages (Plan 3) | action `data-action="record-add"` | web/settings.js:1292 | webui_records_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-record` | web/settings.js:1310 | webui_records_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-record-title` | web/settings.js:1311 | — | new test: —
+- [ ] Apps, Marketplace, instance pages (Plan 3) | action `data-action="save"` | web/settings.js:1432 | webui_availability_test.go | new test: —
+- [ ] Apps, Marketplace, instance pages (Plan 3) | action `data-action="discard"` | web/settings.js:1433 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-ps-bar-text` | web/settings.js:1434 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-ps-effect` | web/settings.js:1443 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-ps-changes` | web/settings.js:1445 | — | new test: —
@@ -762,13 +797,17 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Access (Plan 6) | route `/^access\/vpn$/` | web/index.html:1342 | webui_backups_test.go, webui_doctorlink_test.go, webui_marketplace_test.go, webui_nav_test.go, webui_settingsnav_test.go | new test: —
 - [ ] Access (Plan 6) | route `/^access\/signins(?:\?user=([a-z0-9._-]{1,64}))?$/` | web/index.html:1343 | webui_backups_test.go, webui_doctorlink_test.go, webui_marketplace_test.go, webui_nav_test.go, webui_settingsnav_test.go | new test: —
 - [ ] Access (Plan 6) | fresh-auth `PortcullisFreshAuth.start` | web/ssh.js:113 | webui_access_test.go, webui_ssh_test.go | new test: —
+- [ ] Access (Plan 6) | fresh-auth `fresh(what, …)` (wraps PortcullisFreshAuth.start) | web/ssh.js:135 | webui_access_test.go, webui_ssh_test.go | new test: —
 - [ ] Access (Plan 6) | hook `data-ssh-fresh` | web/ssh.js:143 | webui_access_test.go, webui_ssh_test.go | new test: —
 - [ ] Access (Plan 6) | hook `data-ssh-code` | web/ssh.js:149 | webui_access_test.go, webui_ssh_test.go | new test: —
 - [ ] Access (Plan 6) | hook `data-ssh-code-box` | web/ssh.js:151 | webui_access_test.go, webui_ssh_test.go | new test: —
+- [ ] Access (Plan 6) | fresh-auth `fresh('code')` (wraps PortcullisFreshAuth.start) | web/ssh.js:180 | webui_access_test.go, webui_ssh_test.go | new test: —
 - [ ] Access (Plan 6) | confirm `'Remove ' + hst.id + '? A managed host removes its Portcullis accounts and file…` | web/ssh.js:190 | webui_access_test.go, webui_ssh_test.go | new test: —
+- [ ] Access (Plan 6) | fresh-auth `fresh('remove-host')` (wraps PortcullisFreshAuth.start) | web/ssh.js:191 | webui_access_test.go, webui_ssh_test.go | new test: —
 - [ ] Access (Plan 6) | hook `data-ssh-trust` | web/ssh.js:198 | webui_access_test.go, webui_ssh_test.go | new test: —
 - [ ] Access (Plan 6) | hook `data-ssh-host` | web/ssh.js:201 | webui_access_test.go, webui_ssh_test.go | new test: —
 - [ ] Access (Plan 6) | hook `data-ssh-new-host` | web/ssh.js:210 | webui_access_test.go, webui_ssh_test.go | new test: —
+- [ ] Access (Plan 6) | fresh-auth `fresh('host')` (wraps PortcullisFreshAuth.start) | web/ssh.js:221 | webui_access_test.go, webui_ssh_test.go | new test: —
 - [ ] Access (Plan 6) | hook `data-ssh-hg-form` | web/ssh.js:243 | webui_access_test.go, webui_ssh_test.go | new test: —
 - [ ] Access (Plan 6) | hook `data-ssh-hg` | web/ssh.js:244 | webui_access_test.go, webui_ssh_test.go | new test: —
 - [ ] Access (Plan 6) | confirm `'Delete host group ' + g.id + '? Refused while grants or hosts use it.'` | web/ssh.js:256 | webui_access_test.go, webui_ssh_test.go | new test: —
@@ -777,10 +816,13 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Access (Plan 6) | confirm `'Delete this grant? Its certificates stop working when they expire; revoke them…` | web/ssh.js:309 | webui_access_test.go, webui_ssh_test.go | new test: —
 - [ ] Access (Plan 6) | hook `data-ssh-confirm` | web/ssh.js:330 | webui_access_test.go, webui_ssh_test.go | new test: —
 - [ ] Access (Plan 6) | hook `data-ssh-preview` | web/ssh.js:332 | webui_access_test.go, webui_ssh_test.go | new test: —
+- [ ] Access (Plan 6) | fresh-auth `fresh('grant')` (wraps PortcullisFreshAuth.start) | web/ssh.js:363 | webui_access_test.go, webui_ssh_test.go | new test: —
 - [ ] Access (Plan 6) | hook `data-ssh-access` | web/ssh.js:388 | webui_access_test.go, webui_ssh_test.go | new test: —
 - [ ] Access (Plan 6) | confirm `'Revoke every unexpired SSH certificate of ' + u + '?'` | web/ssh.js:424 | webui_access_test.go, webui_ssh_test.go | new test: —
 - [ ] Access (Plan 6) | hook `data-ssh-incomplete` | web/ssh.js:428 | webui_access_test.go, webui_ssh_test.go | new test: —
 - [ ] Access (Plan 6) | confirm `'Revoke ' + fps.length + ' key(s)? Hosts refuse them from their next sync.'` | web/ssh.js:442 | webui_access_test.go, webui_ssh_test.go | new test: —
+- [ ] Access (Plan 6) | fresh-auth `fresh('unrevoke')` (wraps PortcullisFreshAuth.start) | web/ssh.js:453 | webui_access_test.go, webui_ssh_test.go | new test: —
+- [ ] Access (Plan 6) | fresh-auth `fresh('host-key')` (wraps PortcullisFreshAuth.start) | web/ssh.js:467 | webui_access_test.go, webui_ssh_test.go | new test: —
 - [ ] Access (Plan 6) | hook `data-ssh-enabled` | web/ssh.js:494 | webui_access_test.go, webui_ssh_test.go | new test: —
 - [ ] Access (Plan 6) | hook `data-ssh-section` | web/ssh.js:526 | webui_access_test.go, webui_ssh_test.go | new test: —
 - [ ] Access (Plan 6) | hook `data-ssh-settings-link` | web/ssh.js:528 | webui_access_test.go, webui_ssh_test.go | new test: —
@@ -1022,8 +1064,11 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Settings (Plan 7) | hook `data-mail-label` | web/mail.js:47 | webui_mail_test.go, webui_nav_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-mail-version` | web/mail.js:47 | webui_mail_test.go, webui_nav_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-mail-mode` | web/mail.js:48 | webui_mail_test.go, webui_nav_test.go | new test: —
+- [ ] Settings (Plan 7) | action `data-mail-act="switch"` | web/mail.js:49 | webui_mail_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-mail-act` | web/mail.js:49 | webui_mail_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-mail-from` | web/mail.js:49 | webui_mail_test.go, webui_nav_test.go | new test: —
+- [ ] Settings (Plan 7) | action `data-mail-act="unwire"` | web/mail.js:50 | webui_mail_test.go | new test: —
+- [ ] Settings (Plan 7) | action `data-mail-act="retry-void"` | web/mail.js:51 | webui_mail_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-mail-void-text` | web/mail.js:51 | webui_mail_test.go, webui_nav_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-mail-void` | web/mail.js:51 | webui_mail_test.go, webui_nav_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-mail-kube` | web/mail.js:72 | webui_mail_test.go, webui_nav_test.go | new test: —
@@ -1031,6 +1076,7 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Settings (Plan 7) | hook `data-mail-pending` | web/mail.js:80 | webui_mail_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-mail-removal` | web/mail.js:83 | webui_mail_test.go, webui_nav_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-mail-removal-phrase` | web/mail.js:84 | webui_mail_test.go | new test: —
+- [ ] Settings (Plan 7) | action `data-mail-act="confirm-removal"` | web/mail.js:85 | webui_mail_test.go, webui_nav_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-mail-phrase` | web/mail.js:85 | webui_mail_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-mail-uuids` | web/mail.js:85 | webui_mail_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-mail-relay` | web/mail.js:89 | webui_mail_test.go, webui_nav_test.go | new test: —
@@ -1040,6 +1086,9 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Settings (Plan 7) | hook `data-mail-domains` | web/mail.js:98 | webui_mail_test.go, webui_nav_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-mail-domain` | web/mail.js:100 | webui_mail_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-mail-groups` | web/mail.js:101 | webui_mail_test.go, webui_nav_test.go | new test: —
+- [ ] Settings (Plan 7) | action `data-mail-act="domain-off"` | web/mail.js:103 | webui_mail_test.go | new test: —
+- [ ] Settings (Plan 7) | action `data-mail-act="domain-save"` | web/mail.js:103 | webui_mail_test.go, webui_nav_test.go | new test: —
+- [ ] Settings (Plan 7) | action `data-mail-act="domain-on"` | web/mail.js:104 | webui_mail_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-mail-settings` | web/mail.js:110 | webui_mail_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-mail-primary` | web/mail.js:111 | webui_mail_test.go, webui_nav_test.go | new test: —
 - [ ] Settings (Plan 7) | id `#mail-primary` | web/mail.js:111 | webui_mail_test.go, webui_nav_test.go | new test: —
@@ -1058,6 +1107,7 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Settings (Plan 7) | id `#mail-rpd` | web/mail.js:119 | webui_mail_test.go, webui_nav_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-mail-quotas` | web/mail.js:121 | webui_mail_test.go, webui_nav_test.go | new test: —
 - [ ] Settings (Plan 7) | id `#mail-quotas` | web/mail.js:121 | webui_mail_test.go, webui_nav_test.go | new test: —
+- [ ] Settings (Plan 7) | action `data-mail-act="settings-save"` | web/mail.js:122 | webui_mail_test.go, webui_nav_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-mail-result` | web/mail.js:122 | webui_mail_test.go, webui_nav_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-mail-former-list` | web/mail.js:130 | webui_mail_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-mail-sensitive` | web/mail.js:140 | webui_mail_test.go | new test: —
@@ -1076,18 +1126,24 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Settings (Plan 7) | id `#mail-dkim-rotate` | web/mail.js:148 | webui_mail_test.go, webui_nav_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-mail-former-retention-in` | web/mail.js:149 | webui_mail_test.go, webui_nav_test.go | new test: —
 - [ ] Settings (Plan 7) | id `#mail-former-retention` | web/mail.js:149 | webui_mail_test.go, webui_nav_test.go | new test: —
+- [ ] Settings (Plan 7) | action `data-mail-act="sensitive-save"` | web/mail.js:150 | webui_mail_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-mail-admin-view-open` | web/mail.js:222 | webui_mail_test.go | new test: —
 - [ ] Settings (Plan 7) | confirm `'Turn mail off for ' + row.dataset.mailDomain + '? ' + DRAIN_WARNING` | web/mail.js:243 | webui_mail_test.go, webui_nav_test.go | new test: —
 - [ ] Settings (Plan 7) | fresh-auth `PortcullisFreshAuth.start` | web/mail.js:257 | webui_mail_test.go, webui_nav_test.go | new test: —
 - [ ] Settings (Plan 7) | fresh-auth `PortcullisFreshAuth.start` | web/mail.js:290 | webui_mail_test.go, webui_nav_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-servers` | web/servers.js:93 | webui_servers_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-server` | web/servers.js:97 | webui_servers_test.go | new test: —
+- [ ] Settings (Plan 7) | action `data-srv-act="details"` | web/servers.js:110 | webui_servers_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-srv-act` | web/servers.js:110 | webui_servers_test.go | new test: —
+- [ ] Settings (Plan 7) | action `data-srv-act="stop-enrol"` | web/servers.js:111 | webui_servers_test.go | new test: —
+- [ ] Settings (Plan 7) | action `data-srv-act="revoke"` | web/servers.js:112 | webui_servers_test.go | new test: —
+- [ ] Settings (Plan 7) | action `data-srv-act="remove"` | web/servers.js:113 | webui_servers_test.go, webui_totp_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-server-detail` | web/servers.js:114 | webui_servers_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-srv-add` | web/servers.js:118 | webui_servers_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-srv-add-id` | web/servers.js:119 | webui_servers_test.go | new test: —
 - [ ] Settings (Plan 7) | id `#srv-add-id` | web/servers.js:119 | webui_servers_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-srv-add-name` | web/servers.js:120 | webui_servers_test.go | new test: —
+- [ ] Settings (Plan 7) | action `data-srv-act="add"` | web/servers.js:121 | webui_mysignin_test.go, webui_servers_test.go, webui_totp_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-srv-kind` | web/servers.js:140 | webui_servers_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-srv-add-role` | web/servers.js:143 | webui_servers_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-srv-add-class` | web/servers.js:144 | webui_servers_test.go | new test: —
@@ -1103,6 +1159,7 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Settings (Plan 7) | hook `data-srv-cluster` | web/servers.js:184 | webui_servers_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-srv-name` | web/servers.js:184 | webui_servers_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-srv-settings` | web/servers.js:184 | webui_servers_test.go | new test: —
+- [ ] Settings (Plan 7) | action `data-srv-act="save"` | web/servers.js:186 | webui_availability_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-srv-nets` | web/servers.js:194 | webui_servers_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-srv-nets-default` | web/servers.js:195 | webui_servers_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-srv-mode` | web/servers.js:199 | webui_servers_test.go | new test: —
@@ -1114,23 +1171,35 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Settings (Plan 7) | hook `data-srv-cmd` | web/servers.js:233 | webui_servers_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-srv-code` | web/servers.js:236 | webui_servers_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-srv-progress` | web/servers.js:237 | webui_servers_test.go | new test: —
+- [ ] Settings (Plan 7) | action `data-srv-code-act="copy"` | web/servers.js:238 | webui_servers_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-srv-code-act` | web/servers.js:238 | webui_servers_test.go | new test: —
+- [ ] Settings (Plan 7) | action `data-srv-code-act="close"` | web/servers.js:239 | webui_mail_test.go, webui_mysignin_test.go, webui_servers_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-srv-code-dialog` | web/servers.js:258 | webui_servers_test.go | new test: —
 - [ ] Settings (Plan 7) | fresh-auth `PortcullisFreshAuth.start` | web/servers.js:305 | webui_servers_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-srv-go` | web/servers.js:328 | webui_servers_test.go | new test: —
+- [ ] Settings (Plan 7) | fresh-auth `fresh('add')` (wraps PortcullisFreshAuth.start) | web/servers.js:345 | webui_servers_test.go | new test: —
 - [ ] Settings (Plan 7) | showConfirm `b, b.dataset.srvAct, id, text + ' Type its id to confirm:', verb` | web/servers.js:388 | webui_servers_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-srv-confirm` | web/servers.js:400 | webui_servers_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-srv-expect` | web/servers.js:400 | webui_servers_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-srv-typed` | web/servers.js:402 | webui_servers_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-srv-cancel` | web/servers.js:404 | webui_servers_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-srv-inst` | web/servers.js:409 | webui_servers_test.go | new test: —
+- [ ] Settings (Plan 7) | fresh-auth `fresh(action, …)` (wraps PortcullisFreshAuth.start) | web/servers.js:461 | webui_servers_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-runs-on` | web/servers.js:552 | webui_servers_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-setup-server` | web/servers.js:560 | webui_servers_test.go | new test: —
 - [ ] Settings (Plan 7) | id `#setup-server` | web/servers.js:560 | webui_servers_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-srv-undo` | web/servers.js:579 | webui_servers_test.go | new test: —
+- [ ] Settings (Plan 7) | action `data-srv-iact="undo"` | web/servers.js:581 | webui_servers_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-srv-iact` | web/servers.js:581 | webui_servers_test.go | new test: —
+- [ ] Settings (Plan 7) | action `data-srv-iact="leftover"` | web/servers.js:583 | webui_servers_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-srv-move-to` | web/servers.js:587 | webui_servers_test.go | new test: —
+- [ ] Settings (Plan 7) | action `data-srv-iact="move"` | web/servers.js:588 | webui_servers_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-srv-orphaned` | web/servers.js:592 | webui_servers_test.go | new test: —
+- [ ] Settings (Plan 7) | action `data-srv-iact="forget"` | web/servers.js:594 | webui_servers_test.go | new test: —
+- [ ] Settings (Plan 7) | action `data-srv-iact="lift"` | web/servers.js:596 | webui_servers_test.go | new test: —
+- [ ] Settings (Plan 7) | fresh-auth `fresh('undo')` (wraps PortcullisFreshAuth.start) | web/servers.js:616 | webui_servers_test.go | new test: —
+- [ ] Settings (Plan 7) | fresh-auth `fresh('leftover')` (wraps PortcullisFreshAuth.start) | web/servers.js:623 | webui_servers_test.go | new test: —
+- [ ] Settings (Plan 7) | fresh-auth `fresh('lift')` (wraps PortcullisFreshAuth.start) | web/servers.js:635 | webui_servers_test.go | new test: —
 - [ ] Settings (Plan 7) | showConfirm `b, 'move', id, 'Move ' + id + ' to ' + serverName(sel ? sel.value : '') + '? It…` | web/servers.js:653 | webui_servers_test.go | new test: —
 - [ ] Settings (Plan 7) | showConfirm `b, 'undo', id, 'Undo the move of ' + id + '? Changes since the move are lost. T…` | web/servers.js:657 | webui_servers_test.go | new test: —
 - [ ] Settings (Plan 7) | showConfirm `b, 'leftover', id, 'Remove the old copy of ' + id + ' (its volumes on the old s…` | web/servers.js:660 | webui_servers_test.go | new test: —
@@ -1147,29 +1216,41 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Settings (Plan 7) | hook `data-signin-limits-warning` | web/signin.js:162 | webui_impersonation_test.go, webui_mysignin_test.go, webui_signin_test.go, webui_totp_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-signin-limit` | web/signin.js:167 | webui_mysignin_test.go | new test: —
 - [ ] Settings (Plan 7) | id `#si-lim-` | web/signin.js:167 | webui_impersonation_test.go, webui_mysignin_test.go, webui_signin_test.go, webui_totp_test.go | new test: —
+- [ ] Settings (Plan 7) | action `data-signin-action="limits-save"` | web/signin.js:169 | webui_mysignin_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-signin-template-row` | web/signin.js:188 | webui_signin_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-id` | web/signin.js:193 | webui_mail_test.go, webui_records_test.go | new test: —
+- [ ] Settings (Plan 7) | action `data-signin-action="edit"` | web/signin.js:196 | webui_impersonation_test.go, webui_mysignin_test.go, webui_signin_test.go, webui_totp_test.go | new test: —
+- [ ] Settings (Plan 7) | action `data-signin-action="new"` | web/signin.js:201 | webui_delete_test.go, webui_servers_test.go | new test: —
+- [ ] Settings (Plan 7) | action `data-signin-action="default"` | web/signin.js:202 | webui_signin_test.go | new test: —
+- [ ] Settings (Plan 7) | action `data-signin-action="core"` | web/signin.js:223 | webui_share_test.go, webui_signin_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-key` | web/signin.js:223 | webui_records_test.go, webui_setup_test.go, webui_signin_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-signin-corewarn` | web/signin.js:224 | webui_totp_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-signin-imp` | web/signin.js:252 | webui_impersonation_test.go, webui_mysignin_test.go, webui_signin_test.go, webui_totp_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-signin-imp-none` | web/signin.js:261 | webui_impersonation_test.go, webui_mysignin_test.go, webui_signin_test.go, webui_totp_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-signin-imp-row` | web/signin.js:265 | webui_impersonation_test.go, webui_mysignin_test.go, webui_signin_test.go, webui_totp_test.go | new test: —
+- [ ] Settings (Plan 7) | action `data-signin-action="imp-stop"` | web/signin.js:266 | webui_impersonation_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-admin` | web/signin.js:266 | webui_impersonation_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-user` | web/signin.js:266 | webui_emailverify_test.go, webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-signin-notes` | web/signin.js:278 | webui_impersonation_test.go, webui_mysignin_test.go, webui_signin_test.go, webui_totp_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-signin-mds` | web/signin.js:279 | webui_impersonation_test.go, webui_mysignin_test.go, webui_signin_test.go, webui_totp_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-signin-editor` | web/signin.js:281 | webui_impersonation_test.go, webui_mysignin_test.go, webui_signin_test.go, webui_totp_test.go | new test: —
+- [ ] Settings (Plan 7) | action `data-signin-action="add-method"` | web/signin.js:336 | webui_signin_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-depth` | web/signin.js:343 | webui_signin_test.go, webui_totp_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-leaf` | web/signin.js:343 | webui_signin_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-path` | web/signin.js:343 | webui_signin_test.go, webui_totp_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-signin-node` | web/signin.js:343 | webui_signin_test.go, webui_totp_test.go | new test: —
+- [ ] Settings (Plan 7) | action `data-signin-action="remove"` | web/signin.js:344 | webui_signin_test.go, webui_totp_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-signin-why` | web/signin.js:345 | webui_signin_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-op` | web/signin.js:352 | webui_signin_test.go | new test: —
+- [ ] Settings (Plan 7) | action `data-signin-action="op"` | web/signin.js:353 | webui_signin_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-signin-gscore` | web/signin.js:356 | webui_signin_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-signin-items` | web/signin.js:358 | webui_impersonation_test.go, webui_mysignin_test.go, webui_signin_test.go, webui_totp_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-signin-full` | web/signin.js:366 | webui_signin_test.go | new test: —
+- [ ] Settings (Plan 7) | action `data-signin-action="add-group"` | web/signin.js:367 | webui_signin_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-signin-gnote` | web/signin.js:368 | webui_signin_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-signin-impact` | web/signin.js:436 | webui_impersonation_test.go, webui_mysignin_test.go, webui_signin_test.go, webui_totp_test.go | new test: —
+- [ ] Settings (Plan 7) | action `data-signin-action="impact-apply"` | web/signin.js:441 | webui_signin_test.go | new test: —
+- [ ] Settings (Plan 7) | action `data-signin-action="impact-cancel"` | web/signin.js:442 | webui_signin_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-new` | web/signin.js:451 | webui_impersonation_test.go, webui_mysignin_test.go, webui_signin_test.go, webui_totp_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-signin-ed` | web/signin.js:451 | webui_impersonation_test.go, webui_mysignin_test.go, webui_signin_test.go, webui_totp_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-unused` | web/signin.js:451 | webui_impersonation_test.go, webui_mysignin_test.go, webui_signin_test.go, webui_totp_test.go | new test: —
@@ -1180,6 +1261,9 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Settings (Plan 7) | hook `data-signin-sentence` | web/signin.js:463 | webui_impersonation_test.go, webui_mysignin_test.go, webui_signin_test.go, webui_totp_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-signin-problem` | web/signin.js:464 | webui_impersonation_test.go, webui_mysignin_test.go, webui_signin_test.go, webui_totp_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-signin-affects` | web/signin.js:465 | webui_impersonation_test.go, webui_mysignin_test.go, webui_signin_test.go, webui_totp_test.go | new test: —
+- [ ] Settings (Plan 7) | action `data-signin-action="save"` | web/signin.js:466 | webui_availability_test.go | new test: —
+- [ ] Settings (Plan 7) | action `data-signin-action="cancel"` | web/signin.js:467 | webui_availability_test.go | new test: —
+- [ ] Settings (Plan 7) | action `data-signin-action="delete"` | web/signin.js:468 | webui_backups_test.go, webui_servers_test.go | new test: —
 - [ ] Settings (Plan 7) | confirm `q` | web/signin.js:567 | webui_impersonation_test.go, webui_mysignin_test.go, webui_signin_test.go, webui_totp_test.go | new test: —
 - [ ] Settings (Plan 7) | confirm `'Stop ' + admin + ' signing in as ' + user + '? Their session as ' + user + ' e…` | web/signin.js:583 | webui_impersonation_test.go, webui_mysignin_test.go, webui_signin_test.go, webui_totp_test.go | new test: —
 - [ ] Settings (Plan 7) | confirm `'Delete the template ' + (t ? t.name : ed.dataset.id) + '? This cannot be undon…` | web/signin.js:774 | webui_impersonation_test.go, webui_mysignin_test.go, webui_signin_test.go, webui_totp_test.go | new test: —
@@ -1215,7 +1299,9 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Audit + confirm page (Plan 8) | id `#cf-state-text` | web/confirm.html:84 | webui_impersonation_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
 - [ ] Audit + confirm page (Plan 8) | id `#cf-status` | web/confirm.html:86 | webui_impersonation_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
 - [ ] Audit + confirm page (Plan 8) | fresh-auth `PortcullisFreshAuth.start` | web/confirm.js:93 | webui_mysignin_test.go, webui_totp_test.go | new test: —
+- [ ] Audit + confirm page (Plan 8) | fresh-auth `startApprove()` (wraps PortcullisFreshAuth.start) | web/confirm.js:107 | webui_mysignin_test.go, webui_totp_test.go | new test: —
 - [ ] Audit + confirm page (Plan 8) | fresh-auth `PortcullisFreshAuth.cancel` | web/confirm.js:111 | webui_mysignin_test.go, webui_totp_test.go | new test: —
+- [ ] Audit + confirm page (Plan 8) | action `data-act="audit-reload"` | web/directory.js:2864 | — | new test: —
 - [ ] Audit + confirm page (Plan 8) | id `#pd-audit-filter` | web/directory.js:2866 | — | new test: —
 - [ ] Audit + confirm page (Plan 8) | id `#pd-audit-h` | web/directory.js:2866 | — | new test: —
 - [ ] Audit + confirm page (Plan 8) | hook `data-audit-incomplete` | web/directory.js:2905 | — | new test: —
@@ -1283,17 +1369,29 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] people.<domain> (Plan 9) | test `TestVPNPageNeverPostsPrivateKey` | internal/httpapi/webui_vpn_test.go:16 | webui_vpn_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-pdtab` | web/directory.js:692 | — | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-panel` | web/directory.js:718 | — | new test: —
+- [ ] people.<domain> (Plan 9) | action `data-act="invite-open"` | web/directory.js:777 | — | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-act` | web/directory.js:777 | webui_anyfield_test.go, webui_emailverify_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_pending_test.go, webui_signin_test.go, webui_totp_test.go | new test: —
+- [ ] people.<domain> (Plan 9) | action `data-act="import-pick"` | web/directory.js:778 | — | new test: —
+- [ ] people.<domain> (Plan 9) | action `data-act="open-user"` | web/directory.js:798 | — | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-user` | web/directory.js:798 | webui_emailverify_test.go, webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
+- [ ] people.<domain> (Plan 9) | action `data-act="remove-stale"` | web/directory.js:824 | — | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-field` | web/directory.js:837 | — | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-pick` | web/directory.js:850 | webui_setup_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | id `#pu-email` | web/directory.js:867 | — | new test: —
 - [ ] people.<domain> (Plan 9) | id `#pu-display` | web/directory.js:868 | — | new test: —
+- [ ] people.<domain> (Plan 9) | action `data-act="save-user"` | web/directory.js:877 | — | new test: —
+- [ ] people.<domain> (Plan 9) | action `data-act="dialog-close"` | web/directory.js:878 | — | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-email-state` | web/directory.js:894 | webui_emailverify_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | id `#pd-email-code` | web/directory.js:912 | webui_emailverify_test.go | new test: —
+- [ ] people.<domain> (Plan 9) | action `data-act="email-verify-confirm"` | web/directory.js:913 | webui_emailverify_test.go | new test: —
+- [ ] people.<domain> (Plan 9) | action `data-act="email-verify-send"` | web/directory.js:914 | webui_emailverify_test.go | new test: —
+- [ ] people.<domain> (Plan 9) | action `data-act="email-mark-verified"` | web/directory.js:922 | webui_emailverify_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-pp-email` | web/directory.js:940 | webui_emailverify_test.go | new test: —
+- [ ] people.<domain> (Plan 9) | action `data-act="people-list"` | web/directory.js:1040 | — | new test: —
+- [ ] people.<domain> (Plan 9) | action `data-act="edit-details"` | web/directory.js:1060 | — | new test: —
 - [ ] people.<domain> (Plan 9) | id `#pd-pp-groups-h` | web/directory.js:1070 | — | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-group` | web/directory.js:1075 | — | new test: —
+- [ ] people.<domain> (Plan 9) | action `data-act="add-to-group"` | web/directory.js:1082 | — | new test: —
 - [ ] people.<domain> (Plan 9) | id `#pd-core-admin-why` | web/directory.js:1085 | — | new test: —
 - [ ] people.<domain> (Plan 9) | id `#pd-pp-apps-h` | web/directory.js:1090 | — | new test: —
 - [ ] people.<domain> (Plan 9) | id `#pd-pp-values-h` | web/directory.js:1091 | — | new test: —
@@ -1306,9 +1404,13 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] people.<domain> (Plan 9) | id `#pd-pp-mail-h` | web/directory.js:1118 | — | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-pp-ssh` | web/directory.js:1121 | — | new test: —
 - [ ] people.<domain> (Plan 9) | id `#pd-pp-hist-h` | web/directory.js:1125 | — | new test: —
+- [ ] people.<domain> (Plan 9) | action `data-act="gp-hist-reload"` | web/directory.js:1126 | — | new test: —
 - [ ] people.<domain> (Plan 9) | id `#pa-group` | web/directory.js:1137 | — | new test: —
+- [ ] people.<domain> (Plan 9) | action `data-act="add-to-group-go"` | web/directory.js:1138 | — | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-pp-aliases` | web/directory.js:1167 | webui_mail_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | id `#pd-pp-aliases` | web/directory.js:1167 | — | new test: —
+- [ ] people.<domain> (Plan 9) | action `data-act="mail-aliases-save"` | web/directory.js:1168 | — | new test: —
+- [ ] people.<domain> (Plan 9) | action `data-act="mail-pw-revoke"` | web/directory.js:1177 | webui_mail_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-id` | web/directory.js:1177 | webui_mail_test.go, webui_records_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-label` | web/directory.js:1177 | — | new test: —
 - [ ] people.<domain> (Plan 9) | id `#nu-username` | web/directory.js:1291 | — | new test: —
@@ -1320,9 +1422,11 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] people.<domain> (Plan 9) | id `#nu-password` | web/directory.js:1310 | — | new test: —
 - [ ] people.<domain> (Plan 9) | id `#nu-require-passkey` | web/directory.js:1311 | — | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-pw-onboard-off` | web/directory.js:1313 | webui_signin_test.go | new test: —
+- [ ] people.<domain> (Plan 9) | action `data-act="invite-create"` | web/directory.js:1319 | — | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-reason-for` | web/directory.js:1360 | — | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-rg` | web/directory.js:1391 | — | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-pp-invite-auth` | web/directory.js:1449 | webui_totp_test.go | new test: —
+- [ ] people.<domain> (Plan 9) | action `data-act="invite-go"` | web/directory.js:1450 | — | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-re` | web/directory.js:1592 | — | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-path` | web/directory.js:1622 | webui_signin_test.go, webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-from` | web/directory.js:1852 | — | new test: —
@@ -1331,47 +1435,74 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] people.<domain> (Plan 9) | route `/^#groups(?:\/(.+))?$/` | web/directory.js:1875 | webui_pending_test.go, webui_picker_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | route `/^#users\/([^?]+)(?:\?(password\|invite))?$/` | web/directory.js:1954 | webui_pending_test.go, webui_picker_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-gp-mail-current` | web/directory.js:2031 | webui_mail_test.go | new test: —
+- [ ] people.<domain> (Plan 9) | action `data-act="mail-list-off"` | web/directory.js:2034 | — | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-gp-mail-domain` | web/directory.js:2036 | — | new test: —
 - [ ] people.<domain> (Plan 9) | id `#pd-gp-mail-dom` | web/directory.js:2036 | — | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-gp-mail-posting` | web/directory.js:2038 | — | new test: —
 - [ ] people.<domain> (Plan 9) | id `#pd-gp-mail-post` | web/directory.js:2038 | — | new test: —
+- [ ] people.<domain> (Plan 9) | action `data-act="mail-list-on"` | web/directory.js:2040 | webui_mail_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-gp-mail` | web/directory.js:2045 | — | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-gp-mail-body` | web/directory.js:2050 | — | new test: —
 - [ ] people.<domain> (Plan 9) | id `#pd-gsearch` | web/directory.js:2057 | — | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-form` | web/directory.js:2059 | — | new test: —
 - [ ] people.<domain> (Plan 9) | id `#pd-ng-name` | web/directory.js:2060 | — | new test: —
+- [ ] people.<domain> (Plan 9) | action `data-act="rule-open"` | web/directory.js:2162 | — | new test: —
+- [ ] people.<domain> (Plan 9) | action `data-act="make-manual"` | web/directory.js:2163 | — | new test: —
+- [ ] people.<domain> (Plan 9) | action `data-act="convert-open"` | web/directory.js:2166 | — | new test: —
 - [ ] people.<domain> (Plan 9) | id `#pd-gp-people` | web/directory.js:2174 | — | new test: —
 - [ ] people.<domain> (Plan 9) | id `#pd-gp-mail-h` | web/directory.js:2194 | — | new test: —
 - [ ] people.<domain> (Plan 9) | id `#pd-gp-uses-h` | web/directory.js:2195 | — | new test: —
 - [ ] people.<domain> (Plan 9) | id `#pd-gp-hist-h` | web/directory.js:2196 | — | new test: —
+- [ ] people.<domain> (Plan 9) | action `data-act="any-field"` | web/directory.js:2211 | webui_anyfield_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-allow` | web/directory.js:2211 | webui_anyfield_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | confirm `'Turn on “' + ANY_FIELD_LABEL + '” for ' + group + '?\n\n' + ANY_FIELD_WARN` | web/directory.js:2228 | — | new test: —
 - [ ] people.<domain> (Plan 9) | confirm `anyFieldOffText(group, n)` | web/directory.js:2232 | — | new test: —
 - [ ] people.<domain> (Plan 9) | id `#pd-gp-add-h` | web/directory.js:2249 | — | new test: —
 - [ ] people.<domain> (Plan 9) | id `#pd-gp-pick` | web/directory.js:2252 | — | new test: —
+- [ ] people.<domain> (Plan 9) | action `data-act="pick-add"` | web/directory.js:2253 | — | new test: —
 - [ ] people.<domain> (Plan 9) | id `#pd-gp-until` | web/directory.js:2254 | — | new test: —
 - [ ] people.<domain> (Plan 9) | id `#pd-gp-reason` | web/directory.js:2255 | — | new test: —
+- [ ] people.<domain> (Plan 9) | action `data-act="pick-submit"` | web/directory.js:2256 | webui_pending_test.go | new test: —
+- [ ] people.<domain> (Plan 9) | action `data-act="pick-remove"` | web/directory.js:2272 | — | new test: —
 - [ ] people.<domain> (Plan 9) | confirm `p.join(', ') + (p.length === 1 ? ' is' : ' are') + ' picked but not added to ' …` | web/directory.js:2296 | — | new test: —
 - [ ] people.<domain> (Plan 9) | confirm `'Make ' + pick.users.join(', ') + ' administrators (' + name + ')? Administrato…` | web/directory.js:2330 | — | new test: —
 - [ ] people.<domain> (Plan 9) | id `#pk-reason` | web/directory.js:2387 | — | new test: —
 - [ ] people.<domain> (Plan 9) | id `#pk-until` | web/directory.js:2388 | — | new test: —
+- [ ] people.<domain> (Plan 9) | action `data-act="keepout-save"` | web/directory.js:2389 | — | new test: —
 - [ ] people.<domain> (Plan 9) | id `#pe-until` | web/directory.js:2410 | — | new test: —
+- [ ] people.<domain> (Plan 9) | action `data-act="end-save"` | web/directory.js:2411 | — | new test: —
+- [ ] people.<domain> (Plan 9) | action `data-act="end-clear"` | web/directory.js:2412 | — | new test: —
+- [ ] people.<domain> (Plan 9) | action `data-act="goto-setup"` | web/directory.js:2496 | — | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-gp-ssh` | web/directory.js:2499 | — | new test: —
+- [ ] people.<domain> (Plan 9) | action `data-act="gp-delete"` | web/directory.js:2505 | — | new test: —
+- [ ] people.<domain> (Plan 9) | action `data-act="rule-save"` | web/directory.js:2610 | — | new test: —
+- [ ] people.<domain> (Plan 9) | action `data-act="convert-review"` | web/directory.js:2647 | — | new test: —
+- [ ] people.<domain> (Plan 9) | action `data-act="convert-apply"` | web/directory.js:2677 | — | new test: —
 - [ ] people.<domain> (Plan 9) | id `#pd-orgfield` | web/directory.js:2763 | — | new test: —
 - [ ] people.<domain> (Plan 9) | id `#pd-fields-h` | web/directory.js:2797 | — | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-fieldrow` | web/directory.js:2802 | — | new test: —
+- [ ] people.<domain> (Plan 9) | action `data-act="field-save"` | web/directory.js:2810 | — | new test: —
+- [ ] people.<domain> (Plan 9) | action `data-act="field-delete"` | web/directory.js:2811 | — | new test: —
 - [ ] people.<domain> (Plan 9) | id `#nf-name` | web/directory.js:2816 | — | new test: —
 - [ ] people.<domain> (Plan 9) | id `#nf-label` | web/directory.js:2817 | — | new test: —
 - [ ] people.<domain> (Plan 9) | id `#nf-kind` | web/directory.js:2818 | — | new test: —
 - [ ] people.<domain> (Plan 9) | id `#nf-values` | web/directory.js:2819 | — | new test: —
 - [ ] people.<domain> (Plan 9) | id `#pd-perms-h` | web/directory.js:2823 | — | new test: —
+- [ ] people.<domain> (Plan 9) | action `data-act="perm-save"` | web/directory.js:2833 | — | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-perm` | web/directory.js:2833 | — | new test: —
 - [ ] people.<domain> (Plan 9) | id `#pd-imp-q` | web/directory.js:3062 | — | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-key` | web/directory.js:3083 | webui_records_test.go, webui_setup_test.go, webui_signin_test.go | new test: —
+- [ ] people.<domain> (Plan 9) | action `data-act="imp-keep"` | web/directory.js:3101 | — | new test: —
+- [ ] people.<domain> (Plan 9) | action `data-act="imp-add"` | web/directory.js:3112 | — | new test: —
+- [ ] people.<domain> (Plan 9) | action `data-act="imp-download"` | web/directory.js:3112 | — | new test: —
+- [ ] people.<domain> (Plan 9) | action `data-act="imp-apply"` | web/directory.js:3148 | — | new test: —
+- [ ] people.<domain> (Plan 9) | action `data-act="imp-cancel"` | web/directory.js:3149 | — | new test: —
 - [ ] people.<domain> (Plan 9) | id `#pd-dl-` | web/directory.js:3152 | — | new test: —
 - [ ] people.<domain> (Plan 9) | confirm `'Apply also REMOVES ' + plural(removing.length, 'person', 'people') + ' (' + re…` | web/directory.js:3191 | — | new test: —
 - [ ] people.<domain> (Plan 9) | id `#pd-inv-` | web/directory.js:3213 | — | new test: —
+- [ ] people.<domain> (Plan 9) | action `data-act="copy-input"` | web/directory.js:3214 | — | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-input` | web/directory.js:3214 | — | new test: —
+- [ ] people.<domain> (Plan 9) | action `data-act="imp-done"` | web/directory.js:3216 | — | new test: —
 - [ ] people.<domain> (Plan 9) | confirm `'Mark ' + user + '\'s email as verified? Apps may trust it to recognise them. O…` | web/directory.js:3263 | — | new test: —
 - [ ] people.<domain> (Plan 9) | confirm `q` | web/directory.js:3297 | — | new test: —
 - [ ] people.<domain> (Plan 9) | confirm `'Let ' + user + ' back into ' + group + '? The kept-out entry goes and the rule…` | web/directory.js:3301 | — | new test: —
@@ -1380,6 +1511,8 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] people.<domain> (Plan 9) | confirm `'Make ' + group + ' manual? Its current members stay as they are; the rule and …` | web/directory.js:3342 | — | new test: —
 - [ ] people.<domain> (Plan 9) | confirm `'Discard this import review? Nothing was changed.'` | web/directory.js:3381 | — | new test: —
 - [ ] people.<domain> (Plan 9) | id `#pd-secret-value` | web/directory.js:3457 | — | new test: —
+- [ ] people.<domain> (Plan 9) | action `data-act="copy-secret"` | web/directory.js:3458 | — | new test: —
+- [ ] people.<domain> (Plan 9) | action `data-act="hide-secret"` | web/directory.js:3458 | — | new test: —
 - [ ] people.<domain> (Plan 9) | id `#pd-tab-people` | web/directory.js:3461 | — | new test: —
 - [ ] people.<domain> (Plan 9) | id `#pd-tab-groups` | web/directory.js:3462 | — | new test: —
 - [ ] people.<domain> (Plan 9) | id `#pd-tab-org` | web/directory.js:3463 | — | new test: —
@@ -1415,6 +1548,7 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] people.<domain> (Plan 9) | hook `data-mai-client` | web/myai.js:162 | webui_myai_test.go, webui_mysignin_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-mai-conn` | web/myai.js:162 | webui_myai_test.go, webui_mysignin_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-mai-label` | web/myai.js:162 | webui_myai_test.go, webui_mysignin_test.go | new test: —
+- [ ] people.<domain> (Plan 9) | action `data-mai-act="disconnect"` | web/myai.js:164 | webui_myai_test.go, webui_mysignin_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-mai-act` | web/myai.js:164 | webui_myai_test.go, webui_mysignin_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-mai-conn-panel` | web/myai.js:165 | webui_myai_test.go, webui_mysignin_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-mai-conn-status` | web/myai.js:165 | webui_myai_test.go, webui_mysignin_test.go | new test: —
@@ -1422,13 +1556,20 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] people.<domain> (Plan 9) | hook `data-mai-incomplete` | web/myai.js:203 | webui_myai_test.go, webui_mysignin_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-mai-mine` | web/myai.js:213 | webui_myai_test.go, webui_mysignin_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | id `#mai-title` | web/myai.js:236 | webui_myai_test.go, webui_mysignin_test.go | new test: —
+- [ ] people.<domain> (Plan 9) | action `data-mai-act="disconnect-go"` | web/myai.js:384 | webui_myai_test.go, webui_mysignin_test.go | new test: —
+- [ ] people.<domain> (Plan 9) | action `data-mai-act="cancel"` | web/myai.js:385 | webui_availability_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-ma-input` | web/myapps.js:85 | webui_filesharing_test.go, webui_myapps_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-ma-type` | web/myapps.js:85 | webui_filesharing_test.go, webui_myapps_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-ma-app` | web/myapps.js:111 | webui_filesharing_test.go, webui_myapps_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-ma-entry` | web/myapps.js:111 | webui_filesharing_test.go, webui_myapps_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-ma-key` | web/myapps.js:111 | webui_filesharing_test.go, webui_myapps_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
+- [ ] people.<domain> (Plan 9) | action `data-ma-act="save"` | web/myapps.js:115 | webui_availability_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-ma-act` | web/myapps.js:115 | webui_filesharing_test.go, webui_myapps_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
+- [ ] people.<domain> (Plan 9) | action `data-ma-act="clear"` | web/myapps.js:116 | webui_filesharing_test.go, webui_myapps_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-ma-status` | web/myapps.js:117 | webui_filesharing_test.go, webui_myapps_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
+- [ ] people.<domain> (Plan 9) | action `data-ma-act="cred-regen"` | web/myapps.js:174 | webui_filesharing_test.go, webui_myapps_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
+- [ ] people.<domain> (Plan 9) | action `data-ma-act="cred-revoke"` | web/myapps.js:175 | webui_filesharing_test.go, webui_myapps_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
+- [ ] people.<domain> (Plan 9) | action `data-ma-act="cred-create"` | web/myapps.js:179 | webui_filesharing_test.go, webui_myapps_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-ma-cred` | web/myapps.js:196 | webui_filesharing_test.go, webui_myapps_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-ma-name` | web/myapps.js:196 | webui_filesharing_test.go, webui_myapps_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-ma-pc` | web/myapps.js:196 | webui_filesharing_test.go, webui_myapps_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
@@ -1438,11 +1579,19 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] people.<domain> (Plan 9) | hook `data-ma-cred-status` | web/myapps.js:200 | webui_filesharing_test.go, webui_myapps_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | fresh-auth `PortcullisFreshAuth.start` | web/myapps.js:230 | webui_filesharing_test.go, webui_myapps_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-ma-pw` | web/myapps.js:285 | webui_filesharing_test.go, webui_myapps_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
+- [ ] people.<domain> (Plan 9) | action `data-ma-pw-act="copy"` | web/myapps.js:286 | webui_servers_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-ma-pw-act` | web/myapps.js:286 | webui_filesharing_test.go, webui_myapps_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-ma-pw-status` | web/myapps.js:289 | webui_filesharing_test.go, webui_myapps_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
+- [ ] people.<domain> (Plan 9) | action `data-ma-pw-act="done"` | web/myapps.js:290 | webui_servers_test.go, webui_usage_test.go | new test: —
+- [ ] people.<domain> (Plan 9) | action `data-ma-act="cred-cancel"` | web/myapps.js:325 | webui_filesharing_test.go, webui_myapps_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
+- [ ] people.<domain> (Plan 9) | action `data-ma-act="cred-regen-go"` | web/myapps.js:325 | webui_filesharing_test.go, webui_myapps_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
+- [ ] people.<domain> (Plan 9) | action `data-ma-act="cred-revoke-go"` | web/myapps.js:327 | webui_filesharing_test.go, webui_myapps_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
+- [ ] people.<domain> (Plan 9) | fresh-auth `startFreshAuth(el, …)` (wraps PortcullisFreshAuth.start) | web/myapps.js:357 | webui_filesharing_test.go, webui_myapps_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
+- [ ] people.<domain> (Plan 9) | fresh-auth `startFreshAuth(el, …)` (wraps PortcullisFreshAuth.start) | web/myapps.js:359 | webui_filesharing_test.go, webui_myapps_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-ma-list` | web/myapps.js:403 | webui_filesharing_test.go, webui_myapps_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | fresh-auth `PortcullisFreshAuth.cancel` | web/myapps.js:407 | webui_filesharing_test.go, webui_myapps_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-mai-box` | web/myapps.js:432 | webui_filesharing_test.go, webui_myapps_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
+- [ ] people.<domain> (Plan 9) | action `data-ma-act="reload"` | web/myapps.js:494 | webui_filesharing_test.go, webui_myapps_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | id `#site-nav` | web/mysignin.html:36 | webui_impersonation_test.go, webui_mysignin_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | id `#signin-root` | web/mysignin.html:40 | webui_settingsnav_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | id `#myssh-root` | web/mysignin.html:42 | webui_impersonation_test.go, webui_mysignin_test.go | new test: —
@@ -1450,20 +1599,38 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] people.<domain> (Plan 9) | hook `data-user` | web/mysignin.js:13 | webui_emailverify_test.go, webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-msi-act` | web/mysignin.js:20 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-msi-cert` | web/mysignin.js:230 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
+- [ ] people.<domain> (Plan 9) | action `data-msi-act="revoke"` | web/mysignin.js:233 | webui_mysignin_test.go, webui_servers_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-kind` | web/mysignin.js:233 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-serial` | web/mysignin.js:233 | webui_mysignin_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-msi-key` | web/mysignin.js:247 | webui_mysignin_test.go | new test: —
+- [ ] people.<domain> (Plan 9) | action `data-msi-act="pk-rename"` | web/mysignin.js:248 | webui_mysignin_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-cred` | web/mysignin.js:248 | webui_mysignin_test.go, webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-method` | web/mysignin.js:248 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-msi-auth` | web/mysignin.js:259 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
+- [ ] people.<domain> (Plan 9) | action `data-msi-act="totp-rename"` | web/mysignin.js:261 | webui_totp_test.go | new test: —
+- [ ] people.<domain> (Plan 9) | action `data-msi-act="totp-replace"` | web/mysignin.js:262 | webui_totp_test.go | new test: —
+- [ ] people.<domain> (Plan 9) | action `data-msi-act="totp-remove"` | web/mysignin.js:263 | webui_totp_test.go | new test: —
+- [ ] people.<domain> (Plan 9) | action `data-act="password"` | web/mysignin.js:276 | webui_access_test.go, webui_mysignin_test.go, webui_signin_test.go, webui_totp_test.go | new test: —
+- [ ] people.<domain> (Plan 9) | action `data-msi-act="pw-change"` | web/mysignin.js:293 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
+- [ ] people.<domain> (Plan 9) | action `data-msi-act="pw-remove"` | web/mysignin.js:293 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
+- [ ] people.<domain> (Plan 9) | action `data-msi-act="totp-add"` | web/mysignin.js:316 | webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-msi-askadmin` | web/mysignin.js:317 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
+- [ ] people.<domain> (Plan 9) | action `data-msi-act="bc-create"` | web/mysignin.js:326 | webui_mysignin_test.go | new test: —
+- [ ] people.<domain> (Plan 9) | action `data-msi-act="yk-renew"` | web/mysignin.js:334 | webui_mysignin_test.go | new test: —
+- [ ] people.<domain> (Plan 9) | action `data-msi-act="yk-issue"` | web/mysignin.js:335 | webui_mysignin_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-msi-method` | web/mysignin.js:338 | webui_mysignin_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-msi-panel` | web/mysignin.js:340 | webui_mail_test.go, webui_mysignin_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-msi-readonly` | web/mysignin.js:348 | webui_mysignin_test.go | new test: —
+- [ ] people.<domain> (Plan 9) | action `data-act="invite"` | web/mysignin.js:352 | webui_mysignin_test.go, webui_totp_test.go | new test: —
+- [ ] people.<domain> (Plan 9) | action `data-act="reset-passkeys"` | web/mysignin.js:353 | webui_mysignin_test.go, webui_totp_test.go | new test: —
+- [ ] people.<domain> (Plan 9) | action `data-act="reset-authenticators"` | web/mysignin.js:354 | webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-pw-hint` | web/mysignin.js:356 | webui_mysignin_test.go, webui_signin_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-msi-imp-notice` | web/mysignin.js:432 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
+- [ ] people.<domain> (Plan 9) | action `data-msi-act="imp-again"` | web/mysignin.js:433 | webui_impersonation_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-msi-imp-line` | web/mysignin.js:438 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-msi-imp-running` | web/mysignin.js:438 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
+- [ ] people.<domain> (Plan 9) | action `data-msi-act="imp-stop"` | web/mysignin.js:439 | webui_impersonation_test.go | new test: —
+- [ ] people.<domain> (Plan 9) | action `data-msi-act="imp-open"` | web/mysignin.js:442 | webui_impersonation_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-msi-imp` | web/mysignin.js:442 | webui_impersonation_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-msi-imp-refusal` | web/mysignin.js:446 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-msi-dl` | web/mysignin.js:486 | webui_mysignin_test.go | new test: —
@@ -1473,8 +1640,10 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] people.<domain> (Plan 9) | confirm `'The password won\'t be shown again — close?'` | web/mysignin.js:544 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-msi-mail-body` | web/mysignin.js:562 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-msi-mailpw` | web/mysignin.js:571 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
+- [ ] people.<domain> (Plan 9) | action `data-msi-act="mail-revoke"` | web/mysignin.js:574 | webui_mail_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-mail-id` | web/mysignin.js:574 | webui_mail_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-mail-label` | web/mysignin.js:574 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
+- [ ] people.<domain> (Plan 9) | action `data-msi-act="mail-create"` | web/mysignin.js:578 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-msi-mailsecret` | web/mysignin.js:600 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | confirm `'The password won\'t be shown again — close?'` | web/mysignin.js:649 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-msi-mail` | web/mysignin.js:661 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
@@ -1482,12 +1651,19 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] people.<domain> (Plan 9) | id `#msi-maillabel` | web/mysignin.js:681 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-msi-mailexp` | web/mysignin.js:682 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | id `#msi-mailexp` | web/mysignin.js:682 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
+- [ ] people.<domain> (Plan 9) | action `data-msi-act="mail-create-go"` | web/mysignin.js:685 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
+- [ ] people.<domain> (Plan 9) | action `data-msi-act="panel-close"` | web/mysignin.js:685 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
+- [ ] people.<domain> (Plan 9) | fresh-auth `fresh('mail_password')` (wraps PortcullisFreshAuth.start) | web/mysignin.js:695 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | confirm `'Revoke the mail password “' + label + '”? Mail apps using it stop at once.'` | web/mysignin.js:712 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-msi-pem` | web/mysignin.js:727 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
+- [ ] people.<domain> (Plan 9) | action `data-msi-act="pem-download"` | web/mysignin.js:728 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-msi-status` | web/mysignin.js:776 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-msi-pstatus` | web/mysignin.js:783 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-msi-vpn` | web/mysignin.js:800 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
+- [ ] people.<domain> (Plan 9) | action `data-msi-act="hist-reload"` | web/mysignin.js:801 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-msi-hist` | web/mysignin.js:802 | webui_mysignin_test.go | new test: —
+- [ ] people.<domain> (Plan 9) | action `data-msi-act="hist-more"` | web/mysignin.js:811 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
+- [ ] people.<domain> (Plan 9) | action `data-msi-act="vpn-remove"` | web/mysignin.js:838 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-vpn-id` | web/mysignin.js:838 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-vpn-name` | web/mysignin.js:838 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | confirm `'Remove ' + name + '? It can\'t connect any more.'` | web/mysignin.js:845 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
@@ -1495,26 +1671,36 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] people.<domain> (Plan 9) | fresh-auth `PortcullisFreshAuth.start` | web/mysignin.js:931 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | fresh-auth `PortcullisFreshAuth.start` | web/mysignin.js:953 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | confirm `q` | web/mysignin.js:981 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
+- [ ] people.<domain> (Plan 9) | fresh-auth `kcAction('remove')` (wraps PortcullisFreshAuth.start) | web/mysignin.js:982 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-msi-authlabel` | web/mysignin.js:992 | webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | id `#msi-authlabel` | web/mysignin.js:992 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
+- [ ] people.<domain> (Plan 9) | action `data-msi-act="totp-rename-go"` | web/mysignin.js:993 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-msi-pw1` | web/mysignin.js:1018 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | id `#msi-pw1` | web/mysignin.js:1018 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-msi-pw2` | web/mysignin.js:1019 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | id `#msi-pw2` | web/mysignin.js:1019 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
+- [ ] people.<domain> (Plan 9) | action `data-msi-act="pw-go"` | web/mysignin.js:1021 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
+- [ ] people.<domain> (Plan 9) | fresh-auth `fresh('password')` (wraps PortcullisFreshAuth.start) | web/mysignin.js:1030 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | confirm `'Remove your password? You then sign in with your other methods only. This sign…` | web/mysignin.js:1048 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-msi-pklabel` | web/mysignin.js:1064 | webui_mysignin_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | id `#msi-pklabel` | web/mysignin.js:1064 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
+- [ ] people.<domain> (Plan 9) | action `data-msi-act="pk-rename-go"` | web/mysignin.js:1065 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-msi-days` | web/mysignin.js:1091 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | id `#msi-days` | web/mysignin.js:1091 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
+- [ ] people.<domain> (Plan 9) | action `data-msi-act="bc-go"` | web/mysignin.js:1093 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
+- [ ] people.<domain> (Plan 9) | fresh-auth `fresh('browser_cert')` (wraps PortcullisFreshAuth.start) | web/mysignin.js:1104 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | confirm `'Revoke ' + who + ' ' + what + ' ' + serial + '? It stops working within a minu…` | web/mysignin.js:1123 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-msi-cmds` | web/mysignin.js:1142 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-msi-csr` | web/mysignin.js:1144 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | id `#msi-csr` | web/mysignin.js:1144 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
+- [ ] people.<domain> (Plan 9) | fresh-auth `fresh('yubikey_cert')` (wraps PortcullisFreshAuth.start) | web/mysignin.js:1174 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-msi-imp-reason` | web/mysignin.js:1233 | webui_impersonation_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-msi-imp-status` | web/mysignin.js:1236 | webui_impersonation_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | fresh-auth `PortcullisFreshAuth.cancel` | web/mysignin.js:1254 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | fresh-auth `PortcullisFreshAuth.start` | web/mysignin.js:1268 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | confirm `'Stop ' + run.admin + ' signing in as ' + run.person + '? Their session as ' + …` | web/mysignin.js:1320 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
+- [ ] people.<domain> (Plan 9) | fresh-auth `kcAction('add')` (wraps PortcullisFreshAuth.start) | web/mysignin.js:1347 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
+- [ ] people.<domain> (Plan 9) | fresh-auth `kcAction('replace')` (wraps PortcullisFreshAuth.start) | web/mysignin.js:1348 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | fresh-auth `PortcullisFreshAuth.cancel` | web/mysignin.js:1361 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-ssh-card` | web/myssh.js:100 | webui_ssh_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | confirm `q` | web/myssh.js:108 | webui_ssh_test.go | new test: —
@@ -1532,9 +1718,16 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] people.<domain> (Plan 9) | id `#vpn-status` | web/vpn.html:37 | webui_vpn_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-vpn-conf` | web/vpn.js:75 | webui_vpn_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-vpn-qr` | web/vpn.js:75 | webui_vpn_test.go | new test: —
+- [ ] people.<domain> (Plan 9) | action `data-vpn-act="close"` | web/vpn.js:76 | webui_mail_test.go, webui_mysignin_test.go, webui_servers_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-vpn-act` | web/vpn.js:76 | webui_vpn_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-vpn-name` | web/vpn.js:99 | webui_vpn_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | id `#vpn-name` | web/vpn.js:99 | webui_vpn_test.go | new test: —
+- [ ] people.<domain> (Plan 9) | action `data-vpn-act="add"` | web/vpn.js:100 | webui_mysignin_test.go, webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-vpn-id` | web/vpn.js:113 | webui_vpn_test.go | new test: —
+- [ ] people.<domain> (Plan 9) | action `data-vpn-act="rename"` | web/vpn.js:117 | webui_vpn_test.go | new test: —
+- [ ] people.<domain> (Plan 9) | action `data-vpn-act="renew"` | web/vpn.js:118 | webui_vpn_test.go | new test: —
+- [ ] people.<domain> (Plan 9) | action `data-vpn-act="remove"` | web/vpn.js:119 | webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | fresh-auth `PortcullisFreshAuth.start` | web/vpn.js:139 | webui_vpn_test.go | new test: —
+- [ ] people.<domain> (Plan 9) | fresh-auth `fresh('add')` (wraps PortcullisFreshAuth.start) | web/vpn.js:152 | webui_vpn_test.go | new test: —
+- [ ] people.<domain> (Plan 9) | fresh-auth `fresh('renew')` (wraps PortcullisFreshAuth.start) | web/vpn.js:177 | webui_vpn_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | confirm `'Remove ' + dev.name + '? It can\'t connect any more.'` | web/vpn.js:214 | webui_vpn_test.go | new test: —

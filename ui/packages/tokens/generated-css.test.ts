@@ -1,29 +1,34 @@
-import { describe, it, expect, beforeAll } from 'vitest';
-import { readFileSync, existsSync } from 'node:fs';
+import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { readFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { tokens } from './tokens.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const distDir = join(__dirname, '../../dist/shared');
+// The CSS is built from tokens.ts right here, into a temp dir (build.mjs
+// --out), so the test needs no prior `npm run build` (a fresh
+// `npm ci --ignore-scripts && npm test` passes) and never checks a stale
+// dist/shared.
+let distDir = '';
 
 describe('Generated CSS structure', () => {
   let tokensCSS: string;
   let baseCSS: string;
 
   beforeAll(() => {
+    distDir = mkdtempSync(join(tmpdir(), 'pc-tokens-'));
+    execFileSync(process.execPath, [join(__dirname, 'build.mjs'), '--out', distDir], { stdio: 'pipe' });
     const tokensPath = join(distDir, 'portcullis-tokens.css');
     const basePath = join(distDir, 'portcullis-base.css');
 
-    if (!existsSync(tokensPath)) {
-      throw new Error('portcullis-tokens.css not found. Run npm run build first.');
-    }
-    if (!existsSync(basePath)) {
-      throw new Error('portcullis-base.css not found. Run npm run build first.');
-    }
-
     tokensCSS = readFileSync(tokensPath, 'utf-8');
     baseCSS = readFileSync(basePath, 'utf-8');
+  });
+
+  afterAll(() => {
+    if (distDir) rmSync(distDir, { recursive: true, force: true });
   });
 
   describe('prefers-color-scheme support', () => {
