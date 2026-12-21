@@ -1,0 +1,146 @@
+package httpapi
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"net"
+	"net/http"
+	"os"
+	"os/signal"
+	"path/filepath"
+	"strings"
+	"syscall"
+	"testing"
+)
+
+// nextFixtureDir holds the Next UI suite's mocks, one folder per
+// listener: a GET of /a/b is answered by <listener>/_a_b.json when it
+// exists (check.js's pattern), with {{HUB_URL}} and {{PEOPLE_URL}}
+// replaced by the listeners' loopback roots.
+var nextFixtureDir = filepath.Join("testdata", "uismoke", "next")
+
+// TestUIFixtureHub is the Playwright suite's fixture Hub (ui/e2e,
+// fixtures-hub.ts): the real Hub and people handlers (newDirFixture) with
+// NextUI over the embedded ui/dist (make ui first), each on its loopback
+// address from PORTCULLIS_UI_FIXTURE_HUB=<hub addr>,<people addr>, signed
+// in through the proxy headers, with the GETs testdata/uismoke/next has a
+// file for answered from it. It serves until SIGTERM or SIGINT. Without
+// the variable it skips (go test ./...); it needs HUB_DEV=1 HUB_UI=next,
+// the Hub's own switch for the Next UI (cmd/hub nextUIFromEnv).
+func TestUIFixtureHub(t *testing.T) {
+	addrs := os.Getenv("PORTCULLIS_UI_FIXTURE_HUB")
+	if addrs == "" {
+		t.Skip("the Playwright suite's fixture Hub: PORTCULLIS_UI_FIXTURE_HUB=<hub addr>,<people addr> (ui/e2e)")
+	}
+	if os.Getenv("HUB_DEV") != "1" || os.Getenv("HUB_UI") != "next" {
+		t.Fatal("the fixture Hub serves the Next UI: set HUB_DEV=1 HUB_UI=next")
+	}
+	hubAddr, peopleAddr, ok := strings.Cut(addrs, ",")
+	if !ok {
+		t.Fatalf("PORTCULLIS_UI_FIXTURE_HUB=%q: want <hub addr>,<people addr>", addrs)
+	}
+	listen := func(addr string) net.Listener {
+		host, _, err := net.SplitHostPort(addr)
+		if err != nil {
+			t.Fatalf("%q: %v", addr, err)
+		}
+		if ip := net.ParseIP(host); ip == nil || !ip.IsLoopback() {
+			t.Fatalf("%q: the fixture Hub listens on loopback only", addr)
+		}
+		l, err := net.Listen("tcp", addr)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return l
+	}
+	hl, pl := listen(hubAddr), listen(peopleAddr)
+	hubURL, peopleURL := "http://"+hl.Addr().String()+"/", "http://"+pl.Addr().String()+"/"
+
+	s, _, _ := newDirFixture(t, nil)
+	s.NextUI = true
+	s.HubURL, s.PeopleURL = hubURL, peopleURL
+	h, err := s.Handler()
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := s.PeopleHandler()
+	if err != nil {
+		t.Fatal(err)
+	}
+	mocks, err := filepath.Abs(nextFixtureDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	replacer := strings.NewReplacer("{{HUB_URL}}", hubURL, "{{PEOPLE_URL}}", peopleURL)
+	wrap := func(listener string, next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.Method == http.MethodGet {
+				name := filepath.Join(mocks, listener, strings.ReplaceAll(r.URL.Path, "/", "_")+".json")
+				if b, err := os.ReadFile(name); err == nil {
+					w.Header().Set("Content-Type", "application/json")
+					w.Header().Set("Cache-Control", "no-store")
+					w.Write([]byte(replacer.Replace(string(b))))
+					return
+				}
+			}
+			r.Header.Set(ProxySecretHeader, testSecret)
+			r.Header.Set("X-Forwarded-User", "root")
+			r.Header.Set("X-Forwarded-Email", "root@example.org")
+			next.ServeHTTP(w, r)
+		})
+	}
+	servers := []*http.Server{{Handler: wrap("hub", h)}, {Handler: wrap("people", p)}}
+	errc := make(chan error, 2)
+	for i, l := range []net.Listener{hl, pl} {
+		go func() { errc <- servers[i].Serve(l) }()
+	}
+	t.Logf("fixture Hub: hub %s people %s", hubURL, peopleURL)
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	select {
+	case <-ctx.Done():
+	case err := <-errc:
+		t.Errorf("serve: %v", err)
+	}
+	for _, srv := range servers {
+		if err := srv.Close(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			t.Error(err)
+		}
+	}
+}
+
+// TestUIFixtureHubSessions: the fixture Hub's /api/session mocks are
+// sessionViews (no unknown or missing field), one per listener, with the
+// 60-character portal name and user of the overflow check.
+func TestUIFixtureHubSessions(t *testing.T) {
+	for _, listener := range []string{"hub", "people"} {
+		b, err := os.ReadFile(filepath.Join(nextFixtureDir, listener, "_api_session.json"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var raw map[string]json.RawMessage
+		if err := json.Unmarshal(b, &raw); err != nil {
+			t.Fatalf("%s: %v", listener, err)
+		}
+		want, _ := json.Marshal(sessionView{})
+		var fields map[string]json.RawMessage
+		json.Unmarshal(want, &fields)
+		for k := range fields {
+			if _, ok := raw[k]; !ok {
+				t.Errorf("%s session mock lacks %q", listener, k)
+			}
+		}
+		dec := json.NewDecoder(bytes.NewReader(b))
+		dec.DisallowUnknownFields()
+		var v sessionView
+		if err := dec.Decode(&v); err != nil {
+			t.Fatalf("%s: %v", listener, err)
+		}
+		if v.Listener != listener || len(v.PortalName) != 60 || len(v.User) != 60 || len(v.Email) != 60 {
+			t.Errorf("%s session mock: listener %q, portal name %d chars, user %d, email %d (want 60)", listener, v.Listener, len(v.PortalName), len(v.User), len(v.Email))
+		}
+	}
+}

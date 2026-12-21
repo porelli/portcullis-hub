@@ -1,0 +1,13 @@
+{
+  "name": "@portcullis/tokens",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./tokens": "./tokens.ts"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "vitest run"
+  }
+}

@@ -1,0 +1,71 @@
+/**
+ * Design tokens for Portcullis. Single source of truth.
+ * Colors derived from the Raised-gate logo (web/mark.svg).
+ */
+
+export const tokens = {
+  colors: {
+    dark: {
+      // Dark theme - derived from Raised-gate logo (web/mark.svg)
+      // Logo colors: gold #e3ac52, light gray #e8edf5
+      bg: '#0a0a0a',
+      surface: '#171717',
+      surface2: '#262626',
+      border: '#404040',
+      text: '#fafafa',
+      textMuted: '#a3a3a3',
+      accent: '#14b8a6', // teal-500
+      accentFg: '#042f2e', // dark teal for contrast
+      info: '#2563eb', // blue-600
+      infoFg: '#eff6ff', // blue-50
+      warn: '#b45309', // amber-700 (darker for contrast)
+      warnFg: '#ffffff', // white for better contrast
+      danger: '#dc2626', // red-600
+      dangerFg: '#ffffff', // white for better contrast
+      success: '#047857', // emerald-700 (darker for contrast)
+      successFg: '#ffffff', // white for better contrast
+      focus: '#14b8a6', // teal-500
+    },
+    light: {
+      // Light theme - derived from Raised-gate logo
+      bg: '#ffffff',
+      surface: '#fafafa',
+      surface2: '#f5f5f5',
+      border: '#e5e5e5',
+      text: '#171717',
+      textMuted: '#525252',
+      accent: '#0f766e', // teal-700
+      accentFg: '#f0fdfa', // teal-50
+      info: '#1e40af', // blue-800
+      infoFg: '#eff6ff', // blue-50
+      warn: '#b45309', // amber-700
+      warnFg: '#fffbeb', // amber-50
+      danger: '#b91c1c', // red-700
+      dangerFg: '#fef2f2', // red-50
+      success: '#047857', // emerald-700
+      successFg: '#ecfdf5', // emerald-50
+      focus: '#0f766e', // teal-700
+    },
+  },
+  spacing: {
+    // 4px scale
+    1: '4px',
+    2: '8px',
+    3: '12px',
+    4: '16px',
+    5: '20px',
+    6: '24px',
+    7: '28px',
+    8: '32px',
+    9: '36px',
+    10: '40px',
+    11: '44px',
+    12: '48px',
+  },
+  radius: '6px',
+  touch: '44px',
+  fonts: {
+    sans: 'Inter Variable, system-ui, sans-serif',
+    mono: 'JetBrains Mono Variable, ui-monospace, monospace',
+  },
+};

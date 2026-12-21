@@ -1,0 +1,73 @@
+'use client';
+
+/**
+ * <SessionProvider> reads GET /api/session once per page load (spec "API")
+ * and renders its children only when it has the session:
+ * - loading: a skeleton (data-testid pc-session-loading);
+ * - an error: a retry state;
+ * - a lost session (SessionLostError) is not an error: the API client has
+ *   already reloaded the page (or called its handler), so the skeleton stays.
+ */
+import * as React from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { api, unwrap, SessionLostError, type Session } from '@portcullis/api';
+import { Button } from '../button';
+import { Skeleton } from '../skeleton';
+import { SessionContext } from './session-context';
+
+export const SESSION_QUERY_KEY = ['session'] as const;
+
+export async function fetchSession(): Promise<Session> {
+  return unwrap<Session>(await api.GET('/api/session'));
+}
+
+export function useSessionQuery() {
+  return useQuery({
+    queryKey: SESSION_QUERY_KEY,
+    queryFn: fetchSession,
+    staleTime: Infinity,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    retry: false,
+  });
+}
+
+function SessionLoading() {
+  return (
+    <div data-testid="pc-session-loading" aria-busy="true" aria-label="Loading" className="flex flex-col gap-3 p-4">
+      <Skeleton className="h-10 w-full" />
+      <Skeleton className="h-6 w-2/3" />
+      <Skeleton className="h-6 w-1/2" />
+    </div>
+  );
+}
+
+function SessionError({ onRetry, busy }: { onRetry: () => void; busy: boolean }) {
+  return (
+    <div role="alert" className="mx-auto flex max-w-md flex-col items-center gap-4 p-8 text-center">
+      <p className="text-text">Couldn&apos;t load your session. Check your connection and try again.</p>
+      <Button type="button" onClick={onRetry} disabled={busy}>
+        Retry
+      </Button>
+    </div>
+  );
+}
+
+export function SessionProvider({ children }: { children: React.ReactNode }) {
+  const query = useSessionQuery();
+
+  if (query.data) {
+    return <SessionContext.Provider value={query.data}>{children}</SessionContext.Provider>;
+  }
+  if (query.isError && !(query.error instanceof SessionLostError)) {
+    return <SessionError onRetry={() => void query.refetch()} busy={query.isFetching} />;
+  }
+  return <SessionLoading />;
+}
+
+/** The session. Only valid below a SessionProvider (which renders children only once loaded). */
+export function useSession(): Session {
+  const session = React.useContext(SessionContext);
+  if (!session) throw new Error('useSession() needs a <SessionProvider> above it');
+  return session;
+}

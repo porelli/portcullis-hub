@@ -1,0 +1,6079 @@
+# The Portcullis Hub's HTTP API for the Next.js UI (OpenAPI 3.1).
+#
+# One operation per route the Hub listener (hub.<domain>) and the people
+# listener (people.<domain>) register under /api/ (and the people
+# listener's /vpn/api/). internal/httpapi/openapi_test.go checks it
+# against both muxes (Server.Routes): every route is here with the same
+# method, path and listener, and nothing else is.
+#
+# Extensions:
+#   x-portcullis-listener: hub | people | both (both = the same method and
+#     path registered on both listeners).
+#   x-portcullis-methods: for a pattern registered without a method (a
+#     handler that checks the method itself), the methods its check
+#     allows; each is its own operation here.
+#   x-portcullis-method-check: none = the handler checks no method and
+#     answers any; x-portcullis-methods is then what the UI calls it with
+#     (GET), not a limit the Hub enforces.
+#   x-portcullis-schema: todo = request/response schemas not written yet
+#     (filled per UI area; TestOpenAPISchemaTodoCount counts them).
+#
+# The contract (web/docs/integration-contracts.md) is the authority on
+# each route's behaviour; this file describes shapes for the client.
+openapi: 3.1.0
+info:
+  title: Portcullis Hub API
+  version: "0"
+  description: The Hub and people listeners' JSON API, used by the Next.js UI.
+tags:
+  - {name: ai}
+  - {name: apps}
+  - {name: backups}
+  - {name: confirm}
+  - {name: doctor}
+  - {name: domains}
+  - {name: folders}
+  - {name: ha}
+  - {name: impersonation}
+  - {name: live}
+  - {name: mail}
+  - {name: my-apps}
+  - {name: people}
+  - {name: servers}
+  - {name: session}
+  - {name: settings}
+  - {name: sign-in}
+  - {name: ssh}
+  - {name: usage}
+  - {name: vpn}
+paths:
+  /api/ai/activity:
+    get:
+      operationId: getAiActivity
+      tags: [ai]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/ai/providers:
+    get:
+      operationId: getAiProviders
+      tags: [ai]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+    post:
+      operationId: postAiProviders
+      tags: [ai]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/ai/providers/{name}:
+    put:
+      operationId: putAiProvidersByName
+      tags: [ai]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      parameters:
+        - {name: name, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+    delete:
+      operationId: deleteAiProvidersByName
+      tags: [ai]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      parameters:
+        - {name: name, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/ai/providers/{name}/secrets/{field}:
+    put:
+      operationId: putAiProvidersByNameSecretsByField
+      tags: [ai]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      parameters:
+        - {name: name, in: path, required: true, schema: {type: string}}
+        - {name: field, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/ai/settings:
+    get:
+      operationId: getAiSettings
+      tags: [ai]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+    put:
+      operationId: putAiSettings
+      tags: [ai]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/backups:
+    get:
+      operationId: getBackups
+      tags: [backups]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/backups/core:
+    get:
+      operationId: getBackupsCore
+      tags: [backups]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/backups/schedules:
+    get:
+      operationId: getBackupsSchedules
+      tags: [backups]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/backups/{id}/{name}:
+    delete:
+      operationId: deleteBackupsByIdByName
+      tags: [backups]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+        - {name: name, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/catalog/{id}/logo.svg:
+    get:
+      operationId: getCatalogByIdLogoSvg
+      tags: [apps]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/catalog/{id}/screenshots/{n}:
+    get:
+      operationId: getCatalogByIdScreenshotsByN
+      tags: [apps]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+        - {name: n, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/directory:
+    get:
+      operationId: getDirectory
+      tags: [people]
+      x-portcullis-listener: both
+      x-portcullis-schema: todo
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/directory/audit:
+    get:
+      operationId: getDirectoryAudit
+      tags: [people]
+      x-portcullis-listener: both
+      x-portcullis-schema: todo
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/directory/fields:
+    post:
+      operationId: postDirectoryFields
+      tags: [people]
+      x-portcullis-listener: both
+      x-portcullis-schema: todo
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/directory/fields/{name}:
+    put:
+      operationId: putDirectoryFieldsByName
+      tags: [people]
+      x-portcullis-listener: both
+      x-portcullis-schema: todo
+      parameters:
+        - {name: name, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+    delete:
+      operationId: deleteDirectoryFieldsByName
+      tags: [people]
+      x-portcullis-listener: both
+      x-portcullis-schema: todo
+      parameters:
+        - {name: name, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/directory/groups:
+    post:
+      operationId: postDirectoryGroups
+      tags: [people]
+      x-portcullis-listener: both
+      x-portcullis-schema: todo
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/directory/groups/{group}:
+    delete:
+      operationId: deleteDirectoryGroupsByGroup
+      tags: [people]
+      x-portcullis-listener: both
+      x-portcullis-schema: todo
+      parameters:
+        - {name: group, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/directory/groups/{group}/allow-any-field:
+    put:
+      operationId: putDirectoryGroupsByGroupAllowAnyField
+      tags: [people]
+      x-portcullis-listener: both
+      x-portcullis-schema: todo
+      parameters:
+        - {name: group, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/directory/groups/{group}/convert:
+    post:
+      operationId: postDirectoryGroupsByGroupConvert
+      tags: [people]
+      x-portcullis-listener: both
+      x-portcullis-schema: todo
+      parameters:
+        - {name: group, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/directory/groups/{group}/convert-preview:
+    post:
+      operationId: postDirectoryGroupsByGroupConvertPreview
+      tags: [people]
+      x-portcullis-listener: both
+      x-portcullis-schema: todo
+      parameters:
+        - {name: group, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/directory/groups/{group}/exceptions:
+    post:
+      operationId: postDirectoryGroupsByGroupExceptions
+      tags: [people]
+      x-portcullis-listener: both
+      x-portcullis-schema: todo
+      parameters:
+        - {name: group, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/directory/groups/{group}/exceptions/{username}:
+    delete:
+      operationId: deleteDirectoryGroupsByGroupExceptionsByUsername
+      tags: [people]
+      x-portcullis-listener: both
+      x-portcullis-schema: todo
+      parameters:
+        - {name: group, in: path, required: true, schema: {type: string}}
+        - {name: username, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/directory/groups/{group}/mail-list:
+    put:
+      operationId: putDirectoryGroupsByGroupMailList
+      tags: [people]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      parameters:
+        - {name: group, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/directory/groups/{group}/members:
+    post:
+      operationId: postDirectoryGroupsByGroupMembers
+      tags: [people]
+      x-portcullis-listener: both
+      x-portcullis-schema: todo
+      parameters:
+        - {name: group, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/directory/groups/{group}/members/{username}:
+    delete:
+      operationId: deleteDirectoryGroupsByGroupMembersByUsername
+      tags: [people]
+      x-portcullis-listener: both
+      x-portcullis-schema: todo
+      parameters:
+        - {name: group, in: path, required: true, schema: {type: string}}
+        - {name: username, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/directory/groups/{group}/members/{username}/expiry:
+    put:
+      operationId: putDirectoryGroupsByGroupMembersByUsernameExpiry
+      tags: [people]
+      x-portcullis-listener: both
+      x-portcullis-schema: todo
+      parameters:
+        - {name: group, in: path, required: true, schema: {type: string}}
+        - {name: username, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/directory/groups/{group}/rule:
+    put:
+      operationId: putDirectoryGroupsByGroupRule
+      tags: [people]
+      x-portcullis-listener: both
+      x-portcullis-schema: todo
+      parameters:
+        - {name: group, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/directory/groups/{group}/uses:
+    get:
+      operationId: getDirectoryGroupsByGroupUses
+      tags: [people]
+      x-portcullis-listener: both
+      x-portcullis-schema: todo
+      parameters:
+        - {name: group, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/directory/import/apply:
+    post:
+      operationId: postDirectoryImportApply
+      tags: [people]
+      x-portcullis-listener: both
+      x-portcullis-schema: todo
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/directory/import/review:
+    post:
+      operationId: postDirectoryImportReview
+      tags: [people]
+      x-portcullis-listener: both
+      x-portcullis-schema: todo
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/directory/keycloak-stale/{username}:
+    delete:
+      operationId: deleteDirectoryKeycloakStaleByUsername
+      tags: [people]
+      x-portcullis-listener: both
+      x-portcullis-schema: todo
+      parameters:
+        - {name: username, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/directory/me:
+    get:
+      operationId: getDirectoryMe
+      tags: [people]
+      x-portcullis-listener: both
+      x-portcullis-schema: todo
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/directory/permissions/{perm}:
+    put:
+      operationId: putDirectoryPermissionsByPerm
+      tags: [people]
+      x-portcullis-listener: both
+      x-portcullis-schema: todo
+      parameters:
+        - {name: perm, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/directory/rules/preview:
+    post:
+      operationId: postDirectoryRulesPreview
+      tags: [people]
+      x-portcullis-listener: both
+      x-portcullis-schema: todo
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/directory/users:
+    post:
+      operationId: postDirectoryUsers
+      tags: [people]
+      x-portcullis-listener: both
+      x-portcullis-schema: todo
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/directory/users/{username}:
+    put:
+      operationId: putDirectoryUsersByUsername
+      tags: [people]
+      x-portcullis-listener: both
+      x-portcullis-schema: todo
+      parameters:
+        - {name: username, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+    delete:
+      operationId: deleteDirectoryUsersByUsername
+      tags: [people]
+      x-portcullis-listener: both
+      x-portcullis-schema: todo
+      parameters:
+        - {name: username, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/directory/users/{username}/apps:
+    get:
+      operationId: getDirectoryUsersByUsernameApps
+      tags: [people]
+      x-portcullis-listener: both
+      x-portcullis-schema: todo
+      parameters:
+        - {name: username, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/directory/users/{username}/certificates:
+    post:
+      operationId: postDirectoryUsersByUsernameCertificates
+      tags: [people]
+      x-portcullis-listener: both
+      x-portcullis-schema: todo
+      parameters:
+        - {name: username, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/directory/users/{username}/certificates/{serial}:
+    delete:
+      operationId: deleteDirectoryUsersByUsernameCertificatesBySerial
+      tags: [people]
+      x-portcullis-listener: both
+      x-portcullis-schema: todo
+      parameters:
+        - {name: username, in: path, required: true, schema: {type: string}}
+        - {name: serial, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/directory/users/{username}/clear-actions:
+    post:
+      operationId: postDirectoryUsersByUsernameClearActions
+      tags: [people]
+      x-portcullis-listener: both
+      x-portcullis-schema: todo
+      parameters:
+        - {name: username, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/directory/users/{username}/details:
+    put:
+      operationId: putDirectoryUsersByUsernameDetails
+      tags: [people]
+      x-portcullis-listener: both
+      x-portcullis-schema: todo
+      parameters:
+        - {name: username, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/directory/users/{username}/email/verified:
+    post:
+      operationId: postDirectoryUsersByUsernameEmailVerified
+      tags: [people]
+      x-portcullis-listener: both
+      x-portcullis-schema: todo
+      parameters:
+        - {name: username, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/directory/users/{username}/impersonation:
+    post:
+      operationId: postDirectoryUsersByUsernameImpersonation
+      tags: [people]
+      x-portcullis-listener: both
+      x-portcullis-schema: todo
+      parameters:
+        - {name: username, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/directory/users/{username}/impersonation/stop:
+    post:
+      operationId: postDirectoryUsersByUsernameImpersonationStop
+      tags: [people]
+      x-portcullis-listener: both
+      x-portcullis-schema: todo
+      parameters:
+        - {name: username, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/directory/users/{username}/invite:
+    post:
+      operationId: postDirectoryUsersByUsernameInvite
+      tags: [people]
+      x-portcullis-listener: both
+      x-portcullis-schema: todo
+      parameters:
+        - {name: username, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/directory/users/{username}/mail:
+    get:
+      operationId: getDirectoryUsersByUsernameMail
+      tags: [people]
+      x-portcullis-listener: both
+      x-portcullis-schema: todo
+      parameters:
+        - {name: username, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+    put:
+      operationId: putDirectoryUsersByUsernameMail
+      tags: [people]
+      x-portcullis-listener: both
+      x-portcullis-schema: todo
+      parameters:
+        - {name: username, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/directory/users/{username}/mail/passwords/{id}:
+    delete:
+      operationId: deleteDirectoryUsersByUsernameMailPasswordsById
+      tags: [people]
+      x-portcullis-listener: both
+      x-portcullis-schema: todo
+      parameters:
+        - {name: username, in: path, required: true, schema: {type: string}}
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/directory/users/{username}/password:
+    post:
+      operationId: postDirectoryUsersByUsernamePassword
+      tags: [people]
+      x-portcullis-listener: both
+      x-portcullis-schema: todo
+      parameters:
+        - {name: username, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/directory/users/{username}/remove-authenticators:
+    post:
+      operationId: postDirectoryUsersByUsernameRemoveAuthenticators
+      tags: [people]
+      x-portcullis-listener: both
+      x-portcullis-schema: todo
+      parameters:
+        - {name: username, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/directory/users/{username}/remove-passkeys:
+    post:
+      operationId: postDirectoryUsersByUsernameRemovePasskeys
+      tags: [people]
+      x-portcullis-listener: both
+      x-portcullis-schema: todo
+      parameters:
+        - {name: username, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/directory/users/{username}/require-passkey:
+    post:
+      operationId: postDirectoryUsersByUsernameRequirePasskey
+      tags: [people]
+      x-portcullis-listener: both
+      x-portcullis-schema: todo
+      parameters:
+        - {name: username, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/directory/users/{username}/signin:
+    get:
+      operationId: getDirectoryUsersByUsernameSignin
+      tags: [people]
+      x-portcullis-listener: both
+      x-portcullis-schema: todo
+      parameters:
+        - {name: username, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/directory/users/{username}/signin/history:
+    get:
+      operationId: getDirectoryUsersByUsernameSigninHistory
+      tags: [people]
+      x-portcullis-listener: both
+      x-portcullis-schema: todo
+      parameters:
+        - {name: username, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/directory/users/{u}/ssh:
+    get:
+      operationId: getDirectoryUsersByUSsh
+      tags: [people]
+      x-portcullis-listener: people
+      x-portcullis-schema: todo
+      parameters:
+        - {name: u, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/directory/users/{u}/ssh/revoke-all:
+    post:
+      operationId: postDirectoryUsersByUSshRevokeAll
+      tags: [people]
+      x-portcullis-listener: people
+      x-portcullis-schema: todo
+      parameters:
+        - {name: u, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/dns/main:
+    get:
+      operationId: getDnsMain
+      tags: [domains]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/doctor:
+    get:
+      operationId: getDoctor
+      tags: [doctor]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/doctor/findings/{fp}/apply:
+    post:
+      operationId: postDoctorFindingsByFpApply
+      tags: [doctor]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      parameters:
+        - {name: fp, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/doctor/findings/{fp}/mute:
+    post:
+      operationId: postDoctorFindingsByFpMute
+      tags: [doctor]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      parameters:
+        - {name: fp, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+    delete:
+      operationId: deleteDoctorFindingsByFpMute
+      tags: [doctor]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      parameters:
+        - {name: fp, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/doctor/findings/{fp}/preview:
+    post:
+      operationId: postDoctorFindingsByFpPreview
+      tags: [doctor]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      parameters:
+        - {name: fp, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/doctor/op:
+    get:
+      operationId: getDoctorOp
+      tags: [doctor]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/doctor/scan:
+    post:
+      operationId: postDoctorScan
+      tags: [doctor]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/domains:
+    get:
+      operationId: getDomains
+      tags: [domains]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+    post:
+      operationId: postDomains
+      tags: [domains]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/domains/{name}:
+    delete:
+      operationId: deleteDomainsByName
+      tags: [domains]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      parameters:
+        - {name: name, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/domains/{name}/dns:
+    get:
+      operationId: getDomainsByNameDns
+      tags: [domains]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      parameters:
+        - {name: name, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/domains/{name}/dns/apply:
+    post:
+      operationId: postDomainsByNameDnsApply
+      tags: [domains]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      parameters:
+        - {name: name, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/domains/{name}/dnssec:
+    post:
+      operationId: postDomainsByNameDnssec
+      tags: [domains]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      parameters:
+        - {name: name, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/domains/{name}/op:
+    get:
+      operationId: getDomainsByNameOp
+      tags: [domains]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      parameters:
+        - {name: name, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/domains/{name}/token:
+    post:
+      operationId: postDomainsByNameToken
+      tags: [domains]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      parameters:
+        - {name: name, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/drift:
+    get:
+      operationId: getDrift
+      tags: [apps]
+      x-portcullis-listener: hub
+      x-portcullis-methods: [GET, POST]
+      x-portcullis-schema: todo
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+    post:
+      operationId: postDrift
+      tags: [apps]
+      x-portcullis-listener: hub
+      x-portcullis-methods: [GET, POST]
+      x-portcullis-schema: todo
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/drift/resolve:
+    post:
+      operationId: postDriftResolve
+      tags: [apps]
+      x-portcullis-listener: hub
+      x-portcullis-methods: [POST]
+      x-portcullis-schema: todo
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/folders:
+    get:
+      operationId: getFolders
+      tags: [folders]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+    post:
+      operationId: postFolders
+      tags: [folders]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/folders/check:
+    post:
+      operationId: postFoldersCheck
+      tags: [folders]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/folders/{id}:
+    put:
+      operationId: putFoldersById
+      tags: [folders]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+    delete:
+      operationId: deleteFoldersById
+      tags: [folders]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/folders/{id}/assign/apply:
+    post:
+      operationId: postFoldersByIdAssignApply
+      tags: [folders]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/folders/{id}/assign/preview:
+    post:
+      operationId: postFoldersByIdAssignPreview
+      tags: [folders]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/folders/{id}/op:
+    get:
+      operationId: getFoldersByIdOp
+      tags: [folders]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/folders/{id}/recheck/apply:
+    post:
+      operationId: postFoldersByIdRecheckApply
+      tags: [folders]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/folders/{id}/recheck/preview:
+    post:
+      operationId: postFoldersByIdRecheckPreview
+      tags: [folders]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/folders/{id}/undo/apply:
+    post:
+      operationId: postFoldersByIdUndoApply
+      tags: [folders]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/folders/{id}/undo/preview:
+    post:
+      operationId: postFoldersByIdUndoPreview
+      tags: [folders]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/ha:
+    get:
+      operationId: getHa
+      tags: [ha]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/ha/maintenance:
+    post:
+      operationId: postHaMaintenance
+      tags: [ha]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/impersonations:
+    get:
+      operationId: getImpersonations
+      tags: [impersonation]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/instances:
+    get:
+      operationId: getInstances
+      tags: [apps]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+    post:
+      operationId: postInstances
+      tags: [apps]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/instances/defaults:
+    get:
+      operationId: getInstancesDefaults
+      tags: [apps]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/instances/missing-groups:
+    get:
+      operationId: getInstancesMissingGroups
+      tags: [apps]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+    post:
+      operationId: postInstancesMissingGroups
+      tags: [apps]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/instances/ops:
+    get:
+      operationId: getInstancesOps
+      tags: [apps]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/instances/restore:
+    post:
+      operationId: postInstancesRestore
+      tags: [apps]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/instances/{id}:
+    delete:
+      operationId: deleteInstancesById
+      tags: [apps]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/instances/{id}/ai:
+    get:
+      operationId: getInstancesByIdAi
+      tags: [apps]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+    put:
+      operationId: putInstancesByIdAi
+      tags: [apps]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/instances/{id}/ai/dismiss:
+    post:
+      operationId: postInstancesByIdAiDismiss
+      tags: [apps]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/instances/{id}/ai/revoke:
+    post:
+      operationId: postInstancesByIdAiRevoke
+      tags: [apps]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/instances/{id}/availability:
+    get:
+      operationId: getInstancesByIdAvailability
+      tags: [apps]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+    put:
+      operationId: putInstancesByIdAvailability
+      tags: [apps]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/instances/{id}/backups:
+    get:
+      operationId: getInstancesByIdBackups
+      tags: [apps]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+    post:
+      operationId: postInstancesByIdBackups
+      tags: [apps]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/instances/{id}/credentials:
+    get:
+      operationId: getInstancesByIdCredentials
+      tags: [apps]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/instances/{id}/credentials/{key}/{user}:
+    delete:
+      operationId: deleteInstancesByIdCredentialsByKeyByUser
+      tags: [apps]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+        - {name: key, in: path, required: true, schema: {type: string}}
+        - {name: user, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/instances/{id}/db-hold/release:
+    post:
+      operationId: postInstancesByIdDbHoldRelease
+      tags: [apps]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/instances/{id}/db-upgrade:
+    get:
+      operationId: getInstancesByIdDbUpgrade
+      tags: [apps]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+    post:
+      operationId: postInstancesByIdDbUpgrade
+      tags: [apps]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/instances/{id}/env:
+    get:
+      operationId: getInstancesByIdEnv
+      tags: [apps]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/instances/{id}/env/{name}:
+    put:
+      operationId: putInstancesByIdEnvByName
+      tags: [apps]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+        - {name: name, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+    delete:
+      operationId: deleteInstancesByIdEnvByName
+      tags: [apps]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+        - {name: name, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/instances/{id}/hosts:
+    put:
+      operationId: putInstancesByIdHosts
+      tags: [apps]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/instances/{id}/label:
+    put:
+      operationId: putInstancesByIdLabel
+      tags: [apps]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/instances/{id}/mail-provider:
+    get:
+      operationId: getInstancesByIdMailProvider
+      tags: [apps]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+    put:
+      operationId: putInstancesByIdMailProvider
+      tags: [apps]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/instances/{id}/move:
+    post:
+      operationId: postInstancesByIdMove
+      tags: [apps]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/instances/{id}/move-leftover:
+    delete:
+      operationId: deleteInstancesByIdMoveLeftover
+      tags: [apps]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/instances/{id}/move/undo:
+    post:
+      operationId: postInstancesByIdMoveUndo
+      tags: [apps]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/instances/{id}/op:
+    get:
+      operationId: getInstancesByIdOp
+      tags: [apps]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/instances/{id}/op/stop:
+    post:
+      operationId: postInstancesByIdOpStop
+      tags: [apps]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/instances/{id}/quarantine/lift:
+    post:
+      operationId: postInstancesByIdQuarantineLift
+      tags: [apps]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/instances/{id}/reach:
+    put:
+      operationId: putInstancesByIdReach
+      tags: [apps]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/instances/{id}/restore:
+    post:
+      operationId: postInstancesByIdRestore
+      tags: [apps]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/instances/{id}/settings:
+    get:
+      operationId: getInstancesByIdSettings
+      tags: [apps]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+    put:
+      operationId: putInstancesByIdSettings
+      tags: [apps]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/instances/{id}/settings/entries/{key}/{user}:
+    put:
+      operationId: putInstancesByIdSettingsEntriesByKeyByUser
+      tags: [apps]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+        - {name: key, in: path, required: true, schema: {type: string}}
+        - {name: user, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+    delete:
+      operationId: deleteInstancesByIdSettingsEntriesByKeyByUser
+      tags: [apps]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+        - {name: key, in: path, required: true, schema: {type: string}}
+        - {name: user, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/instances/{id}/settings/preview:
+    post:
+      operationId: postInstancesByIdSettingsPreview
+      tags: [apps]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/instances/{id}/settings/records/{key}:
+    post:
+      operationId: postInstancesByIdSettingsRecordsByKey
+      tags: [apps]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+        - {name: key, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/instances/{id}/settings/retry:
+    post:
+      operationId: postInstancesByIdSettingsRetry
+      tags: [apps]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/instances/{id}/signin:
+    get:
+      operationId: getInstancesByIdSignin
+      tags: [apps]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/instances/{id}/update:
+    get:
+      operationId: getInstancesByIdUpdate
+      tags: [apps]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+    post:
+      operationId: postInstancesByIdUpdate
+      tags: [apps]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/instances/{id}/update-mode:
+    put:
+      operationId: putInstancesByIdUpdateMode
+      tags: [apps]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/instances/{id}/update/resume:
+    post:
+      operationId: postInstancesByIdUpdateResume
+      tags: [apps]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/instances/{id}/vpn-dns/ack:
+    post:
+      operationId: postInstancesByIdVpnDnsAck
+      tags: [apps]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/instances/{id}/vpn-provider:
+    put:
+      operationId: putInstancesByIdVpnProvider
+      tags: [apps]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/instances/{id}/vpn-static/{ip}:
+    put:
+      operationId: putInstancesByIdVpnStaticByIp
+      tags: [apps]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+        - {name: ip, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+    delete:
+      operationId: deleteInstancesByIdVpnStaticByIp
+      tags: [apps]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+        - {name: ip, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/keycloak/user-sweep:
+    get:
+      operationId: getKeycloakUserSweep
+      tags: [settings]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/keycloak/user-sweep/resume:
+    post:
+      operationId: postKeycloakUserSweepResume
+      tags: [settings]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/live:
+    get:
+      operationId: getLive
+      tags: [live]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/mail/actions/{action}:
+    post:
+      operationId: postMailActionsByAction
+      tags: [mail]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      parameters:
+        - {name: action, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/mail/admin-view:
+    post:
+      operationId: postMailAdminView
+      tags: [mail]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/mail/checks:
+    get:
+      operationId: getMailChecks
+      tags: [mail]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/mail/confirm-removal:
+    post:
+      operationId: postMailConfirmRemoval
+      tags: [mail]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/mail/domains/{name}:
+    put:
+      operationId: putMailDomainsByName
+      tags: [mail]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      parameters:
+        - {name: name, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/mail/provider/retry-void:
+    post:
+      operationId: postMailProviderRetryVoid
+      tags: [mail]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/mail/provider/switch:
+    post:
+      operationId: postMailProviderSwitch
+      tags: [mail]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/mail/settings:
+    get:
+      operationId: getMailSettings
+      tags: [mail]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+    put:
+      operationId: putMailSettings
+      tags: [mail]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/mail/status:
+    get:
+      operationId: getMailStatus
+      tags: [mail]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/me/ai:
+    get:
+      operationId: getMeAi
+      tags: [ai]
+      x-portcullis-listener: people
+      x-portcullis-schema: todo
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/me/ai/connections/{client}:
+    delete:
+      operationId: deleteMeAiConnectionsByClient
+      tags: [ai]
+      x-portcullis-listener: people
+      x-portcullis-schema: todo
+      parameters:
+        - {name: client, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/me/apps:
+    get:
+      operationId: getMeApps
+      tags: [my-apps]
+      x-portcullis-listener: people
+      x-portcullis-schema: todo
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/me/apps/{instance}/credentials/{key}:
+    post:
+      operationId: postMeAppsByInstanceCredentialsByKey
+      tags: [my-apps]
+      x-portcullis-listener: people
+      x-portcullis-schema: todo
+      parameters:
+        - {name: instance, in: path, required: true, schema: {type: string}}
+        - {name: key, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+    delete:
+      operationId: deleteMeAppsByInstanceCredentialsByKey
+      tags: [my-apps]
+      x-portcullis-listener: people
+      x-portcullis-schema: todo
+      parameters:
+        - {name: instance, in: path, required: true, schema: {type: string}}
+        - {name: key, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/me/apps/{instance}/values/{key}:
+    put:
+      operationId: putMeAppsByInstanceValuesByKey
+      tags: [my-apps]
+      x-portcullis-listener: people
+      x-portcullis-schema: todo
+      parameters:
+        - {name: instance, in: path, required: true, schema: {type: string}}
+        - {name: key, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+    delete:
+      operationId: deleteMeAppsByInstanceValuesByKey
+      tags: [my-apps]
+      x-portcullis-listener: people
+      x-portcullis-schema: todo
+      parameters:
+        - {name: instance, in: path, required: true, schema: {type: string}}
+        - {name: key, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/me/confirmations/{id}:
+    post:
+      operationId: postMeConfirmationsById
+      tags: [confirm]
+      x-portcullis-listener: both
+      x-portcullis-schema: todo
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/me/email/verify:
+    post:
+      operationId: postMeEmailVerify
+      tags: [people]
+      x-portcullis-listener: people
+      x-portcullis-schema: todo
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/me/email/verify/confirm:
+    post:
+      operationId: postMeEmailVerifyConfirm
+      tags: [people]
+      x-portcullis-listener: people
+      x-portcullis-schema: todo
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/me/impersonation:
+    get:
+      operationId: getMeImpersonation
+      tags: [impersonation]
+      x-portcullis-listener: people
+      x-portcullis-schema: todo
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/me/impersonation/stop:
+    post:
+      operationId: postMeImpersonationStop
+      tags: [impersonation]
+      x-portcullis-listener: people
+      x-portcullis-schema: todo
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/me/mail:
+    get:
+      operationId: getMeMail
+      tags: [mail]
+      x-portcullis-listener: people
+      x-portcullis-schema: todo
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/me/mail/passwords:
+    post:
+      operationId: postMeMailPasswords
+      tags: [mail]
+      x-portcullis-listener: people
+      x-portcullis-schema: todo
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/me/mail/passwords/{id}:
+    delete:
+      operationId: deleteMeMailPasswordsById
+      tags: [mail]
+      x-portcullis-listener: people
+      x-portcullis-schema: todo
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/me/signin:
+    get:
+      operationId: getMeSignin
+      tags: [sign-in]
+      x-portcullis-listener: people
+      x-portcullis-schema: todo
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/me/signin/authenticators/{credentialId}/label:
+    put:
+      operationId: putMeSigninAuthenticatorsByCredentialIdLabel
+      tags: [sign-in]
+      x-portcullis-listener: people
+      x-portcullis-schema: todo
+      parameters:
+        - {name: credentialId, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/me/signin/browser-certificates:
+    post:
+      operationId: postMeSigninBrowserCertificates
+      tags: [sign-in]
+      x-portcullis-listener: people
+      x-portcullis-schema: todo
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/me/signin/certificates/{serial}:
+    delete:
+      operationId: deleteMeSigninCertificatesBySerial
+      tags: [sign-in]
+      x-portcullis-listener: people
+      x-portcullis-schema: todo
+      parameters:
+        - {name: serial, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/me/signin/history:
+    get:
+      operationId: getMeSigninHistory
+      tags: [sign-in]
+      x-portcullis-listener: people
+      x-portcullis-schema: todo
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/me/signin/passkeys/{credentialId}/label:
+    put:
+      operationId: putMeSigninPasskeysByCredentialIdLabel
+      tags: [sign-in]
+      x-portcullis-listener: people
+      x-portcullis-schema: todo
+      parameters:
+        - {name: credentialId, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/me/signin/password:
+    put:
+      operationId: putMeSigninPassword
+      tags: [sign-in]
+      x-portcullis-listener: people
+      x-portcullis-schema: todo
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+    delete:
+      operationId: deleteMeSigninPassword
+      tags: [sign-in]
+      x-portcullis-listener: people
+      x-portcullis-schema: todo
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/me/signin/yubikey-certificate/renew:
+    post:
+      operationId: postMeSigninYubikeyCertificateRenew
+      tags: [sign-in]
+      x-portcullis-listener: people
+      x-portcullis-schema: todo
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/me/ssh:
+    get:
+      operationId: getMeSsh
+      tags: [ssh]
+      x-portcullis-listener: people
+      x-portcullis-schema: todo
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/me/ssh/revoke-all:
+    post:
+      operationId: postMeSshRevokeAll
+      tags: [ssh]
+      x-portcullis-listener: people
+      x-portcullis-schema: todo
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/people/{user}/vpn-devices:
+    get:
+      operationId: getPeopleByUserVpnDevices
+      tags: [people]
+      x-portcullis-listener: people
+      x-portcullis-schema: todo
+      parameters:
+        - {name: user, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/people/{user}/vpn-devices/{id}:
+    delete:
+      operationId: deletePeopleByUserVpnDevicesById
+      tags: [people]
+      x-portcullis-listener: people
+      x-portcullis-schema: todo
+      parameters:
+        - {name: user, in: path, required: true, schema: {type: string}}
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/portal/apps:
+    get:
+      operationId: getPortalApps
+      tags: [apps]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/runtime:
+    get:
+      operationId: getRuntime
+      tags: [settings]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/servers:
+    get:
+      operationId: getServers
+      tags: [servers]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+    post:
+      operationId: postServers
+      tags: [servers]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/servers/primary/settings:
+    put:
+      operationId: putServersPrimarySettings
+      tags: [servers]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/servers/{id}:
+    get:
+      operationId: getServersById
+      tags: [servers]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+    delete:
+      operationId: deleteServersById
+      tags: [servers]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/servers/{id}/op:
+    get:
+      operationId: getServersByIdOp
+      tags: [servers]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/servers/{id}/op/stop:
+    post:
+      operationId: postServersByIdOpStop
+      tags: [servers]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/servers/{id}/revoke:
+    post:
+      operationId: postServersByIdRevoke
+      tags: [servers]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/servers/{id}/settings:
+    put:
+      operationId: putServersByIdSettings
+      tags: [servers]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/session:
+    get:
+      operationId: getSession
+      tags: [session]
+      x-portcullis-listener: both
+      summary: The signed-in caller's runtime page values
+      description: >-
+        Both listeners (contract §5.1). 200 with Cache-Control: no-store;
+        401 without X-Forwarded-User; 503 (generic text) on people when
+        LLDAP can't be read.
+      responses:
+        "200":
+          description: The session values.
+          headers:
+            Cache-Control:
+              schema: {type: string, const: no-store}
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Session"}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/settings/local-networks:
+    get:
+      operationId: getSettingsLocalNetworks
+      tags: [settings]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+    put:
+      operationId: putSettingsLocalNetworks
+      tags: [settings]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/settings/updates:
+    get:
+      operationId: getSettingsUpdates
+      tags: [settings]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+    put:
+      operationId: putSettingsUpdates
+      tags: [settings]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/signin:
+    get:
+      operationId: getSignin
+      tags: [sign-in]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/signin/add-stronger:
+    put:
+      operationId: putSigninAddStronger
+      tags: [sign-in]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/signin/core/{key}:
+    put:
+      operationId: putSigninCoreByKey
+      tags: [sign-in]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      parameters:
+        - {name: key, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/signin/default:
+    put:
+      operationId: putSigninDefault
+      tags: [sign-in]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/signin/impact:
+    post:
+      operationId: postSigninImpact
+      tags: [sign-in]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/signin/impersonation:
+    put:
+      operationId: putSigninImpersonation
+      tags: [sign-in]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/signin/limits:
+    put:
+      operationId: putSigninLimits
+      tags: [sign-in]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/signin/methods/{method}:
+    put:
+      operationId: putSigninMethodsByMethod
+      tags: [sign-in]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      parameters:
+        - {name: method, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/signin/templates:
+    post:
+      operationId: postSigninTemplates
+      tags: [sign-in]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/signin/templates/preview:
+    post:
+      operationId: postSigninTemplatesPreview
+      tags: [sign-in]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/signin/templates/{id}:
+    put:
+      operationId: putSigninTemplatesById
+      tags: [sign-in]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+    delete:
+      operationId: deleteSigninTemplatesById
+      tags: [sign-in]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/signin/templates/{id}/enabled:
+    put:
+      operationId: putSigninTemplatesByIdEnabled
+      tags: [sign-in]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/sources:
+    get:
+      operationId: getSources
+      tags: [apps]
+      x-portcullis-listener: hub
+      x-portcullis-methods: [GET]
+      x-portcullis-method-check: none
+      x-portcullis-schema: todo
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/sources/add:
+    post:
+      operationId: postSourcesAdd
+      tags: [apps]
+      x-portcullis-listener: hub
+      x-portcullis-methods: [POST]
+      x-portcullis-schema: todo
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/sources/remove:
+    post:
+      operationId: postSourcesRemove
+      tags: [apps]
+      x-portcullis-listener: hub
+      x-portcullis-methods: [POST]
+      x-portcullis-schema: todo
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/sources/sync:
+    get:
+      operationId: getSourcesSync
+      tags: [apps]
+      x-portcullis-listener: hub
+      x-portcullis-methods: [GET, POST]
+      x-portcullis-schema: todo
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+    post:
+      operationId: postSourcesSync
+      tags: [apps]
+      x-portcullis-listener: hub
+      x-portcullis-methods: [GET, POST]
+      x-portcullis-schema: todo
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/ssh/certificates:
+    get:
+      operationId: getSshCertificates
+      tags: [ssh]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/ssh/certificates/revoke:
+    post:
+      operationId: postSshCertificatesRevoke
+      tags: [ssh]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/ssh/certificates/unrevoke:
+    post:
+      operationId: postSshCertificatesUnrevoke
+      tags: [ssh]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/ssh/delegated/grants:
+    get:
+      operationId: getSshDelegatedGrants
+      tags: [ssh]
+      x-portcullis-listener: people
+      x-portcullis-schema: todo
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+    post:
+      operationId: postSshDelegatedGrants
+      tags: [ssh]
+      x-portcullis-listener: people
+      x-portcullis-schema: todo
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/ssh/delegated/grants/preview:
+    post:
+      operationId: postSshDelegatedGrantsPreview
+      tags: [ssh]
+      x-portcullis-listener: people
+      x-portcullis-schema: todo
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/ssh/delegated/grants/{id}:
+    put:
+      operationId: putSshDelegatedGrantsById
+      tags: [ssh]
+      x-portcullis-listener: people
+      x-portcullis-schema: todo
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+    delete:
+      operationId: deleteSshDelegatedGrantsById
+      tags: [ssh]
+      x-portcullis-listener: people
+      x-portcullis-schema: todo
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/ssh/delegated/hostgroups/{id}/access:
+    get:
+      operationId: getSshDelegatedHostgroupsByIdAccess
+      tags: [ssh]
+      x-portcullis-listener: people
+      x-portcullis-schema: todo
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/ssh/grants:
+    get:
+      operationId: getSshGrants
+      tags: [ssh]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+    post:
+      operationId: postSshGrants
+      tags: [ssh]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/ssh/grants/preview:
+    post:
+      operationId: postSshGrantsPreview
+      tags: [ssh]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/ssh/grants/{id}:
+    put:
+      operationId: putSshGrantsById
+      tags: [ssh]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+    delete:
+      operationId: deleteSshGrantsById
+      tags: [ssh]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/ssh/host-certificates:
+    post:
+      operationId: postSshHostCertificates
+      tags: [ssh]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/ssh/hostgroups:
+    get:
+      operationId: getSshHostgroups
+      tags: [ssh]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+    post:
+      operationId: postSshHostgroups
+      tags: [ssh]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/ssh/hostgroups/{id}:
+    put:
+      operationId: putSshHostgroupsById
+      tags: [ssh]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+    delete:
+      operationId: deleteSshHostgroupsById
+      tags: [ssh]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/ssh/hostgroups/{id}/access:
+    get:
+      operationId: getSshHostgroupsByIdAccess
+      tags: [ssh]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/ssh/hosts:
+    get:
+      operationId: getSshHosts
+      tags: [ssh]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+    post:
+      operationId: postSshHosts
+      tags: [ssh]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/ssh/hosts/{id}:
+    put:
+      operationId: putSshHostsById
+      tags: [ssh]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+    delete:
+      operationId: deleteSshHostsById
+      tags: [ssh]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/ssh/hosts/{id}/access:
+    get:
+      operationId: getSshHostsByIdAccess
+      tags: [ssh]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/ssh/hosts/{id}/accounts/{name}/remove:
+    post:
+      operationId: postSshHostsByIdAccountsByNameRemove
+      tags: [ssh]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+        - {name: name, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/ssh/hosts/{id}/code:
+    post:
+      operationId: postSshHostsByIdCode
+      tags: [ssh]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/ssh/people/{u}/access:
+    get:
+      operationId: getSshPeopleByUAccess
+      tags: [ssh]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      parameters:
+        - {name: u, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/ssh/settings:
+    get:
+      operationId: getSshSettings
+      tags: [ssh]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+    put:
+      operationId: putSshSettings
+      tags: [ssh]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/status:
+    get:
+      operationId: getStatus
+      tags: [apps]
+      x-portcullis-listener: hub
+      x-portcullis-methods: [GET]
+      x-portcullis-method-check: none
+      x-portcullis-schema: todo
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/templates:
+    get:
+      operationId: getTemplates
+      tags: [apps]
+      x-portcullis-listener: hub
+      x-portcullis-methods: [GET]
+      x-portcullis-method-check: none
+      x-portcullis-schema: todo
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/templates/compose/{id}:
+    get:
+      operationId: getTemplatesComposeById
+      tags: [apps]
+      x-portcullis-listener: hub
+      x-portcullis-methods: [GET, PUT]
+      x-portcullis-schema: todo
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+    put:
+      operationId: putTemplatesComposeById
+      tags: [apps]
+      x-portcullis-listener: hub
+      x-portcullis-methods: [GET, PUT]
+      x-portcullis-schema: todo
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/templates/disable:
+    post:
+      operationId: postTemplatesDisable
+      tags: [apps]
+      x-portcullis-listener: hub
+      x-portcullis-methods: [POST]
+      x-portcullis-schema: todo
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/templates/enable:
+    post:
+      operationId: postTemplatesEnable
+      tags: [apps]
+      x-portcullis-listener: hub
+      x-portcullis-methods: [POST]
+      x-portcullis-schema: todo
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/templates/exec/{id}:
+    post:
+      operationId: postTemplatesExecById
+      tags: [apps]
+      x-portcullis-listener: hub
+      x-portcullis-methods: [POST]
+      x-portcullis-schema: todo
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/templates/lastop/{id}:
+    get:
+      operationId: getTemplatesLastopById
+      tags: [apps]
+      x-portcullis-listener: hub
+      x-portcullis-methods: [GET]
+      x-portcullis-schema: todo
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/templates/logs/{id}:
+    get:
+      operationId: getTemplatesLogsById
+      tags: [apps]
+      x-portcullis-listener: hub
+      x-portcullis-methods: [GET]
+      x-portcullis-method-check: none
+      x-portcullis-schema: todo
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/templates/restart/{id}:
+    post:
+      operationId: postTemplatesRestartById
+      tags: [apps]
+      x-portcullis-listener: hub
+      x-portcullis-methods: [POST]
+      x-portcullis-schema: todo
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/templates/status/{id}:
+    get:
+      operationId: getTemplatesStatusById
+      tags: [apps]
+      x-portcullis-listener: hub
+      x-portcullis-methods: [GET]
+      x-portcullis-method-check: none
+      x-portcullis-schema: todo
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/updates:
+    get:
+      operationId: getUpdates
+      tags: [apps]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/updates/apply:
+    post:
+      operationId: postUpdatesApply
+      tags: [apps]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/updates/db-upgrades:
+    get:
+      operationId: getUpdatesDbUpgrades
+      tags: [apps]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+    post:
+      operationId: postUpdatesDbUpgrades
+      tags: [apps]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/updates/stop:
+    post:
+      operationId: postUpdatesStop
+      tags: [apps]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/usage:
+    get:
+      operationId: getUsage
+      tags: [usage]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/usage/export.csv:
+    get:
+      operationId: getUsageExportCsv
+      tags: [usage]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/usage/instances/{id}:
+    get:
+      operationId: getUsageInstancesById
+      tags: [usage]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/usage/storage:
+    get:
+      operationId: getUsageStorage
+      tags: [usage]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/usage/storage/measure:
+    post:
+      operationId: postUsageStorageMeasure
+      tags: [usage]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/usage/storage/op:
+    get:
+      operationId: getUsageStorageOp
+      tags: [usage]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/usage/storage/op/stop:
+    post:
+      operationId: postUsageStorageOpStop
+      tags: [usage]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/vpn:
+    get:
+      operationId: getVpn
+      tags: [vpn]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/vpn/devices:
+    get:
+      operationId: getVpnDevices
+      tags: [vpn]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/vpn/devices/{id}:
+    delete:
+      operationId: deleteVpnDevicesById
+      tags: [vpn]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/vpn/settings:
+    put:
+      operationId: putVpnSettings
+      tags: [vpn]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /vpn/api/devices:
+    get:
+      operationId: getVpnApiDevices
+      tags: [vpn]
+      x-portcullis-listener: people
+      x-portcullis-schema: todo
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+    post:
+      operationId: postVpnApiDevices
+      tags: [vpn]
+      x-portcullis-listener: people
+      x-portcullis-schema: todo
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /vpn/api/devices/{id}:
+    put:
+      operationId: putVpnApiDevicesById
+      tags: [vpn]
+      x-portcullis-listener: people
+      x-portcullis-schema: todo
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+    delete:
+      operationId: deleteVpnApiDevicesById
+      tags: [vpn]
+      x-portcullis-listener: people
+      x-portcullis-schema: todo
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /vpn/api/devices/{id}/renew:
+    post:
+      operationId: postVpnApiDevicesByIdRenew
+      tags: [vpn]
+      x-portcullis-listener: people
+      x-portcullis-schema: todo
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+components:
+  schemas:
+    Error:
+      type: object
+      description: >-
+        An error answer. Many routes answer errors as text/plain instead
+        (http.Error); the generated client treats a non-JSON body as text.
+      properties:
+        error: {type: string}
+        error_kind: {type: string}
+      required: [error]
+    Session:
+      type: object
+      description: >-
+        GET /api/session (contract §5.1): the runtime values the static
+        pages get from the Hub. Every key is always present; it holds no
+        token or secret of any kind.
+      additionalProperties: false
+      properties:
+        listener:
+          type: string
+          enum: [hub, people]
+          description: The listener that answered.
+        domain:
+          type: string
+          description: The configured main domain.
+        hub_url:
+          type: string
+          description: The Hub's base URL, with a trailing slash.
+        people_url:
+          type: string
+          description: The people page's base URL, with a trailing slash.
+        portal_name:
+          type: string
+          description: The portal's name ("Portcullis" when unset).
+        user:
+          type: string
+          description: X-Forwarded-User (the LLDAP username).
+        email:
+          type: string
+          description: X-Forwarded-Email ("" when absent).
+        is_admin:
+          type: boolean
+          description: >-
+            true on the Hub listener; on people, the caller's lldap_admin
+            membership (GET /api/directory/me's admin).
+        bootstrap_admin:
+          type: boolean
+          description: user is LLDAP's bootstrap admin (case-insensitive).
+        impersonation:
+          oneOf:
+            - $ref: "#/components/schemas/SessionImpersonation"
+            - type: "null"
+        fresh_auth:
+          oneOf:
+            - $ref: "#/components/schemas/SessionFreshAuth"
+            - type: "null"
+      required: [listener, domain, hub_url, people_url, portal_name, user, email, is_admin, bootstrap_admin, impersonation, fresh_auth]
+    SessionImpersonation:
+      type: object
+      description: The running impersonation of this browser (never its id).
+      additionalProperties: false
+      properties:
+        admin:
+          type: string
+          description: The administrator signed in as the caller.
+        target:
+          type: string
+          description: The caller.
+        expires_at:
+          type: string
+          format: date-time
+          description: When it ends (RFC 3339, UTC).
+      required: [admin, target, expires_at]
+    SessionFreshAuth:
+      type: object
+      description: >-
+        The answering listener's fresh-auth client: only its static values
+        (never a state, nonce, code or PKCE verifier).
+      additionalProperties: false
+      properties:
+        authorize_url:
+          type: string
+          description: Keycloak's authorize endpoint.
+        client_id: {type: string}
+        redirect_uri:
+          type: string
+          description: https://hub.<domain>/ on the Hub, https://people.<domain>/signin on people.
+      required: [authorize_url, client_id, redirect_uri]

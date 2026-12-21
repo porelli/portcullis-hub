@@ -111,6 +111,33 @@ func TestFixerImageFromEnv(t *testing.T) {
 	}
 }
 
+// HUB_UI=next (the Next.js UI) is honoured only with HUB_DEV=1; unset is
+// the old UI, anything else refuses the start.
+func TestNextUIFromEnv(t *testing.T) {
+	for _, c := range []struct {
+		ui, dev string
+		want    bool
+		ok      bool
+	}{
+		{"", "", false, true},
+		{"", "1", false, true},
+		{"next", "1", true, true},
+		{"next", "", false, false},
+		{"next", "true", false, false},
+		{"next", "0", false, false},
+		{"old", "1", false, false},
+		{"Next", "1", false, false},
+		{" next", "1", false, false},
+	} {
+		got, err := nextUIFromEnv(func(k string) string {
+			return map[string]string{"HUB_UI": c.ui, "HUB_DEV": c.dev}[k]
+		})
+		if (err == nil) != c.ok || got != c.want {
+			t.Errorf("ui %q dev %q: %v, %v", c.ui, c.dev, got, err)
+		}
+	}
+}
+
 // TestExtraAuthenticatorsNeedDev: HUB_SIGNIN_EXTRA_AUTHENTICATORS without
 // HUB_DEV=1 refuses the start; HUB_FIDO_MDS_URL defaults to FIDO's MDS3.
 func TestExtraAuthenticatorsNeedDev(t *testing.T) {

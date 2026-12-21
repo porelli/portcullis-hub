@@ -1,3 +1,16 @@
+# The Next.js exports (ui/dist, embedded by package ui): built on the native
+# builder platform (static files, the same for every target). The committed
+# lockfile only (npm ci), no install scripts; check-dist (the last step of
+# npm run build) fails an incomplete export. No network but the npm registry.
+# node:26.15.1-alpine
+FROM --platform=$BUILDPLATFORM node:26.15.1-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS ui
+ENV NEXT_TELEMETRY_DISABLED=1
+WORKDIR /ui
+COPY ui/ ./
+RUN --mount=type=cache,target=/root/.npm \
+    npm ci --ignore-scripts --no-audit --no-fund \
+ && npm run build
+
 # Build on the native builder platform and cross-compile (no emulation for Go).
 # golang:1.27-alpine
 FROM --platform=$BUILDPLATFORM golang:1.27-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280 AS build
@@ -19,6 +32,11 @@ COPY go.mod go.sum ./
 RUN --mount=type=cache,target=/go/pkg/mod \
     go mod download
 COPY . .
+# The context's ui/dist is only its README (.dockerignore): the export comes
+# from the ui stage, and the Hub never embeds an empty one.
+COPY --from=ui /ui/dist ./ui/dist
+RUN test -f ui/dist/hub/index.html && test -f ui/dist/people/index.html \
+ && test -f ui/dist/hub/csp.json && test -f ui/dist/people/csp.json
 RUN --mount=type=cache,target=/go/pkg/mod \
     --mount=type=cache,target=/root/.cache/go-build \
     CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -tags "${GO_TAGS}" -ldflags="-s -w -X github.com/portcullis/hub/internal/version.Version=${VERSION}" -o /hub ./cmd/hub \

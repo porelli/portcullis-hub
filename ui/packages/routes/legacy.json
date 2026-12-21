@@ -1,0 +1,261 @@
+[
+  {
+    "hash": "^apps$",
+    "to": "/apps/",
+    "app": "hub",
+    "from": ["hub"],
+    "examples": [["apps", "/apps/"]]
+  },
+  {
+    "hash": "^apps/([a-z0-9-]+)(?:/([a-z]+)(?:/([A-Za-z0-9_.-]+))?)?$",
+    "to": "/apps/instance/?id=$1&tab=$2&opt=$3",
+    "app": "hub",
+    "from": ["hub"],
+    "examples": [
+      ["apps/nextcloud", "/apps/instance/?id=nextcloud"],
+      ["apps/nextcloud/backups", "/apps/instance/?id=nextcloud&tab=backups"],
+      ["apps/grafana/settings/smtp.host", "/apps/instance/?id=grafana&tab=settings&opt=smtp.host"]
+    ]
+  },
+  {
+    "hash": "^marketplace(?:\\?filter=([a-z0-9-]{1,63}))?$",
+    "to": "/apps/marketplace/?filter=$1",
+    "app": "hub",
+    "from": ["hub"],
+    "examples": [
+      ["marketplace", "/apps/marketplace/"],
+      ["marketplace?filter=mail", "/apps/marketplace/?filter=mail"]
+    ]
+  },
+  {
+    "hash": "^marketplace/([a-z0-9-]+)$",
+    "to": "/apps/marketplace/?id=$1",
+    "app": "hub",
+    "from": ["hub"],
+    "examples": [["marketplace/stalwart", "/apps/marketplace/?id=stalwart"]]
+  },
+  {
+    "hash": "^updates$",
+    "to": "/updates/",
+    "app": "hub",
+    "from": ["hub"],
+    "examples": [["updates", "/updates/"]]
+  },
+  {
+    "hash": "^backups(?:\\?instance=([a-z0-9-]{1,63}))?$",
+    "to": "/backups/?instance=$1",
+    "app": "hub",
+    "from": ["hub"],
+    "examples": [
+      ["backups", "/backups/"],
+      ["backups?instance=grafana", "/backups/?instance=grafana"]
+    ]
+  },
+  {
+    "hash": "^backups/core$",
+    "to": "/backups/?section=core",
+    "app": "hub",
+    "from": ["hub"],
+    "examples": [["backups/core", "/backups/?section=core"]]
+  },
+  {
+    "hash": "^doctor$",
+    "to": "/doctor/",
+    "app": "hub",
+    "from": ["hub"],
+    "examples": [["doctor", "/doctor/"]]
+  },
+  {
+    "hash": "^usage(?:/(share|apps|containers|storage))?$",
+    "to": "/usage/?view=$1",
+    "app": "hub",
+    "from": ["hub"],
+    "examples": [
+      ["usage", "/usage/"],
+      ["usage/containers", "/usage/?view=containers"]
+    ]
+  },
+  {
+    "hash": "^live$",
+    "to": "/live/",
+    "app": "hub",
+    "from": ["hub"],
+    "examples": [["live", "/live/"]]
+  },
+  {
+    "hash": "^access(?:/ssh(?:/([a-z]+))?)?$",
+    "to": "/access/?section=ssh&sub=$1",
+    "app": "hub",
+    "from": ["hub"],
+    "examples": [
+      ["access", "/access/?section=ssh"],
+      ["access/ssh", "/access/?section=ssh"],
+      ["access/ssh/grants", "/access/?section=ssh&sub=grants"]
+    ]
+  },
+  {
+    "hash": "^access/vpn$",
+    "to": "/access/?section=vpn",
+    "app": "hub",
+    "from": ["hub"],
+    "examples": [["access/vpn", "/access/?section=vpn"]]
+  },
+  {
+    "hash": "^access/signins(?:\\?user=([a-z0-9._-]{1,64}))?$",
+    "to": "/access/?section=signins&user=$1",
+    "app": "hub",
+    "from": ["hub"],
+    "examples": [
+      ["access/signins", "/access/?section=signins"],
+      ["access/signins?user=alice", "/access/?section=signins&user=alice"]
+    ]
+  },
+  {
+    "hash": "^settings/network\\?(.+)$",
+    "to": "/settings/?section=network",
+    "app": "hub",
+    "from": ["hub"],
+    "query": { "capture": 1, "keep": ["add", "provider", "token"] },
+    "examples": [
+      ["settings/network?add=example.org", "/settings/?section=network&add=example.org"],
+      ["settings/network?add=example.org&provider=porkbun", "/settings/?section=network&add=example.org&provider=porkbun"],
+      ["settings/network?token=example.org", "/settings/?section=network&token=example.org"]
+    ]
+  },
+  {
+    "hash": "^settings/ai\\?(.+)$",
+    "to": "/settings/?section=ai",
+    "app": "hub",
+    "from": ["hub"],
+    "query": { "capture": 1, "keep": ["provider", "field"] },
+    "examples": [["settings/ai?provider=openai&field=api_key", "/settings/?section=ai&provider=openai&field=api_key"]]
+  },
+  {
+    "hash": "^settings(?:/([a-z]+))?$",
+    "to": "/settings/?section=$1",
+    "app": "hub",
+    "from": ["hub"],
+    "examples": [
+      ["settings", "/settings/"],
+      ["settings/network", "/settings/?section=network"]
+    ]
+  },
+  {
+    "hash": "^audit$",
+    "to": "/audit/",
+    "app": "hub",
+    "from": ["hub"],
+    "examples": [["audit", "/audit/"]]
+  },
+  {
+    "hash": "^users$",
+    "to": "/",
+    "app": "people",
+    "from": ["hub"],
+    "examples": [["users", "/"]]
+  },
+  {
+    "hash": "^users\\?create(?:&(.*))?$",
+    "to": "/people/?action=new",
+    "app": "people",
+    "from": ["hub"],
+    "query": { "capture": 1, "keep": ["username", "email", "display_name", "groups"] },
+    "examples": [
+      ["users?create", "/people/?action=new"],
+      ["users?create&username=bob&email=b%40x.test&groups=a,b", "/people/?action=new&username=bob&email=b%40x.test&groups=a%2Cb"]
+    ]
+  },
+  {
+    "hash": "^users/([^?]+)\\?(password|invite)$",
+    "to": "/people/?name=$1&action=$2",
+    "app": "people",
+    "from": ["hub", "people"],
+    "examples": [
+      ["users/bob?password", "/people/?name=bob&action=password"],
+      ["users/bob?invite", "/people/?name=bob&action=invite"]
+    ]
+  },
+  {
+    "hash": "^users/([^?]+)$",
+    "to": "/people/?name=$1",
+    "app": "people",
+    "from": ["hub", "people"],
+    "examples": [
+      ["users/bob", "/people/?name=bob"],
+      ["users/b%C3%B6b", "/people/?name=b%C3%B6b"]
+    ]
+  },
+  {
+    "hash": "^people/(.+)$",
+    "to": "/people/?name=$1",
+    "app": "people",
+    "from": ["hub", "people"],
+    "examples": [["people/bob", "/people/?name=bob"]]
+  },
+  {
+    "hash": "^groups/?$",
+    "to": "/groups/",
+    "app": "people",
+    "from": ["hub", "people"],
+    "examples": [
+      ["groups", "/groups/"],
+      ["groups/", "/groups/"]
+    ]
+  },
+  {
+    "hash": "^groups/(.+)$",
+    "to": "/groups/?name=$1",
+    "app": "people",
+    "from": ["hub", "people"],
+    "examples": [
+      ["groups/admins", "/groups/?name=admins"],
+      ["groups/team%20a", "/groups/?name=team%20a"]
+    ]
+  },
+  {
+    "hash": "^invite(?:\\?(.*))?$",
+    "to": "/people/?action=new",
+    "app": "people",
+    "from": ["people"],
+    "query": { "capture": 1, "keep": ["username", "email", "display_name", "groups"] },
+    "examples": [
+      ["invite", "/people/?action=new"],
+      ["invite?username=bob&display_name=Bob%20B", "/people/?action=new&username=bob&display_name=Bob%20B"]
+    ]
+  },
+  {
+    "hash": "^people$",
+    "to": "/",
+    "app": "people",
+    "from": ["people"],
+    "examples": [["people", "/"]]
+  },
+  {
+    "hash": "^org$",
+    "to": "/org/",
+    "app": "people",
+    "from": ["people"],
+    "examples": [["org", "/org/"]]
+  },
+  {
+    "hash": "^setup$",
+    "to": "/setup/",
+    "app": "people",
+    "from": ["people"],
+    "examples": [["setup", "/setup/"]]
+  },
+  {
+    "hash": "^myapps$",
+    "to": "/my-apps/",
+    "app": "people",
+    "from": ["people"],
+    "examples": [["myapps", "/my-apps/"]]
+  },
+  {
+    "hash": "^ssh$",
+    "to": "/ssh/",
+    "app": "people",
+    "from": ["people"],
+    "examples": [["ssh", "/ssh/"]]
+  }
+]

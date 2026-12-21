@@ -1,0 +1,557 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { http, HttpResponse } from 'msw';
+import { setupServer } from 'msw/node';
+import type * as Client from './client';
+
+const server = setupServer();
+
+// The session-lost state is module-scoped, so every test gets a fresh module.
+let api: typeof Client.api;
+let ApiError: typeof Client.ApiError;
+let SessionLostError: typeof Client.SessionLostError;
+let unwrap: typeof Client.unwrap;
+let onSessionLost: typeof Client.onSessionLost;
+
+beforeEach(async () => {
+  vi.resetModules();
+  ({ api, ApiError, SessionLostError, unwrap, onSessionLost } = await import('./client'));
+  server.listen({ onUnhandledRequest: 'error' });
+});
+
+afterEach(() => {
+  sessionStorage.clear();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  server.resetHandlers();
+  server.close();
+});
+
+/** A Response with read-only fields (type, status, url) forced, as a browser would produce. */
+function fakeResponse(
+  body: string | null,
+  init: ResponseInit,
+  fields: { type?: ResponseType; status?: number; url?: string }
+): Response {
+  const r = new Response(body, init);
+  for (const [k, v] of Object.entries(fields)) {
+    Object.defineProperty(r, k, { value: v });
+  }
+  return r;
+}
+
+describe('API client', () => {
+  describe('Content-Type handling', () => {
+    it('sends Content-Type: application/json on POST with JSON body', async () => {
+      let contentType: string | null = null;
+
+      server.use(
+        http.post('/api/test', async ({ request }) => {
+          contentType = request.headers.get('content-type');
+          return HttpResponse.json({ ok: true });
+        })
+      );
+
+      await api.POST('/api/test', { body: { foo: 'bar' } });
+
+      expect(contentType).toBe('application/json');
+    });
+
+    it('does not set Content-Type: application/json on FormData POST', async () => {
+      let contentType: string | null = null;
+
+      server.use(
+        http.post('/api/test', async ({ request }) => {
+          contentType = request.headers.get('content-type');
+          return HttpResponse.json({ ok: true });
+        })
+      );
+
+      const formData = new FormData();
+      formData.append('file', 'test');
+
+      await api.POST('/api/test', { body: formData as any });
+
+      // FormData should set multipart/form-data automatically
+      expect(contentType).toMatch(/^multipart\/form-data/);
+    });
+
+    it('handles multipart /api/directory/import/review without JSON Content-Type', async () => {
+      const sessionLostCallback = vi.fn();
+      onSessionLost(sessionLostCallback);
+
+      server.use(
+        http.post('/api/directory/import/review', async () => {
+          return new HttpResponse('OK', {
+            status: 200,
+            headers: { 'Content-Type': 'text/plain' }
+          });
+        })
+      );
+
+      const formData = new FormData();
+      formData.append('file', 'test.csv');
+
+      // 2xx non-JSON on /api/ is session loss; the multipart endpoint isn't special-cased
+      await expect(
+        api.POST('/api/directory/import/review', { body: formData as any })
+      ).rejects.toBeInstanceOf(SessionLostError);
+      expect(sessionLostCallback).toHaveBeenCalledOnce();
+    });
+  });
+
+  describe('Error handling', () => {
+    it('unwrap throws ApiError with status and kind from JSON {error, error_kind}', async () => {
+      server.use(
+        http.post('/api/test', () => {
+          return HttpResponse.json(
+            { error: 'Platform not found', error_kind: 'no_platform' },
+            { status: 409 }
+          );
+        })
+      );
+
+      const response = await api.POST('/api/test', { body: {} });
+
+      await expect(unwrap(response)).rejects.toThrow(ApiError);
+
+      try {
+        await unwrap(response);
+      } catch (err) {
+        expect(err).toBeInstanceOf(ApiError);
+        expect((err as ApiError).status).toBe(409);
+        expect((err as ApiError).kind).toBe('no_platform');
+        expect((err as ApiError).message).toBe('Platform not found');
+      }
+    });
+
+    it('unwrap throws ApiError from text/plain 4xx (not session loss)', async () => {
+      server.use(
+        http.post('/api/test', () => {
+          return new HttpResponse('busy', {
+            status: 503,
+            headers: { 'Content-Type': 'text/plain' }
+          });
+        })
+      );
+
+      const response = await api.POST('/api/test', { body: {} });
+
+      await expect(unwrap(response)).rejects.toThrow(ApiError);
+
+      try {
+        await unwrap(response);
+      } catch (err) {
+        expect(err).toBeInstanceOf(ApiError);
+        expect((err as ApiError).status).toBe(503);
+        expect((err as ApiError).message).toBe('busy');
+        expect((err as ApiError).kind).toBeUndefined();
+      }
+    });
+
+    it('unwrap trims text/plain error to max 200 chars', async () => {
+      const longText = 'a'.repeat(500);
+
+      server.use(
+        http.post('/api/test', () => {
+          return new HttpResponse(longText, {
+            status: 500,
+            headers: { 'Content-Type': 'text/plain' }
+          });
+        })
+      );
+
+      const response = await api.POST('/api/test', { body: {} });
+
+      try {
+        await unwrap(response);
+      } catch (err) {
+        expect(err).toBeInstanceOf(ApiError);
+        expect((err as ApiError).message.length).toBe(200);
+      }
+    });
+
+    it('handles malformed JSON with JSON Content-Type as parse error', async () => {
+      server.use(
+        http.get('/api/test', () => {
+          return new HttpResponse('<html>Not JSON</html>', {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' }
+          });
+        })
+      );
+
+      // openapi-fetch will throw a SyntaxError when trying to parse this
+      // We catch it in the test, not in the client (it's a real error, not session loss)
+      await expect(api.GET('/api/test', {})).rejects.toThrow(SyntaxError);
+    });
+
+    it('handles 204 No Content successfully', async () => {
+      server.use(
+        http.delete('/api/test', () => {
+          return new HttpResponse(null, { status: 204 });
+        })
+      );
+
+      const response = await api.DELETE('/api/test', {});
+
+      const result = await unwrap(response);
+      expect(result).toBeUndefined();
+    });
+  });
+
+  describe('Session loss detection', () => {
+    it('fires onSessionLost callback on HTML 200 response to /api/ call', async () => {
+      const sessionLostCallback = vi.fn();
+      onSessionLost(sessionLostCallback);
+
+      server.use(
+        http.get('/api/test', () => {
+          return new HttpResponse('<html><body>Sign in</body></html>', {
+            status: 200,
+            headers: { 'Content-Type': 'text/html' }
+          });
+        })
+      );
+
+      await expect(api.GET('/api/test', {})).rejects.toBeInstanceOf(SessionLostError);
+
+      expect(sessionLostCallback).toHaveBeenCalledOnce();
+    });
+
+    it('opaqueredirect: fires the callback once and rejects with SessionLostError', async () => {
+      const sessionLostCallback = vi.fn();
+      onSessionLost(sessionLostCallback);
+
+      const fetchMock = vi.fn(async () =>
+        fakeResponse(null, { status: 200 }, { type: 'opaqueredirect', status: 0 })
+      );
+      vi.stubGlobal('fetch', fetchMock);
+
+      await expect(api.GET('/api/test', {})).rejects.toBeInstanceOf(SessionLostError);
+      await expect(api.GET('/api/test', {})).rejects.toBeInstanceOf(SessionLostError);
+
+      expect(sessionLostCallback).toHaveBeenCalledOnce();
+      // The forward-auth redirect is only visible with redirect: 'manual'
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      const [req, init] = fetchMock.mock.calls[0] as unknown as [Request, RequestInit];
+      expect(init.redirect).toBe('manual');
+      expect(req.redirect).toBe('manual');
+    });
+
+    it('cross-origin final URL: fires the callback once and rejects with SessionLostError', async () => {
+      const sessionLostCallback = vi.fn();
+      onSessionLost(sessionLostCallback);
+
+      // A JSON 200, so only the final-URL check can catch it
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async () =>
+          fakeResponse(
+            '{"ok":true}',
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+            { url: 'https://auth.example.com/signin' }
+          )
+        )
+      );
+
+      await expect(api.GET('/api/test', {})).rejects.toBeInstanceOf(SessionLostError);
+      expect(sessionLostCallback).toHaveBeenCalledOnce();
+    });
+
+    it('same-origin final URL is not session loss', async () => {
+      const sessionLostCallback = vi.fn();
+      onSessionLost(sessionLostCallback);
+
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async () =>
+          fakeResponse(
+            '{"ok":true}',
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+            { url: `${location.origin}/api/test` }
+          )
+        )
+      );
+
+      const response = await api.GET('/api/test', {});
+      expect(await unwrap(response)).toEqual({ ok: true });
+      expect(sessionLostCallback).not.toHaveBeenCalled();
+    });
+
+    it('with no callback registered, calls location.reload() once and rejects', async () => {
+      const reload = vi.fn();
+      vi.spyOn(location, 'reload').mockImplementation(reload);
+
+      server.use(
+        http.get('/api/test', () => {
+          return new HttpResponse('<html>Sign in</html>', {
+            status: 200,
+            headers: { 'Content-Type': 'text/html' }
+          });
+        })
+      );
+
+      await expect(api.GET('/api/test', {})).rejects.toBeInstanceOf(SessionLostError);
+      await expect(api.GET('/api/test', {})).rejects.toBeInstanceOf(SessionLostError);
+      expect(reload).toHaveBeenCalledOnce();
+    });
+
+    it('fires onSessionLost at most once for parallel failing calls', async () => {
+      const sessionLostCallback = vi.fn();
+      onSessionLost(sessionLostCallback);
+
+      server.use(
+        http.get('/api/test', () => {
+          return new HttpResponse('<html>Sign in</html>', {
+            status: 200,
+            headers: { 'Content-Type': 'text/html' }
+          });
+        })
+      );
+
+      // Fire 5 parallel requests; every one rejects with SessionLostError
+      const results = await Promise.allSettled(
+        Array.from({ length: 5 }, () => api.GET('/api/test', {}))
+      );
+      for (const r of results) {
+        expect(r.status).toBe('rejected');
+        expect((r as PromiseRejectedResult).reason).toBeInstanceOf(SessionLostError);
+      }
+
+      // Should only fire once
+      expect(sessionLostCallback).toHaveBeenCalledOnce();
+    });
+
+    it('does not fire session loss for text/plain 4xx', async () => {
+      const sessionLostCallback = vi.fn();
+      onSessionLost(sessionLostCallback);
+
+      server.use(
+        http.post('/api/test', () => {
+          return new HttpResponse('error', {
+            status: 400,
+            headers: { 'Content-Type': 'text/plain' }
+          });
+        })
+      );
+
+      await api.POST('/api/test', { body: {} });
+
+      expect(sessionLostCallback).not.toHaveBeenCalled();
+    });
+
+    it('does not fire session loss for non-/api/ HTML 200', async () => {
+      const sessionLostCallback = vi.fn();
+      onSessionLost(sessionLostCallback);
+
+      server.use(
+        http.get('/other/test', () => {
+          return new HttpResponse('<html>Content</html>', {
+            status: 200,
+            headers: { 'Content-Type': 'text/html' }
+          });
+        })
+      );
+
+      // openapi-fetch will try to parse HTML as JSON and throw
+      // This is a real error, not session loss
+      await expect(api.GET('/other/test' as any, {})).rejects.toThrow(SyntaxError);
+
+      expect(sessionLostCallback).not.toHaveBeenCalled();
+    });
+  });
+
+  // I3 (final review): an HTML answer to an /api/ call is never shown as text.
+  describe('HTML error answers are a lost session', () => {
+    it.each([
+      [403, 'group-gate\'s "ended" page', '<!doctype html><html><body><h1>This session has ended</h1></body></html>'],
+      [404, "the Next export's 404 page", '<!DOCTYPE html><html><head><title>404</title></head><body>Not found</body></html>'],
+      [502, 'a proxy error page', '<html><body>Bad gateway</body></html>'],
+    ])('a %i text/html answer (%s): one reload, then SessionLostError', async (status, _label, body) => {
+      const reload = vi.fn();
+      vi.spyOn(location, 'reload').mockImplementation(reload);
+      server.use(
+        http.get('/api/test', () => new HttpResponse(body, { status, headers: { 'Content-Type': 'text/html; charset=utf-8' } })),
+        http.post('/api/test', () => new HttpResponse(body, { status, headers: { 'Content-Type': 'text/html; charset=utf-8' } }))
+      );
+
+      await expect(api.GET('/api/test', {})).rejects.toBeInstanceOf(SessionLostError);
+      await expect(api.POST('/api/test', { body: {} })).rejects.toBeInstanceOf(SessionLostError);
+      expect(reload).toHaveBeenCalledOnce();
+    });
+
+    it('a 403 text/html answer runs the registered callback once', async () => {
+      const sessionLostCallback = vi.fn();
+      onSessionLost(sessionLostCallback);
+      server.use(
+        http.get('/api/test', () => new HttpResponse('<html>ended</html>', { status: 403, headers: { 'Content-Type': 'TEXT/HTML' } }))
+      );
+      await expect(api.GET('/api/test', {})).rejects.toBeInstanceOf(SessionLostError);
+      expect(sessionLostCallback).toHaveBeenCalledOnce();
+    });
+
+    it('an HTML error answer outside /api/ is not a lost session', async () => {
+      const sessionLostCallback = vi.fn();
+      onSessionLost(sessionLostCallback);
+      server.use(
+        http.get('/other/test', () => new HttpResponse('<html>nope</html>', { status: 404, headers: { 'Content-Type': 'text/html' } }))
+      );
+      const response = await api.GET('/other/test' as any, {});
+      await expect(unwrap(response)).rejects.toThrow('Request failed (HTTP 404)');
+      expect(sessionLostCallback).not.toHaveBeenCalled();
+    });
+  });
+
+  // M2 (final review): a lost session never reloads without end.
+  describe('Reload loop guard', () => {
+    const html = () =>
+      server.use(
+        http.get('/api/test', () => new HttpResponse('<html>Sign in</html>', { status: 200, headers: { 'Content-Type': 'text/html' } }))
+      );
+
+    it('a second loss within 10 s of the last reload is an ApiError, not another reload', async () => {
+      const reload = vi.fn();
+      vi.spyOn(location, 'reload').mockImplementation(reload);
+      html();
+      await expect(api.GET('/api/test', {})).rejects.toBeInstanceOf(SessionLostError);
+      expect(reload).toHaveBeenCalledOnce();
+      expect(Number(sessionStorage.getItem('pc-session-lost-reload'))).toBeGreaterThan(0);
+
+      // The page "reloaded": a fresh module, the same tab's sessionStorage.
+      vi.resetModules();
+      const fresh = await import('./client');
+      const err = await fresh.api.GET('/api/test', {}).catch((e: unknown) => e);
+      expect(err).toBeInstanceOf(fresh.ApiError);
+      expect(err).not.toBeInstanceOf(fresh.SessionLostError);
+      expect(reload).toHaveBeenCalledOnce();
+    });
+
+    it('a loss more than 10 s after the last reload reloads again', async () => {
+      const reload = vi.fn();
+      vi.spyOn(location, 'reload').mockImplementation(reload);
+      sessionStorage.setItem('pc-session-lost-reload', String(Date.now() - 11_000));
+      html();
+      await expect(api.GET('/api/test', {})).rejects.toBeInstanceOf(SessionLostError);
+      expect(reload).toHaveBeenCalledOnce();
+    });
+
+    it('a registered callback is always called (the guard is for the reload only)', async () => {
+      sessionStorage.setItem('pc-session-lost-reload', String(Date.now()));
+      const cb = vi.fn();
+      onSessionLost(cb);
+      html();
+      await expect(api.GET('/api/test', {})).rejects.toBeInstanceOf(SessionLostError);
+      expect(cb).toHaveBeenCalledOnce();
+    });
+  });
+
+  describe('Error messages from non-JSON answers', () => {
+    it('uses a text/plain body (with a charset) as the message, capped at 200 characters', async () => {
+      server.use(
+        http.post('/api/test', () => new HttpResponse('x'.repeat(300), { status: 409, headers: { 'Content-Type': 'text/plain; charset=utf-8' } }))
+      );
+      const response = await api.POST('/api/test', { body: {} });
+      const err = await unwrap(response).catch((e: unknown) => e);
+      expect(err).toBeInstanceOf(ApiError);
+      expect((err as Client.ApiError).message).toBe('x'.repeat(200));
+      expect((err as Client.ApiError).status).toBe(409);
+    });
+
+    it.each([
+      ['application/xml', '<error><secret>raw</secret></error>'],
+      ['application/octet-stream', 'raw bytes'],
+      ['text/csv', 'a,b,c'],
+      ['', 'no content type'],
+    ])('gives a generic message with the status for %s', async (contentType, body) => {
+      server.use(
+        http.post('/api/test', () => {
+          const r = new HttpResponse(body, { status: 500 });
+          if (contentType) r.headers.set('Content-Type', contentType);
+          else r.headers.delete('Content-Type');
+          return r;
+        })
+      );
+      const onLost = vi.fn();
+      onSessionLost(onLost);
+      const response = await api.POST('/api/test', { body: {} });
+      const err = await unwrap(response).catch((e: unknown) => e);
+      expect(err).toBeInstanceOf(ApiError);
+      expect((err as Client.ApiError).message).toBe('Request failed (HTTP 500)');
+      expect((err as Client.ApiError).status).toBe(500);
+      expect(onLost).not.toHaveBeenCalled();
+    });
+
+    it('gives a generic message for an empty text/plain body', async () => {
+      server.use(
+        http.post('/api/test', () => new HttpResponse('   ', { status: 503, headers: { 'Content-Type': 'text/plain' } }))
+      );
+      const response = await api.POST('/api/test', { body: {} });
+      await expect(unwrap(response)).rejects.toThrow('Request failed (HTTP 503)');
+    });
+  });
+
+  describe('Secret protection', () => {
+    it('never logs request or response bodies to console', async () => {
+      const consoleSpies = {
+        log: vi.spyOn(console, 'log'),
+        error: vi.spyOn(console, 'error'),
+        warn: vi.spyOn(console, 'warn'),
+        info: vi.spyOn(console, 'info'),
+        debug: vi.spyOn(console, 'debug')
+      };
+
+      server.use(
+        http.post('/api/test', () => {
+          return HttpResponse.json({ secret: 'this-is-a-secret-token-12345' });
+        })
+      );
+
+      await api.POST('/api/test', {
+        body: { password: 'secret-password-456' }
+      });
+
+      // Verify no console method was called
+      Object.values(consoleSpies).forEach(spy => {
+        expect(spy).not.toHaveBeenCalled();
+      });
+
+      // Clean up
+      Object.values(consoleSpies).forEach(spy => spy.mockRestore());
+    });
+
+    it('never logs errors with secrets', async () => {
+      const consoleSpies = {
+        log: vi.spyOn(console, 'log'),
+        error: vi.spyOn(console, 'error'),
+        warn: vi.spyOn(console, 'warn'),
+        info: vi.spyOn(console, 'info'),
+        debug: vi.spyOn(console, 'debug')
+      };
+
+      server.use(
+        http.post('/api/test', () => {
+          return new HttpResponse('Secret error: api_key_abc123', {
+            status: 500,
+            headers: { 'Content-Type': 'text/plain' }
+          });
+        })
+      );
+
+      const response = await api.POST('/api/test', { body: {} });
+
+      try {
+        await unwrap(response);
+      } catch {
+        // Expected to throw
+      }
+
+      // Verify no console method was called
+      Object.values(consoleSpies).forEach(spy => {
+        expect(spy).not.toHaveBeenCalled();
+      });
+
+      // Clean up
+      Object.values(consoleSpies).forEach(spy => spy.mockRestore());
+    });
+  });
+});

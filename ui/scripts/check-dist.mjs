@@ -1,0 +1,156 @@
+#!/usr/bin/env node
+
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { join, extname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { dirname } from 'node:path';
+import { checkApp } from './check-theme-init.mjs';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = dirname(__filename);
+
+const distDir = join(__dirname, '..', 'dist');
+const apps = ['hub', 'people'];
+const allowedExtensions = new Set([
+  '.html',
+  '.txt',
+  '.ico',
+  '.svg',
+  '.png',
+  '.webp',
+  '.woff2',
+  '.json',
+  '.xml',
+  '.css',
+]);
+
+let hasError = false;
+
+// Check that both index.html files exist
+for (const app of apps) {
+  const indexPath = join(distDir, app, 'index.html');
+  if (!existsSync(indexPath)) {
+    console.error(`Missing: ${indexPath}`);
+    hasError = true;
+  }
+}
+
+// Check that shared assets exist
+const sharedDir = join(distDir, 'shared');
+const requiredShared = [
+  'portcullis-tokens.css',
+  'portcullis-base.css',
+  'SHA256SUMS',
+];
+for (const file of requiredShared) {
+  const filePath = join(sharedDir, file);
+  if (!existsSync(filePath)) {
+    console.error(`Missing: shared/${file}`);
+    hasError = true;
+  }
+}
+
+// Check all files under dist/<app>/ (outside _next/) have allowed extensions
+function checkFiles(dir, basePath) {
+  if (!existsSync(dir)) {
+    return;
+  }
+
+  const entries = readdirSync(dir);
+  for (const entry of entries) {
+    const fullPath = join(dir, entry);
+    const relativePath = join(basePath, entry);
+    const stat = statSync(fullPath);
+
+    if (stat.isDirectory()) {
+      // Skip _next/ directory
+      if (entry === '_next') {
+        continue;
+      }
+      checkFiles(fullPath, relativePath);
+    } else if (stat.isFile()) {
+      // Allow SHA256SUMS in shared/ directory
+      if (basePath === 'shared' && entry === 'SHA256SUMS') {
+        continue;
+      }
+      // Allow each app's /theme-init.js and /freshauth-callback.js (its root only; checked below)
+      if (apps.includes(basePath) && (entry === 'theme-init.js' || entry === 'freshauth-callback.js')) {
+        continue;
+      }
+      const ext = extname(entry);
+      if (!allowedExtensions.has(ext)) {
+        console.error(`Forbidden extension: ${relativePath}`);
+        hasError = true;
+      }
+    }
+  }
+}
+
+for (const app of apps) {
+  const appDir = join(distDir, app);
+  checkFiles(appDir, app);
+}
+
+// Check shared/ directory
+checkFiles(sharedDir, 'shared');
+
+// Every exported HTML file loads /freshauth-callback.js, then /theme-init.js, first in <head> (no CSP hash needed)
+for (const app of apps) {
+  for (const e of checkApp(join(distDir, app))) {
+    console.error(`${app}/${e}`);
+    hasError = true;
+  }
+}
+
+// Check that CSS contains utility classes and token definitions
+
+const distBase = distDir;
+for (const app of apps) {
+  // CSS files are in _next/static/chunks/ in Next.js 16
+  const chunksDir = join(distBase, app, '_next', 'static', 'chunks');
+  if (!existsSync(chunksDir)) {
+    console.error(`${app}: Chunks directory not found at ${chunksDir}`);
+    hasError = true;
+    continue;
+  }
+
+  const cssFiles = readdirSync(chunksDir).filter(f => f.endsWith('.css'));
+  if (cssFiles.length === 0) {
+    console.error(`${app}: No CSS files found in chunks`);
+    hasError = true;
+    continue;
+  }
+
+  // Read all CSS files
+  const allCSS = cssFiles.map(f => readFileSync(join(chunksDir, f), 'utf8')).join('\n');
+
+  // Check for utility classes used in components
+  const requiredUtilities = ['.bg-accent', '.bg-danger', '.text-text-muted'];
+  for (const util of requiredUtilities) {
+    if (!allCSS.includes(util)) {
+      console.error(`${app}: Missing utility class ${util}`);
+      hasError = true;
+    }
+  }
+
+  // Check for token definitions
+  if (!allCSS.includes('--pc-touch')) {
+    console.error(`${app}: Missing token definition --pc-touch`);
+    hasError = true;
+  }
+
+  // Check for theme media query (with or without space after colon)
+  if (!allCSS.includes('@media (prefers-color-scheme:light)') &&
+      !allCSS.includes('@media (prefers-color-scheme: light)')) {
+    console.error(`${app}: Missing prefers-color-scheme light theme`);
+    hasError = true;
+  }
+}
+
+if (hasError) {
+  process.exit(1);
+}
+
+console.log('✓ Both exports exist');
+console.log('✓ Every HTML file loads /freshauth-callback.js, then /theme-init.js, first in <head>');
+console.log('✓ CSS contains required utilities and tokens');
