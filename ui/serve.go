@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"path"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -27,54 +28,79 @@ const (
 // swap in an fstest.MapFS). Paths start with "dist/".
 var distFS fs.FS = dist
 
-// policy is every HTML file's Content-Security-Policy; %s is the file's
-// script hashes. script-src never carries 'unsafe-inline' or 'unsafe-eval'.
-const policy = "default-src 'self'; script-src 'self'%s; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
+// policy is every HTML file's Content-Security-Policy; the first %s is
+// the file's script hashes, the second the form-action origins added to
+// the people app's pages (Options.SignOutOrigins). script-src never
+// carries 'unsafe-inline' or 'unsafe-eval'. Fresh auth needs no Keycloak
+// origin here: its popup is a window.open of Keycloak's auth URL (no
+// fetch, no form), and the callback page, on this origin, answers its
+// opener with postMessage.
+const policy = "default-src 'self'; script-src 'self'%s; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'%s"
 
-// cspManifests maps app to its loaded CSP manifest (file -> hashes).
-var cspManifests = make(map[App]map[string][]string)
+// hashRe is one CSP manifest hash (csp-manifest.mjs: sha256, base64).
+var hashRe = regexp.MustCompile(`^sha256-[A-Za-z0-9+/]{43}=$`)
 
-// loadCSPManifest loads the CSP manifest for an app if not already loaded.
-func loadCSPManifest(app App) error {
-	if cspManifests[app] != nil {
-		return nil // already loaded
+// originRe is one form-action origin of Options.SignOutOrigins: https
+// and a lowercase DNS name, nothing else (no path, port or quote).
+var originRe = regexp.MustCompile(`^https://([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)*[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$`)
+
+// loadManifest is sub's csp.json (file -> script hashes): a JSON object
+// with an entry for every HTML file in list, each hash a sha256 source.
+// Anything else is an error (the Hub refuses to start, R4).
+func loadManifest(sub fs.FS, app App, list []string) (map[string][]string, error) {
+	data, err := fs.ReadFile(sub, "csp.json")
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, fmt.Errorf(`ui: dist/%s/csp.json missing — run "make ui"`, app)
 	}
-	sub, err := appFS(distFS, app)
 	if err != nil {
-		return err
+		return nil, fmt.Errorf("ui: dist/%s/csp.json: %w", app, err)
 	}
-	manifestData, err := fs.ReadFile(sub, "csp.json")
-	if err != nil {
-		return err
+	var m map[string][]string
+	if err := json.Unmarshal(data, &m); err != nil {
+		return nil, fmt.Errorf("ui: dist/%s/csp.json: %w", app, err)
 	}
-	var manifest map[string][]string
-	if err := json.Unmarshal(manifestData, &manifest); err != nil {
-		return err
+	if m == nil {
+		return nil, fmt.Errorf("ui: dist/%s/csp.json: not an object", app)
 	}
-	cspManifests[app] = manifest
-	return nil
+	for _, f := range list {
+		if path.Ext(f) != ".html" {
+			continue
+		}
+		hashes, ok := m[f]
+		if !ok {
+			return nil, fmt.Errorf("ui: dist/%s/csp.json: no entry for %s — run \"make ui\"", app, f)
+		}
+		for _, h := range hashes {
+			if !hashRe.MatchString(h) {
+				return nil, fmt.Errorf("ui: dist/%s/csp.json: %s: bad hash %q", app, f, h)
+			}
+		}
+	}
+	return m, nil
 }
 
-// CSP is the Content-Security-Policy of the app's HTML file (a path
-// relative to the app's root, as Files returns it).
-func CSP(app App, file string) string {
-	// Load manifest on-demand
-	if err := loadCSPManifest(app); err != nil {
-		// If manifest can't be loaded, return policy with no hashes
-		return fmt.Sprintf(policy, "")
-	}
-	manifest := cspManifests[app]
-	hashes := manifest[file]
-	if len(hashes) == 0 {
-		return fmt.Sprintf(policy, "")
-	}
-	var hashStr strings.Builder
+// cspFor is the policy with hashes in script-src and origins added to
+// form-action.
+func cspFor(hashes, origins []string) string {
+	var hs, fa strings.Builder
 	for _, h := range hashes {
-		hashStr.WriteString(" '")
-		hashStr.WriteString(h)
-		hashStr.WriteString("'")
+		hs.WriteString(" '" + h + "'")
 	}
-	return fmt.Sprintf(policy, hashStr.String())
+	for _, o := range origins {
+		fa.WriteString(" " + o)
+	}
+	return fmt.Sprintf(policy, hs.String(), fa.String())
+}
+
+// stopsImpersonation reports whether file is a page whose Stop submits
+// the impersonation sign-out form (POST sign_out, https://auth.<d>/…):
+// every HTML file of the people app, since its root layout renders
+// <ImpersonationBanner> (people-shell.tsx) on every page and the
+// people listener's banner Stop does the POST itself, as does
+// impersonation/stop/ (<ImpersonationStop>). The Hub app's Stop is a link
+// to the people Stop page, so no Hub file needs it.
+func stopsImpersonation(app App, file string) bool {
+	return app == People && path.Ext(file) == ".html"
 }
 
 // appFS is the app's subtree of fsys (dist/<app>).
@@ -122,9 +148,22 @@ func Files(app App) ([]string, error) {
 	return files(sub)
 }
 
-// Handler serves the app's export (see HandlerFS).
-func Handler(app App) (http.Handler, error) {
-	return HandlerFS(distFS, app)
+// Options are a handler's runtime settings.
+type Options struct {
+	// SignOutOrigins, when set, are the origins added to form-action of
+	// the pages whose Stop submits the impersonation sign-out
+	// (stopsImpersonation): the Hub passes https://auth.<d> and
+	// https://<d>, as the old Stop page's impStopCSPFor (browsers check
+	// form-action on the form's redirects too). Asked on every answer
+	// (the domain may change); an origin that isn't https://<DNS name>
+	// is dropped.
+	SignOutOrigins func() []string
+}
+
+// Handler serves the app's export from the embedded ui/dist (see
+// HandlerFS).
+func Handler(app App, opts Options) (http.Handler, error) {
+	return HandlerFS(distFS, app, opts)
 }
 
 // HandlerFS serves app's export from fsys (laid out like ui/dist): only
@@ -132,9 +171,11 @@ func Handler(app App) (http.Handler, error) {
 // x/index.html, "/x" redirects (308, query kept) to "/x/" when that
 // exists; anything else, and every path with "..", ".", an empty
 // segment, a backslash, a NUL or an encoded "/" or "\", is the app's
-// 404.html with status 404 (never a directory listing). It errors when
-// the app has no index.html or when csp.json is missing/invalid.
-func HandlerFS(fsys fs.FS, app App) (http.Handler, error) {
+// 404.html with status 404 (never a directory listing). Every HTML file
+// is sent with its CSP from fsys's own csp.json, read once here. It
+// errors when the app has no index.html or when csp.json is missing or
+// invalid (loadManifest).
+func HandlerFS(fsys fs.FS, app App, opts Options) (http.Handler, error) {
 	sub, err := appFS(fsys, app)
 	if err != nil {
 		return nil, err
@@ -143,22 +184,16 @@ func HandlerFS(fsys fs.FS, app App) (http.Handler, error) {
 	if err != nil {
 		return nil, fmt.Errorf("ui: dist/%s: %w", app, err)
 	}
-	h := &handler{app: app, fsys: sub, files: map[string]bool{}}
+	h := &handler{app: app, fsys: sub, files: map[string]bool{}, signOut: opts.SignOutOrigins}
 	for _, f := range list {
 		h.files[f] = true
 	}
 	if !h.files["index.html"] {
 		return nil, fmt.Errorf(`ui: dist/%s/index.html missing — run "make ui"`, app)
 	}
-
-	// Load CSP manifest (fail if missing or invalid)
-	if err := loadCSPManifest(app); err != nil {
-		if errors.Is(err, fs.ErrNotExist) {
-			return nil, fmt.Errorf(`ui: dist/%s/csp.json missing — run "make ui"`, app)
-		}
-		return nil, fmt.Errorf("ui: dist/%s/csp.json: %w", app, err)
+	if h.hashes, err = loadManifest(sub, app, list); err != nil {
+		return nil, err
 	}
-
 	return h, nil
 }
 
@@ -166,6 +201,23 @@ type handler struct {
 	app   App
 	fsys  fs.FS
 	files map[string]bool // the only names ever read
+	// hashes: each HTML file's script hashes (fsys's csp.json; read-only
+	// after HandlerFS).
+	hashes  map[string][]string
+	signOut func() []string
+}
+
+// csp is the HTML file name's Content-Security-Policy.
+func (h *handler) csp(name string) string {
+	var origins []string
+	if h.signOut != nil && stopsImpersonation(h.app, name) {
+		for _, o := range h.signOut() {
+			if originRe.MatchString(o) {
+				origins = append(origins, o)
+			}
+		}
+	}
+	return cspFor(h.hashes[name], origins)
 }
 
 func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -251,7 +303,7 @@ func (h *handler) serveFile(w http.ResponseWriter, r *http.Request, name string,
 		hd.Set("Cache-Control", "no-cache")
 	}
 	if path.Ext(name) == ".html" {
-		hd.Set("Content-Security-Policy", CSP(h.app, name))
+		hd.Set("Content-Security-Policy", h.csp(name))
 	}
 	hd.Set("Content-Length", strconv.Itoa(len(data)))
 	w.WriteHeader(code)

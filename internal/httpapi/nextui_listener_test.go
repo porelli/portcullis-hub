@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"encoding/json"
 	"net/http/httptest"
 	"sort"
 	"strings"
@@ -16,9 +17,12 @@ func nextUIDist() fstest.MapFS {
 		"dist/hub/index.html":                         f("<html>next hub</html>"),
 		"dist/hub/404.html":                           f("<html>hub 404</html>"),
 		"dist/hub/_next/static/chunks/hubonly.js":     f("hub()"),
+		"dist/hub/csp.json":                           f(`{"index.html":[],"404.html":[]}`),
 		"dist/people/index.html":                      f("<html>next people</html>"),
 		"dist/people/404.html":                        f("<html>people 404</html>"),
+		"dist/people/impersonation/stop/index.html":   f("<html>next stop</html>"),
 		"dist/people/_next/static/chunks/peeponly.js": f("people()"),
+		"dist/people/csp.json":                        f(`{"index.html":[],"404.html":[],"impersonation/stop/index.html":[]}`),
 	}
 }
 
@@ -133,5 +137,110 @@ func TestNextUIMissingIndexRefuses(t *testing.T) {
 	}
 	if _, err := s.PeopleHandler(); err == nil || err.Error() != `ui: dist/people/index.html missing — run "make ui"` {
 		t.Errorf("PeopleHandler err = %v", err)
+	}
+}
+
+// TestNextUIMissingManifestRefuses: NextUI with an export but no (or a
+// null) csp.json is an error from Handler / PeopleHandler (R4), never
+// pages without their hashes.
+func TestNextUIMissingManifestRefuses(t *testing.T) {
+	for _, manifest := range []string{"", "null"} {
+		s, _, _ := newDirFixture(t, nil)
+		s.NextUI = true
+		fsys := nextUIDist()
+		for _, app := range []string{"hub", "people"} {
+			if manifest == "" {
+				delete(fsys, "dist/"+app+"/csp.json")
+			} else {
+				fsys["dist/"+app+"/csp.json"] = &fstest.MapFile{Data: []byte(manifest)}
+			}
+		}
+		s.uiFS = fsys
+		want := map[bool]string{true: `ui: dist/%s/csp.json missing — run "make ui"`, false: `ui: dist/%s/csp.json: not an object`}[manifest == ""]
+		if _, err := s.Handler(); err == nil || err.Error() != strings.Replace(want, "%s", "hub", 1) {
+			t.Errorf("%q: Handler err = %v", manifest, err)
+		}
+		if _, err := s.PeopleHandler(); err == nil || err.Error() != strings.Replace(want, "%s", "people", 1) {
+			t.Errorf("%q: PeopleHandler err = %v", manifest, err)
+		}
+	}
+}
+
+// nextUIServers are the NextUI Hub and people listeners over nextUIDist.
+func nextUIServers(t *testing.T) (hub, people *httptest.Server) {
+	t.Helper()
+	s, _, _ := newDirFixture(t, nil)
+	s.NextUI = true
+	s.uiFS = nextUIDist()
+	h, err := s.Handler()
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := s.PeopleHandler()
+	if err != nil {
+		t.Fatal(err)
+	}
+	hub, people = httptest.NewServer(h), httptest.NewServer(p)
+	t.Cleanup(hub.Close)
+	t.Cleanup(people.Close)
+	return hub, people
+}
+
+// TestNextUIStopSignOutCSP: the people listener's pages (every one renders
+// the banner whose Stop POSTs sign_out to https://auth.<d>; the Stop page
+// too) allow that form, and its redirect to https://<d>, in form-action,
+// exactly as the old Stop page (impStopCSPFor); the Hub listener's pages
+// don't (their Stop is a link).
+func TestNextUIStopSignOutCSP(t *testing.T) {
+	hub, people := nextUIServers(t)
+	const base = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
+	if !strings.Contains(impStopCSPFor("example.org"), "form-action 'self' https://auth.example.org https://example.org;") {
+		t.Fatalf("impStopCSPFor changed: %q", impStopCSPFor("example.org"))
+	}
+	for _, c := range []struct {
+		srv  *httptest.Server
+		path string
+		want string
+	}{
+		{people, "/impersonation/stop/", base + " https://auth.example.org https://example.org"},
+		{people, "/", base + " https://auth.example.org https://example.org"},
+		{people, "/nope/", base + " https://auth.example.org https://example.org"},
+		{hub, "/", base},
+		{hub, "/nope/", base},
+	} {
+		r, _ := doAs(t, c.srv, "bob", "GET", c.path, "")
+		if got := r.Header.Get("Content-Security-Policy"); got != c.want {
+			t.Errorf("GET %s: CSP = %q, want %q", c.path, got, c.want)
+		}
+	}
+}
+
+// TestNextUIUnknownAPIIsJSON404: with NextUI an /api/ path no route has
+// answers the API's JSON 404 on both listeners, never the export's 404
+// page (HTML from /api/ is a lost session to the client).
+func TestNextUIUnknownAPIIsJSON404(t *testing.T) {
+	hub, people := nextUIServers(t)
+	for _, c := range []struct {
+		name string
+		srv  *httptest.Server
+		path string
+	}{
+		{"hub unknown", hub, "/api/nope"},
+		{"hub nested", hub, "/api/nope/deeper/"},
+		{"hub bare", hub, "/api/"},
+		{"people unknown", people, "/api/nope"},
+		{"people hub-only route", people, "/api/templates"},
+		{"people bare", people, "/api/"},
+	} {
+		r, b := doAs(t, c.srv, "root", "GET", c.path, "")
+		var body map[string]string
+		if r.StatusCode != 404 || !strings.HasPrefix(r.Header.Get("Content-Type"), "application/json") ||
+			json.Unmarshal([]byte(b), &body) != nil || body["error"] != "not found" {
+			t.Errorf("%s: GET %s = %d %q %q, want a JSON 404", c.name, c.path, r.StatusCode, r.Header.Get("Content-Type"), b)
+		}
+	}
+	// A real route still answers.
+	if r, _ := doAs(t, hub, "root", "GET", "/api/templates", ""); r.StatusCode != 200 {
+		t.Errorf("hub /api/templates = %d", r.StatusCode)
 	}
 }

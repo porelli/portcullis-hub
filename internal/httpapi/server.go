@@ -268,16 +268,29 @@ func (s *Server) newMux(app http.Handler) *recordingMux {
 			app = http.NotFoundHandler()
 		}
 		mux.ServeMux.Handle("/", app)
+		// An unknown /api/ path is the API's JSON 404, never the
+		// export's 404 page (the client takes HTML as a lost session).
+		mux.ServeMux.HandleFunc("/api/", apiNotFound)
 	}
 	return mux
 }
 
-// uiHandler is app's Next export handler (s.uiFS, else the embed).
+// apiNotFound answers an /api/ path no route has (NextUI): {"error"}
+// with 404.
+func apiNotFound(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	writeJSONError(w, http.StatusNotFound, "not found")
+}
+
+// uiHandler is app's Next export handler (s.uiFS, else the embed): the
+// people pages' Stop sign-out form may go to https://auth.<d> and
+// https://<d> (impStopOrigins).
 func (s *Server) uiHandler(app ui.App) (http.Handler, error) {
+	opts := ui.Options{SignOutOrigins: s.impStopOrigins}
 	if s.uiFS != nil {
-		return ui.HandlerFS(s.uiFS, app)
+		return ui.HandlerFS(s.uiFS, app, opts)
 	}
-	return ui.Handler(app)
+	return ui.Handler(app, opts)
 }
 
 // routeMux is what route registration needs (a *http.ServeMux, or a

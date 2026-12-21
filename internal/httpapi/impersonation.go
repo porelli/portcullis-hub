@@ -256,6 +256,20 @@ func impStopCSPFor(domain string) string {
 	return strings.Replace(impStopCSP, "form-action 'self'", "form-action 'self' https://auth."+domain+" https://"+domain, 1)
 }
 
+// impStopOrigins are the origins impStopCSPFor adds to form-action for
+// the Hub's domain (none when it isn't a hostname): the Next UI's people
+// pages get the same (ui.Options.SignOutOrigins).
+func (s *Server) impStopOrigins() []string {
+	domain := ""
+	if s.Hub != nil {
+		domain = s.Hub.Domain()
+	}
+	if !impDomainRe.MatchString(domain) {
+		return nil
+	}
+	return []string{"https://auth." + domain, "https://" + domain}
+}
+
 // impDomainRe: a lowercase DNS name (the configured main domain).
 var impDomainRe = regexp.MustCompile(`^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)*[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$`)
 

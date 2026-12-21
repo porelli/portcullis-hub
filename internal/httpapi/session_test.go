@@ -3,7 +3,9 @@ package httpapi
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"net/http/httptest"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -45,7 +47,7 @@ func checkSessionKeys(t *testing.T, v map[string]any) {
 // token or secret (it is read by page script).
 var sessionSecretWords = []string{"token", "secret", "password", "state", "nonce", "verifier", "code", "sid", "cookie", "csrf"}
 
-func checkNoSecrets(t *testing.T, raw string) {
+func checkNoSecrets(t testing.TB, raw string) {
 	t.Helper()
 	var keys []string
 	var walk func(any)
@@ -63,7 +65,9 @@ func checkNoSecrets(t *testing.T, raw string) {
 		}
 	}
 	var v any
-	json.Unmarshal([]byte(raw), &v)
+	if err := json.Unmarshal([]byte(raw), &v); err != nil {
+		t.Fatalf("session is not JSON: %v (%s)", err, raw)
+	}
 	walk(v)
 	for _, k := range keys {
 		for _, w := range sessionSecretWords {
@@ -217,5 +221,33 @@ func TestOldPagesTemplateData(t *testing.T) {
 	}
 	if _, b := doAs(t, e.people, "bob", "GET", "/", ""); b != want.String() {
 		t.Error("people.html differs from the old template data")
+	}
+}
+
+// fatalTB records a Fatalf (and stops the calling goroutine, as
+// testing.T does).
+type fatalTB struct {
+	testing.TB
+	fatal string
+}
+
+func (f *fatalTB) Helper()                           {}
+func (f *fatalTB) Errorf(format string, args ...any) {}
+func (f *fatalTB) Fatalf(format string, args ...any) {
+	f.fatal = fmt.Sprintf(format, args...)
+	runtime.Goexit()
+}
+
+// TestCheckNoSecretsRejectsNonJSON: checkNoSecrets fails on a body that
+// isn't JSON (else it walks nothing and passes vacuously).
+func TestCheckNoSecretsRejectsNonJSON(t *testing.T) {
+	for _, raw := range []string{"<html>sign in</html>", ""} {
+		f := &fatalTB{TB: t}
+		done := make(chan struct{})
+		go func() { defer close(done); checkNoSecrets(f, raw) }()
+		<-done
+		if !strings.HasPrefix(f.fatal, "session is not JSON: ") {
+			t.Errorf("checkNoSecrets(%q): fatal = %q, want a not-JSON failure", raw, f.fatal)
+		}
 	}
 }

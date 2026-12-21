@@ -9,7 +9,7 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, dirname } from 'node:path';
+import { join, dirname, isAbsolute } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 
@@ -58,8 +58,11 @@ function baseLock(extraPackages = {}, extra = {}) {
  * `workspaces` maps a folder to its package.json (default: apps/hub and packages/api).
  */
 function runCheck(packageJson, lockfile, workspaces = {}) {
-  const dir = mkdtempSync(join(tmpdir(), 'check-lockfile-'));
-  tempDirs.push(dir);
+  // The ui/ tree is one level down, so a "../x" workspace stays in the temp dir.
+  const root = mkdtempSync(join(tmpdir(), 'check-lockfile-'));
+  tempDirs.push(root);
+  const dir = join(root, 'ui');
+  mkdirSync(dir);
 
   const ws = {
     'apps/hub': { name: '@portcullis/hub' },
@@ -67,8 +70,9 @@ function runCheck(packageJson, lockfile, workspaces = {}) {
     ...workspaces,
   };
   for (const [folder, pkg] of Object.entries(ws)) {
-    mkdirSync(join(dir, folder), { recursive: true });
-    writeFileSync(join(dir, folder, 'package.json'), JSON.stringify(pkg, null, 2));
+    const at = isAbsolute(folder) ? folder : join(dir, folder);
+    mkdirSync(at, { recursive: true });
+    writeFileSync(join(at, 'package.json'), JSON.stringify(pkg, null, 2));
   }
   writeFileSync(join(dir, 'package.json'), JSON.stringify(packageJson, null, 2));
   writeFileSync(
@@ -293,5 +297,54 @@ describe('Lockfile check: overrides (N4)', () => {
       'packages/api': { name: '@portcullis/api', overrides: { evil: '1.0.0' } },
     });
     expectRejected(result, 'packages/api/package.json', 'overrides');
+  });
+});
+
+// T6 (final review): no workspace and no lockfile key may leave ui/.
+describe('Lockfile check: paths stay inside ui/', () => {
+  const evil = { name: '@portcullis/evil' };
+
+  it('rejects a workspace folder starting with ".."', () => {
+    const pkg = basePkg({ workspaces: ['apps/*', 'packages/*', '../evil'] });
+    const lock = baseLock({ 'node_modules/@portcullis/evil': { link: true, resolved: '../evil' } });
+    expectRejected(runCheck(pkg, lock, { '../evil': evil }), '"../evil"', 'inside ui/');
+  });
+
+  it('rejects a "dir/*" workspace glob starting with ".."', () => {
+    const pkg = basePkg({ workspaces: ['apps/*', 'packages/*', '../outside/*'] });
+    const lock = baseLock({ 'node_modules/@portcullis/evil': { link: true, resolved: '../outside/evil' } });
+    expectRejected(runCheck(pkg, lock, { '../outside/evil': evil }), '"../outside/*"', 'inside ui/');
+  });
+
+  it('rejects a workspace folder that leaves ui/ through a ".." segment', () => {
+    const pkg = basePkg({ workspaces: ['apps/*', 'packages/*', 'apps/../../evil'] });
+    expectRejected(runCheck(pkg, baseLock(), { '../evil': evil }), '"apps/../../evil"', 'inside ui/');
+  });
+
+  it('rejects an absolute workspace folder', () => {
+    const abs = join(tmpdir(), 'check-lockfile-abs-never-created');
+    const pkg = basePkg({ workspaces: ['apps/*', 'packages/*', abs] });
+    expectRejected(runCheck(pkg, baseLock()), JSON.stringify(abs), 'inside ui/');
+  });
+
+  it.each([
+    ['a node_modules key with a ".." segment', 'node_modules/../../evil'],
+    ['a nested node_modules key with a ".." segment', 'apps/hub/node_modules/../../../evil'],
+    ['a workspace-looking key with a ".." segment', 'apps/../packages/api'],
+    ['an absolute key', '/abs/node_modules/evil'],
+  ])('rejects %s', (_label, key) => {
+    const lock = baseLock({
+      [key]: {
+        version: '1.0.0',
+        resolved: 'https://registry.npmjs.org/evil/-/evil-1.0.0.tgz',
+        integrity: SHA512,
+      },
+    });
+    expectRejected(runCheck(basePkg(), lock), key, 'inside ui/');
+  });
+
+  it('rejects a link whose resolved has a ".." segment', () => {
+    const lock = baseLock({ 'node_modules/@portcullis/x': { link: true, resolved: 'apps/../packages/api' } });
+    expectRejected(runCheck(basePkg(), lock), 'node_modules/@portcullis/x', 'apps/../packages/api', 'inside ui/');
   });
 });

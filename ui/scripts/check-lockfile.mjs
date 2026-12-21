@@ -17,10 +17,12 @@
  *    peerDependencies are plain semver ranges (never a protocol, URL,
  *    git shorthand or dist-tag).
  * 5. The root `overrides` equal the allowlist exactly; workspaces have none.
+ * 6. Every workspace folder, lockfile key and link `resolved` is a relative
+ *    path inside ui/: never absolute, never with a ".." segment.
  */
 
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
-import { join, dirname, normalize, resolve } from 'node:path';
+import { join, dirname, normalize, resolve, isAbsolute } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -49,6 +51,20 @@ const SHA512_INTEGRITY = /^sha512-[A-Za-z0-9+/]{86}==$/;
 // The only overrides allowed today, compared exactly at every level.
 const ALLOWED_OVERRIDES = { 'openapi-typescript': { typescript: '$typescript' } };
 
+/** A relative path inside ui/: not absolute (POSIX or Windows), no backslash, no ".." segment. */
+function insideUI(p) {
+  return (
+    typeof p === 'string' &&
+    p !== '' &&
+    !isAbsolute(p) &&
+    !/^[A-Za-z]:/.test(p) &&
+    !p.includes('\\') &&
+    !p.split('/').includes('..')
+  );
+}
+
+const OUTSIDE = 'must be a relative path inside ui/ (not absolute, no ".." segment)';
+
 const isPlainObject = (v) => typeof v === 'object' && v !== null && !Array.isArray(v);
 
 function readJSON(path) {
@@ -70,6 +86,10 @@ function resolveWorkspaces(rootPkg, errors) {
   for (const ws of list) {
     if (typeof ws !== 'string') {
       errors.push(`package.json: workspace entry ${JSON.stringify(ws)} is not a string`);
+      continue;
+    }
+    if (!insideUI(ws)) {
+      errors.push(`package.json: workspace ${JSON.stringify(ws)} ${OUTSIDE}`);
       continue;
     }
     if (ws.endsWith('/*') && !/[*?[\]{}!]/.test(ws.slice(0, -2))) {
@@ -116,6 +136,10 @@ function checkLockfile(lockfile, workspaceFolders, errors) {
 
   for (const [path, pkg] of Object.entries(packages)) {
     if (path === '') continue;
+    if (!insideUI(path)) {
+      errors.push(`${path}: lockfile key ${OUTSIDE}`);
+      continue;
+    }
     if (!isPlainObject(pkg)) {
       errors.push(`${path}: lockfile entry is not an object`);
       continue;
@@ -125,6 +149,8 @@ function checkLockfile(lockfile, workspaceFolders, errors) {
       if (pkg.link) {
         if (typeof pkg.resolved !== 'string') {
           errors.push(`${path}: link entry missing resolved field`);
+        } else if (!insideUI(pkg.resolved)) {
+          errors.push(`${path}: link resolved "${pkg.resolved}" ${OUTSIDE}`);
         } else if (!workspaceFolders.has(normalize(pkg.resolved))) {
           errors.push(`${path}: link resolved "${pkg.resolved}" is not a declared workspace folder`);
         }

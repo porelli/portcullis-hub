@@ -15,12 +15,18 @@ export type SessionImpersonation = components['schemas']['SessionImpersonation']
  *    redirect seen through `redirect: 'manual'`);
  * 2. a response whose final URL is on another origin than `location.origin`;
  * 3. a 2xx answer with a non-JSON Content-Type to an `/api/` call (a sign-in
- *    page served in place of the API).
+ *    page served in place of the API);
+ * 4. a `text/html` answer of any status to an `/api/` call (the API never
+ *    answers HTML: group-gate's 403 "ended" page after an impersonation
+ *    ends, a sign-in or proxy page). The reload shows that page at top
+ *    level; its HTML is never an error message.
  *
  * Every case has the same outcome: the session-lost handler runs once (the
  * callback registered with onSessionLost(), or `location.reload()` when none
  * is registered), and the call rejects with SessionLostError. Callers never
- * get data from a session-lost response.
+ * get data from a session-lost response. Without a callback, a loss within
+ * 10 s of the last such reload rejects with an ApiError instead (no reload
+ * loop: the page shows its error state).
  */
 export class SessionLostError extends Error {
   constructor() {
@@ -37,15 +43,54 @@ export function onSessionLost(callback: () => void): void {
   sessionLostFired = false; // a new handler gets its own single call
 }
 
-function fireSessionLost(): void {
-  if (sessionLostFired) return;
+/**
+ * The time of the last session-lost reload, in sessionStorage (a timestamp,
+ * not a secret): a second loss within RELOAD_WINDOW of it is an error, not
+ * another reload, so a page whose API keeps answering as signed out never
+ * reloads without end.
+ */
+const RELOAD_KEY = 'pc-session-lost-reload';
+const RELOAD_WINDOW = 10_000;
+
+function reloadedRecently(): boolean {
+  try {
+    const at = Number(sessionStorage.getItem(RELOAD_KEY));
+    const since = Date.now() - at;
+    return at > 0 && since >= 0 && since < RELOAD_WINDOW;
+  } catch {
+    return false;
+  }
+}
+
+function markReload(): void {
+  try {
+    sessionStorage.setItem(RELOAD_KEY, String(Date.now()));
+  } catch {
+    // No storage: the reload still happens (no loop guard).
+  }
+}
+
+/**
+ * Runs the session-lost handler once; false when the reload was refused
+ * (one already happened within RELOAD_WINDOW): the call is then an error.
+ */
+function fireSessionLost(): boolean {
+  if (sessionLostFired) return true;
+  if (!sessionLostCallback && reloadedRecently()) return false;
   sessionLostFired = true;
 
   if (sessionLostCallback) {
     sessionLostCallback();
   } else {
+    markReload();
     location.reload();
   }
+  return true;
+}
+
+/** The media type of a Content-Type value (lowercase, without parameters). */
+function mediaType(contentType: string): string {
+  return (contentType.split(';', 1)[0] ?? '').trim().toLowerCase();
 }
 
 function isSessionLost(request: Request, response: Response): boolean {
@@ -62,9 +107,10 @@ function isSessionLost(request: Request, response: Response): boolean {
   }
 
   const pathname = new URL(request.url, location.href).pathname;
-  if (pathname.startsWith('/api/') && response.ok && response.status !== 204) {
-    const contentType = response.headers.get('content-type');
-    if (contentType && !contentType.toLowerCase().includes('application/json')) {
+  if (pathname.startsWith('/api/') && response.status !== 204) {
+    const contentType = (response.headers.get('content-type') ?? '').toLowerCase();
+    if (mediaType(contentType) === 'text/html') return true;
+    if (response.ok && contentType && !contentType.includes('application/json')) {
       return true;
     }
   }
@@ -82,7 +128,9 @@ function isSessionLost(request: Request, response: Response): boolean {
 async function fetchWithSessionDetection(input: Request, init?: RequestInit): Promise<Response> {
   const response = await fetch(input, { ...init, redirect: 'manual' });
   if (isSessionLost(input, response)) {
-    fireSessionLost();
+    if (!fireSessionLost()) {
+      throw new ApiError("You're signed out and reloading didn't help. Sign in again, then retry.", response.status);
+    }
     throw new SessionLostError();
   }
   return response;
@@ -116,9 +164,9 @@ export class ApiError extends Error {
  * Handles:
  * - Success responses (returns data)
  * - JSON {error, error_kind} responses (from Hub's JSON error format)
- * - text/plain 4xx/5xx responses (from Hub's http.Error calls)
+ * - text/plain 4xx/5xx responses (from Hub's http.Error calls), capped
  * - 204 No Content (returns undefined)
- * - Other error responses
+ * - Other error responses: "Request failed (HTTP n)", never the body
  */
 export async function unwrap<T>(response: Awaited<ReturnType<typeof api.GET>>): Promise<T> {
   // Success case
@@ -177,25 +225,27 @@ export async function unwrap<T>(response: Awaited<ReturnType<typeof api.GET>>): 
     }
   }
 
-  // Handle text/plain or other non-JSON error responses
-  // The body may have been consumed by openapi-fetch, so try to get the error
-  // (typed as the JSON Error schema, but a text body arrives as a string)
-  const rawError: unknown = response.error;
-  if (rawError && typeof rawError === 'string') {
-    const trimmed = rawError.trim().substring(0, 200);
-    throw new ApiError(trimmed || 'Unknown error', status);
+  // A non-JSON error: only a text/plain body (the Hub's http.Error) is a
+  // message, capped; anything else is never shown (no raw HTML, XML or
+  // bytes), so a generic message with the status.
+  const generic = `Request failed (HTTP ${status})`;
+  if (mediaType(contentType) !== 'text/plain') {
+    throw new ApiError(generic, status);
   }
-
-  // Try to read the body as text
+  // The body may have been consumed by openapi-fetch (typed as the JSON
+  // Error schema, but a text body arrives as a string).
+  const rawError: unknown = response.error;
+  if (typeof rawError === 'string') {
+    throw new ApiError(rawError.trim().substring(0, MAX_MESSAGE) || generic, status);
+  }
+  let text: string;
   try {
-    const clone = httpResponse.clone();
-    const text = await clone.text();
-    const trimmed = text.trim().substring(0, 200);
-    throw new ApiError(trimmed || 'Unknown error', status);
-  } catch (err) {
-    if (err instanceof ApiError) {
-      throw err;
-    }
+    text = await httpResponse.clone().text();
+  } catch {
     throw new ApiError('Could not read error response', status);
   }
+  throw new ApiError(text.trim().substring(0, MAX_MESSAGE) || generic, status);
 }
+
+/** The longest text/plain error body shown as a message. */
+const MAX_MESSAGE = 200;
