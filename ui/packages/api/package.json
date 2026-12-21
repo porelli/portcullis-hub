@@ -1,0 +1,15 @@
+{
+  "name": "@portcullis/api",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/client.ts"
+  },
+  "dependencies": {
+    "openapi-fetch": "0.13.3"
+  },
+  "devDependencies": {
+    "msw": "2.7.3"
+  }
+}

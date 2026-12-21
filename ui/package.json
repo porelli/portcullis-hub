@@ -3,13 +3,15 @@
   "private": true,
   "type": "module",
   "workspaces": [
-    "apps/*"
+    "apps/*",
+    "packages/*"
   ],
   "scripts": {
     "build": "npm run build --workspaces --if-present && node scripts/copy-exports.mjs && node scripts/csp-manifest.mjs dist/hub && node scripts/csp-manifest.mjs dist/people && node scripts/check-dist.mjs",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "lint": "eslint .",
-    "test": "vitest"
+    "test": "vitest",
+    "gen:api": "openapi-typescript ../api/openapi.yaml -o packages/api/src/schema.d.ts"
   },
   "devDependencies": {
     "@types/node": "26.6.12",
@@ -17,8 +19,11 @@
     "@types/react-dom": "19.3.0",
     "eslint": "10.17.0",
     "eslint-config-next": "16.5.3",
+    "happy-dom": "21.0.4",
+    "openapi-typescript": "7.13.0",
     "parse5": "7.2.1",
     "typescript": "6.0.3",
+    "vite": "6.4.4",
     "vitest": "5.1.2"
   }
 }
