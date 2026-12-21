@@ -115,16 +115,17 @@ func normalizeRepo(repo string) string {
 	return repo
 }
 
-// tagVersion is a tag read as a version: its leading numbers and the rest
-// (the variant), split into its letters and its numbers.
+// tagVersion is a tag read as a version: its optional prefix, leading numbers
+// and the rest (the variant), split into its letters and its numbers.
 type tagVersion struct {
+	prefix         string
 	nums           []int
 	variantLetters string
 	variantNums    string
 }
 
 var (
-	tagVersionRe = regexp.MustCompile(`^v?([0-9]+(?:\.[0-9]+)*)(.*)$`)
+	tagVersionRe = regexp.MustCompile(`^([a-zA-Z]+[-_])?v?([0-9]+(?:\.[0-9]+)*)(.*)$`)
 	versionRe    = regexp.MustCompile(`^v?[0-9]+(?:\.[0-9]+)*$`)
 	verNumsRe    = regexp.MustCompile(`[0-9.]+`)
 )
@@ -135,15 +136,16 @@ func parseTagVersion(tag string) (tagVersion, bool) {
 		return tagVersion{}, false
 	}
 	var v tagVersion
-	for _, p := range strings.Split(m[1], ".") {
+	v.prefix = m[1]
+	for _, p := range strings.Split(m[2], ".") {
 		n, err := strconv.Atoi(p)
 		if err != nil || len(p) > 9 {
 			return tagVersion{}, false
 		}
 		v.nums = append(v.nums, n)
 	}
-	v.variantLetters = verNumsRe.ReplaceAllString(m[2], "")
-	v.variantNums = strings.Join(verNumsRe.FindAllString(m[2], -1), ",")
+	v.variantLetters = verNumsRe.ReplaceAllString(m[3], "")
+	v.variantNums = strings.Join(verNumsRe.FindAllString(m[3], -1), ",")
 	return v, true
 }
 
@@ -177,10 +179,10 @@ func compareNums(a, b []int) int {
 
 // ClassifyImage is the kind of the change from image ref from to to: a
 // service added or removed (an empty side), another repository, an
-// unparsable tag that changes, the variant's letters or the first number
-// (the second for 0.x) → major; the second number or the variant's
-// numbers → minor; anything else that differs (a later number, the
-// digest) → patch.
+// unparsable tag that changes, a prefix that differs or appears on one
+// side only, the variant's letters or the first number (the second for
+// 0.x) → major; the second number or the variant's numbers → minor;
+// anything else that differs (a later number, the digest) → patch.
 func ClassifyImage(from, to string) Change {
 	if from == to {
 		return ChangeNone
@@ -200,7 +202,7 @@ func ClassifyImage(from, to string) Change {
 	}
 	va, oka := parseTagVersion(a.Tag)
 	vb, okb := parseTagVersion(b.Tag)
-	if !oka || !okb || va.variantLetters != vb.variantLetters {
+	if !oka || !okb || va.prefix != vb.prefix || va.variantLetters != vb.variantLetters {
 		return ChangeMajor
 	}
 	for i := 0; i < max(len(va.nums), len(vb.nums)); i++ {
@@ -225,7 +227,8 @@ func ClassifyImage(from, to string) Change {
 
 // FixedBy reports whether moving an image from ref from to ref to crosses
 // fixedIn (from's version below it, to's at or above it). Unparsable
-// versions never match.
+// versions never match. When tags have a prefix, the comparison uses only
+// their numbers (fixedIn is always a bare version).
 func FixedBy(fixedIn, from, to string) bool {
 	if !versionRe.MatchString(fixedIn) {
 		return false
@@ -235,6 +238,10 @@ func FixedBy(fixedIn, from, to string) bool {
 	va, oka := parseTagVersion(a.Tag)
 	vb, okb := parseTagVersion(b.Tag)
 	if !oka || !okb {
+		return false
+	}
+	// When tags have different prefixes, fail safe (never call it fixed).
+	if va.prefix != vb.prefix {
 		return false
 	}
 	return compareNums(va.nums, fv.nums) < 0 && compareNums(vb.nums, fv.nums) >= 0
