@@ -1,5 +1,11 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
-import { freshAuth, cancelFreshAuth, FreshAuthError, type FreshAuthInfo, type FreshAuthResult } from './opener';
+import {
+  freshAuth as realFreshAuth,
+  cancelFreshAuth,
+  FreshAuthError,
+  type FreshAuthInfo,
+  type FreshAuthResult,
+} from './opener';
 
 const FA: FreshAuthInfo = {
   authorize_url: 'https://auth.example.test/realms/p/protocol/openid-connect/auth',
@@ -23,12 +29,35 @@ function fakePopup(): FakePopup {
 
 let popup: FakePopup;
 let open: ReturnType<typeof vi.spyOn>;
+// Every SHA-256 the code under test started (the PKCE challenge). Node runs
+// crypto.subtle.digest on the libuv threadpool: it settles in a later
+// event-loop turn, after however long the thread takes, which no fake-timer
+// advance controls. Tests wait on these promises themselves.
+let digests: Promise<ArrayBuffer>[];
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'setTimeout', 'clearTimeout', 'Date'] });
   popup = fakePopup();
   open = vi.spyOn(window, 'open').mockImplementation(() => popup as unknown as Window);
+  digests = [];
+  const digest = crypto.subtle.digest.bind(crypto.subtle);
+  vi.spyOn(crypto.subtle, 'digest').mockImplementation((...args: Parameters<SubtleCrypto['digest']>) => {
+    const p = digest(...args);
+    digests.push(p);
+    return p;
+  });
 });
+
+/**
+ * freshAuth, its promise already handled: a flow a test leaves running is
+ * cancelled in afterEach, and that rejection must not surface as unhandled.
+ * The same promise is returned, so tests still await or expect it.
+ */
+function freshAuth(...args: Parameters<typeof realFreshAuth>): ReturnType<typeof realFreshAuth> {
+  const p = realFreshAuth(...args);
+  p.catch(() => {});
+  return p;
+}
 
 afterEach(() => {
   cancelFreshAuth();
@@ -38,9 +67,15 @@ afterEach(() => {
   localStorage.clear();
 });
 
-/** Wait until the popup was sent to Keycloak (after the async PKCE challenge). */
+/**
+ * Wait until the popup was sent to Keycloak: on the PKCE digest itself (real
+ * work, however slow the runner), then on the promise callbacks after it
+ * (microtasks only: drained in full by one async advance).
+ */
 async function navigated(): Promise<URL> {
-  for (let i = 0; i < 50 && !popup.location.href; i++) await vi.advanceTimersByTimeAsync(0);
+  expect(digests).toHaveLength(1);
+  await Promise.allSettled(digests);
+  await vi.advanceTimersByTimeAsync(0);
   expect(popup.location.href).not.toBe('');
   return new URL(popup.location.href);
 }
