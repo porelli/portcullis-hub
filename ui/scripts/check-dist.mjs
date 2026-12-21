@@ -20,6 +20,7 @@ const allowedExtensions = new Set([
   '.woff2',
   '.json',
   '.xml',
+  '.css',
 ]);
 
 let hasError = false;
@@ -29,6 +30,21 @@ for (const app of apps) {
   const indexPath = join(distDir, app, 'index.html');
   if (!existsSync(indexPath)) {
     console.error(`Missing: ${indexPath}`);
+    hasError = true;
+  }
+}
+
+// Check that shared assets exist
+const sharedDir = join(distDir, 'shared');
+const requiredShared = [
+  'portcullis-tokens.css',
+  'portcullis-base.css',
+  'SHA256SUMS',
+];
+for (const file of requiredShared) {
+  const filePath = join(sharedDir, file);
+  if (!existsSync(filePath)) {
+    console.error(`Missing: shared/${file}`);
     hasError = true;
   }
 }
@@ -52,6 +68,10 @@ function checkFiles(dir, basePath) {
       }
       checkFiles(fullPath, relativePath);
     } else if (stat.isFile()) {
+      // Allow SHA256SUMS in shared/ directory
+      if (basePath === 'shared' && entry === 'SHA256SUMS') {
+        continue;
+      }
       const ext = extname(entry);
       if (!allowedExtensions.has(ext)) {
         console.error(`Forbidden extension: ${relativePath}`);
@@ -65,6 +85,9 @@ for (const app of apps) {
   const appDir = join(distDir, app);
   checkFiles(appDir, app);
 }
+
+// Check shared/ directory
+checkFiles(sharedDir, 'shared');
 
 if (hasError) {
   process.exit(1);
