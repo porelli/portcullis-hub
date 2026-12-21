@@ -13,6 +13,17 @@ export default defineConfig({
         },
       },
       {
+        esbuild: { jsx: 'automatic' },
+        test: {
+          name: 'apps',
+          root: './apps',
+          include: ['*/test/**/*.test.{ts,tsx}'],
+          environment: 'jsdom',
+          setupFiles: ['../packages/ui/vitest.setup.ts'],
+          globals: true,
+        },
+      },
+      {
         test: {
           name: 'tokens',
           root: './packages/tokens',

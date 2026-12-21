@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 
-import { existsSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { dirname } from 'node:path';
+import { checkApp } from './check-theme-init.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -72,6 +73,10 @@ function checkFiles(dir, basePath) {
       if (basePath === 'shared' && entry === 'SHA256SUMS') {
         continue;
       }
+      // Allow each app's /theme-init.js (its root only; checked below)
+      if (apps.includes(basePath) && entry === 'theme-init.js') {
+        continue;
+      }
       const ext = extname(entry);
       if (!allowedExtensions.has(ext)) {
         console.error(`Forbidden extension: ${relativePath}`);
@@ -89,8 +94,15 @@ for (const app of apps) {
 // Check shared/ directory
 checkFiles(sharedDir, 'shared');
 
+// Every exported HTML file loads /theme-init.js first in <head> (no CSP hash needed)
+for (const app of apps) {
+  for (const e of checkApp(join(distDir, app))) {
+    console.error(`${app}/${e}`);
+    hasError = true;
+  }
+}
+
 // Check that CSS contains utility classes and token definitions
-import { readFileSync } from 'node:fs';
 
 const distBase = distDir;
 for (const app of apps) {
@@ -140,4 +152,5 @@ if (hasError) {
 }
 
 console.log('✓ Both exports exist');
+console.log('✓ Every HTML file loads /theme-init.js first in <head>');
 console.log('✓ CSS contains required utilities and tokens');

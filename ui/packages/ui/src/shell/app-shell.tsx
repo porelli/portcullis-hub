@@ -1,0 +1,156 @@
+'use client';
+
+/**
+ * <AppShell nav>: the page frame of both apps (spec "Layout", "Screen sizes").
+ *
+ * - From md (768px) up: a left sidebar with the nav.
+ * - Below md: a hamburger (aria-label "Open navigation") opens the nav in a
+ *   drawer (Sheet); choosing an item closes it.
+ *
+ * The layout is decided as DataTable does (matchMedia + useSyncExternalStore,
+ * mobile-first initial snapshot) and the CSS hides the other variant too:
+ * the static export renders the mobile snapshot with the sidebar as
+ * `hidden md:flex` and the hamburger as `md:hidden`, so a desktop browser
+ * shows the sidebar from the first paint (no flash) before hydration.
+ *
+ * The header shows the portal name and the user (truncated, with a title
+ * tooltip) and the theme toggle. The current item has aria-current="page".
+ */
+import * as React from 'react';
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { Menu, type LucideIcon } from 'lucide-react';
+import { cn } from '../lib/utils';
+import { useMediaQuery } from '../lib/use-media-query';
+import { Sheet, SheetContent, SheetDescription, SheetTitle } from '../sheet';
+import { useSession } from './session';
+import { ThemeToggle } from './theme';
+
+export type NavItem = {
+  href: string;
+  label: string;
+  icon: LucideIcon;
+  /** A count badge; called during render, so it may use hooks (always the same ones). */
+  badge?: () => number | undefined;
+};
+
+const MD = '(min-width: 768px)';
+
+const strip = (p: string) => (p.length > 1 ? p.replace(/\/+$/, '') : p);
+
+/** `/` matches only itself; any other href also matches the paths below it. */
+export function isCurrent(pathname: string, href: string): boolean {
+  const p = strip(pathname || '/');
+  const h = strip(href);
+  if (h === '/') return p === '/';
+  return p === h || p.startsWith(h + '/');
+}
+
+function Badge({ get }: { get: () => number | undefined }) {
+  const n = get();
+  if (n === undefined) return null;
+  return (
+    <span className="ml-auto rounded-full bg-surface-2 px-2 text-xs font-medium tabular-nums text-text-muted">{n}</span>
+  );
+}
+
+function NavList({ nav, onNavigate }: { nav: NavItem[]; onNavigate?: () => void }) {
+  const pathname = usePathname() ?? '/';
+  return (
+    <ul className="flex flex-col gap-1">
+      {nav.map((item) => {
+        const current = isCurrent(pathname, item.href);
+        const Icon = item.icon;
+        return (
+          <li key={item.href}>
+            <Link
+              href={item.href}
+              onClick={onNavigate}
+              aria-current={current ? 'page' : undefined}
+              className={cn(
+                'flex items-center gap-3 rounded px-3 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus',
+                current ? 'bg-accent/15 text-accent' : 'text-text-muted hover:bg-surface-2 hover:text-text'
+              )}
+              style={{ minHeight: 'var(--pc-touch)' }}
+            >
+              <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span className="truncate">{item.label}</span>
+              {item.badge && <Badge get={item.badge} />}
+            </Link>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+export interface AppShellProps {
+  nav: NavItem[];
+  children: React.ReactNode;
+}
+
+export function AppShell({ nav, children }: AppShellProps) {
+  const session = useSession();
+  const isDesktop = useMediaQuery(MD);
+  const [open, setOpen] = React.useState(false);
+
+  // Leaving the phone layout closes the drawer (state adjusted during render).
+  const [wasDesktop, setWasDesktop] = React.useState(isDesktop);
+  if (wasDesktop !== isDesktop) {
+    setWasDesktop(isDesktop);
+    if (isDesktop) setOpen(false);
+  }
+
+  return (
+    <div className="flex min-h-screen flex-col bg-bg text-text">
+      <header className="flex items-center gap-2 border-b border-border bg-surface px-2 md:px-4">
+        {!isDesktop && (
+          <button
+            type="button"
+            aria-label="Open navigation"
+            aria-expanded={open}
+            aria-controls="pc-nav-drawer"
+            onClick={() => setOpen(true)}
+            className="inline-flex items-center justify-center rounded text-text-muted hover:bg-surface-2 hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus md:hidden"
+            style={{ minHeight: 'var(--pc-touch)', minWidth: 'var(--pc-touch)' }}
+          >
+            <Menu className="h-5 w-5" aria-hidden="true" />
+          </button>
+        )}
+        <span className="min-w-0 flex-1 truncate font-semibold" title={session.portal_name}>
+          {session.portal_name}
+        </span>
+        <span className="min-w-0 max-w-[40%] truncate text-sm text-text-muted" title={session.user}>
+          {session.user}
+        </span>
+        <ThemeToggle />
+      </header>
+
+      <div className="flex min-h-0 flex-1">
+        <nav
+          id="pc-sidebar"
+          aria-label="Main"
+          className={cn(
+            'w-56 shrink-0 flex-col border-r border-border bg-surface p-2',
+            isDesktop ? 'flex' : 'hidden md:flex'
+          )}
+        >
+          <NavList nav={nav} />
+        </nav>
+        <main className="min-w-0 flex-1">{children}</main>
+      </div>
+
+      {!isDesktop && (
+        <Sheet open={open} onOpenChange={setOpen}>
+          <SheetContent id="pc-nav-drawer" side="left" className="flex flex-col gap-4 p-4 pt-14">
+            <SheetTitle>Navigation</SheetTitle>
+            <SheetDescription className="sr-only">The sections of {session.portal_name}</SheetDescription>
+            <nav aria-label="Main">
+              <NavList nav={nav} onNavigate={() => setOpen(false)} />
+            </nav>
+          </SheetContent>
+        </Sheet>
+      )}
+    </div>
+  );
+}

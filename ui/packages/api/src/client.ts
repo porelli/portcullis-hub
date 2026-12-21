@@ -1,5 +1,11 @@
 import createClient from 'openapi-fetch';
-import type { paths } from './schema';
+import type { components, paths } from './schema';
+
+export type { components, paths };
+
+/** GET /api/session: the signed-in caller's runtime page values (ruling R7). */
+export type Session = components['schemas']['Session'];
+export type SessionImpersonation = components['schemas']['SessionImpersonation'];
 
 /**
  * Session loss detection.
@@ -173,8 +179,10 @@ export async function unwrap<T>(response: Awaited<ReturnType<typeof api.GET>>): 
 
   // Handle text/plain or other non-JSON error responses
   // The body may have been consumed by openapi-fetch, so try to get the error
-  if (response.error && typeof response.error === 'string') {
-    const trimmed = response.error.trim().substring(0, 200);
+  // (typed as the JSON Error schema, but a text body arrives as a string)
+  const rawError: unknown = response.error;
+  if (rawError && typeof rawError === 'string') {
+    const trimmed = rawError.trim().substring(0, 200);
     throw new ApiError(trimmed || 'Unknown error', status);
   }
 

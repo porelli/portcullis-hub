@@ -4,6 +4,7 @@ import * as React from 'react';
 import { Slot } from '@radix-ui/react-slot';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from './lib/utils';
+import { READ_ONLY_REASON, useCanWrite } from './shell/session-context';
 
 const buttonVariants = cva(
   'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:pointer-events-none disabled:opacity-50',
@@ -32,18 +33,42 @@ export interface ButtonProps
   extends React.ButtonHTMLAttributes<HTMLButtonElement>,
     VariantProps<typeof buttonVariants> {
   asChild?: boolean;
+  /**
+   * A write action: disabled while impersonating (useCanWrite() false), with
+   * the reason as its title and as its accessible description.
+   */
+  write?: boolean;
 }
 
 const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
-  ({ className, variant, size, asChild = false, style, ...props }, ref) => {
+  ({ className, variant, size, asChild = false, write = false, style, disabled, title, ...props }, ref) => {
     const Comp = asChild ? Slot : 'button';
-    return (
+    const canWrite = useCanWrite();
+    const reasonId = React.useId();
+    const blocked = write && !canWrite;
+    const describedBy = blocked
+      ? [props['aria-describedby'], reasonId].filter(Boolean).join(' ')
+      : props['aria-describedby'];
+    const button = (
       <Comp
         className={cn(buttonVariants({ variant, size, className }))}
         style={{ minHeight: 'var(--pc-touch)', ...style }}
         ref={ref}
         {...props}
+        disabled={disabled || blocked}
+        aria-disabled={blocked ? true : props['aria-disabled']}
+        title={blocked ? READ_ONLY_REASON : title}
+        aria-describedby={describedBy}
       />
+    );
+    if (!blocked) return button;
+    return (
+      <>
+        {button}
+        <span id={reasonId} className="sr-only">
+          {READ_ONLY_REASON}
+        </span>
+      </>
     );
   }
 );

@@ -7,7 +7,7 @@
     "packages/*"
   ],
   "scripts": {
-    "build": "npm run build -w packages/tokens && npm run build -w apps/hub && npm run build -w apps/people && node scripts/copy-exports.mjs && node scripts/csp-manifest.mjs dist/hub && node scripts/csp-manifest.mjs dist/people && node scripts/check-dist.mjs",
+    "build": "npm run build -w packages/tokens && node scripts/theme-init.mjs && npm run build -w apps/hub && npm run build -w apps/people && node scripts/copy-exports.mjs && node scripts/hoist-theme-init.mjs dist/hub dist/people && node scripts/csp-manifest.mjs dist/hub && node scripts/csp-manifest.mjs dist/people && node scripts/check-dist.mjs",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "lint": "eslint .",
     "test": "vitest run",
