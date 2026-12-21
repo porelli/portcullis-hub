@@ -55,6 +55,8 @@ var (
 	coreServices = set("socket-proxy-traefik", "socket-proxy-hub", "traefik", "postgres", "vault", "lldap", "keycloak",
 		"forward-auth", "forward-auth-ext", "group-gate", "hub", "enroll", "domains", "dns-tool", "prometheus", "alertmanager", "blackbox",
 		"textfile-exporter", "grafana", "mcp-gate", "sessions", "wg",
+		// The CLI's helper (tools profile, network_mode none).
+		"pyhelper",
 		// Mail (contract §3 "Mail core names").
 		"mail-cert")
 	coreVolumes = set("postgres_data", "vault_data", "lldap_data", "hub_data", "traefik_acme", "domains_data",
