@@ -63,6 +63,7 @@ export const tokens = {
     12: '48px',
   },
   radius: '6px',
+  touch: '44px',
   fonts: {
     sans: 'Inter Variable, system-ui, sans-serif',
     mono: 'JetBrains Mono Variable, ui-monospace, monospace',
