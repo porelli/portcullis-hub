@@ -128,6 +128,8 @@ func (s *Server) hubMux() *recordingMux {
 	mux.HandleFunc("/healthz", s.handleHealthz)
 	mux.HandleFunc("/", s.handleIndex)
 	mux.HandleFunc("/static/", s.handleStatic)
+	// The static UI's runtime values (contract §5.1; both listeners).
+	mux.HandleFunc("GET /api/session", s.handleSession)
 
 	mux.HandleFunc("/api/templates", s.handleTemplates)
 	mux.HandleFunc("/api/templates/enable", s.handleEnable)
@@ -236,6 +238,7 @@ func (s *Server) peopleMux() *recordingMux {
 	mux.HandleFunc("/healthz", s.handleHealthz)
 	mux.HandleFunc("/", s.handlePeoplePage)
 	mux.HandleFunc("/static/", s.handlePeopleStatic)
+	mux.HandleFunc("GET /api/session", s.handleSession)
 	s.registerDirectory(mux)
 	s.registerPeopleApps(mux)
 	// The VPN page and People → person's VPN devices (contract §5.1,
@@ -468,24 +471,16 @@ func (s *Server) handleIndex(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	// Core's group-gate passes the LLDAP username in X-Forwarded-User
-	// (and the email in X-Forwarded-Email); the proxy secret guarantees
-	// the request came through Traefik. html/template escapes it.
-	user := r.Header.Get("X-Forwarded-User")
-	name := s.PortalName
-	if name == "" {
-		name = "Portcullis"
-	}
+	// The page values (pageValues: html/template escapes them).
+	v := s.pageValues(r)
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	if err := s.index.Execute(w, map[string]interface{}{
-		"Domain":     s.Hub.Domain(),
-		"PeopleURL":  s.PeopleURL,
-		"HubURL":     s.HubURL,
-		"PortalName": name,
-		"User":       user,
-		// The signed-in user is LLDAP's bootstrap admin (checkTarget
-		// refuses it in every group: it can't use the apps it installs).
-		"BootstrapAdmin": strings.EqualFold(user, directory.CoreAdmin),
+		"Domain":         v.Domain,
+		"PeopleURL":      v.PeopleURL,
+		"HubURL":         v.HubURL,
+		"PortalName":     v.PortalName,
+		"User":           v.User,
+		"BootstrapAdmin": v.BootstrapAdmin,
 	}); err != nil {
 		log.Printf("render index: %v", err)
 	}
@@ -504,13 +499,10 @@ func (s *Server) handlePeoplePage(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	domain := ""
-	if s.Hub != nil {
-		domain = s.Hub.Domain()
-	}
+	v := s.pageValues(r)
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-cache")
-	if err := s.people.Execute(w, map[string]any{"Domain": domain, "HubURL": s.HubURL, "PeopleURL": s.PeopleURL}); err != nil {
+	if err := s.people.Execute(w, map[string]any{"Domain": v.Domain, "HubURL": v.HubURL, "PeopleURL": v.PeopleURL}); err != nil {
 		log.Printf("render people page: %v", err)
 	}
 }

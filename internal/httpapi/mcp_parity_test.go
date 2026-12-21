@@ -72,6 +72,13 @@ var emailNoToolRoutes = map[string]string{
 	"POST /api/directory/users/{username}/email/verified": "marking a person's email verified: on the people page only (apps trust it)",
 }
 
+// sessionNoToolRoutes is GET /api/session (contract §5.1, UI rewrite;
+// both listeners): the static UI's runtime values, a page's boot read
+// (a tool's caller is the token's person).
+var sessionNoToolRoutes = map[string]string{
+	"GET /api/session": "the static UI's runtime values: a browser page's boot read, not an operation",
+}
+
 // myEmailNoToolRoutes are the person's own code routes (people listener).
 var myEmailNoToolRoutes = map[string]string{
 	"POST /api/me/email/verify":         "a code to the person's mailbox: on the people page only",
@@ -364,7 +371,8 @@ func TestToolParity(t *testing.T) {
 		_, backupNo := backupNoToolRoutes[r]
 		_, updatesNo := updatesNoToolRoutes[r]
 		_, liveNo := liveNoToolRoutes[r]
-		conf = conf || help || imp || vpnNo || guardNo || mailNo || sshNo || usageNo || serverNo || catalogNo || emailNo || backupNo || updatesNo || liveNo
+		_, sessionNo := sessionNoToolRoutes[r]
+		conf = conf || help || imp || vpnNo || guardNo || mailNo || sshNo || usageNo || serverNo || catalogNo || emailNo || backupNo || updatesNo || liveNo || sessionNo
 		task, pending := pendingToolRoutes[r]
 		n := 0
 		for _, b := range []bool{len(twins[r]) > 0, none, conf, pending} {
@@ -395,7 +403,7 @@ func TestToolParity(t *testing.T) {
 			t.Errorf("noToolRoutes %s: missing or no reason", r)
 		}
 	}
-	for _, m := range []map[string]string{noToolRoutes, confirmationRoutes, pendingToolRoutes, helpNoToolRoutes, impersonationPartialTwins, vpnNoToolRoutes, fieldGuardNoToolRoutes, mailNoToolRoutes, sshNoToolRoutes, usageNoToolRoutes, catalogNoToolRoutes, emailNoToolRoutes} {
+	for _, m := range []map[string]string{noToolRoutes, confirmationRoutes, pendingToolRoutes, helpNoToolRoutes, impersonationPartialTwins, vpnNoToolRoutes, fieldGuardNoToolRoutes, mailNoToolRoutes, sshNoToolRoutes, usageNoToolRoutes, catalogNoToolRoutes, emailNoToolRoutes, sessionNoToolRoutes} {
 		for r := range m {
 			if !routeSet[r] {
 				t.Errorf("listed route %s isn't a Hub-listener route", r)

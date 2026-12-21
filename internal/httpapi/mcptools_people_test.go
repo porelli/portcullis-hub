@@ -692,7 +692,7 @@ var peopleNoToolRoutes = func() map[string]string {
 	for _, r := range []string{"GET /api/directory/users/{username}/mail", "PUT /api/directory/users/{username}/mail", "DELETE /api/directory/users/{username}/mail/passwords/{id}"} {
 		m[r] = mailNoToolRoutes[r]
 	}
-	for _, l := range []map[string]string{emailNoToolRoutes, myEmailNoToolRoutes} {
+	for _, l := range []map[string]string{emailNoToolRoutes, myEmailNoToolRoutes, sessionNoToolRoutes} {
 		for r, why := range l {
 			m[r] = why
 		}

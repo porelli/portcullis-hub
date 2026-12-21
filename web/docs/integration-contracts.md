@@ -1295,6 +1295,31 @@ Next to the policy file, in the same `hub_data` directory, the Hub writes **`mcp
   
   These are the **only** app-related routes on the people listener. They are read-only or self-service only (the caller's own data) and CSRF-guarded. The people listener's MCP endpoint (`people.<domain>/mcp`) is not one of its routes: core routes it to `mcp-gate` (§5), which forwards to the Hub's MCP listener (§15.7).
 
+- **Session (NEW (UI rewrite)).** `GET /api/session`, registered on **both** listeners (the Hub's and the people listener), under either `HUB_UI` mode: it is never one of the old pages `HUB_UI=next` drops. It gives the static Next.js pages the runtime values the old pages got as Go template data. It goes through each listener's middleware chain unchanged (`Referrer-Policy: no-referrer` → proxy secret → the standby write fence → read-only while impersonated → CSRF → the route; a `GET` passes the last three). It is not an app route: it reads and writes no app data, and it is not part of the people listener's thirty-four app routes above. The answer is `200` with `Cache-Control: no-store` and this JSON body (every key always present):
+
+    ```json
+    {"listener": "people", "domain": "example.org",
+     "hub_url": "https://hub.example.org/", "people_url": "https://people.example.org/",
+     "portal_name": "Portcullis", "user": "alice", "email": "alice@example.org",
+     "is_admin": false, "bootstrap_admin": false,
+     "impersonation": {"admin": "root", "target": "alice", "expires_at": "2026-12-21T10:30:00Z"},
+     "fresh_auth": {"authorize_url": "https://auth.example.org/realms/portcullis/protocol/openid-connect/auth",
+                    "client_id": "portcullis-fresh-auth", "redirect_uri": "https://people.example.org/signin"}}
+    ```
+
+    - `listener` (string): `"hub"` or `"people"`, the listener that answered.
+    - `domain` (string): the configured main domain (`index.html`'s and `people.html`'s `Domain`).
+    - `hub_url`, `people_url` (string): the Hub's and the people page's base URLs, with a trailing `/`: `https://hub.<domain>/` and `https://people.<domain>/`, or the test harness's overrides (`Server.HubURL` / `Server.PeopleURL`), as the shared site bar derives them.
+    - `portal_name` (string): the portal's name (`Server.PortalName`), `"Portcullis"` when unset.
+    - `user` (string): `X-Forwarded-User` as core's group-gate sent it (the LLDAP username). Without one the answer is `401`.
+    - `email` (string): `X-Forwarded-Email` as group-gate sent it (`""` when absent).
+    - `is_admin` (bool): `true` on the Hub listener (only administrators reach it, §5); on the people listener the caller's `lldap_admin` membership, the same value as `GET /api/directory/me`'s `admin` (`false` when user management isn't configured; `503` with a generic text when LLDAP can't be read).
+    - `bootstrap_admin` (bool): `user` is LLDAP's bootstrap admin, `admin` (compared case-insensitively; §9: it can't use the apps it installs).
+    - `impersonation` (object or `null`): the running impersonation `X-Forwarded-Impersonation` names whose person is the caller (§8.1 "Impersonation", the same check as `GET /api/me/impersonation`), else `null`: `admin` (string, the administrator signed in as the caller), `target` (string, the caller) and `expires_at` (string, RFC 3339 UTC, when it ends). The impersonation id is never included.
+    - `fresh_auth` (object or `null`): the answering listener's fresh-auth client (§8, "Fresh auth" above): `authorize_url` (Keycloak's authorize endpoint), `client_id` and `redirect_uri` (`https://hub.<domain>/` on the Hub listener, `https://people.<domain>/signin` on the people listener); `null` while that listener has no verifier. Only these three static values: it never carries a `state`, `nonce`, code or PKCE verifier (the page makes those per flow, in the browser) and never `pc_method` or `refusal` (those belong to a view's governing template and stay in each view's own `fresh_auth`).
+
+    The answer holds **no token or secret of any kind** (no access or ID token, session id, proxy secret, CSRF value or impersonation id); the page may keep it in memory only (never `localStorage` or `sessionStorage`).
+
 - **Sign-in page (NEW, sign-in part 2).** Every person's one place for their sign-in methods.
     - **The page.** `GET /signin` on the people listener, served as its own HTML (`web/mysignin.html` + `web/mysignin.js`, both in `web/web.go`'s `//go:embed` list; `mysignin.js` is in `peopleStatic`). It calls only the `/api/me/signin*` routes below, so it works for a session the `people` template wouldn't admit: group-gate applies "any switched-on method" to exactly these paths (§4 "Sign-in paths"). The people SPA's top nav has "Sign-in" (→ `/signin`), and the portal's "Sign-in methods" link (§10), group-gate's needs-stronger page (§5) and the extension's page (§8.1) all point at `https://people.<domain>/signin`.
     - **Routes.** People listener only, caller only (`X-Forwarded-User`, lowercased; no route takes a username), CSRF-guarded, under the common rules and refusal limit below. JSON names are snake_case.
