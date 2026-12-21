@@ -10,7 +10,7 @@
     "build": "npm run build --workspaces --if-present && node scripts/copy-exports.mjs && node scripts/csp-manifest.mjs dist/hub && node scripts/csp-manifest.mjs dist/people && node scripts/check-dist.mjs",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "lint": "eslint .",
-    "test": "vitest",
+    "test": "vitest run",
     "gen:api": "openapi-typescript ../api/openapi.yaml -o packages/api/src/schema.d.ts"
   },
   "devDependencies": {

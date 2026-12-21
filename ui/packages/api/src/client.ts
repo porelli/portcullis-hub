@@ -2,21 +2,33 @@ import createClient from 'openapi-fetch';
 import type { paths } from './schema';
 
 /**
- * Session loss callback and detection.
+ * Session loss detection.
  *
- * Session loss is detected when:
- * 1. Response type is 'opaqueredirect' (forward-auth redirect with redirect: 'manual')
- * 2. Final response URL origin differs from location origin
- * 3. 2xx response with non-JSON Content-Type on an /api/ URL (HTML sign-in page)
+ * A call has lost its session when its response is:
+ * 1. an opaque redirect (`response.type === 'opaqueredirect'`, a forward-auth
+ *    redirect seen through `redirect: 'manual'`);
+ * 2. a response whose final URL is on another origin than `location.origin`;
+ * 3. a 2xx answer with a non-JSON Content-Type to an `/api/` call (a sign-in
+ *    page served in place of the API).
  *
- * Default behavior is location.reload(); register a custom callback with onSessionLost().
+ * Every case has the same outcome: the session-lost handler runs once (the
+ * callback registered with onSessionLost(), or `location.reload()` when none
+ * is registered), and the call rejects with SessionLostError. Callers never
+ * get data from a session-lost response.
  */
+export class SessionLostError extends Error {
+  constructor() {
+    super('Session lost');
+    this.name = 'SessionLostError';
+  }
+}
+
 let sessionLostCallback: (() => void) | null = null;
 let sessionLostFired = false;
 
 export function onSessionLost(callback: () => void): void {
   sessionLostCallback = callback;
-  sessionLostFired = false; // Reset when callback is registered
+  sessionLostFired = false; // a new handler gets its own single call
 }
 
 function fireSessionLost(): void {
@@ -30,84 +42,43 @@ function fireSessionLost(): void {
   }
 }
 
-/**
- * Custom fetch wrapper that:
- * - Sets redirect: 'manual' to detect forward-auth redirects
- * - Sets Content-Type: application/json for non-GET requests (except FormData)
- * - Detects session loss and fires callback
- */
-async function fetchWithSessionDetection(
-  input: RequestInfo | URL,
-  init?: RequestInit
-): Promise<Response> {
-  const fetchInit: RequestInit = {
-    ...init,
-    redirect: 'manual',
-  };
+function isSessionLost(request: Request, response: Response): boolean {
+  if (response.type === 'opaqueredirect') return true;
 
-  // Set Content-Type: application/json for non-GET requests with non-FormData body
-  if (init?.method && init.method !== 'GET' && init.body) {
-    const isFormData = init.body instanceof FormData;
-    if (!isFormData) {
-      fetchInit.headers = {
-        ...fetchInit.headers,
-        'Content-Type': 'application/json',
-      };
-    }
-  }
-
-  const response = await fetch(input, fetchInit);
-
-  // Extract the pathname from the input URL (handle both string and Request/URL)
-  let pathname: string;
-  if (typeof input === 'string') {
-    pathname = input.startsWith('http') ? new URL(input).pathname : input;
-  } else if (input instanceof URL) {
-    pathname = input.pathname;
-  } else {
-    // Request object
-    pathname = input.url.startsWith('http') ? new URL(input.url).pathname : input.url;
-  }
-
-  // Session loss case 1: opaque redirect (forward-auth with redirect: 'manual')
-  if (response.type === 'opaqueredirect') {
-    fireSessionLost();
-    return response;
-  }
-
-  // Session loss case 2: cross-origin final URL
   if (response.url) {
+    let finalOrigin: string | null = null;
     try {
-      const responseURL = new URL(response.url);
-      const locationOrigin = new URL(location.href).origin;
-      if (responseURL.origin !== locationOrigin) {
-        fireSessionLost();
-        return response;
-      }
+      finalOrigin = new URL(response.url).origin;
     } catch {
-      // URL parsing failed, ignore this check
+      finalOrigin = null;
     }
+    if (finalOrigin !== null && finalOrigin !== location.origin) return true;
   }
 
-  // Session loss case 3: 2xx with non-JSON Content-Type on /api/ URL
-  // (forward-auth serving HTML sign-in page)
-  // Return a fake JSON response to prevent openapi-fetch parse errors
-  if (
-    pathname.startsWith('/api/') &&
-    response.ok &&
-    response.status !== 204
-  ) {
+  const pathname = new URL(request.url, location.href).pathname;
+  if (pathname.startsWith('/api/') && response.ok && response.status !== 204) {
     const contentType = response.headers.get('content-type');
-    if (contentType && !contentType.includes('application/json')) {
-      fireSessionLost();
-      // Return empty JSON response (don't try to consume the original body)
-      return new Response('{}', {
-        status: 200,
-        headers: { 'Content-Type': 'application/json' }
-      });
+    if (contentType && !contentType.toLowerCase().includes('application/json')) {
+      return true;
     }
   }
 
+  return false;
+}
+
+/**
+ * The fetch openapi-fetch calls. openapi-fetch 0.13 always calls it as
+ * `fetch(request, requestInitExt)`: the Request already carries the method,
+ * body and Content-Type (openapi-fetch sets application/json on every
+ * non-FormData body), and the second argument is undefined in a browser.
+ * This adds `redirect: 'manual'` so a forward-auth redirect is visible.
+ */
+async function fetchWithSessionDetection(input: Request, init?: RequestInit): Promise<Response> {
+  const response = await fetch(input, { ...init, redirect: 'manual' });
+  if (isSessionLost(input, response)) {
+    fireSessionLost();
+    throw new SessionLostError();
+  }
   return response;
 }
 
@@ -115,6 +86,7 @@ async function fetchWithSessionDetection(
 export const api = createClient<paths>({
   baseUrl: '',
   credentials: 'same-origin',
+  redirect: 'manual',
   fetch: fetchWithSessionDetection,
 });
 

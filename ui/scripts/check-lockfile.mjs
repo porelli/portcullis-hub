@@ -1,224 +1,234 @@
 #!/usr/bin/env node
 /**
- * Check lockfile integrity and dependency pinning.
+ * Lockfile and dependency-spec guard for the UI workspace.
  *
- * Ensures:
- * 1. Every non-link node_modules/* entry (anywhere in key) has resolved (https://registry.npmjs.org/...)
- * 2. Every non-link node_modules/* entry has integrity (sha512-...)
- * 3. Every direct dependency in every workspace package.json is exactly pinned (strict semver)
- * 4. Overrides only contain exact semver or $<name> references
- * 5. Link entries point to declared workspace folders
- * 6. Non-node_modules keys (except "") are declared workspace folders
+ * Usage: node scripts/check-lockfile.mjs [ui-dir]   (default: the ui/ folder)
  *
- * Exit 0 if all checks pass, 1 otherwise.
+ * Fails (exit 1, a message per problem) unless:
+ * 1. package-lock.json is lockfileVersion 3, has a non-empty `packages`
+ *    section and no top-level `dependencies` tree.
+ * 2. Every non-link entry under a node_modules/ key (at any depth) has
+ *    `resolved` on https://registry.npmjs.org/ and an `integrity` that is
+ *    exactly one sha512 token.
+ * 3. Link entries resolve to a declared workspace folder, and every other
+ *    non-node_modules key is a declared workspace folder.
+ * 4. In the root and every workspace package.json, dependencies /
+ *    devDependencies / optionalDependencies are exact semver versions and
+ *    peerDependencies are plain semver ranges (never a protocol, URL,
+ *    git shorthand or dist-tag).
+ * 5. The root `overrides` equal the allowlist exactly; workspaces have none.
  */
 
-import { readFileSync, readdirSync } from 'node:fs';
-import { join, dirname, normalize } from 'node:path';
+import { readFileSync, readdirSync, existsSync } from 'node:fs';
+import { join, dirname, normalize, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const uiDir = join(__dirname, '..');
+const uiDir = resolve(process.argv[2] ?? join(__dirname, '..'));
 
-// Strict semver: X.Y.Z with optional -prerelease+buildmeta
-const STRICT_SEMVER = /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$/;
+const REGISTRY = 'https://registry.npmjs.org/';
 
-function checkLockfile() {
-  const lockfilePath = join(uiDir, 'package-lock.json');
-  const lockfile = JSON.parse(readFileSync(lockfilePath, 'utf8'));
+// Exact semver: X.Y.Z with optional -prerelease and +build.
+const EXACT_SEMVER = /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$/;
 
-  const packages = lockfile.packages || {};
-  const errors = [];
+// A plain semver range (node-semver grammar, without tags or protocols):
+//   range-set := range ( '||' range )*
+//   range     := partial ' - ' partial | comparator ( ' ' comparator )*
+//   comparator:= ( '^' | '~' | '>=' | '<=' | '>' | '<' | '=' )? partial
+//   partial   := ( N | x | * ) ( '.' ( N | x | * ) ){0,2} prerelease? build?
+const PART = '(?:\\d+|[xX*])';
+const PARTIAL = `${PART}(?:\\.${PART}){0,2}(?:-[0-9A-Za-z.-]+)?(?:\\+[0-9A-Za-z.-]+)?`;
+const COMPARATOR = `(?:\\^|~|>=|<=|>|<|=)?\\s*${PARTIAL}`;
+const HYPHEN = `${PARTIAL}\\s+-\\s+${PARTIAL}`;
+const RANGE = `(?:${HYPHEN}|${COMPARATOR}(?:\\s+${COMPARATOR})*)`;
+const PEER_RANGE = new RegExp(`^\\s*${RANGE}(?:\\s*\\|\\|\\s*${RANGE})*\\s*$`);
 
-  // Get declared workspace folders
-  const rootPkgPath = join(uiDir, 'package.json');
-  const rootPkg = JSON.parse(readFileSync(rootPkgPath, 'utf8'));
-  const declaredWorkspaces = new Set();
+// A single sha512 SRI token: 64 bytes = 86 base64 chars + "==".
+const SHA512_INTEGRITY = /^sha512-[A-Za-z0-9+/]{86}==$/;
 
-  for (const ws of (rootPkg.workspaces || [])) {
-    if (ws.endsWith('/*')) {
-      const baseDir = ws.slice(0, -2);
-      const workspaceDir = join(uiDir, baseDir);
-      try {
-        const entries = readdirSync(workspaceDir);
-        for (const entry of entries) {
-          const pkgPath = join(workspaceDir, entry, 'package.json');
-          try {
-            readFileSync(pkgPath);
-            declaredWorkspaces.add(normalize(`${baseDir}/${entry}`));
-          } catch {
-            // No package.json, not a workspace
-          }
+// The only overrides allowed today, compared exactly at every level.
+const ALLOWED_OVERRIDES = { 'openapi-typescript': { typescript: '$typescript' } };
+
+const isPlainObject = (v) => typeof v === 'object' && v !== null && !Array.isArray(v);
+
+function readJSON(path) {
+  return JSON.parse(readFileSync(path, 'utf8'));
+}
+
+/**
+ * Resolve the root's `workspaces` to folders. Only `dir/*` globs and plain
+ * folders are understood; any other pattern is an error (fail closed).
+ * Returns [{ folder, pkg }] for every workspace with a package.json.
+ */
+function resolveWorkspaces(rootPkg, errors) {
+  const out = [];
+  const list = rootPkg.workspaces ?? [];
+  if (!Array.isArray(list)) {
+    errors.push('package.json: workspaces must be an array of folders');
+    return out;
+  }
+  for (const ws of list) {
+    if (typeof ws !== 'string') {
+      errors.push(`package.json: workspace entry ${JSON.stringify(ws)} is not a string`);
+      continue;
+    }
+    if (ws.endsWith('/*') && !/[*?[\]{}!]/.test(ws.slice(0, -2))) {
+      const base = ws.slice(0, -2);
+      const baseDir = join(uiDir, base);
+      if (!existsSync(baseDir)) continue;
+      for (const entry of readdirSync(baseDir, { withFileTypes: true })) {
+        if (!entry.isDirectory()) continue;
+        const pkgPath = join(baseDir, entry.name, 'package.json');
+        if (existsSync(pkgPath)) {
+          out.push({ folder: normalize(`${base}/${entry.name}`), pkg: readJSON(pkgPath) });
         }
-      } catch {
-        // Workspace directory doesn't exist
       }
+    } else if (/[*?[\]{}!]/.test(ws)) {
+      errors.push(`package.json: workspace pattern "${ws}" is not supported (only "dir/*" or a folder)`);
     } else {
-      declaredWorkspaces.add(normalize(ws));
+      const pkgPath = join(uiDir, ws, 'package.json');
+      if (!existsSync(pkgPath)) {
+        errors.push(`package.json: declared workspace "${ws}" has no package.json`);
+        continue;
+      }
+      out.push({ folder: normalize(ws), pkg: readJSON(pkgPath) });
     }
   }
+  return out;
+}
 
-  // Check every entry in packages
+function checkLockfile(lockfile, workspaceFolders, errors) {
+  if (!isPlainObject(lockfile)) {
+    errors.push('package-lock.json: not a JSON object');
+    return;
+  }
+  if (lockfile.lockfileVersion !== 3) {
+    errors.push(`package-lock.json: lockfileVersion must be 3 (found ${JSON.stringify(lockfile.lockfileVersion)})`);
+  }
+  if ('dependencies' in lockfile) {
+    errors.push('package-lock.json: a top-level "dependencies" tree is not allowed (lockfileVersion 3 uses "packages" only)');
+  }
+  const packages = lockfile.packages;
+  if (!isPlainObject(packages) || Object.keys(packages).length === 0) {
+    errors.push('package-lock.json: "packages" must be a non-empty object');
+    return;
+  }
+
   for (const [path, pkg] of Object.entries(packages)) {
-    // Skip root entry
     if (path === '') continue;
+    if (!isPlainObject(pkg)) {
+      errors.push(`${path}: lockfile entry is not an object`);
+      continue;
+    }
 
-    // Check if this is a node_modules entry (anywhere in the path)
     if (path.includes('node_modules/')) {
       if (pkg.link) {
-        // Link entries must have resolved pointing to a declared workspace folder
-        if (!pkg.resolved) {
+        if (typeof pkg.resolved !== 'string') {
           errors.push(`${path}: link entry missing resolved field`);
-        } else {
-          const normalizedResolved = normalize(pkg.resolved);
-          if (!declaredWorkspaces.has(normalizedResolved)) {
-            errors.push(`${path}: link resolved "${pkg.resolved}" is not a declared workspace folder`);
-          }
+        } else if (!workspaceFolders.has(normalize(pkg.resolved))) {
+          errors.push(`${path}: link resolved "${pkg.resolved}" is not a declared workspace folder`);
         }
-      } else {
-        // Non-link node_modules entries must have resolved and integrity
-        if (!pkg.resolved) {
-          errors.push(`${path}: missing resolved field`);
-        } else if (!pkg.resolved.startsWith('https://registry.npmjs.org/')) {
-          errors.push(`${path}: resolved does not start with https://registry.npmjs.org/`);
-        }
-
-        if (!pkg.integrity) {
-          errors.push(`${path}: missing integrity field`);
-        } else if (!pkg.integrity.startsWith('sha512-')) {
-          errors.push(`${path}: integrity does not start with sha512-`);
-        }
+        continue;
       }
-    } else {
-      // Non-node_modules, non-root entry must be a declared workspace folder
-      const normalizedPath = normalize(path);
-      if (!declaredWorkspaces.has(normalizedPath)) {
-        errors.push(`${path}: non-node_modules entry is not a declared workspace folder`);
+      if (typeof pkg.resolved !== 'string') {
+        errors.push(`${path}: missing resolved field`);
+      } else if (!pkg.resolved.startsWith(REGISTRY)) {
+        errors.push(`${path}: resolved does not start with ${REGISTRY}`);
       }
+      if (pkg.integrity === undefined) {
+        errors.push(`${path}: missing integrity field`);
+      } else if (typeof pkg.integrity !== 'string' || !SHA512_INTEGRITY.test(pkg.integrity)) {
+        errors.push(`${path}: integrity must be exactly one sha512-<base64> token`);
+      }
+    } else if (!workspaceFolders.has(normalize(path))) {
+      errors.push(`${path}: non-node_modules entry is not a declared workspace folder`);
     }
   }
-
-  if (errors.length > 0) {
-    console.error('Lockfile integrity check FAILED:');
-    errors.slice(0, 10).forEach(err => console.error('  -', err));
-    if (errors.length > 10) {
-      console.error(`  ... and ${errors.length - 10} more errors`);
-    }
-    return false;
-  }
-
-  return true;
 }
 
-function checkDependencyPinning() {
+function checkSpecs(pkg, pkgPath, errors) {
+  for (const depType of ['dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies']) {
+    const deps = pkg[depType];
+    if (deps === undefined) continue;
+    if (!isPlainObject(deps)) {
+      errors.push(`${pkgPath}: ${depType} must be an object`);
+      continue;
+    }
+    const peer = depType === 'peerDependencies';
+    for (const [name, spec] of Object.entries(deps)) {
+      const ok = typeof spec === 'string' && (peer ? PEER_RANGE.test(spec) : EXACT_SEMVER.test(spec));
+      if (!ok) {
+        const want = peer
+          ? 'a plain semver range (no protocol, URL, git shorthand or dist-tag)'
+          : 'an exact semver version (X.Y.Z)';
+        errors.push(`${pkgPath}: ${depType}.${name} = ${JSON.stringify(spec)} is not ${want}`);
+      }
+    }
+  }
+}
+
+/** Compare `actual` to `allowed` exactly, reporting the first difference per path. */
+function checkOverrides(actual, allowed, where, errors) {
+  if (typeof allowed === 'string') {
+    if (actual !== allowed) {
+      errors.push(`package.json: ${where} = ${JSON.stringify(actual)} is not allowed (only ${JSON.stringify(allowed)})`);
+    }
+    return;
+  }
+  if (!isPlainObject(actual)) {
+    errors.push(`package.json: ${where} must be an object (found ${JSON.stringify(actual)})`);
+    return;
+  }
+  for (const key of Object.keys(actual)) {
+    if (!Object.hasOwn(allowed, key)) {
+      errors.push(`package.json: ${where}[${JSON.stringify(key)}] is not in the overrides allowlist`);
+    }
+  }
+  for (const key of Object.keys(allowed)) {
+    if (Object.hasOwn(actual, key)) {
+      checkOverrides(actual[key], allowed[key], `${where}[${JSON.stringify(key)}]`, errors);
+    }
+  }
+}
+
+function main() {
   const errors = [];
+  const rootPkg = readJSON(join(uiDir, 'package.json'));
+  const lockfile = readJSON(join(uiDir, 'package-lock.json'));
 
-  // Check root package.json
-  const rootPkg = JSON.parse(readFileSync(join(uiDir, 'package.json'), 'utf8'));
+  const workspaces = resolveWorkspaces(rootPkg, errors);
+  const folders = new Set(workspaces.map((w) => w.folder));
 
-  // Check dependencies (peerDependencies excluded - they're normally ranges)
-  checkPackageJsonPins(rootPkg, 'package.json', errors, false);
+  checkLockfile(lockfile, folders, errors);
 
-  // Check overrides
-  if (rootPkg.overrides) {
-    checkOverrides(rootPkg.overrides, rootPkg, 'package.json', errors);
+  checkSpecs(rootPkg, 'package.json', errors);
+  if (rootPkg.overrides !== undefined) {
+    checkOverrides(rootPkg.overrides, ALLOWED_OVERRIDES, 'overrides', errors);
   }
-
-  // Check workspace packages
-  const workspaces = rootPkg.workspaces || [];
-  for (const workspace of workspaces) {
-    // Handle glob patterns like apps/* and packages/*
-    if (workspace.endsWith('/*')) {
-      const baseDir = workspace.slice(0, -2);
-      const workspaceDir = join(uiDir, baseDir);
-      try {
-        const entries = readdirSync(workspaceDir);
-        for (const entry of entries) {
-          const pkgPath = join(workspaceDir, entry, 'package.json');
-          try {
-            const pkg = JSON.parse(readFileSync(pkgPath, 'utf8'));
-            checkPackageJsonPins(pkg, `${baseDir}/${entry}/package.json`, errors, false);
-          } catch {
-            // No package.json in this directory, skip
-          }
-        }
-      } catch {
-        // Workspace directory doesn't exist, skip
-      }
+  for (const { folder, pkg } of workspaces) {
+    const pkgPath = `${folder}/package.json`;
+    checkSpecs(pkg, pkgPath, errors);
+    if (pkg.overrides !== undefined) {
+      errors.push(`${pkgPath}: overrides are only allowed in the root package.json`);
     }
   }
 
   if (errors.length > 0) {
-    console.error('Dependency pinning check FAILED:');
-    errors.forEach(err => console.error('  -', err));
-    return false;
+    console.error('Lockfile / dependency check FAILED:');
+    errors.slice(0, 50).forEach((err) => console.error('  -', err));
+    if (errors.length > 50) console.error(`  ... and ${errors.length - 50} more errors`);
+    return 1;
   }
-
-  return true;
-}
-
-function checkPackageJsonPins(pkg, pkgPath, errors, checkPeers) {
-  // Check dependencies, devDependencies, optionalDependencies
-  // peerDependencies are normally ranges, so we skip them unless checkPeers is true
-  const depTypes = ['dependencies', 'devDependencies', 'optionalDependencies'];
-  if (checkPeers) {
-    depTypes.push('peerDependencies');
-  }
-
-  for (const depType of depTypes) {
-    const deps = pkg[depType] || {};
-    for (const [name, version] of Object.entries(deps)) {
-      // Check for exact semver version using allowlist
-      if (!STRICT_SEMVER.test(version)) {
-        errors.push(`${pkgPath}: ${depType}.${name} = "${version}" is not a strict semver version (X.Y.Z)`);
-      }
-    }
-  }
-}
-
-function checkOverrides(overrides, rootPkg, pkgPath, errors) {
-  // Allowed overrides: only openapi-typescript → typescript today
-  const allowedOverrides = new Set(['openapi-typescript']);
-
-  for (const [pkg, value] of Object.entries(overrides)) {
-    if (!allowedOverrides.has(pkg)) {
-      errors.push(`${pkgPath}: overrides["${pkg}"] is not in the allowed list`);
-      continue;
-    }
-
-    // Value must be an object with package → version mappings
-    if (typeof value !== 'object' || value === null) {
-      errors.push(`${pkgPath}: overrides["${pkg}"] must be an object`);
-      continue;
-    }
-
-    for (const [subPkg, subVersion] of Object.entries(value)) {
-      // Allow exact semver or $<name> reference to a root dependency
-      if (subVersion.startsWith('$')) {
-        const refName = subVersion.slice(1);
-        const rootDeps = {
-          ...rootPkg.dependencies,
-          ...rootPkg.devDependencies,
-          ...rootPkg.optionalDependencies
-        };
-        if (!rootDeps[refName]) {
-          errors.push(`${pkgPath}: overrides["${pkg}"]["${subPkg}"] = "${subVersion}" references unknown dependency "${refName}"`);
-        }
-      } else if (!STRICT_SEMVER.test(subVersion)) {
-        errors.push(`${pkgPath}: overrides["${pkg}"]["${subPkg}"] = "${subVersion}" is not a strict semver version or $<name> reference`);
-      }
-    }
-  }
-}
-
-// Run checks
-const lockfileOk = checkLockfile();
-const pinningOk = checkDependencyPinning();
-
-if (lockfileOk && pinningOk) {
   console.log('✓ Lockfile integrity check passed');
   console.log('✓ Dependency pinning check passed');
-  process.exit(0);
-} else {
-  process.exit(1);
+  return 0;
 }
+
+let code;
+try {
+  code = main();
+} catch (err) {
+  console.error(`Lockfile / dependency check FAILED: ${err instanceof Error ? err.message : String(err)}`);
+  code = 1;
+}
+process.exit(code);

@@ -1,21 +1,42 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
-import { api, ApiError, unwrap, onSessionLost } from './client';
+import type * as Client from './client';
 
 const server = setupServer();
 
-beforeEach(() => {
+// The session-lost state is module-scoped, so every test gets a fresh module.
+let api: typeof Client.api;
+let ApiError: typeof Client.ApiError;
+let SessionLostError: typeof Client.SessionLostError;
+let unwrap: typeof Client.unwrap;
+let onSessionLost: typeof Client.onSessionLost;
+
+beforeEach(async () => {
+  vi.resetModules();
+  ({ api, ApiError, SessionLostError, unwrap, onSessionLost } = await import('./client'));
   server.listen({ onUnhandledRequest: 'error' });
-  // Reset session loss state between tests
-  (globalThis as any).sessionLostCallback = null;
-  (globalThis as any).sessionLostFired = false;
 });
 
 afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
   server.resetHandlers();
   server.close();
 });
+
+/** A Response with read-only fields (type, status, url) forced, as a browser would produce. */
+function fakeResponse(
+  body: string | null,
+  init: ResponseInit,
+  fields: { type?: ResponseType; status?: number; url?: string }
+): Response {
+  const r = new Response(body, init);
+  for (const [k, v] of Object.entries(fields)) {
+    Object.defineProperty(r, k, { value: v });
+  }
+  return r;
+}
 
 describe('API client', () => {
   describe('Content-Type handling', () => {
@@ -69,14 +90,11 @@ describe('API client', () => {
       const formData = new FormData();
       formData.append('file', 'test.csv');
 
-      const response = await api.POST('/api/directory/import/review', {
-        body: formData as any
-      });
-
-      // Should trigger session loss because it's /api/ with 2xx non-JSON
-      // The client doesn't special-case the multipart endpoint
+      // 2xx non-JSON on /api/ is session loss; the multipart endpoint isn't special-cased
+      await expect(
+        api.POST('/api/directory/import/review', { body: formData as any })
+      ).rejects.toBeInstanceOf(SessionLostError);
       expect(sessionLostCallback).toHaveBeenCalledOnce();
-      expect(response.data).toBeDefined(); // Should get empty object from fake response
     });
   });
 
@@ -194,28 +212,87 @@ describe('API client', () => {
         })
       );
 
-      await api.GET('/api/test', {});
+      await expect(api.GET('/api/test', {})).rejects.toBeInstanceOf(SessionLostError);
 
       expect(sessionLostCallback).toHaveBeenCalledOnce();
     });
 
-    it('fires onSessionLost on opaqueredirect', async () => {
+    it('opaqueredirect: fires the callback once and rejects with SessionLostError', async () => {
       const sessionLostCallback = vi.fn();
       onSessionLost(sessionLostCallback);
 
-      server.use(
-        http.get('/api/test', () => {
-          // msw doesn't directly support opaqueredirect, but we can test the type check
-          // In a real browser with redirect: 'manual', this would be opaqueredirect
-          return HttpResponse.redirect('/signin', 302);
-        })
+      const fetchMock = vi.fn(async () =>
+        fakeResponse(null, { status: 200 }, { type: 'opaqueredirect', status: 0 })
+      );
+      vi.stubGlobal('fetch', fetchMock);
+
+      await expect(api.GET('/api/test', {})).rejects.toBeInstanceOf(SessionLostError);
+      await expect(api.GET('/api/test', {})).rejects.toBeInstanceOf(SessionLostError);
+
+      expect(sessionLostCallback).toHaveBeenCalledOnce();
+      // The forward-auth redirect is only visible with redirect: 'manual'
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      const [req, init] = fetchMock.mock.calls[0] as unknown as [Request, RequestInit];
+      expect(init.redirect).toBe('manual');
+      expect(req.redirect).toBe('manual');
+    });
+
+    it('cross-origin final URL: fires the callback once and rejects with SessionLostError', async () => {
+      const sessionLostCallback = vi.fn();
+      onSessionLost(sessionLostCallback);
+
+      // A JSON 200, so only the final-URL check can catch it
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async () =>
+          fakeResponse(
+            '{"ok":true}',
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+            { url: 'https://auth.example.com/signin' }
+          )
+        )
+      );
+
+      await expect(api.GET('/api/test', {})).rejects.toBeInstanceOf(SessionLostError);
+      expect(sessionLostCallback).toHaveBeenCalledOnce();
+    });
+
+    it('same-origin final URL is not session loss', async () => {
+      const sessionLostCallback = vi.fn();
+      onSessionLost(sessionLostCallback);
+
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async () =>
+          fakeResponse(
+            '{"ok":true}',
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+            { url: `${location.origin}/api/test` }
+          )
+        )
       );
 
       const response = await api.GET('/api/test', {});
+      expect(await unwrap(response)).toEqual({ ok: true });
+      expect(sessionLostCallback).not.toHaveBeenCalled();
+    });
 
-      // In happy-dom, redirects aren't truly opaque, so this may not fire
-      // The important part is that the code checks for it
-      // We'll test this behavior exists in the code
+    it('with no callback registered, calls location.reload() once and rejects', async () => {
+      const reload = vi.fn();
+      vi.spyOn(location, 'reload').mockImplementation(reload);
+
+      server.use(
+        http.get('/api/test', () => {
+          return new HttpResponse('<html>Sign in</html>', {
+            status: 200,
+            headers: { 'Content-Type': 'text/html' }
+          });
+        })
+      );
+
+      await expect(api.GET('/api/test', {})).rejects.toBeInstanceOf(SessionLostError);
+      await expect(api.GET('/api/test', {})).rejects.toBeInstanceOf(SessionLostError);
+      expect(reload).toHaveBeenCalledOnce();
     });
 
     it('fires onSessionLost at most once for parallel failing calls', async () => {
@@ -231,14 +308,14 @@ describe('API client', () => {
         })
       );
 
-      // Fire 5 parallel requests
-      await Promise.all([
-        api.GET('/api/test', {}),
-        api.GET('/api/test', {}),
-        api.GET('/api/test', {}),
-        api.GET('/api/test', {}),
-        api.GET('/api/test', {}),
-      ]);
+      // Fire 5 parallel requests; every one rejects with SessionLostError
+      const results = await Promise.allSettled(
+        Array.from({ length: 5 }, () => api.GET('/api/test', {}))
+      );
+      for (const r of results) {
+        expect(r.status).toBe('rejected');
+        expect((r as PromiseRejectedResult).reason).toBeInstanceOf(SessionLostError);
+      }
 
       // Should only fire once
       expect(sessionLostCallback).toHaveBeenCalledOnce();
