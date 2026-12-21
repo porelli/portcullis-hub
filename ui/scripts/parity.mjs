@@ -8,13 +8,15 @@
  *
  * It reads web/*.js and web/*.html (the frozen old UI) for:
  *   hooks      every data-* attribute name, once per file (first line);
- *   actions    every literal value of a dispatch attribute (data-act,
- *              data-action, data-msi-act, …: DISPATCH), once per file;
+ *   values     every literal value of every data-* attribute (data-act="save",
+ *              data-tab="apps", data-pick="person", …), once per file, but
+ *              for the state / styling attributes in STATE_ATTRS;
  *   ids        every literal id="…" (a dynamic id: its literal prefix);
  *   routes     index.html's ROUTES rows and every /^#…/ hash regex;
  *   confirms   every confirm( / window.confirm( / showConfirm( call;
  *   fresh-auth every PortcullisFreshAuth.start / .cancel call, and every
- *              call site of a wrapper of it (servers.js fresh('add'), …);
+ *              call site of the function each start call sits in (servers.js
+ *              fresh('add'), confirm.js send(…), mail.js act(…), …);
  * and internal/httpapi/webui_*_test.go for every Test function.
  *
  * Each line: `- [ ] <area> | <item> | <old source file:line> | <old test
@@ -160,10 +162,26 @@ const ROUTE_WORDS = {
   invite: PEOPLE,
 };
 
-/** data-* attributes whose literal values are actions (one line each). */
-const DISPATCH = /(?:^|-)i?(?:act|action)$/;
-/** How far above a PortcullisFreshAuth.start call its wrapper may start. */
-const WRAP = 6;
+/**
+ * data-* attributes whose literal values are state or styling only: the
+ * old UI's code never dispatches on them (CSS or a status read). Their
+ * name still gets its hook line; their values get none. Every other data-*
+ * attribute gets one line per literal value (parity.test.mjs fails on an
+ * attribute that is neither here nor emitted per value).
+ */
+export const STATE_ATTRS = new Set([
+  'dr-sev', // a drift item's severity: styling (muted)
+  'email-state', // a person's email badge: verified | unverified
+  'fd-result', // a folder-delete result row: ok | failed (styling)
+  'immutable', // a settings field marked read-only after the first start: "1"
+  'mail-state', // an instance's Mail tab state: none | wired | closed
+  'new', // a row just added: "1" (highlight)
+  'unused', // an unused option row: "1" (styling)
+  'upd-batch-state', // a batch row's state: queued | running
+]);
+
+/** A literal data-* value: name, value; the same (escaped) quote on both sides. */
+export const DATA_VALUE = /\bdata-([a-z][a-z0-9-]*[a-z0-9])=(\\?)(["'])([^"'\\<>{}$+`\n]+)\2\3/g;
 
 const byName = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 
@@ -247,13 +265,13 @@ export function collect(root = REPO) {
     const seenHook = new Set();
     const seenValue = new Set();
     const seenId = new Set();
-    // Fresh-auth wrappers: a function defined at most WRAP lines above a
-    // PortcullisFreshAuth.start call (servers.js fresh(), myapps.js
-    // startFreshAuth(), …); each of its call sites is a line of its own.
+    // The function each PortcullisFreshAuth.start call sits in (the
+    // nearest function statement above it: servers.js fresh(), confirm.js
+    // send(), mail.js act(), …): each of its call sites is a line of its own.
     const wrappers = new Set();
     lines.forEach((l, i) => {
       if (!l.includes('PortcullisFreshAuth.start(')) return;
-      for (let d = i; d >= Math.max(0, i - WRAP); d--) {
+      for (let d = i; d >= 0; d--) {
         const fn = /\bfunction (\w+)\(/.exec(lines[d]);
         if (fn) {
           wrappers.add(fn[1]);
@@ -270,14 +288,14 @@ export function collect(root = REPO) {
         seenHook.add(m[1]);
         add('hook', `hook \`data-${m[1]}\``, i, [new RegExp(`data-${esc(m[1])}(?![a-z0-9-])`)]);
       }
-      // A dispatch attribute (data-act, data-msi-act, data-signin-action,
-      // data-srv-iact, …): one line per literal value, each is an action.
-      for (const m of l.matchAll(/\bdata-([a-z][a-z0-9-]*[a-z0-9])=\\?["']([A-Za-z0-9_.:-]+)\\?["']/g)) {
-        if (!DISPATCH.test(m[1]) || seenValue.has(`${m[1]}=${m[2]}`)) continue;
-        seenValue.add(`${m[1]}=${m[2]}`);
-        add('action', `action \`data-${m[1]}="${m[2]}"\``, i, [
-          new RegExp(`data-${esc(m[1])}=\\\\?["']${esc(m[2])}\\\\?["']`),
-          new RegExp(`'${esc(m[2])}'`),
+      // Every literal value of a data-* attribute but the state ones.
+      for (const m of l.matchAll(DATA_VALUE)) {
+        const [, name, , , value] = m;
+        if (STATE_ATTRS.has(name) || seenValue.has(`${name}=${value}`)) continue;
+        seenValue.add(`${name}=${value}`);
+        add('value', `value \`data-${name}="${value}"\``, i, [
+          new RegExp(`data-${esc(name)}=\\\\?["']${esc(value)}\\\\?["']`),
+          new RegExp(`'${esc(value)}'`),
         ]);
       }
       for (const m of l.matchAll(/\bid=\\?["']([A-Za-z][\w-]*)/g)) {
@@ -319,7 +337,7 @@ export function collect(root = REPO) {
         const lit = /(['"])((?:\\.|(?!\1).)*)\1/.exec(arg);
         const first = arg.split(',')[0].trim();
         const shown = lit ? `'${lit[2]}'` : cut(first + (first.length < arg.trim().length ? ', …' : ''), 40).replace(/`/g, "'");
-        add('freshauth', `fresh-auth \`${m[1]}(${shown})\` (wraps PortcullisFreshAuth.start)`, i, null);
+        add('freshauth', `fresh-auth \`${m[1]}(${shown})\` (calls PortcullisFreshAuth.start)`, i, null);
       }
     });
   }

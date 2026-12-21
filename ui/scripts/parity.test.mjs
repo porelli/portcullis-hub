@@ -1,8 +1,8 @@
 import { describe, it, expect, afterEach } from 'vitest';
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { AREAS, collect, render, generate, OUT_PATH } from './parity.mjs';
+import { AREAS, STATE_ATTRS, collect, render, generate, OUT_PATH } from './parity.mjs';
 
 const LINE = /^- \[ \] [^|]+ \| .+ \| [^|]+:\d+ \| [^|]+ \| new test: —$/;
 
@@ -49,10 +49,10 @@ describe('parity.mjs', () => {
     ]);
   });
 
-  it('one line per literal value of a dispatch attribute, and per call site of a fresh-auth wrapper', () => {
+  it('one line per literal value of a data-* attribute (not the state ones), and per call site of a fresh-auth wrapper', () => {
     const src = [
       "const a = '<button data-act=\"save\">S</button><button data-act=\"delete\">D</button>';",
-      "const b = '<button data-act=\"save\">again</button><i data-srv-iact=\"lift\"></i><i data-state=\"on\"></i>';",
+      "const b = '<button data-act=\"save\">again</button><i data-srv-iact=\"lift\"></i><i data-mail-state=\"wired\"></i><i data-tab=\"apps\"></i><i data-pick=\"' + kind + '\"></i>';",
       'function fresh(what, send) {',
       '  window.PortcullisFreshAuth.start(fa, {});',
       '}',
@@ -61,17 +61,46 @@ describe('parity.mjs', () => {
       'fresh(action, p => 3);',
     ].join('\n');
     const items = collect(fixture({ 'servers.js': src }));
-    expect(items.filter((i) => i.kind === 'action').map((i) => `${i.item} ${i.at}`)).toEqual([
-      'action `data-act="save"` web/servers.js:1',
-      'action `data-act="delete"` web/servers.js:1',
-      'action `data-srv-iact="lift"` web/servers.js:2',
-    ]);
+    expect(items.filter((i) => i.kind === 'value').map((i) => `${i.item} ${i.at}`)).toEqual([
+      'value `data-act="save"` web/servers.js:1',
+      'value `data-act="delete"` web/servers.js:1',
+      'value `data-srv-iact="lift"` web/servers.js:2',
+      'value `data-tab="apps"` web/servers.js:2',
+    ]); // data-mail-state is a state attribute; data-pick's value is dynamic
+
     expect(items.filter((i) => i.kind === 'freshauth').map((i) => `${i.item} ${i.at}`)).toEqual([
       'fresh-auth `PortcullisFreshAuth.start` web/servers.js:4',
-      "fresh-auth `fresh('add')` (wraps PortcullisFreshAuth.start) web/servers.js:6",
-      "fresh-auth `fresh('undo')` (wraps PortcullisFreshAuth.start) web/servers.js:7",
-      'fresh-auth `fresh(action, …)` (wraps PortcullisFreshAuth.start) web/servers.js:8',
+      "fresh-auth `fresh('add')` (calls PortcullisFreshAuth.start) web/servers.js:6",
+      "fresh-auth `fresh('undo')` (calls PortcullisFreshAuth.start) web/servers.js:7",
+      'fresh-auth `fresh(action, …)` (calls PortcullisFreshAuth.start) web/servers.js:8',
     ]);
+  });
+
+  it('the function a PortcullisFreshAuth.start call sits in, however long, gets a line per call site', () => {
+    const body = Array.from({ length: 30 }, (_, k) => `  const v${k} = ${k};`);
+    const src = ['async function act(root, e) {', ...body, '  window.PortcullisFreshAuth.start(fa, {});', '}', "act(root, 'wire');", 'act(root, e);'].join('\n');
+    const items = collect(fixture({ 'mail.js': src }));
+    expect(items.filter((i) => i.kind === 'freshauth').map((i) => `${i.item} ${i.at}`)).toEqual([
+      'fresh-auth `PortcullisFreshAuth.start` web/mail.js:32',
+      "fresh-auth `act('wire')` (calls PortcullisFreshAuth.start) web/mail.js:34",
+      'fresh-auth `act(root, …)` (calls PortcullisFreshAuth.start) web/mail.js:35',
+    ]);
+  });
+
+  it('every data-* attribute with a literal value in the old UI is a state attribute or has a line per value', () => {
+    const items = collect();
+    const emitted = new Set(items.filter((i) => i.kind === 'value').map((i) => /`data-([a-z0-9-]+)=/.exec(i.item)[1]));
+    const web = join(OUT_PATH, '..', '..', '..', 'web');
+    const literal = /data-([a-z0-9-]+)=\\?(["'])[^"'\\<>{}$+`\n]+\\?\2/g;
+    const names = new Set();
+    for (const f of readdirSync(web).filter((x) => /\.(js|html)$/.test(x))) {
+      for (const m of readFileSync(join(web, f), 'utf8').matchAll(literal)) names.add(m[1]);
+    }
+    expect(names.size).toBeGreaterThan(40);
+    const neither = [...names].filter((n) => !STATE_ATTRS.has(n) && !emitted.has(n)).sort();
+    expect(neither).toEqual([]);
+    for (const n of STATE_ATTRS) expect(names.has(n), `STATE_ATTRS lists ${n}, which has no literal value`).toBe(true);
+    for (const n of ['tab', 'pick', 'act', 'action', 'settings-tab', 'pdtab']) expect(emitted.has(n), n).toBe(true);
   });
 
   it('a file it cannot map goes under Unassigned, never dropped', () => {
@@ -113,12 +142,12 @@ describe('parity.mjs', () => {
 
   it('the real old UI yields every kind, nothing Unassigned, and every webui_* test file', () => {
     const items = collect();
-    for (const k of ['hook', 'action', 'id', 'route', 'confirm', 'freshauth', 'test']) expect(items.some((i) => i.kind === k), k).toBe(true);
+    for (const k of ['hook', 'value', 'id', 'route', 'confirm', 'freshauth', 'test']) expect(items.some((i) => i.kind === k), k).toBe(true);
     expect(items.filter((i) => i.area === 'Unassigned').map((i) => i.at)).toEqual([]);
     expect(new Set(items.filter((i) => i.kind === 'test').map((i) => i.tests)).size).toBe(39);
     // The review's examples: each dispatch value and wrapped fresh-auth use is a line.
     const at = (k, s) => items.filter((i) => i.kind === k && i.item.includes(s)).length;
-    expect(at('action', 'data-act="')).toBeGreaterThanOrEqual(52);
+    expect(at('value', 'data-act="')).toBeGreaterThanOrEqual(52);
     for (const w of ['add', 'undo', 'leftover', 'lift']) expect(at('freshauth', `fresh('${w}')`), w).toBeGreaterThan(0);
   });
 });
