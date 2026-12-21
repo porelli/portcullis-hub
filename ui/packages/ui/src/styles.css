@@ -1,6 +1,7 @@
 @import "tailwindcss";
+@import "../../../dist/shared/portcullis-tokens.css";
 @import "../../tokens/theme.css";
 
-@source "../../packages/ui/src/**/*.{ts,tsx}";
-@source "../../apps/hub/**/*.{ts,tsx}";
-@source "../../apps/people/**/*.{ts,tsx}";
+@source "./**/*.{ts,tsx}";
+@source "../../../apps/hub/app/**/*.{ts,tsx}";
+@source "../../../apps/people/app/**/*.{ts,tsx}";

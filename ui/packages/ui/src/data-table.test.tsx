@@ -77,11 +77,24 @@ describe('DataTable', () => {
     // Should not have a table element
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
 
-    // Should have label/value pairs (multiple instances, one per row)
-    expect(screen.getAllByText('ID').length).toBeGreaterThan(0);
+    // Should have label/value pairs for every cell
+    // Row 1 cells
+    const row1Labels = screen.getAllByText('ID');
+    expect(row1Labels.length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText('1')).toBeInTheDocument();
-    expect(screen.getAllByText('Name').length).toBeGreaterThan(0);
+
+    const nameLabels = screen.getAllByText('Name');
+    expect(nameLabels.length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText('Item One')).toBeInTheDocument();
+
+    const statusLabels = screen.getAllByText('Status');
+    expect(statusLabels.length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText('Active')).toBeInTheDocument();
+
+    // Row 2 cells
+    expect(screen.getByText('2')).toBeInTheDocument();
+    expect(screen.getByText('Item Two')).toBeInTheDocument();
+    expect(screen.getByText('Inactive')).toBeInTheDocument();
   });
 
   it('renders table layout in wide viewport (>= 768px)', () => {

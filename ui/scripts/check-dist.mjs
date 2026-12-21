@@ -89,6 +89,55 @@ for (const app of apps) {
 // Check shared/ directory
 checkFiles(sharedDir, 'shared');
 
+// Check that CSS contains utility classes and token definitions
+import { readFileSync } from 'node:fs';
+
+const distBase = distDir;
+for (const app of apps) {
+  // CSS files are in _next/static/chunks/ in Next.js 16
+  const chunksDir = join(distBase, app, '_next', 'static', 'chunks');
+  if (!existsSync(chunksDir)) {
+    console.error(`${app}: Chunks directory not found at ${chunksDir}`);
+    hasError = true;
+    continue;
+  }
+
+  const cssFiles = readdirSync(chunksDir).filter(f => f.endsWith('.css'));
+  if (cssFiles.length === 0) {
+    console.error(`${app}: No CSS files found in chunks`);
+    hasError = true;
+    continue;
+  }
+
+  // Read all CSS files
+  const allCSS = cssFiles.map(f => readFileSync(join(chunksDir, f), 'utf8')).join('\n');
+
+  // Check for utility classes used in components
+  const requiredUtilities = ['.bg-accent', '.bg-danger', '.text-text-muted'];
+  for (const util of requiredUtilities) {
+    if (!allCSS.includes(util)) {
+      console.error(`${app}: Missing utility class ${util}`);
+      hasError = true;
+    }
+  }
+
+  // Check for token definitions
+  if (!allCSS.includes('--pc-touch')) {
+    console.error(`${app}: Missing token definition --pc-touch`);
+    hasError = true;
+  }
+
+  // Check for theme media query (with or without space after colon)
+  if (!allCSS.includes('@media (prefers-color-scheme:light)') &&
+      !allCSS.includes('@media (prefers-color-scheme: light)')) {
+    console.error(`${app}: Missing prefers-color-scheme light theme`);
+    hasError = true;
+  }
+}
+
 if (hasError) {
   process.exit(1);
 }
+
+console.log('✓ Both exports exist');
+console.log('✓ CSS contains required utilities and tokens');

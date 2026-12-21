@@ -11,3 +11,5 @@ ui/apps/*/.next/
 ui/apps/*/out/
 ui/apps/*/next-env.d.ts
 ui/apps/*/tsconfig.tsbuildinfo
+ui/packages/*/node_modules/
+ui/packages/*/tsconfig.tsbuildinfo

@@ -7,12 +7,18 @@ import { ConfirmProvider, confirm } from './confirm-dialog';
 describe('ConfirmDialog', () => {
   it('resolves false on Escape', async () => {
     const user = userEvent.setup();
+    let result: boolean | undefined;
+
+    const TestComponent = () => {
+      const handleClick = async () => {
+        result = await confirm({ title: 'Delete?', body: 'Are you sure?' });
+      };
+      return <button onClick={handleClick}>Trigger</button>;
+    };
 
     render(
       <ConfirmProvider>
-        <button onClick={() => confirm({ title: 'Delete?', body: 'Are you sure?' })}>
-          Trigger
-        </button>
+        <TestComponent />
       </ConfirmProvider>
     );
 
@@ -26,7 +32,7 @@ describe('ConfirmDialog', () => {
     await user.keyboard('{Escape}');
 
     await waitFor(() => {
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(result).toBe(false);
     });
   });
 
@@ -53,8 +59,10 @@ describe('ConfirmDialog', () => {
       expect(screen.getByRole('dialog')).toBeInTheDocument();
     });
 
-    // Press Escape to close (overlay click doesn't work in tests due to pointer-events)
-    await user.keyboard('{Escape}');
+    // Click the overlay (the fixed inset element with data-state=open)
+    const overlay = document.querySelector('[data-state="open"].fixed.inset-0');
+    expect(overlay).toBeInTheDocument();
+    await user.click(overlay!);
 
     await waitFor(() => {
       expect(result).toBe(false);

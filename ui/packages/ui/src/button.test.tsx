@@ -20,10 +20,10 @@ describe('Button', () => {
   });
 
   it('has minimum touch target height', () => {
-    render(<Button style={{ minHeight: '44px' }}>Touch</Button>);
+    render(<Button>Touch</Button>);
     const button = screen.getByRole('button');
 
-    // Check that minHeight style was applied
-    expect(button.style.minHeight).toBe('44px');
+    // Check that the component sets the touch target style
+    expect(button.style.minHeight).toBe('var(--pc-touch)');
   });
 });
