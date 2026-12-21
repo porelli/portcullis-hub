@@ -3,3 +3,11 @@
 /cmd/hub/hub
 *.orig
 *.rej
+ui/dist/*
+!ui/dist/README.md
+ui/node_modules/
+ui/apps/*/node_modules/
+ui/apps/*/.next/
+ui/apps/*/out/
+ui/apps/*/next-env.d.ts
+ui/apps/*/tsconfig.tsbuildinfo
