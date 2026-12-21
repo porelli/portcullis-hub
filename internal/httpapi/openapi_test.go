@@ -34,6 +34,7 @@ type oaOp struct {
 	Listener    string   `yaml:"x-portcullis-listener"`
 	Methods     []string `yaml:"x-portcullis-methods"`
 	Schema      string   `yaml:"x-portcullis-schema"`
+	MethodCheck string   `yaml:"x-portcullis-method-check"`
 	Parameters  []struct {
 		Name     string `yaml:"name"`
 		In       string `yaml:"in"`
@@ -48,26 +49,32 @@ type oaOp struct {
 
 var oaMethods = []string{"get", "put", "post", "delete", "patch", "head", "options"}
 
-// prefixMethods are the methods each method-less /api/ pattern answers,
-// read from its handler's method check (x-portcullis-methods). A handler
-// that checks no method is listed as GET: what the UI calls it with.
-var prefixMethods = map[string][]string{
-	"/api/templates":          {"GET"}, // no check
-	"/api/templates/enable":   {"POST"},
-	"/api/templates/disable":  {"POST"},
-	"/api/templates/status/":  {"GET"}, // no check
-	"/api/templates/logs/":    {"GET"}, // no check
-	"/api/templates/compose/": {"GET", "PUT"},
-	"/api/templates/exec/":    {"POST"},
-	"/api/templates/restart/": {"POST"},
-	"/api/templates/lastop/":  {"GET"},
-	"/api/sources":            {"GET"}, // no check
-	"/api/sources/add":        {"POST"},
-	"/api/sources/remove":     {"POST"},
-	"/api/sources/sync":       {"GET", "POST"},
-	"/api/status":             {"GET"}, // no check
-	"/api/drift":              {"GET", "POST"},
-	"/api/drift/resolve":      {"POST"},
+// prefixRoute is a method-less /api/ pattern's methods, read from its
+// handler's method check (x-portcullis-methods). noCheck: the handler
+// checks no method and answers any (x-portcullis-method-check: none);
+// methods is then what the UI calls it with (GET).
+type prefixRoute struct {
+	methods []string
+	noCheck bool
+}
+
+var prefixMethods = map[string]prefixRoute{
+	"/api/templates":          {[]string{"GET"}, true},
+	"/api/templates/enable":   {[]string{"POST"}, false},
+	"/api/templates/disable":  {[]string{"POST"}, false},
+	"/api/templates/status/":  {[]string{"GET"}, true},
+	"/api/templates/logs/":    {[]string{"GET"}, true},
+	"/api/templates/compose/": {[]string{"GET", "PUT"}, false},
+	"/api/templates/exec/":    {[]string{"POST"}, false},
+	"/api/templates/restart/": {[]string{"POST"}, false},
+	"/api/templates/lastop/":  {[]string{"GET"}, false},
+	"/api/sources":            {[]string{"GET"}, true},
+	"/api/sources/add":        {[]string{"POST"}, false},
+	"/api/sources/remove":     {[]string{"POST"}, false},
+	"/api/sources/sync":       {[]string{"GET", "POST"}, false},
+	"/api/status":             {[]string{"GET"}, true},
+	"/api/drift":              {[]string{"GET", "POST"}, false},
+	"/api/drift/resolve":      {[]string{"POST"}, false},
 }
 
 // inSpec: the UI API routes (/api/ on both listeners, and the people
@@ -126,6 +133,7 @@ func TestOpenAPICoversEveryRoute(t *testing.T) {
 	type want struct {
 		listeners map[string]bool
 		methods   []string // x-portcullis-methods (method-less patterns)
+		noCheck   bool     // x-portcullis-method-check: none
 	}
 	wantOps := map[string]*want{} // "GET /api/x/{id}"
 	seenPrefix := map[string]bool{}
@@ -138,10 +146,12 @@ func TestOpenAPICoversEveryRoute(t *testing.T) {
 			}
 			methods := []string{r.Method}
 			var xm []string
+			noCheck := false
 			if r.Method == "" {
 				seenPrefix[r.Pattern] = true
-				xm = prefixMethods[r.Pattern]
-				if xm == nil {
+				pr, ok := prefixMethods[r.Pattern]
+				xm, noCheck = pr.methods, pr.noCheck
+				if !ok {
 					t.Errorf("%s: method-less %q is not in prefixMethods (read its handler's method check)", listener, r.Pattern)
 					continue
 				}
@@ -150,7 +160,7 @@ func TestOpenAPICoversEveryRoute(t *testing.T) {
 			for _, m := range methods {
 				k := m + " " + path
 				if wantOps[k] == nil {
-					wantOps[k] = &want{listeners: map[string]bool{}, methods: xm}
+					wantOps[k] = &want{listeners: map[string]bool{}, methods: xm, noCheck: noCheck}
 				}
 				wantOps[k].listeners[listener] = true
 			}
@@ -190,6 +200,11 @@ func TestOpenAPICoversEveryRoute(t *testing.T) {
 			}
 			if !slices.Equal(op.Methods, w.methods) {
 				t.Errorf("%s: x-portcullis-methods = %v, want %v", k, op.Methods, w.methods)
+			}
+			// The handlers that check no method, exactly (prefixMethods'
+			// noCheck): a new one or a fixed one fails until the spec says so.
+			if wc := map[bool]string{true: "none"}[w.noCheck]; op.MethodCheck != wc {
+				t.Errorf("%s: x-portcullis-method-check = %q, want %q", k, op.MethodCheck, wc)
 			}
 			if !camel.MatchString(op.OperationID) {
 				t.Errorf("%s: operationId %q is not camelCase", k, op.OperationID)
@@ -333,14 +348,19 @@ func checkSchema(t *testing.T, spec oaSpec, at string, s map[string]any, typ ref
 // the UI foundation plan; Plan 12 makes it "must be 0".
 func TestOpenAPISchemaTodoCount(t *testing.T) {
 	spec := loadOpenAPI(t)
-	todo, all := 0, 0
+	todo, all, noCheck := 0, 0, []string{}
 	for _, item := range spec.Paths {
 		for _, op := range item {
 			all++
 			if op.Schema == "todo" {
 				todo++
 			}
+			if op.MethodCheck == "none" {
+				noCheck = append(noCheck, op.OperationID)
+			}
 		}
 	}
-	t.Logf("api/openapi.yaml: %d of %d operations are x-portcullis-schema: todo", todo, all)
+	sort.Strings(noCheck)
+	t.Logf("api/openapi.yaml: %d of %d operations are x-portcullis-schema: todo; %d operations with no method check %v",
+		todo, all, len(noCheck), noCheck)
 }

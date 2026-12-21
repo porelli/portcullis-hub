@@ -12,6 +12,9 @@
 #   x-portcullis-methods: for a pattern registered without a method (a
 #     handler that checks the method itself), the methods its check
 #     allows; each is its own operation here.
+#   x-portcullis-method-check: none = the handler checks no method and
+#     answers any; x-portcullis-methods is then what the UI calls it with
+#     (GET), not a limit the Hub enforces.
 #   x-portcullis-schema: todo = request/response schemas not written yet
 #     (filled per UI area; TestOpenAPISchemaTodoCount counts them).
 #
@@ -4627,6 +4630,7 @@ paths:
       tags: [apps]
       x-portcullis-listener: hub
       x-portcullis-methods: [GET]
+      x-portcullis-method-check: none
       x-portcullis-schema: todo
       responses:
         "200":
@@ -5341,6 +5345,7 @@ paths:
       tags: [apps]
       x-portcullis-listener: hub
       x-portcullis-methods: [GET]
+      x-portcullis-method-check: none
       x-portcullis-schema: todo
       responses:
         "200":
@@ -5359,6 +5364,7 @@ paths:
       tags: [apps]
       x-portcullis-listener: hub
       x-portcullis-methods: [GET]
+      x-portcullis-method-check: none
       x-portcullis-schema: todo
       responses:
         "200":
@@ -5512,6 +5518,7 @@ paths:
       tags: [apps]
       x-portcullis-listener: hub
       x-portcullis-methods: [GET]
+      x-portcullis-method-check: none
       x-portcullis-schema: todo
       parameters:
         - {name: id, in: path, required: true, schema: {type: string}}
@@ -5557,6 +5564,7 @@ paths:
       tags: [apps]
       x-portcullis-listener: hub
       x-portcullis-methods: [GET]
+      x-portcullis-method-check: none
       x-portcullis-schema: todo
       parameters:
         - {name: id, in: path, required: true, schema: {type: string}}
