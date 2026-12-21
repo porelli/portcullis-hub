@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -27,14 +28,53 @@ const (
 var distFS fs.FS = dist
 
 // policy is every HTML file's Content-Security-Policy; %s is the file's
-// script hashes (none yet: Task 3 adds them). script-src never carries
-// 'unsafe-inline' or 'unsafe-eval'.
+// script hashes. script-src never carries 'unsafe-inline' or 'unsafe-eval'.
 const policy = "default-src 'self'; script-src 'self'%s; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
+
+// cspManifests maps app to its loaded CSP manifest (file -> hashes).
+var cspManifests = make(map[App]map[string][]string)
+
+// loadCSPManifest loads the CSP manifest for an app if not already loaded.
+func loadCSPManifest(app App) error {
+	if cspManifests[app] != nil {
+		return nil // already loaded
+	}
+	sub, err := appFS(distFS, app)
+	if err != nil {
+		return err
+	}
+	manifestData, err := fs.ReadFile(sub, "csp.json")
+	if err != nil {
+		return err
+	}
+	var manifest map[string][]string
+	if err := json.Unmarshal(manifestData, &manifest); err != nil {
+		return err
+	}
+	cspManifests[app] = manifest
+	return nil
+}
 
 // CSP is the Content-Security-Policy of the app's HTML file (a path
 // relative to the app's root, as Files returns it).
 func CSP(app App, file string) string {
-	return fmt.Sprintf(policy, "")
+	// Load manifest on-demand
+	if err := loadCSPManifest(app); err != nil {
+		// If manifest can't be loaded, return policy with no hashes
+		return fmt.Sprintf(policy, "")
+	}
+	manifest := cspManifests[app]
+	hashes := manifest[file]
+	if len(hashes) == 0 {
+		return fmt.Sprintf(policy, "")
+	}
+	var hashStr strings.Builder
+	for _, h := range hashes {
+		hashStr.WriteString(" '")
+		hashStr.WriteString(h)
+		hashStr.WriteString("'")
+	}
+	return fmt.Sprintf(policy, hashStr.String())
 }
 
 // appFS is the app's subtree of fsys (dist/<app>).
@@ -45,12 +85,20 @@ func appFS(fsys fs.FS, app App) (fs.FS, error) {
 	return fs.Sub(fsys, "dist/"+string(app))
 }
 
-// files lists every regular file of sub (paths relative to it).
+// files lists every regular file of sub (paths relative to it), excluding
+// dot-files (but _next is fine).
 func files(sub fs.FS) ([]string, error) {
 	var out []string
 	err := fs.WalkDir(sub, ".", func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
+		}
+		// Skip dot-files and dot-directories
+		if strings.HasPrefix(d.Name(), ".") {
+			if d.IsDir() {
+				return fs.SkipDir
+			}
+			return nil // skip dot-file
 		}
 		if d.Type().IsRegular() {
 			out = append(out, p)
@@ -85,7 +133,7 @@ func Handler(app App) (http.Handler, error) {
 // exists; anything else, and every path with "..", ".", an empty
 // segment, a backslash, a NUL or an encoded "/" or "\", is the app's
 // 404.html with status 404 (never a directory listing). It errors when
-// the app has no index.html.
+// the app has no index.html or when csp.json is missing/invalid.
 func HandlerFS(fsys fs.FS, app App) (http.Handler, error) {
 	sub, err := appFS(fsys, app)
 	if err != nil {
@@ -102,6 +150,15 @@ func HandlerFS(fsys fs.FS, app App) (http.Handler, error) {
 	if !h.files["index.html"] {
 		return nil, fmt.Errorf(`ui: dist/%s/index.html missing — run "make ui"`, app)
 	}
+
+	// Load CSP manifest (fail if missing or invalid)
+	if err := loadCSPManifest(app); err != nil {
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil, fmt.Errorf(`ui: dist/%s/csp.json missing — run "make ui"`, app)
+		}
+		return nil, fmt.Errorf("ui: dist/%s/csp.json: %w", app, err)
+	}
+
 	return h, nil
 }
 

@@ -1,12 +1,17 @@
 package ui
 
 import (
+	"crypto/sha256"
+	"encoding/base64"
 	"io/fs"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 	"testing/fstest"
+
+	"golang.org/x/net/html"
 )
 
 // testDist is a fake ui/dist: both apps, a nested route and a chunk.
@@ -20,9 +25,11 @@ func testDist() fstest.MapFS {
 		"dist/hub/apps/instance/index.html":      f("<html>instance</html>"),
 		"dist/hub/_next/static/chunks/a-123.js":  f("console.log(1)"),
 		"dist/hub/_next/static/css/b-456.css":    f("body{}"),
+		"dist/hub/csp.json":                      f(`{"index.html":[],"404.html":[],"apps/instance/index.html":[]}`),
 		"dist/people/index.html":                 f("<html>people index</html>"),
 		"dist/people/404.html":                   f("<html>people not found</html>"),
 		"dist/people/_next/static/chunks/p-1.js": f("console.log(2)"),
+		"dist/people/csp.json":                   f(`{"index.html":[],"404.html":[]}`),
 	}
 }
 
@@ -30,8 +37,13 @@ func testDist() fstest.MapFS {
 func withDist(t *testing.T, fsys fs.FS) {
 	t.Helper()
 	old := distFS
+	oldManifests := cspManifests
 	distFS = fsys
-	t.Cleanup(func() { distFS = old })
+	cspManifests = make(map[App]map[string][]string) // clear cache
+	t.Cleanup(func() {
+		distFS = old
+		cspManifests = oldManifests
+	})
 }
 
 func serve(t *testing.T, app App, method, target string) *httptest.ResponseRecorder {
@@ -174,17 +186,56 @@ func TestFiles(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"404.html", "_next/static/chunks/p-1.js", "index.html"}
+	want := []string{"404.html", "_next/static/chunks/p-1.js", "csp.json", "index.html"}
 	if strings.Join(got, ",") != strings.Join(want, ",") {
 		t.Errorf("Files(people) = %v, want %v", got, want)
 	}
 }
 
+func TestDotFilesRejected(t *testing.T) {
+	f := func(s string) *fstest.MapFile { return &fstest.MapFile{Data: []byte(s)} }
+	dist := fstest.MapFS{
+		"dist/hub/index.html":        f("<html>hub</html>"),
+		"dist/hub/csp.json":          f(`{"index.html":[]}`),
+		"dist/hub/.hidden":           f("secret"),
+		"dist/hub/subdir/.dotfile":   f("secret"),
+		"dist/hub/_next/static/x.js": f("ok"), // _next is fine
+	}
+	withDist(t, dist)
+
+	files, err := Files(Hub)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Verify dot-files are excluded
+	for _, f := range files {
+		for _, seg := range strings.Split(f, "/") {
+			if strings.HasPrefix(seg, ".") {
+				t.Errorf("Files(hub) includes dot-file %q", f)
+			}
+		}
+	}
+
+	// Verify _next files are included
+	hasNextFile := false
+	for _, f := range files {
+		if strings.HasPrefix(f, "_next/") {
+			hasNextFile = true
+		}
+	}
+	if !hasNextFile {
+		t.Error("Files(hub) missing _next files")
+	}
+}
+
 func TestCSP(t *testing.T) {
+	withDist(t, testDist())
 	for _, app := range []App{Hub, People} {
 		got := CSP(app, "index.html")
+		// testDist has no inline scripts, so should match wantPolicy
 		if got != wantPolicy {
-			t.Errorf("CSP(%s) = %q", app, got)
+			t.Errorf("CSP(%s) = %q, want %q", app, got, wantPolicy)
 		}
 		if strings.Contains(got, "unsafe-eval") || strings.Contains(strings.SplitN(strings.SplitN(got, "script-src", 2)[1], ";", 2)[0], "unsafe-inline") {
 			t.Errorf("CSP(%s) script-src is unsafe: %q", app, got)
@@ -197,4 +248,128 @@ func TestEmbedCompiles(t *testing.T) {
 	if _, err := fs.Stat(dist, "dist/README.md"); err != nil {
 		t.Errorf("embedded dist lacks README.md: %v", err)
 	}
+}
+
+// TestServedHTMLHasMatchingCSP verifies that every HTML file served from the
+// real ui/dist has a CSP with hashes matching its inline scripts.
+func TestServedHTMLHasMatchingCSP(t *testing.T) {
+	// Skip if dist not built, unless CI requires it.
+	if _, err := fs.Stat(dist, "dist/hub/index.html"); err != nil {
+		if testing.Short() || os.Getenv("PORTCULLIS_UI_REQUIRE") != "1" {
+			t.Skip("run make ui")
+		}
+		t.Fatalf("dist/hub/index.html missing (PORTCULLIS_UI_REQUIRE=1): %v", err)
+	}
+
+	for _, app := range []App{Hub, People} {
+		t.Run(string(app), func(t *testing.T) {
+			files, err := Files(app)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			for _, file := range files {
+				if !strings.HasSuffix(file, ".html") {
+					continue
+				}
+
+				t.Run(file, func(t *testing.T) {
+					// Read the HTML file
+					data, err := fs.ReadFile(distFS, "dist/"+string(app)+"/"+file)
+					if err != nil {
+						t.Fatalf("read %s: %v", file, err)
+					}
+
+					// Parse HTML and extract inline script hashes
+					hashes, err := extractInlineScriptHashes(string(data))
+					if err != nil {
+						t.Fatalf("parse %s: %v", file, err)
+					}
+
+					// Get the served CSP
+					csp := CSP(app, file)
+
+					// Check no unsafe-inline in script-src
+					if strings.Contains(csp, "'unsafe-inline'") {
+						parts := strings.SplitN(csp, "script-src", 2)
+						if len(parts) == 2 {
+							scriptSrc := strings.SplitN(parts[1], ";", 2)[0]
+							if strings.Contains(scriptSrc, "'unsafe-inline'") {
+								t.Errorf("script-src contains 'unsafe-inline': %s", csp)
+							}
+						}
+					}
+
+					// Check all hashes are in CSP
+					for _, hash := range hashes {
+						if !strings.Contains(csp, hash) {
+							t.Errorf("CSP missing hash %s for inline script in %s\nCSP: %s", hash, file, csp)
+						}
+					}
+				})
+			}
+		})
+	}
+}
+
+// extractInlineScriptHashes parses HTML and returns sha256 hashes of inline
+// scripts (the ones that execute: not type="application/json" etc.).
+func extractInlineScriptHashes(htmlContent string) ([]string, error) {
+	var hashes []string
+	doc, err := html.Parse(strings.NewReader(htmlContent))
+	if err != nil {
+		return nil, err
+	}
+
+	var walk func(*html.Node)
+	walk = func(n *html.Node) {
+		if n.Type == html.ElementNode && n.Data == "script" {
+			// Check if it has src (external script)
+			hasSrc := false
+			scriptType := ""
+			for _, attr := range n.Attr {
+				if attr.Key == "src" {
+					hasSrc = true
+				}
+				if attr.Key == "type" {
+					scriptType = attr.Val
+				}
+			}
+
+			// Skip external scripts and non-executing types
+			if hasSrc {
+				goto next
+			}
+			if scriptType != "" && !isExecutingScriptType(scriptType) {
+				goto next
+			}
+
+			// Extract text content
+			if n.FirstChild != nil && n.FirstChild.Type == html.TextNode {
+				text := n.FirstChild.Data
+				hash := sha256.Sum256([]byte(text))
+				hashStr := "sha256-" + base64.StdEncoding.EncodeToString(hash[:])
+				hashes = append(hashes, hashStr)
+			}
+		}
+	next:
+		for c := n.FirstChild; c != nil; c = c.NextSibling {
+			walk(c)
+		}
+	}
+	walk(doc)
+	return hashes, nil
+}
+
+// isExecutingScriptType returns true if the script type executes JavaScript.
+func isExecutingScriptType(t string) bool {
+	t = strings.ToLower(strings.TrimSpace(t))
+	// Empty, module, or standard JS MIME types execute
+	if t == "" || t == "module" || t == "text/javascript" ||
+		t == "application/javascript" || t == "text/ecmascript" ||
+		t == "application/ecmascript" {
+		return true
+	}
+	// application/json, application/ld+json, etc. don't execute
+	return false
 }
