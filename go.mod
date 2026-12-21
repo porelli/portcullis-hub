@@ -3,6 +3,7 @@ module github.com/portcullis/hub
 go 1.27.0
 
 require (
+	cel.dev/cel-go v0.33.4
 	filippo.io/age v1.4.0
 	github.com/Microsoft/go-winio v0.6.4
 	github.com/Nerzal/gocloak/v14 v14.0.4
@@ -17,7 +18,6 @@ require (
 	github.com/go-resty/resty/v2 v2.17.2
 	github.com/go-webauthn/webauthn v0.18.2
 	github.com/go-webauthn/x v0.4.1
-	github.com/google/cel-go v0.29.2
 	github.com/google/go-containerregistry v0.22.1
 	github.com/google/jsonschema-go v0.4.4
 	github.com/google/uuid v1.6.0
@@ -65,7 +65,6 @@ require (
 )
 
 require (
-	cel.dev/cel-go v0.33.4 // indirect
 	cel.dev/expr v0.25.3 // indirect
 	filippo.io/hpke v0.4.0 // indirect
 	github.com/Azure/go-ntlmssp v0.1.1 // indirect
