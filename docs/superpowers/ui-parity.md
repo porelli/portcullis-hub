@@ -13,14 +13,14 @@ Columns: area | item | old source file:line | old test files | new test.
 |---|---|
 | Shell, fresh-auth, old links (Plan 1) | 32 |
 | Updates (Plan 2) | 65 |
-| Apps, Marketplace, instance pages (Plan 3) | 514 |
+| Apps, Marketplace, instance pages (Plan 3) | 515 |
 | Backups (Plan 4) | 46 |
 | Doctor + Usage + Live (Plan 5) | 135 |
 | Access (Plan 6) | 49 |
-| Settings (Plan 7) | 476 |
+| Settings (Plan 7) | 478 |
 | Audit + confirm page (Plan 8) | 27 |
 | people.<domain> (Plan 9) | 459 |
-| Total | 1803 |
+| Total | 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -342,6 +342,7 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-host-router` | web/index.html:3872 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | id `#host-` | web/index.html:3872 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-immutable` | web/index.html:3873 | — | new test: —
+- [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-immutable="1"` | web/index.html:3873 | webui_drift_test.go, webui_servers_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-compat-badge` | web/index.html:3939 | webui_apps_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-enable` | web/index.html:4028 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-inst-toggle` | web/index.html:4028 | webui_apps_test.go, webui_bypass_test.go | new test: —
@@ -1332,6 +1333,8 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Settings (Plan 7) | hook `data-new` | web/signin.js:451 | webui_impersonation_test.go, webui_mysignin_test.go, webui_signin_test.go, webui_totp_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-signin-ed` | web/signin.js:451 | webui_impersonation_test.go, webui_mysignin_test.go, webui_signin_test.go, webui_totp_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-unused` | web/signin.js:451 | webui_impersonation_test.go, webui_mysignin_test.go, webui_signin_test.go, webui_totp_test.go | new test: —
+- [ ] Settings (Plan 7) | value `data-new="1"` | web/signin.js:451 | webui_drift_test.go, webui_servers_test.go | new test: —
+- [ ] Settings (Plan 7) | value `data-unused="1"` | web/signin.js:451 | webui_drift_test.go, webui_servers_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-signin-field` | web/signin.js:454 | webui_impersonation_test.go, webui_mysignin_test.go, webui_signin_test.go, webui_totp_test.go | new test: —
 - [ ] Settings (Plan 7) | value `data-signin-field="name"` | web/signin.js:454 | webui_impersonation_test.go, webui_records_test.go | new test: —
 - [ ] Settings (Plan 7) | value `data-signin-field="id"` | web/signin.js:455 | webui_impersonation_test.go | new test: —

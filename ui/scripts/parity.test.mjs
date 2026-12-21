@@ -103,6 +103,26 @@ describe('parity.mjs', () => {
     for (const n of ['tab', 'pick', 'act', 'action', 'settings-tab', 'pdtab']) expect(emitted.has(n), n).toBe(true);
   });
 
+  it('no old-UI script reads a STATE_ATTRS attribute (so none of them dispatches)', () => {
+    const web = join(OUT_PATH, '..', '..', '..', 'web');
+    const files = readdirSync(web).filter((x) => /\.(js|html)$/.test(x)).sort();
+    const reads = [];
+    for (const name of [...STATE_ATTRS].sort()) {
+      const camel = name.replace(/-([a-z0-9])/g, (_, c) => c.toUpperCase());
+      const re = new RegExp(
+        `dataset\\.${camel}(?![\\w$])|dataset\\[['"]${camel}['"]\\]|getAttribute\\(['"]data-${name}['"]\\)|\\[data-${name}(?:\\]|[~|^$*]?=)`,
+      );
+      for (const f of files) {
+        readFileSync(join(web, f), 'utf8')
+          .split('\n')
+          .forEach((l, i) => {
+            if (re.test(l)) reads.push(`data-${name} read at web/${f}:${i + 1}`);
+          });
+      }
+    }
+    expect(reads).toEqual([]);
+  });
+
   it('a file it cannot map goes under Unassigned, never dropped', () => {
     const root = fixture({ 'brandnew.js': "const a = '<i data-new-thing></i>';\n" }, { 'webui_brandnew_test.go': 'func TestNew(t *testing.T) {}\n' });
     const md = render(collect(root));

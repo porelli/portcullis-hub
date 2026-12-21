@@ -163,8 +163,11 @@ const ROUTE_WORDS = {
 };
 
 /**
- * data-* attributes whose literal values are state or styling only: the
- * old UI's code never dispatches on them (CSS or a status read). Their
+ * data-* attributes whose literal values are state or styling only: no
+ * old-UI script reads them (no dataset.x, getAttribute('data-x') or
+ * [data-x…] selector; parity.test.mjs checks it), so nothing dispatches on
+ * them. (data-new and data-unused are read by signin.js, data-immutable by
+ * index.html's host editor: not here.) Their
  * name still gets its hook line; their values get none. Every other data-*
  * attribute gets one line per literal value (parity.test.mjs fails on an
  * attribute that is neither here nor emitted per value).
@@ -173,10 +176,7 @@ export const STATE_ATTRS = new Set([
   'dr-sev', // a drift item's severity: styling (muted)
   'email-state', // a person's email badge: verified | unverified
   'fd-result', // a folder-delete result row: ok | failed (styling)
-  'immutable', // a settings field marked read-only after the first start: "1"
   'mail-state', // an instance's Mail tab state: none | wired | closed
-  'new', // a row just added: "1" (highlight)
-  'unused', // an unused option row: "1" (styling)
   'upd-batch-state', // a batch row's state: queued | running
 ]);
 
