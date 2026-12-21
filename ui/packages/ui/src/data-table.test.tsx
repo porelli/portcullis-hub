@@ -1,7 +1,7 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { axe } from 'vitest-axe';
-import { createColumnHelper } from '@tanstack/react-table';
+import { createColumnHelper, type ColumnDef } from '@tanstack/react-table';
 import { DataTable } from './data-table';
 
 type TestData = {
@@ -27,148 +27,171 @@ const columns = [
   }),
 ];
 
-const columnsWithFunctionHeader = [
-  columnHelper.accessor('id', {
-    header: () => <span>ID Column</span>,
-    cell: (info) => info.getValue(),
-    meta: { label: 'ID' },
-  }),
-  columnHelper.accessor('name', {
-    header: 'Name',
-    cell: (info) => info.getValue(),
-  }),
-];
-
 const data: TestData[] = [
   { id: '1', name: 'Item One', status: 'Active' },
   { id: '2', name: 'Item Two', status: 'Inactive' },
+  { id: '3', name: 'Item Three', status: 'Pending' },
 ];
 
-describe('DataTable', () => {
-  let matchMediaMock: (query: string) => MediaQueryList;
-  let listeners: Array<(event: MediaQueryListEvent) => void> = [];
-
-  beforeEach(() => {
-    listeners = [];
-    matchMediaMock = vi.fn((query: string) => ({
-      matches: query === '(min-width: 768px)' ? false : false,
+/** Stub window.matchMedia so `(min-width: 768px)` reports `wide`. Restored in afterEach. */
+function stubViewport(wide: boolean) {
+  vi.stubGlobal(
+    'matchMedia',
+    vi.fn((query: string) => ({
+      matches: wide,
       media: query,
       onchange: null,
       addListener: vi.fn(),
       removeListener: vi.fn(),
-      addEventListener: vi.fn((_, handler) => {
-        listeners.push(handler as (event: MediaQueryListEvent) => void);
-      }),
+      addEventListener: vi.fn(),
       removeEventListener: vi.fn(),
       dispatchEvent: vi.fn(),
-    })) as unknown as (query: string) => MediaQueryList;
+    }))
+  );
+}
 
-    vi.stubGlobal('matchMedia', matchMediaMock);
-  });
+/** Every stacked row card as [[label, value], ...], read from its <dt>/<dd> pairs. */
+function stackedPairs(container: HTMLElement): string[][][] {
+  return Array.from(container.querySelectorAll('dl')).map((dl) =>
+    Array.from(dl.children).map((group) => {
+      const dt = group.querySelector(':scope > dt');
+      const dd = group.querySelector(':scope > dd');
+      expect(dt, 'each pair has a <dt> label').not.toBeNull();
+      expect(dd, 'each pair has a <dd> value').not.toBeNull();
+      return [dt!.textContent ?? '', dd!.textContent ?? ''];
+    })
+  );
+}
 
+/** Function source leaking into the DOM (e.g. `String(header)`). */
+function expectNoFunctionSource(container: HTMLElement) {
+  const text = container.textContent ?? '';
+  expect(text).not.toMatch(/=>|function|return|jsx|props/);
+}
+
+describe('DataTable', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
   });
 
-  it('renders stacked layout in narrow viewport (< 768px)', () => {
-    // Mock matchMedia to return false (narrow viewport)
-    matchMediaMock = vi.fn((query: string) => ({
-      matches: false,
-      media: query,
-      onchange: null,
-      addListener: vi.fn(),
-      removeListener: vi.fn(),
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn(),
-      dispatchEvent: vi.fn(),
-    })) as unknown as (query: string) => MediaQueryList;
-    vi.stubGlobal('matchMedia', matchMediaMock);
+  it('renders stacked layout in a 390 px viewport: a label/value pair for every cell of every row', () => {
+    stubViewport(false);
+    const { container } = render(
+      <div style={{ width: 390 }}>
+        <DataTable columns={columns} data={data} />
+      </div>
+    );
 
-    render(<DataTable columns={columns} data={data} />);
-
-    // Should not have a table element
+    expect(container.querySelector('table')).toBeNull();
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
 
-    // Should have label/value pairs for every cell
-    // Row 1 cells
-    const row1Labels = screen.getAllByText('ID');
-    expect(row1Labels.length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByText('1')).toBeInTheDocument();
-
-    const nameLabels = screen.getAllByText('Name');
-    expect(nameLabels.length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByText('Item One')).toBeInTheDocument();
-
-    const statusLabels = screen.getAllByText('Status');
-    expect(statusLabels.length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByText('Active')).toBeInTheDocument();
-
-    // Row 2 cells
-    expect(screen.getByText('2')).toBeInTheDocument();
-    expect(screen.getByText('Item Two')).toBeInTheDocument();
-    expect(screen.getByText('Inactive')).toBeInTheDocument();
+    expect(stackedPairs(container)).toEqual(
+      data.map((row) => [
+        ['ID', row.id],
+        ['Name', row.name],
+        ['Status', row.status],
+      ])
+    );
   });
 
   it('renders table layout in wide viewport (>= 768px)', () => {
-    // Mock matchMedia to return true (wide viewport)
-    matchMediaMock = vi.fn((query: string) => ({
-      matches: true,
-      media: query,
-      onchange: null,
-      addListener: vi.fn(),
-      removeListener: vi.fn(),
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn(),
-      dispatchEvent: vi.fn(),
-    })) as unknown as (query: string) => MediaQueryList;
-    vi.stubGlobal('matchMedia', matchMediaMock);
-
+    stubViewport(true);
     render(<DataTable columns={columns} data={data} />);
-
-    // Should have a table element
     expect(screen.getByRole('table')).toBeInTheDocument();
   });
 
-  it('meets accessibility standards', async () => {
-    matchMediaMock = vi.fn((query: string) => ({
-      matches: true,
-      media: query,
-      onchange: null,
-      addListener: vi.fn(),
-      removeListener: vi.fn(),
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn(),
-      dispatchEvent: vi.fn(),
-    })) as unknown as (query: string) => MediaQueryList;
-    vi.stubGlobal('matchMedia', matchMediaMock);
-
+  it('meets accessibility standards (table layout)', async () => {
+    stubViewport(true);
     const { container } = render(<DataTable columns={columns} data={data} />);
     const results = await axe(container, {
-      rules: {
-        'color-contrast': { enabled: false }, // Disabled due to jsdom canvas limitations
-      },
+      rules: { 'color-contrast': { enabled: false } }, // jsdom has no canvas
     });
     expect(results.violations).toEqual([]);
   });
-});
 
-  it('renders function headers correctly in mobile view', () => {
-    // Mock matchMedia to return false (narrow viewport)
-    const narrowMock = vi.fn((query: string) => ({
-      matches: false,
-      media: query,
-      onchange: null,
-      addListener: vi.fn(),
-      removeListener: vi.fn(),
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn(),
-      dispatchEvent: vi.fn(),
-    })) as unknown as (query: string) => MediaQueryList;
-    vi.stubGlobal('matchMedia', narrowMock);
-
-    render(<DataTable columns={columnsWithFunctionHeader} data={data} />);
-
-    // Should show meta.label not function source (ID appears once per row)
-    expect(screen.getAllByText('ID').length).toBeGreaterThan(0);
-    expect(screen.queryByText('() =>')).not.toBeInTheDocument();
+  it('meets accessibility standards (stacked layout)', async () => {
+    stubViewport(false);
+    const { container } = render(<DataTable columns={columns} data={data} />);
+    const results = await axe(container, {
+      rules: { 'color-contrast': { enabled: false } },
+    });
+    expect(results.violations).toEqual([]);
   });
+
+  it('uses meta.label over a function header', () => {
+    stubViewport(false);
+    const cols = [
+      columnHelper.accessor('id', {
+        header: () => <span>ID Column</span>,
+        cell: (info) => info.getValue(),
+        meta: { label: 'ID' },
+      }),
+    ];
+    const { container } = render(<DataTable columns={cols} data={data} />);
+    expect(stackedPairs(container)).toEqual(data.map((row) => [['ID', row.id]]));
+    expectNoFunctionSource(container);
+  });
+
+  it('renders a function header without meta.label, never its source', () => {
+    stubViewport(false);
+    const cols = [
+      columnHelper.accessor('name', {
+        header: () => <span>Display name</span>,
+        cell: (info) => info.getValue(),
+      }),
+      // A common sort-header shape: reads the header context's column.
+      columnHelper.accessor('status', {
+        header: ({ column }) => <span>{column.id}</span>,
+        cell: (info) => info.getValue(),
+      }),
+    ];
+    const { container } = render(<DataTable columns={cols} data={data} />);
+    expect(stackedPairs(container)).toEqual(
+      data.map((row) => [
+        ['Display name', row.name],
+        ['status', row.status],
+      ])
+    );
+    expectNoFunctionSource(container);
+  });
+
+  it('falls back to the column id when there is no header', () => {
+    stubViewport(false);
+    const cols: ColumnDef<TestData, string>[] = [
+      { accessorKey: 'name' },
+      { id: 'state', accessorFn: (r) => r.status },
+    ];
+    const { container } = render(<DataTable columns={cols} data={data} />);
+    expect(stackedPairs(container)).toEqual(
+      data.map((row) => [
+        ['name', row.name],
+        ['state', row.status],
+      ])
+    );
+    expectNoFunctionSource(container);
+  });
+
+  it('picks the header context by column id under grouped headers', () => {
+    stubViewport(false);
+    // Mixed accessor + group columns: TanStack's documented array type is ColumnDef<T, any>[].
+    const cols: ColumnDef<TestData, any>[] = [
+      columnHelper.accessor('id', { header: ({ header }) => `h:${header.column.id}` }),
+      columnHelper.group({
+        id: 'grp',
+        header: 'Group',
+        columns: [
+          columnHelper.accessor('name', { header: ({ header }) => `h:${header.column.id}` }),
+          columnHelper.accessor('status', { header: ({ header }) => `h:${header.column.id}` }),
+        ],
+      }),
+    ];
+    const { container } = render(<DataTable columns={cols} data={data} />);
+    expect(stackedPairs(container)).toEqual(
+      data.map((row) => [
+        ['h:id', row.id],
+        ['h:name', row.name],
+        ['h:status', row.status],
+      ])
+    );
+  });
+});

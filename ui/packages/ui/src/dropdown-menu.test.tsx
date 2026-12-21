@@ -27,7 +27,7 @@ describe('DropdownMenu', () => {
   it('meets accessibility standards', async () => {
     const user = userEvent.setup();
 
-    const { container } = render(
+    render(
       <DropdownMenu>
         <DropdownMenuTrigger>Open</DropdownMenuTrigger>
         <DropdownMenuContent>
@@ -42,9 +42,13 @@ describe('DropdownMenu', () => {
       expect(screen.getByText('Item 1')).toBeInTheDocument();
     });
 
-    const results = await axe(container, {
+    // Radix portals the menu to document.body, outside `container`, so scan the body.
+    expect(document.querySelector('[role="menu"]')).not.toBeNull();
+    const results = await axe(document.body, {
       rules: {
         'color-contrast': { enabled: false },
+        // Page-level landmark rule: the bare test page has no <main>; app layouts own landmarks.
+        region: { enabled: false },
       },
     });
     expect(results.violations).toEqual([]);

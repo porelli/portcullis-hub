@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { axe } from 'vitest-axe';
 import { TypedConfirmProvider, typedConfirm } from './typed-confirm-dialog';
@@ -83,7 +83,7 @@ describe('TypedConfirmDialog', () => {
   it('meets accessibility standards', async () => {
     const user = userEvent.setup();
 
-    const { container } = render(
+    render(
       <TypedConfirmProvider>
         <button onClick={() => typedConfirm({ expected: 'DELETE', title: 'Delete?', body: 'Type DELETE' })}>
           Trigger
@@ -97,11 +97,57 @@ describe('TypedConfirmDialog', () => {
       expect(screen.getByRole('dialog')).toBeInTheDocument();
     });
 
-    const results = await axe(container, {
+    const results = await axe(document.body, {
       rules: {
         'color-contrast': { enabled: false }, // Disabled due to jsdom canvas limitations
       },
     });
     expect(results.violations).toEqual([]);
+  });
+
+  it('second typedConfirm resolves the first with false', async () => {
+    const user = userEvent.setup();
+    let result1: boolean | undefined;
+    let result2: boolean | undefined;
+    let triggerSecond: (() => void) | null = null;
+
+    const TestComponent = () => {
+      const handleFirst = async () => {
+        result1 = await typedConfirm({ expected: 'ONE', title: 'First', body: 'Type ONE' });
+      };
+      triggerSecond = async () => {
+        result2 = await typedConfirm({ expected: 'TWO', title: 'Second', body: 'Type TWO' });
+      };
+      return <button onClick={handleFirst}>First</button>;
+    };
+
+    render(
+      <TypedConfirmProvider>
+        <TestComponent />
+      </TypedConfirmProvider>
+    );
+
+    await user.click(screen.getByRole('button', { name: 'First' }));
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: 'First' })).toBeInTheDocument();
+    });
+
+    // The trigger is aria-hidden behind the modal, so open the second one programmatically.
+    act(() => {
+      triggerSecond!();
+    });
+
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: 'Second' })).toBeInTheDocument();
+      expect(result1).toBe(false);
+    });
+
+    await user.type(document.getElementById('cf-typed') as HTMLInputElement, 'TWO');
+    await user.click(document.getElementById('cf-approve') as HTMLButtonElement);
+
+    await waitFor(() => {
+      expect(result2).toBe(true);
+    });
+    expect(result1).toBe(false);
   });
 });

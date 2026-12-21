@@ -103,7 +103,7 @@ describe('ConfirmDialog', () => {
   it('meets accessibility standards', async () => {
     const user = userEvent.setup();
 
-    const { container } = render(
+    render(
       <ConfirmProvider>
         <button onClick={() => confirm({ title: 'Delete?', body: 'Are you sure?' })}>
           Trigger
@@ -117,14 +117,13 @@ describe('ConfirmDialog', () => {
       expect(screen.getByRole('dialog')).toBeInTheDocument();
     });
 
-    const results = await axe(container, {
+    const results = await axe(document.body, {
       rules: {
         'color-contrast': { enabled: false }, // Disabled due to jsdom canvas limitations
       },
     });
     expect(results.violations).toEqual([]);
   });
-});
 
   it('second confirm resolves first with false', async () => {
     const user = userEvent.setup();
@@ -201,3 +200,4 @@ describe('ConfirmDialog', () => {
       }
     });
   });
+});

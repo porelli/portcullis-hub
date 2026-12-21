@@ -1,126 +1,130 @@
 /**
- * Test: ban window.confirm, alert, prompt in all components
+ * Ban the DOM/global alert, confirm and prompt in the package. The scanner uses
+ * the TypeScript type checker (see test/ban-scanner.ts); these tests run the real
+ * scanner on the package and on in-memory fixtures.
  */
-import { readFileSync, readdirSync, statSync } from 'fs';
-import { join, dirname } from 'path';
-import { fileURLToPath } from 'url';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, it, expect } from 'vitest';
+import { scanPackage, scanSources, type Violation } from '../test/ban-scanner';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = dirname(__filename);
+const packageDir = join(dirname(fileURLToPath(import.meta.url)), '..');
 
-function stripComments(code: string): string {
-  // Remove single-line comments
-  code = code.replace(/\/\/.*$/gm, '');
-  // Remove multi-line comments
-  code = code.replace(/\/\*[\s\S]*?\*\//g, '');
-  return code;
-}
+/** `file:line name` per violation, for compact exact assertions. */
+const brief = (vs: Violation[]) => vs.map((v) => `${v.file}:${v.line} ${v.name}`);
 
-function scanDirectory(dir: string, files: string[] = []): string[] {
-  const entries = readdirSync(dir);
-  for (const entry of entries) {
-    const fullPath = join(dir, entry);
-    const stat = statSync(fullPath);
-    if (stat.isDirectory()) {
-      scanDirectory(fullPath, files);
-    } else if ((entry.endsWith('.ts') || entry.endsWith('.tsx')) &&
-               !entry.endsWith('.test.ts') && !entry.endsWith('.test.tsx')) {
-      files.push(fullPath);
-    }
-  }
-  return files;
-}
+/** Scan one fixture file named a.tsx. */
+const scanOne = (code: string) => brief(scanSources({ 'a.tsx': code }));
+
+// Stand-ins for our own helpers, as in confirm-dialog.tsx / typed-confirm-dialog.tsx.
+const OWN_HELPERS = {
+  'confirm-dialog.tsx': `
+    type ConfirmOptions = { title: string; body: string };
+    export function confirm(options: ConfirmOptions): Promise<boolean> { return Promise.resolve(!!options); }
+  `,
+  'typed-confirm-dialog.tsx': `
+    type TypedConfirmOptions = { expected: string; title: string; body: string };
+    export function typedConfirm(options: TypedConfirmOptions): Promise<boolean> { return Promise.resolve(!!options); }
+  `,
+  'index.ts': `
+    export { confirm } from './confirm-dialog';
+    export { typedConfirm } from './typed-confirm-dialog';
+  `,
+};
 
 describe('banned APIs', () => {
-  it('no component uses window.confirm, alert or prompt', () => {
-    const srcDir = join(__dirname);
-    const files = scanDirectory(srcDir);
-
-    const violations: string[] = [];
-
-    for (const file of files) {
-      const content = readFileSync(file, 'utf8');
-      const withoutComments = stripComments(content);
-      const lines = withoutComments.split('\n');
-
-      for (let i = 0; i < lines.length; i++) {
-        const line = lines[i]!; // Non-null: within bounds check
-
-        // Ban window.*, globalThis.*, self.* access to confirm/alert/prompt
-        const globalMatch = /\b(?:window|globalThis|self)\s*(?:\.\s*|\[\s*['"])(confirm|alert|prompt)\b/.exec(line);
-        if (globalMatch) {
-          const methodName = globalMatch[1]!; // Non-null: regex group is not optional
-          violations.push(`${file}:${i + 1} contains banned ${methodName} via window/globalThis/self`);
-        }
-
-        // Ban bare alert( and prompt( (always forbidden)
-        const bareAlertPromptMatch = /(?<![\w.])(alert|prompt)\s*\(/.exec(line);
-        if (bareAlertPromptMatch) {
-          const methodName = bareAlertPromptMatch[1]!; // Non-null: regex group is not optional
-          violations.push(`${file}:${i + 1} contains bare ${methodName}(`);
-        }
-
-        // Ban bare confirm( but exempt our own declaration
-        if (/(?<![\w.])confirm\s*\(/.test(line)) {
-          // Allow only "export function confirm" declarations
-          if (!/export\s+function\s+confirm\s*\(/.test(line)) {
-            violations.push(`${file}:${i + 1} contains bare confirm(`);
-          }
-        }
-      }
-    }
-
+  it('the package source has no DOM alert, confirm or prompt', () => {
+    const violations = scanPackage(packageDir);
     expect(violations).toEqual([]);
   });
 
-  it('catches all banned forms (fixtures)', () => {
-    const fixtures = {
-      'window.confirm(': 'window.confirm("test")',
-      'window.alert(': 'window.alert("test")',
-      'window.prompt(': 'window.prompt("test")',
-      'globalThis.confirm(': 'globalThis.confirm("test")',
-      'globalThis.alert(': 'globalThis.alert("test")',
-      'self.confirm(': 'self.confirm("test")',
-      'window["confirm"](': 'window["confirm"]("test")',
-      'bare alert(': 'alert("test")',
-      'bare prompt(': 'prompt("test")',
-      'bare confirm(': 'if (confirm("test"))',
-    };
-
-    for (const [name, code] of Object.entries(fixtures)) {
-      const withoutComments = stripComments(code);
-      let caught = false;
-
-      // Check window/globalThis/self variants
-      if (/\b(?:window|globalThis|self)\s*(?:\.\s*|\[\s*['"])(confirm|alert|prompt)\b/.test(withoutComments)) {
-        caught = true;
-      }
-
-      // Check bare alert/prompt
-      if (/(?<![\w.])(alert|prompt)\s*\(/.test(withoutComments)) {
-        caught = true;
-      }
-
-      // Check bare confirm
-      if (/(?<![\w.])confirm\s*\(/.test(withoutComments) &&
-          !/export\s+function\s+confirm\s*\(/.test(withoutComments)) {
-        caught = true;
-      }
-
-      expect(caught).toBe(true);
-    }
+  describe('scanner catches every form (fixtures through the real scanner)', () => {
+    it.each([
+      ['bare alert', `alert('x');`, ['a.tsx:1 alert']],
+      ['bare confirm', `if (confirm('x')) {}`, ['a.tsx:1 confirm']],
+      ['bare prompt', `const v = prompt('x');`, ['a.tsx:1 prompt']],
+      ['window.alert', `window.alert('x');`, ['a.tsx:1 alert']],
+      ['window.confirm', `window.confirm('x');`, ['a.tsx:1 confirm']],
+      ['window.prompt', `window.prompt('x');`, ['a.tsx:1 prompt']],
+      ['globalThis.confirm', `globalThis.confirm('x');`, ['a.tsx:1 confirm']],
+      ['globalThis.alert', `globalThis.alert('x');`, ['a.tsx:1 alert']],
+      ['self.alert', `self.alert('x');`, ['a.tsx:1 alert']],
+      ['self.prompt', `self.prompt('x');`, ['a.tsx:1 prompt']],
+      ['optional call', `window.confirm?.('x');`, ['a.tsx:1 confirm']],
+      ['element access, single quotes', `window['confirm']('x');`, ['a.tsx:1 confirm']],
+      ['element access, double quotes', `window["alert"]('x');`, ['a.tsx:1 alert']],
+      ['element access, template literal', 'window[`confirm`](\'x\');', ['a.tsx:1 confirm']],
+      ['globalThis element access', 'globalThis[`prompt`](\'x\');', ['a.tsx:1 prompt']],
+      ['alias of the method', `const c = window.confirm;\nc('x');`, ['a.tsx:1 confirm']],
+      ['alias of the bare global', `const a = alert;\na('x');`, ['a.tsx:1 alert']],
+      ['alias of window', `const w = window;\nw.alert('x');`, ['a.tsx:2 alert']],
+      ['alias of globalThis + element access', `const g = globalThis;\ng['prompt']('x');`, ['a.tsx:2 prompt']],
+      ['destructuring', `const { alert } = window;\nalert('x');`, ['a.tsx:1 alert']],
+      ['destructuring with rename', `const { confirm: ask } = globalThis;\nask('x');`, ['a.tsx:1 confirm']],
+      ['destructuring with default', `const { prompt = () => null } = self;`, ['a.tsx:1 prompt']],
+      ['destructuring a function parameter', `function f({ confirm }: Window) { return confirm('x'); }`, ['a.tsx:1 confirm']],
+      ['shorthand property', `const api = { alert };`, ['a.tsx:1 alert']],
+      ['JSX handler', `export const B = () => <button onClick={() => alert('x')}>B</button>;`, ['a.tsx:1 alert']],
+      ['JSX attribute value', `export const B = () => <button onClick={confirm as never}>B</button>;`, ['a.tsx:1 confirm']],
+      ['any-typed receiver', `(window as any).confirm('x');`, ['a.tsx:1 confirm']],
+      // Reviewer bypasses of the old regex scanner:
+      ['URL string then a call on one line', `fetch('http://x'); alert('y');`, ['a.tsx:1 alert']],
+      ["a '/*' ... '*/' string pair around a call", `const s = '/*'; alert('z'); const t = '*/';`, ['a.tsx:1 alert']],
+      [
+        'same-line export function confirm + a global call',
+        `export function confirm(x: string) { return Promise.resolve(!!x); } globalThis.confirm('y'); window.confirm('z');`,
+        ['a.tsx:1 confirm', 'a.tsx:1 confirm'],
+      ],
+      ['backtick key', 'const ok = window[`confirm`]("y");', ['a.tsx:1 confirm']],
+    ])('%s', (_name, code, expected) => {
+      expect(scanOne(code)).toEqual(expected);
+    });
   });
 
-  it('allows our own confirm function declaration', () => {
-    const allowed = 'export function confirm(options: ConfirmOptions): Promise<boolean> {';
-    const withoutComments = stripComments(allowed);
+  describe('scanner does not flag non-references (negatives)', () => {
+    it.each([
+      ['line comments', `// alert('x'); window.confirm('y'); prompt('z')\nexport {};`],
+      ['block comments', `/* window.alert('x') */ /** confirm('y') */\nexport {};`],
+      ['JSX comment', `export const P = () => <p>{/* alert('x') */}hi</p>;`],
+      ['strings', `const a = "alert('x')"; const b = 'window.confirm("y")'; const c = 'prompt';`],
+      ['template strings', 'const s = `window.confirm(${1}) and alert()`;'],
+      ['JSX text', `export const P = () => <p>Please confirm, then alert the team at the prompt.</p>;`],
+      ['own property named alert', `const o = { alert: (s: string) => s };\no.alert('x'); o['alert']('y');`],
+      ['local variable named prompt', `const prompt = 'Type here';\nexport const p = prompt.length;`],
+      ['local function named confirm', `function confirm(x: string) { return x; }\nconfirm('y');`],
+      ['parameter named confirm', `export function run(confirm: (s: string) => boolean) { return confirm('x'); }`],
+      ['class method named alert', `class Toast { alert(s: string) { return s; } }\nnew Toast().alert('x');`],
+      ['JSX attribute named confirm', `const C = (p: { confirm: string }) => p.confirm;\nexport const E = () => <C confirm="yes" />;`],
+    ])('%s', (_name, code) => {
+      expect(scanOne(code)).toEqual([]);
+    });
 
-    // Should not trigger bare confirm ban due to export function exemption
-    const isBareConfirm = /(?<![\w.])confirm\s*\(/.test(withoutComments);
-    const isExportFunction = /export\s+function\s+confirm\s*\(/.test(withoutComments);
+    it('our own confirm() / typedConfirm() helpers and their callers', () => {
+      const violations = scanSources({
+        ...OWN_HELPERS,
+        'user.tsx': `
+          import { confirm, typedConfirm } from './index';
+          import { confirm as ask } from './confirm-dialog';
+          export async function onDelete() {
+            if (!(await confirm({ title: 'Delete?', body: 'Sure?' }))) return;
+            if (!(await ask({ title: 'Again?', body: 'Sure?' }))) return;
+            await typedConfirm({ expected: 'DELETE', title: 'Delete', body: 'Type DELETE' });
+          }
+          export const B = () => <button onClick={() => confirm({ title: 't', body: 'b' })}>x</button>;
+        `,
+      });
+      expect(brief(violations)).toEqual([]);
+    });
 
-    expect(isBareConfirm).toBe(true);
-    expect(isExportFunction).toBe(true);
+    it('a module that imports our confirm still flags the global one', () => {
+      const violations = scanSources({
+        ...OWN_HELPERS,
+        'user.tsx': `
+          import { confirm } from './index';
+          export async function f() { await confirm({ title: 't', body: 'b' }); window.confirm('x'); }
+        `,
+      });
+      expect(brief(violations)).toEqual(['user.tsx:3 confirm']);
+    });
   });
 });

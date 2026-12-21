@@ -21,7 +21,7 @@ describe('Dialog', () => {
   });
 
   it('meets accessibility standards', async () => {
-    const { container } = render(
+    render(
       <Dialog open={true}>
         <DialogContent>
           <DialogTitle>Test Dialog</DialogTitle>
@@ -34,7 +34,7 @@ describe('Dialog', () => {
       expect(screen.getByRole('dialog')).toBeInTheDocument();
     });
 
-    const results = await axe(container, {
+    const results = await axe(document.body, {
       rules: {
         'color-contrast': { enabled: false },
       },

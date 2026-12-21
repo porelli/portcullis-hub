@@ -19,8 +19,23 @@ describe('Sheet', () => {
     });
   });
 
+  it('close button has a 44 px (--pc-touch) hit target', async () => {
+    render(
+      <Sheet open={true}>
+        <SheetContent>
+          <SheetTitle>Test Sheet</SheetTitle>
+          <SheetDescription>Description</SheetDescription>
+        </SheetContent>
+      </Sheet>
+    );
+
+    const closeButton = await screen.findByRole('button', { name: 'Close' });
+    expect(closeButton.style.minWidth).toBe('var(--pc-touch)');
+    expect(closeButton.style.minHeight).toBe('var(--pc-touch)');
+  });
+
   it('meets accessibility standards', async () => {
-    const { container } = render(
+    render(
       <Sheet open={true}>
         <SheetContent>
           <SheetTitle>Test Sheet</SheetTitle>
@@ -33,7 +48,7 @@ describe('Sheet', () => {
       expect(screen.getByRole('dialog')).toBeInTheDocument();
     });
 
-    const results = await axe(container, {
+    const results = await axe(document.body, {
       rules: {
         'color-contrast': { enabled: false },
       },

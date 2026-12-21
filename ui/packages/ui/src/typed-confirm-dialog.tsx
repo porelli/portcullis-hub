@@ -24,6 +24,12 @@ export function TypedConfirmProvider({ children }: { children: React.ReactNode }
   const resolveRef = React.useRef<((value: boolean) => void) | null>(null);
 
   const typedConfirmFn = React.useCallback((opts: TypedConfirmOptions): Promise<boolean> => {
+    // Resolve any pending promise with false before opening a new one
+    if (resolveRef.current) {
+      resolveRef.current(false);
+      resolveRef.current = null;
+    }
+
     return new Promise((resolve) => {
       setOptions(opts);
       setInputValue('');
