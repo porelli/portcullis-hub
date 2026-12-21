@@ -1,0 +1,109 @@
+'use client';
+
+import * as React from 'react';
+import {
+  flexRender,
+  getCoreRowModel,
+  useReactTable,
+  type ColumnDef,
+  type Table as TanStackTable,
+} from '@tanstack/react-table';
+import { useMediaQuery } from './lib/use-media-query';
+import { cn } from './lib/utils';
+
+interface DataTableProps<TData, TValue> {
+  columns: ColumnDef<TData, TValue>[];
+  data: TData[];
+  className?: string;
+}
+
+export function DataTable<TData, TValue>({ columns, data, className }: DataTableProps<TData, TValue>) {
+  const isDesktop = useMediaQuery('(min-width: 768px)');
+
+  const table = useReactTable({
+    data,
+    columns,
+    getCoreRowModel: getCoreRowModel(),
+  });
+
+  if (!isDesktop) {
+    return <StackedView table={table} />;
+  }
+
+  return <TableView table={table} className={className} />;
+}
+
+function TableView<TData>({ table, className }: { table: TanStackTable<TData>; className?: string }) {
+  return (
+    <div className={cn('relative w-full overflow-auto', className)}>
+      <table className="w-full caption-bottom text-sm">
+        <thead className="border-b border-border">
+          {table.getHeaderGroups().map((headerGroup) => (
+            <tr key={headerGroup.id}>
+              {headerGroup.headers.map((header) => (
+                <th
+                  key={header.id}
+                  className="h-10 px-2 text-left align-middle font-medium text-text-muted"
+                >
+                  {header.isPlaceholder ? null : flexRender(header.column.columnDef.header, header.getContext())}
+                </th>
+              ))}
+            </tr>
+          ))}
+        </thead>
+        <tbody>
+          {table.getRowModel().rows?.length ? (
+            table.getRowModel().rows.map((row) => (
+              <tr
+                key={row.id}
+                className="border-b border-border transition-colors hover:bg-surface-2"
+                data-state={row.getIsSelected() && 'selected'}
+              >
+                {row.getVisibleCells().map((cell) => (
+                  <td key={cell.id} className="p-2 align-middle">
+                    {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                  </td>
+                ))}
+              </tr>
+            ))
+          ) : (
+            <tr>
+              <td colSpan={table.getAllColumns().length} className="h-24 text-center">
+                No results.
+              </td>
+            </tr>
+          )}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function StackedView<TData>({ table }: { table: TanStackTable<TData> }) {
+  const rows = table.getRowModel().rows;
+
+  if (!rows?.length) {
+    return <div className="p-8 text-center text-text-muted">No results.</div>;
+  }
+
+  return (
+    <div className="space-y-4">
+      {rows.map((row) => (
+        <div key={row.id} className="rounded-lg border border-border bg-surface p-4 space-y-3">
+          {row.getVisibleCells().map((cell) => {
+            const header = cell.column.columnDef.header;
+            const headerText =
+              typeof header === 'string' ? header : typeof header === 'function' ? String(header) : '';
+
+            return (
+              <div key={cell.id} className="flex flex-col gap-1">
+                <div className="text-sm font-medium text-text-muted">{headerText}</div>
+                <div className="text-sm text-text">{flexRender(cell.column.columnDef.cell, cell.getContext())}</div>
+              </div>
+            );
+          })}
+        </div>
+      ))}
+    </div>
+  );
+}

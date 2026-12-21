@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import '@portcullis/ui/styles.css';
 
 export const metadata: Metadata = {
   title: 'Portcullis Hub',
