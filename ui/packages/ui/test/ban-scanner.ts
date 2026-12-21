@@ -11,9 +11,18 @@
  * Comments and strings are never references, so they are never flagged. Our own
  * `confirm()` / `typedConfirm()` resolve to local declarations and pass.
  *
+ * Receivers are made non-null first, so `top?.alert` and
+ * `document.defaultView?.alert` (type `Window | null`) are caught.
  * A property access on an `any`-typed receiver cannot be resolved, so it is
- * flagged by name (conservative). A computed key that is not a literal
- * (`window[name]`) cannot be resolved statically and is not caught.
+ * flagged by name (conservative).
+ *
+ * Accepted gaps (not caught, by design of a static symbol check):
+ * - a computed key that is not a literal, including a non-literal expression whose
+ *   type is a literal (`const k = 'alert' as const; window[k]()`, `window[pick()]`);
+ * - reflection: `Reflect.get(window, 'alert')`, `Object.getOwnPropertyDescriptor(...)`;
+ * - code built from strings: `new Function('alert(1)')`, `eval('confirm()')`,
+ *   `setTimeout('prompt()')`.
+ * Code review covers these; none of them is idiomatic in a component.
  */
 import ts from 'typescript';
 import { dirname, join, relative, resolve, sep } from 'node:path';
@@ -47,7 +56,9 @@ function isBannedSymbol(program: ts.Program, checker: ts.TypeChecker, symbol: ts
 
 /** Property `name` of the type at `node`, or undefined. `any` yields 'any'. */
 function propertyOf(checker: ts.TypeChecker, node: ts.Node, name: string): ts.Symbol | 'any' | undefined {
-  const type = checker.getTypeAtLocation(node);
+  // Strip null/undefined so `top?.alert` (Window | null) and
+  // `document.defaultView?.alert` resolve through Window.
+  const type = checker.getNonNullableType(checker.getTypeAtLocation(node));
   if (type.flags & ts.TypeFlags.Any) return 'any';
   return checker.getPropertyOfType(checker.getApparentType(type), name);
 }

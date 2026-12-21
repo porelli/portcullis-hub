@@ -171,6 +171,23 @@ describe('DataTable', () => {
     expectNoFunctionSource(container);
   });
 
+  it('falls back to the column id when a function header renders nothing', () => {
+    stubViewport(false);
+    const cols = [
+      columnHelper.accessor('id', { header: () => null, cell: (info) => info.getValue() }),
+      columnHelper.accessor('name', { header: () => '', cell: (info) => info.getValue() }),
+      columnHelper.accessor('status', { header: () => undefined, cell: (info) => info.getValue() }),
+    ];
+    const { container } = render(<DataTable columns={cols} data={data} />);
+    expect(stackedPairs(container)).toEqual(
+      data.map((row) => [
+        ['id', row.id],
+        ['name', row.name],
+        ['status', row.status],
+      ])
+    );
+  });
+
   it('picks the header context by column id under grouped headers', () => {
     stubViewport(false);
     // Mixed accessor + group columns: TanStack's documented array type is ColumnDef<T, any>[].

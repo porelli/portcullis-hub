@@ -114,7 +114,13 @@ function StackedView<TData>({ table }: { table: TanStackTable<TData> }) {
             } else if (typeof header === 'function') {
               const headerContext = headerById.get(column.id)?.getContext();
               if (headerContext) {
-                label = flexRender(header, headerContext) ?? column.id;
+                // Call the template directly: flexRender always wraps a function in an
+                // element, so an empty render could not be told apart from a real one.
+                // Header templates must therefore not use hooks (TanStack's own
+                // header templates are plain functions of the context).
+                const rendered: React.ReactNode = header(headerContext);
+                const empty = rendered === null || rendered === undefined || rendered === false || rendered === true || rendered === '';
+                label = empty ? column.id : rendered;
               }
             }
 
