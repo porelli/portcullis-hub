@@ -229,8 +229,10 @@ export function headerStatus(l: UpdatesList, now: Date, short: boolean): string 
     const steps = l.batch.steps || [];
     const done = steps.filter((s) => s.state === 'done').length;
     const total = steps.length;
-    const lastSync = formatLastSync(l.last_sync?.finished_at, now, short);
-    return `Update all is running · ${done} of ${total} apps done · ${lastSync}`;
+    const parts = [`Update all is running · ${done} of ${total} apps done`];
+    const syncPart = formatLastSync(l.last_sync?.finished_at, now, short);
+    if (syncPart) parts.push(syncPart);
+    return parts.join(' · ');
   }
 
   // Count pending updates
@@ -296,7 +298,14 @@ function formatLastSync(lastSync: string | undefined, now: Date, short: boolean)
     d.getDate() === now.getDate();
 
   if (short) {
-    return `checked ${time}`;
+    if (isToday) {
+      return `checked ${time}`;
+    } else {
+      // Not today - include date like desktop
+      const month = d.toLocaleDateString('en-US', { month: 'short' });
+      const day = d.getDate();
+      return `checked ${month} ${day} ${time}`;
+    }
   }
 
   if (isToday) {

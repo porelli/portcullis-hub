@@ -226,13 +226,17 @@ describe('usePoll', () => {
     }
 
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    render(
+    const { rerender } = render(
       <QueryClientProvider client={client}>
         <StalePoller />
       </QueryClientProvider>
     );
 
     await advance(0);
+    expect(fn).toHaveBeenCalledTimes(1);
+
+    // Advance more time to verify staleTime (Infinity) prevents refetching
+    await advance(10000);
     expect(fn).toHaveBeenCalledTimes(1);
   });
 });

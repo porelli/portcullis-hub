@@ -39,7 +39,11 @@ export function usePoll<T>(
   key: QueryKey,
   fn: () => Promise<T>,
   ms: number | ((data: T | undefined) => number | false),
-  options: { enabled?: boolean; staleTime?: number | ((data: T | undefined) => number) } = {}
+  options: {
+    enabled?: boolean;
+    staleTime?: number | ((data: T | undefined) => number);
+    refetchOnMount?: boolean | 'always';
+  } = {}
 ) {
   const visible = useDocumentVisible();
   const failureCountRef = React.useRef(0);
@@ -86,5 +90,6 @@ export function usePoll<T>(
     refetchIntervalInBackground: false,
     // Coming back is handled above (once), not by a second focus refetch.
     refetchOnWindowFocus: false,
+    refetchOnMount: options.refetchOnMount,
   });
 }

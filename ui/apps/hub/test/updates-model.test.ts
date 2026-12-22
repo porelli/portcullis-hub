@@ -383,6 +383,19 @@ describe('headerStatus', () => {
     expect(result).toBe('7 apps wait (2 major) · 1 database upgrade · checked 14:02 · window 03:00–05:00');
   });
 
+  it('shows date when not today (phone line)', () => {
+    const notTodayList = {
+      ...list,
+      last_sync: {
+        ...list.last_sync,
+        finished_at: '2026-12-18T10:30:00Z', // Different day
+      },
+    };
+    const now = new Date('2026-12-21T14:30:00Z');
+    const result = headerStatus(notTodayList as UpdatesList, now, true);
+    expect(result).toContain('checked Dec 18 10:30');
+  });
+
   it('returns running status when batch is running', () => {
     const runningList = {
       ...list,
@@ -402,6 +415,24 @@ describe('headerStatus', () => {
     const now = new Date('2026-12-21T14:30:00Z');
     const result = headerStatus(runningList as UpdatesList, now, false);
     expect(result).toBe('Update all is running · 3 of 7 apps done · templates checked today 14:02');
+  });
+
+  it('running batch with null last_sync has no trailing separator', () => {
+    const runningList = {
+      ...list,
+      batch: {
+        running: true,
+        steps: [
+          { key: 'app1', label: 'app1', state: 'done' },
+          { key: 'app2', label: 'app2', state: 'pending' },
+        ],
+      } as any,
+      last_sync: null,
+    };
+    const now = new Date('2026-12-21T14:30:00Z');
+    const result = headerStatus(runningList as UpdatesList, now, false);
+    expect(result).toBe('Update all is running · 1 of 2 apps done');
+    expect(result).not.toMatch(/ · $/);
   });
 
   it('handles null last_sync without empty parts', () => {

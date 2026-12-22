@@ -99,6 +99,7 @@ export function useOpRecord(
     {
       enabled: !!opId,
       staleTime: (data) => (data && !data.running ? Infinity : 0),
+      refetchOnMount: 'always', // Ended records refetch when reopened
     }
   );
 }
