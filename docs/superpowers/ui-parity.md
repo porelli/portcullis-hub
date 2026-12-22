@@ -13,11 +13,11 @@ Columns: area | item | old source file:line | old test files | new test.
 |---|---|
 | Shell, fresh-auth, old links (Plan 1) | 4 / 32 |
 | Updates (Plan 2) | 65 / 65 |
-| Apps, Marketplace, instance pages (Plan 3) | 0 / 515 |
+| Apps, Marketplace, instance pages (Plan 3) | 0 / 511 |
 | Backups (Plan 4) | 0 / 46 |
 | Doctor + Usage + Live (Plan 5) | 0 / 135 |
 | Access (Plan 6) | 0 / 49 |
-| Settings (Plan 7) | 0 / 478 |
+| Settings (Plan 7) | 0 / 482 |
 | Audit + confirm page (Plan 8) | 0 / 27 |
 | people.<domain> (Plan 9) | 0 / 459 |
 | Total | 69 / 1806 |
@@ -251,9 +251,6 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-opp-stop` | web/index.html:1657 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-inst-act` | web/index.html:1962 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-op-show` | web/index.html:1968 | webui_backups_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-cred` | web/index.html:2045 | webui_mysignin_test.go, webui_totp_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-domain-token` | web/index.html:2049 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-token-row` | web/index.html:2052 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-signin-toggle` | web/index.html:2066 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-public-id` | web/index.html:2087 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-pub-token-remove` | web/index.html:2121 | — | new test: —
@@ -457,7 +454,6 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-bk-del-confirm` | web/index.html:5171 | webui_delete_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-bk-go-delete` | web/index.html:5172 | webui_delete_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-open-instance` | web/index.html:5218 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-src-remove` | web/index.html:5273 | webui_apps_test.go, webui_settingsnav_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-part="bool"` | web/index.html:5343 | webui_records_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-ipane="logs"` | web/index.html:5350 | webui_usage_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-reach` | web/index.html:5495 | — | new test: —
@@ -1073,6 +1069,9 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Settings (Plan 7) | id `#ai-modal-box` | web/index.html:1156 | — | new test: —
 - [ ] Settings (Plan 7) | route `/^settings\/(network\|ai)\?(.+)$/` | web/index.html:1344 | webui_backups_test.go, webui_doctorlink_test.go, webui_marketplace_test.go, webui_nav_test.go, webui_settingsnav_test.go | new test: —
 - [ ] Settings (Plan 7) | route `/^settings(?:\/([a-z]+))?$/` | web/index.html:1345 | webui_backups_test.go, webui_doctorlink_test.go, webui_marketplace_test.go, webui_nav_test.go, webui_settingsnav_test.go | new test: —
+- [ ] Settings (Plan 7) | hook `data-cred` | web/index.html:2045 | webui_mysignin_test.go, webui_totp_test.go | moved from Apps, Marketplace, instance pages (Plan 3): Settings deep links (#settings/network?token=…) | new test: —
+- [ ] Settings (Plan 7) | hook `data-domain-token` | web/index.html:2049 | — | moved from Apps, Marketplace, instance pages (Plan 3): Settings deep links (#settings/network?token=…) | new test: —
+- [ ] Settings (Plan 7) | hook `data-token-row` | web/index.html:2052 | — | moved from Apps, Marketplace, instance pages (Plan 3): Settings deep links (#settings/network?token=…) | new test: —
 - [ ] Settings (Plan 7) | hook `data-domain-dns-main` | web/index.html:2216 | — | new test: —
 - [ ] Settings (Plan 7) | id `#dns-main-root` | web/index.html:2216 | — | new test: —
 - [ ] Settings (Plan 7) | hook `data-domain-dns` | web/index.html:2227 | webui_dns_test.go | new test: —
@@ -1131,6 +1130,7 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Settings (Plan 7) | id `#ai-sec-` | web/index.html:2639 | webui_ai_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-ai-secret-status` | web/index.html:2640 | — | new test: —
 - [ ] Settings (Plan 7) | hook `data-ai-secret-clear` | web/index.html:2641 | — | new test: —
+- [ ] Settings (Plan 7) | hook `data-src-remove` | web/index.html:5273 | webui_apps_test.go, webui_settingsnav_test.go | moved from Apps, Marketplace, instance pages (Plan 3): Settings → Sources | new test: —
 - [ ] Settings (Plan 7) | id `#no-sources` | web/index.html:5399 | — | new test: —
 - [ ] Settings (Plan 7) | confirm `'Remove source "' + name + '"? Apps from this source will be disabled.'` | web/index.html:5431 | — | new test: —
 - [ ] Settings (Plan 7) | hook `data-mail-off` | web/mail.js:38 | webui_mail_test.go, webui_nav_test.go | new test: —

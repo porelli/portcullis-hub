@@ -370,7 +370,35 @@ const cell = (s) => s.replace(/\|/g, '\\|');
 
 /** The checklist Markdown of `items` (sorted here: input order is irrelevant). */
 export function render(items, ticks = {}, root = REPO) {
-  const sorted = [...items].sort(
+  // Load moves
+  let moves = {};
+  try {
+    moves = JSON.parse(readFileSync(join(root, 'ui', 'parity-moves.json'), 'utf8'));
+  } catch (err) {
+    if (err.code !== 'ENOENT') throw err;
+  }
+
+  // Apply moves: validate, then update items
+  const originalItemKeys = new Set(items.map((i) => `${i.area} | ${i.item}`));
+  for (const [key, { to, why }] of Object.entries(moves)) {
+    if (!originalItemKeys.has(key)) {
+      throw new Error(`parity move ${key}: no such checklist line`);
+    }
+    if (!AREAS.includes(to)) {
+      throw new Error(`parity move ${key}: no such area ${to}`);
+    }
+  }
+
+  const movedItems = items.map((i) => {
+    const key = `${i.area} | ${i.item}`;
+    const move = moves[key];
+    if (move) {
+      return { ...i, area: move.to, movedFrom: i.area, movedWhy: move.why };
+    }
+    return i;
+  });
+
+  const sorted = [...movedItems].sort(
     (a, b) =>
       AREAS.indexOf(a.area) - AREAS.indexOf(b.area) ||
       byName(a.file, b.file) ||
@@ -441,7 +469,11 @@ export function render(items, ticks = {}, root = REPO) {
       const tick = ticks[key];
       const checkbox = tick ? '[x]' : '[ ]';
       const test = tick ? tick : '—';
-      out.push(`- ${checkbox} ${cell(i.area)} | ${cell(i.item)} | ${i.at} | ${cell(i.tests)} | new test: ${test}`);
+      let testsField = cell(i.tests);
+      if (i.movedFrom) {
+        testsField += ` | moved from ${i.movedFrom}: ${i.movedWhy}`;
+      }
+      out.push(`- ${checkbox} ${cell(i.area)} | ${cell(i.item)} | ${i.at} | ${testsField} | new test: ${test}`);
     }
   }
   return out.join('\n') + '\n';

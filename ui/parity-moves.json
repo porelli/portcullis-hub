@@ -1,0 +1,18 @@
+{
+  "Apps, Marketplace, instance pages (Plan 3) | hook `data-cred`": {
+    "to": "Settings (Plan 7)",
+    "why": "Settings deep links (#settings/network?token=…)"
+  },
+  "Apps, Marketplace, instance pages (Plan 3) | hook `data-domain-token`": {
+    "to": "Settings (Plan 7)",
+    "why": "Settings deep links (#settings/network?token=…)"
+  },
+  "Apps, Marketplace, instance pages (Plan 3) | hook `data-token-row`": {
+    "to": "Settings (Plan 7)",
+    "why": "Settings deep links (#settings/network?token=…)"
+  },
+  "Apps, Marketplace, instance pages (Plan 3) | hook `data-src-remove`": {
+    "to": "Settings (Plan 7)",
+    "why": "Settings → Sources"
+  }
+}
