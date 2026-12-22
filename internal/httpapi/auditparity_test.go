@@ -16,6 +16,7 @@ import (
 
 	"github.com/portcullis/hub/internal/directory"
 	"github.com/portcullis/hub/internal/docker"
+	"github.com/portcullis/hub/internal/state"
 )
 
 // runningEngine is the fake engine with grafana's web container running
@@ -327,5 +328,34 @@ func TestSourceURLDetail(t *testing.T) {
 	}
 	if n := strings.Count(string(raw), `"action":"source.add"`); n != 5 {
 		t.Errorf("source.add entries = %d, want 5:\n%s", n, raw)
+	}
+}
+
+// TestSourcesViewRedactsURL: GET /api/sources never shows a source URL's
+// credential, query or fragment, whatever state.yaml holds; and an
+// add's refusal never echoes them.
+func TestSourcesViewRedactsURL(t *testing.T) {
+	const marker = "srcAPIMARKER51d0"
+	e := newInstEnvOpts(t, t.TempDir(), instEnvOpts{seed: func(st *state.AppState) {
+		st.Sources = append(st.Sources, state.Source{Name: "old", URL: "https://u:" + marker + "@git.example.invalid/x.git?t=" + marker + "#" + marker})
+	}})
+	code, body := e.do(t, "root", "GET", "/api/sources", "")
+	if code != 200 || strings.Contains(body, marker) || !strings.Contains(body, `"url":"https://git.example.invalid/x.git"`) {
+		t.Errorf("GET /api/sources = %d %s", code, body)
+	}
+	for _, u := range []string{
+		"http://u:" + marker + "@git.example.invalid/x.git",
+		"https://git.example.invalid/x.git?t=" + marker,
+		"ssh://git:" + marker + "@git.example.invalid/x.git",
+	} {
+		b, _ := json.Marshal(map[string]string{"name": "tok", "url": u})
+		code, body := e.do(t, "root", "POST", "/api/sources/add", string(b))
+		if code != 400 || strings.Contains(body, marker) {
+			t.Errorf("add %q = %d %s", u, code, body)
+		}
+	}
+	raw, _ := os.ReadFile(e.audit)
+	if strings.Contains(string(raw), marker) {
+		t.Errorf("audit.jsonl holds the marker:\n%s", raw)
 	}
 }
