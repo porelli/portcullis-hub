@@ -1218,7 +1218,7 @@ func (s *Service) invitesAvailable() error {
 
 // badInviteNameMsg never quotes the name: it may hold DN-special
 // characters that mean something in a log line or an LDAP filter.
-const badInviteNameMsg = "This username can't get a setup link; rename it in LLDAP"
+const badInviteNameMsg = "This username can't get a setup link. Usernames may use only lowercase letters, digits, '.', '_' and '-'; add the person again with a valid username."
 
 // checkInviteName refuses (400) a setup link for a name outside the Hub's
 // username rule (lldap.ValidUsername). LLDAP's own UI and API accept
