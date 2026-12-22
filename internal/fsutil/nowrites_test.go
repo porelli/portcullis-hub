@@ -61,7 +61,7 @@ var externalWriters = map[string]string{
 	"internal/compose/compose.go:CLI.run":               "docker/podman compose: Docker and Podman only, where the Hub always leads (no Lease)",
 	"internal/compose/compose.go:CLI.Config":            "docker/podman compose config: reads the project (Docker and Podman only)",
 	"internal/compose/compose.go:CLI.Version":           "docker/podman compose version: reads (Docker and Podman only)",
-	"internal/hub/sources.go:runGit":                    "git: every command but rev-parse asks the gate and runs on fsutil.WriteContext (killed with its process group at stand-by)",
+	"internal/hub/sources.go:runGitEnv":                 "git: every command but rev-parse and ls-remote asks the gate and runs on fsutil.WriteContext (killed with its process group at stand-by)",
 	"internal/httpapi/hostctl.go:ListenHost":            "the host control socket: created at start (before any request); its handler is behind LeaderGate",
 	"internal/docker/client.go:New":                     "the engine socket: every request goes through fsutil.GateTransport (Docker and Podman only)",
 	"internal/hub/mail_mtasts.go:Hub.fetchMTASTSPolicy": "an HTTPS GET of the MTA-STS policy through Traefik (the network is http.Transport's, tcp): a read",
