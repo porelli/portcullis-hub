@@ -3,7 +3,7 @@
  * mockup (instance-update.html). Times are today's, built in the
  * browser's local clock, so "14:21" reads 14:21 in any timezone.
  */
-import type { OpRecord, OpStep } from '@portcullis/api';
+import type { ImagePull, OpRecord, OpStep } from '@portcullis/api';
 
 export const OP_ID = '0123456789abcdef';
 
@@ -14,6 +14,22 @@ export function at(hh: number, mm: number, ss = 0): string {
 }
 
 const waiting = (key: string, label: string): OpStep => ({ key, label, state: 'waiting' });
+
+const MB = 1_000_000;
+const img = (ref: string, state: ImagePull['state'], done = 0, total = 0): ImagePull => ({
+  ref,
+  state,
+  done,
+  total,
+  sized: total > 0,
+});
+
+/** firefly-iii's three images mid-pull: 312 of 690 MB, done, waiting. */
+export const PULLING_IMAGES: ImagePull[] = [
+  img('docker.io/fireflyiii/core:version-6.7.18', 'pulling', 312 * MB, 690 * MB),
+  img('docker.io/fireflyiii/data-importer:version-1.8.2', 'done', 120 * MB, 120 * MB),
+  img('docker.io/library/mariadb:11.8.2', 'waiting'),
+];
 
 /** firefly-iii updating: the pull step at 45 %, Stop available. */
 export function running(over: Partial<OpRecord> = {}): OpRecord {
@@ -33,6 +49,7 @@ export function running(over: Partial<OpRecord> = {}): OpRecord {
         state: 'running',
         percent: 45,
         detail: 'pulling 3 images',
+        images: PULLING_IMAGES,
         started_at: at(14, 21, 2),
       },
       waiting('backup', 'Stopping the app and backing it up'),
@@ -92,8 +109,21 @@ export function stopped(): OpRecord {
     stopped_at: at(14, 23),
     steps: [
       { key: 'check', label: 'Checking that the update can run', state: 'done', started_at: at(14, 21), ended_at: at(14, 21, 2) },
-      { key: 'pull', label: 'Downloading the new images', state: 'stopped', percent: 45, started_at: at(14, 21, 2), ended_at: at(14, 23) },
+      {
+        key: 'pull',
+        label: 'Downloading the new images',
+        state: 'stopped',
+        percent: 45,
+        images: PULLING_IMAGES.slice(0, 2),
+        started_at: at(14, 21, 2),
+        ended_at: at(14, 23),
+      },
       waiting('backup', 'Stopping the app and backing it up'),
+      waiting('switch', 'Switching to the new template version'),
+      waiting('start', 'Starting the app on the new version'),
+      waiting('healthy', 'Waiting for the app to be healthy'),
+      waiting('verify', "Checking the app (its health and the template's checks)"),
+      waiting('finish', 'Finishing'),
     ],
   };
 }
@@ -108,6 +138,57 @@ export function failed(): OpRecord {
     at: at(14, 27),
     error: 'image fireflyiii/core:version-6.7.18: pull: unexpected EOF — nothing was updated',
     output: 'error: unexpected EOF',
-    steps: r.steps!.map((s) => (s.key === 'pull' ? { ...s, state: 'failed', ended_at: at(14, 27) } : s)),
+    steps: r.steps!.map((s) =>
+      s.key === 'pull'
+        ? {
+            ...s,
+            state: 'failed',
+            ended_at: at(14, 27),
+            images: [
+              img('docker.io/fireflyiii/core:version-6.7.18', 'failed', 312 * MB, 690 * MB),
+              img('docker.io/fireflyiii/data-importer:version-1.8.2', 'done', 120 * MB, 120 * MB),
+              img('docker.io/library/mariadb:11.8.2', 'cancelled'),
+            ],
+          }
+        : s
+    ),
+  };
+}
+
+/** jellyfin on a worker, started by the window: one image waits for the worker. */
+export function onWorker(): OpRecord {
+  const r = running();
+  return {
+    ...r,
+    at: at(3, 20),
+    actor: undefined,
+    steps: r.steps!.map((s) =>
+      s.key === 'pull'
+        ? {
+            ...s,
+            percent: 62,
+            images: [
+              img('docker.io/jellyfin/jellyfin:10.11.4', 'done', 400 * MB, 400 * MB),
+              img('ghcr.io/linuxserver/ffmpeg:7.1.2', 'backoff'),
+              img('docker.io/library/nginx:1.29.3', 'waiting'),
+            ],
+          }
+        : s
+    ),
+  };
+}
+
+/** firefly-iii updated: every step done, with a result and a warning. */
+export function updated(): OpRecord {
+  const r = running();
+  return {
+    ...r,
+    ok: true,
+    running: false,
+    stoppable: false,
+    at: at(14, 26),
+    result: { backup: 'firefly-iii-20261222-142102-update.tar.zst', instance: 'firefly-iii' },
+    warnings: ['firefly-iii: the template dropped the setting SMTP_PORT'],
+    steps: r.steps!.map((s) => ({ ...s, state: 'done', percent: undefined, images: undefined, ended_at: at(14, 26) })),
   };
 }

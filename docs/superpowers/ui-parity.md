@@ -12,7 +12,7 @@ Columns: area | item | old source file:line | old test files | new test.
 | Area | Lines |
 |---|---|
 | Shell, fresh-auth, old links (Plan 1) | 4 / 32 |
-| Updates (Plan 2) | 53 / 65 |
+| Updates (Plan 2) | 54 / 65 |
 | Apps, Marketplace, instance pages (Plan 3) | 0 / 515 |
 | Backups (Plan 4) | 0 / 46 |
 | Doctor + Usage + Live (Plan 5) | 0 / 135 |
@@ -20,7 +20,7 @@ Columns: area | item | old source file:line | old test files | new test.
 | Settings (Plan 7) | 0 / 478 |
 | Audit + confirm page (Plan 8) | 0 / 27 |
 | people.<domain> (Plan 9) | 0 / 459 |
-| Total | 57 / 1806 |
+| Total | 58 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -76,7 +76,7 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Updates (Plan 2) | confirm `'Let the maintenance window apply major updates to ' + inst.id + ' without aski…` | web/updates.js:100 | — | new test: ui/apps/hub/components/updates/instance-updates-card.test.tsx::auto_all asks; Keep the current mode restores the select and sends no PUT
 - [x] Updates (Plan 2) | confirm `'This is a major update of ' + inst.id + ': it may change how the app behaves. …` | web/updates.js:121 | — | new test: ui/apps/hub/components/updates/instance-updates-card.test.tsx::major confirm lists the changes, Cancel focused, teal button
 - [ ] Updates (Plan 2) | hook `data-upd-batch-state` | web/updates.js:156 | — | new test: —
-- [ ] Updates (Plan 2) | hook `data-upd-now` | web/updates.js:185 | — | new test: —
+- [x] Updates (Plan 2) | hook `data-upd-now` | web/updates.js:185 | — | new test: ui/apps/hub/components/op/op-steps.test.tsx::renders per-image lines
 - [x] Updates (Plan 2) | hook `data-upd-open-panel` | web/updates.js:249 | — | new test: ui/e2e/updates.spec.ts::update flow
 - [ ] Updates (Plan 2) | hook `data-upd-det-toggle` | web/updates.js:286 | — | new test: —
 - [ ] Updates (Plan 2) | hook `data-sig` | web/updates.js:291 | — | new test: —

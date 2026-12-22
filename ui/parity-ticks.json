@@ -55,5 +55,6 @@
   "Updates (Plan 2) | fresh-auth `PortcullisFreshAuth.start`": "ui/apps/hub/components/updates/database-upgrades.test.tsx::freshAuth is called synchronously in the approve click",
   "Updates (Plan 2) | fresh-auth `openDBBatch(root)` (calls PortcullisFreshAuth.start)": "ui/apps/hub/components/updates/database-upgrades.test.tsx::freshAuth is called synchronously in the approve click",
   "Updates (Plan 2) | route `/^updates$/`": "ui/e2e/updates.spec.ts::old hash #updates lands on /updates/",
-  "Updates (Plan 2) | hook `data-upd-open-panel`": "ui/e2e/updates.spec.ts::update flow"
+  "Updates (Plan 2) | hook `data-upd-open-panel`": "ui/e2e/updates.spec.ts::update flow",
+  "Updates (Plan 2) | hook `data-upd-now`": "ui/apps/hub/components/op/op-steps.test.tsx::renders per-image lines"
 }

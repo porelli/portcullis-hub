@@ -1,8 +1,8 @@
 import { describe, it, expect, afterEach } from 'vitest';
-import { render, screen, within, cleanup } from '@testing-library/react';
+import { render, screen, within, cleanup, fireEvent } from '@testing-library/react';
 import { axe } from 'vitest-axe';
 import { OpSteps } from './op-steps';
-import { failed, failedAfterSwitch, running, stopped } from './test-fixtures';
+import { failed, failedAfterSwitch, onWorker, running, stopped, updated } from './test-fixtures';
 
 afterEach(cleanup);
 
@@ -11,7 +11,10 @@ const NO_CONTRAST = { rules: { 'color-contrast': { enabled: false } } };
 
 describe('<OpSteps>', () => {
   it('a running step shows its percent as a progressbar and its detail text', () => {
-    render(<OpSteps record={running()} app="firefly-iii" />);
+    // Without images, the step's detail text shows as it is.
+    const r = running();
+    r.steps = r.steps!.map((s) => (s.key === 'pull' ? { ...s, images: undefined } : s));
+    render(<OpSteps record={r} app="firefly-iii" />);
     const steps = screen.getByRole('list', { name: 'Steps' });
     const items = within(steps).getAllByRole('listitem');
     expect(items).toHaveLength(8);
@@ -65,6 +68,113 @@ describe('<OpSteps>', () => {
     render(<OpSteps record={stopped()} app="firefly-iii" />);
     expect(screen.getByRole('list', { name: 'Steps' })).toHaveTextContent('Downloading the new images — stopped at 45%');
     expect(screen.queryByRole('alert')).toBeNull();
+    // A stopped pull keeps its image lines, without bars.
+    const imgs = screen.getByRole('list', { name: 'Images of Downloading the new images' });
+    expect(within(imgs).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+      'docker.io/fireflyiii/core:version-6.7.18312 of 690 MB',
+      'docker.io/fireflyiii/data-importer:version-1.8.2done',
+    ]);
+    expect(screen.queryByRole('progressbar')).toBeNull();
+  });
+
+  it('renders per-image lines', () => {
+    const { container } = render(<OpSteps record={running()} app="firefly-iii" />);
+    const pull = container.querySelector('[data-opp-step="pull"]')!;
+    // The running step carries the old fleet's "now" marker.
+    expect(pull).toHaveAttribute('data-upd-now', 'firefly-iii');
+    expect(container.querySelectorAll('[data-upd-now]')).toHaveLength(1);
+    const imgs = within(pull as HTMLElement).getByRole('list', { name: 'Images of Downloading the new images' });
+    const lines = within(imgs).getAllByRole('listitem');
+    expect(lines).toHaveLength(3);
+    expect(lines[0]).toHaveTextContent('docker.io/fireflyiii/core:version-6.7.18');
+    expect(lines[0]).toHaveTextContent('312 of 690 MB');
+    expect(lines[1]).toHaveTextContent('done');
+    expect(lines[2]).toHaveTextContent('waiting');
+    expect(within(lines[0]!).getByText('docker.io/fireflyiii/core:version-6.7.18').tagName).toBe('CODE');
+    // The pulling image's own thin bar, at 312/690 = 45 %.
+    const bar = within(lines[0]!).getByRole('progressbar', { name: 'docker.io/fireflyiii/core:version-6.7.18' });
+    expect(bar).toHaveAttribute('aria-valuenow', '45');
+    expect(within(lines[1]!).queryByRole('progressbar')).toBeNull();
+    expect(within(lines[2]!).queryByRole('progressbar')).toBeNull();
+    expect(within(lines[2]!).getByText('waiting')).toHaveClass('text-text-muted');
+    // The image lines stand in for the detail text.
+    expect(pull).not.toHaveTextContent('pulling 3 images');
+  });
+
+  it('waiting for the worker is amber with a clock', () => {
+    render(<OpSteps record={onWorker()} app="jellyfin" />);
+    const imgs = screen.getByRole('list', { name: 'Images of Downloading the new images' });
+    const line = within(imgs).getAllByRole('listitem')[1]!;
+    expect(line).toHaveTextContent('ghcr.io/linuxserver/ffmpeg:7.1.2');
+    const words = within(line).getByText('waiting for the worker');
+    const clock = words.querySelector('svg')!;
+    expect(clock).toHaveClass('lucide-clock');
+    expect(clock).toHaveClass('text-warn');
+    expect(clock).toHaveAttribute('aria-hidden', 'true');
+    // Only the backoff line has a clock.
+    expect(imgs.querySelectorAll('svg.lucide-clock')).toHaveLength(1);
+  });
+
+  it('failed / cancelled show their words', () => {
+    render(<OpSteps record={failed()} app="firefly-iii" />);
+    const imgs = screen.getByRole('list', { name: 'Images of Downloading the new images' });
+    const lines = within(imgs).getAllByRole('listitem');
+    expect(within(lines[0]!).getByText('failed')).toHaveClass('text-danger-text');
+    expect(lines[1]).toHaveTextContent('done');
+    expect(within(lines[2]!).getByText('cancelled')).toHaveClass('text-text-muted');
+    expect(screen.queryByRole('progressbar')).toBeNull();
+  });
+
+  it('a long digest ref truncates with a title', () => {
+    const head = 'registry.example.org/';
+    const tail = '/core:version-6.7.18';
+    const long = head + 'a'.repeat(140 - head.length - tail.length) + tail;
+    expect(long).toHaveLength(140);
+    const r = running();
+    r.steps = r.steps!.map((s) =>
+      s.key === 'pull' ? { ...s, images: [{ ref: long, state: 'pulling', done: 1, total: 2_000_000, sized: true }] } : s
+    );
+    render(<OpSteps record={r} app="firefly-iii" />);
+    const name = screen.getByText(long);
+    expect(name).toHaveClass('truncate');
+    expect(name).toHaveClass('min-w-0');
+    expect(name).toHaveAttribute('title', long);
+  });
+
+  it('an ended op folds its not-run steps after the first', () => {
+    render(<OpSteps record={failed()} app="firefly-iii" />);
+    const steps = screen.getByRole('list', { name: 'Steps' });
+    const top = Array.from(steps.children);
+    expect(top.map((li) => li.textContent)).toEqual([
+      expect.stringContaining('Checking that the update can run'),
+      expect.stringContaining('Downloading the new images — failed'),
+      expect.stringContaining('Stopping the app and backing it up — not run'),
+      '… 5 more steps, not run',
+    ]);
+    fireEvent.click(screen.getByRole('button', { name: '… 5 more steps, not run' }));
+    expect(steps).toHaveTextContent('Finishing — not run');
+    expect(screen.queryByRole('button', { name: /more steps/ })).toBeNull();
+    // A running op never folds.
+    cleanup();
+    render(<OpSteps record={running()} app="firefly-iii" />);
+    expect(screen.queryByRole('button', { name: /more steps/ })).toBeNull();
+  });
+
+  it('an op that ended ok lists its result and warnings', () => {
+    const { container } = render(<OpSteps record={updated()} app="firefly-iii" />);
+    const result = container.querySelector('dl[aria-label="Result"]')!;
+    expect(Array.from(result.querySelectorAll('dt')).map((d) => d.textContent)).toEqual(['Automatic backup', 'Instance']);
+    expect(within(result as HTMLElement).getByText('firefly-iii-20261222-142102-update.tar.zst').tagName).toBe('CODE');
+    expect(within(screen.getByRole('list', { name: 'Warnings' })).getByRole('listitem')).toHaveTextContent(
+      'firefly-iii: the template dropped the setting SMTP_PORT'
+    );
+    expect(screen.getByText('Warnings')).toBeVisible();
+    expect(container.querySelector('[data-upd-now]')).toBeNull();
+    // A failed op shows neither.
+    cleanup();
+    render(<OpSteps record={{ ...failed(), result: { backup: 'x' }, warnings: ['w'] }} app="firefly-iii" />);
+    expect(screen.queryByRole('list', { name: 'Warnings' })).toBeNull();
+    expect(screen.queryByText('Automatic backup')).toBeNull();
   });
 
   it('notes a running op past the point of no return', () => {
@@ -72,10 +182,14 @@ describe('<OpSteps>', () => {
     expect(screen.getByText('past the point of no return — finishing')).toBeVisible();
   });
 
-  it('passes axe (running and failed)', async () => {
+  it('passes axe (running, failed, on a worker, ended ok)', async () => {
     const { container, rerender } = render(<OpSteps record={running()} app="firefly-iii" />);
     expect((await axe(container, NO_CONTRAST)).violations).toEqual([]);
     rerender(<OpSteps record={failed()} app="firefly-iii" />);
+    expect((await axe(container, NO_CONTRAST)).violations).toEqual([]);
+    rerender(<OpSteps record={onWorker()} app="jellyfin" />);
+    expect((await axe(container, NO_CONTRAST)).violations).toEqual([]);
+    rerender(<OpSteps record={updated()} app="firefly-iii" />);
     expect((await axe(container, NO_CONTRAST)).violations).toEqual([]);
   });
 });

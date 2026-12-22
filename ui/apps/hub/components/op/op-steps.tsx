@@ -5,13 +5,17 @@
  * of its record (contract §11.7) shared by the progress sheet and the
  * Updates tab's inline batch details: its notes, the forward steps, the
  * "Undo" group (steps keyed `undo:…`), and on failure the error as an alert
- * with the output under "Output".
+ * with the output under "Output". A pull step lists its images one per line
+ * (OpStep.images, worded by imageLine). Once the operation ended, a run of
+ * not-run steps folds into "… N more steps, not run"; an operation that
+ * ended ok lists its result and warnings.
  */
 import * as React from 'react';
-import { Check, Circle, Loader2, Square, Undo2, X, type LucideIcon } from 'lucide-react';
-import type { OpRecord, OpStep } from '@portcullis/api';
-import { cn } from '@portcullis/ui';
+import { Check, Circle, Clock, Loader2, Square, Undo2, X, type LucideIcon } from 'lucide-react';
+import type { ImagePull, OpRecord, OpStep } from '@portcullis/api';
+import { cn, Mono } from '@portcullis/ui';
 import { elapsed } from '../../lib/updates/model';
+import { imageLine, type ImageLine } from '../../lib/updates/images';
 import { opPhase } from './op-words';
 
 type StepState = OpStep['state'];
@@ -32,7 +36,47 @@ function percentOf(p: number | undefined): number | null {
   return Math.max(0, Math.min(100, Math.round(p)));
 }
 
-function StepItem({ step, ended }: { step: OpStep; ended: boolean }) {
+/** An image line's tone as text colour. Amber text fails contrast on the
+ * dark surface, so a `warn` line keeps the text colour and only its clock
+ * icon is amber. */
+const TONE: Record<ImageLine['tone'], string> = {
+  default: 'text-text',
+  muted: 'text-text-muted',
+  warn: 'text-text',
+  danger: 'text-danger-text',
+};
+
+/** One image of a pull step: its ref (truncated, full in `title`), its
+ * state in words, and a thin bar while it downloads. */
+function ImageItem({ image, running }: { image: ImagePull; running: boolean }) {
+  const line = imageLine(image);
+  const pct = running ? percentOf(line.percent) : null;
+  return (
+    <li className="flex min-w-0 items-center gap-2 py-0.5" data-opp-image={line.ref}>
+      <Mono className="min-w-0 flex-1 truncate text-xs" title={line.ref}>
+        {line.ref}
+      </Mono>
+      <span className={cn('flex shrink-0 items-center gap-1 tabular-nums', TONE[line.tone])}>
+        {image.state === 'backoff' && <Clock aria-hidden="true" className="h-3.5 w-3.5 text-warn" />}
+        {line.text}
+      </span>
+      {pct != null && (
+        <span
+          role="progressbar"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={pct}
+          aria-label={line.ref}
+          className="h-1 w-12 shrink-0 overflow-hidden rounded-full bg-surface-2"
+        >
+          <span className="block h-full bg-accent" style={{ width: `${pct}%` }} />
+        </span>
+      )}
+    </li>
+  );
+}
+
+function StepItem({ step, ended, instance }: { step: OpStep; ended: boolean; instance: string }) {
   const state = STATES[step.state] ?? STATES.waiting;
   // A step still waiting when its operation ended never ran.
   const notRun = step.state === 'waiting' && ended;
@@ -50,10 +94,12 @@ function StepItem({ step, ended }: { step: OpStep; ended: boolean }) {
   if (step.state === 'done' && step.started_at && step.ended_at) right = elapsed(step.started_at, new Date(step.ended_at));
   else if (step.state === 'running' && pct != null) right = `${pct}%`;
 
-  const detail = step.state === 'waiting' ? '' : (step.detail ?? '').trim();
+  const images = step.images ?? [];
+  // The image lines stand in for the detail text (never parsed).
+  const detail = step.state === 'waiting' || images.length > 0 ? '' : (step.detail ?? '').trim();
 
   return (
-    <li className="py-1.5" data-opp-step={step.key}>
+    <li className="min-w-0 py-1.5" data-opp-step={step.key} data-upd-now={step.state === 'running' ? instance : undefined}>
       <div className="flex items-start gap-2">
         <Icon
           aria-hidden="true"
@@ -82,12 +128,63 @@ function StepItem({ step, ended }: { step: OpStep; ended: boolean }) {
           <div className="h-full bg-accent" style={{ width: `${pct}%` }} />
         </div>
       )}
-      {/* Task 9b: a pull step's per-image lines (OpStep.images) render here,
-          in place of its detail text. The detail string is never parsed. */}
+      {images.length > 0 && step.state !== 'waiting' && (
+        <ul aria-label={`Images of ${label}`} className="ml-6 mt-1 text-sm">
+          {images.map((i, n) => (
+            <ImageItem key={`${n}:${i.ref}`} image={i} running={step.state === 'running'} />
+          ))}
+        </ul>
+      )}
       {detail && <div className="ml-6 mt-1 whitespace-pre-line text-sm text-text-muted">{detail}</div>}
     </li>
   );
 }
+
+/** A run of not-run steps of an ended operation, folded: "… N more steps,
+ * not run", a button that shows them. */
+function FoldedSteps({ steps, ended, instance }: { steps: OpStep[]; ended: boolean; instance: string }) {
+  const [open, setOpen] = React.useState(false);
+  if (open) return steps.map((s) => <StepItem key={s.key} step={s} ended={ended} instance={instance} />);
+  return (
+    <li className="py-1.5">
+      <div className="flex items-start gap-2">
+        <Circle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-text-muted" />
+        <button
+          type="button"
+          className="min-w-0 text-left text-text-muted underline-offset-2 hover:underline"
+          onClick={() => setOpen(true)}
+        >
+          … {steps.length} more steps, not run
+        </button>
+      </div>
+    </li>
+  );
+}
+
+/** Forward steps, with the trailing not-run steps of an ended operation
+ * folded after the first of them (two or more; one stays as it is). */
+function StepList({ steps, ended, instance, label }: { steps: OpStep[]; ended: boolean; instance: string; label: string }) {
+  let cut = steps.length;
+  while (ended && cut > 0 && steps[cut - 1]!.state === 'waiting') cut--;
+  const fold = steps.length - cut - 1 >= 2 ? cut + 1 : steps.length;
+  return (
+    <ul aria-label={label}>
+      {steps.slice(0, fold).map((s) => (
+        <StepItem key={s.key} step={s} ended={ended} instance={instance} />
+      ))}
+      {fold < steps.length && <FoldedSteps steps={steps.slice(fold)} ended={ended} instance={instance} />}
+    </ul>
+  );
+}
+
+/** The labels of an ok record's result keys (the old panel's OPP_RESULT). */
+const RESULT_LABELS: Record<string, string> = {
+  archive: 'Archive',
+  backup: 'Automatic backup',
+  pre_restore_backup: 'Pre-restore backup',
+  instance: 'Instance',
+  groups_created: 'Groups created',
+};
 
 function Note({ tone, children }: { tone?: 'warn'; children: React.ReactNode }) {
   return (
@@ -97,14 +194,19 @@ function Note({ tone, children }: { tone?: 'warn'; children: React.ReactNode }) 
   );
 }
 
-/** `app` names the operation's app (Plan 3's notes use it; the update's don't). */
-export function OpSteps({ record }: { record: OpRecord; app: string }) {
+/** `app` names the operation's app (instance id): the running step carries
+ * it as `data-upd-now`, the old fleet's "now" marker. */
+export function OpSteps({ record, app }: { record: OpRecord; app: string }) {
   const phase = opPhase(record);
   const ended = !record.running;
   const steps = record.steps ?? [];
   const forward = steps.filter((s) => !s.key.startsWith('undo:'));
   const undo = steps.filter((s) => s.key.startsWith('undo:'));
   const showError = phase === 'failed' || phase === 'undo_failed' || phase === 'interrupted';
+  const result = Object.entries(record.result ?? {})
+    .filter(([, v]) => v)
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+  const warnings = record.warnings ?? [];
   // A failed undo step already shows the error as its detail.
   const errorShown = undo.some((s) => s.state === 'failed' && (s.detail ?? '').trim() === (record.error ?? '').trim());
 
@@ -122,17 +224,13 @@ export function OpSteps({ record }: { record: OpRecord; app: string }) {
         </Note>
       )}
 
-      <ul aria-label="Steps">
-        {forward.map((s) => (
-          <StepItem key={s.key} step={s} ended={ended} />
-        ))}
-      </ul>
+      <StepList steps={forward} ended={ended} instance={app} label="Steps" />
       {undo.length > 0 && (
         <>
           <div className="border-t border-border pt-2 text-xs font-semibold uppercase tracking-wide text-text-muted">Undo</div>
           <ul aria-label="Undo steps">
             {undo.map((s) => (
-              <StepItem key={s.key} step={s} ended={ended} />
+              <StepItem key={s.key} step={s} ended={ended} instance={app} />
             ))}
           </ul>
         </>
@@ -162,6 +260,29 @@ export function OpSteps({ record }: { record: OpRecord; app: string }) {
             {record.output}
           </pre>
         </details>
+      )}
+
+      {phase === 'ok' && result.length > 0 && (
+        <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm" aria-label="Result">
+          {result.map(([k, v]) => (
+            <React.Fragment key={k}>
+              <dt className="text-text-muted">{RESULT_LABELS[k] ?? k}</dt>
+              <dd className="min-w-0 break-all">
+                <Mono>{v}</Mono>
+              </dd>
+            </React.Fragment>
+          ))}
+        </dl>
+      )}
+      {(phase === 'ok' || phase === 'stopped') && warnings.length > 0 && (
+        <>
+          <div className="border-t border-border pt-2 text-xs font-semibold uppercase tracking-wide text-text-muted">Warnings</div>
+          <ul aria-label="Warnings" className="list-disc pl-5 text-sm">
+            {warnings.map((w, i) => (
+              <li key={i}>{w}</li>
+            ))}
+          </ul>
+        </>
       )}
     </div>
   );
