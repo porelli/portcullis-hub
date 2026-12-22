@@ -1,0 +1,237 @@
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
+import { screen, cleanup, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import type { UpdatesList } from '@portcullis/api';
+import { ConfirmProvider, Toaster } from '@portcullis/ui';
+import { FleetTable } from './fleet-table';
+import { OpProgressProvider } from '../op/op-progress-context';
+import { running } from '../op/test-fixtures';
+import { fleetList, heldMajor } from './test-fixtures';
+import { json, makeSession, mockApi, renderWithSession } from '../../../../packages/ui/test/session-fixture';
+
+function stubWide(wide: boolean) {
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: query.includes('min-width: 768px') ? wide : false,
+    media: query,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }));
+}
+
+beforeEach(() => stubWide(true));
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+function serve(list: UpdatesList) {
+  const log = { previews: [] as string[] };
+  mockApi({
+    'GET /api/session': () => json(makeSession()),
+    'GET /api/updates': () => json(list),
+    'GET /api/instances/immich/update': () => {
+      log.previews.push('immich');
+      return json(heldMajor({ instance: 'immich', kind: 'minor' }));
+    },
+    'GET /api/instances/firefly-iii/op': () => json(running()),
+  });
+  return log;
+}
+
+function renderFleet(list: UpdatesList) {
+  return renderWithSession(
+    <ConfirmProvider>
+      <OpProgressProvider>
+        <FleetTable list={list} />
+      </OpProgressProvider>
+      <Toaster />
+    </ConfirmProvider>
+  );
+}
+
+const q = <T extends Element = HTMLElement>(sel: string) => document.querySelector<T>(sel);
+const rows = () => [...document.querySelectorAll<HTMLElement>('[data-upd-row]')];
+const rowOf = (id: string) => q(`[data-upd-row="${id}"]`)!;
+
+/** Filled badges (Badge renders rounded-full); the outline "mail provider" tag has no fill. */
+const colouredBadges = (el: HTMLElement) =>
+  [...el.querySelectorAll<HTMLElement>('.rounded-full')].filter((b) => /(^|\s)bg-/.test(b.className));
+
+describe('<FleetTable>', () => {
+  it('rows and actions match the mockup', async () => {
+    serve(fleetList());
+    renderFleet(fleetList());
+    await waitFor(() => expect(rows()).toHaveLength(7));
+    expect(q('[data-upd-fleet]')).toBeTruthy();
+    expect(rows().map((r) => r.dataset.updRow)).toEqual([
+      'firefly-iii', 'immich', 'nextcloud', 'vaultwarden', 'gitea', 'wikijs', 'stalwart',
+    ]);
+    expect([...document.querySelectorAll('thead th')].map((th) => th.textContent)).toEqual([
+      'Instance', 'Status', 'Kind', 'Changes', 'Mode', 'Actions',
+    ]);
+    expect(document.querySelectorAll('thead th')[5]!.firstElementChild!.className).toMatch(/sr-only/);
+
+    // The instance links to its page.
+    expect(within(rowOf('immich')).getByRole('link', { name: 'immich' })).toHaveAttribute('href', '/apps/instance/?id=immich');
+
+    // immich: Update… with its kind; changes are changeText lines; mode short with the long title.
+    const one = q<HTMLButtonElement>('[data-upd-one="immich"]')!;
+    expect(one).toHaveTextContent('Update…');
+    expect(one).toHaveAttribute('data-kind', 'minor');
+    expect(within(rowOf('immich')).getByText('server v2.3.1 → v2.4.0')).toBeTruthy();
+    expect(within(rowOf('immich')).getByText('machine-learning v2.3.1 → v2.4.0')).toBeTruthy();
+    const mode = within(rowOf('immich')).getByText('automatic: patch + minor');
+    expect(mode).toHaveAttribute('title', "Automatic: patch and minor updates (the default) — change it on the app's page");
+    expect(within(rowOf('immich')).getByText('applied in the next window 03:00–05:00')).toBeTruthy();
+
+    // gitea: a Review… link to its Updates tab.
+    expect(within(rowOf('gitea')).getByRole('link', { name: 'Review…' })).toHaveAttribute(
+      'href',
+      '/apps/instance/?id=gitea&tab=updates'
+    );
+    // wikijs: Database…
+    expect(within(rowOf('wikijs')).getByRole('link', { name: 'Database…' })).toHaveAttribute(
+      'href',
+      '/apps/instance/?id=wikijs&tab=database'
+    );
+    // stalwart: the mail provider tag and its Mail tab link.
+    expect(within(rowOf('stalwart')).getByText('mail provider')).toBeTruthy();
+    const mail = q<HTMLAnchorElement>('[data-upd-mail]')!;
+    expect(mail).toHaveAttribute('href', '/apps/instance/?id=stalwart&tab=mail');
+    expect(mail).toHaveTextContent('Update on Mail tab');
+    expect(within(rowOf('stalwart')).queryByText('mail provider')).toBeTruthy();
+
+    // immich's Update… reads a fresh preview, then the row's confirm (the old msg) opens.
+    await userEvent.click(one);
+    const confirmDialog = await screen.findByRole('dialog');
+    expect(within(confirmDialog).getByRole('heading', { name: 'Update immich?' })).toBeTruthy();
+    expect(confirmDialog).toHaveTextContent('Update immich (minor)?');
+    expect(within(confirmDialog).getByRole('button', { name: 'Cancel' })).toHaveFocus();
+    await userEvent.click(within(confirmDialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    // firefly-iii: Show progress opens the sheet on its op.
+    const show = within(rowOf('firefly-iii')).getByRole('button', { name: 'Show progress' });
+    expect(within(rowOf('firefly-iii')).getByText(/Downloading the new images \(2 of 8\)/)).toBeTruthy();
+    expect(q('[data-upd-now="firefly-iii"]')).toBeTruthy();
+    await userEvent.click(show);
+    await waitFor(() => expect(screen.getByRole('dialog')).toBeTruthy());
+  });
+
+  it('the row menu links to the Updates tab, the mode and the backups', async () => {
+    serve(fleetList());
+    renderFleet(fleetList());
+    await waitFor(() => expect(rows()).toHaveLength(7));
+    await userEvent.click(within(rowOf('immich')).getByRole('button', { name: 'More for immich' }));
+    const menu = await screen.findByRole('menu');
+    expect(within(menu).getByRole('menuitem', { name: "Open immich's Updates tab" })).toHaveAttribute(
+      'href',
+      '/apps/instance/?id=immich&tab=updates'
+    );
+    expect(within(menu).getByRole('menuitem', { name: 'Change update mode…' })).toHaveAttribute(
+      'href',
+      '/apps/instance/?id=immich&tab=updates#upd-mode'
+    );
+    expect(within(menu).getByRole('menuitem', { name: 'Backups of immich' })).toHaveAttribute(
+      'href',
+      '/backups/?instance=immich'
+    );
+  });
+
+  it('Update… runs the update flow: a refusal shows inline next to the button', async () => {
+    const list = fleetList();
+    const log = { previews: [] as string[] };
+    mockApi({
+      'GET /api/session': () => json(makeSession()),
+      'GET /api/updates': () => json(list),
+      'GET /api/instances/immich/update': () => {
+        log.previews.push('immich');
+        return json(heldMajor({ instance: 'immich', kind: 'minor', refusals: ['another operation of immich is running'] }));
+      },
+    });
+    renderFleet(list);
+    await waitFor(() => expect(rows()).toHaveLength(7));
+    await userEvent.click(q('[data-upd-one="immich"]')!);
+    const alert = await within(rowOf('immich')).findByRole('alert');
+    expect(alert).toHaveTextContent('another operation of immich is running');
+    expect(log.previews).toEqual(['immich']);
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    // Not a pending database upgrade: the button stays enabled.
+    expect(q('[data-upd-one="immich"]')).toBeEnabled();
+  });
+
+  it('status is text; at most two badges per row', async () => {
+    serve(fleetList());
+    renderFleet(fleetList());
+    await waitFor(() => expect(rows()).toHaveLength(7));
+    for (const r of rows()) {
+      const cells = r.querySelectorAll('td');
+      const status = cells[1]!;
+      // The status cell carries no badge but security.
+      const statusBadges = [...status.querySelectorAll('.rounded-full')];
+      expect(statusBadges.every((b) => b.textContent === 'security')).toBe(true);
+      expect(colouredBadges(r).length).toBeLessThanOrEqual(2);
+    }
+    expect(rowOf('nextcloud').querySelectorAll('td')[1]).toHaveTextContent(
+      'Held: major update waits for you: its mode applies patch + minor only'
+    );
+    // vaultwarden: the kind and security, both badges.
+    const vw = rowOf('vaultwarden');
+    expect(within(vw).getByText('security').className).toMatch(/bg-danger/);
+    expect(within(vw).getByText('patch').className).toMatch(/bg-surface-2/);
+    expect(within(vw).getByText(/held 9 days, past the 7-day security delay/)).toBeTruthy();
+    expect(within(rowOf('immich')).getByText('minor').className).toMatch(/bg-info/);
+    expect(within(rowOf('nextcloud')).getByText('major').className).toMatch(/bg-danger/);
+  });
+
+  it('up-to-date toggle', async () => {
+    serve(fleetList());
+    renderFleet(fleetList());
+    await waitFor(() => expect(rows()).toHaveLength(7));
+    const toggle = q<HTMLButtonElement>('[data-upd-toggle-current]')!;
+    expect(toggle.parentElement).toHaveTextContent('14 apps are up to date (hidden). Show them');
+    await userEvent.click(toggle);
+    expect(rows()).toHaveLength(21);
+    expect(q('[data-upd-toggle-current]')!.parentElement).toHaveTextContent('14 apps are up to date. Hide them');
+    await userEvent.click(q('[data-upd-toggle-current]')!);
+    expect(rows()).toHaveLength(7);
+  });
+
+  it('an empty fleet and an all-current fleet', async () => {
+    const empty = { ...fleetList(), instances: [] };
+    serve(empty);
+    const first = renderFleet(empty);
+    await waitFor(() => expect(screen.getByText('No instances.')).toBeTruthy());
+    first.unmount();
+    const current = { ...fleetList(), instances: fleetList().instances.filter((u) => u.status === 'current') };
+    serve(current);
+    renderFleet(current);
+    await waitFor(() => expect(screen.getByText('Every app is up to date.')).toBeTruthy());
+    expect(q('[data-upd-toggle-current]')!.parentElement).toHaveTextContent('14 apps are up to date (hidden). Show them');
+  });
+
+  it('a running batch: available rows say wait for the batch', async () => {
+    const list = { ...fleetList(), batch: { op: 'update_batch', at: new Date().toISOString(), ok: false, running: true, steps: [] } };
+    serve(list);
+    renderFleet(list);
+    await waitFor(() => expect(rows()).toHaveLength(7));
+    expect(within(rowOf('immich')).getByText('wait for the batch')).toBeTruthy();
+    expect(q('[data-upd-one]')).toBeNull();
+  });
+
+  it('phone: rows stack as cards, as drawn', async () => {
+    stubWide(false);
+    serve(fleetList());
+    renderFleet(fleetList());
+    await waitFor(() => expect(rows()).toHaveLength(7));
+    expect(document.querySelector('table')).toBeNull();
+    const vw = rowOf('vaultwarden');
+    expect(within(vw).getByRole('link', { name: 'vaultwarden' })).toBeTruthy();
+    expect(within(vw).getByText('security')).toBeTruthy();
+    expect(within(vw).getByText('Mode: manual')).toBeTruthy();
+    expect(within(rowOf('immich')).getByRole('button', { name: 'Update…' })).toHaveAttribute('data-upd-one', 'immich');
+    expect(within(rowOf('stalwart')).getByText('mail provider')).toBeTruthy();
+  });
+});

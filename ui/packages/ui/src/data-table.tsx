@@ -15,9 +15,21 @@ interface DataTableProps<TData, TValue> {
   columns: ColumnDef<TData, TValue>[];
   data: TData[];
   className?: string;
+  /** Attributes for each row: its <tr>, or its stacked card (data-* hooks). */
+  rowProps?: (row: TData) => React.HTMLAttributes<HTMLElement> & Record<`data-${string}`, string | undefined>;
+  /** The stacked view's card of a row (below md), instead of label/value pairs. */
+  renderCard?: (row: TData) => React.ReactNode;
 }
 
-export function DataTable<TData, TValue>({ columns, data, className }: DataTableProps<TData, TValue>) {
+type RowExtras<TData> = Pick<DataTableProps<TData, unknown>, 'rowProps' | 'renderCard'>;
+
+export function DataTable<TData, TValue>({
+  columns,
+  data,
+  className,
+  rowProps,
+  renderCard,
+}: DataTableProps<TData, TValue>) {
   const isDesktop = useMediaQuery('(min-width: 768px)');
 
   const table = useReactTable({
@@ -27,13 +39,17 @@ export function DataTable<TData, TValue>({ columns, data, className }: DataTable
   });
 
   if (!isDesktop) {
-    return <StackedView table={table} />;
+    return <StackedView table={table} rowProps={rowProps} renderCard={renderCard} />;
   }
 
-  return <TableView table={table} className={className} />;
+  return <TableView table={table} className={className} rowProps={rowProps} />;
 }
 
-function TableView<TData>({ table, className }: { table: TanStackTable<TData>; className?: string }) {
+function TableView<TData>({
+  table,
+  className,
+  rowProps,
+}: { table: TanStackTable<TData>; className?: string } & RowExtras<TData>) {
   return (
     <div className={cn('relative w-full overflow-auto', className)}>
       <table className="w-full caption-bottom text-sm">
@@ -55,6 +71,7 @@ function TableView<TData>({ table, className }: { table: TanStackTable<TData>; c
           {table.getRowModel().rows?.length ? (
             table.getRowModel().rows.map((row) => (
               <tr
+                {...rowProps?.(row.original)}
                 key={row.id}
                 className="border-b border-border transition-colors hover:bg-surface-2"
                 data-state={row.getIsSelected() && 'selected'}
@@ -79,7 +96,7 @@ function TableView<TData>({ table, className }: { table: TanStackTable<TData>; c
   );
 }
 
-function StackedView<TData>({ table }: { table: TanStackTable<TData> }) {
+function StackedView<TData>({ table, rowProps, renderCard }: { table: TanStackTable<TData> } & RowExtras<TData>) {
   const rows = table.getRowModel().rows;
 
   if (!rows?.length) {
@@ -95,10 +112,22 @@ function StackedView<TData>({ table }: { table: TanStackTable<TData> }) {
       .map((h) => [h.column.id, h] as const)
   );
 
+  if (renderCard) {
+    return (
+      <div className="space-y-4">
+        {rows.map((row) => (
+          <div {...rowProps?.(row.original)} key={row.id}>
+            {renderCard(row.original)}
+          </div>
+        ))}
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-4">
       {rows.map((row) => (
-        <dl key={row.id} className="rounded-lg border border-border bg-surface p-4 space-y-3">
+        <dl {...rowProps?.(row.original)} key={row.id} className="rounded-lg border border-border bg-surface p-4 space-y-3">
           {row.getVisibleCells().map((cell) => {
             const column = cell.column;
             const header = column.columnDef.header;

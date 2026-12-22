@@ -12,7 +12,7 @@ Columns: area | item | old source file:line | old test files | new test.
 | Area | Lines |
 |---|---|
 | Shell, fresh-auth, old links (Plan 1) | 4 / 32 |
-| Updates (Plan 2) | 14 / 65 |
+| Updates (Plan 2) | 36 / 65 |
 | Apps, Marketplace, instance pages (Plan 3) | 0 / 515 |
 | Backups (Plan 4) | 0 / 46 |
 | Doctor + Usage + Live (Plan 5) | 0 / 135 |
@@ -20,7 +20,7 @@ Columns: area | item | old source file:line | old test files | new test.
 | Settings (Plan 7) | 0 / 478 |
 | Audit + confirm page (Plan 8) | 0 / 27 |
 | people.<domain> (Plan 9) | 0 / 459 |
-| Total | 18 / 1806 |
+| Total | 40 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -59,8 +59,8 @@ Columns: area | item | old source file:line | old test files | new test.
 
 ## Updates (Plan 2)
 
-- [ ] Updates (Plan 2) | id `#tab-updates` | web/index.html:943 | — | new test: —
-- [ ] Updates (Plan 2) | id `#updates-root` | web/index.html:948 | — | new test: —
+- [x] Updates (Plan 2) | id `#tab-updates` | web/index.html:943 | — | new test: ui/apps/hub/components/updates/updates-page.test.tsx::renders in #updates-root
+- [x] Updates (Plan 2) | id `#updates-root` | web/index.html:948 | — | new test: ui/apps/hub/components/updates/updates-page.test.tsx::renders in #updates-root
 - [ ] Updates (Plan 2) | route `/^updates$/` | web/index.html:1335 | webui_backups_test.go, webui_doctorlink_test.go, webui_marketplace_test.go, webui_nav_test.go, webui_settingsnav_test.go | new test: —
 - [x] Updates (Plan 2) | hook `data-upd-changes` | web/updates.js:39 | — | new test: ui/apps/hub/components/updates/instance-updates-card.test.tsx::shows the held-major note and the changes table
 - [x] Updates (Plan 2) | hook `data-upd-reason` | web/updates.js:51 | — | new test: ui/apps/hub/components/updates/instance-updates-card.test.tsx::shows the held-major note and the changes table
@@ -84,25 +84,25 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Updates (Plan 2) | hook `data-upd-count` | web/updates.js:316 | — | new test: —
 - [ ] Updates (Plan 2) | hook `data-upd-batch` | web/updates.js:317 | — | new test: —
 - [ ] Updates (Plan 2) | hook `data-upd-batch-backups` | web/updates.js:338 | — | new test: —
-- [ ] Updates (Plan 2) | hook `data-upd-win-start` | web/updates.js:350 | — | new test: —
-- [ ] Updates (Plan 2) | id `#upd-win-start` | web/updates.js:350 | — | new test: —
-- [ ] Updates (Plan 2) | hook `data-upd-win-end` | web/updates.js:351 | — | new test: —
-- [ ] Updates (Plan 2) | id `#upd-win-end` | web/updates.js:351 | — | new test: —
-- [ ] Updates (Plan 2) | hook `data-upd-sec-days` | web/updates.js:352 | — | new test: —
-- [ ] Updates (Plan 2) | id `#upd-sec-days` | web/updates.js:352 | — | new test: —
-- [ ] Updates (Plan 2) | hook `data-upd-settings-save` | web/updates.js:353 | — | new test: —
-- [ ] Updates (Plan 2) | hook `data-upd-fleet` | web/updates.js:361 | — | new test: —
-- [ ] Updates (Plan 2) | hook `data-upd-check` | web/updates.js:362 | — | new test: —
-- [ ] Updates (Plan 2) | hook `data-upd-all` | web/updates.js:363 | — | new test: —
-- [ ] Updates (Plan 2) | hook `data-majors` | web/updates.js:364 | — | new test: —
-- [ ] Updates (Plan 2) | hook `data-upd-all-major` | web/updates.js:364 | — | new test: —
+- [x] Updates (Plan 2) | hook `data-upd-win-start` | web/updates.js:350 | — | new test: ui/apps/hub/components/updates/maintenance-window-form.test.tsx::window form validates HH:MM and 1–90 and PUTs
+- [x] Updates (Plan 2) | id `#upd-win-start` | web/updates.js:350 | — | new test: ui/apps/hub/components/updates/maintenance-window-form.test.tsx::window form validates HH:MM and 1–90 and PUTs
+- [x] Updates (Plan 2) | hook `data-upd-win-end` | web/updates.js:351 | — | new test: ui/apps/hub/components/updates/maintenance-window-form.test.tsx::window form validates HH:MM and 1–90 and PUTs
+- [x] Updates (Plan 2) | id `#upd-win-end` | web/updates.js:351 | — | new test: ui/apps/hub/components/updates/maintenance-window-form.test.tsx::window form validates HH:MM and 1–90 and PUTs
+- [x] Updates (Plan 2) | hook `data-upd-sec-days` | web/updates.js:352 | — | new test: ui/apps/hub/components/updates/maintenance-window-form.test.tsx::window form validates HH:MM and 1–90 and PUTs
+- [x] Updates (Plan 2) | id `#upd-sec-days` | web/updates.js:352 | — | new test: ui/apps/hub/components/updates/maintenance-window-form.test.tsx::window form validates HH:MM and 1–90 and PUTs
+- [x] Updates (Plan 2) | hook `data-upd-settings-save` | web/updates.js:353 | — | new test: ui/apps/hub/components/updates/maintenance-window-form.test.tsx::window form validates HH:MM and 1–90 and PUTs
+- [x] Updates (Plan 2) | hook `data-upd-fleet` | web/updates.js:361 | — | new test: ui/apps/hub/components/updates/updates-page.test.tsx::Check posts /api/sources/sync
+- [x] Updates (Plan 2) | hook `data-upd-check` | web/updates.js:362 | — | new test: ui/apps/hub/components/updates/updates-page.test.tsx::Check posts /api/sources/sync
+- [x] Updates (Plan 2) | hook `data-upd-all` | web/updates.js:363 | — | new test: ui/apps/hub/components/updates/updates-page.test.tsx::minors confirm lists the five apps and says Update 5 apps
+- [x] Updates (Plan 2) | hook `data-majors` | web/updates.js:364 | — | new test: ui/apps/hub/components/updates/updates-page.test.tsx::majors-too confirm names nextcloud and paperless-ngx with their changes and says Update 7 apps
+- [x] Updates (Plan 2) | hook `data-upd-all-major` | web/updates.js:364 | — | new test: ui/apps/hub/components/updates/updates-page.test.tsx::majors-too confirm names nextcloud and paperless-ngx with their changes and says Update 7 apps
 - [ ] Updates (Plan 2) | hook `data-op` | web/updates.js:365 | webui_signin_test.go | new test: —
 - [ ] Updates (Plan 2) | hook `data-upd-batch-stop` | web/updates.js:365 | — | new test: —
-- [ ] Updates (Plan 2) | hook `data-upd-toggle-current` | web/updates.js:378 | — | new test: —
-- [ ] Updates (Plan 2) | hook `data-upd-mail` | web/updates.js:391 | — | new test: —
-- [ ] Updates (Plan 2) | hook `data-kind` | web/updates.js:392 | — | new test: —
-- [ ] Updates (Plan 2) | hook `data-upd-one` | web/updates.js:392 | — | new test: —
-- [ ] Updates (Plan 2) | hook `data-upd-row` | web/updates.js:397 | — | new test: —
+- [x] Updates (Plan 2) | hook `data-upd-toggle-current` | web/updates.js:378 | — | new test: ui/apps/hub/components/updates/fleet-table.test.tsx::up-to-date toggle
+- [x] Updates (Plan 2) | hook `data-upd-mail` | web/updates.js:391 | — | new test: ui/apps/hub/components/updates/fleet-table.test.tsx::rows and actions match the mockup
+- [x] Updates (Plan 2) | hook `data-kind` | web/updates.js:392 | — | new test: ui/apps/hub/components/updates/fleet-table.test.tsx::rows and actions match the mockup
+- [x] Updates (Plan 2) | hook `data-upd-one` | web/updates.js:392 | — | new test: ui/apps/hub/components/updates/fleet-table.test.tsx::rows and actions match the mockup
+- [x] Updates (Plan 2) | hook `data-upd-row` | web/updates.js:397 | — | new test: ui/apps/hub/components/updates/fleet-table.test.tsx::rows and actions match the mockup
 - [ ] Updates (Plan 2) | hook `data-upd-det-row` | web/updates.js:402 | — | new test: —
 - [ ] Updates (Plan 2) | hook `data-upd-rest` | web/updates.js:415 | — | new test: —
 - [ ] Updates (Plan 2) | hook `data-upd-databases` | web/updates.js:441 | — | new test: —
@@ -119,10 +119,10 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Updates (Plan 2) | id `#upd-db-typed` | web/updates.js:476 | — | new test: —
 - [ ] Updates (Plan 2) | hook `data-upd-db-go` | web/updates.js:478 | — | new test: —
 - [ ] Updates (Plan 2) | fresh-auth `PortcullisFreshAuth.start` | web/updates.js:500 | — | new test: —
-- [ ] Updates (Plan 2) | confirm `msg` | web/updates.js:532 | — | new test: —
+- [x] Updates (Plan 2) | confirm `msg` | web/updates.js:532 | — | new test: ui/apps/hub/components/updates/fleet-table.test.tsx::rows and actions match the mockup
 - [ ] Updates (Plan 2) | fresh-auth `openDBBatch(root)` (calls PortcullisFreshAuth.start) | web/updates.js:663 | — | new test: —
-- [ ] Updates (Plan 2) | confirm `'Apply every update now, majors included, one app at a time?\n\nMajor updates m…` | web/updates.js:679 | — | new test: —
-- [ ] Updates (Plan 2) | confirm `'Apply every patch and minor update now, one app at a time? Each app stops whil…` | web/updates.js:684 | — | new test: —
+- [x] Updates (Plan 2) | confirm `'Apply every update now, majors included, one app at a time?\n\nMajor updates m…` | web/updates.js:679 | — | new test: ui/apps/hub/components/updates/updates-page.test.tsx::majors-too confirm names nextcloud and paperless-ngx with their changes and says Update 7 apps
+- [x] Updates (Plan 2) | confirm `'Apply every patch and minor update now, one app at a time? Each app stops whil…` | web/updates.js:684 | — | new test: ui/apps/hub/components/updates/updates-page.test.tsx::minors confirm lists the five apps and says Update 5 apps
 - [x] Updates (Plan 2) | hook `data-upd-badge` | web/updates.js:717 | — | new test: ui/apps/hub/test/updates-badges.test.ts::updatesNavBadges
 
 ## Apps, Marketplace, instance pages (Plan 3)

@@ -71,6 +71,148 @@ export function paused(over: Partial<UpdatePreview> = {}): UpdatePreview {
   };
 }
 
+const DAY = 24 * 60 * 60 * 1000;
+
+/** One fleet row: an app on auto_minor with nothing to do, then `over`. */
+function row(instance: string, over: Partial<UpdateView> = {}): UpdateView {
+  return {
+    instance,
+    template: instance,
+    enabled: true,
+    mode: 'auto_minor',
+    status: 'current',
+    automatic: false,
+    current: { images: {} },
+    changes: [],
+    shared_files_mixed: false,
+    ...over,
+  };
+}
+
+const chg = (service: string, change: string, from: string, to: string) => ({ service, change, from, to });
+
+/** The 14 up-to-date apps the mockup hides ("14 apps are up to date"). */
+export const CURRENT_APPS = [
+  'jellyfin', 'mealie', 'paperless-ngx', 'audiobookshelf', 'bookstack', 'freshrss', 'grafana',
+  'homeassistant', 'kavita', 'linkding', 'miniflux', 'navidrome', 'outline', 'syncthing',
+];
+
+/**
+ * GET /api/updates as updates-list.html draws it (_api_updates.json): 7
+ * apps that wait (firefly-iii updating, immich, nextcloud held major,
+ * vaultwarden past its security delay, gitea paused, wikijs behind its
+ * database, stalwart the mail provider) and 14 up to date; templates
+ * checked today 14:02 (browser time), the window 03:00–05:00 server time.
+ */
+export function fleetList(now: Date = new Date()): UpdatesList {
+  const today = (h: number, m: number) => new Date(now.getFullYear(), now.getMonth(), now.getDate(), h, m).toISOString();
+  return {
+    window: { start: '03:00', end: '05:00' },
+    security_days: 7,
+    last_sync: {
+      trigger: 'schedule',
+      running: false,
+      started_at: today(14, 1),
+      finished_at: today(14, 2),
+      started_unix: 0,
+      ok: true,
+      sources: [],
+    },
+    counts: {},
+    instances: [
+      row('firefly-iii', {
+        status: 'available',
+        kind: 'patch',
+        automatic: true,
+        changes: [chg('core', 'patch', 'fireflyiii/core:6.7.15', 'fireflyiii/core:6.7.18')],
+        updating: {
+          op_id: 'aa11bb22cc33dd44',
+          step: 'Downloading the new images',
+          index: 2,
+          total: 8,
+          started_at: new Date(now.getTime() - 100_000).toISOString(),
+          step_at: new Date(now.getTime() - 72_000).toISOString(),
+          steps: [],
+          stoppable: true,
+        },
+      }),
+      row('immich', {
+        status: 'available',
+        kind: 'minor',
+        automatic: true,
+        changes: [
+          chg('server', 'minor', 'ghcr.io/immich-app/immich-server:v2.3.1', 'ghcr.io/immich-app/immich-server:v2.4.0'),
+          chg('machine-learning', 'minor', 'ghcr.io/immich-app/immich-machine-learning:v2.3.1', 'ghcr.io/immich-app/immich-machine-learning:v2.4.0'),
+        ],
+      }),
+      row('nextcloud', {
+        status: 'available',
+        kind: 'major',
+        automatic: false,
+        reason: 'its mode applies patch and minor updates only',
+        changes: [chg('app', 'major', 'nextcloud:32.0.4', 'nextcloud:33.0.1'), chg('redis', 'major', 'redis:7.4.2', 'redis:8.0.3')],
+      }),
+      row('vaultwarden', {
+        mode: 'manual',
+        status: 'available',
+        kind: 'patch',
+        security: { advisories: ['GHSA-xxxx-yyyy-zzzz'], since: new Date(now.getTime() - 9.5 * DAY).toISOString(), overdue: true },
+        changes: [chg('server', 'patch', 'vaultwarden/server:1.34.1', 'vaultwarden/server:1.34.3')],
+      }),
+      row('gitea', {
+        status: 'failed',
+        kind: 'minor',
+        changes: [chg('gitea', 'minor', 'gitea/gitea:1.24.6', 'gitea/gitea:1.25.0')],
+        failed: { at: today(3, 12), error: 'gitea: not healthy within 10 min', op_id: FAILED_OP_ID },
+      }),
+      row('wikijs', {
+        mode: 'auto_all',
+        status: 'database',
+        kind: 'major',
+        changes: [
+          chg('wiki', 'patch', 'ghcr.io/requarks/wiki:2.5.307', 'ghcr.io/requarks/wiki:2.5.312'),
+          chg('db', 'major', 'postgres:16', 'postgres:18'),
+        ],
+      }),
+      row('stalwart', {
+        mode: 'manual',
+        status: 'mail',
+        mail_held: true,
+        kind: 'minor',
+        changes: [chg('mail', 'minor', 'stalwartlabs/stalwart:v0.13.2', 'stalwartlabs/stalwart:v0.14.0')],
+      }),
+      ...CURRENT_APPS.map((id) => row(id)),
+    ],
+    databases: [
+      { instance: 'wikijs', service: 'db', engine: 'postgres', from: '16', to: '18', state: 'kept' },
+      { instance: 'mealie', service: 'postgres', engine: 'postgres', from: '17', to: '18', state: 'pending' },
+    ],
+  };
+}
+
+/**
+ * The fleet of major-confirm.html's batch confirms: five patch or minor
+ * updates (firefly-iii, immich, vaultwarden, jellyfin, mealie) and two
+ * majors (nextcloud, paperless-ngx), none running.
+ */
+export function batchList(): UpdatesList {
+  const avail = (id: string, kind: 'patch' | 'minor' | 'major', changes: UpdateView['changes']) =>
+    row(id, { status: 'available', kind, changes });
+  return {
+    ...fleetList(),
+    instances: [
+      avail('firefly-iii', 'patch', [chg('core', 'patch', 'fireflyiii/core:6.7.15', 'fireflyiii/core:6.7.18')]),
+      avail('immich', 'minor', [chg('server', 'minor', 'immich-server:v2.3.1', 'immich-server:v2.4.0')]),
+      avail('nextcloud', 'major', [chg('app', 'major', 'nextcloud:32.0.4', 'nextcloud:33.0.1'), chg('redis', 'major', 'redis:7.4.2', 'redis:8.0.3')]),
+      avail('vaultwarden', 'patch', [chg('server', 'patch', 'vaultwarden/server:1.34.1', 'vaultwarden/server:1.34.3')]),
+      avail('jellyfin', 'patch', [chg('jellyfin', 'patch', 'jellyfin/jellyfin:10.11.4', 'jellyfin/jellyfin:10.11.5')]),
+      avail('paperless-ngx', 'major', [chg('webserver', 'major', 'paperless-ngx:2.14.7', 'paperless-ngx:3.0.0')]),
+      avail('mealie', 'minor', [chg('mealie', 'minor', 'mealie:v3.4.0', 'mealie:v3.5.0')]),
+    ],
+    databases: [],
+  };
+}
+
 /** The fleet list with one row (the card reads its `updating`). */
 export function listOf(...rows: Partial<UpdateView>[]): UpdatesList {
   return {

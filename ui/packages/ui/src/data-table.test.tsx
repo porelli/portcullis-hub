@@ -211,4 +211,30 @@ describe('DataTable', () => {
       ])
     );
   });
+
+  it('puts rowProps on each table row and each stacked card', () => {
+    const rowProps = (row: TestData) => ({ 'data-row': row.id });
+    stubViewport(true);
+    const wide = render(<DataTable columns={columns} data={data} rowProps={rowProps} />);
+    expect([...wide.container.querySelectorAll('tbody tr')].map((tr) => tr.getAttribute('data-row'))).toEqual(['1', '2', '3']);
+    wide.unmount();
+    stubViewport(false);
+    const narrow = render(<DataTable columns={columns} data={data} rowProps={rowProps} />);
+    expect([...narrow.container.querySelectorAll('dl')].map((dl) => dl.getAttribute('data-row'))).toEqual(['1', '2', '3']);
+  });
+
+  it('renders renderCard for each stacked row instead of the label/value pairs', () => {
+    stubViewport(false);
+    const { container } = render(
+      <DataTable
+        columns={columns}
+        data={data}
+        rowProps={(row) => ({ 'data-row': row.id })}
+        renderCard={(row) => <p>card {row.name}</p>}
+      />
+    );
+    expect(container.querySelectorAll('dl')).toHaveLength(0);
+    const cards = [...container.querySelectorAll('[data-row]')];
+    expect(cards.map((c) => c.textContent)).toEqual(['card Item One', 'card Item Two', 'card Item Three']);
+  });
 });
