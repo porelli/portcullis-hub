@@ -81,6 +81,12 @@ type InstanceView struct {
 	// Databases are its declared database services' data versions and
 	// upgrade states (contract §13.19; absent: none declared).
 	Databases []DatabaseView `json:"databases,omitempty"`
+	// Status is an enabled instance's container summary, filled in by
+	// GET /api/instances only (StatusSummaries): null otherwise, and
+	// when its server can't be read — StatusError then says why
+	// (contract §11.7).
+	Status      *InstanceStatus `json:"status"`
+	StatusError string          `json:"status_error,omitempty"`
 }
 
 // MoveView is a running move as the views show it.

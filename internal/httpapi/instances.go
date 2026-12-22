@@ -151,8 +151,29 @@ func (s *Server) handleInstances(w http.ResponseWriter, r *http.Request) {
 	if !s.adminOnly(w, r) {
 		return
 	}
+	views := s.Hub.Instances()
+	// Each enabled instance's container summary (contract §11.7): one
+	// list per server, outside the Hub's lock; a server that can't be
+	// read leaves its instances' status null with the reason, still 200.
+	var ids []string
+	for _, v := range views {
+		if v.State == hub.StateEnabled {
+			ids = append(ids, v.ID)
+		}
+	}
+	if len(ids) > 0 {
+		sums, errs := s.Hub.StatusSummaries(r.Context(), ids)
+		for i := range views {
+			v := &views[i]
+			if sum, ok := sums[v.ID]; ok {
+				v.Status = &sum
+			} else if err, ok := errs[v.ID]; ok {
+				v.StatusError = err.Error()
+			}
+		}
+	}
 	noStore(w)
-	writeJSON(w, s.Hub.Instances())
+	writeJSON(w, views)
 }
 
 func (s *Server) handleCreateInstance(w http.ResponseWriter, r *http.Request) {

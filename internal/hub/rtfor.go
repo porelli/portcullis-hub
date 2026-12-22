@@ -127,6 +127,18 @@ func (h *Hub) rtFor(id string) (runtime.Instances, error) {
 	if server == "" {
 		return h.rt, nil
 	}
+	rt, err := h.serverRT(server)
+	if err != nil {
+		return nil, err
+	}
+	// The bundle before every create, the relays around up and down
+	// (Task 10).
+	return placedRT{Instances: rt, h: h, id: id}, nil
+}
+
+// serverRT is worker server's own runtime (its agent backend) while it
+// is ready, else rtFor's 409 (an unknown server is refused too).
+func (h *Hub) serverRT(server string) (runtime.Instances, error) {
 	r := h.reg()
 	r.mu.RLock()
 	s := r.servers[server]
@@ -140,15 +152,20 @@ func (h *Hub) rtFor(id string) (runtime.Instances, error) {
 	}
 	switch {
 	case s.State == ServerReady && s.RT != nil:
-		// The bundle before every create, the relays around up and
-		// down (Task 10).
-		return placedRT{Instances: s.RT, h: h, id: id}, nil
+		return s.RT, nil
 	case s.State == ServerRevoked:
 		return nil, statusErr(409, "server %s is revoked", name)
 	case s.State == ServerEnrolling:
 		return nil, statusErr(409, "server %s isn't ready yet", name)
 	}
 	return nil, statusErr(409, "server %s is offline", name)
+}
+
+// SetServerRuntimeForTest registers worker server id (named name) as
+// ready with runtime rt, as a good poll would (the servers loop doesn't
+// run in tests).
+func (h *Hub) SetServerRuntimeForTest(id, name string, rt runtime.Instances) {
+	h.setServer(id, &serverRT{Name: name, State: ServerReady, RT: rt})
 }
 
 // rtOf is rtFor where the call site has no error path of its own: a

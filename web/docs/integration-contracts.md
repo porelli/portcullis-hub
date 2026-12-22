@@ -3408,7 +3408,8 @@ The Hub cancels the operation (a running compose command is killed, an Engine ca
     "groups_mode": "new",
     "setup": {"locked": false},
     "server": "",
-    "bypass": []
+    "bypass": [],
+    "status": {"running": 4, "total": 5, "job": ""}
   }
 ]
 ```
@@ -3418,6 +3419,8 @@ The Hub cancels the operation (a running compose command is killed, an Engine ca
 `state` is one of `created`, `enabled`, `disabled`, `deleting`, `restoring`, `error` (§11.2), **NEW (multiple servers)** or the view states `moving`, `orphaned`, `unreachable` (§11.2); **NEW (multiple servers):** `server` is the server id (`""` = the primary), `move` `{from, to, phase, started_at}` while a move runs and `moved_from` `{server, at}` while a move's source copy is kept (both left out otherwise); `hosts` is keyed by the original host-router name (§3.1).
 
 **NEW (database upgrades, §13.19):** `databases` (absent when the template declares none): per active database service `{service, engine, data_major (absent: no data yet), target_major (a kept instance: the catalog version's), image, status (fresh | current | pending | keep | newer | no_path | failed), reason, upgradable}`.
+
+**NEW (2026-12-22, status summary):** `status` is an `enabled` instance's container summary, counted from its status rows (§11.9 "One-off jobs": the rows `GET /api/templates/status/{id}` gives) by the Hub UI's rule (§11.9 "Fine"): `total` is the distinct services of the rows (missing ones included), `running` the services all of whose rows are fine (running, or a `done` job), and `job` the setup jobs' word: `failed` when any job failed, else `missing` when any never ran, else `done` when all are done, else `running` when any runs, else `pending`; `""` when the instance has no job. The Hub reads it with one container list per server per request, never one per instance; a job's state comes from that list alone (an exited one by its `Exited (n)` status text). `status` is `null` for every instance that isn't `enabled` (the view states included), without `status_error`. An enabled instance whose server can't be read (no engine, a worker that isn't ready, a failed list) has `status: null` and `status_error`, why (the runtime's error, control characters replaced and clipped; never a secret); every other instance is still filled in and the answer is still `200`. `status_error` is absent otherwise. Only `GET /api/instances` fills `status`: the other answers that carry an instance view (the create, hostname and label answers, the MCP `list_instances`) give `null`.
 
 **NEW (bypass badges):** `bypass` (always an array, `[]` for a router-less instance or one whose routes can't be rendered) lists how the instance skips part of Portcullis's normal protection, computed from the routers the Hub renders (the same model for compose labels and Kubernetes IngressRoutes, §5), never from container labels. Each entry: `kind`, `hosts` (sorted), `paths` (`[{path, match}]`, `match` `prefix` / `exact` / `static`; `[]` = the whole host), `tier` (the hosts' TLS option, §5), `reason` (the Hub's short account) and, when present, `router`, `rule` (an open router whose matchers aren't plain paths), `vpn_only` (reachable on the VPN only) and `note` (the template's words: the first paragraph of `auth.notes` when ≤ 300 runes, or the public exception's `description`). Kinds:
 

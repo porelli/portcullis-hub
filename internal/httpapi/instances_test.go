@@ -21,6 +21,7 @@ import (
 
 	"github.com/portcullis/hub/internal/runtime"
 	dockerrt "github.com/portcullis/hub/internal/runtime/docker"
+	"github.com/portcullis/hub/internal/runtime/runtimetest"
 
 	cerrdefs "github.com/containerd/errdefs"
 
@@ -889,5 +890,191 @@ func TestInstanceLabelRoute(t *testing.T) {
 		if code, b := e.do(t, "root", "PUT", c.path, c.body); code != c.code {
 			t.Errorf("%s %s = %d %s, want %d", c.path, c.body, code, b, c.code)
 		}
+	}
+}
+
+// ── status summary (contract §11.7 "status") ─────────────
+
+// statusFiveManifest / statusFiveCompose: a template with five services.
+const statusFiveManifest = `name: Five
+category: monitoring
+icon: "5"
+description: Five services
+instances: multi
+ai: {unsupported: "test fixture"}
+auth:
+  method: header-auth
+  group_access: true
+  access_group: users_five
+  admin_group: admin_five
+`
+
+const statusFiveCompose = "services:\n  a:\n    image: x\n    labels:\n" +
+	"      traefik.http.routers.five.rule: Host(`${PORTCULLIS_HOST_FIVE:-five.portcullis.local}`)\n" +
+	"  b:\n    image: x\n  c:\n    image: x\n  d:\n    image: x\n  e:\n    image: x\n"
+
+// statusUnits: instance id's containers, one per service, running but
+// the services in stopped.
+func statusUnits(id string, stopped ...string) []runtime.Unit {
+	var out []runtime.Unit
+	project := "portcullis-" + id
+	for _, svc := range []string{"a", "b", "c", "d", "e"} {
+		st, text := "running", "Up 1 minute"
+		for _, s := range stopped {
+			if s == svc {
+				st, text = "exited", "Exited (1) 1 minute ago"
+			}
+		}
+		out = append(out, runtime.Unit{ID: id + "-" + svc, Name: project + "-" + svc + "-1", Project: project, Instance: id, Service: svc, State: st, Status: text,
+			Labels: map[string]string{docker.LabelProject: project, docker.LabelService: svc, docker.LabelNumber: "1"}})
+	}
+	return out
+}
+
+// statusEnv: on the primary (fake runtime) enabled five (service e
+// stopped) and five-b (all running), disabled five-off; on worker nas
+// (ready) enabled five-w (b and c stopped). The worker also lists a unit
+// claiming primary instance five's project (never counted).
+func statusEnv(t *testing.T) (e *instEnv, primary, worker *runtimetest.Fake) {
+	t.Helper()
+	primary = &runtimetest.Fake{InfoVal: runtime.Info{Verified: true}}
+	primary.Units = append(statusUnits("five", "e"), statusUnits("five-b")...)
+	primary.Units = append(primary.Units, statusUnits("five-off", "a", "b", "c", "d", "e")...)
+	worker = &runtimetest.Fake{InfoVal: runtime.Info{Verified: true}}
+	worker.Units = append(statusUnits("five-w", "b", "c"), statusUnits("five", "a", "b", "c", "d", "e")...)
+	e = newInstEnvOpts(t, t.TempDir(), instEnvOpts{
+		extra: map[string][2]string{"five": {statusFiveManifest, statusFiveCompose}},
+		rt:    primary,
+		seed: func(st *state.AppState) {
+			if st.Instances == nil {
+				st.Instances = map[string]state.Instance{}
+			}
+			if st.Servers == nil {
+				st.Servers = map[string]state.Server{}
+			}
+			st.Servers["nas"] = state.Server{Name: "NAS", State: "ready", Kind: "worker"}
+			for id, server := range map[string]string{"five-b": "", "five-off": "", "five-w": "nas"} {
+				st.Instances[id] = state.Instance{ID: id, Template: "five", Hosts: map[string]string{"five": id + ".example.org"}, Server: server, Label: id}
+			}
+			st.Enabled = append(st.Enabled, "five", "five-b", "five-w")
+		},
+	})
+	e.s.Hub.SetServerRuntimeForTest("nas", "NAS", worker)
+	return e, primary, worker
+}
+
+// statusOf: GET /api/instances (200) as id → its raw instance object.
+func statusOf(t *testing.T, e *instEnv) map[string]map[string]json.RawMessage {
+	t.Helper()
+	code, body := e.do(t, "root", "GET", "/api/instances", "")
+	if code != 200 {
+		t.Fatalf("GET /api/instances = %d %s", code, body)
+	}
+	var list []map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(body), &list); err != nil {
+		t.Fatal(err)
+	}
+	out := map[string]map[string]json.RawMessage{}
+	for _, v := range list {
+		var id string
+		json.Unmarshal(v["id"], &id)
+		out[id] = v
+	}
+	return out
+}
+
+// TestInstancesListCarriesStatus: an enabled instance carries its
+// summary (a stopped service isn't running), a disabled one
+// "status":null and no status_error; a worker's units for an instance
+// that isn't placed there are never counted.
+func TestInstancesListCarriesStatus(t *testing.T) {
+	e, _, _ := statusEnv(t)
+	got := statusOf(t, e)
+	for id, want := range map[string]string{
+		"five":     `{"running":4,"total":5,"job":""}`,
+		"five-b":   `{"running":5,"total":5,"job":""}`,
+		"five-w":   `{"running":3,"total":5,"job":""}`,
+		"five-off": `null`,
+	} {
+		v, ok := got[id]
+		if !ok {
+			t.Errorf("%s not listed", id)
+			continue
+		}
+		if s := string(v["status"]); s != want {
+			t.Errorf("%s: status %s, want %s", id, s, want)
+		}
+		if _, ok := v["status_error"]; ok {
+			t.Errorf("%s: status_error %s", id, v["status_error"])
+		}
+	}
+	if s := string(got["five-off"]["state"]); s != `"disabled"` {
+		t.Errorf("five-off state %s", s)
+	}
+}
+
+// TestInstancesListStatusErrorPerInstance (Review Focus 2): with the
+// worker unreachable, its instance has "status":null and a
+// status_error, the primary's are filled in and the answer is 200.
+func TestInstancesListStatusErrorPerInstance(t *testing.T) {
+	e, _, worker := statusEnv(t)
+	worker.Err = errors.New("dial tcp 10.200.0.2:8443: connect: connection refused\x1b[0m")
+	got := statusOf(t, e)
+	w := got["five-w"]
+	if s := string(w["status"]); s != "null" {
+		t.Errorf("five-w status %s", s)
+	}
+	var why string
+	json.Unmarshal(w["status_error"], &why)
+	if !strings.Contains(why, "connection refused") || strings.ContainsRune(why, '\x1b') {
+		t.Errorf("five-w status_error %q", why)
+	}
+	if s := string(got["five"]["status"]); s != `{"running":4,"total":5,"job":""}` {
+		t.Errorf("five status %s", s)
+	}
+	if _, ok := got["five"]["status_error"]; ok {
+		t.Errorf("five status_error %s", got["five"]["status_error"])
+	}
+	// The primary unreadable: its instances say so too, still 200.
+	primaryErr := errors.New("the container engine is not verified: test")
+	e2, primary, _ := statusEnv(t)
+	primary.ErrOn = map[string]error{"list {Instance: Service: Helper:false All:true": primaryErr}
+	got = statusOf(t, e2)
+	for _, id := range []string{"five", "five-b"} {
+		json.Unmarshal(got[id]["status_error"], &why)
+		if string(got[id]["status"]) != "null" || why != primaryErr.Error() {
+			t.Errorf("%s: status %s, status_error %q", id, got[id]["status"], why)
+		}
+	}
+	if s := string(got["five-w"]["status"]); s != `{"running":3,"total":5,"job":""}` {
+		t.Errorf("five-w status %s", s)
+	}
+}
+
+// TestInstancesListOneEngineCallPerServer: one container list per server
+// per request (two instances on the primary, one on the worker), never
+// one per instance, and no other engine call.
+func TestInstancesListOneEngineCallPerServer(t *testing.T) {
+	e, primary, worker := statusEnv(t)
+	p0, w0 := len(primary.Calls()), len(worker.Calls())
+	statusOf(t, e)
+	count := func(calls []string) (lists, other int) {
+		for _, c := range calls {
+			switch {
+			case strings.HasPrefix(c, "list {Instance: Service: Helper:false All:true Names:false}"):
+				lists++
+			case strings.HasPrefix(c, "list "):
+				// a background reconcile's list (Names), not ours
+			default:
+				other++
+			}
+		}
+		return
+	}
+	if l, o := count(primary.Calls()[p0:]); l != 1 || o != 0 {
+		t.Errorf("primary: %d lists, %d other calls: %v", l, o, primary.Calls()[p0:])
+	}
+	if l, o := count(worker.Calls()[w0:]); l != 1 || o != 0 {
+		t.Errorf("worker: %d lists, %d other calls: %v", l, o, worker.Calls()[w0:])
 	}
 }
