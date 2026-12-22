@@ -43,8 +43,14 @@ func TestReadOnlyPrefixHandlersAreGETOnly(t *testing.T) {
 	paths := []string{"/api/sources", "/api/status", "/api/templates", "/api/templates/logs/grafana", "/api/templates/status/grafana"}
 	before := eng.reads.Load()
 	for _, p := range paths {
-		for _, m := range []string{"POST", "PUT", "DELETE"} {
+		for _, m := range []string{"POST", "PUT", "DELETE", "HEAD"} {
 			code, body := e.do(t, "root", m, p, "{}")
+			if m == "HEAD" { // no body on a HEAD answer
+				if code != 405 {
+					t.Errorf("HEAD %s = %d, want 405", p, code)
+				}
+				continue
+			}
 			if code != 405 || strings.TrimSpace(body) != "GET only" {
 				t.Errorf("%s %s = %d %q, want 405 \"GET only\"", m, p, code, body)
 			}

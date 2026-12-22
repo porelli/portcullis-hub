@@ -672,6 +672,10 @@ func (h *Hub) storeDrift(rep DriftReport) DriftReport {
 			rep.Items = []Drift{}
 		}
 	} else {
+		// No drift is [] on the wire (POST /api/drift answers rep).
+		if rep.Items == nil {
+			rep.Items = []Drift{}
+		}
 		now := map[string]string{}
 		for _, d := range rep.Items {
 			now[d.ID] = string(d.Kind)
