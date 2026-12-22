@@ -11,16 +11,16 @@ Columns: area | item | old source file:line | old test files | new test.
 
 | Area | Lines |
 |---|---|
-| Shell, fresh-auth, old links (Plan 1) | 32 |
-| Updates (Plan 2) | 65 |
-| Apps, Marketplace, instance pages (Plan 3) | 515 |
-| Backups (Plan 4) | 46 |
-| Doctor + Usage + Live (Plan 5) | 135 |
-| Access (Plan 6) | 49 |
-| Settings (Plan 7) | 478 |
-| Audit + confirm page (Plan 8) | 27 |
-| people.<domain> (Plan 9) | 459 |
-| Total | 1806 |
+| Shell, fresh-auth, old links (Plan 1) | 0 / 32 |
+| Updates (Plan 2) | 0 / 65 |
+| Apps, Marketplace, instance pages (Plan 3) | 0 / 515 |
+| Backups (Plan 4) | 0 / 46 |
+| Doctor + Usage + Live (Plan 5) | 0 / 135 |
+| Access (Plan 6) | 0 / 49 |
+| Settings (Plan 7) | 0 / 478 |
+| Audit + confirm page (Plan 8) | 0 / 27 |
+| people.<domain> (Plan 9) | 0 / 459 |
+| Total | 0 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 

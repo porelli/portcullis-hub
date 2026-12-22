@@ -170,4 +170,40 @@ describe('parity.mjs', () => {
     expect(at('value', 'data-act="')).toBeGreaterThanOrEqual(52);
     for (const w of ['add', 'undo', 'leftover', 'lift']) expect(at('freshauth', `fresh('${w}')`), w).toBeGreaterThan(0);
   });
+
+  it('a tick renders [x] with its test', () => {
+    const root = fixture({ 'updates.js': "x('<a data-upd-xx>');\n" });
+    mkdirSync(join(root, 'ui'), { recursive: true });
+    writeFileSync(join(root, 'ui', 'x.test.ts'), "it('does x', () => {});\n");
+    const items = collect(root);
+    const ticks = { 'Updates (Plan 2) | hook `data-upd-xx`': 'ui/x.test.ts::does x' };
+    const md = render(items, ticks, root);
+    expect(md).toContain('- [x] Updates (Plan 2) | hook `data-upd-xx` | web/updates.js:1 | — | new test: ui/x.test.ts::does x');
+  });
+
+  it('a tick naming no existing test fails', () => {
+    const root = fixture({ 'updates.js': "x('<a data-upd-xx>');\n" });
+    mkdirSync(join(root, 'ui'), { recursive: true });
+    writeFileSync(join(root, 'ui', 'x.test.ts'), "it('does y', () => {});\n");
+    const items = collect(root);
+    const ticks = { 'Updates (Plan 2) | hook `data-upd-xx`': 'ui/x.test.ts::does x' };
+    expect(() => render(items, ticks, root)).toThrow('parity tick Updates (Plan 2) | hook `data-upd-xx`: does x not found in ui/x.test.ts');
+  });
+
+  it('a tick for an unknown item fails', () => {
+    const root = fixture({ 'updates.js': "x('<a data-upd-xx>');\n" });
+    const items = collect(root);
+    const ticks = { 'Updates (Plan 2) | hook `data-upd-yy`': 'ui/y.test.ts::does y' };
+    expect(() => render(items, ticks, root)).toThrow('parity tick Updates (Plan 2) | hook `data-upd-yy`: no such checklist line');
+  });
+
+  it('the area table shows ticked/total', () => {
+    const root = fixture({ 'updates.js': "x('<a data-upd-xx>');\nx('<a data-upd-yy>');\nx('<a data-upd-zz>');\n" });
+    mkdirSync(join(root, 'ui'), { recursive: true });
+    writeFileSync(join(root, 'ui', 'x.test.ts'), "it('does x', () => {});\n");
+    const items = collect(root);
+    const ticks = { 'Updates (Plan 2) | hook `data-upd-xx`': 'ui/x.test.ts::does x' };
+    const md = render(items, ticks, root);
+    expect(md).toContain('| Updates (Plan 2) | 1 / 3 |');
+  });
 });

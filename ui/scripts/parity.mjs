@@ -36,6 +36,7 @@ import { fileURLToPath } from 'node:url';
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 export const OUT_PATH = join(REPO, 'docs', 'superpowers', 'ui-parity.md');
+const TICKS_PATH = join(REPO, 'ui', 'parity-ticks.json');
 
 const SHELL = 'Shell, fresh-auth, old links (Plan 1)';
 const UPDATES = 'Updates (Plan 2)';
@@ -368,7 +369,7 @@ export function collect(root = REPO) {
 const cell = (s) => s.replace(/\|/g, '\\|');
 
 /** The checklist Markdown of `items` (sorted here: input order is irrelevant). */
-export function render(items) {
+export function render(items, ticks = {}, root = REPO) {
   const sorted = [...items].sort(
     (a, b) =>
       AREAS.indexOf(a.area) - AREAS.indexOf(b.area) ||
@@ -376,6 +377,29 @@ export function render(items) {
       a.line - b.line ||
       byName(a.item, b.item),
   );
+
+  // Validate ticks: check that every tick refers to a known item and that the test exists
+  const itemKeys = new Set(sorted.map((i) => `${i.area} | ${i.item}`));
+  for (const [key, testRef] of Object.entries(ticks)) {
+    if (!itemKeys.has(key)) {
+      throw new Error(`parity tick ${key}: no such checklist line`);
+    }
+    const [file, testName] = testRef.split('::');
+    if (testName) {
+      try {
+        const testContent = readFileSync(join(root, file), 'utf8');
+        if (!testContent.includes(testName)) {
+          throw new Error(`parity tick ${key}: ${testName} not found in ${file}`);
+        }
+      } catch (err) {
+        if (err.code === 'ENOENT') {
+          throw new Error(`parity tick ${key}: ${testName} not found in ${file}`);
+        }
+        throw err;
+      }
+    }
+  }
+
   const out = [
     '# UI parity checklist (generated)',
     '',
@@ -391,22 +415,46 @@ export function render(items) {
     '| Area | Lines |',
     '|---|---|',
   ];
+
+  // Calculate ticked/total for each area
+  const areaStats = {};
   for (const area of AREAS) {
-    const n = sorted.filter((i) => i.area === area).length;
-    if (n || area !== UNASSIGNED) out.push(`| ${area} | ${n} |`);
+    const areaItems = sorted.filter((i) => i.area === area);
+    const ticked = areaItems.filter((i) => ticks[`${i.area} | ${i.item}`]).length;
+    areaStats[area] = { total: areaItems.length, ticked };
   }
-  out.push(`| Total | ${sorted.length} |`);
+
+  for (const area of AREAS) {
+    const { total, ticked } = areaStats[area];
+    if (total || area !== UNASSIGNED) out.push(`| ${area} | ${ticked} / ${total} |`);
+  }
+  const totalItems = sorted.length;
+  const totalTicked = Object.values(areaStats).reduce((sum, { ticked }) => sum + ticked, 0);
+  out.push(`| Total | ${totalTicked} / ${totalItems} |`);
+
   for (const area of AREAS) {
     const these = sorted.filter((i) => i.area === area);
     if (!these.length) continue;
     out.push('', `## ${area}`, '');
-    for (const i of these) out.push(`- [ ] ${cell(i.area)} | ${cell(i.item)} | ${i.at} | ${cell(i.tests)} | new test: —`);
+    for (const i of these) {
+      const key = `${i.area} | ${i.item}`;
+      const tick = ticks[key];
+      const checkbox = tick ? '[x]' : '[ ]';
+      const test = tick ? tick : '—';
+      out.push(`- ${checkbox} ${cell(i.area)} | ${cell(i.item)} | ${i.at} | ${cell(i.tests)} | new test: ${test}`);
+    }
   }
   return out.join('\n') + '\n';
 }
 
 export function generate(root = REPO) {
-  return render(collect(root));
+  let ticks = {};
+  try {
+    ticks = JSON.parse(readFileSync(join(root, 'ui', 'parity-ticks.json'), 'utf8'));
+  } catch (err) {
+    if (err.code !== 'ENOENT') throw err;
+  }
+  return render(collect(root), ticks, root);
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
