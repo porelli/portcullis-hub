@@ -1,0 +1,410 @@
+import { describe, it, expect } from 'vitest';
+import type { UpdatesList, UpdateView, UpdateChange, UpdateWindow } from '@portcullis/api';
+import {
+  tagOf,
+  shortTag,
+  changeText,
+  isUpToDate,
+  MODES,
+  MODE_SHORT,
+  modeLabel,
+  kindVariant,
+  statusText,
+  rowAction,
+  batchCandidates,
+  headerStatus,
+  elapsed,
+  plural,
+} from '../lib/updates/model';
+
+describe('tagOf', () => {
+  it('removes the digest from an image ref', () => {
+    expect(tagOf('fireflyiii/core:version-6.7.15@sha256:ab...')).toBe('fireflyiii/core:version-6.7.15');
+  });
+
+  it('returns the ref when there is no digest', () => {
+    expect(tagOf('fireflyiii/core:version-6.7.15')).toBe('fireflyiii/core:version-6.7.15');
+  });
+});
+
+describe('shortTag', () => {
+  it('returns the part after the last colon', () => {
+    expect(shortTag('fireflyiii/core:version-6.7.15')).toBe('version-6.7.15');
+  });
+
+  it('returns — when there is no colon', () => {
+    expect(shortTag('fireflyiii-core')).toBe('—');
+  });
+});
+
+describe('changeText', () => {
+  it('formats a change with the service name and version tags', () => {
+    const change: UpdateChange = {
+      service: 'core',
+      from: 'fireflyiii/core:version-6.7.15@sha256:ab...',
+      to: 'fireflyiii/core:version-6.7.18',
+      change: 'patch',
+    };
+    expect(changeText(change)).toBe('core version-6.7.15 → version-6.7.18');
+  });
+});
+
+describe('isUpToDate', () => {
+  it('returns true when status is current', () => {
+    expect(isUpToDate({ status: 'current' } as UpdateView)).toBe(true);
+  });
+
+  it('returns false when status is available', () => {
+    expect(isUpToDate({ status: 'available' } as UpdateView)).toBe(false);
+  });
+});
+
+describe('MODES, MODE_SHORT, modeLabel', () => {
+  it('has the correct MODES values', () => {
+    expect(MODES).toEqual([
+      ['auto_minor', 'Automatic: patch and minor updates (the default)'],
+      ['auto_all', 'Automatic: majors too'],
+      ['manual', 'Manual: only when I click Update'],
+    ]);
+  });
+
+  it('has the correct MODE_SHORT values', () => {
+    expect(MODE_SHORT).toEqual({
+      auto_minor: 'automatic: patch + minor',
+      auto_all: 'automatic: every update',
+      manual: 'manual',
+    });
+  });
+
+  it('returns the full label with note', () => {
+    expect(modeLabel('auto_minor')).toBe(
+      'Automatic: patch and minor updates (the default) — change it on the app\'s page'
+    );
+  });
+
+  it('returns the mode itself when not found', () => {
+    expect(modeLabel('unknown' as any)).toBe('unknown — change it on the app\'s page');
+  });
+});
+
+describe('kindVariant', () => {
+  it('returns secondary for patch', () => {
+    expect(kindVariant('patch')).toBe('secondary');
+  });
+
+  it('returns info for minor', () => {
+    expect(kindVariant('minor')).toBe('info');
+  });
+
+  it('returns danger for major', () => {
+    expect(kindVariant('major')).toBe('danger');
+  });
+});
+
+describe('statusText', () => {
+  const window: UpdateWindow = {
+    start: '03:00',
+    end: '05:00',
+  };
+  const securityDays = 7;
+
+  it('returns "Update available" with window note for automatic mode', () => {
+    const u: Partial<UpdateView> = {
+      instance: 'test',
+      status: 'available',
+      kind: 'minor',
+      mode: 'auto_minor',
+      automatic: true,
+    };
+    const result = statusText(u as UpdateView, window, securityDays);
+    expect(result.text).toBe('Update available');
+    expect(result.note).toBe('applied in the next window 03:00–05:00');
+    expect(result.tone).toBe('muted');
+  });
+
+  it('returns "Held: major update" for a held major on auto_minor mode', () => {
+    const u: Partial<UpdateView> = {
+      instance: 'test',
+      status: 'available',
+      kind: 'major',
+      mode: 'auto_minor',
+      automatic: false,
+    };
+    const result = statusText(u as UpdateView, window, securityDays);
+    expect(result.text).toBe('Held: major update');
+    expect(result.note).toBe('waits for you: its mode applies patch + minor only');
+    expect(result.tone).toBe('warn');
+  });
+
+  it('returns note about overdue security update', () => {
+    // 9 days ago
+    const sinceDaysAgo = new Date();
+    sinceDaysAgo.setDate(sinceDaysAgo.getDate() - 9);
+
+    const u: Partial<UpdateView> = {
+      instance: 'test',
+      status: 'available',
+      kind: 'patch',
+      mode: 'manual',
+      security: {
+        advisories: ['CVE-2024-1234'],
+        overdue: true,
+        since: sinceDaysAgo.toISOString(),
+      },
+    };
+    const result = statusText(u as UpdateView, window, securityDays);
+    expect(result.text).toBe('Update available');
+    expect(result.note).toContain('held 9 days, past the 7-day security delay');
+    expect(result.tone).toBe('danger');
+  });
+
+  it('returns "Paused: the last update failed" for failed status', () => {
+    const u: Partial<UpdateView> = {
+      instance: 'test',
+      status: 'failed',
+      kind: 'minor',
+      mode: 'auto_minor',
+    };
+    const result = statusText(u as UpdateView, window, securityDays);
+    expect(result.text).toBe('Paused: the last update failed');
+    expect(result.tone).toBe('danger');
+  });
+
+  it('returns "Database upgrade first" for database status', () => {
+    const u: Partial<UpdateView> = {
+      instance: 'test',
+      status: 'database',
+      kind: 'major',
+      mode: 'auto_minor',
+    };
+    const result = statusText(u as UpdateView, window, securityDays);
+    expect(result.text).toBe('Database upgrade first');
+    expect(result.tone).toBe('warn');
+  });
+
+  it('returns note for held mail provider', () => {
+    const u: Partial<UpdateView> = {
+      instance: 'test',
+      status: 'mail',
+      kind: 'minor',
+      mode: 'manual',
+      mail_held: true,
+    };
+    const result = statusText(u as UpdateView, window, securityDays);
+    expect(result.text).toBe('Update available');
+    expect(result.note).toBe('confirmed on its Mail tab, with a fresh sign-in');
+    expect(result.tone).toBe('accent');
+  });
+});
+
+describe('rowAction', () => {
+  it('returns progress when updating', () => {
+    const u: Partial<UpdateView> = {
+      instance: 'test',
+      status: 'available',
+      updating: {
+        op_id: '123',
+        step: '',
+        index: 1,
+        total: 3,
+        started_at: '',
+        steps: [],
+        stoppable: true,
+      },
+    };
+    expect(rowAction(u as UpdateView, false)).toEqual({ kind: 'progress' });
+  });
+
+  it('returns wait when batch is running and status is available', () => {
+    const u: Partial<UpdateView> = {
+      instance: 'test',
+      status: 'available',
+      kind: 'minor',
+    };
+    expect(rowAction(u as UpdateView, true)).toEqual({ kind: 'wait' });
+  });
+
+  it('returns mail for a held mail provider', () => {
+    const u: Partial<UpdateView> = {
+      instance: 'test',
+      status: 'mail',
+      mail_held: true,
+    };
+    expect(rowAction(u as UpdateView, false)).toEqual({ kind: 'mail' });
+  });
+
+  it('returns review for failed status', () => {
+    const u: Partial<UpdateView> = {
+      instance: 'test',
+      status: 'failed',
+    };
+    expect(rowAction(u as UpdateView, false)).toEqual({ kind: 'review' });
+  });
+
+  it('returns database for database status', () => {
+    const u: Partial<UpdateView> = {
+      instance: 'test',
+      status: 'database',
+    };
+    expect(rowAction(u as UpdateView, false)).toEqual({ kind: 'database' });
+  });
+
+  it('returns update for available status', () => {
+    const u: Partial<UpdateView> = {
+      instance: 'test',
+      status: 'available',
+      kind: 'minor',
+    };
+    expect(rowAction(u as UpdateView, false)).toEqual({ kind: 'update' });
+  });
+
+  it('returns none for current status', () => {
+    const u: Partial<UpdateView> = {
+      instance: 'test',
+      status: 'current',
+    };
+    expect(rowAction(u as UpdateView, false)).toEqual({ kind: 'none' });
+  });
+});
+
+describe('batchCandidates', () => {
+  const instances: Partial<UpdateView>[] = [
+    { instance: 'patch-available', status: 'available', kind: 'patch' },
+    { instance: 'minor-available', status: 'available', kind: 'minor' },
+    { instance: 'major-available', status: 'available', kind: 'major' },
+    { instance: 'failed-minor', status: 'failed', kind: 'minor' },
+    {
+      instance: 'updating-patch',
+      status: 'available',
+      kind: 'patch',
+      updating: {
+        op_id: '1',
+        step: '',
+        index: 1,
+        total: 3,
+        started_at: '',
+        steps: [],
+        stoppable: true,
+      },
+    },
+    { instance: 'database', status: 'database', kind: 'major' },
+    { instance: 'mail', status: 'mail', kind: 'minor', mail_held: true },
+    { instance: 'current', status: 'current', kind: 'patch' },
+  ];
+
+  const list: Partial<UpdatesList> = {
+    instances: instances as UpdateView[],
+  };
+
+  it('includes patch and minor, excludes majors for "minor"', () => {
+    const result = batchCandidates(list as UpdatesList, 'minor');
+    expect(result.map((u) => u.instance)).toEqual(['patch-available', 'minor-available']);
+  });
+
+  it('includes patch, minor and major for "major"', () => {
+    const result = batchCandidates(list as UpdatesList, 'major');
+    expect(result.map((u) => u.instance)).toEqual(['patch-available', 'minor-available', 'major-available']);
+  });
+
+  it('excludes failed, updating, database and mail statuses', () => {
+    const result = batchCandidates(list as UpdatesList, 'major');
+    expect(result.map((u) => u.instance)).not.toContain('failed-minor');
+    expect(result.map((u) => u.instance)).not.toContain('updating-patch');
+    expect(result.map((u) => u.instance)).not.toContain('database');
+    expect(result.map((u) => u.instance)).not.toContain('mail');
+  });
+});
+
+describe('headerStatus', () => {
+  const list: Partial<UpdatesList> = {
+    instances: [
+      { instance: 'app1', status: 'available', kind: 'patch' },
+      { instance: 'app2', status: 'available', kind: 'minor' },
+      { instance: 'app3', status: 'available', kind: 'minor' },
+      { instance: 'app4', status: 'available', kind: 'minor' },
+      { instance: 'app5', status: 'available', kind: 'major' },
+      { instance: 'app6', status: 'available', kind: 'major' },
+      { instance: 'app7', status: 'failed', kind: 'minor' },
+    ] as UpdateView[],
+    databases: [{ instance: 'wikijs', service: 'db', state: 'pending' } as any],
+    last_sync: {
+      trigger: 'startup',
+      running: false,
+      started_at: '2026-12-21T14:02:00Z',
+      finished_at: '2026-12-21T14:02:05Z',
+      started_unix: 0,
+      ok: true,
+      sources: [],
+    },
+    window: { start: '03:00', end: '05:00' },
+  };
+
+  it('returns desktop status line', () => {
+    const now = new Date('2026-12-21T14:30:00Z');
+    const result = headerStatus(list as UpdatesList, now, false);
+    expect(result).toBe(
+      '7 apps wait for an update (2 major) · 1 database upgrade · templates checked today 14:02 · maintenance window 03:00–05:00 server time'
+    );
+  });
+
+  it('returns phone status line', () => {
+    const now = new Date('2026-12-21T14:30:00Z');
+    const result = headerStatus(list as UpdatesList, now, true);
+    expect(result).toBe('7 apps wait (2 major) · 1 database upgrade · checked 14:02 · window 03:00–05:00');
+  });
+
+  it('returns running status when batch is running', () => {
+    const runningList = {
+      ...list,
+      batch: {
+        running: true,
+        steps: [
+          { key: 'app1', label: 'app1', state: 'done' },
+          { key: 'app2', label: 'app2', state: 'done' },
+          { key: 'app3', label: 'app3', state: 'done' },
+          { key: 'app4', label: 'app4', state: 'running' },
+          { key: 'app5', label: 'app5', state: 'waiting' },
+          { key: 'app6', label: 'app6', state: 'waiting' },
+          { key: 'app7', label: 'app7', state: 'waiting' },
+        ],
+      } as any,
+    };
+    const now = new Date('2026-12-21T14:30:00Z');
+    const result = headerStatus(runningList as UpdatesList, now, false);
+    expect(result).toBe('Update all is running · 3 of 7 apps done · templates checked today 14:02');
+  });
+});
+
+describe('elapsed', () => {
+  it('returns seconds when less than a minute', () => {
+    const from = new Date('2026-12-21T14:00:00Z').toISOString();
+    const now = new Date('2026-12-21T14:00:45Z');
+    expect(elapsed(from, now)).toBe('45s');
+  });
+
+  it('returns minutes and seconds when less than an hour', () => {
+    const from = new Date('2026-12-21T14:00:00Z').toISOString();
+    const now = new Date('2026-12-21T14:03:05Z');
+    expect(elapsed(from, now)).toBe('3m 05s');
+  });
+
+  it('returns hours and minutes when an hour or more', () => {
+    const from = new Date('2026-12-21T14:00:00Z').toISOString();
+    const now = new Date('2026-12-21T15:02:00Z');
+    expect(elapsed(from, now)).toBe('1h 02m');
+  });
+});
+
+describe('plural', () => {
+  it('returns singular form', () => {
+    expect(plural(1, 'app')).toBe('1 app');
+  });
+
+  it('returns plural form', () => {
+    expect(plural(2, 'app')).toBe('2 apps');
+  });
+
+  it('returns plural form for zero', () => {
+    expect(plural(0, 'app')).toBe('0 apps');
+  });
+});

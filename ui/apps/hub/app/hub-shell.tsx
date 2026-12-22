@@ -11,20 +11,13 @@ import {
   Settings,
   Stethoscope,
 } from 'lucide-react';
-import { useQuery } from '@tanstack/react-query';
 import { AppProviders, AppShell, ImpersonationBanner, type NavItem } from '@portcullis/ui';
-import { api, unwrap, type UpdatesList } from '@portcullis/api';
 import { badgeCounts, updatesNavBadges } from '../lib/updates/badges';
+import { useUpdatesList } from '../lib/updates/queries';
 
 /** The Hub's 9 sections (spec "Layout"), in this order. */
 function useHubNav(): NavItem[] {
-  const { data: updatesList } = useQuery({
-    queryKey: ['updates'],
-    queryFn: async () => {
-      const res = await api.GET('/api/updates', {});
-      return unwrap<UpdatesList>(res);
-    },
-  });
+  const { data: updatesList } = useUpdatesList();
 
   return [
     { href: '/apps/', label: 'Apps', icon: Boxes },
