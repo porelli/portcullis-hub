@@ -290,6 +290,16 @@ describe('<InstanceUpdatesCard>', () => {
     expect(confirmSpy).not.toHaveBeenCalled();
   });
 
+  it('a status it does not know is a muted "Unknown status: <raw>" pill, never a crash', async () => {
+    serve('nextcloud', { previews: [{ ...heldMajor(), status: 'exploded' } as unknown as ReturnType<typeof heldMajor>] });
+    renderCard('nextcloud');
+    await loaded();
+    const pill = q('[data-upd-status="unknown"]')!;
+    expect(pill).toHaveTextContent('Unknown status: exploded');
+    expect(pill).toHaveClass('text-text-muted');
+    expect(q('[data-upd-section]')).not.toHaveTextContent('up to date');
+  });
+
   it('a patch or minor update asks "Update <id>?" with its kind', async () => {
     serve('nextcloud', { previews: [heldMajor({ kind: 'minor', changes: [{ service: 'app', change: 'minor', from: 'nextcloud:32.0.4', to: 'nextcloud:32.1.0' }] })] });
     renderCard('nextcloud');

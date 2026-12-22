@@ -76,7 +76,7 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Updates (Plan 2) | confirm `'Let the maintenance window apply major updates to ' + inst.id + ' without aski…` | web/updates.js:100 | — | new test: ui/apps/hub/components/updates/instance-updates-card.test.tsx::auto_all asks; Keep the current mode restores the select and sends no PUT
 - [x] Updates (Plan 2) | confirm `'This is a major update of ' + inst.id + ': it may change how the app behaves. …` | web/updates.js:121 | — | new test: ui/apps/hub/components/updates/instance-updates-card.test.tsx::major confirm lists the changes, Cancel focused, teal button
 - [x] Updates (Plan 2) | hook `data-upd-batch-state` | web/updates.js:156 | — | new test: ui/apps/hub/components/updates/batch-panel.test.tsx::running batch: summary, counts, ordered list
-- [x] Updates (Plan 2) | hook `data-upd-now` | web/updates.js:185 | — | new test: ui/apps/hub/components/op/op-steps.test.tsx::renders per-image lines
+- [x] Updates (Plan 2) | hook `data-upd-now` | web/updates.js:185 | — | new test: ui/apps/hub/components/updates/fleet-table.test.tsx::rows and actions match the mockup
 - [x] Updates (Plan 2) | hook `data-upd-open-panel` | web/updates.js:249 | — | new test: ui/e2e/updates.spec.ts::update flow
 - [x] Updates (Plan 2) | hook `data-upd-det-toggle` | web/updates.js:286 | — | new test: ui/apps/hub/components/updates/batch-panel.test.tsx::404 record → no longer kept text
 - [x] Updates (Plan 2) | hook `data-sig` | web/updates.js:291 | — | new test: ui/apps/hub/components/updates/batch-panel.test.tsx::an open Output stays open across a poll

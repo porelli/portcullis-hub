@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * <OpSteps record app>: the body of an operation's progress, a pure render
+ * <OpSteps record>: the body of an operation's progress, a pure render
  * of its record (contract §11.7) shared by the progress sheet and the
  * Updates tab's inline batch details: its notes, the forward steps, the
  * "Undo" group (steps keyed `undo:…`), and on failure the error as an alert
@@ -11,10 +11,10 @@
  * ended ok lists its result and warnings.
  */
 import * as React from 'react';
-import { Check, Circle, Clock, Loader2, Square, Undo2, X, type LucideIcon } from 'lucide-react';
+import { Check, Circle, CircleHelp, Clock, Loader2, Square, Undo2, X, type LucideIcon } from 'lucide-react';
 import type { ImagePull, OpRecord, OpStep } from '@portcullis/api';
 import { cn, Mono } from '@portcullis/ui';
-import { elapsed } from '../../lib/updates/model';
+import { elapsed } from '../../lib/updates/format';
 import { imageLine, type ImageLine } from '../../lib/updates/images';
 import { opPhase } from './op-words';
 
@@ -78,8 +78,15 @@ function ImageItem({ image, running }: { image: ImagePull; running: boolean }) {
   );
 }
 
-function StepItem({ step, ended, instance }: { step: OpStep; ended: boolean; instance?: string }) {
-  const state = STATES[step.state] ?? STATES.waiting;
+/** A state this UI doesn't know: a neutral help icon and the raw word
+ * (fail closed: never "waiting" nor "not run"). */
+function unknownState(raw: unknown) {
+  return { icon: CircleHelp, className: 'text-text-muted', words: `unknown state: ${String(raw || '—')}` };
+}
+
+function StepItem({ step, ended }: { step: OpStep; ended: boolean }) {
+  const known = Object.prototype.hasOwnProperty.call(STATES, step.state);
+  const state = known ? STATES[step.state] : unknownState(step.state);
   // A step still waiting when its operation ended never ran.
   const notRun = step.state === 'waiting' && ended;
   const Icon = state.icon;
@@ -91,6 +98,7 @@ function StepItem({ step, ended, instance }: { step: OpStep; ended: boolean; ins
   else if (step.state === 'undone') suffix = ' — undone';
   else if (step.state === 'failed') suffix = ' — failed';
   else if (notRun) suffix = ' — not run';
+  else if (!known) suffix = ` — ${state.words}`;
 
   let right = '';
   if (step.state === 'done' && step.started_at && step.ended_at) right = elapsed(step.started_at, new Date(step.ended_at));
@@ -101,7 +109,7 @@ function StepItem({ step, ended, instance }: { step: OpStep; ended: boolean; ins
   const detail = step.state === 'waiting' || images.length > 0 ? '' : (step.detail ?? '').trim();
 
   return (
-    <li className="min-w-0 py-1.5" data-opp-step={step.key} data-upd-now={step.state === 'running' && instance ? instance : undefined}>
+    <li className="min-w-0 py-1.5" data-opp-step={step.key}>
       <div className="flex items-start gap-2">
         <Icon
           aria-hidden="true"
@@ -145,25 +153,27 @@ function StepItem({ step, ended, instance }: { step: OpStep; ended: boolean; ins
 /** A run of not-run steps of an ended operation, folded behind a toggle
  * "… N more steps, not run" that shows and hides them (it stays put, so
  * focus stays on it). */
-function FoldedSteps({ steps, ended, instance }: { steps: OpStep[]; ended: boolean; instance?: string }) {
+function FoldedSteps({ steps, ended }: { steps: OpStep[]; ended: boolean }) {
   const [open, setOpen] = React.useState(false);
   const id = React.useId();
   return (
     <li className="py-1.5">
-      <div className="flex items-start gap-2">
-        <Circle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-text-muted" />
+      <div className="flex items-center gap-2">
+        <Circle aria-hidden="true" className="h-4 w-4 shrink-0 text-text-muted" />
         <button
           type="button"
           aria-expanded={open}
           aria-controls={id}
-          className="min-w-0 text-left text-text-muted underline-offset-2 hover:underline"
+          data-opp-fold=""
+          className="inline-flex min-w-0 items-center text-left text-text-muted underline-offset-2 hover:underline"
+          style={{ minHeight: 'var(--pc-touch)' }}
           onClick={() => setOpen((o) => !o)}
         >
           … {steps.length} more steps, not run
         </button>
       </div>
       <ul id={id} aria-label="Steps not run" hidden={!open}>
-        {open && steps.map((s) => <StepItem key={s.key} step={s} ended={ended} instance={instance} />)}
+        {open && steps.map((s) => <StepItem key={s.key} step={s} ended={ended} />)}
       </ul>
     </li>
   );
@@ -171,16 +181,16 @@ function FoldedSteps({ steps, ended, instance }: { steps: OpStep[]; ended: boole
 
 /** Forward steps, with the trailing not-run steps of an ended operation
  * folded after the first of them (two or more; one stays as it is). */
-function StepList({ steps, ended, instance, label }: { steps: OpStep[]; ended: boolean; instance?: string; label: string }) {
+function StepList({ steps, ended, label }: { steps: OpStep[]; ended: boolean; label: string }) {
   let cut = steps.length;
   while (ended && cut > 0 && steps[cut - 1]!.state === 'waiting') cut--;
   const fold = steps.length - cut - 1 >= 2 ? cut + 1 : steps.length;
   return (
     <ul aria-label={label}>
       {steps.slice(0, fold).map((s) => (
-        <StepItem key={s.key} step={s} ended={ended} instance={instance} />
+        <StepItem key={s.key} step={s} ended={ended} />
       ))}
-      {fold < steps.length && <FoldedSteps steps={steps.slice(fold)} ended={ended} instance={instance} />}
+      {fold < steps.length && <FoldedSteps steps={steps.slice(fold)} ended={ended} />}
     </ul>
   );
 }
@@ -202,12 +212,10 @@ function Note({ tone, children }: { tone?: 'warn'; children: React.ReactNode }) 
   );
 }
 
-/** `app` names the operation's app (instance id): the running step carries
- * it as `data-upd-now`, the old fleet's "now" marker. `nowMarker={false}`
- * leaves the marker out, for a second view of an app whose "now" is
- * already marked on the page (the batch list's inline Details). */
-export function OpSteps({ record, app, nowMarker = true }: { record: OpRecord; app: string; nowMarker?: boolean }) {
-  const now = nowMarker ? app : undefined;
+/** No step carries the old fleet's `data-upd-now` marker: the page's row
+ * (its "now" line, NowLine) does, once per app; the old op panel never
+ * carried it either. */
+export function OpSteps({ record }: { record: OpRecord }) {
   const phase = opPhase(record);
   const ended = !record.running;
   const steps = record.steps ?? [];
@@ -235,13 +243,13 @@ export function OpSteps({ record, app, nowMarker = true }: { record: OpRecord; a
         </Note>
       )}
 
-      <StepList steps={forward} ended={ended} instance={now} label="Steps" />
+      <StepList steps={forward} ended={ended} label="Steps" />
       {undo.length > 0 && (
         <>
           <div className="border-t border-border pt-2 text-xs font-semibold uppercase tracking-wide text-text-muted">Undo</div>
           <ul aria-label="Undo steps">
             {undo.map((s) => (
-              <StepItem key={s.key} step={s} ended={ended} instance={now} />
+              <StepItem key={s.key} step={s} ended={ended} />
             ))}
           </ul>
         </>

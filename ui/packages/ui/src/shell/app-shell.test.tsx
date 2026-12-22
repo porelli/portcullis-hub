@@ -113,8 +113,8 @@ describe('AppShell', () => {
         icon: RefreshCw,
         id: 'updates-tab',
         badges: () => [
-          { key: 'minor', tone: 'neutral', count: 4, label: '4 patch or minor updates pending' },
-          { key: 'major', tone: 'danger', count: 2, label: '2 major updates pending' },
+          { key: 'minor', tone: 'neutral', count: 4, label: '4 patch or minor updates pending', hook: 'upd-badge' },
+          { key: 'major', tone: 'danger', count: 2, label: '2 major updates pending', hook: 'upd-badge' },
         ],
       },
       { href: '/settings/', label: 'Settings', icon: Settings },
@@ -143,6 +143,9 @@ describe('AppShell', () => {
     expect(majorBadge).toHaveTextContent('2');
     expect(majorBadge).toHaveAttribute('title', '2 major updates pending');
     expect(majorBadge).toHaveClass('bg-danger', 'text-danger-fg');
+    // The old tab's hook, when the badge names one.
+    expect(minorBadge).toHaveAttribute('data-upd-badge', 'minor');
+    expect(majorBadge).toHaveAttribute('data-upd-badge', 'major');
 
     // Link's accessible name contains both labels.
     const name = link.getAttribute('aria-label') || link.textContent || '';

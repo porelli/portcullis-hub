@@ -4,7 +4,8 @@ import { screen, cleanup, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { axe } from 'vitest-axe';
 import type { OpRecord } from '@portcullis/api';
-import { OpProgressSheet, opClock } from './op-progress-sheet';
+import { opClock } from '../../lib/updates/format';
+import { OpProgressSheet } from './op-progress-sheet';
 import { OP_ID, failed, failedAfterSwitch, running, stopped } from './test-fixtures';
 import {
   IMPERSONATING,

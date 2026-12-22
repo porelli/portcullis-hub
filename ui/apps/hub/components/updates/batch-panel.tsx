@@ -18,19 +18,15 @@
 import * as React from 'react';
 import { useQueries } from '@tanstack/react-query';
 import { Check, ChevronDown, CircleHelp, CircleX, Clock, ExternalLink, Loader2, SkipForward, Square, TriangleAlert, X, type LucideIcon } from 'lucide-react';
-import { ApiError, type OpRecord, type UpdatesList, type UpdateView } from '@portcullis/api';
+import { ApiError, type OpRecord, type UpdateNow, type UpdatesList, type UpdateView } from '@portcullis/api';
 import { Badge, Button, Mono, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, cn, toast, useMediaQuery } from '@portcullis/ui';
-import { OUTCOME_WORDS, batchRows, batchSummary, type BatchRow, type Outcome } from '../../lib/updates/batch';
-import { plural } from '../../lib/updates/model';
+import { LIVE_OUTCOMES as LIVE, OUTCOME_WORDS, batchRows, batchSummary, type BatchRow, type Outcome } from '../../lib/updates/batch';
+import { instanceHref, opClock, plural } from '../../lib/updates/format';
 import { fetchOpRecord, useOpRecord, useStopBatch } from '../../lib/updates/queries';
 import { useOpProgress } from '../op/op-progress-context';
-import { opClock } from '../op/op-progress-sheet';
 import { OpSteps } from '../op/op-steps';
 import { opPhase, opWords } from '../op/op-words';
 import { NowLine } from './fleet-table';
-
-const instanceHref = (id: string, tab?: string) =>
-  `/apps/instance/?id=${encodeURIComponent(id)}${tab ? `&tab=${tab}` : ''}`;
 
 /** The counts' order (the old summary's, with the running states). */
 const ORDER: Outcome[] = ['updated', 'failed', 'running', 'checking', 'queued', 'skipped', 'not_started', 'stopped', 'unknown'];
@@ -38,19 +34,12 @@ const ORDER: Outcome[] = ['updated', 'failed', 'running', 'checking', 'queued', 
 const AUTO_OPEN: ReadonlySet<Outcome> = new Set(['running', 'checking', 'failed', 'unknown']);
 /** The outcomes that announce nothing when an open row reaches them. */
 const QUIET: ReadonlySet<Outcome> = new Set(['queued', 'checking']);
-/** The outcomes whose app may still have an own operation running. */
-const LIVE: ReadonlySet<Outcome> = new Set(['running', 'checking', 'queued']);
 
-/** An outcome in words: a count's ("2 updated", "1 stopped with the batch"). */
+/** An outcome in words, on a count ("2 updated", "1 stopped") and a badge. */
 function countWord(o: Outcome, db: boolean): string {
   if (o === 'updated') return db ? 'upgraded' : 'updated';
   if (o === 'running') return db ? 'upgrading' : 'updating';
   return OUTCOME_WORDS[o];
-}
-
-/** An outcome in words on its badge. */
-function badgeWord(o: Outcome, db: boolean): string {
-  return o === 'stopped' ? 'stopped' : countWord(o, db);
 }
 
 const BADGE: Record<Outcome, { variant: 'success' | 'danger' | 'default' | 'secondary' | 'warn' | 'outline'; icon: LucideIcon }> = {
@@ -95,12 +84,16 @@ function dur(from: string, to: Date): string {
 
 const detDomId = (key: string) => `upd-det-${key.replace(/[^A-Za-z0-9_-]/g, '_')}`;
 
+/** The leads a step's detail may start with, by outcome: an app whose own
+ * update was stopped says `failed: <why>` (contract §11.7). */
+const LEADS: Partial<Record<Outcome, string[]>> = { stopped: ['stopped: ', 'failed: '] };
+
 /** The step's detail as the row's short note: without its leading
  * "<outcome>: " (the badge already says it; nothing is read from it). */
 function noteOf(r: BatchRow): string {
   const d = (r.detail ?? '').trim();
-  const lead = `${OUTCOME_WORDS[r.outcome]}: `;
-  return d.toLowerCase().startsWith(lead) ? d.slice(lead.length) : d;
+  const lead = (LEADS[r.outcome] ?? [`${OUTCOME_WORDS[r.outcome]}: `]).find((l) => d.toLowerCase().startsWith(l));
+  return lead ? d.slice(lead.length) : d;
 }
 
 function OutcomeBadge({ row, db }: { row: BatchRow; db: boolean }) {
@@ -116,14 +109,14 @@ function OutcomeBadge({ row, db }: { row: BatchRow; db: boolean }) {
       data-upd-batch-state={unknown ? 'unknown' : row.outcome}
     >
       <Icon className={cn('h-3 w-3', spin && 'motion-safe:animate-spin')} aria-hidden="true" />
-      {unknown ? `unknown: ${row.raw || row.outcome || '—'}` : badgeWord(row.outcome, db)}
+      {unknown ? `unknown: ${row.raw || row.outcome || '—'}` : countWord(row.outcome, db)}
     </Badge>
   );
 }
 
 /** The row's note next to its badge: the running step, the apps before it, or why. */
-function OutcomeNote({ row, u, marker, now }: { row: BatchRow; u?: UpdateView; marker: boolean; now: Date }) {
-  if (u?.updating) return <NowLine u={u} now={now} marker={marker} />;
+function OutcomeNote({ row, marker, now }: { row: BatchRow; marker: boolean; now: Date }) {
+  if (row.updating) return <NowLine id={row.instance} n={row.updating} now={now} marker={marker} />;
   if (row.outcome === 'queued' && row.before != null) {
     return <span className="text-text-muted">{plural(row.before, 'app')} before it</span>;
   }
@@ -194,9 +187,8 @@ function DetailHead({ title, sub, action }: { title: string; sub?: React.ReactNo
   );
 }
 
-/** A running app: its steps from the list's own UpdateView.updating. */
-function RunningDetail({ u, db }: { u: UpdateView; db: boolean }) {
-  const n = u.updating!;
+/** A running app `id`: its steps from the list's own UpdateView.updating. */
+function RunningDetail({ id, n, db }: { id: string; n: UpdateNow; db: boolean }) {
   const op = db ? 'db_upgrade' : 'update';
   const record: OpRecord = {
     op,
@@ -214,15 +206,15 @@ function RunningDetail({ u, db }: { u: UpdateView; db: boolean }) {
   return (
     <div className="space-y-3">
       <DetailHead
-        title={opWords(op).title(u.instance, phase)}
+        title={opWords(op).title(id, phase)}
         sub={
           <>
             started at <Mono>{opClock(n.started_at)}</Mono>
           </>
         }
-        action={<OpenPanel id={u.instance} opId={n.op_id} />}
+        action={<OpenPanel id={id} opId={n.op_id} />}
       />
-      <OpSteps record={record} app={u.instance} nowMarker={false} />
+      <OpSteps record={record} />
     </div>
   );
 }
@@ -280,14 +272,14 @@ function RecordDetail({ row, db }: { row: BatchRow; db: boolean }) {
   return (
     <div className="space-y-3">
       <DetailHead title={w.title(id, phase)} sub={sub} action={live ? <OpenPanel id={id} opId={opId} /> : undefined} />
-      <OpSteps record={rec} app={id} nowMarker={false} />
+      <OpSteps record={rec} />
     </div>
   );
 }
 
 /** What a row's Details shows (the brief's table). */
-function RowDetail({ row, u, db, running }: { row: BatchRow; u?: UpdateView; db: boolean; running: boolean }) {
-  if (u?.updating) return <RunningDetail u={u} db={db} />;
+function RowDetail({ row, db, running }: { row: BatchRow; db: boolean; running: boolean }) {
+  if (row.updating) return <RunningDetail id={row.instance} n={row.updating} db={db} />;
   if (row.outcome === 'queued' && running) {
     return <Note tone="plain">Waiting for its turn ({plural(row.before ?? 0, 'app')} before it).</Note>;
   }
@@ -344,10 +336,10 @@ function DetailsToggle({ row, open, onToggle, phone }: { row: BatchRow; open: bo
   );
 }
 
-function DetailBox({ row, u, db, running, open }: Omit<RowProps, 'onToggle' | 'now'>) {
+function DetailBox({ row, db, running, open }: Omit<RowProps, 'onToggle' | 'now' | 'u'>) {
   return (
     <div id={detDomId(row.key)} data-upd-det={row.key} className="min-w-0 rounded border border-border bg-surface p-3">
-      {open && <RowDetail row={row} u={u} db={db} running={running} />}
+      {open && <RowDetail row={row} db={db} running={running} />}
     </div>
   );
 }
@@ -365,7 +357,7 @@ function TableRows({ row, u, db, running, open, now, onToggle }: RowProps) {
         <TableCell>
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
             <OutcomeBadge row={row} db={db} />
-            <OutcomeNote row={row} u={u} marker={running} now={now} />
+            <OutcomeNote row={row} marker={running} now={now} />
           </div>
         </TableCell>
         <TableCell>{row.change && <Mono className="break-all text-xs">{row.change}</Mono>}</TableCell>
@@ -380,7 +372,7 @@ function TableRows({ row, u, db, running, open, now, onToggle }: RowProps) {
       <TableRow data-upd-det-row={row.key} hidden={!open} className="hover:bg-transparent">
         <TableCell />
         <TableCell colSpan={5}>
-          <DetailBox row={row} u={u} db={db} running={running} open={open} />
+          <DetailBox row={row} db={db} running={running} open={open} />
         </TableCell>
       </TableRow>
     </>
@@ -403,7 +395,7 @@ function RowCard({ row, u, db, running, open, now, onToggle }: RowProps) {
         <OutcomeBadge row={row} db={db} />
       </div>
       <div className="min-w-0 text-text [overflow-wrap:anywhere]">
-        <OutcomeNote row={row} u={u} marker={running} now={now} />
+        <OutcomeNote row={row} marker={running} now={now} />
       </div>
       {(row.change || row.took) && (
         <div className="text-xs">
@@ -417,7 +409,7 @@ function RowCard({ row, u, db, running, open, now, onToggle }: RowProps) {
         <RowAction row={row} u={u} />
       </div>
       <div data-upd-det-row={row.key} hidden={!open}>
-        <DetailBox row={row} u={u} db={db} running={running} open={open} />
+        <DetailBox row={row} db={db} running={running} open={open} />
       </div>
     </li>
   );

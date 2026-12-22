@@ -27,7 +27,8 @@ import type { OpRecord, UpdateChange, UpdatePreview } from '@portcullis/api';
 import { Badge, Mono, confirm, toast } from '@portcullis/ui';
 import { useOpProgress } from '../op/op-progress-context';
 import { fetchOpRecord, fetchUpdatePreview, useStartUpdate, useUpdatesList } from '../../lib/updates/queries';
-import { changeText, kindVariant } from '../../lib/updates/model';
+import { kindVariant } from '../../lib/updates/model';
+import { changeText } from '../../lib/updates/format';
 
 export interface UpdateFlow {
   start(id: string): Promise<void>;

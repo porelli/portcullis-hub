@@ -1,35 +1,6 @@
-import type {
-  UpdatesList,
-  UpdateView,
-  UpdateChange,
-  UpdateWindow,
-} from '@portcullis/api';
+import type { UpdatesList, UpdateView, UpdateWindow } from '@portcullis/api';
 import { batchSummary } from './batch';
-
-/**
- * tagOf: an image ref without its digest (the part after @).
- */
-export function tagOf(ref: string | undefined): string {
-  const str = ref || '';
-  return str.split('@')[0] || '';
-}
-
-/**
- * shortTag: the part after the last : of tagOf, or — when there is no colon.
- */
-export function shortTag(ref: string | undefined): string {
-  const tag = tagOf(ref);
-  if (!tag) return '—';
-  const parts = tag.split(':');
-  return parts.length > 1 ? parts[parts.length - 1] || '—' : '—';
-}
-
-/**
- * changeText: formats a change as "service from → to" using shortTag for the versions.
- */
-export function changeText(c: UpdateChange): string {
-  return `${c.service} ${shortTag(c.from)} → ${shortTag(c.to)}`;
-}
+import { clockOf, isPending, plural } from './format';
 
 /**
  * isUpToDate: the old isCurrent from web/updates.js.
@@ -144,9 +115,16 @@ export function statusText(u: UpdateView, w: UpdateWindow, securityDays: number)
     };
   }
 
-  // Current or other statuses
+  if (u.status === 'current' || u.status === 'mail') {
+    return {
+      text: 'Up to date',
+      tone: 'muted',
+    };
+  }
+
+  // A status this UI doesn't know: never "Up to date" (fail closed).
   return {
-    text: 'Up to date',
+    text: `Unknown status: ${String(u.status)}`,
     tone: 'muted',
   };
 }
@@ -218,13 +196,6 @@ export function batchCandidates(l: UpdatesList, kind: 'minor' | 'major'): Update
 }
 
 /**
- * plural: returns "N word" or "N words" depending on count.
- */
-export function plural(n: number, one: string): string {
-  return n + ' ' + one + (n === 1 ? '' : 's');
-}
-
-/**
  * headerStatus: computes the page header status line.
  */
 export function headerStatus(l: UpdatesList, now: Date, short: boolean): string {
@@ -239,13 +210,7 @@ export function headerStatus(l: UpdatesList, now: Date, short: boolean): string 
   }
 
   // Count pending updates
-  const pending = (l.instances || []).filter(
-    (u) =>
-      u.status === 'available' ||
-      u.status === 'database' ||
-      u.status === 'failed' ||
-      (u.status === 'mail' && u.mail_held)
-  );
+  const pending = (l.instances || []).filter(isPending);
   const majors = pending.filter((u) => u.kind === 'major').length;
 
   // Count database upgrades
@@ -282,21 +247,6 @@ export function headerStatus(l: UpdatesList, now: Date, short: boolean): string 
   }
 
   return parts.filter(Boolean).join(' · ');
-}
-
-/**
- * clockOf: an absolute timestamp on the browser's clock: its HH:MM, whether
- * it is today (the same local date as now), and its short date ("Dec 21").
- */
-export function clockOf(iso: string | undefined, now: Date): { time: string; today: boolean; date: string } | undefined {
-  if (!iso) return undefined;
-  const d = new Date(iso);
-  if (isNaN(d.getTime())) return undefined;
-  const time = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-  const today =
-    d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
-  const date = `${d.toLocaleDateString('en-US', { month: 'short' })} ${d.getDate()}`;
-  return { time, today, date };
 }
 
 function formatLastSync(lastSync: string | undefined, now: Date, short: boolean): string {
@@ -382,18 +332,4 @@ export function cardMetaParts(u: UpdateView, l: UpdatesList, now: Date): NotePar
     return dbs && ['Database upgrade first: ', ...dbs];
   }
   return undefined;
-}
-
-/**
- * elapsed: formats elapsed time as "45s", "3m 05s" or "1h 02m".
- * Copied from web/updates.js since() function.
- */
-export function elapsed(fromISO: string, now: Date): string {
-  const t = Date.parse(fromISO);
-  if (isNaN(t)) return '';
-  const s = Math.max(0, Math.floor((now.getTime() - t) / 1000));
-  if (s < 60) return s + 's';
-  const m = Math.floor(s / 60);
-  if (m < 60) return m + 'm ' + String(s % 60).padStart(2, '0') + 's';
-  return Math.floor(m / 60) + 'h ' + String(m % 60).padStart(2, '0') + 'm';
 }

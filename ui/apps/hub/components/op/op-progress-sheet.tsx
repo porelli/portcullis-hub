@@ -22,26 +22,12 @@ import {
   cn,
   useMediaQuery,
 } from '@portcullis/ui';
+import { opClock } from '../../lib/updates/format';
 import { useLastOpRecord, useOpRecord, useStopOp } from '../../lib/updates/queries';
 import { OpSteps } from './op-steps';
 import { opPhase, opWords, stopRefusal, type OpPhase, type OpWords } from './op-words';
 
 const KEEPS_GOING = 'you can close this, it keeps going';
-
-/**
- * An absolute timestamp on the browser's local clock: "14:21" today,
- * "Dec 21 14:21" on another day (the rule of the model's last-sync time).
- */
-export function opClock(iso: string | undefined, now: Date = new Date()): string {
-  if (!iso) return '';
-  const d = new Date(iso);
-  if (isNaN(d.getTime())) return '';
-  const time = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-  const today =
-    d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
-  if (today) return time;
-  return `${d.toLocaleDateString('en-US', { month: 'short' })} ${d.getDate()} ${time}`;
-}
 
 function Clock({ iso }: { iso: string | undefined }) {
   return <Mono>{opClock(iso)}</Mono>;
@@ -201,7 +187,7 @@ export function OpProgressSheet({ instance, opId, onClose }: OpProgressSheetProp
               {notice}
             </p>
           )}
-          {record && <OpSteps record={record} app={instance} />}
+          {record && <OpSteps record={record} />}
         </div>
         <div className="sticky bottom-0 flex flex-col gap-2 border-t border-border bg-surface p-4 md:flex-row md:items-center md:justify-end">
           {showConfirm ? (

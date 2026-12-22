@@ -212,6 +212,36 @@ for (const theme of ['dark', 'light'] as const) {
       await expectNoHorizontalScroll(page);
     });
 
+    test('update refused at start', async ({ page, pageErrors }) => {
+      await routeUpdates(page, 'idle');
+      // The Hub refuses the start (the plan changed since the preview).
+      const refusal = 'the update plan changed: review it again';
+      await page.route(new URL('api/instances/immich/update', HUB_URL).href, (route) =>
+        route.request().method() === 'POST'
+          ? route.fulfill({ status: 409, json: { error: refusal }, headers: { 'Cache-Control': 'no-store' } })
+          : route.fallback()
+      );
+      await openUpdates(page);
+      await settle(page);
+
+      await page.locator('[data-upd-one=immich]').click();
+      const dialog = page.getByRole('dialog', { name: 'Update immich?' });
+      await expect(dialog).toBeVisible();
+      await dialog.getByRole('button', { name: 'Update immich' }).click();
+      // The refusal shows inline in the open dialog, in the AA danger text.
+      const alert = dialog.getByRole('alert');
+      await expect(alert).toContainText(refusal);
+      await expect(alert).toHaveClass(/\btext-danger-text\b/);
+      await expect(dialog.getByRole('button', { name: 'Update immich' })).toBeEnabled();
+      // The browser's own log line for the refused request is expected; nothing else.
+      for (let i = pageErrors.length - 1; i >= 0; i--) {
+        if (/status of 409/.test(pageErrors[i]!)) pageErrors.splice(i, 1);
+      }
+      // axe on the dialog at rest (the pointer off the button it clicked).
+      await page.mouse.move(0, 0);
+      await expectNoA11yViolations(page);
+    });
+
     test('batch running', async ({ page }) => {
       const routes = await routeUpdates(page, 'running-batch');
       await openUpdates(page);
@@ -315,7 +345,7 @@ for (const theme of ['dark', 'light'] as const) {
         '1 failed',
         '1 skipped',
         '2 not started',
-        '1 stopped with the batch',
+        '1 stopped',
       ]);
       await expect(panel.locator('[data-upd-batch-stop]')).toHaveCount(0);
       // Every ended app's archive: the backups taken, each linked to its backups.

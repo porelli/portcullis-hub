@@ -32,6 +32,8 @@ export type NavBadge = {
   count: number;
   tone: 'neutral' | 'danger';
   label: string;
+  /** An extra hook attribute, `data-<hook>="<key>"` (an old UI's, e.g. `upd-badge`). */
+  hook?: string;
 };
 
 export type NavItem = {
@@ -79,6 +81,7 @@ function Badges({ get }: { get: () => NavBadge[] | undefined }) {
             <span
               key={b.key}
               data-badge={b.key}
+              {...(b.hook ? { [`data-${b.hook}`]: b.key } : {})}
               title={b.label}
               className={cn('ml-auto rounded-full px-2 text-xs font-medium tabular-nums', toneClasses)}
             >

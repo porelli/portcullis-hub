@@ -96,7 +96,14 @@ export function TypedConfirmProvider({ children }: { children: React.ReactNode }
     setIsBusy(true);
     setError(null);
 
-    const promise = onApprove();
+    // Still synchronous (a fresh sign-in starts inside the click); a
+    // synchronous throw ends like a rejection, never leaving it busy.
+    let promise: Promise<void>;
+    try {
+      promise = onApprove();
+    } catch (err) {
+      promise = Promise.reject(err);
+    }
 
     promise
       .then(() => {
@@ -177,7 +184,7 @@ export function TypedConfirmProvider({ children }: { children: React.ReactNode }
             </div>
           </div>
           {error && (
-            <div role="alert" className="text-sm text-danger">
+            <div role="alert" className="text-sm text-danger-text">
               {error}
             </div>
           )}

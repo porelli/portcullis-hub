@@ -27,6 +27,7 @@ import {
   typedConfirm,
 } from '@portcullis/ui';
 import { engineLabel } from '../../lib/updates/model';
+import { instanceHref } from '../../lib/updates/format';
 import { fetchDBBatchPreview, useOpRecord, useStartDBBatch } from '../../lib/updates/queries';
 import { OpSteps } from '../op/op-steps';
 
@@ -44,8 +45,6 @@ const CONFIRM_INTRO =
   'These upgrades run one app after another. Each app stops while its database is backed up, verified and upgraded, and is rolled back on failure; the first failure stops the rest.';
 const NO_FRESH_AUTH = "Fresh sign-in isn't available: try again in a moment.";
 
-const instanceHref = (id: string, tab?: string) =>
-  `/apps/instance/?id=${encodeURIComponent(id)}${tab ? `&tab=${tab}` : ''}`;
 
 /** A row plus its batch step, and whether it carries its instance's Details. */
 type Row = { d: DatabaseUpgradeView; step?: OpStep; details: boolean };
@@ -96,7 +95,7 @@ function StepRecord({ instance, opId }: { instance: string; opId: string }) {
     );
   }
   if (!data) return <p className="text-sm text-text-muted">Loading…</p>;
-  return <OpSteps record={data} app={instance} />;
+  return <OpSteps record={data} />;
 }
 
 function Details({ instance, opId }: { instance: string; opId: string }) {
@@ -218,7 +217,7 @@ function Items({ items }: { items: DBBatchItem[] }) {
               {i > 0 && ', '}
               <Mono>{s.service}</Mono>{' '}
               <Mono className="text-xs">
-                {s.engine} {String(s.from)} → {String(s.to)}
+                {engineLabel(s.engine)} {String(s.from)} → {String(s.to)}
               </Mono>
             </React.Fragment>
           ))}

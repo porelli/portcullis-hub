@@ -185,16 +185,18 @@ describe('<BatchPanel>', () => {
     expect(detOf('instance:vaultwarden')).toHaveTextContent('Waiting for its turn (1 app before it).');
   });
 
-  it('the inline Details never duplicates data-upd-now when the sheet is open', async () => {
+  it('data-upd-now stays on the row alone when the sheet is open', async () => {
     serve(() => batchRunningList());
     renderPage();
     await loaded();
     await userEvent.click(q('[data-upd-open-panel="firefly-iii"]')!);
     const sheet = await screen.findByRole('dialog', { name: 'Updating firefly-iii' });
-    await waitFor(() => expect(sheet.querySelector('[data-upd-now="firefly-iii"]')).toBeTruthy());
-    // The sheet's step and the row's line: never the inline Details.
+    await waitFor(() => expect(sheet.querySelector('[data-opp-step="pull"]')).toBeTruthy());
+    // Only the row's line: never the sheet's step, never the inline Details.
+    expect(sheet.querySelector('[data-upd-now]')).toBeNull();
     expect(detOf('instance:firefly-iii').querySelector('[data-upd-now]')).toBeNull();
-    expect(document.querySelectorAll('[data-upd-now]')).toHaveLength(2);
+    expect(document.querySelectorAll('[data-upd-now]')).toHaveLength(1);
+    expect(rowOf('instance:firefly-iii').querySelector('[data-upd-now="firefly-iii"]')).toBeTruthy();
   });
 
   it('count button opens the failed rows and focuses the first', async () => {
@@ -353,7 +355,7 @@ describe('<BatchPanel>', () => {
     );
     const counts = [...document.querySelectorAll('[data-upd-count]')];
     expect(counts.map((b) => b.textContent)).toEqual([
-      '2 updated', '1 failed', '1 skipped', '2 not started', '1 stopped with the batch',
+      '2 updated', '1 failed', '1 skipped', '2 not started', '1 stopped',
     ]);
     // A row of its own, after the line, not inside it.
     expect(counts.every((b) => !q('[data-upd-batch]')!.contains(b))).toBe(true);
@@ -383,6 +385,64 @@ describe('<BatchPanel>', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Hide batch details' }));
     expect(batchRows()).toHaveLength(0);
+  });
+
+  it("ended: an app's own stopped update reads stopped and its why, never failed:", async () => {
+    const list = () => {
+      const l = batchEndedList();
+      l.batch!.steps = l.batch!.steps!.map((s) =>
+        s.key === 'instance:gitea' ? { ...s, outcome: 'stopped', detail: 'failed: stopped by admin@example.org' } : s
+      );
+      return l;
+    };
+    serve(list, { ...defaultRecords(), 'firefly-iii': childRecord('firefly-iii') });
+    renderPage();
+    await waitFor(() => expect(q('[data-upd-batch]')).toBeTruthy());
+    expect(q('[data-upd-count="stopped"]')).toHaveTextContent('2 stopped');
+    await userEvent.click(screen.getByRole('button', { name: 'Open batch details' }));
+    const row = rowOf('instance:gitea');
+    expect(row.querySelector('[data-upd-batch-state]')).toHaveTextContent(/^stopped$/);
+    expect(row).toHaveTextContent('stopped by admin@example.org');
+    expect(row).not.toHaveTextContent('failed:');
+  });
+
+  it("ended: an app's unrelated later update never shows on its batch row", async () => {
+    const list = () => {
+      const l = batchEndedList();
+      l.instances = (l.instances || []).map((u) =>
+        u.instance === 'immich'
+          ? {
+              ...u,
+              updating: {
+                op_id: 'ffffffffffffffff',
+                actor: 'admin@example.org',
+                started_at: new Date().toISOString(),
+                step: 'Downloading the new images',
+                index: 2,
+                total: 8,
+                stoppable: true,
+                stopping: false,
+                point_of_no_return: false,
+                steps: [],
+              },
+            }
+          : u
+      );
+      return l;
+    };
+    serve(list, { ...defaultRecords(), 'firefly-iii': childRecord('firefly-iii') });
+    renderPage();
+    await waitFor(() => expect(q('[data-upd-batch]')).toBeTruthy());
+    await userEvent.click(screen.getByRole('button', { name: 'Open batch details' }));
+    const row = rowOf('instance:immich');
+    expect(row.querySelector('[data-upd-batch-state]')).toHaveTextContent('updated');
+    expect(row.querySelector('[data-upd-now]')).toBeNull();
+    expect(row).not.toHaveTextContent('Downloading the new images');
+    // It doesn't open by itself, and its Details is the batch's own record.
+    expect(toggleOf('instance:immich')).toHaveAttribute('aria-expanded', 'false');
+    await userEvent.click(toggleOf('instance:immich'));
+    await waitFor(() => expect(detOf('instance:immich')).toHaveTextContent('immich is updated'));
+    expect(detOf('instance:immich').querySelector('[data-upd-open-panel]')).toBeNull();
   });
 
   it('backups taken links to /backups/?instance=', async () => {

@@ -1,9 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import type { UpdatesList, UpdateView, UpdateChange, UpdateWindow } from '@portcullis/api';
+import { tagOf, shortTag, changeText, elapsed, plural, clockOf, opClock, instanceHref, isPending } from '../lib/updates/format';
 import {
-  tagOf,
-  shortTag,
-  changeText,
   isUpToDate,
   MODES,
   MODE_SHORT,
@@ -13,8 +11,6 @@ import {
   rowAction,
   batchCandidates,
   headerStatus,
-  elapsed,
-  plural,
   engineLabel,
   statusNoteParts,
   cardMetaParts,
@@ -131,6 +127,12 @@ describe('statusText', () => {
     end: '05:00',
   };
   const securityDays = 7;
+
+  it('a status it does not know is "Unknown status: <raw>", never "Up to date"', () => {
+    const u = { instance: 'test', status: 'exploded' } as unknown as UpdateView;
+    expect(statusText(u, window, securityDays)).toEqual({ text: 'Unknown status: exploded', tone: 'muted' });
+    expect(statusText({ instance: 'test', status: 'current' } as UpdateView, window, securityDays).text).toBe('Up to date');
+  });
 
   it('returns "Update available" with window note for automatic mode', () => {
     const u: Partial<UpdateView> = {
@@ -550,6 +552,31 @@ describe('plural', () => {
 
   it('returns plural form for zero', () => {
     expect(plural(0, 'app')).toBe('0 apps');
+  });
+});
+
+describe('format: the shared clock, hrefs and pending rule', () => {
+  it('opClock is clockOf in words', () => {
+    const now = new Date(2026, 11, 22, 9, 0);
+    const today = new Date(2026, 11, 22, 14, 5).toISOString();
+    const other = new Date(2026, 11, 21, 3, 2).toISOString();
+    expect(clockOf(today, now)).toEqual({ time: '14:05', today: true, date: 'Dec 22' });
+    expect(opClock(today, now)).toBe('14:05');
+    expect(opClock(other, now)).toBe('Dec 21 03:02');
+    expect(opClock(undefined, now)).toBe('');
+  });
+
+  it('instanceHref encodes the id and names the tab', () => {
+    expect(instanceHref('a b')).toBe('/apps/instance/?id=a%20b');
+    expect(instanceHref('immich', 'database')).toBe('/apps/instance/?id=immich&tab=database');
+  });
+
+  it('isPending: available, database, failed, or a held mail provider', () => {
+    const u = (status: string, mail_held?: boolean) => ({ instance: 'x', status, mail_held }) as unknown as UpdateView;
+    expect(['available', 'database', 'failed'].map((s) => isPending(u(s)))).toEqual([true, true, true]);
+    expect(isPending(u('mail', true))).toBe(true);
+    expect(isPending(u('mail', false))).toBe(false);
+    expect(isPending(u('current'))).toBe(false);
   });
 });
 

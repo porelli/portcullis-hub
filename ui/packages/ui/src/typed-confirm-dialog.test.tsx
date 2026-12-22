@@ -353,8 +353,43 @@ describe('TypedConfirmDialog', () => {
     await waitFor(() => {
       const alert = screen.getByRole('alert');
       expect(alert).toHaveTextContent('Failed to delete');
+      // The AA-safe danger text (R16), not the danger fill.
+      expect(alert).toHaveClass('text-danger-text');
+      expect(alert).not.toHaveClass('text-danger');
       expect(screen.getByRole('dialog')).toBeInTheDocument();
     });
+  });
+
+  it('a synchronous throw from onApprove shows inline and leaves the dialog usable', async () => {
+    const user = userEvent.setup();
+
+    render(
+      <TypedConfirmProvider>
+        <button
+          onClick={() =>
+            typedConfirm({
+              expected: 'DELETE',
+              title: 'Delete?',
+              body: 'Type DELETE',
+              onApprove: (() => {
+                throw new Error('Thrown at once');
+              }) as unknown as () => Promise<void>,
+            })
+          }
+        >
+          Trigger
+        </button>
+      </TypedConfirmProvider>
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Trigger' }));
+    await waitFor(() => expect(screen.getByRole('dialog')).toBeInTheDocument());
+    await user.type(document.getElementById('cf-typed') as HTMLInputElement, 'DELETE');
+    await user.click(document.getElementById('cf-approve') as HTMLButtonElement);
+
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Thrown at once'));
+    expect(document.getElementById('cf-approve')).toBeEnabled();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
 
   it('settled onApprove after cancel does not affect new dialog (resolve)', async () => {

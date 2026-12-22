@@ -238,9 +238,9 @@ export function useResumeUpdates() {
 export function useApplyBatch() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async ({ kind, force }: { kind: 'minor' | 'major'; force?: boolean }) => {
+    mutationFn: async ({ kind }: { kind: 'minor' | 'major' }) => {
       const res = await api.POST('/api/updates/apply', {
-        body: { kind, force },
+        body: { kind },
       });
       return unwrap<AsyncOp>(res);
     },

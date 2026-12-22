@@ -10,7 +10,7 @@ describe('stepOutcome', () => {
       state: 'done',
       outcome: 'updated',
     };
-    expect(stepOutcome(step)).toBe('updated');
+    expect(stepOutcome(step, true)).toBe('updated');
   });
 
   it('returns "running" when state is running and op_id is set', () => {
@@ -20,7 +20,7 @@ describe('stepOutcome', () => {
       state: 'running',
       op_id: 'abc123',
     };
-    expect(stepOutcome(step)).toBe('running');
+    expect(stepOutcome(step, true)).toBe('running');
   });
 
   it('returns "checking" when state is running but no op_id', () => {
@@ -29,7 +29,7 @@ describe('stepOutcome', () => {
       label: 'Test',
       state: 'running',
     };
-    expect(stepOutcome(step)).toBe('checking');
+    expect(stepOutcome(step, true)).toBe('checking');
   });
 
   it('returns "queued" when state is waiting', () => {
@@ -38,19 +38,89 @@ describe('stepOutcome', () => {
       label: 'Test',
       state: 'waiting',
     };
-    expect(stepOutcome(step)).toBe('queued');
+    expect(stepOutcome(step, true)).toBe('queued');
   });
 
   it('fails closed on an outcome it does not know (R32)', () => {
     const step = { key: 'instance:test', label: 'Test', state: 'done', outcome: 'exploded' } as unknown as OpStep;
-    expect(stepOutcome(step)).toBe('unknown');
+    expect(stepOutcome(step, true)).toBe('unknown');
     // Not an own-property trap either.
-    expect(stepOutcome({ ...step, outcome: 'constructor' } as unknown as OpStep)).toBe('unknown');
+    expect(stepOutcome({ ...step, outcome: 'constructor' } as unknown as OpStep, true)).toBe('unknown');
   });
 
   it('fails closed on a state it does not know, or an ended step without an outcome (R32)', () => {
-    expect(stepOutcome({ key: 'instance:t', label: 'T', state: 'melting' } as unknown as OpStep)).toBe('unknown');
-    expect(stepOutcome({ key: 'instance:t', label: 'T', state: 'done' })).toBe('unknown');
+    expect(stepOutcome({ key: 'instance:t', label: 'T', state: 'melting' } as unknown as OpStep, true)).toBe('unknown');
+    expect(stepOutcome({ key: 'instance:t', label: 'T', state: 'done' }, true)).toBe('unknown');
+  });
+
+  it('on an ended batch, a step without an outcome is unknown, never queued or running', () => {
+    expect(stepOutcome({ key: 'instance:t', label: 'T', state: 'waiting' }, false)).toBe('unknown');
+    expect(stepOutcome({ key: 'instance:t', label: 'T', state: 'running', op_id: 'abc' }, false)).toBe('unknown');
+    expect(stepOutcome({ key: 'instance:t', label: 'T', state: 'running' }, false)).toBe('unknown');
+    // Its own outcome still wins.
+    expect(stepOutcome({ key: 'instance:t', label: 'T', state: 'waiting', outcome: 'not_started' }, false)).toBe('not_started');
+  });
+});
+
+describe('an ended batch (an interrupted one)', () => {
+  const list = { instances: [], window: { start: '03:00', end: '05:00' }, security_days: 7, counts: {} } as unknown as UpdatesList;
+  const ended = (steps: OpStep[]): OpRecord => ({
+    op: 'update_batch',
+    at: '2026-12-22T14:20:00Z',
+    ok: false,
+    running: false,
+    interrupted: true,
+    steps,
+  });
+
+  it('never reads a waiting step as queued', () => {
+    const b = ended([
+      { key: 'instance:a', label: 'Updating a', state: 'done', outcome: 'updated' },
+      { key: 'instance:b', label: 'Updating b', state: 'stopped' },
+      { key: 'instance:c', label: 'Updating c', state: 'waiting' },
+    ]);
+    const rows = batchRows(b, list);
+    expect(rows.map((r) => [r.outcome, r.raw, r.before])).toEqual([
+      ['updated', undefined, undefined],
+      ['unknown', 'stopped', undefined],
+      ['unknown', 'waiting', undefined],
+    ]);
+    const s = batchSummary(b, new Date('2026-12-22T14:30:00Z'));
+    expect(s.done).toBe(1);
+    expect(s.counts).toEqual({ updated: 1, failed: 0, skipped: 0, not_started: 0, stopped: 0 });
+  });
+
+  it("reads the Hub's outcomes for it (contract: stopped, not started)", () => {
+    const b = ended([
+      { key: 'instance:b', label: 'Updating b', state: 'stopped', outcome: 'stopped' },
+      { key: 'instance:c', label: 'Updating c', state: 'waiting', outcome: 'not_started', detail: 'not started: the Hub stopped' },
+    ]);
+    expect(batchRows(b, list).map((r) => r.outcome)).toEqual(['stopped', 'not_started']);
+  });
+});
+
+describe("a row's running operation", () => {
+  const n = (op_id: string) => ({ op_id, started_at: '2026-12-22T14:30:00Z', steps: [] }) as unknown as NonNullable<UpdateView['updating']>;
+  const view = (op_id: string) => ({ instance: 'immich', status: 'available', changes: [], updating: n(op_id) }) as unknown as UpdateView;
+  const list = (u: UpdateView) =>
+    ({ instances: [u], window: { start: '03:00', end: '05:00' }, security_days: 7, counts: {} }) as unknown as UpdatesList;
+  const rec = (running: boolean, step: OpStep): OpRecord => ({ op: 'update_batch', at: '2026-12-22T14:00:00Z', ok: false, running, steps: [step] });
+
+  it('is the live row’s on a running batch', () => {
+    const r = batchRows(rec(true, { key: 'instance:immich', label: 'U', state: 'running', op_id: 'aaaa' }), list(view('aaaa')))[0]!;
+    expect(r.updating?.op_id).toBe('aaaa');
+  });
+
+  it('is the step’s own operation once its turn ended (a stopped app still finishing)', () => {
+    const r = batchRows(rec(false, { key: 'instance:immich', label: 'U', state: 'stopped', outcome: 'stopped', op_id: 'aaaa' }), list(view('aaaa')))[0]!;
+    expect(r.updating?.op_id).toBe('aaaa');
+  });
+
+  it('is never an unrelated later operation of the app', () => {
+    const ended = rec(false, { key: 'instance:immich', label: 'U', state: 'done', outcome: 'updated', op_id: 'aaaa' });
+    expect(batchRows(ended, list(view('bbbb')))[0]!.updating).toBeUndefined();
+    const skipped = rec(true, { key: 'instance:immich', label: 'U', state: 'done', outcome: 'skipped' });
+    expect(batchRows(skipped, list(view('bbbb')))[0]!.updating).toBeUndefined();
   });
 });
 
@@ -114,6 +184,13 @@ describe('batchRows changes (R30)', () => {
     expect(batchRows(b, list([view]))[0]!.change).toBe('server v2.3.1 → v2.4.0 +1');
     // A step of an app no longer listed still shows it.
     expect(batchRows(b, list([]))[0]!.change).toBe('server v2.3.1 → v2.4.0 +1');
+    // A later pending update of the app never replaces what the batch did.
+    const later = {
+      instance: 'immich',
+      status: 'available',
+      changes: [{ service: 'server', change: 'patch', from: 'immich-server:v2.4.0', to: 'immich-server:v2.4.1' }],
+    } as unknown as UpdateView;
+    expect(batchRows(b, list([later]))[0]!.change).toBe('server v2.3.1 → v2.4.0 +1');
   });
 
   it("the database batch's change reads its image tags", () => {
@@ -398,6 +475,6 @@ describe('OUTCOME_WORDS', () => {
     expect(OUTCOME_WORDS.failed).toBe('failed');
     expect(OUTCOME_WORDS.skipped).toBe('skipped');
     expect(OUTCOME_WORDS.not_started).toBe('not started');
-    expect(OUTCOME_WORDS.stopped).toBe('stopped with the batch');
+    expect(OUTCOME_WORDS.stopped).toBe('stopped');
   });
 });

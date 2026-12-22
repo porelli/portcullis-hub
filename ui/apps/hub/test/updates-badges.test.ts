@@ -97,12 +97,14 @@ describe('updatesNavBadges', () => {
       tone: 'neutral',
       count: 3,
       label: '3 patch or minor updates pending',
+      hook: 'upd-badge',
     });
     expect(badges[1]).toEqual({
       key: 'major',
       tone: 'danger',
       count: 0,
       label: '',
+      hook: 'upd-badge',
     });
   });
 
@@ -114,12 +116,14 @@ describe('updatesNavBadges', () => {
       tone: 'neutral',
       count: 0,
       label: '',
+      hook: 'upd-badge',
     });
     expect(badges[1]).toEqual({
       key: 'major',
       tone: 'danger',
       count: 2,
       label: '1 major update, 1 database upgrade pending',
+      hook: 'upd-badge',
     });
   });
 
@@ -131,6 +135,7 @@ describe('updatesNavBadges', () => {
       tone: 'danger',
       count: 2,
       label: '2 major updates pending',
+      hook: 'upd-badge',
     });
   });
 });

@@ -11,7 +11,8 @@
 import * as React from 'react';
 import type { UpdateView } from '@portcullis/api';
 import { Badge, Mono, confirm, toast } from '@portcullis/ui';
-import { changeText, kindVariant, plural } from '../../lib/updates/model';
+import { kindVariant } from '../../lib/updates/model';
+import { changeText, plural } from '../../lib/updates/format';
 
 export type ApplyBatch = (args: { kind: 'minor' | 'major' }) => Promise<unknown>;
 

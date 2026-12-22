@@ -252,6 +252,36 @@ describe('<FleetTable>', () => {
     expect(q('[data-upd-one]')).toBeNull();
   });
 
+  it('a status it does not know shows as "Unknown status: <raw>", never "Up to date"', async () => {
+    for (const wide of [true, false]) {
+      stubWide(wide);
+      const list = fleetList();
+      list.instances = list.instances.map((u) => (u.instance === 'immich' ? ({ ...u, status: 'exploded' } as unknown as typeof u) : u));
+      serve(list);
+      renderFleet(list);
+      await waitFor(() => expect(rowOf('immich')).toBeTruthy());
+      expect(rowOf('immich')).toHaveTextContent('Unknown status: exploded');
+      expect(rowOf('immich')).not.toHaveTextContent('Up to date');
+      cleanup();
+    }
+  });
+
+  it('the running spinners turn only without reduced motion', async () => {
+    for (const wide of [true, false]) {
+      stubWide(wide);
+      serve(fleetList());
+      renderFleet(fleetList());
+      await waitFor(() => expect(rows()).toHaveLength(7));
+      const spinners = [...rowOf('firefly-iii').querySelectorAll('svg.lucide-loader-circle, svg.lucide-loader2, svg[class*="animate-spin"]')];
+      expect(spinners.length).toBeGreaterThan(0);
+      for (const s of spinners) {
+        expect(s.getAttribute('class')).toMatch(/(^|\s)motion-safe:animate-spin(\s|$)/);
+        expect(s.getAttribute('class')).not.toMatch(/(^|\s)animate-spin(\s|$)/);
+      }
+      cleanup();
+    }
+  });
+
   it('phone: rows stack as cards, as drawn', async () => {
     stubWide(false);
     serve(fleetList());

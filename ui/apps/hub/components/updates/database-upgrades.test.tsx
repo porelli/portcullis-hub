@@ -274,10 +274,10 @@ describe('<DatabaseUpgrades>', () => {
     await openConfirm();
     const items = document.querySelectorAll('[data-upd-db-item]');
     expect([...items].map((li) => li.getAttribute('data-upd-db-item'))).toEqual(['wikijs', 'mealie', 'matomo']);
-    expect(items[0]).toHaveTextContent('wikijs: db postgres 16 → 18');
+    expect(items[0]).toHaveTextContent('wikijs: db PostgreSQL 16 → 18');
     expect(within(items[0] as HTMLElement).getByText('db').tagName).toBe('CODE');
     expect(items[0]).not.toHaveTextContent("won't run");
-    expect(items[2]).toHaveTextContent("matomo: db mariadb 10.11 → 11.8 won't run matomo is being backed up");
+    expect(items[2]).toHaveTextContent("matomo: db MariaDB 10.11 → 11.8 won't run matomo is being backed up");
     const go = q('[data-upd-db-go]')!;
     expect(go).toHaveTextContent('Upgrade 2 databases');
     expect(go.className).toContain('bg-danger');

@@ -14,7 +14,7 @@ describe('<OpSteps>', () => {
     // Without images, the step's detail text shows as it is.
     const r = running();
     r.steps = r.steps!.map((s) => (s.key === 'pull' ? { ...s, images: undefined } : s));
-    render(<OpSteps record={r} app="firefly-iii" />);
+    render(<OpSteps record={r} />);
     const steps = screen.getByRole('list', { name: 'Steps' });
     const items = within(steps).getAllByRole('listitem');
     expect(items).toHaveLength(8);
@@ -35,7 +35,7 @@ describe('<OpSteps>', () => {
   });
 
   it('undo steps are grouped under Undo', () => {
-    render(<OpSteps record={failedAfterSwitch()} app="gitea" />);
+    render(<OpSteps record={failedAfterSwitch()} />);
     const forward = screen.getByRole('list', { name: 'Steps' });
     const undo = screen.getByRole('list', { name: 'Undo steps' });
     expect(within(forward).getAllByRole('listitem')).toHaveLength(7);
@@ -55,7 +55,7 @@ describe('<OpSteps>', () => {
   });
 
   it("the record's error is an alert, its output a details titled Output", () => {
-    const { container } = render(<OpSteps record={failedAfterSwitch()} app="gitea" />);
+    const { container } = render(<OpSteps record={failedAfterSwitch()} />);
     expect(screen.getByRole('alert')).toHaveTextContent(
       'gitea: not healthy within 10 min — rolled back: the previous state was put back.'
     );
@@ -65,7 +65,7 @@ describe('<OpSteps>', () => {
   });
 
   it('a stopped step says where it stopped', () => {
-    render(<OpSteps record={stopped()} app="firefly-iii" />);
+    render(<OpSteps record={stopped()} />);
     expect(screen.getByRole('list', { name: 'Steps' })).toHaveTextContent('Downloading the new images — stopped at 45%');
     expect(screen.queryByRole('alert')).toBeNull();
     // A stopped pull keeps its image lines, without bars.
@@ -86,7 +86,7 @@ describe('<OpSteps>', () => {
   });
 
   it('a stopped op shows its warnings but no result', () => {
-    render(<OpSteps record={{ ...stopped(), result: { backup: 'x.tar.zst' }, warnings: ['kept the old network'] }} app="firefly-iii" />);
+    render(<OpSteps record={{ ...stopped(), result: { backup: 'x.tar.zst' }, warnings: ['kept the old network'] }} />);
     expect(screen.getByRole('list', { name: 'Warnings' })).toHaveTextContent('kept the old network');
     expect(screen.queryByText('Automatic backup')).toBeNull();
   });
@@ -95,7 +95,7 @@ describe('<OpSteps>', () => {
     const r = updated();
     const pull = r.steps!.find((s) => s.key === 'pull')!;
     expect(pull.images).toHaveLength(3);
-    const { container } = render(<OpSteps record={r} app="firefly-iii" />);
+    const { container } = render(<OpSteps record={r} />);
     const li = container.querySelector('[data-opp-step="pull"]')!;
     expect(li).toHaveTextContent('done: Downloading the new images');
     expect(li).toHaveTextContent('24s');
@@ -104,11 +104,8 @@ describe('<OpSteps>', () => {
   });
 
   it('renders per-image lines', () => {
-    const { container } = render(<OpSteps record={running()} app="firefly-iii" />);
+    const { container } = render(<OpSteps record={running()} />);
     const pull = container.querySelector('[data-opp-step="pull"]')!;
-    // The running step carries the old fleet's "now" marker.
-    expect(pull).toHaveAttribute('data-upd-now', 'firefly-iii');
-    expect(container.querySelectorAll('[data-upd-now]')).toHaveLength(1);
     const imgs = within(pull as HTMLElement).getByRole('list', { name: 'Images of Downloading the new images' });
     const lines = within(imgs).getAllByRole('listitem');
     expect(lines).toHaveLength(3);
@@ -127,14 +124,25 @@ describe('<OpSteps>', () => {
     expect(pull).not.toHaveTextContent('pulling 3 images');
   });
 
-  it('nowMarker={false} leaves out the data-upd-now marker', () => {
-    const { container } = render(<OpSteps record={running()} app="firefly-iii" nowMarker={false} />);
+  it('never carries the data-upd-now marker (the page row does)', () => {
+    const { container } = render(<OpSteps record={running()} />);
     expect(container.querySelector('[data-opp-step="pull"]')).toBeTruthy();
     expect(container.querySelector('[data-upd-now]')).toBeNull();
   });
 
+  it('an unknown step state shows a help icon and the raw word, never waiting', () => {
+    const r = updated();
+    r.steps = [{ key: 'odd', label: 'An odd step', state: 'melting' } as unknown as NonNullable<typeof r.steps>[number]];
+    const { container } = render(<OpSteps record={r} />);
+    const li = container.querySelector('[data-opp-step="odd"]')!;
+    expect(li).toHaveTextContent('An odd step — unknown state: melting');
+    expect(li).not.toHaveTextContent('not run');
+    expect(li).not.toHaveTextContent('waiting');
+    expect(li.querySelector('svg')).toHaveClass('lucide-circle-help');
+  });
+
   it('waiting for the worker is amber with a clock', () => {
-    render(<OpSteps record={onWorker()} app="jellyfin" />);
+    render(<OpSteps record={onWorker()} />);
     const imgs = screen.getByRole('list', { name: 'Images of Downloading the new images' });
     const line = within(imgs).getAllByRole('listitem')[1]!;
     expect(line).toHaveTextContent('ghcr.io/linuxserver/ffmpeg:7.1.2');
@@ -149,7 +157,7 @@ describe('<OpSteps>', () => {
   });
 
   it('failed / cancelled show their words', () => {
-    render(<OpSteps record={failed()} app="firefly-iii" />);
+    render(<OpSteps record={failed()} />);
     const imgs = screen.getByRole('list', { name: 'Images of Downloading the new images' });
     const lines = within(imgs).getAllByRole('listitem');
     expect(within(lines[0]!).getByText('failed')).toHaveClass('text-danger-text');
@@ -167,7 +175,7 @@ describe('<OpSteps>', () => {
     r.steps = r.steps!.map((s) =>
       s.key === 'pull' ? { ...s, images: [{ ref: long, state: 'pulling', done: 1, total: 2_000_000, sized: true }] } : s
     );
-    render(<OpSteps record={r} app="firefly-iii" />);
+    render(<OpSteps record={r} />);
     const name = screen.getByText(long);
     expect(name).toHaveClass('truncate');
     expect(name).toHaveClass('min-w-0');
@@ -175,7 +183,7 @@ describe('<OpSteps>', () => {
   });
 
   it('an ended op folds its not-run steps after the first', () => {
-    render(<OpSteps record={failed()} app="firefly-iii" />);
+    render(<OpSteps record={failed()} />);
     const steps = screen.getByRole('list', { name: 'Steps' });
     const top = Array.from(steps.children);
     expect(top.map((li) => li.textContent)).toEqual([
@@ -186,6 +194,9 @@ describe('<OpSteps>', () => {
     ]);
     const toggle = screen.getByRole('button', { name: '… 5 more steps, not run' });
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    // A standalone control: the 44 px touch target.
+    expect(toggle.style.minHeight).toBe('var(--pc-touch)');
+    expect(toggle).toHaveClass('inline-flex', 'items-center');
     const folded = document.getElementById(toggle.getAttribute('aria-controls')!)!;
     expect(folded).not.toBeVisible();
     toggle.focus();
@@ -202,12 +213,12 @@ describe('<OpSteps>', () => {
     expect(steps).not.toHaveTextContent('Finishing — not run');
     // A running op never folds.
     cleanup();
-    render(<OpSteps record={running()} app="firefly-iii" />);
+    render(<OpSteps record={running()} />);
     expect(screen.queryByRole('button', { name: /more steps/ })).toBeNull();
   });
 
   it('an op that ended ok lists its result and warnings', () => {
-    const { container } = render(<OpSteps record={updated()} app="firefly-iii" />);
+    const { container } = render(<OpSteps record={updated()} />);
     const result = container.querySelector('dl[aria-label="Result"]')!;
     expect(Array.from(result.querySelectorAll('dt')).map((d) => d.textContent)).toEqual(['Automatic backup', 'Instance']);
     expect(within(result as HTMLElement).getByText('firefly-iii-20261222-142102-update.tar.zst').tagName).toBe('CODE');
@@ -218,24 +229,24 @@ describe('<OpSteps>', () => {
     expect(container.querySelector('[data-upd-now]')).toBeNull();
     // A failed op shows neither.
     cleanup();
-    render(<OpSteps record={{ ...failed(), result: { backup: 'x' }, warnings: ['w'] }} app="firefly-iii" />);
+    render(<OpSteps record={{ ...failed(), result: { backup: 'x' }, warnings: ['w'] }} />);
     expect(screen.queryByRole('list', { name: 'Warnings' })).toBeNull();
     expect(screen.queryByText('Automatic backup')).toBeNull();
   });
 
   it('notes a running op past the point of no return', () => {
-    render(<OpSteps record={running({ point_of_no_return: true })} app="firefly-iii" />);
+    render(<OpSteps record={running({ point_of_no_return: true })} />);
     expect(screen.getByText('past the point of no return — finishing')).toBeVisible();
   });
 
   it('passes axe (running, failed, on a worker, ended ok)', async () => {
-    const { container, rerender } = render(<OpSteps record={running()} app="firefly-iii" />);
+    const { container, rerender } = render(<OpSteps record={running()} />);
     expect((await axe(container, NO_CONTRAST)).violations).toEqual([]);
-    rerender(<OpSteps record={failed()} app="firefly-iii" />);
+    rerender(<OpSteps record={failed()} />);
     expect((await axe(container, NO_CONTRAST)).violations).toEqual([]);
-    rerender(<OpSteps record={onWorker()} app="jellyfin" />);
+    rerender(<OpSteps record={onWorker()} />);
     expect((await axe(container, NO_CONTRAST)).violations).toEqual([]);
-    rerender(<OpSteps record={updated()} app="firefly-iii" />);
+    rerender(<OpSteps record={updated()} />);
     expect((await axe(container, NO_CONTRAST)).violations).toEqual([]);
   });
 });

@@ -290,8 +290,41 @@ describe('ConfirmDialog', () => {
     await waitFor(() => {
       const alert = screen.getByRole('alert');
       expect(alert).toHaveTextContent('Something went wrong');
+      // The AA-safe danger text (R16), not the danger fill.
+      expect(alert).toHaveClass('text-danger-text');
+      expect(alert).not.toHaveClass('text-danger');
       expect(screen.getByRole('dialog')).toBeInTheDocument();
     });
+  });
+
+  it('a synchronous throw from onApprove shows inline and leaves the dialog usable', async () => {
+    const user = userEvent.setup();
+
+    render(
+      <ConfirmProvider>
+        <button
+          onClick={() =>
+            confirm({
+              title: 'Test',
+              body: 'Body',
+              onApprove: (() => {
+                throw new Error('Thrown at once');
+              }) as unknown as () => Promise<void>,
+            })
+          }
+        >
+          Trigger
+        </button>
+      </ConfirmProvider>
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Trigger' }));
+    await waitFor(() => expect(screen.getByRole('dialog')).toBeInTheDocument());
+    await user.click(screen.getByRole('button', { name: 'Confirm' }));
+
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Thrown at once'));
+    expect(screen.getByRole('button', { name: 'Confirm' })).toBeEnabled();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
 
   it('a resolved onApprove closes and resolves true', async () => {

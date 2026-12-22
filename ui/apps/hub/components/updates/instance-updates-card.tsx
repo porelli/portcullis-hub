@@ -25,7 +25,8 @@ import {
   useCanWrite,
 } from '@portcullis/ui';
 import { useOpProgress } from '../op/op-progress-context';
-import { MODES, kindVariant, tagOf } from '../../lib/updates/model';
+import { MODES, kindVariant } from '../../lib/updates/model';
+import { instanceHref, tagOf } from '../../lib/updates/format';
 import {
   useResumeUpdates,
   useSetUpdateMode,
@@ -44,6 +45,20 @@ const STATUS: Record<UpdatePreview['status'], ['success' | 'warn' | 'info' | 'da
   mail: ['info', 'through its Mail tab'],
   failed: ['danger', 'update failed: paused'],
 };
+
+/** The card's status pill; a status this UI doesn't know is a muted
+ * "Unknown status: <raw>" (fail closed, never a crash). */
+function StatusBadge({ status }: { status: string }) {
+  if (!Object.prototype.hasOwnProperty.call(STATUS, status)) {
+    return (
+      <Badge variant="outline" className="font-normal text-text-muted" data-upd-status="unknown">
+        Unknown status: {status || '—'}
+      </Badge>
+    );
+  }
+  const [variant, words] = STATUS[status as UpdatePreview['status']];
+  return <Badge variant={variant}>{words}</Badge>;
+}
 
 /** "9 Dec 2026, 04:12", on the browser's clock (an absolute timestamp). */
 function when(iso: string | undefined): string {
@@ -199,7 +214,7 @@ export function InstanceUpdatesCard({ id }: { id: string }) {
     <div data-upd-section className="max-w-[860px] rounded-lg border border-border bg-surface p-4">
       <div data-upd-box className="space-y-4">
         <div className="flex flex-wrap items-center gap-2">
-          <Badge variant={STATUS[p.status][0]}>{STATUS[p.status][1]}</Badge>
+          <StatusBadge status={p.status} />
           {p.kind && p.status !== 'current' && <Badge variant={kindVariant(p.kind)}>{p.kind} update</Badge>}
           {p.automatic && <span className="text-xs text-text-muted">the maintenance window would apply it</span>}
         </div>
@@ -372,7 +387,7 @@ export function InstanceUpdatesCard({ id }: { id: string }) {
                     {' '}
                     <a
                       className="text-text underline underline-offset-2"
-                      href={`/apps/instance/?id=${encodeURIComponent(id)}&tab=database`}
+                      href={instanceHref(id, 'database')}
                     >
                       Open the Database tab
                     </a>

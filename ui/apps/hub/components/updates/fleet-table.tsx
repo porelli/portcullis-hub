@@ -10,7 +10,7 @@
 import * as React from 'react';
 import type { ColumnDef } from '@tanstack/react-table';
 import { CircleAlert, CircleX, Loader2, Lock, Mail, MoreHorizontal, Pause, ShieldAlert } from 'lucide-react';
-import type { UpdatesList, UpdateView } from '@portcullis/api';
+import type { UpdateNow, UpdatesList, UpdateView } from '@portcullis/api';
 import {
   Badge,
   Button,
@@ -25,8 +25,6 @@ import {
 import { useOpProgress } from '../op/op-progress-context';
 import {
   MODE_SHORT,
-  changeText,
-  elapsed,
   isUpToDate,
   kindVariant,
   modeLabel,
@@ -36,10 +34,8 @@ import {
   cardMetaParts,
   type NotePart,
 } from '../../lib/updates/model';
+import { changeText, elapsed, instanceHref } from '../../lib/updates/format';
 import { useUpdateFlow, type UpdateFlow } from './use-update-flow';
-
-const instanceHref = (id: string, tab?: string) =>
-  `/apps/instance/?id=${encodeURIComponent(id)}${tab ? `&tab=${tab}` : ''}`;
 
 /** What a row's cells need beyond the row itself. */
 type Ctx = { list: UpdatesList; running: boolean; flow: UpdateFlow; now: Date };
@@ -87,14 +83,13 @@ function KindBadge({ u }: { u: UpdateView }) {
   return <Badge variant={kindVariant(u.kind)}>{u.kind}</Badge>;
 }
 
-/** A running update: its step (n of total) and how long it has run (the
- * old nowCell), marked `data-upd-now` unless `marker` is false (the app's
- * "now" is marked elsewhere on the page). */
-export function NowLine({ u, now, marker = true }: { u: UpdateView; now: Date; marker?: boolean }) {
-  const n = u.updating!;
+/** App `id`'s running operation `n`: its step (n of total) and how long it
+ * has run (the old nowCell), marked `data-upd-now` (the page's one "now"
+ * marker per app) unless `marker` is false (it is marked elsewhere). */
+export function NowLine({ id, n, now, marker = true }: { id: string; n: UpdateNow; now: Date; marker?: boolean }) {
   const step = n.step ? `${n.step} (${n.index} of ${n.total})` : 'updating';
   return (
-    <span data-upd-now={marker ? u.instance : undefined}>
+    <span data-upd-now={marker ? id : undefined}>
       {step} · <Mono>{elapsed(n.step_at || n.started_at, now)}</Mono>
     </span>
   );
@@ -107,10 +102,10 @@ function StatusCell({ u }: { u: UpdateView }) {
     return (
       <div>
         <div className="flex items-center gap-1.5">
-          <Loader2 className="h-4 w-4 animate-spin text-accent" aria-hidden="true" /> Updating
+          <Loader2 className="h-4 w-4 motion-safe:animate-spin text-accent" aria-hidden="true" /> Updating
         </div>
         <div className="text-xs text-text-muted">
-          <NowLine u={u} now={ctx.now} />
+          <NowLine id={u.instance} n={u.updating!} now={ctx.now} />
         </div>
       </div>
     );
@@ -320,8 +315,8 @@ function RowCard({ u }: { u: UpdateView }) {
           </>
         ) : (
           <span className="flex items-center gap-1.5 text-text">
-            <Loader2 className="h-4 w-4 animate-spin text-accent" aria-hidden="true" />
-            <NowLine u={u} now={ctx.now} />
+            <Loader2 className="h-4 w-4 motion-safe:animate-spin text-accent" aria-hidden="true" />
+            <NowLine id={u.instance} n={u.updating!} now={ctx.now} />
           </span>
         )}
       </div>
