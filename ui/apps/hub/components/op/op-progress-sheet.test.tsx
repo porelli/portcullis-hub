@@ -93,6 +93,15 @@ describe('<OpProgressSheet>', () => {
     expect(document.querySelector('[data-opp-close]')).toHaveTextContent('Close');
   });
 
+  it('the scrolling steps are a named region the keyboard can reach', async () => {
+    serve([running()]);
+    renderSheet();
+    const body = await screen.findByRole('region', { name: 'Steps' });
+    expect(body).toHaveAttribute('tabindex', '0');
+    expect(body.className).toMatch(/overflow-y-auto/);
+    await waitFor(() => expect(body).toHaveTextContent('Downloading the new images'));
+  });
+
   it('is a right sheet from md up and a bottom sheet below', async () => {
     serve([running()]);
     stubWide(false);

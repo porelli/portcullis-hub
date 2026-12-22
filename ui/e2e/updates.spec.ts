@@ -59,6 +59,33 @@ async function expectSheetSide(page: Page, sheet: Locator) {
     .toBe(isPhone(page) ? 'bottom' : 'right');
 }
 
+/**
+ * Just after a poll of the list (it polls every 3 s while an app updates)
+ * and once nothing else is in flight: a navigation now cancels no request
+ * (WebKit reports a cancelled fetch as a page error).
+ */
+async function betweenPolls(page: Page) {
+  await page.waitForResponse((r) => new URL(r.url()).pathname === '/api/updates');
+  await settle(page, 300);
+}
+
+/**
+ * The sheet's steps, made to overflow (a shorter viewport): the scrolling
+ * body is a named region in the tab order (axe scrollable-region-focusable,
+ * as CI's fonts overflow it at 390×844).
+ */
+async function expectScrollableStepsReachable(page: Page, sheet: Locator) {
+  const vp = page.viewportSize()!;
+  await page.setViewportSize({ width: vp.width, height: 420 });
+  const body = sheet.getByRole('region', { name: 'Steps' });
+  await expect
+    .poll(() => body.evaluate((el) => el.scrollHeight > el.clientHeight))
+    .toBe(true);
+  await expect(body).toHaveAttribute('tabindex', '0');
+  await expectNoA11yViolations(page);
+  await page.setViewportSize(vp);
+}
+
 /** A write control: disabled, with the read-only reason next to it. */
 async function expectReadOnly(page: Page, control: Locator) {
   await expect(control).toBeDisabled();
@@ -141,6 +168,7 @@ for (const theme of ['dark', 'light'] as const) {
       await expect(sheet).toContainText('Downloading the new images');
       await expectSheetSide(page, sheet);
       await expectNoA11yViolations(page);
+      await expectScrollableStepsReachable(page, sheet);
 
       // Stop → Keep going focused → Yes, stop POSTs the op id.
       await sheet.locator('[data-opp-stop]').click();
@@ -267,9 +295,10 @@ for (const theme of ['dark', 'light'] as const) {
       await expect(sheet).toContainText('Downloading the new images');
       await expectReadOnly(page, sheet.locator('[data-opp-stop]'));
       await expectNoA11yViolations(page);
+      await expectScrollableStepsReachable(page, sheet);
       await sheet.locator('[data-opp-close]').click();
       await expect(sheet).toHaveCount(0);
-      await settle(page);
+      await betweenPolls(page);
 
       // The card: the mode and Update now.
       await openCard(page, 'nextcloud');
@@ -279,7 +308,7 @@ for (const theme of ['dark', 'light'] as const) {
       await expect(page.locator('[data-upd-box]')).toContainText(READ_ONLY);
       await expectReadOnly(page, page.locator('[data-upd-go]'));
       await expectNoHorizontalScroll(page);
-      await settle(page);
+      await betweenPolls(page);
 
       // gitea's paused card: Resume automatic updates.
       await openCard(page, 'gitea');
