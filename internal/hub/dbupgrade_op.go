@@ -468,14 +468,16 @@ func (h *Hub) runDBUpgrade(ctx context.Context, id string, req DBUpgradeRequest,
 	}
 	slices.Sort(refs)
 	refs = slices.Compact(refs)
-	for i, ref := range refs {
-		p.Percent(StepPull, 100*i/len(refs), ref)
-		if err := h.rtOf(id).EnsureImage(ctx, ref); err != nil {
-			if cerr := ctx.Err(); cerr != nil {
-				return nil, nil, cerr
-			}
-			return nil, nil, statusErr(503, "image %s: %v", ref, err)
+	// Bounded by the op alone (no fixed deadline; a Stop cancels it), the
+	// bytes in the step's detail.
+	if ref, err := h.pullOpImages(ctx, p, StepPull, id, refs); err != nil {
+		if cerr := ctx.Err(); cerr != nil {
+			return nil, nil, cerr
 		}
+		if ref == "" {
+			return nil, nil, err // refused before any pull
+		}
+		return nil, nil, statusErr(503, "image %s: %v", ref, err)
 	}
 	p.Done(StepPull)
 	if err := ctx.Err(); err != nil {
