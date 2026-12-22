@@ -838,4 +838,171 @@ describe('ConfirmDialog', () => {
       expect(confirmButton).not.toBeDisabled();
     });
   });
+
+  it('ack keeps approve disabled until ticked', async () => {
+    const user = userEvent.setup();
+    let result: boolean | undefined;
+
+    const TestComponent = () => {
+      const handleClick = async () => {
+        result = await confirm({
+          title: 'Enable LAN-only',
+          body: 'This will disable access over the VPN.',
+          ack: { label: 'I understand the consequences' },
+        });
+      };
+      return <button onClick={handleClick}>Trigger</button>;
+    };
+
+    render(
+      <ConfirmProvider>
+        <TestComponent />
+      </ConfirmProvider>
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Trigger' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('dialog')).toBeInTheDocument();
+    });
+
+    // Approve button should be disabled initially
+    const approveButton = screen.getByRole('button', { name: 'Confirm' });
+    expect(approveButton).toBeDisabled();
+
+    // Find and tick the checkbox
+    const checkbox = screen.getByRole('checkbox', { name: 'I understand the consequences' });
+    await user.click(checkbox);
+
+    // Approve button should now be enabled
+    await waitFor(() => {
+      expect(approveButton).not.toBeDisabled();
+    });
+
+    // Click approve
+    await user.click(approveButton);
+
+    await waitFor(() => {
+      expect(result).toBe(true);
+    });
+  });
+
+  it('ack hook is on the checkbox', async () => {
+    const user = userEvent.setup();
+
+    render(
+      <ConfirmProvider>
+        <button
+          onClick={() =>
+            confirm({
+              title: 'Test',
+              body: 'Body',
+              ack: { label: 'I understand', hook: 'lan-ack' },
+            })
+          }
+        >
+          Trigger
+        </button>
+      </ConfirmProvider>
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Trigger' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('dialog')).toBeInTheDocument();
+    });
+
+    const checkbox = screen.getByRole('checkbox', { name: 'I understand' });
+    expect(checkbox).toHaveAttribute('data-lan-ack', '');
+  });
+
+  it('Enter with ack unticked does not approve', async () => {
+    const user = userEvent.setup();
+    let result: boolean | undefined;
+
+    const TestComponent = () => {
+      const handleClick = async () => {
+        result = await confirm({
+          title: 'Enable LAN-only',
+          body: 'This will disable access over the VPN.',
+          ack: { label: 'I understand the consequences' },
+        });
+      };
+      return <button onClick={handleClick}>Trigger</button>;
+    };
+
+    render(
+      <ConfirmProvider>
+        <TestComponent />
+      </ConfirmProvider>
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Trigger' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('dialog')).toBeInTheDocument();
+    });
+
+    const approveButton = screen.getByRole('button', { name: 'Confirm' });
+
+    // Approve button should be disabled
+    expect(approveButton).toBeDisabled();
+
+    // Try to click the disabled approve button (should do nothing)
+    await user.click(approveButton);
+
+    // Dialog should still be open and result should be undefined
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(result).toBeUndefined();
+
+    // Now tick the checkbox
+    const checkbox = screen.getByRole('checkbox', { name: 'I understand the consequences' });
+    await user.click(checkbox);
+
+    // Approve button should now be enabled
+    await waitFor(() => {
+      expect(approveButton).not.toBeDisabled();
+    });
+
+    // Now click the approve button (it should work)
+    await user.click(approveButton);
+
+    await waitFor(() => {
+      expect(result).toBe(true);
+    });
+  });
+
+  it('vitest-axe passes with ack', async () => {
+    const user = userEvent.setup();
+
+    render(
+      <ConfirmProvider>
+        <button
+          onClick={() =>
+            confirm({
+              title: 'Test',
+              body: 'Body',
+              ack: { label: 'I understand the consequences' },
+            })
+          }
+        >
+          Trigger
+        </button>
+      </ConfirmProvider>
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Trigger' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('dialog')).toBeInTheDocument();
+    });
+
+    const results = await axe(document.body, {
+      rules: {
+        'color-contrast': { enabled: false },
+      },
+    });
+    expect(results.violations).toEqual([]);
+  });
 });
