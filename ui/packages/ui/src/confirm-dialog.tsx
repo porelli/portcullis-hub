@@ -140,7 +140,10 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
         <DialogContent {...dialogProps}>
           <DialogHeader>
             <DialogTitle>{options?.title}</DialogTitle>
-            <DialogDescription>{options?.body}</DialogDescription>
+            {/* A div, not Radix's <p>: a rich body holds paragraphs and lists. */}
+            <DialogDescription asChild>
+              <div>{options?.body}</div>
+            </DialogDescription>
           </DialogHeader>
           {error && (
             <div role="alert" className="text-sm text-danger">

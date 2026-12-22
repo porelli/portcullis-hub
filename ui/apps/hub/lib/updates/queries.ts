@@ -51,20 +51,31 @@ export function useUpdateSettings() {
   });
 }
 
+/** GET /api/instances/{id}/update: the preview under the query key ['update', id]. */
+export async function fetchUpdatePreview(id: string): Promise<UpdatePreview> {
+  const res = await api.GET('/api/instances/{id}/update', {
+    params: { path: { id } },
+  });
+  return unwrap<UpdatePreview>(res);
+}
+
 /**
  * useUpdatePreview: fetches the update preview for an instance.
  */
 export function useUpdatePreview(id: string, options: { enabled?: boolean } = {}) {
   return useQuery({
     queryKey: ['update', id],
-    queryFn: async () => {
-      const res = await api.GET('/api/instances/{id}/update', {
-        params: { path: { id } },
-      });
-      return unwrap<UpdatePreview>(res);
-    },
+    queryFn: () => fetchUpdatePreview(id),
     enabled: options.enabled ?? true,
   });
+}
+
+/** GET …/op?op_id=: one record, under the query key ['op-record', instance, opId]. */
+export async function fetchOpRecord(instance: string, opId: string): Promise<OpRecord> {
+  const res = await api.GET('/api/instances/{id}/op', {
+    params: { path: { id: instance }, query: { op_id: opId } },
+  });
+  return unwrap<OpRecord>(res);
 }
 
 /**
@@ -86,10 +97,7 @@ export function useOpRecord(
     ['op-record', instance, opId],
     async () => {
       if (!opId) throw new Error('No operation ID');
-      const res = await api.GET('/api/instances/{id}/op', {
-        params: { path: { id: instance }, query: { op_id: opId } },
-      });
-      return unwrap<OpRecord>(res);
+      return fetchOpRecord(instance, opId);
     },
     (data) => {
       if (mode === 'once' || baseInterval === false) return false;
@@ -167,6 +175,11 @@ export function useStartUpdate() {
     },
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ['updates'] });
+      queryClient.invalidateQueries({ queryKey: ['update', variables.id] });
+    },
+    // A refused start (409: the plan changed, or it already runs): the
+    // preview it named is stale, so it is read again.
+    onError: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ['update', variables.id] });
     },
   });

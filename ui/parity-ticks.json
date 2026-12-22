@@ -3,5 +3,18 @@
   "Shell, fresh-auth, old links (Plan 1) | id `#updates-tab`": "ui/packages/ui/src/shell/app-shell.test.tsx::renders two badges with labels",
   "Shell, fresh-auth, old links (Plan 1) | value `data-upd-badge=\"major\"`": "ui/packages/ui/src/shell/app-shell.test.tsx::renders two badges with labels",
   "Shell, fresh-auth, old links (Plan 1) | value `data-upd-badge=\"minor\"`": "ui/packages/ui/src/shell/app-shell.test.tsx::renders two badges with labels",
-  "Updates (Plan 2) | hook `data-upd-badge`": "ui/apps/hub/test/updates-badges.test.ts::updatesNavBadges"
+  "Updates (Plan 2) | hook `data-upd-badge`": "ui/apps/hub/test/updates-badges.test.ts::updatesNavBadges",
+  "Updates (Plan 2) | hook `data-upd-section`": "ui/apps/hub/components/updates/instance-updates-card.test.tsx::shows the held-major note and the changes table",
+  "Updates (Plan 2) | hook `data-upd-box`": "ui/apps/hub/components/updates/instance-updates-card.test.tsx::shows the held-major note and the changes table",
+  "Updates (Plan 2) | hook `data-upd-reason`": "ui/apps/hub/components/updates/instance-updates-card.test.tsx::shows the held-major note and the changes table",
+  "Updates (Plan 2) | hook `data-upd-changes`": "ui/apps/hub/components/updates/instance-updates-card.test.tsx::shows the held-major note and the changes table",
+  "Updates (Plan 2) | hook `data-upd-security`": "ui/apps/hub/components/updates/instance-updates-card.test.tsx::shows the held-major note and the changes table",
+  "Updates (Plan 2) | hook `data-upd-failed`": "ui/apps/hub/components/updates/instance-updates-card.test.tsx::Resume posts {} and toasts",
+  "Updates (Plan 2) | hook `data-upd-resume`": "ui/apps/hub/components/updates/instance-updates-card.test.tsx::Resume posts {} and toasts",
+  "Updates (Plan 2) | hook `data-upd-mode`": "ui/apps/hub/components/updates/instance-updates-card.test.tsx::auto_all asks; Keep the current mode restores the select and sends no PUT",
+  "Updates (Plan 2) | id `#upd-mode`": "ui/apps/hub/components/updates/instance-updates-card.test.tsx::auto_all asks; Keep the current mode restores the select and sends no PUT",
+  "Updates (Plan 2) | confirm `'Let the maintenance window apply major updates to ' + inst.id + ' without aski…`": "ui/apps/hub/components/updates/instance-updates-card.test.tsx::auto_all asks; Keep the current mode restores the select and sends no PUT",
+  "Updates (Plan 2) | hook `data-upd-go`": "ui/apps/hub/components/updates/instance-updates-card.test.tsx::major confirm lists the changes, Cancel focused, teal button",
+  "Updates (Plan 2) | confirm `'This is a major update of ' + inst.id + ': it may change how the app behaves. …`": "ui/apps/hub/components/updates/instance-updates-card.test.tsx::major confirm lists the changes, Cancel focused, teal button",
+  "Updates (Plan 2) | hook `data-upd-result`": "ui/apps/hub/components/updates/instance-updates-card.test.tsx::a refusal shows inline and opens no dialog"
 }

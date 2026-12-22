@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { render, screen, waitFor, act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { axe } from 'vitest-axe';
@@ -372,6 +372,7 @@ describe('ConfirmDialog', () => {
 
   it('rich body with ReactNode', async () => {
     const user = userEvent.setup();
+    const errorSpy = vi.spyOn(console, 'error');
 
     render(
       <ConfirmProvider>
@@ -380,10 +381,13 @@ describe('ConfirmDialog', () => {
             confirm({
               title: 'Test',
               body: (
-                <div>
+                <>
                   <p>First paragraph</p>
+                  <ul>
+                    <li>An item</li>
+                  </ul>
                   <p>Second paragraph</p>
-                </div>
+                </>
               ),
             })
           }
@@ -399,6 +403,12 @@ describe('ConfirmDialog', () => {
       expect(screen.getByText('First paragraph')).toBeInTheDocument();
       expect(screen.getByText('Second paragraph')).toBeInTheDocument();
     });
+    // The description is a div (paragraphs and lists can't sit in a <p>),
+    // still naming the dialog's description, with no nesting warning.
+    expect(screen.getByText('An item').closest('p')).toBeNull();
+    expect(screen.getByRole('dialog')).toHaveAccessibleDescription('First paragraph An item Second paragraph');
+    expect(errorSpy).not.toHaveBeenCalled();
+    errorSpy.mockRestore();
   });
 
   it('error message is capped at 200 characters', async () => {
