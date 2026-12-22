@@ -1,9 +1,9 @@
 /**
  * The Updates suite's scenarios (updates.spec.ts). The fixture Hub answers
  * the static GETs (internal/httpapi/testdata/uismoke/next/hub/:
- * _api_updates.json, _api_settings_updates.json, firefly-iii's and
- * nextcloud's previews, firefly-iii's running op), after the Plan 2
- * mockups. What changes during a test, or answers a write, is routed here:
+ * _api_updates.json, _api_settings_updates.json, firefly-iii's,
+ * nextcloud's and gitea's previews, firefly-iii's running op), after the
+ * Plan 2 mockups. What changes during a test, or answers a write, is routed here:
  *
  * - immich's Update (updates-list.html → instance-update.html): its fresh
  *   preview, the POST {plan_hash} (202), its running op record, Stop (202,

@@ -1,0 +1,44 @@
+{
+  "instance": "gitea",
+  "template": "gitea",
+  "enabled": true,
+  "mode": "auto_minor",
+  "status": "failed",
+  "kind": "minor",
+  "automatic": false,
+  "reason": "its last update failed and was rolled back: automatic updates are paused until an administrator resumes them",
+  "since": "2026-12-21T14:02:00Z",
+  "current": {
+    "commit": "3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e",
+    "recorded_at": "2026-11-28T03:20:00Z",
+    "images": {
+      "gitea": "gitea/gitea:1.24.6"
+    }
+  },
+  "target": {
+    "commit": "8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d",
+    "images": {
+      "gitea": "gitea/gitea:1.25.0"
+    }
+  },
+  "changes": [
+    {
+      "service": "gitea",
+      "change": "minor",
+      "from": "gitea/gitea:1.24.6",
+      "to": "gitea/gitea:1.25.0"
+    }
+  ],
+  "databases": [],
+  "shared_files_mixed": false,
+  "failed": {
+    "at": "2026-12-22T03:12:00Z",
+    "error": "gitea: not healthy within 10 min",
+    "archive": "gitea-20261222-030212-update.tar.zst",
+    "op_id": "fedcba9876543210"
+  },
+  "plan_hash": "plan-8c9d0e1f",
+  "refusals": [],
+  "steps": [],
+  "dropped_settings": []
+}

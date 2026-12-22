@@ -130,9 +130,9 @@ for (const theme of ['dark', 'light'] as const) {
       await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
       await dialog.getByRole('button', { name: 'Update immich' }).click();
       await expect(dialog).toBeHidden();
-      expect(routes.sent).toEqual([
-        { method: 'POST', path: '/api/instances/immich/update', body: { plan_hash: IMMICH_PLAN } },
-      ]);
+      await expect
+        .poll(() => routes.sent)
+        .toEqual([{ method: 'POST', path: '/api/instances/immich/update', body: { plan_hash: IMMICH_PLAN } }]);
 
       // The progress sheet: right at desktop size, bottom on the phone.
       const sheet = sheetOf(page);
@@ -148,11 +148,10 @@ for (const theme of ['dark', 'light'] as const) {
       await expect(sheet).toContainText('and undo what it did?');
       await sheet.locator('[data-opp-stop-go]').click();
       await expect(sheet.getByRole('button', { name: 'Stopping…' })).toBeVisible();
-      expect(routes.sent.at(-1)).toEqual({
-        method: 'POST',
-        path: '/api/instances/immich/op/stop',
-        body: { op_id: IMMICH_OP_ID },
-      });
+      // "Stopping…" shows while the POST is pending: wait for the route to see it.
+      await expect
+        .poll(() => routes.sent.at(-1))
+        .toEqual({ method: 'POST', path: '/api/instances/immich/op/stop', body: { op_id: IMMICH_OP_ID } });
 
       // Closed, the sheet opens again from immich's row (Show progress).
       await sheet.locator('[data-opp-close]').click();
@@ -176,7 +175,7 @@ for (const theme of ['dark', 'light'] as const) {
         '/apps/instance/?id=wikijs&tab=database'
       );
       // A fresh preview was read for the click, and no dialog opened.
-      expect(routes.previewReads.wikijs).toBeGreaterThanOrEqual(2);
+      await expect.poll(() => routes.previewReads.wikijs ?? 0).toBeGreaterThanOrEqual(2);
       await expect(page.getByRole('dialog')).toHaveCount(0);
       await expect(go).toBeDisabled();
       expect(routes.sent).toEqual([]);
@@ -219,7 +218,7 @@ for (const theme of ['dark', 'light'] as const) {
       // The callback page closes the popup once it posted the code.
       await expect.poll(() => popup.isClosed()).toBe(true);
 
-      expect(routes.authorizes).toHaveLength(1);
+      await expect.poll(() => routes.authorizes.length).toBe(1);
       const q = routes.authorizes[0]!.searchParams;
       expect(q.get('client_id')).toBe(FRESH_CLIENT);
       expect(q.get('redirect_uri')).toBe(HUB_URL);
@@ -228,7 +227,7 @@ for (const theme of ['dark', 'light'] as const) {
       expect(q.get('max_age')).toBe('0');
       expect(q.get('code_challenge_method')).toBe('S256');
 
-      expect(routes.sent).toHaveLength(1);
+      await expect.poll(() => routes.sent.length).toBe(1);
       const sent = routes.sent[0]!;
       expect(sent.method).toBe('POST');
       expect(sent.path).toBe('/api/updates/db-upgrades');
@@ -280,6 +279,14 @@ for (const theme of ['dark', 'light'] as const) {
       await expect(page.locator('[data-upd-box]')).toContainText(READ_ONLY);
       await expectReadOnly(page, page.locator('[data-upd-go]'));
       await expectNoHorizontalScroll(page);
+      await settle(page);
+
+      // gitea's paused card: Resume automatic updates.
+      await openCard(page, 'gitea');
+      await expect(page.locator('[data-upd-failed]')).toContainText('gitea: not healthy within 10 min');
+      await expectReadOnly(page, page.locator('[data-upd-resume]'));
+      await expectReadOnly(page, page.locator('[data-upd-go]'));
+      await expect(page.locator('#upd-mode')).toBeDisabled();
       expect(routes.sent).toEqual([]);
     });
 
