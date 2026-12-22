@@ -40,6 +40,100 @@ describe('stepOutcome', () => {
     };
     expect(stepOutcome(step)).toBe('queued');
   });
+
+  it('fails closed on an outcome it does not know (R32)', () => {
+    const step = { key: 'instance:test', label: 'Test', state: 'done', outcome: 'exploded' } as unknown as OpStep;
+    expect(stepOutcome(step)).toBe('unknown');
+    // Not an own-property trap either.
+    expect(stepOutcome({ ...step, outcome: 'constructor' } as unknown as OpStep)).toBe('unknown');
+  });
+
+  it('fails closed on a state it does not know, or an ended step without an outcome (R32)', () => {
+    expect(stepOutcome({ key: 'instance:t', label: 'T', state: 'melting' } as unknown as OpStep)).toBe('unknown');
+    expect(stepOutcome({ key: 'instance:t', label: 'T', state: 'done' })).toBe('unknown');
+  });
+});
+
+describe('unknown outcomes (R32)', () => {
+  const batch: OpRecord = {
+    op: 'update_batch',
+    at: '2026-12-22T14:00:00Z',
+    ok: false,
+    running: true,
+    actor: 'admin@example.org',
+    steps: [
+      { key: 'instance:immich', label: 'Updating immich', state: 'done', outcome: 'exploded' } as unknown as OpStep,
+      { key: 'instance:gitea', label: 'Updating gitea', state: 'melting' } as unknown as OpStep,
+      { key: 'instance:jellyfin', label: 'Updating jellyfin', state: 'done', outcome: 'updated' },
+    ],
+  };
+  const list = { instances: [], window: { start: '03:00', end: '05:00' }, security_days: 7, counts: {} } as unknown as UpdatesList;
+
+  it('rows carry the raw value', () => {
+    const rows = batchRows(batch, list);
+    expect(rows.map((r) => [r.outcome, r.raw])).toEqual([
+      ['unknown', 'exploded'],
+      ['unknown', 'melting'],
+      ['updated', undefined],
+    ]);
+  });
+
+  it('never count as updated or done', () => {
+    const s = batchSummary(batch, new Date('2026-12-22T14:10:00Z'));
+    expect(s.counts.updated).toBe(1);
+    expect(s.done).toBe(1);
+    expect(s.total).toBe(3);
+  });
+});
+
+describe('batchRows changes (R30)', () => {
+  const list = (instances: UpdateView[]) =>
+    ({ instances, window: { start: '03:00', end: '05:00' }, security_days: 7, counts: {} }) as unknown as UpdatesList;
+
+  it("an updated app's change comes from its step, with +N", () => {
+    const b: OpRecord = {
+      op: 'update_batch',
+      at: '2026-12-22T14:00:00Z',
+      ok: false,
+      running: true,
+      steps: [
+        {
+          key: 'instance:immich',
+          label: 'Updating immich',
+          state: 'done',
+          outcome: 'updated',
+          changes: [
+            { service: 'server', change: 'minor', from: 'ghcr.io/immich-app/immich-server:v2.3.1', to: 'ghcr.io/immich-app/immich-server:v2.4.0' },
+            { service: 'machine-learning', change: 'minor', from: 'ml:v2.3.1', to: 'ml:v2.4.0' },
+          ],
+        },
+      ],
+    };
+    // Up to date now: no changes on its UpdateView.
+    const view = { instance: 'immich', status: 'current', changes: [] } as unknown as UpdateView;
+    expect(batchRows(b, list([view]))[0]!.change).toBe('server v2.3.1 → v2.4.0 +1');
+    // A step of an app no longer listed still shows it.
+    expect(batchRows(b, list([]))[0]!.change).toBe('server v2.3.1 → v2.4.0 +1');
+  });
+
+  it("the database batch's change reads its image tags", () => {
+    const b: OpRecord = {
+      op: 'db_upgrade_batch',
+      at: '2026-12-22T14:00:00Z',
+      ok: false,
+      running: false,
+      steps: [
+        {
+          key: 'database:mealie',
+          label: 'Upgrading the database of mealie',
+          state: 'done',
+          outcome: 'updated',
+          changes: [{ service: 'postgres', change: 'database', from: 'docker.io/library/postgres:17.5', to: 'docker.io/library/postgres:18.1' }],
+        },
+      ],
+    };
+    expect(batchRows(b, list([]))[0]!.change).toBe('postgres 17.5 → 18.1');
+  });
 });
 
 describe('batchRows', () => {

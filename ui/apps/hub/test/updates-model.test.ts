@@ -417,9 +417,9 @@ describe('headerStatus', () => {
         running: true,
         actor: 'admin@example.org',
         steps: [
-          { key: 'app1', label: 'app1', state: 'done' },
-          { key: 'app2', label: 'app2', state: 'done' },
-          { key: 'app3', label: 'app3', state: 'done' },
+          { key: 'app1', label: 'app1', state: 'done', outcome: 'updated' },
+          { key: 'app2', label: 'app2', state: 'done', outcome: 'failed' },
+          { key: 'app3', label: 'app3', state: 'done', outcome: 'updated' },
           { key: 'app4', label: 'app4', state: 'running' },
           { key: 'app5', label: 'app5', state: 'waiting' },
           { key: 'app6', label: 'app6', state: 'waiting' },
@@ -481,7 +481,7 @@ describe('headerStatus', () => {
         running: true,
         actor: 'admin@example.org',
         steps: [
-          { key: 'app1', label: 'app1', state: 'done' },
+          { key: 'app1', label: 'app1', state: 'done', outcome: 'updated' },
           { key: 'app2', label: 'app2', state: 'pending' },
         ],
       } as any,

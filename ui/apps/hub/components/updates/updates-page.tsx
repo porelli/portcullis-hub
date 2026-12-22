@@ -168,8 +168,9 @@ export function UpdatesPage() {
       {list ? (
         <>
           <Header list={list} />
-          {/* The current or last batch comes first (batch.html), until the next one starts. */}
-          {list.batch?.steps?.length ? <BatchPanel list={list} /> : null}
+          {/* The current or last batch comes first (batch.html), until the next one
+              starts; keyed by its op id, so a new batch starts with fresh rows. */}
+          {list.batch?.steps?.length ? <BatchPanel key={list.batch.op_id ?? ''} list={list} /> : null}
           <p className="max-w-3xl text-sm text-text-muted">
             Every app keeps running the template version and images it was installed or last updated with. A template
             update is held until the app is updated: by hand, or in the maintenance window for the apps whose mode

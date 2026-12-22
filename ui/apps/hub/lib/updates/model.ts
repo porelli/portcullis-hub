@@ -231,10 +231,8 @@ export function headerStatus(l: UpdatesList, now: Date, short: boolean): string 
   // Check if batch is running
   if (l.batch && l.batch.running) {
     const summary = batchSummary(l.batch, now);
-    const steps = l.batch.steps || [];
-    const done = steps.filter((s) => s.state === 'done').length;
-    const total = steps.length;
-    const parts = [`${summary.title} is running · ${done} of ${total} apps done`];
+    // Done = updated or failed (batchSummary): an unknown outcome is never done.
+    const parts = [`${summary.title} is running · ${summary.done} of ${summary.total} apps done`];
     const syncPart = formatLastSync(l.last_sync?.finished_at, now, short);
     if (syncPart) parts.push(syncPart);
     return parts.join(' · ');

@@ -17,7 +17,7 @@
  */
 import * as React from 'react';
 import { useQueries } from '@tanstack/react-query';
-import { Check, ChevronDown, CircleX, Clock, ExternalLink, Loader2, SkipForward, Square, TriangleAlert, X, type LucideIcon } from 'lucide-react';
+import { Check, ChevronDown, CircleHelp, CircleX, Clock, ExternalLink, Loader2, SkipForward, Square, TriangleAlert, X, type LucideIcon } from 'lucide-react';
 import { ApiError, type OpRecord, type UpdatesList, type UpdateView } from '@portcullis/api';
 import { Badge, Button, Mono, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, cn, toast, useMediaQuery } from '@portcullis/ui';
 import { OUTCOME_WORDS, batchRows, batchSummary, type BatchRow, type Outcome } from '../../lib/updates/batch';
@@ -33,9 +33,9 @@ const instanceHref = (id: string, tab?: string) =>
   `/apps/instance/?id=${encodeURIComponent(id)}${tab ? `&tab=${tab}` : ''}`;
 
 /** The counts' order (the old summary's, with the running states). */
-const ORDER: Outcome[] = ['updated', 'failed', 'running', 'checking', 'queued', 'skipped', 'not_started', 'stopped'];
+const ORDER: Outcome[] = ['updated', 'failed', 'running', 'checking', 'queued', 'skipped', 'not_started', 'stopped', 'unknown'];
 /** The rows whose Details open by themselves. */
-const AUTO_OPEN: ReadonlySet<Outcome> = new Set(['running', 'checking', 'failed']);
+const AUTO_OPEN: ReadonlySet<Outcome> = new Set(['running', 'checking', 'failed', 'unknown']);
 /** The outcomes that announce nothing when an open row reaches them. */
 const QUIET: ReadonlySet<Outcome> = new Set(['queued', 'checking']);
 /** The outcomes whose app may still have an own operation running. */
@@ -53,7 +53,7 @@ function badgeWord(o: Outcome, db: boolean): string {
   return o === 'stopped' ? 'stopped' : countWord(o, db);
 }
 
-const BADGE: Record<Outcome, { variant: 'success' | 'danger' | 'default' | 'secondary' | 'warn'; icon: LucideIcon }> = {
+const BADGE: Record<Outcome, { variant: 'success' | 'danger' | 'default' | 'secondary' | 'warn' | 'outline'; icon: LucideIcon }> = {
   updated: { variant: 'success', icon: Check },
   failed: { variant: 'danger', icon: X },
   running: { variant: 'default', icon: Loader2 },
@@ -62,6 +62,8 @@ const BADGE: Record<Outcome, { variant: 'success' | 'danger' | 'default' | 'seco
   skipped: { variant: 'warn', icon: SkipForward },
   not_started: { variant: 'warn', icon: SkipForward },
   stopped: { variant: 'secondary', icon: Square },
+  // Fail closed (R32): muted, never success.
+  unknown: { variant: 'outline', icon: CircleHelp },
 };
 
 /** A segment's fill on the bar (queued: none). */
@@ -74,6 +76,7 @@ const SEGMENT: Record<Outcome, string> = {
   skipped: 'bg-warn',
   not_started: 'bg-warn',
   stopped: 'bg-text-muted',
+  unknown: 'bg-text-muted',
 };
 
 /** A dot's colour next to a count. */
@@ -101,13 +104,19 @@ function noteOf(r: BatchRow): string {
 }
 
 function OutcomeBadge({ row, db }: { row: BatchRow; db: boolean }) {
-  const b = BADGE[row.outcome];
+  // stepOutcome only gives known outcomes; anything else still fails closed here.
+  const b = BADGE[row.outcome] ?? BADGE.unknown;
   const Icon = b.icon;
   const spin = row.outcome === 'running' || row.outcome === 'checking';
+  const unknown = b === BADGE.unknown;
   return (
-    <Badge variant={b.variant} className="gap-1" data-upd-batch-state={row.outcome}>
+    <Badge
+      variant={b.variant}
+      className={cn('gap-1', unknown && 'font-normal text-text-muted')}
+      data-upd-batch-state={unknown ? 'unknown' : row.outcome}
+    >
       <Icon className={cn('h-3 w-3', spin && 'motion-safe:animate-spin')} aria-hidden="true" />
-      {badgeWord(row.outcome, db)}
+      {unknown ? `unknown: ${row.raw || row.outcome || '—'}` : badgeWord(row.outcome, db)}
     </Badge>
   );
 }
@@ -232,7 +241,7 @@ function RecordDetail({ row, db }: { row: BatchRow; db: boolean }) {
           <DetailHead title={`${words.ing} ${id} — its record is no longer kept`} />
           <Note tone="warn">
             The Hub no longer keeps this operation&apos;s record (it keeps the last 20 per app): its outcome can&apos;t be
-            read. Check the app to see where it is.
+            read. Check the app to see where it stands.
           </Note>
         </div>
       );
@@ -304,9 +313,14 @@ type RowProps = {
   onToggle: (key: string) => void;
 };
 
-function InstanceLink({ id }: { id: string }) {
+/** The instance's page; on a phone card a 44 px (--pc-touch) target. */
+function InstanceLink({ id, touch }: { id: string; touch?: boolean }) {
   return (
-    <a className="font-medium text-accent underline-offset-2 hover:underline" href={instanceHref(id)}>
+    <a
+      className={cn('font-medium text-accent underline-offset-2 hover:underline', touch && 'inline-flex min-w-0 items-center')}
+      style={touch ? { minHeight: 'var(--pc-touch)' } : undefined}
+      href={instanceHref(id)}
+    >
       <Mono className="break-all">{id}</Mono>
     </a>
   );
@@ -384,7 +398,7 @@ function RowCard({ row, u, db, running, open, now, onToggle }: RowProps) {
     >
       <div className="flex min-w-0 flex-wrap items-center gap-2">
         <Mono className="text-xs text-text-muted">{row.index}</Mono>
-        <InstanceLink id={row.instance} />
+        <InstanceLink id={row.instance} touch />
         <span className="grow" />
         <OutcomeBadge row={row} db={db} />
       </div>
@@ -416,7 +430,11 @@ function useBackupsTaken(rows: BatchRow[]): string[] {
     queries: ended.map((r) => ({
       queryKey: ['op-record', r.instance, r.opId],
       queryFn: () => fetchOpRecord(r.instance, r.opId!),
-      staleTime: Infinity,
+      // useOpRecord's rule: an ended record never goes stale; a running one (a
+      // stopped app's update still finishing) stays stale, so a remount or its
+      // open Details (the same key, polled) reads it again.
+      staleTime: (query: { state: { data?: OpRecord } }) =>
+        query.state.data && !query.state.data.running ? Infinity : 0,
     })),
   });
   return ended
@@ -519,24 +537,12 @@ export function BatchPanel({ list }: { list: UpdatesList }) {
     }
   };
 
-  const countButton = (o: Outcome, inline: boolean) =>
-    inline ? (
-      <button
-        key={o}
-        type="button"
-        className="inline-flex items-center text-accent underline underline-offset-2"
-        style={{ minHeight: 'var(--pc-touch)' }}
-        data-upd-count={o}
-        onClick={() => openCount(o)}
-      >
-        {counts.get(o)} {countWord(o, db)}
-      </button>
-    ) : (
-      <Button key={o} variant="outline" size="sm" data-upd-count={o} onClick={() => openCount(o)}>
-        <span className={cn('h-2 w-2 rounded-full', DOT[o])} aria-hidden="true" />
-        {counts.get(o)} {countWord(o, db)}
-      </Button>
-    );
+  const countButton = (o: Outcome) => (
+    <Button key={o} variant="outline" size="sm" data-upd-count={o} onClick={() => openCount(o)}>
+      <span className={cn('h-2 w-2 rounded-full', DOT[o])} aria-hidden="true" />
+      {counts.get(o)} {countWord(o, db)}
+    </Button>
+  );
 
   const started = (
     <>
@@ -552,26 +558,18 @@ export function BatchPanel({ list }: { list: UpdatesList }) {
       </span>
     </p>
   ) : (
+    // batch.html's ended summary (R31): this line, then the counts row.
     <p data-upd-batch="" className="min-w-0 flex-1 text-sm [overflow-wrap:anywhere]">
       <span className="font-semibold">Last batch: {s.title}</span>{' '}
       <span className="text-text-muted">
-        — {started}, ended <Mono>{opClock(s.end, now)}</Mono>
-        {s.end && dur(s.start, new Date(s.end)) ? ` (${dur(s.start, new Date(s.end))})` : ''}.{' '}
-        {shownCounts.length
-          ? shownCounts.map((o, i) => (
-              <React.Fragment key={o}>
-                {i > 0 && ' · '}
-                {countButton(o, true)}
-              </React.Fragment>
-            ))
-          : plural(s.total, 'app')}
+        {started}, ended <Mono>{opClock(s.end, now)}</Mono>
+        {s.end && dur(s.start, new Date(s.end)) ? ` (${dur(s.start, new Date(s.end))})` : ''}
         {batch.stopped_at && (
           <>
             {' '}
-            (stopped by {batch.stopped_by || 'the Hub'} at <Mono>{opClock(batch.stopped_at, now)}</Mono>)
+            · stopped by {batch.stopped_by || 'the Hub'} at <Mono>{opClock(batch.stopped_at, now)}</Mono>
           </>
         )}
-        .
       </span>
     </p>
   );
@@ -615,9 +613,7 @@ export function BatchPanel({ list }: { list: UpdatesList }) {
             <span key={r.key} className={cn('h-full', SEGMENT[r.outcome])} style={{ width: `${100 / rows.length}%` }} />
           ))}
         </div>
-        {running && shownCounts.length > 0 && (
-          <div className="flex flex-wrap gap-2">{shownCounts.map((o) => countButton(o, false))}</div>
-        )}
+        {shownCounts.length > 0 && <div className="flex flex-wrap gap-2">{shownCounts.map(countButton)}</div>}
         {!wide && stopButton}
         {backups.length > 0 && (
           <p data-upd-batch-backups="" className="text-sm">

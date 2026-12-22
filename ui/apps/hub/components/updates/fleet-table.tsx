@@ -391,7 +391,9 @@ export function FleetTable({ list, others }: { list: UpdatesList; others?: Reado
           <div className="space-y-1">
             <h2 className="text-lg font-semibold">Other apps</h2>
             <p className="text-sm text-text-muted">
-              The apps not in this batch: majors, manual-only apps and the mail provider (unchanged from the list view).
+              {list.batch?.op === 'db_upgrade_batch'
+                ? 'The apps whose databases are not in this batch (unchanged from the list view).'
+                : 'The apps not in this batch: majors, manual-only apps and the mail provider (unchanged from the list view).'}
             </p>
           </div>
         )}

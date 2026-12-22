@@ -237,6 +237,9 @@ describe('<BatchPanel>', () => {
     expect(within(rowOf('instance:immich')).getByText('updated')).toBeTruthy();
     expect(q('[data-upd-rest]')).toBeNull();
     expect(q('[data-upd-row="immich"]')).toBeNull();
+    // Its change, from the step (R30; its UpdateView has none any more), as batch.html draws it.
+    expect(rowOf('instance:immich').querySelectorAll('td')[3]).toHaveTextContent('server v2.3.1 → v2.4.0 +1');
+    expect(rowOf('instance:jellyfin').querySelectorAll('td')[3]).toHaveTextContent('jellyfin 10.11.2 → 10.11.4');
     // Its Details: its own record.
     await userEvent.click(toggleOf('instance:immich'));
     const det = detOf('instance:immich');
@@ -276,7 +279,7 @@ describe('<BatchPanel>', () => {
     expect(toggleOf('instance:gitea')).toHaveAttribute('aria-expanded', 'true');
     await waitFor(() => expect(det).toHaveTextContent('Updating gitea — its record is no longer kept'));
     expect(det).toHaveTextContent(
-      "The Hub no longer keeps this operation's record (it keeps the last 20 per app): its outcome can't be read. Check the app to see where it is."
+      "The Hub no longer keeps this operation's record (it keeps the last 20 per app): its outcome can't be read. Check the app to see where it stands."
     );
   });
 
@@ -344,9 +347,17 @@ describe('<BatchPanel>', () => {
     serve(() => batchEndedList(), { ...defaultRecords(), 'firefly-iii': childRecord('firefly-iii') });
     renderPage();
     await waitFor(() => expect(q('[data-upd-batch]')).toBeTruthy());
+    // batch.html's ended summary (R31): the line, then its counts row.
     expect(q('[data-upd-batch]')).toHaveTextContent(
-      'Last batch: Update all — started by admin@example.org at 14:00, ended 14:31 (31 min). 2 updated · 1 failed · 1 skipped · 2 not started · 1 stopped with the batch (stopped by admin@example.org at 14:25).'
+      'Last batch: Update all started by admin@example.org at 14:00, ended 14:31 (31 min) · stopped by admin@example.org at 14:25'
     );
+    const counts = [...document.querySelectorAll('[data-upd-count]')];
+    expect(counts.map((b) => b.textContent)).toEqual([
+      '2 updated', '1 failed', '1 skipped', '2 not started', '1 stopped with the batch',
+    ]);
+    // A row of its own, after the line, not inside it.
+    expect(counts.every((b) => !q('[data-upd-batch]')!.contains(b))).toBe(true);
+    expect(q('[data-upd-batch]')!.compareDocumentPosition(counts[0]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(q('[data-upd-batch-stop]')).toBeNull();
     // The list is folded; the fleet is whole again (no Other apps).
     const open = screen.getByRole('button', { name: 'Open batch details' });
@@ -405,6 +416,87 @@ describe('<BatchPanel>', () => {
     expect(q('[data-upd-check]')).toBeDisabled();
   });
 
+  it('an unknown outcome fails closed: a muted badge with its raw value, never counted', async () => {
+    const list = () => {
+      const l = batchRunningList();
+      l.batch!.steps = l.batch!.steps!.map((s) =>
+        s.key === 'instance:jellyfin' ? ({ ...s, outcome: 'exploded' } as unknown as typeof s) : s
+      );
+      return l;
+    };
+    serve(list);
+    renderPage();
+    await loaded();
+    const badge = rowOf('instance:jellyfin').querySelector<HTMLElement>('[data-upd-batch-state]')!;
+    expect(badge).toHaveAttribute('data-upd-batch-state', 'unknown');
+    expect(badge).toHaveTextContent('unknown: exploded');
+    expect(badge).toHaveClass('text-text-muted');
+    expect(badge).not.toHaveClass('bg-success');
+    // Not updated, not done: 1 updated, 2 of 7 done; its own count.
+    expect(q('[data-upd-batch]')).toHaveTextContent('· 2 of 7 apps done');
+    expect(q('[data-upd-status]')).toHaveTextContent('Update all is running · 2 of 7 apps done');
+    expect(q('[data-upd-count="updated"]')).toHaveTextContent('1 updated');
+    expect(q('[data-upd-count="unknown"]')).toHaveTextContent('1 outcome unknown');
+    // Its Details open by themselves and show its own record.
+    expect(toggleOf('instance:jellyfin')).toHaveAttribute('aria-expanded', 'true');
+    await waitFor(() => expect(detOf('instance:jellyfin')).toHaveTextContent('jellyfin is updated'));
+  });
+
+  it('an unknown step state fails closed instead of reading queued', async () => {
+    const list = () => {
+      const l = batchRunningList();
+      l.batch!.steps = l.batch!.steps!.map((s) =>
+        s.key === 'instance:mealie' ? ({ ...s, state: 'melting' } as unknown as typeof s) : s
+      );
+      return l;
+    };
+    serve(list);
+    renderPage();
+    await loaded();
+    const row = rowOf('instance:mealie');
+    expect(row.querySelector('[data-upd-batch-state]')).toHaveTextContent('unknown: melting');
+    expect(row).not.toHaveTextContent('before it');
+    expect(q('[data-upd-count="queued"]')).toHaveTextContent('1 queued');
+    expect(detOf('instance:mealie')).not.toHaveTextContent('Waiting for its turn');
+  });
+
+  it('a database batch: upgraded rows with their image change, Other apps worded for it', async () => {
+    const list = () => {
+      const l = batchRunningList();
+      l.batch = {
+        op: 'db_upgrade_batch',
+        op_id: 'dbb1dbb1dbb1dbb1',
+        at: l.batch!.at,
+        ok: false,
+        running: true,
+        actor: 'admin@example.org',
+        steps: [
+          {
+            key: 'database:mealie',
+            label: 'Upgrading the database of mealie',
+            state: 'done',
+            outcome: 'updated',
+            detail: 'upgraded',
+            changes: [{ service: 'postgres', change: 'database', from: 'docker.io/library/postgres:17.5', to: 'docker.io/library/postgres:18.1' }],
+          },
+          { key: 'database:wikijs', label: 'Upgrading the database of wikijs', state: 'waiting' },
+        ],
+      };
+      return l;
+    };
+    serve(list);
+    renderPage();
+    await waitFor(() => expect(batchRows()).toHaveLength(2));
+    expect(q('[data-upd-batch]')).toHaveTextContent('Upgrade all databases started by admin@example.org');
+    const row = rowOf('database:mealie');
+    expect(row.querySelector('[data-upd-batch-state]')).toHaveTextContent('upgraded');
+    expect(row.querySelectorAll('td')[3]).toHaveTextContent('postgres 17.5 → 18.1');
+    // A queued database row reads its app's pending database major, not the app's update.
+    expect(rowOf('database:wikijs').querySelectorAll('td')[3]).toHaveTextContent('db 16 → 18');
+    expect(rowOf('database:wikijs')).not.toHaveTextContent('wiki 2.5.307');
+    expect(screen.getByText('The apps whose databases are not in this batch (unchanged from the list view).')).toBeTruthy();
+  });
+
   it('phone: rows are cards with Hide details', async () => {
     stubWide(false);
     serve(() => batchRunningList());
@@ -416,6 +508,8 @@ describe('<BatchPanel>', () => {
     expect(toggleOf('instance:immich')).toHaveTextContent('Details');
     expect(rowOf('instance:gitea').contains(detOf('instance:gitea'))).toBe(true);
     expect(q('[data-upd-batch-stop]')).toHaveClass('w-full');
+    // The instance link is a 44 px target.
+    expect(within(rowOf('instance:gitea')).getByRole('link', { name: 'gitea' }).style.minHeight).toBe('var(--pc-touch)');
   });
 
   it('passes axe (running, ended with its list open)', async () => {

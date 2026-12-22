@@ -243,9 +243,9 @@ const todayAt = (now: Date, h: number, m: number, s = 0) =>
 function runningSteps(now: Date): OpStep[] {
   const t = (h: number, m: number, s = 0) => todayAt(now, h, m, s);
   return [
-    { key: 'instance:immich', label: 'Updating immich', state: 'done', outcome: 'updated', detail: 'updated (minor)', op_id: BATCH_OPS.immich, started_at: t(14, 0, 10), ended_at: t(14, 3, 50) },
+    { key: 'instance:immich', label: 'Updating immich', state: 'done', outcome: 'updated', detail: 'updated (minor)', op_id: BATCH_OPS.immich, started_at: t(14, 0, 10), ended_at: t(14, 3, 50), changes: [chg('server', 'minor', 'ghcr.io/immich-app/immich-server:v2.3.1', 'ghcr.io/immich-app/immich-server:v2.4.0'), chg('machine-learning', 'minor', 'ghcr.io/immich-app/immich-machine-learning:v2.3.1', 'ghcr.io/immich-app/immich-machine-learning:v2.4.0')] },
     { key: 'instance:gitea', label: 'Updating gitea', state: 'done', outcome: 'failed', detail: 'failed: rolled back; automatic updates paused', op_id: BATCH_OPS.gitea, started_at: t(14, 4), ended_at: t(14, 14, 2) },
-    { key: 'instance:jellyfin', label: 'Updating jellyfin', state: 'done', outcome: 'updated', detail: 'updated (patch)', op_id: BATCH_OPS.jellyfin, started_at: t(14, 14, 10), ended_at: t(14, 16, 25) },
+    { key: 'instance:jellyfin', label: 'Updating jellyfin', state: 'done', outcome: 'updated', detail: 'updated (patch)', op_id: BATCH_OPS.jellyfin, started_at: t(14, 14, 10), ended_at: t(14, 16, 25), changes: [chg('jellyfin', 'patch', 'jellyfin/jellyfin:10.11.2', 'jellyfin/jellyfin:10.11.4')] },
     { key: 'instance:firefly-iii', label: 'Updating firefly-iii', state: 'running', op_id: BATCH_OPS['firefly-iii'], started_at: t(14, 21) },
     { key: 'instance:vaultwarden', label: 'Updating vaultwarden', state: 'waiting' },
     { key: 'instance:wikijs', label: 'Updating wikijs', state: 'done', outcome: 'skipped', detail: 'skipped: its database upgrade comes first', started_at: t(14, 16, 30), ended_at: t(14, 16, 31) },

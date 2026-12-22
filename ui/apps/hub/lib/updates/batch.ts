@@ -1,31 +1,37 @@
 import type { OpRecord, OpStep, UpdatesList, UpdateView, UpdateNow } from '@portcullis/api';
 import { elapsed, changeText } from './model';
 
-export type Outcome = 'updated' | 'failed' | 'skipped' | 'not_started' | 'stopped' | 'queued' | 'running' | 'checking';
+export type Outcome =
+  | 'updated'
+  | 'failed'
+  | 'skipped'
+  | 'not_started'
+  | 'stopped'
+  | 'queued'
+  | 'running'
+  | 'checking'
+  | 'unknown';
+
+/** The outcomes the contract defines (OpStep.outcome); any other value is unknown. */
+const KNOWN_OUTCOMES: ReadonlySet<string> = new Set(['updated', 'failed', 'skipped', 'not_started', 'stopped']);
 
 /**
- * stepOutcome: determines the outcome for an OpStep.
- * Takes s.outcome when set; otherwise 'running' with an op_id,
- * 'checking' when running without one, and 'queued' when there is no state.
+ * stepOutcome: determines the outcome for an OpStep, failing closed.
+ * Takes s.outcome when it is a known one; otherwise 'running' with an
+ * op_id, 'checking' when running without one, 'queued' while waiting.
+ * Anything else (an outcome or a state this UI doesn't know, or a step
+ * that ended without an outcome) is 'unknown': never success, never done.
  */
 export function stepOutcome(s: OpStep): Outcome {
-  // If outcome is explicitly set, use it
-  if (s.outcome) {
-    return s.outcome;
-  }
+  if (s.outcome) return KNOWN_OUTCOMES.has(s.outcome) ? s.outcome : 'unknown';
+  if (s.state === 'running') return s.op_id ? 'running' : 'checking';
+  if (s.state === 'waiting') return 'queued';
+  return 'unknown';
+}
 
-  // If state is running, check for op_id
-  if (s.state === 'running') {
-    return s.op_id ? 'running' : 'checking';
-  }
-
-  // If state is waiting, it's queued
-  if (s.state === 'waiting') {
-    return 'queued';
-  }
-
-  // Otherwise return 'queued' as the fallback
-  return 'queued';
+/** The raw value behind an 'unknown' outcome: the step's outcome, else its state. */
+export function unknownRaw(s: OpStep): string {
+  return String(s.outcome || s.state || '');
 }
 
 export type BatchRow = {
@@ -41,6 +47,8 @@ export type BatchRow = {
   opId?: string;
   updating?: UpdateNow;
   label: string;
+  /** The raw outcome or state behind an 'unknown' outcome. */
+  raw?: string;
 };
 
 /**
@@ -88,11 +96,21 @@ export function batchRows(b: OpRecord, l: UpdatesList): BatchRow[] {
     }
 
     // Calculate change text using model helpers
+    // The app's pending changes; once updated (its UpdateView has none any
+    // more), what the step says it changed (R30: the preview's changes, or
+    // the database batch's one `database` change per service).
+    // A database step's change is its database's, never the app's update:
+    // the step's once upgraded, else the app's pending database majors.
     let change: string | undefined;
-    if (updateView && updateView.changes && updateView.changes.length > 0) {
-      change = changeText(updateView.changes[0]!);
-      if (updateView.changes.length > 1) {
-        change += ` +${updateView.changes.length - 1}`;
+    const texts = isDB
+      ? step.changes?.length
+        ? step.changes.map(changeText)
+        : (updateView?.databases ?? []).map((d) => `${d.service} ${d.from} → ${d.to}`)
+      : (updateView?.changes?.length ? updateView.changes : (step.changes ?? [])).map(changeText);
+    if (texts.length > 0) {
+      change = texts[0]!;
+      if (texts.length > 1) {
+        change += ` +${texts.length - 1}`;
       }
     }
 
@@ -115,6 +133,7 @@ export function batchRows(b: OpRecord, l: UpdatesList): BatchRow[] {
       opId: step.op_id,
       updating: updateView?.updating,
       label: step.label,
+      raw: outcome === 'unknown' ? unknownRaw(step) : undefined,
     });
   }
 
@@ -160,12 +179,10 @@ export function batchSummary(b: OpRecord, now: Date): BatchSummary {
     stopped: 0,
   };
 
+  // Only known outcomes count (an unknown one is never updated or done).
   for (const step of steps) {
-    if (step.outcome) {
-      if (step.outcome in counts) {
-        counts[step.outcome as keyof typeof counts]++;
-      }
-    }
+    const o = stepOutcome(step);
+    if (Object.prototype.hasOwnProperty.call(counts, o)) counts[o as keyof typeof counts]++;
   }
 
   // Calculate done (updated + failed) and total
@@ -217,4 +234,5 @@ export const OUTCOME_WORDS: Record<Outcome, string> = {
   queued: 'queued',
   running: 'running',
   checking: 'checking',
+  unknown: 'outcome unknown',
 };
