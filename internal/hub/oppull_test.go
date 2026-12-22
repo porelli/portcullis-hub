@@ -550,3 +550,28 @@ func TestPullOpImagesWorkerBusyStop(t *testing.T) {
 		t.Fatalf("record %+v", r)
 	}
 }
+
+// A retry asking for no wait still waits a second each time, so the
+// budget ends it (never a spin); a retry without a budget is refused.
+func TestPullWithProgressRetryBounds(t *testing.T) {
+	busy := errors.New("busy")
+	tries := 0
+	var waited time.Duration
+	o := pullOpts{failed: "failed", retryBudget: time.Minute,
+		retry: func(error) (time.Duration, bool) { return 0, true },
+		sleep: func(ctx context.Context, d time.Duration) error { waited += d; return ctx.Err() }}
+	errs, first := pullWithProgress(context.Background(), []string{"a:1"}, func(context.Context, string, func(int64, int64, bool)) error {
+		tries++
+		return busy
+	}, o, func(int, string) {})
+	if first != 0 || !errors.Is(errs[0], busy) || waited != time.Minute || tries != 61 {
+		t.Fatalf("first %d errs %v waited %s tries %d", first, errs, waited, tries)
+	}
+	defer func() {
+		if recover() == nil {
+			t.Fatal("a retry without a budget was accepted")
+		}
+	}()
+	o.retryBudget = 0
+	pullWithProgress(context.Background(), []string{"a:1"}, func(context.Context, string, func(int64, int64, bool)) error { return busy }, o, func(int, string) {})
+}

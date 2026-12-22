@@ -229,10 +229,12 @@ type pullOpts struct {
 	// "cancelled"); the caller's ctx is never cancelled by it.
 	cancelOnFail bool
 	// retry, if set, says whether a failed pull is tried again and after
-	// how long (the image "waiting for the worker" meanwhile, slept with
-	// sleep); ctx's end stops the retries, and so does retryBudget: the
-	// waits summed over every image never pass it (the wait that would
-	// is not slept: the pull fails with the error that asked for it).
+	// how long (at least a second; the image "waiting for the worker"
+	// meanwhile, slept with sleep); ctx's end stops the retries, and so
+	// does retryBudget: the waits summed over every image never pass it
+	// (the wait that would is not slept: the pull fails with the error
+	// that asked for it). retryBudget and sleep must be set with retry:
+	// pullWithProgress panics otherwise.
 	retry       func(err error) (time.Duration, bool)
 	retryBudget time.Duration
 	sleep       func(ctx context.Context, d time.Duration) error
@@ -252,6 +254,11 @@ type pullOpts struct {
 // errs[i] is refs[i]'s error (nil: done); first is the index of the
 // first failure (-1: none; never a pull the failure itself cancelled).
 func pullWithProgress(ctx context.Context, refs []string, pull pullFunc, o pullOpts, set func(pct int, detail string)) (errs []error, first int) {
+	// A retry needs a budget (and a sleep): without one it would never
+	// retry at all — a programming error, not a choice.
+	if o.retry != nil && (o.retryBudget <= 0 || o.sleep == nil) {
+		panic("pullWithProgress: retry set without a retryBudget and a sleep")
+	}
 	errs, first = make([]error, len(refs)), -1
 	pctx, cancel := context.WithCancel(ctx)
 	defer cancel()
@@ -304,6 +311,9 @@ func pullWithProgress(ctx context.Context, refs []string, pull pullFunc, o pullO
 			if !again {
 				break
 			}
+			// At least a second: a retry asking for no wait never spins
+			// without using up the budget.
+			d = max(d, time.Second)
 			mu.Lock()
 			if waited+d > o.retryBudget {
 				mu.Unlock()
