@@ -172,4 +172,67 @@ describe('usePoll', () => {
     await advance(60000);
     expect(fn).toHaveBeenCalledTimes(callsAfterRampUp + 2);
   });
+
+  it('accepts interval as a function of data (data-dependent polling)', async () => {
+    let counter = 0;
+    const fn = vi.fn(async () => {
+      counter++;
+      return { running: counter <= 2 };
+    });
+
+    // Interval function: poll while running, stop when not
+    const intervalFn = vi.fn((data: { running: boolean } | undefined) => {
+      if (!data) return 1000;
+      return data.running ? 1000 : false;
+    });
+
+    function DataPoller() {
+      const q = usePoll(['data-poll-test'], fn, intervalFn);
+      return <p>data={JSON.stringify(q.data)}</p>;
+    }
+
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <DataPoller />
+      </QueryClientProvider>
+    );
+
+    // First call: running=true
+    await advance(0);
+    expect(fn).toHaveBeenCalledTimes(1);
+
+    // Second call after 1000ms: running=true
+    await advance(1000);
+    expect(fn).toHaveBeenCalledTimes(2);
+
+    // Third call after 1000ms: running=false, polling should stop
+    await advance(1000);
+    expect(fn).toHaveBeenCalledTimes(3);
+
+    // No more calls even after long time
+    await advance(10000);
+    expect(fn).toHaveBeenCalledTimes(3);
+  });
+
+  it('supports staleTime as a function of data', async () => {
+    const fn = vi.fn(async () => ({ ended: true }));
+
+    function StalePoller() {
+      const q = usePoll(['stale-test'], fn, () => false, {
+        staleTime: (data: { ended: boolean} | undefined) => (data?.ended ? Infinity : 0),
+      });
+      return <p>data={JSON.stringify(q.data)}</p>;
+    }
+
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <StalePoller />
+      </QueryClientProvider>
+    );
+
+    await advance(0);
+    expect(fn).toHaveBeenCalledTimes(1);
+  });
 });

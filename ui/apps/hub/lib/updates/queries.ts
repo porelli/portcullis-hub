@@ -21,18 +21,7 @@ import { usePoll } from '@portcullis/ui';
 export function useUpdatesList(options: { poll?: boolean } = {}) {
   const poll = options.poll ?? true;
 
-  if (!poll) {
-    // Shell variant: fetch once, no polling
-    return useQuery({
-      queryKey: ['updates'],
-      queryFn: async () => {
-        const res = await api.GET('/api/updates', {});
-        return unwrap<UpdatesList>(res);
-      },
-    });
-  }
-
-  // Page variant: poll while running
+  // Always use usePoll, but with conditional interval function
   return usePoll(
     ['updates'],
     async () => {
@@ -40,6 +29,7 @@ export function useUpdatesList(options: { poll?: boolean } = {}) {
       return unwrap<UpdatesList>(res);
     },
     (data) => {
+      if (!poll) return false; // No polling for shell
       if (!data) return false;
       const batchRunning = data.batch?.running || false;
       const anyUpdating = (data.instances || []).some((u) => u.updating);
@@ -91,26 +81,7 @@ export function useOpRecord(
 ) {
   const baseInterval = mode === 'sheet' ? 1000 : mode === 'detail' ? 2000 : false;
 
-  if (mode === 'once' || !opId) {
-    // No polling
-    return useQuery({
-      queryKey: ['op-record', instance, opId],
-      queryFn: async () => {
-        if (!opId) throw new Error('No operation ID');
-        const res = await api.GET('/api/instances/{id}/op', {
-          params: { path: { id: instance }, query: { op_id: opId } },
-        });
-        return unwrap<OpRecord>(res);
-      },
-      enabled: !!opId,
-      staleTime: (query) => {
-        const data = query.state.data as OpRecord | undefined;
-        return data && !data.running ? Infinity : 0;
-      },
-    });
-  }
-
-  // Poll while running
+  // Always use usePoll, with conditional interval and options
   return usePoll(
     ['op-record', instance, opId],
     async () => {
@@ -121,8 +92,9 @@ export function useOpRecord(
       return unwrap<OpRecord>(res);
     },
     (data) => {
-      if (!data) return baseInterval as number;
-      return data.running ? (baseInterval as number) : false;
+      if (mode === 'once' || baseInterval === false) return false;
+      if (!data) return baseInterval;
+      return data.running ? baseInterval : false;
     },
     {
       enabled: !!opId,
