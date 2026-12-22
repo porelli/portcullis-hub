@@ -2,6 +2,7 @@ package directory_test
 
 import (
 	"errors"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -14,7 +15,11 @@ import (
 // groups, so "never a link for an administrator" would pass).
 var dnSpecialNames = []string{`a=b`, `a,b`, `a+b`, `a\b`, `#a`, `a"b`, `a;b`}
 
-const badInviteName = "This username can't get a setup link; rename it in LLDAP"
+// otherBadNames are harmless to LDAP but outside the Hub's username rule
+// too: refused the same way.
+var otherBadNames = []string{`Bob`, `bob@corp`}
+
+const badInviteName = "This username can't get a setup link. Usernames may use only lowercase letters, digits, '.', '_' and '-'; add the person again with a valid username."
 
 // checkBadName: a 400 with the fixed message, never quoting the name,
 // and core's invite API never asked.
@@ -39,7 +44,7 @@ func checkBadName(t *testing.T, e *env, path, name string, err error) {
 }
 
 func TestInviteRefusesNonHubUsernames(t *testing.T) {
-	for _, name := range dnSpecialNames {
+	for _, name := range append(append([]string{}, dnSpecialNames...), otherBadNames...) {
 		t.Run(name, func(t *testing.T) {
 			// Create: the Hub's username rule refuses first; no account, no link.
 			e := newEnv(t)
@@ -92,5 +97,42 @@ func TestInviteValidNameStillWorks(t *testing.T) {
 	defer e.invites.mu.Unlock()
 	if want := []string{"dave.o-k_1", "alice", "alice"}; strings.Join(e.invites.users, " ") != strings.Join(want, " ") {
 		t.Errorf("invites = %v, want %v", e.invites.users, want)
+	}
+}
+
+// A refused re-invite leaves directory.yaml alone: the created_by entry an
+// admin's re-invite would clear (clearCreatedBy) is still there.
+func TestInviteRefusalKeepsCreatedBy(t *testing.T) {
+	e := newEnv(t)
+	e.svc.Store = &directory.Store{Path: filepath.Join(t.TempDir(), "directory.yaml")}
+	const name = "a=b"
+	e.ll.AddUser(name, "x@example.org", "X", "xpassword-12345")
+	cfg, err := e.svc.Store.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.CreatedBy == nil {
+		cfg.CreatedBy = map[string]string{}
+	}
+	cfg.CreatedBy[name] = "ivy"
+	if err := e.svc.Store.Save(cfg); err != nil {
+		t.Fatal(err)
+	}
+	_, err = e.svc.SendInvite(ctx, asRoot, name, false)
+	checkBadName(t, e, "re-invite", name, err)
+	if cfg, err = e.svc.Store.Load(); err != nil || cfg.CreatedBy[name] != "ivy" {
+		t.Errorf("created_by after a refused re-invite = %v (%v), want %s: ivy", cfg.CreatedBy, err, name)
+	}
+
+	// Control: a valid name's entry is cleared by the same admin re-invite.
+	cfg.CreatedBy["alice"] = "ivy"
+	if err := e.svc.Store.Save(cfg); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.svc.SendInvite(ctx, asRoot, "alice", false); err != nil {
+		t.Fatal(err)
+	}
+	if cfg, err = e.svc.Store.Load(); err != nil || cfg.CreatedBy["alice"] != "" {
+		t.Errorf("created_by after a valid re-invite = %v (%v), want alice cleared", cfg.CreatedBy, err)
 	}
 }
