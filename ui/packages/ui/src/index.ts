@@ -15,6 +15,7 @@ export { Skeleton } from './skeleton';
 export { EmptyState, type EmptyStateProps } from './empty-state';
 export { NotFound, type NotFoundProps } from './not-found';
 export { Mono, type MonoProps } from './mono';
+export { BrandMark, type BrandMarkProps } from './brand-mark';
 export { cn } from './lib/utils';
 export { SessionProvider, useSession, useSessionQuery, SESSION_QUERY_KEY } from './shell/session';
 export { useCanWrite, READ_ONLY_REASON } from './shell/session-context';

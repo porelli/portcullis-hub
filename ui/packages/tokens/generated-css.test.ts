@@ -133,4 +133,51 @@ describe('Generated CSS structure', () => {
       expect(fieldBlock).toContain('min-height: var(--pc-touch)');
     });
   });
+
+  describe('arrow unicode-range (U+2190-2193)', () => {
+    it('every @font-face unicode-range in portcullis-base.css contains U+2190-2193', () => {
+      // Match all @font-face blocks
+      const fontFaceRegex = /@font-face\s*\{([^}]+)\}/g;
+      const matches = [...baseCSS.matchAll(fontFaceRegex)];
+
+      expect(matches.length).toBeGreaterThan(0);
+
+      for (const match of matches) {
+        const block = match[1];
+        const rangeMatch = block.match(/unicode-range:\s*([^;]+);/);
+        expect(rangeMatch).toBeTruthy();
+
+        const range = rangeMatch![1];
+        // Check for U+2190, U+2191, U+2192, U+2193 (or the range U+2190-2193)
+        const hasArrows =
+          range.includes('U+2190-2193') ||
+          (range.includes('U+2190') && range.includes('U+2191') &&
+           range.includes('U+2192') && range.includes('U+2193'));
+
+        expect(hasArrows).toBe(true);
+      }
+    });
+
+    it('every @font-face unicode-range in theme.css contains U+2190-2193', () => {
+      const themeCSS = readFileSync(join(distDir, 'theme.css'), 'utf-8');
+      const fontFaceRegex = /@font-face\s*\{([^}]+)\}/g;
+      const matches = [...themeCSS.matchAll(fontFaceRegex)];
+
+      // theme.css may not have @font-face rules (it currently doesn't),
+      // but if it does, they must include the arrows
+      for (const match of matches) {
+        const block = match[1];
+        const rangeMatch = block.match(/unicode-range:\s*([^;]+);/);
+        if (rangeMatch) {
+          const range = rangeMatch[1];
+          const hasArrows =
+            range.includes('U+2190-2193') ||
+            (range.includes('U+2190') && range.includes('U+2191') &&
+             range.includes('U+2192') && range.includes('U+2193'));
+
+          expect(hasArrows).toBe(true);
+        }
+      }
+    });
+  });
 });

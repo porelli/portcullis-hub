@@ -163,3 +163,34 @@ describe('the current navigation item', () => {
     });
   }
 });
+
+// Logo mark colors (WCAG 1.4.11 non-text: 3:1)
+describe('logo mark arch color', () => {
+  describe('dark theme', () => {
+    const theme = tokens.colors.dark;
+
+    it('mark-arch on bg reaches at least 3:1', () => {
+      const ratio = contrastRatio(theme.markArch, theme.bg);
+      expect(ratio).toBeGreaterThanOrEqual(3);
+    });
+
+    it('mark-arch on surface reaches at least 3:1', () => {
+      const ratio = contrastRatio(theme.markArch, theme.surface);
+      expect(ratio).toBeGreaterThanOrEqual(3);
+    });
+  });
+
+  describe('light theme', () => {
+    const theme = tokens.colors.light;
+
+    it('mark-arch on bg reaches at least 3:1', () => {
+      const ratio = contrastRatio(theme.markArch, theme.bg);
+      expect(ratio).toBeGreaterThanOrEqual(3);
+    });
+
+    it('mark-arch on surface reaches at least 3:1', () => {
+      const ratio = contrastRatio(theme.markArch, theme.surface);
+      expect(ratio).toBeGreaterThanOrEqual(3);
+    });
+  });
+});

@@ -25,6 +25,8 @@ export const tokens = {
       success: '#047857', // emerald-700 (darker for contrast)
       successFg: '#ffffff', // white for better contrast
       focus: '#14b8a6', // teal-500
+      markBars: '#e3ac52', // logo gold bars (same in both themes)
+      markArch: '#e8edf5', // logo arch light gray
     },
     light: {
       // Light theme - derived from Raised-gate logo
@@ -45,6 +47,8 @@ export const tokens = {
       success: '#047857', // emerald-700
       successFg: '#ecfdf5', // emerald-50
       focus: '#0f766e', // teal-700
+      markBars: '#e3ac52', // logo gold bars (same in both themes)
+      markArch: '#171717', // logo arch dark (matches text)
     },
   },
   spacing: {

@@ -23,6 +23,8 @@
   --color-success: var(--pc-success);
   --color-success-fg: var(--pc-success-fg);
   --color-focus: var(--pc-focus);
+  --color-mark-bars: var(--pc-mark-bars);
+  --color-mark-arch: var(--pc-mark-arch);
 
   --radius: var(--pc-radius);
 

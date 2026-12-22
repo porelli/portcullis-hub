@@ -25,6 +25,7 @@ import { useMediaQuery } from '../lib/use-media-query';
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '../sheet';
 import { useSession } from './session';
 import { ThemeToggle } from './theme';
+import { BrandMark } from '../brand-mark';
 
 export type NavItem = {
   href: string;
@@ -119,6 +120,7 @@ export function AppShell({ nav, children }: AppShellProps) {
             <Menu className="h-5 w-5" aria-hidden="true" />
           </button>
         )}
+        <BrandMark className="h-6 w-6 shrink-0" />
         <span className="min-w-0 flex-1 truncate font-semibold" title={session.portal_name}>
           {session.portal_name}
         </span>
