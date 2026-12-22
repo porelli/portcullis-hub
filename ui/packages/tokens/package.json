@@ -9,8 +9,5 @@
   "scripts": {
     "build": "node build.mjs",
     "test": "vitest run"
-  },
-  "devDependencies": {
-    "fontkit": "3.1.1"
   }
 }
