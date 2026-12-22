@@ -1,1 +1,7 @@
-{}
+{
+  "Shell, fresh-auth, old links (Plan 1) | hook `data-upd-badge`": "ui/packages/ui/src/shell/app-shell.test.tsx::renders two badges with labels",
+  "Shell, fresh-auth, old links (Plan 1) | id `#updates-tab`": "ui/packages/ui/src/shell/app-shell.test.tsx::renders two badges with labels",
+  "Shell, fresh-auth, old links (Plan 1) | value `data-upd-badge=\"major\"`": "ui/packages/ui/src/shell/app-shell.test.tsx::renders two badges with labels",
+  "Shell, fresh-auth, old links (Plan 1) | value `data-upd-badge=\"minor\"`": "ui/packages/ui/src/shell/app-shell.test.tsx::renders two badges with labels",
+  "Updates (Plan 2) | hook `data-upd-badge`": "ui/apps/hub/test/updates-badges.test.ts::updatesNavBadges"
+}

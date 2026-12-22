@@ -27,12 +27,23 @@ import { useSession } from './session';
 import { ThemeToggle } from './theme';
 import { BrandMark } from '../brand-mark';
 
+export type NavBadge = {
+  key: string;
+  count: number;
+  tone: 'neutral' | 'danger';
+  label: string;
+};
+
 export type NavItem = {
   href: string;
   label: string;
   icon: LucideIcon;
+  /** Optional id for the link element. */
+  id?: string;
   /** A count badge; called during render, so it may use hooks (always the same ones). */
   badge?: () => number | undefined;
+  /** Multiple labelled badges; called during render, so it may use hooks (always the same ones). */
+  badges?: () => NavBadge[] | undefined;
 };
 
 const MD = '(min-width: 768px)';
@@ -55,6 +66,31 @@ function Badge({ get }: { get: () => number | undefined }) {
   );
 }
 
+function Badges({ get }: { get: () => NavBadge[] | undefined }) {
+  const badges = get();
+  if (!badges) return null;
+  return (
+    <>
+      {badges
+        .filter((b) => b.count > 0)
+        .map((b) => {
+          const toneClasses = b.tone === 'danger' ? 'bg-danger text-danger-fg' : 'bg-surface-2 text-text-muted';
+          return (
+            <span
+              key={b.key}
+              data-badge={b.key}
+              title={b.label}
+              className={cn('ml-auto rounded-full px-2 text-xs font-medium tabular-nums', toneClasses)}
+            >
+              <span aria-hidden="true">{b.count}</span>
+              <span className="sr-only">{b.label}</span>
+            </span>
+          );
+        })}
+    </>
+  );
+}
+
 function NavList({ nav, onNavigate }: { nav: NavItem[]; onNavigate?: () => void }) {
   const pathname = usePathname() ?? '/';
   return (
@@ -70,6 +106,7 @@ function NavList({ nav, onNavigate }: { nav: NavItem[]; onNavigate?: () => void 
               href={item.href}
               onClick={onNavigate}
               aria-current={current ? 'page' : undefined}
+              id={item.id}
               className={cn(
                 'flex items-center gap-3 rounded px-3 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus',
                 current ? 'bg-accent/10 text-accent' : 'text-text-muted hover:bg-surface-2 hover:text-text'
@@ -79,6 +116,7 @@ function NavList({ nav, onNavigate }: { nav: NavItem[]; onNavigate?: () => void 
               <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span className="truncate">{item.label}</span>
               {item.badge && <Badge get={item.badge} />}
+              {item.badges && <Badges get={item.badges} />}
             </Link>
           </li>
         );

@@ -11,8 +11,8 @@ Columns: area | item | old source file:line | old test files | new test.
 
 | Area | Lines |
 |---|---|
-| Shell, fresh-auth, old links (Plan 1) | 0 / 32 |
-| Updates (Plan 2) | 0 / 65 |
+| Shell, fresh-auth, old links (Plan 1) | 4 / 32 |
+| Updates (Plan 2) | 1 / 65 |
 | Apps, Marketplace, instance pages (Plan 3) | 0 / 515 |
 | Backups (Plan 4) | 0 / 46 |
 | Doctor + Usage + Live (Plan 5) | 0 / 135 |
@@ -20,7 +20,7 @@ Columns: area | item | old source file:line | old test files | new test.
 | Settings (Plan 7) | 0 / 478 |
 | Audit + confirm page (Plan 8) | 0 / 27 |
 | people.<domain> (Plan 9) | 0 / 459 |
-| Total | 0 / 1806 |
+| Total | 5 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -43,11 +43,11 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Shell, fresh-auth, old links (Plan 1) | id `#runtime-badge` | web/index.html:866 | webui_apps_test.go | new test: —
 - [ ] Shell, fresh-auth, old links (Plan 1) | hook `data-tab` | web/index.html:873 | webui_apps_test.go, webui_backups_test.go, webui_live_test.go, webui_nav_test.go, webui_usage_test.go | new test: —
 - [ ] Shell, fresh-auth, old links (Plan 1) | value `data-tab="apps"` | web/index.html:873 | webui_marketplace_test.go, webui_nav_test.go, webui_settingsnav_test.go | new test: —
-- [ ] Shell, fresh-auth, old links (Plan 1) | hook `data-upd-badge` | web/index.html:874 | — | new test: —
-- [ ] Shell, fresh-auth, old links (Plan 1) | id `#updates-tab` | web/index.html:874 | webui_backups_test.go | new test: —
+- [x] Shell, fresh-auth, old links (Plan 1) | hook `data-upd-badge` | web/index.html:874 | — | new test: ui/packages/ui/src/shell/app-shell.test.tsx::renders two badges with labels
+- [x] Shell, fresh-auth, old links (Plan 1) | id `#updates-tab` | web/index.html:874 | webui_backups_test.go | new test: ui/packages/ui/src/shell/app-shell.test.tsx::renders two badges with labels
 - [ ] Shell, fresh-auth, old links (Plan 1) | value `data-tab="updates"` | web/index.html:874 | webui_backups_test.go, webui_settingsnav_test.go | new test: —
-- [ ] Shell, fresh-auth, old links (Plan 1) | value `data-upd-badge="major"` | web/index.html:874 | — | new test: —
-- [ ] Shell, fresh-auth, old links (Plan 1) | value `data-upd-badge="minor"` | web/index.html:874 | — | new test: —
+- [x] Shell, fresh-auth, old links (Plan 1) | value `data-upd-badge="major"` | web/index.html:874 | — | new test: ui/packages/ui/src/shell/app-shell.test.tsx::renders two badges with labels
+- [x] Shell, fresh-auth, old links (Plan 1) | value `data-upd-badge="minor"` | web/index.html:874 | — | new test: ui/packages/ui/src/shell/app-shell.test.tsx::renders two badges with labels
 - [ ] Shell, fresh-auth, old links (Plan 1) | value `data-tab="backups"` | web/index.html:875 | webui_backups_test.go | new test: —
 - [ ] Shell, fresh-auth, old links (Plan 1) | id `#doctor-tab` | web/index.html:876 | — | new test: —
 - [ ] Shell, fresh-auth, old links (Plan 1) | value `data-tab="doctor"` | web/index.html:876 | webui_usage_test.go | new test: —
@@ -123,7 +123,7 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Updates (Plan 2) | fresh-auth `openDBBatch(root)` (calls PortcullisFreshAuth.start) | web/updates.js:663 | — | new test: —
 - [ ] Updates (Plan 2) | confirm `'Apply every update now, majors included, one app at a time?\n\nMajor updates m…` | web/updates.js:679 | — | new test: —
 - [ ] Updates (Plan 2) | confirm `'Apply every patch and minor update now, one app at a time? Each app stops whil…` | web/updates.js:684 | — | new test: —
-- [ ] Updates (Plan 2) | hook `data-upd-badge` | web/updates.js:717 | — | new test: —
+- [x] Updates (Plan 2) | hook `data-upd-badge` | web/updates.js:717 | — | new test: ui/apps/hub/test/updates-badges.test.ts::updatesNavBadges
 
 ## Apps, Marketplace, instance pages (Plan 3)
 

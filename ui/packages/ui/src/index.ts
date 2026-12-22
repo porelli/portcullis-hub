@@ -20,7 +20,7 @@ export { cn } from './lib/utils';
 export { SessionProvider, useSession, useSessionQuery, SESSION_QUERY_KEY } from './shell/session';
 export { useCanWrite, READ_ONLY_REASON } from './shell/session-context';
 export { ThemeProvider, ThemeToggle, useTheme, type Theme } from './shell/theme';
-export { AppShell, type AppShellProps, type NavItem } from './shell/app-shell';
+export { AppShell, type AppShellProps, type NavItem, type NavBadge } from './shell/app-shell';
 export { ImpersonationBanner, ImpersonationStop } from './shell/impersonation-banner';
 export { usePoll, useDocumentVisible } from './shell/use-poll';
 export { useQueryParam } from './shell/query-param';
