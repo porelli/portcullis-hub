@@ -245,10 +245,11 @@ for (const theme of ['dark', 'light'] as const) {
     test('batch running', async ({ page }) => {
       const routes = await routeUpdates(page, 'running-batch');
       await openUpdates(page);
-      // CSS locators, not getByRole, in the batch tests: on the batch page a
-      // role query, then axe soon after, crashes Firefox's content process
-      // (SIGSEGV, Playwright 1.65 Firefox). The roles and names are pinned
-      // by batch-panel.test.tsx.
+      // CSS locators in the batch tests (written when a role query, then
+      // axe, crashed Playwright 1.65's Firefox 159: reading
+      // ariaLabelledByElements from two JS worlds, Mozilla bug 2090055,
+      // fixed in 1.66.1's Firefox 162). The roles and names are pinned by
+      // batch-panel.test.tsx.
       const panel = page.locator('section[aria-label="Running batch"]');
       await expect(panel).toBeVisible();
 
