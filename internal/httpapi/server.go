@@ -799,11 +799,24 @@ func (s *Server) removeSource(a directory.Actor, name string) (map[string]string
 	return map[string]string{"status": "removed", "name": name}, nil
 }
 
+// sourceSyncView is GET /api/sources/sync: the last sync's status (null
+// before any).
+type sourceSyncView struct {
+	Last *hub.SourceSyncStatus `json:"last"`
+}
+
+// sourceSyncResult is POST /api/sources/sync's (and sync_sources'):
+// status is always "synced".
+type sourceSyncResult struct {
+	Last   *hub.SourceSyncStatus `json:"last"`
+	Status string                `json:"status"`
+}
+
 // handleSyncSources: GET = the last sync's status (start-up, SIGHUP or
 // this endpoint; null before any), POST = sync now.
 func (s *Server) handleSyncSources(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodGet {
-		writeJSON(w, map[string]interface{}{"last": s.Hub.SourceSync()})
+		writeJSON(w, sourceSyncView{Last: s.Hub.SourceSync()})
 		return
 	}
 	if !methodIs(w, r, http.MethodPost) {
@@ -819,14 +832,14 @@ func (s *Server) handleSyncSources(w http.ResponseWriter, r *http.Request) {
 
 // syncSources is the sync's work (route and sync_sources); audited
 // source.sync.
-func (s *Server) syncSources(a directory.Actor) (map[string]any, error) {
+func (s *Server) syncSources(a directory.Actor) (*sourceSyncResult, error) {
 	s.rec("SyncSources")
 	err := s.Hub.SyncSources()
 	s.auditOpAs(a, "", directory.AuditEntry{Action: "source.sync", Target: "sources"}, err, http.StatusInternalServerError)
 	if err != nil {
 		return nil, defaultStatus(err, http.StatusInternalServerError)
 	}
-	return map[string]any{"status": "synced", "last": s.Hub.SourceSync()}, nil
+	return &sourceSyncResult{Last: s.Hub.SourceSync(), Status: "synced"}, nil
 }
 
 // ── settings ─────────────────────────────────────────────

@@ -44,6 +44,7 @@ tags:
   - {name: settings}
   - {name: sign-in}
   - {name: ssh}
+  - {name: updates}
   - {name: usage}
   - {name: vpn}
 paths:
@@ -2712,17 +2713,26 @@ paths:
   /api/instances/{id}/op:
     get:
       operationId: getInstancesByIdOp
-      tags: [apps]
+      tags: [updates]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: An instance's op record
+      description: >-
+        Contract §11.7 "The op record". Without op_id, the last operation;
+        with it, that operation's record, running or ended (the op
+        history). 400 for a malformed op_id, 404 when there is no such
+        record. Cache-Control: no-store.
       parameters:
         - {name: id, in: path, required: true, schema: {type: string}}
+        - name: op_id
+          in: query
+          required: false
+          schema: {type: string, pattern: "^[0-9a-f]{16}$"}
       responses:
         "200":
-          description: OK (schema todo)
+          description: The op record.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/OpRecord"}
         default:
           description: An error
           content:
@@ -2731,22 +2741,31 @@ paths:
   /api/instances/{id}/op/stop:
     post:
       operationId: postInstancesByIdOpStop
-      tags: [apps]
+      tags: [updates]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Stop an instance's operation
+      description: >-
+        Contract §11.7 "Stop". {"op_id"} stops only that operation
+        (another one now is 409 with the current record); {} stops
+        whatever runs. 409 with the record when nothing runs, past the
+        point of no return or already stopping.
       parameters:
         - {name: id, in: path, required: true, schema: {type: string}}
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
-            schema: {}
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                op_id: {type: string, pattern: "^[0-9a-f]{16}$"}
       responses:
-        "200":
-          description: OK (schema todo)
+        "202":
+          description: Accepted; the record (stopping).
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/OpRecord"}
         default:
           description: An error
           content:
@@ -3007,17 +3026,21 @@ paths:
   /api/instances/{id}/update:
     get:
       operationId: getInstancesByIdUpdate
-      tags: [apps]
+      tags: [updates]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: An instance's update preview
+      description: >-
+        Contract §11.12: the instance's update view plus the plan hash the
+        update must name, why it can't run now (refusals), its steps and
+        the stored settings the target drops. Cache-Control: no-store.
       parameters:
         - {name: id, in: path, required: true, schema: {type: string}}
       responses:
         "200":
-          description: OK (schema todo)
+          description: The preview.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/UpdatePreview"}
         default:
           description: An error
           content:
@@ -3025,22 +3048,33 @@ paths:
               schema: {$ref: "#/components/schemas/Error"}
     post:
       operationId: postInstancesByIdUpdate
-      tags: [apps]
+      tags: [updates]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Update an instance
+      description: >-
+        Contract §11.12: starts the update (backed up first, rolled back
+        on failure) of the previewed plan; 202 with the op to poll. No
+        field skips the backup: an unknown field is a 400.
       parameters:
         - {name: id, in: path, required: true, schema: {type: string}}
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
-            schema: {}
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                plan_hash:
+                  type: string
+                  description: The preview's plan_hash.
+              required: [plan_hash]
       responses:
-        "200":
-          description: OK (schema todo)
+        "202":
+          description: Started.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/AsyncOp"}
         default:
           description: An error
           content:
@@ -3049,22 +3083,29 @@ paths:
   /api/instances/{id}/update-mode:
     put:
       operationId: putInstancesByIdUpdateMode
-      tags: [apps]
+      tags: [updates]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Set an instance's update mode
       parameters:
         - {name: id, in: path, required: true, schema: {type: string}}
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
-            schema: {}
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                mode:
+                  type: string
+                  enum: [manual, auto_minor, auto_all]
+              required: [mode]
       responses:
         "200":
-          description: OK (schema todo)
+          description: The instance's update view after the change.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/UpdateView"}
         default:
           description: An error
           content:
@@ -3073,22 +3114,25 @@ paths:
   /api/instances/{id}/update/resume:
     post:
       operationId: postInstancesByIdUpdateResume
-      tags: [apps]
+      tags: [updates]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Resume an instance's paused automatic updates
       parameters:
         - {name: id, in: path, required: true, schema: {type: string}}
       requestBody:
         required: false
         content:
           application/json:
-            schema: {}
+            schema:
+              type: object
+              additionalProperties: false
+              properties: {}
       responses:
         "200":
-          description: OK (schema todo)
+          description: The instance's update view after the resume.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/UpdateView"}
         default:
           description: An error
           content:
@@ -4304,15 +4348,16 @@ paths:
   /api/settings/updates:
     get:
       operationId: getSettingsUpdates
-      tags: [settings]
+      tags: [updates]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Hub Settings → Updates
+      description: The maintenance window and the security delay, defaults filled in.
       responses:
         "200":
-          description: OK (schema todo)
+          description: The settings.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/UpdateSettings"}
         default:
           description: An error
           content:
@@ -4320,20 +4365,20 @@ paths:
               schema: {$ref: "#/components/schemas/Error"}
     put:
       operationId: putSettingsUpdates
-      tags: [settings]
+      tags: [updates]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Save Hub Settings → Updates
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
-            schema: {}
+            schema: {$ref: "#/components/schemas/UpdateSettings"}
       responses:
         "200":
-          description: OK (schema todo)
+          description: The saved settings, defaults filled in.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/UpdateSettings"}
         default:
           description: An error
           content:
@@ -4692,16 +4737,24 @@ paths:
   /api/sources/sync:
     get:
       operationId: getSourcesSync
-      tags: [apps]
+      tags: [updates]
       x-portcullis-listener: hub
       x-portcullis-methods: [GET, POST]
-      x-portcullis-schema: todo
+      summary: The last template sync
       responses:
         "200":
-          description: OK (schema todo)
+          description: The last sync's status (null before any since the start).
           content:
             application/json:
-              schema: {}
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  last:
+                    oneOf:
+                      - $ref: "#/components/schemas/SourceSyncStatus"
+                      - type: "null"
+                required: [last]
         default:
           description: An error
           content:
@@ -4709,21 +4762,37 @@ paths:
               schema: {$ref: "#/components/schemas/Error"}
     post:
       operationId: postSourcesSync
-      tags: [apps]
+      tags: [updates]
       x-portcullis-listener: hub
       x-portcullis-methods: [GET, POST]
-      x-portcullis-schema: todo
+      summary: Sync the template sources now (Check for updates)
+      description: >-
+        Pulls every template source (fast-forward only; a version that
+        would leave an enabled app without its template is rolled back).
+        The handler reads no body. Audited source.sync.
       requestBody:
         required: false
         content:
           application/json:
-            schema: {}
+            schema:
+              type: object
+              additionalProperties: false
+              properties: {}
       responses:
         "200":
-          description: OK (schema todo)
+          description: Synced.
           content:
             application/json:
-              schema: {}
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  last:
+                    oneOf:
+                      - $ref: "#/components/schemas/SourceSyncStatus"
+                      - type: "null"
+                  status: {type: string, const: synced}
+                required: [last, status]
         default:
           description: An error
           content:
@@ -5582,15 +5651,19 @@ paths:
   /api/updates:
     get:
       operationId: getUpdates
-      tags: [apps]
+      tags: [updates]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: The fleet's update state
+      description: >-
+        Contract §11.12: every instance's update view, the maintenance
+        window, the last template sync, the running or last update batch
+        and the database majors waiting. Cache-Control: no-store.
       responses:
         "200":
-          description: OK (schema todo)
+          description: The list.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/UpdatesList"}
         default:
           description: An error
           content:
@@ -5599,20 +5672,32 @@ paths:
   /api/updates/apply:
     post:
       operationId: postUpdatesApply
-      tags: [apps]
+      tags: [updates]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Start the update batch
+      description: >-
+        Applies every update up to kind that can run now, one instance at
+        a time (each backed up first, rolled back on failure): minor =
+        every patch and minor update, major = majors too. 409 when there is
+        none. The op runs under the key _updates.
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
-            schema: {}
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                kind:
+                  type: string
+                  enum: [minor, major]
+              required: [kind]
       responses:
-        "200":
-          description: OK (schema todo)
+        "202":
+          description: Started.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/AsyncOp"}
         default:
           description: An error
           content:
@@ -5621,15 +5706,19 @@ paths:
   /api/updates/db-upgrades:
     get:
       operationId: getUpdatesDbUpgrades
-      tags: [apps]
+      tags: [updates]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: The "Upgrade all databases" preview
+      description: >-
+        Contract §13.19: every app with a database upgrade waiting, the
+        batch's plan hash and the line its confirmation types, and the
+        fresh sign-in's client. Cache-Control: no-store.
       responses:
         "200":
-          description: OK (schema todo)
+          description: The preview.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/DBBatchPreview"}
         default:
           description: An error
           content:
@@ -5637,20 +5726,41 @@ paths:
               schema: {$ref: "#/components/schemas/Error"}
     post:
       operationId: postUpdatesDbUpgrades
-      tags: [apps]
+      tags: [updates]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Upgrade all databases
+      description: >-
+        Contract §13.19: starts the database batch of the previewed plan
+        after a fresh sign-in (code, code_verifier, nonce). No field skips
+        the backup: an unknown field is a 400.
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
-            schema: {}
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                plan_hash:
+                  type: string
+                  description: The preview's plan_hash.
+                typed:
+                  type: string
+                  description: The preview's typed line, as typed.
+                code:
+                  type: string
+                  description: The fresh sign-in's authorization code.
+                code_verifier:
+                  type: string
+                  description: Its PKCE verifier.
+                nonce: {type: string}
+              required: [plan_hash, typed, code, code_verifier, nonce]
       responses:
-        "200":
-          description: OK (schema todo)
+        "202":
+          description: Started.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/AsyncOp"}
         default:
           description: An error
           content:
@@ -5659,20 +5769,30 @@ paths:
   /api/updates/stop:
     post:
       operationId: postUpdatesStop
-      tags: [apps]
+      tags: [updates]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Stop the update batch
+      description: >-
+        Stops the running batch after the instance it updates (each
+        instance's update is stopped on its own record). {"op_id"} stops
+        only that batch; {} or no body whatever batch runs. 404 when none
+        is recorded, 409 when it isn't running or is another op. Audited
+        update_batch.stop.
       requestBody:
         required: false
         content:
           application/json:
-            schema: {}
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                op_id: {type: string, pattern: "^[0-9a-f]{16}$"}
       responses:
         "200":
-          description: OK (schema todo)
+          description: The batch's record.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/OpRecord"}
         default:
           description: An error
           content:
@@ -6077,3 +6197,530 @@ components:
           type: string
           description: https://hub.<domain>/ on the Hub, https://people.<domain>/signin on people.
       required: [authorize_url, client_id, redirect_uri]
+    # ── Updates (Plan 2; contract §11.7, §11.12, §13.19) ──────────────
+    # internal/httpapi/openapi_test.go (TestOpenAPIUpdatesSchemas) checks
+    # each against the Go type the handler writes: a key the Go type
+    # writes with omitempty is not required (absent, never null).
+    UpdatesList:
+      type: object
+      description: GET /api/updates (hub.UpdatesList).
+      additionalProperties: false
+      properties:
+        window: {$ref: "#/components/schemas/UpdateWindow"}
+        security_days:
+          type: integer
+          description: Days a held security update may wait before the doctor warns.
+        last_sync:
+          description: The last template sync (null before any since the start).
+          oneOf:
+            - $ref: "#/components/schemas/SourceSyncStatus"
+            - type: "null"
+        instances:
+          type: array
+          description: Every instance's update view, sorted by id.
+          items: {$ref: "#/components/schemas/UpdateView"}
+        batch:
+          $ref: "#/components/schemas/OpRecord"
+          description: The running or last update batch's record (op update_batch); absent when none.
+        counts:
+          type: object
+          description: How many instances have each status (UpdateView.status → count).
+          additionalProperties: {type: integer}
+        databases:
+          type: array
+          description: The database majors waiting on their own upgrade.
+          items: {$ref: "#/components/schemas/DatabaseUpgradeView"}
+      required: [window, security_days, last_sync, instances, counts, databases]
+    UpdateWindow:
+      type: object
+      description: The maintenance window, HH:MM of the server's time (it may cross midnight).
+      additionalProperties: false
+      properties:
+        start: {type: string}
+        end: {type: string}
+      required: [start, end]
+    UpdateView:
+      type: object
+      description: One instance's update state (hub.UpdateView).
+      additionalProperties: false
+      properties:
+        instance: {type: string}
+        template: {type: string}
+        enabled: {type: boolean}
+        mode:
+          type: string
+          enum: [manual, auto_minor, auto_all]
+        status:
+          type: string
+          enum: [current, available, database, mail, failed]
+          description: >-
+            current: it runs the catalog's version; available: held, an
+            update applies it; database: the database must be upgraded
+            first; mail: the wired mail provider (its Mail tab); failed:
+            its last update failed (paused).
+        kind:
+          type: string
+          enum: [patch, minor, major]
+          description: The update's kind; absent when there is none.
+        automatic:
+          type: boolean
+          description: The maintenance window would run it.
+        reason:
+          type: string
+          description: Why it can't update now, or what holds it.
+        since:
+          type: string
+          format: date-time
+        security: {$ref: "#/components/schemas/UpdateSecurity"}
+        failed: {$ref: "#/components/schemas/UpdateFailure"}
+        current: {$ref: "#/components/schemas/RevisionView"}
+        target: {$ref: "#/components/schemas/RevisionView"}
+        changes:
+          type: array
+          items: {$ref: "#/components/schemas/UpdateChange"}
+        template_major: {$ref: "#/components/schemas/TemplateMajorChange"}
+        databases:
+          type: array
+          items: {$ref: "#/components/schemas/UpdateDatabaseChange"}
+        shared_files_mixed:
+          type: boolean
+          description: >-
+            Another instance of its template runs another revision and the
+            template has support files (shared: update them together).
+        mail_held:
+          type: boolean
+          description: (status mail) the provider waits for a template change to be confirmed in its Mail tab.
+        updating: {$ref: "#/components/schemas/UpdateNow"}
+      required: [instance, template, enabled, mode, status, automatic, current, changes, shared_files_mixed]
+    UpdateChange:
+      type: object
+      description: One service's change.
+      additionalProperties: false
+      properties:
+        service: {type: string}
+        change:
+          type: string
+          description: patch | minor | major | added | removed | database.
+        from: {type: string}
+        to: {type: string}
+        advisories:
+          type: array
+          description: Advisories the change fixes.
+          items: {type: string}
+      required: [service, change]
+    RevisionView:
+      type: object
+      description: A template revision as the views show it.
+      additionalProperties: false
+      properties:
+        commit: {type: string}
+        recorded_at:
+          type: string
+          format: date-time
+        images:
+          type: object
+          description: Service → image ref.
+          additionalProperties: {type: string}
+      required: [images]
+    UpdateSecurity:
+      type: object
+      description: A held update's security part.
+      additionalProperties: false
+      properties:
+        advisories:
+          type: array
+          items: {type: string}
+        since:
+          type: string
+          format: date-time
+        overdue:
+          type: boolean
+          description: A patch/minor security update held longer than the security delay (the doctor warns).
+      required: [advisories, overdue]
+    UpdateFailure:
+      type: object
+      description: A failed (rolled back) update.
+      additionalProperties: false
+      properties:
+        at:
+          type: string
+          format: date-time
+        error: {type: string}
+        archive: {type: string}
+        target: {type: string}
+        op_id: {type: string}
+      required: [at, error]
+    TemplateMajorChange:
+      type: object
+      description: The template's own major moving.
+      additionalProperties: false
+      properties:
+        from: {type: integer}
+        to: {type: integer}
+      required: [from, to]
+    UpdateDatabaseChange:
+      type: object
+      description: A declared database whose major the target moves.
+      additionalProperties: false
+      properties:
+        service: {type: string}
+        from: {type: string}
+        to: {type: string}
+      required: [service, from, to]
+    UpdateNow:
+      type: object
+      description: >-
+        A running update's position: its running step (1-based index of
+        total), when that step and the update started, every step, and
+        the record's actor and Stop state.
+      additionalProperties: false
+      properties:
+        op_id: {type: string}
+        step: {type: string}
+        index: {type: integer}
+        total: {type: integer}
+        started_at:
+          type: string
+          format: date-time
+        step_at:
+          type: string
+          format: date-time
+        steps:
+          type: array
+          items: {$ref: "#/components/schemas/OpStep"}
+        actor: {type: string}
+        stoppable: {type: boolean}
+        stopping: {type: boolean}
+        point_of_no_return: {type: boolean}
+      required: [op_id, step, index, total, started_at, steps, stoppable]
+    UpdatePreview:
+      type: object
+      description: >-
+        GET /api/instances/{id}/update (hub.UpdatePreview): the UpdateView
+        keys plus plan_hash, refusals, steps and dropped_settings.
+      additionalProperties: false
+      properties:
+        instance: {type: string}
+        template: {type: string}
+        enabled: {type: boolean}
+        mode:
+          type: string
+          enum: [manual, auto_minor, auto_all]
+        status:
+          type: string
+          enum: [current, available, database, mail, failed]
+        kind:
+          type: string
+          enum: [patch, minor, major]
+        automatic: {type: boolean}
+        reason: {type: string}
+        since:
+          type: string
+          format: date-time
+        security: {$ref: "#/components/schemas/UpdateSecurity"}
+        failed: {$ref: "#/components/schemas/UpdateFailure"}
+        current: {$ref: "#/components/schemas/RevisionView"}
+        target: {$ref: "#/components/schemas/RevisionView"}
+        changes:
+          type: array
+          items: {$ref: "#/components/schemas/UpdateChange"}
+        template_major: {$ref: "#/components/schemas/TemplateMajorChange"}
+        databases:
+          type: array
+          items: {$ref: "#/components/schemas/UpdateDatabaseChange"}
+        shared_files_mixed: {type: boolean}
+        mail_held: {type: boolean}
+        updating: {$ref: "#/components/schemas/UpdateNow"}
+        plan_hash:
+          type: string
+          description: What POST /api/instances/{id}/update must name.
+        refusals:
+          type: array
+          description: Why it can't run now (empty when it can).
+          items: {type: string}
+        steps:
+          type: array
+          items: {$ref: "#/components/schemas/OpStep"}
+        dropped_settings:
+          type: array
+          description: The stored settings the target no longer declares.
+          items: {type: string}
+      required: [instance, template, enabled, mode, status, automatic, current, changes, shared_files_mixed, plan_hash, refusals, steps, dropped_settings]
+    OpStep:
+      type: object
+      description: One step of an operation's op record (hub.Step; contract §11.7).
+      additionalProperties: false
+      properties:
+        key: {type: string}
+        label: {type: string}
+        state:
+          type: string
+          enum: [waiting, running, done, failed, stopped, undone]
+        percent: {type: integer}
+        detail: {type: string}
+        started_at:
+          type: string
+          format: date-time
+        ended_at:
+          type: string
+          format: date-time
+        op_id:
+          type: string
+          description: A batch's per-app step only - that app's own operation's id once it was accepted.
+      required: [key, label, state]
+    OpRecord:
+      type: object
+      description: An instance's (or a batch's) operation record (hub.OpRecord; contract §11.7).
+      additionalProperties: false
+      properties:
+        op: {type: string}
+        at:
+          type: string
+          format: date-time
+          description: The end, or the start while running.
+        ok: {type: boolean}
+        error: {type: string}
+        output:
+          type: string
+          description: The tail of compose's output (secrets redacted).
+        hint: {type: string}
+        rolled_back: {type: boolean}
+        op_id: {type: string}
+        running: {type: boolean}
+        result:
+          type: object
+          additionalProperties: {type: string}
+        warnings:
+          type: array
+          items: {type: string}
+        status:
+          type: integer
+          description: The HTTP status a failure stands for.
+        actor: {type: string}
+        steps:
+          type: array
+          items: {$ref: "#/components/schemas/OpStep"}
+        created: {$ref: "#/components/schemas/Created"}
+        stopping: {type: boolean}
+        stoppable: {type: boolean}
+        point_of_no_return: {type: boolean}
+        stopped_by: {type: string}
+        stopped_at:
+          type: string
+          format: date-time
+        interrupted: {type: boolean}
+        before:
+          type: object
+          description: What a Stop puts back.
+          additionalProperties: {type: string}
+      required: [op, at, ok]
+    Created:
+      type: object
+      description: What an operation made (a Stop undoes exactly these); the three lists are always present.
+      additionalProperties: false
+      properties:
+        volumes:
+          type: array
+          items: {type: string}
+        keycloak_clients:
+          type: array
+          items: {type: string}
+        groups:
+          type: array
+          items: {type: string}
+      required: [volumes, keycloak_clients, groups]
+    DatabaseUpgradeView:
+      type: object
+      description: One database service waiting on its upgrade.
+      additionalProperties: false
+      properties:
+        instance: {type: string}
+        service: {type: string}
+        engine: {type: string}
+        from: {type: string}
+        to: {type: string}
+        state:
+          type: string
+          enum: [pending, kept, held, failed]
+          description: >-
+            pending: the app runs pinned on its old server; kept: the
+            instance keeps its previous template version; held: no start
+            until it is upgraded or restored; failed: a rollback failed.
+        reason: {type: string}
+      required: [instance, service, engine, from, to, state]
+    DBBatchPreview:
+      type: object
+      description: >-
+        GET /api/updates/db-upgrades: hub.DBBatchPreview's keys and the
+        fresh sign-in's client.
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items: {$ref: "#/components/schemas/DBBatchItem"}
+        plan_hash:
+          type: string
+          description: Covers every item that would run (empty when none can).
+        typed:
+          type: string
+          description: The line the confirmation types.
+        fresh_auth:
+          oneOf:
+            - $ref: "#/components/schemas/FreshAuthInfo"
+            - type: "null"
+      required: [items, plan_hash, typed, fresh_auth]
+    DBBatchItem:
+      type: object
+      description: One app of the database batch preview.
+      additionalProperties: false
+      properties:
+        instance: {type: string}
+        services:
+          type: array
+          items: {$ref: "#/components/schemas/ServicePlan"}
+        plan_hash: {type: string}
+        refusals:
+          type: array
+          description: Why it can't run now (it is left out of the batch).
+          items: {type: string}
+      required: [instance, services, plan_hash, refusals]
+    ServicePlan:
+      type: object
+      description: One database service's upgrade plan (dbupgrade.ServicePlan).
+      additionalProperties: false
+      properties:
+        service: {type: string}
+        engine: {type: string}
+        from: {$ref: "#/components/schemas/DBMajor"}
+        to: {$ref: "#/components/schemas/DBMajor"}
+        volume:
+          type: string
+          description: The volume's (engine) name.
+        volume_key:
+          type: string
+          description: Its compose key.
+        from_image: {type: string}
+        to_image: {type: string}
+        helper: {type: string}
+        from_path: {type: string}
+        to_path: {type: string}
+        hops:
+          type: array
+          description: The engines other than PostgreSQL, each hop's job.
+          items: {$ref: "#/components/schemas/DBUpgradeHop"}
+        database_only_backup:
+          type: boolean
+          description: The template allows a database-only backup.
+      required: [service, engine, from, to, volume, volume_key, from_image, to_image, helper, from_path, to_path, database_only_backup]
+    DBUpgradeHop:
+      type: object
+      description: One hop of a database upgrade.
+      additionalProperties: false
+      properties:
+        from: {$ref: "#/components/schemas/DBMajor"}
+        to: {$ref: "#/components/schemas/DBMajor"}
+        image:
+          type: string
+          description: The job's image (the helper, or the server of to).
+      required: [from, to, image]
+    DBMajor:
+      type: [integer, string]
+      description: A database major (an integer) or an "X.Y" release series (a string).
+    FreshAuthInfo:
+      type: object
+      description: >-
+        The fresh sign-in's client (freshauth.AuthorizeInfo): only static
+        values, never a state, nonce, code or PKCE verifier.
+      additionalProperties: false
+      properties:
+        authorize_url: {type: string}
+        client_id: {type: string}
+        redirect_uri: {type: string}
+        pc_method:
+          type: string
+          description: '"totp" when the governing template accepts only a code (add pc_method=totp to the authorize URL).'
+        refusal:
+          type: string
+          description: Set when none of the person's methods can pass the governing rule (shown instead of the popup).
+      required: [authorize_url, client_id, redirect_uri]
+    UpdateSettings:
+      type: object
+      description: Hub Settings → Updates (the answer has the defaults filled in).
+      additionalProperties: false
+      properties:
+        window_start:
+          type: string
+          description: HH:MM of the server's time.
+        window_end:
+          type: string
+          description: HH:MM of the server's time (it may cross midnight).
+        security_days:
+          type: integer
+          minimum: 1
+          maximum: 90
+      required: [window_start, window_end, security_days]
+    AsyncOp:
+      type: object
+      description: >-
+        A long operation's 202 answer (contract §11.7 "Op history"): poll
+        is where its record is read.
+      additionalProperties: false
+      properties:
+        op_id: {type: string}
+        op: {type: string}
+        instance: {type: string}
+        poll:
+          type: string
+          description: /api/instances/<instance>/op?op_id=<op_id>
+      required: [op_id, op, instance, poll]
+    SourceSyncStatus:
+      type: object
+      description: The outcome of the last template source sync.
+      additionalProperties: false
+      properties:
+        trigger: {type: string}
+        running: {type: boolean}
+        started_at:
+          type: string
+          format: date-time
+        finished_at:
+          type: string
+          format: date-time
+          description: Always written; Go's zero time (0001-01-01T00:00:00Z) while running.
+        started_unix: {type: integer}
+        finished_unix: {type: integer}
+        ok: {type: boolean}
+        sources:
+          type: array
+          items: {$ref: "#/components/schemas/SourceSyncResult"}
+        missing_templates:
+          type: array
+          description: Enabled instances with no (valid) template after the sync.
+          items: {type: string}
+      required: [trigger, running, started_at, finished_at, started_unix, ok, sources]
+    SourceSyncResult:
+      type: object
+      description: One source's sync.
+      additionalProperties: false
+      properties:
+        name: {type: string}
+        ok: {type: boolean}
+        before:
+          type: string
+          description: The commit before the sync.
+        after:
+          type: string
+          description: The commit after it.
+        updated: {type: boolean}
+        rolled_back: {type: boolean}
+        rolled_back_for:
+          type: array
+          items: {type: string}
+        kept_for:
+          type: array
+          items: {type: string}
+        held_for:
+          type: array
+          items: {type: string}
+        error: {type: string}
+      required: [name, ok, updated]

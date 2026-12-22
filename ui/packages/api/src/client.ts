@@ -7,6 +7,33 @@ export type { components, paths };
 export type Session = components['schemas']['Session'];
 export type SessionImpersonation = components['schemas']['SessionImpersonation'];
 
+/** The Updates operations (Plan 2; contract §11.7, §11.12, §13.19). */
+export type UpdatesList = components['schemas']['UpdatesList'];
+export type UpdateWindow = components['schemas']['UpdateWindow'];
+export type UpdateView = components['schemas']['UpdateView'];
+export type UpdateChange = components['schemas']['UpdateChange'];
+export type RevisionView = components['schemas']['RevisionView'];
+export type UpdateSecurity = components['schemas']['UpdateSecurity'];
+export type UpdateFailure = components['schemas']['UpdateFailure'];
+export type TemplateMajorChange = components['schemas']['TemplateMajorChange'];
+export type UpdateDatabaseChange = components['schemas']['UpdateDatabaseChange'];
+export type UpdateNow = components['schemas']['UpdateNow'];
+export type UpdatePreview = components['schemas']['UpdatePreview'];
+export type OpStep = components['schemas']['OpStep'];
+export type OpRecord = components['schemas']['OpRecord'];
+export type Created = components['schemas']['Created'];
+export type DatabaseUpgradeView = components['schemas']['DatabaseUpgradeView'];
+export type DBBatchPreview = components['schemas']['DBBatchPreview'];
+export type DBBatchItem = components['schemas']['DBBatchItem'];
+export type ServicePlan = components['schemas']['ServicePlan'];
+export type DBUpgradeHop = components['schemas']['DBUpgradeHop'];
+export type DBMajor = components['schemas']['DBMajor'];
+export type FreshAuthInfo = components['schemas']['FreshAuthInfo'];
+export type UpdateSettings = components['schemas']['UpdateSettings'];
+export type AsyncOp = components['schemas']['AsyncOp'];
+export type SourceSyncStatus = components['schemas']['SourceSyncStatus'];
+export type SourceSyncResult = components['schemas']['SourceSyncResult'];
+
 /**
  * Session loss detection.
  *

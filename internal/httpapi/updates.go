@@ -55,6 +55,11 @@ func (s *Server) handleUpdatePreview(w http.ResponseWriter, r *http.Request) {
 
 const updateUsage = `{"plan_hash": "<the preview's>"}`
 
+// updateBody is POST /api/instances/{id}/update's.
+type updateBody struct {
+	PlanHash string `json:"plan_hash"`
+}
+
 func (s *Server) handleUpdate(w http.ResponseWriter, r *http.Request) {
 	noStore(w)
 	if !s.adminOnly(w, r) {
@@ -64,9 +69,7 @@ func (s *Server) handleUpdate(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	var b struct {
-		PlanHash string `json:"plan_hash"`
-	}
+	var b updateBody
 	if !decodeStrict(w, r, &b, updateUsage) {
 		return
 	}
@@ -86,6 +89,11 @@ func (s *Server) startUpdate(id, planHash string, viaAI bool, a directory.Actor)
 
 const updateModeUsage = `{"mode": "manual" | "auto_minor" | "auto_all"}`
 
+// updateModeBody is PUT /api/instances/{id}/update-mode's.
+type updateModeBody struct {
+	Mode string `json:"mode"`
+}
+
 func (s *Server) handleUpdateMode(w http.ResponseWriter, r *http.Request) {
 	noStore(w)
 	if !s.adminOnly(w, r) {
@@ -95,9 +103,7 @@ func (s *Server) handleUpdateMode(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	var b struct {
-		Mode string `json:"mode"`
-	}
+	var b updateModeBody
 	if !decodeStrict(w, r, &b, updateModeUsage) {
 		return
 	}
@@ -117,6 +123,10 @@ func (s *Server) setUpdateMode(id, mode string, a directory.Actor) (*hub.UpdateV
 	return s.Hub.UpdateViewOf(id)
 }
 
+// updateResumeBody is POST /api/instances/{id}/update/resume's: {} or
+// no body.
+type updateResumeBody struct{}
+
 func (s *Server) handleUpdateResume(w http.ResponseWriter, r *http.Request) {
 	noStore(w)
 	if !s.adminOnly(w, r) {
@@ -126,7 +136,7 @@ func (s *Server) handleUpdateResume(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	var b struct{}
+	var b updateResumeBody
 	if !decodeOptionalStrict(w, r, &b, `{}`) {
 		return
 	}
@@ -148,14 +158,17 @@ func (s *Server) resumeUpdates(id string, a directory.Actor) (*hub.UpdateView, e
 
 const batchUsage = `{"kind": "minor"}`
 
+// updateBatchBody is POST /api/updates/apply's.
+type updateBatchBody struct {
+	Kind string `json:"kind"`
+}
+
 func (s *Server) handleUpdateBatch(w http.ResponseWriter, r *http.Request) {
 	noStore(w)
 	if !s.adminOnly(w, r) {
 		return
 	}
-	var b struct {
-		Kind string `json:"kind"`
-	}
+	var b updateBatchBody
 	if !decodeStrict(w, r, &b, batchUsage) {
 		return
 	}
@@ -173,14 +186,18 @@ func (s *Server) startUpdateBatch(kind string, a directory.Actor) (*hub.AsyncOp,
 	return op, defaultStatus(err, http.StatusInternalServerError)
 }
 
+// stopBatchBody is POST /api/updates/stop's: {} or {"op_id"} (optional:
+// omitempty only documents that; it is a decode-only type).
+type stopBatchBody struct {
+	OpID string `json:"op_id,omitempty"`
+}
+
 func (s *Server) handleStopUpdateBatch(w http.ResponseWriter, r *http.Request) {
 	noStore(w)
 	if !s.adminOnly(w, r) {
 		return
 	}
-	var b struct {
-		OpID string `json:"op_id"`
-	}
+	var b stopBatchBody
 	const usage = `{} or {"op_id": "<16 hex>"}`
 	if !decodeOptionalStrict(w, r, &b, usage) {
 		return
