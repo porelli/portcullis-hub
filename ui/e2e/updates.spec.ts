@@ -2,8 +2,9 @@
  * The Updates area (Plan 2) in every project ({chromium, webkit, firefox}
  * × {phone 390×844, desktop 1440×900}) and both themes, against the
  * fixture Hub with the scenarios of updates-fixtures.ts: /updates/ (the
- * fleet, the sidebar counts, immich's update into the progress sheet and
- * Stop, the typed database confirm with its fresh sign-in), the old
+ * fleet, the sidebar counts, immich's update into the progress sheet with
+ * its per-image lines and Stop, a running and an ended batch, a 140-char
+ * image ref at 390 px, the typed database confirm with its fresh sign-in), the old
  * #updates link, and the instance Updates tab (wikijs's refusal inline,
  * nextcloud's held major and its confirm). Impersonating, every write is
  * disabled and says why, while Show progress still opens the sheet. The
@@ -17,8 +18,10 @@ import {
   DB_PLAN,
   FRESH_CLIENT,
   FRESH_CODE,
+  IMMICH_IMAGES,
   IMMICH_OP_ID,
   IMMICH_PLAN,
+  LONG_REF,
   WIKIJS_REFUSAL,
   routeUpdates,
 } from './updates-fixtures';
@@ -26,6 +29,11 @@ import {
 const READ_ONLY = 'Read-only while impersonating';
 /** The 7 apps updates-list.html draws (_api_updates.json); 14 more are up to date. */
 const WAITING = ['firefly-iii', 'immich', 'nextcloud', 'vaultwarden', 'gitea', 'wikijs', 'stalwart'];
+
+/** batch.html's batch, in step order (test-fixtures.ts batchRunningList). */
+const BATCH_KEYS = ['immich', 'gitea', 'jellyfin', 'firefly-iii', 'vaultwarden', 'wikijs', 'mealie'].map(
+  (id) => `instance:${id}`
+);
 
 const isPhone = (page: Page) => (page.viewportSize()?.width ?? 0) < 768;
 
@@ -145,7 +153,7 @@ for (const theme of ['dark', 'light'] as const) {
     });
 
     test('update flow', async ({ page }) => {
-      const routes = await routeUpdates(page, 'idle');
+      const routes = await routeUpdates(page, 'op-pulling');
       await openUpdates(page);
       await settle(page);
 
@@ -166,6 +174,20 @@ for (const theme of ['dark', 'light'] as const) {
       await expect(sheet).toBeVisible();
       await expect(sheet.getByRole('heading')).toHaveText(/immich/);
       await expect(sheet).toContainText('Downloading the new images');
+      // The pull step's images, one per line: 312 of 690 MB with its bar, done, waiting.
+      const images = sheet.locator('[data-opp-step=pull] [data-opp-image]');
+      await expect(images).toHaveCount(IMMICH_IMAGES.length);
+      for (const [i, img] of IMMICH_IMAGES.entries()) {
+        await expect(images.nth(i)).toHaveAttribute('data-opp-image', img.ref);
+        await expect(images.nth(i).locator('code')).toHaveAttribute('title', img.ref);
+      }
+      await expect(images.nth(0)).toContainText('312 of 690 MB');
+      const bar = images.nth(0).getByRole('progressbar', { name: `Downloading ${IMMICH_IMAGES[0]!.ref}` });
+      await expect(bar).toHaveAttribute('aria-valuenow', '45');
+      await expect(images.nth(1)).toContainText('done');
+      await expect(images.nth(2)).toContainText('waiting');
+      await expect(images.nth(1).getByRole('progressbar')).toHaveCount(0);
+      await expect(images.nth(2).getByRole('progressbar')).toHaveCount(0);
       await expectSheetSide(page, sheet);
       await expectNoA11yViolations(page);
       await expectScrollableStepsReachable(page, sheet);
@@ -188,6 +210,167 @@ for (const theme of ['dark', 'light'] as const) {
       await expect(sheetOf(page)).toBeVisible();
       await expect(sheetOf(page).getByRole('button', { name: 'Stopping…' })).toBeVisible();
       await expectNoHorizontalScroll(page);
+    });
+
+    test('batch running', async ({ page }) => {
+      const routes = await routeUpdates(page, 'running-batch');
+      await openUpdates(page);
+      // CSS locators, not getByRole, in the batch tests: on the batch page a
+      // role query, then axe soon after, crashes Firefox's content process
+      // (SIGSEGV, Playwright 1.65 Firefox). The roles and names are pinned
+      // by batch-panel.test.tsx.
+      const panel = page.locator('section[aria-label="Running batch"]');
+      await expect(panel).toBeVisible();
+
+      // The panel comes first: before the page's note and the fleet.
+      expect(
+        await panel.evaluate(
+          (p) => !!(p.compareDocumentPosition(document.querySelector('[data-upd-fleet]')!) & Node.DOCUMENT_POSITION_FOLLOWING)
+        )
+      ).toBe(true);
+      await expect(panel.locator('[data-upd-batch]')).toContainText('Update all started by admin@example.org');
+      await expect(panel.locator('[data-upd-batch]')).toContainText('3 of 7 apps done');
+      const rows = panel.locator('[data-upd-batch-row]');
+      await expect(rows).toHaveCount(BATCH_KEYS.length);
+      for (const [i, key] of BATCH_KEYS.entries()) await expect(rows.nth(i)).toHaveAttribute('data-upd-batch-row', key);
+      await expect(panel.locator('[data-upd-count]')).toHaveText([
+        '2 updated',
+        '1 failed',
+        '1 updating',
+        '2 queued',
+        '1 skipped',
+      ]);
+
+      // firefly-iii's running step is the page's one "now" line, on its batch row
+      // (its inline Details, open, leaves the marker out).
+      await expect(page.locator('[data-upd-now]')).toHaveCount(1);
+      await expect(panel.locator('[data-upd-batch-row="instance:firefly-iii"] [data-upd-now="firefly-iii"]')).toHaveCount(1);
+      const fireflyDet = panel.locator('[data-upd-det="instance:firefly-iii"]');
+      await expect(fireflyDet).toBeVisible();
+      await expect(fireflyDet.locator('[data-opp-step=pull]')).toBeVisible();
+      // The failed row is open too, with gitea's own record.
+      await expect(panel.locator('[data-upd-det="instance:gitea"]')).toContainText('gitea: not healthy within 10 min');
+      // The backups the ended apps took.
+      await expect(panel.locator('[data-upd-batch-backups]')).toHaveText('3 backups taken: immich, gitea, jellyfin.');
+
+      // A count opens its rows and focuses the first.
+      const toggle = (key: string) => panel.locator(`[data-upd-det-toggle="${key}"]`);
+      await expect(toggle('instance:immich')).toHaveAttribute('aria-expanded', 'false');
+      await panel.locator('[data-upd-count=updated]').click();
+      await expect(toggle('instance:immich')).toBeFocused();
+      for (const key of ['instance:immich', 'instance:jellyfin']) {
+        await expect(toggle(key)).toHaveAttribute('aria-expanded', 'true');
+        await expect(panel.locator(`[data-upd-det-row="${key}"]`)).toBeVisible();
+      }
+      await expect(panel.locator('[data-upd-det="instance:immich"]')).toContainText('immich is updated');
+
+      // Details opens inline, under its row.
+      const vw = 'instance:vaultwarden';
+      await expect(panel.locator(`[data-upd-det-row="${vw}"]`)).toBeHidden();
+      await toggle(vw).click();
+      await expect(toggle(vw)).toHaveAttribute('aria-expanded', 'true');
+      await expect(panel.locator(`[data-upd-det="${vw}"]`)).toHaveText('Waiting for its turn (1 app before it).');
+      expect(
+        await panel
+          .locator(`[data-upd-det-row="${vw}"]`)
+          .evaluate((d, k) => !!(document.querySelector(`[data-upd-batch-row="${k}"]`)!.compareDocumentPosition(d) & Node.DOCUMENT_POSITION_FOLLOWING), vw)
+      ).toBe(true);
+
+      // Other apps: the ones not in the batch wait for it.
+      await expect(page.locator('h2', { hasText: /^Other apps$/ })).toBeVisible();
+      const others = page.locator('[data-upd-row]');
+      await expect(others).toHaveCount(2);
+      for (const [i, id] of ['nextcloud', 'stalwart'].entries()) {
+        await expect(others.nth(i)).toHaveAttribute('data-upd-row', id);
+        await expect(others.nth(i)).toContainText('wait for the batch');
+      }
+      await expect(page.locator('[data-upd-one]')).toHaveCount(0);
+      await expect(page.locator('[data-upd-all]')).toBeDisabled();
+
+      await betweenPolls(page);
+      await expectNoA11yViolations(page);
+      await expectNoHorizontalScroll(page);
+      // The narrowest table (md) and the phone's cards: no sideways scroll, axe passes.
+      for (const width of isPhone(page) ? [] : [768, 390]) {
+        await page.setViewportSize({ width, height: 844 });
+        await expect(panel.locator(width < 768 ? 'ol [data-upd-batch-row]' : 'tr[data-upd-batch-row]')).toHaveCount(
+          BATCH_KEYS.length
+        );
+        await betweenPolls(page);
+        await expectNoHorizontalScroll(page);
+        await expectNoA11yViolations(page);
+      }
+      expect(routes.sent).toEqual([]);
+    });
+
+    test('batch ended', async ({ page }) => {
+      await routeUpdates(page, 'ended-batch');
+      await openUpdates(page);
+      const panel = page.locator('section[aria-label="Last batch"]');
+      await expect(panel.locator('[data-upd-batch]')).toContainText(
+        /^Last batch: Update all started by admin@example\.org at .+, ended .+ · stopped by admin@example\.org at .+$/
+      );
+      await expect(panel.locator('[data-upd-count]')).toHaveText([
+        '2 updated',
+        '1 failed',
+        '1 skipped',
+        '2 not started',
+        '1 stopped with the batch',
+      ]);
+      await expect(panel.locator('[data-upd-batch-stop]')).toHaveCount(0);
+      // Every ended app's archive: the backups taken, each linked to its backups.
+      const backups = panel.locator('[data-upd-batch-backups]');
+      await expect(backups).toHaveText('4 backups taken: immich, gitea, jellyfin, firefly-iii.');
+      await expect(backups.locator('a')).toHaveCount(4);
+      await expect(backups.locator('a', { hasText: /^gitea$/ })).toHaveAttribute('href', '/backups/?instance=gitea');
+      // The fleet is whole again (no Other apps), and the list is folded.
+      await expect(page.locator('h2', { hasText: /^Other apps$/ })).toHaveCount(0);
+      await expect(page.locator('[data-upd-row=nextcloud]')).toBeVisible();
+      const open = panel.locator('button[aria-expanded]', { hasText: 'Open batch details' });
+      await expect(open).toHaveAttribute('aria-expanded', 'false');
+      await expect(panel.locator('[data-upd-batch-row]')).toHaveCount(0);
+      await expectNoA11yViolations(page);
+
+      await open.click();
+      const hide = panel.locator('button[aria-expanded]', { hasText: 'Hide batch details' });
+      await expect(hide).toHaveAttribute('aria-expanded', 'true');
+      await expect(panel.locator('[data-upd-batch-row]')).toHaveCount(BATCH_KEYS.length);
+      await expect(panel.locator('[data-upd-batch-row="instance:firefly-iii"] [data-upd-batch-state]')).toHaveText('stopped');
+      await expect(page.locator('[data-upd-now]')).toHaveCount(0);
+      await settle(page);
+      await expectNoA11yViolations(page);
+      await expectNoHorizontalScroll(page);
+      await hide.click();
+      await expect(panel.locator('[data-upd-batch-row]')).toHaveCount(0);
+    });
+
+    test('long digest ref', async ({ page }) => {
+      expect(LONG_REF).toHaveLength(140);
+      await page.setViewportSize({ width: 390, height: 844 });
+      await routeUpdates(page, 'op-pulling');
+      await openUpdates(page);
+      await settle(page);
+      await page.locator('[data-upd-open-panel=firefly-iii]').click();
+      const sheet = sheetOf(page);
+      await expect(sheet).toBeVisible();
+      const line = sheet.locator(`[data-opp-image="${LONG_REF}"]`);
+      await expect(line).toBeVisible();
+      // The ref is cut to the line (its full text in the title), the rest of the line kept.
+      const ref = line.locator('code');
+      await expect(ref).toHaveAttribute('title', LONG_REF);
+      await expect(ref).toHaveText(LONG_REF);
+      expect(await ref.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+      await expect(line).toContainText('312 of 690 MB');
+      await expect(line.getByRole('progressbar')).toBeInViewport();
+      for (const box of [sheet, sheet.getByRole('region', { name: 'Steps' }), line]) {
+        const { scrollWidth, clientWidth } = await box.evaluate((el) => ({
+          scrollWidth: el.scrollWidth,
+          clientWidth: el.clientWidth,
+        }));
+        expect(scrollWidth, `scrollWidth ${scrollWidth} > clientWidth ${clientWidth}`).toBeLessThanOrEqual(clientWidth);
+      }
+      await expectNoHorizontalScroll(page);
+      await expectNoA11yViolations(page);
     });
 
     test('refusal inline', async ({ page }) => {

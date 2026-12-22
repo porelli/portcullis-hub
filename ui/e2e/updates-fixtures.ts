@@ -15,20 +15,25 @@
  *   redirect to the Hub's redirect URI (?code&state), where the real
  *   /freshauth-callback.js posts the code to the opener; then the POST
  *   with the proof (202);
- * - impersonating: the real session answer, signed in as someone else.
+ * - impersonating: the real session answer, signed in as someone else;
+ * - op-pulling: the ops' pull steps carry their images (OpStep.images):
+ *   immich's three (one at 312 of 690 MB, one done, one waiting), and
+ *   firefly-iii's, one with a 140-character digest ref (LONG_REF);
+ * - running-batch / ended-batch (batch.html): the list of the unit tests'
+ *   batchRunningList / batchEndedList, and the batch apps' own records
+ *   (their archives are the backups taken).
  *
  * Nothing leaves the machine: every non-loopback request of the context
  * (the fresh-auth popup's too) is answered here or aborted. No fixture
  * holds a real secret: the fresh-auth code is a fixed placeholder.
- *
- * Later scenarios (Task 12 and the structured per-image progress):
- * 'running-batch', 'ended-batch' and 'op-pulling' join Scenario.
  */
 import type { Page, Request, Route } from '@playwright/test';
-import type { AsyncOp, DBBatchPreview, OpRecord, OpStep, UpdatePreview, UpdatesList } from '@portcullis/api';
+import type { AsyncOp, DBBatchPreview, ImagePull, OpRecord, OpStep, UpdatePreview, UpdatesList } from '@portcullis/api';
+import { failedAfterSwitch, running } from '../apps/hub/components/op/test-fixtures';
+import { BATCH_OPS, batchEndedList, batchRunningList, childRecord } from '../apps/hub/components/updates/test-fixtures';
 import { HUB_URL } from './fixtures-hub';
 
-export type Scenario = 'idle' | 'impersonating';
+export type Scenario = 'idle' | 'impersonating' | 'op-pulling' | 'running-batch' | 'ended-batch';
 
 export const IMMICH_OP_ID = '1a2b3c4d5e6f7a8b';
 export const IMMICH_PLAN = 'plan-2b4c91d0';
@@ -133,8 +138,62 @@ export const wikijsPreview = preview('wikijs', {
   refusals: [WIKIJS_REFUSAL],
 });
 
+const MB = 1_000_000;
+const image = (ref: string, state: ImagePull['state'], done = 0, total = 0): ImagePull => ({
+  ref,
+  state,
+  done,
+  total,
+  sized: total > 0,
+});
+
+/** immich's three images mid-pull (op-pulling): 312 of 690 MB, done, waiting. */
+export const IMMICH_IMAGES: ImagePull[] = [
+  image('ghcr.io/immich-app/immich-server:v2.4.0', 'pulling', 312 * MB, 690 * MB),
+  image('ghcr.io/immich-app/immich-machine-learning:v2.4.0', 'done', 120 * MB, 120 * MB),
+  image('ghcr.io/immich-app/postgres:14-vectorchord0.4.3', 'waiting'),
+];
+
+/** A 140-character image ref: a deep registry path pinned by its digest. */
+export const LONG_REF =
+  'registry.example.org/mirrors/hubs/fireflyiii/core-app:version-6.7.18@sha256:' +
+  '9c1e41ad5b7f30e2c8d6a4f1b2e3d4c5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1';
+
+/** firefly-iii's running op (op-pulling): its pull step with the long ref. */
+function fireflyPulling(): OpRecord {
+  const r = running({ op_id: FIREFLY_OP_ID });
+  return {
+    ...r,
+    steps: r.steps!.map((s) =>
+      s.key === 'pull'
+        ? {
+            ...s,
+            images: [
+              image(LONG_REF, 'pulling', 312 * MB, 690 * MB),
+              image('docker.io/library/mariadb:11.8.2', 'waiting'),
+            ],
+          }
+        : s
+    ),
+  };
+}
+
+/** The batch apps' own records by op id (gitea's failed and rolled back, with its archive). */
+function batchRecords(ended: boolean): Map<string, OpRecord> {
+  const gitea: OpRecord = {
+    ...failedAfterSwitch(),
+    op_id: BATCH_OPS.gitea,
+    actor: 'admin@example.org',
+    result: { archive: 'gitea-20261222-140400-update.tar.zst' },
+  };
+  const firefly = ended ? childRecord('firefly-iii') : running({ op_id: BATCH_OPS['firefly-iii'] });
+  return new Map(
+    [childRecord('immich'), gitea, childRecord('jellyfin'), firefly].map((r) => [r.op_id ?? '', r] as const)
+  );
+}
+
 /** immich's update op, pulling its images; stopping once Stop was sent. */
-function immichRecord(stopping: boolean): OpRecord {
+function immichRecord(stopping: boolean, images?: ImagePull[]): OpRecord {
   return {
     op: 'update',
     op_id: IMMICH_OP_ID,
@@ -158,7 +217,8 @@ function immichRecord(stopping: boolean): OpRecord {
         label: 'Downloading the new images',
         state: 'running',
         percent: 30,
-        detail: 'pulling 2 images',
+        detail: `pulling ${images?.length ?? 2} images`,
+        ...(images ? { images } : {}),
         started_at: at('14:30:02'),
       },
       waiting('backup', 'Stopping the app and backing it up'),
@@ -269,9 +329,15 @@ export async function routeUpdates(page: Page, scenario: Scenario): Promise<Upda
     });
   }
 
-  // The list: as the static fixture, plus immich updating once it started.
+  // The list: as the static fixture, plus immich updating once it started;
+  // while a batch runs or after it ended, the unit tests' batch lists.
+  const batch = scenario === 'running-batch' || scenario === 'ended-batch';
   await page.route(on('/api/updates'), async (route) => {
     if (route.request().method() !== 'GET') return route.fallback();
+    if (batch) {
+      const list = scenario === 'running-batch' ? batchRunningList() : batchEndedList();
+      return route.fulfill({ json: list, headers: NO_STORE });
+    }
     const res = await route.fetch();
     const list = (await res.json()) as UpdatesList;
     if (immichStarted) {
@@ -316,16 +382,36 @@ export async function routeUpdates(page: Page, scenario: Scenario): Promise<Upda
     });
   }
 
+  const immichImages = scenario === 'op-pulling' ? IMMICH_IMAGES : undefined;
   await page.route(on('/api/instances/immich/op'), (route) => {
     if (route.request().method() !== 'GET') return route.fallback();
-    return route.fulfill({ json: immichRecord(immichStopping), headers: NO_STORE });
+    return route.fulfill({ json: immichRecord(immichStopping, immichImages), headers: NO_STORE });
   });
   await page.route(on('/api/instances/immich/op/stop'), (route) => {
     if (route.request().method() !== 'POST') return route.fallback();
     record(route.request());
     immichStopping = true;
-    return route.fulfill({ status: 202, json: immichRecord(true), headers: NO_STORE });
+    return route.fulfill({ status: 202, json: immichRecord(true, immichImages), headers: NO_STORE });
   });
+  if (scenario === 'op-pulling') {
+    await page.route(on('/api/instances/firefly-iii/op'), (route) => {
+      if (route.request().method() !== 'GET') return route.fallback();
+      return route.fulfill({ json: fireflyPulling(), headers: NO_STORE });
+    });
+  }
+  if (batch) {
+    // Each batch app's own record, by the op id the batch step names.
+    const records = batchRecords(scenario === 'ended-batch');
+    await page.route(
+      (url) => isLoopback(url) && /^\/api\/instances\/[^/]+\/op$/.test(url.pathname),
+      (route) => {
+        const r = route.request();
+        const rec = records.get(new URL(r.url()).searchParams.get('op_id') ?? '');
+        if (r.method() !== 'GET' || !rec) return route.fallback();
+        return route.fulfill({ json: rec, headers: NO_STORE });
+      }
+    );
+  }
 
   await page.route(on('/api/updates/db-upgrades'), (route) => {
     const r = route.request();
