@@ -1216,10 +1216,29 @@ func (s *Service) invitesAvailable() error {
 	return s.Invites.Available()
 }
 
+// badInviteNameMsg never quotes the name: it may hold DN-special
+// characters that mean something in a log line or an LDAP filter.
+const badInviteNameMsg = "This username can't get a setup link; rename it in LLDAP"
+
+// checkInviteName refuses (400) a setup link for a name outside the Hub's
+// username rule (lldap.ValidUsername). LLDAP's own UI and API accept
+// names such as a=b or a,b; enroll's protected-group lookup can't match
+// them, so its "never a link for an administrator" check would pass by
+// default. Defence in depth: enroll refuses them too.
+func checkInviteName(username string) error {
+	if !lldap.ValidUsername(username) {
+		return invalid("%s", badInviteNameMsg)
+	}
+	return nil
+}
+
 // newInvite asks core for a link; caller holds s.mu.
 func (s *Service) newInvite(ctx context.Context, username string, o invite.Options) (*invite.Invite, error) {
 	if s.reservedName(username) {
 		return nil, refuse("%s", reservedMsg(username))
+	}
+	if err := checkInviteName(username); err != nil {
+		return nil, err
 	}
 	if err := s.invitesAvailable(); err != nil {
 		return nil, &Error{Status: http.StatusServiceUnavailable, Msg: err.Error()}
@@ -2011,6 +2030,9 @@ func (s *Service) RemovePasskeys(ctx context.Context, c *Caller, username, confi
 			if s.reservedName(id) {
 				return refuse("%s", reservedMsg(id))
 			}
+			if err := checkInviteName(id); err != nil {
+				return err
+			}
 			if err := s.invitesAvailable(); err != nil {
 				return &Error{Status: http.StatusServiceUnavailable, Msg: err.Error()}
 			}
@@ -2117,6 +2139,11 @@ func (s *Service) SendInvite(ctx context.Context, c *Caller, username string, au
 			return err
 		}
 		if err := s.checkInvitable(sn, u.ID); err != nil {
+			return err
+		}
+		// Before clearCreatedBy changes directory.yaml (newInvite checks
+		// again).
+		if err := checkInviteName(u.ID); err != nil {
 			return err
 		}
 		if err := s.clearCreatedBy(c, u.ID); err != nil {
