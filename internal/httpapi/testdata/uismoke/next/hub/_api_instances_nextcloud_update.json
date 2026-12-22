@@ -1,0 +1,50 @@
+{
+  "instance": "nextcloud",
+  "template": "nextcloud",
+  "enabled": true,
+  "mode": "auto_minor",
+  "status": "available",
+  "kind": "major",
+  "automatic": false,
+  "reason": "its mode applies patch and minor updates only",
+  "since": "2026-12-18T11:05:00Z",
+  "current": {
+    "commit": "e01b7a9c44d2f00d1e2b3c4d5e6f708192a3b4c5",
+    "recorded_at": "2026-12-02T03:40:00Z",
+    "images": {
+      "app": "nextcloud:32.0.4-apache",
+      "redis": "redis:7.4.2-alpine"
+    }
+  },
+  "target": {
+    "commit": "5c2f0e8a1b39aa77bb66cc55dd44ee33ff221100",
+    "images": {
+      "app": "nextcloud:33.0.1-apache",
+      "redis": "redis:8.0.3-alpine"
+    }
+  },
+  "changes": [
+    {
+      "service": "app",
+      "change": "major",
+      "from": "docker.io/library/nextcloud:32.0.4-apache@sha256:9c1e",
+      "to": "docker.io/library/nextcloud:33.0.1-apache@sha256:41ad"
+    },
+    {
+      "service": "redis",
+      "change": "major",
+      "from": "redis:7.4.2-alpine",
+      "to": "redis:8.0.3-alpine"
+    }
+  ],
+  "template_major": {
+    "from": 2,
+    "to": 3
+  },
+  "databases": [],
+  "shared_files_mixed": false,
+  "plan_hash": "plan-5c2f0e8a",
+  "refusals": [],
+  "steps": [],
+  "dropped_settings": []
+}

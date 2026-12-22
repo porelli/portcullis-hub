@@ -53,5 +53,7 @@
   "Updates (Plan 2) | id `#upd-db-typed`": "ui/apps/hub/components/updates/database-upgrades.test.tsx::typed confirm: the server phrase, approve enabled only on an exact match",
   "Updates (Plan 2) | hook `data-upd-db-go`": "ui/apps/hub/components/updates/database-upgrades.test.tsx::typed confirm: the server phrase, approve enabled only on an exact match",
   "Updates (Plan 2) | fresh-auth `PortcullisFreshAuth.start`": "ui/apps/hub/components/updates/database-upgrades.test.tsx::freshAuth is called synchronously in the approve click",
-  "Updates (Plan 2) | fresh-auth `openDBBatch(root)` (calls PortcullisFreshAuth.start)": "ui/apps/hub/components/updates/database-upgrades.test.tsx::freshAuth is called synchronously in the approve click"
+  "Updates (Plan 2) | fresh-auth `openDBBatch(root)` (calls PortcullisFreshAuth.start)": "ui/apps/hub/components/updates/database-upgrades.test.tsx::freshAuth is called synchronously in the approve click",
+  "Updates (Plan 2) | route `/^updates$/`": "ui/e2e/updates.spec.ts::old hash #updates lands on /updates/",
+  "Updates (Plan 2) | hook `data-upd-open-panel`": "ui/e2e/updates.spec.ts::update flow"
 }

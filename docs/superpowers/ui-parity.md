@@ -12,7 +12,7 @@ Columns: area | item | old source file:line | old test files | new test.
 | Area | Lines |
 |---|---|
 | Shell, fresh-auth, old links (Plan 1) | 4 / 32 |
-| Updates (Plan 2) | 51 / 65 |
+| Updates (Plan 2) | 53 / 65 |
 | Apps, Marketplace, instance pages (Plan 3) | 0 / 515 |
 | Backups (Plan 4) | 0 / 46 |
 | Doctor + Usage + Live (Plan 5) | 0 / 135 |
@@ -20,7 +20,7 @@ Columns: area | item | old source file:line | old test files | new test.
 | Settings (Plan 7) | 0 / 478 |
 | Audit + confirm page (Plan 8) | 0 / 27 |
 | people.<domain> (Plan 9) | 0 / 459 |
-| Total | 55 / 1806 |
+| Total | 57 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -61,7 +61,7 @@ Columns: area | item | old source file:line | old test files | new test.
 
 - [x] Updates (Plan 2) | id `#tab-updates` | web/index.html:943 | — | new test: ui/apps/hub/components/updates/updates-page.test.tsx::renders in #updates-root
 - [x] Updates (Plan 2) | id `#updates-root` | web/index.html:948 | — | new test: ui/apps/hub/components/updates/updates-page.test.tsx::renders in #updates-root
-- [ ] Updates (Plan 2) | route `/^updates$/` | web/index.html:1335 | webui_backups_test.go, webui_doctorlink_test.go, webui_marketplace_test.go, webui_nav_test.go, webui_settingsnav_test.go | new test: —
+- [x] Updates (Plan 2) | route `/^updates$/` | web/index.html:1335 | webui_backups_test.go, webui_doctorlink_test.go, webui_marketplace_test.go, webui_nav_test.go, webui_settingsnav_test.go | new test: ui/e2e/updates.spec.ts::old hash #updates lands on /updates/
 - [x] Updates (Plan 2) | hook `data-upd-changes` | web/updates.js:39 | — | new test: ui/apps/hub/components/updates/instance-updates-card.test.tsx::shows the held-major note and the changes table
 - [x] Updates (Plan 2) | hook `data-upd-reason` | web/updates.js:51 | — | new test: ui/apps/hub/components/updates/instance-updates-card.test.tsx::shows the held-major note and the changes table
 - [x] Updates (Plan 2) | hook `data-upd-security` | web/updates.js:61 | — | new test: ui/apps/hub/components/updates/instance-updates-card.test.tsx::shows the held-major note and the changes table
@@ -77,7 +77,7 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Updates (Plan 2) | confirm `'This is a major update of ' + inst.id + ': it may change how the app behaves. …` | web/updates.js:121 | — | new test: ui/apps/hub/components/updates/instance-updates-card.test.tsx::major confirm lists the changes, Cancel focused, teal button
 - [ ] Updates (Plan 2) | hook `data-upd-batch-state` | web/updates.js:156 | — | new test: —
 - [ ] Updates (Plan 2) | hook `data-upd-now` | web/updates.js:185 | — | new test: —
-- [ ] Updates (Plan 2) | hook `data-upd-open-panel` | web/updates.js:249 | — | new test: —
+- [x] Updates (Plan 2) | hook `data-upd-open-panel` | web/updates.js:249 | — | new test: ui/e2e/updates.spec.ts::update flow
 - [ ] Updates (Plan 2) | hook `data-upd-det-toggle` | web/updates.js:286 | — | new test: —
 - [ ] Updates (Plan 2) | hook `data-sig` | web/updates.js:291 | — | new test: —
 - [ ] Updates (Plan 2) | hook `data-upd-det` | web/updates.js:291 | — | new test: —
