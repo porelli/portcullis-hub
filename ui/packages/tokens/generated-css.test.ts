@@ -136,50 +136,40 @@ describe('Generated CSS structure', () => {
     });
   });
 
-  describe('arrow unicode-range (U+2190-2193)', () => {
-    it('every @font-face unicode-range in portcullis-base.css contains U+2190-2193', () => {
-      // Match all @font-face blocks
-      const fontFaceRegex = /@font-face\s*\{([^}]+)\}/g;
-      const matches = [...baseCSS.matchAll(fontFaceRegex)];
+  describe('arrow unicode-range (the Arrows block)', () => {
+    // The arrows the UI prints: ← ↑ → ↓ ↗ ↩ (the fonts carry U+2190-21FF).
+    const arrows = [0x2190, 0x2191, 0x2192, 0x2193, 0x2197, 0x21a9];
 
-      expect(matches.length).toBeGreaterThan(0);
+    // True when a unicode-range value (U+XXXX or U+XXXX-YYYY items) covers cp.
+    function covers(range: string, cp: number): boolean {
+      return range.split(',').some((item) => {
+        const m = item.trim().match(/^U\+([0-9A-F]+)(?:-([0-9A-F]+))?$/i);
+        if (!m) return false;
+        const lo = parseInt(m[1], 16);
+        const hi = m[2] ? parseInt(m[2], 16) : lo;
+        return cp >= lo && cp <= hi;
+      });
+    }
 
-      for (const match of matches) {
-        const block = match[1];
-        const rangeMatch = block.match(/unicode-range:\s*([^;]+);/);
-        expect(rangeMatch).toBeTruthy();
-
-        const range = rangeMatch![1];
-        // Check for U+2190, U+2191, U+2192, U+2193 (or the range U+2190-2193)
-        const hasArrows =
-          range.includes('U+2190-2193') ||
-          (range.includes('U+2190') && range.includes('U+2191') &&
-           range.includes('U+2192') && range.includes('U+2193'));
-
-        expect(hasArrows).toBe(true);
+    function uncovered(css: string): string[] {
+      const out: string[] = [];
+      for (const match of css.matchAll(/@font-face\s*\{([^}]+)\}/g)) {
+        const range = match[1].match(/unicode-range:\s*([^;]+);/);
+        expect(range).toBeTruthy();
+        for (const cp of arrows) if (!covers(range![1], cp)) out.push(cp.toString(16));
       }
+      return out;
+    }
+
+    it('every @font-face unicode-range in portcullis-base.css covers the arrows', () => {
+      expect([...baseCSS.matchAll(/@font-face/g)].length).toBeGreaterThan(0);
+      expect(uncovered(baseCSS)).toEqual([]);
     });
 
-    it('every @font-face unicode-range in theme.css contains U+2190-2193', () => {
+    it('every @font-face unicode-range in theme.css covers the arrows', () => {
+      // theme.css has no @font-face today; any it gains must cover them.
       const themeCSS = readFileSync(join(distDir, 'theme.css'), 'utf-8');
-      const fontFaceRegex = /@font-face\s*\{([^}]+)\}/g;
-      const matches = [...themeCSS.matchAll(fontFaceRegex)];
-
-      // theme.css may not have @font-face rules (it currently doesn't),
-      // but if it does, they must include the arrows
-      for (const match of matches) {
-        const block = match[1];
-        const rangeMatch = block.match(/unicode-range:\s*([^;]+);/);
-        if (rangeMatch) {
-          const range = rangeMatch[1];
-          const hasArrows =
-            range.includes('U+2190-2193') ||
-            (range.includes('U+2190') && range.includes('U+2191') &&
-             range.includes('U+2192') && range.includes('U+2193'));
-
-          expect(hasArrows).toBe(true);
-        }
-      }
+      expect(uncovered(themeCSS)).toEqual([]);
     });
   });
 });
