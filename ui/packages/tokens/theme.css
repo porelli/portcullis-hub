@@ -20,6 +20,7 @@
   --color-warn-fg: var(--pc-warn-fg);
   --color-danger: var(--pc-danger);
   --color-danger-fg: var(--pc-danger-fg);
+  --color-danger-text: var(--pc-danger-text);
   --color-success: var(--pc-success);
   --color-success-fg: var(--pc-success-fg);
   --color-focus: var(--pc-focus);

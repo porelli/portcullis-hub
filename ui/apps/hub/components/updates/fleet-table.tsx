@@ -127,7 +127,7 @@ function StatusCell({ u }: { u: UpdateView }) {
         </div>
       ) : (
         s.note && (
-          <div className={cn('flex items-center gap-1 text-xs', s.tone === 'danger' ? 'text-danger' : 'text-text-muted')}>
+          <div className={cn('flex items-center gap-1 text-xs', s.tone === 'danger' ? 'text-danger-text' : 'text-text-muted')}>
             {s.tone === 'danger' && <CircleAlert className="h-3 w-3 shrink-0" aria-hidden="true" />}
             {s.note}
           </div>
@@ -210,7 +210,7 @@ function MainAction({ u, full }: { u: UpdateView; full?: boolean }) {
             Update…
           </Button>
           {refusal && (
-            <div role="alert" className="flex gap-1.5 text-xs text-danger">
+            <div role="alert" className="flex gap-1.5 text-xs text-danger-text">
               <CircleX className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" />
               <span>
                 Can&apos;t update {id} now: {refusal}
@@ -314,7 +314,7 @@ function RowCard({ u }: { u: UpdateView }) {
         ) : s ? (
           <>
             <span className="text-text">{s.text}</span>
-            {s.note && <span className={s.tone === 'danger' ? 'text-danger' : undefined}> · {s.note}</span>}
+            {s.note && <span className={s.tone === 'danger' ? 'text-danger-text' : undefined}> · {s.note}</span>}
           </>
         ) : (
           <span className="flex items-center gap-1.5 text-text">

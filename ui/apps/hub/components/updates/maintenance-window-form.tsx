@@ -121,7 +121,7 @@ function WindowFields({ initial }: { initial: UpdateSettings }) {
         </Button>
       </div>
       {serverError && (
-        <div role="alert" className="text-sm text-danger">
+        <div role="alert" className="text-sm text-danger-text">
           {serverError}
         </div>
       )}
@@ -133,7 +133,7 @@ export function MaintenanceWindowForm() {
   const settings = useUpdateSettings();
   if (settings.error) {
     return (
-      <div role="alert" className="text-sm text-danger">
+      <div role="alert" className="text-sm text-danger-text">
         {settings.error.message || 'Failed'}
       </div>
     );

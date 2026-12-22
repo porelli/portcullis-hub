@@ -22,6 +22,7 @@ export const tokens = {
       warnFg: '#ffffff', // white for better contrast
       danger: '#dc2626', // red-600
       dangerFg: '#ffffff', // white for better contrast
+      dangerText: '#f87171', // red-400: danger as text (danger itself is a fill)
       success: '#047857', // emerald-700 (darker for contrast)
       successFg: '#ffffff', // white for better contrast
       focus: '#14b8a6', // teal-500
@@ -44,6 +45,7 @@ export const tokens = {
       warnFg: '#fffbeb', // amber-50
       danger: '#b91c1c', // red-700
       dangerFg: '#fef2f2', // red-50
+      dangerText: '#b91c1c', // red-700: danger as text
       success: '#047857', // emerald-700
       successFg: '#ecfdf5', // emerald-50
       focus: '#0f766e', // teal-700

@@ -48,6 +48,7 @@ function generateProperties(theme, colorScheme) {
   --pc-warn-fg: ${theme.warnFg};
   --pc-danger: ${theme.danger};
   --pc-danger-fg: ${theme.dangerFg};
+  --pc-danger-text: ${theme.dangerText};
   --pc-success: ${theme.success};
   --pc-success-fg: ${theme.successFg};
   --pc-focus: ${theme.focus};
@@ -301,6 +302,7 @@ function generateThemeCSS() {
   --color-warn-fg: var(--pc-warn-fg);
   --color-danger: var(--pc-danger);
   --color-danger-fg: var(--pc-danger-fg);
+  --color-danger-text: var(--pc-danger-text);
   --color-success: var(--pc-success);
   --color-success-fg: var(--pc-success-fg);
   --color-focus: var(--pc-focus);

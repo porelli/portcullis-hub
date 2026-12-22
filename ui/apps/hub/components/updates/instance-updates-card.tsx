@@ -135,7 +135,7 @@ export function InstanceUpdatesCard({ id }: { id: string }) {
     return (
       <div data-upd-section className="max-w-[860px] rounded-lg border border-border bg-surface p-4">
         <div data-upd-box>
-          <div role="alert" className="text-sm text-danger">
+          <div role="alert" className="text-sm text-danger-text">
             {preview.error?.message || 'Failed'}
           </div>
         </div>
@@ -298,7 +298,7 @@ export function InstanceUpdatesCard({ id }: { id: string }) {
           </p>
         )}
         {p.security && (
-          <p className={p.security.overdue ? 'text-sm text-danger' : 'text-sm'} data-upd-security="">
+          <p className={p.security.overdue ? 'text-sm text-danger-text' : 'text-sm'} data-upd-security="">
             Fixes {(p.security.advisories || []).join(', ')}
             {p.security.overdue && ': held longer than the security delay'}.
           </p>
@@ -371,7 +371,7 @@ export function InstanceUpdatesCard({ id }: { id: string }) {
                   <>
                     {' '}
                     <a
-                      className="text-accent underline underline-offset-2"
+                      className="text-text underline underline-offset-2"
                       href={`/apps/instance/?id=${encodeURIComponent(id)}&tab=database`}
                     >
                       Open the Database tab

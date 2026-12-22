@@ -90,7 +90,7 @@ function StepRecord({ instance, opId }: { instance: string; opId: string }) {
   const { data, error } = useOpRecord(instance, opId, 'detail');
   if (error) {
     return (
-      <p role="alert" className="text-sm text-danger">
+      <p role="alert" className="text-sm text-danger-text">
         {error.message || 'Failed'}
       </p>
     );
@@ -324,7 +324,7 @@ function UpgradeAll() {
       <div data-upd-db-box="">
         {checking && <p className="text-sm text-text-muted">Checking…</p>}
         {error && (
-          <p role="alert" className="text-sm text-danger">
+          <p role="alert" className="text-sm text-danger-text">
             {error}
           </p>
         )}

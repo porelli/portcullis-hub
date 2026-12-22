@@ -170,7 +170,7 @@ export function UpdatesPage() {
       ) : error ? (
         <>
           <h1 className="text-xl font-semibold">Updates</h1>
-          <div role="alert" className="text-sm text-danger">
+          <div role="alert" className="text-sm text-danger-text">
             {error.message || 'Failed'}
           </div>
         </>

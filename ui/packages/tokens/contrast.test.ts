@@ -164,6 +164,24 @@ describe('the current navigation item', () => {
   }
 });
 
+// Danger as text (text-danger-text: alerts, overdue notes). danger itself
+// is a fill under danger-fg: as text it was 3.71:1 on the dark surface
+// (axe, ui/e2e).
+describe('danger-text', () => {
+  for (const name of ['dark', 'light'] as const) {
+    const theme = tokens.colors[name];
+    for (const [bgName, bg] of [
+      ['bg', theme.bg],
+      ['surface', theme.surface],
+      ['surface-2', theme.surface2],
+    ] as const) {
+      it(`${name}: danger-text on ${bgName} reaches at least 4.5:1`, () => {
+        expect(contrastRatio(theme.dangerText, bg)).toBeGreaterThanOrEqual(4.5);
+      });
+    }
+  }
+});
+
 // Logo mark colors (WCAG 1.4.11 non-text: 3:1)
 describe('logo mark arch color', () => {
   describe('dark theme', () => {
