@@ -208,3 +208,45 @@ func TestPullWithProgressCancelled(t *testing.T) {
 		t.Fatal("the pull did not stop")
 	}
 }
+
+// TestPullWithProgressNoFixedDeadline: a pull that streams for longer than
+// EnsureImage's cap (10 × requestTimeout) finishes: only the caller's ctx
+// bounds PullWithProgress (an app update's 1 GB image). EnsureImage keeps
+// its cap (the small helper images).
+func TestPullWithProgressNoFixedDeadline(t *testing.T) {
+	old := requestTimeout
+	requestTimeout = 20 * time.Millisecond
+	t.Cleanup(func() { requestTimeout = old })
+	lines := strings.SplitAfter(pullStream, "\n")
+	c := newTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.URL.Path == "/_ping":
+		case r.Method == "GET" && strings.HasSuffix(r.URL.Path, "/json"):
+			w.WriteHeader(404)
+			fmt.Fprint(w, `{"message":"No such image"}`)
+		case r.Method == "POST" && r.URL.Path == "/images/create":
+			w.Header().Set("Content-Type", "application/json")
+			// 17 lines 30 ms apart: ~500 ms, over 2.5 × the 200 ms cap.
+			for _, l := range lines {
+				fmt.Fprint(w, l)
+				w.(http.Flusher).Flush()
+				select {
+				case <-r.Context().Done():
+					return
+				case <-time.After(30 * time.Millisecond):
+				}
+			}
+		}
+	}))
+	start := time.Now()
+	var last int64
+	if err := c.PullWithProgress(context.Background(), "postgres:17", func(done, _ int64, _ bool) { last = done }); err != nil {
+		t.Fatalf("PullWithProgress after %s: %v", time.Since(start), err)
+	}
+	if d := time.Since(start); d <= 10*requestTimeout || last != 4000 {
+		t.Fatalf("took %s (cap %s), done %d", d, 10*requestTimeout, last)
+	}
+	if err := c.EnsureImage(context.Background(), "postgres:17"); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("EnsureImage = %v, want its cap's deadline", err)
+	}
+}
