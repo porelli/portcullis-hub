@@ -141,7 +141,7 @@ type imagePull struct {
 	ref, label  string
 	done, total int64
 	sized       bool
-	state       string // "" waiting, pulling, done, left (to compose)
+	state       string // "" waiting, pulling, done, left (to compose), failed
 }
 
 func (ip *imagePull) line() string {
@@ -150,6 +150,8 @@ func (ip *imagePull) line() string {
 		return ip.label + " — done"
 	case "left":
 		return ip.label + " — left to compose"
+	case "failed":
+		return ip.label + " — failed"
 	case "pulling":
 		if ip.total > 0 {
 			return ip.label + " — " + megabytes(ip.done, ip.total)
@@ -174,15 +176,12 @@ func imageLabel(ref string) string {
 }
 
 // pullImages is the images step: every pullRefs image pulled in
-// parallel through the Engine API (PullWithProgress; an image already
-// present is done at once), the step's percent the bytes done of the
-// bytes known summed over every image's layers (never going back; at
-// most percentCap while a layer seen has no size yet, below 100 until
-// every image is through), its detail one entry per image. A pull that
-// fails — or whose stream ends unfinished — is left to compose's create,
-// which pulls it as before (logged): never an error. Cancelling ctx (a
-// Stop) stops the pulls — downloaded layers are kept — and returns ctx's
-// error (isStopErr); the step is then the Stop's (stopped).
+// parallel through the Engine API (pullWithProgress), the step's detail
+// one entry per image. A pull that fails — or whose stream ends
+// unfinished — is left to compose's create, which pulls it as before
+// (logged): never an error. Cancelling ctx (a Stop) stops the pulls —
+// downloaded layers are kept — and returns ctx's error (isStopErr); the
+// step is then the Stop's (stopped).
 func (h *Hub) pullImages(ctx context.Context, p *startSteps, t *templates.Template) error {
 	p.Start(StepImages)
 	var refs []string
@@ -197,6 +196,38 @@ func (h *Hub) pullImages(ctx context.Context, p *startSteps, t *templates.Templa
 			return err
 		}
 	}
+	errs := pullWithProgress(ctx, refs, h.rtOf(t.ID).Pull, "left", func(pct int, detail string) {
+		p.Percent(StepImages, pct, detail)
+	})
+	if err := ctx.Err(); err != nil {
+		return fmt.Errorf("downloading images: %w", err)
+	}
+	redact := h.secretRedactor(t.ID)
+	for i, err := range errs {
+		if err != nil {
+			log.Printf("instance %s: downloading %s failed, compose will pull it: %s", t.ID, refs[i], clip(redact(err.Error()), 600))
+		}
+	}
+	p.Done(StepImages)
+	return nil
+}
+
+// pullFunc is a runtime's Pull (runtime.Instances.Pull's shape).
+type pullFunc func(ctx context.Context, ref string, onBytes func(done, total int64, sized bool)) error
+
+// pullWithProgress pulls every ref in parallel with pull (an image
+// already present is done at once), reporting through set: the percent
+// the bytes done of the bytes known summed over every image's layers
+// (never going back; at most percentCap while a layer seen has no size
+// yet, below 100 until every image is through), the detail one entry per
+// image ("<name> — 312 of 690 MB"). No timeout of its own: ctx bounds
+// the pulls, and cancelling it (a Stop) stops them — downloaded layers
+// are kept — with no further report. A failed pull's image is shown as
+// failed ("left": left to compose, "failed": failed), the others go on.
+// Once every pull is through (ctx not cancelled) and none is "failed",
+// the percent is 100. errs[i] is refs[i]'s error (nil: done).
+func pullWithProgress(ctx context.Context, refs []string, pull pullFunc, failed string, set func(pct int, detail string)) (errs []error) {
+	errs = make([]error, len(refs))
 	imgs := make([]*imagePull, len(refs))
 	for i, r := range refs {
 		imgs[i] = &imagePull{ref: r, label: imageLabel(r)}
@@ -223,16 +254,15 @@ func (h *Hub) pullImages(ctx context.Context, p *startSteps, t *templates.Templa
 			pct = int(done * 100 / total)
 		}
 		last = max(last, min(pct, limit))
-		p.Percent(StepImages, last, strings.Join(lines, "; "))
+		set(last, strings.Join(lines, "; "))
 	}
 	mu.Lock()
 	report()
 	mu.Unlock()
-	redact := h.secretRedactor(t.ID)
 	var wg sync.WaitGroup
-	for _, ip := range imgs {
+	for i, ip := range imgs {
 		wg.Go(func() {
-			err := h.rtOf(t.ID).Pull(ctx, ip.ref, func(done, total int64, sized bool) {
+			err := pull(ctx, ip.ref, func(done, total int64, sized bool) {
 				mu.Lock()
 				defer mu.Unlock()
 				ip.state, ip.done, ip.total, ip.sized = "pulling", done, total, sized
@@ -240,28 +270,29 @@ func (h *Hub) pullImages(ctx context.Context, p *startSteps, t *templates.Templa
 			})
 			mu.Lock()
 			defer mu.Unlock()
+			errs[i] = err
 			switch {
 			case err == nil:
 				ip.state, ip.done, ip.sized = "done", ip.total, true
 			case ctx.Err() != nil:
 				return
 			default:
-				ip.state = "left"
-				log.Printf("instance %s: downloading %s failed, compose will pull it: %s", t.ID, ip.ref, clip(redact(err.Error()), 600))
+				ip.state = failed
 			}
 			report()
 		})
 	}
 	wg.Wait()
-	if err := ctx.Err(); err != nil {
-		return fmt.Errorf("downloading images: %w", err)
+	if ctx.Err() != nil {
+		return errs
 	}
 	mu.Lock()
-	last = 100
-	report()
-	mu.Unlock()
-	p.Done(StepImages)
-	return nil
+	defer mu.Unlock()
+	if !slices.ContainsFunc(imgs, func(ip *imagePull) bool { return ip.state == "failed" }) {
+		last = 100
+		report()
+	}
+	return errs
 }
 
 // containerStarted: compose started it (it runs, or it ran and ended);

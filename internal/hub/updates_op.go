@@ -232,14 +232,13 @@ func (h *Hub) runUpdate(ctx context.Context, id string, req UpdateRequest, actor
 	refs := h.pullRefs(ctx, &tv)
 	slices.Sort(refs)
 	refs = slices.Compact(refs)
-	for i, ref := range refs {
-		p.Percent(StepPull, 100*i/max(1, len(refs)), ref)
-		if err := h.rtOf(id).EnsureImage(ctx, ref); err != nil {
-			if ctx.Err() != nil {
-				return nil, nil, h.settleOp(id, OpUpdate, p, ctx.Err())
-			}
-			return nil, nil, statusErr(503, "image %s: %v — nothing was updated", ref, err)
+	// Bounded by the op alone (a 1 GB image can take many minutes; a
+	// Stop cancels it), the bytes in the step's detail.
+	if ref, err := h.pullOpImages(ctx, p, StepPull, id, refs); err != nil {
+		if ctx.Err() != nil {
+			return nil, nil, h.settleOp(id, OpUpdate, p, ctx.Err())
 		}
+		return nil, nil, statusErr(503, "image %s: %v — nothing was updated", ref, err)
 	}
 	p.Done(StepPull)
 	if ctx.Err() != nil {

@@ -158,7 +158,18 @@ func (b *Backend) Pull(ctx context.Context, ref string, onBytes func(done, total
 // PreflightPull is the placement pre-pull (contract §17.4): ref, pinned
 // by digest, pulled before any bundle of the instance exists.
 func (b *Backend) PreflightPull(ctx context.Context, ref string) error {
-	return b.progress(ctx, R("Pull", 0).Path, agentapi.RefRequest{Ref: ref, Preflight: true}, func(agentapi.ProgressLine) {})
+	return b.PreflightPullProgress(ctx, ref, nil)
+}
+
+// PreflightPullProgress is PreflightPull reporting the bytes as Pull
+// does (onBytes may be nil): an app update's target images, which no
+// bundle names before the switch.
+func (b *Backend) PreflightPullProgress(ctx context.Context, ref string, onBytes func(done, total int64, sized bool)) error {
+	return b.progress(ctx, R("Pull", 0).Path, agentapi.RefRequest{Ref: ref, Preflight: true}, func(pl agentapi.ProgressLine) {
+		if onBytes != nil {
+			onBytes(pl.Done, pl.Total, pl.Sized)
+		}
+	})
 }
 
 func (b *Backend) EnsureImage(ctx context.Context, ref string) error {

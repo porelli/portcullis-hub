@@ -223,6 +223,15 @@ func TestDBUpgradeSteps(t *testing.T) {
 	if v := d.record(); v.Major != templates.PG(18) || v.Image != pg18Img || v.DataPath != "/var/lib/postgresql" || v.Source != state.DataOp {
 		t.Fatalf("record %+v", v)
 	}
+	// The helper, the target and the old image: through the streaming
+	// pull (pullOpImages, no fixed deadline), one detail entry each.
+	pulls := d.engine.Pulls()
+	pull := stepOf(rec, StepPull)
+	for _, ref := range []string{helper1718, pg18Img, pg17Img} {
+		if !slices.Contains(pulls, ref) || !strings.Contains(pull.Detail, imageLabel(ref)+" — done") {
+			t.Errorf("%s not pulled: pulls %v, detail %q", ref, pulls, pull.Detail)
+		}
+	}
 	cmds := d.jobCmds()
 	if len(cmds) != 3 || !strings.HasPrefix(cmds[0], "trial portcullis-dbtrial-vik-") || cmds[1] != "upgrade "+vikVol || cmds[2] != "finalize "+vikVol {
 		t.Fatalf("jobs %v", cmds)
