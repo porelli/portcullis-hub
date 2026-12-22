@@ -3,6 +3,7 @@ package hub
 import (
 	"context"
 	"fmt"
+	"reflect"
 	"strings"
 	"sync"
 	"testing"
@@ -159,16 +160,21 @@ func TestDBBatchStepOutcome(t *testing.T) {
 	}
 	check := func(t *testing.T, rec OpRecord, outcome, detail string) {
 		t.Helper()
-		if s := stepOf(rec, dbBatchStepKey("vik")); s.Outcome != outcome || !strings.HasPrefix(s.Detail, detail) {
+		s := stepOf(rec, dbBatchStepKey("vik"))
+		if s.Outcome != outcome || !strings.HasPrefix(s.Detail, detail) {
 			t.Fatalf("vik's step %+v, want outcome %q, detail %q…", s, outcome, detail)
+		}
+		if outcome != OutcomeUpdated && s.Changes != nil {
+			t.Fatalf("vik's %s step carries changes %+v", outcome, s.Changes)
 		}
 	}
 	t.Run("upgraded", func(t *testing.T) {
 		d := newDBOpFixture(t, nil)
 		rec := run(t, d)
 		check(t, rec, OutcomeUpdated, "upgraded")
-		if s := stepOf(rec, dbBatchStepKey("vik")); s.Detail != "upgraded" {
-			t.Fatalf("detail %q", s.Detail)
+		s := stepOf(rec, dbBatchStepKey("vik"))
+		if want := []UpdateChange{{Service: "vik-db", Change: ChangeDatabase, From: pg17Img, To: pg18Img}}; s.Detail != "upgraded" || !reflect.DeepEqual(s.Changes, want) {
+			t.Fatalf("step %+v, want changes %+v", s, want)
 		}
 	})
 	t.Run("failed", func(t *testing.T) {

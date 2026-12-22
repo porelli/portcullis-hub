@@ -125,6 +125,16 @@ func (h *Hub) checkDBBatch(req DBBatchRequest) ([]DBBatchItem, error) {
 	return run, nil
 }
 
+// dbChanges is what an upgraded app's batch step lists (Step.Changes):
+// one ChangeDatabase per upgraded service, its old and new image.
+func dbChanges(plan dbupgrade.Plan) []UpdateChange {
+	out := make([]UpdateChange, 0, len(plan.Services))
+	for _, s := range plan.Services {
+		out = append(out, UpdateChange{Service: s.Service, Change: ChangeDatabase, From: s.FromImage, To: s.ToImage})
+	}
+	return out
+}
+
 // StartDBUpgradeBatch starts the batch (202): each app's upgrade with the
 // plan confirmed for it (a plan changed meanwhile fails that app's
 // upgrade before anything is touched, and stops the batch).
@@ -173,7 +183,7 @@ func (h *Hub) StartDBUpgradeBatch(req DBBatchRequest, actor directory.Actor) (*A
 			switch {
 			case err == nil:
 				upgraded = append(upgraded, id)
-				p.Outcome(key, OutcomeUpdated, "upgraded")
+				p.Updated(key, "upgraded", appChanges(h.secretRedactor(id), dbChanges(plan)))
 				p.Done(key)
 				continue
 			case errors.As(err, &busy):

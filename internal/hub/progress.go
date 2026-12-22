@@ -61,6 +61,10 @@ type Step struct {
 	// Outcome: a batch's per-app step only, once that app's turn ended
 	// (Outcome*); the detail says the same in words.
 	Outcome string `json:"outcome,omitempty"`
+	// Changes: a batch's per-app step only, when its outcome is
+	// OutcomeUpdated (Updated): what changed, the app's UpdateView having
+	// none left once it is updated.
+	Changes []UpdateChange `json:"changes,omitempty"`
 }
 
 // ImagePull is one image of a pull step (Step.Images).
@@ -280,7 +284,7 @@ func (p *Progress) Start(key string) {
 	idle := p.rec.Stopping && s.State == StepWaiting && !strings.HasPrefix(key, UndoPrefix)
 	if !frozen(s) && !idle {
 		t := p.now()
-		s.State, s.StartedAt, s.EndedAt, s.Percent, s.Detail, s.Images, s.Outcome = StepRunning, &t, nil, nil, "", nil, ""
+		s.State, s.StartedAt, s.EndedAt, s.Percent, s.Detail, s.Images, s.Outcome, s.Changes = StepRunning, &t, nil, nil, "", nil, "", nil
 		p.writeLocked()
 	}
 	p.mu.Unlock()
@@ -332,13 +336,24 @@ func (p *Progress) percent(key string, pct int, detail string, images []ImagePul
 // detail (the same in words), written at once; a step a Stop already
 // settled keeps its own (OutcomeStopped, stoppedLocked).
 func (p *Progress) Outcome(key, outcome, detail string) {
+	p.outcome(key, outcome, detail, nil)
+}
+
+// Updated is Outcome(key, OutcomeUpdated, detail) with what changed
+// (Step.Changes, copied; its refs redacted when written, like the detail:
+// a batch's caller redacts them with the app's set first, appChanges).
+func (p *Progress) Updated(key, detail string, changes []UpdateChange) {
+	p.outcome(key, OutcomeUpdated, detail, changes)
+}
+
+func (p *Progress) outcome(key, outcome, detail string, changes []UpdateChange) {
 	if p == nil {
 		return
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if s := p.stepLocked(key, false); s != nil && !frozen(s) {
-		s.Outcome, s.Detail = outcome, detail
+		s.Outcome, s.Detail, s.Changes = outcome, detail, slices.Clone(changes)
 		p.writeLocked()
 	}
 }
@@ -693,7 +708,7 @@ func (p *Progress) recordLocked() OpRecord {
 			v := *s.Percent
 			s.Percent = &v
 		}
-		if s.Detail == "" && s.Images == nil {
+		if s.Detail == "" && s.Images == nil && s.Changes == nil {
 			continue
 		}
 		if redact == nil {
@@ -709,6 +724,15 @@ func (p *Progress) recordLocked() OpRecord {
 				imgs[j] = im
 			}
 			s.Images = imgs
+		}
+		if s.Changes != nil {
+			chs := make([]UpdateChange, len(s.Changes))
+			for j, c := range s.Changes {
+				c.From, c.To = clipRunes(oneLine(redact(c.From)), detailMax), clipRunes(oneLine(redact(c.To)), detailMax)
+				c.Advisories = slices.Clone(c.Advisories)
+				chs[j] = c
+			}
+			s.Changes = chs
 		}
 	}
 	return r

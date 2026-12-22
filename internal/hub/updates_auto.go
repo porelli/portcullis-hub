@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -142,6 +143,18 @@ func appOutcome(err error) string {
 	return OutcomeFailed
 }
 
+// appChanges are an app's changes for its batch step (Progress.Updated),
+// their refs redacted with the app's own secrets: the batch's record is
+// written under its own key, whose redaction set isn't the app's.
+func appChanges(redact func(string) string, changes []UpdateChange) []UpdateChange {
+	out := make([]UpdateChange, len(changes))
+	for i, c := range changes {
+		c.From, c.To, c.Advisories = redact(c.From), redact(c.To), slices.Clone(c.Advisories)
+		out[i] = c
+	}
+	return out
+}
+
 func (h *Hub) startUpdateBatch(ids []string, actor directory.Actor, auto bool) (*AsyncOp, error) {
 	steps := make([]Step, 0, len(ids))
 	for _, id := range ids {
@@ -194,7 +207,7 @@ func (h *Hub) startUpdateBatch(ids []string, actor directory.Actor, auto bool) (
 				warnings = append(warnings, fmt.Sprintf("%s: %s", id, msg))
 			} else {
 				updated = append(updated, id)
-				p.Outcome(key, OutcomeUpdated, "updated ("+pv.Kind+")")
+				p.Updated(key, "updated ("+pv.Kind+")", appChanges(h.secretRedactor(id), pv.Changes))
 			}
 			p.Done(key)
 		}

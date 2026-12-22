@@ -343,6 +343,16 @@ func TestOpenAPIUpdatesSchemas(t *testing.T) {
 		}
 	}
 
+	// OpStep's structured lists reuse their schemas (checkSchema compares
+	// their fields with the Go types).
+	for prop, ref := range map[string]string{"images": "#/components/schemas/ImagePull", "changes": "#/components/schemas/UpdateChange"} {
+		props, _ := spec.Components.Schemas["OpStep"]["properties"].(map[string]any)
+		p, _ := props[prop].(map[string]any)
+		items, _ := p["items"].(map[string]any)
+		if p["type"] != "array" || items["$ref"] != ref {
+			t.Errorf("OpStep.%s = %v, want an array of %s", prop, p, ref)
+		}
+	}
 	// The enums, from the Go constants.
 	for _, e := range []struct {
 		schema, prop string

@@ -2,7 +2,9 @@ package hub
 
 import (
 	"context"
+	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"sync"
 	"testing"
@@ -239,14 +241,35 @@ func TestUpdateBatchStepOutcome(t *testing.T) {
 	}
 	check := func(t *testing.T, rec OpRecord, id, outcome, detail string) {
 		t.Helper()
-		if s := stepOf(rec, batchStepKey(id)); s.Outcome != outcome || !strings.HasPrefix(s.Detail, detail) {
+		s := stepOf(rec, batchStepKey(id))
+		if s.Outcome != outcome || !strings.HasPrefix(s.Detail, detail) {
 			t.Fatalf("%s's step %+v, want outcome %q, detail %q…", id, s, outcome, detail)
+		}
+		if outcome != OutcomeUpdated && s.Changes != nil {
+			t.Fatalf("%s's %s step carries changes %+v", id, outcome, s.Changes)
 		}
 	}
 	t.Run("updated", func(t *testing.T) {
 		u := newUpdOp(t)
 		u.bump(false)
-		check(t, run(t, u, "grafana"), "grafana", OutcomeUpdated, "updated (minor)")
+		// One of grafana's secrets is in the new image's ref (its digest):
+		// the batch's record never shows it.
+		secret := strings.Repeat("2", 64)
+		env, _ := os.ReadFile(u.h.envPath("grafana")) // none yet: grafana has no env
+		writeFile(t, u.h.envPath("grafana"), string(env)+"GF_SECURITY_ADMIN_PASSWORD="+secret+"\n")
+		pv, err := u.h.UpdatePreviewOf("grafana")
+		if err != nil || len(pv.Changes) != 1 || pv.Changes[0].To != updNewImage {
+			t.Fatalf("preview %+v %v", pv, err)
+		}
+		rec := run(t, u, "grafana")
+		check(t, rec, "grafana", OutcomeUpdated, "updated (minor)")
+		want := []UpdateChange{{Service: "web", Change: "minor", From: updOldImage, To: strings.Replace(updNewImage, secret, "[redacted]", 1)}}
+		if s := stepOf(rec, batchStepKey("grafana")); !reflect.DeepEqual(s.Changes, want) {
+			t.Fatalf("changes %+v, want %+v", s.Changes, want)
+		}
+		if raw, _ := os.ReadFile(u.h.opPath(opKeyUpdates)); strings.Contains(string(raw), secret) || !strings.Contains(string(raw), `"changes"`) {
+			t.Fatalf("the batch's record: %s", raw)
+		}
 	})
 	t.Run("failed", func(t *testing.T) {
 		u := newUpdOp(t)

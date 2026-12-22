@@ -6475,6 +6475,10 @@ components:
           type: string
           description: A batch's per-app step only, once that app's turn ended (updated also stands for a database's upgraded); the detail says the same in words.
           enum: [updated, failed, skipped, not_started, stopped]
+        changes:
+          type: array
+          description: A batch's per-app step only, when its outcome is updated - what changed (for the database batch one database change per upgraded service), refs redacted like the detail.
+          items: {$ref: '#/components/schemas/UpdateChange'}
       required: [key, label, state]
     ImagePull:
       type: object

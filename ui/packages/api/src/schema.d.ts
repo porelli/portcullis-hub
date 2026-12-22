@@ -4096,6 +4096,8 @@ export interface components {
              * @enum {string}
              */
             outcome?: "updated" | "failed" | "skipped" | "not_started" | "stopped";
+            /** @description A batch's per-app step only, when its outcome is updated - what changed (for the database batch one database change per upgraded service), refs redacted like the detail. */
+            changes?: components["schemas"]["UpdateChange"][];
         };
         /** @description One image of a pull step (hub.ImagePull; contract §11.7). */
         ImagePull: {
