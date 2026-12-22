@@ -87,4 +87,89 @@ describe('usePoll', () => {
     await advance(MS - 1);
     expect(fn).toHaveBeenCalledTimes(1);
   });
+
+  it('stops after SessionLostError', async () => {
+    // Import SessionLostError from the API client
+    const { SessionLostError } = await import('@portcullis/api');
+    let callCount = 0;
+    const fn = vi.fn(async () => {
+      callCount++;
+      if (callCount === 1) {
+        throw new SessionLostError();
+      }
+      return 1;
+    });
+    mount(fn);
+    await advance(0);
+    expect(fn).toHaveBeenCalledTimes(1);
+    // After SessionLostError, polling should stop
+    await advance(MS * 5);
+    expect(fn).toHaveBeenCalledTimes(1);
+  });
+
+  it('backs off on errors', async () => {
+    let callCount = 0;
+    const fn = vi.fn(async () => {
+      callCount++;
+      if (callCount <= 3) {
+        throw new Error('test error');
+      }
+      return 1;
+    });
+    mount(fn);
+
+    // First call at t=0
+    await advance(0);
+    expect(fn).toHaveBeenCalledTimes(1);
+
+    // Second call after 2000ms (2^0 * MS = 1 * 1000 = 1000, then doubled to 2000)
+    await advance(2000);
+    expect(fn).toHaveBeenCalledTimes(2);
+
+    // Third call after 4000ms more (2^1 * MS = 2 * 1000 = 2000, then doubled to 4000)
+    await advance(4000);
+    expect(fn).toHaveBeenCalledTimes(3);
+
+    // Fourth call (success) after 8000ms more (2^2 * MS = 4 * 1000 = 4000, then doubled to 8000)
+    await advance(8000);
+    expect(fn).toHaveBeenCalledTimes(4);
+
+    // After success, back to normal interval (1000ms)
+    await advance(1000);
+    expect(fn).toHaveBeenCalledTimes(5);
+  });
+
+  it('caps back-off at 60000ms', async () => {
+    // Create a function that always fails to test the cap
+    const fn = vi.fn(async () => {
+      throw new Error('test error');
+    });
+    mount(fn);
+
+    // First call at t=0
+    await advance(0);
+    expect(fn).toHaveBeenCalledTimes(1);
+
+    // Advance through many failures to reach the cap
+    // 2^0 * 1000 = 1000, wait 2000
+    // 2^1 * 1000 = 2000, wait 4000
+    // 2^2 * 1000 = 4000, wait 8000
+    // 2^3 * 1000 = 8000, wait 16000
+    // 2^4 * 1000 = 16000, wait 32000
+    // 2^5 * 1000 = 32000, wait 60000 (capped)
+    // 2^6 * 1000 = 64000, wait 60000 (capped)
+
+    const callsBefore = fn.mock.calls.length;
+    await advance(2000 + 4000 + 8000 + 16000 + 32000);
+    const callsAfterRampUp = fn.mock.calls.length;
+    expect(callsAfterRampUp).toBe(callsBefore + 5);
+
+    // Now the interval should be capped at 60000
+    await advance(60000);
+    expect(fn).toHaveBeenCalledTimes(callsAfterRampUp + 1);
+
+    // And it stays capped
+    await advance(60000);
+    expect(fn).toHaveBeenCalledTimes(callsAfterRampUp + 2);
+  });
 });
