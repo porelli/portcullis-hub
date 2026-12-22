@@ -268,7 +268,9 @@ func (h *Hub) SourceSync() *SourceSyncStatus {
 		return nil
 	}
 	c := *h.sourceSyncSt
-	c.Sources = append([]SourceSyncResult(nil), c.Sources...)
+	// Never nil: the API sends "sources": [] for zero sources, never null
+	// (api/openapi.yaml SourceSyncStatus).
+	c.Sources = append([]SourceSyncResult{}, c.Sources...)
 	c.MissingTemplates = append([]string(nil), c.MissingTemplates...)
 	return &c
 }

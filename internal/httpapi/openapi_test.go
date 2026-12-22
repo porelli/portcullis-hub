@@ -541,6 +541,10 @@ func checkSchema(t *testing.T, spec oaSpec, at string, s map[string]any, typ ref
 		if s["additionalProperties"] != false {
 			t.Errorf("%s: additionalProperties is not false", at)
 		}
+	// Slice and Map: a non-null array / object. This assumes the producer
+	// hands out non-nil slices and maps (encoding/json writes a nil one as
+	// null) — reflection can't see that; the hub's marshal tests pin it
+	// for the Updates types (internal/hub/updates_json_test.go).
 	case reflect.Slice:
 		if s["type"] != "array" {
 			t.Errorf("%s: type = %v, want array", at, s["type"])
