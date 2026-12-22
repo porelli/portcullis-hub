@@ -3,9 +3,9 @@
 /**
  * <UpdatesPage>: /updates/ (the old #updates tab, after updates-list.html):
  * the header (its status line, Update all minors…, and Check for updates /
- * Update all (majors too)… — in a ⋯ bottom sheet below md), the fleet, and
- * the maintenance window at the bottom. The list polls while a batch or an
- * update runs (useUpdatesList).
+ * Update all (majors too)… — in a ⋯ bottom sheet below md), the fleet, the
+ * Database upgrades, and the maintenance window at the bottom. The list
+ * polls while a batch or an update runs (useUpdatesList).
  */
 import * as React from 'react';
 import { Clock, MoreHorizontal, RefreshCw, TriangleAlert } from 'lucide-react';
@@ -23,6 +23,7 @@ import {
 import { batchCandidates, headerStatus } from '../../lib/updates/model';
 import { useApplyBatch, useSyncSources, useUpdatesList } from '../../lib/updates/queries';
 import { confirmMajorsToo, confirmMinors } from './batch-confirms';
+import { DatabaseUpgrades } from './database-upgrades';
 import { FleetTable } from './fleet-table';
 import { MaintenanceWindowForm } from './maintenance-window-form';
 
@@ -164,7 +165,7 @@ export function UpdatesPage() {
           </p>
           {/* Task 12: the batch view (<BatchPanel list={list} />) mounts here. */}
           <FleetTable list={list} />
-          {/* Task 13: the Database upgrades section (<DatabaseUpgrades list={list} />) mounts here. */}
+          <DatabaseUpgrades list={list} />
         </>
       ) : error ? (
         <>

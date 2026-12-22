@@ -38,5 +38,20 @@
   "Updates (Plan 2) | hook `data-upd-settings-save`": "ui/apps/hub/components/updates/maintenance-window-form.test.tsx::window form validates HH:MM and 1–90 and PUTs",
   "Updates (Plan 2) | id `#upd-win-start`": "ui/apps/hub/components/updates/maintenance-window-form.test.tsx::window form validates HH:MM and 1–90 and PUTs",
   "Updates (Plan 2) | id `#upd-win-end`": "ui/apps/hub/components/updates/maintenance-window-form.test.tsx::window form validates HH:MM and 1–90 and PUTs",
-  "Updates (Plan 2) | id `#upd-sec-days`": "ui/apps/hub/components/updates/maintenance-window-form.test.tsx::window form validates HH:MM and 1–90 and PUTs"
+  "Updates (Plan 2) | id `#upd-sec-days`": "ui/apps/hub/components/updates/maintenance-window-form.test.tsx::window form validates HH:MM and 1–90 and PUTs",
+  "Updates (Plan 2) | hook `data-upd-databases`": "ui/apps/hub/components/updates/database-upgrades.test.tsx::rows show state words and Open links",
+  "Updates (Plan 2) | hook `data-upd-db`": "ui/apps/hub/components/updates/database-upgrades.test.tsx::rows show state words and Open links",
+  "Updates (Plan 2) | hook `data-upd-db-open`": "ui/apps/hub/components/updates/database-upgrades.test.tsx::rows show state words and Open links",
+  "Updates (Plan 2) | hook `data-upd-db-step`": "ui/apps/hub/components/updates/database-upgrades.test.tsx::rows show state words and Open links",
+  "Updates (Plan 2) | hook `data-upd-db-all`": "ui/apps/hub/components/updates/database-upgrades.test.tsx::matomo shows won't run with its reason; label says Upgrade 2 databases",
+  "Updates (Plan 2) | hook `data-upd-db-box`": "ui/apps/hub/components/updates/database-upgrades.test.tsx::matomo shows won't run with its reason; label says Upgrade 2 databases",
+  "Updates (Plan 2) | hook `data-upd-db-dialog`": "ui/apps/hub/components/updates/database-upgrades.test.tsx::matomo shows won't run with its reason; label says Upgrade 2 databases",
+  "Updates (Plan 2) | hook `data-upd-db-item`": "ui/apps/hub/components/updates/database-upgrades.test.tsx::matomo shows won't run with its reason; label says Upgrade 2 databases",
+  "Updates (Plan 2) | hook `data-upd-db-cancel`": "ui/apps/hub/components/updates/database-upgrades.test.tsx::matomo shows won't run with its reason; label says Upgrade 2 databases",
+  "Updates (Plan 2) | hook `data-upd-db-phrase`": "ui/apps/hub/components/updates/database-upgrades.test.tsx::typed confirm: the server phrase, approve enabled only on an exact match",
+  "Updates (Plan 2) | hook `data-upd-db-typed`": "ui/apps/hub/components/updates/database-upgrades.test.tsx::typed confirm: the server phrase, approve enabled only on an exact match",
+  "Updates (Plan 2) | id `#upd-db-typed`": "ui/apps/hub/components/updates/database-upgrades.test.tsx::typed confirm: the server phrase, approve enabled only on an exact match",
+  "Updates (Plan 2) | hook `data-upd-db-go`": "ui/apps/hub/components/updates/database-upgrades.test.tsx::typed confirm: the server phrase, approve enabled only on an exact match",
+  "Updates (Plan 2) | fresh-auth `PortcullisFreshAuth.start`": "ui/apps/hub/components/updates/database-upgrades.test.tsx::freshAuth is called synchronously in the approve click",
+  "Updates (Plan 2) | fresh-auth `openDBBatch(root)` (calls PortcullisFreshAuth.start)": "ui/apps/hub/components/updates/database-upgrades.test.tsx::freshAuth is called synchronously in the approve click"
 }

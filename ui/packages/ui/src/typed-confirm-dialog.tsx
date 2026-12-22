@@ -5,6 +5,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Button } from './button';
 import { Label } from './label';
 import { Input } from './input';
+import { Mono } from './mono';
 
 type TypedConfirmOptions = {
   expected: string;
@@ -148,11 +149,18 @@ export function TypedConfirmProvider({ children }: { children: React.ReactNode }
         <DialogContent {...dialogProps}>
           <DialogHeader>
             <DialogTitle>{options?.title}</DialogTitle>
-            <DialogDescription>{options?.body}</DialogDescription>
+            {/* A div, not Radix's <p>: a rich body holds paragraphs and lists. */}
+            <DialogDescription asChild>
+              <div>{options?.body}</div>
+            </DialogDescription>
           </DialogHeader>
           <div className="grid gap-4 py-4">
             <div className="grid gap-2">
-              <Label htmlFor="cf-typed">Type to confirm</Label>
+              <Label htmlFor="cf-typed">
+                Type{' '}
+                <Mono {...phraseProps}>{options?.expected}</Mono>{' '}
+                to confirm
+              </Label>
               <Input
                 ref={inputRef}
                 id="cf-typed"
@@ -160,6 +168,9 @@ export function TypedConfirmProvider({ children }: { children: React.ReactNode }
                 onChange={(e) => setInputValue(e.target.value)}
                 placeholder={options?.expected}
                 disabled={isBusy}
+                autoComplete="off"
+                spellCheck={false}
+                className="font-mono"
                 {...inputProps}
               />
               {options?.note && <div className="text-sm text-muted-foreground">{options.note}</div>}
@@ -184,11 +195,6 @@ export function TypedConfirmProvider({ children }: { children: React.ReactNode }
               {options?.confirmLabel || 'Confirm'}
             </Button>
           </DialogFooter>
-          {options?.hooks?.phrase && (
-            <code className="hidden" {...phraseProps}>
-              {options.expected}
-            </code>
-          )}
         </DialogContent>
       </Dialog>
     </>

@@ -10,6 +10,7 @@ import {
   type OpRecord,
   type SourceSyncResult,
   type AsyncOp,
+  type DBBatchPreview,
 } from '@portcullis/api';
 import { usePoll } from '@portcullis/ui';
 
@@ -302,6 +303,16 @@ export function useSyncSources() {
       queryClient.invalidateQueries({ queryKey: ['updates'] });
     },
   });
+}
+
+/**
+ * GET /api/updates/db-upgrades: what Upgrade all databases would run (each
+ * app's plan or refusals, the plan_hash, the typed line) and the fresh
+ * sign-in's client. Fetched fresh on each click, never cached.
+ */
+export async function fetchDBBatchPreview(): Promise<DBBatchPreview> {
+  const res = await api.GET('/api/updates/db-upgrades', {});
+  return unwrap<DBBatchPreview>(res);
 }
 
 /**

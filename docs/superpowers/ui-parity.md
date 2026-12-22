@@ -12,7 +12,7 @@ Columns: area | item | old source file:line | old test files | new test.
 | Area | Lines |
 |---|---|
 | Shell, fresh-auth, old links (Plan 1) | 4 / 32 |
-| Updates (Plan 2) | 36 / 65 |
+| Updates (Plan 2) | 51 / 65 |
 | Apps, Marketplace, instance pages (Plan 3) | 0 / 515 |
 | Backups (Plan 4) | 0 / 46 |
 | Doctor + Usage + Live (Plan 5) | 0 / 135 |
@@ -20,7 +20,7 @@ Columns: area | item | old source file:line | old test files | new test.
 | Settings (Plan 7) | 0 / 478 |
 | Audit + confirm page (Plan 8) | 0 / 27 |
 | people.<domain> (Plan 9) | 0 / 459 |
-| Total | 40 / 1806 |
+| Total | 55 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -105,22 +105,22 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Updates (Plan 2) | hook `data-upd-row` | web/updates.js:397 | — | new test: ui/apps/hub/components/updates/fleet-table.test.tsx::rows and actions match the mockup
 - [ ] Updates (Plan 2) | hook `data-upd-det-row` | web/updates.js:402 | — | new test: —
 - [ ] Updates (Plan 2) | hook `data-upd-rest` | web/updates.js:415 | — | new test: —
-- [ ] Updates (Plan 2) | hook `data-upd-databases` | web/updates.js:441 | — | new test: —
-- [ ] Updates (Plan 2) | hook `data-upd-db-all` | web/updates.js:442 | — | new test: —
-- [ ] Updates (Plan 2) | hook `data-upd-db-box` | web/updates.js:442 | — | new test: —
-- [ ] Updates (Plan 2) | hook `data-upd-db-step` | web/updates.js:449 | — | new test: —
-- [ ] Updates (Plan 2) | hook `data-upd-db` | web/updates.js:453 | — | new test: —
-- [ ] Updates (Plan 2) | hook `data-upd-db-open` | web/updates.js:457 | — | new test: —
-- [ ] Updates (Plan 2) | hook `data-upd-db-dialog` | web/updates.js:467 | — | new test: —
-- [ ] Updates (Plan 2) | hook `data-upd-db-item` | web/updates.js:470 | — | new test: —
-- [ ] Updates (Plan 2) | hook `data-upd-db-cancel` | web/updates.js:474 | — | new test: —
-- [ ] Updates (Plan 2) | hook `data-upd-db-phrase` | web/updates.js:475 | — | new test: —
-- [ ] Updates (Plan 2) | hook `data-upd-db-typed` | web/updates.js:476 | — | new test: —
-- [ ] Updates (Plan 2) | id `#upd-db-typed` | web/updates.js:476 | — | new test: —
-- [ ] Updates (Plan 2) | hook `data-upd-db-go` | web/updates.js:478 | — | new test: —
-- [ ] Updates (Plan 2) | fresh-auth `PortcullisFreshAuth.start` | web/updates.js:500 | — | new test: —
+- [x] Updates (Plan 2) | hook `data-upd-databases` | web/updates.js:441 | — | new test: ui/apps/hub/components/updates/database-upgrades.test.tsx::rows show state words and Open links
+- [x] Updates (Plan 2) | hook `data-upd-db-all` | web/updates.js:442 | — | new test: ui/apps/hub/components/updates/database-upgrades.test.tsx::matomo shows won't run with its reason; label says Upgrade 2 databases
+- [x] Updates (Plan 2) | hook `data-upd-db-box` | web/updates.js:442 | — | new test: ui/apps/hub/components/updates/database-upgrades.test.tsx::matomo shows won't run with its reason; label says Upgrade 2 databases
+- [x] Updates (Plan 2) | hook `data-upd-db-step` | web/updates.js:449 | — | new test: ui/apps/hub/components/updates/database-upgrades.test.tsx::rows show state words and Open links
+- [x] Updates (Plan 2) | hook `data-upd-db` | web/updates.js:453 | — | new test: ui/apps/hub/components/updates/database-upgrades.test.tsx::rows show state words and Open links
+- [x] Updates (Plan 2) | hook `data-upd-db-open` | web/updates.js:457 | — | new test: ui/apps/hub/components/updates/database-upgrades.test.tsx::rows show state words and Open links
+- [x] Updates (Plan 2) | hook `data-upd-db-dialog` | web/updates.js:467 | — | new test: ui/apps/hub/components/updates/database-upgrades.test.tsx::matomo shows won't run with its reason; label says Upgrade 2 databases
+- [x] Updates (Plan 2) | hook `data-upd-db-item` | web/updates.js:470 | — | new test: ui/apps/hub/components/updates/database-upgrades.test.tsx::matomo shows won't run with its reason; label says Upgrade 2 databases
+- [x] Updates (Plan 2) | hook `data-upd-db-cancel` | web/updates.js:474 | — | new test: ui/apps/hub/components/updates/database-upgrades.test.tsx::matomo shows won't run with its reason; label says Upgrade 2 databases
+- [x] Updates (Plan 2) | hook `data-upd-db-phrase` | web/updates.js:475 | — | new test: ui/apps/hub/components/updates/database-upgrades.test.tsx::typed confirm: the server phrase, approve enabled only on an exact match
+- [x] Updates (Plan 2) | hook `data-upd-db-typed` | web/updates.js:476 | — | new test: ui/apps/hub/components/updates/database-upgrades.test.tsx::typed confirm: the server phrase, approve enabled only on an exact match
+- [x] Updates (Plan 2) | id `#upd-db-typed` | web/updates.js:476 | — | new test: ui/apps/hub/components/updates/database-upgrades.test.tsx::typed confirm: the server phrase, approve enabled only on an exact match
+- [x] Updates (Plan 2) | hook `data-upd-db-go` | web/updates.js:478 | — | new test: ui/apps/hub/components/updates/database-upgrades.test.tsx::typed confirm: the server phrase, approve enabled only on an exact match
+- [x] Updates (Plan 2) | fresh-auth `PortcullisFreshAuth.start` | web/updates.js:500 | — | new test: ui/apps/hub/components/updates/database-upgrades.test.tsx::freshAuth is called synchronously in the approve click
 - [x] Updates (Plan 2) | confirm `msg` | web/updates.js:532 | — | new test: ui/apps/hub/components/updates/fleet-table.test.tsx::rows and actions match the mockup
-- [ ] Updates (Plan 2) | fresh-auth `openDBBatch(root)` (calls PortcullisFreshAuth.start) | web/updates.js:663 | — | new test: —
+- [x] Updates (Plan 2) | fresh-auth `openDBBatch(root)` (calls PortcullisFreshAuth.start) | web/updates.js:663 | — | new test: ui/apps/hub/components/updates/database-upgrades.test.tsx::freshAuth is called synchronously in the approve click
 - [x] Updates (Plan 2) | confirm `'Apply every update now, majors included, one app at a time?\n\nMajor updates m…` | web/updates.js:679 | — | new test: ui/apps/hub/components/updates/updates-page.test.tsx::majors-too confirm names nextcloud and paperless-ngx with their changes and says Update 7 apps
 - [x] Updates (Plan 2) | confirm `'Apply every patch and minor update now, one app at a time? Each app stops whil…` | web/updates.js:684 | — | new test: ui/apps/hub/components/updates/updates-page.test.tsx::minors confirm lists the five apps and says Update 5 apps
 - [x] Updates (Plan 2) | hook `data-upd-badge` | web/updates.js:717 | — | new test: ui/apps/hub/test/updates-badges.test.ts::updatesNavBadges

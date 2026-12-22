@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { render, screen, waitFor, act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { axe } from 'vitest-axe';
@@ -533,5 +533,63 @@ describe('TypedConfirmDialog', () => {
 
     // resultA should still be false (resolved once when cancelled)
     expect(resultA).toBe(false);
+  });
+
+  it('a rich body sits in a div, not a <p>, and stays the description', async () => {
+    const user = userEvent.setup();
+    const errorSpy = vi.spyOn(console, 'error');
+
+    render(
+      <TypedConfirmProvider>
+        <button
+          onClick={() =>
+            typedConfirm({
+              expected: 'DELETE',
+              title: 'Delete?',
+              body: (
+                <>
+                  <p>First paragraph</p>
+                  <ul>
+                    <li>An item</li>
+                  </ul>
+                </>
+              ),
+            })
+          }
+        >
+          Trigger
+        </button>
+      </TypedConfirmProvider>
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Trigger' }));
+    await waitFor(() => expect(screen.getByText('An item')).toBeInTheDocument());
+    expect(screen.getByText('An item').closest('p')).toBeNull();
+    expect(screen.getByRole('dialog')).toHaveAccessibleDescription('First paragraph An item');
+    expect(errorSpy).not.toHaveBeenCalled();
+    errorSpy.mockRestore();
+  });
+
+  it('the label shows the phrase to type, as drawn', async () => {
+    const user = userEvent.setup();
+
+    render(
+      <TypedConfirmProvider>
+        <button
+          onClick={() => typedConfirm({ expected: 'DELETE', title: 'Delete?', body: 'Sure?', hooks: { phrase: 'phr' } })}
+        >
+          Trigger
+        </button>
+      </TypedConfirmProvider>
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Trigger' }));
+    const input = await screen.findByLabelText('Type DELETE to confirm');
+    expect(input).toHaveAttribute('id', 'cf-typed');
+    expect(input).toHaveAttribute('autocomplete', 'off');
+    const phrase = document.querySelector('[data-phr]')!;
+    expect(phrase.tagName).toBe('CODE');
+    expect(phrase).toBeVisible();
+    expect(phrase.closest('label')).toBeTruthy();
   });
 });
