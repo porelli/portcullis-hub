@@ -564,16 +564,22 @@ func (s *Server) handleStatic(w http.ResponseWriter, r *http.Request) {
 // ── catalog & lifecycle ──────────────────────────────────
 
 func (s *Server) handleTemplates(w http.ResponseWriter, r *http.Request) {
+	if !methodIs(w, r, http.MethodGet) {
+		return
+	}
 	writeJSON(w, s.Hub.Templates())
+}
+
+// templateIDBody is POST /api/templates/enable's and /disable's body.
+type templateIDBody struct {
+	ID string `json:"id"`
 }
 
 func (s *Server) handleEnable(w http.ResponseWriter, r *http.Request) {
 	if !methodIs(w, r, http.MethodPost) {
 		return
 	}
-	var req struct {
-		ID string `json:"id"`
-	}
+	var req templateIDBody
 	if !decodeJSON(w, r, &req) {
 		return
 	}
@@ -605,9 +611,7 @@ func (s *Server) handleDisable(w http.ResponseWriter, r *http.Request) {
 	if !methodIs(w, r, http.MethodPost) {
 		return
 	}
-	var req struct {
-		ID string `json:"id"`
-	}
+	var req templateIDBody
 	if !decodeJSON(w, r, &req) {
 		return
 	}
@@ -674,14 +678,21 @@ func (s *Server) handleTemplateLastOp(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, s.Hub.LastOp(id))
 }
 
+// statusView is GET /api/status: the domain and the template, enabled
+// and source counts (keys in the order the old map wrote them).
+type statusView struct {
+	Domain    string `json:"domain"`
+	Enabled   int    `json:"enabled"`
+	Sources   int    `json:"sources"`
+	Templates int    `json:"templates"`
+}
+
 func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request) {
+	if !methodIs(w, r, http.MethodGet) {
+		return
+	}
 	nt, ne, ns := s.Hub.Counts()
-	writeJSON(w, map[string]interface{}{
-		"domain":    s.Hub.Domain(),
-		"templates": nt,
-		"enabled":   ne,
-		"sources":   ns,
-	})
+	writeJSON(w, statusView{Domain: s.Hub.Domain(), Enabled: ne, Sources: ns, Templates: nt})
 }
 
 // ── drift ────────────────────────────────────────────────
@@ -701,10 +712,7 @@ func (s *Server) handleDriftResolve(w http.ResponseWriter, r *http.Request) {
 	if !methodIs(w, r, http.MethodPost) {
 		return
 	}
-	var req struct {
-		ID     string `json:"id"`
-		Action string `json:"action"`
-	}
+	var req driftResolveBody
 	if !decodeJSON(w, r, &req) {
 		return
 	}
@@ -716,9 +724,23 @@ func (s *Server) handleDriftResolve(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, res)
 }
 
+// driftResolveBody is POST /api/drift/resolve's body.
+type driftResolveBody struct {
+	ID     string `json:"id"`
+	Action string `json:"action"`
+}
+
+// driftResolved is POST /api/drift/resolve's answer (status "ok"; keys
+// in the order the old map wrote them).
+type driftResolved struct {
+	Action string `json:"action"`
+	ID     string `json:"id"`
+	Status string `json:"status"`
+}
+
 // resolveDrift is the drift action's work (route and resolve_drift);
 // audited drift.resolve.
-func (s *Server) resolveDrift(a directory.Actor, id, action string) (map[string]string, error) {
+func (s *Server) resolveDrift(a directory.Actor, id, action string) (*driftResolved, error) {
 	s.rec("ResolveDrift", id, action)
 	err := s.Hub.ResolveDrift(id, action)
 	if templates.ValidID(id) {
@@ -727,27 +749,32 @@ func (s *Server) resolveDrift(a directory.Actor, id, action string) (map[string]
 	if err != nil {
 		return nil, err
 	}
-	return map[string]string{"status": "ok", "id": id, "action": action}, nil
+	return &driftResolved{Action: action, ID: id, Status: "ok"}, nil
 }
 
 // ── sources ──────────────────────────────────────────────
+
+// sourceView is one GET /api/sources item.
+type sourceView struct {
+	Name string `json:"name"`
+	URL  string `json:"url"`
+	Path string `json:"path"`
+}
 
 // handleSources: name, url and path per source; the URL as
 // hub.RedactSourceURL (no credential, query or fragment, whatever
 // state.yaml holds).
 func (s *Server) handleSources(w http.ResponseWriter, r *http.Request) {
-	type view struct {
-		Name string `json:"name"`
-		URL  string `json:"url"`
-		Path string `json:"path"`
+	if !methodIs(w, r, http.MethodGet) {
+		return
 	}
-	out := []view{}
+	out := []sourceView{}
 	for _, src := range s.Hub.Sources() {
 		u := ""
 		if src.URL != "" {
 			u = hub.RedactSourceURL(src.URL)
 		}
-		out = append(out, view{Name: src.Name, URL: u, Path: src.Path})
+		out = append(out, sourceView{Name: src.Name, URL: u, Path: src.Path})
 	}
 	writeJSON(w, out)
 }
@@ -938,6 +965,9 @@ func (s *Server) appendAudit(a directory.Actor, e directory.AuditEntry, status i
 // ── runtime (Engine API) ─────────────────────────────────
 
 func (s *Server) handleTemplateStatus(w http.ResponseWriter, r *http.Request) {
+	if !methodIs(w, r, http.MethodGet) {
+		return
+	}
 	id, ok := appID(w, r, "/api/templates/status/")
 	if !ok {
 		return
@@ -951,6 +981,9 @@ func (s *Server) handleTemplateStatus(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleTemplateLogs(w http.ResponseWriter, r *http.Request) {
+	if !methodIs(w, r, http.MethodGet) {
+		return
+	}
 	id, ok := appID(w, r, "/api/templates/logs/")
 	if !ok {
 		return

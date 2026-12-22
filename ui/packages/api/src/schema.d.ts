@@ -155,6 +155,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * A template's logo
+         * @description Contract §11.7: the SVG the Hub checked at template load, with a sandboxing CSP. 404 when the template has none.
+         */
         get: operations["getCatalogByIdLogoSvg"];
         put?: never;
         post?: never;
@@ -171,6 +175,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * A template's screenshot
+         * @description Contract §11.7: screenshot n (0-based) as checked at template load. 404 when there is none.
+         */
         get: operations["getCatalogByIdScreenshotsByN"];
         put?: never;
         post?: never;
@@ -187,6 +195,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * Users and groups
+         * @description Administrators (every Hub listener caller) get DirectoryView; anyone else on the people listener DirectoryPeopleView, the allow-listed copy. Without LLDAP, available is false and reason says why (generic on the people listener).
+         */
         get: operations["getDirectory"];
         put?: never;
         post?: never;
@@ -1115,8 +1127,13 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** The latest reconcile result */
         get: operations["getDrift"];
         put?: never;
+        /**
+         * Re-check now
+         * @description Runs a reconcile now and answers its result. The handler reads no body.
+         */
         post: operations["postDrift"];
         delete?: never;
         options?: never;
@@ -1133,6 +1150,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Resolve a drift
+         * @description Runs action (one of the drift's actions) on instance id. Audited drift.resolve.
+         */
         post: operations["postDriftResolve"];
         delete?: never;
         options?: never;
@@ -1355,6 +1376,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * Every instance (the Apps list)
+         * @description Contract §11.7. Each enabled instance carries its container summary (status); a server that can't be read leaves its instances' status null with status_error, still 200. Admins only.
+         */
         get: operations["getInstances"];
         put?: never;
         post: operations["postInstances"];
@@ -1387,8 +1412,13 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** Enabled instances with missing groups (the Apps banner) */
         get: operations["getInstancesMissingGroups"];
         put?: never;
+        /**
+         * Create the missing groups
+         * @description Of the given instances (ids absent: every enabled instance), as the signed-in admin; audited in Users & Groups. Unknown fields are refused (400).
+         */
         post: operations["postInstancesMissingGroups"];
         delete?: never;
         options?: never;
@@ -1403,6 +1433,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * Every instance's current operation in short
+         * @description The Apps cards' states in one request (contract §11.7), keyed by instance id. Admins only.
+         */
         get: operations["getInstancesOps"];
         put?: never;
         post?: never;
@@ -1517,6 +1551,10 @@ export interface paths {
         };
         get: operations["getInstancesByIdBackups"];
         put?: never;
+        /**
+         * Back up now
+         * @description Starts a backup of the instance in the background. The handler reads no body. Admins only; audited instance.backup.
+         */
         post: operations["postInstancesByIdBackups"];
         delete?: never;
         options?: never;
@@ -1811,6 +1849,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * An instance's settings panel
+         * @description Contract §13: its ports and port definitions, sign-in, public access, options and their values.
+         */
         get: operations["getInstancesByIdSettings"];
         put: operations["putInstancesByIdSettings"];
         post?: never;
@@ -2013,6 +2055,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** The stale Keycloak record cleanup's state (the Apps banner) */
         get: operations["getKeycloakUserSweep"];
         put?: never;
         post?: never;
@@ -2031,6 +2074,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Resume the paused cleanup
+         * @description As the signed-in admin; audited keycloak.sweep_resume. Unknown fields are refused (400).
+         */
         post: operations["postKeycloakUserSweepResume"];
         delete?: never;
         options?: never;
@@ -2621,6 +2668,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * The container engine
+         * @description Contract §11: the engine, its verification and, under podman, the id maps and port start. Admins only.
+         */
         get: operations["getRuntime"];
         put?: never;
         post?: never;
@@ -2998,6 +3049,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * The template sources
+         * @description Name, url and path per source; the url without a credential, query or fragment. 405 "GET only" for any other method.
+         */
         get: operations["getSources"];
         put?: never;
         post?: never;
@@ -3403,6 +3458,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * The Hub's domain and counts
+         * @description 405 "GET only" for any other method.
+         */
         get: operations["getStatus"];
         put?: never;
         post?: never;
@@ -3419,6 +3478,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * The Marketplace catalog
+         * @description Every template of every source, with its parsed manifest (contract §3, §11.7). 405 "GET only" for any other method.
+         */
         get: operations["getTemplates"];
         put?: never;
         post?: never;
@@ -3453,6 +3516,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Disable an instance
+         * @description In the background (contract §11.7). Audited instance.disable.
+         */
         post: operations["postTemplatesDisable"];
         delete?: never;
         options?: never;
@@ -3469,6 +3536,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Enable an instance
+         * @description In the background (contract §11.7): its missing users_ / admin_ groups are created first, as the admin. Audited instance.enable.
+         */
         post: operations["postTemplatesEnable"];
         delete?: never;
         options?: never;
@@ -3547,6 +3618,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * An instance's containers
+         * @description One row per container (and per declared service with none). 405 "GET only" for any other method; 502 when the engine can't be read.
+         */
         get: operations["getTemplatesStatusById"];
         put?: never;
         post?: never;
@@ -3647,6 +3722,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * Resource use (hosts and apps)
+         * @description Contract §11.11. window: last (the default) or 1h; anything else, or given twice, is a 400.
+         */
         get: operations["getUsage"];
         put?: never;
         post?: never;
@@ -4274,6 +4353,1247 @@ export interface components {
             held_for?: string[];
             error?: string;
         };
+        /** @description One GET /api/instances item (contract §11.7): an instance, its state, hosts, groups, bypasses, databases and, for an enabled one, its container summary (status; null when not enabled or its server can't be read, status_error then says why). */
+        InstanceView: {
+            id: string;
+            template: string;
+            default: boolean;
+            /** @enum {string} */
+            state: "created" | "enabled" | "disabled" | "deleting" | "restoring" | "error" | "moving" | "orphaned" | "unreachable";
+            hosts: {
+                [key: string]: string;
+            };
+            access_group: string;
+            admin_group: string;
+            keycloak_clients: string[];
+            project: string;
+            label: string;
+            name: string;
+            groups_mode: string;
+            setup: components["schemas"]["SetupView"];
+            error?: string;
+            compat?: components["schemas"]["Compat"];
+            server: string;
+            move?: components["schemas"]["MoveView"];
+            moved_from?: components["schemas"]["MovedFromView"];
+            bypass: components["schemas"]["Bypass"][];
+            databases?: components["schemas"]["DatabaseView"][];
+            status: components["schemas"]["InstanceStatus"] | null;
+            status_error?: string;
+        };
+        /** @description One GET /api/templates item: a Marketplace template with its parsed manifest (contract §3, §11.7). Lists the manifest leaves out are null. */
+        CatalogEntry: {
+            id: string;
+            template: string;
+            source: string;
+            manifest: components["schemas"]["Manifest"];
+            enabled: boolean;
+            mail_provider: boolean;
+            subdomains: string[] | null;
+            host_routers: {
+                [key: string]: string;
+            } | null;
+            host_form: string;
+            hosts: {
+                [key: string]: string;
+            } | null;
+            extra_hosts?: string[];
+            instances: string[] | null;
+            category_label: string;
+            category_rank: number;
+            routerless: boolean;
+            logo_url?: string;
+            screenshot_urls?: string[];
+            primary_only_reasons?: string[];
+            compat?: components["schemas"]["Compat"];
+        };
+        /** @description GET /api/status: the main domain and the template, enabled-instance and source counts. */
+        HubStatus: {
+            domain: string;
+            enabled: number;
+            sources: number;
+            templates: number;
+        };
+        /** @description One GET /api/sources item: a template source; url without a credential, query or fragment. */
+        SourceView: {
+            name: string;
+            url: string;
+            path: string;
+        };
+        /** @description GET /api/runtime (contract §11): the container engine, its verification and, under podman, the id maps and port start (null under docker). */
+        RuntimeInfo: {
+            runtime: string;
+            verified: boolean;
+            engine: string;
+            engine_version: string;
+            mismatch: string;
+            rootless: boolean;
+            uid_map: components["schemas"]["IDMapRange"][] | null;
+            gid_map: components["schemas"]["IDMapRange"][] | null;
+            unprivileged_port_start: number | null;
+            selinux: boolean;
+            context?: string;
+            admission?: string;
+            netpol?: string;
+        };
+        /** @description GET and POST /api/drift: the latest reconcile result (POST re-checks now). */
+        DriftReport: {
+            /** Format: date-time */
+            checked_at: string;
+            error?: string;
+            items: components["schemas"]["DriftItem"][];
+        };
+        /** @description POST /api/drift/resolve's answer (status ok). */
+        DriftResolved: {
+            action: string;
+            id: string;
+            status: string;
+        };
+        /** @description GET /api/instances/missing-groups: the enabled instances whose access or admin groups are missing in LLDAP (the Apps banner). */
+        MissingGroups: {
+            instances: components["schemas"]["MissingGroupsItem"][];
+            error?: string;
+        };
+        /** @description POST /api/instances/missing-groups's answer: one result per instance. */
+        MissingGroupsCreated: {
+            results: components["schemas"]["CreateGroupsResult"][];
+        };
+        /** @description GET /api/keycloak/user-sweep and POST .../resume: the guarded stale-record cleanup's state. */
+        UserSweepStatus: {
+            paused: boolean;
+            reason?: string;
+            /** Format: date-time */
+            paused_at: string;
+            skipped?: string;
+            /** Format: date-time */
+            skipped_since: string;
+            last_ok_count: number;
+            /** Format: date-time */
+            last_ok_at: string;
+            /** Format: date-time */
+            last_run_at: string;
+            resumed_by?: string;
+            /** Format: date-time */
+            resumed_at: string;
+            configured: boolean;
+        };
+        /** @description An instance's current operation record in short (GET /api/instances/ops, keyed by instance). */
+        OpSummary: {
+            op: string;
+            op_id: string;
+            running: boolean;
+            stopping: boolean;
+            stoppable: boolean;
+            ok: boolean;
+            /** Format: date-time */
+            at: string;
+        };
+        /** @description One GET /api/templates/status/{id} row: a container (or a service with none) and its state. */
+        ContainerStatus: {
+            name: string;
+            service: string;
+            state: string;
+            status: string;
+            job?: boolean;
+            job_state?: string;
+        };
+        /** @description GET /api/instances/{id}/settings: the instance's settings panel (contract §13): ports and port definitions, sign-in, public access, options and their values. */
+        SettingsPanel: {
+            port_definitions: components["schemas"]["PortDefinition"][] | null;
+            sign_in_template: string;
+            template: string;
+            sentence?: string;
+            score: components["schemas"]["SignInScore"];
+            method: string;
+            capability: components["schemas"]["PolicyCapability"];
+            sign_in_notes: string[];
+            tier: string;
+            sign_in?: components["schemas"]["SignInModeView"];
+            public_access?: components["schemas"]["PublicAccessView"];
+            name: string;
+            enabled: boolean;
+            sections: string[];
+            options: components["schemas"]["OptionView"][];
+            instance: {
+                [key: string]: unknown;
+            };
+            instance_group_ids: {
+                [key: string]: {
+                    [key: string]: number;
+                };
+            };
+            person: {
+                [key: string]: components["schemas"]["PersonSetting"];
+            };
+            groups: {
+                [key: string]: components["schemas"]["GroupValue"][];
+            };
+            secrets: {
+                [key: string]: components["schemas"]["SecretView"];
+            };
+            ports: {
+                [key: string]: string;
+            };
+            population: components["schemas"]["PopulationView"];
+            deliveries: components["schemas"]["DeliveryStatus"];
+            entries: {
+                [key: string]: components["schemas"]["EntriesView"];
+            };
+            directory_groups: string[];
+            records: {
+                [key: string]: components["schemas"]["RecordsView"];
+            };
+        };
+        /** @description GET /api/usage (contract §11.11): host and per-app resource use. */
+        UsageView: {
+            sampled_at: string | null;
+            interval_s: number;
+            stale: boolean;
+            engine: components["schemas"]["UsageEngine"];
+            hosts: {
+                [key: string]: components["schemas"]["UsageHost"];
+            };
+            apps: components["schemas"]["UsageGroup"][];
+            core: components["schemas"]["UsageGroup"];
+            unknown_projects: components["schemas"]["UsageGroup"][];
+            not_shown: number;
+            over_limit: number;
+            metrics_scraped: boolean;
+            window: string;
+        };
+        /** @description GET /api/directory for an administrator (every Hub listener caller): users, groups and the directory's settings (contract §9). */
+        DirectoryView: {
+            available: boolean;
+            reason?: string;
+            me: string;
+            service_user: string;
+            users: components["schemas"]["DirectoryUser"][];
+            groups: components["schemas"]["DirectoryGroup"][];
+            suggestions: components["schemas"]["DirectorySuggestion"][];
+            fields: components["schemas"]["DirectoryField"][];
+            fields_error?: string;
+            keycloak_error?: string;
+            stale_keycloak?: components["schemas"]["DirectoryStaleRecord"][];
+            invites_error?: string;
+            invites_available: boolean;
+            password_on: boolean;
+            authenticator_on: boolean;
+            admin: boolean;
+            perms: string[];
+            permissions: {
+                [key: string]: string;
+            };
+            cycles: string[][];
+        };
+        /** @description GET /api/directory for anyone else (people listener): the allow-listed view. */
+        DirectoryPeopleView: {
+            available: boolean;
+            reason?: string;
+            me: string;
+            service_user: string;
+            admin: boolean;
+            perms: string[];
+            invites_available: boolean;
+            users: components["schemas"]["DirectoryPeopleUser"][];
+            groups: components["schemas"]["DirectoryPeopleGroup"][];
+            fields: components["schemas"]["DirectoryPeopleField"][];
+            fields_error?: string;
+            permissions: {
+                [key: string]: string;
+            };
+            cycles: string[][];
+        };
+        SetupView: {
+            locked: boolean;
+        };
+        Compat: {
+            runtime: string;
+            status: string;
+            reasons: string[] | null;
+        };
+        MoveView: {
+            from: string;
+            to: string;
+            phase: string;
+            /** Format: date-time */
+            started_at: string;
+        };
+        MovedFromView: {
+            server: string;
+            /** Format: date-time */
+            at: string;
+        };
+        Bypass: {
+            /** @enum {string} */
+            kind: "open_host" | "open_router" | "public_paths" | "weak_tls";
+            router?: string;
+            hosts: string[];
+            paths: components["schemas"]["BypassPath"][];
+            rule?: string;
+            tier: string;
+            vpn_only?: boolean;
+            reason: string;
+            note?: string;
+        };
+        DatabaseView: {
+            service: string;
+            engine: string;
+            data_major?: number | string;
+            target_major: number | string;
+            image?: string;
+            status: string;
+            reason?: string;
+            upgradable: boolean;
+        };
+        /** @description An enabled instance's container summary: running of total services fine, and its one-off jobs' word ("" = none). */
+        InstanceStatus: {
+            running: number;
+            total: number;
+            /** @enum {string} */
+            job: "" | "done" | "failed" | "missing" | "running" | "pending";
+        };
+        /** @description A template's manifest.yaml as the Hub parsed it (contract §3): lists it leaves out are null. */
+        Manifest: {
+            name: string;
+            description: string;
+            instances: string;
+            icon: string;
+            category: string;
+            tags: string[] | null;
+            auth: components["schemas"]["ManifestAuth"];
+            settings?: components["schemas"]["ManifestSettingsSpec"];
+            ports: components["schemas"]["PortDefinition"][] | null;
+            env: components["schemas"]["ManifestEnvVar"][] | null;
+            keycloak_clients: components["schemas"]["ManifestKeycloakClient"][] | null;
+            config_files: components["schemas"]["ManifestConfigFile"][] | null;
+            urls: components["schemas"]["ManifestAppURL"][] | null;
+            links?: components["schemas"]["ManifestLinks"];
+            long_description?: string;
+            long_description_html?: string;
+            logo?: string;
+            resources?: components["schemas"]["ManifestResources"];
+            screenshots?: components["schemas"]["ManifestScreenshot"][];
+            hosts?: components["schemas"]["ManifestHostsSpec"];
+            files?: components["schemas"]["ManifestDataFile"][];
+            hooks?: components["schemas"]["ManifestHook"][];
+            reload?: components["schemas"]["ManifestReload"];
+            ai?: components["schemas"]["ManifestAI"];
+            vpn?: components["schemas"]["ManifestVPN"];
+            mail?: components["schemas"]["ManifestMail"];
+            mail_sender?: components["schemas"]["ManifestMailSender"];
+            jobs?: string[];
+            derived_volumes?: string[];
+            placement?: string;
+            databases?: components["schemas"]["ManifestDatabase"][];
+            updates?: components["schemas"]["ManifestUpdatesSpec"];
+        };
+        IDMapRange: {
+            container: number;
+            host: number;
+            size: number;
+        };
+        /** @description One drift: what differs from the desired state and the actions that resolve it. */
+        DriftItem: {
+            id: string;
+            kind: string;
+            message: string;
+            running: number;
+            total: number;
+            template_exists: boolean;
+            actions: ("start" | "apply" | "restart" | "disable" | "stop" | "adopt")[];
+        };
+        /** @description An instance's missing groups: those it can create (creatable) and the rest (other). */
+        MissingGroupsItem: {
+            instance: string;
+            creatable?: string[];
+            other?: string[];
+        };
+        CreateGroupsResult: {
+            instance: string;
+            created?: string[];
+            warnings?: string[];
+            error?: string;
+        };
+        /** @description A port the template declares (contract §3.4). */
+        PortDefinition: {
+            key: string;
+            label: string;
+            description: string;
+            container: number;
+            protocol: string;
+            default: number;
+            bind: string;
+            required: boolean;
+            service: string;
+            network_mode_host: boolean;
+            range: string;
+            lan_only: boolean;
+        };
+        SignInScore: {
+            tenths: number;
+            reason: string;
+        };
+        PolicyCapability: {
+            templates: boolean;
+            enforcement: string;
+        };
+        SignInModeView: {
+            mode: string;
+            allow_without_gateway: boolean;
+            note?: string;
+            access_group?: string;
+            blocked?: string;
+        };
+        PublicAccessView: {
+            description: string;
+            paths: components["schemas"]["ManifestPublicPath"][];
+            enabled_by_default: boolean;
+            default_mode: string;
+            token_pattern?: string;
+            credential_cookies?: string[];
+            credential_query?: string[];
+            listed_possible: boolean;
+            max_tokens: number;
+            enabled: boolean;
+            explicit: boolean;
+            mode: string;
+            tokens: string[];
+            active: boolean;
+            published: string[] | null;
+            method: string;
+            subdomains: string[];
+            policy_tier: string;
+            tier_when_active: string;
+            ungated_routers: string[];
+            invalid_tokens?: string[];
+            blocked?: string;
+            error?: string;
+        };
+        OptionView: {
+            key: string;
+            label: string;
+            description?: string;
+            section?: string;
+            type: string;
+            scope?: string;
+            applies?: string;
+            required?: boolean;
+            default?: unknown;
+            pattern?: string;
+            format?: string;
+            min_len?: number;
+            max_len?: number;
+            min_items?: number;
+            max_items?: number;
+            min?: unknown;
+            max?: unknown;
+            step?: unknown;
+            unit?: string;
+            allow_unlimited?: boolean;
+            options?: components["schemas"]["ManifestEnumOption"][];
+            items?: components["schemas"]["ManifestItemSpec"];
+            unique?: boolean;
+            record?: components["schemas"]["ManifestRecordSpec"];
+            reserved?: string[];
+            folder_only?: boolean;
+            render?: components["schemas"]["ManifestRender"];
+            target?: components["schemas"]["ManifestSettingTarget"];
+            mode?: string;
+            needs?: string;
+            writes_as?: components["schemas"]["ManifestOwner"];
+            generate?: components["schemas"]["ManifestGenerateSpec"];
+            resolve?: string;
+            resolve_choices?: string[];
+            group_values?: {
+                [key: string]: unknown;
+            };
+            privileged?: boolean;
+            admin_override?: boolean;
+            self_visible?: boolean;
+            requires?: string[];
+            requires_any?: string[];
+            delivery?: components["schemas"]["ManifestDelivery"][];
+            setup?: boolean;
+            fixed_after_start?: boolean;
+            profiles?: {
+                [key: string]: string[];
+            };
+            profile_memory?: {
+                [key: string]: components["schemas"]["ManifestProfileMemory"];
+            };
+            folder?: components["schemas"]["ManifestFolderSpec"];
+            checks?: components["schemas"]["ManifestCheck"][];
+            hash?: string;
+            length?: number;
+            revoke_on_leave?: boolean;
+            on_restore?: string;
+            pool?: string;
+            username?: components["schemas"]["ManifestUsernameRule"];
+            mount?: components["schemas"]["ManifestOptionMount"];
+            info?: components["schemas"]["ManifestInfoLine"][];
+            default_display: string;
+            effect: string;
+            warnings?: string[];
+            group_choices?: components["schemas"]["PrivilegedGroupChoice"][];
+        };
+        PersonSetting: {
+            default: unknown;
+            resolve?: string;
+            rows?: components["schemas"]["GroupValue"][];
+        };
+        GroupValue: {
+            group: string;
+            group_id: number;
+            value: unknown;
+        };
+        SecretView: {
+            set: boolean;
+            /** Format: date-time */
+            updated_at?: string;
+            generated?: boolean;
+        };
+        PopulationView: {
+            count: number;
+            why?: string;
+            no_verified_email?: string[];
+        };
+        DeliveryStatus: {
+            units: {
+                [key: string]: components["schemas"]["UnitResult"];
+            };
+            pending: boolean;
+            trigger?: string;
+        };
+        EntriesView: {
+            rows: components["schemas"]["EntryRow"][];
+            not_set: string[];
+        };
+        RecordsView: {
+            rev: string;
+            items: components["schemas"]["RecordView"][];
+        };
+        UsageEngine: {
+            runtime: string;
+            verified: boolean;
+            why?: string;
+        };
+        UsageHost: {
+            name: string;
+            cpus: number | null;
+            memory_bytes: number | null;
+            disk_free_bytes: number | null;
+            cpu_used_cores: number | null;
+            mem_used_bytes: number | null;
+            blk_read_bps: number | null;
+            blk_write_bps: number | null;
+            why?: string;
+        };
+        UsageGroup: {
+            instance: string;
+            template: string;
+            name: string;
+            status: string;
+            why?: string;
+            server: string;
+            jobs_done: number;
+            jobs_failed: number;
+            totals: components["schemas"]["UsageSample"];
+            partial: boolean;
+            containers: components["schemas"]["UsageContainer"][];
+            history?: components["schemas"]["UsageHistory"];
+            storage?: components["schemas"]["StorageGroup"];
+        };
+        /** @description A user: display name, email, groups and Keycloak state. */
+        DirectoryUser: {
+            username: string;
+            email: string;
+            email_verified: boolean;
+            display_name: string;
+            created: string;
+            groups: string[];
+            keycloak?: components["schemas"]["DirectoryKeycloakView"];
+            protected?: string;
+            self?: boolean;
+            admin?: boolean;
+            server_invite?: string;
+            attrs?: {
+                [key: string]: string[];
+            };
+            memberships: components["schemas"]["DirectoryUserMembership"][];
+            created_by?: string;
+        };
+        /** @description A group: its members (usernames), rule, exceptions and the apps that use it. */
+        DirectoryGroup: {
+            name: string;
+            created: string;
+            members: string[];
+            builtin?: boolean;
+            admin?: boolean;
+            used_by: string[];
+            rule_allowed: boolean;
+            rule: components["schemas"]["DirectoryRuleView"] | null;
+            exceptions: components["schemas"]["DirectoryExceptionView"][];
+            expiry: {
+                [key: string]: string;
+            };
+            adds_blocked?: string;
+            rule_suspended?: boolean;
+            matches?: string[];
+            allow_any_field?: boolean;
+            guarding?: boolean;
+        };
+        DirectorySuggestion: {
+            group: string;
+            app: string;
+            app_name: string;
+            kind: string;
+        };
+        DirectoryField: {
+            name: string;
+            label: string;
+            kind: string;
+            values: string[];
+            multi: boolean;
+            share_with_apps: boolean;
+            admin_only: boolean;
+        };
+        DirectoryStaleRecord: {
+            username: string;
+            id: string;
+            reason: string;
+        };
+        DirectoryPeopleUser: {
+            username: string;
+            email: string;
+            email_verified: boolean;
+            display_name: string;
+            created: string;
+            groups: string[];
+            memberships: components["schemas"]["DirectoryUserMembership"][];
+            created_by?: string;
+            protected?: string;
+            self?: boolean;
+            admin?: boolean;
+            attrs: {
+                [key: string]: string[];
+            };
+        };
+        DirectoryPeopleGroup: {
+            name: string;
+            created: string;
+            members: string[];
+            builtin?: boolean;
+            admin?: boolean;
+            used_by: string[];
+            rule_allowed: boolean;
+            rule: components["schemas"]["DirectoryRuleView"] | null;
+            exceptions: components["schemas"]["DirectoryExceptionView"][];
+            expiry: {
+                [key: string]: string;
+            };
+            adds_blocked?: string;
+            rule_suspended?: boolean;
+        };
+        DirectoryPeopleField: {
+            name: string;
+            label: string;
+            kind: string;
+            values: string[];
+            multi: boolean;
+            share_with_apps: boolean;
+            admin_only: boolean;
+        };
+        BypassPath: {
+            path: string;
+            match: string;
+        };
+        ManifestAuth: {
+            method: string;
+            sso: unknown;
+            group_access: boolean;
+            group_admin: boolean;
+            access_group: string;
+            admin_group: string;
+            admin_paths?: string[];
+            public_access?: components["schemas"]["ManifestPublicAccess"];
+            identity_headers?: string[];
+            native_login?: components["schemas"]["ManifestNativeLogin"];
+            keycloak_access_role?: boolean;
+            notes: string;
+            notes_html?: string;
+        };
+        ManifestSettingsSpec: {
+            sections?: string[];
+            options: components["schemas"]["ManifestOption"][] | null;
+        };
+        ManifestEnvVar: {
+            key: string;
+            description: string;
+            generate: string;
+            required: boolean | null;
+        };
+        ManifestKeycloakClient: {
+            client_id: string;
+            secret_env: string;
+            redirect_uri: string;
+            redirect_uris: string[] | null;
+            name: string;
+            email_verified_claim?: boolean;
+            backchannel_logout_url?: string;
+            post_logout_redirect_uri?: string;
+            post_logout_redirect_uris?: string[];
+            ai_client?: boolean;
+        };
+        ManifestConfigFile: {
+            src: string;
+            dest: string;
+        };
+        ManifestAppURL: {
+            label: string;
+            url: string;
+        };
+        ManifestLinks: {
+            website: string;
+            source: string | null;
+            source_note?: string;
+        };
+        ManifestResources: {
+            min_memory_mib?: number;
+            min_disk_gib?: number;
+        };
+        ManifestScreenshot: {
+            file: string;
+            caption: string;
+        };
+        ManifestHostsSpec: {
+            immutable?: string[];
+            reasons?: {
+                [key: string]: string;
+            };
+        };
+        ManifestDataFile: {
+            name: string;
+            service: string;
+            mount: string;
+            format?: string;
+            on_membership_change?: string;
+        };
+        ManifestHook: {
+            name: string;
+            service: string;
+            user?: string;
+            command: string[] | null;
+            when: string[] | null;
+            timeout?: string;
+        };
+        ManifestReload: {
+            service?: string;
+            signal?: string;
+            hook?: string;
+        };
+        ManifestAI: {
+            mcp?: components["schemas"]["ManifestCompanion"][];
+            unsupported?: string;
+            alternative?: components["schemas"]["ManifestAlternative"];
+            on_change?: string;
+            chat?: components["schemas"]["ManifestChat"];
+        };
+        ManifestVPN: {
+            label: string;
+            ranges: string[] | null;
+            ingress: components["schemas"]["ManifestVPNIngress"];
+            identity: components["schemas"]["ManifestVPNIdentity"];
+            dns: components["schemas"]["ManifestVPNDNS"];
+            control_routers?: string[];
+        };
+        ManifestMail: {
+            label: string;
+            api_version: number;
+            api: components["schemas"]["ManifestEndpoint"];
+            listeners: components["schemas"]["ManifestListeners"];
+            wellknown: components["schemas"]["ManifestEndpoint"];
+            metrics: components["schemas"]["ManifestEndpoint"];
+            server_metrics?: components["schemas"]["ManifestMetricsEndpoint"];
+            tls: string[] | null;
+            gated: string[] | null;
+            sessions: components["schemas"]["ManifestMailSessions"];
+            export?: components["schemas"]["ManifestExport"];
+            admin_view?: components["schemas"]["ManifestEndpoint"];
+        };
+        ManifestMailSender: {
+            label: string;
+        };
+        ManifestDatabase: {
+            service: string;
+            engine: string;
+            major: number | string;
+            volume: string;
+            data_path: string;
+            runs_with?: (number | string)[];
+            upgrade_from?: (number | string)[];
+            method?: string;
+            clients?: string[];
+            database_only_backup?: boolean;
+            verify?: components["schemas"]["ManifestDatabaseVerify"][];
+        };
+        ManifestUpdatesSpec: {
+            major?: number;
+            security?: components["schemas"]["ManifestSecurityFix"][];
+        };
+        ManifestPublicPath: {
+            prefix: string;
+            description: string;
+            supporting?: boolean;
+            exact?: boolean;
+            broad?: boolean;
+            justification?: string;
+        };
+        ManifestEnumOption: {
+            value: string;
+            label: string;
+        };
+        ManifestItemSpec: {
+            type: string;
+            pattern?: string;
+            format?: string;
+            min_len?: number;
+            max_len?: number;
+            min?: unknown;
+            max?: unknown;
+            options?: components["schemas"]["ManifestEnumOption"][];
+        };
+        ManifestRecordSpec: {
+            label: string;
+            title?: string;
+            unique?: components["schemas"]["ManifestUniqueField"][];
+            requires_any?: string[];
+            fields: components["schemas"]["ManifestOption"][] | null;
+        };
+        ManifestRender: {
+            unit?: string;
+            integer?: boolean;
+            unlimited?: string;
+            true?: string;
+            false?: string;
+            join?: string;
+            format?: string;
+            expand_members?: boolean;
+        };
+        ManifestSettingTarget: {
+            service: string;
+            mount: string;
+        };
+        ManifestOwner: {
+            uid: number | string;
+            gid: number | string;
+        };
+        ManifestGenerateSpec: {
+            length: number;
+            charset: string;
+        };
+        ManifestDelivery: {
+            env?: string;
+            claim?: components["schemas"]["ManifestClaimDelivery"];
+            header?: components["schemas"]["ManifestHeaderDelivery"];
+            file?: components["schemas"]["ManifestFileDelivery"];
+            hook?: string;
+            render?: components["schemas"]["ManifestRender"];
+        };
+        ManifestProfileMemory: {
+            bytes: number;
+            services: string[] | null;
+            unlimited?: string[];
+        };
+        ManifestFolderSpec: {
+            access: string;
+            runs_as: components["schemas"]["ManifestRunsAs"] | null;
+            joins_group: string;
+            must_own: boolean;
+            read_only_from?: string;
+        };
+        ManifestCheck: {
+            kind: string;
+            reason: string;
+            needs?: string[];
+            not?: string[];
+            min?: string;
+        };
+        ManifestUsernameRule: {
+            pattern?: string;
+            reserved?: string[];
+            reason?: string;
+        };
+        ManifestOptionMount: {
+            service: string;
+            path: string;
+        };
+        ManifestInfoLine: {
+            label: string;
+            value: string;
+        };
+        PrivilegedGroupChoice: {
+            name: string;
+            disabled: boolean;
+            reason?: string;
+        };
+        UnitResult: {
+            unit: string;
+            ok: boolean;
+            skipped?: string;
+            message?: string;
+            error?: string;
+            /** Format: date-time */
+            at: string;
+        };
+        EntryRow: {
+            user: string;
+            value: unknown;
+            display: string;
+            /** Format: date-time */
+            updated_at: string;
+            set_by: string;
+            delivered: boolean;
+            why?: string;
+        };
+        RecordView: {
+            id: string;
+            position: number;
+            title: string;
+            values: {
+                [key: string]: unknown;
+            };
+            group_ids: {
+                [key: string]: {
+                    [key: string]: number;
+                };
+            };
+            secrets: {
+                [key: string]: components["schemas"]["SecretView"];
+            };
+            served: boolean;
+            why?: string;
+            mounts: {
+                [key: string]: string;
+            };
+        };
+        UsageSample: {
+            cpu_cores: number | null;
+            mem_bytes: number | null;
+            mem_limit_bytes: number | null;
+            cpu_limit_cores: number | null;
+            pids: number | null;
+            pids_limit: number | null;
+            net_rx_bps: number | null;
+            net_tx_bps: number | null;
+            blk_read_bps: number | null;
+            blk_write_bps: number | null;
+        };
+        UsageContainer: {
+            id12: string;
+            service: string;
+            number: number;
+            state: string;
+            sample: components["schemas"]["UsageSample"];
+            limits: components["schemas"]["UsageLimits"];
+            oom_killed: boolean;
+            restarts: number;
+            helper?: boolean;
+            error?: string;
+            why?: string;
+            not_measured?: {
+                [key: string]: string;
+            };
+            job?: boolean;
+            job_state?: string;
+        };
+        UsageHistory: {
+            t: string[];
+            cpu_cores: {
+                [key: string]: (number | null)[];
+            };
+            mem_bytes: {
+                [key: string]: (number | null)[];
+            };
+        };
+        StorageGroup: {
+            instance: string;
+            name: string;
+            server: string;
+            items: components["schemas"]["StorageItem"][];
+            total_alloc_bytes: number | null;
+            partial: boolean;
+        };
+        DirectoryKeycloakView: {
+            imported: boolean;
+            enabled: boolean;
+            required_actions: string[];
+            passkeys: number;
+            error?: string;
+        };
+        DirectoryUserMembership: {
+            group: string;
+            how: string;
+            reason?: string;
+            /** Format: date-time */
+            until?: string;
+        };
+        DirectoryRuleView: {
+            text: string;
+            expr: components["schemas"]["RuleExpr"] | null;
+        };
+        DirectoryExceptionView: {
+            user: string;
+            reason?: string;
+            by?: string;
+            include: boolean;
+            until: string | null;
+            /** Format: date-time */
+            at?: string;
+            expired?: boolean;
+        };
+        ManifestPublicAccess: {
+            enabled_by_default: boolean;
+            description: string;
+            default_mode?: string;
+            token_pattern?: string;
+            credential_headers?: string[];
+            credential_cookies?: string[];
+            credential_query?: string[];
+            static_extensions?: string[];
+            service?: string;
+            paths: components["schemas"]["ManifestPublicPath"][] | null;
+        };
+        ManifestNativeLogin: {
+            supported: boolean;
+            allow_without_gateway: boolean;
+            note?: string;
+        };
+        ManifestOption: {
+            key: string;
+            label: string;
+            description?: string;
+            section?: string;
+            type: string;
+            scope?: string;
+            applies?: string;
+            required?: boolean;
+            default?: unknown;
+            pattern?: string;
+            format?: string;
+            min_len?: number;
+            max_len?: number;
+            min_items?: number;
+            max_items?: number;
+            min?: unknown;
+            max?: unknown;
+            step?: unknown;
+            unit?: string;
+            allow_unlimited?: boolean;
+            options?: components["schemas"]["ManifestEnumOption"][];
+            items?: components["schemas"]["ManifestItemSpec"];
+            unique?: boolean;
+            record?: components["schemas"]["ManifestRecordSpec"];
+            reserved?: string[];
+            folder_only?: boolean;
+            render?: components["schemas"]["ManifestRender"];
+            target?: components["schemas"]["ManifestSettingTarget"];
+            mode?: string;
+            needs?: string;
+            writes_as?: components["schemas"]["ManifestOwner"];
+            generate?: components["schemas"]["ManifestGenerateSpec"];
+            resolve?: string;
+            resolve_choices?: string[];
+            group_values?: {
+                [key: string]: unknown;
+            };
+            privileged?: boolean;
+            admin_override?: boolean;
+            self_visible?: boolean;
+            requires?: string[];
+            requires_any?: string[];
+            delivery?: components["schemas"]["ManifestDelivery"][];
+            setup?: boolean;
+            fixed_after_start?: boolean;
+            profiles?: {
+                [key: string]: string[];
+            };
+            profile_memory?: {
+                [key: string]: components["schemas"]["ManifestProfileMemory"];
+            };
+            folder?: components["schemas"]["ManifestFolderSpec"];
+            checks?: components["schemas"]["ManifestCheck"][];
+            hash?: string;
+            length?: number;
+            revoke_on_leave?: boolean;
+            on_restore?: string;
+            pool?: string;
+            username?: components["schemas"]["ManifestUsernameRule"];
+            mount?: components["schemas"]["ManifestOptionMount"];
+            info?: components["schemas"]["ManifestInfoLine"][];
+        };
+        ManifestCompanion: {
+            name: string;
+            label: string;
+            kind: string;
+            service: string;
+            port?: number;
+            path?: string;
+            router: string;
+            public_path?: string;
+            identity: components["schemas"]["ManifestIdentity"];
+            modes: string[] | null;
+            default_mode?: string;
+            tools: components["schemas"]["ManifestToolClasses"];
+            aggregate?: boolean;
+            upstream: string;
+            source: string;
+            protocol: string[] | null;
+        };
+        ManifestAlternative: {
+            name: string;
+            source: string;
+            note: string;
+        };
+        ManifestChat: {
+            provider_kinds: {
+                [key: string]: string;
+            } | null;
+            file: components["schemas"]["ManifestChatFile"];
+            env: components["schemas"]["ManifestChatEnv"];
+        };
+        ManifestVPNIngress: {
+            service: string;
+            proxy_protocol: string;
+        };
+        ManifestVPNIdentity: {
+            source: string;
+            hook?: string;
+            owner?: string;
+            refresh?: string;
+        };
+        ManifestVPNDNS: {
+            hook?: string;
+            manual?: boolean;
+        };
+        ManifestEndpoint: {
+            service: string;
+            port: number;
+        };
+        ManifestListeners: {
+            service: string;
+            smtp: number;
+            submissions: number;
+            submission: number;
+            imaps: number;
+        };
+        ManifestMetricsEndpoint: {
+            service: string;
+            port: number;
+            path: string;
+        };
+        ManifestMailSessions: {
+            restart: string;
+        };
+        ManifestExport: {
+            service: string;
+            argv: string[] | null;
+        };
+        ManifestDatabaseVerify: {
+            hook: string;
+        };
+        ManifestSecurityFix: {
+            service: string;
+            fixed_in: string;
+            advisories: string[] | null;
+        };
+        ManifestUniqueField: {
+            field: string;
+            fold?: string;
+        };
+        ManifestClaimDelivery: {
+            client: string;
+            name: string;
+            json_type?: string;
+            render?: components["schemas"]["ManifestRender"];
+        };
+        ManifestHeaderDelivery: {
+            name: string;
+            render?: components["schemas"]["ManifestRender"];
+        };
+        ManifestFileDelivery: {
+            name: string;
+            field?: string;
+            render?: components["schemas"]["ManifestRender"];
+        };
+        ManifestRunsAs: {
+            uid?: number;
+            gid?: number;
+            uid_env?: string;
+            gid_env?: string;
+            uid_from?: string;
+            gid_from?: string;
+        };
+        UsageLimits: {
+            mem_bytes: number;
+            cpu_cores: number | null;
+            pids: number;
+        };
+        StorageItem: {
+            target: string;
+            kind: string;
+            owner: string;
+            alloc_bytes: number | null;
+            apparent_bytes: number | null;
+            partial: boolean;
+            partial_reason: string;
+            in_total: boolean;
+            shared_with?: string[];
+            dev?: number;
+            services?: string[];
+            measured_at: string | null;
+            duration_ms: number;
+            error?: string;
+        };
+        RuleExpr: {
+            op: string;
+            field?: string;
+            values?: string[];
+            not?: boolean;
+            items?: (components["schemas"]["RuleExpr"] | null)[];
+        };
+        ManifestIdentity: {
+            mode: string;
+            header?: string;
+            format?: string;
+            basic?: components["schemas"]["ManifestBasicFormat"];
+            mint?: string;
+            revoke?: string;
+            scopes?: {
+                [key: string]: string[];
+            };
+            caller_secret?: components["schemas"]["ManifestCallerSecret"];
+        };
+        ManifestToolClasses: {
+            writes: string[] | null;
+            confirm: string[] | null;
+            never: string[] | null;
+        };
+        ManifestChatFile: {
+            service: string;
+            mount: string;
+        };
+        ManifestChatEnv: {
+            service: string;
+        };
+        ManifestBasicFormat: {
+            user: string;
+            password: string;
+        };
+        ManifestCallerSecret: {
+            env: string;
+            header?: string;
+            format?: string;
+        };
     };
     responses: never;
     parameters: never;
@@ -4668,13 +5988,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The logo. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "image/svg+xml": string;
                 };
             };
             /** @description An error */
@@ -4700,13 +6020,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The image. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "image/png": string;
+                    "image/jpeg": string;
+                    "image/webp": string;
                 };
             };
             /** @description An error */
@@ -4729,13 +6051,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The directory. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["DirectoryView"] | components["schemas"]["DirectoryPeopleView"];
                 };
             };
             /** @description An error */
@@ -6809,13 +8131,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The drift report. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["DriftReport"];
                 };
             };
             /** @description An error */
@@ -6838,17 +8160,17 @@ export interface operations {
         };
         requestBody?: {
             content: {
-                "application/json": unknown;
+                "application/json": Record<string, never>;
             };
         };
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The new drift report. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["DriftReport"];
                 };
             };
             /** @description An error */
@@ -6869,19 +8191,23 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": {
+                    id: string;
+                    /** @enum {string} */
+                    action: "start" | "apply" | "restart" | "disable" | "stop" | "adopt";
+                };
             };
         };
         responses: {
-            /** @description OK (schema todo) */
+            /** @description Resolved. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["DriftResolved"];
                 };
             };
             /** @description An error */
@@ -7397,13 +8723,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The instances. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["InstanceView"][];
                 };
             };
             /** @description An error */
@@ -7488,13 +8814,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The report. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["MissingGroups"];
                 };
             };
             /** @description An error */
@@ -7515,19 +8841,21 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": {
+                    ids?: string[];
+                };
             };
         };
         responses: {
-            /** @description OK (schema todo) */
+            /** @description One result per instance. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["MissingGroupsCreated"];
                 };
             };
             /** @description An error */
@@ -7550,13 +8878,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The summaries. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": {
+                        [key: string]: components["schemas"]["OpSummary"];
+                    };
                 };
             };
             /** @description An error */
@@ -7878,17 +9208,17 @@ export interface operations {
         };
         requestBody?: {
             content: {
-                "application/json": unknown;
+                "application/json": Record<string, never>;
             };
         };
         responses: {
-            /** @description OK (schema todo) */
-            200: {
+            /** @description Started. */
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["AsyncOp"];
                 };
             };
             /** @description An error */
@@ -8589,13 +9919,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The panel. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["SettingsPanel"];
                 };
             };
             /** @description An error */
@@ -9140,13 +10470,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The cleanup's state. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["UserSweepStatus"];
                 };
             };
             /** @description An error */
@@ -9167,19 +10497,22 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": {
+                    /** @enum {string} */
+                    confirm: "resume";
+                };
             };
         };
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The cleanup's state after the resume. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["UserSweepStatus"];
                 };
             };
             /** @description An error */
@@ -10475,13 +11808,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The runtime. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["RuntimeInfo"];
                 };
             };
             /** @description An error */
@@ -11382,13 +12715,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The sources. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["SourceView"][];
                 };
             };
             /** @description An error */
@@ -12508,13 +13841,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The status. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["HubStatus"];
                 };
             };
             /** @description An error */
@@ -12537,13 +13870,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The templates. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["CatalogEntry"][];
                 };
             };
             /** @description An error */
@@ -12630,19 +13963,21 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": {
+                    id: string;
+                };
             };
         };
         responses: {
-            /** @description OK (schema todo) */
-            200: {
+            /** @description Started. */
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["AsyncOp"];
                 };
             };
             /** @description An error */
@@ -12663,19 +13998,21 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": {
+                    id: string;
+                };
             };
         };
         responses: {
-            /** @description OK (schema todo) */
-            200: {
+            /** @description Started. */
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["AsyncOp"];
                 };
             };
             /** @description An error */
@@ -12832,13 +14169,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The containers. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["ContainerStatus"][];
                 };
             };
             /** @description An error */
@@ -13026,20 +14363,22 @@ export interface operations {
     };
     getUsage: {
         parameters: {
-            query?: never;
+            query?: {
+                window?: "last" | "1h";
+            };
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The usage. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["UsageView"];
                 };
             };
             /** @description An error */
