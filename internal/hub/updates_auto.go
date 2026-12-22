@@ -132,6 +132,16 @@ func (h *Hub) StartUpdateBatch(kind string, actor directory.Actor) (*AsyncOp, er
 
 func batchStepKey(id string) string { return "instance:" + id }
 
+// appOutcome is a batch's outcome for an app whose own operation ended
+// with err (not nil): OutcomeStopped when it was stopped (its own Stop,
+// or a Hub stop), else OutcomeFailed.
+func appOutcome(err error) string {
+	if isStopErr(err) {
+		return OutcomeStopped
+	}
+	return OutcomeFailed
+}
+
 func (h *Hub) startUpdateBatch(ids []string, actor directory.Actor, auto bool) (*AsyncOp, error) {
 	steps := make([]Step, 0, len(ids))
 	for _, id := range ids {
@@ -146,7 +156,7 @@ func (h *Hub) startUpdateBatch(ids []string, actor directory.Actor, auto bool) (
 			key := batchStepKey(id)
 			if ctx.Err() != nil {
 				for _, rest := range ids[i:] {
-					p.Detail(batchStepKey(rest), "not started: the batch was stopped")
+					p.Outcome(batchStepKey(rest), OutcomeNotStarted, "not started: the batch was stopped")
 				}
 				return map[string]string{"updated": strings.Join(updated, ","), "failed": strings.Join(failed, ","), "skipped": strings.Join(skipped, ",")}, warnings, ErrStopped
 			}
@@ -160,7 +170,7 @@ func (h *Hub) startUpdateBatch(ids []string, actor directory.Actor, auto bool) (
 			}
 			if err != nil {
 				skipped = append(skipped, id)
-				p.Detail(key, "skipped: "+clipRunes(h.RedactErr(id, err), 200))
+				p.Outcome(key, OutcomeSkipped, "skipped: "+clipRunes(h.RedactErr(id, err), 200))
 				p.Done(key)
 				continue
 			}
@@ -173,18 +183,18 @@ func (h *Hub) startUpdateBatch(ids []string, actor directory.Actor, auto bool) (
 				// Another operation (an update started by hand, a backup)
 				// holds the app: nothing was changed, so it isn't a failure.
 				skipped = append(skipped, id)
-				p.Detail(key, "skipped: another operation on "+id+" was running (its own result is on the app's page)")
+				p.Outcome(key, OutcomeSkipped, "skipped: another operation on "+id+" was running (its own result is on the app's page)")
 				p.Done(key)
 				continue
 			}
 			if err != nil {
 				failed = append(failed, id)
 				msg := clipRunes(h.RedactErr(id, err), 200)
-				p.Detail(key, "failed: "+msg)
+				p.Outcome(key, appOutcome(err), "failed: "+msg)
 				warnings = append(warnings, fmt.Sprintf("%s: %s", id, msg))
 			} else {
 				updated = append(updated, id)
-				p.Detail(key, "updated ("+pv.Kind+")")
+				p.Outcome(key, OutcomeUpdated, "updated ("+pv.Kind+")")
 			}
 			p.Done(key)
 		}

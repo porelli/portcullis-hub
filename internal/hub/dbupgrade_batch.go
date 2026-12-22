@@ -147,7 +147,7 @@ func (h *Hub) StartDBUpgradeBatch(req DBBatchRequest, actor directory.Actor) (*A
 		}
 		notStarted := func(rest []DBBatchItem, why string) {
 			for _, r := range rest {
-				p.Detail(dbBatchStepKey(r.Instance), "not started: "+why)
+				p.Outcome(dbBatchStepKey(r.Instance), OutcomeNotStarted, "not started: "+why)
 			}
 		}
 		for i, it := range items {
@@ -173,19 +173,19 @@ func (h *Hub) StartDBUpgradeBatch(req DBBatchRequest, actor directory.Actor) (*A
 			switch {
 			case err == nil:
 				upgraded = append(upgraded, id)
-				p.Detail(key, "upgraded")
+				p.Outcome(key, OutcomeUpdated, "upgraded")
 				p.Done(key)
 				continue
 			case errors.As(err, &busy):
 				// Nothing was changed: not a failure.
 				skipped = append(skipped, id)
-				p.Detail(key, "skipped: another operation on "+id+" was running (its own result is on the app's page)")
+				p.Outcome(key, OutcomeSkipped, "skipped: another operation on "+id+" was running (its own result is on the app's page)")
 				p.Done(key)
 				continue
 			}
 			failed = append(failed, id)
 			msg := clipRunes(h.RedactErr(id, err), 200)
-			p.Detail(key, "failed: "+msg)
+			p.Outcome(key, appOutcome(err), "failed: "+msg)
 			warnings = append(warnings, fmt.Sprintf("%s: %s", id, msg))
 			p.Done(key)
 			notStarted(items[i+1:], "an earlier upgrade failed")

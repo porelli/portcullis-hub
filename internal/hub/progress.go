@@ -55,7 +55,42 @@ type Step struct {
 	// the op id of that app's own operation once it was accepted (Link);
 	// absent for an app skipped before its operation started.
 	OpID string `json:"op_id,omitempty"`
+	// Images: a pull step only (a start's images, an update's or a
+	// database upgrade's pull): one entry per image, in the detail's order.
+	Images []ImagePull `json:"images,omitempty"`
+	// Outcome: a batch's per-app step only, once that app's turn ended
+	// (Outcome*); the detail says the same in words.
+	Outcome string `json:"outcome,omitempty"`
 }
+
+// ImagePull is one image of a pull step (Step.Images).
+type ImagePull struct {
+	Ref   string `json:"ref"`   // the detail's name for it (no digest), redacted like the detail
+	State string `json:"state"` // ImageWaiting, ImagePulling, …
+	Done  int64  `json:"done"`  // bytes
+	Total int64  `json:"total"` // bytes; 0 until known
+	Sized bool   `json:"sized"` // Total is known
+}
+
+// An image's states (ImagePull.State; contract §11.7 "The op record").
+const (
+	ImageWaiting   = "waiting"
+	ImagePulling   = "pulling"
+	ImageDone      = "done"
+	ImageLeft      = "left" // left to compose's create (a start's)
+	ImageFailed    = "failed"
+	ImageCancelled = "cancelled" // another image's failure cancelled it
+	ImageBackoff   = "backoff"   // the worker said wait (a 429)
+)
+
+// A batch's per-app outcomes (Step.Outcome; contract §11.7).
+const (
+	OutcomeUpdated    = "updated" // the database batch's "upgraded" too
+	OutcomeFailed     = "failed"
+	OutcomeSkipped    = "skipped"
+	OutcomeNotStarted = "not_started"
+	OutcomeStopped    = "stopped"
+)
 
 // Created is what an operation made, written as it happens: a Stop
 // undoes exactly these entries (nothing is inferred at Stop time).
@@ -201,6 +236,16 @@ func (p *Progress) stepLocked(key string, add bool) *Step {
 	return &p.rec.Steps[len(p.rec.Steps)-1]
 }
 
+// stoppedLocked settles a running step for a Stop: stopped; a batch's
+// per-app step (the app whose turn it was) also gets OutcomeStopped —
+// that app's own operation runs on to its end, on its own record.
+func (p *Progress) stoppedLocked(s *Step) {
+	s.State = StepStopped
+	if p.op == OpUpdateBatch || p.op == OpDBUpgradeBatch {
+		s.Outcome = OutcomeStopped
+	}
+}
+
 // frozen: a step a Stop (or the undo) already settled — the forward
 // work still unwinding never changes it again.
 func frozen(s *Step) bool { return s.State == StepStopped || s.State == StepUndone }
@@ -235,7 +280,7 @@ func (p *Progress) Start(key string) {
 	idle := p.rec.Stopping && s.State == StepWaiting && !strings.HasPrefix(key, UndoPrefix)
 	if !frozen(s) && !idle {
 		t := p.now()
-		s.State, s.StartedAt, s.EndedAt, s.Percent, s.Detail = StepRunning, &t, nil, nil, ""
+		s.State, s.StartedAt, s.EndedAt, s.Percent, s.Detail, s.Images, s.Outcome = StepRunning, &t, nil, nil, "", nil, ""
 		p.writeLocked()
 	}
 	p.mu.Unlock()
@@ -248,6 +293,16 @@ func (p *Progress) Start(key string) {
 // one-line detail; written at most every progressThrottle (the last
 // value is flushed after it).
 func (p *Progress) Percent(key string, pct int, detail string) {
+	p.percent(key, pct, detail, nil, false)
+}
+
+// Images is Percent for a pull step, with its images: one entry per
+// image (Step.Images, copied), written with the percent and the detail.
+func (p *Progress) Images(key string, pct int, detail string, images []ImagePull) {
+	p.percent(key, pct, detail, images, true)
+}
+
+func (p *Progress) percent(key string, pct int, detail string, images []ImagePull, withImages bool) {
 	if p == nil {
 		return
 	}
@@ -259,6 +314,9 @@ func (p *Progress) Percent(key string, pct int, detail string) {
 	}
 	pct = min(max(pct, 0), 100)
 	s.Percent, s.Detail = &pct, detail
+	if withImages {
+		s.Images = slices.Clone(images)
+	}
 	if s.State == StepWaiting {
 		// A change of state is written at once; only the percent and
 		// detail of a running step are throttled.
@@ -268,6 +326,21 @@ func (p *Progress) Percent(key string, pct int, detail string) {
 		return
 	}
 	p.throttledLocked()
+}
+
+// Outcome sets a batch's per-app step's outcome (Outcome*) and its
+// detail (the same in words), written at once; a step a Stop already
+// settled keeps its own (OutcomeStopped, stoppedLocked).
+func (p *Progress) Outcome(key, outcome, detail string) {
+	if p == nil {
+		return
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if s := p.stepLocked(key, false); s != nil && !frozen(s) {
+		s.Outcome, s.Detail = outcome, detail
+		p.writeLocked()
+	}
 }
 
 // Detail sets a step's one-line detail (no percent), written at once.
@@ -620,13 +693,23 @@ func (p *Progress) recordLocked() OpRecord {
 			v := *s.Percent
 			s.Percent = &v
 		}
-		if s.Detail == "" {
+		if s.Detail == "" && s.Images == nil {
 			continue
 		}
 		if redact == nil {
 			redact = p.h.secretRedactor(p.id, p.extra)
 		}
-		s.Detail = clipRunes(oneLine(redact(s.Detail)), detailMax)
+		if s.Detail != "" {
+			s.Detail = clipRunes(oneLine(redact(s.Detail)), detailMax)
+		}
+		if s.Images != nil {
+			imgs := make([]ImagePull, len(s.Images))
+			for j, im := range s.Images {
+				im.Ref = clipRunes(oneLine(redact(im.Ref)), detailMax)
+				imgs[j] = im
+			}
+			s.Images = imgs
+		}
 	}
 	return r
 }
@@ -670,7 +753,7 @@ func (p *Progress) finish(r OpRecord, err error) {
 		}
 		switch {
 		case stopping && !strings.HasPrefix(s.Key, UndoPrefix):
-			s.State = StepStopped
+			p.stoppedLocked(s)
 		case err != nil && !stopped:
 			s.State = StepFailed
 		default:
@@ -824,7 +907,8 @@ func (h *Hub) cancelOpRecord(id string, actor directory.Actor, expectedOpID stri
 	p.stopper = actor
 	for i := range p.rec.Steps {
 		if s := &p.rec.Steps[i]; s.State == StepRunning {
-			s.State, s.EndedAt = StepStopped, &t
+			p.stoppedLocked(s)
+			s.EndedAt = &t
 		}
 	}
 	p.writeLocked()

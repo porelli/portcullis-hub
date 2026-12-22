@@ -30,10 +30,10 @@ const workerBusyBudget = 30 * time.Minute
 
 // pullOpImages is an operation's pull step (the update's and the
 // database upgrade's new images): every ref pulled on id's runtime with
-// the bytes in step's percent and detail (pullWithProgress, as a start's
-// images step). No timeout of its own: ctx — the operation's — bounds
-// the pulls and a Stop cancels them; there is no compose fallback here:
-// the first failed pull cancels the others and is the step's error.
+// the bytes in step's percent, detail and images (pullWithProgress, as a
+// start's images step). No timeout of its own: ctx — the operation's —
+// bounds the pulls and a Stop cancels them; there is no compose fallback
+// here: the first failed pull cancels the others and is the step's error.
 //
 // It returns ctx's error when ctx ended (a Stop: the caller settles it);
 // "" and a ready error for a refusal before any pull (the caller returns
@@ -56,7 +56,7 @@ const workerBusyBudget = 30 * time.Minute
 func (h *Hub) pullOpImages(ctx context.Context, p *Progress, step, id string, refs []string) (string, error) {
 	rt := h.rtOf(id)
 	pull := pullFunc(rt.Pull)
-	o := pullOpts{failed: "failed", cancelOnFail: true, sleep: h.sleep}
+	o := pullOpts{failed: ImageFailed, cancelOnFail: true, sleep: h.sleep}
 	server := ""
 	switch {
 	case isPlaced(rt):
@@ -77,8 +77,8 @@ func (h *Hub) pullOpImages(ctx context.Context, p *Progress, step, id string, re
 			return rt.EnsureImage(ctx, ref)
 		}
 	}
-	errs, first := pullWithProgress(ctx, refs, pull, o, func(pct int, detail string) {
-		p.Percent(step, pct, detail)
+	errs, first := pullWithProgress(ctx, refs, pull, o, func(pct int, detail string, images []ImagePull) {
+		p.Images(step, pct, detail, images)
 	})
 	if err := ctx.Err(); err != nil {
 		return "", err

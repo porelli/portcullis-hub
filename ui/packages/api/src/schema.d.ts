@@ -4089,6 +4089,26 @@ export interface components {
             ended_at?: string;
             /** @description A batch's per-app step only - that app's own operation's id once it was accepted. */
             op_id?: string;
+            /** @description A pull step only (a start's images, an update's or a database upgrade's pull) - one entry per image, in the detail's order. */
+            images?: components["schemas"]["ImagePull"][];
+            /**
+             * @description A batch's per-app step only, once that app's turn ended (updated also stands for a database's upgraded); the detail says the same in words.
+             * @enum {string}
+             */
+            outcome?: "updated" | "failed" | "skipped" | "not_started" | "stopped";
+        };
+        /** @description One image of a pull step (hub.ImagePull; contract §11.7). */
+        ImagePull: {
+            /** @description The image as the step's detail names it (no digest), redacted like the detail. */
+            ref: string;
+            /** @enum {string} */
+            state: "waiting" | "pulling" | "done" | "left" | "failed" | "cancelled" | "backoff";
+            /** @description Bytes downloaded. */
+            done: number;
+            /** @description Bytes in all; 0 until known. */
+            total: number;
+            /** @description total is known. */
+            sized: boolean;
         };
         /** @description An instance's (or a batch's) operation record (hub.OpRecord; contract §11.7). */
         OpRecord: {

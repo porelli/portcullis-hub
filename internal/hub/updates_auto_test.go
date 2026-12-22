@@ -1,8 +1,10 @@
 package hub
 
 import (
+	"context"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -222,4 +224,111 @@ func TestUpdateBatchSkipsBusyApp(t *testing.T) {
 	if !rec.OK || rec.Result["skipped"] != "grafana" || rec.Result["failed"] != "" || rec.Result["updated"] != "" {
 		t.Fatalf("batch %+v", rec)
 	}
+}
+
+// TestUpdateBatchStepOutcome: each app's step says what happened to it as
+// an outcome, next to the same words in its detail (unchanged).
+func TestUpdateBatchStepOutcome(t *testing.T) {
+	run := func(t *testing.T, u *updOp, ids ...string) OpRecord {
+		t.Helper()
+		a, err := u.h.startUpdateBatch(ids, updAdmin, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return waitOp(t, u.h, opKeyUpdates, a.OpID)
+	}
+	check := func(t *testing.T, rec OpRecord, id, outcome, detail string) {
+		t.Helper()
+		if s := stepOf(rec, batchStepKey(id)); s.Outcome != outcome || !strings.HasPrefix(s.Detail, detail) {
+			t.Fatalf("%s's step %+v, want outcome %q, detail %q…", id, s, outcome, detail)
+		}
+	}
+	t.Run("updated", func(t *testing.T) {
+		u := newUpdOp(t)
+		u.bump(false)
+		check(t, run(t, u, "grafana"), "grafana", OutcomeUpdated, "updated (minor)")
+	})
+	t.Run("failed", func(t *testing.T) {
+		u := newUpdOp(t)
+		u.bump(true)
+		u.hookExit = 1
+		check(t, run(t, u, "grafana"), "grafana", OutcomeFailed, "failed: ")
+	})
+	t.Run("skipped", func(t *testing.T) {
+		u := newUpdOp(t)
+		u.bump(false)
+		unlock, err := u.h.lockApp("grafana")
+		if err != nil {
+			t.Fatal(err)
+		}
+		// "nope" is refused by its preview (unknown); grafana is busy.
+		rec := run(t, u, "nope", "grafana")
+		unlock()
+		check(t, rec, "nope", OutcomeSkipped, "skipped: ")
+		check(t, rec, "grafana", OutcomeSkipped, "skipped: another operation on grafana was running (its own result is on the app's page)")
+	})
+	t.Run("stopped with the batch, then not started", func(t *testing.T) {
+		u := newUpdOp(t)
+		u.bump(true)
+		gate, in := make(chan struct{}), make(chan struct{})
+		u.mu.Lock()
+		u.hookGate, u.hookIn = gate, in
+		u.mu.Unlock()
+		a, err := u.h.startUpdateBatch([]string{"grafana", "later"}, updAdmin, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		select {
+		case <-in:
+		case <-time.After(20 * time.Second):
+			t.Fatal("the update never reached its hook")
+		}
+		stopping, stopErr := u.h.StopUpdateBatch(updAdmin, a.OpID)
+		u.mu.Lock()
+		u.hookGate, u.hookIn = nil, nil
+		u.mu.Unlock()
+		close(gate)
+		if stopErr != nil {
+			t.Fatal(stopErr)
+		}
+		// The Stop's own answer already says it.
+		if s := stepOf(*stopping, batchStepKey("grafana")); s.State != StepStopped || s.Outcome != OutcomeStopped {
+			t.Fatalf("the stopping record's step %+v", s)
+		}
+		rec := waitOp(t, u.h, opKeyUpdates, a.OpID)
+		check(t, rec, "grafana", OutcomeStopped, "")
+		check(t, rec, "later", OutcomeNotStarted, "not started: the batch was stopped")
+		if s := stepOf(rec, batchStepKey("grafana")); s.State != StepStopped || s.Detail != "" || !OpIDRe.MatchString(s.OpID) {
+			t.Fatalf("the app whose turn it was %+v", s)
+		}
+	})
+	t.Run("its own operation stopped", func(t *testing.T) {
+		u := newUpdOp(t)
+		u.bump(false)
+		pulling := make(chan struct{})
+		var once sync.Once
+		u.setPull(func(ctx context.Context, ref string, onBytes func(done, total int64, sized bool)) error {
+			if ref != updNewImage {
+				return nil
+			}
+			once.Do(func() { close(pulling) })
+			<-ctx.Done()
+			return ctx.Err()
+		})
+		a, err := u.h.startUpdateBatch([]string{"grafana"}, updAdmin, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		select {
+		case <-pulling:
+		case <-time.After(10 * time.Second):
+			t.Fatal("the update never pulled")
+		}
+		if _, err := u.h.StopOp("grafana", updAdmin); err != nil {
+			t.Fatal(err)
+		}
+		rec := waitOp(t, u.h, opKeyUpdates, a.OpID)
+		// The words as before: its own record says it was stopped.
+		check(t, rec, "grafana", OutcomeStopped, "failed: the operation was stopped")
+	})
 }

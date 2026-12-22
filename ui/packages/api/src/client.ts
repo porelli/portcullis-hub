@@ -20,6 +20,7 @@ export type UpdateDatabaseChange = components['schemas']['UpdateDatabaseChange']
 export type UpdateNow = components['schemas']['UpdateNow'];
 export type UpdatePreview = components['schemas']['UpdatePreview'];
 export type OpStep = components['schemas']['OpStep'];
+export type ImagePull = components['schemas']['ImagePull'];
 export type OpRecord = components['schemas']['OpRecord'];
 export type Created = components['schemas']['Created'];
 export type DatabaseUpgradeView = components['schemas']['DatabaseUpgradeView'];

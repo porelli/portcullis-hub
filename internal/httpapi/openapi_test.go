@@ -352,6 +352,8 @@ func TestOpenAPIUpdatesSchemas(t *testing.T) {
 		{"UpdateView", "kind", []string{string(templates.ChangePatch), string(templates.ChangeMinor), string(templates.ChangeMajor)}},
 		{"UpdateView", "mode", []string{state.UpdateManual, state.UpdateAutoMinor, state.UpdateAutoAll}},
 		{"OpStep", "state", []string{hub.StepWaiting, hub.StepRunning, hub.StepDone, hub.StepFailed, hub.StepStopped, hub.StepUndone}},
+		{"OpStep", "outcome", []string{hub.OutcomeUpdated, hub.OutcomeFailed, hub.OutcomeSkipped, hub.OutcomeNotStarted, hub.OutcomeStopped}},
+		{"ImagePull", "state", []string{hub.ImageWaiting, hub.ImagePulling, hub.ImageDone, hub.ImageLeft, hub.ImageFailed, hub.ImageCancelled, hub.ImageBackoff}},
 		// hub's dbUpgradeStates (unexported) values, in its doc order.
 		{"DatabaseUpgradeView", "state", []string{"pending", "kept", "held", "failed"}},
 	} {
