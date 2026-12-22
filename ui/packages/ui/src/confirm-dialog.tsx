@@ -7,7 +7,7 @@ import { Button } from './button';
 type ConfirmOptions = {
   title: string;
   body: React.ReactNode;
-  confirmLabel?: string;
+  confirmLabel?: string | null;
   cancelLabel?: string;
   danger?: boolean;
   onApprove?: () => Promise<void>;
@@ -65,7 +65,12 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
   }, [isOpen]);
 
   const handleConfirm = React.useCallback(() => {
-    const { onApprove } = options || {};
+    const { onApprove, confirmLabel } = options || {};
+
+    // If confirmLabel is null, there's no approve button, so this shouldn't be called
+    if (confirmLabel === null) {
+      return;
+    }
 
     if (!onApprove) {
       // Simple confirm without onApprove
@@ -119,6 +124,8 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
   const approveProps = options?.hooks?.approve ? { [`data-${options.hooks.approve}`]: '' } : {};
   const cancelProps = options?.hooks?.cancel ? { [`data-${options.hooks.cancel}`]: '' } : {};
 
+  const hasApproveButton = options?.confirmLabel !== null;
+
   return (
     <>
       {children}
@@ -142,15 +149,17 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
             >
               {options?.cancelLabel || 'Cancel'}
             </Button>
-            <Button
-              id="cf-approve"
-              variant={options?.danger ? 'danger' : 'default'}
-              onClick={handleConfirm}
-              disabled={isBusy}
-              {...approveProps}
-            >
-              {options?.confirmLabel || 'Confirm'}
-            </Button>
+            {hasApproveButton && (
+              <Button
+                id="cf-approve"
+                variant={options?.danger ? 'danger' : 'default'}
+                onClick={handleConfirm}
+                disabled={isBusy}
+                {...approveProps}
+              >
+                {options?.confirmLabel || 'Confirm'}
+              </Button>
+            )}
           </DialogFooter>
         </DialogContent>
       </Dialog>

@@ -486,4 +486,67 @@ describe('ConfirmDialog', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
   });
+
+  it('a null confirmLabel shows only the cancel button', async () => {
+    const user = userEvent.setup();
+    let result: boolean | undefined;
+
+    const TestComponent = () => {
+      const handleClick = async () => {
+        result = await confirm({
+          title: 'Information',
+          body: 'None of them can run now.',
+          confirmLabel: null,
+          cancelLabel: 'Close',
+        });
+      };
+      return <button onClick={handleClick}>Trigger</button>;
+    };
+
+    render(
+      <ConfirmProvider>
+        <TestComponent />
+      </ConfirmProvider>
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Trigger' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('dialog')).toBeInTheDocument();
+    });
+
+    // Approve button should not be rendered
+    expect(screen.queryByRole('button', { name: 'Confirm' })).not.toBeInTheDocument();
+    expect(document.getElementById('cf-approve')).not.toBeInTheDocument();
+
+    // Footer should have only the Close button (there's also a dialog X close button, but we focus the footer one)
+    const buttons = screen.getAllByRole('button', { name: 'Close' });
+    expect(buttons.length).toBe(2); // Footer button + dialog X button
+
+    // The footer button should have focus
+    const footerCloseButton = buttons.find((btn) => btn.style.minHeight === 'var(--pc-touch)' && !btn.className.includes('absolute'));
+    expect(footerCloseButton).toBeDefined();
+    expect(footerCloseButton).toHaveFocus();
+
+    // Click the footer Close button
+    await user.click(footerCloseButton!);
+
+    await waitFor(() => {
+      expect(result).toBe(false);
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    // Check accessibility
+    await user.click(screen.getByRole('button', { name: 'Trigger' }));
+    await waitFor(() => {
+      expect(screen.getByRole('dialog')).toBeInTheDocument();
+    });
+
+    const results = await axe(document.body, {
+      rules: {
+        'color-contrast': { enabled: false },
+      },
+    });
+    expect(results.violations).toEqual([]);
+  });
 });
