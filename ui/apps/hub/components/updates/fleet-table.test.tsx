@@ -6,7 +6,7 @@ import { ConfirmProvider, Toaster } from '@portcullis/ui';
 import { FleetTable } from './fleet-table';
 import { OpProgressProvider } from '../op/op-progress-context';
 import { running } from '../op/test-fixtures';
-import { fleetList, heldMajor } from './test-fixtures';
+import { FAILED_OP_ID, fleetList, heldMajor } from './test-fixtures';
 import { json, makeSession, mockApi, renderWithSession } from '../../../../packages/ui/test/session-fixture';
 
 function stubWide(wide: boolean) {
@@ -27,7 +27,7 @@ afterEach(() => {
 });
 
 function serve(list: UpdatesList) {
-  const log = { previews: [] as string[] };
+  const log = { previews: [] as string[], ops: [] as string[] };
   mockApi({
     'GET /api/session': () => json(makeSession()),
     'GET /api/updates': () => json(list),
@@ -36,6 +36,10 @@ function serve(list: UpdatesList) {
       return json(heldMajor({ instance: 'immich', kind: 'minor' }));
     },
     'GET /api/instances/firefly-iii/op': () => json(running()),
+    'GET /api/instances/gitea/op': (req) => {
+      log.ops.push(new URL(req.url).searchParams.get('op_id') ?? '');
+      return json({ ...running(), op_id: FAILED_OP_ID, running: false, ok: false, error: 'gitea: not healthy within 10 min' });
+    },
   });
   return log;
 }
@@ -118,6 +122,33 @@ describe('<FleetTable>', () => {
     expect(q('[data-upd-now="firefly-iii"]')).toBeTruthy();
     await userEvent.click(show);
     await waitFor(() => expect(screen.getByRole('dialog')).toBeTruthy());
+  });
+
+  it('the failed and database rows say when and what, as drawn', async () => {
+    const log = serve(fleetList());
+    renderFleet(fleetList());
+    await waitFor(() => expect(rows()).toHaveLength(7));
+    const gitea = rowOf('gitea').querySelectorAll('td')[1]!;
+    expect(gitea).toHaveTextContent('Paused: the last update failed rolled back today 03:12 · why');
+    expect(within(gitea).getByText('03:12').tagName).toBe('CODE');
+    const wikijs = rowOf('wikijs').querySelectorAll('td')[1]!;
+    expect(wikijs).toHaveTextContent('Database upgrade first the app update waits for db PostgreSQL 16 → 18');
+    expect(within(wikijs).getByText('db').tagName).toBe('CODE');
+
+    // "why" opens the failed op's record in the progress sheet.
+    await userEvent.click(within(gitea).getByRole('button', { name: 'why' }));
+    await waitFor(() => expect(screen.getByRole('dialog')).toBeTruthy());
+    expect(log.ops).toContain(FAILED_OP_ID);
+  });
+
+  it('phone: the failed and database cards say when and what, as drawn', async () => {
+    stubWide(false);
+    serve(fleetList());
+    renderFleet(fleetList());
+    await waitFor(() => expect(rows()).toHaveLength(7));
+    expect(rowOf('gitea')).toHaveTextContent('Paused: the last update failed and was rolled back (03:12)');
+    expect(within(rowOf('gitea')).getByText('03:12').tagName).toBe('CODE');
+    expect(rowOf('wikijs')).toHaveTextContent('Database upgrade first: db PostgreSQL 16 → 18');
   });
 
   it('the row menu links to the Updates tab, the mode and the backups', async () => {

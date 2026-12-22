@@ -169,6 +169,7 @@ export function fleetList(now: Date = new Date()): UpdatesList {
         mode: 'auto_all',
         status: 'database',
         kind: 'major',
+        databases: [{ service: 'db', from: '16', to: '18' }],
         changes: [
           chg('wiki', 'patch', 'ghcr.io/requarks/wiki:2.5.307', 'ghcr.io/requarks/wiki:2.5.312'),
           chg('db', 'major', 'postgres:16', 'postgres:18'),

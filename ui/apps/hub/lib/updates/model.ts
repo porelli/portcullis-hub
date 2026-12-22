@@ -281,41 +281,104 @@ export function headerStatus(l: UpdatesList, now: Date, short: boolean): string 
   return parts.filter(Boolean).join(' · ');
 }
 
+/**
+ * clockOf: an absolute timestamp on the browser's clock: its HH:MM, whether
+ * it is today (the same local date as now), and its short date ("Dec 21").
+ */
+export function clockOf(iso: string | undefined, now: Date): { time: string; today: boolean; date: string } | undefined {
+  if (!iso) return undefined;
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return undefined;
+  const time = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  const today =
+    d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
+  const date = `${d.toLocaleDateString('en-US', { month: 'short' })} ${d.getDate()}`;
+  return { time, today, date };
+}
+
 function formatLastSync(lastSync: string | undefined, now: Date, short: boolean): string {
-  if (!lastSync) return '';
-  const d = new Date(lastSync);
-  if (isNaN(d.getTime())) return '';
+  const c = clockOf(lastSync, now);
+  if (!c) return '';
+  if (short) return c.today ? `checked ${c.time}` : `checked ${c.date} ${c.time}`;
+  return c.today ? `templates checked today ${c.time}` : `templates checked ${c.date} ${c.time}`;
+}
 
-  // Browser-local time
-  const hours = String(d.getHours()).padStart(2, '0');
-  const minutes = String(d.getMinutes()).padStart(2, '0');
-  const time = `${hours}:${minutes}`;
+/** The database engines' names (ENGINES of web/dbupgrade.js); others as given. */
+const ENGINES: Record<string, string> = {
+  postgres: 'PostgreSQL',
+  mariadb: 'MariaDB',
+  mysql: 'MySQL',
+  mongo: 'MongoDB',
+  elasticsearch: 'Elasticsearch',
+};
 
-  // Check if it's today
-  const isToday =
-    d.getFullYear() === now.getFullYear() &&
-    d.getMonth() === now.getMonth() &&
-    d.getDate() === now.getDate();
+export function engineLabel(engine: string): string {
+  return ENGINES[engine] ?? engine;
+}
 
-  if (short) {
-    if (isToday) {
-      return `checked ${time}`;
-    } else {
-      // Not today - include date like desktop
-      const month = d.toLocaleDateString('en-US', { month: 'short' });
-      const day = d.getDate();
-      return `checked ${month} ${day} ${time}`;
-    }
+/**
+ * A fleet note in parts: plain text, a monospace value (an HH:MM, a
+ * service), or the "why" link that opens the failed op's record.
+ */
+export type NotePart = string | { mono: string } | { why: string };
+
+/** "db PostgreSQL 16 → 18, …": u's database majors, the engine from l.databases. */
+function databaseParts(u: UpdateView, l: UpdatesList): NotePart[] | undefined {
+  const dbs = u.databases || [];
+  if (!dbs.length) return undefined;
+  const parts: NotePart[] = [];
+  dbs.forEach((d, i) => {
+    const view = (l.databases || []).find((x) => x.instance === u.instance && x.service === d.service);
+    if (i) parts.push(', ');
+    parts.push({ mono: d.service }, `${view ? ' ' + engineLabel(view.engine) : ''} ${d.from} → ${d.to}`);
+  });
+  return parts;
+}
+
+/** When a failed update was rolled back: "today " or "Dec 21 ", and its HH:MM. */
+function rolledBack(u: UpdateView, now: Date): { day: string; time: string } | undefined {
+  const c = clockOf(u.failed?.at, now);
+  return c && { day: c.today ? 'today ' : `${c.date} `, time: c.time };
+}
+
+/**
+ * statusNoteParts: the desktop status note of a failed row ("rolled back
+ * today 03:12 · why") or a database row ("the app update waits for db
+ * PostgreSQL 16 → 18"), from structured data; undefined otherwise (then
+ * statusText's note applies).
+ */
+export function statusNoteParts(u: UpdateView, l: UpdatesList, now: Date): NotePart[] | undefined {
+  if (u.status === 'failed') {
+    const r = rolledBack(u, now);
+    if (!r) return undefined;
+    const parts: NotePart[] = [`rolled back ${r.day}`, { mono: r.time }];
+    if (u.failed?.op_id) parts.push(' · ', { why: u.failed.op_id });
+    return parts;
   }
-
-  if (isToday) {
-    return `templates checked today ${time}`;
-  } else {
-    // Not today - show date
-    const month = d.toLocaleDateString('en-US', { month: 'short' });
-    const day = d.getDate();
-    return `templates checked ${month} ${day} ${time}`;
+  if (u.status === 'database') {
+    const dbs = databaseParts(u, l);
+    return dbs && ['the app update waits for ', ...dbs];
   }
+  return undefined;
+}
+
+/**
+ * cardMetaParts: the phone card's status line of a failed row ("Paused:
+ * the last update failed and was rolled back (03:12)") or a database row
+ * ("Database upgrade first: db PostgreSQL 16 → 18"); undefined otherwise.
+ */
+export function cardMetaParts(u: UpdateView, l: UpdatesList, now: Date): NotePart[] | undefined {
+  if (u.status === 'failed') {
+    const r = rolledBack(u, now);
+    if (!r) return undefined;
+    const day = r.day === 'today ' ? '' : r.day;
+    return [`Paused: the last update failed and was rolled back (${day}`, { mono: r.time }, ')'];
+  }
+  if (u.status === 'database') {
+    const dbs = databaseParts(u, l);
+    return dbs && ['Database upgrade first: ', ...dbs];
+  }
+  return undefined;
 }
 
 /**

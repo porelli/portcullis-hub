@@ -15,6 +15,9 @@ import {
   headerStatus,
   elapsed,
   plural,
+  engineLabel,
+  statusNoteParts,
+  cardMetaParts,
 } from '../lib/updates/model';
 
 describe('tagOf', () => {
@@ -492,5 +495,81 @@ describe('plural', () => {
 
   it('returns plural form for zero', () => {
     expect(plural(0, 'app')).toBe('0 apps');
+  });
+});
+
+describe('engineLabel', () => {
+  it('names the engines as the old UI did, and passes others through', () => {
+    expect(engineLabel('postgres')).toBe('PostgreSQL');
+    expect(engineLabel('mariadb')).toBe('MariaDB');
+    expect(engineLabel('mongo')).toBe('MongoDB');
+    expect(engineLabel('cockroach')).toBe('cockroach');
+  });
+});
+
+describe('statusNoteParts and cardMetaParts', () => {
+  const now = new Date(2026, 11, 22, 14, 0);
+  const list = (over: Partial<UpdatesList> = {}): UpdatesList => ({
+    window: { start: '03:00', end: '05:00' },
+    security_days: 7,
+    last_sync: null,
+    instances: [],
+    counts: {},
+    databases: [{ instance: 'wikijs', service: 'db', engine: 'postgres', from: '16', to: '18', state: 'kept' }],
+    ...over,
+  });
+  const failed = (at: Date, opId?: string) =>
+    ({
+      instance: 'gitea',
+      status: 'failed',
+      failed: { at: at.toISOString(), error: 'not healthy', op_id: opId },
+    }) as UpdateView;
+  const database = (dbs: UpdateView['databases']) => ({ instance: 'wikijs', status: 'database', databases: dbs }) as UpdateView;
+
+  it('a failed row: rolled back today HH:MM · why (the failed op), on the browser clock', () => {
+    const u = failed(new Date(2026, 11, 22, 3, 12), 'f00d');
+    expect(statusNoteParts(u, list(), now)).toEqual(['rolled back today ', { mono: '03:12' }, ' · ', { why: 'f00d' }]);
+    expect(cardMetaParts(u, list(), now)).toEqual([
+      'Paused: the last update failed and was rolled back (',
+      { mono: '03:12' },
+      ')',
+    ]);
+  });
+
+  it('a failed row on another day: the short date; no op id: no why', () => {
+    const u = failed(new Date(2026, 11, 20, 23, 5));
+    expect(statusNoteParts(u, list(), now)).toEqual(['rolled back Dec 20 ', { mono: '23:05' }]);
+    expect(cardMetaParts(u, list(), now)).toEqual([
+      'Paused: the last update failed and was rolled back (Dec 20 ',
+      { mono: '23:05' },
+      ')',
+    ]);
+  });
+
+  it('a database row: the app update waits for <db> <engine> from → to', () => {
+    const u = database([{ service: 'db', from: '16', to: '18' }]);
+    expect(statusNoteParts(u, list(), now)).toEqual(['the app update waits for ', { mono: 'db' }, ' PostgreSQL 16 → 18']);
+    expect(cardMetaParts(u, list(), now)).toEqual(['Database upgrade first: ', { mono: 'db' }, ' PostgreSQL 16 → 18']);
+  });
+
+  it('several databases are joined; an unlisted engine is left out', () => {
+    const u = database([
+      { service: 'db', from: '16', to: '18' },
+      { service: 'cache', from: '10', to: '11' },
+    ]);
+    expect(statusNoteParts(u, list(), now)).toEqual([
+      'the app update waits for ',
+      { mono: 'db' },
+      ' PostgreSQL 16 → 18',
+      ', ',
+      { mono: 'cache' },
+      ' 10 → 11',
+    ]);
+  });
+
+  it('other rows, or no structured data: undefined (statusText applies)', () => {
+    expect(statusNoteParts(database([]), list(), now)).toBeUndefined();
+    expect(cardMetaParts({ instance: 'gitea', status: 'failed' } as UpdateView, list(), now)).toBeUndefined();
+    expect(statusNoteParts({ instance: 'x', status: 'available' } as UpdateView, list(), now)).toBeUndefined();
   });
 });

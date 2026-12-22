@@ -32,6 +32,9 @@ import {
   modeLabel,
   rowAction,
   statusText,
+  statusNoteParts,
+  cardMetaParts,
+  type NotePart,
 } from '../../lib/updates/model';
 import { useUpdateFlow, type UpdateFlow } from './use-update-flow';
 
@@ -111,19 +114,53 @@ function StatusCell({ u }: { u: UpdateView }) {
     );
   }
   const s = statusText(u, ctx.list.window, ctx.list.security_days);
+  const parts = statusNoteParts(u, ctx.list, ctx.now);
   return (
     <div>
       <div className="flex flex-wrap items-center gap-1.5">
         {u.status === 'failed' && <Pause className="h-4 w-4 text-danger" aria-hidden="true" />}
         {s.text} <SecurityBadge u={u} />
       </div>
-      {s.note && (
-        <div className={cn('flex items-center gap-1 text-xs', s.tone === 'danger' ? 'text-danger' : 'text-text-muted')}>
-          {s.tone === 'danger' && <CircleAlert className="h-3 w-3 shrink-0" aria-hidden="true" />}
-          {s.note}
+      {parts ? (
+        <div className="text-xs text-text-muted">
+          <Note u={u} parts={parts} />
         </div>
+      ) : (
+        s.note && (
+          <div className={cn('flex items-center gap-1 text-xs', s.tone === 'danger' ? 'text-danger' : 'text-text-muted')}>
+            {s.tone === 'danger' && <CircleAlert className="h-3 w-3 shrink-0" aria-hidden="true" />}
+            {s.note}
+          </div>
+        )
       )}
     </div>
+  );
+}
+
+/** A note's parts (statusNoteParts / cardMetaParts): text, Mono values, the "why" link. */
+function Note({ u, parts }: { u: UpdateView; parts: NotePart[] }) {
+  const progress = useOpProgress();
+  return (
+    <span>
+      {parts.map((p, i) =>
+        typeof p === 'string' ? (
+          <React.Fragment key={i}>{p}</React.Fragment>
+        ) : 'mono' in p ? (
+          <Mono key={i} className="text-xs">
+            {p.mono}
+          </Mono>
+        ) : (
+          <button
+            key={i}
+            type="button"
+            className="text-accent underline underline-offset-2"
+            onClick={() => progress.open(u.instance, p.why)}
+          >
+            why
+          </button>
+        )
+      )}
+    </span>
   );
 }
 
@@ -257,6 +294,7 @@ function RowMenu({ u }: { u: UpdateView }) {
 function RowCard({ u }: { u: UpdateView }) {
   const ctx = useFleet();
   const s = u.updating ? null : statusText(u, ctx.list.window, ctx.list.security_days);
+  const meta = u.updating ? undefined : cardMetaParts(u, ctx.list, ctx.now);
   return (
     <div className="space-y-2 rounded-lg border border-border bg-surface p-4 text-sm">
       <div className="flex flex-wrap items-center gap-2">
@@ -267,7 +305,12 @@ function RowCard({ u }: { u: UpdateView }) {
         <KindBadge u={u} />
       </div>
       <div className="text-text-muted">
-        {s ? (
+        {meta ? (
+          <span className="text-text">
+            {u.status === 'failed' && <Pause className="mr-1 inline h-4 w-4 text-danger" aria-hidden="true" />}
+            <Note u={u} parts={meta} />
+          </span>
+        ) : s ? (
           <>
             <span className="text-text">{s.text}</span>
             {s.note && <span className={s.tone === 'danger' ? 'text-danger' : undefined}> · {s.note}</span>}
