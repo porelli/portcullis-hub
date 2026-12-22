@@ -1,11 +1,5 @@
 import type { UpdatesList } from '@portcullis/api';
-
-export type NavBadge = {
-  key: string;
-  count: number;
-  tone: 'neutral' | 'danger';
-  label: string;
-};
+import type { NavBadge } from '@portcullis/ui';
 
 /**
  * badgeCounts: pending updates by kind — major, and minor (patch and
