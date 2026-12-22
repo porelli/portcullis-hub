@@ -345,5 +345,21 @@ for (const theme of ['dark', 'light'] as const) {
       await expect(dialog).toHaveCount(0);
       expect(routes.sent).toEqual([]);
     });
+
+    test('instance tab with long name at 390px has no sideways scroll', async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      const routes = await routeUpdates(page, 'idle');
+      await openCard(page, 'nextcloud-long');
+      // The h1 is truncated (80+ char name) with title attribute
+      const h1 = page.locator('h1');
+      await expect(h1).toBeVisible();
+      const title = await h1.getAttribute('title');
+      expect(title).toBe('Nextcloud · A Very Long Family Label That Should Truncate Properly At Narrow Widths');
+      // The id shows under it
+      const mono = page.locator('h1 + .font-mono, h1 ~ .font-mono').first();
+      await expect(mono).toHaveText('nextcloud-long');
+      // No horizontal scroll at 390px
+      await expectNoHorizontalScroll(page);
+    });
   });
 }

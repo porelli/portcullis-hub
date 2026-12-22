@@ -124,5 +124,23 @@
     "server": "",
     "bypass": [],
     "databases": []
+  },
+  {
+    "id": "nextcloud-long",
+    "template": "nextcloud",
+    "default": false,
+    "state": "enabled",
+    "hosts": {},
+    "access_group": "users_nextcloud-long",
+    "admin_group": "admin_nextcloud-long",
+    "keycloak_clients": [],
+    "project": "portcullis-nextcloud-long",
+    "label": "A Very Long Family Label That Should Truncate Properly At Narrow Widths",
+    "name": "Nextcloud · A Very Long Family Label That Should Truncate Properly At Narrow Widths",
+    "groups_mode": "new",
+    "setup": {"locked": true, "options": [], "values": {}},
+    "server": "",
+    "bypass": [],
+    "databases": []
   }
 ]
