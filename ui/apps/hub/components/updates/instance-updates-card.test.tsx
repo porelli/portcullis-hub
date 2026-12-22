@@ -197,7 +197,8 @@ describe('<InstanceUpdatesCard>', () => {
 
   it('a refusal shows inline and opens no dialog', async () => {
     const refusal = 'the database db (PostgreSQL 16 → 18) must be upgraded first';
-    const { log } = serve('nextcloud', { previews: [heldMajor(), heldMajor({ refusals: [refusal] })] });
+    const refused = heldMajor({ refusals: [refusal], databases: [{ service: 'db', from: '16', to: '18' }] });
+    const { log } = serve('nextcloud', { previews: [heldMajor(), refused] });
     renderCard('nextcloud');
     await loaded();
     await userEvent.click(goButton());
@@ -207,12 +208,48 @@ describe('<InstanceUpdatesCard>', () => {
       return a!;
     });
     expect(alert).toHaveTextContent(refusal);
-    expect(alert).toHaveTextContent(`Can't update nextcloud now: ${refusal}`);
+    expect(alert).toHaveTextContent(`Can't update nextcloud now: ${refusal} Open the Database tab`);
+    // A database upgrade is pending (the preview's databases): the drawn link.
+    expect(within(alert as HTMLElement).getByRole('link', { name: 'Open the Database tab' })).toHaveAttribute(
+      'href',
+      '/apps/instance/?id=nextcloud&tab=database'
+    );
+    // Disabled, as drawn, while the preview refuses.
+    expect(goButton()).toBeDisabled();
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.queryByRole('alertdialog')).toBeNull();
     // A fresh preview was read for the click.
     expect(log.previews).toBe(2);
     expect(log.starts).toEqual([]);
+  });
+
+  it('a refusal without a pending database upgrade has no link', async () => {
+    serve('nextcloud', { previews: [heldMajor(), heldMajor({ refusals: ['nextcloud is being backed up'] })] });
+    renderCard('nextcloud');
+    await loaded();
+    await userEvent.click(goButton());
+    const alert = await waitFor(() => {
+      const a = q('[data-upd-result] [role=alert]');
+      expect(a).toBeTruthy();
+      return a!;
+    });
+    expect(alert).toHaveTextContent("Can't update nextcloud now: nextcloud is being backed up");
+    expect(within(alert as HTMLElement).queryByRole('link')).toBeNull();
+  });
+
+  it('the refusal clears when a fresh preview no longer refuses', async () => {
+    const refused = heldMajor({ refusals: ['nextcloud is being backed up'] });
+    const { log } = serve('nextcloud', { previews: [heldMajor(), refused, heldMajor()] });
+    const { client } = renderCard('nextcloud');
+    await loaded();
+    await userEvent.click(goButton());
+    await waitFor(() => expect(q('[data-upd-result] [role=alert]')).toBeTruthy());
+    expect(goButton()).toBeDisabled();
+    // Something reads the preview again (here an invalidation): no refusals now.
+    await client.invalidateQueries({ queryKey: ['update', 'nextcloud'] });
+    await waitFor(() => expect(q('[data-upd-result] [role=alert]')).toBeNull());
+    expect(goButton()).toBeEnabled();
+    expect(log.previews).toBe(3);
   });
 
   it('major confirm lists the changes, Cancel focused, teal button', async () => {

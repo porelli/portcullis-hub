@@ -6,7 +6,8 @@
  *
  * 1. a fresh preview (GET /api/instances/{id}/update);
  * 2. refusals first: they go to refusal[id] (shown inline next to the
- *    button), and no dialog opens;
+ *    button), and no dialog opens; it clears once a preview of that app
+ *    is read again without refusals;
  * 3. the in-page confirm, with the changes listed;
  * 4. its approve POSTs {plan_hash} inside the click; a refused start (409)
  *    or any ApiError rejects, so the message stays in the open dialog (and
@@ -70,6 +71,21 @@ export function useUpdateFlow(): UpdateFlow {
   const { data: list, dataUpdatedAt: listAt } = useUpdatesList({ poll: false });
   const [refusal, setRefusal] = React.useState<Record<string, string | undefined>>({});
   const [watches, setWatches] = React.useState<Watch[]>([]);
+
+  // A refusal stays (its button disabled) until a preview of that app is
+  // read again, by anyone (an invalidation, a refetch), without refusals.
+  React.useEffect(
+    () =>
+      queryClient.getQueryCache().subscribe((event) => {
+        if (event.type !== 'updated' || event.action.type !== 'success') return;
+        const [root, id] = event.query.queryKey as [unknown, unknown];
+        if (root !== 'update' || typeof id !== 'string') return;
+        const data = event.query.state.data as UpdatePreview | undefined;
+        if ((data?.refusals || []).length) return;
+        setRefusal((r) => (r[id] === undefined ? r : { ...r, [id]: undefined }));
+      }),
+    [queryClient]
+  );
 
   const records = useQueries({
     queries: watches.map((w) => ({

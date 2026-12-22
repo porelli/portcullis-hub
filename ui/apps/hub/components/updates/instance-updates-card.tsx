@@ -147,6 +147,8 @@ export function InstanceUpdatesCard({ id }: { id: string }) {
   const heldMajor = p.status === 'available' && p.kind === 'major' && !p.automatic;
   const canUpdate = p.status === 'available' || p.status === 'failed';
   const refusal = flow.refusal[id];
+  // A database upgrade is pending (structured data, never the refusal's text).
+  const dbPending = p.status === 'database' || (p.databases || []).length > 0;
 
   async function onMode(next: Mode) {
     setModeValue(next);
@@ -342,7 +344,7 @@ export function InstanceUpdatesCard({ id }: { id: string }) {
               the backup is put back and the previous version starts again.
             </Note>
             <div className="flex flex-wrap items-center gap-2">
-              <Button write size="sm" data-upd-go="" disabled={busy || !!updating} onClick={onUpdate}>
+              <Button write size="sm" data-upd-go="" disabled={busy || !!updating || !!refusal} onClick={onUpdate}>
                 {p.kind === 'major' ? 'Update now…' : 'Update now'}
               </Button>
             </div>
@@ -364,6 +366,17 @@ export function InstanceUpdatesCard({ id }: { id: string }) {
               <CircleX className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
               <span>
                 Can&apos;t update {id} now: {refusal}
+                {dbPending && (
+                  <>
+                    {' '}
+                    <a
+                      className="text-accent underline underline-offset-2"
+                      href={`/apps/instance/?id=${encodeURIComponent(id)}&tab=database`}
+                    >
+                      Open the Database tab
+                    </a>
+                  </>
+                )}
               </span>
             </div>
           )}
