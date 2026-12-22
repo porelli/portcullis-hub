@@ -627,4 +627,90 @@ describe('TypedConfirmDialog', () => {
     expect(phrase).toBeVisible();
     expect(phrase.closest('label')).toBeTruthy();
   });
+
+  it('onApprove rejecting with a string settles', async () => {
+    const user = userEvent.setup();
+
+    render(
+      <TypedConfirmProvider>
+        <button
+          onClick={() =>
+            typedConfirm({
+              expected: 'DELETE',
+              title: 'Test',
+              body: 'Body',
+              onApprove: async () => {
+                throw 'String error';
+              },
+            })
+          }
+        >
+          Trigger
+        </button>
+      </TypedConfirmProvider>
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Trigger' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('dialog')).toBeInTheDocument();
+    });
+
+    const input = document.getElementById('cf-typed') as HTMLInputElement;
+    await user.type(input, 'DELETE');
+
+    const confirmButton = document.getElementById('cf-approve') as HTMLButtonElement;
+    await user.click(confirmButton);
+
+    await waitFor(() => {
+      const alert = screen.getByRole('alert');
+      expect(alert).toHaveTextContent('An error occurred');
+      expect(screen.getByRole('dialog')).toBeInTheDocument();
+      // Button should be re-enabled
+      expect(confirmButton).not.toBeDisabled();
+    });
+  });
+
+  it('onApprove throwing undefined settles', async () => {
+    const user = userEvent.setup();
+
+    render(
+      <TypedConfirmProvider>
+        <button
+          onClick={() =>
+            typedConfirm({
+              expected: 'DELETE',
+              title: 'Test',
+              body: 'Body',
+              onApprove: async () => {
+                throw undefined;
+              },
+            })
+          }
+        >
+          Trigger
+        </button>
+      </TypedConfirmProvider>
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Trigger' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('dialog')).toBeInTheDocument();
+    });
+
+    const input = document.getElementById('cf-typed') as HTMLInputElement;
+    await user.type(input, 'DELETE');
+
+    const confirmButton = document.getElementById('cf-approve') as HTMLButtonElement;
+    await user.click(confirmButton);
+
+    await waitFor(() => {
+      const alert = screen.getByRole('alert');
+      expect(alert).toHaveTextContent('An error occurred');
+      expect(screen.getByRole('dialog')).toBeInTheDocument();
+      // Button should be re-enabled
+      expect(confirmButton).not.toBeDisabled();
+    });
+  });
 });

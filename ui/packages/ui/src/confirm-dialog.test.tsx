@@ -760,4 +760,82 @@ describe('ConfirmDialog', () => {
     // resultA should still be false (resolved once when cancelled)
     expect(resultA).toBe(false);
   });
+
+  it('onApprove rejecting with a string settles', async () => {
+    const user = userEvent.setup();
+
+    render(
+      <ConfirmProvider>
+        <button
+          onClick={() =>
+            confirm({
+              title: 'Test',
+              body: 'Body',
+              onApprove: async () => {
+                throw 'String error';
+              },
+            })
+          }
+        >
+          Trigger
+        </button>
+      </ConfirmProvider>
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Trigger' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('dialog')).toBeInTheDocument();
+    });
+
+    const confirmButton = screen.getByRole('button', { name: 'Confirm' });
+    await user.click(confirmButton);
+
+    await waitFor(() => {
+      const alert = screen.getByRole('alert');
+      expect(alert).toHaveTextContent('An error occurred');
+      expect(screen.getByRole('dialog')).toBeInTheDocument();
+      // Button should be re-enabled
+      expect(confirmButton).not.toBeDisabled();
+    });
+  });
+
+  it('onApprove throwing undefined settles', async () => {
+    const user = userEvent.setup();
+
+    render(
+      <ConfirmProvider>
+        <button
+          onClick={() =>
+            confirm({
+              title: 'Test',
+              body: 'Body',
+              onApprove: async () => {
+                throw undefined;
+              },
+            })
+          }
+        >
+          Trigger
+        </button>
+      </ConfirmProvider>
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Trigger' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('dialog')).toBeInTheDocument();
+    });
+
+    const confirmButton = screen.getByRole('button', { name: 'Confirm' });
+    await user.click(confirmButton);
+
+    await waitFor(() => {
+      const alert = screen.getByRole('alert');
+      expect(alert).toHaveTextContent('An error occurred');
+      expect(screen.getByRole('dialog')).toBeInTheDocument();
+      // Button should be re-enabled
+      expect(confirmButton).not.toBeDisabled();
+    });
+  });
 });

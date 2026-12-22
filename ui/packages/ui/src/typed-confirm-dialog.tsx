@@ -118,11 +118,11 @@ export function TypedConfirmProvider({ children }: { children: React.ReactNode }
           setError(null);
         }
       })
-      .catch((err: Error) => {
+      .catch((err: unknown) => {
         // Only proceed if this is still the current invocation
         if (resolveRef.current === thisResolver) {
           setIsBusy(false);
-          const message = err.message || 'An error occurred';
+          const message = err instanceof Error ? err.message : 'An error occurred';
           const truncated = message.length > 200 ? message.slice(0, 200) : message;
           setError(truncated);
         }
