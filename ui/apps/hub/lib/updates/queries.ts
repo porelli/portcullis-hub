@@ -105,6 +105,54 @@ export function useOpRecord(
 }
 
 /**
+ * useLastOpRecord: an instance's last operation record (GET …/op without
+ * op_id), fetched once, for a progress sheet opened without an op id: its
+ * op_id then names the record useOpRecord polls.
+ */
+export function useLastOpRecord(instance: string, options: { enabled?: boolean } = {}) {
+  return useQuery({
+    queryKey: ['op-record', instance, 'last'],
+    queryFn: async () => {
+      const res = await api.GET('/api/instances/{id}/op', {
+        params: { path: { id: instance } },
+      });
+      return unwrap<OpRecord>(res);
+    },
+    enabled: options.enabled ?? true,
+    staleTime: 0,
+    refetchOnMount: 'always',
+  });
+}
+
+/**
+ * useStopOp: Stop for the operation opId of instance (contract §11.7): 202
+ * with its record (stopping), or 409 with the record when it can't be
+ * stopped (refused: true). The record of that same operation replaces the
+ * cached one; another operation's record (a newer one runs) is never shown
+ * as this one's.
+ */
+export function useStopOp(instance: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (opId: string): Promise<{ refused: boolean; record: OpRecord }> => {
+      const res = await api.POST('/api/instances/{id}/op/stop', {
+        params: { path: { id: instance } },
+        body: { op_id: opId },
+      });
+      const body: unknown = res.error;
+      if (res.response.status === 409 && body && typeof body === 'object' && 'op' in body) {
+        return { refused: true, record: body as OpRecord };
+      }
+      return { refused: false, record: await unwrap<OpRecord>(res) };
+    },
+    onSuccess: ({ record }, opId) => {
+      if (record.op_id === opId) queryClient.setQueryData(['op-record', instance, opId], record);
+      queryClient.invalidateQueries({ queryKey: ['updates'] });
+    },
+  });
+}
+
+/**
  * useStartUpdate: starts an update for an instance.
  */
 export function useStartUpdate() {

@@ -17,7 +17,7 @@ export default defineConfig({
         test: {
           name: 'apps',
           root: './apps',
-          include: ['*/test/**/*.test.{ts,tsx}'],
+          include: ['*/test/**/*.test.{ts,tsx}', '*/components/**/*.test.{ts,tsx}'],
           environment: 'jsdom',
           setupFiles: ['../packages/ui/vitest.setup.ts'],
           globals: true,

@@ -17,6 +17,7 @@ export { NotFound, type NotFoundProps } from './not-found';
 export { Mono, type MonoProps } from './mono';
 export { BrandMark, type BrandMarkProps } from './brand-mark';
 export { cn } from './lib/utils';
+export { useMediaQuery } from './lib/use-media-query';
 export { SessionProvider, useSession, useSessionQuery, SESSION_QUERY_KEY } from './shell/session';
 export { useCanWrite, READ_ONLY_REASON } from './shell/session-context';
 export { ThemeProvider, ThemeToggle, useTheme, type Theme } from './shell/theme';

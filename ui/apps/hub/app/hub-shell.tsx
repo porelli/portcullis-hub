@@ -14,6 +14,7 @@ import {
 import { AppProviders, AppShell, ImpersonationBanner, type NavItem } from '@portcullis/ui';
 import { badgeCounts, updatesNavBadges } from '../lib/updates/badges';
 import { useUpdatesList } from '../lib/updates/queries';
+import { OpProgressProvider } from '../components/op/op-progress-context';
 
 /** The Hub's 9 sections (spec "Layout"), in this order. */
 function useHubNav(): NavItem[] {
@@ -51,7 +52,9 @@ function HubShellInner({ children }: { children: React.ReactNode }) {
 export function HubShell({ children }: { children: React.ReactNode }) {
   return (
     <AppProviders>
-      <HubShellInner>{children}</HubShellInner>
+      <OpProgressProvider>
+        <HubShellInner>{children}</HubShellInner>
+      </OpProgressProvider>
     </AppProviders>
   );
 }
