@@ -409,7 +409,11 @@ describe('headerStatus', () => {
     const runningList = {
       ...list,
       batch: {
+        op: 'update_batch',
+        at: '2026-12-21T14:00:00Z',
+        ok: false,
         running: true,
+        actor: 'admin@example.org',
         steps: [
           { key: 'app1', label: 'app1', state: 'done' },
           { key: 'app2', label: 'app2', state: 'done' },
@@ -426,11 +430,54 @@ describe('headerStatus', () => {
     expect(result).toBe('Update all is running · 3 of 7 apps done · templates checked today 14:02');
   });
 
+  it('returns "Maintenance window updates is running" when no actor', () => {
+    const runningList = {
+      ...list,
+      batch: {
+        op: 'update_batch',
+        at: '2026-12-21T03:00:00Z',
+        ok: false,
+        running: true,
+        steps: [
+          { key: 'app1', label: 'app1', state: 'done' },
+          { key: 'app2', label: 'app2', state: 'running' },
+        ],
+      } as any,
+    };
+    const now = new Date('2026-12-21T03:30:00Z');
+    const result = headerStatus(runningList as UpdatesList, now, false);
+    expect(result).toContain('Maintenance window updates is running');
+  });
+
+  it('returns "Upgrade all databases is running" for db_upgrade_batch', () => {
+    const runningList = {
+      ...list,
+      batch: {
+        op: 'db_upgrade_batch',
+        at: '2026-12-21T14:00:00Z',
+        ok: false,
+        running: true,
+        actor: 'admin@example.org',
+        steps: [
+          { key: 'db1', label: 'db1', state: 'done' },
+          { key: 'db2', label: 'db2', state: 'running' },
+        ],
+      } as any,
+    };
+    const now = new Date('2026-12-21T14:30:00Z');
+    const result = headerStatus(runningList as UpdatesList, now, false);
+    expect(result).toContain('Upgrade all databases is running');
+  });
+
   it('running batch with null last_sync has no trailing separator', () => {
     const runningList = {
       ...list,
       batch: {
+        op: 'update_batch',
+        at: '2026-12-21T14:00:00Z',
+        ok: false,
         running: true,
+        actor: 'admin@example.org',
         steps: [
           { key: 'app1', label: 'app1', state: 'done' },
           { key: 'app2', label: 'app2', state: 'pending' },

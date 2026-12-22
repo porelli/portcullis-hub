@@ -4,6 +4,7 @@ import type {
   UpdateChange,
   UpdateWindow,
 } from '@portcullis/api';
+import { batchSummary } from './batch';
 
 /**
  * tagOf: an image ref without its digest (the part after @).
@@ -228,10 +229,11 @@ export function plural(n: number, one: string): string {
 export function headerStatus(l: UpdatesList, now: Date, short: boolean): string {
   // Check if batch is running
   if (l.batch && l.batch.running) {
+    const summary = batchSummary(l.batch, now);
     const steps = l.batch.steps || [];
     const done = steps.filter((s) => s.state === 'done').length;
     const total = steps.length;
-    const parts = [`Update all is running · ${done} of ${total} apps done`];
+    const parts = [`${summary.title} is running · ${done} of ${total} apps done`];
     const syncPart = formatLastSync(l.last_sync?.finished_at, now, short);
     if (syncPart) parts.push(syncPart);
     return parts.join(' · ');
