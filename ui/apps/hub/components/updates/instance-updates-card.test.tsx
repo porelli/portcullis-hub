@@ -223,8 +223,9 @@ describe('<InstanceUpdatesCard>', () => {
     expect(log.starts).toEqual([]);
   });
 
-  it('a refusal without a pending database upgrade has no link', async () => {
-    serve('nextcloud', { previews: [heldMajor(), heldMajor({ refusals: ['nextcloud is being backed up'] })] });
+  it('a transient refusal keeps the button enabled; the next click re-reads, confirms and clears it', async () => {
+    const transient = heldMajor({ refusals: ['nextcloud is being backed up'] });
+    const { log } = serve('nextcloud', { previews: [heldMajor(), transient, heldMajor()] });
     renderCard('nextcloud');
     await loaded();
     await userEvent.click(goButton());
@@ -235,10 +236,19 @@ describe('<InstanceUpdatesCard>', () => {
     });
     expect(alert).toHaveTextContent("Can't update nextcloud now: nextcloud is being backed up");
     expect(within(alert as HTMLElement).queryByRole('link')).toBeNull();
+    expect(goButton()).toBeEnabled();
+    expect(screen.queryByRole('dialog')).toBeNull();
+
+    // The second click reads a clean preview: the confirm opens, the alert goes.
+    await userEvent.click(goButton());
+    expect(await screen.findByRole('dialog', { name: 'Major update of nextcloud' })).toBeTruthy();
+    expect(q('[data-upd-result] [role=alert]')).toBeNull();
+    expect(log.previews).toBe(3);
+    expect(log.starts).toEqual([]);
   });
 
-  it('the refusal clears when a fresh preview no longer refuses', async () => {
-    const refused = heldMajor({ refusals: ['nextcloud is being backed up'] });
+  it('a database refusal clears when a fresh preview no longer refuses', async () => {
+    const refused = heldMajor({ refusals: ['the database db must be upgraded first'], databases: [{ service: 'db', from: '16', to: '18' }] });
     const { log } = serve('nextcloud', { previews: [heldMajor(), refused, heldMajor()] });
     const { client } = renderCard('nextcloud');
     await loaded();

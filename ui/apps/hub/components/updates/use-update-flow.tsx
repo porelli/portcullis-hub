@@ -6,8 +6,9 @@
  *
  * 1. a fresh preview (GET /api/instances/{id}/update);
  * 2. refusals first: they go to refusal[id] (shown inline next to the
- *    button), and no dialog opens; it clears once a preview of that app
- *    is read again without refusals;
+ *    button), and no dialog opens; blocked[id] says it persists (a pending
+ *    database upgrade: the button is disabled). It clears once a preview
+ *    of that app is read again without refusals (the next click reads one);
  * 3. the in-page confirm, with the changes listed;
  * 4. its approve POSTs {plan_hash} inside the click; a refused start (409)
  *    or any ApiError rejects, so the message stays in the open dialog (and
@@ -22,7 +23,7 @@
  */
 import * as React from 'react';
 import { useQueries, useQueryClient } from '@tanstack/react-query';
-import type { UpdateChange, UpdatePreview } from '@portcullis/api';
+import type { OpRecord, UpdateChange, UpdatePreview } from '@portcullis/api';
 import { Badge, Mono, confirm, toast } from '@portcullis/ui';
 import { useOpProgress } from '../op/op-progress-context';
 import { fetchOpRecord, fetchUpdatePreview, useStartUpdate, useUpdatesList } from '../../lib/updates/queries';
@@ -32,7 +33,21 @@ export interface UpdateFlow {
   start(id: string): Promise<void>;
   /** The inline refusal (or error) of each app's last Update, by id. */
   refusal: Record<string, string | undefined>;
+  /**
+   * true when that refusal persists until something else is done first: a
+   * database upgrade is pending (the preview's status database, or its
+   * database majors). The Update button is disabled then; any other
+   * refusal leaves it enabled (the next click reads a fresh preview).
+   */
+  blocked: Record<string, boolean | undefined>;
 }
+
+/** A pending database upgrade (structured data, never the refusal's text). */
+export function dbUpgradePending(p: Pick<UpdatePreview, 'status' | 'databases'>): boolean {
+  return p.status === 'database' || (p.databases || []).length > 0;
+}
+
+type Refused = { text: string; blocked: boolean };
 
 /** A change's badge: its kind's colour (patch, minor, major); others neutral. */
 export function changeVariant(change: string): 'secondary' | 'info' | 'danger' {
@@ -69,11 +84,15 @@ export function useUpdateFlow(): UpdateFlow {
   const progress = useOpProgress();
   const startUpdate = useStartUpdate();
   const { data: list, dataUpdatedAt: listAt } = useUpdatesList({ poll: false });
-  const [refusal, setRefusal] = React.useState<Record<string, string | undefined>>({});
+  const [refused, setRefused] = React.useState<Record<string, Refused | undefined>>({});
   const [watches, setWatches] = React.useState<Watch[]>([]);
+  const setFor = React.useCallback(
+    (id: string, v: Refused | undefined) => setRefused((r) => (r[id] === v ? r : { ...r, [id]: v })),
+    []
+  );
 
-  // A refusal stays (its button disabled) until a preview of that app is
-  // read again, by anyone (an invalidation, a refetch), without refusals.
+  // A refusal stays until a preview of that app is read again, by anyone
+  // (the next click, an invalidation, a refetch), without refusals.
   React.useEffect(
     () =>
       queryClient.getQueryCache().subscribe((event) => {
@@ -82,10 +101,21 @@ export function useUpdateFlow(): UpdateFlow {
         if (root !== 'update' || typeof id !== 'string') return;
         const data = event.query.state.data as UpdatePreview | undefined;
         if ((data?.refusals || []).length) return;
-        setRefusal((r) => (r[id] === undefined ? r : { ...r, [id]: undefined }));
+        setFor(id, undefined);
       }),
-    [queryClient]
+    [queryClient, setFor]
   );
+
+  const { refusal, blocked } = React.useMemo(() => {
+    const refusal: Record<string, string | undefined> = {};
+    const blocked: Record<string, boolean | undefined> = {};
+    for (const [id, v] of Object.entries(refused)) {
+      if (!v) continue;
+      refusal[id] = v.text;
+      blocked[id] = v.blocked;
+    }
+    return { refusal, blocked };
+  }, [refused]);
 
   const records = useQueries({
     queries: watches.map((w) => ({
@@ -95,21 +125,25 @@ export function useUpdateFlow(): UpdateFlow {
     })),
   });
 
-  // The ends of watched ops: ok → the toast; any end → the views read again.
-  React.useEffect(() => {
-    const ended = watches.filter((w, i) => {
-      const r = records[i]?.data;
-      return r && r.op_id === w.opId && !r.running;
-    });
-    if (!ended.length) return;
-    for (const w of ended) {
-      const r = records[watches.indexOf(w)]!.data!;
-      if (r.ok) toast.success(`${w.id} updated (backup ${r.result?.archive ?? ''})`);
-      queryClient.invalidateQueries({ queryKey: ['update', w.id] });
-    }
-    queryClient.invalidateQueries({ queryKey: ['updates'] });
-    setWatches((ws) => ws.filter((w) => !ended.includes(w)));
-  }, [records, watches, queryClient]);
+  // The ends of watched ops, as their records arrive in the cache (the
+  // sheet's polls or the re-read below): ok → the toast; any end → the
+  // views read again.
+  React.useEffect(
+    () =>
+      queryClient.getQueryCache().subscribe((event) => {
+        if (event.type !== 'updated' || event.action.type !== 'success') return;
+        const [root, id, opId] = event.query.queryKey as [unknown, unknown, unknown];
+        if (root !== 'op-record') return;
+        const w = watches.find((x) => x.id === id && x.opId === opId);
+        const r = event.query.state.data as OpRecord | undefined;
+        if (!w || !r || r.op_id !== w.opId || r.running) return;
+        if (r.ok) toast.success(`${w.id} updated (backup ${r.result?.archive ?? ''})`);
+        queryClient.invalidateQueries({ queryKey: ['update', w.id] });
+        queryClient.invalidateQueries({ queryKey: ['updates'] });
+        setWatches((ws) => ws.filter((x) => x !== w));
+      }),
+    [watches, queryClient]
+  );
 
   // The list (read after the start) says a watched app no longer runs this
   // op, while its record still says running: read the record again, once
@@ -130,18 +164,18 @@ export function useUpdateFlow(): UpdateFlow {
 
   const start = React.useCallback(
     async (id: string) => {
-      setRefusal((r) => ({ ...r, [id]: undefined }));
       let p: UpdatePreview;
       try {
         p = await queryClient.fetchQuery({ queryKey: ['update', id], queryFn: () => fetchUpdatePreview(id), staleTime: 0 });
       } catch (err) {
-        setRefusal((r) => ({ ...r, [id]: (err as Error).message || 'Failed' }));
+        setFor(id, { text: (err as Error).message || 'Failed', blocked: false });
         return;
       }
       if ((p.refusals || []).length) {
-        setRefusal((r) => ({ ...r, [id]: p.refusals.join('; ') }));
+        setFor(id, { text: p.refusals.join('; '), blocked: dbUpgradePending(p) });
         return;
       }
+      setFor(id, undefined);
       let opId = '';
       const ok = await confirm({
         title: p.kind === 'major' ? `Major update of ${id}` : `Update ${id}?`,
@@ -156,8 +190,8 @@ export function useUpdateFlow(): UpdateFlow {
       setWatches((ws) => [...ws, { id, opId, since: Date.now() }]);
       progress.open(id, opId);
     },
-    [queryClient, startUpdate, progress]
+    [queryClient, startUpdate, progress, setFor]
   );
 
-  return { start, refusal };
+  return { start, refusal, blocked };
 }
