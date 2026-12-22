@@ -106,6 +106,34 @@ describe('batchRows', () => {
     expect(rows[5]?.before).toBe(2); // mealie: 2 apps before it (firefly-iii + vaultwarden)
   });
 
+  it('calculates "before" count for checking rows (running without op_id)', () => {
+    const batch: OpRecord = {
+      op: 'update_batch',
+      at: '2026-12-22T14:00:00Z',
+      ok: false,
+      running: true,
+      op_id: 'batch123',
+      steps: [
+        { key: 'instance:immich', label: 'Updating immich', state: 'done', outcome: 'updated' },
+        { key: 'instance:gitea', label: 'Updating gitea', state: 'running' }, // checking (no op_id)
+        { key: 'instance:jellyfin', label: 'Updating jellyfin', state: 'waiting' },
+      ],
+    };
+    const list: UpdatesList = {
+      instances: [],
+      window: { start: '03:00', end: '05:00' },
+      security_days: 7,
+      last_sync: null,
+      counts: {},
+      databases: [],
+    };
+
+    const rows = batchRows(batch, list);
+    expect(rows[1]?.outcome).toBe('checking'); // gitea is checking
+    expect(rows[1]?.before).toBe(0); // checking row gets before count (0 ahead)
+    expect(rows[2]?.before).toBe(1); // jellyfin: 1 before it (gitea checking)
+  });
+
   it('keeps row when UpdateView is not found', () => {
     const batch: OpRecord = {
       op: 'update_batch',
@@ -129,6 +157,36 @@ describe('batchRows', () => {
     expect(rows).toHaveLength(1);
     expect(rows[0]?.instance).toBe('removed');
     expect(rows[0]?.change).toBeUndefined();
+  });
+
+  it('correctly identifies database vs instance keys', () => {
+    const batch: OpRecord = {
+      op: 'update_batch',
+      at: '2026-12-22T14:00:00Z',
+      ok: true,
+      running: false,
+      steps: [
+        { key: 'instance:influxdb', label: 'Updating influxdb', state: 'done', outcome: 'updated' },
+        { key: 'instance:mariadb', label: 'Updating mariadb', state: 'done', outcome: 'updated' },
+        { key: 'database:wikijs', label: 'Upgrading database of wikijs', state: 'done', outcome: 'updated' },
+      ],
+    };
+    const list: UpdatesList = {
+      instances: [],
+      window: { start: '03:00', end: '05:00' },
+      security_days: 7,
+      last_sync: null,
+      counts: {},
+      databases: [],
+    };
+
+    const rows = batchRows(batch, list);
+    expect(rows[0]?.instance).toBe('influxdb');
+    expect(rows[0]?.db).toBe(false); // instance:influxdb is not a DB
+    expect(rows[1]?.instance).toBe('mariadb');
+    expect(rows[1]?.db).toBe(false); // instance:mariadb is not a DB
+    expect(rows[2]?.instance).toBe('wikijs');
+    expect(rows[2]?.db).toBe(true); // database:wikijs is a DB
   });
 });
 

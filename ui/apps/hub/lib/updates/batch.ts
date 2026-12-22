@@ -1,5 +1,5 @@
 import type { OpRecord, OpStep, UpdatesList, UpdateView, UpdateNow } from '@portcullis/api';
-import { elapsed } from './model';
+import { elapsed, changeText } from './model';
 
 export type Outcome = 'updated' | 'failed' | 'skipped' | 'not_started' | 'stopped' | 'queued' | 'running' | 'checking';
 
@@ -61,19 +61,21 @@ export function batchRows(b: OpRecord, l: UpdatesList): BatchRow[] {
     const step = steps[i]!;
     const outcome = stepOutcome(step);
 
-    // Extract instance name from key (format: "instance:name")
-    const keyParts = step.key.split(':');
-    const instanceName = keyParts[1] || step.key;
-
-    // Check if this is a database upgrade (key contains "db")
-    const isDB = step.key.includes('db') || b.op === 'db_upgrade_batch';
+    // Parse key: "instance:<id>" or "database:<id>"
+    // Go: batchStepKey(id) = "instance:" + id, dbBatchStepKey(id) = "database:" + id
+    const isDB = step.key.startsWith('database:');
+    const instanceName = step.key.startsWith('instance:')
+      ? step.key.slice('instance:'.length)
+      : step.key.startsWith('database:')
+      ? step.key.slice('database:'.length)
+      : step.key;
 
     // Find the UpdateView for this instance
     const updateView = instanceMap.get(instanceName);
 
-    // Calculate "before" count for queued or running rows
+    // Calculate "before" count for queued or checking rows
     let before: number | undefined;
-    if (outcome === 'queued' || (outcome === 'running' && !step.op_id)) {
+    if (outcome === 'queued' || outcome === 'checking') {
       // Count queued and running steps before this one
       before = 0;
       for (let j = i - 1; j >= 0; j--) {
@@ -85,13 +87,10 @@ export function batchRows(b: OpRecord, l: UpdatesList): BatchRow[] {
       }
     }
 
-    // Calculate change text
+    // Calculate change text using model helpers
     let change: string | undefined;
     if (updateView && updateView.changes && updateView.changes.length > 0) {
-      const firstChange = updateView.changes[0]!;
-      const shortFrom = (firstChange.from || '').split(':').pop()?.split('@')[0] || '';
-      const shortTo = (firstChange.to || '').split(':').pop()?.split('@')[0] || '';
-      change = `${firstChange.service} ${shortFrom} → ${shortTo}`;
+      change = changeText(updateView.changes[0]!);
       if (updateView.changes.length > 1) {
         change += ` +${updateView.changes.length - 1}`;
       }
