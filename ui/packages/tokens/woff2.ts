@@ -9,7 +9,7 @@ import { brotliDecompressSync } from 'node:zlib';
 
 // §4.1: the 63 known table tags, indexed by the flags byte's bits 0-5
 // (63 = an arbitrary tag follows as a uint32).
-const KNOWN_TAGS = [
+export const KNOWN_TAGS = [
   'cmap', 'head', 'hhea', 'hmtx', 'maxp', 'name', 'OS/2', 'post', 'cvt ', 'fpgm',
   'glyf', 'loca', 'prep', 'CFF ', 'VORG', 'EBDT', 'EBLC', 'gasp', 'hdmx', 'kern',
   'LTSH', 'PCLT', 'VDMX', 'vhea', 'vmtx', 'BASE', 'GDEF', 'GPOS', 'GSUB', 'EBSC',
@@ -45,8 +45,10 @@ export function readWoff2(buf: Buffer): Map<string, Woff2Table> {
   // §4 WOFF2Header
   if (buf.toString('latin1', 0, 4) !== 'wOF2') throw new Error('woff2: bad signature');
   if (buf.toString('latin1', 4, 8) === 'ttcf') throw new Error('woff2: collections are not read');
+  if (buf.length < HEADER_SIZE) throw new Error('woff2: shorter than its header');
   if (buf.readUInt32BE(8) !== buf.length) throw new Error('woff2: length field != file size');
   const numTables = buf.readUInt16BE(12);
+  if (buf.readUInt16BE(14) !== 0) throw new Error('woff2: reserved header field is not 0');
   const totalCompressedSize = buf.readUInt32BE(20);
 
   // §4.2 TableDirectoryEntry: flags, [tag], origLength, [transformLength]
@@ -73,6 +75,7 @@ export function readWoff2(buf: Buffer): Map<string, Woff2Table> {
 
   // §5: one Brotli stream, the tables back to back in directory order
   // (no padding between them).
+  if (at + totalCompressedSize > buf.length) throw new Error('woff2: compressed stream runs past the file');
   const stream = brotliDecompressSync(buf.subarray(at, at + totalCompressedSize));
   const tables = new Map<string, Woff2Table>();
   let offset = 0;
@@ -93,44 +96,63 @@ export function table(tables: Map<string, Woff2Table>, tag: string): Buffer {
   return t.data;
 }
 
+/** bytes [at, at + length) of buf; throws when that runs past buf. */
+function slice(buf: Buffer, at: number, length: number, what: string): Buffer {
+  if (at < 0 || length < 0 || at + length > buf.length) throw new Error(`woff2: ${what} runs past its table`);
+  return buf.subarray(at, at + length);
+}
+
 /**
  * The codepoints a cmap maps to a glyph other than .notdef, from its
- * Unicode format 4 (BMP) and format 12 (full range) subtables.
+ * Unicode format 4 (BMP) and format 12 (full range) subtables. Throws on a
+ * cmap with neither, and on any malformed subtable: every read is bounded
+ * by the subtable's own length.
  */
 export function cmapCodepoints(cmap: Buffer): Set<number> {
   const out = new Set<number>();
-  const numTables = cmap.readUInt16BE(2);
+  const numTables = slice(cmap, 0, 4, 'cmap header').readUInt16BE(2);
+  const records = slice(cmap, 4, numTables * 8, 'cmap encoding records');
+  let read = 0;
   for (let i = 0; i < numTables; i++) {
-    const rec = 4 + i * 8;
-    const platform = cmap.readUInt16BE(rec);
-    const encoding = cmap.readUInt16BE(rec + 2);
+    const platform = records.readUInt16BE(i * 8);
+    const encoding = records.readUInt16BE(i * 8 + 2);
     const unicode = platform === 0 || (platform === 3 && (encoding === 1 || encoding === 10));
     if (!unicode) continue;
-    const sub = cmap.readUInt32BE(rec + 4);
-    const format = cmap.readUInt16BE(sub);
-    if (format === 4) readFormat4(cmap, sub, out);
-    else if (format === 12) readFormat12(cmap, sub, out);
+    const at = records.readUInt32BE(i * 8 + 4);
+    const format = slice(cmap, at, 2, 'cmap subtable').readUInt16BE(0);
+    if (format === 4) {
+      readFormat4(slice(cmap, at, slice(cmap, at, 4, 'format 4 header').readUInt16BE(2), 'format 4 subtable'), out);
+      read++;
+    } else if (format === 12) {
+      readFormat12(slice(cmap, at, slice(cmap, at, 8, 'format 12 header').readUInt32BE(4), 'format 12 subtable'), out);
+      read++;
+    }
   }
+  if (read === 0) throw new Error('woff2: cmap has no Unicode format 4 or 12 subtable');
   return out;
 }
 
-function readFormat4(cmap: Buffer, sub: number, out: Set<number>) {
-  const segs = cmap.readUInt16BE(sub + 6) / 2;
-  const ends = sub + 14;
-  const starts = ends + segs * 2 + 2; // + reservedPad
-  const deltas = starts + segs * 2;
-  const rangeOffsets = deltas + segs * 2;
+function readFormat4(sub: Buffer, out: Set<number>) {
+  const segX2 = slice(sub, 0, 14, 'format 4 header').readUInt16BE(6);
+  if (segX2 === 0 || segX2 % 2) throw new Error(`woff2: format 4 segCountX2 ${segX2}`);
+  const segs = segX2 / 2;
+  const ends = 14;
+  const starts = ends + segX2 + 2; // + reservedPad
+  const deltas = starts + segX2;
+  const rangeOffsets = deltas + segX2;
+  slice(sub, 0, rangeOffsets + segX2, 'format 4 segment arrays');
   for (let s = 0; s < segs; s++) {
-    const end = cmap.readUInt16BE(ends + s * 2);
-    const start = cmap.readUInt16BE(starts + s * 2);
-    const delta = cmap.readInt16BE(deltas + s * 2);
+    const end = sub.readUInt16BE(ends + s * 2);
+    const start = sub.readUInt16BE(starts + s * 2);
+    if (end < start) throw new Error(`woff2: format 4 segment ${s} ends (${end}) before it starts (${start})`);
+    const delta = sub.readInt16BE(deltas + s * 2);
     const roAt = rangeOffsets + s * 2;
-    const ro = cmap.readUInt16BE(roAt);
+    const ro = sub.readUInt16BE(roAt);
     for (let c = start; c <= end && c !== 0xffff; c++) {
       let glyph: number;
       if (ro === 0) glyph = (c + delta) & 0xffff;
       else {
-        const g = cmap.readUInt16BE(roAt + ro + (c - start) * 2);
+        const g = slice(sub, roAt + ro + (c - start) * 2, 2, 'format 4 glyphIdArray').readUInt16BE(0);
         glyph = g === 0 ? 0 : (g + delta) & 0xffff;
       }
       if (glyph !== 0) out.add(c);
@@ -138,23 +160,32 @@ function readFormat4(cmap: Buffer, sub: number, out: Set<number>) {
   }
 }
 
-function readFormat12(cmap: Buffer, sub: number, out: Set<number>) {
-  const groups = cmap.readUInt32BE(sub + 12);
+function readFormat12(sub: Buffer, out: Set<number>) {
+  const groups = slice(sub, 0, 16, 'format 12 header').readUInt32BE(12);
+  const list = slice(sub, 16, groups * 12, 'format 12 groups');
   for (let g = 0; g < groups; g++) {
-    const at = sub + 16 + g * 12;
-    const start = cmap.readUInt32BE(at);
-    const end = cmap.readUInt32BE(at + 4);
-    const startGlyph = cmap.readUInt32BE(at + 8);
+    const start = list.readUInt32BE(g * 12);
+    const end = list.readUInt32BE(g * 12 + 4);
+    const startGlyph = list.readUInt32BE(g * 12 + 8);
+    if (!(start <= end && end <= 0x10ffff)) throw new Error(`woff2: format 12 group ${g} is ${start}-${end}`);
     for (let c = start; c <= end; c++) if (startGlyph + (c - start) !== 0) out.add(c);
   }
 }
 
-/** The fvar table's axis tags, in order. */
+/** The fvar table's axis tags, in order. Throws on a bad tag or bounds. */
 export function fvarAxes(fvar: Buffer): string[] {
-  const axesAt = fvar.readUInt16BE(4);
-  const count = fvar.readUInt16BE(8);
-  const size = fvar.readUInt16BE(10);
+  const head = slice(fvar, 0, 16, 'fvar header');
+  const axesAt = head.readUInt16BE(4);
+  const count = head.readUInt16BE(8);
+  const size = head.readUInt16BE(10);
+  if (size < 20) throw new Error(`woff2: fvar axisSize ${size} < 20`);
+  const axes = slice(fvar, axesAt, count * size, 'fvar axes');
   const tags: string[] = [];
-  for (let i = 0; i < count; i++) tags.push(fvar.toString('latin1', axesAt + i * size, axesAt + i * size + 4));
+  for (let i = 0; i < count; i++) {
+    const tag = axes.toString('latin1', i * size, i * size + 4);
+    // OpenType Tag: 4 printable ASCII bytes, spaces only at the end.
+    if (!/^[!-~]+ *$/.test(tag)) throw new Error(`woff2: fvar axis ${i} has a bad tag ${JSON.stringify(tag)}`);
+    tags.push(tag);
+  }
   return tags;
 }

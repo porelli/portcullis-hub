@@ -115,7 +115,8 @@ describe('Generated CSS structure', () => {
   });
 
   describe('logo arch colour', () => {
-    // Every theme block sets --arch from markArch; the class rule paints it.
+    // Every theme block sets --pc-mark-arch from markArch and --arch from
+    // it (one source of truth); the class rule paints --arch.
     it('sets --arch from markArch in each theme block', () => {
       const blocks = [
         [/:root\s*\{([^}]+)\}/, tokens.colors.dark.markArch],
@@ -126,7 +127,8 @@ describe('Generated CSS structure', () => {
       for (const [re, arch] of blocks) {
         const block = tokensCSS.match(re);
         expect(block).toBeTruthy();
-        expect(block![1]).toContain(`--arch: ${arch};`);
+        expect(block![1]).toContain(`--pc-mark-arch: ${arch};`);
+        expect(block![1]).toContain('--arch: var(--pc-mark-arch);');
       }
       expect(tokens.colors.dark.markArch).toBe('#e8edf5');
       expect(tokens.colors.light.markArch).toBe('#171717');

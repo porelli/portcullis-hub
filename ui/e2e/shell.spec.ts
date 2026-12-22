@@ -2,12 +2,13 @@
  * Both shells (the Hub listener's and the people listener's) in every
  * project: they load with no console error and no CSP violation (the
  * helpers' guard), axe finds nothing in either theme, the logo arch takes
- * each theme's colour, the drawer works at phone size (the sidebar at
- * desktop size), the theme toggle switches
- * <html data-theme> and the choice survives a reload, and the
+ * each theme's colour (inline, and through a <symbol>/<use> copy), the
+ * drawer works at phone size (the sidebar at desktop size), the theme
+ * toggle switches <html data-theme> and the choice survives a reload, and the
  * 60-character portal name and user never make the page scroll sideways.
  */
 import type { Page } from '@playwright/test';
+import { inflateSync } from 'node:zlib';
 import { HUB_URL, LONG_EMAIL, LONG_PORTAL_NAME, PEOPLE_URL } from './fixtures-hub';
 import { expect, expectNoA11yViolations, expectNoHorizontalScroll, settle, test } from './helpers';
 
@@ -15,6 +16,53 @@ const shells = [
   { name: 'hub', url: HUB_URL, item: 'Updates', path: '/updates/' },
   { name: 'people', url: PEOPLE_URL, item: 'Groups', path: '/groups/' },
 ] as const;
+
+/**
+ * The [r, g, b] of one CSS pixel, from a 1x1 PNG screenshot. With a single
+ * pixel every PNG filter reduces to the raw bytes, so no decoder is needed.
+ */
+async function pixelAt(page: Page, x: number, y: number): Promise<number[]> {
+  const png = await page.screenshot({ clip: { x, y, width: 1, height: 1 }, scale: 'css' });
+  const idat: Buffer[] = [];
+  for (let at = 8; at < png.length; ) {
+    const len = png.readUInt32BE(at);
+    if (png.toString('latin1', at + 4, at + 8) === 'IDAT') idat.push(png.subarray(at + 8, at + 8 + len));
+    at += 12 + len;
+  }
+  expect(png.readUInt32BE(16), 'screenshot width').toBe(1);
+  expect(png.readUInt8(24), 'bit depth').toBe(8);
+  const raw = inflateSync(Buffer.concat(idat));
+  return [...raw.subarray(1, 4)]; // byte 0 = filter type
+}
+
+/**
+ * A mark drawn through <symbol>/<use> (as the Plan 3 mockups do): a square
+ * arch shape at the top-left corner, above everything else.
+ */
+async function injectUseMark(page: Page) {
+  await page.evaluate(() => {
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('id', 'pc-use-probe');
+    svg.setAttribute('viewBox', '0 0 32 32');
+    svg.setAttribute('width', '40');
+    svg.setAttribute('height', '40');
+    svg.setAttribute('style', 'position:fixed;left:0;top:0;z-index:2147483647');
+    const symbol = document.createElementNS(ns, 'symbol');
+    symbol.setAttribute('id', 'pc-use-probe-mark');
+    symbol.setAttribute('viewBox', '0 0 32 32');
+    const path = document.createElementNS(ns, 'path');
+    path.setAttribute('class', 'pc-mark-arch');
+    path.setAttribute('d', 'M0 0h32v32H0z');
+    symbol.append(path);
+    const use = document.createElementNS(ns, 'use');
+    use.setAttribute('href', '#pc-use-probe-mark');
+    use.setAttribute('width', '32');
+    use.setAttribute('height', '32');
+    svg.append(symbol, use);
+    document.body.append(svg);
+  });
+}
 
 /** The shell is up: the session is loaded and the header shows the portal name. */
 async function openShell(page: Page, url: string) {
@@ -44,7 +92,7 @@ for (const shell of shells) {
     }
 
     // The arch is coloured by a class rule (fill: var(--arch)), which also
-    // reaches a <symbol>/<use> copy; a presentation fill attribute does not.
+    // reaches a <symbol>/<use> copy of the shape.
     for (const [colorScheme, arch] of [
       ['light', 'rgb(23, 23, 23)'],
       ['dark', 'rgb(232, 237, 245)'],
@@ -56,6 +104,18 @@ for (const shell of shells) {
         const mark = page.locator('header .pc-mark-arch');
         await expect(mark).toHaveCount(1);
         await expect(mark).toHaveCSS('fill', arch);
+      });
+
+      test(`a <symbol>/<use> copy of the arch takes the ${colorScheme} theme's colour`, async ({ page }) => {
+        await page.emulateMedia({ colorScheme });
+        await openShell(page, shell.url);
+        await expect(page.locator('html')).toHaveAttribute('data-theme', colorScheme);
+        await injectUseMark(page);
+        // The clone lives in the <use> element's closed shadow tree, so its
+        // computed style is out of reach: read the painted pixel instead.
+        const want = arch.match(/\d+/g)!.map(Number);
+        const got = await pixelAt(page, 20, 20);
+        for (const [i, v] of got.entries()) expect(Math.abs(v - want[i]!), `${got} vs ${want}`).toBeLessThanOrEqual(2);
       });
     }
 

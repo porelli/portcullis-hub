@@ -55,7 +55,7 @@ function generateProperties(theme, colorScheme) {
   --pc-focus: ${theme.focus};
   --pc-mark-bars: ${theme.markBars};
   --pc-mark-arch: ${theme.markArch};
-  --arch: ${theme.markArch};
+  --arch: var(--pc-mark-arch);
   --pc-radius: ${tokens.radius};
   --pc-touch: ${tokens.touch};
   --pc-font-sans: ${tokens.fonts.sans};
@@ -109,8 +109,8 @@ ${darkProps}
 ${lightProps}
 }
 
-/* Logo arch: a class rule, not a fill attribute, so it also reaches a
-   <symbol>/<use> copy of the mark. */
+/* Logo arch: a class rule (--arch is --pc-mark-arch, the markArch token),
+   which also reaches a <symbol>/<use> copy of the mark. */
 .pc-mark-arch {
   fill: var(--arch);
 }
