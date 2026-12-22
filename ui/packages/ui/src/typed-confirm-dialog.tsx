@@ -88,6 +88,9 @@ export function TypedConfirmProvider({ children }: { children: React.ReactNode }
       return;
     }
 
+    // Capture this invocation's resolver before calling onApprove
+    const thisResolver = resolveRef.current;
+
     // Call onApprove synchronously
     setIsBusy(true);
     setError(null);
@@ -96,21 +99,25 @@ export function TypedConfirmProvider({ children }: { children: React.ReactNode }
 
     promise
       .then(() => {
-        if (resolveRef.current) {
-          resolveRef.current(true);
+        // Only proceed if this is still the current invocation
+        if (resolveRef.current === thisResolver && thisResolver) {
+          thisResolver(true);
           resolveRef.current = null;
+          setIsOpen(false);
+          setOptions(null);
+          setInputValue('');
+          setIsBusy(false);
+          setError(null);
         }
-        setIsOpen(false);
-        setOptions(null);
-        setInputValue('');
-        setIsBusy(false);
-        setError(null);
       })
       .catch((err: Error) => {
-        setIsBusy(false);
-        const message = err.message || 'An error occurred';
-        const truncated = message.length > 200 ? message.slice(0, 200) : message;
-        setError(truncated);
+        // Only proceed if this is still the current invocation
+        if (resolveRef.current === thisResolver) {
+          setIsBusy(false);
+          const message = err.message || 'An error occurred';
+          const truncated = message.length > 200 ? message.slice(0, 200) : message;
+          setError(truncated);
+        }
       });
   }, [options]);
 
