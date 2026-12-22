@@ -1,11 +1,13 @@
 package agent
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"os"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -110,14 +112,23 @@ func TestPreflightLimits(t *testing.T) {
 	if c := f.code(t, "POST", "/v1/images/pull", agentapi.RefRequest{Ref: pinnedRef, Preflight: true}); c != 429 {
 		t.Errorf("a ninth concurrent preflight: %d, want 429", c)
 	}
+	// Retry-After says when to try again (the Hub's update waits it out).
+	j, _ := json.Marshal(agentapi.RefRequest{Ref: pinnedRef, Preflight: true})
+	if resp, _ := f.req(t, "POST", "/v1/images/pull", bytes.NewReader(j)); resp.StatusCode != 429 || resp.Header.Get("Retry-After") != "1" {
+		t.Errorf("slots full: %d Retry-After %q", resp.StatusCode, resp.Header.Get("Retry-After"))
+	}
 	for i := 0; i < PreflightConcurrency; i++ {
 		<-f.api.preflight.slots
 	}
 	f2 := newAPI(t)
 	n429 := 0
 	for i := 0; i < PreflightConcurrency+3; i++ {
-		if f2.code(t, "POST", "/v1/images/pull", agentapi.RefRequest{Ref: pinnedRef, Preflight: true}) == 429 {
+		resp, _ := f2.req(t, "POST", "/v1/images/pull", bytes.NewReader(j))
+		if resp.StatusCode == 429 {
 			n429++
+			if ra, err := strconv.Atoi(resp.Header.Get("Retry-After")); err != nil || ra < 1 || ra > 60 {
+				t.Errorf("rate limited: Retry-After %q", resp.Header.Get("Retry-After"))
+			}
 		}
 	}
 	if n429 == 0 {

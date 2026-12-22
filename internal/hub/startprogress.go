@@ -141,7 +141,7 @@ type imagePull struct {
 	ref, label  string
 	done, total int64
 	sized       bool
-	state       string // "" waiting, pulling, done, left (to compose), failed
+	state       string // "" waiting, pulling, done, left (to compose), failed, cancelled (a sibling failed), backoff (the worker said wait)
 }
 
 func (ip *imagePull) line() string {
@@ -152,6 +152,10 @@ func (ip *imagePull) line() string {
 		return ip.label + " — left to compose"
 	case "failed":
 		return ip.label + " — failed"
+	case "cancelled":
+		return ip.label + " — cancelled"
+	case "backoff":
+		return ip.label + " — waiting for the worker"
 	case "pulling":
 		if ip.total > 0 {
 			return ip.label + " — " + megabytes(ip.done, ip.total)
@@ -196,7 +200,7 @@ func (h *Hub) pullImages(ctx context.Context, p *startSteps, t *templates.Templa
 			return err
 		}
 	}
-	errs := pullWithProgress(ctx, refs, h.rtOf(t.ID).Pull, "left", func(pct int, detail string) {
+	errs, _ := pullWithProgress(ctx, refs, h.rtOf(t.ID).Pull, pullOpts{failed: "left"}, func(pct int, detail string) {
 		p.Percent(StepImages, pct, detail)
 	})
 	if err := ctx.Err(); err != nil {
@@ -215,19 +219,39 @@ func (h *Hub) pullImages(ctx context.Context, p *startSteps, t *templates.Templa
 // pullFunc is a runtime's Pull (runtime.Instances.Pull's shape).
 type pullFunc func(ctx context.Context, ref string, onBytes func(done, total int64, sized bool)) error
 
-// pullWithProgress pulls every ref in parallel with pull (an image
-// already present is done at once), reporting through set: the percent
-// the bytes done of the bytes known summed over every image's layers
-// (never going back; at most percentCap while a layer seen has no size
-// yet, below 100 until every image is through), the detail one entry per
-// image ("<name> — 312 of 690 MB"). No timeout of its own: ctx bounds
-// the pulls, and cancelling it (a Stop) stops them — downloaded layers
-// are kept — with no further report. A failed pull's image is shown as
-// failed ("left": left to compose, "failed": failed), the others go on.
-// Once every pull is through (ctx not cancelled) and none is "failed",
-// the percent is 100. errs[i] is refs[i]'s error (nil: done).
-func pullWithProgress(ctx context.Context, refs []string, pull pullFunc, failed string, set func(pct int, detail string)) (errs []error) {
-	errs = make([]error, len(refs))
+// pullOpts is how pullWithProgress runs its pulls.
+type pullOpts struct {
+	// failed is a failed image's state: "left" (to compose) or "failed".
+	failed string
+	// sequential: one image at a time (a worker's preflight pulls).
+	sequential bool
+	// cancelOnFail: the first failure cancels the other pulls (shown
+	// "cancelled"); the caller's ctx is never cancelled by it.
+	cancelOnFail bool
+	// retry, if set, says whether a failed pull is tried again and after
+	// how long (the image "waiting for the worker" meanwhile, slept with
+	// sleep); only ctx's end stops the retries.
+	retry func(err error) (time.Duration, bool)
+	sleep func(ctx context.Context, d time.Duration) error
+}
+
+// pullWithProgress pulls every ref with pull — in parallel unless
+// o.sequential; an image already present is done at once —, reporting
+// through set: the percent the bytes done of the bytes known summed over
+// every image's layers (never going back; at most percentCap while a
+// layer seen has no size yet, below 100 until every image is through and
+// whenever one failed), the detail one entry per image ("<name> — 312 of
+// 690 MB"). No timeout of its own: ctx bounds the pulls, and cancelling
+// it (a Stop) stops them — downloaded layers are kept — with no further
+// report. A failed pull's image takes o.failed; the others go on, or
+// with o.cancelOnFail are cancelled. Once every pull is through (ctx not
+// cancelled) and none failed in "failed" mode, the percent is 100.
+// errs[i] is refs[i]'s error (nil: done); first is the index of the
+// first failure (-1: none; never a pull the failure itself cancelled).
+func pullWithProgress(ctx context.Context, refs []string, pull pullFunc, o pullOpts, set func(pct int, detail string)) (errs []error, first int) {
+	errs, first = make([]error, len(refs)), -1
+	pctx, cancel := context.WithCancel(ctx)
+	defer cancel()
 	imgs := make([]*imagePull, len(refs))
 	for i, r := range refs {
 		imgs[i] = &imagePull{ref: r, label: imageLabel(r)}
@@ -245,7 +269,7 @@ func pullWithProgress(ctx context.Context, refs []string, pull pullFunc, failed 
 			switch {
 			case ip.state == "pulling" && !ip.sized:
 				limit = min(limit, percentCap)
-			case ip.state == "" || ip.state == "pulling":
+			case ip.state != "done" && ip.state != "left":
 				limit = min(limit, 99)
 			}
 		}
@@ -259,40 +283,82 @@ func pullWithProgress(ctx context.Context, refs []string, pull pullFunc, failed 
 	mu.Lock()
 	report()
 	mu.Unlock()
-	var wg sync.WaitGroup
-	for i, ip := range imgs {
-		wg.Go(func() {
-			err := pull(ctx, ip.ref, func(done, total int64, sized bool) {
+	pullOne := func(i int) {
+		ip := imgs[i]
+		var err error
+		for {
+			err = pull(pctx, ip.ref, func(done, total int64, sized bool) {
 				mu.Lock()
 				defer mu.Unlock()
 				ip.state, ip.done, ip.total, ip.sized = "pulling", done, total, sized
 				report()
 			})
-			mu.Lock()
-			defer mu.Unlock()
-			errs[i] = err
-			switch {
-			case err == nil:
-				ip.state, ip.done, ip.sized = "done", ip.total, true
-			case ctx.Err() != nil:
-				return
-			default:
-				ip.state = failed
+			if err == nil || pctx.Err() != nil || o.retry == nil {
+				break
 			}
+			d, again := o.retry(err)
+			if !again {
+				break
+			}
+			mu.Lock()
+			ip.state = "backoff"
 			report()
-		})
+			mu.Unlock()
+			if serr := o.sleep(pctx, d); serr != nil {
+				err = serr
+				break
+			}
+		}
+		mu.Lock()
+		defer mu.Unlock()
+		errs[i] = err
+		switch {
+		case err == nil:
+			ip.state, ip.done, ip.sized = "done", ip.total, true
+		case ctx.Err() != nil:
+			return
+		case pctx.Err() != nil:
+			ip.state = "cancelled" // a sibling's failure
+		default:
+			ip.state = o.failed
+			if first < 0 {
+				first = i
+				if o.cancelOnFail {
+					cancel()
+				}
+			}
+		}
+		report()
 	}
-	wg.Wait()
+	if o.sequential {
+		for i := range imgs {
+			if pctx.Err() != nil {
+				break
+			}
+			pullOne(i)
+		}
+	} else {
+		var wg sync.WaitGroup
+		for i := range imgs {
+			wg.Go(func() { pullOne(i) })
+		}
+		wg.Wait()
+	}
 	if ctx.Err() != nil {
-		return errs
+		return errs, first
 	}
 	mu.Lock()
 	defer mu.Unlock()
-	if !slices.ContainsFunc(imgs, func(ip *imagePull) bool { return ip.state == "failed" }) {
-		last = 100
-		report()
+	for _, ip := range imgs {
+		if ip.state == "" && pctx.Err() != nil {
+			ip.state = "cancelled" // never started: a failure came first
+		}
 	}
-	return errs
+	if !slices.ContainsFunc(imgs, func(ip *imagePull) bool { return ip.state == "failed" || ip.state == "cancelled" }) {
+		last = 100
+	}
+	report()
+	return errs, first
 }
 
 // containerStarted: compose started it (it runs, or it ran and ended);

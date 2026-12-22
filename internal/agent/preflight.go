@@ -5,10 +5,12 @@ import (
 	"encoding/json"
 	"errors"
 	"log"
+	"math"
 	"net/http"
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"sync"
 	"time"
 
@@ -93,6 +95,12 @@ func (a *API) preflightPull(w http.ResponseWriter, r *http.Request, ref string) 
 	}
 	pf := a.preflight
 	if !pf.limiter.Allow() {
+		// Retry-After: when the next pull is allowed (whole seconds, at
+		// least 1; the reservation is only measured, then given back).
+		r := pf.limiter.Reserve()
+		d := r.Delay()
+		r.Cancel()
+		w.Header().Set("Retry-After", strconv.Itoa(max(1, int(math.Ceil(d.Seconds())))))
 		writeError(w, http.StatusTooManyRequests, "too many preflight pulls: try again in a minute")
 		return
 	}
@@ -100,6 +108,7 @@ func (a *API) preflightPull(w http.ResponseWriter, r *http.Request, ref string) 
 	case pf.slots <- struct{}{}:
 		defer func() { <-pf.slots }()
 	default:
+		w.Header().Set("Retry-After", "1")
 		writeError(w, http.StatusTooManyRequests, "too many preflight pulls at once")
 		return
 	}

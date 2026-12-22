@@ -474,6 +474,9 @@ func (h *Hub) runDBUpgrade(ctx context.Context, id string, req DBUpgradeRequest,
 		if cerr := ctx.Err(); cerr != nil {
 			return nil, nil, cerr
 		}
+		if ref == "" {
+			return nil, nil, err // refused before any pull
+		}
 		return nil, nil, statusErr(503, "image %s: %v", ref, err)
 	}
 	p.Done(StepPull)

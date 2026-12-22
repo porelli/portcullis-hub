@@ -238,6 +238,9 @@ func (h *Hub) runUpdate(ctx context.Context, id string, req UpdateRequest, actor
 		if ctx.Err() != nil {
 			return nil, nil, h.settleOp(id, OpUpdate, p, ctx.Err())
 		}
+		if ref == "" {
+			return nil, nil, err // refused before any pull
+		}
 		return nil, nil, statusErr(503, "image %s: %v — nothing was updated", ref, err)
 	}
 	p.Done(StepPull)

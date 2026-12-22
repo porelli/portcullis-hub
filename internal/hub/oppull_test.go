@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
+	"os"
 	"slices"
 	"strings"
 	"sync"
@@ -11,6 +13,7 @@ import (
 	"time"
 
 	agentrt "github.com/portcullis/hub/internal/runtime/agent"
+	"github.com/portcullis/hub/internal/templates"
 )
 
 // The update's pull step (pullOpImages): the target's images go through
@@ -208,8 +211,7 @@ func TestPullOpImagesOnWorker(t *testing.T) {
 	if err := rt.EnsureImage(context.Background(), next); !refused(err) {
 		t.Fatalf("EnsureImage of the target's image: %v", err)
 	}
-	prog, ctx := acceptedProgress(p.fixture, "plainapp", Step{Key: StepPull})
-	prog.Start(StepPull)
+	prog, ctx := pullProgress(t, p.fixture, "plainapp")
 	before := len(p.w.Calls())
 	if ref, err := p.h.pullOpImages(ctx, prog, StepPull, "plainapp", []string{next}); err != nil {
 		t.Fatalf("pullOpImages: %s: %v", ref, err)
@@ -221,13 +223,212 @@ func TestPullOpImagesOnWorker(t *testing.T) {
 	if s.Percent == nil || *s.Percent != 100 || !strings.Contains(s.Detail, "plain:2 — done") {
 		t.Fatalf("pull step: %+v", s)
 	}
-	// Not pinned by digest: the agent refuses it (400), the op's error.
-	ref, err := p.h.pullOpImages(ctx, prog, StepPull, "plainapp", []string{"plain:latest"})
-	var ae *agentrt.Error
-	if ref != "plain:latest" || !errors.As(err, &ae) || ae.AgentStatus != 400 {
-		t.Fatalf("an unpinned ref: %s %v", ref, err)
+	// Not pinned by digest: refused by the Hub before any pull (409, the
+	// placement rule's words), the worker sent nothing.
+	before = len(p.w.Calls())
+	ref, err := p.h.pullOpImages(ctx, prog, StepPull, "plainapp", []string{next, "plain:latest"})
+	if ref != "" || errStatus(err) != 409 || !strings.Contains(err.Error(), "image plain:latest isn't pinned by digest: templates must pin images to run on a worker") {
+		t.Fatalf("an unpinned ref: %q %v", ref, err)
 	}
-	if s := stepOf(prog.snapshot(), StepPull); !strings.Contains(s.Detail, "plain:latest — failed") {
+	if calls := p.w.Calls()[before:]; len(calls) != 0 {
+		t.Fatalf("the worker was sent %v", calls)
+	}
+	// A worker's failure: its words in the log only, the error a category.
+	failing := "plain:3@sha256:" + strings.Repeat("5", 64)
+	p.w.eng.Lock()
+	p.w.eng.ErrOn = map[string]error{"pull " + failing: errors.New("registry said: token s3cr3t-words refused")}
+	p.w.eng.Unlock()
+	var logBuf strings.Builder
+	log.SetOutput(&logBuf)
+	ref, err = p.h.pullOpImages(ctx, prog, StepPull, "plainapp", []string{failing})
+	log.SetOutput(os.Stderr)
+	if ref != failing || err == nil || err.Error() != "pulling it on NAS failed (pull failed)" {
+		t.Fatalf("a worker's failure: %q %v", ref, err)
+	}
+	if s := stepOf(prog.snapshot(), StepPull); strings.Contains(s.Detail, "s3cr3t") || !strings.Contains(s.Detail, "plain:3 — failed") {
 		t.Fatalf("pull step: %+v", s)
 	}
+	if !strings.Contains(logBuf.String(), "pulling "+failing+" on nas failed") {
+		t.Fatalf("log: %s", logBuf.String())
+	}
+}
+
+// TestPullOpImagesWorkerOneAtATime: a worker update's images are
+// preflight-pulled one at a time and a 429 (the agent's 8 slots, its
+// 8-pull burst then one every 2 s — placement's pre-pull already spent
+// one) is waited out with its Retry-After, the image "waiting for the
+// worker" meanwhile: 9 refs all pulled, where pulling them at once was
+// refused.
+func TestPullOpImagesWorkerOneAtATime(t *testing.T) {
+	p := newPlacedFixture(t)
+	if err := p.create(t, "plainapp", "nas"); err != nil {
+		t.Fatal(err)
+	}
+	var refs []string
+	for i := range 9 {
+		refs = append(refs, fmt.Sprintf("plain:%d@sha256:%064x", i+10, i+10))
+	}
+	prog, ctx := pullProgress(t, p.fixture, "plainapp")
+	var mu sync.Mutex
+	var waits []time.Duration
+	sawWaiting := false
+	p.h.sleep = func(ctx context.Context, d time.Duration) error {
+		mu.Lock()
+		waits = append(waits, d)
+		if strings.Contains(stepOf(prog.snapshot(), StepPull).Detail, "— waiting for the worker") {
+			sawWaiting = true
+		}
+		mu.Unlock()
+		return realSleep(ctx, min(d, 100*time.Millisecond))
+	}
+	before := len(p.w.Calls())
+	if ref, err := p.h.pullOpImages(ctx, prog, StepPull, "plainapp", refs); err != nil {
+		t.Fatalf("pullOpImages: %s: %v", ref, err)
+	}
+	calls := p.w.Calls()[before:]
+	for _, ref := range refs {
+		if !slices.Contains(calls, "pull "+ref) {
+			t.Errorf("%s not pulled: %v", ref, calls)
+		}
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if len(waits) == 0 || waits[0] < time.Second || !sawWaiting {
+		t.Fatalf("no 429 waited out with its Retry-After: waits %v, waiting shown %v", waits, sawWaiting)
+	}
+	if s := stepOf(prog.snapshot(), StepPull); s.Percent == nil || *s.Percent != 100 || strings.Contains(s.Detail, "waiting") {
+		t.Fatalf("pull step: %+v", s)
+	}
+}
+
+// TestPullOpImagesFirstFailureCancelsOthers: on the primary, a small
+// image failing at once cancels a large pull still running (not after
+// it finished); the error is the real failure, not the cancel, and the
+// op's ctx is left alone.
+func TestPullOpImagesFirstFailureCancelsOthers(t *testing.T) {
+	f := progressFixture(t)
+	small, big := "small:1", "big:1"
+	cancelled := make(chan error, 1)
+	f.engine.pullFn = func(ctx context.Context, ref string, onBytes func(done, total int64, sized bool)) error {
+		if ref == small {
+			return fmt.Errorf("pull %s: manifest unknown", ref)
+		}
+		onBytes(1_000_000, 1_150_000_000, true)
+		select {
+		case <-ctx.Done():
+			cancelled <- ctx.Err()
+			return fmt.Errorf("pull %s: %w", ref, ctx.Err())
+		case <-time.After(30 * time.Second):
+			cancelled <- nil
+			return nil
+		}
+	}
+	prog, ctx := pullProgress(t, f, "grafana")
+	start := time.Now()
+	ref, err := f.h.pullOpImages(ctx, prog, StepPull, "grafana", []string{big, small})
+	if d := time.Since(start); d > 5*time.Second {
+		t.Fatalf("took %s: the big pull ran on", d)
+	}
+	if ref != small || err == nil || err.Error() != "pull small:1: manifest unknown" {
+		t.Fatalf("pullOpImages = %q %v", ref, err)
+	}
+	if cerr := <-cancelled; !errors.Is(cerr, context.Canceled) {
+		t.Fatalf("the big pull ended with %v", cerr)
+	}
+	if ctx.Err() != nil {
+		t.Fatal("the op's ctx was cancelled")
+	}
+	s := stepOf(prog.snapshot(), StepPull)
+	if !strings.Contains(s.Detail, "big:1 — cancelled") || !strings.Contains(s.Detail, "small:1 — failed") {
+		t.Fatalf("pull step: %+v", s)
+	}
+}
+
+// TestPullOpImagesFailedNeverFull: with one image done and another
+// failed the step's percent stays below 100.
+func TestPullOpImagesFailedNeverFull(t *testing.T) {
+	f := progressFixture(t)
+	doneA := make(chan struct{})
+	f.engine.pullFn = func(ctx context.Context, ref string, onBytes func(done, total int64, sized bool)) error {
+		if ref == "a:1" {
+			onBytes(100_000_000, 100_000_000, true)
+			close(doneA)
+			return nil
+		}
+		<-doneA
+		return fmt.Errorf("pull %s: denied", ref)
+	}
+	prog, ctx := pullProgress(t, f, "grafana")
+	if ref, err := f.h.pullOpImages(ctx, prog, StepPull, "grafana", []string{"a:1", "b:1"}); ref != "b:1" || err == nil {
+		t.Fatalf("pullOpImages = %q %v", ref, err)
+	}
+	s := stepOf(prog.snapshot(), StepPull)
+	if s.Percent == nil || *s.Percent != 99 || !strings.Contains(s.Detail, "a:1 — done; b:1 — failed") {
+		t.Fatalf("pull step: %+v", s)
+	}
+}
+
+// The DB upgrade's pull: no fixed deadline, and a Stop mid-way stops it
+// with nothing changed.
+func TestDBUpgradePullStreamsAndStops(t *testing.T) {
+	d := newDBOpFixture(t, nil)
+	pulling := make(chan struct{})
+	var once sync.Once
+	d.engine.mu.Lock()
+	d.engine.pullFn = func(ctx context.Context, ref string, onBytes func(done, total int64, sized bool)) error {
+		if ref != pg18Img {
+			return nil
+		}
+		if dl, ok := ctx.Deadline(); ok {
+			return fmt.Errorf("pull %s: a fixed deadline (%s)", ref, time.Until(dl).Round(time.Second))
+		}
+		onBytes(312_000_000, 690_000_000, true)
+		once.Do(func() { close(pulling) })
+		<-ctx.Done()
+		return fmt.Errorf("pull %s: %w", ref, ctx.Err())
+	}
+	d.engine.mu.Unlock()
+	pv, _ := d.h.DBUpgradePreview("vik")
+	a, err := d.h.StartDBUpgrade("vik", DBUpgradeRequest{PlanHash: pv.PlanHash, Typed: pv.Typed}, dbAdmin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-pulling:
+	case <-time.After(10 * time.Second):
+		t.Fatalf("no streaming pull of %s (pulls %v)", pg18Img, d.engine.Pulls())
+	}
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		if r := d.h.LastOp("vik"); r != nil && strings.Contains(stepOf(*r, StepPull).Detail, imageLabel(pg18Img)+" — 312 of 690 MB") {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("no progress in the pull step: %+v", d.h.LastOp("vik"))
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	if _, err := d.h.StopOp("vik", dbAdmin); err != nil {
+		t.Fatal(err)
+	}
+	rec := waitOp(t, d.h, "vik", a.OpID)
+	if rec.OK || rec.StoppedBy == "" || stepOf(rec, StepPull).State != StepStopped {
+		t.Fatalf("record %+v", rec)
+	}
+	if bs, _ := d.h.ListBackups("vik"); len(bs) != 0 || d.record().Major != templates.PG(17) {
+		t.Fatalf("changed: backups %+v record %+v", bs, d.record())
+	}
+}
+
+// pullProgress is a started pull step's reporter on id, closed when the
+// test ends (no throttled write after its temp dirs are gone).
+func pullProgress(t *testing.T, f *fixture, id string) (*Progress, context.Context) {
+	prog, ctx := acceptedProgress(f, id, Step{Key: StepPull})
+	prog.Start(StepPull)
+	t.Cleanup(func() {
+		prog.mu.Lock()
+		prog.closed = true
+		prog.mu.Unlock()
+	})
+	return prog, ctx
 }

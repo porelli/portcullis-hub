@@ -140,7 +140,10 @@ type Error struct {
 	// Kind is the agent's error_kind (agentapi.ErrorKind*): the only
 	// part of a worker's failure the Hub classifies on (final review B2).
 	Kind string
-	err  error
+	// RetryAfter is a 429's Retry-After (whole seconds, at most a
+	// minute; 0: none sent).
+	RetryAfter time.Duration
+	err        error
 }
 
 func (e *Error) Error() string   { return e.Msg }
@@ -373,6 +376,9 @@ func (c *client) do(ctx context.Context, method, p string, q url.Values, body io
 		}
 		ae := c.agentError(resp.StatusCode, msg)
 		ae.Kind = e.Kind
+		if resp.StatusCode == http.StatusTooManyRequests {
+			ae.RetryAfter = retryAfter(resp.Header.Get("Retry-After"))
+		}
 		return nil, ae
 	}
 	return resp, nil
@@ -489,3 +495,13 @@ func opHeader(ctx context.Context) map[string]string {
 }
 
 func itoa(n int) string { return strconv.Itoa(n) }
+
+// retryAfter reads a Retry-After of whole seconds (an HTTP date or
+// anything else: 0), at most a minute.
+func retryAfter(v string) time.Duration {
+	n, err := strconv.Atoi(strings.TrimSpace(v))
+	if err != nil || n <= 0 {
+		return 0
+	}
+	return time.Duration(min(n, 60)) * time.Second
+}
