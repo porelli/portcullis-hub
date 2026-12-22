@@ -2,6 +2,7 @@ package hub
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -631,6 +632,58 @@ func TestInterruptedNotStoppable(t *testing.T) {
 		markInterrupted(&r)
 		if !r.Stoppable {
 			t.Errorf("stopping %s: not stoppable", op)
+		}
+	}
+}
+
+// TestInterruptedBatchOutcomes: a batch the Hub stopped mid-run comes
+// back from its stored record with every per-app step's outcome: the
+// app whose turn it was stopped, the ones never reached not started, an
+// ended one keeps its own (contract §11.7 "The op record").
+func TestInterruptedBatchOutcomes(t *testing.T) {
+	for _, op := range []string{OpUpdateBatch, OpDBUpgradeBatch} {
+		f := newInstanceFixture(t, nil)
+		h := f.h
+		rec := OpRecord{Op: op, OpID: "0123456789abcdef", Running: true, Stoppable: true, Steps: []Step{
+			{Key: "a", State: StepDone, Outcome: OutcomeUpdated, Detail: "updated (minor)"},
+			{Key: "b", State: StepRunning, OpID: "fedcba9876543210"},
+			{Key: "c", State: StepWaiting},
+			{Key: "d", State: StepWaiting, Outcome: OutcomeNotStarted, Detail: "not started: an earlier upgrade failed"},
+		}}
+		data, err := json.Marshal(rec)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.MkdirAll(h.opsDir(), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(h.opsDir(), opKeyUpdates+".json"), data, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		reloadOps(h)
+		r := h.LastOp(opKeyUpdates)
+		if r == nil || r.Running || !r.Interrupted {
+			t.Fatalf("%s: record = %+v", op, r)
+		}
+		want := []struct{ state, outcome, detail string }{
+			{StepDone, OutcomeUpdated, "updated (minor)"},
+			{StepStopped, OutcomeStopped, ""},
+			{StepWaiting, OutcomeNotStarted, "not started: the Hub stopped"},
+			{StepWaiting, OutcomeNotStarted, "not started: an earlier upgrade failed"},
+		}
+		for i, w := range want {
+			s := r.Steps[i]
+			if s.State != w.state || s.Outcome != w.outcome || s.Detail != w.detail {
+				t.Errorf("%s step %s = %s/%s/%q, want %s/%s/%q", op, s.Key, s.State, s.Outcome, s.Detail, w.state, w.outcome, w.detail)
+			}
+		}
+	}
+	// Any other operation's steps get no outcome.
+	r := OpRecord{Op: OpBackup, Running: true, Steps: []Step{{Key: "x", State: StepRunning}, {Key: "y", State: StepWaiting}}}
+	markInterrupted(&r)
+	for _, s := range r.Steps {
+		if s.Outcome != "" || s.Detail != "" {
+			t.Errorf("backup step %s: outcome %q detail %q", s.Key, s.Outcome, s.Detail)
 		}
 	}
 }

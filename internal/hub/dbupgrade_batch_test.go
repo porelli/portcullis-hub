@@ -3,6 +3,7 @@ package hub
 import (
 	"context"
 	"fmt"
+	"os"
 	"reflect"
 	"strings"
 	"sync"
@@ -175,6 +176,23 @@ func TestDBBatchStepOutcome(t *testing.T) {
 		s := stepOf(rec, dbBatchStepKey("vik"))
 		if want := []UpdateChange{{Service: "vik-db", Change: ChangeDatabase, From: pg17Img, To: pg18Img}}; s.Detail != "upgraded" || !reflect.DeepEqual(s.Changes, want) {
 			t.Fatalf("step %+v, want changes %+v", s, want)
+		}
+	})
+	t.Run("upgraded, a secret in the new image redacted", func(t *testing.T) {
+		d := newDBOpFixture(t, nil)
+		// One of vik's secrets is in the new image's ref (its digest): the
+		// batch's record never shows it.
+		secret := strings.Repeat("c", 64)
+		env, _ := os.ReadFile(d.h.envPath("vik"))
+		writeFile(t, d.h.envPath("vik"), string(env)+"EXTRA_API_TOKEN="+secret+"\n")
+		rec := run(t, d)
+		check(t, rec, OutcomeUpdated, "upgraded")
+		want := []UpdateChange{{Service: "vik-db", Change: ChangeDatabase, From: pg17Img, To: strings.Replace(pg18Img, secret, "[redacted]", 1)}}
+		if s := stepOf(rec, dbBatchStepKey("vik")); !reflect.DeepEqual(s.Changes, want) {
+			t.Fatalf("changes %+v, want %+v", s.Changes, want)
+		}
+		if raw, _ := os.ReadFile(d.h.opPath(opKeyUpdates)); strings.Contains(string(raw), secret) || !strings.Contains(string(raw), `"changes"`) {
+			t.Fatalf("the batch's record: %s", raw)
 		}
 	})
 	t.Run("failed", func(t *testing.T) {
