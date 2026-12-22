@@ -127,6 +127,12 @@ describe('<OpSteps>', () => {
     expect(pull).not.toHaveTextContent('pulling 3 images');
   });
 
+  it('nowMarker={false} leaves out the data-upd-now marker', () => {
+    const { container } = render(<OpSteps record={running()} app="firefly-iii" nowMarker={false} />);
+    expect(container.querySelector('[data-opp-step="pull"]')).toBeTruthy();
+    expect(container.querySelector('[data-upd-now]')).toBeNull();
+  });
+
   it('waiting for the worker is amber with a clock', () => {
     render(<OpSteps record={onWorker()} app="jellyfin" />);
     const imgs = screen.getByRole('list', { name: 'Images of Downloading the new images' });

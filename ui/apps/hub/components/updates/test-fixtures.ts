@@ -3,7 +3,7 @@
  * (major-confirm.html: nextcloud's held major; instance-update.html: the
  * paused card after a failed update).
  */
-import type { UpdatePreview, UpdatesList, UpdateView } from '@portcullis/api';
+import type { OpRecord, OpStep, UpdatePreview, UpdatesList, UpdateView } from '@portcullis/api';
 
 export const PLAN_HASH = 'plan-5c2f0e8a';
 export const FAILED_OP_ID = 'fedcba9876543210';
@@ -223,5 +223,130 @@ export function listOf(...rows: Partial<UpdateView>[]): UpdatesList {
     last_sync: null,
     counts: {},
     databases: [],
+  };
+}
+
+/** The batch of batch.html (Update all by admin@example.org at 14:00). */
+export const BATCH_OP_ID = 'b7f3c1d2e4a5f607';
+/** Each batch app's own update op id. */
+export const BATCH_OPS: Record<string, string> = {
+  immich: '1111aaaa2222bbbb',
+  gitea: '3333cccc4444dddd',
+  jellyfin: '5555eeee6666ffff',
+  'firefly-iii': 'aa11bb22cc33dd44',
+};
+
+const todayAt = (now: Date, h: number, m: number, s = 0) =>
+  new Date(now.getFullYear(), now.getMonth(), now.getDate(), h, m, s).toISOString();
+
+/** The batch's steps as batch.html draws them while it runs (at 14:22). */
+function runningSteps(now: Date): OpStep[] {
+  const t = (h: number, m: number, s = 0) => todayAt(now, h, m, s);
+  return [
+    { key: 'instance:immich', label: 'Updating immich', state: 'done', outcome: 'updated', detail: 'updated (minor)', op_id: BATCH_OPS.immich, started_at: t(14, 0, 10), ended_at: t(14, 3, 50) },
+    { key: 'instance:gitea', label: 'Updating gitea', state: 'done', outcome: 'failed', detail: 'failed: rolled back; automatic updates paused', op_id: BATCH_OPS.gitea, started_at: t(14, 4), ended_at: t(14, 14, 2) },
+    { key: 'instance:jellyfin', label: 'Updating jellyfin', state: 'done', outcome: 'updated', detail: 'updated (patch)', op_id: BATCH_OPS.jellyfin, started_at: t(14, 14, 10), ended_at: t(14, 16, 25) },
+    { key: 'instance:firefly-iii', label: 'Updating firefly-iii', state: 'running', op_id: BATCH_OPS['firefly-iii'], started_at: t(14, 21) },
+    { key: 'instance:vaultwarden', label: 'Updating vaultwarden', state: 'waiting' },
+    { key: 'instance:wikijs', label: 'Updating wikijs', state: 'done', outcome: 'skipped', detail: 'skipped: its database upgrade comes first', started_at: t(14, 16, 30), ended_at: t(14, 16, 31) },
+    { key: 'instance:mealie', label: 'Updating mealie', state: 'waiting' },
+  ];
+}
+
+/**
+ * GET /api/updates while batch.html's Update all runs (now = 14:22): immich
+ * and jellyfin updated (up to date now), gitea failed (paused),
+ * firefly-iii updating (step 2 of 8), vaultwarden and mealie queued,
+ * wikijs skipped behind its database; nextcloud (a held major) and
+ * stalwart (the mail provider) are not in the batch.
+ */
+export function batchRunningList(now: Date = new Date()): UpdatesList {
+  const base = fleetList(now);
+  const by = new Map((base.instances || []).map((u) => [u.instance, u]));
+  const firefly = by.get('firefly-iii')!;
+  return {
+    ...base,
+    instances: [
+      { ...by.get('immich')!, status: 'current', kind: undefined, changes: [] },
+      by.get('gitea')!,
+      row('jellyfin'),
+      {
+        ...firefly,
+        updating: {
+          ...firefly.updating!,
+          op_id: BATCH_OPS['firefly-iii']!,
+          started_at: todayAt(now, 14, 21),
+          step_at: new Date(now.getTime() - 72_000).toISOString(),
+          steps: [
+            { key: 'check', label: 'Checking that the update can run', state: 'done', started_at: todayAt(now, 14, 21), ended_at: todayAt(now, 14, 21, 2) },
+            { key: 'pull', label: 'Downloading the new images', state: 'running', percent: 45, started_at: todayAt(now, 14, 21, 2) },
+            { key: 'backup', label: 'Stopping the app and backing it up', state: 'waiting' },
+          ],
+          actor: 'admin@example.org',
+        },
+      },
+      by.get('vaultwarden')!,
+      by.get('wikijs')!,
+      row('mealie', { status: 'available', kind: 'minor', changes: [chg('mealie', 'minor', 'mealie:v3.4.0', 'mealie:v3.5.1')] }),
+      by.get('nextcloud')!,
+      by.get('stalwart')!,
+      ...CURRENT_APPS.filter((id) => id !== 'jellyfin' && id !== 'mealie').map((id) => row(id)),
+    ],
+    batch: {
+      op: 'update_batch',
+      op_id: BATCH_OP_ID,
+      at: todayAt(now, 14, 0),
+      ok: false,
+      running: true,
+      stoppable: true,
+      actor: 'admin@example.org',
+      steps: runningSteps(now),
+    },
+  };
+}
+
+/**
+ * The same batch once ended (14:31), stopped by admin@example.org at
+ * 14:25: firefly-iii's turn when Stop came (its own update still finished:
+ * "stopped" with its op_id), vaultwarden and mealie not started.
+ */
+export function batchEndedList(now: Date = new Date()): UpdatesList {
+  const l = batchRunningList(now);
+  const t = (h: number, m: number, s = 0) => todayAt(now, h, m, s);
+  const steps = runningSteps(now).map((s): OpStep => {
+    if (s.key === 'instance:firefly-iii')
+      return { ...s, state: 'done', outcome: 'stopped', detail: 'stopped: the batch was stopped', ended_at: t(14, 30) };
+    if (s.state === 'waiting') return { ...s, state: 'done', outcome: 'not_started', detail: 'not started: the batch was stopped' };
+    return s;
+  });
+  return {
+    ...l,
+    instances: (l.instances || []).map((u) =>
+      u.instance === 'firefly-iii' ? { ...u, status: 'current', kind: undefined, changes: [], updating: undefined } : u
+    ),
+    batch: {
+      ...l.batch!,
+      running: false,
+      stoppable: false,
+      at: t(14, 31),
+      stopped_by: 'admin@example.org',
+      stopped_at: t(14, 25),
+      steps,
+    },
+  };
+}
+
+/** A batch app's own update record (ended), with the archive it took. */
+export function childRecord(instance: string, over: Partial<OpRecord> = {}): OpRecord {
+  return {
+    op: 'update',
+    op_id: BATCH_OPS[instance],
+    at: new Date().toISOString(),
+    ok: true,
+    running: false,
+    actor: 'admin@example.org',
+    result: { archive: `${instance}-20261222-update.tar.zst` },
+    steps: [{ key: 'check', label: 'Checking that the update can run', state: 'done' }],
+    ...over,
   };
 }

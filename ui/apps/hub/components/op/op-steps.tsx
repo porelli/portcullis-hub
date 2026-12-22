@@ -78,7 +78,7 @@ function ImageItem({ image, running }: { image: ImagePull; running: boolean }) {
   );
 }
 
-function StepItem({ step, ended, instance }: { step: OpStep; ended: boolean; instance: string }) {
+function StepItem({ step, ended, instance }: { step: OpStep; ended: boolean; instance?: string }) {
   const state = STATES[step.state] ?? STATES.waiting;
   // A step still waiting when its operation ended never ran.
   const notRun = step.state === 'waiting' && ended;
@@ -101,7 +101,7 @@ function StepItem({ step, ended, instance }: { step: OpStep; ended: boolean; ins
   const detail = step.state === 'waiting' || images.length > 0 ? '' : (step.detail ?? '').trim();
 
   return (
-    <li className="min-w-0 py-1.5" data-opp-step={step.key} data-upd-now={step.state === 'running' ? instance : undefined}>
+    <li className="min-w-0 py-1.5" data-opp-step={step.key} data-upd-now={step.state === 'running' && instance ? instance : undefined}>
       <div className="flex items-start gap-2">
         <Icon
           aria-hidden="true"
@@ -145,7 +145,7 @@ function StepItem({ step, ended, instance }: { step: OpStep; ended: boolean; ins
 /** A run of not-run steps of an ended operation, folded behind a toggle
  * "… N more steps, not run" that shows and hides them (it stays put, so
  * focus stays on it). */
-function FoldedSteps({ steps, ended, instance }: { steps: OpStep[]; ended: boolean; instance: string }) {
+function FoldedSteps({ steps, ended, instance }: { steps: OpStep[]; ended: boolean; instance?: string }) {
   const [open, setOpen] = React.useState(false);
   const id = React.useId();
   return (
@@ -171,7 +171,7 @@ function FoldedSteps({ steps, ended, instance }: { steps: OpStep[]; ended: boole
 
 /** Forward steps, with the trailing not-run steps of an ended operation
  * folded after the first of them (two or more; one stays as it is). */
-function StepList({ steps, ended, instance, label }: { steps: OpStep[]; ended: boolean; instance: string; label: string }) {
+function StepList({ steps, ended, instance, label }: { steps: OpStep[]; ended: boolean; instance?: string; label: string }) {
   let cut = steps.length;
   while (ended && cut > 0 && steps[cut - 1]!.state === 'waiting') cut--;
   const fold = steps.length - cut - 1 >= 2 ? cut + 1 : steps.length;
@@ -203,8 +203,11 @@ function Note({ tone, children }: { tone?: 'warn'; children: React.ReactNode }) 
 }
 
 /** `app` names the operation's app (instance id): the running step carries
- * it as `data-upd-now`, the old fleet's "now" marker. */
-export function OpSteps({ record, app }: { record: OpRecord; app: string }) {
+ * it as `data-upd-now`, the old fleet's "now" marker. `nowMarker={false}`
+ * leaves the marker out, for a second view of an app whose "now" is
+ * already marked on the page (the batch list's inline Details). */
+export function OpSteps({ record, app, nowMarker = true }: { record: OpRecord; app: string; nowMarker?: boolean }) {
+  const now = nowMarker ? app : undefined;
   const phase = opPhase(record);
   const ended = !record.running;
   const steps = record.steps ?? [];
@@ -232,13 +235,13 @@ export function OpSteps({ record, app }: { record: OpRecord; app: string }) {
         </Note>
       )}
 
-      <StepList steps={forward} ended={ended} instance={app} label="Steps" />
+      <StepList steps={forward} ended={ended} instance={now} label="Steps" />
       {undo.length > 0 && (
         <>
           <div className="border-t border-border pt-2 text-xs font-semibold uppercase tracking-wide text-text-muted">Undo</div>
           <ul aria-label="Undo steps">
             {undo.map((s) => (
-              <StepItem key={s.key} step={s} ended={ended} instance={app} />
+              <StepItem key={s.key} step={s} ended={ended} instance={now} />
             ))}
           </ul>
         </>

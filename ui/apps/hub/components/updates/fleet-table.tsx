@@ -87,12 +87,14 @@ function KindBadge({ u }: { u: UpdateView }) {
   return <Badge variant={kindVariant(u.kind)}>{u.kind}</Badge>;
 }
 
-/** A running update: its step (n of total) and how long it has run (the old nowCell). */
-function NowLine({ u, now }: { u: UpdateView; now: Date }) {
+/** A running update: its step (n of total) and how long it has run (the
+ * old nowCell), marked `data-upd-now` unless `marker` is false (the app's
+ * "now" is marked elsewhere on the page). */
+export function NowLine({ u, now, marker = true }: { u: UpdateView; now: Date; marker?: boolean }) {
   const n = u.updating!;
   const step = n.step ? `${n.step} (${n.index} of ${n.total})` : 'updating';
   return (
-    <span data-upd-now={u.instance}>
+    <span data-upd-now={marker ? u.instance : undefined}>
       {step} · <Mono>{elapsed(n.step_at || n.started_at, now)}</Mono>
     </span>
   );
@@ -367,10 +369,15 @@ const COLUMNS: ColumnDef<UpdateView>[] = [
 const rowProps = (u: UpdateView) => ({ 'data-upd-row': u.instance });
 const renderCard = (u: UpdateView) => <RowCard u={u} />;
 
-export function FleetTable({ list }: { list: UpdatesList }) {
+/**
+ * `others`: the "Other apps" mode while a batch runs (batch.html): the
+ * fleet without these apps (the batch's, listed in its own panel), under
+ * its own heading.
+ */
+export function FleetTable({ list, others }: { list: UpdatesList; others?: ReadonlySet<string> }) {
   const flow = useUpdateFlow();
   const [showCurrent, setShowCurrent] = React.useState(false);
-  const items = list.instances || [];
+  const items = (list.instances || []).filter((u) => !others?.has(u.instance));
   const running = !!list.batch?.running;
   const now = new Date();
   const ctx: Ctx = { list, running, flow, now };
@@ -380,14 +387,22 @@ export function FleetTable({ list }: { list: UpdatesList }) {
   return (
     <FleetContext.Provider value={ctx}>
       <div data-upd-fleet="" className="space-y-3">
+        {others && (
+          <div className="space-y-1">
+            <h2 className="text-lg font-semibold">Other apps</h2>
+            <p className="text-sm text-text-muted">
+              The apps not in this batch: majors, manual-only apps and the mail provider (unchanged from the list view).
+            </p>
+          </div>
+        )}
         {!items.length ? (
-          <p className="text-sm text-text-muted">No instances.</p>
+          <p className="text-sm text-text-muted">{others ? 'No other apps.' : 'No instances.'}</p>
         ) : (
           <>
             {shown.length ? (
               <DataTable columns={COLUMNS} data={shown} rowProps={rowProps} renderCard={renderCard} />
             ) : (
-              <p className="text-sm text-text-muted">Every app is up to date.</p>
+              <p className="text-sm text-text-muted">{others ? 'Every other app is up to date.' : 'Every app is up to date.'}</p>
             )}
             {nCurrent > 0 && (
               <p className="text-sm text-text-muted">

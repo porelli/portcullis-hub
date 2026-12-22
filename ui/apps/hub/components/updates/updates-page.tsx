@@ -3,8 +3,9 @@
 /**
  * <UpdatesPage>: /updates/ (the old #updates tab, after updates-list.html):
  * the header (its status line, Update all minors…, and Check for updates /
- * Update all (majors too)… — in a ⋯ bottom sheet below md), the fleet, the
- * Database upgrades, and the maintenance window at the bottom. The list
+ * Update all (majors too)… — in a ⋯ bottom sheet below md), the current or
+ * last batch (batch.html; while one runs, the fleet shows the other apps),
+ * the fleet, the Database upgrades, and the maintenance window at the bottom. The list
  * polls while a batch or an update runs (useUpdatesList).
  */
 import * as React from 'react';
@@ -24,6 +25,7 @@ import { batchCandidates, headerStatus } from '../../lib/updates/model';
 import { useApplyBatch, useSyncSources, useUpdatesList } from '../../lib/updates/queries';
 import { confirmMajorsToo, confirmMinors } from './batch-confirms';
 import { DatabaseUpgrades } from './database-upgrades';
+import { BatchPanel } from './batch-panel';
 import { FleetTable } from './fleet-table';
 import { MaintenanceWindowForm } from './maintenance-window-form';
 
@@ -46,7 +48,9 @@ function Header({ list }: { list: UpdatesList }) {
   const minors = batchCandidates(list, 'minor');
   const all = batchCandidates(list, 'major');
   const majors = all.filter((u) => u.kind === 'major');
-  const showMajors = majors.length > 0 && !list.batch?.running;
+  // While a batch runs, the page's batch actions are disabled (batch.html).
+  const batchRunning = !!list.batch?.running;
+  const showMajors = majors.length > 0 && !batchRunning;
 
   const check = async () => {
     try {
@@ -71,7 +75,7 @@ function Header({ list }: { list: UpdatesList }) {
       size="sm"
       className={sheet ? 'w-full justify-start' : undefined}
       data-upd-check=""
-      disabled={sync.isPending}
+      disabled={sync.isPending || batchRunning}
       onClick={sheet ? fromSheet(() => void check()) : () => void check()}
     >
       <RefreshCw className="h-4 w-4" aria-hidden="true" />
@@ -99,7 +103,7 @@ function Header({ list }: { list: UpdatesList }) {
       size={wide ? 'sm' : 'default'}
       className={wide ? undefined : 'flex-1'}
       data-upd-all=""
-      disabled={!minors.length}
+      disabled={!minors.length || batchRunning}
       onClick={updateMinors}
     >
       Update all minors…
@@ -149,6 +153,12 @@ function Header({ list }: { list: UpdatesList }) {
   );
 }
 
+/** While a batch runs, its apps (listed in its panel): the fleet shows the others. */
+function batchApps(list: UpdatesList): ReadonlySet<string> | undefined {
+  if (!list.batch?.running) return undefined;
+  return new Set((list.batch.steps || []).map((s) => s.key.slice(s.key.indexOf(':') + 1)));
+}
+
 export function UpdatesPage() {
   const { data: list, error } = useUpdatesList();
   const wide = useMediaQuery('(min-width: 768px)');
@@ -158,13 +168,14 @@ export function UpdatesPage() {
       {list ? (
         <>
           <Header list={list} />
+          {/* The current or last batch comes first (batch.html), until the next one starts. */}
+          {list.batch?.steps?.length ? <BatchPanel list={list} /> : null}
           <p className="max-w-3xl text-sm text-text-muted">
             Every app keeps running the template version and images it was installed or last updated with. A template
             update is held until the app is updated: by hand, or in the maintenance window for the apps whose mode
             allows it.
           </p>
-          {/* Task 12: the batch view (<BatchPanel list={list} />) mounts here. */}
-          <FleetTable list={list} />
+          <FleetTable list={list} others={batchApps(list)} />
           <DatabaseUpgrades list={list} />
         </>
       ) : error ? (

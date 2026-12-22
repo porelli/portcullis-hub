@@ -255,6 +255,8 @@ describe('rowAction', () => {
       mail_held: true,
     };
     expect(rowAction(u as UpdateView, false)).toEqual({ kind: 'mail' });
+    // While a batch runs it waits too (batch.html's Other apps).
+    expect(rowAction(u as UpdateView, true)).toEqual({ kind: 'wait' });
   });
 
   it('returns review for failed status', () => {

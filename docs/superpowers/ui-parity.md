@@ -12,7 +12,7 @@ Columns: area | item | old source file:line | old test files | new test.
 | Area | Lines |
 |---|---|
 | Shell, fresh-auth, old links (Plan 1) | 4 / 32 |
-| Updates (Plan 2) | 54 / 65 |
+| Updates (Plan 2) | 65 / 65 |
 | Apps, Marketplace, instance pages (Plan 3) | 0 / 515 |
 | Backups (Plan 4) | 0 / 46 |
 | Doctor + Usage + Live (Plan 5) | 0 / 135 |
@@ -20,7 +20,7 @@ Columns: area | item | old source file:line | old test files | new test.
 | Settings (Plan 7) | 0 / 478 |
 | Audit + confirm page (Plan 8) | 0 / 27 |
 | people.<domain> (Plan 9) | 0 / 459 |
-| Total | 58 / 1806 |
+| Total | 69 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -75,15 +75,15 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Updates (Plan 2) | hook `data-upd-section` | web/updates.js:80 | — | new test: ui/apps/hub/components/updates/instance-updates-card.test.tsx::shows the held-major note and the changes table
 - [x] Updates (Plan 2) | confirm `'Let the maintenance window apply major updates to ' + inst.id + ' without aski…` | web/updates.js:100 | — | new test: ui/apps/hub/components/updates/instance-updates-card.test.tsx::auto_all asks; Keep the current mode restores the select and sends no PUT
 - [x] Updates (Plan 2) | confirm `'This is a major update of ' + inst.id + ': it may change how the app behaves. …` | web/updates.js:121 | — | new test: ui/apps/hub/components/updates/instance-updates-card.test.tsx::major confirm lists the changes, Cancel focused, teal button
-- [ ] Updates (Plan 2) | hook `data-upd-batch-state` | web/updates.js:156 | — | new test: —
+- [x] Updates (Plan 2) | hook `data-upd-batch-state` | web/updates.js:156 | — | new test: ui/apps/hub/components/updates/batch-panel.test.tsx::running batch: summary, counts, ordered list
 - [x] Updates (Plan 2) | hook `data-upd-now` | web/updates.js:185 | — | new test: ui/apps/hub/components/op/op-steps.test.tsx::renders per-image lines
 - [x] Updates (Plan 2) | hook `data-upd-open-panel` | web/updates.js:249 | — | new test: ui/e2e/updates.spec.ts::update flow
-- [ ] Updates (Plan 2) | hook `data-upd-det-toggle` | web/updates.js:286 | — | new test: —
-- [ ] Updates (Plan 2) | hook `data-sig` | web/updates.js:291 | — | new test: —
-- [ ] Updates (Plan 2) | hook `data-upd-det` | web/updates.js:291 | — | new test: —
-- [ ] Updates (Plan 2) | hook `data-upd-count` | web/updates.js:316 | — | new test: —
-- [ ] Updates (Plan 2) | hook `data-upd-batch` | web/updates.js:317 | — | new test: —
-- [ ] Updates (Plan 2) | hook `data-upd-batch-backups` | web/updates.js:338 | — | new test: —
+- [x] Updates (Plan 2) | hook `data-upd-det-toggle` | web/updates.js:286 | — | new test: ui/apps/hub/components/updates/batch-panel.test.tsx::404 record → no longer kept text
+- [x] Updates (Plan 2) | hook `data-sig` | web/updates.js:291 | — | new test: ui/apps/hub/components/updates/batch-panel.test.tsx::an open Output stays open across a poll
+- [x] Updates (Plan 2) | hook `data-upd-det` | web/updates.js:291 | — | new test: ui/apps/hub/components/updates/batch-panel.test.tsx::404 record → no longer kept text
+- [x] Updates (Plan 2) | hook `data-upd-count` | web/updates.js:316 | — | new test: ui/apps/hub/components/updates/batch-panel.test.tsx::count button opens the failed rows and focuses the first
+- [x] Updates (Plan 2) | hook `data-upd-batch` | web/updates.js:317 | — | new test: ui/apps/hub/components/updates/batch-panel.test.tsx::running batch: summary, counts, ordered list
+- [x] Updates (Plan 2) | hook `data-upd-batch-backups` | web/updates.js:338 | — | new test: ui/apps/hub/components/updates/batch-panel.test.tsx::backups taken links to /backups/?instance=
 - [x] Updates (Plan 2) | hook `data-upd-win-start` | web/updates.js:350 | — | new test: ui/apps/hub/components/updates/maintenance-window-form.test.tsx::window form validates HH:MM and 1–90 and PUTs
 - [x] Updates (Plan 2) | id `#upd-win-start` | web/updates.js:350 | — | new test: ui/apps/hub/components/updates/maintenance-window-form.test.tsx::window form validates HH:MM and 1–90 and PUTs
 - [x] Updates (Plan 2) | hook `data-upd-win-end` | web/updates.js:351 | — | new test: ui/apps/hub/components/updates/maintenance-window-form.test.tsx::window form validates HH:MM and 1–90 and PUTs
@@ -96,15 +96,15 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Updates (Plan 2) | hook `data-upd-all` | web/updates.js:363 | — | new test: ui/apps/hub/components/updates/updates-page.test.tsx::minors confirm lists the five apps and says Update 5 apps
 - [x] Updates (Plan 2) | hook `data-majors` | web/updates.js:364 | — | new test: ui/apps/hub/components/updates/updates-page.test.tsx::majors-too confirm names nextcloud and paperless-ngx with their changes and says Update 7 apps
 - [x] Updates (Plan 2) | hook `data-upd-all-major` | web/updates.js:364 | — | new test: ui/apps/hub/components/updates/updates-page.test.tsx::majors-too confirm names nextcloud and paperless-ngx with their changes and says Update 7 apps
-- [ ] Updates (Plan 2) | hook `data-op` | web/updates.js:365 | webui_signin_test.go | new test: —
-- [ ] Updates (Plan 2) | hook `data-upd-batch-stop` | web/updates.js:365 | — | new test: —
+- [x] Updates (Plan 2) | hook `data-op` | web/updates.js:365 | webui_signin_test.go | new test: ui/apps/hub/components/updates/batch-panel.test.tsx::Stop after the current app posts op_id
+- [x] Updates (Plan 2) | hook `data-upd-batch-stop` | web/updates.js:365 | — | new test: ui/apps/hub/components/updates/batch-panel.test.tsx::Stop after the current app posts op_id
 - [x] Updates (Plan 2) | hook `data-upd-toggle-current` | web/updates.js:378 | — | new test: ui/apps/hub/components/updates/fleet-table.test.tsx::up-to-date toggle
 - [x] Updates (Plan 2) | hook `data-upd-mail` | web/updates.js:391 | — | new test: ui/apps/hub/components/updates/fleet-table.test.tsx::rows and actions match the mockup
 - [x] Updates (Plan 2) | hook `data-kind` | web/updates.js:392 | — | new test: ui/apps/hub/components/updates/fleet-table.test.tsx::rows and actions match the mockup
 - [x] Updates (Plan 2) | hook `data-upd-one` | web/updates.js:392 | — | new test: ui/apps/hub/components/updates/fleet-table.test.tsx::rows and actions match the mockup
 - [x] Updates (Plan 2) | hook `data-upd-row` | web/updates.js:397 | — | new test: ui/apps/hub/components/updates/fleet-table.test.tsx::rows and actions match the mockup
-- [ ] Updates (Plan 2) | hook `data-upd-det-row` | web/updates.js:402 | — | new test: —
-- [ ] Updates (Plan 2) | hook `data-upd-rest` | web/updates.js:415 | — | new test: —
+- [x] Updates (Plan 2) | hook `data-upd-det-row` | web/updates.js:402 | — | new test: ui/apps/hub/components/updates/batch-panel.test.tsx::404 record → no longer kept text
+- [x] Updates (Plan 2) | hook `data-upd-rest` | web/updates.js:415 | — | new test: ui/apps/hub/components/updates/batch-panel.test.tsx::an updated app stays in the batch list
 - [x] Updates (Plan 2) | hook `data-upd-databases` | web/updates.js:441 | — | new test: ui/apps/hub/components/updates/database-upgrades.test.tsx::rows show state words and Open links
 - [x] Updates (Plan 2) | hook `data-upd-db-all` | web/updates.js:442 | — | new test: ui/apps/hub/components/updates/database-upgrades.test.tsx::matomo shows won't run with its reason; label says Upgrade 2 databases
 - [x] Updates (Plan 2) | hook `data-upd-db-box` | web/updates.js:442 | — | new test: ui/apps/hub/components/updates/database-upgrades.test.tsx::matomo shows won't run with its reason; label says Upgrade 2 databases

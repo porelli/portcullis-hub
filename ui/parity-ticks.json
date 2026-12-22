@@ -56,5 +56,16 @@
   "Updates (Plan 2) | fresh-auth `openDBBatch(root)` (calls PortcullisFreshAuth.start)": "ui/apps/hub/components/updates/database-upgrades.test.tsx::freshAuth is called synchronously in the approve click",
   "Updates (Plan 2) | route `/^updates$/`": "ui/e2e/updates.spec.ts::old hash #updates lands on /updates/",
   "Updates (Plan 2) | hook `data-upd-open-panel`": "ui/e2e/updates.spec.ts::update flow",
-  "Updates (Plan 2) | hook `data-upd-now`": "ui/apps/hub/components/op/op-steps.test.tsx::renders per-image lines"
+  "Updates (Plan 2) | hook `data-upd-now`": "ui/apps/hub/components/op/op-steps.test.tsx::renders per-image lines",
+  "Updates (Plan 2) | hook `data-upd-batch`": "ui/apps/hub/components/updates/batch-panel.test.tsx::running batch: summary, counts, ordered list",
+  "Updates (Plan 2) | hook `data-upd-batch-state`": "ui/apps/hub/components/updates/batch-panel.test.tsx::running batch: summary, counts, ordered list",
+  "Updates (Plan 2) | hook `data-upd-count`": "ui/apps/hub/components/updates/batch-panel.test.tsx::count button opens the failed rows and focuses the first",
+  "Updates (Plan 2) | hook `data-upd-batch-stop`": "ui/apps/hub/components/updates/batch-panel.test.tsx::Stop after the current app posts op_id",
+  "Updates (Plan 2) | hook `data-op`": "ui/apps/hub/components/updates/batch-panel.test.tsx::Stop after the current app posts op_id",
+  "Updates (Plan 2) | hook `data-upd-batch-backups`": "ui/apps/hub/components/updates/batch-panel.test.tsx::backups taken links to /backups/?instance=",
+  "Updates (Plan 2) | hook `data-upd-det-toggle`": "ui/apps/hub/components/updates/batch-panel.test.tsx::404 record → no longer kept text",
+  "Updates (Plan 2) | hook `data-upd-det`": "ui/apps/hub/components/updates/batch-panel.test.tsx::404 record → no longer kept text",
+  "Updates (Plan 2) | hook `data-upd-det-row`": "ui/apps/hub/components/updates/batch-panel.test.tsx::404 record → no longer kept text",
+  "Updates (Plan 2) | hook `data-sig`": "ui/apps/hub/components/updates/batch-panel.test.tsx::an open Output stays open across a poll",
+  "Updates (Plan 2) | hook `data-upd-rest`": "ui/apps/hub/components/updates/batch-panel.test.tsx::an updated app stays in the batch list"
 }

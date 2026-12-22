@@ -164,8 +164,9 @@ export function rowAction(u: UpdateView, batchRunning: boolean): RowAction {
     return { kind: 'progress' };
   }
 
-  // Wait when batch is running and status is available
-  if (batchRunning && u.status === 'available') {
+  // Wait when a batch is running and an update is available (the held mail
+  // provider's too: batch.html's "Other apps")
+  if (batchRunning && (u.status === 'available' || (u.status === 'mail' && u.mail_held))) {
     return { kind: 'wait' };
   }
 
