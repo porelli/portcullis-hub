@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/portcullis/hub/internal/docker"
+
 	"github.com/portcullis/hub/internal/runtime"
 	"github.com/portcullis/hub/internal/templates"
 )
@@ -90,6 +92,58 @@ func TestDBUpgradeBatchBusy(t *testing.T) {
 	}
 }
 
+// multiVikFiles is the db fixture's vik, multi-instance.
+func multiVikFiles() map[string]string {
+	f := vikFiles(18, "[17, 18]", "[17]")
+	f["manifest.yaml"] += "instances: multi\n"
+	f["compose.yml"] = strings.Replace(f["compose.yml"], "Host(`vik.${PORTCULLIS_DOMAIN}`)", "Host(`${PORTCULLIS_HOST_VIK:-vik.portcullis.local}`)", 1)
+	return f
+}
+
+// addVikB adds a second instance of vik to d ("vik-b", its data 17 in a
+// fake volume, enabled and running; vik multi-instance: multiVikFiles),
+// upgradable in the same batch after vik.
+func addVikB(t *testing.T, d *dbOpFixture) {
+	t.Helper()
+	if err := d.h.CreateInstance("vik", "vik-b", map[string]string{"vik": "vik-b.example.org"}); err != nil {
+		t.Fatal(err)
+	}
+	// A multi-instance template's volumes are named per instance: the
+	// single-instance name newDBOpFixture made for vik goes.
+	if err := d.engine.RemoveVolume(context.Background(), vikVol); err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{"vik", "vik-b"} {
+		name := d.h.Template("vik").NamesFor(id).Volumes["vik-db-data"]
+		d.engine.addVolume(name, projectName(id), "vik-db-data", 70, fakeFile{Name: "PG_VERSION", Mode: 0600, UID: 70, GID: 70, Body: "17\n"}, fakeFile{Name: "base", Dir: true, Mode: 0700, UID: 70, GID: 70})
+	}
+	project := projectName("vik-b")
+	setDataVersion(d.h, "vik-b", 17, pg17Img, "/var/lib/postgresql/data")
+	up, down := d.runner.upHook, d.runner.onDown
+	d.runner.upHook = func(p string) {
+		if p != project {
+			up(p)
+			return
+		}
+		d.engine.mu.Lock()
+		var keep []docker.Container
+		for _, c := range d.engine.containers {
+			if c.Labels["com.docker.compose.project"] != p {
+				keep = append(keep, c)
+			}
+		}
+		d.engine.containers = append(keep, container("vikb-web", p, "web", "running"), container("vikb-db1", p, "vik-db", "running"))
+		d.engine.mu.Unlock()
+	}
+	d.runner.onDown = down
+	if err := d.h.Enable("vik-b"); err != nil {
+		t.Fatal(err)
+	}
+	if p := d.h.DBUpgradeBatchPreview(); len(p.Items) != 2 || p.Items[0].Instance != "vik" || p.Items[1].Instance != "vik-b" || p.PlanHash == "" {
+		t.Fatalf("the two apps' preview %+v", p)
+	}
+}
+
 // TestDBBatchStepOutcome: each app's step of the database batch says what
 // happened to it as an outcome (updated stands for upgraded), next to the
 // same words in its detail (unchanged).
@@ -123,6 +177,40 @@ func TestDBBatchStepOutcome(t *testing.T) {
 			return &runtime.JobResult{ExitCode: 5, Output: []byte("PCU error=pg_upgrade failed\nPCU result=untouched\n")}, nil
 		}
 		check(t, run(t, d), OutcomeFailed, "failed: ")
+	})
+	t.Run("not started after a failure", func(t *testing.T) {
+		d := newDBOpFixture(t, multiVikFiles())
+		addVikB(t, d)
+		d.upgrade = func(s runtime.JobSpec) (*runtime.JobResult, error) {
+			return &runtime.JobResult{ExitCode: 5, Output: []byte("PCU error=pg_upgrade failed\nPCU result=untouched\n")}, nil
+		}
+		rec := run(t, d)
+		check(t, rec, OutcomeFailed, "failed: ")
+		if s := stepOf(rec, dbBatchStepKey("vik")); !strings.Contains(s.Detail, "pg_upgrade failed") {
+			t.Fatalf("vik failed for another reason: %+v", s)
+		}
+		if s := stepOf(rec, dbBatchStepKey("vik-b")); s.Outcome != OutcomeNotStarted || s.Detail != "not started: an earlier upgrade failed" || s.OpID != "" {
+			t.Fatalf("vik-b's step %+v", s)
+		}
+	})
+	t.Run("not started after a Stop", func(t *testing.T) {
+		d := newDBOpFixture(t, multiVikFiles())
+		addVikB(t, d)
+		stopped := make(chan error, 1)
+		d.h.testHookStepStart = func(op, key string) {
+			if op == OpDBUpgradeBatch && key == dbBatchStepKey("vik") {
+				_, err := d.h.StopUpdateBatch(dbAdmin, "")
+				stopped <- err
+			}
+		}
+		rec := run(t, d)
+		if err := <-stopped; err != nil {
+			t.Fatal(err)
+		}
+		check(t, rec, OutcomeStopped, "")
+		if s := stepOf(rec, dbBatchStepKey("vik-b")); s.Outcome != OutcomeNotStarted || s.Detail != "not started: the batch was stopped" || s.OpID != "" {
+			t.Fatalf("vik-b's step %+v", s)
+		}
 	})
 	t.Run("skipped", func(t *testing.T) {
 		d := newDBOpFixture(t, nil)
