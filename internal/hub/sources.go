@@ -44,6 +44,12 @@ func gitSubcommand(args []string) string {
 }
 
 func runGit(timeout time.Duration, args ...string) ([]byte, error) {
+	return runGitEnv(timeout, nil, args...)
+}
+
+// runGitEnv is runGit with extra environment (a source's credential
+// helper, sourceGitEnv: secrets go in the environment, never on argv).
+func runGitEnv(timeout time.Duration, env []string, args ...string) ([]byte, error) {
 	parent := context.Background()
 	if !gitReadOnly[gitSubcommand(args)] {
 		if err := fsutil.CheckWrite(); err != nil {
@@ -61,7 +67,10 @@ func runGit(timeout time.Duration, args ...string) ([]byte, error) {
 	killProcessGroup(cmd)
 	cmd.WaitDelay = 5 * time.Second
 	// Never prompt for credentials on a TTY-less server.
-	cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0")
+	cmd.Env = append(append(os.Environ(), "GIT_TERMINAL_PROMPT=0"), env...)
+	if gitCmdHook != nil {
+		gitCmdHook(cmd)
+	}
 	out, err := cmd.CombinedOutput()
 	if err != nil && parent.Err() != nil {
 		if gerr := fsutil.CheckWrite(); gerr != nil {
@@ -71,11 +80,14 @@ func runGit(timeout time.Duration, args ...string) ([]byte, error) {
 	return out, err
 }
 
+// gitCmdHook sees every git command before it runs (tests only).
+var gitCmdHook func(*exec.Cmd)
+
 func (h *Hub) autoLoadDefaultTemplates() {
 	if h.cfg.DefaultTemplatesURL == "" || len(h.Sources()) > 0 {
 		return
 	}
-	log.Printf("First run: cloning default templates from %s", h.cfg.DefaultTemplatesURL)
+	log.Printf("First run: cloning default templates from %s", RedactSourceURL(h.cfg.DefaultTemplatesURL))
 	if err := h.AddSource(DefaultSourceName, h.cfg.DefaultTemplatesURL); err != nil {
 		log.Printf("Warning: could not clone default templates: %v", err)
 	} else {
@@ -84,12 +96,18 @@ func (h *Hub) autoLoadDefaultTemplates() {
 }
 
 // AddSource clones a template repository and adds it to the catalog.
+// An https:// credential in repoURL is split off (sourcecreds.go): the
+// clone, state.yaml and the API see the URL without it.
 func (h *Hub) AddSource(name, repoURL string) error {
 	if !templates.ValidID(name) {
 		return statusErr(400, "invalid source name (use lowercase letters, digits, - and _)")
 	}
 	if !ValidSourceURL(repoURL) {
-		return statusErr(400, "invalid source URL (https://, http://, ssh:// or user@host:path)")
+		return statusErr(400, "%v", errSourceURLInvalid)
+	}
+	repoURL, cred, err := splitSourceURL(repoURL)
+	if err != nil {
+		return statusErr(400, "%v", err)
 	}
 	exists := func() bool {
 		for _, s := range h.st.Sources {
@@ -115,9 +133,9 @@ func (h *Hub) AddSource(name, repoURL string) error {
 		return statusErr(400, "directory for source %s already exists", name)
 	}
 	// Clone without holding mu. "--" stops a URL from being parsed as an option.
-	if out, err := runGit(gitTimeout, "clone", "--depth=1", "--", repoURL, repoDir); err != nil {
+	if out, err := runGitEnv(gitTimeout, sourceGitEnv(repoURL, cred), "clone", "--depth=1", "--", repoURL, repoDir); err != nil {
 		fsutil.RemoveAll(repoDir)
-		log.Printf("git clone %s: %v: %s", name, err, strings.TrimSpace(string(out)))
+		log.Printf("git clone %s: %v: %s", name, err, scrubSourceCred(strings.TrimSpace(string(out)), cred))
 		return statusErr(400, "git clone failed: %v", err)
 	}
 
@@ -125,6 +143,20 @@ func (h *Hub) AddSource(name, repoURL string) error {
 	if exists() { // lost a race with a concurrent add
 		h.mu.Unlock()
 		return statusErr(400, "source already exists: %s", name)
+	}
+	// The credential (or none: a stale file from an earlier source of
+	// that name goes) before the source exists.
+	var cerr error
+	if cred != nil {
+		cerr = h.saveSourceCred(name, cred)
+	} else {
+		cerr = h.removeSourceCred(name)
+	}
+	if cerr != nil {
+		h.mu.Unlock()
+		fsutil.RemoveAll(repoDir)
+		log.Printf("source %s: %v: %v", name, errSourceCredNotStored, cerr)
+		return statusErr(500, "%v", errSourceCredNotStored)
 	}
 	h.st.Sources = append(h.st.Sources, state.Source{Name: name, URL: repoURL, Path: repoDir})
 	h.saveLocked()
@@ -189,6 +221,9 @@ func (h *Hub) RemoveSource(name string) error {
 
 	if src.Path != "" && fsutil.Within(filepath.Join(h.cfg.DataDir, "repos"), src.Path) {
 		fsutil.RemoveAll(src.Path)
+	}
+	if err := h.removeSourceCred(name); err != nil {
+		log.Printf("source %s: removing its stored credential: %v", name, err)
 	}
 	h.Discover()
 	return h.WritePolicy()
@@ -333,8 +368,12 @@ func (h *Hub) syncSources(trigger string, timeout time.Duration) SourceSyncStatu
 			continue
 		}
 		r := SourceSyncResult{Name: s.Name, Before: gitHead(s.Path)}
-		if out, err := runGit(timeout, "-C", s.Path, "pull", "--ff-only"); err != nil {
-			log.Printf("sync %s: %v: %s", s.Name, err, strings.TrimSpace(string(out)))
+		cred, cerr := h.loadSourceCred(s.Name)
+		if cerr != nil {
+			log.Printf("sync %s: %v", s.Name, cerr)
+			r.Error = errSourceCredUnusable.Error() + " — the previous version is kept"
+		} else if out, err := runGitEnv(timeout, sourceGitEnv(s.URL, cred), "-C", s.Path, "pull", "--ff-only"); err != nil {
+			log.Printf("sync %s: %v: %s", s.Name, err, scrubSourceCred(strings.TrimSpace(string(out)), cred))
 			r.Error = "git pull --ff-only failed (unreachable remote, or local edits from Expert mode block the fast-forward; see the Hub log) — the previous version is kept"
 		} else {
 			r.OK = true

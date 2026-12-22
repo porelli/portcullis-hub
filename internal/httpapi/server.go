@@ -732,8 +732,24 @@ func (s *Server) resolveDrift(a directory.Actor, id, action string) (map[string]
 
 // ── sources ──────────────────────────────────────────────
 
+// handleSources: name, url and path per source; the URL as
+// hub.RedactSourceURL (no credential, query or fragment, whatever
+// state.yaml holds).
 func (s *Server) handleSources(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, s.Hub.Sources())
+	type view struct {
+		Name string `json:"name"`
+		URL  string `json:"url"`
+		Path string `json:"path"`
+	}
+	out := []view{}
+	for _, src := range s.Hub.Sources() {
+		u := ""
+		if src.URL != "" {
+			u = hub.RedactSourceURL(src.URL)
+		}
+		out = append(out, view{Name: src.Name, URL: u, Path: src.Path})
+	}
+	writeJSON(w, out)
 }
 
 func (s *Server) handleAddSource(w http.ResponseWriter, r *http.Request) {

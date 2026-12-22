@@ -1,0 +1,219 @@
+package hub
+
+import (
+	"encoding/json"
+	"errors"
+	"net/url"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+
+	"github.com/portcullis/hub/internal/fsutil"
+)
+
+// Credentialed template sources (private repositories). A source URL may
+// carry an https:// credential (https://user:token@host/repo or
+// https://token@host/repo). The credential never reaches git's argv, the
+// clone's .git/config, state.yaml, the API, a log, the audit or an error:
+// AddSource splits it off the URL (splitSourceURL), keeps only the URL
+// without it, and stores the credential in a 0600 file in the Hub's data
+// directory (<data>/source-credentials/<name>.json, directory 0700).
+// git gets it through a credential helper that reads the git process's
+// environment (sourceGitEnv), scoped to the source's scheme and host.
+// http:// URLs (the credential would cross the network in clear) and
+// ssh:// URLs with a password (use an SSH key) are refused, as is any
+// URL with a query or fragment (either may carry a token git would put
+// on the wire and in .git/config). Every refusal is fixed text: it never
+// echoes the URL.
+
+// sourceCredDir is the credentials' directory under DataDir.
+const sourceCredDir = "source-credentials"
+
+// The fixed refusals (they never echo the value).
+var (
+	errSourceURLInvalid    = errors.New("invalid source URL (https://, http://, ssh:// or user@host:path)")
+	errSourceURLQuery      = errors.New("source URL must not carry a query or fragment")
+	errSourceURLHTTPUser   = errors.New("an http:// source URL must not carry user information (use https:// for a private repository)")
+	errSourceURLSSHPass    = errors.New("an ssh:// source URL must not carry a password (use an SSH key)")
+	errSourceURLUserCtl    = errors.New("source URL user information must not contain control characters")
+	errSourceCredUnusable  = errors.New("the source's stored credential can't be read")
+	errSourceCredNotStored = errors.New("the source's credential could not be stored")
+)
+
+// sourceCredential is a source's https credential (the URL's user info).
+type sourceCredential struct {
+	Username string `json:"username"`
+	Password string `json:"password"`
+}
+
+// splitSourceURL returns raw without its credential, and the credential
+// (nil = none). raw passed ValidSourceURL. scp-style user@host:path names
+// a login user (no secret) and is kept as it is; so is an ssh:// user.
+func splitSourceURL(raw string) (string, *sourceCredential, error) {
+	if !strings.Contains(raw, "://") {
+		return raw, nil, nil
+	}
+	u, err := url.Parse(raw)
+	if err != nil || u.Host == "" || u.Opaque != "" {
+		return "", nil, errSourceURLInvalid
+	}
+	if u.RawQuery != "" || u.ForceQuery || u.Fragment != "" || strings.ContainsAny(raw, "?#") {
+		return "", nil, errSourceURLQuery
+	}
+	if u.User == nil {
+		return raw, nil, nil
+	}
+	switch u.Scheme {
+	case "ssh":
+		if _, pw := u.User.Password(); pw {
+			return "", nil, errSourceURLSSHPass
+		}
+		return raw, nil, nil
+	case "http":
+		return "", nil, errSourceURLHTTPUser
+	case "https":
+	default:
+		return "", nil, errSourceURLInvalid
+	}
+	pass, _ := u.User.Password()
+	c := &sourceCredential{Username: u.User.Username(), Password: pass}
+	if hasControl(c.Username) || hasControl(c.Password) {
+		return "", nil, errSourceURLUserCtl
+	}
+	clean := *u
+	clean.User = nil
+	return clean.String(), c, nil
+}
+
+func hasControl(s string) bool {
+	for _, r := range s {
+		if r < 0x20 || r == 0x7f {
+			return true
+		}
+	}
+	return false
+}
+
+// RedactSourceURL is a source URL fit for a log, an error or the API: a
+// URL as scheme://[ssh-user@]host/path (an http(s) user info, any
+// password, query and fragment dropped), an scp-style one as it is, and
+// anything else "(invalid URL)".
+func RedactSourceURL(raw string) string {
+	if !strings.Contains(raw, "://") {
+		if scpRe.MatchString(raw) {
+			return raw
+		}
+		return "(invalid URL)"
+	}
+	u, err := url.Parse(raw)
+	if err != nil || u.Scheme == "" || u.Host == "" {
+		return "(invalid URL)"
+	}
+	clean := url.URL{Scheme: u.Scheme, Host: u.Host, Path: u.Path}
+	if u.Scheme == "ssh" && u.User != nil {
+		clean.User = url.User(u.User.Username())
+	}
+	return clean.String()
+}
+
+// scpRe is an scp-style source (sourceURLRe's third form).
+var scpRe = regexp.MustCompile(`^[A-Za-z0-9._-]+@[A-Za-z0-9.-]+:[^\s]+$`)
+
+func (h *Hub) sourceCredPath(name string) string {
+	return filepath.Join(h.cfg.DataDir, sourceCredDir, name+".json")
+}
+
+// saveSourceCred stores name's credential (0600, directory 0700).
+func (h *Hub) saveSourceCred(name string, c *sourceCredential) error {
+	dir := filepath.Join(h.cfg.DataDir, sourceCredDir)
+	if err := fsutil.CheckWrite(); err != nil {
+		return err
+	}
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return err
+	}
+	if err := os.Chmod(dir, 0o700); err != nil {
+		return err
+	}
+	b, err := json.Marshal(c)
+	if err != nil {
+		return err
+	}
+	return fsutil.WriteFileAtomic(h.sourceCredPath(name), b, 0o600)
+}
+
+// loadSourceCred is name's stored credential (nil, nil = none).
+func (h *Hub) loadSourceCred(name string) (*sourceCredential, error) {
+	b, err := os.ReadFile(h.sourceCredPath(name))
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, errSourceCredUnusable
+	}
+	var c sourceCredential
+	if json.Unmarshal(b, &c) != nil || hasControl(c.Username) || hasControl(c.Password) {
+		return nil, errSourceCredUnusable
+	}
+	return &c, nil
+}
+
+// removeSourceCred drops name's stored credential (none is fine).
+func (h *Hub) removeSourceCred(name string) error {
+	if err := fsutil.CheckWrite(); err != nil {
+		return err
+	}
+	err := os.Remove(h.sourceCredPath(name))
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	return err
+}
+
+// The credential helper's environment variables (on the git process
+// only; /proc/<pid>/environ is readable by the Hub's uid alone, unlike
+// argv).
+const (
+	gitCredUserEnv = "PORTCULLIS_SOURCE_USERNAME"
+	gitCredPassEnv = "PORTCULLIS_SOURCE_PASSWORD"
+)
+
+// gitCredHelper answers git's "get" with the environment's credential;
+// "store" and "erase" do nothing (the Hub owns the file).
+const gitCredHelper = `!f() { test "$1" = get || return 0; printf 'username=%s\npassword=%s\n' "$` + gitCredUserEnv + `" "$` + gitCredPassEnv + `"; }; f`
+
+// sourceGitEnv is the environment that hands c to git for cleanURL's
+// scheme and host: inherited helpers reset, ours scoped to that origin
+// (a redirect elsewhere gets nothing). nil when c is nil.
+func sourceGitEnv(cleanURL string, c *sourceCredential) []string {
+	if c == nil {
+		return nil
+	}
+	u, err := url.Parse(cleanURL)
+	if err != nil || u.Host == "" {
+		return nil
+	}
+	origin := u.Scheme + "://" + u.Host
+	return []string{
+		"GIT_CONFIG_COUNT=2",
+		"GIT_CONFIG_KEY_0=credential.helper", "GIT_CONFIG_VALUE_0=",
+		"GIT_CONFIG_KEY_1=credential." + origin + ".helper", "GIT_CONFIG_VALUE_1=" + gitCredHelper,
+		gitCredUserEnv + "=" + c.Username, gitCredPassEnv + "=" + c.Password,
+	}
+}
+
+// scrubSourceCred is git's output with c's values masked (git doesn't
+// print them; belt and braces for a log line). Usernames shorter than
+// 4 characters are login names, not tokens.
+func scrubSourceCred(out string, c *sourceCredential) string {
+	if c == nil {
+		return out
+	}
+	for _, v := range []string{c.Password, c.Username, url.UserPassword(c.Username, c.Password).String(), url.PathEscape(c.Password)} {
+		if len(v) >= 4 {
+			out = strings.ReplaceAll(out, v, "***")
+		}
+	}
+	return out
+}
