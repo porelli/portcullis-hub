@@ -229,3 +229,55 @@ describe('logo mark arch color', () => {
     });
   });
 });
+
+// Button variants in every state (ruling R35: AA contrast for all variants)
+describe('Button variants and states', () => {
+  for (const name of ['dark', 'light'] as const) {
+    describe(`${name} theme`, () => {
+      const theme = tokens.colors[name];
+      const pageOrSurface = name === 'dark' ? theme.bg : theme.surface;
+
+      describe('default variant', () => {
+        it('rest: accent-fg on accent reaches at least 4.5:1', () => {
+          expect(contrastRatio(theme.accentFg, theme.accent)).toBeGreaterThanOrEqual(4.5);
+        });
+
+        it('hover: accent-fg on accent/90 reaches at least 4.5:1', () => {
+          const hoverBg = tint(pageOrSurface, theme.accent, 0.9);
+          expect(contrastRatio(theme.accentFg, hoverBg)).toBeGreaterThanOrEqual(4.5);
+        });
+      });
+
+      describe('danger variant', () => {
+        it('rest: danger-fg on danger reaches at least 4.5:1', () => {
+          expect(contrastRatio(theme.dangerFg, theme.danger)).toBeGreaterThanOrEqual(4.5);
+        });
+
+        it('hover: danger-fg on danger/90 reaches at least 4.5:1', () => {
+          const hoverBg = tint(pageOrSurface, theme.danger, 0.9);
+          expect(contrastRatio(theme.dangerFg, hoverBg)).toBeGreaterThanOrEqual(4.5);
+        });
+      });
+
+      describe('outline variant', () => {
+        it('rest: text on surface reaches at least 4.5:1', () => {
+          expect(contrastRatio(theme.text, theme.surface)).toBeGreaterThanOrEqual(4.5);
+        });
+
+        it('hover: text on surface-2 reaches at least 4.5:1', () => {
+          expect(contrastRatio(theme.text, theme.surface2)).toBeGreaterThanOrEqual(4.5);
+        });
+      });
+
+      describe('ghost variant', () => {
+        it('rest: text on bg reaches at least 4.5:1', () => {
+          expect(contrastRatio(theme.text, theme.bg)).toBeGreaterThanOrEqual(4.5);
+        });
+
+        it('hover: text on surface-2 reaches at least 4.5:1', () => {
+          expect(contrastRatio(theme.text, theme.surface2)).toBeGreaterThanOrEqual(4.5);
+        });
+      });
+    });
+  }
+});
