@@ -18,6 +18,7 @@
   --color-info-fg: var(--pc-info-fg);
   --color-warn: var(--pc-warn);
   --color-warn-fg: var(--pc-warn-fg);
+  --color-warn-text: var(--pc-warn-text);
   --color-danger: var(--pc-danger);
   --color-danger-fg: var(--pc-danger-fg);
   --color-danger-text: var(--pc-danger-text);

@@ -80,6 +80,7 @@ describe('Generated CSS structure', () => {
       expect(mediaBlock).toContain(`--pc-info-fg: ${light.infoFg}`);
       expect(mediaBlock).toContain(`--pc-warn: ${light.warn}`);
       expect(mediaBlock).toContain(`--pc-warn-fg: ${light.warnFg}`);
+      expect(mediaBlock).toContain(`--pc-warn-text: ${light.warnText}`);
       expect(mediaBlock).toContain(`--pc-danger: ${light.danger}`);
       expect(mediaBlock).toContain(`--pc-danger-fg: ${light.dangerFg}`);
       expect(mediaBlock).toContain(`--pc-danger-text: ${light.dangerText}`);

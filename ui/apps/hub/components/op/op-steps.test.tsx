@@ -75,6 +75,32 @@ describe('<OpSteps>', () => {
       'docker.io/fireflyiii/data-importer:version-1.8.2done',
     ]);
     expect(screen.queryByRole('progressbar')).toBeNull();
+    // Six not-run steps: the first, then the other five folded.
+    const top = Array.from(screen.getByRole('list', { name: 'Steps' }).children);
+    expect(top.map((li) => li.textContent)).toEqual([
+      expect.stringContaining('Checking that the update can run'),
+      expect.stringContaining('Downloading the new images — stopped at 45%'),
+      expect.stringContaining('Stopping the app and backing it up — not run'),
+      '… 5 more steps, not run',
+    ]);
+  });
+
+  it('a stopped op shows its warnings but no result', () => {
+    render(<OpSteps record={{ ...stopped(), result: { backup: 'x.tar.zst' }, warnings: ['kept the old network'] }} app="firefly-iii" />);
+    expect(screen.getByRole('list', { name: 'Warnings' })).toHaveTextContent('kept the old network');
+    expect(screen.queryByText('Automatic backup')).toBeNull();
+  });
+
+  it('a done pull step shows its time, not its images', () => {
+    const r = updated();
+    const pull = r.steps!.find((s) => s.key === 'pull')!;
+    expect(pull.images).toHaveLength(3);
+    const { container } = render(<OpSteps record={r} app="firefly-iii" />);
+    const li = container.querySelector('[data-opp-step="pull"]')!;
+    expect(li).toHaveTextContent('done: Downloading the new images');
+    expect(li).toHaveTextContent('24s');
+    expect(screen.queryByRole('list', { name: /^Images of/ })).toBeNull();
+    expect(li).not.toHaveTextContent('docker.io');
   });
 
   it('renders per-image lines', () => {
@@ -92,7 +118,7 @@ describe('<OpSteps>', () => {
     expect(lines[2]).toHaveTextContent('waiting');
     expect(within(lines[0]!).getByText('docker.io/fireflyiii/core:version-6.7.18').tagName).toBe('CODE');
     // The pulling image's own thin bar, at 312/690 = 45 %.
-    const bar = within(lines[0]!).getByRole('progressbar', { name: 'docker.io/fireflyiii/core:version-6.7.18' });
+    const bar = within(lines[0]!).getByRole('progressbar', { name: 'Downloading docker.io/fireflyiii/core:version-6.7.18' });
     expect(bar).toHaveAttribute('aria-valuenow', '45');
     expect(within(lines[1]!).queryByRole('progressbar')).toBeNull();
     expect(within(lines[2]!).queryByRole('progressbar')).toBeNull();
@@ -107,9 +133,10 @@ describe('<OpSteps>', () => {
     const line = within(imgs).getAllByRole('listitem')[1]!;
     expect(line).toHaveTextContent('ghcr.io/linuxserver/ffmpeg:7.1.2');
     const words = within(line).getByText('waiting for the worker');
+    // The words are amber (the AA warn text shade), the clock with them.
+    expect(words).toHaveClass('text-warn-text');
     const clock = words.querySelector('svg')!;
     expect(clock).toHaveClass('lucide-clock');
-    expect(clock).toHaveClass('text-warn');
     expect(clock).toHaveAttribute('aria-hidden', 'true');
     // Only the backoff line has a clock.
     expect(imgs.querySelectorAll('svg.lucide-clock')).toHaveLength(1);
@@ -125,7 +152,7 @@ describe('<OpSteps>', () => {
     expect(screen.queryByRole('progressbar')).toBeNull();
   });
 
-  it('a long digest ref truncates with a title', () => {
+  it('a long image ref truncates with a title', () => {
     const head = 'registry.example.org/';
     const tail = '/core:version-6.7.18';
     const long = head + 'a'.repeat(140 - head.length - tail.length) + tail;
@@ -151,9 +178,22 @@ describe('<OpSteps>', () => {
       expect.stringContaining('Stopping the app and backing it up — not run'),
       '… 5 more steps, not run',
     ]);
-    fireEvent.click(screen.getByRole('button', { name: '… 5 more steps, not run' }));
+    const toggle = screen.getByRole('button', { name: '… 5 more steps, not run' });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    const folded = document.getElementById(toggle.getAttribute('aria-controls')!)!;
+    expect(folded).not.toBeVisible();
+    toggle.focus();
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(toggle).toHaveFocus();
+    expect(folded).toBeVisible();
+    expect(within(folded).getAllByRole('listitem')).toHaveLength(5);
     expect(steps).toHaveTextContent('Finishing — not run');
-    expect(screen.queryByRole('button', { name: /more steps/ })).toBeNull();
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(toggle).toHaveFocus();
+    expect(folded).not.toBeVisible();
+    expect(steps).not.toHaveTextContent('Finishing — not run');
     // A running op never folds.
     cleanup();
     render(<OpSteps record={running()} app="firefly-iii" />);

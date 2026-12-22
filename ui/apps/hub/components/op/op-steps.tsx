@@ -36,15 +36,17 @@ function percentOf(p: number | undefined): number | null {
   return Math.max(0, Math.min(100, Math.round(p)));
 }
 
-/** An image line's tone as text colour. Amber text fails contrast on the
- * dark surface, so a `warn` line keeps the text colour and only its clock
- * icon is amber. */
+/** An image line's tone as text colour (the AA text shades of warn and
+ * danger, not their fills). */
 const TONE: Record<ImageLine['tone'], string> = {
   default: 'text-text',
   muted: 'text-text-muted',
-  warn: 'text-text',
+  warn: 'text-warn-text',
   danger: 'text-danger-text',
 };
+
+/** The step states that list their images: a done pull shows only its time. */
+const SHOWS_IMAGES: ReadonlySet<StepState> = new Set(['running', 'stopped', 'failed']);
 
 /** One image of a pull step: its ref (truncated, full in `title`), its
  * state in words, and a thin bar while it downloads. */
@@ -57,7 +59,7 @@ function ImageItem({ image, running }: { image: ImagePull; running: boolean }) {
         {line.ref}
       </Mono>
       <span className={cn('flex shrink-0 items-center gap-1 tabular-nums', TONE[line.tone])}>
-        {image.state === 'backoff' && <Clock aria-hidden="true" className="h-3.5 w-3.5 text-warn" />}
+        {image.state === 'backoff' && <Clock aria-hidden="true" className="h-3.5 w-3.5" />}
         {line.text}
       </span>
       {pct != null && (
@@ -66,7 +68,7 @@ function ImageItem({ image, running }: { image: ImagePull; running: boolean }) {
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={pct}
-          aria-label={line.ref}
+          aria-label={`Downloading ${line.ref}`}
           className="h-1 w-12 shrink-0 overflow-hidden rounded-full bg-surface-2"
         >
           <span className="block h-full bg-accent" style={{ width: `${pct}%` }} />
@@ -94,7 +96,7 @@ function StepItem({ step, ended, instance }: { step: OpStep; ended: boolean; ins
   if (step.state === 'done' && step.started_at && step.ended_at) right = elapsed(step.started_at, new Date(step.ended_at));
   else if (step.state === 'running' && pct != null) right = `${pct}%`;
 
-  const images = step.images ?? [];
+  const images = SHOWS_IMAGES.has(step.state) ? (step.images ?? []) : [];
   // The image lines stand in for the detail text (never parsed).
   const detail = step.state === 'waiting' || images.length > 0 ? '' : (step.detail ?? '').trim();
 
@@ -128,7 +130,7 @@ function StepItem({ step, ended, instance }: { step: OpStep; ended: boolean; ins
           <div className="h-full bg-accent" style={{ width: `${pct}%` }} />
         </div>
       )}
-      {images.length > 0 && step.state !== 'waiting' && (
+      {images.length > 0 && (
         <ul aria-label={`Images of ${label}`} className="ml-6 mt-1 text-sm">
           {images.map((i, n) => (
             <ImageItem key={`${n}:${i.ref}`} image={i} running={step.state === 'running'} />
@@ -140,23 +142,29 @@ function StepItem({ step, ended, instance }: { step: OpStep; ended: boolean; ins
   );
 }
 
-/** A run of not-run steps of an ended operation, folded: "… N more steps,
- * not run", a button that shows them. */
+/** A run of not-run steps of an ended operation, folded behind a toggle
+ * "… N more steps, not run" that shows and hides them (it stays put, so
+ * focus stays on it). */
 function FoldedSteps({ steps, ended, instance }: { steps: OpStep[]; ended: boolean; instance: string }) {
   const [open, setOpen] = React.useState(false);
-  if (open) return steps.map((s) => <StepItem key={s.key} step={s} ended={ended} instance={instance} />);
+  const id = React.useId();
   return (
     <li className="py-1.5">
       <div className="flex items-start gap-2">
         <Circle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-text-muted" />
         <button
           type="button"
+          aria-expanded={open}
+          aria-controls={id}
           className="min-w-0 text-left text-text-muted underline-offset-2 hover:underline"
-          onClick={() => setOpen(true)}
+          onClick={() => setOpen((o) => !o)}
         >
           … {steps.length} more steps, not run
         </button>
       </div>
+      <ul id={id} aria-label="Steps not run" hidden={!open}>
+        {open && steps.map((s) => <StepItem key={s.key} step={s} ended={ended} instance={instance} />)}
+      </ul>
     </li>
   );
 }
@@ -279,7 +287,9 @@ export function OpSteps({ record, app }: { record: OpRecord; app: string }) {
           <div className="border-t border-border pt-2 text-xs font-semibold uppercase tracking-wide text-text-muted">Warnings</div>
           <ul aria-label="Warnings" className="list-disc pl-5 text-sm">
             {warnings.map((w, i) => (
-              <li key={i}>{w}</li>
+              <li key={i} className="[overflow-wrap:anywhere]">
+                {w}
+              </li>
             ))}
           </ul>
         </>

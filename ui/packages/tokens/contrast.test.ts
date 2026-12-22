@@ -182,6 +182,23 @@ describe('danger-text', () => {
   }
 });
 
+// Warn as text (text-warn-text: "waiting for the worker"). warn itself is a
+// fill under warn-fg: as text it is 3.55:1 on the dark surface.
+describe('warn-text', () => {
+  for (const name of ['dark', 'light'] as const) {
+    const theme = tokens.colors[name];
+    for (const [bgName, bg] of [
+      ['bg', theme.bg],
+      ['surface', theme.surface],
+      ['surface-2', theme.surface2],
+    ] as const) {
+      it(`${name}: warn-text on ${bgName} reaches at least 4.5:1`, () => {
+        expect(contrastRatio(theme.warnText, bg)).toBeGreaterThanOrEqual(4.5);
+      });
+    }
+  }
+});
+
 // Logo mark colors (WCAG 1.4.11 non-text: 3:1)
 describe('logo mark arch color', () => {
   describe('dark theme', () => {

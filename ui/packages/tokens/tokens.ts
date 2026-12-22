@@ -20,6 +20,7 @@ export const tokens = {
       infoFg: '#eff6ff', // blue-50
       warn: '#b45309', // amber-700 (darker for contrast)
       warnFg: '#ffffff', // white for better contrast
+      warnText: '#f59e0b', // amber-500: warn as text (warn itself is a fill)
       danger: '#dc2626', // red-600
       dangerFg: '#ffffff', // white for better contrast
       dangerText: '#f87171', // red-400: danger as text (danger itself is a fill)
@@ -43,6 +44,7 @@ export const tokens = {
       infoFg: '#eff6ff', // blue-50
       warn: '#b45309', // amber-700
       warnFg: '#fffbeb', // amber-50
+      warnText: '#b45309', // amber-700: warn as text
       danger: '#b91c1c', // red-700
       dangerFg: '#fef2f2', // red-50
       dangerText: '#b91c1c', // red-700: danger as text

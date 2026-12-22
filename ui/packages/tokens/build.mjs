@@ -46,6 +46,7 @@ function generateProperties(theme, colorScheme) {
   --pc-info-fg: ${theme.infoFg};
   --pc-warn: ${theme.warn};
   --pc-warn-fg: ${theme.warnFg};
+  --pc-warn-text: ${theme.warnText};
   --pc-danger: ${theme.danger};
   --pc-danger-fg: ${theme.dangerFg};
   --pc-danger-text: ${theme.dangerText};
@@ -300,6 +301,7 @@ function generateThemeCSS() {
   --color-info-fg: var(--pc-info-fg);
   --color-warn: var(--pc-warn);
   --color-warn-fg: var(--pc-warn-fg);
+  --color-warn-text: var(--pc-warn-text);
   --color-danger: var(--pc-danger);
   --color-danger-fg: var(--pc-danger-fg);
   --color-danger-text: var(--pc-danger-text);

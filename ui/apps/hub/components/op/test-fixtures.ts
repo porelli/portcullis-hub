@@ -189,6 +189,14 @@ export function updated(): OpRecord {
     at: at(14, 26),
     result: { backup: 'firefly-iii-20261222-142102-update.tar.zst', instance: 'firefly-iii' },
     warnings: ['firefly-iii: the template dropped the setting SMTP_PORT'],
-    steps: r.steps!.map((s) => ({ ...s, state: 'done', percent: undefined, images: undefined, ended_at: at(14, 26) })),
+    // Go keeps a done pull's images (endLocked); the view hides them.
+    steps: r.steps!.map((s) => ({
+      ...s,
+      state: 'done',
+      percent: undefined,
+      started_at: s.started_at ?? at(14, 22),
+      ended_at: s.key === 'pull' ? at(14, 21, 26) : at(14, 26),
+      images: s.images?.map((i) => ({ ...i, state: 'done', done: i.total || 1, total: i.total || 1, sized: true })),
+    })),
   };
 }
