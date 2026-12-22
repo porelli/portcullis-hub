@@ -80,8 +80,10 @@ describe('Generated CSS structure', () => {
       expect(mediaBlock).toContain(`--pc-info-fg: ${light.infoFg}`);
       expect(mediaBlock).toContain(`--pc-warn: ${light.warn}`);
       expect(mediaBlock).toContain(`--pc-warn-fg: ${light.warnFg}`);
+      expect(mediaBlock).toContain(`--pc-warn-text: ${light.warnText}`);
       expect(mediaBlock).toContain(`--pc-danger: ${light.danger}`);
       expect(mediaBlock).toContain(`--pc-danger-fg: ${light.dangerFg}`);
+      expect(mediaBlock).toContain(`--pc-danger-text: ${light.dangerText}`);
       expect(mediaBlock).toContain(`--pc-success: ${light.success}`);
       expect(mediaBlock).toContain(`--pc-success-fg: ${light.successFg}`);
       expect(mediaBlock).toContain(`--pc-focus: ${light.focus}`);
@@ -112,6 +114,33 @@ describe('Generated CSS structure', () => {
     });
   });
 
+  describe('logo arch colour', () => {
+    // Every theme block sets --pc-mark-arch from markArch and --arch from
+    // it (one source of truth); the class rule paints --arch.
+    it('sets --arch from markArch in each theme block', () => {
+      const blocks = [
+        [/:root\s*\{([^}]+)\}/, tokens.colors.dark.markArch],
+        [/:root:not\(\[data-theme\]\)\s*\{([^}]+)\}/, tokens.colors.light.markArch],
+        [/:root\[data-theme=dark\]\s*\{([^}]+)\}/, tokens.colors.dark.markArch],
+        [/:root\[data-theme=light\]\s*\{([^}]+)\}/, tokens.colors.light.markArch],
+      ] as const;
+      for (const [re, arch] of blocks) {
+        const block = tokensCSS.match(re);
+        expect(block).toBeTruthy();
+        expect(block![1]).toContain(`--pc-mark-arch: ${arch};`);
+        expect(block![1]).toContain('--arch: var(--pc-mark-arch);');
+      }
+      expect(tokens.colors.dark.markArch).toBe('#e8edf5');
+      expect(tokens.colors.light.markArch).toBe('#171717');
+    });
+
+    it('has the .pc-mark-arch class rule with fill: var(--arch)', () => {
+      const rule = tokensCSS.match(/\.pc-mark-arch\s*\{([^}]+)\}/);
+      expect(rule).toBeTruthy();
+      expect(rule![1].trim()).toBe('fill: var(--arch);');
+    });
+  });
+
   describe('touch target min-height', () => {
     it('.pc-btn has min-height: var(--pc-touch)', () => {
       // Match .pc-btn { ... }
@@ -131,6 +160,43 @@ describe('Generated CSS structure', () => {
 
       const fieldBlock = fieldMatch![1];
       expect(fieldBlock).toContain('min-height: var(--pc-touch)');
+    });
+  });
+
+  describe('arrow unicode-range (the Arrows block)', () => {
+    // The arrows the UI prints: ← ↑ → ↓ ↗ ↩ (the fonts carry U+2190-21FF).
+    const arrows = [0x2190, 0x2191, 0x2192, 0x2193, 0x2197, 0x21a9];
+
+    // True when a unicode-range value (U+XXXX or U+XXXX-YYYY items) covers cp.
+    function covers(range: string, cp: number): boolean {
+      return range.split(',').some((item) => {
+        const m = item.trim().match(/^U\+([0-9A-F]+)(?:-([0-9A-F]+))?$/i);
+        if (!m) return false;
+        const lo = parseInt(m[1], 16);
+        const hi = m[2] ? parseInt(m[2], 16) : lo;
+        return cp >= lo && cp <= hi;
+      });
+    }
+
+    function uncovered(css: string): string[] {
+      const out: string[] = [];
+      for (const match of css.matchAll(/@font-face\s*\{([^}]+)\}/g)) {
+        const range = match[1].match(/unicode-range:\s*([^;]+);/);
+        expect(range).toBeTruthy();
+        for (const cp of arrows) if (!covers(range![1], cp)) out.push(cp.toString(16));
+      }
+      return out;
+    }
+
+    it('every @font-face unicode-range in portcullis-base.css covers the arrows', () => {
+      expect([...baseCSS.matchAll(/@font-face/g)].length).toBeGreaterThan(0);
+      expect(uncovered(baseCSS)).toEqual([]);
+    });
+
+    it('every @font-face unicode-range in theme.css covers the arrows', () => {
+      // theme.css has no @font-face today; any it gains must cover them.
+      const themeCSS = readFileSync(join(distDir, 'theme.css'), 'utf-8');
+      expect(uncovered(themeCSS)).toEqual([]);
     });
   });
 });

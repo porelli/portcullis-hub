@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { render, screen, waitFor, act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { axe } from 'vitest-axe';
@@ -149,5 +149,482 @@ describe('TypedConfirmDialog', () => {
       expect(result2).toBe(true);
     });
     expect(result1).toBe(false);
+  });
+
+  it('Input is focused on open', async () => {
+    const user = userEvent.setup();
+
+    render(
+      <TypedConfirmProvider>
+        <button onClick={() => typedConfirm({ expected: 'DELETE', title: 'Delete?', body: 'Type DELETE' })}>
+          Trigger
+        </button>
+      </TypedConfirmProvider>
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Trigger' }));
+
+    await waitFor(() => {
+      const input = document.getElementById('cf-typed') as HTMLInputElement;
+      expect(input).toHaveFocus();
+    });
+  });
+
+  it('the phrase shows in the hook element', async () => {
+    const user = userEvent.setup();
+
+    render(
+      <TypedConfirmProvider>
+        <button
+          onClick={() =>
+            typedConfirm({
+              expected: 'DELETE',
+              title: 'Delete?',
+              body: 'Type DELETE',
+              hooks: {
+                phrase: 'phrase-hook',
+              },
+            })
+          }
+        >
+          Trigger
+        </button>
+      </TypedConfirmProvider>
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Trigger' }));
+
+    await waitFor(() => {
+      const phraseElement = document.querySelector('[data-phrase-hook]');
+      expect(phraseElement).toBeInTheDocument();
+      expect(phraseElement?.textContent).toBe('DELETE');
+    });
+  });
+
+  it('note shows under the input', async () => {
+    const user = userEvent.setup();
+
+    render(
+      <TypedConfirmProvider>
+        <button
+          onClick={() =>
+            typedConfirm({
+              expected: 'DELETE',
+              title: 'Delete?',
+              body: 'Type DELETE',
+              note: <span>This is a note</span>,
+            })
+          }
+        >
+          Trigger
+        </button>
+      </TypedConfirmProvider>
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Trigger' }));
+
+    await waitFor(() => {
+      expect(screen.getByText('This is a note')).toBeInTheDocument();
+    });
+  });
+
+  it('hooks set all the data attributes', async () => {
+    const user = userEvent.setup();
+
+    render(
+      <TypedConfirmProvider>
+        <button
+          onClick={() =>
+            typedConfirm({
+              expected: 'DELETE',
+              title: 'Delete?',
+              body: 'Type DELETE',
+              hooks: {
+                dialog: 'dlg',
+                input: 'inp',
+                phrase: 'phr',
+                approve: 'app',
+                cancel: 'can',
+              },
+            })
+          }
+        >
+          Trigger
+        </button>
+      </TypedConfirmProvider>
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Trigger' }));
+
+    await waitFor(() => {
+      const dialog = screen.getByRole('dialog');
+      expect(dialog.closest('[data-dlg]')).toBeInTheDocument();
+
+      const input = document.getElementById('cf-typed');
+      expect(input).toHaveAttribute('data-inp', '');
+
+      const phrase = document.querySelector('[data-phr]');
+      expect(phrase).toBeInTheDocument();
+
+      const approveButton = document.getElementById('cf-approve');
+      expect(approveButton).toHaveAttribute('data-app', '');
+
+      const cancelButton = screen.getByRole('button', { name: 'Cancel' });
+      expect(cancelButton).toHaveAttribute('data-can', '');
+    });
+  });
+
+  it('onApprove works with typed confirm', async () => {
+    const user = userEvent.setup();
+    let result: boolean | undefined;
+
+    const TestComponent = () => {
+      const handleClick = async () => {
+        result = await typedConfirm({
+          expected: 'DELETE',
+          title: 'Delete?',
+          body: 'Type DELETE',
+          onApprove: async () => {
+            await new Promise((resolve) => setTimeout(resolve, 10));
+          },
+        });
+      };
+      return <button onClick={handleClick}>Trigger</button>;
+    };
+
+    render(
+      <TypedConfirmProvider>
+        <TestComponent />
+      </TypedConfirmProvider>
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Trigger' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('dialog')).toBeInTheDocument();
+    });
+
+    const input = document.getElementById('cf-typed') as HTMLInputElement;
+    await user.type(input, 'DELETE');
+
+    const confirmButton = document.getElementById('cf-approve') as HTMLButtonElement;
+    await user.click(confirmButton);
+
+    await waitFor(() => {
+      expect(result).toBe(true);
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+  });
+
+  it('rejected onApprove shows error in typed confirm', async () => {
+    const user = userEvent.setup();
+
+    render(
+      <TypedConfirmProvider>
+        <button
+          onClick={() =>
+            typedConfirm({
+              expected: 'DELETE',
+              title: 'Delete?',
+              body: 'Type DELETE',
+              onApprove: async () => {
+                throw new Error('Failed to delete');
+              },
+            })
+          }
+        >
+          Trigger
+        </button>
+      </TypedConfirmProvider>
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Trigger' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('dialog')).toBeInTheDocument();
+    });
+
+    const input = document.getElementById('cf-typed') as HTMLInputElement;
+    await user.type(input, 'DELETE');
+
+    const confirmButton = document.getElementById('cf-approve') as HTMLButtonElement;
+    await user.click(confirmButton);
+
+    await waitFor(() => {
+      const alert = screen.getByRole('alert');
+      expect(alert).toHaveTextContent('Failed to delete');
+      // The AA-safe danger text (R16), not the danger fill.
+      expect(alert).toHaveClass('text-danger-text');
+      expect(alert).not.toHaveClass('text-danger');
+      expect(screen.getByRole('dialog')).toBeInTheDocument();
+    });
+  });
+
+  it('a synchronous throw from onApprove shows inline and leaves the dialog usable', async () => {
+    const user = userEvent.setup();
+
+    render(
+      <TypedConfirmProvider>
+        <button
+          onClick={() =>
+            typedConfirm({
+              expected: 'DELETE',
+              title: 'Delete?',
+              body: 'Type DELETE',
+              onApprove: (() => {
+                throw new Error('Thrown at once');
+              }) as unknown as () => Promise<void>,
+            })
+          }
+        >
+          Trigger
+        </button>
+      </TypedConfirmProvider>
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Trigger' }));
+    await waitFor(() => expect(screen.getByRole('dialog')).toBeInTheDocument());
+    await user.type(document.getElementById('cf-typed') as HTMLInputElement, 'DELETE');
+    await user.click(document.getElementById('cf-approve') as HTMLButtonElement);
+
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Thrown at once'));
+    expect(document.getElementById('cf-approve')).toBeEnabled();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('settled onApprove after cancel does not affect new dialog (resolve)', async () => {
+    const user = userEvent.setup();
+    let resultA: boolean | undefined;
+    let resultB: boolean | undefined;
+    let resolveA: (() => void) | null = null;
+
+    const TestComponent = () => {
+      const handleA = async () => {
+        resultA = await typedConfirm({
+          expected: 'DELETE',
+          title: 'Dialog A',
+          body: 'First',
+          onApprove: async () => {
+            await new Promise<void>((resolve) => {
+              resolveA = resolve;
+            });
+          },
+        });
+      };
+      const handleB = async () => {
+        resultB = await typedConfirm({
+          expected: 'CONFIRM',
+          title: 'Dialog B',
+          body: 'Second',
+        });
+      };
+      return (
+        <>
+          <button onClick={handleA}>Trigger A</button>
+          <button onClick={handleB}>Trigger B</button>
+        </>
+      );
+    };
+
+    render(
+      <TypedConfirmProvider>
+        <TestComponent />
+      </TypedConfirmProvider>
+    );
+
+    // Open dialog A, type, and click approve
+    await user.click(screen.getByRole('button', { name: 'Trigger A' }));
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: 'Dialog A' })).toBeInTheDocument();
+    });
+
+    const inputA = document.getElementById('cf-typed') as HTMLInputElement;
+    await user.type(inputA, 'DELETE');
+
+    const approveA = document.getElementById('cf-approve') as HTMLButtonElement;
+    await user.click(approveA);
+
+    // Wait for busy state
+    await waitFor(() => {
+      expect(approveA).toBeDisabled();
+    });
+
+    // Cancel dialog A
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    await waitFor(() => {
+      expect(resultA).toBe(false);
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    // Open dialog B
+    await user.click(screen.getByRole('button', { name: 'Trigger B' }));
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: 'Dialog B' })).toBeInTheDocument();
+    });
+
+    // Now settle dialog A's onApprove
+    act(() => {
+      resolveA!();
+    });
+
+    // Wait a tick for the promise to settle
+    await waitFor(() => {
+      // Dialog B should still be open
+      expect(screen.getByRole('heading', { name: 'Dialog B' })).toBeInTheDocument();
+    });
+
+    // No error should be shown
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+
+    // resultA should still be false (resolved once when cancelled)
+    expect(resultA).toBe(false);
+  });
+
+  it('settled onApprove after cancel does not affect new dialog (reject)', async () => {
+    const user = userEvent.setup();
+    let resultA: boolean | undefined;
+    let resultB: boolean | undefined;
+    let rejectA: ((err: Error) => void) | null = null;
+
+    const TestComponent = () => {
+      const handleA = async () => {
+        resultA = await typedConfirm({
+          expected: 'DELETE',
+          title: 'Dialog A',
+          body: 'First',
+          onApprove: async () => {
+            await new Promise<void>((_, reject) => {
+              rejectA = reject;
+            });
+          },
+        });
+      };
+      const handleB = async () => {
+        resultB = await typedConfirm({
+          expected: 'CONFIRM',
+          title: 'Dialog B',
+          body: 'Second',
+        });
+      };
+      return (
+        <>
+          <button onClick={handleA}>Trigger A</button>
+          <button onClick={handleB}>Trigger B</button>
+        </>
+      );
+    };
+
+    render(
+      <TypedConfirmProvider>
+        <TestComponent />
+      </TypedConfirmProvider>
+    );
+
+    // Open dialog A, type, and click approve
+    await user.click(screen.getByRole('button', { name: 'Trigger A' }));
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: 'Dialog A' })).toBeInTheDocument();
+    });
+
+    const inputA = document.getElementById('cf-typed') as HTMLInputElement;
+    await user.type(inputA, 'DELETE');
+
+    const approveA = document.getElementById('cf-approve') as HTMLButtonElement;
+    await user.click(approveA);
+
+    // Wait for busy state
+    await waitFor(() => {
+      expect(approveA).toBeDisabled();
+    });
+
+    // Cancel dialog A
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    await waitFor(() => {
+      expect(resultA).toBe(false);
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    // Open dialog B
+    await user.click(screen.getByRole('button', { name: 'Trigger B' }));
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: 'Dialog B' })).toBeInTheDocument();
+    });
+
+    // Now settle dialog A's onApprove with rejection
+    act(() => {
+      rejectA!(new Error('Dialog A error'));
+    });
+
+    // Wait a tick for the promise to settle
+    await waitFor(() => {
+      // Dialog B should still be open
+      expect(screen.getByRole('heading', { name: 'Dialog B' })).toBeInTheDocument();
+    });
+
+    // No error from A should be shown in B
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+
+    // resultA should still be false (resolved once when cancelled)
+    expect(resultA).toBe(false);
+  });
+
+  it('a rich body sits in a div, not a <p>, and stays the description', async () => {
+    const user = userEvent.setup();
+    const errorSpy = vi.spyOn(console, 'error');
+
+    render(
+      <TypedConfirmProvider>
+        <button
+          onClick={() =>
+            typedConfirm({
+              expected: 'DELETE',
+              title: 'Delete?',
+              body: (
+                <>
+                  <p>First paragraph</p>
+                  <ul>
+                    <li>An item</li>
+                  </ul>
+                </>
+              ),
+            })
+          }
+        >
+          Trigger
+        </button>
+      </TypedConfirmProvider>
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Trigger' }));
+    await waitFor(() => expect(screen.getByText('An item')).toBeInTheDocument());
+    expect(screen.getByText('An item').closest('p')).toBeNull();
+    expect(screen.getByRole('dialog')).toHaveAccessibleDescription('First paragraph An item');
+    expect(errorSpy).not.toHaveBeenCalled();
+    errorSpy.mockRestore();
+  });
+
+  it('the label shows the phrase to type, as drawn', async () => {
+    const user = userEvent.setup();
+
+    render(
+      <TypedConfirmProvider>
+        <button
+          onClick={() => typedConfirm({ expected: 'DELETE', title: 'Delete?', body: 'Sure?', hooks: { phrase: 'phr' } })}
+        >
+          Trigger
+        </button>
+      </TypedConfirmProvider>
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Trigger' }));
+    const input = await screen.findByLabelText('Type DELETE to confirm');
+    expect(input).toHaveAttribute('id', 'cf-typed');
+    expect(input).toHaveAttribute('autocomplete', 'off');
+    const phrase = document.querySelector('[data-phr]')!;
+    expect(phrase.tagName).toBe('CODE');
+    expect(phrase).toBeVisible();
+    expect(phrase.closest('label')).toBeTruthy();
   });
 });

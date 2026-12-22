@@ -6,9 +6,16 @@ import { Button } from './button';
 
 type ConfirmOptions = {
   title: string;
-  body: string;
-  confirmLabel?: string;
+  body: React.ReactNode;
+  confirmLabel?: string | null;
+  cancelLabel?: string;
   danger?: boolean;
+  onApprove?: () => Promise<void>;
+  hooks?: {
+    dialog?: string;
+    approve?: string;
+    cancel?: string;
+  };
 };
 
 // Global registry for the confirm function
@@ -17,7 +24,10 @@ let globalConfirmFn: ((options: ConfirmOptions) => Promise<boolean>) | null = nu
 export function ConfirmProvider({ children }: { children: React.ReactNode }) {
   const [isOpen, setIsOpen] = React.useState(false);
   const [options, setOptions] = React.useState<ConfirmOptions | null>(null);
+  const [isBusy, setIsBusy] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
   const resolveRef = React.useRef<((value: boolean) => void) | null>(null);
+  const cancelButtonRef = React.useRef<HTMLButtonElement>(null);
 
   const confirmFn = React.useCallback((opts: ConfirmOptions): Promise<boolean> => {
     // Resolve any pending promise with false before opening new one
@@ -29,6 +39,8 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
     return new Promise((resolve) => {
       setOptions(opts);
       setIsOpen(true);
+      setIsBusy(false);
+      setError(null);
       resolveRef.current = resolve;
     });
   }, []);
@@ -41,14 +53,75 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
     };
   }, [confirmFn]);
 
-  const handleConfirm = React.useCallback(() => {
-    if (resolveRef.current) {
-      resolveRef.current(true);
-      resolveRef.current = null;
+  // Focus Cancel button when dialog opens
+  React.useEffect(() => {
+    if (isOpen && cancelButtonRef.current) {
+      // Small delay to ensure the dialog is fully rendered
+      const timer = setTimeout(() => {
+        cancelButtonRef.current?.focus();
+      }, 0);
+      return () => clearTimeout(timer);
     }
-    setIsOpen(false);
-    setOptions(null);
-  }, []);
+  }, [isOpen]);
+
+  const handleConfirm = React.useCallback(() => {
+    const { onApprove, confirmLabel } = options || {};
+
+    // If confirmLabel is null, there's no approve button, so this shouldn't be called
+    if (confirmLabel === null) {
+      return;
+    }
+
+    if (!onApprove) {
+      // Simple confirm without onApprove
+      if (resolveRef.current) {
+        resolveRef.current(true);
+        resolveRef.current = null;
+      }
+      setIsOpen(false);
+      setOptions(null);
+      setError(null);
+      return;
+    }
+
+    // Capture this invocation's resolver before calling onApprove
+    const thisResolver = resolveRef.current;
+
+    // Call onApprove synchronously
+    setIsBusy(true);
+    setError(null);
+
+    // Still synchronous (a fresh sign-in starts inside the click); a
+    // synchronous throw ends like a rejection, never leaving it busy.
+    let promise: Promise<void>;
+    try {
+      promise = onApprove();
+    } catch (err) {
+      promise = Promise.reject(err);
+    }
+
+    promise
+      .then(() => {
+        // Only proceed if this is still the current invocation
+        if (resolveRef.current === thisResolver && thisResolver) {
+          thisResolver(true);
+          resolveRef.current = null;
+          setIsOpen(false);
+          setOptions(null);
+          setIsBusy(false);
+          setError(null);
+        }
+      })
+      .catch((err: Error) => {
+        // Only proceed if this is still the current invocation
+        if (resolveRef.current === thisResolver) {
+          setIsBusy(false);
+          const message = err.message || 'An error occurred';
+          const truncated = message.length > 200 ? message.slice(0, 200) : message;
+          setError(truncated);
+        }
+      });
+  }, [options]);
 
   const handleCancel = React.useCallback(() => {
     if (resolveRef.current) {
@@ -57,24 +130,53 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
     }
     setIsOpen(false);
     setOptions(null);
+    setIsBusy(false);
+    setError(null);
   }, []);
+
+  const dialogProps = options?.hooks?.dialog ? { [`data-${options.hooks.dialog}`]: '' } : {};
+  const approveProps = options?.hooks?.approve ? { [`data-${options.hooks.approve}`]: '' } : {};
+  const cancelProps = options?.hooks?.cancel ? { [`data-${options.hooks.cancel}`]: '' } : {};
+
+  const hasApproveButton = options?.confirmLabel !== null;
 
   return (
     <>
       {children}
       <Dialog open={isOpen} onOpenChange={(open) => !open && handleCancel()}>
-        <DialogContent>
+        <DialogContent {...dialogProps}>
           <DialogHeader>
             <DialogTitle>{options?.title}</DialogTitle>
-            <DialogDescription>{options?.body}</DialogDescription>
+            {/* A div, not Radix's <p>: a rich body holds paragraphs and lists. */}
+            <DialogDescription asChild>
+              <div>{options?.body}</div>
+            </DialogDescription>
           </DialogHeader>
+          {error && (
+            <div role="alert" className="text-sm text-danger-text">
+              {error}
+            </div>
+          )}
           <DialogFooter>
-            <Button variant="outline" onClick={handleCancel}>
-              Cancel
+            <Button
+              ref={cancelButtonRef}
+              variant="outline"
+              onClick={handleCancel}
+              {...cancelProps}
+            >
+              {options?.cancelLabel || 'Cancel'}
             </Button>
-            <Button variant={options?.danger ? 'danger' : 'default'} onClick={handleConfirm}>
-              {options?.confirmLabel || 'Confirm'}
-            </Button>
+            {hasApproveButton && (
+              <Button
+                id="cf-approve"
+                variant={options?.danger ? 'danger' : 'default'}
+                onClick={handleConfirm}
+                disabled={isBusy}
+                {...approveProps}
+              >
+                {options?.confirmLabel || 'Confirm'}
+              </Button>
+            )}
           </DialogFooter>
         </DialogContent>
       </Dialog>

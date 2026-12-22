@@ -323,7 +323,9 @@ func (h *Hub) loadOps() {
 // markInterrupted rewrites a record still running at load (contract
 // §11.7 "Shutdown and interruption"): running false, interrupted, ok
 // false, status 500; the running step is stopped, the other steps and
-// created stay as last written. It is stoppable (a Stop undoes from the
+// created stay as last written. A batch's per-app steps also get their
+// outcome (contract §11.7 "The op record"): the running one stopped,
+// the waiting ones not started; one already settled keeps its own. It is stoppable (a Stop undoes from the
 // record) only when it has steps to undo from, and never for the three
 // cases recovered at start: a restore (same instance: rolled back;
 // into a new id: removed, both RecoverRestores) and any operation past
@@ -334,9 +336,17 @@ func markInterrupted(r *OpRecord) {
 	committed := r.Running && !r.Stoppable && !r.Stopping
 	r.Running, r.OK, r.Status, r.Interrupted, r.Stopping = false, false, 500, true, false
 	r.Error = "interrupted: the Hub stopped while this " + r.Op + " was running — check the instance and run it again"
+	batch := r.Op == OpUpdateBatch || r.Op == OpDBUpgradeBatch
 	for i := range r.Steps {
-		if r.Steps[i].State == StepRunning {
-			r.Steps[i].State = StepStopped
+		s := &r.Steps[i]
+		switch {
+		case s.State == StepRunning:
+			s.State = StepStopped
+			if batch && s.Outcome == "" {
+				s.Outcome = OutcomeStopped
+			}
+		case batch && s.State == StepWaiting && s.Outcome == "":
+			s.Outcome, s.Detail = OutcomeNotStarted, "not started: the Hub stopped"
 		}
 	}
 	r.Stoppable = len(r.Steps) > 0 && r.Op != OpRestore && !r.PointOfNoReturn && !committed

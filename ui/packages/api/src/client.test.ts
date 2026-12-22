@@ -366,7 +366,6 @@ describe('API client', () => {
     it.each([
       [403, 'group-gate\'s "ended" page', '<!doctype html><html><body><h1>This session has ended</h1></body></html>'],
       [404, "the Next export's 404 page", '<!DOCTYPE html><html><head><title>404</title></head><body>Not found</body></html>'],
-      [502, 'a proxy error page', '<html><body>Bad gateway</body></html>'],
     ])('a %i text/html answer (%s): one reload, then SessionLostError', async (status, _label, body) => {
       const reload = vi.fn();
       vi.spyOn(location, 'reload').mockImplementation(reload);
@@ -399,6 +398,77 @@ describe('API client', () => {
       const response = await api.GET('/other/test' as any, {});
       await expect(unwrap(response)).rejects.toThrow('Request failed (HTTP 404)');
       expect(sessionLostCallback).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('HTML 5xx is unavailable, not session lost', () => {
+    it('HTML 502 is unavailable, not signed out', async () => {
+      const sessionLostCallback = vi.fn();
+      onSessionLost(sessionLostCallback);
+
+      server.use(
+        http.get('/api/test', () => {
+          return new HttpResponse('<html><body>Bad gateway</body></html>', {
+            status: 502,
+            headers: { 'Content-Type': 'text/html' }
+          });
+        })
+      );
+
+      await expect(api.GET('/api/test', {})).rejects.toThrow(ApiError);
+
+      try {
+        await api.GET('/api/test', {});
+      } catch (err) {
+        expect(err).toBeInstanceOf(ApiError);
+        expect((err as ApiError).status).toBe(502);
+        expect((err as ApiError).kind).toBe('unavailable');
+        expect((err as ApiError).message).toBe("The Hub isn't answering right now (HTTP 502). Try again in a moment.");
+      }
+
+      expect(sessionLostCallback).not.toHaveBeenCalled();
+    });
+
+    it.each([500, 501, 503, 504, 599])('HTML %i is unavailable', async (status) => {
+      const sessionLostCallback = vi.fn();
+      onSessionLost(sessionLostCallback);
+
+      server.use(
+        http.get('/api/test', () => {
+          return new HttpResponse('<html>error</html>', {
+            status,
+            headers: { 'Content-Type': 'text/html' }
+          });
+        })
+      );
+
+      try {
+        await api.GET('/api/test', {});
+      } catch (err) {
+        expect(err).toBeInstanceOf(ApiError);
+        expect((err as ApiError).status).toBe(status);
+        expect((err as ApiError).kind).toBe('unavailable');
+        expect((err as ApiError).message).toBe(`The Hub isn't answering right now (HTTP ${status}). Try again in a moment.`);
+      }
+
+      expect(sessionLostCallback).not.toHaveBeenCalled();
+    });
+
+    it('HTML 403 still is session lost', async () => {
+      const sessionLostCallback = vi.fn();
+      onSessionLost(sessionLostCallback);
+
+      server.use(
+        http.get('/api/test', () => {
+          return new HttpResponse('<html>ended</html>', {
+            status: 403,
+            headers: { 'Content-Type': 'text/html' }
+          });
+        })
+      );
+
+      await expect(api.GET('/api/test', {})).rejects.toBeInstanceOf(SessionLostError);
+      expect(sessionLostCallback).toHaveBeenCalledOnce();
     });
   });
 

@@ -7,6 +7,34 @@ export type { components, paths };
 export type Session = components['schemas']['Session'];
 export type SessionImpersonation = components['schemas']['SessionImpersonation'];
 
+/** The Updates operations (Plan 2; contract §11.7, §11.12, §13.19). */
+export type UpdatesList = components['schemas']['UpdatesList'];
+export type UpdateWindow = components['schemas']['UpdateWindow'];
+export type UpdateView = components['schemas']['UpdateView'];
+export type UpdateChange = components['schemas']['UpdateChange'];
+export type RevisionView = components['schemas']['RevisionView'];
+export type UpdateSecurity = components['schemas']['UpdateSecurity'];
+export type UpdateFailure = components['schemas']['UpdateFailure'];
+export type TemplateMajorChange = components['schemas']['TemplateMajorChange'];
+export type UpdateDatabaseChange = components['schemas']['UpdateDatabaseChange'];
+export type UpdateNow = components['schemas']['UpdateNow'];
+export type UpdatePreview = components['schemas']['UpdatePreview'];
+export type OpStep = components['schemas']['OpStep'];
+export type ImagePull = components['schemas']['ImagePull'];
+export type OpRecord = components['schemas']['OpRecord'];
+export type Created = components['schemas']['Created'];
+export type DatabaseUpgradeView = components['schemas']['DatabaseUpgradeView'];
+export type DBBatchPreview = components['schemas']['DBBatchPreview'];
+export type DBBatchItem = components['schemas']['DBBatchItem'];
+export type ServicePlan = components['schemas']['ServicePlan'];
+export type DBUpgradeHop = components['schemas']['DBUpgradeHop'];
+export type DBMajor = components['schemas']['DBMajor'];
+export type FreshAuthInfo = components['schemas']['FreshAuthInfo'];
+export type UpdateSettings = components['schemas']['UpdateSettings'];
+export type AsyncOp = components['schemas']['AsyncOp'];
+export type SourceSyncStatus = components['schemas']['SourceSyncStatus'];
+export type SourceSyncResult = components['schemas']['SourceSyncResult'];
+
 /**
  * Session loss detection.
  *
@@ -109,7 +137,11 @@ function isSessionLost(request: Request, response: Response): boolean {
   const pathname = new URL(request.url, location.href).pathname;
   if (pathname.startsWith('/api/') && response.status !== 204) {
     const contentType = (response.headers.get('content-type') ?? '').toLowerCase();
-    if (mediaType(contentType) === 'text/html') return true;
+    if (mediaType(contentType) === 'text/html') {
+      // HTML 5xx is not a session loss: the Hub is unavailable, not signed out.
+      if (response.status >= 500 && response.status <= 599) return false;
+      return true;
+    }
     if (response.ok && contentType && !contentType.includes('application/json')) {
       return true;
     }
@@ -133,6 +165,20 @@ async function fetchWithSessionDetection(input: Request, init?: RequestInit): Pr
     }
     throw new SessionLostError();
   }
+
+  // Check for HTML 5xx responses to /api/ calls (not a session loss, but unavailable)
+  const pathname = new URL(input.url, location.href).pathname;
+  if (pathname.startsWith('/api/') && response.status >= 500 && response.status <= 599) {
+    const contentType = (response.headers.get('content-type') ?? '').toLowerCase();
+    if (mediaType(contentType) === 'text/html') {
+      throw new ApiError(
+        `The Hub isn't answering right now (HTTP ${response.status}). Try again in a moment.`,
+        response.status,
+        UNAVAILABLE_KIND
+      );
+    }
+  }
+
   return response;
 }
 
@@ -157,6 +203,9 @@ export class ApiError extends Error {
     this.name = 'ApiError';
   }
 }
+
+/** The Hub is not responding (HTML 5xx to an /api/ call). */
+export const UNAVAILABLE_KIND = 'unavailable';
 
 /**
  * Unwrap an openapi-fetch response or throw ApiError.

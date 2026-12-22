@@ -2,6 +2,7 @@ package hub
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log"
@@ -92,6 +93,9 @@ func TestUpdateOpPullStreamsWithoutDeadline(t *testing.T) {
 	if s.State != StepRunning || s.Percent == nil || *s.Percent != 45 {
 		t.Fatalf("pull step mid-way: %+v", s)
 	}
+	if want := []ImagePull{{Ref: "docker.io/library/alpine:3.24.3", State: ImagePulling, Done: 312_000_000, Total: 690_000_000, Sized: true}}; !slices.Equal(s.Images, want) {
+		t.Fatalf("pull step's images mid-way: %+v, want %+v", s.Images, want)
+	}
 	close(release)
 	rec := waitOp(t, u.h, "grafana", op)
 	if !rec.OK || rec.Result["result"] != "ok" {
@@ -101,8 +105,128 @@ func TestUpdateOpPullStreamsWithoutDeadline(t *testing.T) {
 	if s.State != StepDone || s.Percent == nil || *s.Percent != 100 || !strings.Contains(s.Detail, "alpine:3.24.3 — done") {
 		t.Fatalf("pull step: %+v", s)
 	}
+	if len(s.Images) != 1 || s.Images[0] != (ImagePull{Ref: "docker.io/library/alpine:3.24.3", State: ImageDone, Done: 690_000_000, Total: 690_000_000, Sized: true}) {
+		t.Fatalf("pull step's images at the end: %+v", s.Images)
+	}
 	if r, _, _ := u.state(); r.Images["web"] != updNewImage {
 		t.Fatalf("not updated: %+v", r)
+	}
+}
+
+// waitPullStep polls id's written record (LastOp: redacted) until its
+// pull step's detail is want.
+func waitPullStep(t *testing.T, h *Hub, id, want string) Step {
+	t.Helper()
+	var s Step
+	for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); time.Sleep(5 * time.Millisecond) {
+		if r := h.LastOp(id); r != nil {
+			if s = stepOf(*r, StepPull); s.Detail == want {
+				return s
+			}
+		}
+	}
+	t.Fatalf("the pull step never showed %q: %+v", want, s)
+	return s
+}
+
+// TestUpdateOpPullStructuredImages: the written pull step lists its
+// images as entries — the detail's names, their state and bytes — next
+// to the unchanged detail: one pulling (sized), one done, one waiting.
+func TestUpdateOpPullStructuredImages(t *testing.T) {
+	f := progressFixture(t)
+	a, b, c := "a.example/app:1@sha256:"+strings.Repeat("a", 64), "b.example/db:2", "c.example/cache:3"
+	release := make(chan struct{})
+	f.engine.pullFn = func(ctx context.Context, ref string, onBytes func(done, total int64, sized bool)) error {
+		switch ref {
+		case a:
+			onBytes(312_000_000, 690_000_000, true)
+		case b:
+			onBytes(50_000_000, 50_000_000, true)
+			return nil
+		}
+		select { // c waits without a byte reported
+		case <-release:
+			return nil
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+	}
+	prog, ctx := pullProgress(t, f, "grafana")
+	done := make(chan error, 1)
+	go func() {
+		_, err := f.h.pullOpImages(ctx, prog, StepPull, "grafana", []string{a, b, c})
+		done <- err
+	}()
+	s := waitPullStep(t, f.h, "grafana", "a.example/app:1 — 312 of 690 MB; b.example/db:2 — done; c.example/cache:3 — waiting")
+	close(release)
+	want := []ImagePull{
+		{Ref: "a.example/app:1", State: ImagePulling, Done: 312_000_000, Total: 690_000_000, Sized: true},
+		{Ref: "b.example/db:2", State: ImageDone, Done: 50_000_000, Total: 50_000_000, Sized: true},
+		{Ref: "c.example/cache:3", State: ImageWaiting, Done: 0, Total: 0, Sized: false},
+	}
+	if !slices.Equal(s.Images, want) {
+		t.Fatalf("images %+v, want %+v", s.Images, want)
+	}
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	// The JSON: every field present, also the zero ones.
+	raw, err := json.Marshal(s.Images[2])
+	if err != nil || string(raw) != `{"ref":"c.example/cache:3","state":"waiting","done":0,"total":0,"sized":false}` {
+		t.Fatalf("an image's JSON: %s %v", raw, err)
+	}
+}
+
+// TestUpdateOpPullStructuredImagesRedacted: an image ref carrying one of
+// the instance's secrets (a registry credential in the path) never
+// reaches the written record in clear, in its entry as in the detail.
+func TestUpdateOpPullStructuredImagesRedacted(t *testing.T) {
+	f := progressFixture(t)
+	const secret = "reg-pass-7d3f91c2"
+	writeFile(t, f.h.envPath("grafana"), "GF_SECURITY_ADMIN_PASSWORD="+secret+"\n")
+	ref := "registry.example/" + secret + "/app:1"
+	f.engine.pullFn = func(ctx context.Context, r string, onBytes func(done, total int64, sized bool)) error {
+		onBytes(1_000_000, 2_000_000, true)
+		return nil
+	}
+	prog, ctx := pullProgress(t, f, "grafana")
+	if _, err := f.h.pullOpImages(ctx, prog, StepPull, "grafana", []string{ref}); err != nil {
+		t.Fatal(err)
+	}
+	prog.Done(StepPull)
+	raw, err := os.ReadFile(f.h.opPath("grafana"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(raw), secret) {
+		t.Fatalf("the secret in the record: %s", raw)
+	}
+	s := stepOf(opFile(t, f.h, "grafana"), StepPull)
+	if len(s.Images) != 1 || s.Images[0].State != ImageDone || !strings.HasPrefix(s.Images[0].Ref, "registry.example/") || !strings.Contains(s.Detail, s.Images[0].Ref+" — done") {
+		t.Fatalf("pull step %+v", s)
+	}
+}
+
+// TestUpdateOpPullFailedImagesStructured: after a failure the entries say
+// which image failed and which the failure cancelled.
+func TestUpdateOpPullFailedImagesStructured(t *testing.T) {
+	f := progressFixture(t)
+	f.engine.pullFn = func(ctx context.Context, ref string, onBytes func(done, total int64, sized bool)) error {
+		if ref == "small:1" {
+			return fmt.Errorf("pull %s: manifest unknown", ref)
+		}
+		onBytes(1_000_000, 1_150_000_000, true)
+		<-ctx.Done()
+		return fmt.Errorf("pull %s: %w", ref, ctx.Err())
+	}
+	prog, ctx := pullProgress(t, f, "grafana")
+	if ref, err := f.h.pullOpImages(ctx, prog, StepPull, "grafana", []string{"big:1", "small:1"}); ref != "small:1" || err == nil {
+		t.Fatalf("pullOpImages = %q %v", ref, err)
+	}
+	s := waitPullStep(t, f.h, "grafana", "big:1 — cancelled; small:1 — failed")
+	if len(s.Images) != 2 || s.Images[0].Ref != "big:1" || s.Images[0].State != ImageCancelled || s.Images[0].Done != 1_000_000 ||
+		s.Images[1] != (ImagePull{Ref: "small:1", State: ImageFailed}) {
+		t.Fatalf("images %+v", s.Images)
 	}
 }
 
@@ -489,6 +613,33 @@ func TestPullOpImagesWorkerBusyBudget(t *testing.T) {
 	}
 }
 
+// TestPullOpImagesOnWorkerBackoff: while a worker's 429 is waited out
+// the image's entry is backoff (the detail's "waiting for the worker").
+func TestPullOpImagesOnWorkerBackoff(t *testing.T) {
+	p, _, next := newBusyWorker(t)
+	prog, ctx := pullProgress(t, p.fixture, "plainapp")
+	var seen []ImagePull
+	p.h.sleep = func(ctx context.Context, d time.Duration) error {
+		if seen == nil {
+			s := stepOf(prog.snapshot(), StepPull)
+			seen = s.Images
+			if !strings.Contains(s.Detail, "plain:2 — waiting for the worker") {
+				t.Errorf("detail while waiting: %q", s.Detail)
+			}
+		}
+		return errors.New("enough waiting")
+	}
+	if _, err := p.h.pullOpImages(ctx, prog, StepPull, "plainapp", []string{next}); err == nil {
+		t.Fatal("the pull succeeded")
+	}
+	if len(seen) != 1 || seen[0].Ref != "plain:2" || seen[0].State != ImageBackoff {
+		t.Fatalf("images while waiting: %+v", seen)
+	}
+	if s := stepOf(prog.snapshot(), StepPull); len(s.Images) != 1 || s.Images[0].State != ImageFailed {
+		t.Fatalf("images after: %+v", s.Images)
+	}
+}
+
 // TestPullOpImagesWorkerBusyStop: a Stop during the wait on a worker's
 // 429 ends the op at once, stopped.
 func TestPullOpImagesWorkerBusyStop(t *testing.T) {
@@ -563,7 +714,7 @@ func TestPullWithProgressRetryBounds(t *testing.T) {
 	errs, first := pullWithProgress(context.Background(), []string{"a:1"}, func(context.Context, string, func(int64, int64, bool)) error {
 		tries++
 		return busy
-	}, o, func(int, string) {})
+	}, o, func(int, string, []ImagePull) {})
 	if first != 0 || !errors.Is(errs[0], busy) || waited != time.Minute || tries != 61 {
 		t.Fatalf("first %d errs %v waited %s tries %d", first, errs, waited, tries)
 	}
@@ -573,5 +724,5 @@ func TestPullWithProgressRetryBounds(t *testing.T) {
 		}
 	}()
 	o.retryBudget = 0
-	pullWithProgress(context.Background(), []string{"a:1"}, func(context.Context, string, func(int64, int64, bool)) error { return busy }, o, func(int, string) {})
+	pullWithProgress(context.Background(), []string{"a:1"}, func(context.Context, string, func(int64, int64, bool)) error { return busy }, o, func(int, string, []ImagePull) {})
 }

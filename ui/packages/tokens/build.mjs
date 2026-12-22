@@ -46,11 +46,16 @@ function generateProperties(theme, colorScheme) {
   --pc-info-fg: ${theme.infoFg};
   --pc-warn: ${theme.warn};
   --pc-warn-fg: ${theme.warnFg};
+  --pc-warn-text: ${theme.warnText};
   --pc-danger: ${theme.danger};
   --pc-danger-fg: ${theme.dangerFg};
+  --pc-danger-text: ${theme.dangerText};
   --pc-success: ${theme.success};
   --pc-success-fg: ${theme.successFg};
   --pc-focus: ${theme.focus};
+  --pc-mark-bars: ${theme.markBars};
+  --pc-mark-arch: ${theme.markArch};
+  --arch: var(--pc-mark-arch);
   --pc-radius: ${tokens.radius};
   --pc-touch: ${tokens.touch};
   --pc-font-sans: ${tokens.fonts.sans};
@@ -103,6 +108,12 @@ ${darkProps}
 :root[data-theme=light] {
 ${lightProps}
 }
+
+/* Logo arch: a class rule (--arch is --pc-mark-arch, the markArch token),
+   which also reaches a <symbol>/<use> copy of the mark. */
+.pc-mark-arch {
+  fill: var(--arch);
+}
 `;
 }
 
@@ -124,7 +135,7 @@ function generateBaseCSS() {
   font-display: swap;
   font-weight: 100 900;
   src: url(fonts/inter-latin-wght-normal.woff2) format('woff2');
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2074, U+20AC, U+2122, U+2190-21FF, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
 @font-face {
@@ -133,7 +144,7 @@ function generateBaseCSS() {
   font-display: swap;
   font-weight: 100 800;
   src: url(fonts/jetbrains-mono-latin-wght-normal.woff2) format('woff2');
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2074, U+20AC, U+2122, U+2190-21FF, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
 /* Base page */
@@ -297,11 +308,15 @@ function generateThemeCSS() {
   --color-info-fg: var(--pc-info-fg);
   --color-warn: var(--pc-warn);
   --color-warn-fg: var(--pc-warn-fg);
+  --color-warn-text: var(--pc-warn-text);
   --color-danger: var(--pc-danger);
   --color-danger-fg: var(--pc-danger-fg);
+  --color-danger-text: var(--pc-danger-text);
   --color-success: var(--pc-success);
   --color-success-fg: var(--pc-success-fg);
   --color-focus: var(--pc-focus);
+  --color-mark-bars: var(--pc-mark-bars);
+  --color-mark-arch: var(--pc-mark-arch);
 
   --radius: var(--pc-radius);
 

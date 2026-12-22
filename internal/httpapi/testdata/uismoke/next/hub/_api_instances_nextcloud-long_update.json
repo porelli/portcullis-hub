@@ -1,0 +1,23 @@
+{
+  "instance": "nextcloud-long",
+  "template": "nextcloud",
+  "enabled": true,
+  "mode": "auto_minor",
+  "status": "current",
+  "automatic": false,
+  "current": {
+    "commit": "e01b7a9c44d2f00d1e2b3c4d5e6f708192a3b4c5",
+    "recorded_at": "2026-12-02T03:40:00Z",
+    "images": {
+      "app": "nextcloud:33.0.1-apache",
+      "redis": "redis:8.0.3-alpine"
+    }
+  },
+  "changes": [],
+  "databases": [],
+  "shared_files_mixed": false,
+  "plan_hash": "",
+  "refusals": [],
+  "steps": [],
+  "dropped_settings": []
+}

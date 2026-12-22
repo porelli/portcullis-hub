@@ -9,8 +9,13 @@ import (
 	"sort"
 	"strings"
 	"testing"
+	"time"
 
 	"gopkg.in/yaml.v3"
+
+	"github.com/portcullis/hub/internal/hub"
+	"github.com/portcullis/hub/internal/state"
+	"github.com/portcullis/hub/internal/templates"
 )
 
 // api/openapi.yaml (OpenAPI 3.1) is the Next.js UI's API: the generated
@@ -40,6 +45,12 @@ type oaOp struct {
 		In       string `yaml:"in"`
 		Required bool   `yaml:"required"`
 	} `yaml:"parameters"`
+	RequestBody struct {
+		Required bool `yaml:"required"`
+		Content  map[string]struct {
+			Schema map[string]any `yaml:"schema"`
+		} `yaml:"content"`
+	} `yaml:"requestBody"`
 	Responses map[string]struct {
 		Content map[string]struct {
 			Schema map[string]any `yaml:"schema"`
@@ -269,7 +280,194 @@ func TestOpenAPISessionSchema(t *testing.T) {
 	checkSchema(t, spec, "GET /api/session 200", s, reflect.TypeOf(sessionView{}))
 }
 
-// checkSchema compares schema s (following $ref) with Go type typ.
+// TestOpenAPIUpdatesSchemas: the Updates operations (Plan 2) have their
+// schemas, tagged updates: each 200/202 answer and each request body
+// compared with the Go type the handler writes or decodes, and the string
+// enums the UI switches on equal to the Go constants.
+func TestOpenAPIUpdatesSchemas(t *testing.T) {
+	spec := loadOpenAPI(t)
+	type check struct {
+		method, path string
+		status       string       // the success answer's status
+		resp         reflect.Type // its body
+		req          reflect.Type // the request body (nil: none checked)
+	}
+	ty := func(v any) reflect.Type { return reflect.TypeOf(v) }
+	for _, c := range []check{
+		{"get", "/api/updates", "200", ty(hub.UpdatesList{}), nil},
+		{"post", "/api/updates/apply", "202", ty(OpStarted{}), ty(updateBatchBody{})},
+		{"post", "/api/updates/stop", "200", ty(hub.OpRecord{}), ty(stopBatchBody{})},
+		{"get", "/api/updates/db-upgrades", "200", ty(dbBatchPreviewView{}), nil},
+		{"post", "/api/updates/db-upgrades", "202", ty(OpStarted{}), ty(dbBatchBody{})},
+		{"get", "/api/instances/{id}/update", "200", ty(hub.UpdatePreview{}), nil},
+		{"post", "/api/instances/{id}/update", "202", ty(OpStarted{}), ty(updateBody{})},
+		{"put", "/api/instances/{id}/update-mode", "200", ty(hub.UpdateView{}), ty(updateModeBody{})},
+		{"post", "/api/instances/{id}/update/resume", "200", ty(hub.UpdateView{}), ty(updateResumeBody{})},
+		{"get", "/api/settings/updates", "200", ty(updateSettingsBody{}), nil},
+		{"put", "/api/settings/updates", "200", ty(updateSettingsBody{}), ty(updateSettingsBody{})},
+		{"get", "/api/instances/{id}/op", "200", ty(hub.OpRecord{}), nil},
+		{"post", "/api/instances/{id}/op/stop", "202", ty(hub.OpRecord{}), ty(stopOpBody{})},
+		{"get", "/api/sources/sync", "200", ty(sourceSyncView{}), nil},
+		{"post", "/api/sources/sync", "200", ty(sourceSyncResult{}), nil},
+	} {
+		k := strings.ToUpper(c.method) + " " + c.path
+		op, ok := spec.Paths[c.path][c.method]
+		if !ok {
+			t.Errorf("spec lacks %s", k)
+			continue
+		}
+		if op.Schema == "todo" {
+			t.Errorf("%s is still x-portcullis-schema: todo", k)
+		}
+		if !slices.Equal(op.Tags, []string{"updates"}) {
+			t.Errorf("%s: tags = %v, want [updates]", k, op.Tags)
+		}
+		s := op.Responses[c.status].Content["application/json"].Schema
+		if s == nil {
+			t.Errorf("%s: no %s application/json answer", k, c.status)
+		} else {
+			checkSchema(t, spec, k+" "+c.status, s, c.resp)
+		}
+		if c.req != nil {
+			// decodeOptionalStrict takes no body as {}; decodeStrict needs one.
+			optional := k == "POST /api/updates/stop" || k == "POST /api/instances/{id}/update/resume"
+			if op.RequestBody.Required == optional {
+				t.Errorf("%s: requestBody.required = %v, want %v", k, op.RequestBody.Required, !optional)
+			}
+			rs := op.RequestBody.Content["application/json"].Schema
+			if rs == nil {
+				t.Errorf("%s: no application/json request body", k)
+			} else {
+				checkSchema(t, spec, k+" request", rs, c.req)
+			}
+		}
+	}
+
+	// OpStep's structured lists reuse their schemas (checkSchema compares
+	// their fields with the Go types).
+	for prop, ref := range map[string]string{"images": "#/components/schemas/ImagePull", "changes": "#/components/schemas/UpdateChange"} {
+		props, _ := spec.Components.Schemas["OpStep"]["properties"].(map[string]any)
+		p, _ := props[prop].(map[string]any)
+		items, _ := p["items"].(map[string]any)
+		if p["type"] != "array" || items["$ref"] != ref {
+			t.Errorf("OpStep.%s = %v, want an array of %s", prop, p, ref)
+		}
+	}
+	// The enums, from the Go constants.
+	for _, e := range []struct {
+		schema, prop string
+		want         []string
+	}{
+		{"UpdateView", "status", []string{hub.UpdateCurrent, hub.UpdateAvailable, hub.UpdateDatabase, hub.UpdateMail, hub.UpdateFailedSt}},
+		{"UpdateView", "kind", []string{string(templates.ChangePatch), string(templates.ChangeMinor), string(templates.ChangeMajor)}},
+		{"UpdateView", "mode", []string{state.UpdateManual, state.UpdateAutoMinor, state.UpdateAutoAll}},
+		{"OpStep", "state", []string{hub.StepWaiting, hub.StepRunning, hub.StepDone, hub.StepFailed, hub.StepStopped, hub.StepUndone}},
+		{"OpStep", "outcome", []string{hub.OutcomeUpdated, hub.OutcomeFailed, hub.OutcomeSkipped, hub.OutcomeNotStarted, hub.OutcomeStopped}},
+		{"ImagePull", "state", []string{hub.ImageWaiting, hub.ImagePulling, hub.ImageDone, hub.ImageLeft, hub.ImageFailed, hub.ImageCancelled, hub.ImageBackoff}},
+		// hub's dbUpgradeStates (unexported) values, in its doc order.
+		{"DatabaseUpgradeView", "state", []string{"pending", "kept", "held", "failed"}},
+	} {
+		props, _ := spec.Components.Schemas[e.schema]["properties"].(map[string]any)
+		p, _ := props[e.prop].(map[string]any)
+		var got []string
+		for _, v := range asList(p["enum"]) {
+			got = append(got, fmt.Sprint(v))
+		}
+		if !slices.Equal(got, e.want) {
+			t.Errorf("%s.%s enum = %v, want %v", e.schema, e.prop, got, e.want)
+		}
+	}
+	// The request bodies' enums.
+	for _, e := range []struct {
+		path, method, prop string
+		want               []string
+	}{
+		{"/api/updates/apply", "post", "kind", []string{string(templates.ChangeMinor), string(templates.ChangeMajor)}},
+		{"/api/instances/{id}/update-mode", "put", "mode", []string{state.UpdateManual, state.UpdateAutoMinor, state.UpdateAutoAll}},
+	} {
+		s := spec.Paths[e.path][e.method].RequestBody.Content["application/json"].Schema
+		props, _ := s["properties"].(map[string]any)
+		p, _ := props[e.prop].(map[string]any)
+		var got []string
+		for _, v := range asList(p["enum"]) {
+			got = append(got, fmt.Sprint(v))
+		}
+		if !slices.Equal(got, e.want) {
+			t.Errorf("%s %s request %s enum = %v, want %v", e.method, e.path, e.prop, got, e.want)
+		}
+	}
+}
+
+func asList(v any) []any { l, _ := v.([]any); return l }
+
+// (rawMessageType is mcp.go's.)
+var (
+	timeType  = reflect.TypeFor[time.Time]()
+	majorType = reflect.TypeFor[templates.Major]()
+)
+
+// jsonField is one key encoding/json writes for a struct field.
+type jsonField struct {
+	name string
+	typ  reflect.Type
+	// omissible: omitempty on a kind encoding/json omits when empty (a
+	// struct, time.Time included, is never omitted by omitempty), or
+	// omitzero.
+	omissible bool
+}
+
+// jsonFields lists typ's JSON keys in order, an embedded struct's (or
+// pointer to struct's) flattened into its parent's as encoding/json does.
+func jsonFields(typ reflect.Type) []jsonField {
+	var out []jsonField
+	for i := range typ.NumField() {
+		f := typ.Field(i)
+		tag := f.Tag.Get("json")
+		if tag == "-" {
+			continue
+		}
+		name, opts, _ := strings.Cut(tag, ",")
+		if f.Anonymous && name == "" {
+			et := f.Type
+			if et.Kind() == reflect.Pointer {
+				et = et.Elem()
+			}
+			if et.Kind() == reflect.Struct {
+				out = append(out, jsonFields(et)...)
+				continue
+			}
+		}
+		if !f.IsExported() {
+			continue
+		}
+		if name == "" {
+			name = f.Name
+		}
+		omissible := false
+		for _, o := range strings.Split(opts, ",") {
+			switch o {
+			case "omitzero":
+				omissible = true
+			case "omitempty":
+				omissible = omissible || f.Type.Kind() != reflect.Struct
+			}
+		}
+		out = append(out, jsonField{name, f.Type, omissible})
+	}
+	return out
+}
+
+// checkSchema compares schema s (following $ref) with Go type typ:
+//   - a struct is an object, additionalProperties false, with exactly its
+//     JSON keys (an embedded struct's flattened in), each required unless
+//     it is omissible (omitempty, omitzero);
+//   - a pointer field that is always written is oneOf [X, null]; an
+//     omissible one is plain X (absent, never null);
+//   - a slice is an array (items checked), a map an object
+//     (additionalProperties checked);
+//   - time.Time is a date-time string; templates.Major (a number, or an
+//     "X.Y" series) is [integer, string]; a json.RawMessage (a request
+//     value its handler validates itself) any declared schema.
 func checkSchema(t *testing.T, spec oaSpec, at string, s map[string]any, typ reflect.Type) {
 	t.Helper()
 	if ref, ok := s["$ref"].(string); ok {
@@ -278,6 +476,23 @@ func checkSchema(t *testing.T, spec oaSpec, at string, s map[string]any, typ ref
 			t.Errorf("%s: $ref %s is not defined", at, ref)
 			return
 		}
+	}
+	switch {
+	case typ == timeType:
+		if s["type"] != "string" || s["format"] != "date-time" {
+			t.Errorf("%s: want type string, format date-time, got %v", at, s)
+		}
+		return
+	case typ == majorType:
+		if l := asList(s["type"]); len(l) != 2 || l[0] != "integer" || l[1] != "string" {
+			t.Errorf("%s: want type [integer, string], got %v", at, s["type"])
+		}
+		return
+	case typ == rawMessageType:
+		if len(s) == 0 {
+			t.Errorf("%s: no schema", at)
+		}
+		return
 	}
 	switch typ.Kind() {
 	case reflect.Pointer:
@@ -303,32 +518,71 @@ func checkSchema(t *testing.T, spec oaSpec, at string, s map[string]any, typ ref
 		}
 		props, _ := s["properties"].(map[string]any)
 		var want []string
-		for i := range typ.NumField() {
-			f := typ.Field(i)
-			name, _, _ := strings.Cut(f.Tag.Get("json"), ",")
-			want = append(want, name)
-			p, _ := props[name].(map[string]any)
+		seen := map[string]bool{}
+		for _, f := range jsonFields(typ) {
+			if seen[f.name] {
+				t.Errorf("%s: Go type %s has the key %q twice", at, typ, f.name)
+			}
+			seen[f.name] = true
+			if !f.omissible {
+				want = append(want, f.name)
+			}
+			p, _ := props[f.name].(map[string]any)
 			if p == nil {
-				t.Errorf("%s: no property %q", at, name)
+				t.Errorf("%s: no property %q", at, f.name)
 				continue
 			}
-			checkSchema(t, spec, at+"."+name, p, f.Type)
+			ft := f.typ
+			if f.omissible && ft.Kind() == reflect.Pointer {
+				ft = ft.Elem() // absent when nil, never null
+			}
+			checkSchema(t, spec, at+"."+f.name, p, ft)
 		}
 		var req []string
-		rl, _ := s["required"].([]any)
-		for _, r := range rl {
+		for _, r := range asList(s["required"]) {
 			req = append(req, fmt.Sprint(r))
 		}
 		sort.Strings(want)
 		sort.Strings(req)
 		if !slices.Equal(want, req) {
-			t.Errorf("%s: required = %v, want %v (every key always present)", at, req, want)
+			t.Errorf("%s: required = %v, want %v (every key always present, omitempty ones aside)", at, req, want)
 		}
-		if len(props) != len(want) {
-			t.Errorf("%s: %d properties, want %d", at, len(props), len(want))
+		if len(props) != len(seen) {
+			t.Errorf("%s: %d properties, want %d", at, len(props), len(seen))
 		}
 		if s["additionalProperties"] != false {
 			t.Errorf("%s: additionalProperties is not false", at)
+		}
+	// Slice and Map: a non-null array / object. This assumes the producer
+	// hands out non-nil slices and maps (encoding/json writes a nil one as
+	// null) — reflection can't see that; the hub's marshal tests pin it
+	// for the Updates types (internal/hub/updates_json_test.go).
+	case reflect.Slice:
+		if s["type"] != "array" {
+			t.Errorf("%s: type = %v, want array", at, s["type"])
+			return
+		}
+		items, _ := s["items"].(map[string]any)
+		if items == nil {
+			t.Errorf("%s: no items", at)
+			return
+		}
+		checkSchema(t, spec, at+"[]", items, typ.Elem())
+	case reflect.Map:
+		if s["type"] != "object" {
+			t.Errorf("%s: type = %v, want object", at, s["type"])
+			return
+		}
+		ap, _ := s["additionalProperties"].(map[string]any)
+		if ap == nil {
+			t.Errorf("%s: additionalProperties is not a schema", at)
+			return
+		}
+		checkSchema(t, spec, at+"{}", ap, typ.Elem())
+	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64,
+		reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64:
+		if s["type"] != "integer" {
+			t.Errorf("%s: type = %v, want integer", at, s["type"])
 		}
 	case reflect.String:
 		if s["type"] != "string" {

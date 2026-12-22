@@ -1,0 +1,56 @@
+{
+  "op": "update",
+  "op_id": "aa11bb22cc33dd44",
+  "at": "2026-12-22T14:21:00Z",
+  "ok": false,
+  "running": true,
+  "stoppable": true,
+  "actor": "admin@example.org",
+  "steps": [
+    {
+      "key": "check",
+      "label": "Checking that the update can run",
+      "state": "done",
+      "started_at": "2026-12-22T14:21:00Z",
+      "ended_at": "2026-12-22T14:21:02Z"
+    },
+    {
+      "key": "pull",
+      "label": "Downloading the new images",
+      "state": "running",
+      "percent": 45,
+      "detail": "pulling 1 image",
+      "started_at": "2026-12-22T14:21:02Z"
+    },
+    {
+      "key": "backup",
+      "label": "Stopping the app and backing it up",
+      "state": "waiting"
+    },
+    {
+      "key": "switch",
+      "label": "Switching to the new template version",
+      "state": "waiting"
+    },
+    {
+      "key": "start",
+      "label": "Starting the app on the new version",
+      "state": "waiting"
+    },
+    {
+      "key": "healthy",
+      "label": "Waiting for the app to be healthy",
+      "state": "waiting"
+    },
+    {
+      "key": "verify",
+      "label": "Checking the app (its health and the template's checks)",
+      "state": "waiting"
+    },
+    {
+      "key": "finish",
+      "label": "Finishing",
+      "state": "waiting"
+    }
+  ]
+}

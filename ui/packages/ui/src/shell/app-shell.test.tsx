@@ -104,6 +104,82 @@ describe('AppShell', () => {
     expect(within(sidebar).getByRole('link', { name: 'Settings' })).toBeInTheDocument();
   });
 
+  it('renders two badges with labels', async () => {
+    const NAV_WITH_BADGES: NavItem[] = [
+      { href: '/apps/', label: 'Apps', icon: Boxes },
+      {
+        href: '/updates/',
+        label: 'Updates',
+        icon: RefreshCw,
+        id: 'updates-tab',
+        badges: () => [
+          { key: 'minor', tone: 'neutral', count: 4, label: '4 patch or minor updates pending', hook: 'upd-badge' },
+          { key: 'major', tone: 'danger', count: 2, label: '2 major updates pending', hook: 'upd-badge' },
+        ],
+      },
+      { href: '/settings/', label: 'Settings', icon: Settings },
+    ];
+    stubViewport(true);
+    mockApi({ 'GET /api/session': () => json(makeSession()) });
+    renderWithSession(
+      <ThemeProvider>
+        <AppShell nav={NAV_WITH_BADGES}>
+          <p>page body</p>
+        </AppShell>
+      </ThemeProvider>
+    );
+    const sidebar = await screen.findByRole('navigation', { name: 'Main' });
+    const link = within(sidebar).getByRole('link', { name: /Updates/ });
+    expect(link).toHaveAttribute('id', 'updates-tab');
+
+    const minorBadge = link.querySelector('[data-badge="minor"]');
+    expect(minorBadge).toBeInTheDocument();
+    expect(minorBadge).toHaveTextContent('4');
+    expect(minorBadge).toHaveAttribute('title', '4 patch or minor updates pending');
+    expect(minorBadge).toHaveClass('bg-surface-2', 'text-text-muted');
+
+    const majorBadge = link.querySelector('[data-badge="major"]');
+    expect(majorBadge).toBeInTheDocument();
+    expect(majorBadge).toHaveTextContent('2');
+    expect(majorBadge).toHaveAttribute('title', '2 major updates pending');
+    expect(majorBadge).toHaveClass('bg-danger', 'text-danger-fg');
+    // The old tab's hook, when the badge names one.
+    expect(minorBadge).toHaveAttribute('data-upd-badge', 'minor');
+    expect(majorBadge).toHaveAttribute('data-upd-badge', 'major');
+
+    // Link's accessible name contains both labels.
+    const name = link.getAttribute('aria-label') || link.textContent || '';
+    expect(name).toMatch(/4 patch or minor updates pending/);
+    expect(name).toMatch(/2 major updates pending/);
+  });
+
+  it('renders zero-count badges as nothing', async () => {
+    const NAV_WITH_ZERO: NavItem[] = [
+      {
+        href: '/updates/',
+        label: 'Updates',
+        icon: RefreshCw,
+        badges: () => [
+          { key: 'minor', tone: 'neutral', count: 0, label: '' },
+          { key: 'major', tone: 'danger', count: 2, label: '2 major updates pending' },
+        ],
+      },
+    ];
+    stubViewport(true);
+    mockApi({ 'GET /api/session': () => json(makeSession()) });
+    renderWithSession(
+      <ThemeProvider>
+        <AppShell nav={NAV_WITH_ZERO}>
+          <p>page body</p>
+        </AppShell>
+      </ThemeProvider>
+    );
+    const sidebar = await screen.findByRole('navigation', { name: 'Main' });
+    const link = within(sidebar).getByRole('link', { name: /Updates/ });
+    expect(link.querySelector('[data-badge="minor"]')).toBeNull();
+    expect(link.querySelector('[data-badge="major"]')).toBeInTheDocument();
+  });
+
   it('header: portal name and user, truncated with a title, plus the theme toggle', async () => {
     stubViewport(false);
     renderShell(makeSession({ portal_name: 'A very long portal name indeed', user: 'someone-with-a-long-name' }));

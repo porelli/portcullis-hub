@@ -125,6 +125,16 @@ func (h *Hub) checkDBBatch(req DBBatchRequest) ([]DBBatchItem, error) {
 	return run, nil
 }
 
+// dbChanges is what an upgraded app's batch step lists (Step.Changes):
+// one ChangeDatabase per upgraded service, its old and new image.
+func dbChanges(plan dbupgrade.Plan) []UpdateChange {
+	out := make([]UpdateChange, 0, len(plan.Services))
+	for _, s := range plan.Services {
+		out = append(out, UpdateChange{Service: s.Service, Change: ChangeDatabase, From: s.FromImage, To: s.ToImage})
+	}
+	return out
+}
+
 // StartDBUpgradeBatch starts the batch (202): each app's upgrade with the
 // plan confirmed for it (a plan changed meanwhile fails that app's
 // upgrade before anything is touched, and stops the batch).
@@ -147,7 +157,7 @@ func (h *Hub) StartDBUpgradeBatch(req DBBatchRequest, actor directory.Actor) (*A
 		}
 		notStarted := func(rest []DBBatchItem, why string) {
 			for _, r := range rest {
-				p.Detail(dbBatchStepKey(r.Instance), "not started: "+why)
+				p.Outcome(dbBatchStepKey(r.Instance), OutcomeNotStarted, "not started: "+why)
 			}
 		}
 		for i, it := range items {
@@ -173,19 +183,19 @@ func (h *Hub) StartDBUpgradeBatch(req DBBatchRequest, actor directory.Actor) (*A
 			switch {
 			case err == nil:
 				upgraded = append(upgraded, id)
-				p.Detail(key, "upgraded")
+				p.Updated(key, "upgraded", appChanges(h.secretRedactor(id), dbChanges(plan)))
 				p.Done(key)
 				continue
 			case errors.As(err, &busy):
 				// Nothing was changed: not a failure.
 				skipped = append(skipped, id)
-				p.Detail(key, "skipped: another operation on "+id+" was running (its own result is on the app's page)")
+				p.Outcome(key, OutcomeSkipped, "skipped: another operation on "+id+" was running (its own result is on the app's page)")
 				p.Done(key)
 				continue
 			}
 			failed = append(failed, id)
 			msg := clipRunes(h.RedactErr(id, err), 200)
-			p.Detail(key, "failed: "+msg)
+			p.Outcome(key, appOutcome(err), "failed: "+msg)
 			warnings = append(warnings, fmt.Sprintf("%s: %s", id, msg))
 			p.Done(key)
 			notStarted(items[i+1:], "an earlier upgrade failed")

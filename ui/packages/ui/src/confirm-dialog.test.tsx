@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { render, screen, waitFor, act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { axe } from 'vitest-axe';
@@ -199,5 +199,565 @@ describe('ConfirmDialog', () => {
         expect(closeButton.style.minHeight).toBe('var(--pc-touch)');
       }
     });
+  });
+
+  it('Cancel is focused on open', async () => {
+    const user = userEvent.setup();
+    render(
+      <ConfirmProvider>
+        <button onClick={() => confirm({ title: 'Test', body: 'Body' })}>Trigger</button>
+      </ConfirmProvider>
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Trigger' }));
+
+    await waitFor(() => {
+      const cancelButton = screen.getByRole('button', { name: 'Cancel' });
+      expect(cancelButton).toHaveFocus();
+    });
+  });
+
+  it('onApprove runs inside the click', async () => {
+    const user = userEvent.setup();
+    let onApproveCalled = false;
+
+    render(
+      <ConfirmProvider>
+        <button
+          onClick={() =>
+            confirm({
+              title: 'Test',
+              body: 'Body',
+              onApprove: async () => {
+                onApproveCalled = true;
+              },
+            })
+          }
+        >
+          Trigger
+        </button>
+      </ConfirmProvider>
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Trigger' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('dialog')).toBeInTheDocument();
+    });
+
+    const confirmButton = screen.getByRole('button', { name: 'Confirm' });
+
+    // Use fireEvent to synchronously check that onApprove was called
+    expect(onApproveCalled).toBe(false);
+    act(() => {
+      confirmButton.click();
+    });
+
+    // onApprove should have been called synchronously
+    expect(onApproveCalled).toBe(true);
+  });
+
+  it('a rejected onApprove shows the message inline and keeps the dialog open', async () => {
+    const user = userEvent.setup();
+
+    render(
+      <ConfirmProvider>
+        <button
+          onClick={() =>
+            confirm({
+              title: 'Test',
+              body: 'Body',
+              onApprove: async () => {
+                throw new Error('Something went wrong');
+              },
+            })
+          }
+        >
+          Trigger
+        </button>
+      </ConfirmProvider>
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Trigger' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('dialog')).toBeInTheDocument();
+    });
+
+    const confirmButton = screen.getByRole('button', { name: 'Confirm' });
+    await user.click(confirmButton);
+
+    await waitFor(() => {
+      const alert = screen.getByRole('alert');
+      expect(alert).toHaveTextContent('Something went wrong');
+      // The AA-safe danger text (R16), not the danger fill.
+      expect(alert).toHaveClass('text-danger-text');
+      expect(alert).not.toHaveClass('text-danger');
+      expect(screen.getByRole('dialog')).toBeInTheDocument();
+    });
+  });
+
+  it('a synchronous throw from onApprove shows inline and leaves the dialog usable', async () => {
+    const user = userEvent.setup();
+
+    render(
+      <ConfirmProvider>
+        <button
+          onClick={() =>
+            confirm({
+              title: 'Test',
+              body: 'Body',
+              onApprove: (() => {
+                throw new Error('Thrown at once');
+              }) as unknown as () => Promise<void>,
+            })
+          }
+        >
+          Trigger
+        </button>
+      </ConfirmProvider>
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Trigger' }));
+    await waitFor(() => expect(screen.getByRole('dialog')).toBeInTheDocument());
+    await user.click(screen.getByRole('button', { name: 'Confirm' }));
+
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Thrown at once'));
+    expect(screen.getByRole('button', { name: 'Confirm' })).toBeEnabled();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('a resolved onApprove closes and resolves true', async () => {
+    const user = userEvent.setup();
+    let result: boolean | undefined;
+
+    const TestComponent = () => {
+      const handleClick = async () => {
+        result = await confirm({
+          title: 'Test',
+          body: 'Body',
+          onApprove: async () => {
+            await new Promise((resolve) => setTimeout(resolve, 10));
+          },
+        });
+      };
+      return <button onClick={handleClick}>Trigger</button>;
+    };
+
+    render(
+      <ConfirmProvider>
+        <TestComponent />
+      </ConfirmProvider>
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Trigger' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('dialog')).toBeInTheDocument();
+    });
+
+    const confirmButton = screen.getByRole('button', { name: 'Confirm' });
+    await user.click(confirmButton);
+
+    await waitFor(() => {
+      expect(result).toBe(true);
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+  });
+
+  it('hooks set the data attributes', async () => {
+    const user = userEvent.setup();
+
+    render(
+      <ConfirmProvider>
+        <button
+          onClick={() =>
+            confirm({
+              title: 'Test',
+              body: 'Body',
+              hooks: {
+                dialog: 'upd-db-dlg',
+                approve: 'upd-db-go',
+                cancel: 'upd-db-cancel',
+              },
+            })
+          }
+        >
+          Trigger
+        </button>
+      </ConfirmProvider>
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Trigger' }));
+
+    await waitFor(() => {
+      const dialog = screen.getByRole('dialog');
+      expect(dialog.closest('[data-upd-db-dlg]')).toBeInTheDocument();
+
+      const approveButton = screen.getByRole('button', { name: 'Confirm' });
+      expect(approveButton).toHaveAttribute('data-upd-db-go', '');
+      expect(approveButton.id).toBe('cf-approve');
+
+      const cancelButton = screen.getByRole('button', { name: 'Cancel' });
+      expect(cancelButton).toHaveAttribute('data-upd-db-cancel', '');
+    });
+  });
+
+  it('rich body with ReactNode', async () => {
+    const user = userEvent.setup();
+    const errorSpy = vi.spyOn(console, 'error');
+
+    render(
+      <ConfirmProvider>
+        <button
+          onClick={() =>
+            confirm({
+              title: 'Test',
+              body: (
+                <>
+                  <p>First paragraph</p>
+                  <ul>
+                    <li>An item</li>
+                  </ul>
+                  <p>Second paragraph</p>
+                </>
+              ),
+            })
+          }
+        >
+          Trigger
+        </button>
+      </ConfirmProvider>
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Trigger' }));
+
+    await waitFor(() => {
+      expect(screen.getByText('First paragraph')).toBeInTheDocument();
+      expect(screen.getByText('Second paragraph')).toBeInTheDocument();
+    });
+    // The description is a div (paragraphs and lists can't sit in a <p>),
+    // still naming the dialog's description, with no nesting warning.
+    expect(screen.getByText('An item').closest('p')).toBeNull();
+    expect(screen.getByRole('dialog')).toHaveAccessibleDescription('First paragraph An item Second paragraph');
+    expect(errorSpy).not.toHaveBeenCalled();
+    errorSpy.mockRestore();
+  });
+
+  it('error message is capped at 200 characters', async () => {
+    const user = userEvent.setup();
+    const longMessage = 'x'.repeat(250);
+
+    render(
+      <ConfirmProvider>
+        <button
+          onClick={() =>
+            confirm({
+              title: 'Test',
+              body: 'Body',
+              onApprove: async () => {
+                throw new Error(longMessage);
+              },
+            })
+          }
+        >
+          Trigger
+        </button>
+      </ConfirmProvider>
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Trigger' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('dialog')).toBeInTheDocument();
+    });
+
+    const confirmButton = screen.getByRole('button', { name: 'Confirm' });
+    await user.click(confirmButton);
+
+    await waitFor(() => {
+      const alert = screen.getByRole('alert');
+      expect(alert.textContent?.length).toBe(200);
+    });
+  });
+
+  it('Cancel while busy closes and resolves false', async () => {
+    const user = userEvent.setup();
+    let result: boolean | undefined;
+    let resolveFn: (() => void) | null = null;
+
+    const TestComponent = () => {
+      const handleClick = async () => {
+        result = await confirm({
+          title: 'Test',
+          body: 'Body',
+          onApprove: async () => {
+            await new Promise<void>((resolve) => {
+              resolveFn = resolve;
+            });
+          },
+        });
+      };
+      return <button onClick={handleClick}>Trigger</button>;
+    };
+
+    render(
+      <ConfirmProvider>
+        <TestComponent />
+      </ConfirmProvider>
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Trigger' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('dialog')).toBeInTheDocument();
+    });
+
+    const confirmButton = screen.getByRole('button', { name: 'Confirm' });
+    await user.click(confirmButton);
+
+    // Wait for busy state
+    await waitFor(() => {
+      expect(confirmButton).toBeDisabled();
+    });
+
+    // Press Cancel
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    await waitFor(() => {
+      expect(result).toBe(false);
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+  });
+
+  it('a null confirmLabel shows only the cancel button', async () => {
+    const user = userEvent.setup();
+    let result: boolean | undefined;
+
+    const TestComponent = () => {
+      const handleClick = async () => {
+        result = await confirm({
+          title: 'Information',
+          body: 'None of them can run now.',
+          confirmLabel: null,
+          cancelLabel: 'Close',
+        });
+      };
+      return <button onClick={handleClick}>Trigger</button>;
+    };
+
+    render(
+      <ConfirmProvider>
+        <TestComponent />
+      </ConfirmProvider>
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Trigger' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('dialog')).toBeInTheDocument();
+    });
+
+    // Approve button should not be rendered
+    expect(screen.queryByRole('button', { name: 'Confirm' })).not.toBeInTheDocument();
+    expect(document.getElementById('cf-approve')).not.toBeInTheDocument();
+
+    // Footer should have only the Close button (there's also a dialog X close button, but we focus the footer one)
+    const buttons = screen.getAllByRole('button', { name: 'Close' });
+    expect(buttons.length).toBe(2); // Footer button + dialog X button
+
+    // The footer button should have focus
+    const footerCloseButton = buttons.find((btn) => btn.style.minHeight === 'var(--pc-touch)' && !btn.className.includes('absolute'));
+    expect(footerCloseButton).toBeDefined();
+    expect(footerCloseButton).toHaveFocus();
+
+    // Click the footer Close button
+    await user.click(footerCloseButton!);
+
+    await waitFor(() => {
+      expect(result).toBe(false);
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    // Check accessibility
+    await user.click(screen.getByRole('button', { name: 'Trigger' }));
+    await waitFor(() => {
+      expect(screen.getByRole('dialog')).toBeInTheDocument();
+    });
+
+    const results = await axe(document.body, {
+      rules: {
+        'color-contrast': { enabled: false },
+      },
+    });
+    expect(results.violations).toEqual([]);
+  });
+
+  it('settled onApprove after cancel does not affect new dialog (resolve)', async () => {
+    const user = userEvent.setup();
+    let resultA: boolean | undefined;
+    let resultB: boolean | undefined;
+    let resolveA: (() => void) | null = null;
+
+    const TestComponent = () => {
+      const handleA = async () => {
+        resultA = await confirm({
+          title: 'Dialog A',
+          body: 'First',
+          onApprove: async () => {
+            await new Promise<void>((resolve) => {
+              resolveA = resolve;
+            });
+          },
+        });
+      };
+      const handleB = async () => {
+        resultB = await confirm({
+          title: 'Dialog B',
+          body: 'Second',
+        });
+      };
+      return (
+        <>
+          <button onClick={handleA}>Trigger A</button>
+          <button onClick={handleB}>Trigger B</button>
+        </>
+      );
+    };
+
+    render(
+      <ConfirmProvider>
+        <TestComponent />
+      </ConfirmProvider>
+    );
+
+    // Open dialog A and click approve
+    await user.click(screen.getByRole('button', { name: 'Trigger A' }));
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: 'Dialog A' })).toBeInTheDocument();
+    });
+
+    const approveA = screen.getByRole('button', { name: 'Confirm' });
+    await user.click(approveA);
+
+    // Wait for busy state
+    await waitFor(() => {
+      expect(approveA).toBeDisabled();
+    });
+
+    // Cancel dialog A
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    await waitFor(() => {
+      expect(resultA).toBe(false);
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    // Open dialog B
+    await user.click(screen.getByRole('button', { name: 'Trigger B' }));
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: 'Dialog B' })).toBeInTheDocument();
+    });
+
+    // Now settle dialog A's onApprove
+    act(() => {
+      resolveA!();
+    });
+
+    // Wait a tick for the promise to settle
+    await waitFor(() => {
+      // Dialog B should still be open
+      expect(screen.getByRole('heading', { name: 'Dialog B' })).toBeInTheDocument();
+    });
+
+    // No error should be shown
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+
+    // resultA should still be false (resolved once when cancelled)
+    expect(resultA).toBe(false);
+  });
+
+  it('settled onApprove after cancel does not affect new dialog (reject)', async () => {
+    const user = userEvent.setup();
+    let resultA: boolean | undefined;
+    let resultB: boolean | undefined;
+    let rejectA: ((err: Error) => void) | null = null;
+
+    const TestComponent = () => {
+      const handleA = async () => {
+        resultA = await confirm({
+          title: 'Dialog A',
+          body: 'First',
+          onApprove: async () => {
+            await new Promise<void>((_, reject) => {
+              rejectA = reject;
+            });
+          },
+        });
+      };
+      const handleB = async () => {
+        resultB = await confirm({
+          title: 'Dialog B',
+          body: 'Second',
+        });
+      };
+      return (
+        <>
+          <button onClick={handleA}>Trigger A</button>
+          <button onClick={handleB}>Trigger B</button>
+        </>
+      );
+    };
+
+    render(
+      <ConfirmProvider>
+        <TestComponent />
+      </ConfirmProvider>
+    );
+
+    // Open dialog A and click approve
+    await user.click(screen.getByRole('button', { name: 'Trigger A' }));
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: 'Dialog A' })).toBeInTheDocument();
+    });
+
+    const approveA = screen.getByRole('button', { name: 'Confirm' });
+    await user.click(approveA);
+
+    // Wait for busy state
+    await waitFor(() => {
+      expect(approveA).toBeDisabled();
+    });
+
+    // Cancel dialog A
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    await waitFor(() => {
+      expect(resultA).toBe(false);
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    // Open dialog B
+    await user.click(screen.getByRole('button', { name: 'Trigger B' }));
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: 'Dialog B' })).toBeInTheDocument();
+    });
+
+    // Now settle dialog A's onApprove with rejection
+    act(() => {
+      rejectA!(new Error('Dialog A error'));
+    });
+
+    // Wait a tick for the promise to settle
+    await waitFor(() => {
+      // Dialog B should still be open
+      expect(screen.getByRole('heading', { name: 'Dialog B' })).toBeInTheDocument();
+    });
+
+    // No error from A should be shown in B
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+
+    // resultA should still be false (resolved once when cancelled)
+    expect(resultA).toBe(false);
   });
 });

@@ -1723,6 +1723,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * An instance's op record
+         * @description Contract §11.7 "The op record". Without op_id, the last operation; with it, that operation's record, running or ended (the op history). 400 for a malformed op_id, 404 when there is no such record. Cache-Control: no-store.
+         */
         get: operations["getInstancesByIdOp"];
         put?: never;
         post?: never;
@@ -1741,6 +1745,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Stop an instance's operation
+         * @description Contract §11.7 "Stop". {"op_id"} stops only that operation (another one now is 409 with the current record); {} stops whatever runs. 409 with the record when nothing runs, past the point of no return or already stopping.
+         */
         post: operations["postInstancesByIdOpStop"];
         delete?: never;
         options?: never;
@@ -1899,8 +1907,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * An instance's update preview
+         * @description Contract §11.12: the instance's update view plus the plan hash the update must name, why it can't run now (refusals), its steps and the stored settings the target drops. Cache-Control: no-store.
+         */
         get: operations["getInstancesByIdUpdate"];
         put?: never;
+        /**
+         * Update an instance
+         * @description Contract §11.12: starts the update (backed up first, rolled back on failure) of the previewed plan; 202 with the op to poll. No field skips the backup: an unknown field is a 400.
+         */
         post: operations["postInstancesByIdUpdate"];
         delete?: never;
         options?: never;
@@ -1916,6 +1932,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
+        /** Set an instance's update mode */
         put: operations["putInstancesByIdUpdateMode"];
         post?: never;
         delete?: never;
@@ -1933,6 +1950,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** Resume an instance's paused automatic updates */
         post: operations["postInstancesByIdUpdateResume"];
         delete?: never;
         options?: never;
@@ -2767,7 +2785,12 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * Hub Settings → Updates
+         * @description The maintenance window and the security delay, defaults filled in.
+         */
         get: operations["getSettingsUpdates"];
+        /** Save Hub Settings → Updates */
         put: operations["putSettingsUpdates"];
         post?: never;
         delete?: never;
@@ -3023,8 +3046,13 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** The last template sync */
         get: operations["getSourcesSync"];
         put?: never;
+        /**
+         * Sync the template sources now (Check for updates)
+         * @description Pulls every template source (fast-forward only; a version that would leave an enabled app without its template is rolled back). The handler reads no body. Audited source.sync.
+         */
         post: operations["postSourcesSync"];
         delete?: never;
         options?: never;
@@ -3535,6 +3563,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * The fleet's update state
+         * @description Contract §11.12: every instance's update view, the maintenance window, the last template sync, the running or last update batch and the database majors waiting. Cache-Control: no-store.
+         */
         get: operations["getUpdates"];
         put?: never;
         post?: never;
@@ -3553,6 +3585,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Start the update batch
+         * @description Applies every update up to kind that can run now, one instance at a time (each backed up first, rolled back on failure): minor = every patch and minor update, major = majors too. 409 when there is none. The op runs under the key _updates.
+         */
         post: operations["postUpdatesApply"];
         delete?: never;
         options?: never;
@@ -3567,8 +3603,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * The "Upgrade all databases" preview
+         * @description Contract §13.19: every app with a database upgrade waiting, the batch's plan hash and the line its confirmation types, and the fresh sign-in's client. Cache-Control: no-store.
+         */
         get: operations["getUpdatesDbUpgrades"];
         put?: never;
+        /**
+         * Upgrade all databases
+         * @description Contract §13.19: starts the database batch of the previewed plan after a fresh sign-in (code, code_verifier, nonce). No field skips the backup: an unknown field is a 400.
+         */
         post: operations["postUpdatesDbUpgrades"];
         delete?: never;
         options?: never;
@@ -3585,6 +3629,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Stop the update batch
+         * @description Stops the running batch after the instance it updates (each instance's update is stopped on its own record). {"op_id"} stops only that batch; {} or no body whatever batch runs. 404 when none is recorded, 409 when it isn't running or is another op. Audited update_batch.stop.
+         */
         post: operations["postUpdatesStop"];
         delete?: never;
         options?: never;
@@ -3870,6 +3918,361 @@ export interface components {
             client_id: string;
             /** @description https://hub.<domain>/ on the Hub, https://people.<domain>/signin on people. */
             redirect_uri: string;
+        };
+        /** @description GET /api/updates (hub.UpdatesList). */
+        UpdatesList: {
+            window: components["schemas"]["UpdateWindow"];
+            /** @description Days a held security update may wait before the doctor warns. */
+            security_days: number;
+            /** @description The last template sync (null before any since the start). */
+            last_sync: components["schemas"]["SourceSyncStatus"] | null;
+            /** @description Every instance's update view, sorted by id. */
+            instances: components["schemas"]["UpdateView"][];
+            /** @description The running or last update batch's record (op update_batch); absent when none. */
+            batch?: components["schemas"]["OpRecord"];
+            /** @description How many instances have each status (UpdateView.status → count). */
+            counts: {
+                [key: string]: number;
+            };
+            /** @description The database majors waiting on their own upgrade. */
+            databases: components["schemas"]["DatabaseUpgradeView"][];
+        };
+        /** @description The maintenance window, HH:MM of the server's time (it may cross midnight). */
+        UpdateWindow: {
+            start: string;
+            end: string;
+        };
+        /** @description One instance's update state (hub.UpdateView). */
+        UpdateView: {
+            instance: string;
+            template: string;
+            enabled: boolean;
+            /** @enum {string} */
+            mode: "manual" | "auto_minor" | "auto_all";
+            /**
+             * @description current: it runs the catalog's version; available: held, an update applies it; database: the database must be upgraded first; mail: the wired mail provider (its Mail tab); failed: its last update failed (paused).
+             * @enum {string}
+             */
+            status: "current" | "available" | "database" | "mail" | "failed";
+            /**
+             * @description The update's kind; absent when there is none.
+             * @enum {string}
+             */
+            kind?: "patch" | "minor" | "major";
+            /** @description The maintenance window would run it. */
+            automatic: boolean;
+            /** @description Why it can't update now, or what holds it. */
+            reason?: string;
+            /** Format: date-time */
+            since?: string;
+            security?: components["schemas"]["UpdateSecurity"];
+            failed?: components["schemas"]["UpdateFailure"];
+            current: components["schemas"]["RevisionView"];
+            target?: components["schemas"]["RevisionView"];
+            changes: components["schemas"]["UpdateChange"][];
+            template_major?: components["schemas"]["TemplateMajorChange"];
+            databases?: components["schemas"]["UpdateDatabaseChange"][];
+            /** @description Another instance of its template runs another revision and the template has support files (shared: update them together). */
+            shared_files_mixed: boolean;
+            /** @description (status mail) the provider waits for a template change to be confirmed in its Mail tab. */
+            mail_held?: boolean;
+            updating?: components["schemas"]["UpdateNow"];
+        };
+        /** @description One service's change. */
+        UpdateChange: {
+            service: string;
+            /** @description patch | minor | major | added | removed | database. */
+            change: string;
+            from?: string;
+            to?: string;
+            /** @description Advisories the change fixes. */
+            advisories?: string[];
+        };
+        /** @description A template revision as the views show it. */
+        RevisionView: {
+            commit?: string;
+            /** Format: date-time */
+            recorded_at?: string;
+            /** @description Service → image ref. */
+            images: {
+                [key: string]: string;
+            };
+        };
+        /** @description A held update's security part. */
+        UpdateSecurity: {
+            advisories: string[];
+            /** Format: date-time */
+            since?: string;
+            /** @description A patch/minor security update held longer than the security delay (the doctor warns). */
+            overdue: boolean;
+        };
+        /** @description A failed (rolled back) update. */
+        UpdateFailure: {
+            /** Format: date-time */
+            at: string;
+            error: string;
+            archive?: string;
+            target?: string;
+            op_id?: string;
+        };
+        /** @description The template's own major moving. */
+        TemplateMajorChange: {
+            from: number;
+            to: number;
+        };
+        /** @description A declared database whose major the target moves. */
+        UpdateDatabaseChange: {
+            service: string;
+            from: string;
+            to: string;
+        };
+        /** @description A running update's position: its running step (1-based index of total), when that step and the update started, every step, and the record's actor and Stop state. */
+        UpdateNow: {
+            op_id: string;
+            step: string;
+            index: number;
+            total: number;
+            /** Format: date-time */
+            started_at: string;
+            /** Format: date-time */
+            step_at?: string;
+            steps: components["schemas"]["OpStep"][];
+            actor?: string;
+            stoppable: boolean;
+            stopping?: boolean;
+            point_of_no_return?: boolean;
+        };
+        /** @description GET /api/instances/{id}/update (hub.UpdatePreview): the UpdateView keys plus plan_hash, refusals, steps and dropped_settings. */
+        UpdatePreview: {
+            instance: string;
+            template: string;
+            enabled: boolean;
+            /** @enum {string} */
+            mode: "manual" | "auto_minor" | "auto_all";
+            /** @enum {string} */
+            status: "current" | "available" | "database" | "mail" | "failed";
+            /** @enum {string} */
+            kind?: "patch" | "minor" | "major";
+            automatic: boolean;
+            reason?: string;
+            /** Format: date-time */
+            since?: string;
+            security?: components["schemas"]["UpdateSecurity"];
+            failed?: components["schemas"]["UpdateFailure"];
+            current: components["schemas"]["RevisionView"];
+            target?: components["schemas"]["RevisionView"];
+            changes: components["schemas"]["UpdateChange"][];
+            template_major?: components["schemas"]["TemplateMajorChange"];
+            databases?: components["schemas"]["UpdateDatabaseChange"][];
+            shared_files_mixed: boolean;
+            mail_held?: boolean;
+            updating?: components["schemas"]["UpdateNow"];
+            /** @description What POST /api/instances/{id}/update must name. */
+            plan_hash: string;
+            /** @description Why it can't run now (empty when it can). */
+            refusals: string[];
+            steps: components["schemas"]["OpStep"][];
+            /** @description The stored settings the target no longer declares. */
+            dropped_settings: string[];
+        };
+        /** @description One step of an operation's op record (hub.Step; contract §11.7). */
+        OpStep: {
+            key: string;
+            label: string;
+            /** @enum {string} */
+            state: "waiting" | "running" | "done" | "failed" | "stopped" | "undone";
+            percent?: number;
+            detail?: string;
+            /** Format: date-time */
+            started_at?: string;
+            /** Format: date-time */
+            ended_at?: string;
+            /** @description A batch's per-app step only - that app's own operation's id once it was accepted. */
+            op_id?: string;
+            /** @description A pull step only (a start's images, an update's or a database upgrade's pull) - one entry per image, in the detail's order. */
+            images?: components["schemas"]["ImagePull"][];
+            /**
+             * @description A batch's per-app step only, once that app's turn ended (updated also stands for a database's upgraded); the detail says the same in words.
+             * @enum {string}
+             */
+            outcome?: "updated" | "failed" | "skipped" | "not_started" | "stopped";
+            /** @description A batch's per-app step only, when its outcome is updated - what changed (for the database batch one database change per upgraded service), refs redacted like the detail. */
+            changes?: components["schemas"]["UpdateChange"][];
+        };
+        /** @description One image of a pull step (hub.ImagePull; contract §11.7). */
+        ImagePull: {
+            /** @description The image as the step's detail names it (no digest), redacted like the detail. */
+            ref: string;
+            /** @enum {string} */
+            state: "waiting" | "pulling" | "done" | "left" | "failed" | "cancelled" | "backoff";
+            /** @description Bytes downloaded. */
+            done: number;
+            /** @description Bytes in all; 0 until known. */
+            total: number;
+            /** @description total is known. */
+            sized: boolean;
+        };
+        /** @description An instance's (or a batch's) operation record (hub.OpRecord; contract §11.7). */
+        OpRecord: {
+            op: string;
+            /**
+             * Format: date-time
+             * @description The end, or the start while running.
+             */
+            at: string;
+            ok: boolean;
+            error?: string;
+            /** @description The tail of compose's output (secrets redacted). */
+            output?: string;
+            hint?: string;
+            rolled_back?: boolean;
+            op_id?: string;
+            running?: boolean;
+            result?: {
+                [key: string]: string;
+            };
+            warnings?: string[];
+            /** @description The HTTP status a failure stands for. */
+            status?: number;
+            actor?: string;
+            steps?: components["schemas"]["OpStep"][];
+            created?: components["schemas"]["Created"];
+            stopping?: boolean;
+            stoppable?: boolean;
+            point_of_no_return?: boolean;
+            stopped_by?: string;
+            /** Format: date-time */
+            stopped_at?: string;
+            interrupted?: boolean;
+            /** @description What a Stop puts back. */
+            before?: {
+                [key: string]: string;
+            };
+        };
+        /** @description What an operation made (a Stop undoes exactly these); the three lists are always present. */
+        Created: {
+            volumes: string[];
+            keycloak_clients: string[];
+            groups: string[];
+        };
+        /** @description One database service waiting on its upgrade. */
+        DatabaseUpgradeView: {
+            instance: string;
+            service: string;
+            engine: string;
+            from: string;
+            to: string;
+            /**
+             * @description pending: the app runs pinned on its old server; kept: the instance keeps its previous template version; held: no start until it is upgraded or restored; failed: a rollback failed.
+             * @enum {string}
+             */
+            state: "pending" | "kept" | "held" | "failed";
+            reason?: string;
+        };
+        /** @description GET /api/updates/db-upgrades: hub.DBBatchPreview's keys and the fresh sign-in's client. */
+        DBBatchPreview: {
+            items: components["schemas"]["DBBatchItem"][];
+            /** @description Covers every item that would run (empty when none can). */
+            plan_hash: string;
+            /** @description The line the confirmation types. */
+            typed: string;
+            fresh_auth: components["schemas"]["FreshAuthInfo"] | null;
+        };
+        /** @description One app of the database batch preview. */
+        DBBatchItem: {
+            instance: string;
+            services: components["schemas"]["ServicePlan"][];
+            plan_hash: string;
+            /** @description Why it can't run now (it is left out of the batch). */
+            refusals: string[];
+        };
+        /** @description One database service's upgrade plan (dbupgrade.ServicePlan). */
+        ServicePlan: {
+            service: string;
+            engine: string;
+            from: components["schemas"]["DBMajor"];
+            to: components["schemas"]["DBMajor"];
+            /** @description The volume's (engine) name. */
+            volume: string;
+            /** @description Its compose key. */
+            volume_key: string;
+            from_image: string;
+            to_image: string;
+            helper: string;
+            from_path: string;
+            to_path: string;
+            /** @description The engines other than PostgreSQL, each hop's job. */
+            hops?: components["schemas"]["DBUpgradeHop"][];
+            /** @description The template allows a database-only backup. */
+            database_only_backup: boolean;
+        };
+        /** @description One hop of a database upgrade. */
+        DBUpgradeHop: {
+            from: components["schemas"]["DBMajor"];
+            to: components["schemas"]["DBMajor"];
+            /** @description The job's image (the helper, or the server of to). */
+            image: string;
+        };
+        /** @description A database major (an integer) or an "X.Y" release series (a string). */
+        DBMajor: number | string;
+        /** @description The fresh sign-in's client (freshauth.AuthorizeInfo): only static values, never a state, nonce, code or PKCE verifier. */
+        FreshAuthInfo: {
+            authorize_url: string;
+            client_id: string;
+            redirect_uri: string;
+            /** @description "totp" when the governing template accepts only a code (add pc_method=totp to the authorize URL). */
+            pc_method?: string;
+            /** @description Set when none of the person's methods can pass the governing rule (shown instead of the popup). */
+            refusal?: string;
+        };
+        /** @description Hub Settings → Updates (the answer has the defaults filled in). */
+        UpdateSettings: {
+            /** @description HH:MM of the server's time. */
+            window_start: string;
+            /** @description HH:MM of the server's time (it may cross midnight). */
+            window_end: string;
+            security_days: number;
+        };
+        /** @description A long operation's 202 answer (contract §11.7 "Op history"): poll is where its record is read. */
+        AsyncOp: {
+            op_id: string;
+            op: string;
+            instance: string;
+            /** @description /api/instances/<instance>/op?op_id=<op_id> */
+            poll: string;
+        };
+        /** @description The outcome of the last template source sync. */
+        SourceSyncStatus: {
+            trigger: string;
+            running: boolean;
+            /** Format: date-time */
+            started_at: string;
+            /**
+             * Format: date-time
+             * @description Always written; Go's zero time (0001-01-01T00:00:00Z) while running.
+             */
+            finished_at: string;
+            started_unix: number;
+            finished_unix?: number;
+            ok: boolean;
+            sources: components["schemas"]["SourceSyncResult"][];
+            /** @description Enabled instances with no (valid) template after the sync. */
+            missing_templates?: string[];
+        };
+        /** @description One source's sync. */
+        SourceSyncResult: {
+            name: string;
+            ok: boolean;
+            /** @description The commit before the sync. */
+            before?: string;
+            /** @description The commit after it. */
+            after?: string;
+            updated: boolean;
+            rolled_back?: boolean;
+            rolled_back_for?: string[];
+            kept_for?: string[];
+            held_for?: string[];
+            error?: string;
         };
     };
     responses: never;
@@ -8002,7 +8405,9 @@ export interface operations {
     };
     getInstancesByIdOp: {
         parameters: {
-            query?: never;
+            query?: {
+                op_id?: string;
+            };
             header?: never;
             path: {
                 id: string;
@@ -8011,13 +8416,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The op record. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["OpRecord"];
                 };
             };
             /** @description An error */
@@ -8040,19 +8445,21 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": {
+                    op_id?: string;
+                };
             };
         };
         responses: {
-            /** @description OK (schema todo) */
-            200: {
+            /** @description Accepted; the record (stopping). */
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["OpRecord"];
                 };
             };
             /** @description An error */
@@ -8455,13 +8862,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The preview. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["UpdatePreview"];
                 };
             };
             /** @description An error */
@@ -8484,19 +8891,22 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": {
+                    /** @description The preview's plan_hash. */
+                    plan_hash: string;
+                };
             };
         };
         responses: {
-            /** @description OK (schema todo) */
-            200: {
+            /** @description Started. */
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["AsyncOp"];
                 };
             };
             /** @description An error */
@@ -8519,19 +8929,22 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": {
+                    /** @enum {string} */
+                    mode: "manual" | "auto_minor" | "auto_all";
+                };
             };
         };
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The instance's update view after the change. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["UpdateView"];
                 };
             };
             /** @description An error */
@@ -8556,17 +8969,17 @@ export interface operations {
         };
         requestBody?: {
             content: {
-                "application/json": unknown;
+                "application/json": Record<string, never>;
             };
         };
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The instance's update view after the resume. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["UpdateView"];
                 };
             };
             /** @description An error */
@@ -10476,13 +10889,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The settings. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["UpdateSettings"];
                 };
             };
             /** @description An error */
@@ -10503,19 +10916,19 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": components["schemas"]["UpdateSettings"];
             };
         };
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The saved settings, defaults filled in. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["UpdateSettings"];
                 };
             };
             /** @description An error */
@@ -11064,13 +11477,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The last sync's status (null before any since the start). */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": {
+                        last: components["schemas"]["SourceSyncStatus"] | null;
+                    };
                 };
             };
             /** @description An error */
@@ -11093,17 +11508,21 @@ export interface operations {
         };
         requestBody?: {
             content: {
-                "application/json": unknown;
+                "application/json": Record<string, never>;
             };
         };
         responses: {
-            /** @description OK (schema todo) */
+            /** @description Synced. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": {
+                        last: components["schemas"]["SourceSyncStatus"] | null;
+                        /** @constant */
+                        status: "synced";
+                    };
                 };
             };
             /** @description An error */
@@ -12442,13 +12861,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The list. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["UpdatesList"];
                 };
             };
             /** @description An error */
@@ -12469,19 +12888,22 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": {
+                    /** @enum {string} */
+                    kind: "minor" | "major";
+                };
             };
         };
         responses: {
-            /** @description OK (schema todo) */
-            200: {
+            /** @description Started. */
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["AsyncOp"];
                 };
             };
             /** @description An error */
@@ -12504,13 +12926,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The preview. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["DBBatchPreview"];
                 };
             };
             /** @description An error */
@@ -12531,19 +12953,29 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": {
+                    /** @description The preview's plan_hash. */
+                    plan_hash: string;
+                    /** @description The preview's typed line, as typed. */
+                    typed: string;
+                    /** @description The fresh sign-in's authorization code. */
+                    code: string;
+                    /** @description Its PKCE verifier. */
+                    code_verifier: string;
+                    nonce: string;
+                };
             };
         };
         responses: {
-            /** @description OK (schema todo) */
-            200: {
+            /** @description Started. */
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["AsyncOp"];
                 };
             };
             /** @description An error */
@@ -12566,17 +12998,19 @@ export interface operations {
         };
         requestBody?: {
             content: {
-                "application/json": unknown;
+                "application/json": {
+                    op_id?: string;
+                };
             };
         };
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The batch's record. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["OpRecord"];
                 };
             };
             /** @description An error */

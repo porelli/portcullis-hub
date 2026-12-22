@@ -731,6 +731,14 @@ func (s *Server) handleInstanceOps(w http.ResponseWriter, r *http.Request) {
 // stopOpIDRe is an operation id (hub.newOpID: 16 lowercase hex digits).
 var stopOpIDRe = hub.OpIDRe
 
+// stopOpBody is POST /api/instances/{id}/op/stop's: {} or {"op_id"}.
+// RawMessage: a present "op_id" is seen whatever its value, so
+// {"op_id": null} is a 400, never read as {}. (omitempty only documents
+// that the key is optional; it is a decode-only type.)
+type stopOpBody struct {
+	OpID json.RawMessage `json:"op_id,omitempty"`
+}
+
 // handleStopOp stops the instance's operation and undoes what it did
 // (contract §11.7 "Stop"; body {"op_id": "<16 hex>"} — only that
 // operation, another one now is 409 "the operation changed" with the
@@ -746,11 +754,7 @@ func (s *Server) handleStopOp(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	// RawMessage: a present "op_id" is seen whatever its value, so
-	// {"op_id": null} is a 400, never read as {}.
-	var b struct {
-		OpID json.RawMessage `json:"op_id"`
-	}
+	var b stopOpBody
 	const usage = `{} or {"op_id": "<16 hex>"}`
 	if !decodeStrict(w, r, &b, usage) {
 		return

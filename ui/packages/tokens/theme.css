@@ -18,11 +18,15 @@
   --color-info-fg: var(--pc-info-fg);
   --color-warn: var(--pc-warn);
   --color-warn-fg: var(--pc-warn-fg);
+  --color-warn-text: var(--pc-warn-text);
   --color-danger: var(--pc-danger);
   --color-danger-fg: var(--pc-danger-fg);
+  --color-danger-text: var(--pc-danger-text);
   --color-success: var(--pc-success);
   --color-success-fg: var(--pc-success-fg);
   --color-focus: var(--pc-focus);
+  --color-mark-bars: var(--pc-mark-bars);
+  --color-mark-arch: var(--pc-mark-arch);
 
   --radius: var(--pc-radius);
 

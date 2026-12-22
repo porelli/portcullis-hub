@@ -119,6 +119,12 @@ func newDBOpFixture(t *testing.T, files map[string]string) *dbOpFixture {
 		}
 		return nil, errors.New("unexpected job " + s.Cmd[0])
 	})
+	if strings.Contains(files["manifest.yaml"], "\ninstances: multi\n") {
+		// A multi-instance template has no default instance of its own.
+		if err := d.h.CreateInstance("vik", "vik", nil); err != nil {
+			t.Fatal(err)
+		}
+	}
 	if err := d.h.Enable("vik"); err != nil {
 		t.Fatal(err)
 	}

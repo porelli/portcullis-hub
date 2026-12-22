@@ -23,6 +23,13 @@ func (s *Server) registerDBUpgrade(mux routeMux) {
 	mux.HandleFunc("POST /api/updates/db-upgrades", s.handleDBBatch)
 }
 
+// dbBatchPreviewView is GET /api/updates/db-upgrades: the batch preview
+// and the fresh sign-in's client.
+type dbBatchPreviewView struct {
+	*hub.DBBatchPreview
+	FreshAuth *freshauth.AuthorizeInfo `json:"fresh_auth"`
+}
+
 // handleDBBatchPreview is "Upgrade all databases"' preview: every app
 // with a database upgrade waiting, the batch plan hash and typed line.
 func (s *Server) handleDBBatchPreview(w http.ResponseWriter, r *http.Request) {
@@ -30,10 +37,7 @@ func (s *Server) handleDBBatchPreview(w http.ResponseWriter, r *http.Request) {
 	if !s.adminOnly(w, r) {
 		return
 	}
-	writeJSON(w, struct {
-		*hub.DBBatchPreview
-		FreshAuth *freshauth.AuthorizeInfo `json:"fresh_auth"`
-	}{s.Hub.DBUpgradeBatchPreview(), s.Hub.AdminFreshAuthInfo()})
+	writeJSON(w, dbBatchPreviewView{s.Hub.DBUpgradeBatchPreview(), s.Hub.AdminFreshAuthInfo()})
 }
 
 type dbBatchBody struct {
