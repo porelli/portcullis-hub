@@ -95,12 +95,14 @@ func (a *API) preflightPull(w http.ResponseWriter, r *http.Request, ref string) 
 	}
 	pf := a.preflight
 	if !pf.limiter.Allow() {
-		// Retry-After: when the next pull is allowed (whole seconds, at
-		// least 1; the reservation is only measured, then given back).
-		r := pf.limiter.Reserve()
-		d := r.Delay()
-		r.Cancel()
-		w.Header().Set("Retry-After", strconv.Itoa(max(1, int(math.Ceil(d.Seconds())))))
+		// Retry-After: when the next pull is allowed — the time until the
+		// bucket holds one token again (whole seconds, at least 1; read
+		// only, nothing taken).
+		secs := 1
+		if rate := float64(pf.limiter.Limit()); rate > 0 {
+			secs = max(1, int(math.Ceil((1-pf.limiter.Tokens())/rate)))
+		}
+		w.Header().Set("Retry-After", strconv.Itoa(secs))
 		writeError(w, http.StatusTooManyRequests, "too many preflight pulls: try again in a minute")
 		return
 	}

@@ -230,9 +230,12 @@ type pullOpts struct {
 	cancelOnFail bool
 	// retry, if set, says whether a failed pull is tried again and after
 	// how long (the image "waiting for the worker" meanwhile, slept with
-	// sleep); only ctx's end stops the retries.
-	retry func(err error) (time.Duration, bool)
-	sleep func(ctx context.Context, d time.Duration) error
+	// sleep); ctx's end stops the retries, and so does retryBudget: the
+	// waits summed over every image never pass it (the wait that would
+	// is not slept: the pull fails with the error that asked for it).
+	retry       func(err error) (time.Duration, bool)
+	retryBudget time.Duration
+	sleep       func(ctx context.Context, d time.Duration) error
 }
 
 // pullWithProgress pulls every ref with pull — in parallel unless
@@ -258,6 +261,7 @@ func pullWithProgress(ctx context.Context, refs []string, pull pullFunc, o pullO
 	}
 	var mu sync.Mutex
 	last := 0
+	var waited time.Duration // the retries' waits so far (under mu)
 	// report: under mu, so the writes keep their order.
 	report := func() {
 		var done, total int64
@@ -301,6 +305,11 @@ func pullWithProgress(ctx context.Context, refs []string, pull pullFunc, o pullO
 				break
 			}
 			mu.Lock()
+			if waited+d > o.retryBudget {
+				mu.Unlock()
+				break // the budget is spent: err stands
+			}
+			waited += d
 			ip.state = "backoff"
 			report()
 			mu.Unlock()

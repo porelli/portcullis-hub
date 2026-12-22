@@ -22,6 +22,12 @@ type progressPreflighter interface {
 // that sent no Retry-After.
 var workerBusyWait = 3 * time.Second
 
+// workerBusyBudget bounds one operation's waits on a worker's 429s,
+// summed over its images: a worker that keeps answering 429 never holds
+// the instance's lock (or the update window's batch) forever — the pull
+// then fails as rate limited.
+const workerBusyBudget = 30 * time.Minute
+
 // pullOpImages is an operation's pull step (the update's and the
 // database upgrade's new images): every ref pulled on id's runtime with
 // the bytes in step's percent and detail (pullWithProgress, as a start's
@@ -44,7 +50,8 @@ var workerBusyWait = 3 * time.Second
 // ref pinned by digest (checked before any pull), one at a time (the
 // agent's preflight slots and rate), a 429 waited out (its Retry-After,
 // else workerBusyWait; the image "waiting for the worker") until ctx
-// ends; the agent's own words in the log only. An image no bundle comes
+// ends or the op's waits reach workerBusyBudget (then the pull fails,
+// rate limited); the agent's own words in the log only. An image no bundle comes
 // to name is swept by the agent after 24 h.
 func (h *Hub) pullOpImages(ctx context.Context, p *Progress, step, id string, refs []string) (string, error) {
 	rt := h.rtOf(id)
@@ -64,7 +71,7 @@ func (h *Hub) pullOpImages(ctx context.Context, p *Progress, step, id string, re
 			return "", statusErr(409, "%s can't pre-pull images", h.serverName(server))
 		}
 		pull = pre.PreflightPullProgress
-		o.sequential, o.retry = true, workerRetry
+		o.sequential, o.retry, o.retryBudget = true, workerRetry, workerBusyBudget
 	case rt.Kind() == runtime.KindKubernetes:
 		pull = func(ctx context.Context, ref string, _ func(int64, int64, bool)) error {
 			return rt.EnsureImage(ctx, ref)

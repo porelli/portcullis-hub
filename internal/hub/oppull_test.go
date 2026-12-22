@@ -432,3 +432,121 @@ func pullProgress(t *testing.T, f *fixture, id string) (*Progress, context.Conte
 	})
 	return prog, ctx
 }
+
+// busyWorker is a worker that answers every preflight pull 429 (Retry-After
+// 2 s): saturated, or hostile.
+type busyWorker struct {
+	*realWorker
+	mu    sync.Mutex
+	pulls int
+}
+
+func (b *busyWorker) PreflightPullProgress(ctx context.Context, ref string, _ func(int64, int64, bool)) error {
+	b.mu.Lock()
+	b.pulls++
+	b.mu.Unlock()
+	return &agentrt.Error{Status: 429, AgentStatus: 429, Msg: "too many preflight pulls", RetryAfter: 2 * time.Second}
+}
+
+func newBusyWorker(t *testing.T) (*placedFixture, *busyWorker, string) {
+	t.Helper()
+	p := newPlacedFixture(t)
+	if err := p.create(t, "plainapp", "nas"); err != nil {
+		t.Fatal(err)
+	}
+	b := &busyWorker{realWorker: p.w}
+	p.h.setServer("nas", &serverRT{Name: "NAS", State: ServerReady, RT: b})
+	return p, b, "plain:2@sha256:" + strings.Repeat("4", 64)
+}
+
+// TestPullOpImagesWorkerBusyBudget: a worker answering 429 forever is
+// waited on for workerBusyBudget at most (summed over the op's images),
+// then the pull fails as rate limited — never "waiting" forever.
+func TestPullOpImagesWorkerBusyBudget(t *testing.T) {
+	p, b, next := newBusyWorker(t)
+	var waited time.Duration
+	p.h.sleep = func(ctx context.Context, d time.Duration) error {
+		waited += d // a fake clock: no real wait
+		return ctx.Err()
+	}
+	prog, ctx := pullProgress(t, p.fixture, "plainapp")
+	other := "plain:3@sha256:" + strings.Repeat("5", 64)
+	ref, err := p.h.pullOpImages(ctx, prog, StepPull, "plainapp", []string{next, other})
+	if ref != next || err == nil || err.Error() != "pulling it on NAS failed (rate limited)" {
+		t.Fatalf("pullOpImages = %q %v", ref, err)
+	}
+	if waited > workerBusyBudget || waited < workerBusyBudget-2*time.Second {
+		t.Fatalf("waited %s, budget %s", waited, workerBusyBudget)
+	}
+	b.mu.Lock()
+	n := b.pulls
+	b.mu.Unlock()
+	if want := int(workerBusyBudget/(2*time.Second)) + 1; n != want {
+		t.Fatalf("%d pulls, want %d", n, want)
+	}
+	if s := stepOf(prog.snapshot(), StepPull); !strings.Contains(s.Detail, "plain:2 — failed") || !strings.Contains(s.Detail, "plain:3 — cancelled") {
+		t.Fatalf("pull step: %+v", s)
+	}
+}
+
+// TestPullOpImagesWorkerBusyStop: a Stop during the wait on a worker's
+// 429 ends the op at once, stopped.
+func TestPullOpImagesWorkerBusyStop(t *testing.T) {
+	p, _, next := newBusyWorker(t)
+	sleeping := make(chan struct{})
+	var once sync.Once
+	p.h.sleep = func(ctx context.Context, d time.Duration) error {
+		once.Do(func() { close(sleeping) })
+		<-ctx.Done() // only the Stop ends this wait
+		return ctx.Err()
+	}
+	var opErr error
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		_, _, opErr = p.h.runOpSync("plainapp", OpUpdate, updAdmin, []Step{{Key: StepPull}}, func(ctx context.Context, ready func()) (map[string]string, []string, error) {
+			ready()
+			pr := progressFrom(ctx)
+			pr.Start(StepPull)
+			if _, err := p.h.pullOpImages(ctx, pr, StepPull, "plainapp", []string{next}); err != nil {
+				if ctx.Err() != nil {
+					return nil, nil, p.h.settleOp("plainapp", OpUpdate, pr, ctx.Err())
+				}
+				return nil, nil, err
+			}
+			return nil, nil, nil
+		})
+	}()
+	select {
+	case <-sleeping:
+	case <-time.After(10 * time.Second):
+		t.Fatal("never waited on the worker")
+	}
+	// The record is written throttled: polled.
+	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(5 * time.Millisecond) {
+		r := p.h.LastOp("plainapp")
+		if r != nil && strings.Contains(stepOf(*r, StepPull).Detail, "plain:2 — waiting for the worker") {
+			break
+		}
+		if time.Now().After(deadline) {
+			p.h.cancelOp("plainapp", updAdmin)
+			<-done
+			t.Fatalf("pull step while waiting: %+v", r)
+		}
+	}
+	if err := p.h.cancelOp("plainapp", updAdmin); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the Stop didn't end the wait")
+	}
+	if !isStopErr(opErr) {
+		t.Fatalf("op = %v, want a stop error", opErr)
+	}
+	r := opFile(t, p.h, "plainapp")
+	if r.Running || r.OK || r.StoppedBy == "" || stepOf(r, StepPull).State != StepStopped {
+		t.Fatalf("record %+v", r)
+	}
+}
