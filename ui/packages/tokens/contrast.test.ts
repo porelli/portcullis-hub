@@ -231,6 +231,8 @@ describe('logo mark arch color', () => {
 });
 
 // Button variants in every state (ruling R35: AA contrast for all variants)
+// button.tsx line 14-17: variant classes define rest and hover; no :active class
+// means active/pressed reuses rest colors. focus-visible (line 10) adds a ring.
 describe('Button variants and states', () => {
   for (const name of ['dark', 'light'] as const) {
     describe(`${name} theme`, () => {
@@ -246,6 +248,16 @@ describe('Button variants and states', () => {
           const hoverBg = tint(pageOrSurface, theme.accent, 0.9);
           expect(contrastRatio(theme.accentFg, hoverBg)).toBeGreaterThanOrEqual(4.5);
         });
+
+        it('active/pressed: accent-fg on accent reaches at least 4.5:1 (no :active class, reuses rest)', () => {
+          // button.tsx line 14: no :active pseudo-class, so active state = rest state
+          expect(contrastRatio(theme.accentFg, theme.accent)).toBeGreaterThanOrEqual(4.5);
+        });
+
+        it('focus-visible: accent-fg on accent reaches at least 4.5:1 (content reuses rest)', () => {
+          // button.tsx line 10: focus-visible adds a ring, button content stays rest colors
+          expect(contrastRatio(theme.accentFg, theme.accent)).toBeGreaterThanOrEqual(4.5);
+        });
       });
 
       describe('danger variant', () => {
@@ -257,6 +269,15 @@ describe('Button variants and states', () => {
           const hoverBg = tint(pageOrSurface, theme.danger, 0.9);
           expect(contrastRatio(theme.dangerFg, hoverBg)).toBeGreaterThanOrEqual(4.5);
         });
+
+        it('active/pressed: danger-fg on danger reaches at least 4.5:1 (no :active class, reuses rest)', () => {
+          // button.tsx line 15: no :active pseudo-class
+          expect(contrastRatio(theme.dangerFg, theme.danger)).toBeGreaterThanOrEqual(4.5);
+        });
+
+        it('focus-visible: danger-fg on danger reaches at least 4.5:1 (content reuses rest)', () => {
+          expect(contrastRatio(theme.dangerFg, theme.danger)).toBeGreaterThanOrEqual(4.5);
+        });
       });
 
       describe('outline variant', () => {
@@ -266,6 +287,15 @@ describe('Button variants and states', () => {
 
         it('hover: text on surface-2 reaches at least 4.5:1', () => {
           expect(contrastRatio(theme.text, theme.surface2)).toBeGreaterThanOrEqual(4.5);
+        });
+
+        it('active/pressed: text on surface reaches at least 4.5:1 (no :active class, reuses rest)', () => {
+          // button.tsx line 16: no :active pseudo-class
+          expect(contrastRatio(theme.text, theme.surface)).toBeGreaterThanOrEqual(4.5);
+        });
+
+        it('focus-visible: text on surface reaches at least 4.5:1 (content reuses rest)', () => {
+          expect(contrastRatio(theme.text, theme.surface)).toBeGreaterThanOrEqual(4.5);
         });
       });
 
@@ -277,6 +307,25 @@ describe('Button variants and states', () => {
         it('hover: text on surface-2 reaches at least 4.5:1', () => {
           expect(contrastRatio(theme.text, theme.surface2)).toBeGreaterThanOrEqual(4.5);
         });
+
+        it('active/pressed: text on bg reaches at least 4.5:1 (no :active class, reuses rest)', () => {
+          // button.tsx line 17: no :active pseudo-class
+          expect(contrastRatio(theme.text, theme.bg)).toBeGreaterThanOrEqual(4.5);
+        });
+
+        it('focus-visible: text on bg reaches at least 4.5:1 (content reuses rest)', () => {
+          expect(contrastRatio(theme.text, theme.bg)).toBeGreaterThanOrEqual(4.5);
+        });
+      });
+
+      // Focus ring (button.tsx line 10: focus-visible:ring-2 ring-focus)
+      // Non-text contrast requirement: ≥ 3:1
+      it('focus ring on bg reaches at least 3:1', () => {
+        expect(contrastRatio(theme.focus, theme.bg)).toBeGreaterThanOrEqual(3);
+      });
+
+      it('focus ring on surface reaches at least 3:1', () => {
+        expect(contrastRatio(theme.focus, theme.surface)).toBeGreaterThanOrEqual(3);
       });
     });
   }

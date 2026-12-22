@@ -778,13 +778,12 @@ func (p *Progress) finish(r OpRecord, err error) {
 		}
 		switch {
 		case stopping && !strings.HasPrefix(s.Key, UndoPrefix):
-			p.stoppedLocked(s, end)
+			p.stoppedLocked(s, end) // sets State, EndedAt and Outcome
 		case err != nil && !stopped:
-			s.State = StepFailed
+			s.State, s.EndedAt = StepFailed, &end
 		default:
-			s.State = StepDone
+			s.State, s.EndedAt = StepDone, &end
 		}
-		s.EndedAt = &end
 	}
 	r.OpID, r.Steps, r.Created, r.Before = cur.OpID, cur.Steps, cur.Created, cur.Before
 	// The operation's own warnings are redacted like the record's (a
