@@ -1,8 +1,9 @@
 /**
  * Both shells (the Hub listener's and the people listener's) in every
  * project: they load with no console error and no CSP violation (the
- * helpers' guard), axe finds nothing in either theme, the drawer works at
- * phone size (the sidebar at desktop size), the theme toggle switches
+ * helpers' guard), axe finds nothing in either theme, the logo arch takes
+ * each theme's colour, the drawer works at phone size (the sidebar at
+ * desktop size), the theme toggle switches
  * <html data-theme> and the choice survives a reload, and the
  * 60-character portal name and user never make the page scroll sideways.
  */
@@ -39,6 +40,22 @@ for (const shell of shells) {
         await openShell(page, shell.url);
         await expect(page.locator('html')).toHaveAttribute('data-theme', colorScheme);
         await expectNoA11yViolations(page);
+      });
+    }
+
+    // The arch is coloured by a class rule (fill: var(--arch)), which also
+    // reaches a <symbol>/<use> copy; a presentation fill attribute does not.
+    for (const [colorScheme, arch] of [
+      ['light', 'rgb(23, 23, 23)'],
+      ['dark', 'rgb(232, 237, 245)'],
+    ] as const) {
+      test(`the logo arch takes the ${colorScheme} theme's colour`, async ({ page }) => {
+        await page.emulateMedia({ colorScheme });
+        await openShell(page, shell.url);
+        await expect(page.locator('html')).toHaveAttribute('data-theme', colorScheme);
+        const mark = page.locator('header .pc-mark-arch');
+        await expect(mark).toHaveCount(1);
+        await expect(mark).toHaveCSS('fill', arch);
       });
     }
 

@@ -114,6 +114,31 @@ describe('Generated CSS structure', () => {
     });
   });
 
+  describe('logo arch colour', () => {
+    // Every theme block sets --arch from markArch; the class rule paints it.
+    it('sets --arch from markArch in each theme block', () => {
+      const blocks = [
+        [/:root\s*\{([^}]+)\}/, tokens.colors.dark.markArch],
+        [/:root:not\(\[data-theme\]\)\s*\{([^}]+)\}/, tokens.colors.light.markArch],
+        [/:root\[data-theme=dark\]\s*\{([^}]+)\}/, tokens.colors.dark.markArch],
+        [/:root\[data-theme=light\]\s*\{([^}]+)\}/, tokens.colors.light.markArch],
+      ] as const;
+      for (const [re, arch] of blocks) {
+        const block = tokensCSS.match(re);
+        expect(block).toBeTruthy();
+        expect(block![1]).toContain(`--arch: ${arch};`);
+      }
+      expect(tokens.colors.dark.markArch).toBe('#e8edf5');
+      expect(tokens.colors.light.markArch).toBe('#171717');
+    });
+
+    it('has the .pc-mark-arch class rule with fill: var(--arch)', () => {
+      const rule = tokensCSS.match(/\.pc-mark-arch\s*\{([^}]+)\}/);
+      expect(rule).toBeTruthy();
+      expect(rule![1].trim()).toBe('fill: var(--arch);');
+    });
+  });
+
   describe('touch target min-height', () => {
     it('.pc-btn has min-height: var(--pc-touch)', () => {
       // Match .pc-btn { ... }
