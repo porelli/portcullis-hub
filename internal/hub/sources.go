@@ -30,7 +30,7 @@ func ValidSourceURL(u string) bool { return sourceURLRe.MatchString(u) }
 // gitReadOnly are the git commands that change nothing on disk; every
 // other one (clone, pull, reset) writes a checkout and asks the write
 // gate first (contract §20.5).
-var gitReadOnly = map[string]bool{"rev-parse": true}
+var gitReadOnly = map[string]bool{"rev-parse": true, "ls-remote": true}
 
 // gitSubcommand is args' git command (after any -C <dir>).
 func gitSubcommand(args []string) string {
@@ -97,7 +97,10 @@ func (h *Hub) autoLoadDefaultTemplates() {
 
 // AddSource clones a template repository and adds it to the catalog.
 // An https:// credential in repoURL is split off (sourcecreds.go): the
-// clone, state.yaml and the API see the URL without it.
+// clone, state.yaml and the API see the URL without it. An existing
+// source with the same URL (without its credential), given a credential,
+// gets it instead of its stored one (rotateSourceCred): the default
+// source included, its apps untouched.
 func (h *Hub) AddSource(name, repoURL string) error {
 	if !templates.ValidID(name) {
 		return statusErr(400, "invalid source name (use lowercase letters, digits, - and _)")
@@ -117,16 +120,16 @@ func (h *Hub) AddSource(name, repoURL string) error {
 		}
 		return false
 	}
-	h.mu.RLock()
-	dup := exists()
-	h.mu.RUnlock()
-	if dup {
-		return statusErr(400, "source already exists: %s", name)
-	}
 	if _, busy := h.sourceOps.LoadOrStore(name, struct{}{}); busy {
 		return statusErr(409, "source %s is already being added", name)
 	}
 	defer h.sourceOps.Delete(name)
+	h.mu.RLock()
+	dup := exists()
+	h.mu.RUnlock()
+	if dup {
+		return h.rotateSourceCred(name, repoURL, cred)
+	}
 
 	repoDir := filepath.Join(h.cfg.DataDir, "repos", name)
 	if _, err := os.Stat(repoDir); err == nil {
@@ -155,8 +158,12 @@ func (h *Hub) AddSource(name, repoURL string) error {
 	if cerr != nil {
 		h.mu.Unlock()
 		fsutil.RemoveAll(repoDir)
-		log.Printf("source %s: %v: %v", name, errSourceCredNotStored, cerr)
-		return statusErr(500, "%v", errSourceCredNotStored)
+		fixed := errSourceCredNotStored
+		if cred == nil {
+			fixed = errSourceCredNotCleared
+		}
+		log.Printf("source %s: %v: %v", name, fixed, cerr)
+		return statusErr(500, "%v", fixed)
 	}
 	h.st.Sources = append(h.st.Sources, state.Source{Name: name, URL: repoURL, Path: repoDir})
 	h.saveLocked()
@@ -168,11 +175,47 @@ func (h *Hub) AddSource(name, repoURL string) error {
 	return nil
 }
 
+// rotateSourceCred replaces existing source name's credential with cred
+// when cleanURL is its URL; else (or without cred: a credential is only
+// dropped with its source) the source already exists. The new
+// credential must reach the remote (git ls-remote) before it is stored.
+// Caller holds sourceOps.
+func (h *Hub) rotateSourceCred(name, cleanURL string, cred *sourceCredential) error {
+	h.mu.RLock()
+	var src *state.Source
+	for i := range h.st.Sources {
+		if h.st.Sources[i].Name == name {
+			c := h.st.Sources[i]
+			src = &c
+		}
+	}
+	h.mu.RUnlock()
+	if cred == nil || src == nil || src.URL != cleanURL || src.Path == "" {
+		return statusErr(400, "source already exists: %s", name)
+	}
+	if out, err := runGitEnv(gitTimeout, sourceGitEnv(cleanURL, cred), "ls-remote", "--", cleanURL, "HEAD"); err != nil {
+		log.Printf("source %s: the new credential: git ls-remote: %v: %s", name, err, scrubSourceCred(strings.TrimSpace(string(out)), cred))
+		return statusErr(400, "the repository refused the new credential (see the Hub log): the stored one is kept")
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if err := h.saveSourceCred(name, cred); err != nil {
+		log.Printf("source %s: %v: %v", name, errSourceCredNotStored, err)
+		return statusErr(500, "%v", errSourceCredNotStored)
+	}
+	log.Printf("source %s: credential replaced", name)
+	return nil
+}
+
 // RemoveSource stops the source's enabled apps, then removes it.
 func (h *Hub) RemoveSource(name string) error {
 	if name == DefaultSourceName {
 		return statusErr(400, "cannot remove the default template source")
 	}
+	if _, busy := h.sourceOps.LoadOrStore(name, struct{}{}); busy {
+		return statusErr(409, "source %s is being added or changed", name)
+	}
+	defer h.sourceOps.Delete(name)
 	h.mu.RLock()
 	var src *state.Source
 	for i := range h.st.Sources {
@@ -217,13 +260,13 @@ func (h *Hub) RemoveSource(name string) error {
 	}
 	h.st.Sources = kept
 	h.saveLocked()
+	if err := h.removeSourceCred(name); err != nil {
+		log.Printf("source %s: removing its stored credential: %v", name, err)
+	}
 	h.mu.Unlock()
 
 	if src.Path != "" && fsutil.Within(filepath.Join(h.cfg.DataDir, "repos"), src.Path) {
 		fsutil.RemoveAll(src.Path)
-	}
-	if err := h.removeSourceCred(name); err != nil {
-		log.Printf("source %s: removing its stored credential: %v", name, err)
 	}
 	h.Discover()
 	return h.WritePolicy()

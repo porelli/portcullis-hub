@@ -53,10 +53,12 @@ func privateGitServer(t *testing.T) (host, work string) {
 	git(t, work, "commit", "-qm", "one")
 	os.MkdirAll(srv, 0o755)
 	git(t, root, "clone", "-q", "--bare", "--", work, filepath.Join(srv, "tpl.git"))
+	git(t, root, "clone", "-q", "--bare", "--", work, filepath.Join(srv, "pub", "tpl.git"))
 	git(t, work, "remote", "add", "origin", filepath.Join(srv, "tpl.git"))
 	backend := &cgi.Handler{Path: gitPath, Args: []string{"http-backend"}, Env: []string{"GIT_PROJECT_ROOT=" + srv, "GIT_HTTP_EXPORT_ALL=1"}}
 	ts := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if u, p, ok := r.BasicAuth(); !ok || u != srcUserMarker || p != srcPassMarker {
+		// /pub/ is public; the rest needs the credential.
+		if u, p, ok := r.BasicAuth(); !strings.HasPrefix(r.URL.Path, "/pub/") && (!ok || u != srcUserMarker || p != srcPassMarker) {
 			w.Header().Set("WWW-Authenticate", `Basic realm="t"`)
 			http.Error(w, "unauthorized", http.StatusUnauthorized)
 			return
@@ -64,9 +66,17 @@ func privateGitServer(t *testing.T) (host, work string) {
 		backend.ServeHTTP(w, r)
 	}))
 	t.Cleanup(ts.Close)
-	// The Hub's git trusts the test server; no user or system config.
+	// The Hub's git trusts the test server; no system config, and a
+	// global one with a storing helper the Hub's reset must silence.
 	t.Setenv("GIT_SSL_NO_VERIFY", "true")
-	t.Setenv("GIT_CONFIG_GLOBAL", "/dev/null")
+	store := filepath.Join(root, "cred-store")
+	writeFile(t, filepath.Join(root, "gitconfig"), "[credential]\n\thelper = store --file="+store+"\n")
+	t.Setenv("GIT_CONFIG_GLOBAL", filepath.Join(root, "gitconfig"))
+	t.Cleanup(func() {
+		if _, err := os.Stat(store); !os.IsNotExist(err) {
+			t.Errorf("an inherited credential helper ran (the store file exists: %v)", err)
+		}
+	})
 	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
 	return strings.TrimPrefix(ts.URL, "https://"), work
 }
@@ -194,12 +204,54 @@ func TestCredentialedSourceNeverLeaks(t *testing.T) {
 	b, _ = json.Marshal(h.SourceSync())
 	assertNoMarker(t, "the sync status", string(b))
 
+	// Rotation: the same URL with a credential replaces the stored one
+	// once the remote accepts it; a refused one keeps the stored one;
+	// without a credential the source already exists.
+	if err := h.AddSource("priv", wrong); err == nil || !strings.Contains(err.Error(), "stored one is kept") {
+		t.Errorf("rotation to a wrong credential = %v", err)
+	} else {
+		assertNoMarker(t, "the rotation refusal", err.Error())
+	}
+	if b, _ := os.ReadFile(h.sourceCredPath("priv")); !strings.Contains(string(b), srcPassMarker) {
+		t.Error("a refused rotation changed the stored credential")
+	}
+	if err := h.AddSource("priv", withCred); err != nil {
+		t.Errorf("rotation = %v", err)
+	}
+	if err := h.AddSource("priv", clean); err == nil || !strings.Contains(err.Error(), "already exists") {
+		t.Errorf("re-add without a credential = %v", err)
+	}
+	// An unusable stored credential fails the sync closed.
+	head := git(t, filepath.Join(data, "repos", "priv"), "rev-parse", "HEAD")
+	writeFile(t, h.sourceCredPath("priv"), "{not json "+srcPassMarker)
+	writeFile(t, filepath.Join(work, "grafana", "README"), "three\n")
+	git(t, work, "commit", "-qam", "three")
+	git(t, work, "push", "-q", "origin", "main")
+	if err := h.SyncSources(); err == nil {
+		t.Error("a sync with an unusable credential succeeded")
+	}
+	if st := h.SourceSync(); len(st.Sources) != 1 || !strings.Contains(st.Sources[0].Error, errSourceCredUnusable.Error()) {
+		t.Errorf("sync status = %+v", st)
+	}
+	if got := git(t, filepath.Join(data, "repos", "priv"), "rev-parse", "HEAD"); got != head {
+		t.Errorf("the checkout moved to %s", got)
+	}
+	assertNoMarker(t, "the log", logs.String())
+
 	// Removing the source removes its credential.
 	if err := h.RemoveSource("priv"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(h.sourceCredPath("priv")); !os.IsNotExist(err) {
 		t.Errorf("credential kept after the removal: %v", err)
+	}
+	// A stale credential file goes when a public source takes the name.
+	writeFile(t, h.sourceCredPath("pub"), `{"username":"x","password":"y"}`)
+	if err := h.AddSource("pub", "https://"+host+"/pub/tpl.git"); err != nil {
+		t.Fatalf("public AddSource: %v", err)
+	}
+	if _, err := os.Stat(h.sourceCredPath("pub")); !os.IsNotExist(err) {
+		t.Errorf("stale credential kept: %v", err)
 	}
 }
 
@@ -217,6 +269,7 @@ func TestSourceURLRefusals(t *testing.T) {
 		"https://git.example.invalid/x.git#" + srcPassMarker,
 		"https://git.example.invalid/x.git?",
 		"https://" + srcUserMarker + ":" + url.PathEscape("a\n"+srcPassMarker) + "@git.example.invalid/x.git",
+		"https://" + srcUserMarker + ":%FF" + srcPassMarker + "@git.example.invalid/x.git",
 		"ftp://" + srcUserMarker + ":" + srcPassMarker + "@git.example.invalid/x.git",
 	} {
 		err := h.AddSource("tok", u)

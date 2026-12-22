@@ -3,11 +3,14 @@ package hub
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/portcullis/hub/internal/fsutil"
 )
@@ -32,13 +35,15 @@ const sourceCredDir = "source-credentials"
 
 // The fixed refusals (they never echo the value).
 var (
-	errSourceURLInvalid    = errors.New("invalid source URL (https://, http://, ssh:// or user@host:path)")
-	errSourceURLQuery      = errors.New("source URL must not carry a query or fragment")
-	errSourceURLHTTPUser   = errors.New("an http:// source URL must not carry user information (use https:// for a private repository)")
-	errSourceURLSSHPass    = errors.New("an ssh:// source URL must not carry a password (use an SSH key)")
-	errSourceURLUserCtl    = errors.New("source URL user information must not contain control characters")
-	errSourceCredUnusable  = errors.New("the source's stored credential can't be read")
-	errSourceCredNotStored = errors.New("the source's credential could not be stored")
+	errSourceURLInvalid     = errors.New("invalid source URL (https://, http://, ssh:// or user@host:path)")
+	errSourceURLQuery       = errors.New("source URL must not carry a query or fragment")
+	errSourceURLHTTPUser    = errors.New("an http:// source URL must not carry user information (use https:// for a private repository)")
+	errSourceURLSSHPass     = errors.New("an ssh:// source URL must not carry a password (use an SSH key)")
+	errSourceURLUserCtl     = errors.New("source URL user information must not contain control characters")
+	errSourceCredUnusable   = errors.New("the source's stored credential can't be read")
+	errSourceCredNotStored  = errors.New("the source's credential could not be stored")
+	errSourceCredNotCleared = errors.New("the source's earlier stored credential could not be removed")
+	errSourceURLUserUTF8    = errors.New("source URL user information must be valid UTF-8")
 )
 
 // sourceCredential is a source's https credential (the URL's user info).
@@ -81,6 +86,9 @@ func splitSourceURL(raw string) (string, *sourceCredential, error) {
 	if hasControl(c.Username) || hasControl(c.Password) {
 		return "", nil, errSourceURLUserCtl
 	}
+	if !utf8.ValidString(c.Username) || !utf8.ValidString(c.Password) {
+		return "", nil, errSourceURLUserUTF8
+	}
 	clean := *u
 	clean.User = nil
 	return clean.String(), c, nil
@@ -117,6 +125,9 @@ func RedactSourceURL(raw string) string {
 	return clean.String()
 }
 
+// userinfoRe is a URL's user info in text.
+var userinfoRe = regexp.MustCompile(`://[^/\s@]+@`)
+
 // scpRe is an scp-style source (sourceURLRe's third form).
 var scpRe = regexp.MustCompile(`^[A-Za-z0-9._-]+@[A-Za-z0-9.-]+:[^\s]+$`)
 
@@ -127,13 +138,10 @@ func (h *Hub) sourceCredPath(name string) string {
 // saveSourceCred stores name's credential (0600, directory 0700).
 func (h *Hub) saveSourceCred(name string, c *sourceCredential) error {
 	dir := filepath.Join(h.cfg.DataDir, sourceCredDir)
-	if err := fsutil.CheckWrite(); err != nil {
+	if err := fsutil.MkdirAll(dir, 0o700); err != nil {
 		return err
 	}
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return err
-	}
-	if err := os.Chmod(dir, 0o700); err != nil {
+	if err := fsutil.Chmod(dir, 0o700); err != nil {
 		return err
 	}
 	b, err := json.Marshal(c)
@@ -161,10 +169,7 @@ func (h *Hub) loadSourceCred(name string) (*sourceCredential, error) {
 
 // removeSourceCred drops name's stored credential (none is fine).
 func (h *Hub) removeSourceCred(name string) error {
-	if err := fsutil.CheckWrite(); err != nil {
-		return err
-	}
-	err := os.Remove(h.sourceCredPath(name))
+	err := fsutil.Remove(h.sourceCredPath(name))
 	if errors.Is(err, os.ErrNotExist) {
 		return nil
 	}
@@ -195,10 +200,16 @@ func sourceGitEnv(cleanURL string, c *sourceCredential) []string {
 		return nil
 	}
 	origin := u.Scheme + "://" + u.Host
+	// After any GIT_CONFIG_* the Hub's environment holds (ours last: the
+	// reset still wins).
+	n, _ := strconv.Atoi(os.Getenv("GIT_CONFIG_COUNT"))
+	if n < 0 {
+		n = 0
+	}
 	return []string{
-		"GIT_CONFIG_COUNT=2",
-		"GIT_CONFIG_KEY_0=credential.helper", "GIT_CONFIG_VALUE_0=",
-		"GIT_CONFIG_KEY_1=credential." + origin + ".helper", "GIT_CONFIG_VALUE_1=" + gitCredHelper,
+		"GIT_CONFIG_COUNT=" + strconv.Itoa(n+2),
+		fmt.Sprintf("GIT_CONFIG_KEY_%d=credential.helper", n), fmt.Sprintf("GIT_CONFIG_VALUE_%d=", n),
+		fmt.Sprintf("GIT_CONFIG_KEY_%d=credential.%s.helper", n+1, origin), fmt.Sprintf("GIT_CONFIG_VALUE_%d=%s", n+1, gitCredHelper),
 		gitCredUserEnv + "=" + c.Username, gitCredPassEnv + "=" + c.Password,
 	}
 }
@@ -207,6 +218,9 @@ func sourceGitEnv(cleanURL string, c *sourceCredential) []string {
 // print them; belt and braces for a log line). Usernames shorter than
 // 4 characters are login names, not tokens.
 func scrubSourceCred(out string, c *sourceCredential) string {
+	// Any URL user info (a source cloned before credentials were split
+	// off has its URL in .git/config).
+	out = userinfoRe.ReplaceAllString(out, "://***@")
 	if c == nil {
 		return out
 	}
