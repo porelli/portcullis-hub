@@ -20,22 +20,34 @@ afterEach(() => {
 });
 
 describe('/apps/instance', () => {
-  it('without an id renders <NotFound what="instance">', () => {
-    render(<InstancePage />);
-    expect(screen.getByRole('heading', { name: 'instance not found' })).toBeTruthy();
+  it('without an id renders <NotFound what="instance">', async () => {
+    mockApi({
+      'GET /api/session': () => json(makeSession()),
+    });
+    renderWithSession(<InstancePage />);
+    expect(await screen.findByRole('heading', { name: 'instance not found' })).toBeTruthy();
   });
 
-  it('with an empty id renders <NotFound>', () => {
+  it('with an empty id renders <NotFound>', async () => {
     search = '?id=';
-    render(<InstancePage />);
-    expect(screen.getByRole('heading', { name: 'instance not found' })).toBeTruthy();
+    mockApi({
+      'GET /api/session': () => json(makeSession()),
+    });
+    renderWithSession(<InstancePage />);
+    expect(await screen.findByRole('heading', { name: 'instance not found' })).toBeTruthy();
   });
 
-  it('with an id renders the instance placeholder', () => {
+  it('with an id renders the instance placeholder', async () => {
     search = '?id=nextcloud';
-    render(<InstancePage />);
+    mockApi({
+      'GET /api/session': () => json(makeSession()),
+      'GET /api/instances': () => json([{ id: 'nextcloud', name: 'Nextcloud', label: '', template: 'nextcloud' }]),
+    });
+    renderWithSession(<InstancePage />);
     expect(screen.queryByRole('heading', { name: 'instance not found' })).toBeNull();
-    expect(screen.getByRole('heading', { name: 'nextcloud' })).toBeTruthy();
+    // The h1 is the display name (Nextcloud), with the id under it.
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Nextcloud' })).toBeTruthy());
+    expect(screen.getByText('nextcloud', { selector: '.font-mono' })).toBeTruthy();
     expect(document.querySelector('[data-upd-section]')).toBeNull();
   });
 
@@ -49,6 +61,7 @@ describe('/apps/instance', () => {
     }));
     mockApi({
       'GET /api/session': () => json(makeSession()),
+      'GET /api/instances': () => json([{ id: 'x', name: 'App X', label: '', template: 'x' }]),
       'GET /api/updates': () => json(listOf({ instance: 'x' })),
       'GET /api/instances/x/update': () => json(heldMajor({ instance: 'x' })),
     });
@@ -59,7 +72,9 @@ describe('/apps/instance', () => {
         </OpProgressProvider>
       </ConfirmProvider>
     );
-    expect(await screen.findByRole('heading', { name: 'x' })).toBeTruthy();
+    // The h1 is the display name, with the id under it.
+    expect(await screen.findByRole('heading', { name: 'App X' })).toBeTruthy();
+    expect(screen.getByText('x', { selector: '.font-mono' })).toBeTruthy();
     await waitFor(() => expect(document.querySelector('[data-upd-section] [data-upd-box] [data-upd-go]')).toBeTruthy());
     expect(screen.queryByText('Instance page is coming')).toBeNull();
   });

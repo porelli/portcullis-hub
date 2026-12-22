@@ -322,7 +322,10 @@ for (const theme of ['dark', 'light'] as const) {
     test('instance tab', async ({ page }) => {
       const routes = await routeUpdates(page, 'idle');
       await openCard(page, 'nextcloud');
-      await expect(page.locator('h1')).toHaveText('nextcloud');
+      // The h1 is the display name (Nextcloud), with the id under it.
+      await expect(page.locator('h1')).toHaveText('Nextcloud');
+      const mono = page.locator('h1 + .font-mono, h1 ~ .font-mono').first();
+      await expect(mono).toHaveText('nextcloud');
       await expect(page.locator('[data-upd-reason]')).toContainText(
         "Held for you. nextcloud's mode applies patch and minor updates only"
       );
