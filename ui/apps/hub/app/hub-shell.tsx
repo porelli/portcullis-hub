@@ -17,7 +17,7 @@ import { useUpdatesList } from '../lib/updates/queries';
 
 /** The Hub's 9 sections (spec "Layout"), in this order. */
 function useHubNav(): NavItem[] {
-  const { data: updatesList } = useUpdatesList();
+  const { data: updatesList } = useUpdatesList({ poll: false });
 
   return [
     { href: '/apps/', label: 'Apps', icon: Boxes },

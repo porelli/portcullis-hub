@@ -32,9 +32,10 @@ export function changeText(c: UpdateChange): string {
 
 /**
  * isUpToDate: the old isCurrent from web/updates.js.
+ * Line 369: !u.updating && (u.status === 'current' || (u.status === 'mail' && !u.mail_held))
  */
 export function isUpToDate(u: UpdateView): boolean {
-  return u.status === 'current';
+  return !u.updating && (u.status === 'current' || (u.status === 'mail' && !u.mail_held));
 }
 
 /**
@@ -228,7 +229,7 @@ export function headerStatus(l: UpdatesList, now: Date, short: boolean): string 
     const steps = l.batch.steps || [];
     const done = steps.filter((s) => s.state === 'done').length;
     const total = steps.length;
-    const lastSync = formatLastSync(l.last_sync?.started_at, now, short);
+    const lastSync = formatLastSync(l.last_sync?.finished_at, now, short);
     return `Update all is running · ${done} of ${total} apps done · ${lastSync}`;
   }
 
@@ -255,7 +256,8 @@ export function headerStatus(l: UpdatesList, now: Date, short: boolean): string 
     if (dbCount > 0) {
       parts.push(`${plural(dbCount, 'database upgrade')}`);
     }
-    parts.push(`checked ${formatTime(l.last_sync?.started_at)}`);
+    const syncPart = formatLastSync(l.last_sync?.finished_at, now, true);
+    if (syncPart) parts.push(syncPart);
     if (l.window) {
       parts.push(`window ${l.window.start}–${l.window.end}`);
     }
@@ -267,32 +269,44 @@ export function headerStatus(l: UpdatesList, now: Date, short: boolean): string 
     if (dbCount > 0) {
       parts.push(`${plural(dbCount, 'database upgrade')}`);
     }
-    parts.push(formatLastSync(l.last_sync?.started_at, now, false));
+    const syncPart = formatLastSync(l.last_sync?.finished_at, now, false);
+    if (syncPart) parts.push(syncPart);
     if (l.window) {
       parts.push(`maintenance window ${l.window.start}–${l.window.end} server time`);
     }
   }
 
-  return parts.join(' · ');
+  return parts.filter(Boolean).join(' · ');
 }
 
 function formatLastSync(lastSync: string | undefined, now: Date, short: boolean): string {
   if (!lastSync) return '';
-  const time = formatTime(lastSync);
+  const d = new Date(lastSync);
+  if (isNaN(d.getTime())) return '';
+
+  // Browser-local time
+  const hours = String(d.getHours()).padStart(2, '0');
+  const minutes = String(d.getMinutes()).padStart(2, '0');
+  const time = `${hours}:${minutes}`;
+
+  // Check if it's today
+  const isToday =
+    d.getFullYear() === now.getFullYear() &&
+    d.getMonth() === now.getMonth() &&
+    d.getDate() === now.getDate();
+
   if (short) {
     return `checked ${time}`;
   }
-  return `templates checked today ${time}`;
-}
 
-function formatTime(isoString: string | undefined): string {
-  if (!isoString) return '';
-  const d = new Date(isoString);
-  if (isNaN(d.getTime())) return '';
-
-  // Extract HH:MM from the ISO string directly (server time, no conversion)
-  const match = isoString.match(/T(\d{2}:\d{2})/);
-  return match ? match[1] || '' : '';
+  if (isToday) {
+    return `templates checked today ${time}`;
+  } else {
+    // Not today - show date
+    const month = d.toLocaleDateString('en-US', { month: 'short' });
+    const day = d.getDate();
+    return `templates checked ${month} ${day} ${time}`;
+  }
 }
 
 /**

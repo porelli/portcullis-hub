@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import type { UpdatesList, UpdateView, UpdateChange, UpdateWindow } from '@portcullis/api';
 import {
   tagOf,
@@ -50,12 +50,33 @@ describe('changeText', () => {
 });
 
 describe('isUpToDate', () => {
-  it('returns true when status is current', () => {
-    expect(isUpToDate({ status: 'current' } as UpdateView)).toBe(true);
+  it('returns true when status is current and not updating', () => {
+    expect(isUpToDate({ status: 'current', updating: undefined } as UpdateView)).toBe(true);
   });
 
   it('returns false when status is available', () => {
-    expect(isUpToDate({ status: 'available' } as UpdateView)).toBe(false);
+    expect(isUpToDate({ status: 'available', updating: undefined } as UpdateView)).toBe(false);
+  });
+
+  it('returns true for a not-held mail provider', () => {
+    expect(isUpToDate({ status: 'mail', mail_held: false, updating: undefined } as UpdateView)).toBe(true);
+  });
+
+  it('returns false for a held mail provider', () => {
+    expect(isUpToDate({ status: 'mail', mail_held: true, updating: undefined } as UpdateView)).toBe(false);
+  });
+
+  it('returns false when updating even if status is current', () => {
+    const updating = {
+      op_id: '123',
+      step: '',
+      index: 1,
+      total: 3,
+      started_at: '',
+      steps: [],
+      stoppable: true,
+    };
+    expect(isUpToDate({ status: 'current', updating, instance: 'test', template: 't', enabled: true, mode: 'auto_minor', automatic: false, current: { images: {} }, shared_files_mixed: false, changes: [] } as UpdateView)).toBe(false);
   });
 });
 
@@ -316,6 +337,15 @@ describe('batchCandidates', () => {
 });
 
 describe('headerStatus', () => {
+  // Set TZ for consistent time formatting
+  const originalTZ = process.env.TZ;
+  beforeAll(() => {
+    process.env.TZ = 'UTC';
+  });
+  afterAll(() => {
+    process.env.TZ = originalTZ;
+  });
+
   const list: Partial<UpdatesList> = {
     instances: [
       { instance: 'app1', status: 'available', kind: 'patch' },
@@ -372,6 +402,31 @@ describe('headerStatus', () => {
     const now = new Date('2026-12-21T14:30:00Z');
     const result = headerStatus(runningList as UpdatesList, now, false);
     expect(result).toBe('Update all is running · 3 of 7 apps done · templates checked today 14:02');
+  });
+
+  it('handles null last_sync without empty parts', () => {
+    const listNoSync = {
+      ...list,
+      last_sync: null,
+    };
+    const now = new Date('2026-12-21T14:30:00Z');
+    const result = headerStatus(listNoSync as UpdatesList, now, false);
+    expect(result).toBe('7 apps wait for an update (2 major) · 1 database upgrade · maintenance window 03:00–05:00 server time');
+    expect(result).not.toContain('· ·');
+    expect(result).not.toMatch(/ · $/);
+  });
+
+  it('shows date when last_sync is not today', () => {
+    const listOldSync = {
+      ...list,
+      last_sync: {
+        ...list.last_sync!,
+        finished_at: '2026-12-19T10:30:00Z',
+      },
+    };
+    const now = new Date('2026-12-21T14:30:00Z');
+    const result = headerStatus(listOldSync as UpdatesList, now, false);
+    expect(result).toContain('templates checked Dec 19 10:30');
   });
 });
 

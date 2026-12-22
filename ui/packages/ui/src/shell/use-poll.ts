@@ -12,6 +12,8 @@
  * - After a SessionLostError, polling stops forever (until the page reloads).
  * - After other failures, the interval backs off exponentially (doubles each
  *   time, capped at 60s), and resets on the first success.
+ * - `ms` may be a number or a function that takes the latest data and returns
+ *   number | false. When it returns false, polling stops.
  */
 import * as React from 'react';
 import { useQuery, type QueryKey } from '@tanstack/react-query';
@@ -33,7 +35,12 @@ export function useDocumentVisible(): boolean {
   );
 }
 
-export function usePoll<T>(key: QueryKey, fn: () => Promise<T>, ms: number, options: { enabled?: boolean } = {}) {
+export function usePoll<T>(
+  key: QueryKey,
+  fn: () => Promise<T>,
+  ms: number | ((data: T | undefined) => number | false),
+  options: { enabled?: boolean; staleTime?: number | ((data: T | undefined) => number) } = {}
+) {
   const visible = useDocumentVisible();
   const failureCountRef = React.useRef(0);
   const [lost, setLost] = React.useState(false);
@@ -58,11 +65,22 @@ export function usePoll<T>(key: QueryKey, fn: () => Promise<T>, ms: number, opti
     queryKey: key,
     queryFn: wrappedFn,
     enabled: (options.enabled ?? true) && visible && !lost,
-    staleTime: 0,
-    refetchInterval: () => {
+    staleTime: typeof options.staleTime === 'function'
+      ? (query) => {
+          const staleFn = options.staleTime as (data: T | undefined) => number;
+          return staleFn(query.state.data as T | undefined);
+        }
+      : (options.staleTime ?? 0),
+    refetchInterval: (query) => {
       if (isHidden() || lost) return false;
-      // Back-off: min(ms * 2^failureCount, 60_000)
-      const backoffMs = Math.min(ms * Math.pow(2, failureCountRef.current), 60_000);
+
+      // Get base interval from ms (number or function)
+      const data = query.state.data as T | undefined;
+      const baseMs = typeof ms === 'function' ? ms(data) : ms;
+      if (baseMs === false) return false;
+
+      // Back-off: min(baseMs * 2^failureCount, 60_000)
+      const backoffMs = Math.min(baseMs * Math.pow(2, failureCountRef.current), 60_000);
       return backoffMs;
     },
     refetchIntervalInBackground: false,

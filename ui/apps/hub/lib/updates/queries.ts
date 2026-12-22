@@ -1,6 +1,6 @@
 'use client';
 
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient, useQuery } from '@tanstack/react-query';
 import {
   api,
   unwrap,
@@ -10,55 +10,54 @@ import {
   type OpRecord,
   type SourceSyncResult,
   type AsyncOp,
-  type DBBatchPreview,
 } from '@portcullis/api';
 import { usePoll } from '@portcullis/ui';
-import * as React from 'react';
 
 /**
  * useUpdatesList: polls the updates list at 3000ms while batch is running
  * or any instance is updating, otherwise no polling.
+ * Pass {poll: false} to fetch once without polling (for the shell).
  */
-export function useUpdatesList() {
-  const queryClient = useQueryClient();
+export function useUpdatesList(options: { poll?: boolean } = {}) {
+  const poll = options.poll ?? true;
 
-  const result = useQuery({
-    queryKey: ['updates'],
-    queryFn: async () => {
+  if (!poll) {
+    // Shell variant: fetch once, no polling
+    return useQuery({
+      queryKey: ['updates'],
+      queryFn: async () => {
+        const res = await api.GET('/api/updates', {});
+        return unwrap<UpdatesList>(res);
+      },
+    });
+  }
+
+  // Page variant: poll while running
+  return usePoll(
+    ['updates'],
+    async () => {
       const res = await api.GET('/api/updates', {});
       return unwrap<UpdatesList>(res);
     },
-    refetchInterval: (query) => {
-      const data = query.state.data as UpdatesList | undefined;
+    (data) => {
       if (!data) return false;
-
       const batchRunning = data.batch?.running || false;
       const anyUpdating = (data.instances || []).some((u) => u.updating);
-
       return batchRunning || anyUpdating ? 3000 : false;
-    },
-    refetchIntervalInBackground: false,
-  });
-
-  return result;
+    }
+  );
 }
 
 /**
- * useUpdateSettings: fetches the update settings.
- * Note: settings are part of UpdatesList, so we re-use that query.
+ * useUpdateSettings: fetches the update settings from /api/settings/updates.
  */
 export function useUpdateSettings() {
-  const { data: updatesList } = useUpdatesList();
   return useQuery({
     queryKey: ['update-settings'],
-    queryFn: () => {
-      if (!updatesList) throw new Error('Updates list not loaded');
-      return {
-        window: updatesList.window,
-        security_days: updatesList.security_days,
-      };
+    queryFn: async () => {
+      const res = await api.GET('/api/settings/updates', {});
+      return unwrap<UpdateSettings>(res);
     },
-    enabled: !!updatesList,
   });
 }
 
@@ -90,29 +89,46 @@ export function useOpRecord(
   opId: string | undefined,
   mode: 'sheet' | 'detail' | 'once'
 ) {
-  const pollInterval = mode === 'sheet' ? 1000 : mode === 'detail' ? 2000 : false;
+  const baseInterval = mode === 'sheet' ? 1000 : mode === 'detail' ? 2000 : false;
 
-  return useQuery({
-    queryKey: ['op-record', instance, opId],
-    queryFn: async () => {
+  if (mode === 'once' || !opId) {
+    // No polling
+    return useQuery({
+      queryKey: ['op-record', instance, opId],
+      queryFn: async () => {
+        if (!opId) throw new Error('No operation ID');
+        const res = await api.GET('/api/instances/{id}/op', {
+          params: { path: { id: instance }, query: { op_id: opId } },
+        });
+        return unwrap<OpRecord>(res);
+      },
+      enabled: !!opId,
+      staleTime: (query) => {
+        const data = query.state.data as OpRecord | undefined;
+        return data && !data.running ? Infinity : 0;
+      },
+    });
+  }
+
+  // Poll while running
+  return usePoll(
+    ['op-record', instance, opId],
+    async () => {
       if (!opId) throw new Error('No operation ID');
       const res = await api.GET('/api/instances/{id}/op', {
         params: { path: { id: instance }, query: { op_id: opId } },
       });
       return unwrap<OpRecord>(res);
     },
-    enabled: !!opId,
-    refetchInterval: (query) => {
-      if (mode === 'once') return false;
-      const data = query.state.data as OpRecord | undefined;
-      const isRunning = data?.running || false;
-      return isRunning ? (pollInterval as number) : false;
+    (data) => {
+      if (!data) return baseInterval as number;
+      return data.running ? (baseInterval as number) : false;
     },
-    staleTime: (query) => {
-      const data = query.state.data as OpRecord | undefined;
-      return data && !data.running ? Infinity : 0;
-    },
-  });
+    {
+      enabled: !!opId,
+      staleTime: (data) => (data && !data.running ? Infinity : 0),
+    }
+  );
 }
 
 /**
@@ -205,9 +221,9 @@ export function useApplyBatch() {
 export function useStopBatch() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async () => {
+    mutationFn: async (params?: { op_id?: string }) => {
       const res = await api.POST('/api/updates/stop', {
-        body: {},
+        body: params?.op_id ? { op_id: params.op_id } : {},
       });
       return unwrap(res);
     },
@@ -219,14 +235,15 @@ export function useStopBatch() {
 
 /**
  * useSaveUpdateSettings: saves the update settings (window and security delay).
- * Note: This may not have a dedicated endpoint yet - stubbed for now.
  */
 export function useSaveUpdateSettings() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (_settings: { start: string; end: string; security_days: number }) => {
-      // TODO: Implement when API endpoint is available
-      throw new Error('Not yet implemented');
+    mutationFn: async (settings: { window_start: string; window_end: string; security_days: number }) => {
+      const res = await api.PUT('/api/settings/updates', {
+        body: settings,
+      });
+      return unwrap(res);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['updates'] });
