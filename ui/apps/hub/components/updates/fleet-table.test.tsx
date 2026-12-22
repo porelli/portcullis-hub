@@ -265,4 +265,23 @@ describe('<FleetTable>', () => {
     expect(within(rowOf('immich')).getByRole('button', { name: 'Update…' })).toHaveAttribute('data-upd-one', 'immich');
     expect(within(rowOf('stalwart')).getByText('mail provider')).toBeTruthy();
   });
+
+  it('the inline buttons and the row menu are at least 44px touch targets', async () => {
+    stubWide(false);
+    serve(fleetList());
+    const phone = renderFleet(fleetList());
+    await waitFor(() => expect(rows()).toHaveLength(7));
+    expect(q<HTMLButtonElement>('[data-upd-toggle-current]')!.style.minHeight).toBe('var(--pc-touch)');
+    const more = within(rowOf('immich')).getByRole('button', { name: 'More for immich' });
+    expect(more.style.minHeight).toBe('var(--pc-touch)');
+    expect(more.style.minWidth).toBe('var(--pc-touch)');
+    phone.unmount();
+
+    // "why" is on the desktop note.
+    stubWide(true);
+    serve(fleetList());
+    renderFleet(fleetList());
+    await waitFor(() => expect(rows()).toHaveLength(7));
+    expect(within(rowOf('gitea')).getByRole('button', { name: 'why' }).style.minHeight).toBe('var(--pc-touch)');
+  });
 });

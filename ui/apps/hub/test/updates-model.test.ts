@@ -337,6 +337,12 @@ describe('batchCandidates', () => {
     expect(result.map((u) => u.instance)).not.toContain('database');
     expect(result.map((u) => u.instance)).not.toContain('mail');
   });
+
+  it('an available row without a kind ranks 0, as on the server (Change("").Rank())', () => {
+    const l = { instances: [{ instance: 'no-kind', status: 'available' }] } as UpdatesList;
+    expect(batchCandidates(l, 'minor').map((u) => u.instance)).toEqual(['no-kind']);
+    expect(batchCandidates(l, 'major').map((u) => u.instance)).toEqual(['no-kind']);
+  });
 });
 
 describe('headerStatus', () => {

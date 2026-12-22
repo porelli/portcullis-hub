@@ -153,7 +153,8 @@ function Note({ u, parts }: { u: UpdateView; parts: NotePart[] }) {
           <button
             key={i}
             type="button"
-            className="text-accent underline underline-offset-2"
+            className="inline-flex items-center text-accent underline underline-offset-2"
+            style={{ minHeight: 'var(--pc-touch)' }}
             onClick={() => progress.open(u.instance, p.why)}
           >
             why
@@ -271,7 +272,7 @@ function RowMenu({ u }: { u: UpdateView }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="sm" aria-label={`More for ${id}`}>
+        <Button variant="ghost" size="sm" aria-label={`More for ${id}`} style={{ minWidth: 'var(--pc-touch)' }}>
           <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
         </Button>
       </DropdownMenuTrigger>
@@ -395,7 +396,8 @@ export function FleetTable({ list }: { list: UpdatesList }) {
                 </span>{' '}
                 <button
                   type="button"
-                  className="text-accent underline underline-offset-2"
+                  className="inline-flex items-center text-accent underline underline-offset-2"
+                  style={{ minHeight: 'var(--pc-touch)' }}
                   data-upd-toggle-current=""
                   onClick={() => setShowCurrent((v) => !v)}
                 >

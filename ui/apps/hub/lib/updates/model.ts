@@ -195,10 +195,12 @@ export function rowAction(u: UpdateView, batchRunning: boolean): RowAction {
 /**
  * batchCandidates: filters instances that can be included in a batch.
  * Server's rule: status is 'available', not failed or updating, and kind rank <= requested kind.
+ * Ranks as templates.Change.Rank: patch 1, minor 2, major 3, anything else
+ * (no kind: the template left the catalog) 0.
  */
 export function batchCandidates(l: UpdatesList, kind: 'minor' | 'major'): UpdateView[] {
-  const kindRank: Record<string, number> = { patch: 0, minor: 1, major: 2 };
-  const maxRank = kindRank[kind] ?? 999;
+  const kindRank: Record<string, number> = { patch: 1, minor: 2, major: 3 };
+  const maxRank = kindRank[kind]!;
 
   return (l.instances || []).filter((u) => {
     // Must be available
@@ -208,7 +210,7 @@ export function batchCandidates(l: UpdatesList, kind: 'minor' | 'major'): Update
     if (u.updating) return false;
 
     // Check kind rank
-    const uRank = u.kind ? kindRank[u.kind] ?? 999 : 999;
+    const uRank = (u.kind && kindRank[u.kind]) || 0;
     return uRank <= maxRank;
   });
 }
