@@ -339,5 +339,14 @@
   "Apps, Marketplace, instance pages (Plan 3) | hook `data-x-override-msg`": "ui/apps/hub/components/expert/compose-layers.test.tsx::compose layers fold, override saves, restart asks then opens the sheet",
   "Apps, Marketplace, instance pages (Plan 3) | hook `data-x-term-out`": "ui/apps/hub/components/expert/container-shell.test.tsx::shell runs and shows the output as text",
   "Apps, Marketplace, instance pages (Plan 3) | hook `data-x-term-svc`": "ui/apps/hub/components/expert/container-shell.test.tsx::shell runs and shows the output as text",
-  "Apps, Marketplace, instance pages (Plan 3) | hook `data-x-term-cmd`": "ui/apps/hub/components/expert/container-shell.test.tsx::shell runs and shows the output as text"
+  "Apps, Marketplace, instance pages (Plan 3) | hook `data-x-term-cmd`": "ui/apps/hub/components/expert/container-shell.test.tsx::shell runs and shows the output as text",
+  "Apps, Marketplace, instance pages (Plan 3) | test `TestHubSetupDeriveID`": "ui/apps/hub/test/setup-model.test.ts::deriveId",
+  "Apps, Marketplace, instance pages (Plan 3) | test `TestHubSetupRequestBody`": "ui/apps/hub/test/setup-model.test.ts::request body",
+  "Apps, Marketplace, instance pages (Plan 3) | test `TestHubSetupErrorPlacement`": "ui/apps/hub/test/setup-errors.test.ts::slots from field",
+  "Apps, Marketplace, instance pages (Plan 3) | test `TestHubSetupFirstGroupsWording`": "ui/apps/hub/test/setup-model.test.ts::groups wording",
+  "Apps, Marketplace, instance pages (Plan 3) | test `TestHubSetupSmallRules`": "ui/apps/hub/test/setup-model.test.ts::small rules",
+  "Apps, Marketplace, instance pages (Plan 3) | hook `data-setup-warn`": "ui/apps/hub/test/setup-model.test.ts::small rules",
+  "Apps, Marketplace, instance pages (Plan 3) | value `data-setup-warn=\"id\"`": "ui/apps/hub/test/setup-model.test.ts::small rules",
+  "Apps, Marketplace, instance pages (Plan 3) | test `TestSetupResourceWarningsNode`": "ui/apps/hub/test/setup-resources.test.ts::resource warnings",
+  "Apps, Marketplace, instance pages (Plan 3) | test `TestSetupFormMemoryHint`": "ui/apps/hub/test/setup-resources.test.ts::memory hint in the form"
 }
