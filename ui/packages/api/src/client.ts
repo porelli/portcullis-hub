@@ -98,6 +98,16 @@ export type UnitResult = components['schemas']['UnitResult'];
 export type Preview = components['schemas']['Preview'];
 export type OptionPreview = components['schemas']['OptionPreview'];
 export type PersonPreview = components['schemas']['PersonPreview'];
+/** SettingsPanel.options[]: one option as the panel shows it. */
+export type OptionView = components['schemas']['OptionView'];
+/** A records option's field (OptionView.record.fields[]). */
+export type ManifestOption = components['schemas']['ManifestOption'];
+export type PersonSetting = components['schemas']['PersonSetting'];
+export type GroupValue = components['schemas']['GroupValue'];
+export type SecretView = components['schemas']['SecretView'];
+export type PopulationView = components['schemas']['PopulationView'];
+export type RecordsView = components['schemas']['RecordsView'];
+export type RecordView = components['schemas']['RecordView'];
 export type ResolveReason = components['schemas']['ResolveReason'];
 /** POST /api/instances/{id}/settings/records/{key}: {id, rev}. */
 export type RecordAdded = components['schemas']['RecordAdded'];
