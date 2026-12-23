@@ -228,3 +228,54 @@ func TestFieldErrorKeepsMessage(t *testing.T) {
 		t.Errorf("setupField = %q", f)
 	}
 }
+
+// TestWithFieldOnlyLabels4xx: a 5xx (a worker that can't be reached)
+// is about the server, not what the admin typed, so it never names a
+// field or code; a 4xx keeps the caller's. The rows are the create's
+// placement calls (create.go) and the sign-in template pick.
+func TestWithFieldOnlyLabels4xx(t *testing.T) {
+	for _, c := range []struct{ name, field, code string }{
+		{"checkPlacement", "server", CodeNotAllowed},
+		{"checkReservedID", "id", CodeTaken},
+		{"checkWorkerClean", "server", CodeInUse},
+		{"sign_in_template", "sign_in_template", CodeInvalid},
+	} {
+		for _, st := range []int{500, 502, 503, 504} {
+			err := withField(statusErr(st, "nas: can't reach the agent"), c.field, c.code)
+			if f, code := fieldOf(err); f != "" || code != "" {
+				t.Errorf("%s %d: field %q code %q, want none", c.name, st, f, code)
+			}
+			if statusOf(err) != st || err.Error() != "nas: can't reach the agent" {
+				t.Errorf("%s %d: %v (status %d) changed", c.name, st, err, statusOf(err))
+			}
+		}
+		for _, st := range []int{400, 404, 409, 499} {
+			if f, code := fieldOf(withField(statusErr(st, "x"), c.field, c.code)); f != c.field || code != c.code {
+				t.Errorf("%s %d: field %q code %q, want %q/%s", c.name, st, f, code, c.field, c.code)
+			}
+		}
+	}
+}
+
+// TestRefusedPublicTokenNamesLineNotValue (R31): a refused listed share
+// names public_access and which line was refused, never the pasted URL
+// or token (the text reaches the JSON answer and the logs).
+func TestRefusedPublicTokenNamesLineNotValue(t *testing.T) {
+	f := newCloudFixture(t)
+	f.h.SetAudit(&fakeAudit{})
+	for _, in := range []string{`raw tok!SECRET1`, `tok"SECRET2`, "https://cloud.example.org/s/seg!SECRET3", "https://other.example.org/x/SECRET4", "http://[::1%SECRET5/s/a"} {
+		_, err := f.h.SaveSettings("cloud", SettingsUpdate{PublicMode: strp("listed"), PublicTokens: listp("AbC123", " ", in)}, directory.Human("root"))
+		if errStatus(err) != 400 {
+			t.Fatalf("%q: %v, want 400", in, err)
+		}
+		if strings.Contains(err.Error(), "SECRET") {
+			t.Errorf("%q: the refusal carries the value: %v", in, err)
+		}
+		if !strings.Contains(err.Error(), "line 3") {
+			t.Errorf("%q: the refusal names no line: %v", in, err)
+		}
+		if fld, code := fieldOf(err); fld != "public_access" || code != CodeInvalid {
+			t.Errorf("%q: field %q code %s", in, fld, code)
+		}
+	}
+}

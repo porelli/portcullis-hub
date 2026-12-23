@@ -180,6 +180,54 @@ func TestAdminEntryRoutesAdminOnly(t *testing.T) {
 	}
 }
 
+// TestOwnValueRefusalsPlainAdminNamesPerson (3c Task 1, R7): the frozen
+// web/myapps.js reads a person's own-value refusal as raw text, so that
+// route answers text/plain, never JSON; the admin route answers JSON
+// naming settings.<key>.person.<user> (§13.12).
+func TestOwnValueRefusalsPlainAdminNamesPerson(t *testing.T) {
+	e := entryEnv(t)
+	mustDo(t, e.ppl, "alice", "PUT", "/api/me/apps/entryapp/values/ext_id", valueBody(entAlice), 200)
+	for _, c := range []struct {
+		user, body string
+		want       int
+	}{
+		{"bob", valueBody("XYZ"), 400},    // invalid
+		{"bob", valueBody(entAlice), 409}, // someone else's value
+	} {
+		r, b := doAs(t, e.ppl, c.user, "PUT", "/api/me/apps/entryapp/values/ext_id", c.body)
+		if r.StatusCode != c.want {
+			t.Fatalf("own %s = %d %s, want %d", c.body, r.StatusCode, b, c.want)
+		}
+		if ct := r.Header.Get("Content-Type"); !strings.HasPrefix(ct, "text/plain") {
+			t.Errorf("own %d: Content-Type %q, want text/plain", c.want, ct)
+		}
+		if strings.HasPrefix(strings.TrimSpace(b), "{") || strings.Contains(b, `"field"`) {
+			t.Errorf("own %d: a JSON body %q", c.want, b)
+		}
+	}
+	for _, c := range []struct {
+		path, body, code string
+		want             int
+	}{
+		{"/api/instances/entryapp/settings/entries/ext_id/bob", valueBody("XYZ"), hub.CodeInvalid, 400},
+		{"/api/instances/entryapp/settings/entries/ext_id/bob", valueBody(entAlice), hub.CodeTaken, 409},
+		{"/api/instances/entryapp/settings/entries/nick/bob", `{"value":"Bo"}`, hub.CodeNotAllowed, 403},
+	} {
+		r, b := doAs(t, e.hub, "root", "PUT", c.path, c.body)
+		if r.StatusCode != c.want {
+			t.Fatalf("admin %s %s = %d %s, want %d", c.path, c.body, r.StatusCode, b, c.want)
+		}
+		if ct := r.Header.Get("Content-Type"); !strings.HasPrefix(ct, "application/json") {
+			t.Errorf("admin %d: Content-Type %q", c.want, ct)
+		}
+		var got struct{ Error, Field, Code string }
+		key := strings.Split(c.path, "/")[6]
+		if err := json.Unmarshal([]byte(b), &got); err != nil || got.Field != "settings."+key+".person.bob" || got.Code != c.code || got.Error == "" {
+			t.Errorf("admin %d = %s (%v), want field settings.%s.person.bob code %s", c.want, b, err, key, c.code)
+		}
+	}
+}
+
 // T15 review M1: a name that is another's prefix never sees its data.
 func TestOwnValuesPrefixNames(t *testing.T) {
 	e := entryEnv(t)

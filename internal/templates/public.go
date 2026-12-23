@@ -325,7 +325,8 @@ func compileTokenPattern(p string) (*regexp.Regexp, error) {
 // ExtractToken turns what an admin pastes (a share URL or a bare token)
 // into a share token valid for pa: the {token} segment of the first
 // tokenised path the URL's path matches, checked against token_pattern and
-// the prefix alphabet.
+// the prefix alphabet. Its error never quotes the input or the token (a
+// share token is a secret): the caller names which line was refused.
 func ExtractToken(pa *PublicAccess, input string) (string, error) {
 	re, err := compileTokenPattern(pa.TokenPattern)
 	if err != nil {
@@ -336,7 +337,7 @@ func ExtractToken(pa *PublicAccess, input string) (string, error) {
 	if strings.Contains(in, "/") {
 		u, err := url.Parse(in)
 		if err != nil {
-			return "", fmt.Errorf("%q is neither a share URL nor a token", input)
+			return "", fmt.Errorf("neither a share URL nor a token")
 		}
 		tok = ""
 		segs := strings.Split(strings.Trim(u.EscapedPath(), "/"), "/")
@@ -360,11 +361,11 @@ func ExtractToken(pa *PublicAccess, input string) (string, error) {
 			}
 		}
 		if tok == "" {
-			return "", fmt.Errorf("%q does not look like a share URL of this app", input)
+			return "", fmt.Errorf("not a share URL of this app")
 		}
 	}
 	if !tokenCharsRe.MatchString(tok) || tok == "." || tok == ".." || !re.MatchString(tok) {
-		return "", fmt.Errorf("%q is not a valid share token (must match %s)", tok, pa.TokenPattern)
+		return "", fmt.Errorf("not a valid share token (must match %s)", pa.TokenPattern)
 	}
 	return tok, nil
 }

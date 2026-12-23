@@ -243,6 +243,11 @@ func TestRefusedPublicTokenNotInAuditFile(t *testing.T) {
 		if code != 400 {
 			t.Fatalf("%q: %d %s, want 400", in, code, b)
 		}
+		// R31: nor the answer (JSON error, field): it names the line.
+		var got struct{ Error, Field, Code string }
+		if err := json.Unmarshal([]byte(b), &got); err != nil || got.Field != "public_access" || !strings.Contains(got.Error, "line 1") || strings.Contains(b, "SECRET") {
+			t.Errorf("%q: answer %s (%v)", in, b, err)
+		}
 	}
 	raw, _ := os.ReadFile(e.audit)
 	if strings.Contains(string(raw), "SECRET") {

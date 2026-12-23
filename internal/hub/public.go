@@ -358,14 +358,16 @@ func validatePublic(t *templates.Template, u SettingsUpdate) ([]string, error) {
 			return nil, fieldErr(400, "public_access", CodeNotAllowed, "%s has no per-share paths; it can only open all shares", t.ID)
 		}
 		seen := map[string]bool{}
-		for _, in := range *u.PublicTokens {
+		for i, in := range *u.PublicTokens {
 			if strings.TrimSpace(in) == "" {
 				continue
 			}
 			tok, err := templates.ExtractToken(pa, in)
 			if err != nil {
-				// Named public_access: the field never carries the token.
-				return nil, fieldErr(400, "public_access", CodeInvalid, "%v", err)
+				// A share token is a secret: the refusal names
+				// public_access and the line (1-based, of public_tokens),
+				// and ExtractToken's error never quotes the value.
+				return nil, fieldErr(400, "public_access", CodeInvalid, "listed shares, line %d: %v", i+1, err)
 			}
 			if !seen[tok] {
 				seen[tok] = true

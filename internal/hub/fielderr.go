@@ -67,7 +67,9 @@ func fieldErr(status int, field, code, format string, a ...any) error {
 
 // withField gives a status refusal (a StatusError anywhere in its chain)
 // field and code, keeping its status and text. nil, errors without a
-// status and refusals that already name a field are returned unchanged.
+// status, refusals that already name a field and anything but a 4xx are
+// returned unchanged: a 5xx (a worker that can't be reached) is about the
+// server, never the field the admin filled in.
 func withField(err error, field, code string) error {
 	if err == nil {
 		return nil
@@ -77,7 +79,7 @@ func withField(err error, field, code string) error {
 		return err
 	}
 	var se *StatusError
-	if !errors.As(err, &se) {
+	if !errors.As(err, &se) || se.Status < 400 || se.Status > 499 {
 		return err
 	}
 	return &FieldError{Status: se.Status, Field: field, Code: code, Msg: err.Error(), cause: err}
