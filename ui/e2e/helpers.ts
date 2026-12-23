@@ -53,19 +53,7 @@ export const test = base.extend<{ pageErrors: string[] }>({
         const csp = await page.evaluate(() => window.__pcCspViolations ?? []).catch(() => [] as string[]);
         for (const line of csp) if (!errors.includes(`console error: ${line}`)) errors.push(line);
       }
-      // Filter out file:// CORS warnings and load failures for CSS files (they don't prevent loading with file://)
-      const filtered = errors.filter((e) => {
-        if (page.url().startsWith('file:///')) {
-          // Chromium-style CORS errors
-          if (e.includes('file:///') && e.includes('.css') && e.includes('CORS policy')) return false;
-          if (e.includes('Failed to load resource: net::ERR_FAILED')) return false;
-          // WebKit-style CORS errors
-          if (e.includes('Cross origin requests are only supported for HTTP')) return false;
-          if (e.includes('XMLHttpRequest cannot load file:///') && e.includes('.css')) return false;
-        }
-        return true;
-      });
-      expect(filtered, 'console errors, page errors and CSP violations').toEqual([]);
+      expect(errors, 'console errors, page errors and CSP violations').toEqual([]);
     },
     { auto: true },
   ],
@@ -73,11 +61,13 @@ export const test = base.extend<{ pageErrors: string[] }>({
 
 export { expect };
 
-/** axe (WCAG 2.0/2.1/2.2 A and AA) finds no violation on the page as it is now. */
-export async function expectNoA11yViolations(page: Page) {
-  const results = await new AxeBuilder({ page })
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
-    .analyze();
+/** axe (WCAG 2.0/2.1/2.2 A and AA) finds no violation on the page as it is now. On file:// axe can't read the CSSOM. */
+export async function expectNoA11yViolations(page: Page, opts?: { preload?: boolean }) {
+  const builder = new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']);
+  if (opts?.preload === false) {
+    builder.options({ preload: false });
+  }
+  const results = await builder.analyze();
   const summary = results.violations.map(
     (v) => `${v.id} (${v.impact}): ${v.help} — ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`
   );

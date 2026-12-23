@@ -19,7 +19,7 @@ for (const colorScheme of ['dark', 'light'] as const) {
 
     test('the preview has no a11y violations and no sideways scroll', async ({ page }) => {
       await page.goto(previewURL);
-      await expectNoA11yViolations(page);
+      await expectNoA11yViolations(page, { preload: false });
       await expectNoHorizontalScroll(page);
 
       // The preview must have no style=, script or on* attributes
@@ -116,32 +116,30 @@ for (const colorScheme of ['dark', 'light'] as const) {
     test('focus ring', async ({ page, browserName }) => {
       await page.goto(previewURL);
 
-      // Press Tab until the first .pc-btn is focused (bounded loop)
+      // Press Tab (or Alt+Tab for WebKit) until the first .pc-btn is focused (bounded loop)
+      // WebKit's Tab moves only between form fields, not buttons or links
+      const tabKey = browserName === 'webkit' ? 'Alt+Tab' : 'Tab';
       let attempts = 0;
       const maxAttempts = 100;
-      let focused = false;
       while (attempts < maxAttempts) {
-        await page.keyboard.press('Tab');
+        await page.keyboard.press(tabKey);
         const activeElement = await page.evaluate(() => {
           const el = document.activeElement;
           return el?.classList.contains('pc-btn') ? true : false;
         });
-        if (activeElement) {
-          focused = true;
-          break;
-        }
+        if (activeElement) break;
         attempts++;
       }
 
-      // WebKit has issues with file:// and Tab focus traversal - use direct focus as fallback
-      if (!focused && browserName === 'webkit') {
-        await page.evaluate(() => {
-          const btn = document.querySelector('.pc-btn');
-          if (btn instanceof HTMLElement) btn.focus();
-        });
-      } else {
-        expect(attempts, `should find .pc-btn within ${maxAttempts} tabs`).toBeLessThan(maxAttempts);
-      }
+      expect(attempts, `should find .pc-btn within ${maxAttempts} ${tabKey} presses`).toBeLessThan(maxAttempts);
+
+      // The focused element should be the first .pc-btn
+      const focusedBtn = await page.evaluate(() => {
+        const buttons = Array.from(document.querySelectorAll('.pc-btn'));
+        const focused = document.activeElement;
+        return buttons.indexOf(focused!) === 0;
+      });
+      expect(focusedBtn, 'focused element should be the first .pc-btn').toBe(true);
 
       // Check the focused element's outline
       const outlineStyle = await page.evaluate(() => {
