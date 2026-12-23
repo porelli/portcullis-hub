@@ -14,7 +14,7 @@ import * as React from 'react';
 import Link from 'next/link';
 import { useQueryClient } from '@tanstack/react-query';
 import type { InstanceAIResult, InstanceView } from '@portcullis/api';
-import { Skeleton } from '@portcullis/ui';
+import { Mono, Skeleton } from '@portcullis/ui';
 import { greyedReason, isRunning, restartWarning, safeHttps } from '../../lib/ai/model';
 import { instanceHref } from '../../lib/updates/format';
 import { AIActivity } from './ai-activity';
@@ -69,7 +69,7 @@ export function AITab({ inst }: { inst: InstanceView }) {
                       {a.source} ↗
                     </a>
                   ) : (
-                    <code>{a.source}</code>
+                    <Mono className="break-all">{a.source}</Mono>
                   )}
                 </>
               )}

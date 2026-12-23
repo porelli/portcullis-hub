@@ -152,6 +152,28 @@ describe('<MailTab>', () => {
     await waitFor(() => expect(reads(sent)).toBeGreaterThan(1));
   });
 
+  it('void: Retry is disabled while its POST runs (one POST)', async () => {
+    let answer: () => void = () => {};
+    const pending = new Promise<void>((r) => {
+      answer = r;
+    });
+    const sent = serve(view({ void: { reason: 'restore of stalwart', since: '2026-12-21T18:10:00', error: '' } }), {
+      'POST /api/mail/provider/retry-void': async () => {
+        await pending;
+        return json(accepted('mail.void', 'op-void'), 202);
+      },
+    });
+    renderPage(<MailTab id={ID} />);
+    await shown();
+    fireEvent.click(act('retry-void')!);
+    await waitFor(() => expect(writes(sent).length).toBe(1));
+    expect(act('retry-void')).toBeDisabled();
+    fireEvent.click(act('retry-void')!);
+    answer();
+    await waitFor(() => expect(act('retry-void')).not.toBeDisabled());
+    expect(writes(sent).length).toBe(1);
+  });
+
   it('void: a refused Retry is said in the void box', async () => {
     serve(view({ void: { reason: 'restore of stalwart', since: '2026-12-21T18:10:00', error: '' } }), {
       'POST /api/mail/provider/retry-void': () => json({ error: 'no void is owed' }, 409),

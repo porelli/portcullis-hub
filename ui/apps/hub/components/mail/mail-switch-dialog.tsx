@@ -66,6 +66,14 @@ export function MailSwitchDialog({ from, candidates, onClose }: MailSwitchDialog
   const v = target.data;
   const readError = target.error ? target.error.message : '';
 
+  // Unmounting (the tab left, the dialog torn down) ends a fresh sign-in in progress, as MailTab does.
+  React.useEffect(
+    () => () => {
+      if (signing.current) cancelFreshAuth();
+    },
+    []
+  );
+
   // onClose runs once: a close while the POST is in flight, then its answer, close only once.
   const closed = React.useRef(false);
   const closeOnce = () => {

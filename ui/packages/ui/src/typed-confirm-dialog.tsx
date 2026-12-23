@@ -240,7 +240,7 @@ export function TypedConfirmProvider({ children }: { children: React.ReactNode }
                 className="font-mono"
                 {...inputProps}
               />
-              {options?.note && <div className="text-sm text-muted-foreground">{options.note}</div>}
+              {options?.note && <div className="text-sm text-text-muted">{options.note}</div>}
             </div>
             {option && (
               <div

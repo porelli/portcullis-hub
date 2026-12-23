@@ -359,12 +359,21 @@ export async function routeMailAIVPN(page: Page, scenario: Scenario): Promise<Ma
       counts[p] = (counts[p] ?? 0) + 1;
       return answer(route, value());
     });
-  /** A write to path p (method m): recorded, then answered. */
+  /**
+   * A write to path p (method m): recorded, then answered. As the Hub's CSRF
+   * check (internal/httpapi/middleware.go), a write without
+   * `Content-Type: application/json` (a bodiless DELETE or POST included)
+   * is refused 415, so the suite pins that every write carries it.
+   */
   const write = (p: string | RegExp, m: string, reply: (r: Request, route: Route) => Promise<void>) =>
     page.route(on(p), (route) => {
       const r = route.request();
       if (r.method() !== m) return route.fallback();
       record(r);
+      const mt = (r.headers()['content-type'] ?? '').split(';', 1)[0]!.trim().toLowerCase();
+      if (mt !== 'application/json') {
+        return route.fulfill({ status: 415, contentType: 'text/plain', body: 'Content-Type must be application/json\n', headers: NO_STORE });
+      }
       return reply(r, route);
     });
   const noContent = (route: Route) => route.fulfill({ status: 204, headers: NO_STORE });

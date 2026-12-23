@@ -75,6 +75,31 @@ describe('API client', () => {
       expect(contentType).toMatch(/^multipart\/form-data/);
     });
 
+    it('sends Content-Type: application/json on bodiless writes (the Hub refuses them 415 without it)', async () => {
+      const seen: Record<string, string | null> = {};
+      const record = (method: string) => async ({ request }: { request: Request }) => {
+        seen[method] = request.headers.get('content-type');
+        return HttpResponse.json({ ok: true });
+      };
+      server.use(
+        http.post('/api/test', record('POST')),
+        http.delete('/api/test', record('DELETE')),
+        http.put('/api/test', record('PUT')),
+        http.get('/api/test', record('GET'))
+      );
+
+      await api.POST('/api/test', {});
+      await api.DELETE('/api/test', {});
+      await api.PUT('/api/test', {});
+      await api.GET('/api/test', {});
+
+      expect(seen.POST).toBe('application/json');
+      expect(seen.DELETE).toBe('application/json');
+      expect(seen.PUT).toBe('application/json');
+      // A read carries no Content-Type.
+      expect(seen.GET).toBeNull();
+    });
+
     it('handles multipart /api/directory/import/review without JSON Content-Type', async () => {
       const sessionLostCallback = vi.fn();
       onSessionLost(sessionLostCallback);

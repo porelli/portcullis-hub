@@ -279,8 +279,9 @@ describe('<CompanionCard>', () => {
     );
     const btn = within(box).getByRole('button', { name: 'Dismiss…' });
     expect(btn).toHaveAttribute('data-ai-dismiss');
-    // Red, like the old btn-danger.
-    expect(btn.className).toMatch(/bg-danger/);
+    // A trigger that opens a red confirm: outline with red text, as Revoke… and Unwire….
+    expect(btn.className).toMatch(/text-danger-text/);
+    expect(btn.className).not.toMatch(/bg-danger/);
     expect(btn).toHaveAttribute('data-user', 'giulia');
     expect(within(box).getByText('giulia').tagName).toBe('CODE');
 
@@ -307,15 +308,43 @@ describe('<CompanionCard>', () => {
     expect(await screen.findByText('giulia dismissed.')).toBeInTheDocument();
   });
 
-  it('a refused dismiss shows in the card, not a toast', async () => {
-    serve(aiView({ companions: [companion({ unmatched: ['giulia'] })] }), {
+  it("a refused dismiss shows in that person's row, not a toast", async () => {
+    serve(aiView({ companions: [companion({ unmatched: ['giulia', 'marco'] })] }), {
       [DISMISS]: () => json({ error: 'giulia is not unmatched' }, 404),
     });
     show(stopped);
     await card();
-    await userEvent.click(q('[data-ai-dismiss]')!);
+    await userEvent.click(q('[data-ai-dismiss][data-user="giulia"]')!);
     await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Dismiss' }));
-    await waitFor(() => expect(q('[data-ai-result] [role="alert"]')).toHaveTextContent('giulia is not unmatched'));
+    const row = q('[data-ai-dismiss][data-user="giulia"]')!.closest('li')!;
+    await waitFor(() => expect(within(row).getByRole('alert')).toHaveTextContent('giulia is not unmatched'));
+    expect(within(row).getByRole('alert')).toHaveAttribute('data-ai-dismiss-error');
+    // Not in marco's row, nor at the card's bottom.
+    expect(within(q('[data-ai-dismiss][data-user="marco"]')!.closest('li')!).queryByRole('alert')).toBeNull();
+    expect(q('[data-ai-result] [role="alert"]')).toBeNull();
+  });
+
+  it('Dismiss… is disabled while its POST runs (one POST)', async () => {
+    let answer: () => void = () => {};
+    const pending = new Promise<void>((r) => {
+      answer = r;
+    });
+    const sent = serve(aiView({ companions: [companion({ unmatched: ['giulia', 'marco'] })] }), {
+      [DISMISS]: async () => {
+        await pending;
+        return json({ status: 'dismissed', instance: FAMILY, user: 'giulia' });
+      },
+    });
+    show(stopped);
+    await card();
+    await userEvent.click(q('[data-ai-dismiss][data-user="giulia"]')!);
+    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Dismiss' }));
+    await waitFor(() => expect(writes(sent)).toHaveLength(1));
+    expect(q<HTMLButtonElement>('[data-ai-dismiss][data-user="giulia"]')!).toBeDisabled();
+    expect(q<HTMLButtonElement>('[data-ai-dismiss][data-user="marco"]')!).toBeDisabled();
+    answer();
+    await waitFor(() => expect(q<HTMLButtonElement>('[data-ai-dismiss][data-user="marco"]')!).not.toBeDisabled());
+    expect(writes(sent)).toHaveLength(1);
   });
 
   it('companion names render as text', async () => {

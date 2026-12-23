@@ -3,11 +3,11 @@ import { screen, cleanup, waitFor, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { axe } from 'vitest-axe';
 import type { MailProviderGetView } from '@portcullis/api';
-import { FreshAuthError, freshAuth } from '@portcullis/ui';
+import { FreshAuthError, READ_ONLY_REASON, cancelFreshAuth, freshAuth } from '@portcullis/ui';
 import { MailSwitchDialog } from './mail-switch-dialog';
 import { AXE_RULES, stubWide, type Sent } from '../../test/test-render';
 import { renderPage, servePage } from '../../test/instance-render';
-import { json } from '../../../../packages/ui/test/session-fixture';
+import { IMPERSONATING, json, makeSession } from '../../../../packages/ui/test/session-fixture';
 
 vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(''),
@@ -22,6 +22,7 @@ vi.mock('@portcullis/ui', async (importOriginal) => ({
 }));
 
 const freshAuthMock = vi.mocked(freshAuth);
+const cancelMock = vi.mocked(cancelFreshAuth);
 const PROOF = { code: 'the-code', code_verifier: 'the-verifier', nonce: 'the-nonce' };
 const fa = (client: string) => ({
   authorize_url: 'https://sso.example.test/realms/portcullis/protocol/openid-connect/auth',
@@ -51,6 +52,7 @@ const posts = (sent: Sent[]) => sent.filter((s) => s.method === 'POST');
 beforeEach(() => {
   stubWide(true);
   freshAuthMock.mockReset();
+  cancelMock.mockReset();
   freshAuthMock.mockResolvedValue({ kind: 'proof', proof: PROOF });
 });
 afterEach(() => {
@@ -177,6 +179,41 @@ describe('<MailSwitchDialog>', () => {
     fireEvent.change(q('#mailsw-confirm')!, { target: { value: 'maddy' } });
     fireEvent.click(q('[data-mail-switch-go]')!);
     expect(freshAuthMock.mock.calls[0]?.[0]).toEqual(fa('fa-maddy'));
+  });
+
+  it('impersonating: Switch disabled with READ_ONLY_REASON', async () => {
+    servePage({
+      session: makeSession({ impersonation: IMPERSONATING }),
+      routes: {
+        'GET /api/instances/maddy/mail-provider': () => json(target('3 mailboxes start empty', 'fa-maddy', '')),
+      },
+    });
+    renderPage(<MailSwitchDialog from="stalwart" candidates={['maddy']} onClose={() => {}} />);
+    await screen.findByRole('dialog');
+    const go = await waitFor(() => {
+      const b = q<HTMLButtonElement>('[data-mail-switch-go]');
+      if (!b) throw new Error('no Switch');
+      return b;
+    });
+    await waitFor(() => expect(go).toBeDisabled());
+    expect(go.closest('[data-write-blocked]')).toHaveTextContent(READ_ONLY_REASON);
+  });
+
+  it('unmounting during the sign-in cancels it', async () => {
+    servePage({
+      routes: {
+        'GET /api/instances/maddy/mail-provider': () => json(target('3 mailboxes start empty', 'fa-maddy', '')),
+      },
+    });
+    freshAuthMock.mockReturnValue(new Promise(() => {}));
+    const { unmount } = renderPage(<MailSwitchDialog from="stalwart" candidates={['maddy']} onClose={() => {}} />);
+    await waitFor(() => expect(q('[data-mail-switch-phrase]')!.textContent).toBe('3 mailboxes start empty'));
+    fireEvent.change(q('#mailsw-confirm')!, { target: { value: 'maddy' } });
+    fireEvent.click(q('[data-mail-switch-go]')!);
+    expect(freshAuthMock).toHaveBeenCalledTimes(1);
+    expect(cancelMock).not.toHaveBeenCalled();
+    unmount();
+    expect(cancelMock).toHaveBeenCalledTimes(1);
   });
 
   it('a close while the switch is in flight calls onClose once', async () => {

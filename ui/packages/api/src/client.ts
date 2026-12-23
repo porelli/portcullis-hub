@@ -332,8 +332,17 @@ function isSessionLost(request: Request, response: Response): boolean {
  * body and Content-Type (openapi-fetch sets application/json on every
  * non-FormData body), and the second argument is undefined in a browser.
  * This adds `redirect: 'manual'` so a forward-auth redirect is visible.
+ *
+ * openapi-fetch sets Content-Type only when there is a body, but the Hub's
+ * CSRF check refuses (415) every non-GET/HEAD request without
+ * application/json, a bodiless DELETE or POST included (the old UI always
+ * sent it). So every write without a Content-Type gets application/json.
  */
 async function fetchWithSessionDetection(input: Request, init?: RequestInit): Promise<Response> {
+  const method = input.method.toUpperCase();
+  if (method !== 'GET' && method !== 'HEAD' && !input.headers.has('content-type')) {
+    input.headers.set('Content-Type', 'application/json');
+  }
   const response = await fetch(input, { ...init, redirect: 'manual' });
   if (isSessionLost(input, response)) {
     if (!fireSessionLost()) {

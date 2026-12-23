@@ -97,6 +97,7 @@ export function MailTab({ id }: { id: string }) {
   const [status, setStatus] = React.useState<Status>({ text: '', warn: false });
   const [retryError, setRetryError] = React.useState('');
   const [busy, setBusy] = React.useState(false);
+  const [retrying, setRetrying] = React.useState(false);
   const signing = React.useRef(false);
 
   // Leaving the tab ends a fresh sign-in in progress (its popup closes).
@@ -177,7 +178,9 @@ export function MailTab({ id }: { id: string }) {
   };
 
   const retry = async () => {
+    if (retrying) return;
     setRetryError('');
+    setRetrying(true);
     try {
       const op = await retryMailVoid();
       toast.success('Retrying the void…');
@@ -185,6 +188,7 @@ export function MailTab({ id }: { id: string }) {
     } catch (err) {
       setRetryError(failureText(err));
     } finally {
+      setRetrying(false);
       refetch();
     }
   };
@@ -199,7 +203,7 @@ export function MailTab({ id }: { id: string }) {
           <span className="min-w-0 flex-1 break-words" data-mail-void-text="">
             {voidText(v.void)}
           </span>
-          <Button write variant="outline" size="sm" data-mailp-act="retry-void" onClick={() => void retry()}>
+          <Button write variant="outline" size="sm" data-mailp-act="retry-void" disabled={retrying} onClick={() => void retry()}>
             Retry
           </Button>
           {retryError && (
@@ -233,84 +237,84 @@ export function MailTab({ id }: { id: string }) {
           </div>
         </div>
         <div className="contents md:flex md:flex-col md:gap-3" data-mail-col="right">
-        {(refused.length > 0 || wireForm) && (
-          <section className={CARD}>
-            <h2 className={H2}>{actTitle}</h2>
-            {refused.length > 0 && (
-              <div role="alert">
-                <ul className="list-disc space-y-0.5 pl-5 text-danger-text" data-mail-refused="">
-                  {refused.map((r, n) => (
-                    <li key={n}>{r}</li>
-                  ))}
-                </ul>
-              </div>
-            )}
-            {wireForm && (
-              <div className="space-y-2" data-mail-wire-form="">
-                <label className="block" htmlFor="mailp-confirm">
-                  Type the instance id <Mono>{id}</Mono> to confirm
-                </label>
-                <input
-                  id="mailp-confirm"
-                  data-mail-confirm=""
-                  type="text"
-                  autoComplete="off"
-                  spellCheck={false}
-                  className="block w-full rounded border border-border bg-surface px-2 font-mono text-sm"
-                  style={TOUCH}
-                  value={typed}
-                  onChange={(e) => setTyped(e.target.value)}
-                />
-                <div className="flex flex-wrap items-center gap-2">
-                  <Button write size="sm" data-mailp-act="wire" disabled={busy} onClick={wire}>
-                    {actTitle}
-                  </Button>
-                  <span className="text-text-muted">A fresh sign-in with your security key follows.</span>
-                </div>
-                <div data-mailp-status="">
-                  {status.text &&
-                    (status.warn ? (
-                      <p role="alert" className="text-danger-text">
-                        {status.text}
-                      </p>
-                    ) : (
-                      <p role="status" className="text-text-muted">
-                        {status.text}
-                      </p>
+          {(refused.length > 0 || wireForm) && (
+            <section className={CARD}>
+              <h2 className={H2}>{actTitle}</h2>
+              {refused.length > 0 && (
+                <div role="alert">
+                  <ul className="list-disc space-y-0.5 pl-5 text-danger-text" data-mail-refused="">
+                    {refused.map((r, n) => (
+                      <li key={n}>{r}</li>
                     ))}
+                  </ul>
                 </div>
-              </div>
-            )}
-          </section>
-        )}
-        {v.wired && (
-          <section className={CARD} data-mail-stop="">
-            <h2 className={H2}>Stop using it as the mail server</h2>
-            <label className="flex items-start gap-2" style={TOUCH}>
-              <input
-                type="checkbox"
-                className="mt-1"
-                data-mail-drain=""
-                checked={drain}
-                onChange={(e) => setDrain(e.target.checked)}
-              />
-              <span>
-                Drain first
-                <span className="block text-text-muted">Senders keep delivering until every domain is off.</span>
-              </span>
-            </label>
-            <Button
-              write
-              variant="outline"
-              size="sm"
-              className="mt-2 text-danger-text"
-              data-mailp-act="unwire"
-              onClick={() => void unwire()}
-            >
-              Unwire…
-            </Button>
-          </section>
-        )}
+              )}
+              {wireForm && (
+                <div className="space-y-2" data-mail-wire-form="">
+                  <label className="block" htmlFor="mailp-confirm">
+                    Type the instance id <Mono>{id}</Mono> to confirm
+                  </label>
+                  <input
+                    id="mailp-confirm"
+                    data-mail-confirm=""
+                    type="text"
+                    autoComplete="off"
+                    spellCheck={false}
+                    className="block w-full rounded border border-border bg-surface px-2 font-mono text-sm"
+                    style={TOUCH}
+                    value={typed}
+                    onChange={(e) => setTyped(e.target.value)}
+                  />
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button write size="sm" data-mailp-act="wire" disabled={busy} onClick={wire}>
+                      {actTitle}
+                    </Button>
+                    <span className="text-text-muted">A fresh sign-in with your security key follows.</span>
+                  </div>
+                  <div data-mailp-status="">
+                    {status.text &&
+                      (status.warn ? (
+                        <p role="alert" className="text-danger-text">
+                          {status.text}
+                        </p>
+                      ) : (
+                        <p role="status" className="text-text-muted">
+                          {status.text}
+                        </p>
+                      ))}
+                  </div>
+                </div>
+              )}
+            </section>
+          )}
+          {v.wired && (
+            <section className={CARD} data-mail-stop="">
+              <h2 className={H2}>Stop using it as the mail server</h2>
+              <label className="flex items-start gap-2" style={TOUCH}>
+                <input
+                  type="checkbox"
+                  className="mt-1"
+                  data-mail-drain=""
+                  checked={drain}
+                  onChange={(e) => setDrain(e.target.checked)}
+                />
+                <span>
+                  Drain first
+                  <span className="block text-text-muted">Senders keep delivering until every domain is off.</span>
+                </span>
+              </label>
+              <Button
+                write
+                variant="outline"
+                size="sm"
+                className="mt-2 text-danger-text"
+                data-mailp-act="unwire"
+                onClick={() => void unwire()}
+              >
+                Unwire…
+              </Button>
+            </section>
+          )}
         </div>
       </div>
     </div>

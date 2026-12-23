@@ -6,7 +6,8 @@ import type { VPNView } from '@portcullis/api';
 import { VpnSettingsCard, vpnSettingsField } from './vpn-settings-card';
 import { AXE_RULES, stubWide, type Sent } from '../../test/test-render';
 import { renderPage, servePage } from '../../test/instance-render';
-import { json, type Route } from '../../../../packages/ui/test/session-fixture';
+import { IMPERSONATING, json, makeSession, type Route } from '../../../../packages/ui/test/session-fixture';
+import { READ_ONLY_REASON } from '@portcullis/ui';
 
 vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(''),
@@ -178,6 +179,18 @@ describe('<VpnSettingsCard>', () => {
     await user.click(save());
     await waitFor(() => expect(puts(sent)).toHaveLength(1));
     expect(puts(sent)[0]!.body).toEqual({ users_group: '', devices_per_person: 3, expiry: '2160h' });
+  });
+
+  it('impersonating: Save disabled with READ_ONLY_REASON', async () => {
+    servePage({
+      session: makeSession({ impersonation: IMPERSONATING }),
+      routes: { 'GET /api/vpn': () => json(vpnView()) },
+    });
+    renderPage(<VpnSettingsCard />);
+    await ready();
+    const btn = q<HTMLButtonElement>('[data-vpn-settings-save]')!;
+    await waitFor(() => expect(btn).toBeDisabled());
+    expect(btn.closest('[data-write-blocked]')).toHaveTextContent(READ_ONLY_REASON);
   });
 
   it('a read error shows inline', async () => {

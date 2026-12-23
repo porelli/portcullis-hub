@@ -8,8 +8,9 @@
  * matched (Dismiss…), its own rules, the AI support switch and mode with
  * Save, and Revoke AI credentials now… with a person picker (empty:
  * everyone). Every write asks with confirm() first (Save only while the
- * app is running); refusals show in the card's data-ai-result, never a
- * toast. Names and notes are text, never HTML.
+ * app is running); Save's and Revoke's refusals show in the card's
+ * data-ai-result, a Dismiss refusal in that person's row, never a toast.
+ * Names and notes are text, never HTML.
  */
 import * as React from 'react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -76,6 +77,10 @@ export function CompanionCard({
   const [revokeUser, setRevokeUser] = React.useState('');
   const [busy, setBusy] = React.useState(false);
   const [result, setResult] = React.useState<Result | null>(null);
+  /** The person whose Dismiss POST runs (null: none). */
+  const [dismissing, setDismissing] = React.useState<string | null>(null);
+  /** Each person's Dismiss refusal, shown in their row. */
+  const [dismissErrors, setDismissErrors] = React.useState<Record<string, string>>({});
 
   // A new answer (a save, a reload) resets the switch and mode to it.
   const [seen, setSeen] = React.useState({ enabled: c.enabled, mode: c.mode });
@@ -154,6 +159,7 @@ export function CompanionCard({
   };
 
   const dismiss = async (user: string) => {
+    if (dismissing) return;
     if (
       !(await confirm({
         title: 'Dismiss ' + user + '?',
@@ -163,13 +169,21 @@ export function CompanionCard({
       }))
     )
       return;
-    setResult(null);
+    setDismissing(user);
+    setDismissErrors((e) => {
+      const next = { ...e };
+      delete next[user];
+      return next;
+    });
     try {
       await dismissAI(id, name, user);
       await reload();
       toast.success(user + ' dismissed.');
     } catch (err) {
-      fail(err);
+      // The refusal shows in that person's row, not at the card's bottom.
+      setDismissErrors((e) => ({ ...e, [user]: (err as Error).message || 'Failed' }));
+    } finally {
+      setDismissing(null);
     }
   };
 
@@ -217,9 +231,24 @@ export function CompanionCard({
             {c.unmatched!.map((u) => (
               <li key={u} className="flex flex-wrap items-center gap-2">
                 <Mono className="text-xs">{u}</Mono>
-                <Button write type="button" size="sm" variant="danger" data-ai-dismiss="" data-user={u} onClick={() => void dismiss(u)}>
+                <Button
+                  write
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="text-danger-text"
+                  data-ai-dismiss=""
+                  data-user={u}
+                  disabled={dismissing !== null}
+                  onClick={() => void dismiss(u)}
+                >
                   Dismiss…
                 </Button>
+                {dismissErrors[u] && (
+                  <p role="alert" className="basis-full" data-ai-dismiss-error="">
+                    {dismissErrors[u]}
+                  </p>
+                )}
               </li>
             ))}
           </ul>

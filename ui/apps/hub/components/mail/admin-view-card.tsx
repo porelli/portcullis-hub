@@ -6,6 +6,11 @@ import { Button } from '@portcullis/ui';
 import { api, unwrap, type MailAdminViewResponse } from '@portcullis/api';
 import { adminViewWarning, openAdminView } from '../../lib/mail/admin-view';
 
+// The Mail tab's card and heading classes (mail-tab.tsx; kept here, as that
+// file imports this one).
+const CARD = 'rounded-lg border border-border bg-surface p-4 text-sm';
+const H2 = 'mb-2 text-base font-semibold';
+
 export interface AdminViewCardProps {
   /**
    * The mail provider's label (e.g., "Stalwart"). Used in the warning and
@@ -60,18 +65,18 @@ export function AdminViewCard({ label, onPost }: AdminViewCardProps) {
 
   return (
     <section
-      className="card"
+      className={CARD}
       data-mail-admin-view=""
       data-testid="mail-admin-view"
       style={{ borderLeft: '3px solid var(--pc-warn)' }}
     >
-      <h2 className="flex items-center gap-2">
+      <h2 className={`${H2} flex items-center gap-2`}>
         <Eye className="h-5 w-5" aria-hidden="true" />
         The mail server&apos;s own admin screen
       </h2>
 
       <p
-        className="text-sm text-muted-foreground mb-3"
+        className="text-sm text-text-muted mb-3"
         data-mail-admin-view-warning=""
         data-testid="mail-admin-view-warning"
       >
@@ -101,7 +106,7 @@ export function AdminViewCard({ label, onPost }: AdminViewCardProps) {
       </Button>
 
       {isOpening && (
-        <p className="text-sm text-muted-foreground mt-2 mb-2">
+        <p className="text-sm text-text-muted mt-2 mb-2">
           A new tab opens. Its one-time ticket is handed to it directly (valid 60 s), never put in a
           URL. The opening is audited.
         </p>
@@ -114,7 +119,7 @@ export function AdminViewCard({ label, onPost }: AdminViewCardProps) {
         </div>
       )}
 
-      <p className="text-sm text-muted-foreground mt-3">Full administrators only.</p>
+      <p className="text-sm text-text-muted mt-3">Full administrators only.</p>
     </section>
   );
 }
