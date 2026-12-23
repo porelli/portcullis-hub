@@ -158,9 +158,9 @@ describe('<InstancePage>', () => {
     await waitFor(() => expect(backups.querySelector('[data-bk-row]')).toBeTruthy());
     expect(backups).not.toHaveTextContent('This tab is built in Plan');
     cleanup();
-    const cases: [string, string][] = [
-      ['ai', 'This tab is built in Plan 3f'],
-    ];
+    // Every tab this fixture shows is built (3f's AI, VPN and Mail tabs
+    // don't apply to it).
+    const cases: [string, string][] = [];
     for (const [tab, title] of cases) {
       renderPage(<InstancePage id={FAMILY} tab={tab} />);
       const pane = await find(`[data-ipane="${tab}"]`);
