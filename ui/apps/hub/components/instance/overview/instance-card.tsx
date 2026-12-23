@@ -15,12 +15,13 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Check, Lock } from 'lucide-react';
 import { api, unwrap, type DirectoryView, type InstanceView } from '@portcullis/api';
 import { Badge, Button, Input, Mono, useCanWrite, useSession } from '@portcullis/ui';
-import { appName } from '../../../lib/apps/model';
+import { appName, instName } from '../../../lib/apps/model';
 import { peopleGroupHref } from '../../../lib/apps/people';
 import { useCatalog, useDirectory } from '../../../lib/apps/queries';
 import { useServers } from '../../../lib/instance/queries';
 import { serverName, serverShown } from '../../../lib/instance/servers';
 import { instanceHref } from '../../../lib/updates/format';
+import { useLeaveGuard } from '../leave-guard';
 import { OverviewCard } from './card';
 import { useDraft } from './drafts';
 
@@ -29,15 +30,20 @@ const LINK = 'text-accent underline-offset-2 hover:underline';
 interface LabelDraft {
   label: string;
   result: { ok: boolean; text: string } | null;
+  /** The label the last save stored (until the list has it). */
+  saved?: string;
 }
 
 /** The label editor: the input, Save label and its result (a refusal is an alert under the field). */
-function LabelField({ inst, app }: { inst: InstanceView; app: string }) {
+function LabelField({ inst, app, name }: { inst: InstanceView; app: string; name: string }) {
   const qc = useQueryClient();
   const canWrite = useCanWrite();
   // The draft lives in OverviewTab (ruling R12): a layout switch keeps it.
   const [draft, setDraft] = useDraft<LabelDraft>('label:' + inst.id, () => ({ label: inst.label || '', result: null }));
   const { label, result } = draft;
+  // Unsaved: it differs from the stored label and from what the last save stored (ruling R18).
+  const dirty = label.trim() !== (inst.label || '') && label !== draft.saved;
+  useLeaveGuard('label:' + inst.id, dirty, name);
   const setResult = (r: LabelDraft['result']) => setDraft((d) => ({ ...d, result: r }));
   const hintId = React.useId();
   const resultId = React.useId();
@@ -51,6 +57,7 @@ function LabelField({ inst, app }: { inst: InstanceView; app: string }) {
     onSuccess: (v, value) =>
       setDraft({
         label: (v && v.label) || value,
+        saved: (v && v.label) || value,
         result: { ok: true, text: 'Saved: people now see “' + ((v && v.name) || value) + '”.' },
       }),
     onError: (err) => setResult({ ok: false, text: (err as Error).message || 'The label could not be saved.' }),
@@ -87,7 +94,7 @@ function LabelField({ inst, app }: { inst: InstanceView; app: string }) {
           aria-describedby={result && !result.ok ? `${resultId} ${hintId}` : hintId}
           onChange={(e) => {
             const v = e.target.value;
-            setDraft((d) => ({ label: v, result: d.result && !d.result.ok ? null : d.result }));
+            setDraft((d) => ({ ...d, label: v, result: d.result && !d.result.ok ? null : d.result }));
           }}
         />
         <Button write type="submit" variant="outline" size="sm" data-pg-label-save="" disabled={save.isPending}>
@@ -177,7 +184,7 @@ export function InstanceCard({ inst }: { inst: InstanceView }) {
 
   return (
     <OverviewCard title="Instance" data-overview-card="instance">
-      <LabelField inst={inst} app={app} />
+      <LabelField inst={inst} app={app} name={instName(inst, catalog)} />
       <hr className="my-4 border-border" />
       <dl className="grid gap-x-4 gap-y-2 text-sm [&>div]:grid [&>div]:gap-x-4 sm:[&>div]:grid-cols-[10rem_minmax(0,1fr)]">
         <div>

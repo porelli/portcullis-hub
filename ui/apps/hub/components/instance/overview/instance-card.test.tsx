@@ -89,6 +89,60 @@ describe('<InstanceCard>', () => {
     await waitFor(() => expect(sent.filter((s) => s.method === 'PUT')).toHaveLength(2));
   });
 
+  it('an unsaved label asks before leaving; a saved one does not (ruling R18)', async () => {
+    servePage({
+      routes: {
+        [`PUT ${LABEL}`]: () => json({ ...familyInstance, label: 'Work', name: 'Nextcloud · Work' }),
+      },
+    });
+    // A link away: the guard (capture) stops it while dirty; else this handler sees it.
+    const went = vi.fn();
+    renderPage(
+      <>
+        <InstanceCard inst={familyInstance} />
+        <a
+          href="/elsewhere/"
+          onClick={(e) => {
+            e.preventDefault();
+            went();
+          }}
+        >
+          Away
+        </a>
+      </>
+    );
+    const input = await screen.findByLabelText<HTMLInputElement>('Label');
+    const away = screen.getByRole('link', { name: 'Away' });
+
+    // Clean: it goes.
+    await userEvent.click(away);
+    expect(went).toHaveBeenCalledOnce();
+
+    // Typed, not saved: the old words, Stay keeps the draft.
+    await userEvent.clear(input);
+    await userEvent.type(input, 'Work');
+    await userEvent.click(away);
+    const dlg = await screen.findByRole('dialog', { name: 'Leave Nextcloud · Family?' });
+    expect(went).toHaveBeenCalledOnce();
+    await userEvent.click(within(dlg).getByRole('button', { name: 'Stay' }));
+    expect(input.value).toBe('Work');
+
+    // Back to the stored label: clean again.
+    await userEvent.clear(input);
+    await userEvent.type(input, 'Family');
+    await userEvent.click(away);
+    expect(went).toHaveBeenCalledTimes(2);
+
+    // Saved (inst still has the old label until the list is read again): clean.
+    await userEvent.clear(input);
+    await userEvent.type(input, 'Work');
+    await userEvent.click(screen.getByRole('button', { name: 'Save label' }));
+    await screen.findByText('Saved: people now see “Nextcloud · Work”.');
+    await userEvent.click(away);
+    expect(went).toHaveBeenCalledTimes(3);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
   it('label refusal shows under the field', async () => {
     const sent = servePage({
       routes: { [`PUT ${LABEL}`]: () => json({ error: 'nextcloud-family is busy: a restart is running' }, 409) },

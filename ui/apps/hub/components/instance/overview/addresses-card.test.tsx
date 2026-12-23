@@ -108,6 +108,19 @@ describe('<AddressesCard>', () => {
     expect((await axe(container, AXE_RULES)).violations).toEqual([]);
   });
 
+  it('each live link is a touch target (wrapped on the phone)', async () => {
+    serve();
+    renderPage(<Page />);
+    const card = await screen.findByRole('region', { name: 'Addresses' });
+    await ready();
+    const links = within(card).getAllByRole('link');
+    expect(links).toHaveLength(2);
+    for (const a of links) {
+      expect(a.style.minHeight).toBe('var(--pc-touch)');
+      expect(a).toHaveClass('inline-flex', 'items-center');
+    }
+  });
+
   it('Fill hostnames uses the chosen domain and keeps fixed rows', async () => {
     const sent = serve();
     renderPage(<Page />);

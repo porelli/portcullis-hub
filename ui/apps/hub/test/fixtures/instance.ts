@@ -200,7 +200,8 @@ export function server(id: string, name: string, o: Partial<ServerView> = {}): S
     rootless: false,
     arch: 'amd64',
     cpus: 4,
-    mem_bytes: 8 << 30,
+    // 8 GiB (not 8 << 30: a 32-bit shift, 0 in JS).
+    mem_bytes: 8 * 2 ** 30,
     disk_total: 1e12,
     disk_free: 4.1e11,
     data_total: 1e12,

@@ -30,6 +30,14 @@ import {
 const READ_ONLY = 'Read-only while impersonating';
 const OFFICE_HOST = 'family-office.example.org';
 const DRAFT_HOST = 'office.example.net';
+const DRAFT_LABEL = 'Family archive';
+
+/** How many times the page read nextcloud-family's logs. */
+const logReads = (page: Page) =>
+  page.evaluate(
+    (id) => performance.getEntriesByType('resource').filter((e) => e.name.includes(`/api/templates/logs/${id}`)).length,
+    FAMILY
+  );
 const PAGE = `apps/instance/?id=${FAMILY}`;
 
 const isPhone = (page: Page) => (page.viewportSize()?.width ?? 0) < 768;
@@ -154,6 +162,7 @@ for (const theme of ['dark', 'light'] as const) {
       await expect(page.locator('[data-ipane=logs]')).toBeVisible();
       await expect(page.locator('[data-ptab=logs]')).toHaveAttribute('aria-current', 'page');
       await expect(page.locator('[data-log-lines]')).toContainText('checkpoint complete');
+      await expectNoHorizontalScroll(page);
 
       await settle(page);
       await page.goto(HUB_URL);
@@ -164,6 +173,7 @@ for (const theme of ['dark', 'light'] as const) {
       // delete isn't a tab: Overview, with the delete dialog over it.
       await expect(page.locator('[data-ipane=overview]')).toBeVisible();
       await expect(page.getByRole('dialog', { name: `Delete ${FAMILY}?` })).toBeVisible();
+      await expectNoHorizontalScroll(page);
       await expectNoA11yViolations(page);
     });
 
@@ -176,13 +186,25 @@ for (const theme of ['dark', 'light'] as const) {
       await page.locator('[data-ptab=overview]').click();
       await page.waitForURL((u) => !u.searchParams.has('tab') || u.searchParams.get('tab') === 'overview');
       const url = here(page);
-      // A hostname draft (the label is no guarded source: the old UI's pageDirty never counted it either).
-      const draft = page.locator('#host-office');
-      await expect(draft).toHaveValue(OFFICE_HOST);
-      await draft.fill(DRAFT_HOST);
-
       const leave = page.getByRole('dialog', { name: `Leave ${FAMILY_NAME}?` });
       const stay = leave.getByRole('button', { name: 'Stay' });
+
+      // A hostname draft asks too; set back, it no longer does.
+      const host = page.locator('#host-office');
+      await expect(host).toHaveValue(OFFICE_HOST);
+      await host.fill(DRAFT_HOST);
+      await (await appsNavLink(page)).click();
+      await expect(leave).toBeVisible();
+      await stay.click();
+      await expect(leave).toBeHidden();
+      if (isPhone(page)) await page.keyboard.press('Escape');
+      await expect(host).toHaveValue(DRAFT_HOST);
+      await host.fill(OFFICE_HOST);
+
+      // The label (Review Focus 2, ruling R18).
+      const draft = page.locator('#pg-label');
+      await expect(draft).toHaveValue('Family');
+      await draft.fill(DRAFT_LABEL);
 
       // A sidebar link: the dialog, Stay focused; Stay keeps the URL and the draft.
       await (await appsNavLink(page)).click();
@@ -194,7 +216,8 @@ for (const theme of ['dark', 'light'] as const) {
       await expect(leave).toBeHidden();
       if (isPhone(page)) await page.keyboard.press('Escape');
       expect(here(page)).toBe(url);
-      await expect(draft).toHaveValue(DRAFT_HOST);
+      await expect(draft).toHaveValue(DRAFT_LABEL);
+      await expectNoHorizontalScroll(page);
 
       // The browser's Back: the dialog again; Stay keeps the URL and the draft.
       await page.goBack({ waitUntil: 'commit' }).catch(() => null);
@@ -203,7 +226,7 @@ for (const theme of ['dark', 'light'] as const) {
       await stay.click();
       await expect(leave).toBeHidden();
       await expect.poll(() => here(page)).toBe(url);
-      await expect(draft).toHaveValue(DRAFT_HOST);
+      await expect(draft).toHaveValue(DRAFT_LABEL);
 
       // Back again, and Leave goes.
       await page.goBack({ waitUntil: 'commit' }).catch(() => null);
@@ -211,7 +234,7 @@ for (const theme of ['dark', 'light'] as const) {
       await leave.getByRole('button', { name: 'Leave' }).click();
       await expect.poll(() => here(page)).toBe(logsUrl);
       await expect(page.locator('[data-ipane=logs]')).toBeVisible();
-      await expect(page.locator('#host-office')).toHaveCount(0);
+      await expect(page.locator('#pg-label')).toHaveCount(0);
       await expectNoHorizontalScroll(page);
     });
 
@@ -236,11 +259,9 @@ for (const theme of ['dark', 'light'] as const) {
       expect(await backgroundLuminance(viewer)).toBeLessThan(0.05);
 
       // Refresh reads again.
-      const reads = () =>
-        page.evaluate((id) => performance.getEntriesByType('resource').filter((e) => e.name.includes(`/api/templates/logs/${id}`)).length, FAMILY);
-      const before = await reads();
+      const before = await logReads(page);
       await page.locator('[data-log-reload]').click();
-      await expect.poll(reads).toBeGreaterThan(before);
+      await expect.poll(() => logReads(page)).toBeGreaterThan(before);
       await expectNoA11yViolations(page);
     });
 
@@ -264,6 +285,7 @@ for (const theme of ['dark', 'light'] as const) {
       await expect(notice).toContainText('A delete stopped part-way');
       await notice.locator('[data-page-tab-go=delete]').click();
       await expect(page.getByRole('dialog', { name: `Delete ${FAMILY}?` })).toBeVisible();
+      await expectNoHorizontalScroll(page);
       await expectNoA11yViolations(page);
     });
 
@@ -286,6 +308,7 @@ for (const theme of ['dark', 'light'] as const) {
       await expect(approve).toBeDisabled();
       await page.locator('#cf-typed').fill(FAMILY);
       await expect(approve).toBeEnabled();
+      await expectNoHorizontalScroll(page);
       await expectNoA11yViolations(page);
       expect(routes.sent).toEqual([]);
       await approve.click();
@@ -298,6 +321,7 @@ for (const theme of ['dark', 'light'] as const) {
       await expect
         .poll(() => page.evaluate(() => performance.getEntriesByType('resource').map((e) => e.name)))
         .toContainEqual(expect.stringContaining(`/api/instances/${FAMILY}/op?op_id=${MOVE_OP_ID}`));
+      await expectNoHorizontalScroll(page);
     });
 
     test('a refused hostname change shows under the editor and keeps the values', async ({ page, pageErrors }) => {
@@ -320,6 +344,7 @@ for (const theme of ['dark', 'light'] as const) {
       await page.goto(new URL(`apps/instance/?id=${MISSING_ID}`, HUB_URL).href);
       await expect(page.locator('header').getByText(LONG_PORTAL_NAME)).toBeVisible();
       await expect(page.locator('[data-missing-page=unknown] h1')).toHaveText(`There is no instance ${MISSING_ID}.`);
+      await expectNoHorizontalScroll(page);
       await expectNoA11yViolations(page);
     });
 
@@ -327,7 +352,8 @@ for (const theme of ['dark', 'light'] as const) {
       await page.clock.install();
       const routes = await routeInstance(page, 'deleted-mid-view');
       await openPage(page);
-      // A dirty (guarded) draft.
+      // Dirty (guarded) drafts: the label and a hostname.
+      await page.locator('#pg-label').fill(DRAFT_LABEL);
       await page.locator('#host-office').fill(DRAFT_HOST);
       const reads = routes.instanceReads();
       routes.deleteElsewhere();
@@ -336,6 +362,7 @@ for (const theme of ['dark', 'light'] as const) {
       await expect.poll(() => routes.instanceReads()).toBeGreaterThan(reads);
       const missing = page.locator('[data-missing-page=unknown]');
       await expect(missing.locator('h1')).toHaveText(`There is no instance ${FAMILY}.`);
+      await expectNoHorizontalScroll(page);
       await expectNoA11yViolations(page);
       // Back to Apps goes, with no dialog.
       await missing.getByRole('link', { name: 'Back to Apps' }).click();
@@ -372,6 +399,7 @@ for (const theme of ['dark', 'light'] as const) {
       }
       await page.keyboard.press('Escape');
       await expect(menu).toBeHidden();
+      await expectNoHorizontalScroll(page);
       await expectNoA11yViolations(page);
 
       // Show progress still works (a restart is running).
@@ -386,20 +414,31 @@ for (const theme of ['dark', 'light'] as const) {
       await page.locator('[data-ptab=groups]').click();
       await expect(page.locator('[data-ipane=groups]')).toBeVisible();
       await expectReadOnly(page.locator(`[data-pg-create-groups=${FAMILY}]`));
+      await expectNoHorizontalScroll(page);
       await page.locator('[data-ptab=access]').click();
       await expect(page.locator('[data-ipane=access]')).toBeVisible();
       await expectReadOnly(page.locator(`[data-reach-save=${FAMILY}]`));
+      await expectNoHorizontalScroll(page);
       await page.locator('[data-ptab=logs]').click();
       await expect(page.locator('[data-log-lines]')).toContainText('checkpoint complete');
       const reload = page.locator('[data-log-reload]');
       await expect(reload).toBeEnabled();
+      const before = await logReads(page);
       await reload.click();
+      await expect.poll(() => logReads(page)).toBeGreaterThan(before);
       await expect(reload).toBeEnabled();
+      await expectNoHorizontalScroll(page);
       await expectNoA11yViolations(page);
 
       // gitea is orphaned: Forget… is read-only (a full load: no guard in the way).
       await openPage(page, 'apps/instance/?id=gitea');
       await expectReadOnly(page.locator('[data-srv-iact=forget]'));
+      await expectNoHorizontalScroll(page);
+
+      // vaultwarden is stopped: Enable is read-only.
+      await openPage(page, 'apps/instance/?id=vaultwarden');
+      await expect(page.locator('[data-inst-toggle=vaultwarden]')).toHaveText('Enable');
+      await expectReadOnly(page.locator('[data-inst-toggle=vaultwarden]'));
 
       // immich's delete stopped part-way: the notice's open Delete opens the
       // delete launcher, a placeholder with no approve button (nothing it can write).
@@ -410,8 +449,9 @@ for (const theme of ['dark', 'light'] as const) {
       await expect(del.locator('#cf-approve')).toHaveCount(0);
       await del.getByRole('button', { name: 'Cancel' }).click();
       await expect(del).toBeHidden();
+      await expectNoHorizontalScroll(page);
 
-      // Nothing was written.
+      // Nothing was written (every write to /api/ is recorded, answered or not).
       expect(routes.sent).toEqual([]);
     });
   });

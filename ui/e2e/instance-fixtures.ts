@@ -5,12 +5,14 @@
  * Hub answers the static GETs from internal/httpapi/testdata/uismoke/next/hub/
  * (RECORDED below, a test checks they agree with the shared fixtures):
  * nextcloud-family's containers, logs and last operation, the servers,
- * the domains, the VPN view and the directory. What depends on the
- * scenario is routed here, on top of routeApps' shell answers (the
- * drift, the sweep, nothing leaving the machine): GET /api/instances (the
- * page's list), the catalog (nextcloud with its two host routers and its
- * sign-in notes), the doctor's report (one finding for nextcloud-family),
- * the backups and the writes.
+ * the domains and the VPN view. What depends on the scenario is routed
+ * here, on top of routeApps' shell answers (the drift, the sweep, nothing
+ * leaving the machine): GET /api/instances (the page's list), the catalog
+ * (nextcloud with its two host routers and its sign-in notes), the
+ * doctor's report (one finding for nextcloud-family), the directory, the
+ * backups and the writes. Any other write to the Hub's /api/ is recorded
+ * in sent too (answered {} and never sent on), so "nothing was written"
+ * sees every write.
  *
  * - running: as recorded;
  * - failed: nextcloud-family's last restart failed;
@@ -22,8 +24,9 @@
  * - impersonating: the real session answer, signed in as someone else;
  *   nextcloud-family runs on nas-garage, moved there 2 days ago (Undo,
  *   Remove the old copy, Lift quarantine, Move to the primary), its admins
- *   group is missing (Create missing groups), gitea is orphaned (Forget…)
- *   and immich's delete stopped part-way (open Delete).
+ *   group is missing (Create missing groups), a restart runs (Show
+ *   progress), gitea is orphaned (Forget…), vaultwarden is stopped
+ *   (Enable) and immich's delete stopped part-way (open Delete).
  */
 import type { Page, Request } from '@playwright/test';
 import type { DomainView, InstanceView, LogLine, LogsView, OpRecord, VPNProviderView, VPNView } from '@portcullis/api';
@@ -140,7 +143,6 @@ export const RECORDED_INSTANCE: Record<string, unknown> = {
   '_api_servers.json': pageServers,
   '_api_domains.json': e2eDomains,
   '_api_vpn.json': e2eVPN,
-  '_api_directory.json': pageDirectory,
 };
 
 /** GET /api/templates: the page's catalog, nextcloud with its logo (the header draws it). */
@@ -158,6 +160,7 @@ function instancesFor(scenario: Scenario): InstanceView[] {
     return pageInstances
       .map(edit(FAMILY, { server: 'nas-garage', moved_from: { server: '', at: new Date(Date.now() - 2 * DAY).toISOString() } }))
       .map(edit('gitea', { state: 'orphaned', server: 'nas-garage' }))
+      .map(edit('vaultwarden', { state: 'disabled' }))
       .map(edit('immich', { state: 'deleting' }));
   }
   return pageInstances;
@@ -198,8 +201,8 @@ function body(r: Request): unknown {
 }
 
 export interface InstanceRoutes {
-  /** Every write routed here (and routeApps'), in order. */
-  sent: Sent[];
+  /** Every write: routeApps' answered ones, then the ones answered here (each in order). */
+  readonly sent: Sent[];
   /** From now on the logs carry LONG_LINE and HTML_LINE. */
   longLogs(): Promise<void>;
   /** How many times GET /api/instances was answered. */
@@ -210,8 +213,19 @@ export interface InstanceRoutes {
 
 /** Routes one scenario on the page. */
 export async function routeInstance(page: Page, scenario: Scenario): Promise<InstanceRoutes> {
+  const sent: Sent[] = [];
+  // Any write no route below answers (routes added first are matched last):
+  // recorded, answered {} and never sent on to the fixture Hub.
+  await page.route(
+    (url) => isLoopback(url) && url.pathname.startsWith('/api/'),
+    (route) => {
+      const r = route.request();
+      if (r.method() === 'GET' || r.method() === 'HEAD') return route.fallback();
+      record(r);
+      return route.fulfill({ json: {}, headers: NO_STORE });
+    }
+  );
   const apps = await routeApps(page, scenario === 'impersonating' ? 'impersonating' : 'idle');
-  const sent = apps.sent;
   const record = (r: Request) => sent.push({ method: r.method(), path: new URL(r.url()).pathname, body: body(r) });
   const list = instancesFor(scenario);
   let deleted = false;
@@ -237,8 +251,7 @@ export async function routeInstance(page: Page, scenario: Scenario): Promise<Ins
     await get(`/api/instances/${FAMILY}/op`, () => moveRecord);
   }
   if (scenario === 'failed') await get(`/api/templates/lastop/${FAMILY}`, () => familyRestartFailed);
-  // routeApps answers the Apps list's directory: the page's (the recorded
-  // one), or, impersonating, one without nextcloud-family's admins group
+  // The page's directory (routeApps answers the Apps list's), or, impersonating, one without nextcloud-family's admins group
   // (Create missing groups shows).
   await get('/api/directory', () => (scenario === 'impersonating' ? appsDirectory : pageDirectory));
 
@@ -261,7 +274,9 @@ export async function routeInstance(page: Page, scenario: Scenario): Promise<Ins
   });
 
   return {
-    sent,
+    get sent() {
+      return [...apps.sent, ...sent];
+    },
     longLogs: async () => {
       await get(`/api/templates/logs/${FAMILY}`, () => e2eLogsLong);
     },

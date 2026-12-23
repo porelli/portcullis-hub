@@ -257,6 +257,17 @@ describe('<LeaveGuardProvider>', () => {
     }
   });
 
+  it('a re-evaluated module (a hot reload) adds no second popstate listener', async () => {
+    const add = vi.spyOn(window, 'addEventListener');
+    try {
+      vi.resetModules();
+      await import('./leave-guard');
+      expect(add.mock.calls.filter((c) => c[0] === 'popstate')).toEqual([]);
+    } finally {
+      add.mockRestore();
+    }
+  });
+
   it('a Back while the link dialog is open keeps the URL on Stay; Leave still follows the link', async () => {
     const router = vi.fn();
     window.addEventListener('popstate', router);

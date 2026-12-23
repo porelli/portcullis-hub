@@ -41,16 +41,32 @@ type AskKind = 'nav' | 'pop';
 const GuardContext = React.createContext<Guard | null>(null);
 
 /** The mounted provider's popstate handler (null while none is mounted). */
-let popHandler: ((e: PopStateEvent) => void) | null = null;
+interface PopSlot {
+  handler: ((e: PopStateEvent) => void) | null;
+}
 
-// Registered once, when this module loads: before the Next router adds its
-// own popstate listener (when the app router mounts). A capture listener
+declare global {
+  interface Window {
+    __pcLeaveGuardPop?: PopSlot;
+  }
+}
+
+// Registered once, when this module first loads: before the Next router adds
+// its own popstate listener (when the app router mounts). A capture listener
 // added later doesn't run first: Chromium runs a window's listeners in the
 // order they were added, capture or not, and the router's would already
-// have moved the page (Task 10's e2e found it).
-if (typeof window !== 'undefined') {
-  window.addEventListener('popstate', (e) => popHandler?.(e), true);
+// have moved the page (Task 10's e2e found it). The slot lives on window, so
+// a re-evaluated module (a dev hot reload) reuses the one listener.
+function popSlot(): PopSlot | null {
+  if (typeof window === 'undefined') return null;
+  if (!window.__pcLeaveGuardPop) {
+    const slot: PopSlot = { handler: null };
+    window.addEventListener('popstate', (e) => slot.handler?.(e), true);
+    window.__pcLeaveGuardPop = slot;
+  }
+  return window.__pcLeaveGuardPop;
 }
+popSlot();
 
 /** The dialog's words: the old UI's 'Leave <name>? Its unsaved changes are lost.' */
 function askLeave(name: string): Promise<boolean> {
@@ -197,11 +213,12 @@ export function LeaveGuardProvider({ children }: { children: React.ReactNode }) 
     // React's, on the root). Popstate goes through the module's listener,
     // ahead of the router's.
     window.addEventListener('click', onClick, true);
-    popHandler = onPop;
+    const slot = popSlot()!;
+    slot.handler = onPop;
     window.addEventListener('beforeunload', onUnload);
     return () => {
       window.removeEventListener('click', onClick, true);
-      if (popHandler === onPop) popHandler = null;
+      if (slot.handler === onPop) slot.handler = null;
       window.removeEventListener('beforeunload', onUnload);
     };
   }, [guard]);
