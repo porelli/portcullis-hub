@@ -73,6 +73,7 @@ describe('<EnvTable>', () => {
     expect(php).toHaveTextContent('512M');
     expect(php).toHaveTextContent('template');
     expect(q<HTMLInputElement>('[data-env-input]', php)!.value).toBe('1G');
+    expect(q<HTMLInputElement>('[data-env-input]', php)!.style.minHeight).toBe('var(--pc-touch)');
     expect(php).toHaveTextContent('overridden');
     expect(within(php).getByRole('button', { name: 'Save' })).toHaveAttribute('data-env-set');
     expect(within(php).getByRole('button', { name: 'Reset to default' })).toHaveAttribute('data-env-reset');
@@ -123,7 +124,9 @@ describe('<EnvTable>', () => {
     expect(input.value).toBe('');
     await waitFor(() => expect(input).toHaveFocus());
     // Cancel closes it again, nothing sent.
-    await userEvent.click(within(proto).getByRole('button', { name: 'Cancel' }));
+    const cancel = within(proto).getByRole('button', { name: 'Cancel' });
+    expect(cancel).toHaveAttribute('data-env-cancel');
+    await userEvent.click(cancel);
     expect(q('[data-env-input]', proto)).toBeNull();
     expect(q('[data-env-cell]', proto)).toHaveTextContent('default');
 
@@ -155,7 +158,7 @@ describe('<EnvTable>', () => {
   });
 
   it('add form refuses bad names inline and sends nothing', async () => {
-    const sent = serve({ routes: { [`PUT ${ENV}/MY_VARIABLE`]: () => json({ row: null, effect: 'restart' }) } });
+    const sent = serve({ routes: { [`PUT ${ENV}/http_proxy`]: () => json({ row: null, effect: 'restart' }) } });
     const { container } = show();
     await rowOf('PHP_MEMORY_LIMIT');
     expect(q('[data-env-add-form]')).toBeNull();
@@ -169,29 +172,37 @@ describe('<EnvTable>', () => {
     const value = q<HTMLInputElement>('[data-env-new-value]', form)!;
     expect(name).toHaveAttribute('placeholder', 'MY_VARIABLE');
     expect(value).toHaveAttribute('placeholder', 'value');
+    // 44 px touch targets.
+    expect(name.style.minHeight).toBe('var(--pc-touch)');
+    expect(value.style.minHeight).toBe('var(--pc-touch)');
     await waitFor(() => expect(name).toHaveFocus());
     await userEvent.type(value, 'v');
 
-    for (const bad of ['', 'my_var', '9X', 'PORTCULLIS_X']) {
+    const rule = ": names are A–Z, a–z, 0–9 and “_” (up to 128), and can't start with PORTCULLIS_.";
+    for (const bad of ['', '1X', 'A-B', 'A'.repeat(129), 'PORTCULLIS_X']) {
       await userEvent.clear(name);
-      if (bad) await userEvent.type(name, bad);
+      if (bad) {
+        await userEvent.click(name);
+        await userEvent.paste(bad);
+      }
       await userEvent.click(within(form).getByRole('button', { name: 'Add' }));
       const alert = within(form).getByRole('alert');
-      expect(alert).toHaveTextContent(ENV_NAME_MSG);
-      expect(alert).toHaveTextContent('MY_VARIABLE: names are A–Z, 0–9 and “_”, and can\'t start with PORTCULLIS_.');
+      expect(alert.textContent).toBe(bad ? bad + rule : ENV_NAME_MSG);
       expect(name).toHaveAttribute('aria-invalid', 'true');
     }
+    expect(ENV_NAME_MSG).toBe('MY_VARIABLE' + rule);
     expect(writes(sent)).toEqual([]);
     expect((await axe(container, AXE_RULES)).violations).toEqual([]);
 
+    // A lower-case name is the server's too (http_proxy): accepted and sent.
     await userEvent.clear(name);
-    await userEvent.type(name, 'MY_VARIABLE');
+    await userEvent.type(name, 'http_proxy');
     expect(within(form).queryByRole('alert')).toBeNull();
     await userEvent.click(within(form).getByRole('button', { name: 'Add' }));
     await waitFor(() => expect(writes(sent)).toHaveLength(1));
-    expect(writes(sent)[0]).toMatchObject({ method: 'PUT', path: `${ENV}/MY_VARIABLE`, body: { value: 'v' } });
+    expect(writes(sent)[0]).toMatchObject({ method: 'PUT', path: `${ENV}/http_proxy`, body: { value: 'v' } });
     await waitFor(() => expect(q('[data-env-add-form]')).toBeNull());
-    expect(q('[data-env-msg]')).toHaveTextContent('MY_VARIABLE saved — the app restarts.');
+    expect(q('[data-env-msg]')).toHaveTextContent('http_proxy saved — the app restarts.');
 
     // Cancel closes the form and drops what was typed.
     await userEvent.click(screen.getByRole('button', { name: 'Add your own variable' }));
@@ -255,6 +266,7 @@ describe('<EnvTable>', () => {
     expect(save).toHaveClass('flex-1');
     expect(reset).toHaveClass('flex-1');
     expect(q<HTMLInputElement>('[data-env-input]', php)!.value).toBe('1G');
+    expect(q<HTMLInputElement>('[data-env-input]', php)!.style.minHeight).toBe('var(--pc-touch)');
     expect(await rowOf('POSTGRES_PASSWORD')).toHaveTextContent('default set (hidden)');
     expect((await axe(container, AXE_RULES)).violations).toEqual([]);
   });
@@ -270,7 +282,13 @@ describe('<EnvTable>', () => {
       await userEvent.click(screen.getByRole('link', { name: 'All apps' }));
       expect(screen.queryByRole('dialog')).toBeNull();
 
-      await userEvent.click(within(await rowOf('OVERWRITEPROTOCOL')).getByRole('button', { name: 'Override…' }));
+      // An open Override… with nothing typed loses nothing: no ask.
+      const proto = await rowOf('OVERWRITEPROTOCOL');
+      await userEvent.click(within(proto).getByRole('button', { name: 'Override…' }));
+      await userEvent.click(screen.getByRole('link', { name: 'All apps' }));
+      expect(screen.queryByRole('dialog')).toBeNull();
+      // Something typed: leaving asks.
+      await userEvent.type(q<HTMLInputElement>('[data-env-input]', proto)!, 'h');
       await userEvent.click(screen.getByRole('link', { name: 'All apps' }));
       const dlg = await screen.findByRole('dialog');
       expect(dlg).toHaveTextContent('Leave Nextcloud · Family?');

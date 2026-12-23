@@ -68,10 +68,24 @@ describe('lib/expert/env', () => {
     expect(JSON.stringify(r)).not.toContain('leak');
   });
 
-  it('name rule: A–Z, 0–9 and _, never PORTCULLIS_', () => {
-    expect(ENV_NAME_RE.source).toBe('^[A-Z_][A-Z0-9_]*$');
-    expect(ENV_NAME_MSG).toBe('MY_VARIABLE: names are A–Z, 0–9 and “_”, and can\'t start with PORTCULLIS_.');
-    for (const bad of ['my_var', '9X', 'PORTCULLIS_X', 'PORTCULLIS_', '', 'A-B', 'A B']) expect(envNameRefusal(bad)).toBe(ENV_NAME_MSG);
-    for (const ok of ['MY_VARIABLE', '_X', 'A1', 'PORTCULLISX']) expect(envNameRefusal(ok)).toBeNull();
+  it('name rule: the server’s (A–Z, a–z, 0–9 and _, up to 128), never PORTCULLIS_', () => {
+    // internal/hub/envoverrides.go envOverrideNameRe.
+    expect(ENV_NAME_RE.source).toBe('^[A-Za-z_][A-Za-z0-9_]{0,127}$');
+    expect(ENV_NAME_MSG).toBe('MY_VARIABLE: names are A–Z, a–z, 0–9 and “_” (up to 128), and can\'t start with PORTCULLIS_.');
+    const long = 'A'.repeat(129);
+    for (const bad of ['1X', '9X', 'A-B', 'A B', long, 'PORTCULLIS_X', 'PORTCULLIS_']) {
+      expect(envNameRefusal(bad)).toBe(bad + ": names are A–Z, a–z, 0–9 and “_” (up to 128), and can't start with PORTCULLIS_.");
+    }
+    // An empty name: the placeholder's name stands in.
+    expect(envNameRefusal('')).toBe(ENV_NAME_MSG);
+    for (const ok of ['MY_VARIABLE', 'http_proxy', 'my_var', '_X', 'A1', 'PORTCULLISX', 'A'.repeat(128)]) expect(envNameRefusal(ok)).toBeNull();
+  });
+
+  it('source lookup reads only its own keys', () => {
+    const [a, b] = envRows({
+      rows: [row({ name: 'A', source: 'constructor' as never }), row({ name: 'B', source: 'toString' as never })],
+    });
+    expect(a).toMatchObject({ source: 'hub', locked: { why: HUB_LOCK } });
+    expect(b).toMatchObject({ source: 'hub', locked: { why: HUB_LOCK } });
   });
 });

@@ -9,13 +9,16 @@
  */
 import type { EnvView } from '@portcullis/api';
 
-/** An added variable's name (stricter than the server's: upper case only). */
-export const ENV_NAME_RE = /^[A-Z_][A-Z0-9_]*$/;
+/** An added variable's name: the server's rule (internal/hub/envoverrides.go envOverrideNameRe). */
+export const ENV_NAME_RE = /^[A-Za-z_][A-Za-z0-9_]{0,127}$/;
 
 /** The prefix of the Hub's own variables (never yours). */
 export const HUB_PREFIX = 'PORTCULLIS_';
 
-export const ENV_NAME_MSG = "MY_VARIABLE: names are A–Z, 0–9 and “_”, and can't start with PORTCULLIS_.";
+const ENV_NAME_RULE = ": names are A–Z, a–z, 0–9 and “_” (up to 128), and can't start with PORTCULLIS_.";
+
+/** The refusal with the placeholder's name (what an empty name is told). */
+export const ENV_NAME_MSG = 'MY_VARIABLE' + ENV_NAME_RULE;
 
 /** The locked rows' words. */
 export const HUB_LOCK = "set by the Hub — can't be overridden";
@@ -49,16 +52,17 @@ export const SOURCE_LABEL: Record<EnvSource, string> = {
 
 const SOURCE: Record<string, EnvSource> = { template: 'template', hub: 'hub', option: 'settings', custom: 'yours' };
 
-/** Why name can't be added (null: it can). */
+/** Why name can't be added, said with the typed name (null: it can). */
 export function envNameRefusal(name: string): string | null {
-  return ENV_NAME_RE.test(name) && !name.startsWith(HUB_PREFIX) ? null : ENV_NAME_MSG;
+  if (ENV_NAME_RE.test(name) && !name.startsWith(HUB_PREFIX)) return null;
+  return name ? name + ENV_NAME_RULE : ENV_NAME_MSG;
 }
 
 export function envRows(v: EnvView): EnvRow[] {
   return (v.rows || []).map((r) => {
     // An unknown source fails closed: shown as the Hub's, never overridable.
-    const source: EnvSource = SOURCE[r.source] ?? 'hub';
-    const known = r.source in SOURCE;
+    const known = Object.hasOwn(SOURCE, r.source);
+    const source: EnvSource = known ? SOURCE[r.source]! : 'hub';
     const yours = source === 'yours';
     const row: EnvRow = {
       name: r.name,

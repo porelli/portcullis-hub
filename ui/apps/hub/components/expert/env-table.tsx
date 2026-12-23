@@ -14,8 +14,9 @@
  * change the rows are read again and [data-env-msg] says what it does.
  *
  * A secret row never has an input: its default stays masked and its value
- * is never shown or typed here. An open override, an edited value or an
- * add form with something typed makes leaving ask.
+ * is never shown or typed here. A value typed into an open override, an
+ * edited value or an add form with something typed makes leaving ask (an
+ * open override with nothing typed doesn't).
  */
 import * as React from 'react';
 import Link from 'next/link';
@@ -40,6 +41,8 @@ export const ENV_SENTENCE = 'Your values are written after every template, Hub a
 
 const inputClass =
   'h-10 w-full min-w-0 rounded border border-border bg-surface px-3 font-mono text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-50';
+/** 44 px touch targets. */
+const TOUCH: React.CSSProperties = { minHeight: 'var(--pc-touch)' };
 
 interface AddForm {
   name: string;
@@ -125,8 +128,8 @@ function EnvBox({ id, name }: { id: string; name?: string }) {
     rootRef.current?.querySelector<HTMLInputElement>(sel)?.focus();
   });
 
+  // Only real edits: an open Override… with nothing typed loses nothing.
   const dirty =
-    Object.keys(opened).length > 0 ||
     rows.some((r) => r.name in edits && edits[r.name] !== (r.value ?? '')) ||
     (!!add && (add.name.trim() !== '' || add.value !== ''));
   useLeaveGuard('env:' + id, dirty, name || id);
@@ -230,6 +233,7 @@ function EnvBox({ id, name }: { id: string; name?: string }) {
         placeholder="your value"
         disabled={!canWrite}
         className={inputClass}
+        style={TOUCH}
         value={edits[r.name] ?? r.value ?? ''}
         onChange={(e) => {
           const v = e.target.value;
@@ -338,6 +342,7 @@ function EnvBox({ id, name }: { id: string; name?: string }) {
             aria-invalid={add.error ? true : undefined}
             aria-describedby={add.error ? `env-new-err-${id}` : undefined}
             className={inputClass}
+        style={TOUCH}
             value={add.name}
             onChange={(e) => {
               const v = e.target.value;
@@ -363,6 +368,7 @@ function EnvBox({ id, name }: { id: string; name?: string }) {
             spellCheck={false}
             autoComplete="off"
             className={inputClass}
+        style={TOUCH}
             value={add.value}
             onChange={(e) => {
               const v = e.target.value;
