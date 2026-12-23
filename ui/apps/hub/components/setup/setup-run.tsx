@@ -15,11 +15,12 @@
  */
 import * as React from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { ApiError, api, unwrap, type OpRecord } from '@portcullis/api';
+import { ApiError, api, unwrap, type AvailabilityBody, type OpRecord } from '@portcullis/api';
 import { confirm } from '@portcullis/ui';
 import { OP_WATCH_GIVE_UP_ERRORS, useOpRecord } from '../../lib/updates/queries';
 import { instanceHref } from '../../lib/updates/format';
 import { PRIORITIES } from '../../lib/setup/model';
+import { priorityBody, type Priority } from '../../lib/availability/model';
 import { useInstanceActions } from '../apps/instance-actions';
 import { usePageFlash } from '../instance/page-flash';
 import { useGuardedNavigate } from '../instance/leave-guard';
@@ -44,7 +45,7 @@ export const STARTING = 'Created. Starting it…';
 export const STARTING_UNKNOWN = "Created. Its start can't be followed any more: check the instance's status.";
 type Put = { view: unknown } | { refused: { error: string } };
 
-async function putAvailability(id: string, body: Record<string, unknown>): Promise<Put> {
+async function putAvailability(id: string, body: AvailabilityBody): Promise<Put> {
   const res = await api.PUT('/api/instances/{id}/availability', { params: { path: { id } }, body });
   const err = res.error as { error?: unknown; n_minus_1?: unknown } | undefined;
   if (res.response.status === 409 && err && Array.isArray(err.n_minus_1)) return { refused: { error: String(err.error || '') } };
@@ -58,7 +59,7 @@ async function putAvailability(id: string, body: Record<string, unknown>): Promi
  */
 export async function setPriority(id: string, priority: string): Promise<string> {
   if (!priority || priority === 'normal') return '';
-  const body: Record<string, unknown> = { priority, runs_on: { mode: 'anywhere' } };
+  const body = priorityBody(priority as Priority);
   const label = (PRIORITIES.find((p) => p[0] === priority) || [priority, priority])[1];
   try {
     let r = await putAvailability(id, body);
@@ -71,7 +72,7 @@ export async function setPriority(id: string, priority: string): Promise<string>
         danger: true,
       });
       if (!ok) return 'kept at Normal: ' + why;
-      r = await putAvailability(id, { ...body, confirm_n_minus_1: true });
+      r = await putAvailability(id, priorityBody(priority as Priority, true));
       if ('refused' in r) return 'kept at Normal: ' + r.refused.error;
     }
     return '';
