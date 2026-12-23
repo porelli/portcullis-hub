@@ -59,3 +59,25 @@ func TestWriteErrFieldErrorJSON(t *testing.T) {
 		t.Errorf("plain refusal: %d %q %q", w.Code, w.Header().Get("Content-Type"), w.Body.String())
 	}
 }
+
+// TestOpErrorBodyHasHintAction: a failed lifecycle step's JSON body
+// carries hint_action when its hint has one, and leaves it out otherwise
+// (contract §11.7).
+func TestOpErrorBodyHasHintAction(t *testing.T) {
+	for _, c := range []struct {
+		action string
+		want   bool
+	}{{hub.HintPorts, true}, {"", false}} {
+		w := httptest.NewRecorder()
+		rec := hub.OpRecord{Op: hub.OpEnable, Error: "compose up failed", Hint: "Host port 0.0.0.0:9980 …", HintAction: c.action}
+		writeErr(w, &hub.OpError{Record: rec, Err: errors.New("x")}, 500)
+		var body map[string]any
+		if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil {
+			t.Fatalf("%q: %v (%s)", c.action, err, w.Body.String())
+		}
+		got, has := body["hint_action"]
+		if has != c.want || (c.want && got != c.action) || body["op"] != "enable" || body["hint"] == "" {
+			t.Errorf("%q: body %v", c.action, body)
+		}
+	}
+}

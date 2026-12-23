@@ -180,7 +180,7 @@ func (h *Hub) finishAsync(id, op string, p *Progress, result map[string]string, 
 		if errors.As(err, &ce) {
 			r.Output = redact(ce.Output)
 		}
-		r.Hint = opHint(r.Error + "\n" + r.Output)
+		r.Hint, r.HintAction = opHint(r.Error + "\n" + r.Output)
 	}
 	p.mu.Lock()
 	opID, actor := p.rec.OpID, p.rec.Actor

@@ -1095,3 +1095,59 @@ func TestOpenAPISchemaTodoCount(t *testing.T) {
 	t.Logf("api/openapi.yaml: %d of %d operations are x-portcullis-schema: todo; %d operations with no method check %v",
 		todo, all, len(noCheck), noCheck)
 }
+
+// TestOpenAPISetupDeleteSchemas (Plan 3d): the setup form's create and
+// defaults operations have their schemas, the delete keeps its typed
+// body, and the op record's and OpError's hint_action enums are the Go
+// constants.
+func TestOpenAPISetupDeleteSchemas(t *testing.T) {
+	spec := loadOpenAPI(t)
+	ty := func(v any) reflect.Type { return reflect.TypeOf(v) }
+	for _, c := range []struct {
+		method, path, status string
+		resp, req            reflect.Type
+	}{
+		{"post", "/api/instances", "202", ty(OpStarted{}), ty(instanceCreateBody{})},
+		{"get", "/api/instances/defaults", "200", ty(instanceDefaultsView{}), nil},
+		{"delete", "/api/instances/{id}", "202", ty(OpStarted{}), ty(deleteInstanceBody{})},
+	} {
+		k := strings.ToUpper(c.method) + " " + c.path
+		op, ok := spec.Paths[c.path][c.method]
+		if !ok {
+			t.Errorf("spec lacks %s", k)
+			continue
+		}
+		if op.Schema == "todo" {
+			t.Errorf("%s is still x-portcullis-schema: todo", k)
+		}
+		resp, ok := op.Responses[c.status]
+		if !ok || resp.Content["application/json"].Schema == nil {
+			t.Errorf("%s: no %s application/json answer", k, c.status)
+		} else {
+			checkSchema(t, spec, k+" "+c.status, resp.Content["application/json"].Schema, c.resp)
+		}
+		rs := op.RequestBody.Content["application/json"].Schema
+		switch {
+		case c.req == nil:
+			if len(op.RequestBody.Content) != 0 {
+				t.Errorf("%s: a request body, the handler reads none", k)
+			}
+		case !op.RequestBody.Required || rs == nil:
+			t.Errorf("%s: want a required application/json request body", k)
+		default:
+			checkSchema(t, spec, k+" request", rs, c.req)
+		}
+	}
+	want := []string{hub.HintPorts, hub.HintSettings}
+	for _, schema := range []string{"OpRecord", "Error"} {
+		props, _ := spec.Components.Schemas[schema]["properties"].(map[string]any)
+		p, _ := props["hint_action"].(map[string]any)
+		var got []string
+		for _, v := range asList(p["enum"]) {
+			got = append(got, fmt.Sprint(v))
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("%s.hint_action enum = %q, want %q", schema, got, want)
+		}
+	}
+}

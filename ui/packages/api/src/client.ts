@@ -132,6 +132,14 @@ export type ExecResult = components['schemas']['ExecResult'];
 /** GET /api/folders: {folders}. */
 export type FoldersList = components['schemas']['FoldersList'];
 export type FolderView = components['schemas']['FolderView'];
+/** POST /api/instances: the setup form's body (202 AsyncOp). */
+export type InstanceCreateBody = components['schemas']['InstanceCreateBody'];
+/** GET /api/instances/defaults: host routers, domains, pre-filled hostnames. */
+export type InstanceDefaults = components['schemas']['InstanceDefaults'];
+export type HostRouter = components['schemas']['HostRouter'];
+export type InstanceDomain = components['schemas']['InstanceDomain'];
+/** What an op record's hint points at (`ports` | `settings`). */
+export type HintAction = NonNullable<OpRecord['hint_action']>;
 
 /**
  * Session loss detection.

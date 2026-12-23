@@ -2,6 +2,7 @@ package hub
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -186,9 +187,30 @@ func TestOpHint(t *testing.T) {
 		"Error response from daemon: something else entirely":                     "",
 		"driver failed programming external connectivity: address already in use": "A host port",
 	} {
-		got := opHint(in)
+		got, _ := opHint(in)
 		if want == "" && got != "" || want != "" && !strings.HasPrefix(got, want) {
 			t.Errorf("opHint(%q) = %q", in, got)
 		}
+	}
+}
+
+// TestOpHintAction: a host-port conflict's hint keeps its text and points
+// at the Host ports (HintPorts); any other output has neither (§11.7).
+func TestOpHintAction(t *testing.T) {
+	const out = "Bind for 0.0.0.0:9980 failed: port is already allocated"
+	hint, action := opHint(out)
+	if !strings.HasPrefix(hint, "Host port 0.0.0.0:9980 this app publishes is already in use") || action != HintPorts {
+		t.Errorf("opHint(ports) = %q, %q", hint, action)
+	}
+	if hint, action := opHint("Error response from daemon: no such image"); hint != "" || action != "" {
+		t.Errorf("opHint(other) = %q, %q", hint, action)
+	}
+	r := newFixture(t).h.opRecordOf("grafana", OpEnable, bindError(""), false)
+	if r.HintAction != HintPorts || r.Hint == "" {
+		t.Errorf("opRecordOf: hint %q, action %q", r.Hint, r.HintAction)
+	}
+	b, _ := json.Marshal(OpRecord{Op: OpEnable})
+	if strings.Contains(string(b), "hint_action") {
+		t.Errorf("no action, yet %s", b)
 	}
 }

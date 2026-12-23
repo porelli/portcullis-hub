@@ -209,15 +209,15 @@ func (s *Server) handleCreateInstance(w http.ResponseWriter, r *http.Request) {
 // body"); create_instance takes the same fields.
 type instanceCreateBody struct {
 	Template string            `json:"template"`
-	ID       string            `json:"id"`
+	ID       string            `json:"id,omitempty"`
 	Label    string            `json:"label"`
-	Hosts    map[string]string `json:"hosts"`
-	Groups   *groupsBody       `json:"groups"`
+	Hosts    map[string]string `json:"hosts,omitempty"`
+	Groups   *groupsBody       `json:"groups,omitempty"`
 	// Setup: the template's setup options (option key → JSON value,
 	// §11.9, §13.18).
-	Setup map[string]json.RawMessage `json:"setup"`
+	Setup map[string]json.RawMessage `json:"setup,omitempty"`
 	// Server: the worker to place it on ("" = the primary; contract §11).
-	Server string `json:"server"`
+	Server string `json:"server,omitempty"`
 }
 
 // groupsBody is the create body's groups (§11.9).
@@ -275,7 +275,19 @@ func (s *Server) handleInstanceDefaults(w http.ResponseWriter, r *http.Request) 
 
 // instanceDefaults is the hostname editor's data (route and
 // instance_defaults).
-func (s *Server) instanceDefaults(tid, id, domain string) (map[string]any, error) {
+// instanceDefaultsView is GET /api/instances/defaults' answer.
+type instanceDefaultsView struct {
+	Template string               `json:"template"`
+	ID       string               `json:"id"`
+	Domain   string               `json:"domain"`
+	Multi    bool                 `json:"multi"`
+	Legacy   bool                 `json:"legacy"`
+	Routers  []hub.HostRouter     `json:"routers"`
+	Domains  []hub.InstanceDomain `json:"domains"`
+	Hosts    map[string]string    `json:"hosts"`
+}
+
+func (s *Server) instanceDefaults(tid, id, domain string) (*instanceDefaultsView, error) {
 	domain = hub.NormalizeHost(domain)
 	if !templates.ValidID(tid) {
 		return nil, &hub.StatusError{Status: http.StatusBadRequest, Err: errors.New("invalid template id")}
@@ -298,10 +310,11 @@ func (s *Server) instanceDefaults(tid, id, domain string) (map[string]any, error
 	if id == tid || templates.InstanceIDRe.MatchString(id) {
 		hosts = s.Hub.DefaultHosts(tid, id, domain)
 	}
-	return map[string]any{
-		"template": tid, "id": id, "domain": domain, "multi": multi, "legacy": legacy,
-		"routers": routers, "domains": domains, "hosts": hosts,
-	}, nil
+	if routers == nil {
+		routers = []hub.HostRouter{} // no host routers: [], never null
+	}
+	return &instanceDefaultsView{Template: tid, ID: id, Domain: domain, Multi: multi, Legacy: legacy,
+		Routers: routers, Domains: domains, Hosts: hosts}, nil
 }
 
 // instanceHostsBody is PUT /api/instances/{id}/hosts' body.

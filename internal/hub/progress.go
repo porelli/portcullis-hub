@@ -807,7 +807,7 @@ func (p *Progress) finish(r OpRecord, err error) {
 	case stopped:
 		// A stopped restore rolled back from its pre-restore backup keeps
 		// rolled_back (RolledBack); nothing else does.
-		r.OK, r.Error, r.Output, r.Hint, r.Status, r.RolledBack = false, "", "", "", 0, cur.RolledBack
+		r.OK, r.Error, r.Output, r.Hint, r.HintAction, r.Status, r.RolledBack = false, "", "", "", "", 0, cur.RolledBack
 	case undoFailed:
 		// The undo failed: Stop again retries it.
 		r.Stoppable = cur.Steps != nil

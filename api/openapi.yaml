@@ -2133,18 +2133,24 @@ paths:
       operationId: postInstances
       tags: [apps]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Create an instance (the setup form)
+      description: >-
+        Creates the instance in the background (contract §11.9 "Create
+        body"): op create on the new id's record, its result "instance"
+        and the warnings. Nothing starts: the UI enables it afterwards.
+        A refusal that concerns one part of the form names it (Error
+        field / code). Admins only; audited instance.create.
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
-            schema: {}
+            schema: {$ref: "#/components/schemas/InstanceCreateBody"}
       responses:
-        "200":
-          description: OK (schema todo)
+        "202":
+          description: Started.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/AsyncOp"}
         default:
           description: An error
           content:
@@ -2155,13 +2161,21 @@ paths:
       operationId: getInstancesDefaults
       tags: [apps]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: The hostname editor's data for a new instance
+      description: >-
+        A template's host routers, the domains hostnames may go on, and
+        the pre-filled hostnames of instance id on domain (default: the
+        main domain; contract §11.3). Admins only.
+      parameters:
+        - {name: template, in: query, required: true, schema: {type: string}}
+        - {name: id, in: query, required: false, schema: {type: string}}
+        - {name: domain, in: query, required: false, schema: {type: string}}
       responses:
         "200":
-          description: OK (schema todo)
+          description: OK
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/InstanceDefaults"}
         default:
           description: An error
           content:
@@ -6437,7 +6451,75 @@ components:
         code:
           type: string
           enum: [required, invalid, taken, in_use, fixed, unknown, not_allowed, privileged, too_many, stale, syncing]
+        op: {type: string, description: A failed lifecycle step (OpError) names its operation.}
+        output: {type: string, description: "OpError: compose's output (secrets redacted)."}
+        hint: {type: string, description: "OpError: an actionable hint (may be empty)."}
+        hint_action: {type: string, enum: [ports, settings], description: "OpError: what hint points at (OpRecord.hint_action)."}
+        rolled_back: {type: boolean, description: "OpError: the previous state was put back."}
       required: [error]
+    InstanceCreateBody:
+      type: object
+      description: POST /api/instances' body (contract §11.9 "Create body").
+      additionalProperties: false
+      properties:
+        template: {type: string}
+        id: {type: string, description: 'The new instance id (empty = derived from the label).'}
+        label: {type: string}
+        hosts:
+          type: object
+          description: host router → hostname (empty = the defaults on the main domain).
+          additionalProperties: {type: string}
+        groups:
+          type: object
+          additionalProperties: false
+          properties:
+            mode: {type: string, enum: [new, existing]}
+            users: {type: string}
+            admins: {type: string}
+          required: [mode]
+        setup:
+          type: object
+          description: setup option key → its JSON value (§13.18).
+          additionalProperties: {description: The option's value.}
+        server: {type: string, description: 'The worker to place it on (empty = the primary).'}
+      required: [template, label]
+    InstanceDefaults:
+      type: object
+      description: GET /api/instances/defaults' answer (contract §11.3).
+      additionalProperties: false
+      properties:
+        template: {type: string}
+        id: {type: string}
+        domain: {type: string}
+        multi: {type: boolean}
+        legacy: {type: boolean, description: "The template's hostnames are fixed (PORTCULLIS_DOMAIN rules)."}
+        routers:
+          type: array
+          items: {$ref: "#/components/schemas/HostRouter"}
+        domains:
+          type: array
+          items: {$ref: "#/components/schemas/InstanceDomain"}
+        hosts:
+          type: object
+          additionalProperties: {type: string}
+      required: [template, id, domain, multi, legacy, routers, domains, hosts]
+    HostRouter:
+      type: object
+      additionalProperties: false
+      properties:
+        router: {type: string}
+        subdomain: {type: string}
+        immutable: {type: boolean}
+      required: [router, subdomain, immutable]
+    InstanceDomain:
+      type: object
+      additionalProperties: false
+      properties:
+        name: {type: string}
+        main: {type: boolean}
+        state: {type: string}
+        assignable: {type: boolean}
+      required: [name, main, assignable]
     Session:
       type: object
       description: >-
@@ -6836,6 +6918,13 @@ components:
           type: string
           description: The tail of compose's output (secrets redacted).
         hint: {type: string}
+        hint_action:
+          type: string
+          enum: [ports, settings]
+          description: >-
+            What hint points at, for a UI button: ports = the instance's
+            Settings → Host ports, settings = its Settings tab (reserved).
+            Absent = the hint is plain text.
         rolled_back: {type: boolean}
         op_id: {type: string}
         running: {type: boolean}
