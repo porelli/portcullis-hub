@@ -1,0 +1,206 @@
+'use client';
+
+/**
+ * <MarketplacePage>: /apps/marketplace/ (the old #marketplace,
+ * marketplace.html): the crumbs and header, the search, the category and
+ * filter chips, then the cards grouped by category.
+ *
+ * ?filter=<category> preselects a category chip; an unknown one shows an
+ * inline note and all of them. Details sets ?id=<template>, which opens
+ * the drawer (Task 10 mounts <MktDrawer> at the seam below).
+ *
+ * The cards are keyed by template, so the instances' 15 s poll changes
+ * their text in place: the nodes, and the focus, stay (the old cardSig).
+ */
+import * as React from 'react';
+import Link from 'next/link';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { Search } from 'lucide-react';
+import type { CatalogEntry, RuntimeInfo } from '@portcullis/api';
+import { Button, Input, Skeleton, useQueryParam } from '@portcullis/ui';
+import { plural } from '../../lib/updates/format';
+import { categoryCounts, categoryOf, deepLink, matches, type MktFilters } from '../../lib/marketplace/model';
+import { useCatalog, useHubStatus, useInstances, useRuntime } from '../../lib/apps/queries';
+import { CategoryChips, FilterChips, FILTERS, NO_FILTERS, type CategoryChip } from './mkt-chips';
+import { MktCard } from './mkt-card';
+
+export const MARKETPLACE_PATH = '/apps/marketplace/';
+
+/** Until GET /api/runtime answers: no verdict applies (compatLine says nothing). */
+const UNKNOWN_RUNTIME: RuntimeInfo = {
+  runtime: '',
+  verified: false,
+  engine: '',
+  engine_version: '',
+  mismatch: '',
+  rootless: false,
+  uid_map: null,
+  gid_map: null,
+  unprivileged_port_start: null,
+  selinux: false,
+};
+
+function categoryLabel(t: CatalogEntry): string {
+  return t.manifest.category ? t.category_label || t.manifest.category : 'Other';
+}
+
+/** byOrder (web/marketplace.js) within a category: by name, then id. */
+function byName(a: CatalogEntry, b: CatalogEntry): number {
+  return (
+    (a.manifest.name || '').toLowerCase().localeCompare((b.manifest.name || '').toLowerCase()) || a.id.localeCompare(b.id)
+  );
+}
+
+export function MarketplacePage() {
+  const router = useRouter();
+  const params = useSearchParams();
+  const filterParam = useQueryParam('filter');
+  const catalog = useCatalog();
+  const { data: runtime } = useRuntime();
+  const { data: status } = useHubStatus();
+  const { data: instances } = useInstances();
+
+  const [raw, setRaw] = React.useState('');
+  // null: no chip picked yet, ?filter= decides.
+  const [picked, setPicked] = React.useState<string | null>(null);
+  const [filters, setFilters] = React.useState<MktFilters>(NO_FILTERS);
+
+  const list = React.useMemo(() => Object.values(catalog.data || {}), [catalog.data]);
+  const rt = runtime ?? UNKNOWN_RUNTIME;
+
+  // Installed counts: the instances poll, else the catalog's own list.
+  const inUse = React.useMemo(() => {
+    const n = new Map<string, number>();
+    if (instances) for (const i of instances) n.set(i.template, (n.get(i.template) || 0) + 1);
+    else for (const t of list) n.set(t.id, (t.instances || []).length);
+    return n;
+  }, [instances, list]);
+  const installed = React.useMemo(
+    () => new Set(Array.from(inUse.entries()).filter(([, n]) => n > 0).map(([id]) => id)),
+    [inUse]
+  );
+
+  // "Works here" shows only when some template has a verdict; hidden, it isn't applied.
+  const withCompat = list.some((t) => t.compat);
+  const active: MktFilters = withCompat ? filters : { ...filters, works: false };
+
+  const link = catalog.data && filterParam ? deepLink({ filter: filterParam }, list) : {};
+  const cat = picked ?? link.category ?? '';
+  const note = picked === null ? link.note : undefined;
+
+  // Every category in order (rank, then label; Other last), counted with the search and filters.
+  const order = Object.keys(categoryCounts(list, '', NO_FILTERS, installed, rt));
+  const counts = categoryCounts(list, raw, active, installed, rt);
+  const labels = new Map(list.map((t) => [categoryOf(t), categoryLabel(t)]));
+  const chips: CategoryChip[] = order.map((slug) => ({ slug, label: labels.get(slug) || slug, count: counts[slug] || 0 }));
+  const total = Object.values(counts).reduce((a, b) => a + b, 0);
+
+  const hits = list.filter((t) => (!cat || categoryOf(t) === cat) && matches(t, raw, active, installed, rt));
+  const groups = order
+    .map((slug) => ({ slug, label: labels.get(slug) || slug, items: hits.filter((t) => categoryOf(t) === slug).sort(byName) }))
+    .filter((g) => g.items.length);
+
+  const query = raw.trim();
+  const activeNames = [
+    ...(cat ? [labels.get(cat) || cat] : []),
+    ...FILTERS.filter(([k]) => active[k]).map(([, label]) => label),
+  ];
+
+  const toggle = (k: keyof MktFilters) => setFilters((f) => ({ ...f, [k]: !f[k] }));
+  const clearAll = () => {
+    setRaw('');
+    setPicked('');
+    setFilters(NO_FILTERS);
+  };
+  const openDetails = (id: string) => {
+    const next = new URLSearchParams(params.toString());
+    next.set('id', id);
+    router.replace(MARKETPLACE_PATH + '?' + next.toString(), { scroll: false });
+  };
+
+  return (
+    <section className="min-w-0 space-y-3 p-4 md:p-6">
+      <nav aria-label="Breadcrumb" className="text-sm text-text-muted">
+        <span>
+          <Link href="/apps/" data-goto-tab="apps" className="text-accent hover:underline">
+            Apps
+          </Link>
+          {' / Add an app'}
+        </span>
+      </nav>
+      <header className="space-y-1">
+        <h1 className="text-xl font-semibold">Marketplace</h1>
+        {status && (
+          <p className="text-sm text-text-muted">
+            {plural(status.templates, 'app')} from {plural(status.sources, 'source')} · {status.enabled} installed
+          </p>
+        )}
+      </header>
+
+      <div className="relative w-full md:max-w-xl">
+        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-muted" aria-hidden="true" />
+        <Input
+          type="search"
+          data-mkt-search=""
+          aria-label="Search apps"
+          placeholder="Search apps by name, description or tag"
+          autoComplete="off"
+          className="pl-9"
+          value={raw}
+          onChange={(e) => setRaw(e.target.value)}
+        />
+      </div>
+
+      <CategoryChips cats={chips} total={total} value={cat} onChange={setPicked} />
+      <FilterChips value={active} onToggle={toggle} withCompat={withCompat} />
+
+      {note && (
+        <p role="status" className="text-sm text-warn-text">
+          {note}
+        </p>
+      )}
+
+      {catalog.error && (
+        <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-danger-text">
+          <span>Couldn’t read the templates: {catalog.error.message}</span>
+          <Button variant="outline" size="sm" onClick={() => void catalog.refetch()}>
+            Try again
+          </Button>
+        </div>
+      )}
+
+      <div aria-live="polite" className="space-y-5">
+        {catalog.data ? (
+          groups.length ? (
+            groups.map((g) => (
+              <section key={g.slug} data-mkt-for={g.slug} aria-labelledby={'mkt-cat-' + g.slug} className="space-y-2">
+                <h2 id={'mkt-cat-' + g.slug} className="text-sm font-semibold text-text-muted">
+                  {g.label}
+                </h2>
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-[repeat(auto-fill,minmax(330px,1fr))]">
+                  {g.items.map((t) => (
+                    <MktCard key={t.id} t={t} runtime={rt} inUse={inUse.get(t.id) || 0} onOpen={openDetails} />
+                  ))}
+                </div>
+              </section>
+            ))
+          ) : (
+            <div data-mkt-empty="" className="rounded-lg border border-dashed border-border px-5 py-9 text-center">
+              <h3 className="text-base font-semibold text-text">
+                {query ? 'No app matches “' + query + '” with these filters.' : 'No app matches these filters.'}
+              </h3>
+              {activeNames.length > 0 && <p className="mb-3 text-sm text-text-muted">{activeNames.join(' · ')}</p>}
+              <Button variant="outline" size="sm" data-mkt-clear="" onClick={clearAll}>
+                Clear filters
+              </Button>
+            </div>
+          )
+        ) : catalog.error ? null : (
+          <Skeleton className="h-40 w-full" />
+        )}
+      </div>
+
+      {/* Task 10: <MktDrawer id={useQueryParam('id')} onClose={…} /> mounts here. */}
+    </section>
+  );
+}

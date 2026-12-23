@@ -13,14 +13,14 @@ Columns: area | item | old source file:line | old test files | new test.
 |---|---|
 | Shell, fresh-auth, old links (Plan 1) | 5 / 32 |
 | Updates (Plan 2) | 65 / 65 |
-| Apps, Marketplace, instance pages (Plan 3) | 57 / 511 |
+| Apps, Marketplace, instance pages (Plan 3) | 79 / 511 |
 | Backups (Plan 4) | 0 / 46 |
 | Doctor + Usage + Live (Plan 5) | 0 / 135 |
 | Access (Plan 6) | 0 / 49 |
 | Settings (Plan 7) | 0 / 482 |
 | Audit + confirm page (Plan 8) | 0 / 27 |
 | people.<domain> (Plan 9) | 0 / 459 |
-| Total | 127 / 1806 |
+| Total | 149 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -149,15 +149,15 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestHubDeleteBackupTypedRun` | internal/httpapi/webui_delete_test.go:117 | webui_delete_test.go | new test: —
 - [x] Apps, Marketplace, instance pages (Plan 3) | test `TestDriftRenderWithErrorBox` | internal/httpapi/webui_drift_test.go:11 | webui_drift_test.go | new test: ui/apps/hub/components/apps/drift-alert.test.tsx::drift: busy words, other buttons disabled, error under the item
 - [x] Apps, Marketplace, instance pages (Plan 3) | test `TestDriftResolveBusyState` | internal/httpapi/webui_drift_test.go:67 | webui_drift_test.go | new test: ui/apps/hub/components/apps/drift-alert.test.tsx::drift: busy words, other buttons disabled, error under the item
-- [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestMarketplaceJSSafe` | internal/httpapi/webui_marketplace_test.go:22 | webui_marketplace_test.go | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | test `TestMarketplaceJSSafe` | internal/httpapi/webui_marketplace_test.go:22 | webui_marketplace_test.go | new test: ui/apps/hub/components/marketplace/marketplace-page.test.tsx::renders #mkt-root cards with hooks
 - [x] Apps, Marketplace, instance pages (Plan 3) | test `TestMarketplaceSearchNode` | internal/httpapi/webui_marketplace_test.go:198 | webui_marketplace_test.go | new test: ui/apps/hub/test/marketplace-model.test.ts::search
 - [x] Apps, Marketplace, instance pages (Plan 3) | test `TestMarketplaceFiltersNode` | internal/httpapi/webui_marketplace_test.go:247 | webui_marketplace_test.go | new test: ui/apps/hub/test/marketplace-model.test.ts::filters
 - [x] Apps, Marketplace, instance pages (Plan 3) | test `TestMarketplaceCategoryOrderNode` | internal/httpapi/webui_marketplace_test.go:282 | webui_marketplace_test.go | new test: ui/apps/hub/test/marketplace-model.test.ts::category order
 - [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestMarketplaceDrawerNode` | internal/httpapi/webui_marketplace_test.go:303 | webui_marketplace_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestMarketplaceCardsNode` | internal/httpapi/webui_marketplace_test.go:379 | webui_marketplace_test.go | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | test `TestMarketplaceCardsNode` | internal/httpapi/webui_marketplace_test.go:379 | webui_marketplace_test.go | new test: ui/apps/hub/test/marketplace-model.test.ts::cards badges and compat
 - [x] Apps, Marketplace, instance pages (Plan 3) | test `TestMarketplaceDeepLinksNode` | internal/httpapi/webui_marketplace_test.go:414 | webui_marketplace_test.go | new test: ui/apps/hub/test/marketplace-model.test.ts::deep links
-- [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestMarketplaceRefreshKeepsNodes` | internal/httpapi/webui_marketplace_test.go:449 | webui_marketplace_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestMarketplaceReloadNode` | internal/httpapi/webui_marketplace_test.go:494 | webui_marketplace_test.go | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | test `TestMarketplaceRefreshKeepsNodes` | internal/httpapi/webui_marketplace_test.go:449 | webui_marketplace_test.go | new test: ui/apps/hub/components/marketplace/marketplace-page.test.tsx::refresh keeps the focused card's Details button focused
+- [x] Apps, Marketplace, instance pages (Plan 3) | test `TestMarketplaceReloadNode` | internal/httpapi/webui_marketplace_test.go:494 | webui_marketplace_test.go | new test: ui/apps/hub/components/marketplace/marketplace-page.test.tsx::read error with Try again
 - [x] Apps, Marketplace, instance pages (Plan 3) | test `TestMarketplaceStaleNode` | internal/httpapi/webui_marketplace_test.go:516 | webui_marketplace_test.go | new test: ui/apps/hub/test/marketplace-model.test.ts::stale
 - [x] Apps, Marketplace, instance pages (Plan 3) | test `TestMarketplaceOtherCategoryNode` | internal/httpapi/webui_marketplace_test.go:557 | webui_marketplace_test.go | new test: ui/apps/hub/test/marketplace-model.test.ts::other category
 - [x] Apps, Marketplace, instance pages (Plan 3) | test `TestMarketplaceResourceWarningsNode` | internal/httpapi/webui_marketplace_test.go:588 | webui_marketplace_test.go | new test: ui/apps/hub/test/marketplace-model.test.ts::resource warnings
@@ -223,7 +223,7 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Apps, Marketplace, instance pages (Plan 3) | id `#missing-groups` | web/index.html:930 | webui_apps_test.go | new test: ui/apps/hub/components/apps/missing-groups-alert.test.tsx::missing groups: Create posts {id}; Create missing groups posts {}
 - [x] Apps, Marketplace, instance pages (Plan 3) | id `#user-sweep` | web/index.html:931 | — | new test: ui/apps/hub/components/apps/user-sweep-alert.test.tsx::user sweep: Resume enabled only on exactly "resume", posts {confirm:"resume"}
 - [x] Apps, Marketplace, instance pages (Plan 3) | id `#apps-root` | web/index.html:932 | — | new test: ui/apps/hub/components/apps/apps-page.test.tsx::renders in #tab-apps and #apps-root
-- [ ] Apps, Marketplace, instance pages (Plan 3) | id `#mkt-root` | web/index.html:936 | webui_apps_test.go, webui_marketplace_test.go, webui_nav_test.go, webui_settingsnav_test.go | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | id `#mkt-root` | web/index.html:936 | webui_apps_test.go, webui_marketplace_test.go, webui_nav_test.go, webui_settingsnav_test.go | new test: ui/apps/hub/components/marketplace/marketplace-page.test.tsx::renders #mkt-root cards with hooks
 - [ ] Apps, Marketplace, instance pages (Plan 3) | id `#instance-page` | web/index.html:940 | webui_bypass_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | id `#tab-instance` | web/index.html:940 | webui_apps_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | id `#op-modal` | web/index.html:1141 | — | new test: —
@@ -353,9 +353,9 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-add-app` | web/index.html:4138 | — | new test: ui/apps/hub/components/apps/apps-page.test.tsx::header line and Add app link
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-app-block` | web/index.html:4147 | — | new test: ui/apps/hub/components/apps/apps-table.test.tsx::rows match the mockup
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-add-instance` | web/index.html:4150 | — | new test: ui/apps/hub/components/apps/apps-table.test.tsx::Add instance opens the setup launcher with another:true
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-goto-tab` | web/index.html:4213 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-goto-tab="apps"` | web/index.html:4213 | webui_marketplace_test.go, webui_nav_test.go, webui_settingsnav_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-install` | web/index.html:4215 | webui_apps_test.go, webui_marketplace_test.go | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-goto-tab` | web/index.html:4213 | — | new test: ui/apps/hub/components/marketplace/marketplace-page.test.tsx::renders #mkt-root cards with hooks
+- [x] Apps, Marketplace, instance pages (Plan 3) | value `data-goto-tab="apps"` | web/index.html:4213 | webui_marketplace_test.go, webui_nav_test.go, webui_settingsnav_test.go | new test: ui/apps/hub/components/marketplace/marketplace-page.test.tsx::renders #mkt-root cards with hooks
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-install` | web/index.html:4215 | webui_apps_test.go, webui_marketplace_test.go | new test: ui/apps/hub/components/marketplace/marketplace-page.test.tsx::Install opens the setup launcher
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-apps-filter` | web/index.html:4222 | webui_apps_test.go, webui_marketplace_test.go | new test: ui/apps/hub/components/apps/apps-page.test.tsx::filter chip, unknown filter note, Show every app
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-page-head` | web/index.html:4223 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-page-flash` | web/index.html:4224 | — | new test: —
@@ -533,24 +533,24 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Apps, Marketplace, instance pages (Plan 3) | fresh-auth `fresh('switch:')` (calls PortcullisFreshAuth.start) | web/mailprovider.js:306 | webui_mail_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | id `#mkt-drawer` | web/marketplace.js:9 | webui_marketplace_test.go | new test: —
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-add-instance` | web/marketplace.js:26 | webui_apps_test.go, webui_filesharing_test.go, webui_mail_test.go, webui_marketplace_test.go | new test: ui/apps/hub/components/apps/apps-table.test.tsx::Add instance opens the setup launcher with another:true
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-install` | web/marketplace.js:26 | webui_apps_test.go, webui_marketplace_test.go | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-install` | web/marketplace.js:26 | webui_apps_test.go, webui_marketplace_test.go | new test: ui/apps/hub/components/marketplace/marketplace-page.test.tsx::Install opens the setup launcher
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-apps-filter` | web/marketplace.js:27 | webui_apps_test.go, webui_marketplace_test.go | new test: ui/apps/hub/components/apps/apps-page.test.tsx::filter chip, unknown filter note, Show every app
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-mkt-clear` | web/marketplace.js:40 | webui_marketplace_test.go | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-mkt-clear` | web/marketplace.js:40 | webui_marketplace_test.go | new test: ui/apps/hub/components/marketplace/marketplace-page.test.tsx::empty state and Clear filters
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-mkt-close` | web/marketplace.js:40 | webui_marketplace_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-mkt-open` | web/marketplace.js:40 | webui_marketplace_test.go | new test: —
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-compat-badge` | web/marketplace.js:150 | webui_apps_test.go | new test: ui/apps/hub/components/apps/apps-table.test.tsx::compat badge and refused Enable
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-managed-by-portcullis` | web/marketplace.js:177 | webui_mail_test.go, webui_marketplace_test.go | new test: ui/apps/hub/components/apps/apps-table.test.tsx::rows match the mockup
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-no-web-page` | web/marketplace.js:178 | webui_filesharing_test.go, webui_marketplace_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-id` | web/marketplace.js:187 | webui_mail_test.go, webui_records_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-mkt-card` | web/marketplace.js:187 | webui_marketplace_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-badge` | web/marketplace.js:189 | webui_mail_test.go, webui_marketplace_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-mkt-use` | web/marketplace.js:194 | webui_apps_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-mkt-search` | web/marketplace.js:200 | webui_marketplace_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-goto-tab` | web/marketplace.js:212 | webui_apps_test.go, webui_filesharing_test.go, webui_mail_test.go, webui_marketplace_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-mkt-cat` | web/marketplace.js:228 | webui_marketplace_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-mkt-toggle` | web/marketplace.js:239 | webui_marketplace_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-mkt-empty` | web/marketplace.js:257 | webui_marketplace_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-mkt-for` | web/marketplace.js:376 | webui_apps_test.go, webui_filesharing_test.go, webui_mail_test.go, webui_marketplace_test.go | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-no-web-page` | web/marketplace.js:178 | webui_filesharing_test.go, webui_marketplace_test.go | new test: ui/apps/hub/components/marketplace/marketplace-page.test.tsx::renders #mkt-root cards with hooks
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-id` | web/marketplace.js:187 | webui_mail_test.go, webui_records_test.go | new test: ui/apps/hub/components/marketplace/marketplace-page.test.tsx::renders #mkt-root cards with hooks
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-mkt-card` | web/marketplace.js:187 | webui_marketplace_test.go | new test: ui/apps/hub/components/marketplace/marketplace-page.test.tsx::renders #mkt-root cards with hooks
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-badge` | web/marketplace.js:189 | webui_mail_test.go, webui_marketplace_test.go | new test: ui/apps/hub/components/marketplace/marketplace-page.test.tsx::renders #mkt-root cards with hooks
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-mkt-use` | web/marketplace.js:194 | webui_apps_test.go | new test: ui/apps/hub/components/marketplace/marketplace-page.test.tsx::Show in Apps links to /apps/?filter=nextcloud
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-mkt-search` | web/marketplace.js:200 | webui_marketplace_test.go | new test: ui/apps/hub/components/marketplace/marketplace-page.test.tsx::search narrows and counts follow
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-goto-tab` | web/marketplace.js:212 | webui_apps_test.go, webui_filesharing_test.go, webui_mail_test.go, webui_marketplace_test.go | new test: ui/apps/hub/components/marketplace/marketplace-page.test.tsx::renders #mkt-root cards with hooks
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-mkt-cat` | web/marketplace.js:228 | webui_marketplace_test.go | new test: ui/apps/hub/components/marketplace/marketplace-page.test.tsx::category chip and toggles
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-mkt-toggle` | web/marketplace.js:239 | webui_marketplace_test.go | new test: ui/apps/hub/components/marketplace/marketplace-page.test.tsx::category chip and toggles
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-mkt-empty` | web/marketplace.js:257 | webui_marketplace_test.go | new test: ui/apps/hub/components/marketplace/marketplace-page.test.tsx::empty state and Clear filters
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-mkt-for` | web/marketplace.js:376 | webui_apps_test.go, webui_filesharing_test.go, webui_mail_test.go, webui_marketplace_test.go | new test: ui/apps/hub/components/marketplace/marketplace-page.test.tsx::renders #mkt-root cards with hooks
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-ps-form` | web/settings.js:220 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-signin-pick` | web/settings.js:225 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-ps-strip` | web/settings.js:318 | — | new test: —
@@ -621,7 +621,7 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-action="retry"` | web/settings.js:1103 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-unit` | web/settings.js:1111 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-records` | web/settings.js:1279 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-id` | web/settings.js:1287 | webui_mail_test.go, webui_records_test.go | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-id` | web/settings.js:1287 | webui_mail_test.go, webui_records_test.go | new test: ui/apps/hub/components/marketplace/marketplace-page.test.tsx::renders #mkt-root cards with hooks
 - [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-action="record-undo"` | web/settings.js:1287 | webui_records_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-action="record-add"` | web/settings.js:1292 | webui_records_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-record` | web/settings.js:1310 | webui_records_test.go | new test: —
