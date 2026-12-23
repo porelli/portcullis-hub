@@ -4,8 +4,9 @@
  * <HoldCard inst> (data-dbup-hold, data-dbup-hold-id = the instance id):
  * a database upgrade's rollback failed, so the instance is held. *Release
  * the hold* (data-dbup-release) asks for the id in the typed confirm,
- * then POSTs {confirm} (the old typed field of web/dbupgrade.js); a
- * refusal stays in the dialog.
+ * then POSTs {confirm}; a refusal stays in the dialog. The old UI's typed
+ * field (web/dbupgrade.js's input[data-dbup-hold-id]) is typedConfirm's
+ * #cf-typed now, so data-dbup-hold-id marks the card, not an input.
  */
 import * as React from 'react';
 import { useQueryClient } from '@tanstack/react-query';

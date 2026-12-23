@@ -32,7 +32,12 @@ describe('<HoldCard>', () => {
       expect(c).toBeTruthy();
       return c!;
     });
+    // data-dbup-hold-id was the old typed input's hook (web/dbupgrade.js:43). The
+    // typing moved into typedConfirm's #cf-typed (below), so the hook now marks
+    // the card, its value the held instance's id: it is on no input.
     expect(card.getAttribute('data-dbup-hold-id')).toBe(FAMILY);
+    expect(document.querySelectorAll('[data-dbup-hold-id]')).toHaveLength(1);
+    expect(card.tagName).toBe('DIV');
     expect(card.textContent).toContain('The last upgrade failed and was rolled back: the instance is held');
     expect(card.textContent).toContain('Only once the data is right again (a backup restored): the instance can then start.');
     expect((await axe(container, AXE_RULES)).violations).toEqual([]);
