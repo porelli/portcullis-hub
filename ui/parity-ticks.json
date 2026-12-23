@@ -147,5 +147,22 @@
   "Apps, Marketplace, instance pages (Plan 3) | route `/^(?:apps)?$/`": "ui/e2e/apps.spec.ts::old hash #apps lands on /apps/",
   "Apps, Marketplace, instance pages (Plan 3) | route `/^marketplace(?:\\?filter=([a-z0-9-]{1,63}))?$/`": "ui/e2e/apps.spec.ts::old hash #apps lands on /apps/",
   "Apps, Marketplace, instance pages (Plan 3) | route `/^marketplace\\/([a-z0-9-]+)$/`": "ui/e2e/apps.spec.ts::old hash #apps lands on /apps/",
-  "Shell, fresh-auth, old links (Plan 1) | value `data-tab=\"apps\"`": "ui/apps/hub/test/layout.test.tsx::nav: #apps-tab [data-badge=attention] reads 2 with its label"
+  "Shell, fresh-auth, old links (Plan 1) | value `data-tab=\"apps\"`": "ui/apps/hub/test/layout.test.tsx::nav: #apps-tab [data-badge=attention] reads 2 with its label",
+  "Apps, Marketplace, instance pages (Plan 3) | route `/^#(?:apps\\/[a-z0-9]+(?:-[a-z0-9]+)*(?:\\/(?:overview|settings|groups|filesharing|logs|usage|backups|ai|vpn|mail|expert)|\\/settings\\/[A-Za-z0-9_.-]{1,128})?|settings\\/(?:signin|network|storage|mail|ai|servers|ssh|sources)|access\\/(?:ssh(?:\\/(?:hosts|hostgroups|grants|certs))?|vpn)|usage(?:\\/storage)?|backups(?:\\/core)?)$/`": "ui/apps/hub/components/instance/instance-page.test.tsx::doctor links' tab names all exist",
+  "Apps, Marketplace, instance pages (Plan 3) | route `/^apps\\/([a-z0-9-]+)(?:\\/([a-z]+)(?:\\/([A-Za-z0-9_.-]+))?)?$/`": "ui/apps/hub/components/instance/instance-page.test.tsx::old hashes #apps/nextcloud and #apps/nextcloud/logs land on the page and tab",
+  "Apps, Marketplace, instance pages (Plan 3) | id `#instance-page`": "ui/apps/hub/components/instance/tab-bar.test.tsx::tab bar: data-ptab / data-ipane, aria-current, phone scroll",
+  "Apps, Marketplace, instance pages (Plan 3) | id `#tab-instance`": "ui/apps/hub/components/instance/tab-bar.test.tsx::tab bar: data-ptab / data-ipane, aria-current, phone scroll",
+  "Apps, Marketplace, instance pages (Plan 3) | hook `data-ptab`": "ui/apps/hub/components/instance/tab-bar.test.tsx::tab bar: data-ptab / data-ipane, aria-current, phone scroll",
+  "Apps, Marketplace, instance pages (Plan 3) | hook `data-ipane`": "ui/apps/hub/components/instance/tab-bar.test.tsx::tab bar: data-ptab / data-ipane, aria-current, phone scroll",
+  "Apps, Marketplace, instance pages (Plan 3) | value `data-ipane=\"settings\"`": "ui/apps/hub/components/instance/tab-bar.test.tsx::tab bar: data-ptab / data-ipane, aria-current, phone scroll",
+  "Apps, Marketplace, instance pages (Plan 3) | value `data-ipane=\"expert\"`": "ui/apps/hub/components/instance/tab-bar.test.tsx::tab bar: data-ptab / data-ipane, aria-current, phone scroll",
+  "Apps, Marketplace, instance pages (Plan 3) | value `data-ipane=\"logs\"`": "ui/apps/hub/components/instance/tab-bar.test.tsx::tab bar: data-ptab / data-ipane, aria-current, phone scroll",
+  "Apps, Marketplace, instance pages (Plan 3) | hook `data-page-head`": "ui/apps/hub/components/instance/instance-header.test.tsx::header: name h1, mono id, host link, status, actions",
+  "Apps, Marketplace, instance pages (Plan 3) | hook `data-page-flash`": "ui/apps/hub/components/instance/page-flash.test.tsx::page flash shows once",
+  "Apps, Marketplace, instance pages (Plan 3) | id `#op-banner-`": "ui/apps/hub/components/instance/instance-notices.test.tsx::op banner with Show progress opens the sheet",
+  "Apps, Marketplace, instance pages (Plan 3) | id `#doctor-line-`": "ui/apps/hub/components/instance/instance-notices.test.tsx::doctor line links to /doctor/?instance=",
+  "Apps, Marketplace, instance pages (Plan 3) | hook `data-compat-reasons`": "ui/apps/hub/components/instance/instance-notices.test.tsx::notices for failed, deleting, restoring and refused compat",
+  "Apps, Marketplace, instance pages (Plan 3) | hook `data-page-tab-go`": "ui/apps/hub/components/instance/instance-notices.test.tsx::notices for failed, deleting, restoring and refused compat",
+  "Apps, Marketplace, instance pages (Plan 3) | value `data-page-tab-go=\"delete\"`": "ui/apps/hub/components/instance/instance-notices.test.tsx::notices for failed, deleting, restoring and refused compat",
+  "Apps, Marketplace, instance pages (Plan 3) | value `data-page-tab-go=\"backups\"`": "ui/apps/hub/components/instance/instance-notices.test.tsx::notices for failed, deleting, restoring and refused compat"
 }

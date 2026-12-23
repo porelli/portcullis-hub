@@ -1,0 +1,41 @@
+'use client';
+
+/**
+ * The instance page's own reads (contract §11.7, §17): the instance's last
+ * operation (the op banner and the failed notice) and the doctor's report
+ * (the doctor line). Both only while the page shows the instance.
+ */
+import { useQuery } from '@tanstack/react-query';
+import { api, unwrap, type DoctorFinding, type DoctorReport, type OpRecord } from '@portcullis/api';
+import { usePoll } from '@portcullis/ui';
+import { INSTANCES_MS } from '../apps/queries';
+
+/** While an operation runs its record is read every 2 s (Plan 2's 'detail'), else at the instances' pace. */
+export const LASTOP_RUNNING_MS = 2_000;
+
+/** GET /api/templates/lastop/{id}: the last lifecycle operation, null when it has none. */
+export function useLastOp(id: string, enabled = true) {
+  return usePoll(
+    ['lastop', id],
+    async () =>
+      (await unwrap<OpRecord | null>(
+        await api.GET('/api/templates/lastop/{id}', { params: { path: { id } } })
+      )) ?? null,
+    (r) => (r && r.running ? LASTOP_RUNNING_MS : INSTANCES_MS),
+    { enabled }
+  );
+}
+
+/** GET /api/doctor, read once when the page opens (the old loadDoctorLine). */
+export function useDoctorReport(enabled = true) {
+  return useQuery({
+    queryKey: ['doctor'],
+    queryFn: async () => unwrap<DoctorReport>(await api.GET('/api/doctor', {})),
+    enabled,
+  });
+}
+
+/** The doctor's unmuted findings naming instance id (doctor.js lineFor). */
+export function findingsFor(report: DoctorReport | undefined, id: string): DoctorFinding[] {
+  return ((report && report.findings) || []).filter((f) => !f.muted && (f.instances || []).includes(id));
+}

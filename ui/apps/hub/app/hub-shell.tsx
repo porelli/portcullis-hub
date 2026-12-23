@@ -19,6 +19,7 @@ import { useDrift, useInstanceOps, useInstances, useMissingGroups } from '../lib
 import { OpProgressProvider } from '../components/op/op-progress-context';
 import { DeleteLauncherProvider, SetupLauncherProvider } from '../components/apps/launchers';
 import { LeaveGuardProvider } from '../components/instance/leave-guard';
+import { PageFlashProvider } from '../components/instance/page-flash';
 
 /** The Hub's 9 sections (spec "Layout"), in this order. */
 function useHubNav(): NavItem[] {
@@ -70,13 +71,15 @@ export function HubShell({ children }: { children: React.ReactNode }) {
     <AppProviders>
       {/* Inside AppProviders: its ConfirmProvider draws the leave dialog. */}
       <LeaveGuardProvider>
-        <OpProgressProvider>
-          <SetupLauncherProvider>
-            <DeleteLauncherProvider>
-              <HubShellInner>{children}</HubShellInner>
-            </DeleteLauncherProvider>
-          </SetupLauncherProvider>
-        </OpProgressProvider>
+        <PageFlashProvider>
+          <OpProgressProvider>
+            <SetupLauncherProvider>
+              <DeleteLauncherProvider>
+                <HubShellInner>{children}</HubShellInner>
+              </DeleteLauncherProvider>
+            </SetupLauncherProvider>
+          </OpProgressProvider>
+        </PageFlashProvider>
       </LeaveGuardProvider>
     </AppProviders>
   );

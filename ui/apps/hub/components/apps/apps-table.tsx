@@ -57,7 +57,7 @@ function useTable(): Ctx {
 }
 
 /** The instance's hosts, by router name (the old instLineHtml's order). */
-function hostsOf(i: InstanceView): string[] {
+export function hostsOf(i: InstanceView): string[] {
   const h = i.hosts || {};
   return Object.keys(h)
     .sort()
