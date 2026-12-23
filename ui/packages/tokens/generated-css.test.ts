@@ -344,11 +344,11 @@ describe('Generated CSS structure', () => {
       }
       // Every selector with a transition anywhere is reset there.
       const moving = rules(outsideMedia(baseCSS))
-        .filter((r) => /transition\s*:/.test(r.body))
+        .filter((r) => /transition(-[a-z]+)?\s*:/.test(r.body))
         .flatMap((r) => r.sel.split(',').map((s) => s.trim().replace(/\s+/g, ' ')));
       expect(moving.length).toBeGreaterThan(0);
       for (const sel of moving) expect(decls(reduce, sel), sel).toMatch(/transition: none/);
-      expect(rules(media(baseCSS, '(max-width: 640px)')).filter((r) => /transition\s*:/.test(r.body))).toEqual([]);
+      expect(rules(media(baseCSS, '(max-width: 640px)')).filter((r) => /transition(-[a-z]+)?\s*:/.test(r.body))).toEqual([]);
     });
 
     it('forced colours', () => {

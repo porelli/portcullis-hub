@@ -280,6 +280,36 @@ copy-shared-css.sh scripts/copy-shared-css.sh extra field
     }).toThrow(/check-shared-css: scripts\/shared-css\.copies is missing/);
   });
 
+  test('a table with no rows → fails', () => {
+    const { checkScript, copyScript, sumsFile } = buildScripts();
+    const { ownerRepo, scriptsDir } = createOwnerRepo(checkScript, copyScript, sumsFile);
+
+    writeFileSync(join(scriptsDir, 'shared-css.copies'), '# Shared CSS copies\n\n  # nothing yet\n');
+
+    expect(() => {
+      execFileSync('bash', [join(scriptsDir, 'check-shared-css.sh')], {
+        cwd: ownerRepo,
+        encoding: 'utf-8',
+        stdio: 'pipe',
+      });
+    }).toThrow(/check-shared-css: scripts\/shared-css\.copies has no rows/);
+  });
+
+  test('a table without the check-shared-css.sh row → fails', () => {
+    const { checkScript, copyScript, sumsFile } = buildScripts();
+    const { ownerRepo, scriptsDir } = createOwnerRepo(checkScript, copyScript, sumsFile);
+
+    writeFileSync(join(scriptsDir, 'shared-css.copies'), 'copy-shared-css.sh scripts/copy-shared-css.sh\n');
+
+    expect(() => {
+      execFileSync('bash', [join(scriptsDir, 'check-shared-css.sh')], {
+        cwd: ownerRepo,
+        encoding: 'utf-8',
+        stdio: 'pipe',
+      });
+    }).toThrow(/check-shared-css: scripts\/shared-css\.copies lacks the row: check-shared-css\.sh scripts\/check-shared-css\.sh/);
+  });
+
   test('the check checks itself', () => {
     const { distDir, checkScript, copyScript, sumsFile } = buildScripts();
     const { ownerRepo, scriptsDir } = createOwnerRepo(checkScript, copyScript, sumsFile);
@@ -427,5 +457,37 @@ portcullis-tokens.css assets/portcullis-tokens.css
 
     // Verify check passes
     expect(copyOutput).toContain('check-shared-css: ok (3 copies)');
+  });
+
+  test('an older owner copy of copy-shared-css.sh replaces itself and still finishes', () => {
+    // The copies table lists copy-shared-css.sh itself, so the copy replaces
+    // the running script. An owner copy of another length (here a 200-byte
+    // comment header) once made bash read the new bytes at the old offset
+    // and exit 0 half-way, without the pin or the check.
+    const { distDir, copyScript, sumsFile } = buildScripts();
+    const ownerRepo = mkdtempSync(join(tmpdir(), 'owner-self-'));
+    const scriptsDir = join(ownerRepo, 'scripts');
+    mkdirSync(scriptsDir);
+
+    writeFileSync(join(scriptsDir, 'shared-css.copies'), `check-shared-css.sh scripts/check-shared-css.sh
+copy-shared-css.sh scripts/copy-shared-css.sh
+portcullis-tokens.css assets/portcullis-tokens.css
+`);
+    const dist = readFileSync(copyScript, 'utf-8');
+    const header = `# ${'older owner copy '.repeat(11)}\n`.padEnd(200, '#');
+    const [shebang, ...rest] = dist.split('\n');
+    const older = [shebang, header, ...rest].join('\n');
+    expect(older.length - dist.length).toBe(201);
+    writeFileSync(join(scriptsDir, 'copy-shared-css.sh'), older);
+
+    const out = execFileSync('bash', [join(scriptsDir, 'copy-shared-css.sh'), distDir], {
+      cwd: ownerRepo,
+      encoding: 'utf-8',
+    });
+
+    expect(out).toContain('copy-shared-css: writing scripts/shared-css.sha256...');
+    expect(out).toContain('check-shared-css: ok (3 copies)');
+    expect(readFileSync(join(scriptsDir, 'shared-css.sha256'), 'utf-8')).toBe(readFileSync(sumsFile, 'utf-8'));
+    expect(readFileSync(join(scriptsDir, 'copy-shared-css.sh'), 'utf-8')).toBe(dist);
   });
 });

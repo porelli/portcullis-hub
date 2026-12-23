@@ -85,8 +85,30 @@ for (const colorScheme of ['dark', 'light'] as const) {
       const hasOverflow = await longBrand.evaluate((el) => el.scrollWidth > el.clientWidth);
       expect(hasOverflow, '.pc-brand should overflow').toBe(true);
 
-      const textOverflow = await longBrand.evaluate((el) => getComputedStyle(el).textOverflow);
-      expect(textOverflow).toBe('ellipsis');
+      // text-overflow only acts on a block container's inline content: on a
+      // flex box the text is an anonymous flex item and is hard-clipped.
+      const brandStyle = await longBrand.evaluate((el) => {
+        const s = getComputedStyle(el);
+        return { display: s.display, textOverflow: s.textOverflow, overflowX: s.overflowX, whiteSpace: s.whiteSpace };
+      });
+      expect(brandStyle.textOverflow).toBe('ellipsis');
+      expect(brandStyle.overflowX).toBe('hidden');
+      expect(brandStyle.whiteSpace).toBe('nowrap');
+      expect(brandStyle.display, '.pc-brand display').not.toMatch(/flex/);
+
+      // The mark keeps its drawn size (it once shrank to 0x22).
+      const mark = await page.locator('#long-variant .pc-brand .mark').boundingBox();
+      expect(mark, 'mark box').not.toBeNull();
+      expect(Math.round(mark!.width), 'mark width').toBe(22);
+      expect(Math.round(mark!.height), 'mark height').toBe(22);
+
+      // The ellipsis is painted: the brand looks different with
+      // text-overflow: clip. (Clipped text looks the same either way.)
+      const ellipsized = await longBrand.screenshot({ animations: 'disabled' });
+      const clip = await page.addStyleTag({ content: '#long-variant .pc-brand { text-overflow: clip !important; }' });
+      const clipped = await longBrand.screenshot({ animations: 'disabled' });
+      await clip.evaluate((el) => (el as Element).remove());
+      expect(ellipsized.equals(clipped), 'the ellipsis renders').toBe(false);
 
       // Sign out button must be fully inside the viewport (both vertically and horizontally)
       const signOut = page.locator('#pn-sign-out');

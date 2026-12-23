@@ -1,7 +1,7 @@
 /* Site bar (gate pages): brand, the sites as tabs, who, Sign out */
 .pc-top { position: relative; z-index: 3; display: flex; align-items: center; gap: 4px 16px; flex-wrap: wrap; min-height: 52px; padding: 0 16px; background: var(--pc-surface); border-bottom: 1px solid var(--pc-border); }
 .pc-brand { display: flex; align-items: center; gap: 8px; font-weight: 600; color: var(--pc-text); text-decoration: none; white-space: nowrap; }
-.pc-brand .mark { width: 22px; height: 22px; }
+.pc-brand .mark { flex: none; width: 22px; height: 22px; }
 .pc-nav { display: flex; gap: 2px; flex: 1; min-width: 0; }
 .pc-nav a { display: inline-flex; align-items: center; min-height: 36px; padding: 0 12px; border-radius: var(--pc-radius); color: var(--pc-text-muted); text-decoration: none; font-weight: 500; font-size: 13.5px; white-space: nowrap; transition: color 150ms ease, background-color 150ms ease; }
 .pc-nav a:hover { color: var(--pc-text); }
@@ -12,7 +12,9 @@
 
 @media (max-width: 640px) {
   .pc-top { padding: 4px 8px 0 12px; }
-  .pc-brand { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  /* A block, not flex: text-overflow applies only to a block's inline content */
+  .pc-brand { display: block; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .pc-brand .mark { vertical-align: top; margin-right: 8px; }
   .pc-who .pc-who-l { display: none; }
   .pc-nav { order: 3; flex: 1 0 100%; overflow-x: auto; margin: 0 -8px 0 -12px; padding: 0 8px 4px; }
   .pc-nav a { min-height: var(--pc-touch); }

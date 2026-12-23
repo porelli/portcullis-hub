@@ -43,6 +43,10 @@ const requiredShared = [
   'fonts/portcullis-fonts.css',
   'fonts/LICENSE-Inter.txt',
   'fonts/LICENSE-JetBrainsMono.txt',
+  'fonts/inter-latin-wght-normal.woff2',
+  'fonts/jetbrains-mono-latin-wght-normal.woff2',
+  'check-shared-css.sh',
+  'copy-shared-css.sh',
   'SHA256SUMS',
 ];
 for (const file of requiredShared) {

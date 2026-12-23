@@ -3,9 +3,10 @@
  * read from each file's cmap with the dependency-free reader in woff2.ts.
  * fonts/subset.sh regenerates the files.
  */
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { brotliCompressSync } from 'node:zlib';
@@ -195,12 +196,25 @@ describe('the cmap check', () => {
   }
 });
 
-// The fonts bundle (dist/shared/fonts/portcullis-fonts.css and the licences).
+// The fonts bundle (dist/shared/fonts/portcullis-fonts.css and the licences),
+// built into a temp dir (build.mjs --out): CI runs the tests before the build.
 describe('the fonts bundle', () => {
-  const distDir = process.env.DIST_DIR || join(here, '../../dist');
-  const bundleCSS = join(distDir, 'shared/fonts/portcullis-fonts.css');
-  const licenceInter = join(distDir, 'shared/fonts/LICENSE-Inter.txt');
-  const licenceJBM = join(distDir, 'shared/fonts/LICENSE-JetBrainsMono.txt');
+  let outDir = '';
+  let bundleCSS = '';
+  let licenceInter = '';
+  let licenceJBM = '';
+
+  beforeAll(() => {
+    outDir = mkdtempSync(join(tmpdir(), 'pc-fonts-'));
+    execFileSync(process.execPath, [join(here, 'build.mjs'), '--out', outDir], { stdio: 'pipe' });
+    bundleCSS = join(outDir, 'fonts/portcullis-fonts.css');
+    licenceInter = join(outDir, 'fonts/LICENSE-Inter.txt');
+    licenceJBM = join(outDir, 'fonts/LICENSE-JetBrainsMono.txt');
+  });
+
+  afterAll(() => {
+    if (outDir) rmSync(outDir, { recursive: true, force: true });
+  });
 
   it('the bundle declares both families', () => {
     const css = readFileSync(bundleCSS, 'utf-8');

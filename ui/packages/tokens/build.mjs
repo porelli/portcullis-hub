@@ -5,10 +5,10 @@
  * copies fonts, and creates SHA256SUMS.
  */
 
-import { readFileSync, writeFileSync, mkdirSync, cpSync, readdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, cpSync, readdirSync, rmSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { join, dirname, relative } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join, dirname, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -35,10 +35,14 @@ const pinFile = join(__dirname, 'shared.sha256');
 // Import tokens
 // TOKENS_FILE env var (test-only): import from that file instead of ./tokens.ts
 const tokensPath = process.env.TOKENS_FILE
-  ? new URL(`file://${process.env.TOKENS_FILE}`).href
+  ? pathToFileURL(resolve(process.env.TOKENS_FILE)).href
   : './tokens.ts';
 const tokensModule = await import(tokensPath);
 const tokens = tokensModule.tokens;
+
+// Start the default dist/shared empty, so no stale local file lands in the
+// sums. Never for --out: that directory belongs to the caller.
+if (!outDir) rmSync(distDir, { recursive: true, force: true });
 
 // Create dist directories
 mkdirSync(distDir, { recursive: true });
