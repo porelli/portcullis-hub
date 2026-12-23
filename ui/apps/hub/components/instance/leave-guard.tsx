@@ -1,0 +1,214 @@
+'use client';
+
+/**
+ * The leave-unsaved guard (the old UI's leavePageOK): while any registered
+ * source holds unsaved work, leaving asks first with the styled "Leave
+ * <name>?" confirm (Stay focused). It covers a same-origin link click (the
+ * sidebar, the crumbs, the tab strip's links), useGuardedNavigate, the
+ * browser's Back/Forward (popstate) and, with the browser's own prompt, a
+ * reload or a closed tab (beforeunload).
+ *
+ * It never traps: with no dirty source nothing is intercepted. Modified
+ * clicks (ctrl, meta, shift, alt, a middle click), target=_blank, download
+ * links and same-page hash links go through untouched.
+ */
+import * as React from 'react';
+import { useRouter } from 'next/navigation';
+import { confirm } from '@portcullis/ui';
+
+interface Source {
+  dirty: boolean;
+  name: string;
+}
+
+interface Guard {
+  set(key: string, src: Source): void;
+  remove(key: string): void;
+  clear(): void;
+  /** Records the URL the admin is on (what Stay restores after a pop). */
+  snap(): void;
+  /** Resolves true when leaving is fine: nothing dirty, or Leave chosen. */
+  ask(): Promise<boolean>;
+}
+
+const GuardContext = React.createContext<Guard | null>(null);
+
+/** The dialog's words: the old UI's 'Leave <name>? Its unsaved changes are lost.' */
+function askLeave(name: string): Promise<boolean> {
+  return confirm({
+    title: 'Leave ' + name + '?',
+    body: 'Its unsaved changes are lost.',
+    cancelLabel: 'Stay',
+    confirmLabel: 'Leave',
+    danger: true,
+  });
+}
+
+/** The link a plain click on target would follow, or null when the guard lets it be. */
+function guardedLink(e: MouseEvent): HTMLAnchorElement | null {
+  if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return null;
+  const el = e.target instanceof Element ? e.target.closest('a[href]') : null;
+  if (!(el instanceof HTMLAnchorElement)) return null;
+  const target = el.getAttribute('target');
+  if ((target && target !== '_self') || el.hasAttribute('download')) return null;
+  let url: URL;
+  try {
+    url = new URL(el.href, window.location.href);
+  } catch {
+    return null;
+  }
+  if (url.origin !== window.location.origin) return null;
+  // A same-page hash link (or the page's own URL) leaves nothing.
+  if (url.pathname === window.location.pathname && url.search === window.location.search) return null;
+  return el;
+}
+
+export function LeaveGuardProvider({ children }: { children: React.ReactNode }) {
+  const sources = React.useRef(new Map<string, Source>());
+  const here = React.useRef<{ href: string; state: unknown } | null>(null);
+  const asking = React.useRef(false);
+  // Set while a Leave replays the click or the pop: the guard stands aside.
+  const passing = React.useRef(false);
+
+  const guard = React.useMemo<Guard>(() => {
+    const dirtyName = () => {
+      for (const s of sources.current.values()) if (s.dirty) return s.name;
+      return null;
+    };
+    return {
+      set: (key, src) => {
+        sources.current.set(key, src);
+      },
+      remove: (key) => {
+        sources.current.delete(key);
+      },
+      clear: () => {
+        sources.current.clear();
+      },
+      snap: () => {
+        here.current = { href: window.location.href, state: window.history.state };
+      },
+      ask: async () => {
+        const name = dirtyName();
+        if (name === null) return true;
+        asking.current = true;
+        try {
+          return await askLeave(name);
+        } finally {
+          asking.current = false;
+        }
+      },
+    };
+  }, []);
+
+  React.useEffect(() => {
+    guard.snap();
+    const dirty = () => [...sources.current.values()].some((s) => s.dirty);
+
+    const onClick = (e: MouseEvent) => {
+      if (passing.current || !dirty()) return;
+      const link = guardedLink(e);
+      if (!link) return;
+      // Before next/link's own handler (React's, on the root) sees it.
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (asking.current) return;
+      void guard.ask().then((leave) => {
+        if (!leave) return;
+        passing.current = true;
+        try {
+          link.click();
+        } finally {
+          passing.current = false;
+        }
+      });
+    };
+
+    const onPop = (e: PopStateEvent) => {
+      if (passing.current) return;
+      if (!dirty()) {
+        guard.snap();
+        return;
+      }
+      // The browser has already moved: keep the router from following.
+      e.stopImmediatePropagation();
+      if (asking.current) return;
+      const back = here.current;
+      void guard.ask().then((leave) => {
+        if (!leave) {
+          if (back) window.history.pushState(back.state, '', back.href);
+          return;
+        }
+        passing.current = true;
+        try {
+          window.dispatchEvent(new PopStateEvent('popstate', { state: window.history.state }));
+        } finally {
+          passing.current = false;
+        }
+        guard.snap();
+      });
+    };
+
+    const onUnload = (e: BeforeUnloadEvent) => {
+      if (dirty()) e.preventDefault();
+    };
+
+    // Capture on window: ahead of the router's popstate listener and of
+    // every click handler below.
+    window.addEventListener('click', onClick, true);
+    window.addEventListener('popstate', onPop, true);
+    window.addEventListener('beforeunload', onUnload);
+    return () => {
+      window.removeEventListener('click', onClick, true);
+      window.removeEventListener('popstate', onPop, true);
+      window.removeEventListener('beforeunload', onUnload);
+    };
+  }, [guard]);
+
+  return <GuardContext.Provider value={guard}>{children}</GuardContext.Provider>;
+}
+
+/**
+ * Registers a source of unsaved work under key while dirty; it unregisters
+ * when clean or unmounted. name is what the dialog says ("Leave <name>?").
+ * Outside a LeaveGuardProvider it does nothing.
+ */
+export function useLeaveGuard(key: string, dirty: boolean, name: string): void {
+  const guard = React.useContext(GuardContext);
+  React.useEffect(() => {
+    if (!guard) return;
+    if (!dirty) {
+      guard.remove(key);
+      return;
+    }
+    guard.set(key, { dirty, name });
+    return () => guard.remove(key);
+  }, [guard, key, dirty, name]);
+  // Every render of a source: the URL it is on now (router.replace of a
+  // tab or a filter re-renders it), what Stay restores after a pop.
+  React.useEffect(() => {
+    guard?.snap();
+  });
+}
+
+/** router.push behind the guard: asks first while anything is dirty. */
+export function useGuardedNavigate(): (href: string) => Promise<void> {
+  const guard = React.useContext(GuardContext);
+  const router = useRouter();
+  return React.useCallback(
+    async (href: string) => {
+      if (guard && !(await guard.ask())) return;
+      router.push(href);
+    },
+    [guard, router]
+  );
+}
+
+/**
+ * A function that forgets every registered source (the missing-instance
+ * page: a deleted instance's draft never traps the admin there).
+ */
+export function useClearLeaveGuards(): () => void {
+  const guard = React.useContext(GuardContext);
+  return React.useCallback(() => guard?.clear(), [guard]);
+}
