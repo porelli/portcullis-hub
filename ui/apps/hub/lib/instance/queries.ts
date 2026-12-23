@@ -3,10 +3,11 @@
 /**
  * The instance page's own reads (contract §11.7, §17): the instance's last
  * operation (the op banner and the failed notice) and the doctor's report
- * (the doctor line). Both only while the page shows the instance.
+ * (the doctor line), both only while the page shows the instance; and the
+ * servers list (the Overview's "Runs on").
  */
 import { useQuery } from '@tanstack/react-query';
-import { api, unwrap, type DoctorFinding, type DoctorReport, type OpRecord } from '@portcullis/api';
+import { api, unwrap, type DoctorFinding, type DoctorReport, type OpRecord, type ServersPage } from '@portcullis/api';
 import { usePoll } from '@portcullis/ui';
 import { INSTANCES_MS } from '../apps/queries';
 
@@ -24,6 +25,15 @@ export function useLastOp(id: string, enabled = true) {
     (r) => (r && r.running ? LASTOP_RUNNING_MS : INSTANCES_MS),
     { enabled }
   );
+}
+
+/** GET /api/servers: the servers list ("Runs on", the Server card), read once when the page opens. */
+export function useServers(enabled = true) {
+  return useQuery({
+    queryKey: ['servers'],
+    queryFn: async () => unwrap<ServersPage>(await api.GET('/api/servers', {})),
+    enabled,
+  });
 }
 
 /** GET /api/doctor, read once when the page opens (the old loadDoctorLine). */

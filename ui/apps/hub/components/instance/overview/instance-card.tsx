@@ -1,164 +1,218 @@
 'use client';
 
 /**
- * <InstanceCard inst>: the label editor and instance facts (app, id, project,
- * server, groups, clients, setup choices).
+ * <InstanceCard inst>: the Overview's Instance card (instance-overview.html;
+ * the old renderOverview's "Instance" section): the label editor (PUT
+ * /api/instances/{id}/label, display only) and the facts: App, Instance
+ * id, Compose project, Runs on (servers.js runsOn), the users and admins
+ * groups (links to their pages on people.<domain>, their member counts,
+ * "who is in it" → the Groups tab), the Keycloak clients and the setup
+ * choices.
  */
 import * as React from 'react';
+import Link from 'next/link';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import type { InstanceView } from '@portcullis/api';
-import { api, unwrap } from '@portcullis/api';
-import { Button, Mono } from '@portcullis/ui';
+import { Check, Lock } from 'lucide-react';
+import { api, unwrap, type DirectoryView, type InstanceView } from '@portcullis/api';
+import { Badge, Button, Input, Mono, useCanWrite, useSession } from '@portcullis/ui';
 import { appName } from '../../../lib/apps/model';
-import { groupLink } from '../../../lib/apps/people';
-import { useTabNav } from '../../../lib/instance/tab-nav';
-import { useCatalog } from '../../../lib/apps/queries';
-import { Lock } from 'lucide-react';
-import { Card } from './card';
+import { peopleGroupHref } from '../../../lib/apps/people';
+import { useCatalog, useDirectory } from '../../../lib/apps/queries';
+import { useServers } from '../../../lib/instance/queries';
+import { serverName, serverShown } from '../../../lib/instance/servers';
+import { instanceHref } from '../../../lib/updates/format';
+import { OverviewCard } from './card';
 
-export function InstanceCard({ inst }: { inst: InstanceView }) {
+const LINK = 'text-accent underline-offset-2 hover:underline';
+
+/** The label editor: the input, Save label and its result (a refusal is an alert under the field). */
+function LabelField({ inst, app }: { inst: InstanceView; app: string }) {
+  const qc = useQueryClient();
+  const canWrite = useCanWrite();
   const [label, setLabel] = React.useState(inst.label || '');
   const [result, setResult] = React.useState<{ ok: boolean; text: string } | null>(null);
-  const client = useQueryClient();
-  const goToTab = useTabNav(inst.id);
-  const { data: catalog } = useCatalog();
+  const hintId = React.useId();
+  const resultId = React.useId();
 
-  const mutation = useMutation({
-    mutationFn: async (newLabel: string) => {
-      const res = await api.PUT('/api/instances/{id}/label', {
-        params: { path: { id: inst.id } },
-        body: { label: newLabel },
-        headers: { 'Content-Type': 'application/json' },
-      });
-      return unwrap<InstanceView>(res);
-    },
-    onSuccess: (data) => {
-      const appN = appName(inst.template, catalog);
-      const displayName = data.label ? `${appN} · ${data.label}` : appN;
-      setResult({ ok: true, text: `Saved: people now see "${displayName}".` });
-      client.invalidateQueries({ queryKey: ['instances'] });
-    },
-    onError: (error: Error) => {
-      setResult({ ok: false, text: error.message || 'Failed to save label' });
-    },
+  const save = useMutation({
+    mutationFn: async (value: string) =>
+      unwrap<InstanceView>(
+        await api.PUT('/api/instances/{id}/label', { params: { path: { id: inst.id } }, body: { label: value } })
+      ),
+    onSuccess: (v, value) => setResult({ ok: true, text: 'Saved: people now see “' + ((v && v.name) || value) + '”.' }),
+    onError: (err) => setResult({ ok: false, text: (err as Error).message || 'The label could not be saved.' }),
+    // The header and the lists read the new name from the list.
+    onSettled: () => qc.invalidateQueries({ queryKey: ['instances'] }),
   });
 
-  const handleSave = () => {
+  // Enter in the field submits too; never while writes are blocked.
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (save.isPending || !canWrite) return;
+    const value = label.trim();
+    if (!value) {
+      setResult({ ok: false, text: 'give the instance a label' });
+      return;
+    }
     setResult(null);
-    mutation.mutate(label);
+    save.mutate(value);
   };
 
-  const template = catalog?.[inst.template];
-  const setupOpts = (template?.manifest?.settings?.options || []).some((o) => o.setup);
-  const locked = inst.setup?.locked ?? false;
+  return (
+    <form noValidate onSubmit={submit} data-pg-label-field="">
+      <label htmlFor="pg-label" className="mb-1 block text-sm font-medium">
+        Label
+      </label>
+      <div className="flex gap-2">
+        <Input
+          id="pg-label"
+          data-pg-label=""
+          value={label}
+          maxLength={64}
+          spellCheck={false}
+          className="min-w-0 flex-1"
+          aria-describedby={result && !result.ok ? `${resultId} ${hintId}` : hintId}
+          onChange={(e) => {
+            setLabel(e.target.value);
+            if (result && !result.ok) setResult(null);
+          }}
+        />
+        <Button write type="submit" variant="outline" size="sm" data-pg-label-save="" disabled={save.isPending}>
+          Save label
+        </Button>
+      </div>
+      <p id={hintId} className="mt-1 text-xs text-text-muted">
+        {'Shown everywhere as “' + app + ' · <label>”: the portal, My apps, the AI consent. Change it any time; nothing depends on it.'}
+      </p>
+      {result &&
+        (result.ok ? (
+          <p data-pg-label-result="" className="mt-2 flex items-center gap-1.5 text-sm text-text">
+            <Check className="h-4 w-4 shrink-0 text-success" aria-hidden="true" />
+            {result.text}
+          </p>
+        ) : (
+          <p id={resultId} data-pg-label-result="" role="alert" className="mt-2 text-sm text-danger-text">
+            {result.text}
+          </p>
+        ))}
+    </form>
+  );
+}
+
+/** A group's link to its page, its member count (when the directory has it) and the existing-group badge. */
+function GroupFact({ group, inst, directory }: { group: string; inst: InstanceView; directory: DirectoryView | null | undefined }) {
+  const { people_url: peopleURL } = useSession();
+  const g = directory && directory.available !== false ? (directory.groups || []).find((x) => x.name === group) : undefined;
+  return (
+    <>
+      <a className={LINK} href={peopleGroupHref(peopleURL, group)}>
+        <Mono className="text-xs">{group}</Mono>
+      </a>
+      {g && <span className="text-text-muted">{' (' + (g.members || []).length + ')'}</span>}
+      {inst.groups_mode === 'existing' && (
+        <>
+          {' '}
+          <Badge variant="info">existing group</Badge>
+        </>
+      )}
+    </>
+  );
+}
+
+/** servers.js runsOn: shown only with other servers, or when the instance is placed or moved. */
+function RunsOn({ inst }: { inst: InstanceView }) {
+  const { data: servers } = useServers();
+  if (!serverShown(inst, servers)) return null;
+  const s = inst.server && inst.server !== 'primary' ? inst.server : '';
+  const state =
+    inst.state === 'unreachable' || inst.state === 'orphaned'
+      ? { word: inst.state, variant: 'warn' as const }
+      : inst.state === 'moving'
+        ? { word: 'moving', variant: 'info' as const }
+        : null;
+  return (
+    <div>
+      <dt className="text-text-muted">Runs on</dt>
+      <dd data-runs-on="">
+        {s ? (
+          <>
+            {serverName(s, servers)} <Mono className="text-xs">{s}</Mono>
+          </>
+        ) : (
+          <>
+            primary <span className="text-xs text-text-muted">(this server)</span>
+          </>
+        )}
+        {state && (
+          <>
+            {' '}
+            <Badge variant={state.variant}>{state.word}</Badge>
+          </>
+        )}
+      </dd>
+    </div>
+  );
+}
+
+export function InstanceCard({ inst }: { inst: InstanceView }) {
+  const { data: catalog } = useCatalog();
+  const { data: directory } = useDirectory();
+  const app = appName(inst.template, catalog);
+  const t = catalog?.[inst.template];
+  const setupOpts = ((t && t.manifest.settings && t.manifest.settings.options) || []).some((o) => o.setup);
+  const clients = inst.keycloak_clients || [];
 
   return (
-    <Card data-overview-card="instance">
-      <h2 className="mb-4 text-lg font-semibold">Instance</h2>
-
-      <div className="mb-4">
-        <label htmlFor="pg-label" className="mb-1 block text-sm font-medium">
-          Label
-        </label>
-        <div className="flex gap-2">
-          <input
-            type="text"
-            id="pg-label"
-            data-pg-label
-            value={label}
-            onChange={(e) => {
-              setLabel(e.target.value);
-              setResult(null);
-            }}
-            maxLength={64}
-            className="min-w-0 flex-1 rounded-md border border-stroke bg-bg px-3 py-2 text-sm text-text"
-          />
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleSave}
-            disabled={mutation.isPending}
-            data-pg-label-save
-          >
-            Save label
-          </Button>
-        </div>
-        <p className="mt-1 text-xs text-text-muted">
-          Shown everywhere as "{appName(inst.template, catalog)} · &lt;label&gt;": the portal, My apps, the AI consent. Change
-          it any time; nothing depends on it.
-        </p>
-        {result && (
-          <div
-            data-pg-label-result
-            role={result.ok ? undefined : 'alert'}
-            className={`mt-2 text-sm ${result.ok ? 'text-success-text' : 'text-danger-text'}`}
-          >
-            {result.ok && '✓ '}
-            {result.text}
-          </div>
-        )}
-      </div>
-
-      <hr className="my-4 border-stroke" />
-
-      <dl className="space-y-2 text-sm">
+    <OverviewCard title="Instance" data-overview-card="instance">
+      <LabelField inst={inst} app={app} />
+      <hr className="my-4 border-border" />
+      <dl className="grid gap-x-4 gap-y-2 text-sm [&>div]:grid [&>div]:gap-x-4 sm:[&>div]:grid-cols-[10rem_minmax(0,1fr)]">
         <div>
-          <dt className="font-medium text-text-muted">App</dt>
+          <dt className="text-text-muted">App</dt>
           <dd>
-            {appName(inst.template, catalog)} <Mono className="text-xs">{inst.template}</Mono>
+            {app} <Mono className="text-xs">{inst.template}</Mono>
           </dd>
         </div>
         <div>
-          <dt className="font-medium text-text-muted">Instance id</dt>
+          <dt className="text-text-muted">Instance id</dt>
           <dd>
-            <Mono>{inst.id}</Mono>
+            <Mono className="text-xs">{inst.id}</Mono>
           </dd>
         </div>
         <div>
-          <dt className="font-medium text-text-muted">Compose project</dt>
-          <dd data-compose-project>
-            <Mono>{inst.project || ''}</Mono>
+          <dt className="text-text-muted">Compose project</dt>
+          <dd data-compose-project="">
+            <Mono className="text-xs">{inst.project || ''}</Mono>
           </dd>
         </div>
-        <div>
-          <dt className="font-medium text-text-muted">Runs on</dt>
-          <dd data-runs-on>
-            primary <span className="text-xs text-text-muted">(this server)</span>
-          </dd>
-        </div>
+        <RunsOn inst={inst} />
         {inst.access_group && (
           <div>
-            <dt className="font-medium text-text-muted">Users group</dt>
+            <dt className="text-text-muted">Users group</dt>
             <dd>
-              <span dangerouslySetInnerHTML={{ __html: groupLink(inst.access_group, true) }} />{' '}
-              <span className="text-text-muted">(count)</span> ·{' '}
-              <button
-                type="button"
-                onClick={() => goToTab('groups')}
-                data-page-tab-go="groups"
-                className="text-sm text-accent hover:underline"
-              >
+              <GroupFact group={inst.access_group} inst={inst} directory={directory} />
+              {' · '}
+              <Link href={instanceHref(inst.id, 'groups')} data-page-tab-go="groups" className={LINK}>
                 who is in it
-              </button>
+              </Link>
             </dd>
           </div>
         )}
         {inst.admin_group && (
           <div>
-            <dt className="font-medium text-text-muted">Admins group</dt>
+            <dt className="text-text-muted">Admins group</dt>
             <dd>
-              <span dangerouslySetInnerHTML={{ __html: groupLink(inst.admin_group, true) }} />{' '}
-              <span className="text-text-muted">(count)</span>
+              <GroupFact group={inst.admin_group} inst={inst} directory={directory} />
             </dd>
           </div>
         )}
-        {(inst.keycloak_clients || []).length > 0 && (
+        {clients.length > 0 && (
           <div>
-            <dt className="font-medium text-text-muted">Keycloak clients</dt>
+            <dt className="text-text-muted">Keycloak clients</dt>
             <dd>
-              {inst.keycloak_clients?.map((c, i) => (
+              {clients.map((c, n) => (
                 <React.Fragment key={c}>
-                  {i > 0 && ', '}
+                  {n > 0 && ', '}
                   <Mono className="text-xs">{c}</Mono>
                 </React.Fragment>
               ))}
@@ -167,16 +221,20 @@ export function InstanceCard({ inst }: { inst: InstanceView }) {
         )}
         {setupOpts && (
           <div>
-            <dt className="font-medium text-text-muted">Setup choices</dt>
-            <dd className="flex items-center gap-1">
-              {locked && <Lock className="h-4 w-4" />}
-              {locked
-                ? 'fixed since the first start (the locked ones say why under Settings)'
-                : 'not started yet: every choice can still change under Settings'}
+            <dt className="text-text-muted">Setup choices</dt>
+            <dd>
+              {inst.setup && inst.setup.locked ? (
+                <span className="inline-flex items-center gap-1.5">
+                  <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  fixed since the first start (the locked ones say why under Settings)
+                </span>
+              ) : (
+                'not started yet: every choice can still change under Settings'
+              )}
             </dd>
           </div>
         )}
       </dl>
-    </Card>
+    </OverviewCard>
   );
 }

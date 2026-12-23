@@ -1,92 +1,103 @@
 'use client';
 
 /**
- * <ContainersCard id>: the containers list (GET /api/templates/status/{id}),
- * refreshed manually with the Refresh button. Shows "<n> of <m> running",
- * then one row per container: <Mono> name, service · state words.
+ * <ContainersCard inst>: the instance's containers (GET
+ * /api/templates/status/{id}, read while the Overview shows, again on
+ * Refresh): "<n> of <m> running", then a row per container: its mono
+ * name, then "<service> · <state>" (a dot beside it, never the colour
+ * alone). An instance that isn't running says so and reads nothing.
  */
 import * as React from 'react';
 import { useQuery } from '@tanstack/react-query';
-import type { ContainerStatus } from '@portcullis/api';
-import { api, unwrap } from '@portcullis/api';
-import { Button, Mono } from '@portcullis/ui';
 import { RefreshCw } from 'lucide-react';
-import { containerState } from '../../../lib/instance/containers';
-import { Card } from './card';
+import { api, unwrap, type ContainerStatus, type InstanceView } from '@portcullis/api';
+import { Button, Mono, cn } from '@portcullis/ui';
+import type { StatusTone } from '../../../lib/apps/model';
+import { instStatus } from '../../../lib/apps/model';
+import { containerState, containersSummary, pollsStatus } from '../../../lib/instance/containers';
+import { OverviewCard } from './card';
 
-function StatusDot({ tone }: { tone: 'success' | 'warn' | 'danger' | 'muted' | 'info' | 'accent' }) {
-  const colors = {
-    success: 'bg-success-text',
-    warn: 'bg-warn-text',
-    danger: 'bg-danger-text',
-    muted: 'bg-text-muted',
-    info: 'bg-accent',
-    accent: 'bg-accent',
-  };
-  return <span className={`inline-block h-2 w-2 rounded-full ${colors[tone]}`} />;
+const DOT: Record<StatusTone, string> = {
+  success: 'bg-success',
+  warn: 'bg-warn',
+  danger: 'bg-danger',
+  info: 'bg-info',
+  accent: 'bg-accent',
+  muted: 'bg-text-muted',
+};
+
+const MUTED = 'text-sm text-text-muted';
+
+export function useContainers(id: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ['containers', id],
+    queryFn: async () =>
+      (await unwrap<ContainerStatus[] | null>(
+        await api.GET('/api/templates/status/{id}', { params: { path: { id } } })
+      )) ?? [],
+    enabled,
+  });
 }
 
-export function ContainersCard({ id }: { id: string }) {
-  const { data, isLoading, error, refetch } = useQuery({
-    queryKey: ['containers', id],
-    queryFn: async () => {
-      const res = await api.GET('/api/templates/status/{id}', {
-        params: { path: { id } },
-      });
-      return unwrap<ContainerStatus[]>(res);
-    },
-  });
+function Rows({ rows }: { rows: ContainerStatus[] }) {
+  if (!rows.length) return <p className={MUTED}>No containers found: the app isn&apos;t running.</p>;
+  return (
+    <ul className="space-y-1.5">
+      {rows.map((s, n) => {
+        const st = containerState(s);
+        return (
+          <li key={(s.name || s.service) + n} data-ctr="" className="flex min-w-0 flex-wrap items-center gap-x-2 text-sm">
+            <span data-ctr-tone={st.tone} aria-hidden="true" className={cn('h-2 w-2 shrink-0 rounded-full', DOT[st.tone])} />
+            {s.name ? (
+              <Mono className="min-w-0 break-all text-xs">{s.name}</Mono>
+            ) : (
+              <span className="text-text-muted">(none)</span>
+            )}
+            <span className={st.tone === 'danger' ? 'text-danger-text' : st.tone === 'warn' ? 'text-warn-text' : 'text-text-muted'}>
+              {st.words}
+            </span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
 
-  const containers = data || [];
-  const services = new Map<string, ContainerStatus[]>();
-  for (const c of containers) {
-    const key = c.service || c.name;
-    if (!services.has(key)) services.set(key, []);
-    services.get(key)!.push(c);
-  }
+export function ContainersCard({ inst }: { inst: InstanceView }) {
+  const running = pollsStatus(inst);
+  const { data, error, isFetching, refetch } = useContainers(inst.id, running);
+  const sum = data && data.length ? containersSummary(data) : null;
 
-  const fine = (c: ContainerStatus) => (c.job ? c.job_state === 'done' : c.state === 'running');
-  let runningCount = 0;
-  services.forEach((cs) => {
-    if (cs.every(fine)) runningCount++;
-  });
+  let body: React.ReactNode;
+  if (!running) body = <p className={MUTED}>Not running: {instStatus(inst).text}.</p>;
+  else if (error)
+    body = (
+      <div role="alert" className="text-sm text-danger-text">
+        {error.message || 'The containers could not be read.'}
+      </div>
+    );
+  else if (!data) body = <p className={MUTED}>Loading…</p>;
+  else body = <Rows rows={data} />;
 
   return (
-    <Card data-overview-card="containers">
-      <div className="mb-3 flex items-center justify-between">
-        <h2 className="text-lg font-semibold">Containers</h2>
+    <OverviewCard
+      title="Containers"
+      data-overview-card="containers"
+      action={
         <Button
           variant="ghost"
           size="sm"
-          onClick={() => refetch()}
-          disabled={isLoading}
-          data-pg-containers-reload
+          data-pg-containers-reload=""
+          disabled={!running || isFetching}
+          onClick={() => void refetch()}
         >
-          <RefreshCw className={`h-4 w-4 ${isLoading ? 'animate-spin' : ''}`} />
+          <RefreshCw className={cn('h-4 w-4', isFetching && 'motion-safe:animate-spin')} aria-hidden="true" />
           Refresh
         </Button>
-      </div>
-      <p className="mb-3 text-sm text-text-muted">
-        {runningCount} of {services.size} running
-      </p>
-      {error && (
-        <div role="alert" className="text-sm text-danger-text">
-          {error.message || 'Failed to load containers'}
-        </div>
-      )}
-      <div data-pg-containers className="space-y-2">
-        {containers.length === 0 && !isLoading && <p className="text-sm text-text-muted">No containers found.</p>}
-        {containers.map((c) => {
-          const state = containerState(c);
-          return (
-            <div key={c.name} className="flex items-start gap-2 text-sm">
-              <StatusDot tone={state.tone} />
-              <Mono className="min-w-0 flex-1 truncate text-xs">{c.name}</Mono>
-              <span className="text-text-muted">{state.words}</span>
-            </div>
-          );
-        })}
-      </div>
-    </Card>
+      }
+    >
+      {sum && <p className="-mt-2 mb-3 text-sm text-text-muted">{sum.n + ' of ' + sum.m + ' running'}</p>}
+      <div data-pg-containers="">{body}</div>
+    </OverviewCard>
   );
 }

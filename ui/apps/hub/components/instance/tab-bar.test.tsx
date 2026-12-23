@@ -69,6 +69,7 @@ describe('<TabBar>', () => {
       expect(strip.className).toContain('overflow-x-auto');
       expect(q('[data-tab-fade]')!.className).toMatch(/right-0.*md:hidden|md:hidden.*right-0/);
       expect(scrolled).toContain(tab);
+      // heading-order stays off while some tabs are still "built in Plan …" placeholders (an h3 under no h2).
       expect((await axe(container, { rules: { ...AXE_RULES.rules, 'heading-order': { enabled: false } } })).violations).toEqual(
         []
       );

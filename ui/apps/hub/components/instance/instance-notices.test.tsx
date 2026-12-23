@@ -107,7 +107,7 @@ describe('<InstanceNotices>', () => {
     expect(compat).toHaveTextContent("It can't be started here until the reasons above are resolved.");
     const enable = await screen.findByRole('button', { name: 'Enable' });
     expect(enable).toBeDisabled();
-    expect((await axe(container, { rules: { ...AXE_RULES.rules, 'heading-order': { enabled: false } } })).violations).toEqual([]);
+    expect((await axe(container, AXE_RULES)).violations).toEqual([]);
     cleanup();
 
     // A delete that stopped part-way: open Delete opens the delete dialog.

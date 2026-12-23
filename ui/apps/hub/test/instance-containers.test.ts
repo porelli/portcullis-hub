@@ -1,50 +1,61 @@
 import { describe, it, expect } from 'vitest';
 import type { ContainerStatus } from '@portcullis/api';
-import { containerState } from '../lib/instance/containers';
+import { containerState, containersSummary, pollsStatus } from '../lib/instance/containers';
+import { familyInstance, familyStatus } from './fixtures/instance';
+
+const row = (o: Partial<ContainerStatus>): ContainerStatus => ({ name: 'pc-x-app-1', service: 'app', state: 'running', status: 'running', ...o });
+const job = (job_state: string): ContainerStatus => row({ service: 'setup', state: 'exited', status: 'exited (0)', job: true, job_state });
 
 describe('containerState', () => {
-  it('running container', () => {
-    const s: ContainerStatus = { name: 'pc-nc-app-1', service: 'app', state: 'running', status: 'running (healthy)' };
-    expect(containerState(s)).toEqual({ tone: 'success', words: 'app · running (healthy)' });
+  it('a container: the service and its status words, the tone from its state', () => {
+    expect(containerState(row({ status: 'running (healthy)' }))).toEqual({ tone: 'success', words: 'app · running (healthy)' });
+    expect(containerState(row({ service: 'office', state: 'restarting', status: 'restarting (3 times)' }))).toEqual({
+      tone: 'warn',
+      words: 'office · restarting (3 times)',
+    });
+    expect(containerState(row({ state: 'exited', status: 'exited (1)' }))).toEqual({ tone: 'danger', words: 'app · exited (1)' });
   });
 
-  it('restarting container with count', () => {
-    const s: ContainerStatus = { name: 'pc-nc-office-1', service: 'office', state: 'restarting', status: 'restarting (3 times)' };
-    expect(containerState(s)).toEqual({ tone: 'warn', words: 'office · restarting (3 times)' });
+  it('a service with no container says so', () => {
+    expect(containerState(row({ name: '', service: 'web', state: 'missing', status: '' }))).toEqual({
+      tone: 'danger',
+      words: 'web · no container',
+    });
   });
 
-  it('stopped container', () => {
-    const s: ContainerStatus = { name: 'pc-nc-app-1', service: 'app', state: 'exited', status: 'exited (1)' };
-    expect(containerState(s)).toEqual({ tone: 'muted', words: 'app · exited (1)' });
+  it('a job: the mockup words (setup · job done), whatever its container state', () => {
+    expect(containerState(job('done'))).toEqual({ tone: 'success', words: 'setup · job done' });
+    expect(containerState(job('failed'))).toEqual({ tone: 'danger', words: 'setup · job failed' });
+    expect(containerState(job('missing'))).toEqual({ tone: 'danger', words: 'setup · job never ran' });
+    expect(containerState(job('running'))).toEqual({ tone: 'warn', words: 'setup · job running' });
+    expect(containerState(job('pending'))).toEqual({ tone: 'muted', words: 'setup · job pending' });
+    expect(containerState(job(''))).toEqual({ tone: 'muted', words: 'setup · job pending' });
+  });
+});
+
+describe('containersSummary', () => {
+  it('counts services: running, or a done job, is fine', () => {
+    expect(containersSummary(familyStatus)).toEqual({ n: 4, m: 5 });
   });
 
-  it('missing container', () => {
-    const s: ContainerStatus = { name: '', service: 'web', state: 'missing', status: '' };
-    expect(containerState(s)).toEqual({ tone: 'danger', words: 'no container' });
+  it('a service is fine only when all its containers are', () => {
+    const rows = [
+      row({ name: 'a-1', service: 'web' }),
+      row({ name: 'a-2', service: 'web', state: 'exited', status: 'exited (1)' }),
+      row({ name: 'b-1', service: 'db' }),
+      row({ name: '', service: 'cache', state: 'missing', status: '' }),
+    ];
+    expect(containersSummary(rows)).toEqual({ n: 1, m: 3 });
+    expect(containersSummary([])).toEqual({ n: 0, m: 0 });
   });
+});
 
-  it('job done', () => {
-    const s: ContainerStatus = { name: 'pc-nc-setup-1', service: 'setup', state: 'exited', status: 'exited (0)', job: true, job_state: 'done' };
-    expect(containerState(s)).toEqual({ tone: 'success', words: 'setup · setup job done' });
-  });
-
-  it('job failed', () => {
-    const s: ContainerStatus = { name: 'pc-nc-setup-1', service: 'setup', state: 'exited', status: 'exited (1)', job: true, job_state: 'failed' };
-    expect(containerState(s)).toEqual({ tone: 'danger', words: 'setup · setup job failed' });
-  });
-
-  it('job missing', () => {
-    const s: ContainerStatus = { name: '', service: 'setup', state: 'missing', status: '', job: true, job_state: 'missing' };
-    expect(containerState(s)).toEqual({ tone: 'danger', words: 'setup · setup job never ran' });
-  });
-
-  it('job running', () => {
-    const s: ContainerStatus = { name: 'pc-nc-setup-1', service: 'setup', state: 'running', status: 'running', job: true, job_state: 'running' };
-    expect(containerState(s)).toEqual({ tone: 'warn', words: 'setup · setup job running' });
-  });
-
-  it('job pending', () => {
-    const s: ContainerStatus = { name: '', service: 'setup', state: 'created', status: 'created', job: true, job_state: 'pending' };
-    expect(containerState(s)).toEqual({ tone: 'muted', words: 'setup · setup job pending' });
+describe('pollsStatus', () => {
+  it('reads containers of an enabled or failed instance only', () => {
+    expect(pollsStatus(familyInstance)).toBe(true);
+    expect(pollsStatus({ ...familyInstance, state: 'error' })).toBe(true);
+    for (const state of ['created', 'disabled', 'deleting', 'restoring', 'moving'] as const) {
+      expect(pollsStatus({ ...familyInstance, state })).toBe(false);
+    }
   });
 });

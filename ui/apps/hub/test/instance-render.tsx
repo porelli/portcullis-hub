@@ -5,9 +5,9 @@
  * page flash). Callers mock next/navigation (the leave guard's router).
  */
 import * as React from 'react';
-import type { DoctorReport, InstanceView, OpRecord, RuntimeInfo } from '@portcullis/api';
+import type { ContainerStatus, DoctorReport, InstanceView, OpRecord, RuntimeInfo, ServersPage } from '@portcullis/api';
 import { ConfirmProvider, Toaster } from '@portcullis/ui';
-import { OpProgressProvider, type OpProgress } from '../components/op/op-progress-context';
+import { OpProgressProvider } from '../components/op/op-progress-context';
 import {
   DeleteLauncherProvider,
   SetupLauncherProvider,
@@ -16,8 +16,16 @@ import {
 } from '../components/apps/launchers';
 import { LeaveGuardProvider } from '../components/instance/leave-guard';
 import { PageFlashProvider } from '../components/instance/page-flash';
-import { appsDirectory } from './fixtures/apps';
-import { emptyDoctor, pageCatalogList, pageInstances } from './fixtures/instance';
+import {
+  FAMILY,
+  emptyDoctor,
+  familyBackups,
+  familyStatus,
+  pageCatalogList,
+  pageDirectory,
+  pageInstances,
+  pageServers,
+} from './fixtures/instance';
 import { json, makeSession, mockApi, renderWithSession, type Route } from '../../../packages/ui/test/session-fixture';
 import type { Sent } from './test-render';
 import type { QueryClient } from '@tanstack/react-query';
@@ -42,6 +50,12 @@ export interface PageServe {
   lastop?: Record<string, OpRecord | null>;
   doctor?: DoctorReport;
   runtime?: RuntimeInfo;
+  /** GET /api/servers (default: the primary and nas-garage). */
+  servers?: ServersPage;
+  /** GET /api/templates/status/<id> per id (default: familyStatus for nextcloud-family, else none). */
+  status?: Record<string, ContainerStatus[]>;
+  /** GET /api/instances/<id>/backups per id (default: familyBackups for nextcloud-family, else none). */
+  backups?: Record<string, unknown[]>;
   session?: ReturnType<typeof makeSession>;
   routes?: Record<string, Route>;
 }
@@ -61,9 +75,16 @@ export function servePage(o: PageServe = {}) {
     'GET /api/instances/ops': () => json({}),
     'GET /api/runtime': () => json(o.runtime ?? dockerRuntime),
     'GET /api/doctor': () => json(o.doctor ?? emptyDoctor),
-    'GET /api/directory': () => json(appsDirectory),
+    'GET /api/directory': () => json(pageDirectory),
+    'GET /api/servers': () => json(o.servers ?? pageServers),
   };
-  for (const i of pageInstances) all[`GET /api/templates/lastop/${i.id}`] = () => json(o.lastop?.[i.id] ?? null);
+  const status: Record<string, ContainerStatus[]> = { [FAMILY]: familyStatus, ...o.status };
+  const backups: Record<string, unknown[]> = { [FAMILY]: familyBackups, ...o.backups };
+  for (const i of pageInstances) {
+    all[`GET /api/templates/lastop/${i.id}`] = () => json(o.lastop?.[i.id] ?? null);
+    all[`GET /api/templates/status/${i.id}`] = () => json(status[i.id] ?? []);
+    all[`GET /api/instances/${i.id}/backups`] = () => json(backups[i.id] ?? []);
+  }
   for (const [id, r] of Object.entries(o.lastop ?? {})) all[`GET /api/templates/lastop/${id}`] = () => json(r);
   Object.assign(all, o.routes ?? {});
   const wrapped: Record<string, Route> = {};
@@ -85,13 +106,13 @@ export function PageProviders({
   spies = {},
 }: {
   children: React.ReactNode;
-  spies?: { setup?: SetupLauncher; del?: DeleteLauncher; opProgress?: OpProgress };
+  spies?: { setup?: SetupLauncher; del?: DeleteLauncher };
 }) {
   return (
     <ConfirmProvider>
       <LeaveGuardProvider>
         <PageFlashProvider>
-          <OpProgressProvider progress={spies.opProgress}>
+          <OpProgressProvider>
             <SetupLauncherProvider launcher={spies.setup}>
               <DeleteLauncherProvider launcher={spies.del}>{children}</DeleteLauncherProvider>
             </SetupLauncherProvider>
@@ -105,7 +126,7 @@ export function PageProviders({
 
 export function renderPage(
   ui: React.ReactElement,
-  spies: { setup?: SetupLauncher; del?: DeleteLauncher; opProgress?: OpProgress } = {},
+  spies: { setup?: SetupLauncher; del?: DeleteLauncher } = {},
   client?: QueryClient
 ) {
   return renderWithSession(<PageProviders spies={spies}>{ui}</PageProviders>, client);

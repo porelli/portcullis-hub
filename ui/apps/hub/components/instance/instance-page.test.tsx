@@ -57,7 +57,8 @@ describe('<InstancePage>', () => {
       (e) => e.getAttribute('role') || [...e.attributes].find((a) => a.name.startsWith('data-'))!.name
     );
     expect(order).toEqual(['data-page-head', 'data-inst-notices', 'tablist', 'tabpanel']);
-    expect((await axe(container, { rules: { ...AXE_RULES.rules, 'heading-order': { enabled: false } } })).violations).toEqual([]);
+    // The Overview's cards (h2) under the name (h1): heading-order holds.
+    expect((await axe(container, AXE_RULES)).violations).toEqual([]);
   });
 
   it('an unknown ?tab= shows Overview with an inline note', async () => {
@@ -68,11 +69,16 @@ describe('<InstancePage>', () => {
     expect(q('[data-tab-note]')).toHaveTextContent('No tab bogus for this app: showing Overview');
   });
 
-  it('the registry: Updates is Plan 2\'s card, the others say which plan builds them', async () => {
+  it('the registry: Updates is Plan 2’s card, the others say which plan builds them', async () => {
     stubWide(true);
     servePage();
+    // Overview is Task 4's cards.
+    renderPage(<InstancePage id={FAMILY} tab="overview" />);
+    const overview = await find('[data-ipane="overview"]');
+    expect(overview.querySelector('[data-overview]')).toBeTruthy();
+    expect(overview).not.toHaveTextContent('This tab is built in Plan');
+    cleanup();
     const cases: [string, string][] = [
-      // overview is now implemented in Plan 3b
       ['settings', 'This tab is built in Plan 3c'],
       ['expert', 'This tab is built in Plan 3c'],
       ['backups', 'This tab is built in Plan 3e'],

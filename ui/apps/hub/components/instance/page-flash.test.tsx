@@ -75,9 +75,7 @@ describe('page flash', () => {
     const head = q('[data-page-head]')!;
     expect(head.compareDocumentPosition(flash) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(flash.compareDocumentPosition(q('[role="tablist"]')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(
-      (await axe(view.container, { rules: { ...AXE_RULES.rules, 'heading-order': { enabled: false } } })).violations
-    ).toEqual([]);
+    expect((await axe(view.container, AXE_RULES)).violations).toEqual([]);
 
     // A second mount of the page shows none: it was taken.
     act(() => h.current!.show(false));

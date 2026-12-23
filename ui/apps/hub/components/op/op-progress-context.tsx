@@ -14,14 +14,13 @@ export interface OpProgress {
 
 const OpProgressContext = React.createContext<OpProgress | null>(null);
 
-export function OpProgressProvider({ children, progress }: { children: React.ReactNode; progress?: OpProgress }) {
+export function OpProgressProvider({ children }: { children: React.ReactNode }) {
   const [shown, setShown] = React.useState<{ instance: string; opId?: string } | null>(null);
-  const defaultValue = React.useMemo<OpProgress>(() => ({ open: (instance, opId) => setShown({ instance, opId }) }), []);
-  const value = progress ?? defaultValue;
+  const value = React.useMemo<OpProgress>(() => ({ open: (instance, opId) => setShown({ instance, opId }) }), []);
   return (
     <OpProgressContext.Provider value={value}>
       {children}
-      {!progress && shown && (
+      {shown && (
         // A new operation gets a fresh sheet (no confirm or notice carried over).
         <OpProgressSheet
           key={`${shown.instance}/${shown.opId ?? ''}`}
