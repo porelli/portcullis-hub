@@ -161,10 +161,12 @@ func (h *Hub) serverRT(server string) (runtime.Instances, error) {
 	return nil, statusErr(409, "server %s is offline", name)
 }
 
-// SetServerRuntimeForTest registers worker server id (named name) as
-// ready with runtime rt, as a good poll would (the servers loop doesn't
-// run in tests).
-func (h *Hub) SetServerRuntimeForTest(id, name string, rt runtime.Instances) {
+// TestOnlyForceServerReady is for tests only (the httpapi tests, which
+// can't reach an export_test.go): it registers worker server id (named
+// name) as ready with runtime rt, as a good poll would (the servers loop
+// doesn't run in tests). It skips everything setLive checks (state.yaml,
+// revocation, enrolment), so production code must never call it.
+func (h *Hub) TestOnlyForceServerReady(id, name string, rt runtime.Instances) {
 	h.setServer(id, &serverRT{Name: name, State: ServerReady, RT: rt})
 }
 

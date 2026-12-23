@@ -250,8 +250,10 @@ func statusSummary(rows []ContainerStatus) InstanceStatus {
 	return s
 }
 
-// statusListWait bounds each server's container list in StatusSummaries.
-const statusListWait = 10 * time.Second
+// statusListWait bounds each server's container list in StatusSummaries
+// (ruling R16): a stalled server costs GET /api/instances at most this
+// long, its instances answered with status_error.
+const statusListWait = 3 * time.Second
 
 // StatusSummaries are the container summaries of instances ids (the
 // enabled ones GET /api/instances lists): one container list per server

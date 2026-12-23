@@ -937,6 +937,16 @@ func statusUnits(id string, stopped ...string) []runtime.Unit {
 // claiming primary instance five's project (never counted).
 func statusEnv(t *testing.T) (e *instEnv, primary, worker *runtimetest.Fake) {
 	t.Helper()
+	return statusEnvWrapped(t, nil)
+}
+
+// statusEnvWrapped is statusEnv with each server's runtime (the primary's
+// and the worker's) passed through wrap first (nil: as is).
+func statusEnvWrapped(t *testing.T, wrap func(runtime.Instances) runtime.Instances) (e *instEnv, primary, worker *runtimetest.Fake) {
+	t.Helper()
+	if wrap == nil {
+		wrap = func(rt runtime.Instances) runtime.Instances { return rt }
+	}
 	primary = &runtimetest.Fake{InfoVal: runtime.Info{Verified: true}}
 	primary.Units = append(statusUnits("five", "e"), statusUnits("five-b")...)
 	primary.Units = append(primary.Units, statusUnits("five-off", "a", "b", "c", "d", "e")...)
@@ -944,7 +954,7 @@ func statusEnv(t *testing.T) (e *instEnv, primary, worker *runtimetest.Fake) {
 	worker.Units = append(statusUnits("five-w", "b", "c"), statusUnits("five", "a", "b", "c", "d", "e")...)
 	e = newInstEnvOpts(t, t.TempDir(), instEnvOpts{
 		extra: map[string][2]string{"five": {statusFiveManifest, statusFiveCompose}},
-		rt:    primary,
+		rt:    wrap(primary),
 		seed: func(st *state.AppState) {
 			if st.Instances == nil {
 				st.Instances = map[string]state.Instance{}
@@ -959,8 +969,77 @@ func statusEnv(t *testing.T) (e *instEnv, primary, worker *runtimetest.Fake) {
 			st.Enabled = append(st.Enabled, "five", "five-b", "five-w")
 		},
 	})
-	e.s.Hub.SetServerRuntimeForTest("nas", "NAS", worker)
+	e.s.Hub.TestOnlyForceServerReady("nas", "NAS", wrap(worker))
 	return e, primary, worker
+}
+
+// reqLists records each List made for an HTTP request (its context
+// carries the server's local address), never a background loop's.
+type reqLists struct {
+	runtime.Instances
+	mu  sync.Mutex
+	got []string
+}
+
+func (r *reqLists) List(ctx context.Context, f runtime.Filter) ([]runtime.Unit, error) {
+	if ctx.Value(http.LocalAddrContextKey) != nil {
+		r.mu.Lock()
+		r.got = append(r.got, fmt.Sprintf("%+v", f))
+		r.mu.Unlock()
+	}
+	return r.Instances.List(ctx, f)
+}
+
+func (r *reqLists) lists() []string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return append([]string(nil), r.got...)
+}
+
+// stallList is a runtime whose status list (All, no Names) never
+// answers until its context ends; every other call goes to Instances.
+type stallList struct{ runtime.Instances }
+
+func (s stallList) List(ctx context.Context, f runtime.Filter) ([]runtime.Unit, error) {
+	if f.All && !f.Names && f.Instance == "" {
+		<-ctx.Done()
+		return nil, ctx.Err()
+	}
+	return s.Instances.List(ctx, f)
+}
+
+// TestInstancesListStalledServerWithinCap (ruling R16): a worker whose
+// container list never answers costs GET /api/instances at most the 3 s
+// per-server cap: its instance has "status":null and a status_error,
+// the primary's are filled in.
+func TestInstancesListStalledServerWithinCap(t *testing.T) {
+	e, _, worker := statusEnv(t)
+	e.s.Hub.TestOnlyForceServerReady("nas", "NAS", stallList{worker})
+	start := time.Now()
+	got := statusOf(t, e)
+	if d := time.Since(start); d > 3*time.Second+1500*time.Millisecond {
+		t.Errorf("GET /api/instances took %v with a stalled server, want about the 3 s cap", d)
+	}
+	w := got["five-w"]
+	if s := string(w["status"]); s != "null" {
+		t.Errorf("five-w status %s", s)
+	}
+	var why string
+	json.Unmarshal(w["status_error"], &why)
+	if !strings.Contains(why, "deadline exceeded") {
+		t.Errorf("five-w status_error %q", why)
+	}
+	for id, want := range map[string]string{
+		"five":   `{"running":4,"total":5,"job":""}`,
+		"five-b": `{"running":5,"total":5,"job":""}`,
+	} {
+		if s := string(got[id]["status"]); s != want {
+			t.Errorf("%s status %s, want %s", id, s, want)
+		}
+		if _, ok := got[id]["status_error"]; ok {
+			t.Errorf("%s status_error %s", id, got[id]["status_error"])
+		}
+	}
 }
 
 // statusOf: GET /api/instances (200) as id → its raw instance object.
@@ -1018,7 +1097,10 @@ func TestInstancesListCarriesStatus(t *testing.T) {
 // status_error, the primary's are filled in and the answer is 200.
 func TestInstancesListStatusErrorPerInstance(t *testing.T) {
 	e, _, worker := statusEnv(t)
+	// Under the fake's lock: the Hub's background loops already use it.
+	worker.Lock()
 	worker.Err = errors.New("dial tcp 10.200.0.2:8443: connect: connection refused\x1b[0m")
+	worker.Unlock()
 	got := statusOf(t, e)
 	w := got["five-w"]
 	if s := string(w["status"]); s != "null" {
@@ -1038,7 +1120,9 @@ func TestInstancesListStatusErrorPerInstance(t *testing.T) {
 	// The primary unreadable: its instances say so too, still 200.
 	primaryErr := errors.New("the container engine is not verified: test")
 	e2, primary, _ := statusEnv(t)
+	primary.Lock()
 	primary.ErrOn = map[string]error{"list {Instance: Service: Helper:false All:true": primaryErr}
+	primary.Unlock()
 	got = statusOf(t, e2)
 	for _, id := range []string{"five", "five-b"} {
 		json.Unmarshal(got[id]["status_error"], &why)
@@ -1053,28 +1137,38 @@ func TestInstancesListStatusErrorPerInstance(t *testing.T) {
 
 // TestInstancesListOneEngineCallPerServer: one container list per server
 // per request (two instances on the primary, one on the worker), never
-// one per instance, and no other engine call.
+// one per instance, and no other engine call. The request's lists are
+// told from the background loops' (a reconcile, the start checks) by
+// their context, so any per-instance or per-service list the request
+// makes fails.
 func TestInstancesListOneEngineCallPerServer(t *testing.T) {
-	e, primary, worker := statusEnv(t)
+	var rec []*reqLists
+	e, primary, worker := statusEnvWrapped(t, func(rt runtime.Instances) runtime.Instances {
+		r := &reqLists{Instances: rt}
+		rec = append(rec, r)
+		return r
+	})
 	p0, w0 := len(primary.Calls()), len(worker.Calls())
 	statusOf(t, e)
-	count := func(calls []string) (lists, other int) {
+	const want = "{Instance: Service: Helper:false All:true Names:false}"
+	for n, name := range []string{"primary", "worker"} {
+		if got := rec[n].lists(); len(got) != 1 || got[0] != want {
+			t.Errorf("%s: the request's lists %v, want one %s", name, got, want)
+		}
+	}
+	// No engine call but lists at all (any loop's).
+	other := func(calls []string) (out []string) {
 		for _, c := range calls {
-			switch {
-			case strings.HasPrefix(c, "list {Instance: Service: Helper:false All:true Names:false}"):
-				lists++
-			case strings.HasPrefix(c, "list "):
-				// a background reconcile's list (Names), not ours
-			default:
-				other++
+			if !strings.HasPrefix(c, "list ") {
+				out = append(out, c)
 			}
 		}
 		return
 	}
-	if l, o := count(primary.Calls()[p0:]); l != 1 || o != 0 {
-		t.Errorf("primary: %d lists, %d other calls: %v", l, o, primary.Calls()[p0:])
+	if o := other(primary.Calls()[p0:]); len(o) != 0 {
+		t.Errorf("primary: other calls %v", o)
 	}
-	if l, o := count(worker.Calls()[w0:]); l != 1 || o != 0 {
-		t.Errorf("worker: %d lists, %d other calls: %v", l, o, worker.Calls()[w0:])
+	if o := other(worker.Calls()[w0:]); len(o) != 0 {
+		t.Errorf("worker: other calls %v", o)
 	}
 }
