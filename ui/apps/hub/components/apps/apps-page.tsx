@@ -73,10 +73,12 @@ export function AppsPage() {
   const filterName = filter ? appName(filter, catalog) : '';
   const clear = () => router.replace('/apps/');
 
+  // A filter with nothing to show: the header has no Add app (apps.html).
+  const filteredEmpty = !!filter && !!instances && !shown.length;
   let status = '';
   if (instances) {
     status =
-      filter && !shown.length
+      filteredEmpty
         ? 'Showing ' + filterName + ' only'
         : headerLine(all, attention, runningOps, !wide, filter ? shown.length : undefined);
   }
@@ -88,9 +90,11 @@ export function AppsPage() {
           <h1 className="text-xl font-semibold">Apps</h1>
           {status && <p className="text-sm text-text-muted">{status}</p>}
         </div>
-        <div className="flex items-center gap-2">
-          <AddApp hook grow={!wide} />
-        </div>
+        {!filteredEmpty && (
+          <div className="flex items-center gap-2">
+            <AddApp hook grow={!wide} />
+          </div>
+        )}
       </header>
 
       <AdminHint />

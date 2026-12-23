@@ -6,9 +6,12 @@
  * asks first (the old DRIFT_ACTIONS' confirm words). While one runs, the
  * pressed button says what it does and the item's others wait. A refusal
  * (also an item resolved elsewhere: 404 or 409) shows under the item, the
- * buttons come back and a re-check runs.
+ * buttons come back and a re-check runs. The alert keeps the refusal: when
+ * the re-check drops the item, it stays as an "<id>: <message>" line (and
+ * keeps the box) until dismissed or the next action.
  */
 import * as React from 'react';
+import { RefreshCw, X } from 'lucide-react';
 import type { DriftItem } from '@portcullis/api';
 import { Button, Mono, confirm, toast } from '@portcullis/ui';
 import { useDrift, useRecheckDrift, useResolveDrift, type DriftAction } from '../../lib/apps/queries';
@@ -53,10 +56,19 @@ function isAction(a: string): a is DriftAction {
   return Object.prototype.hasOwnProperty.call(DRIFT_ACTIONS, a);
 }
 
-function Item({ d, onRefused }: { d: DriftItem; onRefused: () => void }) {
+function Item({
+  d,
+  error,
+  setError,
+  onRefused,
+}: {
+  d: DriftItem;
+  error: string | undefined;
+  setError: (id: string, message: string | null) => void;
+  onRefused: () => void;
+}) {
   const resolve = useResolveDrift();
   const [busy, setBusy] = React.useState<DriftAction | null>(null);
-  const [error, setError] = React.useState<string | null>(null);
   const actions = (d.actions || []).filter(isAction);
 
   const run = async (a: DriftAction) => {
@@ -72,12 +84,12 @@ function Item({ d, onRefused }: { d: DriftItem; onRefused: () => void }) {
       if (!ok) return;
     }
     setBusy(a);
-    setError(null);
+    setError(d.id, null);
     try {
       await resolve.mutateAsync({ id: d.id, action: a });
       toast.success(`${d.id}: ${meta.label.toLowerCase()} done`);
     } catch (err) {
-      setError((err as Error).message || 'Error');
+      setError(d.id, (err as Error).message || 'Error');
       onRefused();
     } finally {
       setBusy(null);
@@ -116,11 +128,48 @@ function Item({ d, onRefused }: { d: DriftItem; onRefused: () => void }) {
   );
 }
 
+/** A refusal whose item the report no longer lists. */
+function GoneError({ id, message, onDismiss }: { id: string; message: string; onDismiss: () => void }) {
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <p data-drift-error={id} role="alert" className="flex-1 text-danger-text">
+        <Mono>{id}</Mono>: {message}
+      </p>
+      <Button
+        variant="ghost"
+        size="sm"
+        style={{ minWidth: 'var(--pc-touch)' }}
+        aria-label={'Dismiss the message about ' + id}
+        onClick={onDismiss}
+      >
+        <X className="h-4 w-4" aria-hidden="true" />
+      </Button>
+    </div>
+  );
+}
+
 export function DriftAlert() {
   const { data: report } = useDrift();
   const recheck = useRecheckDrift();
+  // The last refusal per item, kept here so a re-check that drops the item keeps it.
+  const [errors, setErrors] = React.useState<Record<string, string>>({});
   const items = (report && report.items) || [];
-  if (!report || (!items.length && !report.error)) return null;
+  const live = new Set(items.map((d) => d.id));
+  const gone = Object.keys(errors).filter((id) => !live.has(id));
+  if (!report || (!items.length && !report.error && !gone.length)) return null;
+
+  const keep = (pred: (id: string) => boolean) =>
+    setErrors((prev) => Object.fromEntries(Object.entries(prev).filter(([k]) => pred(k))));
+  /** An item's refusal; its next action clears it and the gone items' messages. */
+  const setError = (id: string, message: string | null) => {
+    if (message !== null) setErrors((prev) => ({ ...prev, [id]: message }));
+    else keep((k) => k !== id && live.has(k));
+  };
+  const dismiss = (id: string) => keep((k) => k !== id);
+  const onRecheck = () => {
+    keep((k) => live.has(k));
+    recheck.mutate();
+  };
 
   return (
     <div id="drift" className="space-y-3 rounded border border-warn/40 bg-warn/10 p-3 text-sm">
@@ -132,8 +181,9 @@ export function DriftAlert() {
           variant="outline"
           data-drift-recheck=""
           disabled={recheck.isPending}
-          onClick={() => recheck.mutate()}
+          onClick={onRecheck}
         >
+          <RefreshCw className="h-4 w-4" aria-hidden="true" />
           Re-check
         </Button>
       </div>
@@ -144,7 +194,10 @@ export function DriftAlert() {
       )}
       {report.error && <p className="text-danger-text">Docker unreachable: {report.error}</p>}
       {items.map((d) => (
-        <Item key={d.id} d={d} onRefused={() => recheck.mutate()} />
+        <Item key={d.id} d={d} error={errors[d.id]} setError={setError} onRefused={() => recheck.mutate()} />
+      ))}
+      {gone.map((id) => (
+        <GoneError key={id} id={id} message={errors[id]!} onDismiss={() => dismiss(id)} />
       ))}
     </div>
   );

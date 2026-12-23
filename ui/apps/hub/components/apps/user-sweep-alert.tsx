@@ -42,8 +42,10 @@ export function UserSweepAlert() {
     );
   }
 
+  // The old page trimmed the typed word (case still counts).
+  const typed = word.trim() === 'resume';
   const onResume = async () => {
-    if (word !== 'resume') return;
+    if (!typed) return;
     setError(null);
     try {
       await resume.mutateAsync('resume');
@@ -79,7 +81,7 @@ export function UserSweepAlert() {
           variant="danger"
           size="sm"
           data-user-sweep-resume=""
-          disabled={word !== 'resume' || resume.isPending}
+          disabled={!typed || resume.isPending}
           onClick={() => void onResume()}
         >
           Resume cleanup

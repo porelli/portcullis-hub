@@ -80,6 +80,46 @@ describe('<MissingGroupsAlert>', () => {
     expect(screen.queryByText('Groups created')).toBeNull();
   });
 
+  it('warnings stay when the refetch lists nothing; dismiss clears them', async () => {
+    const user = userEvent.setup();
+    let report: unknown = appsMissingGroups;
+    serveApps({
+      'GET /api/instances/missing-groups': () => json(report),
+      'POST /api/instances/missing-groups': () => {
+        report = { instances: [] };
+        return json({
+          results: [
+            { instance: 'homeassistant', created: ['users_homeassistant'], warnings: ['Keycloak sync is late'] },
+          ],
+        });
+      },
+    });
+    renderApps(<MissingGroupsAlert />);
+    const box = await find('#missing-groups');
+    await user.click(box.querySelector<HTMLButtonElement>('[data-create-groups="homeassistant"]')!);
+    // The refetch answered no instances: the box stays with the warning.
+    await waitFor(() => expect(document.querySelector('[data-missing-item]')).toBeNull());
+    const alert = within(await find('#missing-groups')).getByRole('alert');
+    expect(alert).toHaveTextContent('Created users_homeassistant — Keycloak sync is late');
+    expect(screen.queryByText('Groups created')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Dismiss the message' }));
+    await waitFor(() => expect(document.querySelector('#missing-groups')).toBeNull());
+  });
+
+  it('"No group created" is a note, not a refusal', async () => {
+    const user = userEvent.setup();
+    serveApps({
+      'GET /api/instances/missing-groups': () => json(appsMissingGroups),
+      'POST /api/instances/missing-groups': () => json({ results: [{ instance: 'homeassistant' }] }),
+    });
+    renderApps(<MissingGroupsAlert />);
+    const box = await find('#missing-groups');
+    await user.click(box.querySelector<HTMLButtonElement>('[data-create-groups="homeassistant"]')!);
+    const note = await within(box).findByRole('status');
+    expect(note).toHaveTextContent('No group created');
+    expect(within(box).queryByRole('alert')).toBeNull();
+  });
+
   it('no Create missing groups when nothing is creatable; no box when nothing is missing', async () => {
     serveApps({
       'GET /api/instances/missing-groups': () => json({ instances: [{ instance: 'gitea', other: ['family'] }] }),

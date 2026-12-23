@@ -64,6 +64,9 @@ describe('<DriftAlert>', () => {
     renderApps(<DriftAlert />);
     const box = await find('#drift');
     expect(box).toHaveTextContent('Docker unreachable: Cannot connect to the Docker daemon');
+    const recheck = q<HTMLButtonElement>('[data-drift-recheck]', box)!;
+    expect(recheck).toHaveTextContent('Re-check');
+    expect(recheck.querySelector('svg[aria-hidden="true"]')).toBeTruthy();
 
     await user.click(btn('homeassistant', 'disable'));
     await user.click(await screen.findByRole('button', { name: 'Disable' }));
@@ -186,8 +189,53 @@ describe('<DriftAlert>', () => {
     expect(btn('gitea', 'adopt')).toBeEnabled();
     expect(btn('gitea', 'stop')).toBeEnabled();
     expect(document.querySelector('[data-sonner-toast]')).toBeNull();
-    // The refused resolve refreshed the report too (onSettled).
-    await waitFor(() => expect(gets).toBeGreaterThan(1));
+    // The re-check's answer is the report: it isn't read again with a GET.
+    await new Promise((r) => setTimeout(r, 50));
+    expect(gets).toBe(1);
+  });
+
+  it('a refusal stays when the re-check drops its item (the last one): dismiss, or the next action, clears it', async () => {
+    const user = userEvent.setup();
+    const onlyGitea = { ...appsDrift, items: [appsDrift.items[0]!] };
+    let report = onlyGitea;
+    serveApps({
+      'GET /api/drift': () => json(report),
+      'POST /api/drift/resolve': () => json({ error: 'gitea has no drift' }, 404),
+      'POST /api/drift': () => json({ checked_at: appsDrift.checked_at, items: [] }),
+      'GET /api/instances': () => json([]),
+      'GET /api/instances/ops': () => json({}),
+    });
+    renderApps(<DriftAlert />);
+    await find('[data-drift-item="gitea"]');
+    await user.click(btn('gitea', 'adopt'));
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Enable' }));
+
+    // The re-check answered no items: the box stays with "<id>: <message>".
+    await waitFor(() => expect(q('[data-drift-item="gitea"]')).toBeNull());
+    const line = await find('#drift [data-drift-error="gitea"]');
+    expect(line).toHaveAttribute('role', 'alert');
+    expect(line).toHaveTextContent('gitea: gitea has no drift');
+    await user.click(screen.getByRole('button', { name: 'Dismiss the message about gitea' }));
+    await waitFor(() => expect(document.querySelector('#drift')).toBeNull());
+    cleanup();
+
+    // With other items left, the next action (Re-check here) clears it.
+    report = appsDrift;
+    serveApps({
+      'GET /api/drift': () => json(report),
+      'POST /api/drift/resolve': () => json({ error: 'gitea has no drift' }, 404),
+      'POST /api/drift': () => json({ ...appsDrift, items: [appsDrift.items[1]!] }),
+      'GET /api/instances': () => json([]),
+      'GET /api/instances/ops': () => json({}),
+    });
+    renderApps(<DriftAlert />);
+    await find('[data-drift-item="gitea"]');
+    await user.click(btn('gitea', 'adopt'));
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Enable' }));
+    await find('#drift [data-drift-error="gitea"]');
+    await user.click(q<HTMLButtonElement>('[data-drift-recheck]')!);
+    await waitFor(() => expect(q('[data-drift-error="gitea"]')).toBeNull());
+    expect(q('[data-drift-item="homeassistant"]')).toBeTruthy();
   });
 
   it('Re-check posts /api/drift; no box without items or error', async () => {

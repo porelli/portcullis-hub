@@ -151,7 +151,7 @@ describe('apps queries', () => {
       expect(keys).toEqual(['drift', 'instance-ops', 'instances']);
     });
 
-    it('useResolveDrift refreshes drift, instances and ops after a refusal too', async () => {
+    it('useResolveDrift refreshes instances and ops after a refusal too (the caller re-checks drift)', async () => {
       POST.mockResolvedValue({ error: { error: 'no drift for gitea' }, response: new Response(null, { status: 404 }) });
       const spy = vi.spyOn(client, 'invalidateQueries');
       const { result } = renderHook(() => useResolveDrift(), { wrapper });
@@ -159,7 +159,6 @@ describe('apps queries', () => {
         await expect(result.current.mutateAsync({ id: 'gitea', action: 'stop' })).rejects.toThrow();
       });
       expect(spy.mock.calls.map((c) => (c[0] as { queryKey: string[] }).queryKey[0]).sort()).toEqual([
-        'drift',
         'instance-ops',
         'instances',
       ]);

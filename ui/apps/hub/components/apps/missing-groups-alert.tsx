@@ -9,7 +9,8 @@
  */
 import * as React from 'react';
 import type { MissingGroupsCreated } from '@portcullis/api';
-import { Button, Mono, toast, useSession } from '@portcullis/ui';
+import { X } from 'lucide-react';
+import { Button, Mono, cn, toast, useSession } from '@portcullis/ui';
 import { useCreateMissingGroups, useMissingGroups } from '../../lib/apps/queries';
 import { instanceHref } from '../../lib/updates/format';
 
@@ -48,26 +49,32 @@ export function MissingGroupsAlert() {
   const create = useCreateMissingGroups();
   // The pressed button ("" = Create missing groups).
   const [pressed, setPressed] = React.useState<string | null>(null);
-  const [error, setError] = React.useState<string | null>(null);
+  // The last create's problems (alert) or "No group created" (status). Kept
+  // here, so the box stays when the refetch lists nothing any more, until
+  // dismissed or the next create.
+  const [message, setMessage] = React.useState<{ text: string; problem: boolean } | null>(null);
 
   const items = (report && report.instances) || [];
-  if (!items.length) return null;
+  if (!items.length && !message) return null;
   const creatable = items.some((m) => (m.creatable || []).length);
 
   const run = async (id: string) => {
     setPressed(id);
-    setError(null);
+    setMessage(null);
     try {
       const { made, problems } = outcome(await create.mutateAsync(id || undefined));
       if (problems.length) {
-        setError((made.length ? 'Created ' + made.join(', ') : 'No group created') + ' — ' + problems.join('; '));
+        setMessage({
+          text: (made.length ? 'Created ' + made.join(', ') : 'No group created') + ' — ' + problems.join('; '),
+          problem: true,
+        });
       } else if (made.length) {
         toast.success('Groups created');
       } else {
-        setError('No group created');
+        setMessage({ text: 'No group created', problem: false });
       }
     } catch (err) {
-      setError((err as Error).message || 'Failed');
+      setMessage({ text: (err as Error).message || 'Failed', problem: true });
     } finally {
       setPressed(null);
     }
@@ -83,10 +90,25 @@ export function MissingGroupsAlert() {
           </Button>
         )}
       </div>
-      {error && (
-        <p role="alert" className="text-danger-text">
-          {error}
-        </p>
+      {message && (
+        <div className="flex flex-wrap items-center gap-2">
+          <p
+            role={message.problem ? 'alert' : 'status'}
+            data-create-groups-message=""
+            className={cn('flex-1', message.problem ? 'text-danger-text' : 'text-text-muted')}
+          >
+            {message.text}
+          </p>
+          <Button
+            variant="ghost"
+            size="sm"
+            style={{ minWidth: 'var(--pc-touch)' }}
+            aria-label="Dismiss the message"
+            onClick={() => setMessage(null)}
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
+          </Button>
+        </div>
       )}
       {items.map((m) => {
         const mine = m.creatable || [];

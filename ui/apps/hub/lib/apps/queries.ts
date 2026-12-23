@@ -118,8 +118,11 @@ export function useResolveDrift() {
     mutationFn: async (v: { id: string; action: DriftAction }) =>
       unwrap<DriftResolved>(await api.POST('/api/drift/resolve', { body: { id: v.id, action: v.action } })),
     // Settled, not success: a refused resolve (404/409, resolved elsewhere)
-    // refreshes the report too.
-    onSettled: () => invalidate(qc, 'drift', 'instances', 'instance-ops'),
+    // refreshes the instances and ops too. The report itself: refetched on
+    // success; after a refusal the caller re-checks (POST /api/drift
+    // answers the new report), so it isn't read twice.
+    onSuccess: () => invalidate(qc, 'drift'),
+    onSettled: () => invalidate(qc, 'instances', 'instance-ops'),
   });
 }
 

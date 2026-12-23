@@ -27,6 +27,7 @@ const box = () =>
   });
 
 describe('<UserSweepAlert>', () => {
+  // The name is the parity tick's: "exactly" is case-sensitive, after the old trim (ruling R12).
   it('user sweep: Resume enabled only on exactly "resume", posts {confirm:"resume"}', async () => {
     const user = userEvent.setup();
     const sent = serveApps({
@@ -46,13 +47,19 @@ describe('<UserSweepAlert>', () => {
     expect(resume).toBeDisabled();
     expect((await axe(container, AXE_RULES)).violations).toEqual([]);
 
-    for (const word of ['resum', 'Resume', ' resume', 'resume ']) {
+    for (const word of ['resum', 'Resume', 'RESUME', 'resumes']) {
       await user.clear(input);
       await user.type(input, word);
       expect(resume).toBeDisabled();
     }
+    // Trimmed, as the old page did.
+    for (const word of [' resume', 'resume ']) {
+      await user.clear(input);
+      await user.type(input, word);
+      expect(resume).toBeEnabled();
+    }
     await user.clear(input);
-    await user.type(input, 'resume');
+    await user.type(input, ' resume ');
     expect(resume).toBeEnabled();
     await user.click(resume);
 

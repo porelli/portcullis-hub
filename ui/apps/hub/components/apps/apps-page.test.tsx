@@ -155,7 +155,10 @@ describe('<AppsPage>', () => {
     nav.set('?filter=photoprism');
     const chip2 = await find('[data-apps-chip]');
     expect(chip2).toHaveTextContent('Showing photoprism only');
-    expect(screen.getByRole('heading', { level: 1 }).closest('header')).toHaveTextContent('Showing photoprism only');
+    const header = screen.getByRole('heading', { level: 1 }).closest('header')!;
+    expect(header).toHaveTextContent('Showing photoprism only');
+    // As drawn: no Add app in this header.
+    expect(header.querySelector('[data-add-app]')).toBeNull();
     const note = await screen.findByRole('heading', { name: 'photoprism has no instances any more.' });
     expect(document.querySelector('[data-sonner-toast]')).toBeNull();
     await user.click(within(note.parentElement!).getByRole('button', { name: 'Show every app' }));
