@@ -770,8 +770,13 @@ func toolError(err error, redact func(string) string) *sdk.CallToolResult {
 	}
 	var oe *hub.OpError
 	if errors.As(err, &oe) {
-		b, _ := json.Marshal(map[string]any{"error": oe.Record.Error, "op": oe.Record.Op, "output": oe.Record.Output,
-			"hint": oe.Record.Hint, "rolled_back": oe.Record.RolledBack})
+		body := map[string]any{"error": oe.Record.Error, "op": oe.Record.Op, "output": oe.Record.Output,
+			"hint": oe.Record.Hint, "rolled_back": oe.Record.RolledBack}
+		// As writeErr's body: hint_action only when set.
+		if oe.Record.HintAction != "" {
+			body["hint_action"] = oe.Record.HintAction
+		}
+		b, _ := json.Marshal(body)
 		return sdk.TextResult(prefix+clipResult(redact(string(b))), true)
 	}
 	msg := err.Error()
