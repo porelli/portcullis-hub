@@ -17,7 +17,7 @@ import * as React from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { ApiError, api, unwrap, type OpRecord } from '@portcullis/api';
 import { confirm } from '@portcullis/ui';
-import { useOpRecord } from '../../lib/updates/queries';
+import { OP_WATCH_GIVE_UP_ERRORS, useOpRecord } from '../../lib/updates/queries';
 import { instanceHref } from '../../lib/updates/format';
 import { PRIORITIES } from '../../lib/setup/model';
 import { useInstanceActions } from '../apps/instance-actions';
@@ -40,7 +40,8 @@ export interface SetupRunInfo {
 export const NOT_STARTED = 'Created. Not started.';
 export const DID_NOT_START = "Created, but it didn't start: the instance stays created and stopped.";
 export const STARTING = 'Created. Starting it…';
-
+/** The enable's record can no longer be read: where it stands is on the page. */
+export const STARTING_UNKNOWN = "Created. Its start can't be followed any more: check the instance's status.";
 type Put = { view: unknown } | { refused: { error: string } };
 
 async function putAvailability(id: string, body: Record<string, unknown>): Promise<Put> {
@@ -105,7 +106,8 @@ export function SetupRun({ run, onDone }: { run: SetupRunInfo; onDone: () => voi
 
   React.useEffect(() => {
     const rec = create.data;
-    if (stage.current !== 'create' || !ended(rec)) return;
+    // Another op's record is never the create's end (the effect below ends the watcher).
+    if (stage.current !== 'create' || !ended(rec) || (rec.op_id && rec.op_id !== run.opId)) return;
     stage.current = 'after';
     void qc.invalidateQueries({ queryKey: ['instances'] });
     if (!rec.ok) {
@@ -143,6 +145,23 @@ export function SetupRun({ run, onDone }: { run: SetupRunInfo; onDone: () => voi
     })();
   }, [create.data, qc, run, say, navigate]);
 
+  // The enable's record can't be followed (rotated away, another op's
+  // record answered for it, reads failing for good): the sheet says why;
+  // the watcher ends with the page's notice instead of polling for ever.
+  React.useEffect(() => {
+    if (stage.current !== 'enable') return;
+    const rec = enable.data;
+    const lost =
+      (enable.error instanceof ApiError && enable.error.status === 404) ||
+      enable.errorUpdateCount >= OP_WATCH_GIVE_UP_ERRORS ||
+      (!!rec && !!rec.op_id && rec.op_id !== enableOp);
+    if (!lost) return;
+    stage.current = 'done';
+    void qc.invalidateQueries({ queryKey: ['instances'] });
+    say(STARTING_UNKNOWN);
+    done.current();
+  }, [enable.data, enable.error, enable.errorUpdateCount, enableOp, qc, say]);
+
   React.useEffect(() => {
     const rec = enable.data;
     if (stage.current !== 'enable' || !ended(rec) || rec.op_id !== enableOp) return;
@@ -153,13 +172,21 @@ export function SetupRun({ run, onDone }: { run: SetupRunInfo; onDone: () => voi
     done.current();
   }, [enable.data, enableOp, qc, run.name, say]);
 
-  // The create's record can't be read (rotated away): the sheet says so; nothing starts.
+  // The create's record can't be followed (rotated away, another op's
+  // record answered for it, reads failing for good): the sheet says so;
+  // nothing starts.
   React.useEffect(() => {
-    if (stage.current === 'create' && create.error instanceof ApiError && create.error.status === 404) {
+    if (stage.current !== 'create') return;
+    const rec = create.data;
+    if (
+      (create.error instanceof ApiError && create.error.status === 404) ||
+      create.errorUpdateCount >= OP_WATCH_GIVE_UP_ERRORS ||
+      (!!rec && !!rec.op_id && rec.op_id !== run.opId)
+    ) {
       stage.current = 'done';
       done.current();
     }
-  }, [create.error]);
+  }, [create.data, create.error, create.errorUpdateCount, run.opId]);
 
   return null;
 }

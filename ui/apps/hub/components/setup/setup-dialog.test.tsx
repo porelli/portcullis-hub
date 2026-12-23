@@ -558,3 +558,42 @@ describe('<SetupDialog>', () => {
     expect((await axe(document.body, AXE_RULES)).violations).toEqual([]);
   });
 });
+
+describe('<SetupRun> watchers end', () => {
+  it("the enable's record gone (404): the page says so and the polling stops", async () => {
+    const sent = serve({
+      routes: {
+        'GET /api/instances/nextcloud-team/op': (req) => {
+          const opId = new URL(req.url).searchParams.get('op_id');
+          if (opId === 'op-enable') return json({ error: 'no such operation' }, 404);
+          return json(rec('nextcloud-team', 'op-create', 'create'));
+        },
+      },
+    });
+    await openForm({ flash: true });
+    await typeLabel('Team');
+    await userEvent.click(q('[data-setup-go="start"]')!);
+    await waitFor(() => expect(posts(sent, '/api/templates/enable')).toHaveLength(1));
+    await waitFor(() => expect(q('[data-page-flash]')).toHaveTextContent("Its start can't be followed any more"), { timeout: 4000 });
+    // Close the sheet: only the watcher could still poll.
+    const close = q<HTMLButtonElement>('[data-opp-close]');
+    if (close) await userEvent.click(close);
+    const reads = () => sent.filter((s) => s.query.includes('op_id=op-enable')).length;
+    const settled = reads();
+    await new Promise((r) => setTimeout(r, 2500));
+    expect(reads()).toBeLessThanOrEqual(settled + 1);
+  });
+
+  it("another op's record for the create never counts as its end: nothing starts", async () => {
+    const sent = serve({
+      createRecord: rec('nextcloud-team', 'op-other', 'restart', { ok: true }),
+    });
+    await openForm({ flash: true });
+    await typeLabel('Team');
+    await userEvent.click(q('[data-setup-go="start"]')!);
+    await waitFor(() => expect(sent.some((s) => s.query.includes('op_id=op-create'))).toBe(true));
+    await new Promise((r) => setTimeout(r, 1500));
+    expect(posts(sent, '/api/templates/enable')).toEqual([]);
+    expect(nav.push).not.toHaveBeenCalled();
+  });
+});
