@@ -30,6 +30,8 @@ async function render(wide: boolean) {
   servePage({ lastop: { [FAMILY]: familyEnableOk } });
   const view = renderPage(<OverviewTab inst={familyInstance} />);
   await screen.findByRole('region', { name: 'Sign-in notes' });
+  // The servers page lists nas-garage too: the Server card shows.
+  await screen.findByRole('region', { name: 'Server' });
   return view;
 }
 
@@ -43,6 +45,7 @@ describe('<OverviewTab>', () => {
       'Instance',
       'Addresses',
       'Last operation',
+      'Server',
       'Sign-in notes',
       'Delete this instance',
     ]);
@@ -53,7 +56,7 @@ describe('<OverviewTab>', () => {
     const cols = [...container.querySelectorAll<HTMLElement>('[data-overview] > [data-overview-col]')];
     expect(cols.map((c) => names(c))).toEqual([
       ['Instance', 'Addresses'],
-      ['Containers', 'Last operation', 'Sign-in notes', 'Delete this instance'],
+      ['Containers', 'Last operation', 'Server', 'Sign-in notes', 'Delete this instance'],
     ]);
   });
 

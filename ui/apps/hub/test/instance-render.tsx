@@ -1,12 +1,12 @@
 /**
  * The instance page's test harness: the instance-overview.html fixtures
  * behind the fake API (every request logged), and the Hub's providers
- * (confirm, op progress, the launchers or spies, the leave guard, the
+ * (confirm, typed confirm, op progress, the launchers or spies, the leave guard, the
  * page flash). Callers mock next/navigation (the leave guard's router).
  */
 import * as React from 'react';
 import type { ContainerStatus, DoctorReport, InstanceView, OpRecord, RuntimeInfo, ServersPage } from '@portcullis/api';
-import { ConfirmProvider, Toaster } from '@portcullis/ui';
+import { ConfirmProvider, Toaster, TypedConfirmProvider } from '@portcullis/ui';
 import { OpProgressProvider } from '../components/op/op-progress-context';
 import {
   DeleteLauncherProvider,
@@ -110,15 +110,17 @@ export function PageProviders({
 }) {
   return (
     <ConfirmProvider>
-      <LeaveGuardProvider>
-        <PageFlashProvider>
-          <OpProgressProvider>
-            <SetupLauncherProvider launcher={spies.setup}>
-              <DeleteLauncherProvider launcher={spies.del}>{children}</DeleteLauncherProvider>
-            </SetupLauncherProvider>
-          </OpProgressProvider>
-        </PageFlashProvider>
-      </LeaveGuardProvider>
+      <TypedConfirmProvider>
+        <LeaveGuardProvider>
+          <PageFlashProvider>
+            <OpProgressProvider>
+              <SetupLauncherProvider launcher={spies.setup}>
+                <DeleteLauncherProvider launcher={spies.del}>{children}</DeleteLauncherProvider>
+              </SetupLauncherProvider>
+            </OpProgressProvider>
+          </PageFlashProvider>
+        </LeaveGuardProvider>
+      </TypedConfirmProvider>
       <Toaster />
     </ConfirmProvider>
   );
