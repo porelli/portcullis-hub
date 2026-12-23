@@ -236,6 +236,27 @@ describe('<LeaveGuardProvider>', () => {
     }
   });
 
+  it('a router listener added before the provider mounts never sees a stopped pop', async () => {
+    // Chromium runs a window's listeners in the order they were added, capture
+    // or not, and the Next router adds its own before the shell mounts the
+    // provider: a capture listener added at that point is the earlier one.
+    const router = vi.fn();
+    window.addEventListener('popstate', router, true);
+    try {
+      renderGuard(<Page />);
+      act(() => {
+        window.history.replaceState(null, '', '/apps/');
+        window.dispatchEvent(new PopStateEvent('popstate', { state: null }));
+      });
+      const dlg = await screen.findByRole('dialog');
+      expect(router).not.toHaveBeenCalled();
+      await userEvent.click(within(dlg).getByRole('button', { name: 'Leave' }));
+      await waitFor(() => expect(router).toHaveBeenCalledOnce());
+    } finally {
+      window.removeEventListener('popstate', router, true);
+    }
+  });
+
   it('a Back while the link dialog is open keeps the URL on Stay; Leave still follows the link', async () => {
     const router = vi.fn();
     window.addEventListener('popstate', router);

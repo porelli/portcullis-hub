@@ -40,6 +40,18 @@ type AskKind = 'nav' | 'pop';
 
 const GuardContext = React.createContext<Guard | null>(null);
 
+/** The mounted provider's popstate handler (null while none is mounted). */
+let popHandler: ((e: PopStateEvent) => void) | null = null;
+
+// Registered once, when this module loads: before the Next router adds its
+// own popstate listener (when the app router mounts). A capture listener
+// added later doesn't run first: Chromium runs a window's listeners in the
+// order they were added, capture or not, and the router's would already
+// have moved the page (Task 10's e2e found it).
+if (typeof window !== 'undefined') {
+  window.addEventListener('popstate', (e) => popHandler?.(e), true);
+}
+
 /** The dialog's words: the old UI's 'Leave <name>? Its unsaved changes are lost.' */
 function askLeave(name: string): Promise<boolean> {
   return confirm({
@@ -181,14 +193,15 @@ export function LeaveGuardProvider({ children }: { children: React.ReactNode }) 
       if (dirty()) e.preventDefault();
     };
 
-    // Capture on window: ahead of the router's popstate listener and of
-    // every click handler below.
+    // Capture on window: ahead of every click handler below (next/link's,
+    // React's, on the root). Popstate goes through the module's listener,
+    // ahead of the router's.
     window.addEventListener('click', onClick, true);
-    window.addEventListener('popstate', onPop, true);
+    popHandler = onPop;
     window.addEventListener('beforeunload', onUnload);
     return () => {
       window.removeEventListener('click', onClick, true);
-      window.removeEventListener('popstate', onPop, true);
+      if (popHandler === onPop) popHandler = null;
       window.removeEventListener('beforeunload', onUnload);
     };
   }, [guard]);
