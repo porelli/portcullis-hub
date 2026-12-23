@@ -6731,7 +6731,12 @@ components:
           oneOf:
             - $ref: "#/components/schemas/SessionFreshAuth"
             - type: "null"
-      required: [listener, domain, hub_url, people_url, portal_name, user, email, is_admin, bootstrap_admin, impersonation, fresh_auth]
+        time_zone:
+          type: string
+          description: >-
+            The Hub's time zone: its TZ value when the Hub knows that zone,
+            otherwise "UTC" (both listeners).
+      required: [listener, domain, hub_url, people_url, portal_name, user, email, is_admin, bootstrap_admin, impersonation, fresh_auth, time_zone]
     SessionImpersonation:
       type: object
       description: The running impersonation of this browser (never its id).
@@ -7380,7 +7385,14 @@ components:
         instance_exists:
           type: boolean
           description: The instance still exists (false for a deleted one's archive).
-      required: [archive, instance, template, created_at, reason, size, instance_exists]
+        in_core:
+          type: string
+          enum: [offsite, local, not_yet, unknown]
+          description: >-
+            Whether core's backup holds the archive, from the core backup
+            status (hub.InCoreOf): offsite, local only, not yet, or unknown
+            when the status can't be read.
+      required: [archive, instance, template, created_at, reason, size, instance_exists, in_core]
     RestoreAsBody:
       type: object
       description: POST /api/instances/restore's body.

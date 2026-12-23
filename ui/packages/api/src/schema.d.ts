@@ -140,6 +140,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/nav-counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getNavCounts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/backups/{id}/{name}": {
         parameters: {
             query?: never;
@@ -4282,6 +4298,8 @@ export interface components {
             bootstrap_admin: boolean;
             impersonation: components["schemas"]["SessionImpersonation"] | null;
             fresh_auth: components["schemas"]["SessionFreshAuth"] | null;
+            /** @description The Hub's time zone: its TZ value when the Hub knows that zone, otherwise "UTC" (both listeners). */
+            time_zone: string;
         };
         /** @description The running impersonation of this browser (never its id). */
         SessionImpersonation: {
@@ -4689,6 +4707,11 @@ export interface components {
             size: number;
             /** @description The instance still exists (false for a deleted one's archive). */
             instance_exists: boolean;
+            /**
+             * @description Whether core's backup holds the archive, from the core backup status (hub.InCoreOf): offsite, local only, not yet, or unknown when the status can't be read.
+             * @enum {string}
+             */
+            in_core: "offsite" | "local" | "not_yet" | "unknown";
         };
         /** @description POST /api/instances/restore's body. */
         RestoreAsBody: {
@@ -7218,6 +7241,35 @@ export interface operations {
         };
     };
     getBackupsSchedules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK (schema todo) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description An error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getNavCounts: {
         parameters: {
             query?: never;
             header?: never;

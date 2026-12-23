@@ -24,6 +24,7 @@ export function backup(archive: string, o: Partial<BackupView> = {}): BackupView
     reason: 'scheduled',
     size: 2_400_000_000,
     instance_exists: true,
+    in_core: 'offsite',
     ...o,
   };
 }

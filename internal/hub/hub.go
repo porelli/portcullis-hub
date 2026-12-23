@@ -1192,9 +1192,8 @@ func (h *Hub) goBackground(fn func()) {
 // Domain returns the configured base domain.
 func (h *Hub) Domain() string { return h.cfg.Domain }
 
+// TimeZone returns the TZ value the Hub started with ("" = not set).
 func (h *Hub) TimeZone() string { return h.cfg.TimeZone }
-
-func (h *Hub) SetTimeZone(tz string) { h.cfg.TimeZone = tz }
 
 func (h *Hub) statePath() string        { return filepath.Join(h.cfg.DataDir, "state.yaml") }
 func (h *Hub) policyPath() string       { return filepath.Join(h.cfg.DataDir, "group-gate-policy.json") }
