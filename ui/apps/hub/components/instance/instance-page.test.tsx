@@ -151,8 +151,14 @@ describe('<InstancePage>', () => {
     await waitFor(() => expect(expert.querySelector('[data-x-override]')).toBeTruthy());
     expect(expert).not.toHaveTextContent('This tab is built in Plan');
     cleanup();
+    // Backups is 3e Task 3's tab.
+    servePage();
+    renderPage(<InstancePage id={FAMILY} tab="backups" />);
+    const backups = await find('[data-ipane="backups"]');
+    await waitFor(() => expect(backups.querySelector('[data-bk-row]')).toBeTruthy());
+    expect(backups).not.toHaveTextContent('This tab is built in Plan');
+    cleanup();
     const cases: [string, string][] = [
-      ['backups', 'This tab is built in Plan 3e'],
       ['usage', 'This tab is built in Plan 3e'],
     ];
     for (const [tab, title] of cases) {
