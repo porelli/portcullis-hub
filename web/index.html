@@ -3352,7 +3352,7 @@
       const [op, rows, logs] = await Promise.all([
         apiGet('/api/templates/lastop/' + encodeURIComponent(id)).catch(() => null),
         loadStatus(id).catch(() => statusCache[id] || []),
-        fetch('/api/templates/logs/' + encodeURIComponent(id) + q).then(async r => ({ ok: r.ok, text: await r.text() })).catch(e => ({ ok: false, text: e.message })),
+        fetch('/api/templates/logs/' + encodeURIComponent(id) + q).then(async r => r.ok ? { ok: true, text: ((await r.json()).lines || []).map(l => (service ? '' : l.service + ' | ') + l.line + '\n').join('') } : { ok: false, text: await r.text() }).catch(e => ({ ok: false, text: e.message })), // JSON lines (§11.7) shown as text
       ]);
       if (!pane.isConnected) return;
       const services = [...new Set(rows.map(r => r.service).filter(Boolean))].sort();

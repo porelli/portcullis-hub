@@ -140,3 +140,101 @@ func TestClusterUnverifiedIs503(t *testing.T) {
 		t.Errorf("status %d", got)
 	}
 }
+
+// logsEngine adds an instance's containers (id → service) and their
+// engine output to an engine.
+type logsEngine struct {
+	dockerrt.Engine
+	project string
+	svc     map[string]string // container id → service
+	logs    map[string]string // container id → output
+}
+
+func (e logsEngine) ListContainers(ctx context.Context, f docker.Filters) ([]docker.Container, error) {
+	out, err := e.Engine.ListContainers(ctx, f)
+	if err != nil {
+		return nil, err
+	}
+	for id, svc := range e.svc {
+		c := docker.Container{ID: id, Names: []string{"/" + e.project + "-" + svc + "-1"}, State: "running", Status: "running",
+			Labels: map[string]string{docker.LabelProject: e.project, docker.LabelService: svc, docker.LabelNumber: "1"}}
+		if matchLabels(c.Labels, f) {
+			out = append(out, c)
+		}
+	}
+	return out, nil
+}
+
+func (e logsEngine) Logs(ctx context.Context, id string, n int, ts bool) ([]byte, error) {
+	if l, ok := e.logs[id]; ok {
+		return []byte(l), nil
+	}
+	return e.Engine.Logs(ctx, id, n, ts)
+}
+
+// TestTemplateLogsJSON: GET /api/templates/logs/{id} answers the JSON
+// LogsView (contract §11.7), validated as before.
+func TestTemplateLogsJSON(t *testing.T) {
+	e := newInstEnvWith(t, t.TempDir(), nil, func(f *fakeEngine) dockerrt.Engine {
+		return logsEngine{Engine: f, project: "portcullis-grafana", svc: map[string]string{"g1": "web"},
+			logs: map[string]string{"g1": "2026-12-22T07:41:12.000000000Z \x1b[31mERROR: loolwsd exited with status 1\x1b[0m\n2026-12-22T07:41:13.000000000Z <b>hi</b>\n"}}
+	})
+	r, body := doAs(t, e.hub, "root", "GET", "/api/templates/logs/grafana?lines=50", "")
+	if r.StatusCode != 200 {
+		t.Fatalf("GET logs = %d %s", r.StatusCode, body)
+	}
+	if ct := r.Header.Get("Content-Type"); ct != "application/json" {
+		t.Errorf("Content-Type = %q", ct)
+	}
+	var v hub.LogsView
+	if err := json.Unmarshal([]byte(body), &v); err != nil {
+		t.Fatalf("%v: %s", err, body)
+	}
+	want := []hub.LogLine{
+		{Service: "web", TS: "2026-12-22T07:41:12.000000000Z", Level: "error", Line: "ERROR: loolwsd exited with status 1"},
+		{Service: "web", TS: "2026-12-22T07:41:13.000000000Z", Level: "", Line: "<b>hi</b>"},
+	}
+	if len(v.Lines) != 2 || v.Lines[0] != want[0] || v.Lines[1] != want[1] || len(v.Services) != 1 || v.Services[0] != "web" {
+		t.Errorf("view = %s", body)
+	}
+	for _, c := range []struct{ q, want string }{
+		{"?lines=0", "lines must be 1-10000"},
+		{"?lines=x", "lines must be 1-10000"},
+		{"?lines=10001", "lines must be 1-10000"},
+		{"?service=nope", "invalid service"},
+	} {
+		if code, body := e.do(t, "root", "GET", "/api/templates/logs/grafana"+c.q, ""); code != 400 || !strings.Contains(body, c.want) {
+			t.Errorf("%s = %d %q", c.q, code, body)
+		}
+	}
+	if code, _ := e.do(t, "root", "GET", "/api/templates/logs/nope", ""); code != 404 {
+		t.Errorf("unknown instance = %d", code)
+	}
+}
+
+// TestMCPGetLogsUnchanged: get_logs still answers Hub.Logs' text
+// (redacted like the op records): nothing an agent sees changes.
+func TestMCPGetLogsUnchanged(t *testing.T) {
+	e := newToolEnv(t, nil, func(en dockerrt.Engine) dockerrt.Engine {
+		return logsEngine{Engine: en, project: "portcullis-notes", svc: map[string]string{"n1": "web"},
+			logs: map[string]string{"n1": "2026-12-22T07:41:12.000000000Z \x1b[31mERROR: boom\x1b[0m\n2026-12-22T07:41:13.000000000Z ok\n"}}
+	})
+	txt, isErr, _ := e.tool(t, "get_logs", map[string]any{"id": "notes", "lines": 10})
+	if isErr {
+		t.Fatal(txt)
+	}
+	var got struct {
+		Instance string `json:"instance"`
+		Logs     string `json:"logs"`
+	}
+	if err := json.Unmarshal([]byte(txt), &got); err != nil {
+		t.Fatalf("%v: %s", err, txt)
+	}
+	want, err := e.s.Hub.Logs(context.Background(), "notes", "", 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Instance != "notes" || got.Logs != e.s.Hub.RedactText("notes", string(want)) || got.Logs != "\x1b[31mERROR: boom\x1b[0m\nok\n" {
+		t.Errorf("get_logs = %q, want Hub.Logs %q", got.Logs, want)
+	}
+}

@@ -446,6 +446,12 @@ func (s *Server) handleRemoveServer(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, map[string]string{"status": "removed", "server": id})
 }
 
+// moveBody is POST /api/instances/{id}/move's body: server is required
+// (a missing or null one is refused).
+type moveBody struct {
+	Server *string `json:"server"`
+}
+
 func (s *Server) handleMoveInstance(w http.ResponseWriter, r *http.Request) {
 	noStore(w) // every answer, refusals included (I5)
 	if !s.adminOnly(w, r) {
@@ -455,9 +461,7 @@ func (s *Server) handleMoveInstance(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	var b struct {
-		Server *string `json:"server"`
-	}
+	var b moveBody
 	if !decodeStrict(w, r, &b, `{"server": "<server id>" ("" = the primary)}`) {
 		return
 	}
@@ -566,7 +570,13 @@ func (s *Server) handleLiftQuarantine(w http.ResponseWriter, r *http.Request) {
 		writeAPIErr(w, err)
 		return
 	}
-	writeJSON(w, map[string]string{"status": "lifted", "instance": id})
+	writeJSON(w, quarantineLifted{Status: "lifted", Instance: id})
+}
+
+// quarantineLifted is POST /api/instances/{id}/quarantine/lift's answer.
+type quarantineLifted struct {
+	Instance string `json:"instance"`
+	Status   string `json:"status"` // "lifted"
 }
 
 // writeRevoked answers a cluster node's revocation: 200, or 202 with

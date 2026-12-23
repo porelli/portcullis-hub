@@ -919,6 +919,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * The doctor's report
+         * @description Every finding (sorted: severity, title, fingerprint), the unmuted counts per severity, the muted count and the cached disk scans. Admins only; no-store.
+         */
         get: operations["getDoctor"];
         put?: never;
         post?: never;
@@ -1015,6 +1019,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * The added domains
+         * @description The domains service's list (contract §11.7, §12.2). While the service is unreachable or not configured: 503 with the reason and the last known list. Admins only.
+         */
         get: operations["getDomains"];
         put?: never;
         post: operations["postDomains"];
@@ -1472,6 +1480,10 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
+        /**
+         * Delete (or forget) an instance
+         * @description The guarded delete in the background (contract §11.4): confirm is the instance id typed; backup false is the admin's explicit choice to delete without a backup (omitted, null or true = back up first). With ?forget=1 an orphaned instance is forgotten instead (backup must be left out). Admins only; audited instance.delete / instance.forget.
+         */
         delete: operations["deleteInstancesById"];
         options?: never;
         head?: never;
@@ -1666,6 +1678,10 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
+        /**
+         * Change an instance's hostnames
+         * @description One hostname per host router (contract §11.7); a fixed router, a hostname another app uses or an invalid label is refused (400 / 409, text). Admins only; audited instance.update. Answers the instance as GET /api/instances lists it.
+         */
         put: operations["putInstancesByIdHosts"];
         post?: never;
         delete?: never;
@@ -1682,6 +1698,10 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
+        /**
+         * Change an instance's label
+         * @description The display label (contract §11.9). Admins only; audited instance.update. Answers the instance as GET /api/instances lists it.
+         */
         put: operations["putInstancesByIdLabel"];
         post?: never;
         delete?: never;
@@ -1715,6 +1735,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Move an instance to another server
+         * @description In the background (contract §17.3). server is required: a server id, or "" for the primary (null is refused, 400). Admins only; audited instance.move.
+         */
         post: operations["postInstancesByIdMove"];
         delete?: never;
         options?: never;
@@ -1732,6 +1756,10 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
+        /**
+         * Remove a move's leftover
+         * @description Removes what a move left on the old server (contract §17.3, † fresh sign-in: the proof in the body; confirm is the instance id typed). Admins only; audited instance.move_leftover_removed. Answers the instance as GET /api/instances lists it.
+         */
         delete: operations["deleteInstancesByIdMoveLeftover"];
         options?: never;
         head?: never;
@@ -1747,6 +1775,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Undo a move
+         * @description In the background (contract §17.3, † fresh sign-in: the proof in the body; confirm is the instance id typed — changes since the move are lost). Admins only; audited instance.move_undo.
+         */
         post: operations["postInstancesByIdMoveUndo"];
         delete?: never;
         options?: never;
@@ -1803,6 +1835,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Lift an instance's quarantine
+         * @description Lifts the quarantine a worker's instance is in (contract §17.3, † fresh sign-in: the proof is the body). Admins only; audited server.quarantine_lift.
+         */
         post: operations["postInstancesByIdQuarantineLift"];
         delete?: never;
         options?: never;
@@ -1818,6 +1854,10 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
+        /**
+         * Set an instance's reach
+         * @description Who can reach the instance (contract §11): mode internet or vpn, via the providers ("*" = any), public_links. Admins only; audited instance.reach. 204, no body.
+         */
         put: operations["putInstancesByIdReach"];
         post?: never;
         delete?: never;
@@ -2688,6 +2728,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * The servers
+         * @description Every server, the primary first (contract §17.3), the Hub listener's fresh sign-in parameters for the † actions (null when fresh sign-in isn't set up) and what Add server adds. Never a join code, a key, a secret or a serial. Admins only; no-store.
+         */
         get: operations["getServers"];
         put?: never;
         post: operations["postServers"];
@@ -3570,6 +3614,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * An instance's last operation
+         * @description Its last lifecycle operation record (contract §11.7), null when it has none; also for an instance that is not enabled (a failed enable). 404 (text) for an unknown instance.
+         */
         get: operations["getTemplatesLastopById"];
         put?: never;
         post?: never;
@@ -3586,6 +3634,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * An instance's container logs
+         * @description The last lines of the instance's containers, or of one service's (contract §11.7), as structured lines: oldest first, at most `lines` per service, ANSI escapes stripped, the instance's credential hashes redacted; services lists the instance's services for the picker. 400 for a bad lines or service, 404 for an unknown instance, 502 when the engine can't be read.
+         */
         get: operations["getTemplatesLogsById"];
         put?: never;
         post?: never;
@@ -3838,6 +3890,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * The VPN overview
+         * @description The VPN admin view (contract §11): mode, the wg service's health, the built-in provider, every VPN-capable instance, the settings, the instances stopped by a failed narrowing change and every instance's reach but plain internet. Never key material. Admins only.
+         */
         get: operations["getVpn"];
         put?: never;
         post?: never;
@@ -5593,6 +5649,233 @@ export interface components {
             env: string;
             header?: string;
             format?: string;
+        };
+        /** @description One container log line (hub.LogLine; contract §11.7). Text, never markup. */
+        LogLine: {
+            service: string;
+            /** @description The engine's RFC 3339 timestamp at its precision; "" when the engine gave none. */
+            ts: string;
+            /**
+             * @description From a JSON / logfmt level value, a bracketed tag or a bare upper-case word; "" when none.
+             * @enum {string}
+             */
+            level: "error" | "warn" | "info" | "debug" | "";
+            /** @description ANSI escapes stripped, the instance's credential hashes redacted. */
+            line: string;
+        };
+        /** @description GET /api/templates/logs/{id} (hub.LogsView). */
+        LogsView: {
+            /** @description Oldest first, at most the asked lines per service. */
+            lines: components["schemas"]["LogLine"][];
+            /** @description The instance's services, for the picker. */
+            services: string[];
+        };
+        /** @description An instance's reach (state.Reach; contract §11). */
+        ReachView: {
+            /** @enum {string} */
+            mode: "internet" | "vpn";
+            /** @description The providers ("*" = any). */
+            via: string[] | null;
+            public_links?: boolean;
+        };
+        /** @description GET /api/vpn (hub.VPNView). Never key material. */
+        VPNView: {
+            mode: string;
+            public_enrol: boolean;
+            wg: components["schemas"]["VPNWGView"];
+            /** @description The built-in provider; null when off. */
+            builtin: components["schemas"]["VPNBuiltinView"] | null;
+            providers: components["schemas"]["VPNProviderView"][];
+            settings: components["schemas"]["VPNSettingsView"];
+            /** @description Instances stopped because a narrowing VPN change couldn't be applied. */
+            failed_closed: string[];
+            /** @description Every instance set to anything but plain internet. */
+            reach: {
+                [key: string]: components["schemas"]["ReachView"];
+            };
+        };
+        VPNWGView: {
+            up: boolean;
+            error: string;
+        };
+        VPNBuiltinView: {
+            subnet: string;
+            port: number;
+            devices: number;
+            online: number;
+        };
+        /** @description One VPN-capable instance, wired or not. */
+        VPNProviderView: {
+            id: string;
+            label: string;
+            source: string;
+            wired: boolean;
+            stale: boolean;
+            ranges: string[];
+            devices: number;
+            online: number;
+            refreshed_at: string | null;
+            last_error: string;
+            compat: components["schemas"]["Compat"] | null;
+            problems: components["schemas"]["VPNDropped"][];
+            dns_manual: boolean;
+            dns_acked: boolean;
+            dns_error: string;
+            dns_records: components["schemas"]["VPNRecord"][];
+            static: components["schemas"]["VPNStatic"][];
+            refresh: string;
+        };
+        VPNSettingsView: {
+            users_group: string;
+            devices_per_person: number;
+            expiry: string;
+        };
+        /** @description A device left out of a provider's map, and why. */
+        VPNDropped: {
+            id: string;
+            reason: string;
+        };
+        VPNRecord: {
+            name: string;
+            type: string;
+            value: string;
+        };
+        VPNStatic: {
+            ip: string;
+            user: string;
+            name: string;
+        };
+        /** @description GET /api/servers. */
+        ServersPage: {
+            /** @description The primary first. */
+            servers: components["schemas"]["ServerView"][];
+            fresh_auth: components["schemas"]["FreshAuthInfo"] | null;
+            /** @enum {string} */
+            add_kind: "worker" | "cluster-node";
+        };
+        /** @description One server (hub.ServerView). Never a join code, a key, a secret or a serial. */
+        ServerView: {
+            id: string;
+            name: string;
+            state: string;
+            error?: string;
+            runtime: string;
+            rootless: boolean;
+            arch: string;
+            cpus: number;
+            mem_bytes: number;
+            disk_total: number;
+            disk_free: number;
+            data_total: number;
+            data_free: number;
+            instances: string[];
+            /** Format: date-time */
+            last_contact?: string;
+            agent_version?: string;
+            /** Format: date-time */
+            cert_not_after?: string;
+            tunnel_ip?: string;
+            bind_roots?: string[];
+            kind?: string;
+            role?: string;
+            class?: string;
+            site?: string;
+            mesh_ip?: string;
+            ingress?: boolean;
+            storage?: boolean;
+            revoke_confirmed?: boolean;
+        };
+        /** @description One added domain (domains.Domain; contract §12.2). */
+        DomainView: {
+            name: string;
+            provider: string;
+            records_ok: boolean;
+            cert_not_after: string | null;
+            last_error: string;
+            state: string;
+            caa_ok: boolean;
+            dnssec: string;
+        };
+        /** @description GET /api/domains' 503 (disabled when the service is not configured). */
+        DomainsUnavailable: {
+            error: string;
+            disabled?: boolean;
+            domains: components["schemas"]["DomainView"][];
+        };
+        /** @description GET /api/doctor (doctor.Report). */
+        DoctorReport: {
+            /** @description Sorted by severity, title, fingerprint. */
+            findings: components["schemas"]["DoctorFinding"][];
+            /** @description Unmuted findings per severity. */
+            counts: {
+                [key: string]: number;
+            };
+            muted: number;
+            scans: components["schemas"]["DoctorScan"][];
+            dns_unavailable?: boolean;
+            mail_unavailable?: boolean;
+        };
+        DoctorFinding: {
+            fp: string;
+            kind: string;
+            /** @enum {string} */
+            severity: "problem" | "warning" | "info";
+            title: string;
+            why: string;
+            fix_text?: string;
+            instances?: string[];
+            folders?: string[];
+            paths?: string[];
+            domains?: string[];
+            persons?: string[];
+            /** @enum {string} */
+            fix_class?: "one_click" | "explain" | "link";
+            fix_kind?: string;
+            more_fix_kinds?: string[];
+            steps?: string[];
+            link?: components["schemas"]["DoctorLink"];
+            partial?: boolean;
+            dismiss?: components["schemas"]["DoctorDismiss"][];
+            token: string;
+            muted?: components["schemas"]["DoctorMute"];
+        };
+        DoctorLink: {
+            instance: string;
+            option: string;
+            tab?: string;
+            page?: string;
+            hash: string;
+        };
+        DoctorDismiss: {
+            instance: string;
+            companion: string;
+            user: string;
+        };
+        DoctorMute: {
+            reason: string;
+            actor: string;
+            /** Format: date-time */
+            at: string;
+        };
+        DoctorScan: {
+            target: string;
+            /** Format: date-time */
+            at: string;
+            partial: boolean;
+            entries: number;
+        };
+        /** @description A † route's fresh sign-in proof (contract §17.3). */
+        FreshProof: {
+            code: string;
+            code_verifier: string;
+            nonce: string;
+        };
+        /** @description A typed-id † route's body (the id typed, and the fresh sign-in proof). */
+        ConfirmFreshBody: {
+            confirm: string;
+            code: string;
+            code_verifier: string;
+            nonce: string;
         };
     };
     responses: never;
@@ -7644,13 +7927,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The report. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["DoctorReport"];
                 };
             };
             /** @description An error */
@@ -7871,13 +8154,22 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The domains. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["DomainView"][];
+                };
+            };
+            /** @description The service is unavailable; the last known list. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DomainsUnavailable"];
                 };
             };
             /** @description An error */
@@ -8935,22 +9227,33 @@ export interface operations {
     };
     deleteInstancesById: {
         parameters: {
-            query?: never;
+            query?: {
+                forget?: "1";
+            };
             header?: never;
             path: {
                 id: string;
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description The instance id. */
+                    confirm: string;
+                    /** @description false = delete without a backup (null is taken as omitted). */
+                    backup?: boolean;
+                };
+            };
+        };
         responses: {
-            /** @description OK (schema todo) */
-            200: {
+            /** @description Started. */
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["AsyncOp"];
                 };
             };
             /** @description An error */
@@ -9505,19 +9808,24 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": {
+                    /** @description host router → hostname. */
+                    hosts: {
+                        [key: string]: string;
+                    };
+                };
             };
         };
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The instance. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["InstanceView"];
                 };
             };
             /** @description An error */
@@ -9540,19 +9848,21 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": {
+                    label: string;
+                };
             };
         };
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The instance. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["InstanceView"];
                 };
             };
             /** @description An error */
@@ -9641,19 +9951,22 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": {
+                    /** @description The server id ("" = the primary); null is refused. */
+                    server: string | null;
+                };
             };
         };
         responses: {
-            /** @description OK (schema todo) */
-            200: {
+            /** @description Started. */
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["AsyncOp"];
                 };
             };
             /** @description An error */
@@ -9676,15 +9989,19 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmFreshBody"];
+            };
+        };
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The instance. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["InstanceView"];
                 };
             };
             /** @description An error */
@@ -9707,19 +10024,19 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": components["schemas"]["ConfirmFreshBody"];
             };
         };
         responses: {
-            /** @description OK (schema todo) */
-            200: {
+            /** @description Started. */
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["AsyncOp"];
                 };
             };
             /** @description An error */
@@ -9812,19 +10129,23 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": components["schemas"]["FreshProof"];
             };
         };
         responses: {
-            /** @description OK (schema todo) */
+            /** @description Lifted. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": {
+                        instance: string;
+                        /** @enum {string} */
+                        status: "lifted";
+                    };
                 };
             };
             /** @description An error */
@@ -9847,20 +10168,18 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": components["schemas"]["ReachView"];
             };
         };
         responses: {
-            /** @description OK (schema todo) */
-            200: {
+            /** @description Set. */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": unknown;
-                };
+                content?: never;
             };
             /** @description An error */
             default: {
@@ -11837,13 +12156,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The servers. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["ServersPage"];
                 };
             };
             /** @description An error */
@@ -14072,13 +14391,22 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The record, or null. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["OpRecord"] | null;
+                };
+            };
+            /** @description No such instance (text). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
                 };
             };
             /** @description An error */
@@ -14094,7 +14422,11 @@ export interface operations {
     };
     getTemplatesLogsById: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description One of the instance's compose services (else all containers). */
+                service?: string;
+                lines?: number;
+            };
             header?: never;
             path: {
                 id: string;
@@ -14103,13 +14435,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The lines. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["LogsView"];
                 };
             };
             /** @description An error */
@@ -14585,13 +14917,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The overview. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["VPNView"];
                 };
             };
             /** @description An error */

@@ -3567,7 +3567,18 @@ The first instance is created through the same `POST /api/instances` with `id` =
 
 #### Logs per container
 
-`GET /api/templates/logs/{id}?service=<compose service>&lines=<1–10000>` (unchanged) returns only that service's containers; `service` must be one of the instance's compose services (`400`). The instance page offers "All containers" (no `service`) or one container, picked by service.
+`GET /api/templates/logs/{id}?service=<compose service>&lines=<1–10000>` returns only that service's containers; `service` must be one of the instance's compose services (`400` `invalid service`), `lines` (default 200) outside 1–10000 is `400` `lines must be 1-10000`, an unknown instance `404`, an engine that can't be read `502`. The instance page offers "All containers" (no `service`) or one container, picked by service.
+
+**NEW (Next.js UI, instance page): structured lines.** The answer is JSON (`application/json`), never text or markup: `{"lines": [{"service", "ts", "level", "line"}, …], "services": ["<svc>", …]}`.
+
+- **Reading.** Each container's last `lines` lines are read from the engine with its timestamps (Docker and Podman `timestamps=true`, Kubernetes the pod log with `timestamps=true`, a worker's instance through its agent), on every runtime and server alike.
+- **`lines`** are oldest first, merged across containers by timestamp (stable; a line without one sorts first), at most `lines` per service (a service's replicas together, the newest kept). An empty service gives `"lines": []`.
+- **`service`** is the line's compose service; **`ts`** the engine's RFC 3339 timestamp at its own precision (e.g. `2026-12-22T07:41:12.000000000Z`), `""` when the engine gave none.
+- **`level`** is `error`, `warn`, `info`, `debug` or `""`, from the first rule that matches: a JSON `"level": "…"` or a logfmt `level=…` value (`fatal`, `crit…` and `err…` → `error`, `warn…` → `warn`, `info` and `notice` → `info`, `debug` and `trace` → `debug`); a bracketed tag (`[error]`, `[warn]`, `[notice]`, Apache's `[module:level]`, …); a bare upper-case `ERROR`, `WARN` / `WARNING`, `INFO` or `DEBUG` word; else `""`. A numeric level is never guessed.
+- **`line`** is the text with ANSI escapes (CSI, OSC, two-byte escapes) and a trailing carriage return stripped on the server, then redacted as before: the instance's current credential hashes are blanked (`[redacted]`, a cut trailing one too; unreadable hashes = `503`). A line that looks like HTML stays text.
+- **`services`** lists the instance's compose services, for the picker.
+
+The Portcullis MCP's `get_logs` is unchanged: its `logs` text is the containers' merged text (a `<name> | ` prefix when several), redacted like the op records.
 
 ### 11.10 Runtime compatibility — NEW (rootless, Kubernetes)
 

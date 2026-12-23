@@ -304,6 +304,16 @@ func (s *Server) instanceDefaults(tid, id, domain string) (map[string]any, error
 	}, nil
 }
 
+// instanceHostsBody is PUT /api/instances/{id}/hosts' body.
+type instanceHostsBody struct {
+	Hosts map[string]string `json:"hosts"`
+}
+
+// instanceLabelBody is PUT /api/instances/{id}/label's body.
+type instanceLabelBody struct {
+	Label string `json:"label"`
+}
+
 func (s *Server) handleInstanceHosts(w http.ResponseWriter, r *http.Request) {
 	if !s.adminOnly(w, r) {
 		return
@@ -312,9 +322,7 @@ func (s *Server) handleInstanceHosts(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	var b struct {
-		Hosts map[string]string `json:"hosts"`
-	}
+	var b instanceHostsBody
 	if !decodeStrict(w, r, &b, `{"hosts": {"<host router>": "<hostname>", ...}}`) {
 		return
 	}
@@ -350,9 +358,7 @@ func (s *Server) handleInstanceLabel(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	var b struct {
-		Label string `json:"label"`
-	}
+	var b instanceLabelBody
 	if !decodeStrict(w, r, &b, `{"label": "<label>"}`) {
 		return
 	}
@@ -475,6 +481,15 @@ func (s *Server) clearEnvOverride(a directory.Actor, id, name string) (*hub.EnvC
 	return res, nil
 }
 
+// deleteInstanceBody is DELETE /api/instances/{id}'s body.
+type deleteInstanceBody struct {
+	Confirm string `json:"confirm"`
+	// Backup: false = the admin's explicit choice to delete without a
+	// backup (§11.4); omitted, null or true = back up first. Only this
+	// route takes it: the MCP's delete_instance always backs up.
+	Backup *bool `json:"backup,omitempty"`
+}
+
 func (s *Server) handleDeleteInstance(w http.ResponseWriter, r *http.Request) {
 	noStore(w)
 	if !s.adminOnly(w, r) {
@@ -484,13 +499,7 @@ func (s *Server) handleDeleteInstance(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	var b struct {
-		Confirm string `json:"confirm"`
-		// Backup: false = the admin's explicit choice to delete without a
-		// backup (§11.4); omitted or true = back up first. Only this
-		// route takes it: the MCP's delete_instance always backs up.
-		Backup *bool `json:"backup"`
-	}
+	var b deleteInstanceBody
 	if !decodeStrict(w, r, &b, `{"confirm": "<instance-id>", "backup"?: false}`) {
 		return
 	}
