@@ -11,16 +11,16 @@ Columns: area | item | old source file:line | old test files | new test.
 
 | Area | Lines |
 |---|---|
-| Shell, fresh-auth, old links (Plan 1) | 5 / 32 |
+| Shell, fresh-auth, old links (Plan 1) | 7 / 32 |
 | Updates (Plan 2) | 65 / 65 |
-| Apps, Marketplace, instance pages (Plan 3) | 250 / 511 |
+| Apps, Marketplace, instance pages (Plan 3) | 270 / 511 |
 | Backups (Plan 4) | 0 / 46 |
 | Doctor + Usage + Live (Plan 5) | 0 / 135 |
 | Access (Plan 6) | 0 / 49 |
 | Settings (Plan 7) | 20 / 482 |
 | Audit + confirm page (Plan 8) | 0 / 27 |
 | people.<domain> (Plan 9) | 0 / 459 |
-| Total | 340 / 1806 |
+| Total | 362 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -32,8 +32,8 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Shell, fresh-auth, old links (Plan 1) | id `#who` | web/directory.js:476 | webui_impersonation_test.go, webui_live_test.go, webui_signin_test.go | new test: —
 - [ ] Shell, fresh-auth, old links (Plan 1) | hook `data-pn-signout` | web/directory.js:477 | webui_impersonation_test.go | new test: —
 - [ ] Shell, fresh-auth, old links (Plan 1) | id `#pn-sign-out` | web/directory.js:478 | webui_impersonation_test.go | new test: —
-- [ ] Shell, fresh-auth, old links (Plan 1) | hook `data-env-new-name` | web/index.html:499 | — | new test: —
-- [ ] Shell, fresh-auth, old links (Plan 1) | hook `data-env-new-value` | web/index.html:500 | — | new test: —
+- [x] Shell, fresh-auth, old links (Plan 1) | hook `data-env-new-name` | web/index.html:499 | — | new test: ui/apps/hub/components/expert/env-table.test.tsx::add form refuses bad names inline and sends nothing
+- [x] Shell, fresh-auth, old links (Plan 1) | hook `data-env-new-value` | web/index.html:500 | — | new test: ui/apps/hub/components/expert/env-table.test.tsx::add form refuses bad names inline and sends nothing
 - [ ] Shell, fresh-auth, old links (Plan 1) | hook `data-mail-switch-status` | web/index.html:704 | — | new test: —
 - [ ] Shell, fresh-auth, old links (Plan 1) | hook `data-dr-link` | web/index.html:716 | webui_doctorlink_test.go | new test: —
 - [ ] Shell, fresh-auth, old links (Plan 1) | hook `data-share-key` | web/index.html:778 | webui_share_test.go | new test: —
@@ -301,26 +301,26 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-log-service-pick` | web/index.html:3364 | — | new test: ui/apps/hub/components/instance/logs-tab.test.tsx::pickers send service and lines
 - [x] Apps, Marketplace, instance pages (Plan 3) | id `#log-service` | web/index.html:3364 | — | new test: ui/apps/hub/components/instance/logs-tab.test.tsx::pickers send service and lines
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-log-lines-pick` | web/index.html:3368 | — | new test: ui/apps/hub/components/instance/logs-tab.test.tsx::pickers send service and lines
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-env-box` | web/index.html:3397 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-x-override` | web/index.html:3421 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-x-save-override` | web/index.html:3424 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-x-restart` | web/index.html:3425 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-x-override-msg` | web/index.html:3426 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-x-term-out` | web/index.html:3433 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-x-term-svc` | web/index.html:3435 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-x-term-cmd` | web/index.html:3437 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-env-row` | web/index.html:3475 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-env-reset` | web/index.html:3483 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-env-input` | web/index.html:3488 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-env-set` | web/index.html:3490 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-env-cell` | web/index.html:3494 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-env-override` | web/index.html:3495 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-env-add-form` | web/index.html:3498 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-env-add` | web/index.html:3501 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-env-add-cancel` | web/index.html:3502 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-env-add-open` | web/index.html:3503 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-env-msg` | web/index.html:3504 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-env-cancel` | web/index.html:3528 | — | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-env-box` | web/index.html:3397 | — | new test: ui/apps/hub/components/expert/env-table.test.tsx::env rows: sources, states and locks with links
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-x-override` | web/index.html:3421 | — | new test: ui/apps/hub/components/expert/compose-layers.test.tsx::compose layers fold, override saves, restart asks then opens the sheet
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-x-save-override` | web/index.html:3424 | — | new test: ui/apps/hub/components/expert/compose-layers.test.tsx::compose layers fold, override saves, restart asks then opens the sheet
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-x-restart` | web/index.html:3425 | — | new test: ui/apps/hub/components/expert/compose-layers.test.tsx::compose layers fold, override saves, restart asks then opens the sheet
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-x-override-msg` | web/index.html:3426 | — | new test: ui/apps/hub/components/expert/compose-layers.test.tsx::compose layers fold, override saves, restart asks then opens the sheet
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-x-term-out` | web/index.html:3433 | — | new test: ui/apps/hub/components/expert/container-shell.test.tsx::shell runs and shows the output as text
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-x-term-svc` | web/index.html:3435 | — | new test: ui/apps/hub/components/expert/container-shell.test.tsx::shell runs and shows the output as text
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-x-term-cmd` | web/index.html:3437 | — | new test: ui/apps/hub/components/expert/container-shell.test.tsx::shell runs and shows the output as text
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-env-row` | web/index.html:3475 | — | new test: ui/apps/hub/components/expert/env-table.test.tsx::env rows: sources, states and locks with links
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-env-reset` | web/index.html:3483 | — | new test: ui/apps/hub/components/expert/env-table.test.tsx::env rows: sources, states and locks with links
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-env-input` | web/index.html:3488 | — | new test: ui/apps/hub/components/expert/env-table.test.tsx::env rows: sources, states and locks with links
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-env-set` | web/index.html:3490 | — | new test: ui/apps/hub/components/expert/env-table.test.tsx::env rows: sources, states and locks with links
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-env-cell` | web/index.html:3494 | — | new test: ui/apps/hub/components/expert/env-table.test.tsx::env rows: sources, states and locks with links
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-env-override` | web/index.html:3495 | — | new test: ui/apps/hub/components/expert/env-table.test.tsx::env rows: sources, states and locks with links
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-env-add-form` | web/index.html:3498 | — | new test: ui/apps/hub/components/expert/env-table.test.tsx::add form refuses bad names inline and sends nothing
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-env-add` | web/index.html:3501 | — | new test: ui/apps/hub/components/expert/env-table.test.tsx::add form refuses bad names inline and sends nothing
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-env-add-cancel` | web/index.html:3502 | — | new test: ui/apps/hub/components/expert/env-table.test.tsx::add form refuses bad names inline and sends nothing
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-env-add-open` | web/index.html:3503 | — | new test: ui/apps/hub/components/expert/env-table.test.tsx::add form refuses bad names inline and sends nothing
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-env-msg` | web/index.html:3504 | — | new test: ui/apps/hub/components/expert/env-table.test.tsx::Override… then Save PUTs the value; Reset DELETEs
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-env-cancel` | web/index.html:3528 | — | new test: ui/apps/hub/components/expert/env-table.test.tsx::Override… then Save PUTs the value; Reset DELETEs
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-fs-view` | web/index.html:3658 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-fs-key` | web/index.html:3666 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-fs-row` | web/index.html:3666 | — | new test: —

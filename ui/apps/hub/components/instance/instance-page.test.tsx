@@ -137,8 +137,21 @@ describe('<InstancePage>', () => {
     await waitFor(() => expect(settings.querySelector('form[data-ps-form] [data-ps-bar]')).toBeTruthy());
     expect(settings).not.toHaveTextContent('This tab is built in Plan');
     cleanup();
+    // Expert is 3c Task 9's tab.
+    servePage({
+      routes: {
+        [`GET /api/instances/${FAMILY}/env`]: () => json({ rows: [] }),
+        [`GET /api/templates/compose/${FAMILY}`]: () =>
+          json({ compose: '', hub_override: '', user_override: '', enabled: false, rules: [], files: [], services: [] }),
+      },
+    });
+    renderPage(<InstancePage id={FAMILY} tab="expert" />);
+    const expert = await find('[data-ipane="expert"]');
+    await waitFor(() => expect(expert.querySelector('[data-env-box]')).toBeTruthy());
+    await waitFor(() => expect(expert.querySelector('[data-x-override]')).toBeTruthy());
+    expect(expert).not.toHaveTextContent('This tab is built in Plan');
+    cleanup();
     const cases: [string, string][] = [
-      ['expert', 'This tab is built in Plan 3c'],
       ['backups', 'This tab is built in Plan 3e'],
       ['usage', 'This tab is built in Plan 3e'],
     ];
