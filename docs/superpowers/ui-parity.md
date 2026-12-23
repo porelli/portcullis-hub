@@ -13,14 +13,14 @@ Columns: area | item | old source file:line | old test files | new test.
 |---|---|
 | Shell, fresh-auth, old links (Plan 1) | 7 / 32 |
 | Updates (Plan 2) | 65 / 65 |
-| Apps, Marketplace, instance pages (Plan 3) | 272 / 511 |
+| Apps, Marketplace, instance pages (Plan 3) | 296 / 511 |
 | Backups (Plan 4) | 0 / 46 |
 | Doctor + Usage + Live (Plan 5) | 0 / 135 |
 | Access (Plan 6) | 0 / 49 |
 | Settings (Plan 7) | 20 / 482 |
 | Audit + confirm page (Plan 8) | 0 / 27 |
 | people.<domain> (Plan 9) | 0 / 459 |
-| Total | 364 / 1806 |
+| Total | 388 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -134,9 +134,9 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Apps, Marketplace, instance pages (Plan 3) | test `TestHubAppsPageStatic` | internal/httpapi/webui_apps_test.go:196 | webui_apps_test.go | new test: ui/apps/hub/components/apps/apps-table.test.tsx::rows match the mockup
 - [x] Apps, Marketplace, instance pages (Plan 3) | test `TestHubAppsPageCompat` | internal/httpapi/webui_apps_test.go:259 | webui_apps_test.go | new test: ui/apps/hub/components/apps/apps-table.test.tsx::compat badge and refused Enable
 - [x] Apps, Marketplace, instance pages (Plan 3) | test `TestHubOverviewNotesSanitised` | internal/httpapi/webui_apps_test.go:310 | webui_apps_test.go | new test: ui/apps/hub/components/instance/overview/signin-notes.test.tsx::sign-in notes are sanitised
-- [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestWebAvailabilityTab` | internal/httpapi/webui_availability_test.go:13 | webui_availability_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestWebAvailabilityRefusal` | internal/httpapi/webui_availability_test.go:76 | webui_availability_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestWebAvailabilityDisabledNodeNotSent` | internal/httpapi/webui_availability_test.go:141 | webui_availability_test.go | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | test `TestWebAvailabilityTab` | internal/httpapi/webui_availability_test.go:13 | webui_availability_test.go | new test: ui/apps/hub/components/availability/availability-tab.test.tsx::tab renders priority, runs on, nodes and N−1
+- [x] Apps, Marketplace, instance pages (Plan 3) | test `TestWebAvailabilityRefusal` | internal/httpapi/webui_availability_test.go:76 | webui_availability_test.go | new test: ui/apps/hub/components/availability/availability-tab.test.tsx::refused raise asks inline; Raise anyway resends with force
+- [x] Apps, Marketplace, instance pages (Plan 3) | test `TestWebAvailabilityDisabledNodeNotSent` | internal/httpapi/webui_availability_test.go:141 | webui_availability_test.go | new test: ui/apps/hub/test/availability-model.test.ts::disabled node is not sent
 - [x] Apps, Marketplace, instance pages (Plan 3) | test `TestHubBypassBadgeWords` | internal/httpapi/webui_bypass_test.go:28 | webui_bypass_test.go | new test: ui/apps/hub/test/apps-bypass.test.ts::words each kind
 - [x] Apps, Marketplace, instance pages (Plan 3) | test `TestHubBypassCardAndDetails` | internal/httpapi/webui_bypass_test.go:49 | webui_bypass_test.go | new test: ui/apps/hub/components/apps/bypass-button.test.tsx::bypass button opens details below the row
 - [x] Apps, Marketplace, instance pages (Plan 3) | test `TestHubBypassWired` | internal/httpapi/webui_bypass_test.go:105 | webui_bypass_test.go | new test: ui/apps/hub/components/apps/bypass-button.test.tsx::bypass button opens details below the row
@@ -175,27 +175,27 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestSetupResourceWarningsNode` | internal/httpapi/webui_setup_test.go:419 | webui_setup_test.go | new test: —
 - [x] Apps, Marketplace, instance pages (Plan 3) | test `TestSettingsMemoryHint` | internal/httpapi/webui_setup_test.go:494 | webui_setup_test.go | new test: ui/apps/hub/components/settings/editors/memory-hint.test.tsx::memory hint words and warn
 - [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestSetupFormMemoryHint` | internal/httpapi/webui_setup_test.go:529 | webui_setup_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-avail-n1` | web/availability.js:72 | webui_availability_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-n1-level` | web/availability.js:75 | webui_availability_test.go, webui_ha_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-avail-tab` | web/availability.js:83 | webui_availability_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-avail-priority` | web/availability.js:85 | webui_availability_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | id `#avail-priority` | web/availability.js:85 | webui_availability_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-avail-mode` | web/availability.js:89 | webui_availability_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-avail-prefer` | web/availability.js:93 | webui_availability_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-avail-prefer-kind` | web/availability.js:94 | webui_availability_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-avail-class` | web/availability.js:95 | webui_availability_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-avail-site` | web/availability.js:97 | webui_availability_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-avail-nodes` | web/availability.js:101 | webui_availability_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-avail-node` | web/availability.js:104 | webui_availability_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-avail-act` | web/availability.js:109 | webui_availability_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-avail-act="save"` | web/availability.js:109 | webui_availability_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-avail-confirm` | web/availability.js:111 | webui_availability_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-avail-status` | web/availability.js:111 | webui_availability_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-avail-n1-error` | web/availability.js:160 | webui_availability_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-avail-act="confirm"` | web/availability.js:161 | webui_availability_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-avail-act="cancel"` | web/availability.js:162 | webui_availability_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-avail-error` | web/availability.js:171 | webui_availability_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | confirm `r.refused.error + '.\n\nRaise ' + id + ' to ' + priority + ' anyway?'` | web/availability.js:233 | webui_availability_test.go | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-avail-n1` | web/availability.js:72 | webui_availability_test.go | new test: ui/apps/hub/components/availability/availability-tab.test.tsx::tab renders priority, runs on, nodes and N−1
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-n1-level` | web/availability.js:75 | webui_availability_test.go, webui_ha_test.go | new test: ui/apps/hub/components/availability/availability-tab.test.tsx::tab renders priority, runs on, nodes and N−1
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-avail-tab` | web/availability.js:83 | webui_availability_test.go | new test: ui/apps/hub/components/availability/availability-tab.test.tsx::tab renders priority, runs on, nodes and N−1
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-avail-priority` | web/availability.js:85 | webui_availability_test.go | new test: ui/apps/hub/components/availability/availability-tab.test.tsx::tab renders priority, runs on, nodes and N−1
+- [x] Apps, Marketplace, instance pages (Plan 3) | id `#avail-priority` | web/availability.js:85 | webui_availability_test.go | new test: ui/apps/hub/components/availability/availability-tab.test.tsx::tab renders priority, runs on, nodes and N−1
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-avail-mode` | web/availability.js:89 | webui_availability_test.go | new test: ui/apps/hub/components/availability/availability-tab.test.tsx::tab renders priority, runs on, nodes and N−1
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-avail-prefer` | web/availability.js:93 | webui_availability_test.go | new test: ui/apps/hub/components/availability/availability-tab.test.tsx::tab renders priority, runs on, nodes and N−1
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-avail-prefer-kind` | web/availability.js:94 | webui_availability_test.go | new test: ui/apps/hub/components/availability/availability-tab.test.tsx::tab renders priority, runs on, nodes and N−1
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-avail-class` | web/availability.js:95 | webui_availability_test.go | new test: ui/apps/hub/components/availability/availability-tab.test.tsx::tab renders priority, runs on, nodes and N−1
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-avail-site` | web/availability.js:97 | webui_availability_test.go | new test: ui/apps/hub/components/availability/availability-tab.test.tsx::tab renders priority, runs on, nodes and N−1
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-avail-nodes` | web/availability.js:101 | webui_availability_test.go | new test: ui/apps/hub/components/availability/availability-tab.test.tsx::tab renders priority, runs on, nodes and N−1
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-avail-node` | web/availability.js:104 | webui_availability_test.go | new test: ui/apps/hub/components/availability/availability-tab.test.tsx::tab renders priority, runs on, nodes and N−1
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-avail-act` | web/availability.js:109 | webui_availability_test.go | new test: ui/apps/hub/components/availability/availability-tab.test.tsx::tab renders priority, runs on, nodes and N−1
+- [x] Apps, Marketplace, instance pages (Plan 3) | value `data-avail-act="save"` | web/availability.js:109 | webui_availability_test.go | new test: ui/apps/hub/components/availability/availability-tab.test.tsx::tab renders priority, runs on, nodes and N−1
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-avail-confirm` | web/availability.js:111 | webui_availability_test.go | new test: ui/apps/hub/components/availability/availability-tab.test.tsx::refused raise asks inline; Raise anyway resends with force
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-avail-status` | web/availability.js:111 | webui_availability_test.go | new test: ui/apps/hub/components/availability/availability-tab.test.tsx::tab renders priority, runs on, nodes and N−1
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-avail-n1-error` | web/availability.js:160 | webui_availability_test.go | new test: ui/apps/hub/components/availability/availability-tab.test.tsx::N−1 unavailable says why; Save still works
+- [x] Apps, Marketplace, instance pages (Plan 3) | value `data-avail-act="confirm"` | web/availability.js:161 | webui_availability_test.go | new test: ui/apps/hub/components/availability/availability-tab.test.tsx::refused raise asks inline; Raise anyway resends with force
+- [x] Apps, Marketplace, instance pages (Plan 3) | value `data-avail-act="cancel"` | web/availability.js:162 | webui_availability_test.go | new test: ui/apps/hub/components/availability/availability-tab.test.tsx::refused raise asks inline; Raise anyway resends with force
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-avail-error` | web/availability.js:171 | webui_availability_test.go | new test: ui/apps/hub/components/availability/availability-tab.test.tsx::a plain error shows inline, no confirm
+- [x] Apps, Marketplace, instance pages (Plan 3) | confirm `r.refused.error + '.\n\nRaise ' + id + ' to ' + priority + ' anyway?'` | web/availability.js:233 | webui_availability_test.go | new test: ui/apps/hub/components/availability/availability-tab.test.tsx::refused raise asks inline; Raise anyway resends with force
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-check` | web/dbupgrade.js:5 | webui_dbupgrade_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-dbup-section` | web/dbupgrade.js:30 | webui_dbupgrade_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-dbup-row` | web/dbupgrade.js:33 | webui_dbupgrade_test.go | new test: —

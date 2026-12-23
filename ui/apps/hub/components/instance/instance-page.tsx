@@ -27,6 +27,7 @@ import { AccessTab } from './access-tab';
 import { LogsTab } from './logs-tab';
 import { SettingsTab } from '../settings/settings-tab';
 import { ExpertTab } from '../expert/expert-tab';
+import { AvailabilityTab } from '../availability/availability-tab';
 
 /** The sub-plan that builds each tab not built yet. */
 const LATER: Partial<Record<TabKey, string>> = {
@@ -49,6 +50,7 @@ function TabBody({ tab, inst, opt }: { tab: TabKey; inst: InstanceView; opt: str
   if (tab === 'access') return <AccessTab inst={inst} />;
   if (tab === 'logs') return <LogsTab id={inst.id} />;
   if (tab === 'expert') return <ExpertTab inst={inst} />;
+  if (tab === 'availability') return <AvailabilityTab inst={inst} />;
   return <EmptyState title={'This tab is built in Plan ' + (LATER[tab] ?? '3')} />;
 }
 
