@@ -1176,6 +1176,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * The shared folders
+         * @description Each folder with its uses and last operation, check and apply. Admins only.
+         */
         get: operations["getFolders"];
         put?: never;
         post: operations["postFolders"];
@@ -1645,6 +1649,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * An instance's environment rows
+         * @description Contract §11.9: per variable its default, source, value and whether it is overridden or Hub-set. Secret rows never carry a value. Admins only.
+         */
         get: operations["getInstancesByIdEnv"];
         put?: never;
         post?: never;
@@ -1662,8 +1670,16 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
+        /**
+         * Override or add an environment variable
+         * @description Contract §11.9: Hub-set variables (PORTCULLIS_* among them), secrets and invalid names are refused. An enabled instance restarts. Admins only; audited settings.env, never with the value.
+         */
         put: operations["putInstancesByIdEnvByName"];
         post?: never;
+        /**
+         * Reset an environment variable
+         * @description Back to its default (a variable you added is removed: row null). An enabled instance restarts. Admins only; audited settings.env.
+         */
         delete: operations["deleteInstancesByIdEnvByName"];
         options?: never;
         head?: never;
@@ -1894,6 +1910,10 @@ export interface paths {
          * @description Contract §13: its ports and port definitions, sign-in, public access, options and their values.
          */
         get: operations["getInstancesByIdSettings"];
+        /**
+         * Save an instance's settings
+         * @description Contract §13: only what changed. A refusal names its field and code (400 / 409; a stale records revision or group id is a 409). Admins only; audited settings.change (a sign-in mode change also app.sign_in), secret values never.
+         */
         put: operations["putInstancesByIdSettings"];
         post?: never;
         delete?: never;
@@ -1910,8 +1930,16 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
+        /**
+         * Set a person's value as the admin
+         * @description The option needs admin_override (else 403). Body at most hub.EntryBodyMax (413 beyond). Admins only; audited settings.person_value.
+         */
         put: operations["putInstancesByIdSettingsEntriesByKeyByUser"];
         post?: never;
+        /**
+         * Clear a person's value as the admin
+         * @description Admins only (always allowed); audited settings.person_value.
+         */
         delete: operations["deleteInstancesByIdSettingsEntriesByKeyByUser"];
         options?: never;
         head?: never;
@@ -1927,6 +1955,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Preview a settings save
+         * @description What saving the body would do (contract §13); nothing is stored. A refusal names its field and code, as the save's. Admins only.
+         */
         post: operations["postInstancesByIdSettingsPreview"];
         delete?: never;
         options?: never;
@@ -1943,6 +1975,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Add a record (one step)
+         * @description Stores an empty record of a records option (contract §13.12, §13.20, ruling R10): rev is the panel's records revision (a stale one is a 409; a group at its maximum is refused). Admins only; audited settings.record_add.
+         */
         post: operations["postInstancesByIdSettingsRecordsByKey"];
         delete?: never;
         options?: never;
@@ -1959,6 +1995,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Retry an instance's deliveries
+         * @description Runs the instance's deliveries again (the panel's Retry). The handler reads no body. Admins only; audited settings.retry.
+         */
         post: operations["postInstancesByIdSettingsRetry"];
         delete?: never;
         options?: never;
@@ -1973,6 +2013,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * An instance's sign-in template pick
+         * @description Its choices (with their scores) and who can't meet the template. Admins only.
+         */
         get: operations["getInstancesByIdSignin"];
         put?: never;
         post?: never;
@@ -3542,7 +3586,15 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * An instance's compose layers (Expert)
+         * @description The template's compose.yml and the Hub override (read-only), the custom override (editable), its rules, the -f order and the services.
+         */
         get: operations["getTemplatesComposeById"];
+        /**
+         * Save an instance's custom compose override (Expert)
+         * @description Validated and stored ("" removes it); it applies on the next restart. A missing or null user_override is refused (400). Audited app.compose_override, never with the content.
+         */
         put: operations["putTemplatesComposeById"];
         post?: never;
         delete?: never;
@@ -3600,6 +3652,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Run a command in an instance's container (Expert)
+         * @description Runs command in service. Audited instance.exec with the service and the exit code only (the command and its output may hold anything).
+         */
         post: operations["postTemplatesExecById"];
         delete?: never;
         options?: never;
@@ -3656,6 +3712,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Restart an instance
+         * @description In the background (contract §11.7). The handler reads no body. Audited instance.restart.
+         */
         post: operations["postTemplatesRestartById"];
         delete?: never;
         options?: never;
@@ -5880,6 +5940,273 @@ export interface components {
             code: string;
             code_verifier: string;
             nonce: string;
+        };
+        /** @description PUT /api/instances/{id}/settings and its preview's body (contract §13): only what changed; every key may be left out (absent = unchanged). Unknown keys are refused (400, a fixed message that never echoes the body); at most 256 KiB. */
+        SettingsBody: {
+            /** @description option key → its new value (the option's type decides the shape). */
+            values?: {
+                [key: string]: unknown;
+            };
+            /** @description group / groups option key → group name → the id the panel showed (a stale one is a 409); added names go without. */
+            value_group_ids?: {
+                [key: string]: {
+                    [key: string]: number;
+                };
+            };
+            /** @description person-scope option key → its new default and group rows. */
+            person?: {
+                [key: string]: components["schemas"]["PersonChange"];
+            };
+            /** @description group-scope option key → its group rows. */
+            groups?: {
+                [key: string]: components["schemas"]["GroupValueInput"][];
+            };
+            /** @description secret option key → its change (write-only, never answered). */
+            secrets?: {
+                [key: string]: components["schemas"]["SecretChange"];
+            };
+            /** @description port key → the host port. */
+            ports?: {
+                [key: string]: string;
+            };
+            /** @description The instance's sign-in template pick ("" = the default). */
+            sign_in_template?: string;
+            /** @description true | false | "default". */
+            public_access?: boolean | "default";
+            public_mode?: string;
+            public_tokens?: string[];
+            sign_in?: string;
+            /** @description records option key → its change (contract §13.12). */
+            records?: {
+                [key: string]: components["schemas"]["RecordsChange"];
+            };
+        };
+        /** @description A person-scope option's change. */
+        PersonChange: {
+            /** @description The default value. */
+            default: unknown;
+            resolve?: string;
+            rows: components["schemas"]["GroupValueInput"][];
+        };
+        /** @description One group row (group_id the id the panel showed, absent for an added row). */
+        GroupValueInput: {
+            group: string;
+            /** @description The group's value. */
+            value: unknown;
+            group_id?: number;
+        };
+        /** @description One secret change: exactly one of value, generate, clear (the Hub checks it). Write-only: a value is never answered, logged or audited. */
+        SecretChange: {
+            value?: string;
+            generate?: boolean;
+            clear?: boolean;
+        };
+        /** @description One records option's change (contract §13.12): the panel's rev, the whole desired order and the removed ids. A stale rev is a 409. */
+        RecordsChange: {
+            rev: string;
+            items: components["schemas"]["RecordItemInput"][];
+            remove?: string[];
+        };
+        /** @description One record of the order (no id = new). */
+        RecordItemInput: {
+            id?: string;
+            /** @description field key → its value. */
+            values: {
+                [key: string]: unknown;
+            };
+            /** @description group / groups field key → group name → the id the panel showed. */
+            group_ids?: {
+                [key: string]: {
+                    [key: string]: number;
+                };
+            };
+            /** @description secret field key → its change. */
+            secrets?: {
+                [key: string]: components["schemas"]["SecretChange"];
+            };
+        };
+        /** @description A settings save's answer (hub.SaveResult). */
+        SaveResult: {
+            /** @enum {string} */
+            effect: "none" | "reload" | "restart";
+            changed: string[];
+            warnings?: string[];
+            deliveries?: components["schemas"]["DeliveryReport"];
+            /** @description records option key → its ids in item order and its new revision. */
+            records?: {
+                [key: string]: components["schemas"]["RecordsSaved"];
+            };
+        };
+        RecordsSaved: {
+            ids: string[];
+            rev: string;
+        };
+        /** @description A delivery run's outcome per unit (hub.DeliveryReport). */
+        DeliveryReport: {
+            instance: string;
+            units: components["schemas"]["UnitResult"][];
+        };
+        /** @description What saving a settings body would do (hub.Preview; nothing is stored). plan_hash is for the Portcullis MCP: the HTTP save ignores it. */
+        Preview: {
+            /** @enum {string} */
+            effect: "none" | "reload" | "restart";
+            /** @description option key → its preview. */
+            options: {
+                [key: string]: components["schemas"]["OptionPreview"];
+            };
+            population: components["schemas"]["PopulationView"];
+            warnings: string[];
+            /** @description What the save does to records ("Adds share Scans …"). */
+            records?: string[];
+            plan_hash: string;
+        };
+        OptionPreview: {
+            people: components["schemas"]["PersonPreview"][];
+            changes: number;
+            no_access: {
+                [key: string]: number;
+            };
+        };
+        PersonPreview: {
+            user: string;
+            display: string;
+            reason: components["schemas"]["ResolveReason"];
+        };
+        /** @description How a person's value was resolved (settings.Reason). */
+        ResolveReason: {
+            /** @enum {string} */
+            source: "group" | "default" | "combined" | "fail-closed";
+            group?: string;
+            groups?: string[];
+            rule: string;
+            others?: components["schemas"]["ResolveCandidate"][];
+        };
+        /** @description A losing group row. */
+        ResolveCandidate: {
+            group: string;
+            value: unknown;
+        };
+        /** @description The one-step add's answer (the new record's id and the records revision). */
+        RecordAdded: {
+            id: string;
+            rev: string;
+        };
+        /** @description GET /api/instances/{id}/signin (hub.InstanceSignInView): the instance's sign-in template pick, its choices and who can't meet it. */
+        InstanceSignIn: {
+            instance: string;
+            name: string;
+            takes_template: boolean;
+            template: string;
+            inherits: boolean;
+            default: string;
+            choices: components["schemas"]["TemplateChoice"][];
+            blocked: components["schemas"]["BlockedPerson"][];
+            people_unknown?: string;
+        };
+        TemplateChoice: {
+            id: string;
+            name: string;
+            sentence: string;
+            score: components["schemas"]["SignInScore"];
+            default: boolean;
+        };
+        /** @description A person who can't meet a sign-in template, and why. */
+        BlockedPerson: {
+            user: string;
+            why: string;
+        };
+        /** @description GET /api/instances/{id}/env (contract §11.9). */
+        EnvView: {
+            rows: components["schemas"]["EnvRow"][];
+        };
+        /** @description One environment variable (hub.EnvRow). A secret row never carries its value; hub_set rows can't be overridden. */
+        EnvRow: {
+            name: string;
+            default: string;
+            /** @enum {string} */
+            source: "template" | "hub" | "option" | "custom";
+            value: string;
+            overridden: boolean;
+            hub_set: boolean;
+            secret: boolean;
+        };
+        /** @description An env override's or reset's answer: the variable's row now (null when a variable you added was removed) and the effect. */
+        EnvChange: {
+            row: components["schemas"]["EnvRow"] | null;
+            /** @enum {string} */
+            effect: "none" | "restart";
+        };
+        /** @description GET /api/templates/compose/{id} (hub.ComposeView): the template's compose.yml and the Hub override (read-only), the custom override (editable; "" = none), the rules, the -f order and the services. */
+        ComposeView: {
+            compose: string;
+            hub_override: string;
+            hub_override_error?: string;
+            user_override: string;
+            enabled: boolean;
+            rules: string[];
+            files: string[];
+            /** @description compose.yml's service names (null when it doesn't parse). */
+            services: string[] | null;
+        };
+        /** @description A custom override save's answer (it applies on the next restart). */
+        OverrideSaved: {
+            restart_required: boolean;
+            /** @enum {string} */
+            status: "saved" | "removed";
+        };
+        /** @description A command's output and exit code. */
+        ExecResult: {
+            output: string;
+            exitCode: number;
+        };
+        /** @description GET /api/folders. */
+        FoldersList: {
+            folders: components["schemas"]["FolderView"][];
+        };
+        /** @description A shared folder (hub.FolderView). */
+        FolderView: {
+            id: string;
+            name: string;
+            path: string;
+            /** @description "" = the primary. */
+            server: string;
+            description: string;
+            gid: number;
+            adopted: boolean;
+            uses: components["schemas"]["FolderUse"][];
+            last_op?: components["schemas"]["OpRecord"];
+            last_check?: components["schemas"]["FolderScanSummary"];
+            last_apply?: components["schemas"]["FolderApply"];
+        };
+        /** @description An option of an instance that uses the folder. */
+        FolderUse: {
+            instance: string;
+            key: string;
+            label: string;
+            subpath: string;
+            access: string;
+            declared: boolean;
+            read_only: boolean;
+        };
+        /** @description The folder's last disk scan. */
+        FolderScanSummary: {
+            target: string;
+            /** Format: date-time */
+            at: string;
+            partial: boolean;
+            entries: number;
+        };
+        /** @description The folder's last apply (its snapshot, for "Undo last fix…"). */
+        FolderApply: {
+            /** Format: date-time */
+            at: string;
+            /** @description rw | r */
+            files: string;
+            owner_uid?: number;
+            snapshot?: string;
+            root_dev?: number;
+            root_ino?: number;
+            root_mount_root?: string;
         };
     };
     responses: never;
@@ -8526,13 +8853,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The folders. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["FoldersList"];
                 };
             };
             /** @description An error */
@@ -9715,13 +10042,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The rows. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["EnvView"];
                 };
             };
             /** @description An error */
@@ -9745,19 +10072,22 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": {
+                    /** @description The value; null is refused (400). */
+                    value: string | null;
+                };
             };
         };
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The variable's row and the effect. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["EnvChange"];
                 };
             };
             /** @description An error */
@@ -9783,13 +10113,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The variable's row and the effect. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["EnvChange"];
                 };
             };
             /** @description An error */
@@ -10271,19 +10601,19 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": components["schemas"]["SettingsBody"];
             };
         };
         responses: {
-            /** @description OK (schema todo) */
+            /** @description Saved. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["SaveResult"];
                 };
             };
             /** @description An error */
@@ -10308,19 +10638,22 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": {
+                    /** @description The person's value (the option's type decides the shape). */
+                    value: unknown;
+                };
             };
         };
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The person's entry. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["EntryRow"];
                 };
             };
             /** @description An error */
@@ -10347,14 +10680,12 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
-            200: {
+            /** @description Cleared. */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": unknown;
-                };
+                content?: never;
             };
             /** @description An error */
             default: {
@@ -10376,19 +10707,19 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": components["schemas"]["SettingsBody"];
             };
         };
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The preview. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["Preview"];
                 };
             };
             /** @description An error */
@@ -10412,19 +10743,21 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": {
+                    rev: string;
+                };
             };
         };
         responses: {
-            /** @description OK (schema todo) */
+            /** @description Added. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["RecordAdded"];
                 };
             };
             /** @description An error */
@@ -10449,17 +10782,17 @@ export interface operations {
         };
         requestBody?: {
             content: {
-                "application/json": unknown;
+                "application/json": Record<string, never>;
             };
         };
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The delivery run's outcome. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["DeliveryReport"];
                 };
             };
             /** @description An error */
@@ -10484,13 +10817,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The pick. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["InstanceSignIn"];
                 };
             };
             /** @description An error */
@@ -14224,13 +14557,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The layers. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["ComposeView"];
                 };
             };
             /** @description An error */
@@ -14253,19 +14586,22 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": {
+                    /** @description The override's YAML ("" removes it); null is refused. */
+                    user_override: string | null;
+                };
             };
         };
         responses: {
-            /** @description OK (schema todo) */
+            /** @description Saved or removed. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["OverrideSaved"];
                 };
             };
             /** @description An error */
@@ -14358,19 +14694,22 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": {
+                    service: string;
+                    command: string;
+                };
             };
         };
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The output and exit code. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["ExecResult"];
                 };
             };
             /** @description An error */
@@ -14470,17 +14809,17 @@ export interface operations {
         };
         requestBody?: {
             content: {
-                "application/json": unknown;
+                "application/json": Record<string, never>;
             };
         };
         responses: {
-            /** @description OK (schema todo) */
-            200: {
+            /** @description Started. */
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["AsyncOp"];
                 };
             };
             /** @description An error */

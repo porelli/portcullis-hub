@@ -1028,10 +1028,7 @@ func (s *Server) handleTemplateExec(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	var req struct {
-		Service string `json:"service"`
-		Command string `json:"command"`
-	}
+	var req execBody
 	if !decodeJSON(w, r, &req) {
 		return
 	}
@@ -1041,6 +1038,12 @@ func (s *Server) handleTemplateExec(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, res)
+}
+
+// execBody is POST /api/templates/exec/{id}'s body.
+type execBody struct {
+	Service string `json:"service"`
+	Command string `json:"command"`
 }
 
 // execInstance is the exec's work (route and exec); audited
@@ -1081,9 +1084,7 @@ func (s *Server) handleTemplateCompose(w http.ResponseWriter, r *http.Request) {
 		}
 		writeJSON(w, v)
 	case http.MethodPut:
-		var req struct {
-			UserOverride *string `json:"user_override"`
-		}
+		var req userOverrideBody
 		if !decodeJSON(w, r, &req) {
 			return
 		}
@@ -1102,10 +1103,23 @@ func (s *Server) handleTemplateCompose(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// userOverrideBody is PUT /api/templates/compose/{id}'s body (a missing
+// or null user_override is refused, 400).
+type userOverrideBody struct {
+	UserOverride *string `json:"user_override"`
+}
+
+// overrideSaved is the custom override save's answer: status "saved" or
+// "removed", and whether the app needs a restart for it.
+type overrideSaved struct {
+	RestartRequired bool   `json:"restart_required"`
+	Status          string `json:"status"`
+}
+
 // saveUserOverride is the custom override save's work (route and
 // save_custom_override); audited app.compose_override, never with the
 // content (it may hold env values).
-func (s *Server) saveUserOverride(a directory.Actor, id, content string) (map[string]any, error) {
+func (s *Server) saveUserOverride(a directory.Actor, id, content string) (*overrideSaved, error) {
 	s.rec("SaveUserOverride", id, content)
 	restart, detail, err := s.Hub.SaveUserOverride(id, content)
 	if !errors.Is(err, hub.ErrNotFound) {
@@ -1118,7 +1132,7 @@ func (s *Server) saveUserOverride(a directory.Actor, id, content string) (map[st
 	if detail == "removed" {
 		status = "removed"
 	}
-	return map[string]any{"status": status, "restart_required": restart}, nil
+	return &overrideSaved{RestartRequired: restart, Status: status}, nil
 }
 
 // defaultStatus gives a plain error (no StatusError, no ErrBusy, no

@@ -81,6 +81,48 @@ export type DoctorFinding = components['schemas']['DoctorFinding'];
 export type FreshProof = components['schemas']['FreshProof'];
 export type ConfirmFreshBody = components['schemas']['ConfirmFreshBody'];
 
+// The instance page's Settings and Expert tabs (Plan 3c).
+/** PUT /api/instances/{id}/settings and its preview's body: only what changed. */
+export type SettingsBody = components['schemas']['SettingsBody'];
+export type PersonChange = components['schemas']['PersonChange'];
+export type GroupValueInput = components['schemas']['GroupValueInput'];
+/** A secret change: write-only (never answered). */
+export type SecretChange = components['schemas']['SecretChange'];
+export type RecordsChange = components['schemas']['RecordsChange'];
+export type RecordItemInput = components['schemas']['RecordItemInput'];
+export type SaveResult = components['schemas']['SaveResult'];
+export type RecordsSaved = components['schemas']['RecordsSaved'];
+/** POST /api/instances/{id}/settings/retry; SaveResult.deliveries. */
+export type DeliveryReport = components['schemas']['DeliveryReport'];
+export type UnitResult = components['schemas']['UnitResult'];
+export type Preview = components['schemas']['Preview'];
+export type OptionPreview = components['schemas']['OptionPreview'];
+export type PersonPreview = components['schemas']['PersonPreview'];
+export type ResolveReason = components['schemas']['ResolveReason'];
+/** POST /api/instances/{id}/settings/records/{key}: {id, rev}. */
+export type RecordAdded = components['schemas']['RecordAdded'];
+/** PUT /api/instances/{id}/settings/entries/{key}/{user}. */
+export type EntryRow = components['schemas']['EntryRow'];
+/** GET /api/instances/{id}/signin. */
+export type InstanceSignIn = components['schemas']['InstanceSignIn'];
+export type TemplateChoice = components['schemas']['TemplateChoice'];
+export type BlockedPerson = components['schemas']['BlockedPerson'];
+/** GET /api/instances/{id}/env: {rows}. */
+export type EnvView = components['schemas']['EnvView'];
+/** One env row as the server sends it (secret rows carry no value). */
+export type EnvRowView = components['schemas']['EnvRow'];
+/** PUT / DELETE /api/instances/{id}/env/{name}: {row, effect}. */
+export type EnvChange = components['schemas']['EnvChange'];
+/** GET /api/templates/compose/{id}. */
+export type ComposeView = components['schemas']['ComposeView'];
+/** PUT /api/templates/compose/{id}: {restart_required, status}. */
+export type OverrideSaved = components['schemas']['OverrideSaved'];
+/** POST /api/templates/exec/{id}. */
+export type ExecResult = components['schemas']['ExecResult'];
+/** GET /api/folders: {folders}. */
+export type FoldersList = components['schemas']['FoldersList'];
+export type FolderView = components['schemas']['FolderView'];
+
 /**
  * Session loss detection.
  *

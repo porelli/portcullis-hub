@@ -168,13 +168,13 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestHubSetupDeriveID` | internal/httpapi/webui_setup_test.go:57 | webui_setup_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestHubSetupRequestBody` | internal/httpapi/webui_setup_test.go:120 | webui_setup_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestHubSetupErrorPlacement` | internal/httpapi/webui_setup_test.go:178 | webui_setup_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestHubSetupFirstGroupsWording` | internal/httpapi/webui_setup_test.go:283 | webui_setup_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestHubSetupSmallRules` | internal/httpapi/webui_setup_test.go:310 | webui_setup_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestHubSetupStartFlow` | internal/httpapi/webui_setup_test.go:330 | webui_setup_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestSettingsSetupEditors` | internal/httpapi/webui_setup_test.go:373 | webui_setup_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestSetupResourceWarningsNode` | internal/httpapi/webui_setup_test.go:398 | webui_setup_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestSettingsMemoryHint` | internal/httpapi/webui_setup_test.go:473 | webui_setup_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestSetupFormMemoryHint` | internal/httpapi/webui_setup_test.go:508 | webui_setup_test.go | new test: —
+- [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestHubSetupFirstGroupsWording` | internal/httpapi/webui_setup_test.go:304 | webui_setup_test.go | new test: —
+- [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestHubSetupSmallRules` | internal/httpapi/webui_setup_test.go:331 | webui_setup_test.go | new test: —
+- [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestHubSetupStartFlow` | internal/httpapi/webui_setup_test.go:351 | webui_setup_test.go | new test: —
+- [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestSettingsSetupEditors` | internal/httpapi/webui_setup_test.go:394 | webui_setup_test.go | new test: —
+- [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestSetupResourceWarningsNode` | internal/httpapi/webui_setup_test.go:419 | webui_setup_test.go | new test: —
+- [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestSettingsMemoryHint` | internal/httpapi/webui_setup_test.go:494 | webui_setup_test.go | new test: —
+- [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestSetupFormMemoryHint` | internal/httpapi/webui_setup_test.go:529 | webui_setup_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-avail-n1` | web/availability.js:72 | webui_availability_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-n1-level` | web/availability.js:75 | webui_availability_test.go, webui_ha_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-avail-tab` | web/availability.js:83 | webui_availability_test.go | new test: —

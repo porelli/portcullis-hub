@@ -403,14 +403,25 @@ func (s *Server) handleInstanceEnv(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, rows)
 }
 
+// envView is GET /api/instances/{id}/env's answer.
+type envView struct {
+	Rows []hub.EnvRow `json:"rows"`
+}
+
+// envValueBody is PUT /api/instances/{id}/env/{name}'s body (a missing or
+// null value is refused, 400).
+type envValueBody struct {
+	Value *string `json:"value"`
+}
+
 // envRows is the env rows' read (route and get_env): {"rows": […]}.
 // Secret rows never carry a value.
-func (s *Server) envRows(id string) (map[string][]hub.EnvRow, error) {
+func (s *Server) envRows(id string) (*envView, error) {
 	rows, err := s.Hub.EnvRows(id)
 	if err != nil {
 		return nil, defaultStatus(err, http.StatusInternalServerError)
 	}
-	return map[string][]hub.EnvRow{"rows": rows}, nil
+	return &envView{Rows: rows}, nil
 }
 
 // handleSetEnvOverride overrides a variable or adds one ({"value"}).
@@ -422,9 +433,7 @@ func (s *Server) handleSetEnvOverride(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	var b struct {
-		Value *string `json:"value"`
-	}
+	var b envValueBody
 	if !decodeStrict(w, r, &b, `{"value": "<text>"}`) {
 		return
 	}
