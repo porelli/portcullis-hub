@@ -62,11 +62,13 @@ matrix.manifest = { ...matrix.manifest, name: 'Matrix Synapse' };
 export const FAMILY_NOTES_HTML =
   '<p>People sign in with Portcullis (OpenID Connect). Desktop and phone clients use app passwords, created in Nextcloud under Personal settings → Security.</p>';
 
-/** nextcloud with its sign-in notes and a setup choice (the Overview's "Setup choices" fact). */
+/** nextcloud with its host routers, its sign-in notes and a setup choice (the Overview's "Setup choices" fact). */
 function withOverview(t: CatalogEntry): CatalogEntry {
   if (t.id !== 'nextcloud') return t;
   return {
     ...t,
+    // Its two host routers (the Addresses card's rows).
+    host_routers: { nextcloud: 'cloud', office: 'office' },
     manifest: {
       ...t.manifest,
       auth: { ...t.manifest.auth, notes_html: FAMILY_NOTES_HTML },

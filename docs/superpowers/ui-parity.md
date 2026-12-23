@@ -13,14 +13,14 @@ Columns: area | item | old source file:line | old test files | new test.
 |---|---|
 | Shell, fresh-auth, old links (Plan 1) | 5 / 32 |
 | Updates (Plan 2) | 65 / 65 |
-| Apps, Marketplace, instance pages (Plan 3) | 115 / 511 |
+| Apps, Marketplace, instance pages (Plan 3) | 126 / 511 |
 | Backups (Plan 4) | 0 / 46 |
 | Doctor + Usage + Live (Plan 5) | 0 / 135 |
 | Access (Plan 6) | 0 / 49 |
 | Settings (Plan 7) | 1 / 482 |
 | Audit + confirm page (Plan 8) | 0 / 27 |
 | people.<domain> (Plan 9) | 0 / 459 |
-| Total | 186 / 1806 |
+| Total | 197 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -336,10 +336,10 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-lan-ack` | web/index.html:3767 | — | new test: ui/apps/hub/components/apps/instance-actions.test.tsx::Enable asks LAN-only with a required tick
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-lan-cancel` | web/index.html:3768 | — | new test: ui/apps/hub/components/apps/instance-actions.test.tsx::Enable asks LAN-only with a required tick
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-lan-go` | web/index.html:3769 | — | new test: ui/apps/hub/components/apps/instance-actions.test.tsx::Enable asks LAN-only with a required tick
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-host-router` | web/index.html:3872 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | id `#host-` | web/index.html:3872 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-immutable` | web/index.html:3873 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-immutable="1"` | web/index.html:3873 | webui_drift_test.go, webui_servers_test.go | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-host-router` | web/index.html:3872 | — | new test: ui/apps/hub/components/instance/host-editor.test.tsx::fixed routers are read-only with their note
+- [x] Apps, Marketplace, instance pages (Plan 3) | id `#host-` | web/index.html:3872 | — | new test: ui/apps/hub/components/instance/host-editor.test.tsx::fixed routers are read-only with their note
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-immutable` | web/index.html:3873 | — | new test: ui/apps/hub/components/instance/host-editor.test.tsx::fixed routers are read-only with their note
+- [x] Apps, Marketplace, instance pages (Plan 3) | value `data-immutable="1"` | web/index.html:3873 | webui_drift_test.go, webui_servers_test.go | new test: ui/apps/hub/components/instance/host-editor.test.tsx::fixed routers are read-only with their note
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-compat-badge` | web/index.html:3939 | webui_apps_test.go | new test: ui/apps/hub/components/apps/apps-table.test.tsx::compat badge and refused Enable
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-enable` | web/index.html:4028 | — | new test: ui/apps/hub/components/apps/apps-table.test.tsx::rows match the mockup
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-inst-toggle` | web/index.html:4028 | webui_apps_test.go, webui_bypass_test.go | new test: ui/apps/hub/components/apps/apps-table.test.tsx::rows match the mockup
@@ -378,7 +378,7 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-pg-label-result` | web/index.html:4354 | — | new test: ui/apps/hub/components/instance/overview/instance-card.test.tsx::label saves and says what people now see
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-compose-project` | web/index.html:4358 | — | new test: ui/apps/hub/components/instance/overview/instance-card.test.tsx::facts list
 - [x] Apps, Marketplace, instance pages (Plan 3) | value `data-page-tab-go="groups"` | web/index.html:4360 | webui_pending_test.go, webui_picker_test.go, webui_records_test.go | new test: ui/apps/hub/components/instance/overview/instance-card.test.tsx::who is in it links to the Groups tab
-- [ ] Apps, Marketplace, instance pages (Plan 3) | id `#inst-hosts-editor` | web/index.html:4372 | — | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | id `#inst-hosts-editor` | web/index.html:4372 | — | new test: ui/apps/hub/components/instance/host-editor.test.tsx::fixed routers are read-only with their note
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-reach-box` | web/index.html:4373 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-reach-section` | web/index.html:4373 | — | new test: —
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-pg-containers` | web/index.html:4374 | — | new test: ui/apps/hub/components/instance/overview/containers-card.test.tsx::containers: 4 of 5 running, restarting (3 times), refresh
@@ -387,12 +387,12 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-srv-inst-box` | web/index.html:4377 | — | new test: —
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-runs-on` | web/index.html:4391 | — | new test: ui/apps/hub/components/instance/overview/instance-card.test.tsx::facts list
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-managed-by-portcullis` | web/index.html:4409 | webui_mail_test.go, webui_marketplace_test.go | new test: ui/apps/hub/components/apps/apps-table.test.tsx::rows match the mockup
-- [ ] Apps, Marketplace, instance pages (Plan 3) | id `#inst-move-domain` | web/index.html:4416 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-inst-fill` | web/index.html:4417 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-inst-fill="1"` | web/index.html:4417 | webui_drift_test.go, webui_servers_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | id `#inst-hosts-result` | web/index.html:4419 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-inst-save-hosts` | web/index.html:4420 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-inst-save-hosts="1"` | web/index.html:4420 | webui_drift_test.go, webui_servers_test.go | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | id `#inst-move-domain` | web/index.html:4416 | — | new test: ui/apps/hub/components/instance/overview/addresses-card.test.tsx::Fill hostnames uses the chosen domain and keeps fixed rows
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-inst-fill` | web/index.html:4417 | — | new test: ui/apps/hub/components/instance/overview/addresses-card.test.tsx::Fill hostnames uses the chosen domain and keeps fixed rows
+- [x] Apps, Marketplace, instance pages (Plan 3) | value `data-inst-fill="1"` | web/index.html:4417 | webui_drift_test.go, webui_servers_test.go | new test: ui/apps/hub/components/instance/overview/addresses-card.test.tsx::Fill hostnames uses the chosen domain and keeps fixed rows
+- [x] Apps, Marketplace, instance pages (Plan 3) | id `#inst-hosts-result` | web/index.html:4419 | — | new test: ui/apps/hub/components/instance/overview/addresses-card.test.tsx::refusal shows in #inst-hosts-result and keeps the values
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-inst-save-hosts` | web/index.html:4420 | — | new test: ui/apps/hub/components/instance/overview/addresses-card.test.tsx::refusal shows in #inst-hosts-result and keeps the values
+- [x] Apps, Marketplace, instance pages (Plan 3) | value `data-inst-save-hosts="1"` | web/index.html:4420 | webui_drift_test.go, webui_servers_test.go | new test: ui/apps/hub/components/instance/overview/addresses-card.test.tsx::refusal shows in #inst-hosts-result and keeps the values
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-grp-card` | web/index.html:4532 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-pg-create-groups` | web/index.html:4539 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-inst-close` | web/index.html:4561 | webui_setup_test.go | new test: —

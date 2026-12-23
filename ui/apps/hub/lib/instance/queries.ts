@@ -3,11 +3,20 @@
 /**
  * The instance page's own reads (contract §11.7, §17): the instance's last
  * operation (the op banner and the failed notice) and the doctor's report
- * (the doctor line), both only while the page shows the instance; and the
- * servers list (the Overview's "Runs on").
+ * (the doctor line), both only while the page shows the instance; the
+ * servers list (the Overview's "Runs on") and the domains (Addresses).
  */
 import { useQuery } from '@tanstack/react-query';
-import { api, unwrap, type DoctorFinding, type DoctorReport, type OpRecord, type ServersPage } from '@portcullis/api';
+import {
+  api,
+  unwrap,
+  type DoctorFinding,
+  type DoctorReport,
+  type DomainView,
+  type DomainsUnavailable,
+  type OpRecord,
+  type ServersPage,
+} from '@portcullis/api';
 import { usePoll } from '@portcullis/ui';
 import { INSTANCES_MS } from '../apps/queries';
 
@@ -32,6 +41,26 @@ export function useServers(enabled = true) {
   return useQuery({
     queryKey: ['servers'],
     queryFn: async () => unwrap<ServersPage>(await api.GET('/api/servers', {})),
+    enabled,
+  });
+}
+
+/**
+ * GET /api/domains, read once while the Addresses card shows ("Move to
+ * domain"). While the domains service is unavailable (503) its last known
+ * list is used; any other failure is an error.
+ */
+export function useDomains(enabled = true) {
+  return useQuery({
+    queryKey: ['domains'],
+    queryFn: async (): Promise<DomainView[]> => {
+      const r = await api.GET('/api/domains', {});
+      if (r.response.status === 503) {
+        const body = r.error as DomainsUnavailable | undefined;
+        if (body && Array.isArray(body.domains)) return body.domains;
+      }
+      return (await unwrap<DomainView[]>(r)) || [];
+    },
     enabled,
   });
 }

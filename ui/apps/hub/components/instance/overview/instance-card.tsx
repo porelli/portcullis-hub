@@ -22,15 +22,23 @@ import { useServers } from '../../../lib/instance/queries';
 import { serverName, serverShown } from '../../../lib/instance/servers';
 import { instanceHref } from '../../../lib/updates/format';
 import { OverviewCard } from './card';
+import { useDraft } from './drafts';
 
 const LINK = 'text-accent underline-offset-2 hover:underline';
+
+interface LabelDraft {
+  label: string;
+  result: { ok: boolean; text: string } | null;
+}
 
 /** The label editor: the input, Save label and its result (a refusal is an alert under the field). */
 function LabelField({ inst, app }: { inst: InstanceView; app: string }) {
   const qc = useQueryClient();
   const canWrite = useCanWrite();
-  const [label, setLabel] = React.useState(inst.label || '');
-  const [result, setResult] = React.useState<{ ok: boolean; text: string } | null>(null);
+  // The draft lives in OverviewTab (ruling R12): a layout switch keeps it.
+  const [draft, setDraft] = useDraft<LabelDraft>('label:' + inst.id, () => ({ label: inst.label || '', result: null }));
+  const { label, result } = draft;
+  const setResult = (r: LabelDraft['result']) => setDraft((d) => ({ ...d, result: r }));
   const hintId = React.useId();
   const resultId = React.useId();
 
@@ -39,7 +47,12 @@ function LabelField({ inst, app }: { inst: InstanceView; app: string }) {
       unwrap<InstanceView>(
         await api.PUT('/api/instances/{id}/label', { params: { path: { id: inst.id } }, body: { label: value } })
       ),
-    onSuccess: (v, value) => setResult({ ok: true, text: 'Saved: people now see “' + ((v && v.name) || value) + '”.' }),
+    // The field shows the saved (trimmed) label.
+    onSuccess: (v, value) =>
+      setDraft({
+        label: (v && v.label) || value,
+        result: { ok: true, text: 'Saved: people now see “' + ((v && v.name) || value) + '”.' },
+      }),
     onError: (err) => setResult({ ok: false, text: (err as Error).message || 'The label could not be saved.' }),
     // The header and the lists read the new name from the list.
     onSettled: () => qc.invalidateQueries({ queryKey: ['instances'] }),
@@ -73,8 +86,8 @@ function LabelField({ inst, app }: { inst: InstanceView; app: string }) {
           className="min-w-0 flex-1"
           aria-describedby={result && !result.ok ? `${resultId} ${hintId}` : hintId}
           onChange={(e) => {
-            setLabel(e.target.value);
-            if (result && !result.ok) setResult(null);
+            const v = e.target.value;
+            setDraft((d) => ({ label: v, result: d.result && !d.result.ok ? null : d.result }));
           }}
         />
         <Button write type="submit" variant="outline" size="sm" data-pg-label-save="" disabled={save.isPending}>
@@ -86,7 +99,7 @@ function LabelField({ inst, app }: { inst: InstanceView; app: string }) {
       </p>
       {result &&
         (result.ok ? (
-          <p data-pg-label-result="" className="mt-2 flex items-center gap-1.5 text-sm text-text">
+          <p data-pg-label-result="" role="status" className="mt-2 flex items-center gap-1.5 text-sm text-text">
             <Check className="h-4 w-4 shrink-0 text-success" aria-hidden="true" />
             {result.text}
           </p>

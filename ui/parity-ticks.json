@@ -176,5 +176,16 @@
   "Settings (Plan 7) | hook `data-runs-on`": "ui/apps/hub/components/instance/overview/instance-card.test.tsx::facts list",
   "Apps, Marketplace, instance pages (Plan 3) | hook `data-pg-containers`": "ui/apps/hub/components/instance/overview/containers-card.test.tsx::containers: 4 of 5 running, restarting (3 times), refresh",
   "Apps, Marketplace, instance pages (Plan 3) | hook `data-pg-containers-reload`": "ui/apps/hub/components/instance/overview/containers-card.test.tsx::containers: 4 of 5 running, restarting (3 times), refresh",
-  "Apps, Marketplace, instance pages (Plan 3) | id `#inst-lastop`": "ui/apps/hub/components/instance/overview/last-op-card.test.tsx::last op and newest backup lines; show steps opens the sheet"
+  "Apps, Marketplace, instance pages (Plan 3) | id `#inst-lastop`": "ui/apps/hub/components/instance/overview/last-op-card.test.tsx::last op and newest backup lines; show steps opens the sheet",
+  "Apps, Marketplace, instance pages (Plan 3) | id `#inst-hosts-editor`": "ui/apps/hub/components/instance/host-editor.test.tsx::fixed routers are read-only with their note",
+  "Apps, Marketplace, instance pages (Plan 3) | hook `data-host-router`": "ui/apps/hub/components/instance/host-editor.test.tsx::fixed routers are read-only with their note",
+  "Apps, Marketplace, instance pages (Plan 3) | hook `data-immutable`": "ui/apps/hub/components/instance/host-editor.test.tsx::fixed routers are read-only with their note",
+  "Apps, Marketplace, instance pages (Plan 3) | value `data-immutable=\"1\"`": "ui/apps/hub/components/instance/host-editor.test.tsx::fixed routers are read-only with their note",
+  "Apps, Marketplace, instance pages (Plan 3) | id `#host-`": "ui/apps/hub/components/instance/host-editor.test.tsx::fixed routers are read-only with their note",
+  "Apps, Marketplace, instance pages (Plan 3) | id `#inst-move-domain`": "ui/apps/hub/components/instance/overview/addresses-card.test.tsx::Fill hostnames uses the chosen domain and keeps fixed rows",
+  "Apps, Marketplace, instance pages (Plan 3) | hook `data-inst-fill`": "ui/apps/hub/components/instance/overview/addresses-card.test.tsx::Fill hostnames uses the chosen domain and keeps fixed rows",
+  "Apps, Marketplace, instance pages (Plan 3) | value `data-inst-fill=\"1\"`": "ui/apps/hub/components/instance/overview/addresses-card.test.tsx::Fill hostnames uses the chosen domain and keeps fixed rows",
+  "Apps, Marketplace, instance pages (Plan 3) | hook `data-inst-save-hosts`": "ui/apps/hub/components/instance/overview/addresses-card.test.tsx::refusal shows in #inst-hosts-result and keeps the values",
+  "Apps, Marketplace, instance pages (Plan 3) | value `data-inst-save-hosts=\"1\"`": "ui/apps/hub/components/instance/overview/addresses-card.test.tsx::refusal shows in #inst-hosts-result and keeps the values",
+  "Apps, Marketplace, instance pages (Plan 3) | id `#inst-hosts-result`": "ui/apps/hub/components/instance/overview/addresses-card.test.tsx::refusal shows in #inst-hosts-result and keeps the values"
 }

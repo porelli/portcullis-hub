@@ -76,7 +76,9 @@ describe('<InstanceCard>', () => {
       return r;
     });
     expect(result).toHaveTextContent('Saved: people now see “Nextcloud · Work”.');
-    expect(result).not.toHaveAttribute('role', 'alert');
+    expect(result).toHaveAttribute('role', 'status');
+    // The field shows the saved, trimmed label.
+    expect(input.value).toBe('Work');
     const put = sent.find((s) => s.method === 'PUT');
     expect(put).toEqual({ method: 'PUT', path: LABEL, query: '', body: { label: 'Work' } });
     // The list is read again (never written into the cache by hand).
