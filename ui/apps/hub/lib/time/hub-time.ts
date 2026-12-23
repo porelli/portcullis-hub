@@ -61,6 +61,16 @@ export interface HubTime {
   ago(iso: string, now?: number): string;
 }
 
+/** The current time (ms), read at mount and again every intervalMs: the ago() words' "now". */
+export function useNow(intervalMs = 60000): number {
+  const [now, setNow] = React.useState(() => Date.now());
+  React.useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), intervalMs);
+    return () => clearInterval(t);
+  }, [intervalMs]);
+  return now;
+}
+
 /** The Hub-time formatters for the session's zone. */
 export function useHubTime(): HubTime {
   const zone = useSession().time_zone || 'UTC';

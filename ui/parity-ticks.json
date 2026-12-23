@@ -582,5 +582,21 @@
   "Apps, Marketplace, instance pages (Plan 3) | test `TestRecordAddedJS`": "ui/apps/hub/test/settings-records.test.ts::a reserved record joins the draft and its base (TestRecordAddedJS)",
   "Apps, Marketplace, instance pages (Plan 3) | test `TestRecordEditJS`": "ui/apps/hub/test/settings-records.test.ts::an edit lands in the values; an empty one clears the field (TestRecordEditJS)",
   "Apps, Marketplace, instance pages (Plan 3) | test `TestRecordsHtmlJS`": "ui/apps/hub/test/settings-records.test.ts::records html words (TestRecordsHtmlJS)",
-  "Apps, Marketplace, instance pages (Plan 3) | confirm `'Leave ' + (inst ? instName(inst) : pageCtx.id) + '? Its unsaved changes are lo…`": "ui/apps/hub/components/instance/leave-guard.test.tsx::the guard confirm is the old words with Stay focused"
+  "Apps, Marketplace, instance pages (Plan 3) | confirm `'Leave ' + (inst ? instName(inst) : pageCtx.id) + '? Its unsaved changes are lo…`": "ui/apps/hub/components/instance/leave-guard.test.tsx::the guard confirm is the old words with Stay focused",
+  "Backups (Plan 4) | test `TestBackupsCoreCard`": "ui/apps/hub/components/backups/core-card.test.tsx::core card states",
+  "Backups (Plan 4) | test `TestBackupsTabWired`": "ui/apps/hub/components/backups/backups-page.test.tsx::renders in #backups-root with three sections",
+  "Backups (Plan 4) | id `#tab-backups`": "ui/apps/hub/test/layout.test.tsx::nav: #backups-tab [data-badge=backups] is amber with its label",
+  "Backups (Plan 4) | id `#backups-root`": "ui/apps/hub/components/backups/backups-page.test.tsx::renders in #backups-root with three sections",
+  "Backups (Plan 4) | hook `data-bk`": "ui/apps/hub/components/backups/backups-page.test.tsx::renders in #backups-root with three sections",
+  "Backups (Plan 4) | hook `data-bk-age`": "ui/apps/hub/components/backups/core-card.test.tsx::core card states",
+  "Backups (Plan 4) | hook `data-bk-core`": "ui/apps/hub/components/backups/core-card.test.tsx::core card states",
+  "Backups (Plan 4) | id `#backups-core`": "ui/apps/hub/components/backups/core-card.test.tsx::core card states",
+  "Backups (Plan 4) | hook `data-bk-core-error`": "ui/apps/hub/components/backups/core-card.test.tsx::core card states",
+  "Backups (Plan 4) | hook `data-bk-core-none`": "ui/apps/hub/components/backups/core-card.test.tsx::core card states",
+  "Backups (Plan 4) | hook `data-bk-dest`": "ui/apps/hub/components/backups/core-card.test.tsx::core card states",
+  "Backups (Plan 4) | hook `data-bk-next`": "ui/apps/hub/components/backups/core-card.test.tsx::core card states",
+  "Backups (Plan 4) | hook `data-bk-core-note`": "ui/apps/hub/components/backups/core-card.test.tsx::what the Hub can't see folds into details",
+  "Backups (Plan 4) | hook `data-bk-scheds`": "ui/apps/hub/components/backups/schedules-card.test.tsx::rows, skipped words and Change links",
+  "Backups (Plan 4) | hook `data-bk-sched`": "ui/apps/hub/components/backups/schedules-card.test.tsx::rows, skipped words and Change links",
+  "Backups (Plan 4) | hook `data-bk-sched-findings`": "ui/apps/hub/components/backups/schedules-card.test.tsx::doctor findings line"
 }
