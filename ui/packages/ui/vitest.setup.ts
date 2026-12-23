@@ -1,5 +1,14 @@
 import '@testing-library/jest-dom/vitest';
 import 'vitest-axe/extend-expect';
+import { afterEach } from 'vitest';
+import { toast } from 'sonner';
+
+// Sonner 2 keeps toasts in a module-wide store and replays the active ones
+// to every new <Toaster>: without this, one test's toast shows up in the
+// next test's render. dismiss() marks them all dismissed synchronously.
+afterEach(() => {
+  toast.dismiss();
+});
 
 // jsdom has no Request of its own, and Node's refuses relative URLs. The API
 // client (openapi-fetch) takes globalThis.Request when it is created, so this
