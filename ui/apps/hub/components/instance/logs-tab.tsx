@@ -4,7 +4,7 @@
  * <LogsTab id> (the pane is data-ipane="logs"): first the last operation
  * record when it failed (its error, its hint, its Output), then the
  * pickers (service, line count, Refresh) and the container logs (GET
- * /api/templates/logs/{id}?service=&lines=, contract §11.7) as structured
+ * /api/templates/logs/{id}?service=&lines=, contract §11.9) as structured
  * rows: service, the local HH:MM:SS, a word chip for error and warn, the
  * line. Read on open and on Refresh (or a picker change), never polled
  * (the old loadLogs). Lines are text, never markup: ANSI escapes are
