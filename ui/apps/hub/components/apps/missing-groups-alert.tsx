@@ -32,8 +32,8 @@ function GroupLinks({ groups, peopleURL }: { groups: string[]; peopleURL: string
   );
 }
 
-/** The groups created, and each instance's error and warnings. */
-function outcome(res: MissingGroupsCreated): { made: string[]; problems: string[] } {
+/** The groups created, and each instance's error and warnings (also the Groups tab's). */
+export function outcome(res: MissingGroupsCreated): { made: string[]; problems: string[] } {
   const made: string[] = [];
   const problems: string[] = [];
   for (const r of res.results || []) {

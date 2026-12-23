@@ -78,6 +78,12 @@ describe('<InstancePage>', () => {
     expect(overview.querySelector('[data-overview]')).toBeTruthy();
     expect(overview).not.toHaveTextContent('This tab is built in Plan');
     cleanup();
+    // Groups is Task 7's tab.
+    renderPage(<InstancePage id={FAMILY} tab="groups" />);
+    const groups = await find('[data-ipane="groups"]');
+    await waitFor(() => expect(groups.querySelector('[data-grp-card="users"]')).toBeTruthy());
+    expect(groups).not.toHaveTextContent('This tab is built in Plan');
+    cleanup();
     const cases: [string, string][] = [
       ['settings', 'This tab is built in Plan 3c'],
       ['expert', 'This tab is built in Plan 3c'],

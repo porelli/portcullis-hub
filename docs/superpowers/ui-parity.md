@@ -13,14 +13,14 @@ Columns: area | item | old source file:line | old test files | new test.
 |---|---|
 | Shell, fresh-auth, old links (Plan 1) | 5 / 32 |
 | Updates (Plan 2) | 65 / 65 |
-| Apps, Marketplace, instance pages (Plan 3) | 127 / 511 |
+| Apps, Marketplace, instance pages (Plan 3) | 129 / 511 |
 | Backups (Plan 4) | 0 / 46 |
 | Doctor + Usage + Live (Plan 5) | 0 / 135 |
 | Access (Plan 6) | 0 / 49 |
 | Settings (Plan 7) | 20 / 482 |
 | Audit + confirm page (Plan 8) | 0 / 27 |
 | people.<domain> (Plan 9) | 0 / 459 |
-| Total | 217 / 1806 |
+| Total | 219 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -393,8 +393,8 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Apps, Marketplace, instance pages (Plan 3) | id `#inst-hosts-result` | web/index.html:4419 | — | new test: ui/apps/hub/components/instance/overview/addresses-card.test.tsx::refusal shows in #inst-hosts-result and keeps the values
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-inst-save-hosts` | web/index.html:4420 | — | new test: ui/apps/hub/components/instance/overview/addresses-card.test.tsx::refusal shows in #inst-hosts-result and keeps the values
 - [x] Apps, Marketplace, instance pages (Plan 3) | value `data-inst-save-hosts="1"` | web/index.html:4420 | webui_drift_test.go, webui_servers_test.go | new test: ui/apps/hub/components/instance/overview/addresses-card.test.tsx::refusal shows in #inst-hosts-result and keeps the values
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-grp-card` | web/index.html:4532 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-pg-create-groups` | web/index.html:4539 | — | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-grp-card` | web/index.html:4532 | — | new test: ui/apps/hub/components/instance/groups-tab.test.tsx::missing admins group offers Create missing groups and posts {id}
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-pg-create-groups` | web/index.html:4539 | — | new test: ui/apps/hub/components/instance/groups-tab.test.tsx::missing admins group offers Create missing groups and posts {id}
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-inst-close` | web/index.html:4561 | webui_setup_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-inst-close="1"` | web/index.html:4561 | webui_drift_test.go, webui_servers_test.go, webui_setup_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-setup-err` | web/index.html:4654 | webui_setup_test.go | new test: —
