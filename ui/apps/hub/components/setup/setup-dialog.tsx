@@ -269,10 +269,14 @@ export function SetupDialog({ template: tid, another, onClose, onCreated }: Setu
   React.useEffect(() => {
     const s = focusSlot.current;
     if (!s) return;
-    focusSlot.current = null;
     const el = slotEl(boxRef.current, s) || slotEl(boxRef.current, 'general');
-    el?.focus();
-    el?.scrollIntoView?.({ block: 'nearest' });
+    // A render that commits before the refusal's own (the slot still
+    // hidden: a hidden element can't take the focus) keeps the request
+    // for the render that shows it.
+    if (!el || el.hidden) return;
+    focusSlot.current = null;
+    el.focus();
+    el.scrollIntoView?.({ block: 'nearest' });
   });
   const show = (e: Record<string, string>) => {
     // A slot the form doesn't draw: the general one.
@@ -319,6 +323,11 @@ export function SetupDialog({ template: tid, another, onClose, onCreated }: Setu
   const submit = async (start: boolean) => {
     if (busyRef.current) return;
     busyRef.current = true;
+    // The focus leaves what is about to be disabled (a field, a refusal
+    // inside the fieldset, the footer) for the form's box: a focused
+    // element that turns disabled loses the focus, and the dialog's focus
+    // trap would then put it back late, over the refusal's.
+    boxRef.current?.focus({ preventScroll: true });
     setBusy(true);
     let sent = false;
     try {
@@ -408,7 +417,7 @@ export function SetupDialog({ template: tid, another, onClose, onCreated }: Setu
             : 'top-auto! bottom-0 left-0! h-[calc(100dvh-1.5rem)] w-full translate-x-0! translate-y-0! rounded-b-none'
         )}
       >
-        <div id="inst-modal-box" ref={boxRef} className="flex min-h-0 flex-1 flex-col">
+        <div id="inst-modal-box" ref={boxRef} tabIndex={-1} className="flex min-h-0 flex-1 flex-col focus:outline-none">
           <div className="flex items-start gap-3 border-b border-border p-4 pr-14">
             <AppLogo template={tid} initials={initials(app)} logo={!!(t && t.logo_url)} />
             <div className="min-w-0">
