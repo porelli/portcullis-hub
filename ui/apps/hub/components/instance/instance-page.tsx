@@ -21,10 +21,10 @@ import { InstanceNotices } from './instance-notices';
 import { MissingPage } from './missing-page';
 import { PageFlashNotice, usePageFlashFor } from './page-flash';
 import { TabBar, TabPanel } from './tab-bar';
+import { OverviewTab } from './overview/overview-tab';
 
 /** The sub-plan that builds each tab not built yet. */
 const LATER: Partial<Record<TabKey, string>> = {
-  overview: '3b',
   groups: '3b',
   access: '3b',
   logs: '3b',
@@ -42,6 +42,7 @@ const LATER: Partial<Record<TabKey, string>> = {
 
 /** The registry: each tab's body. */
 function TabBody({ tab, inst }: { tab: TabKey; inst: InstanceView }) {
+  if (tab === 'overview') return <OverviewTab inst={inst} />;
   if (tab === 'updates') return <InstanceUpdatesCard id={inst.id} />;
   return <EmptyState title={'This tab is built in Plan ' + (LATER[tab] ?? '3')} />;
 }

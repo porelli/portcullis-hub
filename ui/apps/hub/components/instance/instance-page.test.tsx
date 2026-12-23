@@ -68,11 +68,11 @@ describe('<InstancePage>', () => {
     expect(q('[data-tab-note]')).toHaveTextContent('No tab bogus for this app: showing Overview');
   });
 
-  it('the registry: Updates is Plan 2’s card, the others say which plan builds them', async () => {
+  it('the registry: Updates is Plan 2\'s card, the others say which plan builds them', async () => {
     stubWide(true);
     servePage();
     const cases: [string, string][] = [
-      ['overview', 'This tab is built in Plan 3b'],
+      // overview is now implemented in Plan 3b
       ['settings', 'This tab is built in Plan 3c'],
       ['expert', 'This tab is built in Plan 3c'],
       ['backups', 'This tab is built in Plan 3e'],

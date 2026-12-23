@@ -13,14 +13,14 @@ Columns: area | item | old source file:line | old test files | new test.
 |---|---|
 | Shell, fresh-auth, old links (Plan 1) | 5 / 32 |
 | Updates (Plan 2) | 65 / 65 |
-| Apps, Marketplace, instance pages (Plan 3) | 104 / 511 |
+| Apps, Marketplace, instance pages (Plan 3) | 115 / 511 |
 | Backups (Plan 4) | 0 / 46 |
 | Doctor + Usage + Live (Plan 5) | 0 / 135 |
 | Access (Plan 6) | 0 / 49 |
 | Settings (Plan 7) | 0 / 482 |
 | Audit + confirm page (Plan 8) | 0 / 27 |
 | people.<domain> (Plan 9) | 0 / 459 |
-| Total | 174 / 1806 |
+| Total | 185 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -133,7 +133,7 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Apps, Marketplace, instance pages (Plan 3) | test `TestHubInstLineEscapes` | internal/httpapi/webui_apps_test.go:167 | webui_apps_test.go | new test: ui/apps/hub/test/apps-model.test.ts::escapes nothing by hand
 - [x] Apps, Marketplace, instance pages (Plan 3) | test `TestHubAppsPageStatic` | internal/httpapi/webui_apps_test.go:196 | webui_apps_test.go | new test: ui/apps/hub/components/apps/apps-table.test.tsx::rows match the mockup
 - [x] Apps, Marketplace, instance pages (Plan 3) | test `TestHubAppsPageCompat` | internal/httpapi/webui_apps_test.go:259 | webui_apps_test.go | new test: ui/apps/hub/components/apps/apps-table.test.tsx::compat badge and refused Enable
-- [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestHubOverviewNotesSanitised` | internal/httpapi/webui_apps_test.go:310 | webui_apps_test.go | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | test `TestHubOverviewNotesSanitised` | internal/httpapi/webui_apps_test.go:310 | webui_apps_test.go | new test: ui/apps/hub/components/instance/overview/overview-tab.test.tsx::sign-in notes are sanitised
 - [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestWebAvailabilityTab` | internal/httpapi/webui_availability_test.go:13 | webui_availability_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestWebAvailabilityRefusal` | internal/httpapi/webui_availability_test.go:76 | webui_availability_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestWebAvailabilityDisabledNodeNotSent` | internal/httpapi/webui_availability_test.go:141 | webui_availability_test.go | new test: —
@@ -372,20 +372,20 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Apps, Marketplace, instance pages (Plan 3) | value `data-page-tab-go="delete"` | web/index.html:4336 | webui_backups_test.go, webui_servers_test.go | new test: ui/apps/hub/components/instance/instance-notices.test.tsx::notices for failed, deleting, restoring and refused compat
 - [x] Apps, Marketplace, instance pages (Plan 3) | value `data-page-tab-go="backups"` | web/index.html:4337 | — | new test: ui/apps/hub/components/instance/instance-notices.test.tsx::notices for failed, deleting, restoring and refused compat
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-compat-reasons` | web/index.html:4343 | — | new test: ui/apps/hub/components/instance/instance-notices.test.tsx::notices for failed, deleting, restoring and refused compat
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-pg-label` | web/index.html:4351 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | id `#pg-label` | web/index.html:4351 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-pg-label-save` | web/index.html:4352 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-pg-label-result` | web/index.html:4354 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-compose-project` | web/index.html:4358 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-page-tab-go="groups"` | web/index.html:4360 | webui_pending_test.go, webui_picker_test.go, webui_records_test.go | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-pg-label` | web/index.html:4351 | — | new test: ui/apps/hub/components/instance/overview/overview-tab.test.tsx::label saves and says what people now see
+- [x] Apps, Marketplace, instance pages (Plan 3) | id `#pg-label` | web/index.html:4351 | — | new test: ui/apps/hub/components/instance/overview/overview-tab.test.tsx::label saves and says what people now see
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-pg-label-save` | web/index.html:4352 | — | new test: ui/apps/hub/components/instance/overview/overview-tab.test.tsx::label saves and says what people now see
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-pg-label-result` | web/index.html:4354 | — | new test: ui/apps/hub/components/instance/overview/overview-tab.test.tsx::label saves and says what people now see
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-compose-project` | web/index.html:4358 | — | new test: ui/apps/hub/components/instance/overview/overview-tab.test.tsx::facts list
+- [x] Apps, Marketplace, instance pages (Plan 3) | value `data-page-tab-go="groups"` | web/index.html:4360 | webui_pending_test.go, webui_picker_test.go, webui_records_test.go | new test: ui/apps/hub/components/instance/overview/overview-tab.test.tsx::who is in it links to the Groups tab
 - [ ] Apps, Marketplace, instance pages (Plan 3) | id `#inst-hosts-editor` | web/index.html:4372 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-reach-box` | web/index.html:4373 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-reach-section` | web/index.html:4373 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-pg-containers` | web/index.html:4374 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-pg-containers-reload` | web/index.html:4375 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | id `#inst-lastop` | web/index.html:4376 | — | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-pg-containers` | web/index.html:4374 | — | new test: ui/apps/hub/components/instance/overview/overview-tab.test.tsx::containers: 4 of 5 running, restarting (3 times), refresh
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-pg-containers-reload` | web/index.html:4375 | — | new test: ui/apps/hub/components/instance/overview/overview-tab.test.tsx::containers: 4 of 5 running, restarting (3 times), refresh
+- [x] Apps, Marketplace, instance pages (Plan 3) | id `#inst-lastop` | web/index.html:4376 | — | new test: ui/apps/hub/components/instance/overview/overview-tab.test.tsx::last op and newest backup lines; show steps opens the sheet
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-srv-inst-box` | web/index.html:4377 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-runs-on` | web/index.html:4391 | — | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-runs-on` | web/index.html:4391 | — | new test: ui/apps/hub/components/instance/overview/overview-tab.test.tsx::facts list
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-managed-by-portcullis` | web/index.html:4409 | webui_mail_test.go, webui_marketplace_test.go | new test: ui/apps/hub/components/apps/apps-table.test.tsx::rows match the mockup
 - [ ] Apps, Marketplace, instance pages (Plan 3) | id `#inst-move-domain` | web/index.html:4416 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-inst-fill` | web/index.html:4417 | — | new test: —

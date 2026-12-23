@@ -7,7 +7,7 @@
 import * as React from 'react';
 import type { DoctorReport, InstanceView, OpRecord, RuntimeInfo } from '@portcullis/api';
 import { ConfirmProvider, Toaster } from '@portcullis/ui';
-import { OpProgressProvider } from '../components/op/op-progress-context';
+import { OpProgressProvider, type OpProgress } from '../components/op/op-progress-context';
 import {
   DeleteLauncherProvider,
   SetupLauncherProvider,
@@ -85,13 +85,13 @@ export function PageProviders({
   spies = {},
 }: {
   children: React.ReactNode;
-  spies?: { setup?: SetupLauncher; del?: DeleteLauncher };
+  spies?: { setup?: SetupLauncher; del?: DeleteLauncher; opProgress?: OpProgress };
 }) {
   return (
     <ConfirmProvider>
       <LeaveGuardProvider>
         <PageFlashProvider>
-          <OpProgressProvider>
+          <OpProgressProvider progress={spies.opProgress}>
             <SetupLauncherProvider launcher={spies.setup}>
               <DeleteLauncherProvider launcher={spies.del}>{children}</DeleteLauncherProvider>
             </SetupLauncherProvider>
@@ -105,7 +105,7 @@ export function PageProviders({
 
 export function renderPage(
   ui: React.ReactElement,
-  spies: { setup?: SetupLauncher; del?: DeleteLauncher } = {},
+  spies: { setup?: SetupLauncher; del?: DeleteLauncher; opProgress?: OpProgress } = {},
   client?: QueryClient
 ) {
   return renderWithSession(<PageProviders spies={spies}>{ui}</PageProviders>, client);
