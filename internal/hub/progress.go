@@ -243,8 +243,9 @@ func (p *Progress) stepLocked(key string, add bool) *Step {
 // stoppedLocked settles a running step for a Stop: stopped; a batch's
 // per-app step (the app whose turn it was) also gets OutcomeStopped —
 // that app's own operation runs on to its end, on its own record.
-func (p *Progress) stoppedLocked(s *Step) {
+func (p *Progress) stoppedLocked(s *Step, t time.Time) {
 	s.State = StepStopped
+	s.EndedAt = &t
 	if p.op == OpUpdateBatch || p.op == OpDBUpgradeBatch {
 		s.Outcome = OutcomeStopped
 	}
@@ -777,13 +778,12 @@ func (p *Progress) finish(r OpRecord, err error) {
 		}
 		switch {
 		case stopping && !strings.HasPrefix(s.Key, UndoPrefix):
-			p.stoppedLocked(s)
+			p.stoppedLocked(s, end) // sets State, EndedAt and Outcome
 		case err != nil && !stopped:
-			s.State = StepFailed
+			s.State, s.EndedAt = StepFailed, &end
 		default:
-			s.State = StepDone
+			s.State, s.EndedAt = StepDone, &end
 		}
-		s.EndedAt = &end
 	}
 	r.OpID, r.Steps, r.Created, r.Before = cur.OpID, cur.Steps, cur.Created, cur.Before
 	// The operation's own warnings are redacted like the record's (a
@@ -931,8 +931,7 @@ func (h *Hub) cancelOpRecord(id string, actor directory.Actor, expectedOpID stri
 	p.stopper = actor
 	for i := range p.rec.Steps {
 		if s := &p.rec.Steps[i]; s.State == StepRunning {
-			p.stoppedLocked(s)
-			s.EndedAt = &t
+			p.stoppedLocked(s, t)
 		}
 	}
 	p.writeLocked()

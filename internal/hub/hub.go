@@ -1487,10 +1487,11 @@ func (h *Hub) Template(id string) *templates.Template {
 	return nil
 }
 
-// Templates returns a copy of the catalog.
+// Templates returns a copy of the catalog (never nil: an empty catalog is
+// GET /api/templates's [], contract §11.7).
 func (h *Hub) Templates() []templates.Template {
 	h.mu.RLock()
-	ts := append([]templates.Template(nil), h.templates...)
+	ts := append([]templates.Template{}, h.templates...)
 	h.mu.RUnlock()
 	// Under podman and kubernetes, each with its runtime verdict
 	// (contract §11.10).

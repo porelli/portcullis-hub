@@ -16,6 +16,10 @@ type ConfirmOptions = {
     approve?: string;
     cancel?: string;
   };
+  ack?: {
+    label: React.ReactNode;
+    hook?: string;
+  };
 };
 
 // Global registry for the confirm function
@@ -26,6 +30,7 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
   const [options, setOptions] = React.useState<ConfirmOptions | null>(null);
   const [isBusy, setIsBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  const [isAckTicked, setIsAckTicked] = React.useState(false);
   const resolveRef = React.useRef<((value: boolean) => void) | null>(null);
   const cancelButtonRef = React.useRef<HTMLButtonElement>(null);
 
@@ -41,6 +46,7 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
       setIsOpen(true);
       setIsBusy(false);
       setError(null);
+      setIsAckTicked(false);
       resolveRef.current = resolve;
     });
   }, []);
@@ -53,22 +59,16 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
     };
   }, [confirmFn]);
 
-  // Focus Cancel button when dialog opens
-  React.useEffect(() => {
-    if (isOpen && cancelButtonRef.current) {
-      // Small delay to ensure the dialog is fully rendered
-      const timer = setTimeout(() => {
-        cancelButtonRef.current?.focus();
-      }, 0);
-      return () => clearTimeout(timer);
-    }
-  }, [isOpen]);
-
   const handleConfirm = React.useCallback(() => {
     const { onApprove, confirmLabel } = options || {};
 
     // If confirmLabel is null, there's no approve button, so this shouldn't be called
     if (confirmLabel === null) {
+      return;
+    }
+    // Defence in depth: the approve button is disabled until the ack is
+    // ticked, and nothing else (Enter, a script) approves without it.
+    if (options?.ack && !isAckTicked) {
       return;
     }
 
@@ -112,16 +112,16 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
           setError(null);
         }
       })
-      .catch((err: Error) => {
+      .catch((err: unknown) => {
         // Only proceed if this is still the current invocation
         if (resolveRef.current === thisResolver) {
           setIsBusy(false);
-          const message = err.message || 'An error occurred';
+          const message = err instanceof Error ? err.message : 'An error occurred';
           const truncated = message.length > 200 ? message.slice(0, 200) : message;
           setError(truncated);
         }
       });
-  }, [options]);
+  }, [options, isAckTicked]);
 
   const handleCancel = React.useCallback(() => {
     if (resolveRef.current) {
@@ -132,6 +132,7 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
     setOptions(null);
     setIsBusy(false);
     setError(null);
+    setIsAckTicked(false);
   }, []);
 
   const dialogProps = options?.hooks?.dialog ? { [`data-${options.hooks.dialog}`]: '' } : {};
@@ -139,12 +140,23 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
   const cancelProps = options?.hooks?.cancel ? { [`data-${options.hooks.cancel}`]: '' } : {};
 
   const hasApproveButton = options?.confirmLabel !== null;
+  const ackCheckboxId = React.useId();
+  const ackHookProps = options?.ack?.hook ? { [`data-${options.ack.hook}`]: '' } : {};
+  const isApproveDisabled = isBusy || (options?.ack && !isAckTicked);
 
   return (
     <>
       {children}
       <Dialog open={isOpen} onOpenChange={(open) => !open && handleCancel()}>
-        <DialogContent {...dialogProps}>
+        <DialogContent
+          {...dialogProps}
+          // The safe choice has the initial focus, never the first tabbable
+          // (the ack's checkbox comes before Cancel).
+          onOpenAutoFocus={(e) => {
+            e.preventDefault();
+            cancelButtonRef.current?.focus();
+          }}
+        >
           <DialogHeader>
             <DialogTitle>{options?.title}</DialogTitle>
             {/* A div, not Radix's <p>: a rich body holds paragraphs and lists. */}
@@ -155,6 +167,24 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
           {error && (
             <div role="alert" className="text-sm text-danger-text">
               {error}
+            </div>
+          )}
+          {options?.ack && (
+            <div className="flex items-start gap-3">
+              <input
+                type="checkbox"
+                id={ackCheckboxId}
+                checked={isAckTicked}
+                onChange={(e) => {
+                  setIsAckTicked(e.target.checked);
+                }}
+                className="rounded border-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-not-allowed disabled:opacity-50"
+                style={{ minWidth: 'var(--pc-touch)', minHeight: 'var(--pc-touch)' }}
+                {...ackHookProps}
+              />
+              <label htmlFor={ackCheckboxId} className="text-sm leading-tight pt-2">
+                {options.ack.label}
+              </label>
             </div>
           )}
           <DialogFooter>
@@ -171,7 +201,7 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
                 id="cf-approve"
                 variant={options?.danger ? 'danger' : 'default'}
                 onClick={handleConfirm}
-                disabled={isBusy}
+                disabled={isApproveDisabled}
                 {...approveProps}
               >
                 {options?.confirmLabel || 'Confirm'}

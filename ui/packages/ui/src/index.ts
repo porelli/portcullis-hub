@@ -15,6 +15,7 @@ export { Skeleton } from './skeleton';
 export { EmptyState, type EmptyStateProps } from './empty-state';
 export { NotFound, type NotFoundProps } from './not-found';
 export { Mono, type MonoProps } from './mono';
+export { SafeHtml, safeLinkHref } from './safe-html';
 export { BrandMark, type BrandMarkProps } from './brand-mark';
 export { cn } from './lib/utils';
 export { useMediaQuery } from './lib/use-media-query';

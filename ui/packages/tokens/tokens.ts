@@ -38,7 +38,7 @@ export const tokens = {
       border: '#e5e5e5',
       text: '#171717',
       textMuted: '#525252',
-      accent: '#0f766e', // teal-700
+      accent: '#0b726a', // teal-700 darkened for button hover contrast (R35)
       accentFg: '#f0fdfa', // teal-50
       info: '#1e40af', // blue-800
       infoFg: '#eff6ff', // blue-50
@@ -50,7 +50,7 @@ export const tokens = {
       dangerText: '#b91c1c', // red-700: danger as text
       success: '#047857', // emerald-700
       successFg: '#ecfdf5', // emerald-50
-      focus: '#0f766e', // teal-700
+      focus: '#0b726a', // matches accent (R35)
       markBars: '#e3ac52', // logo gold bars (same in both themes)
       markArch: '#171717', // logo arch dark (matches text)
     },

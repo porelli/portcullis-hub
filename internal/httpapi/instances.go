@@ -54,12 +54,15 @@ func (s *Server) handleUserSweep(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, s.Hub.UserSweep())
 }
 
+// userSweepResumeBody is POST /api/keycloak/user-sweep/resume's body.
+type userSweepResumeBody struct {
+	Confirm string `json:"confirm"`
+}
+
 // handleResumeUserSweep resumes a paused cleanup ({"confirm": "resume"}),
 // as the signed-in admin; audited.
 func (s *Server) handleResumeUserSweep(w http.ResponseWriter, r *http.Request) {
-	var b struct {
-		Confirm string `json:"confirm"`
-	}
+	var b userSweepResumeBody
 	if !decodeStrict(w, r, &b, `{"confirm": "resume"}`) {
 		return
 	}
@@ -88,9 +91,7 @@ func (s *Server) handleMissingGroups(w http.ResponseWriter, r *http.Request) {
 // handleCreateMissingGroups creates them as the signed-in admin ({"ids":
 // [...]} or {} = every enabled instance), audited in Users & Groups.
 func (s *Server) handleCreateMissingGroups(w http.ResponseWriter, r *http.Request) {
-	var b struct {
-		IDs []string `json:"ids"`
-	}
+	var b missingGroupsBody
 	if !decodeStrict(w, r, &b, `{"ids": ["<instance id>", ...]} (or {} for all)`) {
 		return
 	}
@@ -99,7 +100,18 @@ func (s *Server) handleCreateMissingGroups(w http.ResponseWriter, r *http.Reques
 		writeErr(w, err, http.StatusBadRequest)
 		return
 	}
-	writeJSON(w, map[string]interface{}{"results": res})
+	writeJSON(w, missingGroupsCreated{Results: res})
+}
+
+// missingGroupsBody is POST /api/instances/missing-groups's body: ids
+// absent (or null) = every enabled instance.
+type missingGroupsBody struct {
+	IDs []string `json:"ids,omitempty"`
+}
+
+// missingGroupsCreated is its answer: one result per instance.
+type missingGroupsCreated struct {
+	Results []hub.CreateGroupsResult `json:"results"`
 }
 
 // createMissingGroups is the banner's work (route and
@@ -151,8 +163,29 @@ func (s *Server) handleInstances(w http.ResponseWriter, r *http.Request) {
 	if !s.adminOnly(w, r) {
 		return
 	}
+	views := s.Hub.Instances()
+	// Each enabled instance's container summary (contract §11.7): one
+	// list per server, outside the Hub's lock; a server that can't be
+	// read leaves its instances' status null with the reason, still 200.
+	var ids []string
+	for _, v := range views {
+		if v.State == hub.StateEnabled {
+			ids = append(ids, v.ID)
+		}
+	}
+	if len(ids) > 0 {
+		sums, errs := s.Hub.StatusSummaries(r.Context(), ids)
+		for i := range views {
+			v := &views[i]
+			if sum, ok := sums[v.ID]; ok {
+				v.Status = &sum
+			} else if err, ok := errs[v.ID]; ok {
+				v.StatusError = err.Error()
+			}
+		}
+	}
 	noStore(w)
-	writeJSON(w, s.Hub.Instances())
+	writeJSON(w, views)
 }
 
 func (s *Server) handleCreateInstance(w http.ResponseWriter, r *http.Request) {

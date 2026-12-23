@@ -125,7 +125,7 @@ describe('parity.mjs', () => {
 
   it('a file it cannot map goes under Unassigned, never dropped', () => {
     const root = fixture({ 'brandnew.js': "const a = '<i data-new-thing></i>';\n" }, { 'webui_brandnew_test.go': 'func TestNew(t *testing.T) {}\n' });
-    const md = render(collect(root));
+    const md = render(collect(root), {}, root);
     expect(md).toContain('## Unassigned');
     expect(md).toContain('- [ ] Unassigned | hook `data-new-thing` | web/brandnew.js:1 | — | new test: —');
     expect(md).toContain('- [ ] Unassigned | test `TestNew` | internal/httpapi/webui_brandnew_test.go:1 | webui_brandnew_test.go | new test: —');
@@ -133,8 +133,8 @@ describe('parity.mjs', () => {
 
   it('every line is unticked and in the checklist format; output is sorted and byte-stable', () => {
     const root = fixture({ 'updates.js': UPDATES, 'backups.js': "x('<a data-bk-x>');\nx('<a data-bk-a>');\n" });
-    const a = render(collect(root));
-    const b = render(collect(root).reverse());
+    const a = render(collect(root), {}, root);
+    const b = render(collect(root).reverse(), {}, root);
     expect(b).toBe(a);
     const lines = a.split('\n').filter((l) => l.startsWith('- ['));
     expect(lines.length).toBeGreaterThan(0);
@@ -147,7 +147,7 @@ describe('parity.mjs', () => {
 
   it('a | in an item cannot break the columns', () => {
     const root = fixture({ 'updates.js': "if (!confirm('a | b')) return;\n" });
-    const line = render(collect(root)).split('\n').find((l) => l.startsWith('- [') && l.includes('confirm'));
+    const line = render(collect(root), {}, root).split('\n').find((l) => l.startsWith('- [') && l.includes('confirm'));
     expect(line).toContain('a \\| b');
   });
 
@@ -205,5 +205,49 @@ describe('parity.mjs', () => {
     const ticks = { 'Updates (Plan 2) | hook `data-upd-xx`': 'ui/x.test.ts::does x' };
     const md = render(items, ticks, root);
     expect(md).toContain('| Updates (Plan 2) | 1 / 3 |');
+  });
+
+  it('a move lists the line under its new area', () => {
+    const root = fixture({ 'updates.js': "x('<a data-upd-xx>');\n", 'backups.js': "x('<a data-bk-yy>');\n" });
+    mkdirSync(join(root, 'ui'), { recursive: true });
+    writeFileSync(join(root, 'ui', 'parity-moves.json'), JSON.stringify({
+      'Updates (Plan 2) | hook `data-upd-xx`': { to: 'Backups (Plan 4)', why: 'test move' },
+    }));
+    const items = collect(root);
+    const md = render(items, {}, root);
+    expect(md).toContain('- [ ] Backups (Plan 4) | hook `data-upd-xx` | web/updates.js:1 | — | moved from Updates (Plan 2): test move | new test: —');
+    expect(md).not.toContain('- [ ] Updates (Plan 2) | hook `data-upd-xx`');
+  });
+
+  it('a move to an unknown area fails', () => {
+    const root = fixture({ 'updates.js': "x('<a data-upd-xx>');\n" });
+    mkdirSync(join(root, 'ui'), { recursive: true });
+    writeFileSync(join(root, 'ui', 'parity-moves.json'), JSON.stringify({
+      'Updates (Plan 2) | hook `data-upd-xx`': { to: 'Nonexistent Area', why: 'test' },
+    }));
+    const items = collect(root);
+    expect(() => render(items, {}, root)).toThrow('parity move Updates (Plan 2) | hook `data-upd-xx`: no such area Nonexistent Area');
+  });
+
+  it('a move of an unknown line fails', () => {
+    const root = fixture({ 'updates.js': "x('<a data-upd-xx>');\n" });
+    mkdirSync(join(root, 'ui'), { recursive: true });
+    writeFileSync(join(root, 'ui', 'parity-moves.json'), JSON.stringify({
+      'Updates (Plan 2) | hook `data-upd-zz`': { to: 'Backups (Plan 4)', why: 'test' },
+    }));
+    const items = collect(root);
+    expect(() => render(items, {}, root)).toThrow('parity move Updates (Plan 2) | hook `data-upd-zz`: no such checklist line');
+  });
+
+  it('the area table counts moved lines under their new area', () => {
+    const root = fixture({ 'updates.js': "x('<a data-upd-xx>');\nx('<a data-upd-yy>');\n", 'backups.js': "x('<a data-bk-aa>');\n" });
+    mkdirSync(join(root, 'ui'), { recursive: true });
+    writeFileSync(join(root, 'ui', 'parity-moves.json'), JSON.stringify({
+      'Updates (Plan 2) | hook `data-upd-xx`': { to: 'Backups (Plan 4)', why: 'test move' },
+    }));
+    const items = collect(root);
+    const md = render(items, {}, root);
+    expect(md).toContain('| Updates (Plan 2) | 0 / 1 |');
+    expect(md).toContain('| Backups (Plan 4) | 0 / 2 |');
   });
 });

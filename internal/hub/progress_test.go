@@ -477,3 +477,56 @@ func TestFinalRecordKeepsNextOp(t *testing.T) {
 		t.Fatalf("B's final: %+v", r)
 	}
 }
+
+// TestInterruptedBatchStepHasEndTime: when a running batch (update_batch
+// or db_upgrade_batch) is interrupted by Hub shutdown, the stopped step
+// (the one that was running) has an end time set.
+func TestInterruptedBatchStepHasEndTime(t *testing.T) {
+	f := newFixture(t)
+	clk := &testClock{t: time.Date(2026, 12, 22, 10, 0, 0, 0, time.UTC)}
+	f.h.progressNow = clk.now
+
+	// Create a batch with two steps
+	p := f.h.newProgress(opKeyUpdates, OpUpdateBatch, []Step{
+		{Key: "instance:grafana", Label: "Updating grafana"},
+		{Key: "instance:gitea", Label: "Updating gitea"},
+	})
+	p.begin("batch001", "root", nil)
+
+	// Start the first step
+	clk.add(time.Second)
+	p.Start("instance:grafana")
+	r := opFile(t, f.h, opKeyUpdates)
+	grafanaStep := stepOf(r, "instance:grafana")
+	if grafanaStep.State != StepRunning || grafanaStep.StartedAt == nil || grafanaStep.EndedAt != nil {
+		t.Fatalf("grafana step before interruption: %+v", grafanaStep)
+	}
+	startTime := *grafanaStep.StartedAt
+
+	// Simulate interruption (like Hub shutdown): call finish with stopping=true
+	clk.add(2 * time.Second)
+	p.mu.Lock()
+	p.rec.Stopping = true
+	p.mu.Unlock()
+	p.finish(OpRecord{Op: OpUpdateBatch, OK: false, Error: "interrupted"}, nil)
+
+	// Check that the stopped step has an end time
+	r = opFile(t, f.h, opKeyUpdates)
+	grafanaStep = stepOf(r, "instance:grafana")
+	if grafanaStep.State != StepStopped {
+		t.Fatalf("grafana step state after interruption: %s, want stopped", grafanaStep.State)
+	}
+	if grafanaStep.Outcome != OutcomeStopped {
+		t.Fatalf("grafana step outcome after interruption: %s, want %s", grafanaStep.Outcome, OutcomeStopped)
+	}
+	if grafanaStep.EndedAt == nil {
+		t.Fatalf("grafana step end time after interruption: nil, want non-nil")
+	}
+	if grafanaStep.StartedAt == nil || grafanaStep.EndedAt.Before(startTime) {
+		t.Fatalf("grafana step times: started %v, ended %v (started should be %v)", grafanaStep.StartedAt, grafanaStep.EndedAt, startTime)
+	}
+	// The end time should be after the start time
+	if !grafanaStep.EndedAt.After(startTime) {
+		t.Fatalf("end time %v not after start time %v", *grafanaStep.EndedAt, startTime)
+	}
+}

@@ -33,6 +33,11 @@ export interface OpWords {
 type Base = Omit<OpWords, 'title'>;
 
 const OP_WORDS: Record<string, Base> = {
+  // The Apps list's operations (Plan 3a): the old OP_WORDS' words; what a
+  // Stop leaves and who started it are the fallback's.
+  enable: { ing: 'Enabling', ed: 'enabled', stopped: 'everything is back as before', nobody: 'the Hub' },
+  disable: { ing: 'Disabling', ed: 'disabled', stopped: 'everything is back as before', nobody: 'the Hub' },
+  restart: { ing: 'Restarting', ed: 'restarted', stopped: 'everything is back as before', nobody: 'the Hub' },
   update: {
     ing: 'Updating',
     ed: 'updated',

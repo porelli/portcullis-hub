@@ -1,6 +1,8 @@
 package httpapi
 
 import (
+	"encoding"
+	"encoding/json"
 	"fmt"
 	"os"
 	"reflect"
@@ -13,6 +15,7 @@ import (
 
 	"gopkg.in/yaml.v3"
 
+	"github.com/portcullis/hub/internal/directory"
 	"github.com/portcullis/hub/internal/hub"
 	"github.com/portcullis/hub/internal/state"
 	"github.com/portcullis/hub/internal/templates"
@@ -70,20 +73,20 @@ type prefixRoute struct {
 }
 
 var prefixMethods = map[string]prefixRoute{
-	"/api/templates":          {[]string{"GET"}, true},
+	"/api/templates":          {[]string{"GET"}, false},
 	"/api/templates/enable":   {[]string{"POST"}, false},
 	"/api/templates/disable":  {[]string{"POST"}, false},
-	"/api/templates/status/":  {[]string{"GET"}, true},
-	"/api/templates/logs/":    {[]string{"GET"}, true},
+	"/api/templates/status/":  {[]string{"GET"}, false},
+	"/api/templates/logs/":    {[]string{"GET"}, false},
 	"/api/templates/compose/": {[]string{"GET", "PUT"}, false},
 	"/api/templates/exec/":    {[]string{"POST"}, false},
 	"/api/templates/restart/": {[]string{"POST"}, false},
 	"/api/templates/lastop/":  {[]string{"GET"}, false},
-	"/api/sources":            {[]string{"GET"}, true},
+	"/api/sources":            {[]string{"GET"}, false},
 	"/api/sources/add":        {[]string{"POST"}, false},
 	"/api/sources/remove":     {[]string{"POST"}, false},
 	"/api/sources/sync":       {[]string{"GET", "POST"}, false},
-	"/api/status":             {[]string{"GET"}, true},
+	"/api/status":             {[]string{"GET"}, false},
 	"/api/drift":              {[]string{"GET", "POST"}, false},
 	"/api/drift/resolve":      {[]string{"POST"}, false},
 }
@@ -398,6 +401,154 @@ func TestOpenAPIUpdatesSchemas(t *testing.T) {
 	}
 }
 
+// TestOpenAPIAppsListSchemas: the operations the Apps list and the
+// Marketplace call (Plan 3a) have their schemas: each success answer and
+// each request body compared with the Go type the handler writes or
+// decodes, the asset routes' media types, and the enums the UI switches on
+// equal to the Go constants.
+func TestOpenAPIAppsListSchemas(t *testing.T) {
+	spec := loadOpenAPI(t)
+	type check struct {
+		method, path string
+		status       string       // the success answer's status
+		resp         reflect.Type // its body
+		req          reflect.Type // the request body (nil: none)
+		reqRequired  bool         // the handler refuses a missing body
+	}
+	ty := func(v any) reflect.Type { return reflect.TypeOf(v) }
+	noBody := ty(struct{}{}) // the handler reads no body
+	for _, c := range []check{
+		{"get", "/api/instances", "200", ty([]hub.InstanceView{}), nil, false},
+		{"get", "/api/templates", "200", ty([]templates.Template{}), nil, false},
+		{"get", "/api/status", "200", ty(statusView{}), nil, false},
+		{"get", "/api/sources", "200", ty([]sourceView{}), nil, false},
+		{"get", "/api/runtime", "200", ty(hub.RuntimeView{}), nil, false},
+		{"get", "/api/drift", "200", ty(hub.DriftReport{}), nil, false},
+		{"post", "/api/drift", "200", ty(hub.DriftReport{}), noBody, false},
+		{"post", "/api/drift/resolve", "200", ty(driftResolved{}), ty(driftResolveBody{}), true},
+		{"get", "/api/instances/missing-groups", "200", ty(hub.MissingGroupsReport{}), nil, false},
+		{"post", "/api/instances/missing-groups", "200", ty(missingGroupsCreated{}), ty(missingGroupsBody{}), true},
+		{"get", "/api/keycloak/user-sweep", "200", ty(hub.UserSweepStatus{}), nil, false},
+		{"post", "/api/keycloak/user-sweep/resume", "200", ty(hub.UserSweepStatus{}), ty(userSweepResumeBody{}), true},
+		{"get", "/api/instances/ops", "200", ty(map[string]hub.OpSummary{}), nil, false},
+		{"post", "/api/templates/enable", "202", ty(OpStarted{}), ty(templateIDBody{}), true},
+		{"post", "/api/templates/disable", "202", ty(OpStarted{}), ty(templateIDBody{}), true},
+		{"get", "/api/templates/status/{id}", "200", ty([]hub.ContainerStatus{}), nil, false},
+		{"get", "/api/instances/{id}/settings", "200", ty(hub.SettingsPanel{}), nil, false},
+		{"get", "/api/usage", "200", ty(hub.UsageView{}), nil, false},
+		{"post", "/api/instances/{id}/backups", "202", ty(OpStarted{}), noBody, false},
+	} {
+		k := strings.ToUpper(c.method) + " " + c.path
+		op, ok := spec.Paths[c.path][c.method]
+		if !ok {
+			t.Errorf("spec lacks %s", k)
+			continue
+		}
+		if op.Schema == "todo" {
+			t.Errorf("%s is still x-portcullis-schema: todo", k)
+		}
+		if s := op.Responses[c.status].Content["application/json"].Schema; s == nil {
+			t.Errorf("%s: no %s application/json answer", k, c.status)
+		} else {
+			checkSchema(t, spec, k+" "+c.status, s, c.resp)
+		}
+		if c.req == nil {
+			if len(op.RequestBody.Content) != 0 {
+				t.Errorf("%s: a request body, the handler reads none", k)
+			}
+			continue
+		}
+		if op.RequestBody.Required != c.reqRequired {
+			t.Errorf("%s: requestBody.required = %v, want %v", k, op.RequestBody.Required, c.reqRequired)
+		}
+		if rs := op.RequestBody.Content["application/json"].Schema; rs == nil {
+			t.Errorf("%s: no application/json request body", k)
+		} else {
+			checkSchema(t, spec, k+" request", rs, c.req)
+		}
+	}
+
+	// GET /api/directory: an administrator's Overview (every Hub listener
+	// caller) or, on the people listener, the allow-listed PeopleOverview.
+	{
+		op := spec.Paths["/api/directory"]["get"]
+		if op.Schema == "todo" {
+			t.Error("GET /api/directory is still x-portcullis-schema: todo")
+		}
+		alts := asList(op.Responses["200"].Content["application/json"].Schema["oneOf"])
+		if len(alts) != 2 {
+			t.Errorf("GET /api/directory 200: want oneOf [DirectoryView, DirectoryPeopleView], got %v", alts)
+		} else {
+			for i, typ := range []reflect.Type{ty(directory.Overview{}), ty(directory.PeopleOverview{})} {
+				a, _ := alts[i].(map[string]any)
+				checkSchema(t, spec, fmt.Sprintf("GET /api/directory 200 oneOf[%d]", i), a, typ)
+			}
+		}
+	}
+
+	// The catalog assets: bytes, by media type.
+	for path, types := range map[string][]string{
+		"/api/catalog/{id}/logo.svg":        {"image/svg+xml"},
+		"/api/catalog/{id}/screenshots/{n}": {"image/jpeg", "image/png", "image/webp"},
+	} {
+		op := spec.Paths[path]["get"]
+		if op.Schema == "todo" {
+			t.Errorf("GET %s is still x-portcullis-schema: todo", path)
+		}
+		content := op.Responses["200"].Content
+		var got []string
+		for mt, c := range content {
+			got = append(got, mt)
+			if c.Schema["type"] != "string" {
+				t.Errorf("GET %s 200 %s: schema = %v, want type string", path, mt, c.Schema)
+			}
+			if wantBin := mt != "image/svg+xml"; wantBin != (c.Schema["contentEncoding"] == "binary") {
+				t.Errorf("GET %s 200 %s: contentEncoding = %v", path, mt, c.Schema["contentEncoding"])
+			}
+		}
+		sort.Strings(got)
+		if !slices.Equal(got, types) {
+			t.Errorf("GET %s 200: media types %v, want %v", path, got, types)
+		}
+	}
+
+	// The enums, from the Go constants.
+	enumOf := func(p map[string]any) []string {
+		var got []string
+		for _, v := range asList(p["enum"]) {
+			got = append(got, fmt.Sprint(v))
+		}
+		return got
+	}
+	prop := func(schema, name string) map[string]any {
+		props, _ := spec.Components.Schemas[schema]["properties"].(map[string]any)
+		p, _ := props[name].(map[string]any)
+		return p
+	}
+	actions := []string{hub.ActionStart, hub.ActionApply, hub.ActionRestart, hub.ActionDisable, hub.ActionStop, hub.ActionAdopt}
+	driftActions, _ := prop("DriftItem", "actions")["items"].(map[string]any)
+	resolveProps, _ := spec.Paths["/api/drift/resolve"]["post"].RequestBody.Content["application/json"].Schema["properties"].(map[string]any)
+	resolveAction, _ := resolveProps["action"].(map[string]any)
+	for _, e := range []struct {
+		at   string
+		p    map[string]any
+		want []string
+	}{
+		{"InstanceView.state", prop("InstanceView", "state"), []string{hub.StateCreated, hub.StateEnabled, hub.StateDisabled, hub.StateDeleting,
+			hub.StateRestoring, hub.StateError, hub.StateMoving, hub.StateOrphaned, hub.StateUnreachable}},
+		// hub's job words (unexported) but "missing" (StateMissing), in
+		// InstanceStatus.Job's doc order.
+		{"InstanceStatus.job", prop("InstanceStatus", "job"), []string{"", "done", "failed", hub.StateMissing, "running", "pending"}},
+		{"Bypass.kind", prop("Bypass", "kind"), []string{hub.BypassOpenHost, hub.BypassOpenRouter, hub.BypassPublicPaths, hub.BypassWeakTLS}},
+		{"DriftItem.actions[]", driftActions, actions},
+		{"POST /api/drift/resolve request action", resolveAction, actions},
+	} {
+		if got := enumOf(e.p); !slices.Equal(got, e.want) {
+			t.Errorf("%s enum = %q, want %q", e.at, got, e.want)
+		}
+	}
+}
+
 func asList(v any) []any { l, _ := v.([]any); return l }
 
 // (rawMessageType is mcp.go's.)
@@ -414,11 +565,34 @@ type jsonField struct {
 	// struct, time.Time included, is never omitted by omitempty), or
 	// omitzero.
 	omissible bool
+	// owner is the struct that declares the field (an embedded one's own
+	// type); depth how deep it is embedded (0: typ's own).
+	owner reflect.Type
+	depth int
 }
 
 // jsonFields lists typ's JSON keys in order, an embedded struct's (or
-// pointer to struct's) flattened into its parent's as encoding/json does.
+// pointer to struct's) flattened into its parent's as encoding/json does:
+// of two keys with one name the shallower one wins (two at the same depth
+// are both kept, and checkSchema reports the clash).
 func jsonFields(typ reflect.Type) []jsonField {
+	all := embeddedJSONFields(typ, 0)
+	min := map[string]int{}
+	for _, f := range all {
+		if d, ok := min[f.name]; !ok || f.depth < d {
+			min[f.name] = f.depth
+		}
+	}
+	var out []jsonField
+	for _, f := range all {
+		if f.depth == min[f.name] {
+			out = append(out, f)
+		}
+	}
+	return out
+}
+
+func embeddedJSONFields(typ reflect.Type, depth int) []jsonField {
 	var out []jsonField
 	for i := range typ.NumField() {
 		f := typ.Field(i)
@@ -433,7 +607,7 @@ func jsonFields(typ reflect.Type) []jsonField {
 				et = et.Elem()
 			}
 			if et.Kind() == reflect.Struct {
-				out = append(out, jsonFields(et)...)
+				out = append(out, embeddedJSONFields(et, depth+1)...)
 				continue
 			}
 		}
@@ -452,9 +626,52 @@ func jsonFields(typ reflect.Type) []jsonField {
 				omissible = omissible || f.Type.Kind() != reflect.Struct
 			}
 		}
-		out = append(out, jsonField{name, f.Type, omissible})
+		out = append(out, jsonField{name, f.Type, omissible, typ, depth})
 	}
 	return out
+}
+
+// nullCollections are the always-written slices and maps outside package
+// templates that are seen as null (nil) on the wire (owner type "." JSON
+// key): their schemas are oneOf [array|object, null].
+var nullCollections = map[string]bool{
+	"hub.AppSettingsView.port_definitions": true, // a template without ports
+	"hub.PublicAccessView.published":       true,
+	"hub.RuntimeView.uid_map":              true, // docker: no id maps
+	"hub.RuntimeView.gid_map":              true,
+}
+
+// nullableCollection: an always-written slice or map field that may be
+// null — every one a package templates struct declares (manifest values
+// decoded from YAML, nil when the manifest leaves them out), and
+// nullCollections.
+func nullableCollection(owner reflect.Type, name string, typ reflect.Type) bool {
+	if typ.Kind() != reflect.Slice && typ.Kind() != reflect.Map {
+		return false
+	}
+	return owner.PkgPath() == templatesPkg || nullCollections[owner.String()+"."+name]
+}
+
+var (
+	templatesPkg = reflect.TypeFor[templates.Template]().PkgPath()
+	durationType = reflect.TypeFor[templates.Duration]()
+	ownerRefType = reflect.TypeFor[templates.OwnerRef]()
+	jsonMarshal  = reflect.TypeFor[json.Marshaler]()
+	textMarshal  = reflect.TypeFor[encoding.TextMarshaler]()
+)
+
+// fieldShaped are the types whose own MarshalJSON writes their fields as
+// encoding/json would (hub.Created: its nil lists as []).
+var fieldShaped = map[reflect.Type]bool{reflect.TypeFor[hub.Created](): true}
+
+// marshalsItself: typ (or *typ) has its own JSON or text encoding, which
+// reflection over its fields can't describe (fieldShaped aside).
+func marshalsItself(typ reflect.Type) bool {
+	if typ.Kind() == reflect.Pointer || typ.Kind() == reflect.Interface || fieldShaped[typ] {
+		return false
+	}
+	pt := reflect.PointerTo(typ)
+	return typ.Implements(jsonMarshal) || pt.Implements(jsonMarshal) || typ.Implements(textMarshal) || pt.Implements(textMarshal)
 }
 
 // checkSchema compares schema s (following $ref) with Go type typ:
@@ -465,17 +682,42 @@ func jsonFields(typ reflect.Type) []jsonField {
 //     omissible one is plain X (absent, never null);
 //   - a slice is an array (items checked), a map an object
 //     (additionalProperties checked);
+//   - an always-written slice or map that may be nil (nullableCollection)
+//     is oneOf [array|object, null];
 //   - time.Time is a date-time string; templates.Major (a number, or an
-//     "X.Y" series) is [integer, string]; a json.RawMessage (a request
-//     value its handler validates itself) any declared schema.
+//     "X.Y" series) and templates.OwnerRef (a number or an option key)
+//     are [integer, string]; templates.Duration is a string; a
+//     json.RawMessage (a request value its handler validates itself) any
+//     declared schema; an interface (any JSON value) any schema, {}
+//     included; any other type with its own JSON or text encoding is
+//     refused (its fields are not what is written);
+//   - a float is a number.
+//
+// A recursive type (a $ref back to a schema being checked against the
+// same Go type) is checked once.
 func checkSchema(t *testing.T, spec oaSpec, at string, s map[string]any, typ reflect.Type) {
 	t.Helper()
+	checkSchemaIn(t, spec, at, s, typ, map[string]bool{})
+}
+
+func checkSchemaIn(t *testing.T, spec oaSpec, at string, s map[string]any, typ reflect.Type, checking map[string]bool) {
+	t.Helper()
+	checkSchema := func(t *testing.T, spec oaSpec, at string, s map[string]any, typ reflect.Type) {
+		t.Helper()
+		checkSchemaIn(t, spec, at, s, typ, checking)
+	}
 	if ref, ok := s["$ref"].(string); ok {
 		name := strings.TrimPrefix(ref, "#/components/schemas/")
 		if s = spec.Components.Schemas[name]; s == nil {
 			t.Errorf("%s: $ref %s is not defined", at, ref)
 			return
 		}
+		key := name + "|" + typ.String()
+		if checking[key] {
+			return
+		}
+		checking[key] = true
+		defer delete(checking, key)
 	}
 	switch {
 	case typ == timeType:
@@ -483,9 +725,14 @@ func checkSchema(t *testing.T, spec oaSpec, at string, s map[string]any, typ ref
 			t.Errorf("%s: want type string, format date-time, got %v", at, s)
 		}
 		return
-	case typ == majorType:
+	case typ == majorType, typ == ownerRefType:
 		if l := asList(s["type"]); len(l) != 2 || l[0] != "integer" || l[1] != "string" {
 			t.Errorf("%s: want type [integer, string], got %v", at, s["type"])
+		}
+		return
+	case typ == durationType:
+		if s["type"] != "string" {
+			t.Errorf("%s: want type string (a Go duration), got %v", at, s["type"])
 		}
 		return
 	case typ == rawMessageType:
@@ -493,21 +740,14 @@ func checkSchema(t *testing.T, spec oaSpec, at string, s map[string]any, typ ref
 			t.Errorf("%s: no schema", at)
 		}
 		return
+	case marshalsItself(typ):
+		t.Errorf("%s: Go type %s has its own JSON encoding: describe it in checkSchema", at, typ)
+		return
 	}
 	switch typ.Kind() {
 	case reflect.Pointer:
-		alts, _ := s["oneOf"].([]any)
-		var obj map[string]any
-		null := false
-		for _, a := range alts {
-			am, _ := a.(map[string]any)
-			if am["type"] == "null" {
-				null = true
-			} else {
-				obj = am
-			}
-		}
-		if !null || obj == nil || len(alts) != 2 {
+		obj, ok := nullAlt(s)
+		if !ok {
 			t.Errorf("%s: want oneOf [object, null], got %v", at, s)
 			return
 		}
@@ -535,6 +775,14 @@ func checkSchema(t *testing.T, spec oaSpec, at string, s map[string]any, typ ref
 			ft := f.typ
 			if f.omissible && ft.Kind() == reflect.Pointer {
 				ft = ft.Elem() // absent when nil, never null
+			}
+			if !f.omissible && nullableCollection(f.owner, f.name, ft) {
+				inner, ok := nullAlt(p)
+				if !ok {
+					t.Errorf("%s.%s: %s.%s may be null: want oneOf [%s, null], got %v", at, f.name, f.owner, f.name, map[bool]string{true: "array", false: "object"}[ft.Kind() == reflect.Slice], p)
+					continue
+				}
+				p = inner
 			}
 			checkSchema(t, spec, at+"."+f.name, p, ft)
 		}
@@ -584,6 +832,10 @@ func checkSchema(t *testing.T, spec oaSpec, at string, s map[string]any, typ ref
 		if s["type"] != "integer" {
 			t.Errorf("%s: type = %v, want integer", at, s["type"])
 		}
+	case reflect.Float32, reflect.Float64:
+		if s["type"] != "number" {
+			t.Errorf("%s: type = %v, want number", at, s["type"])
+		}
 	case reflect.String:
 		if s["type"] != "string" {
 			t.Errorf("%s: type = %v, want string", at, s["type"])
@@ -592,9 +844,27 @@ func checkSchema(t *testing.T, spec oaSpec, at string, s map[string]any, typ ref
 		if s["type"] != "boolean" {
 			t.Errorf("%s: type = %v, want boolean", at, s["type"])
 		}
+	case reflect.Interface:
+		// Any JSON value: any schema.
 	default:
 		t.Errorf("%s: unhandled Go kind %s", at, typ.Kind())
 	}
+}
+
+// nullAlt is X of s = oneOf [X, {type: null}] (either order).
+func nullAlt(s map[string]any) (map[string]any, bool) {
+	alts, _ := s["oneOf"].([]any)
+	var obj map[string]any
+	null := false
+	for _, a := range alts {
+		am, _ := a.(map[string]any)
+		if am["type"] == "null" {
+			null = true
+		} else {
+			obj = am
+		}
+	}
+	return obj, null && obj != nil && len(alts) == 2
 }
 
 // TestOpenAPISchemaTodoCount reports how many operations still have no

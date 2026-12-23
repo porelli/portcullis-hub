@@ -35,6 +35,34 @@ export type AsyncOp = components['schemas']['AsyncOp'];
 export type SourceSyncStatus = components['schemas']['SourceSyncStatus'];
 export type SourceSyncResult = components['schemas']['SourceSyncResult'];
 
+/** The Apps list and Marketplace operations (Plan 3a; contract §3, §11, §13). */
+export type InstanceView = components['schemas']['InstanceView'];
+export type InstanceStatus = components['schemas']['InstanceStatus'];
+export type Bypass = components['schemas']['Bypass'];
+export type BypassPath = components['schemas']['BypassPath'];
+export type Compat = components['schemas']['Compat'];
+export type CatalogEntry = components['schemas']['CatalogEntry'];
+export type Manifest = components['schemas']['Manifest'];
+export type HubStatus = components['schemas']['HubStatus'];
+export type SourceView = components['schemas']['SourceView'];
+export type RuntimeInfo = components['schemas']['RuntimeInfo'];
+export type DriftReport = components['schemas']['DriftReport'];
+export type DriftItem = components['schemas']['DriftItem'];
+export type DriftResolved = components['schemas']['DriftResolved'];
+export type MissingGroups = components['schemas']['MissingGroups'];
+export type MissingGroupsItem = components['schemas']['MissingGroupsItem'];
+export type MissingGroupsCreated = components['schemas']['MissingGroupsCreated'];
+export type UserSweepStatus = components['schemas']['UserSweepStatus'];
+export type OpSummary = components['schemas']['OpSummary'];
+export type ContainerStatus = components['schemas']['ContainerStatus'];
+export type SettingsPanel = components['schemas']['SettingsPanel'];
+export type PortDefinition = components['schemas']['PortDefinition'];
+export type UsageView = components['schemas']['UsageView'];
+/** GET /api/directory as an administrator (every Hub listener caller). */
+export type DirectoryView = components['schemas']['DirectoryView'];
+export type DirectoryGroup = components['schemas']['DirectoryGroup'];
+export type DirectoryUser = components['schemas']['DirectoryUser'];
+
 /**
  * Session loss detection.
  *
@@ -208,6 +236,17 @@ export class ApiError extends Error {
 export const UNAVAILABLE_KIND = 'unavailable';
 
 /**
+ * What unwrap reads of an openapi-fetch result, whatever the operation
+ * and method (the union of every GET's result it took before no longer
+ * accepted typed results once the Apps list schemas were added).
+ */
+export interface FetchResult {
+  data?: unknown;
+  error?: unknown;
+  response: Response;
+}
+
+/**
  * Unwrap an openapi-fetch response or throw ApiError.
  *
  * Handles:
@@ -217,7 +256,7 @@ export const UNAVAILABLE_KIND = 'unavailable';
  * - 204 No Content (returns undefined)
  * - Other error responses: "Request failed (HTTP n)", never the body
  */
-export async function unwrap<T>(response: Awaited<ReturnType<typeof api.GET>>): Promise<T> {
+export async function unwrap<T>(response: FetchResult): Promise<T> {
   // Success case
   if (response.data !== undefined) {
     return response.data as T;
