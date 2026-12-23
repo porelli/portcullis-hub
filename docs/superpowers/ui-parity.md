@@ -13,14 +13,14 @@ Columns: area | item | old source file:line | old test files | new test.
 |---|---|
 | Shell, fresh-auth, old links (Plan 1) | 4 / 32 |
 | Updates (Plan 2) | 65 / 65 |
-| Apps, Marketplace, instance pages (Plan 3) | 5 / 511 |
+| Apps, Marketplace, instance pages (Plan 3) | 28 / 511 |
 | Backups (Plan 4) | 0 / 46 |
 | Doctor + Usage + Live (Plan 5) | 0 / 135 |
 | Access (Plan 6) | 0 / 49 |
 | Settings (Plan 7) | 0 / 482 |
 | Audit + confirm page (Plan 8) | 0 / 27 |
 | people.<domain> (Plan 9) | 0 / 459 |
-| Total | 74 / 1806 |
+| Total | 97 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -131,15 +131,15 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Apps, Marketplace, instance pages (Plan 3) | test `TestHubNamesLine` | internal/httpapi/webui_apps_test.go:116 | webui_apps_test.go | new test: ui/apps/hub/test/apps-model.test.ts::lists display first names, sorted, up to max
 - [x] Apps, Marketplace, instance pages (Plan 3) | test `TestHubInstStatus` | internal/httpapi/webui_apps_test.go:127 | webui_apps_test.go | new test: ui/apps/hub/test/apps-model.test.ts::words the other states
 - [x] Apps, Marketplace, instance pages (Plan 3) | test `TestHubInstLineEscapes` | internal/httpapi/webui_apps_test.go:167 | webui_apps_test.go | new test: ui/apps/hub/test/apps-model.test.ts::escapes nothing by hand
-- [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestHubAppsPageStatic` | internal/httpapi/webui_apps_test.go:196 | webui_apps_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestHubAppsPageCompat` | internal/httpapi/webui_apps_test.go:259 | webui_apps_test.go | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | test `TestHubAppsPageStatic` | internal/httpapi/webui_apps_test.go:196 | webui_apps_test.go | new test: ui/apps/hub/components/apps/apps-table.test.tsx::rows match the mockup
+- [x] Apps, Marketplace, instance pages (Plan 3) | test `TestHubAppsPageCompat` | internal/httpapi/webui_apps_test.go:259 | webui_apps_test.go | new test: ui/apps/hub/components/apps/apps-table.test.tsx::compat badge and refused Enable
 - [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestHubOverviewNotesSanitised` | internal/httpapi/webui_apps_test.go:310 | webui_apps_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestWebAvailabilityTab` | internal/httpapi/webui_availability_test.go:13 | webui_availability_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestWebAvailabilityRefusal` | internal/httpapi/webui_availability_test.go:76 | webui_availability_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestWebAvailabilityDisabledNodeNotSent` | internal/httpapi/webui_availability_test.go:141 | webui_availability_test.go | new test: —
 - [x] Apps, Marketplace, instance pages (Plan 3) | test `TestHubBypassBadgeWords` | internal/httpapi/webui_bypass_test.go:28 | webui_bypass_test.go | new test: ui/apps/hub/test/apps-bypass.test.ts::words each kind
-- [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestHubBypassCardAndDetails` | internal/httpapi/webui_bypass_test.go:49 | webui_bypass_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestHubBypassWired` | internal/httpapi/webui_bypass_test.go:105 | webui_bypass_test.go | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | test `TestHubBypassCardAndDetails` | internal/httpapi/webui_bypass_test.go:49 | webui_bypass_test.go | new test: ui/apps/hub/components/apps/bypass-button.test.tsx::bypass button opens details below the row
+- [x] Apps, Marketplace, instance pages (Plan 3) | test `TestHubBypassWired` | internal/httpapi/webui_bypass_test.go:105 | webui_bypass_test.go | new test: ui/apps/hub/components/apps/bypass-button.test.tsx::bypass button opens details below the row
 - [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestWebDatabaseCard` | internal/httpapi/webui_dbupgrade_test.go:14 | webui_dbupgrade_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestDBUpgradeRoutes` | internal/httpapi/webui_dbupgrade_test.go:65 | webui_dbupgrade_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestDBHoldReleaseRoute` | internal/httpapi/webui_dbupgrade_test.go:102 | webui_dbupgrade_test.go | new test: —
@@ -249,8 +249,8 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-opp-stop-cancel` | web/index.html:1654 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-opp-stop-go` | web/index.html:1655 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-opp-stop` | web/index.html:1657 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-inst-act` | web/index.html:1962 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-op-show` | web/index.html:1968 | webui_backups_test.go | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-inst-act` | web/index.html:1962 | — | new test: ui/apps/hub/components/apps/apps-table.test.tsx::rows match the mockup
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-op-show` | web/index.html:1968 | webui_backups_test.go | new test: ui/apps/hub/components/apps/apps-table.test.tsx::rows match the mockup
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-signin-toggle` | web/index.html:2066 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-public-id` | web/index.html:2087 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-pub-token-remove` | web/index.html:2121 | — | new test: —
@@ -333,26 +333,26 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-fs-reload` | web/index.html:3710 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-fs-revoke-go` | web/index.html:3722 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-fs-cancel` | web/index.html:3723 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-lan-ack` | web/index.html:3767 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-lan-cancel` | web/index.html:3768 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-lan-go` | web/index.html:3769 | — | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-lan-ack` | web/index.html:3767 | — | new test: ui/apps/hub/components/apps/instance-actions.test.tsx::Enable asks LAN-only with a required tick
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-lan-cancel` | web/index.html:3768 | — | new test: ui/apps/hub/components/apps/instance-actions.test.tsx::Enable asks LAN-only with a required tick
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-lan-go` | web/index.html:3769 | — | new test: ui/apps/hub/components/apps/instance-actions.test.tsx::Enable asks LAN-only with a required tick
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-host-router` | web/index.html:3872 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | id `#host-` | web/index.html:3872 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-immutable` | web/index.html:3873 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-immutable="1"` | web/index.html:3873 | webui_drift_test.go, webui_servers_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-compat-badge` | web/index.html:3939 | webui_apps_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-enable` | web/index.html:4028 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-inst-toggle` | web/index.html:4028 | webui_apps_test.go, webui_bypass_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-bypass-toggle` | web/index.html:4078 | webui_bypass_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-bypass-details` | web/index.html:4086 | webui_bypass_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | id `#bypass-` | web/index.html:4086 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-bypass-kind` | web/index.html:4089 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-inst-line` | web/index.html:4115 | — | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-compat-badge` | web/index.html:3939 | webui_apps_test.go | new test: ui/apps/hub/components/apps/apps-table.test.tsx::compat badge and refused Enable
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-enable` | web/index.html:4028 | — | new test: ui/apps/hub/components/apps/apps-table.test.tsx::rows match the mockup
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-inst-toggle` | web/index.html:4028 | webui_apps_test.go, webui_bypass_test.go | new test: ui/apps/hub/components/apps/apps-table.test.tsx::rows match the mockup
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-bypass-toggle` | web/index.html:4078 | webui_bypass_test.go | new test: ui/apps/hub/components/apps/bypass-button.test.tsx::bypass button opens details below the row
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-bypass-details` | web/index.html:4086 | webui_bypass_test.go | new test: ui/apps/hub/components/apps/bypass-button.test.tsx::bypass button opens details below the row
+- [x] Apps, Marketplace, instance pages (Plan 3) | id `#bypass-` | web/index.html:4086 | — | new test: ui/apps/hub/components/apps/bypass-button.test.tsx::bypass button opens details below the row
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-bypass-kind` | web/index.html:4089 | — | new test: ui/apps/hub/components/apps/bypass-button.test.tsx::bypass button opens details below the row
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-inst-line` | web/index.html:4115 | — | new test: ui/apps/hub/components/apps/apps-table.test.tsx::rows match the mockup
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-apps-chip` | web/index.html:4135 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-apps-filter-clear` | web/index.html:4136 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-add-app` | web/index.html:4138 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-app-block` | web/index.html:4147 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-add-instance` | web/index.html:4150 | — | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-app-block` | web/index.html:4147 | — | new test: ui/apps/hub/components/apps/apps-table.test.tsx::rows match the mockup
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-add-instance` | web/index.html:4150 | — | new test: ui/apps/hub/components/apps/apps-table.test.tsx::Add instance opens the setup launcher with another:true
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-goto-tab` | web/index.html:4213 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-goto-tab="apps"` | web/index.html:4213 | webui_marketplace_test.go, webui_nav_test.go, webui_settingsnav_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-install` | web/index.html:4215 | webui_apps_test.go, webui_marketplace_test.go | new test: —
@@ -386,7 +386,7 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Apps, Marketplace, instance pages (Plan 3) | id `#inst-lastop` | web/index.html:4376 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-srv-inst-box` | web/index.html:4377 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-runs-on` | web/index.html:4391 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-managed-by-portcullis` | web/index.html:4409 | webui_mail_test.go, webui_marketplace_test.go | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-managed-by-portcullis` | web/index.html:4409 | webui_mail_test.go, webui_marketplace_test.go | new test: ui/apps/hub/components/apps/apps-table.test.tsx::rows match the mockup
 - [ ] Apps, Marketplace, instance pages (Plan 3) | id `#inst-move-domain` | web/index.html:4416 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-inst-fill` | web/index.html:4417 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-inst-fill="1"` | web/index.html:4417 | webui_drift_test.go, webui_servers_test.go | new test: —
@@ -532,14 +532,14 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-switch-go` | web/mailprovider.js:282 | webui_mail_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | fresh-auth `fresh('switch:')` (calls PortcullisFreshAuth.start) | web/mailprovider.js:306 | webui_mail_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | id `#mkt-drawer` | web/marketplace.js:9 | webui_marketplace_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-add-instance` | web/marketplace.js:26 | webui_apps_test.go, webui_filesharing_test.go, webui_mail_test.go, webui_marketplace_test.go | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-add-instance` | web/marketplace.js:26 | webui_apps_test.go, webui_filesharing_test.go, webui_mail_test.go, webui_marketplace_test.go | new test: ui/apps/hub/components/apps/apps-table.test.tsx::Add instance opens the setup launcher with another:true
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-install` | web/marketplace.js:26 | webui_apps_test.go, webui_marketplace_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-apps-filter` | web/marketplace.js:27 | webui_apps_test.go, webui_marketplace_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-mkt-clear` | web/marketplace.js:40 | webui_marketplace_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-mkt-close` | web/marketplace.js:40 | webui_marketplace_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-mkt-open` | web/marketplace.js:40 | webui_marketplace_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-compat-badge` | web/marketplace.js:150 | webui_apps_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-managed-by-portcullis` | web/marketplace.js:177 | webui_mail_test.go, webui_marketplace_test.go | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-compat-badge` | web/marketplace.js:150 | webui_apps_test.go | new test: ui/apps/hub/components/apps/apps-table.test.tsx::compat badge and refused Enable
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-managed-by-portcullis` | web/marketplace.js:177 | webui_mail_test.go, webui_marketplace_test.go | new test: ui/apps/hub/components/apps/apps-table.test.tsx::rows match the mockup
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-no-web-page` | web/marketplace.js:178 | webui_filesharing_test.go, webui_marketplace_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-id` | web/marketplace.js:187 | webui_mail_test.go, webui_records_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-mkt-card` | web/marketplace.js:187 | webui_marketplace_test.go | new test: —

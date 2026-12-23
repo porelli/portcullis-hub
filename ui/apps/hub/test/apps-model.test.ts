@@ -58,6 +58,12 @@ describe('initials', () => {
     expect(initials('Gitea', new Set(['G']))).toBe('Gi');
     expect(initials('NetBird', new Set(['N']))).toBe('Nb');
   });
+
+  it('skips a second letter whose pair is taken too', () => {
+    expect(initials('Gitea', new Set(['G', 'Gi']))).toBe('Gt');
+    expect(initials('NetBird', new Set(['N', 'Nb']))).toBe('Ne');
+    expect(initials('Stalwart', new Set(['S', 'St']))).toBe('Sa');
+  });
 });
 
 // TestHubStatusSummary, TestHubInstStatus
@@ -162,7 +168,9 @@ describe('groupRows', () => {
       'Stalwart',
       'Vaultwarden',
     ]);
-    expect(groups.map((g) => g.initials)).toEqual(['G', 'Gi', 'H', 'I', 'J', 'N', 'P', 'S', 'St', 'V']);
+    // The catalog's apps keep the drawn letters (Gitea "G"); ghost, which
+    // left the catalog, takes the extra letter.
+    expect(groups.map((g) => g.initials)).toEqual(['Gh', 'G', 'H', 'I', 'J', 'N', 'P', 'S', 'St', 'V']);
   });
 
   it('sorts a group by instance name and takes multi from the catalog', () => {
@@ -174,7 +182,7 @@ describe('groupRows', () => {
 
   it('keeps an unknown template in its own group (Review Focus 1)', () => {
     const ghost = groups.find((g) => g.template === 'ghost')!;
-    expect(ghost).toEqual({ template: 'ghost', name: 'ghost', initials: 'G', multi: false, instances: [fixtureInstance('ghost')] });
+    expect(ghost).toEqual({ template: 'ghost', name: 'ghost', initials: 'Gh', multi: false, instances: [fixtureInstance('ghost')] });
   });
 });
 

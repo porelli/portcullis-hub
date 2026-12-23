@@ -154,7 +154,15 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
     <>
       {children}
       <Dialog open={isOpen} onOpenChange={(open) => !open && handleCancel()}>
-        <DialogContent {...dialogProps}>
+        <DialogContent
+          {...dialogProps}
+          // The safe choice has the initial focus, never the first tabbable
+          // (the ack's checkbox comes before Cancel).
+          onOpenAutoFocus={(e) => {
+            e.preventDefault();
+            cancelButtonRef.current?.focus();
+          }}
+        >
           <DialogHeader>
             <DialogTitle>{options?.title}</DialogTitle>
             {/* A div, not Radix's <p>: a rich body holds paragraphs and lists. */}

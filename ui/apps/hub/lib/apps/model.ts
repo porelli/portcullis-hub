@@ -25,16 +25,19 @@ export function instName(i: InstanceView, catalog?: CatalogMap): string {
 /**
  * The logo fallback's letters: the first letter; when an earlier app in
  * the list already took it (taken), plus the second capital (lowercase),
- * else the next letter: "S" then "St", "N" then "Nb" for NetBird.
+ * else the next letter: "S" then "St", "N" then "Nb" for NetBird. A
+ * second letter whose pair is taken too is skipped for the next one
+ * ("Gi" taken: "Gt").
  */
 export function initials(name: string, taken?: ReadonlySet<string>): string {
   const letters = Array.from(name.trim());
   const first = (letters[0] ?? '?').toUpperCase();
   if (!taken || !taken.has(first)) return first;
-  const capital = letters.slice(1).find((c) => c !== c.toLowerCase() && c === c.toUpperCase());
-  const next = letters.slice(1).find((c) => /\p{L}|\p{N}/u.test(c));
-  const second = capital ?? next;
-  return second ? first + second.toLowerCase() : first;
+  const rest = letters.slice(1);
+  const capitals = rest.filter((c) => c !== c.toLowerCase() && c === c.toUpperCase());
+  const others = rest.filter((c) => /\p{L}|\p{N}/u.test(c));
+  const pairs = [...capitals, ...others].map((c) => first + c.toLowerCase());
+  return pairs.find((p) => !taken.has(p)) ?? pairs[0] ?? first;
 }
 
 export const JOB_WORDS = {
@@ -153,12 +156,18 @@ export function groupRows(instances: InstanceView[], catalog?: CatalogMap): AppG
       .map((x) => x.i),
   }));
   groups.sort((a, b) => a.name.localeCompare(b.name) || a.template.localeCompare(b.template));
+  // The catalog's apps take their letters first, so a template that left
+  // the catalog (named by its id) never moves an app's drawn letters:
+  // ghost becomes "Gh", Gitea stays "G".
+  const known = (t: string) => !!(catalog && catalog[t]);
   const taken = new Set<string>();
-  return groups.map((g) => {
-    const letters = initials(g.name, taken);
-    taken.add(letters);
-    return { ...g, initials: letters };
-  });
+  const letters = new Map<string, string>();
+  for (const g of [...groups.filter((g) => known(g.template)), ...groups.filter((g) => !known(g.template))]) {
+    const l = initials(g.name, taken);
+    taken.add(l);
+    letters.set(g.template, l);
+  }
+  return groups.map((g) => ({ ...g, initials: letters.get(g.template)! }));
 }
 
 /**

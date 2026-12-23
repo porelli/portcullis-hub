@@ -887,6 +887,23 @@ describe('ConfirmDialog', () => {
     });
   });
 
+  it('ack: Cancel has the initial focus, not the checkbox before it', async () => {
+    const user = userEvent.setup();
+    const TestComponent = () => (
+      <button onClick={() => void confirm({ title: 'Enable x?', body: 'b', ack: { label: 'I checked' } })}>Trigger</button>
+    );
+    render(
+      <ConfirmProvider>
+        <TestComponent />
+      </ConfirmProvider>
+    );
+    await user.click(screen.getByRole('button', { name: 'Trigger' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus());
+    // And it stays there (no later autofocus moves it).
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus();
+  });
+
   it('ack hook is on the checkbox', async () => {
     const user = userEvent.setup();
 
