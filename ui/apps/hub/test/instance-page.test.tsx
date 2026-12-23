@@ -54,10 +54,7 @@ describe('/apps/instance', () => {
     // ?tab= is read from the URL.
     await waitFor(() => expect(q('#tab-instance #instance-page [data-ipane="logs"]')).toBeTruthy());
     expect(q('[data-upd-section]')).toBeNull();
-    // heading-order stays off while the Logs tab is a "built in Plan 3b" placeholder (Task 9).
-    const results = await axe(container, {
-      rules: { ...AXE_RULES.rules, 'heading-order': { enabled: false } },
-    });
+    const results = await axe(container, AXE_RULES);
     expect(results.violations).toEqual([]);
   });
 

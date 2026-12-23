@@ -65,6 +65,20 @@ export function sameReach(v: VPNView, a: ReachForm, b: ReachForm): boolean {
   return x.mode === y.mode && !!x.public_links === !!y.public_links && (x.via || []).join(',') === (y.via || []).join(',');
 }
 
+/**
+ * Whether the body reaches further than the saved reach (the confirm's red
+ * approve): VPN-only back to the internet, a VPN-only via not within the
+ * saved one (a new provider, or a subset to "every VPN provider"), or
+ * public links turning on.
+ */
+export function widensReach(saved: ReachForm, body: ReachView): boolean {
+  if (body.public_links && !saved.publicLinks) return true;
+  if (saved.mode !== 'vpn') return false;
+  if (body.mode !== 'vpn') return true;
+  if (saved.via.includes(ANY)) return false;
+  return (body.via || []).some((pid) => !saved.via.includes(pid));
+}
+
 function andList(xs: string[]): string {
   if (xs.length <= 1) return xs.join('');
   return xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1];

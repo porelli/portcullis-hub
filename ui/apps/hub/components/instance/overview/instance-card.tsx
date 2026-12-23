@@ -28,7 +28,8 @@ import { useDraft } from './drafts';
 const LINK = 'text-accent underline-offset-2 hover:underline';
 
 interface LabelDraft {
-  label: string;
+  /** What the admin typed; undefined = none: the field follows the list (polls). */
+  label?: string;
   result: { ok: boolean; text: string } | null;
   /** The label the last save stored (until the list has it). */
   saved?: string;
@@ -39,10 +40,16 @@ function LabelField({ inst, app, name }: { inst: InstanceView; app: string; name
   const qc = useQueryClient();
   const canWrite = useCanWrite();
   // The draft lives in OverviewTab (ruling R12): a layout switch keeps it.
-  const [draft, setDraft] = useDraft<LabelDraft>('label:' + inst.id, () => ({ label: inst.label || '', result: null }));
-  const { label, result } = draft;
+  const [draft, setDraft] = useDraft<LabelDraft>('label:' + inst.id, () => ({ result: null }));
+  const { result } = draft;
+  // Nothing typed: the stored label (what the last save stored until the list has it).
+  const label = draft.label ?? draft.saved ?? (inst.label || '');
   // Unsaved: it differs from the stored label and from what the last save stored (ruling R18).
-  const dirty = label.trim() !== (inst.label || '') && label !== draft.saved;
+  const dirty = draft.label !== undefined && label.trim() !== (inst.label || '') && label !== draft.saved;
+  // The list has the saved label: from now on the field follows the polls.
+  React.useEffect(() => {
+    if (draft.saved !== undefined && (inst.label || '') === draft.saved) setDraft((d) => ({ ...d, saved: undefined }));
+  }, [inst.label, draft.saved, setDraft]);
   useLeaveGuard('label:' + inst.id, dirty, name);
   const setResult = (r: LabelDraft['result']) => setDraft((d) => ({ ...d, result: r }));
   const hintId = React.useId();
@@ -53,10 +60,9 @@ function LabelField({ inst, app, name }: { inst: InstanceView; app: string; name
       unwrap<InstanceView>(
         await api.PUT('/api/instances/{id}/label', { params: { path: { id: inst.id } }, body: { label: value } })
       ),
-    // The field shows the saved (trimmed) label.
+    // The draft is dropped: the field shows the saved (trimmed) label, then follows the list.
     onSuccess: (v, value) =>
       setDraft({
-        label: (v && v.label) || value,
         saved: (v && v.label) || value,
         result: { ok: true, text: 'Saved: people now see “' + ((v && v.name) || value) + '”.' },
       }),

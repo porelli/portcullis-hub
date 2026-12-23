@@ -14,7 +14,7 @@ import * as React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api, unwrap, type LogLine, type LogsView, type OpRecord } from '@portcullis/api';
 import { Button, Mono, cn } from '@portcullis/ui';
-import { fullDate } from '../../lib/instance/format';
+import { shortDate } from '../../lib/instance/format';
 import { useLastOp } from '../../lib/instance/queries';
 import { opPhase } from '../op/op-words';
 import { useOpProgress } from '../op/op-progress-context';
@@ -65,7 +65,7 @@ function FailedOp({ id, r }: { id: string; r: OpRecord }) {
         <b>Last operation: {r.op}</b>
         <StatusBadge status={{ text: 'failed', tone: 'danger', dot: 'none' }} />
         {r.rolled_back && <StatusBadge status={{ text: 'rolled back', tone: 'info', dot: 'none' }} />}
-        <Mono className="text-xs text-text-muted">{fullDate(r.at)}</Mono>
+        <Mono className="text-xs text-text-muted">{shortDate(r.at)}</Mono>
         {(r.steps || []).length > 0 && (
           <button
             type="button"

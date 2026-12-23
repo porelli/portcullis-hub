@@ -238,6 +238,42 @@ describe('<AccessTab>', () => {
     expect(sent.filter((s) => s.method === 'PUT')[3]!.body).toEqual({ mode: 'internet', via: [], public_links: false });
   });
 
+  it('any widening makes Save and restart red; a narrowing does not', async () => {
+    serve({ vpn: vpnView({ reach: { [FAMILY]: { mode: 'vpn', via: ['builtin'], public_links: false } } }) });
+    renderPage(<Page />);
+    await ready();
+    const publicLinks = () => q<HTMLInputElement>('[data-reach-public-links]')!;
+    /** Opens the confirm, reads whether its approve is red, cancels. */
+    const red = async () => {
+      await userEvent.click(saveButton());
+      const dlg = await screen.findByRole('dialog');
+      const isRed = within(dlg).getByRole('button', { name: 'Save and restart' }).className.includes('bg-danger');
+      await userEvent.click(within(dlg).getByRole('button', { name: 'Cancel' }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      return isRed;
+    };
+
+    // Narrowing (the built-in unticked: nobody) is not red.
+    await userEvent.click(box('builtin'));
+    expect(await red()).toBe(false);
+    await userEvent.click(box('builtin'));
+    // A provider the saved reach lacks is red.
+    await userEvent.click(box('netbird'));
+    expect(await red()).toBe(true);
+    await userEvent.click(box('netbird'));
+    // A subset to every VPN provider is red.
+    await userEvent.click(box('*'));
+    expect(await red()).toBe(true);
+    await userEvent.click(box('*'));
+    // Public links turning on is red.
+    await userEvent.click(publicLinks());
+    expect(await red()).toBe(true);
+    await userEvent.click(publicLinks());
+    // VPN-only to the internet is red.
+    await userEvent.selectOptions(mode(), 'internet');
+    expect(await red()).toBe(true);
+  });
+
   it('refusal shows in data-reach-result', async () => {
     serve({ put: () => json({ error: 'no wired VPN provider is live: wire one first' }, 409) });
     renderPage(<Page />);

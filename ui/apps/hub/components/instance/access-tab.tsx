@@ -29,6 +29,7 @@ import {
   reachForm,
   sameReach,
   serverMode,
+  widensReach,
   type ReachForm,
 } from '../../lib/instance/reach';
 import { BypassDetails } from '../apps/bypass-button';
@@ -83,8 +84,8 @@ function ReachEditor({ inst, v }: { inst: InstanceView; v: VPNView }) {
     if (save.isPending) return;
     const body = reachBody(v, form);
     const words = reachConfirm(v, id, body);
-    // Widening (VPN-only back to the internet) is the red choice.
-    const widens = body.mode === 'internet' && saved.mode === 'vpn';
+    // Any widening (the internet, a provider or every provider more, public links on) is the red choice.
+    const widens = widensReach(saved, body);
     if (!(await confirm({ title: words.title, body: words.body, confirmLabel: 'Save and restart', danger: widens })))
       return;
     setResult(null);

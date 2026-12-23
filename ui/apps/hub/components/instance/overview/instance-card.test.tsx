@@ -1,5 +1,6 @@
+import * as React from 'react';
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
-import { screen, cleanup, waitFor, within } from '@testing-library/react';
+import { act, screen, cleanup, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { axe } from 'vitest-axe';
 import type { InstanceView } from '@portcullis/api';
@@ -97,9 +98,16 @@ describe('<InstanceCard>', () => {
     });
     // A link away: the guard (capture) stops it while dirty; else this handler sees it.
     const went = vi.fn();
+    // The instance as the page's ['instances'] poll hands it down.
+    let poll: (i: InstanceView) => void = () => {};
+    function Polled() {
+      const [i, set] = React.useState<InstanceView>(familyInstance);
+      poll = set;
+      return <InstanceCard inst={i} />;
+    }
     renderPage(
       <>
-        <InstanceCard inst={familyInstance} />
+        <Polled />
         <a
           href="/elsewhere/"
           onClick={(e) => {
@@ -140,6 +148,17 @@ describe('<InstanceCard>', () => {
     await screen.findByText('Saved: people now see “Nextcloud · Work”.');
     await userEvent.click(away);
     expect(went).toHaveBeenCalledTimes(3);
+    expect(screen.queryByRole('dialog')).toBeNull();
+
+    // The list catches up: the field and the Saved result stay.
+    act(() => poll({ ...familyInstance, label: 'Work', name: 'Nextcloud · Work' }));
+    expect(input.value).toBe('Work');
+    expect(screen.getByText('Saved: people now see “Nextcloud · Work”.')).toBeTruthy();
+    // A later poll with another label (renamed elsewhere): the field follows it, still clean.
+    act(() => poll({ ...familyInstance, label: 'Archive', name: 'Nextcloud · Archive' }));
+    await waitFor(() => expect(input.value).toBe('Archive'));
+    await userEvent.click(away);
+    expect(went).toHaveBeenCalledTimes(4);
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 

@@ -117,6 +117,7 @@ export function InstancePage({ id, tab }: { id: string; tab: string | null }) {
   let body: React.ReactNode;
   if (!instances) body = <Pending id={id} error={error} />;
   else if (!inst) body = <MissingPage id={id} />;
-  else body = <Shown inst={inst} tabParam={tab} />;
+  // Keyed by id: another instance is a new visit (its own ?tab=delete, its own state).
+  else body = <Shown key={inst.id} inst={inst} tabParam={tab} />;
   return <section className="p-4 md:p-6">{body}</section>;
 }

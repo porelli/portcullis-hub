@@ -18,6 +18,7 @@ vi.mock('next/navigation', () => ({
 beforeEach(() => stubWide(true));
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -37,6 +38,7 @@ const familyLogs = view([
 const restartFailed: OpRecord = {
   ...haEnableFailed,
   op: 'restart',
+  at: at(7, 41, 0),
   error: 'office: container exited with code 1',
   hint: 'Port 9980 is used by another app. Change the Office port in Settings → Host ports.',
   output: 'Container pc-nextcloud-family-office-1  Starting\nError response from daemon: driver failed programming external connectivity…\nexit 1\n',
@@ -66,6 +68,9 @@ const Pane = () => (
 
 describe('<LogsTab>', () => {
   it('last failed op shows error, hint and output first', async () => {
+    // The fixture's year is this year (only the clock is faked).
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 11, 23, 9, 0, 0));
     servePage({ lastop: { [FAMILY]: restartFailed }, routes: { [LOGS]: () => json(familyLogs) } });
     const { container } = renderPage(<Pane />);
     const v = await viewer();
@@ -76,6 +81,8 @@ describe('<LogsTab>', () => {
     });
     expect(rec).toHaveTextContent('Last operation: restart');
     expect(within(rec).getByText('failed')).toBeTruthy();
+    // The mockup's short date.
+    expect(within(rec).getByText('22 Dec 07:41')).toBeTruthy();
     expect(rec).toHaveTextContent('rolled back (compose down: containers and network removed, volumes kept)');
     expect(rec).toHaveTextContent('office: container exited with code 1');
     expect(rec).toHaveTextContent('Port 9980 is used by another app. Change the Office port in Settings → Host ports.');

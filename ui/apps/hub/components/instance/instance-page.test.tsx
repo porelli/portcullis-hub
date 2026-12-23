@@ -1,7 +1,8 @@
+import * as React from 'react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { screen, cleanup, waitFor } from '@testing-library/react';
+import { act, screen, cleanup, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { axe } from 'vitest-axe';
 import { redirectLegacyHash } from '@portcullis/routes';
@@ -60,6 +61,24 @@ describe('<InstancePage>', () => {
     expect(order).toEqual(['data-page-head', 'data-inst-notices', 'tablist', 'tabpanel']);
     // The Overview's cards (h2) under the name (h1): heading-order holds.
     expect((await axe(container, AXE_RULES)).violations).toEqual([]);
+  });
+
+  it('?tab=delete opens per instance: a move from one id to another opens it again', async () => {
+    stubWide(true);
+    servePage();
+    const del = { open: vi.fn() };
+    let go: (id: string) => void = () => {};
+    function Moving() {
+      const [id, set] = React.useState(FAMILY);
+      go = set;
+      return <InstancePage id={id} tab="delete" />;
+    }
+    renderPage(<Moving />, { del });
+    await waitFor(() => expect(del.open).toHaveBeenCalledWith(FAMILY));
+    act(() => go('nextcloud'));
+    await waitFor(() => expect(q('[data-page-head] h1')).toHaveTextContent('Nextcloud · Home'));
+    await waitFor(() => expect(del.open).toHaveBeenCalledWith('nextcloud'));
+    expect(del.open.mock.calls).toEqual([[FAMILY], ['nextcloud']]);
   });
 
   it('an unknown ?tab= shows Overview with an inline note', async () => {
