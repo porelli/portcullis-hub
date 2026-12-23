@@ -286,22 +286,53 @@ func TestBackupSchedules(t *testing.T) {
 }
 
 // TestBackupInCore tests InCoreOf, the Go port of web/backups.js inCore (84–97).
+// This is case-for-case with TestBackupsInCore (webui_backups_test.go:34-72).
 func TestBackupInCore(t *testing.T) {
-	// Local: ended 02:36 after 6 min (started 02:30). Offsite: ended 02:55 after 14 min (started 02:41).
-	local := CoreBackupRun{
-		LastSuccess: time.Date(2026, 12, 18, 2, 36, 0, 0, time.UTC),
-		DurationS:   ptr(360.0),
-		Size:        ptr(int64(1)),
+	// T(s) creates 2026-12-18 03:00:s UTC.
+	T := func(s int) time.Time {
+		return time.Date(2026, 12, 18, 3, 0, s, 0, time.UTC)
 	}
-	offsite := CoreBackupRun{
-		LastSuccess: time.Date(2026, 12, 18, 2, 55, 0, 0, time.UTC),
-		DurationS:   ptr(840.0),
-		Size:        ptr(int64(1)),
-	}
+
+	// Local: ended 03:00:00 after 100 s (started 02:58:20).
+	// Offsite: ended 03:10:00 after 300 s (started 03:05:00), after that local run,
+	// so its archive's start is the local run's.
 	core := CoreBackupStatus{
-		Source:  CoreBackupTextfile,
-		Local:   &local,
-		Offsite: &offsite,
+		Source: CoreBackupTextfile,
+		Local: &CoreBackupRun{
+			LastSuccess: T(0),
+			DurationS:   ptr(100.0),
+			Size:        ptr(int64(1)),
+		},
+		Offsite: &CoreBackupRun{
+			LastSuccess: T(600),
+			DurationS:   ptr(300.0),
+			Size:        ptr(int64(1)),
+		},
+	}
+
+	// A later local-only run: the offsite one stays its own start.
+	later := CoreBackupStatus{
+		Source: CoreBackupTextfile,
+		Local: &CoreBackupRun{
+			LastSuccess: T(3600), // 04:00:00
+			DurationS:   ptr(60.0),
+			Size:        ptr(int64(1)),
+		},
+		Offsite: &CoreBackupRun{
+			LastSuccess: T(600), // 03:10:00
+			DurationS:   ptr(300.0),
+			Size:        ptr(int64(1)),
+		},
+	}
+
+	// Kubernetes: no duration, the 2 h bound.
+	kube := CoreBackupStatus{
+		Source: CoreBackupKubernetes,
+		Offsite: &CoreBackupRun{
+			LastSuccess: T(7200), // 05:00:00
+			DurationS:   nil,
+			Size:        nil,
+		},
 	}
 
 	cases := []struct {
@@ -310,74 +341,19 @@ func TestBackupInCore(t *testing.T) {
 		core CoreBackupStatus
 		want string
 	}{
-		{"archive from 02:00", time.Date(2026, 12, 18, 2, 0, 0, 0, time.UTC), core, InCoreOffsite},
-		{"archive from 02:29", time.Date(2026, 12, 18, 2, 29, 0, 0, time.UTC), core, InCoreOffsite},
-		{"archive from 03:00", time.Date(2026, 12, 18, 3, 0, 0, 0, time.UTC), core, InCoreNotYet},
-		// Offsite run whose local copy came just before it: the earlier local start bounds it
-		{
-			"offsite after local",
-			time.Date(2026, 12, 18, 2, 29, 0, 0, time.UTC),
-			CoreBackupStatus{
-				Source: CoreBackupTextfile,
-				Local: &CoreBackupRun{
-					LastSuccess: time.Date(2026, 12, 18, 2, 40, 0, 0, time.UTC),
-					DurationS:   ptr(60.0),
-					Size:        ptr(int64(1)),
-				},
-				Offsite: &CoreBackupRun{
-					LastSuccess: time.Date(2026, 12, 18, 2, 50, 0, 0, time.UTC),
-					DurationS:   ptr(300.0),
-					Size:        ptr(int64(1)),
-				},
-			},
-			InCoreOffsite,
-		},
-		// No duration_s: use the 2 h bound
-		{
-			"no duration",
-			time.Date(2026, 12, 17, 23, 30, 0, 0, time.UTC),
-			CoreBackupStatus{
-				Source: CoreBackupKubernetes,
-				Offsite: &CoreBackupRun{
-					LastSuccess: time.Date(2026, 12, 18, 2, 0, 0, 0, time.UTC),
-					DurationS:   nil,
-					Size:        nil,
-				},
-			},
-			InCoreOffsite,
-		},
-		{
-			"no duration edge",
-			time.Date(2026, 12, 18, 0, 0, 0, 0, time.UTC),
-			CoreBackupStatus{
-				Source: CoreBackupKubernetes,
-				Offsite: &CoreBackupRun{
-					LastSuccess: time.Date(2026, 12, 18, 2, 0, 0, 0, time.UTC),
-					DurationS:   nil,
-					Size:        nil,
-				},
-			},
-			InCoreNotYet,
-		},
-		// source: "none" or error → unknown
-		{
-			"source none",
-			time.Date(2026, 12, 18, 2, 0, 0, 0, time.UTC),
-			CoreBackupStatus{Source: CoreBackupNone},
-			InCoreUnknown,
-		},
-		{
-			"error",
-			time.Date(2026, 12, 18, 2, 0, 0, 0, time.UTC),
-			CoreBackupStatus{Source: CoreBackupTextfile, Error: "bad"},
-			InCoreUnknown,
-		},
-		{
-			"no core",
-			time.Date(2026, 12, 18, 2, 0, 0, 0, time.UTC),
-			CoreBackupStatus{},
-			InCoreUnknown,
-		},
+		{"before", T(-101), core, InCoreOffsite},         // 02:58:19
+		{"atLocalStart", T(-100), core, InCoreNotYet},    // 02:58:20
+		{"betweenRuns", T(100), core, InCoreNotYet},      // 03:01:40
+		{"laterOffsite", T(299), later, InCoreOffsite},   // 03:04:59
+		{"laterOffsiteEdge", T(300), later, InCoreLocal}, // 03:05:00
+		{"laterLocal", T(3539), later, InCoreLocal},      // 03:58:59
+		{"laterLocalEdge", T(3540), later, InCoreNotYet}, // 03:59:00
+		{"kubeIn", T(-1), kube, InCoreOffsite},           // 02:59:59
+		{"kubeEdge", T(0), kube, InCoreNotYet},           // 03:00:00
+		{"never", T(0), CoreBackupStatus{Source: CoreBackupTextfile}, InCoreNotYet},
+		{"err", T(0), CoreBackupStatus{Source: CoreBackupTextfile, Error: "bad"}, InCoreUnknown},
+		{"none", T(0), CoreBackupStatus{Source: CoreBackupNone}, InCoreUnknown},
+		{"nocore", T(0), CoreBackupStatus{}, InCoreUnknown},
 	}
 
 	for _, tc := range cases {
@@ -388,6 +364,7 @@ func TestBackupInCore(t *testing.T) {
 			}
 		})
 	}
+
 }
 
 // TestCoreBackupStaleOverdue tests the Stale and Overdue fields.
@@ -421,6 +398,7 @@ func TestCoreBackupStaleOverdue(t *testing.T) {
 					LastSuccess: now.Add(-48 * time.Hour),
 					DurationS:   ptr(60.0),
 					Size:        ptr(int64(1)),
+					Stale:       true, // set by readCoreRun
 				},
 			},
 			true,
@@ -434,11 +412,13 @@ func TestCoreBackupStaleOverdue(t *testing.T) {
 					LastSuccess: now.Add(-1 * time.Hour),
 					DurationS:   ptr(60.0),
 					Size:        ptr(int64(1)),
+					Stale:       false, // set by readCoreRun
 				},
 				Offsite: &CoreBackupRun{
 					LastSuccess: now.Add(-48 * time.Hour),
 					DurationS:   ptr(60.0),
 					Size:        ptr(int64(1)),
+					Stale:       true, // set by readCoreRun
 				},
 			},
 			true,
@@ -486,6 +466,33 @@ func TestCoreBackupStaleOverdue(t *testing.T) {
 				t.Errorf("Overdue = %v, want %v", tc.status.Overdue, tc.wantOverdue)
 			}
 		})
+	}
+}
+
+// TestCoreBackupPerRunStale tests per-run Stale flags through CoreBackupStatus
+// with a textfile fixture.
+func TestCoreBackupPerRunStale(t *testing.T) {
+	now := time.Date(2026, 12, 18, 12, 0, 0, 0, time.UTC)
+	f, dir := coreFixture(t, now)
+
+	// Local 9 h ago (not stale), offsite 48 h ago (stale).
+	localAt := now.Add(-9 * time.Hour)
+	offsiteAt := now.Add(-48 * time.Hour)
+	writeFile(t, filepath.Join(dir, "backup_local.prom"), coreRunText("local", localAt, 60, 1024))
+	writeFile(t, filepath.Join(dir, "backup_offsite.prom"), coreRunText("offsite", offsiteAt, 300, 2048))
+
+	st := f.h.CoreBackupStatus(context.Background())
+	if st.Error != "" {
+		t.Fatalf("CoreBackupStatus error: %s", st.Error)
+	}
+	if st.Local == nil || st.Local.Stale {
+		t.Errorf("local.stale = %v, want false (9 h ago)", st.Local != nil && st.Local.Stale)
+	}
+	if st.Offsite == nil || !st.Offsite.Stale {
+		t.Errorf("offsite.stale = %v, want true (48 h ago)", st.Offsite != nil && st.Offsite.Stale)
+	}
+	if !st.Stale {
+		t.Errorf("status stale = false, want true (offsite is stale)")
 	}
 }
 

@@ -17,6 +17,7 @@ import (
 	"github.com/prometheus/common/model"
 	"golang.org/x/sys/unix"
 
+	"github.com/portcullis/hub/internal/doctor"
 	"github.com/portcullis/hub/internal/fsutil"
 	"github.com/portcullis/hub/internal/servers"
 	"github.com/portcullis/hub/internal/state"
@@ -304,7 +305,8 @@ func readCoreRun(root *fsutil.Root, kind string, now time.Time) (*CoreBackupRun,
 		return nil, fmt.Errorf("%s: the size %g isn't a byte count", file, sz)
 	}
 	size := int64(sz)
-	return &CoreBackupRun{LastSuccess: t, DurationS: &d, Size: &size}, nil
+	stale := now.Sub(t) > doctor.BackupStaleAfter
+	return &CoreBackupRun{LastSuccess: t, DurationS: &d, Size: &size, Stale: stale}, nil
 }
 
 // coreConfig is backup_config.prom's content.
@@ -465,22 +467,23 @@ func InCoreOf(createdAt time.Time, core CoreBackupStatus) string {
 }
 
 // coreBackupStaleOverdue computes the Stale and Overdue fields of a
-// CoreBackupStatus; it imports doctor.BackupStaleAfter (26 h). A run is stale
-// when now − last_success > 26 h; the status is stale when local or offsite
-// is. Overdue: config_reported && next_run != nil && next_run < now && source
-// != kubernetes.
+// CoreBackupStatus and sets per-run Stale on Kubernetes runs. A run is stale
+// when now − last_success > doctor.BackupStaleAfter (26 h); the status is
+// stale when local or offsite is. Overdue: config_reported && next_run != nil
+// && next_run < now && source != kubernetes.
 func coreBackupStaleOverdue(st *CoreBackupStatus, now time.Time) (stale, overdue bool) {
-	// Import cycle workaround: BackupStaleAfter is 26 h (doctor/ha.go).
-	const backupStaleAfter = 26 * time.Hour
-
-	runStale := func(run *CoreBackupRun) bool {
-		if run == nil {
-			return false
-		}
-		return now.Sub(run.LastSuccess) > backupStaleAfter
+	// Set per-run Stale for Kubernetes (textfile runs set it in readCoreRun).
+	if st.Source == CoreBackupKubernetes && st.Offsite != nil {
+		st.Offsite.Stale = now.Sub(st.Offsite.LastSuccess) > doctor.BackupStaleAfter
 	}
 
-	stale = runStale(st.Local) || runStale(st.Offsite)
+	// Derive status stale from per-run flags.
+	if st.Local != nil && st.Local.Stale {
+		stale = true
+	}
+	if st.Offsite != nil && st.Offsite.Stale {
+		stale = true
+	}
 	overdue = st.ConfigReported && st.NextRun != nil && st.NextRun.Before(now) && st.Source != CoreBackupKubernetes
 	return stale, overdue
 }
