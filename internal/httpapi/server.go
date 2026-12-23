@@ -331,7 +331,8 @@ func writeJSON(w http.ResponseWriter, v interface{}) {
 
 // writeErr maps hub errors to HTTP statuses; def is used for plain errors.
 // A failed lifecycle operation (*hub.OpError) is answered as JSON
-// {error, op, output, hint, rolled_back}: compose's output is the cause.
+// {error, op, output, hint, hint_action (only when set), rolled_back}:
+// compose's output is the cause.
 // A refusal that names its field (*hub.FieldError) is JSON {error, field,
 // code}; every other refusal is plain text.
 func writeErr(w http.ResponseWriter, err error, def int) {
@@ -345,13 +346,17 @@ func writeErr(w http.ResponseWriter, err error, def int) {
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.WriteHeader(code)
-		json.NewEncoder(w).Encode(map[string]interface{}{
+		body := map[string]interface{}{
 			"error":       oe.Record.Error,
 			"op":          oe.Record.Op,
 			"output":      oe.Record.Output,
 			"hint":        oe.Record.Hint,
 			"rolled_back": oe.Record.RolledBack,
-		})
+		}
+		if oe.Record.HintAction != "" {
+			body["hint_action"] = oe.Record.HintAction
+		}
+		json.NewEncoder(w).Encode(body)
 		return
 	}
 	// The engine guard's refusal: its own message, without the client's

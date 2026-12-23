@@ -1002,7 +1002,7 @@ func (h *Hub) resumeStop(id string, rec OpRecord, actor directory.Actor, undo fu
 	}
 	r.Running, r.Stopping, r.Stoppable, r.Interrupted = true, true, false, false
 	r.StoppedBy, r.StoppedAt, r.At = actor.User, &now, now
-	r.OK, r.Error, r.Status, r.Output, r.Hint, r.RolledBack, r.Result = false, "", 0, "", "", false, nil
+	r.OK, r.Error, r.Status, r.Output, r.Hint, r.HintAction, r.RolledBack, r.Result = false, "", 0, "", "", "", false, nil
 	p.rec, p.stopper, p.live = r, actor, true
 	h.recordOp(id, p.recordLocked())
 	p.lastWrite = p.now()

@@ -20,6 +20,7 @@ import { OpProgressProvider } from '../components/op/op-progress-context';
 import { DeleteLauncherProvider, SetupLauncherProvider } from '../components/apps/launchers';
 import { LeaveGuardProvider } from '../components/instance/leave-guard';
 import { PageFlashProvider } from '../components/instance/page-flash';
+import { DeletedResultsProvider } from '../components/delete/deleted-result';
 
 /** The Hub's 9 sections (spec "Layout"), in this order. */
 function useHubNav(): NavItem[] {
@@ -73,11 +74,14 @@ export function HubShell({ children }: { children: React.ReactNode }) {
       <LeaveGuardProvider>
         <PageFlashProvider>
           <OpProgressProvider>
-            <SetupLauncherProvider>
-              <DeleteLauncherProvider>
-                <HubShellInner>{children}</HubShellInner>
-              </DeleteLauncherProvider>
-            </SetupLauncherProvider>
+            {/* Results outside the setup launcher: a new create forgets its id's old delete result. */}
+            <DeletedResultsProvider>
+              <SetupLauncherProvider>
+                <DeleteLauncherProvider>
+                  <HubShellInner>{children}</HubShellInner>
+                </DeleteLauncherProvider>
+              </SetupLauncherProvider>
+            </DeletedResultsProvider>
           </OpProgressProvider>
         </PageFlashProvider>
       </LeaveGuardProvider>

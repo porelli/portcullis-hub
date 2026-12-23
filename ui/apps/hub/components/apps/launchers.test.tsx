@@ -4,8 +4,9 @@ import userEvent from '@testing-library/user-event';
 import { axe } from 'vitest-axe';
 import { useQueryClient } from '@tanstack/react-query';
 import { useDeleteLauncher, useSetupLauncher } from './launchers';
-import { AXE_RULES, renderApps, serveApps } from '../../test/test-render';
-import { appsCatalog } from '../../test/fixtures/apps';
+import { AXE_RULES, renderApps, serveApps, stubWide } from '../../test/test-render';
+import { appsCatalog, appsInstances } from '../../test/fixtures/apps';
+import { json } from '../../../../packages/ui/test/session-fixture';
 
 afterEach(() => {
   cleanup();
@@ -36,33 +37,39 @@ function Openers() {
 }
 
 describe('launchers', () => {
-  it('until Plan 3d, setup opens the placeholder named after the app', async () => {
-    const sent = serveApps();
+  it('setup opens the setup form for the template, a fresh one each time', async () => {
+    stubWide(true);
+    const sent = serveApps({
+      'GET /api/runtime': () => json({ runtime: 'docker' }),
+      'GET /api/servers': () => json({ servers: [], fresh_auth: null, add_kind: 'worker' }),
+      'GET /api/instances': () => json([]),
+      'GET /api/instances/defaults': () =>
+        json({ template: 'nextcloud', id: '', domain: 'example.org', multi: true, legacy: false, routers: [], domains: [], hosts: {} }),
+    });
     renderApps(<Openers />);
     await userEvent.click(await screen.findByRole('button', { name: 'Load catalog' }));
     await userEvent.click(screen.getByRole('button', { name: 'Set up' }));
     const dlg = await screen.findByRole('dialog');
-    expect(within(dlg).getByRole('heading', { name: 'Set up Nextcloud' })).toBeTruthy();
-    expect(dlg).toHaveTextContent('This form arrives with Plan 3d.');
-    // No approve button: only Cancel (and the close ✕).
-    expect(document.querySelector('#cf-approve')).toBeNull();
-    expect((await axe(document.body, AXE_RULES)).violations).toEqual([]);
+    expect(within(dlg).getByRole('heading', { name: 'Set up Nextcloud (another instance)' })).toBeTruthy();
+    expect(dlg.querySelector('#setup-form')).toBeTruthy();
+    await userEvent.type(dlg.querySelector<HTMLInputElement>('#setup-label')!, 'Family');
     await userEvent.click(within(dlg).getByRole('button', { name: 'Cancel' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    // An app the catalog doesn't know is named by its id; nothing was fetched for it.
-    await userEvent.click(screen.getByRole('button', { name: 'Set up ghost' }));
-    expect(await screen.findByRole('heading', { name: 'Set up ghost' })).toBeTruthy();
-    expect(sent.filter((s) => s.path !== '/api/session')).toEqual([]);
+    // Cancel created nothing; opened again, nothing typed is carried over.
+    expect(sent.filter((s) => s.method === 'POST')).toEqual([]);
+    await userEvent.click(screen.getByRole('button', { name: 'Set up' }));
+    expect((await screen.findByRole('dialog')).querySelector<HTMLInputElement>('#setup-label')!.value).toBe('');
   });
 
-  it('delete opens the placeholder for the id', async () => {
-    serveApps();
+  it('delete opens the typed delete dialog for the id', async () => {
+    serveApps({ 'GET /api/instances': () => json(appsInstances) });
     renderApps(<Openers />);
     await userEvent.click(await screen.findByRole('button', { name: 'Delete' }));
     const dlg = await screen.findByRole('dialog');
-    expect(within(dlg).getByRole('heading', { name: 'Delete nextcloud-family?' })).toBeTruthy();
-    expect(dlg).toHaveTextContent('This form arrives with Plan 3d.');
-    expect(document.querySelector('#cf-approve')).toBeNull();
+    expect(within(dlg).getByRole('heading', { name: 'Delete Nextcloud · Family?' })).toBeTruthy();
+    expect(dlg).not.toHaveTextContent('Plan 3d');
+    expect(document.querySelector('#cf-typed')).toHaveAttribute('data-inst-del-confirm');
+    expect(document.querySelector('#cf-approve')).toHaveAttribute('data-inst-delete', '1');
   });
 
   it('a spy launcher replaces the body, not the API', async () => {

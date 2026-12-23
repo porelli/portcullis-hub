@@ -50,6 +50,11 @@ type OpRecord struct {
 	Error  string    `json:"error,omitempty"`
 	Output string    `json:"output,omitempty"` // tail of compose's output (secrets redacted)
 	Hint   string    `json:"hint,omitempty"`
+	// HintAction: what Hint points at, for a UI button (contract §11.7):
+	// HintPorts (Settings → Host ports) or HintSettings (the Settings
+	// tab, reserved). Empty = the hint is plain text; never set without
+	// a Hint.
+	HintAction string `json:"hint_action,omitempty"`
 	// RolledBack: a failed enable was undone (compose down: containers
 	// and network removed, volumes kept).
 	RolledBack bool `json:"rolled_back,omitempty"`
@@ -519,15 +524,22 @@ func (h *Hub) opRecordOf(id, op string, err error, rolledBack bool) OpRecord {
 		if errors.As(err, &ce) {
 			r.Output = redact(ce.Output)
 		}
-		r.Hint = opHint(r.Error + "\n" + r.Output)
+		r.Hint, r.HintAction = opHint(r.Error + "\n" + r.Output)
 	}
 	return r
 }
 
 var bindInUseRe = regexp.MustCompile(`(?i)(?:bind(?: host port)?(?: for)? |listen \w+ )((?:\[[0-9a-fA-F:.]*\]|[0-9.]*):\d+(?:/(?:tcp|udp))?)`)
 
-// opHint turns well-known compose failures into an actionable hint.
-func opHint(out string) string {
+// The hint actions (OpRecord.HintAction).
+const (
+	HintPorts    = "ports"
+	HintSettings = "settings"
+)
+
+// opHint turns well-known compose failures into an actionable hint and
+// what it points at (a HintAction; "" with no hint).
+func opHint(out string) (hint, action string) {
 	low := strings.ToLower(out)
 	if strings.Contains(low, "address already in use") || strings.Contains(low, "port is already allocated") {
 		port := "A host port"
@@ -536,9 +548,9 @@ func opHint(out string) string {
 		}
 		return port + " this app publishes is already in use on the server, by a service outside Portcullis " +
 			"(e.g. systemd-resolved holds port 53) or another container. Open the app's Settings → Host Ports to " +
-			"change the host port, bind it to a specific address, or leave it empty to disable the binding — then try again."
+			"change the host port, bind it to a specific address, or leave it empty to disable the binding — then try again.", HintPorts
 	}
-	return ""
+	return "", ""
 }
 
 var secretKeyRe = regexp.MustCompile(`(?i)secret|passw|token|key|salt|credential|private|auth|cookie`)

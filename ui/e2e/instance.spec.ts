@@ -172,7 +172,7 @@ for (const theme of ['dark', 'light'] as const) {
       await page.waitForURL((u) => u.pathname === '/apps/instance/' && u.searchParams.get('tab') === 'delete');
       // delete isn't a tab: Overview, with the delete dialog over it.
       await expect(page.locator('[data-ipane=overview]')).toBeVisible();
-      await expect(page.getByRole('dialog', { name: `Delete ${FAMILY}?` })).toBeVisible();
+      await expect(page.getByRole('dialog', { name: `Delete ${FAMILY_NAME}?` })).toBeVisible();
       await expectNoHorizontalScroll(page);
       await expectNoA11yViolations(page);
     });
@@ -325,7 +325,7 @@ for (const theme of ['dark', 'light'] as const) {
       const notice = page.locator('[data-inst-notice=deleting]');
       await expect(notice).toContainText('A delete stopped part-way');
       await notice.locator('[data-page-tab-go=delete]').click();
-      await expect(page.getByRole('dialog', { name: `Delete ${FAMILY}?` })).toBeVisible();
+      await expect(page.getByRole('dialog', { name: `Delete ${FAMILY_NAME}?` })).toBeVisible();
       await expectNoHorizontalScroll(page);
       await expectNoA11yViolations(page);
     });
@@ -482,12 +482,14 @@ for (const theme of ['dark', 'light'] as const) {
       await expectReadOnly(page.locator('[data-inst-toggle=vaultwarden]'));
 
       // immich's delete stopped part-way: the notice's open Delete opens the
-      // delete launcher, a placeholder with no approve button (nothing it can write).
+      // delete dialog (reading it works); its approve stays read-only even
+      // with the id typed (nothing it can write).
       await openPage(page, 'apps/instance/?id=immich');
       await page.locator('[data-inst-notice=deleting] [data-page-tab-go=delete]').click();
       const del = page.getByRole('dialog', { name: 'Delete immich?' });
       await expect(del).toBeVisible();
-      await expect(del.locator('#cf-approve')).toHaveCount(0);
+      await del.locator('#cf-typed').fill('immich');
+      await expectReadOnly(del.locator('#cf-approve'));
       await del.getByRole('button', { name: 'Cancel' }).click();
       await expect(del).toBeHidden();
       await expectNoHorizontalScroll(page);

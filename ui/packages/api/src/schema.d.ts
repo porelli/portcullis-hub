@@ -1394,6 +1394,10 @@ export interface paths {
          */
         get: operations["getInstances"];
         put?: never;
+        /**
+         * Create an instance (the setup form)
+         * @description Creates the instance in the background (contract §11.9 "Create body"): op create on the new id's record, its result "instance" and the warnings. Nothing starts: the UI enables it afterwards. A refusal that concerns one part of the form names it (Error field / code). Admins only; audited instance.create.
+         */
         post: operations["postInstances"];
         delete?: never;
         options?: never;
@@ -1408,6 +1412,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * The hostname editor's data for a new instance
+         * @description A template's host routers, the domains hostnames may go on, and the pre-filled hostnames of instance id on domain (default: the main domain; contract §11.3). Admins only.
+         */
         get: operations["getInstancesDefaults"];
         put?: never;
         post?: never;
@@ -4071,6 +4079,67 @@ export interface components {
             field?: string;
             /** @enum {string} */
             code?: "required" | "invalid" | "taken" | "in_use" | "fixed" | "unknown" | "not_allowed" | "privileged" | "too_many" | "stale" | "syncing";
+            /** @description A failed lifecycle step (OpError) names its operation. */
+            op?: string;
+            /** @description OpError: compose's output (secrets redacted). */
+            output?: string;
+            /** @description OpError: an actionable hint (may be empty). */
+            hint?: string;
+            /**
+             * @description OpError: what hint points at (OpRecord.hint_action).
+             * @enum {string}
+             */
+            hint_action?: "ports" | "settings";
+            /** @description OpError: the previous state was put back. */
+            rolled_back?: boolean;
+        };
+        /** @description POST /api/instances' body (contract §11.9 "Create body"). */
+        InstanceCreateBody: {
+            template: string;
+            /** @description The new instance id (empty = derived from the label). */
+            id?: string;
+            label: string;
+            /** @description host router → hostname (empty = the defaults on the main domain). */
+            hosts?: {
+                [key: string]: string;
+            };
+            groups?: {
+                /** @enum {string} */
+                mode: "new" | "existing";
+                users?: string;
+                admins?: string;
+            };
+            /** @description setup option key → its JSON value (§13.18). */
+            setup?: {
+                [key: string]: unknown;
+            };
+            /** @description The worker to place it on (empty = the primary). */
+            server?: string;
+        };
+        /** @description GET /api/instances/defaults' answer (contract §11.3). */
+        InstanceDefaults: {
+            template: string;
+            id: string;
+            domain: string;
+            multi: boolean;
+            /** @description The template's hostnames are fixed (PORTCULLIS_DOMAIN rules). */
+            legacy: boolean;
+            routers: components["schemas"]["HostRouter"][];
+            domains: components["schemas"]["InstanceDomain"][];
+            hosts: {
+                [key: string]: string;
+            };
+        };
+        HostRouter: {
+            router: string;
+            subdomain: string;
+            immutable: boolean;
+        };
+        InstanceDomain: {
+            name: string;
+            main: boolean;
+            state?: string;
+            assignable: boolean;
         };
         /** @description GET /api/session (contract §5.1): the runtime values the static pages get from the Hub. Every key is always present; it holds no token or secret of any kind. */
         Session: {
@@ -4324,6 +4393,11 @@ export interface components {
             /** @description The tail of compose's output (secrets redacted). */
             output?: string;
             hint?: string;
+            /**
+             * @description What hint points at, for a UI button: ports = the instance's Settings → Host ports, settings = its Settings tab (reserved). Absent = the hint is plain text.
+             * @enum {string}
+             */
+            hint_action?: "ports" | "settings";
             rolled_back?: boolean;
             op_id?: string;
             running?: boolean;
@@ -9373,19 +9447,19 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": components["schemas"]["InstanceCreateBody"];
             };
         };
         responses: {
-            /** @description OK (schema todo) */
-            200: {
+            /** @description Started. */
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["AsyncOp"];
                 };
             };
             /** @description An error */
@@ -9401,20 +9475,24 @@ export interface operations {
     };
     getInstancesDefaults: {
         parameters: {
-            query?: never;
+            query: {
+                template: string;
+                id?: string;
+                domain?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["InstanceDefaults"];
                 };
             };
             /** @description An error */

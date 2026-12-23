@@ -6,7 +6,7 @@ import { axe } from 'vitest-axe';
 import type { OpRecord } from '@portcullis/api';
 import { opClock } from '../../lib/updates/format';
 import { OpProgressSheet } from './op-progress-sheet';
-import { OP_ID, failed, failedAfterSwitch, running, stopped } from './test-fixtures';
+import { OP_ID, failed, failedAfterSwitch, running, stopped, setupPortFailed } from './test-fixtures';
 import {
   IMPERSONATING,
   json,
@@ -14,6 +14,10 @@ import {
   mockApi,
   renderWithSession,
 } from '../../../../packages/ui/test/session-fixture';
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), prefetch: vi.fn() }),
+}));
 
 /** Stub matchMedia so `(min-width: 768px)` reports `wide`. */
 function stubWide(wide: boolean) {
@@ -173,7 +177,7 @@ describe('<OpProgressSheet>', () => {
     const user = userEvent.setup();
     await user.click(stopButton()!);
     await user.click(document.querySelector<HTMLButtonElement>('[data-opp-stop-go]')!);
-    expect(await screen.findByRole('status')).toHaveTextContent('Stop refused: past the point of no return — finishing');
+    expect(await screen.findByRole('status')).toHaveTextContent('Stop refused: the operation is past the point of no return.');
   });
 
   it('Stop is hidden past the point of no return', async () => {
@@ -243,6 +247,83 @@ describe('<OpProgressSheet>', () => {
     await act(() => vi.advanceTimersByTimeAsync(1000));
     note();
     expect(seen).toEqual(['', 'Updating firefly-iii failed']);
+  });
+
+  it('opp ids and hooks are on the sheet', async () => {
+    serve([running()]);
+    renderSheet();
+    const dialog = await screen.findByRole('dialog', { name: 'Updating firefly-iii' });
+    expect(dialog.id).toBe('op-panel');
+    const title = document.getElementById('opp-title')!;
+    expect(dialog).toContainElement(title);
+    expect(title).toHaveTextContent('Updating firefly-iii');
+    expect(document.getElementById('opp-sub')).toHaveTextContent('Started by admin@example.org at 14:21');
+    expect(dialog).toContainElement(document.getElementById('opp-live'));
+    expect(document.getElementById('opp-live')).toHaveAttribute('aria-live', 'polite');
+    const body = document.getElementById('opp-body')!;
+    await waitFor(() => expect(body).toHaveTextContent('Downloading the new images'));
+    const actions = document.getElementById('opp-actions')!;
+    expect(actions).toContainElement(document.querySelector('[data-opp-close]'));
+    expect(actions).toContainElement(document.querySelector('[data-opp-stop]'));
+    // The Stop confirm's hooks (Plan 2) stay.
+    await userEvent.click(stopButton()!);
+    expect(actions).toContainElement(document.getElementById('opp-confirm-q'));
+    expect(actions).toContainElement(document.querySelector('[data-opp-stop-cancel]'));
+    expect(actions).toContainElement(document.querySelector('[data-opp-stop-go]'));
+  });
+
+  it('record gone and another op id texts', async () => {
+    // Rotated away while the sheet is open: the last record, then 404.
+    let n = 0;
+    mockApi({
+      'GET /api/session': () => json(makeSession()),
+      [OP_PATH]: () => (n++ === 0 ? json(running()) : json({ error: 'no such operation' }, 404)),
+    });
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    renderSheet();
+    await screen.findByRole('dialog', { name: 'Updating firefly-iii' });
+    expect(stopButton()).toBeTruthy();
+    await act(() => vi.advanceTimersByTimeAsync(1100));
+    expect(
+      await screen.findByRole('dialog', { name: 'Updating firefly-iii — its record is no longer kept' })
+    ).toBeTruthy();
+    expect(document.getElementById('opp-body')).toHaveTextContent(
+      "The Hub no longer keeps this operation's record (it keeps the last 20 per app): its outcome can't be read. Check the app to see where it stands."
+    );
+    expect(stopButton()).toBeNull();
+    vi.useRealTimers();
+    cleanup();
+
+    // The Hub answers another operation's record.
+    serve([{ ...running(), op_id: 'another0000000000' }]);
+    renderSheet();
+    await waitFor(() =>
+      expect(document.getElementById('opp-sub')).toHaveTextContent(
+        "The record can't be read right now: the Hub answered another operation."
+      )
+    );
+    expect(document.getElementById('opp-title')).toHaveTextContent('firefly-iii');
+    expect(document.getElementById('opp-body')).not.toHaveTextContent('Downloading the new images');
+    expect(stopButton()).toBeNull();
+  });
+
+  it('an interrupted or undo-failed op offers Stop / Stop again', async () => {
+    serve([{ ...failed(), interrupted: true, stoppable: true }]);
+    renderSheet();
+    await screen.findByRole('dialog', { name: 'Updating firefly-iii was interrupted' });
+    expect(stopButton()).toHaveTextContent('Stop');
+    cleanup();
+    serve([{ ...stopped(), error: 'undo: restore failed', stoppable: true }]);
+    renderSheet();
+    await screen.findByRole('dialog', { name: 'Stopping firefly-iii — the undo failed' });
+    expect(stopButton()).toHaveTextContent('Stop again');
+  });
+
+  it('a hint with an action gets Open Settings in the sheet', async () => {
+    serve([{ ...setupPortFailed(), op_id: OP_ID }]);
+    renderSheet();
+    await screen.findByRole('dialog', { name: 'Setting up firefly-iii failed' });
+    expect(document.querySelector('[data-open-ports="firefly-iii"]')).toHaveTextContent('Open Settings');
   });
 
   it('passes axe (running, the inline confirm, failed)', async () => {

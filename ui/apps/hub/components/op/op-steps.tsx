@@ -8,7 +8,9 @@
  * with the output under "Output". A pull step lists its images one per line
  * (OpStep.images, worded by imageLine). Once the operation ended, a run of
  * not-run steps folds into "… N more steps, not run"; an operation that
- * ended ok lists its result and warnings.
+ * ended ok lists its result and warnings (<OpResult>). The phase notes are
+ * the op-panel mockup's; the hint is <OpHint> (Open Settings only with a
+ * hint_action and an instance).
  */
 import * as React from 'react';
 import { Check, Circle, CircleHelp, Clock, Loader2, Square, Undo2, X, type LucideIcon } from 'lucide-react';
@@ -17,6 +19,8 @@ import { cn, Mono } from '@portcullis/ui';
 import { elapsed } from '../../lib/updates/format';
 import { imageLine, type ImageLine } from '../../lib/updates/images';
 import { opPhase } from './op-words';
+import { OpHint } from './op-hint';
+import { OpResult } from './op-result';
 
 type StepState = OpStep['state'];
 
@@ -195,15 +199,6 @@ function StepList({ steps, ended, label }: { steps: OpStep[]; ended: boolean; la
   );
 }
 
-/** The labels of an ok record's result keys (the old panel's OPP_RESULT). */
-const RESULT_LABELS: Record<string, string> = {
-  archive: 'Archive',
-  backup: 'Automatic backup',
-  pre_restore_backup: 'Pre-restore backup',
-  instance: 'Instance',
-  groups_created: 'Groups created',
-};
-
 function Note({ tone, children }: { tone?: 'warn'; children: React.ReactNode }) {
   return (
     <p className={cn('rounded border px-3 py-2 text-sm', tone === 'warn' ? 'border-warn text-text' : 'border-border text-text-muted')}>
@@ -215,17 +210,39 @@ function Note({ tone, children }: { tone?: 'warn'; children: React.ReactNode }) 
 /** No step carries the old fleet's `data-upd-now` marker: the page's row
  * (its "now" line, NowLine) does, once per app; the old op panel never
  * carried it either. */
-export function OpSteps({ record }: { record: OpRecord }) {
+/** The old OPP_UNDO_NOTE: what an op's undo leaves, under its Undo group. */
+const UNDO_NOTE: Record<string, string> = {
+  enable: 'Only what this enable created is undone. Images already downloaded are kept.',
+};
+
+/** The old panel's text for a record the Hub no longer keeps (a 404 by op id). */
+export const GONE_NOTE =
+  "The Hub no longer keeps this operation's record (it keeps the last 20 per app): its outcome can't be read. Check the app to see where it stands.";
+
+export interface OpStepsProps {
+  record: OpRecord;
+  /** The instance whose hint's Open Settings opens (the sheet's); none: the hint is text. */
+  instance?: string;
+  /** Open Settings closes what shows the steps first. */
+  onLeave?: () => void;
+  /** This sheet sent a Stop (an ok end then says Stop came too late). */
+  stopSent?: boolean;
+  /** The record is no longer kept (404 by op id): the last one seen, with the note. */
+  gone?: boolean;
+}
+
+export function OpSteps({ record, instance, onLeave, stopSent, gone }: OpStepsProps) {
   const phase = opPhase(record);
   const ended = !record.running;
   const steps = record.steps ?? [];
   const forward = steps.filter((s) => !s.key.startsWith('undo:'));
   const undo = steps.filter((s) => s.key.startsWith('undo:'));
-  const showError = phase === 'failed' || phase === 'undo_failed' || phase === 'interrupted';
-  const result = Object.entries(record.result ?? {})
-    .filter(([, v]) => v)
-    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
-  const warnings = record.warnings ?? [];
+  const showError = !gone && (phase === 'failed' || phase === 'undo_failed' || phase === 'interrupted');
+  const undoNote = UNDO_NOTE[record.op] ?? '';
+  const showUndo = undo.length > 0 || (phase === 'stopping' && !!undoNote);
+  // The stop of a take-down that keeps the data: the containers go, no volume does.
+  const keepsVolumes =
+    phase === 'stopping' && undo.some((s) => s.key === 'undo:down') && !undo.some((s) => s.key === 'undo:volumes');
   // A failed undo step already shows the error as its detail.
   const errorShown = undo.some((s) => s.state === 'failed' && (s.detail ?? '').trim() === (record.error ?? '').trim());
 
@@ -235,7 +252,9 @@ export function OpSteps({ record }: { record: OpRecord }) {
       {phase === 'running' && !record.point_of_no_return && !record.stoppable && steps.length > 0 && (
         <Note>finishing — it can&apos;t be stopped any more</Note>
       )}
-      {phase === 'ok' && record.stopped_by && <Note>finished before Stop took effect</Note>}
+      {keepsVolumes && <Note>Stopping: the containers are removed, the volumes kept.</Note>}
+      {phase === 'ok' && (record.stopped_by || stopSent) && <Note>finished before Stop took effect</Note>}
+      {gone && <Note tone="warn">{GONE_NOTE}</Note>}
       {phase === 'interrupted' && (
         <Note tone="warn">
           interrupted: the Hub stopped while this ran.
@@ -244,9 +263,10 @@ export function OpSteps({ record }: { record: OpRecord }) {
       )}
 
       <StepList steps={forward} ended={ended} label="Steps" />
-      {undo.length > 0 && (
+      {showUndo && (
         <>
           <div className="border-t border-border pt-2 text-xs font-semibold uppercase tracking-wide text-text-muted">Undo</div>
+          {undoNote && <Note>{undoNote}</Note>}
           <ul aria-label="Undo steps">
             {undo.map((s) => (
               <StepItem key={s.key} step={s} ended={ended} />
@@ -271,40 +291,22 @@ export function OpSteps({ record }: { record: OpRecord }) {
           {record.rolled_back ? ' — rolled back: the previous state was put back.' : ''}
         </div>
       )}
-      {showError && record.hint && <p className="text-sm text-text-muted">{record.hint}</p>}
+      {showError && <OpHint record={record} instance={instance} onLeave={onLeave} />}
       {showError && record.output && (
         <details className="text-sm">
           <summary className="cursor-pointer select-none">Output</summary>
-          <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap rounded bg-surface-2 p-2 font-mono text-xs">
+          {/* Scrolls inside the sheet: focusable, so the keyboard can scroll it (axe scrollable-region-focusable). */}
+          <pre
+            tabIndex={0}
+            aria-label="Output"
+            className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap rounded bg-surface-2 p-2 font-mono text-xs [overflow-wrap:anywhere] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+          >
             {record.output}
           </pre>
         </details>
       )}
 
-      {phase === 'ok' && result.length > 0 && (
-        <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm" aria-label="Result">
-          {result.map(([k, v]) => (
-            <React.Fragment key={k}>
-              <dt className="text-text-muted">{RESULT_LABELS[k] ?? k}</dt>
-              <dd className="min-w-0 break-all">
-                <Mono>{v}</Mono>
-              </dd>
-            </React.Fragment>
-          ))}
-        </dl>
-      )}
-      {(phase === 'ok' || phase === 'stopped') && warnings.length > 0 && (
-        <>
-          <div className="border-t border-border pt-2 text-xs font-semibold uppercase tracking-wide text-text-muted">Warnings</div>
-          <ul aria-label="Warnings" className="list-disc pl-5 text-sm">
-            {warnings.map((w, i) => (
-              <li key={i} className="[overflow-wrap:anywhere]">
-                {w}
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
+      <OpResult record={record} />
     </div>
   );
 }
