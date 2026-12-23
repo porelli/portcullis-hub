@@ -30,7 +30,9 @@ import {
   STALWART,
   TICKET,
   UNSUPPORTED,
-  routeMailAIVPN,
+  routeMailAIVPN as routeScenario,
+  type MailAIVPNRoutes,
+  type Scenario,
 } from './mail-ai-vpn-fixtures';
 import { HUB_URL, LONG_PORTAL_NAME } from './fixtures-hub';
 import { expect, expectNoA11yViolations, expectNoHorizontalScroll, settle, test } from './helpers';
@@ -46,6 +48,26 @@ declare global {
     __pcOrigins?: string[];
   }
 }
+
+/** The current test's routes (its failed answers are reported after it). */
+let current: MailAIVPNRoutes | undefined;
+async function routeMailAIVPN(page: Page, scenario: Scenario): Promise<MailAIVPNRoutes> {
+  current = await routeScenario(page, scenario);
+  return current;
+}
+
+/**
+ * The guard's "Failed to load resource" line names no URL: each failed
+ * answer and failed request of the test is printed and annotated, so a
+ * failing run says which one it was. The guard itself is unchanged.
+ */
+test.afterEach(async ({}, testInfo) => {
+  const failures = current?.failures ?? [];
+  current = undefined;
+  if (!failures.length) return;
+  for (const f of failures) testInfo.annotations.push({ type: 'failed answer', description: f });
+  console.log(`[${testInfo.project.name}] ${testInfo.title}: failed answers:\n  ${failures.join('\n  ')}`);
+});
 
 /** The shell is up, the instance's header shows and the tab's pane is drawn. */
 async function openTab(page: Page, tab: string, id: string) {
@@ -88,7 +110,14 @@ function nativeDialogs(page: Page): string[] {
  */
 function allowDroppedHellos(errors: string[]) {
   const origin = new URL(ADMIN_URL).origin;
-  const mine = (e: string) => e.includes("Failed to execute 'postMessage'") && e.includes(`'${origin}'`);
+  // Firefox quotes with ‘ ’, Chromium with ': compare with straight quotes.
+  const mine = (raw: string) => {
+    const e = raw.replace(/[‘’]/g, "'");
+    return (
+      e.includes("Failed to execute 'postMessage' on 'DOMWindow'") &&
+      e.includes(`The target origin provided ('${origin}') does not match the recipient window's origin`)
+    );
+  };
   for (let i = errors.length - 1; i >= 0; i--) if (mine(errors[i]!)) errors.splice(i, 1);
 }
 

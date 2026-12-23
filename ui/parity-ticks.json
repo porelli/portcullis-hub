@@ -577,5 +577,10 @@
   "Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-switch-phrase`": "ui/apps/hub/components/mail/mail-switch-dialog.test.tsx::switch: no candidates; phrase loads per target; freshAuth then POST",
   "Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-switch-status`": "ui/apps/hub/components/mail/mail-switch-dialog.test.tsx::switch: no candidates; phrase loads per target; freshAuth then POST",
   "Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-switch-go`": "ui/apps/hub/components/mail/mail-switch-dialog.test.tsx::switch: no candidates; phrase loads per target; freshAuth then POST",
-  "Apps, Marketplace, instance pages (Plan 3) | fresh-auth `fresh('switch:')` (calls PortcullisFreshAuth.start)": "ui/apps/hub/components/mail/mail-switch-dialog.test.tsx::switch: no candidates; phrase loads per target; freshAuth then POST"
+  "Apps, Marketplace, instance pages (Plan 3) | fresh-auth `fresh('switch:')` (calls PortcullisFreshAuth.start)": "ui/apps/hub/components/mail/mail-switch-dialog.test.tsx::switch: no candidates; phrase loads per target; freshAuth then POST",
+  "Apps, Marketplace, instance pages (Plan 3) | test `TestRecordsBodyJS`": "ui/apps/hub/test/settings-records.test.ts::records: add, remove, undo to the old place, move",
+  "Apps, Marketplace, instance pages (Plan 3) | test `TestRecordAddedJS`": "ui/apps/hub/test/settings-records.test.ts::a reserved record joins the draft and its base (TestRecordAddedJS)",
+  "Apps, Marketplace, instance pages (Plan 3) | test `TestRecordEditJS`": "ui/apps/hub/test/settings-records.test.ts::an edit lands in the values; an empty one clears the field (TestRecordEditJS)",
+  "Apps, Marketplace, instance pages (Plan 3) | test `TestRecordsHtmlJS`": "ui/apps/hub/test/settings-records.test.ts::records html words (TestRecordsHtmlJS)",
+  "Apps, Marketplace, instance pages (Plan 3) | confirm `'Leave ' + (inst ? instName(inst) : pageCtx.id) + '? Its unsaved changes are lo…`": "ui/apps/hub/components/instance/leave-guard.test.tsx::the guard confirm is the old words with Stay focused"
 }

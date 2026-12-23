@@ -13,14 +13,14 @@ Columns: area | item | old source file:line | old test files | new test.
 |---|---|
 | Shell, fresh-auth, old links (Plan 1) | 7 / 32 |
 | Updates (Plan 2) | 65 / 65 |
-| Apps, Marketplace, instance pages (Plan 3) | 506 / 511 |
+| Apps, Marketplace, instance pages (Plan 3) | 511 / 511 |
 | Backups (Plan 4) | 0 / 46 |
 | Doctor + Usage + Live (Plan 5) | 1 / 135 |
 | Access (Plan 6) | 0 / 49 |
 | Settings (Plan 7) | 22 / 482 |
 | Audit + confirm page (Plan 8) | 0 / 27 |
 | people.<domain> (Plan 9) | 0 / 459 |
-| Total | 601 / 1806 |
+| Total | 606 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -161,10 +161,10 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Apps, Marketplace, instance pages (Plan 3) | test `TestMarketplaceStaleNode` | internal/httpapi/webui_marketplace_test.go:516 | webui_marketplace_test.go | new test: ui/apps/hub/components/marketplace/mkt-drawer.test.tsx::usage still pending: a close or unmount opens nothing, ?id= stays removed, a newer open wins
 - [x] Apps, Marketplace, instance pages (Plan 3) | test `TestMarketplaceOtherCategoryNode` | internal/httpapi/webui_marketplace_test.go:557 | webui_marketplace_test.go | new test: ui/apps/hub/test/marketplace-model.test.ts::other category
 - [x] Apps, Marketplace, instance pages (Plan 3) | test `TestMarketplaceResourceWarningsNode` | internal/httpapi/webui_marketplace_test.go:588 | webui_marketplace_test.go | new test: ui/apps/hub/test/marketplace-model.test.ts::resource warnings
-- [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestRecordsBodyJS` | internal/httpapi/webui_records_test.go:75 | webui_records_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestRecordAddedJS` | internal/httpapi/webui_records_test.go:107 | webui_records_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestRecordsHtmlJS` | internal/httpapi/webui_records_test.go:135 | webui_records_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestRecordEditJS` | internal/httpapi/webui_records_test.go:184 | webui_records_test.go | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | test `TestRecordsBodyJS` | internal/httpapi/webui_records_test.go:75 | webui_records_test.go | new test: ui/apps/hub/test/settings-records.test.ts::records: add, remove, undo to the old place, move
+- [x] Apps, Marketplace, instance pages (Plan 3) | test `TestRecordAddedJS` | internal/httpapi/webui_records_test.go:107 | webui_records_test.go | new test: ui/apps/hub/test/settings-records.test.ts::a reserved record joins the draft and its base (TestRecordAddedJS)
+- [x] Apps, Marketplace, instance pages (Plan 3) | test `TestRecordsHtmlJS` | internal/httpapi/webui_records_test.go:135 | webui_records_test.go | new test: ui/apps/hub/test/settings-records.test.ts::records html words (TestRecordsHtmlJS)
+- [x] Apps, Marketplace, instance pages (Plan 3) | test `TestRecordEditJS` | internal/httpapi/webui_records_test.go:184 | webui_records_test.go | new test: ui/apps/hub/test/settings-records.test.ts::an edit lands in the values; an empty one clears the field (TestRecordEditJS)
 - [x] Apps, Marketplace, instance pages (Plan 3) | test `TestHubSetupDeriveID` | internal/httpapi/webui_setup_test.go:57 | webui_setup_test.go | new test: ui/apps/hub/test/setup-model.test.ts::deriveId
 - [x] Apps, Marketplace, instance pages (Plan 3) | test `TestHubSetupRequestBody` | internal/httpapi/webui_setup_test.go:120 | webui_setup_test.go | new test: ui/apps/hub/test/setup-model.test.ts::request body
 - [x] Apps, Marketplace, instance pages (Plan 3) | test `TestHubSetupErrorPlacement` | internal/httpapi/webui_setup_test.go:178 | webui_setup_test.go | new test: ui/apps/hub/test/setup-errors.test.ts::slots from field
@@ -366,7 +366,7 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-action` | web/index.html:4304 | webui_records_test.go | new test: ui/apps/hub/components/settings/editors/secret.test.tsx::secret: Replace shows a password field, Cancel empties it
 - [x] Apps, Marketplace, instance pages (Plan 3) | value `data-action="discard"` | web/index.html:4304 | — | new test: ui/apps/hub/components/settings/settings-tab.test.tsx::Discard restores the panel and empties secrets
 - [x] Apps, Marketplace, instance pages (Plan 3) | value `data-ipane="expert"` | web/index.html:4306 | — | new test: ui/apps/hub/components/instance/tab-bar.test.tsx::tab bar: data-ptab / data-ipane, aria-current, phone scroll
-- [ ] Apps, Marketplace, instance pages (Plan 3) | confirm `'Leave ' + (inst ? instName(inst) : pageCtx.id) + '? Its unsaved changes are lo…` | web/index.html:4313 | — | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | confirm `'Leave ' + (inst ? instName(inst) : pageCtx.id) + '? Its unsaved changes are lo…` | web/index.html:4313 | — | new test: ui/apps/hub/components/instance/leave-guard.test.tsx::the guard confirm is the old words with Stay focused
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-opt` | web/index.html:4320 | — | new test: ui/apps/hub/components/settings/editors/option-field.test.tsx::each data-part renders and reports canonical values
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-page-tab-go` | web/index.html:4336 | — | new test: ui/apps/hub/components/instance/instance-notices.test.tsx::notices for failed, deleting, restoring and refused compat
 - [x] Apps, Marketplace, instance pages (Plan 3) | value `data-page-tab-go="delete"` | web/index.html:4336 | webui_backups_test.go, webui_servers_test.go | new test: ui/apps/hub/components/instance/instance-notices.test.tsx::notices for failed, deleting, restoring and refused compat

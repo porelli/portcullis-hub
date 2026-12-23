@@ -94,8 +94,8 @@ export const LEAVER = 'ugo';
 export const UNSUPPORTED = 'Gitea has no MCP server Portcullis has vetted.';
 
 export const VPN_RANGE = '100.64.0.0/10';
-/** An address outside netbird's ranges: the assign is refused. */
-export const OUTSIDE_IP = '100.65.0.9';
+/** An address outside netbird's ranges (100.64.0.0/10 is 100.64.0.0–100.127.255.255): the assign is refused. */
+export const OUTSIDE_IP = '100.128.0.9';
 export const ASSIGN_REFUSAL = `${OUTSIDE_IP} is outside ${NETBIRD}'s ranges (${VPN_RANGE})`;
 
 const NO_STORE = { 'Cache-Control': 'no-store' };
@@ -324,6 +324,8 @@ export interface MailAIVPNRoutes {
   adminLoads: string[];
   /** Every request URL of the page's context (the ticket must be in none). */
   urls: string[];
+  /** Every answer with a status >= 400 and every failed request of the page ("<status> <method> <url>"). */
+  failures: string[];
   /** How many times a GET path was answered here. */
   reads(path: string): number;
 }
@@ -338,6 +340,12 @@ export async function routeMailAIVPN(page: Page, scenario: Scenario): Promise<Ma
   await routeAdminStub(page.context(), adminLoads);
   const urls: string[] = [];
   page.context().on('request', (r) => urls.push(r.url()));
+  // Every failed answer and failed request, by URL (the guard's console line names none).
+  const failures: string[] = [];
+  page.on('response', (r) => {
+    if (r.status() >= 400) failures.push(`${r.status()} ${r.request().method()} ${r.url()}`);
+  });
+  page.on('requestfailed', (r) => failures.push(`failed (${r.failure()?.errorText ?? ''}) ${r.method()} ${r.url()}`));
 
   const sent: Sent[] = [];
   const record = (r: Request) => sent.push({ method: r.method(), path: new URL(r.url()).pathname, body: body(r) });
@@ -421,6 +429,7 @@ export async function routeMailAIVPN(page: Page, scenario: Scenario): Promise<Ma
     authorizes,
     adminLoads,
     urls,
+    failures,
     reads: (p) => counts[p] ?? 0,
   };
 }
