@@ -3636,7 +3636,7 @@ export interface paths {
         };
         /**
          * An instance's container logs
-         * @description The last lines of the instance's containers, or of one service's (contract §11.7), as structured lines: oldest first, at most `lines` per service, ANSI escapes stripped, the instance's credential hashes redacted; services lists the instance's services for the picker. 400 for a bad lines or service, 404 for an unknown instance, 502 when the engine can't be read.
+         * @description The last lines of the instance's containers, or of one service's (contract §11.9), as structured lines: oldest first, at most `lines` per service, ANSI escapes stripped, the instance's credential hashes redacted; services lists the instance's services for the picker. 400 for a bad lines or service, 404 for an unknown instance, 502 when the engine can't be read.
          */
         get: operations["getTemplatesLogsById"];
         put?: never;
@@ -5650,7 +5650,7 @@ export interface components {
             header?: string;
             format?: string;
         };
-        /** @description One container log line (hub.LogLine; contract §11.7). Text, never markup. */
+        /** @description One container log line (hub.LogLine; contract §11.9). Text, never markup. */
         LogLine: {
             service: string;
             /** @description The engine's RFC 3339 timestamp at its precision; "" when the engine gave none. */
