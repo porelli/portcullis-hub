@@ -241,11 +241,18 @@ export function AddressesCard({ inst }: { inst: InstanceView }) {
   return (
     <OverviewCard title="Addresses" data-overview-card="addresses">
       {links.length > 0 && !(t && t.mail_provider) && (
-        <p className="mb-3 flex flex-wrap gap-x-1 text-sm">
+        <p className="mb-3 flex flex-wrap items-center gap-x-1 text-sm">
           {links.map((h, n) => (
             <React.Fragment key={h}>
               {n > 0 && <span aria-hidden="true">·</span>}
-              <a className={LINK + ' break-all'} href={'https://' + h} target="_blank" rel="noopener">
+              {/* A touch target each: wrapped on the phone, two links never sit a line apart. */}
+              <a
+                className={LINK + ' inline-flex min-w-0 items-center break-all'}
+                style={{ minHeight: 'var(--pc-touch)' }}
+                href={'https://' + h}
+                target="_blank"
+                rel="noopener"
+              >
                 {h} ↗
               </a>
             </React.Fragment>
