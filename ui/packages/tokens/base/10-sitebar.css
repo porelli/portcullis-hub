@@ -13,7 +13,9 @@
 @media (max-width: 640px) {
   .pc-top { padding: 4px 8px 0 12px; }
   .pc-brand { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .pc-who { flex: 0 0 auto; white-space: normal; }
   .pc-who .pc-who-l { display: none; }
+  .pc-who .pc-btn { max-width: 100px; }
   .pc-nav { order: 3; flex: 1 0 100%; overflow-x: auto; margin: 0 -8px 0 -12px; padding: 0 8px 4px; }
   .pc-nav a { min-height: var(--pc-touch); }
 }
