@@ -117,6 +117,7 @@ type BackupEntry struct {
 	Reason         string    `json:"reason"`
 	Size           int64     `json:"size"`
 	InstanceExists bool      `json:"instance_exists"`
+	InCore         string    `json:"in_core"` // InCoreOf(CreatedAt, core status)
 }
 
 // secretsMember is the archive member with the instance's secret settings
@@ -993,11 +994,14 @@ func (h *Hub) ListBackups(instance string) ([]BackupEntry, error) {
 			out = append(out, BackupEntry{Archive: rel, Instance: m.Instance, Template: m.Template, CreatedAt: m.CreatedAt, Reason: m.Reason, Size: fi.Size()})
 		}
 	}
+	// Read the core backup status once for all entries.
+	core := h.CoreBackupStatus(context.Background())
 	h.mu.RLock()
 	for i := range out {
 		e, inState := h.st.Instances[out[i].Instance]
 		_, ok := h.targetLocked(out[i].Instance)
 		out[i].InstanceExists = ok && !(inState && e.State == state.InstanceDeleting)
+		out[i].InCore = InCoreOf(out[i].CreatedAt, core)
 	}
 	h.mu.RUnlock()
 	sort.SliceStable(out, func(i, j int) bool {

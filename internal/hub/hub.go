@@ -162,6 +162,8 @@ type Config struct {
 	// §8.1 "Impersonation": 1–30, main refuses anything else; 0 here, in
 	// tests, is the default 30).
 	ImpersonationMaxMinutes int
+	// TimeZone is the value of TZ at startup ("" = not set or invalid).
+	TimeZone string
 	// Runtime is HUB_CONTAINER_RUNTIME (contract §6: docker or podman;
 	// main refuses anything else) and Guard the engine guard verifying it
 	// (main sets both). A nil Guard (unit tests) is never verified:
@@ -1189,6 +1191,8 @@ func (h *Hub) goBackground(fn func()) {
 
 // Domain returns the configured base domain.
 func (h *Hub) Domain() string { return h.cfg.Domain }
+
+func (h *Hub) TimeZone() string { return h.cfg.TimeZone }
 
 func (h *Hub) statePath() string        { return filepath.Join(h.cfg.DataDir, "state.yaml") }
 func (h *Hub) policyPath() string       { return filepath.Join(h.cfg.DataDir, "group-gate-policy.json") }

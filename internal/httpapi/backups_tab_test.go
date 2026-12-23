@@ -108,3 +108,79 @@ func TestBackupsTabTools(t *testing.T) {
 		t.Errorf("backup_schedules: %v %s", isErr, txt)
 	}
 }
+
+// TestListBackupsInCore: GET /api/backups and GET /api/instances/{id}/backups
+// carry in_core on every entry.
+func TestListBackupsInCore(t *testing.T) {
+	e := newInstEnv(t)
+	resp, b := doAs(t, e.hub, "root", "GET", "/api/backups", "")
+	if resp.StatusCode != 200 {
+		t.Fatalf("GET /api/backups = %d %s", resp.StatusCode, b)
+	}
+	var list []map[string]any
+	if err := json.Unmarshal([]byte(b), &list); err != nil {
+		t.Fatal(err)
+	}
+	for i, e := range list {
+		if _, ok := e["in_core"]; !ok {
+			t.Errorf("entry %d lacks in_core: %v", i, e)
+		}
+	}
+}
+
+// TestNavCounts: GET /api/nav-counts answers with backups and doctor counts.
+func TestNavCounts(t *testing.T) {
+	e := newInstEnv(t)
+	// Admin gets backups and doctor
+	resp, b := doAs(t, e.hub, "root", "GET", "/api/nav-counts", "")
+	if resp.StatusCode != 200 || resp.Header.Get("Cache-Control") != "no-store" {
+		t.Fatalf("GET /api/nav-counts = %d %s (Cache-Control %q)", resp.StatusCode, b, resp.Header.Get("Cache-Control"))
+	}
+	var v struct {
+		Backups      json.RawMessage `json:"backups"`
+		Doctor       json.RawMessage `json:"doctor"`
+		BackupsError string          `json:"backups_error"`
+		DoctorError  string          `json:"doctor_error"`
+	}
+	if err := json.Unmarshal([]byte(b), &v); err != nil {
+		t.Fatal(err)
+	}
+	// Backups should always be present for admins
+	if string(v.Backups) == "null" {
+		t.Errorf("nav-counts lacks backups: %s", b)
+	}
+	// Doctor may be null with an error in test environments
+	if string(v.Doctor) == "null" && v.DoctorError == "" {
+		t.Errorf("nav-counts: doctor is null but no error: %s", b)
+	}
+
+	// People listener answers 404
+	resp, _ = doAs(t, e.ppl, "root", "GET", "/api/nav-counts", "")
+	if resp.StatusCode != 404 && resp.StatusCode != 405 {
+		t.Errorf("people GET /api/nav-counts = %d, want 404", resp.StatusCode)
+	}
+
+	// Non-admin gets 403
+	resp, b = doAs(t, e.hub, "dana", "GET", "/api/nav-counts", "")
+	if resp.StatusCode != 403 {
+		t.Errorf("dana GET /api/nav-counts = %d %s, want 403", resp.StatusCode, b)
+	}
+}
+
+// TestSessionTimeZone: GET /api/session includes time_zone.
+func TestSessionTimeZone(t *testing.T) {
+	e := newInstEnv(t)
+	resp, b := doAs(t, e.hub, "root", "GET", "/api/session", "")
+	if resp.StatusCode != 200 {
+		t.Fatalf("GET /api/session = %d %s", resp.StatusCode, b)
+	}
+	var v struct {
+		TimeZone string `json:"time_zone"`
+	}
+	if err := json.Unmarshal([]byte(b), &v); err != nil {
+		t.Fatal(err)
+	}
+	if v.TimeZone == "" {
+		t.Errorf("session lacks time_zone: %s", b)
+	}
+}

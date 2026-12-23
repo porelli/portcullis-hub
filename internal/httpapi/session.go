@@ -67,6 +67,7 @@ type sessionView struct {
 	BootstrapAdmin bool                  `json:"bootstrap_admin"`
 	Impersonation  *sessionImpersonation `json:"impersonation"`
 	FreshAuth      *sessionFreshAuth     `json:"fresh_auth"`
+	TimeZone       string                `json:"time_zone"` // TZ value when valid, else "UTC"
 }
 
 // sessionImpersonation is the running impersonation of this browser
@@ -100,7 +101,7 @@ func (s *Server) handleSession(w http.ResponseWriter, r *http.Request) {
 	v := sessionView{Listener: "hub", Domain: pv.Domain,
 		HubURL: sessionURL(pv.HubURL, "hub", pv.Domain), PeopleURL: sessionURL(pv.PeopleURL, "people", pv.Domain),
 		PortalName: pv.PortalName, User: pv.User, Email: r.Header.Get("X-Forwarded-Email"),
-		IsAdmin: true, BootstrapAdmin: pv.BootstrapAdmin}
+		IsAdmin: true, BootstrapAdmin: pv.BootstrapAdmin, TimeZone: s.timeZone()}
 	if isPeople(r) {
 		v.Listener, v.IsAdmin = "people", false
 		if s.Directory != nil {
@@ -121,4 +122,20 @@ func (s *Server) handleSession(w http.ResponseWriter, r *http.Request) {
 	}
 	noStore(w)
 	writeJSON(w, v)
+}
+
+// timeZone returns the Hub's time zone: TZ when time.LoadLocation accepts it,
+// otherwise "UTC".
+func (s *Server) timeZone() string {
+	if s.Hub == nil {
+		return "UTC"
+	}
+	tz := s.Hub.TimeZone()
+	if tz == "" {
+		return "UTC"
+	}
+	if _, err := time.LoadLocation(tz); err != nil {
+		return "UTC"
+	}
+	return tz
 }

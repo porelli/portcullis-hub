@@ -31,6 +31,7 @@ func (s *Server) registerInstances(mux routeMux) {
 	// The Backups tab (backups_tab.go).
 	mux.HandleFunc("GET /api/backups/core", s.handleCoreBackups)
 	mux.HandleFunc("GET /api/backups/schedules", s.handleBackupSchedules)
+	mux.HandleFunc("GET /api/nav-counts", s.handleNavCounts)
 	// Deleting a backup (§11.5): Hub listener, admins, no MCP tool.
 	mux.HandleFunc("DELETE /api/backups/{id}/{name}", s.handleDeleteBackup)
 	mux.HandleFunc("GET /api/instances/{id}/backups", s.handleBackups)

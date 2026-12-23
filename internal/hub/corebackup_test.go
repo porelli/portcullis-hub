@@ -284,3 +284,234 @@ func TestBackupSchedules(t *testing.T) {
 		t.Errorf("schedules %v (a revoked server is left out, an unset mode is off)", ids)
 	}
 }
+
+// TestBackupInCore tests InCoreOf, the Go port of web/backups.js inCore (84–97).
+func TestBackupInCore(t *testing.T) {
+	// Local: ended 02:36 after 6 min (started 02:30). Offsite: ended 02:55 after 14 min (started 02:41).
+	local := CoreBackupRun{
+		LastSuccess: time.Date(2026, 12, 18, 2, 36, 0, 0, time.UTC),
+		DurationS:   ptr(360.0),
+		Size:        ptr(int64(1)),
+	}
+	offsite := CoreBackupRun{
+		LastSuccess: time.Date(2026, 12, 18, 2, 55, 0, 0, time.UTC),
+		DurationS:   ptr(840.0),
+		Size:        ptr(int64(1)),
+	}
+	core := CoreBackupStatus{
+		Source:  CoreBackupTextfile,
+		Local:   &local,
+		Offsite: &offsite,
+	}
+
+	cases := []struct {
+		name string
+		at   time.Time
+		core CoreBackupStatus
+		want string
+	}{
+		{"archive from 02:00", time.Date(2026, 12, 18, 2, 0, 0, 0, time.UTC), core, InCoreOffsite},
+		{"archive from 02:29", time.Date(2026, 12, 18, 2, 29, 0, 0, time.UTC), core, InCoreOffsite},
+		{"archive from 03:00", time.Date(2026, 12, 18, 3, 0, 0, 0, time.UTC), core, InCoreNotYet},
+		// Offsite run whose local copy came just before it: the earlier local start bounds it
+		{
+			"offsite after local",
+			time.Date(2026, 12, 18, 2, 29, 0, 0, time.UTC),
+			CoreBackupStatus{
+				Source: CoreBackupTextfile,
+				Local: &CoreBackupRun{
+					LastSuccess: time.Date(2026, 12, 18, 2, 40, 0, 0, time.UTC),
+					DurationS:   ptr(60.0),
+					Size:        ptr(int64(1)),
+				},
+				Offsite: &CoreBackupRun{
+					LastSuccess: time.Date(2026, 12, 18, 2, 50, 0, 0, time.UTC),
+					DurationS:   ptr(300.0),
+					Size:        ptr(int64(1)),
+				},
+			},
+			InCoreOffsite,
+		},
+		// No duration_s: use the 2 h bound
+		{
+			"no duration",
+			time.Date(2026, 12, 17, 23, 30, 0, 0, time.UTC),
+			CoreBackupStatus{
+				Source: CoreBackupKubernetes,
+				Offsite: &CoreBackupRun{
+					LastSuccess: time.Date(2026, 12, 18, 2, 0, 0, 0, time.UTC),
+					DurationS:   nil,
+					Size:        nil,
+				},
+			},
+			InCoreOffsite,
+		},
+		{
+			"no duration edge",
+			time.Date(2026, 12, 18, 0, 0, 0, 0, time.UTC),
+			CoreBackupStatus{
+				Source: CoreBackupKubernetes,
+				Offsite: &CoreBackupRun{
+					LastSuccess: time.Date(2026, 12, 18, 2, 0, 0, 0, time.UTC),
+					DurationS:   nil,
+					Size:        nil,
+				},
+			},
+			InCoreNotYet,
+		},
+		// source: "none" or error → unknown
+		{
+			"source none",
+			time.Date(2026, 12, 18, 2, 0, 0, 0, time.UTC),
+			CoreBackupStatus{Source: CoreBackupNone},
+			InCoreUnknown,
+		},
+		{
+			"error",
+			time.Date(2026, 12, 18, 2, 0, 0, 0, time.UTC),
+			CoreBackupStatus{Source: CoreBackupTextfile, Error: "bad"},
+			InCoreUnknown,
+		},
+		{
+			"no core",
+			time.Date(2026, 12, 18, 2, 0, 0, 0, time.UTC),
+			CoreBackupStatus{},
+			InCoreUnknown,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := InCoreOf(tc.at, tc.core)
+			if got != tc.want {
+				t.Errorf("InCoreOf(%v, %+v) = %q, want %q", tc.at, tc.core, got, tc.want)
+			}
+		})
+	}
+}
+
+// TestCoreBackupStaleOverdue tests the Stale and Overdue fields.
+func TestCoreBackupStaleOverdue(t *testing.T) {
+	now := time.Date(2026, 12, 18, 12, 0, 0, 0, time.UTC)
+
+	cases := []struct {
+		name        string
+		status      CoreBackupStatus
+		wantStale   bool
+		wantOverdue bool
+	}{
+		{
+			"local 9 h ago not stale",
+			CoreBackupStatus{
+				Source: CoreBackupTextfile,
+				Local: &CoreBackupRun{
+					LastSuccess: now.Add(-9 * time.Hour),
+					DurationS:   ptr(60.0),
+					Size:        ptr(int64(1)),
+				},
+			},
+			false,
+			false,
+		},
+		{
+			"offsite 2 days ago is stale",
+			CoreBackupStatus{
+				Source: CoreBackupTextfile,
+				Offsite: &CoreBackupRun{
+					LastSuccess: now.Add(-48 * time.Hour),
+					DurationS:   ptr(60.0),
+					Size:        ptr(int64(1)),
+				},
+			},
+			true,
+			false,
+		},
+		{
+			"local fresh but offsite stale makes status stale",
+			CoreBackupStatus{
+				Source: CoreBackupTextfile,
+				Local: &CoreBackupRun{
+					LastSuccess: now.Add(-1 * time.Hour),
+					DurationS:   ptr(60.0),
+					Size:        ptr(int64(1)),
+				},
+				Offsite: &CoreBackupRun{
+					LastSuccess: now.Add(-48 * time.Hour),
+					DurationS:   ptr(60.0),
+					Size:        ptr(int64(1)),
+				},
+			},
+			true,
+			false,
+		},
+		{
+			"overdue with next_run in past",
+			CoreBackupStatus{
+				Source:         CoreBackupTextfile,
+				ConfigReported: true,
+				NextRun:        ptr(now.Add(-24 * time.Hour)),
+			},
+			false,
+			true,
+		},
+		{
+			"kubernetes never overdue",
+			CoreBackupStatus{
+				Source:         CoreBackupKubernetes,
+				ConfigReported: true,
+				NextRun:        ptr(now.Add(-24 * time.Hour)),
+			},
+			false,
+			false,
+		},
+		{
+			"not overdue when config not reported",
+			CoreBackupStatus{
+				Source:         CoreBackupTextfile,
+				ConfigReported: false,
+				NextRun:        ptr(now.Add(-24 * time.Hour)),
+			},
+			false,
+			false,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			tc.status.Stale, tc.status.Overdue = coreBackupStaleOverdue(&tc.status, now)
+			if tc.status.Stale != tc.wantStale {
+				t.Errorf("Stale = %v, want %v", tc.status.Stale, tc.wantStale)
+			}
+			if tc.status.Overdue != tc.wantOverdue {
+				t.Errorf("Overdue = %v, want %v", tc.status.Overdue, tc.wantOverdue)
+			}
+		})
+	}
+}
+
+// TestBackupSchedulesSkipped tests the Skipped field of BackupScheduleView.
+func TestBackupSchedulesSkipped(t *testing.T) {
+	now := time.Now()
+	nextRun := now.Add(1 * time.Hour)
+
+	cases := []struct {
+		name        string
+		state       string
+		nextRun     *time.Time
+		wantSkipped bool
+	}{
+		{"unreachable with next_run is skipped", "unreachable", &nextRun, true},
+		{"ready is not skipped", "ready", &nextRun, false},
+		{"off with no next_run is not skipped", "ready", nil, false},
+		{"offline with next_run is skipped", "offline", &nextRun, true},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			skipped := scheduleSkipped(tc.state, tc.nextRun)
+			if skipped != tc.wantSkipped {
+				t.Errorf("scheduleSkipped(%q, %v) = %v, want %v", tc.state, tc.nextRun, skipped, tc.wantSkipped)
+			}
+		})
+	}
+}
