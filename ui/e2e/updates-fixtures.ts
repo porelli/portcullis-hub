@@ -289,26 +289,26 @@ function body(r: Request): unknown {
   return raw ? JSON.parse(raw) : null;
 }
 
-/** Routes one scenario on the page (and its context, for the fresh-auth popup). */
-export async function routeUpdates(page: Page, scenario: Scenario): Promise<UpdatesRoutes> {
-  const state: UpdatesRoutes = { sent: [], authorizes: [], previewReads: {} };
-  const record = (r: Request) => state.sent.push({ method: r.method(), path: path(r), body: body(r) });
-  let immichStarted = false;
-  let immichStopping = false;
+/**
+ * The fresh-auth popup (Plan 2's fresh-auth e2e helper; shared with the
+ * data tabs' suite): every non-loopback request of the page's context is
+ * aborted, but AUTHORIZE_URL, which answers with Keycloak's redirect to the
+ * Hub's redirect URI (?code=FRESH_CODE&state=<the flow's own state>), where
+ * the real /freshauth-callback.js posts the code to the opener. Each
+ * authorize URL the popup opened is pushed to authorizes.
+ */
+export async function routeFreshAuth(page: Page, authorizes: URL[]) {
   const context = page.context();
-
   // Nothing leaves the machine (routes added later are matched first).
   await context.route(
     (url) => !isLoopback(url),
     (route) => route.abort()
   );
-  // The fresh-auth popup: the authorize request answers with Keycloak's
-  // redirect to the Hub's redirect URI, the flow's own state echoed.
   await context.route(
     (url) => url.href.startsWith(AUTHORIZE_URL),
     async (route) => {
       const u = new URL(route.request().url());
-      state.authorizes.push(u);
+      authorizes.push(u);
       const back = new URL(HUB_URL);
       back.searchParams.set('code', FRESH_CODE);
       back.searchParams.set('state', u.searchParams.get('state') || '');
@@ -320,6 +320,16 @@ export async function routeUpdates(page: Page, scenario: Scenario): Promise<Upda
       });
     }
   );
+}
+
+/** Routes one scenario on the page (and its context, for the fresh-auth popup). */
+export async function routeUpdates(page: Page, scenario: Scenario): Promise<UpdatesRoutes> {
+  const state: UpdatesRoutes = { sent: [], authorizes: [], previewReads: {} };
+  const record = (r: Request) => state.sent.push({ method: r.method(), path: path(r), body: body(r) });
+  let immichStarted = false;
+  let immichStopping = false;
+
+  await routeFreshAuth(page, state.authorizes);
 
   await page.route(on('/api/catalog/nextcloud/logo.svg'), (route) =>
     route.fulfill({ contentType: 'image/svg+xml', body: readFileSync(LOGO), headers: NO_STORE })
