@@ -210,10 +210,12 @@ export function Pick({
 
   const common = {
     ref,
-    role: 'combobox',
+    // A textarea takes no combobox role (ARIA in HTML): it stays a
+    // multi-line textbox with list autocompletion over the same listbox.
+    role: multi ? undefined : 'combobox',
     'aria-label': label,
     'aria-autocomplete': 'list' as const,
-    'aria-expanded': expanded,
+    'aria-expanded': multi ? undefined : expanded,
     'aria-controls': listId,
     'aria-activedescendant': expanded && active >= 0 ? listId + '-o' + active : undefined,
     autoComplete: 'off',

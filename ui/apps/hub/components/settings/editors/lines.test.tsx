@@ -47,7 +47,8 @@ describe('<LinesEditor>', () => {
         <Held Ed={LinesEditor} o={opt('users', { label: 'People' })} initial={[]} seen={[]} />
       </>
     );
-    await screen.findByRole('combobox', { name: 'Groups' });
+    await screen.findByRole('textbox', { name: 'Groups' });
+    expect((await axe(container, AXE_RULES)).violations).toEqual([]);
     const g = container.querySelector('[data-pick="group"]')!;
     const p = container.querySelector('[data-pick="person"]')!;
     expect(g).toHaveAttribute('data-part', 'lines');

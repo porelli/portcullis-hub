@@ -13,14 +13,14 @@ Columns: area | item | old source file:line | old test files | new test.
 |---|---|
 | Shell, fresh-auth, old links (Plan 1) | 5 / 32 |
 | Updates (Plan 2) | 65 / 65 |
-| Apps, Marketplace, instance pages (Plan 3) | 188 / 511 |
+| Apps, Marketplace, instance pages (Plan 3) | 194 / 511 |
 | Backups (Plan 4) | 0 / 46 |
 | Doctor + Usage + Live (Plan 5) | 0 / 135 |
 | Access (Plan 6) | 0 / 49 |
 | Settings (Plan 7) | 20 / 482 |
 | Audit + confirm page (Plan 8) | 0 / 27 |
 | people.<domain> (Plan 9) | 0 / 459 |
-| Total | 278 / 1806 |
+| Total | 284 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -620,12 +620,12 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-action="port-reset"` | web/settings.js:1071 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-action="retry"` | web/settings.js:1103 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-unit` | web/settings.js:1111 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-records` | web/settings.js:1279 | — | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-records` | web/settings.js:1279 | — | new test: ui/apps/hub/components/settings/records-group.test.tsx::cards with served and not-served words
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-id` | web/settings.js:1287 | webui_mail_test.go, webui_records_test.go | new test: ui/apps/hub/components/marketplace/marketplace-page.test.tsx::renders #mkt-root cards with hooks
-- [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-action="record-undo"` | web/settings.js:1287 | webui_records_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-action="record-add"` | web/settings.js:1292 | webui_records_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-record` | web/settings.js:1310 | webui_records_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-record-title` | web/settings.js:1311 | — | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | value `data-action="record-undo"` | web/settings.js:1287 | webui_records_test.go | new test: ui/apps/hub/components/settings/records-group.test.tsx::remove shows the pending line; Undo restores it in place
+- [x] Apps, Marketplace, instance pages (Plan 3) | value `data-action="record-add"` | web/settings.js:1292 | webui_records_test.go | new test: ui/apps/hub/components/settings/records-group.test.tsx::add reserves a record and shows a dashed card
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-record` | web/settings.js:1310 | webui_records_test.go | new test: ui/apps/hub/components/settings/records-group.test.tsx::cards with served and not-served words
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-record-title` | web/settings.js:1311 | — | new test: ui/apps/hub/components/settings/records-group.test.tsx::cards with served and not-served words
 - [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-action="save"` | web/settings.js:1432 | webui_availability_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-action="discard"` | web/settings.js:1433 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-ps-bar-text` | web/settings.js:1434 | — | new test: —
@@ -635,7 +635,7 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-ps-bar-error` | web/settings.js:1451 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-signin-pick-err` | web/settings.js:1486 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | confirm `'Clear ' + b.dataset.user + "'s " + ((o && o.label) \|\| key) + '? The app stops …` | web/settings.js:1862 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | confirm `'Remove ' + name + '? It stops being served when you save. No file is deleted.'` | web/settings.js:1916 | — | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | confirm `'Remove ' + name + '? It stops being served when you save. No file is deleted.'` | web/settings.js:1916 | — | new test: ui/apps/hub/components/settings/records-group.test.tsx::remove shows the pending line; Undo restores it in place
 - [x] Apps, Marketplace, instance pages (Plan 3) | confirm `'Clear ' + (o.label \|\| key) + '? The app loses this secret when you save.'` | web/settings.js:1960 | — | new test: ui/apps/hub/components/settings/editors/secret.test.tsx::secret: Clear asks with the old words
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-mem-hint` | web/settings.js:2055 | webui_setup_test.go | new test: ui/apps/hub/components/settings/editors/memory-hint.test.tsx::memory hint words and warn
 

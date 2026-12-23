@@ -258,5 +258,11 @@
   "Apps, Marketplace, instance pages (Plan 3) | value `data-action=\"secret-undo\"`": "ui/apps/hub/components/settings/editors/secret.test.tsx::secret: Replace shows a password field, Cancel empties it",
   "Apps, Marketplace, instance pages (Plan 3) | value `data-action=\"secret-generate\"`": "ui/apps/hub/components/settings/editors/secret.test.tsx::secret: Replace shows a password field, Cancel empties it",
   "Apps, Marketplace, instance pages (Plan 3) | value `data-action=\"secret-clear\"`": "ui/apps/hub/components/settings/editors/secret.test.tsx::secret: Clear asks with the old words",
-  "Apps, Marketplace, instance pages (Plan 3) | confirm `'Clear ' + (o.label || key) + '? The app loses this secret when you save.'`": "ui/apps/hub/components/settings/editors/secret.test.tsx::secret: Clear asks with the old words"
+  "Apps, Marketplace, instance pages (Plan 3) | confirm `'Clear ' + (o.label || key) + '? The app loses this secret when you save.'`": "ui/apps/hub/components/settings/editors/secret.test.tsx::secret: Clear asks with the old words",
+  "Apps, Marketplace, instance pages (Plan 3) | hook `data-records`": "ui/apps/hub/components/settings/records-group.test.tsx::cards with served and not-served words",
+  "Apps, Marketplace, instance pages (Plan 3) | hook `data-record`": "ui/apps/hub/components/settings/records-group.test.tsx::cards with served and not-served words",
+  "Apps, Marketplace, instance pages (Plan 3) | hook `data-record-title`": "ui/apps/hub/components/settings/records-group.test.tsx::cards with served and not-served words",
+  "Apps, Marketplace, instance pages (Plan 3) | value `data-action=\"record-undo\"`": "ui/apps/hub/components/settings/records-group.test.tsx::remove shows the pending line; Undo restores it in place",
+  "Apps, Marketplace, instance pages (Plan 3) | confirm `'Remove ' + name + '? It stops being served when you save. No file is deleted.'`": "ui/apps/hub/components/settings/records-group.test.tsx::remove shows the pending line; Undo restores it in place",
+  "Apps, Marketplace, instance pages (Plan 3) | value `data-action=\"record-add\"`": "ui/apps/hub/components/settings/records-group.test.tsx::add reserves a record and shows a dashed card"
 }

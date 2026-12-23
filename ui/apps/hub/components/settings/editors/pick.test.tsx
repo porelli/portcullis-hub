@@ -98,9 +98,13 @@ describe('<Pick>', () => {
   it('a lines picker completes the caret line and leaves the other lines out', async () => {
     serveEditors();
     const gs: Seen = [];
-    renderEditor(<HeldPick kind="group" multi label="Groups" seen={gs} initial={'users_samba\n'} />);
-    const ta = await screen.findByRole<HTMLTextAreaElement>('combobox', { name: 'Groups' });
+    const { container } = renderEditor(<HeldPick kind="group" multi label="Groups" seen={gs} initial={'users_samba\n'} />);
+    // A textarea is a multi-line textbox (no combobox role), with list autocompletion.
+    const ta = await screen.findByRole<HTMLTextAreaElement>('textbox', { name: 'Groups' });
     expect(ta.tagName).toBe('TEXTAREA');
+    expect(ta).toHaveAttribute('aria-autocomplete', 'list');
+    expect(ta).not.toHaveAttribute('aria-expanded');
+    expect((await axe(container, AXE_RULES)).violations).toEqual([]);
     await userEvent.click(ta);
     ta.setSelectionRange(ta.value.length, ta.value.length);
     await userEvent.type(ta, 'users_', { initialSelectionStart: ta.value.length });
@@ -148,7 +152,7 @@ describe('<Pick>', () => {
       </>
     );
     expect(await screen.findByRole('combobox', { name: 'Row group' })).toBeDisabled();
-    expect(screen.getByRole('combobox', { name: 'People' })).toBeDisabled();
+    expect(screen.getByRole('textbox', { name: 'People' })).toBeDisabled();
   });
 
   it('matchItems ranks a name prefix, another prefix, then a substring, at most 8', () => {
