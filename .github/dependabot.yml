@@ -111,6 +111,17 @@ updates:
     ignore:
       - dependency-name: "@playwright/test"
       - dependency-name: "playwright-core"
+      # TypeScript 7 (the Go compiler) has no JS compiler API: typescript-eslint
+      # refuses to load ("does not support TS 7.0", typescript-eslint#10940),
+      # openapi-typescript (gen:api) and test/ban-scanner.ts need ts.createProgram.
+      # Lift when typescript-eslint and openapi-typescript support TS 7.
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
+      # TanStack Table 9 replaces useReactTable/Table<TData> with a features
+      # API (DataTable and four hub components fail typecheck). Lift with a
+      # port of packages/ui/src/data-table.tsx and its callers to v9.
+      - dependency-name: "@tanstack/react-table"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
     directory: /

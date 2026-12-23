@@ -9,7 +9,10 @@
  *    section and no top-level `dependencies` tree.
  * 2. Every non-link entry under a node_modules/ key (at any depth) has
  *    `resolved` on https://registry.npmjs.org/ and an `integrity` that is
- *    exactly one sha512 token.
+ *    exactly one sha512 token. The one exception: an `inBundle: true`
+ *    entry (it ships inside its bundler's tarball) may have neither, when
+ *    its bundler is a registry entry with that integrity and names it in
+ *    `bundleDependencies` (see bundledBy()).
  * 3. Link entries resolve to a declared workspace folder, and every other
  *    non-node_modules key is a declared workspace folder.
  * 4. In the root and every workspace package.json, dependencies /
@@ -117,6 +120,56 @@ function resolveWorkspaces(rootPkg, errors) {
   return out;
 }
 
+/** The lockfile key of the package whose node_modules/ holds `path`, or null at the top. */
+function parentKey(path) {
+  const at = path.lastIndexOf('/node_modules/');
+  return at === -1 ? null : path.slice(0, at);
+}
+
+/** The package name at the end of a node_modules key ("@scope/name" or "name"). */
+function nameOf(path) {
+  return path.slice(path.lastIndexOf('node_modules/') + 'node_modules/'.length);
+}
+
+/**
+ * An `inBundle` entry is accepted without resolved/integrity only when:
+ * - inBundle is exactly true and the entry is not a link;
+ * - every package between it and its bundler is itself inBundle: true;
+ * - the bundler (the nearest ancestor that is not inBundle) is a
+ *   node_modules entry, not a link, with a registry `resolved`, a single
+ *   sha512 `integrity`, and a `bundleDependencies` array that names the
+ *   first bundled package under it.
+ * Returns a problem string, or null when the entry is a proven bundle member.
+ */
+function bundledBy(path, pkg, packages) {
+  if (pkg.inBundle !== true) return 'inBundle must be exactly true';
+  let child = path;
+  for (;;) {
+    const parent = parentKey(child);
+    if (parent === null) return 'inBundle entry is not under a bundling package';
+    const p = packages[parent];
+    if (!isPlainObject(p) || !parent.includes('node_modules/')) {
+      return `inBundle entry's parent "${parent}" is not a node_modules package`;
+    }
+    if (p.inBundle === true) {
+      child = parent;
+      continue;
+    }
+    if (p.inBundle !== undefined) return `inBundle entry's parent "${parent}" has a non-boolean inBundle`;
+    if (p.link) return `inBundle entry's bundler "${parent}" is a link`;
+    if (typeof p.resolved !== 'string' || !p.resolved.startsWith(REGISTRY)) {
+      return `inBundle entry's bundler "${parent}" has no ${REGISTRY} resolved`;
+    }
+    if (typeof p.integrity !== 'string' || !SHA512_INTEGRITY.test(p.integrity)) {
+      return `inBundle entry's bundler "${parent}" has no single sha512 integrity`;
+    }
+    if (!Array.isArray(p.bundleDependencies) || !p.bundleDependencies.includes(nameOf(child))) {
+      return `inBundle entry's bundler "${parent}" does not list "${nameOf(child)}" in bundleDependencies`;
+    }
+    return null;
+  }
+}
+
 function checkLockfile(lockfile, workspaceFolders, errors) {
   if (!isPlainObject(lockfile)) {
     errors.push('package-lock.json: not a JSON object');
@@ -155,6 +208,17 @@ function checkLockfile(lockfile, workspaceFolders, errors) {
           errors.push(`${path}: link resolved "${pkg.resolved}" is not a declared workspace folder`);
         }
         continue;
+      }
+      if (pkg.inBundle !== undefined) {
+        // A bundled dependency ships inside its bundler's tarball, so npm
+        // records no resolved/integrity for it: the bundler's integrity
+        // covers its bytes. Accepted only when bundledBy() proves that.
+        const problem = bundledBy(path, pkg, packages);
+        if (problem) {
+          errors.push(`${path}: ${problem}`);
+          continue;
+        }
+        if (pkg.resolved === undefined && pkg.integrity === undefined) continue;
       }
       if (typeof pkg.resolved !== 'string') {
         errors.push(`${path}: missing resolved field`);
