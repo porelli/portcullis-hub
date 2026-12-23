@@ -16,13 +16,13 @@
   --color-accent-fg: var(--pc-accent-fg);
   --color-info: var(--pc-info);
   --color-info-fg: var(--pc-info-fg);
+  --color-info-text: var(--pc-info-text);
   --color-warn: var(--pc-warn);
   --color-warn-fg: var(--pc-warn-fg);
   --color-warn-text: var(--pc-warn-text);
   --color-danger: var(--pc-danger);
   --color-danger-fg: var(--pc-danger-fg);
   --color-danger-text: var(--pc-danger-text);
-  --color-info-text: var(--pc-info-text);
   --color-success: var(--pc-success);
   --color-success-fg: var(--pc-success-fg);
   --color-success-text: var(--pc-success-text);
