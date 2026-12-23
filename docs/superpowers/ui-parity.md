@@ -13,14 +13,14 @@ Columns: area | item | old source file:line | old test files | new test.
 |---|---|
 | Shell, fresh-auth, old links (Plan 1) | 7 / 32 |
 | Updates (Plan 2) | 65 / 65 |
-| Apps, Marketplace, instance pages (Plan 3) | 418 / 511 |
+| Apps, Marketplace, instance pages (Plan 3) | 421 / 511 |
 | Backups (Plan 4) | 0 / 46 |
 | Doctor + Usage + Live (Plan 5) | 1 / 135 |
 | Access (Plan 6) | 0 / 49 |
 | Settings (Plan 7) | 22 / 482 |
 | Audit + confirm page (Plan 8) | 0 / 27 |
 | people.<domain> (Plan 9) | 0 / 459 |
-| Total | 513 / 1806 |
+| Total | 516 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -493,9 +493,9 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Apps, Marketplace, instance pages (Plan 3) | id `#vpn-expiry` | web/index.html:5623 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-vpn-settings-result` | web/index.html:5625 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-vpn-settings-save` | web/index.html:5625 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-admin-view-warning` | web/mailprovider.js:44 | webui_mail_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-admin-view` | web/mailprovider.js:44 | webui_mail_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-admin-view-open` | web/mailprovider.js:45 | webui_mail_test.go | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-admin-view-warning` | web/mailprovider.js:44 | webui_mail_test.go | new test: ui/apps/hub/components/mail/admin-view-card.test.tsx::the warning uses the label
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-admin-view` | web/mailprovider.js:44 | webui_mail_test.go | new test: ui/apps/hub/components/mail/admin-view-card.test.tsx::the warning uses the label
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-admin-view-open` | web/mailprovider.js:45 | webui_mail_test.go | new test: ui/apps/hub/components/mail/admin-view-card.test.tsx::the warning uses the label
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-tab` | web/mailprovider.js:137 | webui_mail_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-warning` | web/mailprovider.js:138 | webui_mail_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-mode` | web/mailprovider.js:139 | webui_mail_test.go | new test: —
