@@ -387,5 +387,18 @@
   "Apps, Marketplace, instance pages (Plan 3) | hook `data-dbup-refusals`": "ui/apps/hub/components/database/upgrade-panel.test.tsx::refusals show and Upgrade now stays disabled",
   "Apps, Marketplace, instance pages (Plan 3) | hook `data-dbup-result`": "ui/apps/hub/components/database/upgrade-panel.test.tsx::refusals show and Upgrade now stays disabled",
   "Apps, Marketplace, instance pages (Plan 3) | fresh-auth `PortcullisFreshAuth.start`": "ui/apps/hub/components/database/upgrade-panel.test.tsx::freshAuth is called synchronously in the click, then POST carries the proof and choices",
-  "Apps, Marketplace, instance pages (Plan 3) | fresh-auth `open('[data-dbup-box]')` (calls PortcullisFreshAuth.start)": "ui/apps/hub/components/database/upgrade-panel.test.tsx::freshAuth is called synchronously in the click, then POST carries the proof and choices"
+  "Apps, Marketplace, instance pages (Plan 3) | fresh-auth `open('[data-dbup-box]')` (calls PortcullisFreshAuth.start)": "ui/apps/hub/components/database/upgrade-panel.test.tsx::freshAuth is called synchronously in the click, then POST carries the proof and choices",
+  "Doctor + Usage + Live (Plan 5) | hook `data-usage-age`": "ui/apps/hub/test/usage-instance.test.ts::storage rows: shared not in total, not measured, stale dimmed with words",
+  "Apps, Marketplace, instance pages (Plan 3) | hook `data-fs-view`": "ui/apps/hub/components/filesharing/filesharing-tab.test.tsx::rows words from credRowStatus",
+  "Apps, Marketplace, instance pages (Plan 3) | hook `data-fs-key`": "ui/apps/hub/components/filesharing/filesharing-tab.test.tsx::rows words from credRowStatus",
+  "Apps, Marketplace, instance pages (Plan 3) | hook `data-fs-row`": "ui/apps/hub/components/filesharing/filesharing-tab.test.tsx::rows words from credRowStatus",
+  "Apps, Marketplace, instance pages (Plan 3) | hook `data-fs-user`": "ui/apps/hub/components/filesharing/filesharing-tab.test.tsx::rows words from credRowStatus",
+  "Apps, Marketplace, instance pages (Plan 3) | hook `data-fs-act`": "ui/apps/hub/components/filesharing/filesharing-tab.test.tsx::revoke asks inline, Cancel focused, then DELETE and the 30 s note",
+  "Apps, Marketplace, instance pages (Plan 3) | hook `data-fs-revoke`": "ui/apps/hub/components/filesharing/filesharing-tab.test.tsx::revoke asks inline, Cancel focused, then DELETE and the 30 s note",
+  "Apps, Marketplace, instance pages (Plan 3) | hook `data-fs-revoke-go`": "ui/apps/hub/components/filesharing/filesharing-tab.test.tsx::revoke asks inline, Cancel focused, then DELETE and the 30 s note",
+  "Apps, Marketplace, instance pages (Plan 3) | hook `data-fs-cancel`": "ui/apps/hub/components/filesharing/filesharing-tab.test.tsx::revoke asks inline, Cancel focused, then DELETE and the 30 s note",
+  "Apps, Marketplace, instance pages (Plan 3) | hook `data-doctor-fix`": "ui/apps/hub/components/filesharing/filesharing-tab.test.tsx::LAN-only banner links to the doctor fix",
+  "Apps, Marketplace, instance pages (Plan 3) | hook `data-doctor-fp`": "ui/apps/hub/components/filesharing/filesharing-tab.test.tsx::LAN-only banner links to the doctor fix",
+  "Apps, Marketplace, instance pages (Plan 3) | value `data-doctor-fix=\"rebind_port\"`": "ui/apps/hub/components/filesharing/filesharing-tab.test.tsx::LAN-only banner links to the doctor fix",
+  "Apps, Marketplace, instance pages (Plan 3) | hook `data-fs-reload`": "ui/apps/hub/components/filesharing/filesharing-tab.test.tsx::refresh refetches"
 }

@@ -29,12 +29,12 @@ import { SettingsTab } from '../settings/settings-tab';
 import { ExpertTab } from '../expert/expert-tab';
 import { AvailabilityTab } from '../availability/availability-tab';
 import { DatabaseTab } from '../database/database-tab';
+import { UsageTab } from '../usage-tab/usage-tab';
+import { FileSharingTab } from '../filesharing/filesharing-tab';
 
 /** The sub-plan that builds each tab not built yet. */
 const LATER: Partial<Record<TabKey, string>> = {
   backups: '3e',
-  usage: '3e',
-  filesharing: '3e',
   availability: '3e',
   ai: '3f',
   vpn: '3f',
@@ -49,6 +49,8 @@ function TabBody({ tab, inst, opt }: { tab: TabKey; inst: InstanceView; opt: str
   if (tab === 'groups') return <GroupsTab inst={inst} />;
   if (tab === 'access') return <AccessTab inst={inst} />;
   if (tab === 'logs') return <LogsTab id={inst.id} />;
+  if (tab === 'usage') return <UsageTab id={inst.id} />;
+  if (tab === 'filesharing') return <FileSharingTab inst={inst} />;
   if (tab === 'expert') return <ExpertTab inst={inst} />;
   if (tab === 'availability') return <AvailabilityTab inst={inst} />;
   if (tab === 'database') return <DatabaseTab inst={inst} />;
