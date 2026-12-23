@@ -99,6 +99,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * List every backup archive
+         * @description Contract §11.5: every instance's backup archives, deleted instances included, with whether core's backup holds each (in_core). Admins only; Cache-Control: no-store.
+         */
         get: operations["getBackups"];
         put?: never;
         post?: never;
@@ -115,6 +119,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * Core backup status
+         * @description The last local and offsite core backups and the backup timer (hub.CoreBackupStatus). Admins only.
+         */
         get: operations["getBackupsCore"];
         put?: never;
         post?: never;
@@ -131,6 +139,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * Backup schedules
+         * @description The app backup schedule of each server the scheduler runs (the primary and every worker not revoked; never a cluster node). Admins only.
+         */
         get: operations["getBackupsSchedules"];
         put?: never;
         post?: never;
@@ -147,6 +159,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * Navigation badge counts
+         * @description The navigation bar's badge counts (Hub listener only, admins only, Cache-Control: no-store); a failing source never fails the answer.
+         */
         get: operations["getNavCounts"];
         put?: never;
         post?: never;
@@ -4500,6 +4516,8 @@ export interface components {
             outcome?: "updated" | "failed" | "skipped" | "not_started" | "stopped";
             /** @description A batch's per-app step only, when its outcome is updated - what changed (for the database batch one database change per upgraded service), refs redacted like the detail. */
             changes?: components["schemas"]["UpdateChange"][];
+            /** @description A backup or restore step only - one entry per volume. */
+            volumes?: components["schemas"]["VolumeProgress"][];
         };
         /** @description One image of a pull step (hub.ImagePull; contract §11.7). */
         ImagePull: {
@@ -4539,6 +4557,8 @@ export interface components {
                 [key: string]: string;
             };
             warnings?: string[];
+            /** @description The warnings again, in the same order, each with its code and what it concerns. */
+            warning_details?: components["schemas"]["OpWarning"][];
             /** @description The HTTP status a failure stands for. */
             status?: number;
             actor?: string;
@@ -4668,6 +4688,7 @@ export interface components {
             images?: components["schemas"]["ImagePull"][];
             outcome?: string;
             changes?: components["schemas"]["UpdateChange"][];
+            volumes?: components["schemas"]["VolumeProgress"][];
         };
         /** @description POST /api/instances/{id}/db-upgrade's body. No field skips the backup: an unknown field is a 400. */
         DBUpgradeBody: {
@@ -4712,6 +4733,102 @@ export interface components {
              * @enum {string}
              */
             in_core: "offsite" | "local" | "not_yet" | "unknown";
+        };
+        /** @description GET /api/backups/core (hub.CoreBackupStatus): core's last successful backups and its backup timer. local / offsite null = never recorded. error set = nothing else is to be trusted. */
+        CoreBackupStatus: {
+            /**
+             * @description Where the status was read: core's textfile metrics (Docker / Podman), the Kubernetes backup jobs, or none (no textfile directory).
+             * @enum {string}
+             */
+            source: "textfile" | "kubernetes" | "none";
+            local: components["schemas"]["CoreBackupRun"] | null;
+            offsite: components["schemas"]["CoreBackupRun"] | null;
+            /** @description Whether offsite is configured; null = not reported. */
+            destination: boolean | null;
+            /** @description Core wrote backup_config.prom (an older core doesn't). */
+            config_reported: boolean;
+            /** @description The backup timer's next run when config_reported (null = no timer scheduled). */
+            next_run: string | null;
+            /** @description When core wrote backup_config.prom. */
+            config_at: string | null;
+            error: string;
+            /** @description local.stale || offsite.stale. */
+            stale: boolean;
+            /** @description config_reported, next_run set and in the past (never on Kubernetes). */
+            overdue: boolean;
+        };
+        /** @description One kind's last successful core backup (hub.CoreBackupRun). */
+        CoreBackupRun: {
+            /** Format: date-time */
+            last_success: string;
+            /** @description Seconds; null when the source doesn't record it (Kubernetes). */
+            duration_s: number | null;
+            /** @description Bytes; null when the source doesn't record it (Kubernetes). */
+            size: number | null;
+            /** @description Older than the doctor's 26 hours. */
+            stale: boolean;
+        };
+        /** @description One server's app backup schedule (hub.BackupScheduleView). */
+        BackupScheduleView: {
+            server: string;
+            name: string;
+            state: string;
+            schedule: components["schemas"]["BackupSchedule"];
+            /** @description The next scheduled run; null = none (mode off). */
+            next_run: string | null;
+            /** @description The server's instances. */
+            instances: number;
+            /** @description next_run is set but the server is not ready. */
+            skipped: boolean;
+        };
+        /** @description A server's app backup schedule (state.BackupSchedule). */
+        BackupSchedule: {
+            /** @enum {string} */
+            mode: "off" | "daily" | "weekly";
+            /** @description The local hour, 0–23. */
+            hour: number;
+            /** @description weekly only - 0 = Sunday. */
+            weekday: number;
+        };
+        /** @description GET /api/nav-counts's body (the navigation bar's badges). */
+        NavCounts: {
+            /** @description null when the caller can't read Backups. */
+            backups: components["schemas"]["NavBackups"] | null;
+            /** @description null when the caller can't read the doctor, or it failed (doctor_error). */
+            doctor: components["schemas"]["NavDoctor"] | null;
+            /** @description The Backups source couldn't be read. */
+            backups_error?: string;
+            /** @description The doctor couldn't be read. */
+            doctor_error?: string;
+        };
+        NavBackups: {
+            core_stale: boolean;
+            core_overdue: boolean;
+            skipped_schedules: number;
+        };
+        NavDoctor: {
+            problems: number;
+            warnings: number;
+        };
+        /** @description One volume of a backup or restore step (hub.VolumeProgress). */
+        VolumeProgress: {
+            /** @description The engine volume name, e.g. pc-nextcloud-family_data. */
+            volume: string;
+            done_bytes: number;
+            /** @description 0 = unknown. */
+            total_bytes: number;
+        };
+        /** @description A warning with what it concerns (hub.OpWarning; OpRecord.warning_details). */
+        OpWarning: {
+            /** @description The same text as in warnings. */
+            text: string;
+            /** @enum {string} */
+            code: "volume_emptied" | "database_only" | "folder_ref_dropped" | "path_shared" | "archived_rows" | "placeholder_rows" | "rolled_back" | "other";
+            /** @description The option key it concerns. */
+            setting?: string;
+            /** @description A host path. */
+            path?: string;
+            volume?: string;
         };
         /** @description POST /api/instances/restore's body. */
         RestoreAsBody: {
@@ -7191,13 +7308,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["BackupEntry"][];
                 };
             };
             /** @description An error */
@@ -7220,13 +7337,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["CoreBackupStatus"];
                 };
             };
             /** @description An error */
@@ -7249,13 +7366,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["BackupScheduleView"][];
                 };
             };
             /** @description An error */
@@ -7278,13 +7395,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["NavCounts"];
                 };
             };
             /** @description An error */

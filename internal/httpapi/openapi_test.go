@@ -1322,3 +1322,87 @@ func TestOpenAPIDataTabsSchemas(t *testing.T) {
 		t.Errorf("preview keys = %v, want DBUpgradePreview's required %v", keys, want)
 	}
 }
+
+// TestOpenAPIBackupsSchemas (Plan 4): the Backups page's operations and
+// the nav counts have their schemas, tagged backups, each 200 answer
+// compared with the Go type the handler writes; the string enums the UI
+// switches on equal the Go values; and the op record carries the
+// per-volume progress and the coded warnings.
+func TestOpenAPIBackupsSchemas(t *testing.T) {
+	spec := loadOpenAPI(t)
+	ty := func(v any) reflect.Type { return reflect.TypeOf(v) }
+	for _, c := range []struct {
+		path string
+		resp reflect.Type
+		tag  string
+	}{
+		{"/api/backups", ty([]hub.BackupEntry{}), "backups"},
+		{"/api/backups/core", ty(hub.CoreBackupStatus{}), "backups"},
+		{"/api/backups/schedules", ty([]hub.BackupScheduleView{}), "backups"},
+		{"/api/nav-counts", ty(navCounts{}), "backups"},
+		{"/api/session", ty(sessionView{}), ""},
+	} {
+		k := "GET " + c.path
+		op, ok := spec.Paths[c.path]["get"]
+		if !ok {
+			t.Errorf("spec lacks %s", k)
+			continue
+		}
+		if op.Schema == "todo" {
+			t.Errorf("%s is still x-portcullis-schema: todo", k)
+		}
+		if c.tag != "" && !slices.Equal(op.Tags, []string{c.tag}) {
+			t.Errorf("%s: tags = %v, want [%s]", k, op.Tags, c.tag)
+		}
+		if len(op.RequestBody.Content) != 0 {
+			t.Errorf("%s: a request body, the handler reads none", k)
+		}
+		s := op.Responses["200"].Content["application/json"].Schema
+		if s == nil {
+			t.Errorf("%s: no 200 application/json answer", k)
+			continue
+		}
+		checkSchema(t, spec, k+" 200", s, c.resp)
+	}
+
+	// The op record's new keys (Task 2's Step.Volumes and
+	// OpRecord.WarningDetails), checked through their Go types.
+	prop := func(schema, name string) map[string]any {
+		props, _ := spec.Components.Schemas[schema]["properties"].(map[string]any)
+		p, _ := props[name].(map[string]any)
+		return p
+	}
+	if p := prop("OpStep", "volumes"); p == nil {
+		t.Error("OpStep: no property \"volumes\"")
+	} else {
+		checkSchema(t, spec, "OpStep.volumes", p, ty([]hub.VolumeProgress{}))
+	}
+	if p := prop("OpRecord", "warning_details"); p == nil {
+		t.Error("OpRecord: no property \"warning_details\"")
+	} else {
+		checkSchema(t, spec, "OpRecord.warning_details", p, ty([]hub.OpWarning{}))
+	}
+
+	// The enums. The warning codes have no Go constants: these are the
+	// codes internal/hub passes to warn / WarnCoded (hub.OpWarning's doc).
+	enum := func(schema, name string) []string {
+		var got []string
+		for _, v := range asList(prop(schema, name)["enum"]) {
+			got = append(got, fmt.Sprint(v))
+		}
+		return got
+	}
+	for _, e := range []struct {
+		schema, name string
+		want         []string
+	}{
+		{"BackupEntry", "in_core", []string{hub.InCoreOffsite, hub.InCoreLocal, hub.InCoreNotYet, hub.InCoreUnknown}},
+		{"CoreBackupStatus", "source", []string{hub.CoreBackupTextfile, hub.CoreBackupKubernetes, hub.CoreBackupNone}},
+		{"BackupSchedule", "mode", []string{"off", "daily", "weekly"}},
+		{"OpWarning", "code", []string{"volume_emptied", "database_only", "folder_ref_dropped", "path_shared", "archived_rows", "placeholder_rows", "rolled_back", "other"}},
+	} {
+		if got := enum(e.schema, e.name); !slices.Equal(got, e.want) {
+			t.Errorf("%s.%s enum = %q, want %q", e.schema, e.name, got, e.want)
+		}
+	}
+}
