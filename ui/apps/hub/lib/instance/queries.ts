@@ -16,6 +16,7 @@ import {
   type DomainsUnavailable,
   type OpRecord,
   type ServersPage,
+  type VPNView,
 } from '@portcullis/api';
 import { usePoll } from '@portcullis/ui';
 import { INSTANCES_MS } from '../apps/queries';
@@ -70,6 +71,15 @@ export function useDoctorReport(enabled = true) {
   return useQuery({
     queryKey: ['doctor'],
     queryFn: async () => unwrap<DoctorReport>(await api.GET('/api/doctor', {})),
+    enabled,
+  });
+}
+
+/** GET /api/vpn (the providers and every instance's reach), read while the Access tab shows. */
+export function useVPNView(enabled = true) {
+  return useQuery({
+    queryKey: ['vpn'],
+    queryFn: async () => unwrap<VPNView>(await api.GET('/api/vpn', {})),
     enabled,
   });
 }

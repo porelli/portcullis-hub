@@ -23,10 +23,10 @@ import { PageFlashNotice, usePageFlashFor } from './page-flash';
 import { TabBar, TabPanel } from './tab-bar';
 import { OverviewTab } from './overview/overview-tab';
 import { GroupsTab } from './groups-tab';
+import { AccessTab } from './access-tab';
 
 /** The sub-plan that builds each tab not built yet. */
 const LATER: Partial<Record<TabKey, string>> = {
-  access: '3b',
   logs: '3b',
   settings: '3c',
   expert: '3c',
@@ -45,6 +45,7 @@ function TabBody({ tab, inst }: { tab: TabKey; inst: InstanceView }) {
   if (tab === 'overview') return <OverviewTab inst={inst} />;
   if (tab === 'updates') return <InstanceUpdatesCard id={inst.id} />;
   if (tab === 'groups') return <GroupsTab inst={inst} />;
+  if (tab === 'access') return <AccessTab inst={inst} />;
   return <EmptyState title={'This tab is built in Plan ' + (LATER[tab] ?? '3')} />;
 }
 

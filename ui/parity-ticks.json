@@ -209,5 +209,17 @@
   "Apps, Marketplace, instance pages (Plan 3) | value `data-inst-save-hosts=\"1\"`": "ui/apps/hub/components/instance/overview/addresses-card.test.tsx::refusal shows in #inst-hosts-result and keeps the values",
   "Apps, Marketplace, instance pages (Plan 3) | id `#inst-hosts-result`": "ui/apps/hub/components/instance/overview/addresses-card.test.tsx::refusal shows in #inst-hosts-result and keeps the values",
   "Apps, Marketplace, instance pages (Plan 3) | hook `data-grp-card`": "ui/apps/hub/components/instance/groups-tab.test.tsx::missing admins group offers Create missing groups and posts {id}",
-  "Apps, Marketplace, instance pages (Plan 3) | hook `data-pg-create-groups`": "ui/apps/hub/components/instance/groups-tab.test.tsx::missing admins group offers Create missing groups and posts {id}"
+  "Apps, Marketplace, instance pages (Plan 3) | hook `data-pg-create-groups`": "ui/apps/hub/components/instance/groups-tab.test.tsx::missing admins group offers Create missing groups and posts {id}",
+  "Apps, Marketplace, instance pages (Plan 3) | hook `data-reach-box`": "ui/apps/hub/components/instance/access-tab.test.tsx::shows mode, providers and public-links",
+  "Apps, Marketplace, instance pages (Plan 3) | hook `data-reach-section`": "ui/apps/hub/components/instance/access-tab.test.tsx::shows mode, providers and public-links",
+  "Apps, Marketplace, instance pages (Plan 3) | hook `data-reach`": "ui/apps/hub/components/instance/access-tab.test.tsx::shows mode, providers and public-links",
+  "Apps, Marketplace, instance pages (Plan 3) | hook `data-reach-mode`": "ui/apps/hub/components/instance/access-tab.test.tsx::shows mode, providers and public-links",
+  "Apps, Marketplace, instance pages (Plan 3) | id `#reach-mode`": "ui/apps/hub/components/instance/access-tab.test.tsx::shows mode, providers and public-links",
+  "Apps, Marketplace, instance pages (Plan 3) | hook `data-reach-through`": "ui/apps/hub/components/instance/access-tab.test.tsx::shows mode, providers and public-links",
+  "Apps, Marketplace, instance pages (Plan 3) | hook `data-reach-via`": "ui/apps/hub/components/instance/access-tab.test.tsx::shows mode, providers and public-links",
+  "Apps, Marketplace, instance pages (Plan 3) | value `data-reach-via=\"*\"`": "ui/apps/hub/components/instance/access-tab.test.tsx::shows mode, providers and public-links",
+  "Apps, Marketplace, instance pages (Plan 3) | hook `data-reach-public-links`": "ui/apps/hub/components/instance/access-tab.test.tsx::shows mode, providers and public-links",
+  "Apps, Marketplace, instance pages (Plan 3) | hook `data-reach-save`": "ui/apps/hub/components/instance/access-tab.test.tsx::the confirm words and Save and restart PUTs the body",
+  "Apps, Marketplace, instance pages (Plan 3) | hook `data-reach-result`": "ui/apps/hub/components/instance/access-tab.test.tsx::the confirm words and Save and restart PUTs the body",
+  "Apps, Marketplace, instance pages (Plan 3) | confirm `'Make ' + id + ' reachable ' + what + '? It restarts.'`": "ui/apps/hub/components/instance/access-tab.test.tsx::the confirm words and Save and restart PUTs the body"
 }

@@ -13,14 +13,14 @@ Columns: area | item | old source file:line | old test files | new test.
 |---|---|
 | Shell, fresh-auth, old links (Plan 1) | 5 / 32 |
 | Updates (Plan 2) | 65 / 65 |
-| Apps, Marketplace, instance pages (Plan 3) | 129 / 511 |
+| Apps, Marketplace, instance pages (Plan 3) | 141 / 511 |
 | Backups (Plan 4) | 0 / 46 |
 | Doctor + Usage + Live (Plan 5) | 0 / 135 |
 | Access (Plan 6) | 0 / 49 |
 | Settings (Plan 7) | 20 / 482 |
 | Audit + confirm page (Plan 8) | 0 / 27 |
 | people.<domain> (Plan 9) | 0 / 459 |
-| Total | 219 / 1806 |
+| Total | 231 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -379,8 +379,8 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-compose-project` | web/index.html:4358 | — | new test: ui/apps/hub/components/instance/overview/instance-card.test.tsx::facts list
 - [x] Apps, Marketplace, instance pages (Plan 3) | value `data-page-tab-go="groups"` | web/index.html:4360 | webui_pending_test.go, webui_picker_test.go, webui_records_test.go | new test: ui/apps/hub/components/instance/overview/instance-card.test.tsx::who is in it links to the Groups tab
 - [x] Apps, Marketplace, instance pages (Plan 3) | id `#inst-hosts-editor` | web/index.html:4372 | — | new test: ui/apps/hub/components/instance/host-editor.test.tsx::fixed routers are read-only with their note
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-reach-box` | web/index.html:4373 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-reach-section` | web/index.html:4373 | — | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-reach-box` | web/index.html:4373 | — | new test: ui/apps/hub/components/instance/access-tab.test.tsx::shows mode, providers and public-links
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-reach-section` | web/index.html:4373 | — | new test: ui/apps/hub/components/instance/access-tab.test.tsx::shows mode, providers and public-links
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-pg-containers` | web/index.html:4374 | — | new test: ui/apps/hub/components/instance/overview/containers-card.test.tsx::containers: 4 of 5 running, restarting (3 times), refresh
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-pg-containers-reload` | web/index.html:4375 | — | new test: ui/apps/hub/components/instance/overview/containers-card.test.tsx::containers: 4 of 5 running, restarting (3 times), refresh
 - [x] Apps, Marketplace, instance pages (Plan 3) | id `#inst-lastop` | web/index.html:4376 | — | new test: ui/apps/hub/components/instance/overview/last-op-card.test.tsx::last op and newest backup lines; show steps opens the sheet
@@ -456,16 +456,16 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-open-instance` | web/index.html:5218 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-part="bool"` | web/index.html:5343 | webui_records_test.go | new test: —
 - [x] Apps, Marketplace, instance pages (Plan 3) | value `data-ipane="logs"` | web/index.html:5350 | webui_usage_test.go | new test: ui/apps/hub/components/instance/tab-bar.test.tsx::tab bar: data-ptab / data-ipane, aria-current, phone scroll
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-reach` | web/index.html:5495 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-reach-mode` | web/index.html:5497 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | id `#reach-mode` | web/index.html:5497 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-reach-through` | web/index.html:5499 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-reach-via` | web/index.html:5500 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-reach-via="*"` | web/index.html:5500 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-reach-public-links` | web/index.html:5504 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-reach-save` | web/index.html:5507 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-reach-result` | web/index.html:5509 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | confirm `'Make ' + id + ' reachable ' + what + '? It restarts.'` | web/index.html:5520 | — | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-reach` | web/index.html:5495 | — | new test: ui/apps/hub/components/instance/access-tab.test.tsx::shows mode, providers and public-links
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-reach-mode` | web/index.html:5497 | — | new test: ui/apps/hub/components/instance/access-tab.test.tsx::shows mode, providers and public-links
+- [x] Apps, Marketplace, instance pages (Plan 3) | id `#reach-mode` | web/index.html:5497 | — | new test: ui/apps/hub/components/instance/access-tab.test.tsx::shows mode, providers and public-links
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-reach-through` | web/index.html:5499 | — | new test: ui/apps/hub/components/instance/access-tab.test.tsx::shows mode, providers and public-links
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-reach-via` | web/index.html:5500 | — | new test: ui/apps/hub/components/instance/access-tab.test.tsx::shows mode, providers and public-links
+- [x] Apps, Marketplace, instance pages (Plan 3) | value `data-reach-via="*"` | web/index.html:5500 | — | new test: ui/apps/hub/components/instance/access-tab.test.tsx::shows mode, providers and public-links
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-reach-public-links` | web/index.html:5504 | — | new test: ui/apps/hub/components/instance/access-tab.test.tsx::shows mode, providers and public-links
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-reach-save` | web/index.html:5507 | — | new test: ui/apps/hub/components/instance/access-tab.test.tsx::the confirm words and Save and restart PUTs the body
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-reach-result` | web/index.html:5509 | — | new test: ui/apps/hub/components/instance/access-tab.test.tsx::the confirm words and Save and restart PUTs the body
+- [x] Apps, Marketplace, instance pages (Plan 3) | confirm `'Make ' + id + ' reachable ' + what + '? It restarts.'` | web/index.html:5520 | — | new test: ui/apps/hub/components/instance/access-tab.test.tsx::the confirm words and Save and restart PUTs the body
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-vpn-provider` | web/index.html:5536 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-vpn-wire` | web/index.html:5537 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-vpn-refresh` | web/index.html:5538 | — | new test: —

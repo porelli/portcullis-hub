@@ -11,6 +11,7 @@ import { TAB_KEYS } from '../../lib/instance/tabs';
 import { AXE_RULES, stubWide } from '../../test/test-render';
 import { renderPage, servePage } from '../../test/instance-render';
 import { FAMILY, pageInstances } from '../../test/fixtures/instance';
+import { json } from '../../../../packages/ui/test/session-fixture';
 
 vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(''),
@@ -83,6 +84,18 @@ describe('<InstancePage>', () => {
     const groups = await find('[data-ipane="groups"]');
     await waitFor(() => expect(groups.querySelector('[data-grp-card="users"]')).toBeTruthy());
     expect(groups).not.toHaveTextContent('This tab is built in Plan');
+    cleanup();
+    // Access is Task 8's tab.
+    servePage({
+      routes: {
+        'GET /api/vpn': () =>
+          json({ mode: 'admin', builtin: null, providers: [], reach: {}, failed_closed: [], public_enrol: false }),
+      },
+    });
+    renderPage(<InstancePage id={FAMILY} tab="access" />);
+    const access = await find('[data-ipane="access"]');
+    await waitFor(() => expect(access.querySelector('[data-reach-section] [data-reach-mode]')).toBeTruthy());
+    expect(access).not.toHaveTextContent('This tab is built in Plan');
     cleanup();
     const cases: [string, string][] = [
       ['settings', 'This tab is built in Plan 3c'],
