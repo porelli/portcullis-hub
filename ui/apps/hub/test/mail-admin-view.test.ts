@@ -139,11 +139,57 @@ describe('handOver', () => {
 
   afterEach(() => {
     vi.useRealTimers();
+    vi.unstubAllGlobals();
   });
 
   it('hello every 200 ms to the origin only; the ticket goes once on the ready port; other ports closed', async () => {
-    // Use real timers for this test
-    vi.useRealTimers();
+    // Create fake MessageChannel
+    interface FakePort {
+      postMessage: ReturnType<typeof vi.fn>;
+      close: ReturnType<typeof vi.fn>;
+      onmessage: ((e: MessageEvent) => void) | null;
+      _paired?: FakePort;
+    }
+
+    const channels: Array<{ port1: FakePort; port2: FakePort }> = [];
+
+    class FakeMessageChannel {
+      port1: FakePort;
+      port2: FakePort;
+
+      constructor() {
+        const port1: FakePort = {
+          postMessage: vi.fn((msg: unknown) => {
+            // Simulate posting through the channel to the other port
+            if (port2.onmessage) {
+              port2.onmessage({ data: msg } as MessageEvent);
+            }
+          }),
+          close: vi.fn(),
+          onmessage: null,
+          _paired: undefined as any,
+        };
+
+        const port2: FakePort = {
+          postMessage: vi.fn((msg: unknown) => {
+            // Simulate posting through the channel to the other port
+            if (port1.onmessage) {
+              port1.onmessage({ data: msg } as MessageEvent);
+            }
+          }),
+          close: vi.fn(),
+          onmessage: null,
+          _paired: port1,
+        };
+
+        port1._paired = port2;
+        this.port1 = port1;
+        this.port2 = port2;
+        channels.push({ port1, port2 });
+      }
+    }
+
+    vi.stubGlobal('MessageChannel', FakeMessageChannel);
 
     const mockWindow = {
       closed: false,
@@ -151,55 +197,53 @@ describe('handOver', () => {
     };
     const origin = 'https://mail.example.org';
     const ticket = 'v1.abc.def';
-    const hellos: MessagePort[] = [];
-
-    // Track port closures
-    const closedPorts = new Set<MessagePort>();
-    let intervalMs = 0;
-    const mockSetInterval = vi.fn((fn: () => void, ms: number) => {
-      intervalMs = ms;
-      return globalThis.setInterval(fn, ms);
-    }) as any;
-    const mockClearInterval = vi.fn(globalThis.clearInterval) as any;
 
     mockWindow.postMessage.mockImplementation((msg, targetOrigin, transfer) => {
       // Verify every hello goes to the correct origin
       expect(msg).toEqual({ type: 'portcullis-mail-admin-hello' });
       expect(targetOrigin).toBe(origin);
       expect(transfer).toHaveLength(1);
-      const port2 = transfer[0] as MessagePort;
-
-      // Track port closures
-      const originalClose = port2.close.bind(port2);
-      port2.close = vi.fn(() => {
-        closedPorts.add(port2);
-        originalClose();
-      });
-
-      hellos.push(port2);
-
-      // After 3 hellos, close the window to end the test
-      if (hellos.length === 3) {
-        setTimeout(() => {
-          mockWindow.closed = true;
-        }, 50);
-      }
+      // port2 is transferred
+      expect(transfer[0]).toBe(channels[channels.length - 1]!.port2);
     });
 
-    // Expect this to reject with closed window after ~600ms
-    await expect(
-      handOver(mockWindow, origin, ticket, { setInterval: mockSetInterval, clearInterval: mockClearInterval })
-    ).rejects.toThrow("the admin view's tab was closed");
+    const promise = handOver(mockWindow, origin, ticket);
 
-    // Verify interval was set up with 200ms cadence
-    expect(mockSetInterval).toHaveBeenCalled();
-    expect(intervalMs).toBe(200);
+    // Let 3 hellos go out (at 0ms, 200ms, 400ms)
+    expect(channels.length).toBe(1); // First hello is immediate
+    vi.advanceTimersByTime(200);
+    expect(channels.length).toBe(2);
+    vi.advanceTimersByTime(200);
+    expect(channels.length).toBe(3);
 
-    // Verify clearInterval was called after window closed
-    expect(mockClearInterval).toHaveBeenCalled();
+    // Fire ready on the 2nd hello's port1 (index 1)
+    const readyChannel = channels[1]!;
+    readyChannel.port1.onmessage?.({ data: { type: 'portcullis-mail-admin-ready' } } as MessageEvent);
 
-    // Should have sent 3 hellos (at 0ms, 200ms, 400ms)
-    expect(hellos.length).toBeGreaterThanOrEqual(3);
+    // Wait for hand-over to complete
+    await promise;
+
+    // Assert the ticket was posted exactly once on port1 as the ticket message
+    const ticketCalls = readyChannel.port1.postMessage.mock.calls.filter(
+      (call) => call[0] && typeof call[0] === 'object' && (call[0] as any).type === 'portcullis-mail-admin-ticket'
+    );
+    expect(ticketCalls).toHaveLength(1);
+    expect(ticketCalls[0]![0]).toEqual({ type: 'portcullis-mail-admin-ticket', ticket });
+
+    // Assert ports 0 and 2 (earlier and later) were closed
+    expect(channels[0]!.port1.close).toHaveBeenCalled();
+    expect(channels[2]!.port1.close).toHaveBeenCalled();
+    // Port 1 (the ready channel) should also be closed after sending the ticket
+    expect(readyChannel.port1.close).toHaveBeenCalled();
+
+    // Fire ready again on the 2nd port and assert no second ticket
+    readyChannel.port1.onmessage?.({ data: { type: 'portcullis-mail-admin-ready' } } as MessageEvent);
+
+    // Still only one ticket call
+    const ticketCallsAfter = readyChannel.port1.postMessage.mock.calls.filter(
+      (call) => call[0] && typeof call[0] === 'object' && (call[0] as any).type === 'portcullis-mail-admin-ticket'
+    );
+    expect(ticketCallsAfter).toHaveLength(1);
   });
 
   it('closed tab rejects', async () => {
