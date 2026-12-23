@@ -192,6 +192,54 @@ describe('API client', () => {
       expect(junk.code).toBeUndefined();
     });
 
+    it('ApiError keeps an OpError body as details', async () => {
+      server.use(
+        http.post('/api/op', () =>
+          HttpResponse.json(
+            {
+              error: 'Bind for 0.0.0.0:8123 failed: port is already allocated',
+              op: 'enable',
+              output: 'Error response from daemon: driver failed programming external connectivity',
+              hint: 'Port 8123 is used by another app.',
+              hint_action: 'ports',
+              rolled_back: true,
+            },
+            { status: 500 }
+          )
+        ),
+        http.post('/api/plain', () => HttpResponse.json({ error: 'refused' }, { status: 409 })),
+        http.post('/api/junk', () =>
+          HttpResponse.json(
+            { error: 'refused', op: 7, output: ['x'], hint: {}, hint_action: 'reboot', rolled_back: 'yes' },
+            { status: 409 }
+          )
+        )
+      );
+      const caught = async (path: string): Promise<Client.ApiError> => {
+        const response = await api.POST(path as '/api/test', { body: {} });
+        try {
+          await unwrap(response);
+        } catch (err) {
+          expect(err).toBeInstanceOf(ApiError);
+          return err as Client.ApiError;
+        }
+        throw new Error('no ApiError');
+      };
+      const op = await caught('/api/op');
+      expect(op.message).toBe('Bind for 0.0.0.0:8123 failed: port is already allocated');
+      expect(op.details).toEqual({
+        op: 'enable',
+        output: 'Error response from daemon: driver failed programming external connectivity',
+        hint: 'Port 8123 is used by another app.',
+        hint_action: 'ports',
+        rolled_back: true,
+      });
+      // No OpError fields: no details.
+      expect((await caught('/api/plain')).details).toBeUndefined();
+      // Only the right types (and a known hint_action) are kept.
+      expect((await caught('/api/junk')).details).toBeUndefined();
+    });
+
     it('unwrap throws ApiError from text/plain 4xx (not session loss)', async () => {
       server.use(
         http.post('/api/test', () => {

@@ -4,8 +4,10 @@
  * <OpProgressProvider>: one progress sheet for the whole Hub. Anything under
  * it opens an instance's operation with useOpProgress().open(instance,
  * opId); without an op id the sheet shows the instance's last operation.
+ * It also mounts the op error dialog's host (showOpError).
  */
 import * as React from 'react';
+import { OpErrorDialogHost } from './op-error-dialog';
 import { OpProgressSheet } from './op-progress-sheet';
 
 export interface OpProgress {
@@ -20,6 +22,7 @@ export function OpProgressProvider({ children }: { children: React.ReactNode }) 
   return (
     <OpProgressContext.Provider value={value}>
       {children}
+      <OpErrorDialogHost />
       {shown && (
         // A new operation gets a fresh sheet (no confirm or notice carried over).
         <OpProgressSheet

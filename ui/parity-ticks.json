@@ -352,5 +352,10 @@
   "Apps, Marketplace, instance pages (Plan 3) | hook `data-opp-stop-cancel`": "ui/apps/hub/components/op/op-progress-sheet.test.tsx::Stop asks inline, Keep going is focused, Yes stop posts op_id",
   "Apps, Marketplace, instance pages (Plan 3) | hook `data-opp-stop-go`": "ui/apps/hub/components/op/op-progress-sheet.test.tsx::Stop asks inline, Keep going is focused, Yes stop posts op_id",
   "Apps, Marketplace, instance pages (Plan 3) | hook `data-opp-then`": "ui/apps/hub/components/op/op-then.test.tsx::then: a newer op shows after 2 s and opens it",
-  "Apps, Marketplace, instance pages (Plan 3) | hook `data-open-ports`": "ui/apps/hub/components/op/op-hint.test.tsx::hint: Open Settings only with hint_action"
+  "Apps, Marketplace, instance pages (Plan 3) | hook `data-open-ports`": "ui/apps/hub/components/op/op-hint.test.tsx::hint: Open Settings only with hint_action",
+  "Apps, Marketplace, instance pages (Plan 3) | id `#op-modal`": "ui/apps/hub/components/op/op-error-dialog.test.tsx::op error dialog shows error, hint with Open Settings, output, Close",
+  "Apps, Marketplace, instance pages (Plan 3) | id `#op-modal-title`": "ui/apps/hub/components/op/op-error-dialog.test.tsx::op error dialog shows error, hint with Open Settings, output, Close",
+  "Apps, Marketplace, instance pages (Plan 3) | id `#op-modal-body`": "ui/apps/hub/components/op/op-error-dialog.test.tsx::op error dialog shows error, hint with Open Settings, output, Close",
+  "Apps, Marketplace, instance pages (Plan 3) | id `#op-modal-actions`": "ui/apps/hub/components/op/op-error-dialog.test.tsx::op error dialog shows error, hint with Open Settings, output, Close",
+  "Apps, Marketplace, instance pages (Plan 3) | hook `data-op-error-close`": "ui/apps/hub/components/op/op-error-dialog.test.tsx::op error dialog shows error, hint with Open Settings, output, Close"
 }

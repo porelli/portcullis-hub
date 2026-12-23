@@ -15,6 +15,7 @@ import Link from 'next/link';
 import { RefreshCw, X } from 'lucide-react';
 import type { DriftItem } from '@portcullis/api';
 import { Button, Mono, confirm, toast } from '@portcullis/ui';
+import { hasOpError, showOpError } from '../op/op-error-dialog';
 import { useDrift, useRecheckDrift, useResolveDrift, type DriftAction } from '../../lib/apps/queries';
 import { instanceHref } from '../../lib/updates/format';
 
@@ -72,7 +73,7 @@ function Item({
   const [busy, setBusy] = React.useState<DriftAction | null>(null);
   const actions = (d.actions || []).filter(isAction);
 
-  const run = async (a: DriftAction) => {
+  const run = async (a: DriftAction, from: HTMLElement | null) => {
     if (busy) return;
     const meta = DRIFT_ACTIONS[a];
     if (meta.confirm) {
@@ -90,7 +91,9 @@ function Item({
       await resolve.mutateAsync({ id: d.id, action: a });
       toast.success(`${d.id}: ${meta.label.toLowerCase()} done`);
     } catch (err) {
-      setError(d.id, (err as Error).message || 'Error');
+      // An OpError (it names its op): the op error dialog, not the inline line.
+      if (hasOpError(err)) showOpError(err, d.id, from);
+      else setError(d.id, (err as Error).message || 'Error');
       onRefused();
     } finally {
       setBusy(null);
@@ -116,7 +119,7 @@ function Item({
             data-drift-id={d.id}
             data-drift-action={a}
             disabled={busy !== null}
-            onClick={() => void run(a)}
+            onClick={(e) => void run(a, e.currentTarget)}
           >
             {busy === a ? busyWords(a) : meta.label + (meta.confirm ? '…' : '')}
           </Button>

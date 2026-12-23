@@ -297,9 +297,23 @@ export const api = createClient<paths>({
 });
 
 /**
+ * What a synchronous OpError answer adds to its error (contract §11.7): the
+ * failed op, compose's output (secrets redacted), the hint and what it
+ * points at, and whether the previous state was put back.
+ */
+export interface OpErrorDetails {
+  op?: string;
+  output?: string;
+  hint?: string;
+  hint_action?: HintAction;
+  rolled_back?: boolean;
+}
+
+/**
  * API Error class with status code, optional error kind and, for a
  * refusal that names what it concerns (contract §11.9, §13.12), its
- * `field` ("" = the form as a whole) and `code`.
+ * `field` ("" = the form as a whole) and `code`; an OpError body's own
+ * fields are in `details`.
  */
 export class ApiError extends Error {
   constructor(
@@ -307,18 +321,32 @@ export class ApiError extends Error {
     public status: number,
     public kind?: string,
     public field?: string,
-    public code?: string
+    public code?: string,
+    public details?: OpErrorDetails
   ) {
     super(message);
     this.name = 'ApiError';
   }
 }
 
-/** A JSON error body's ApiError: error, error_kind, field and code (strings only). */
+const HINT_ACTIONS: ReadonlySet<string> = new Set<HintAction>(['ports', 'settings']);
+
+/** An OpError body's fields, each only with its own type; undefined when it has none. */
+function opErrorDetails(body: Record<string, unknown>): OpErrorDetails | undefined {
+  const d: OpErrorDetails = {};
+  if (typeof body.op === 'string' && body.op) d.op = body.op;
+  if (typeof body.output === 'string' && body.output) d.output = body.output;
+  if (typeof body.hint === 'string' && body.hint) d.hint = body.hint;
+  if (typeof body.hint_action === 'string' && HINT_ACTIONS.has(body.hint_action)) d.hint_action = body.hint_action as HintAction;
+  if (typeof body.rolled_back === 'boolean') d.rolled_back = body.rolled_back;
+  return Object.keys(d).length ? d : undefined;
+}
+
+/** A JSON error body's ApiError: error, error_kind, field and code (strings only), and the OpError details. */
 function jsonApiError(body: Record<string, unknown>, status: number): ApiError {
   const str = (v: unknown): string | undefined => (typeof v === 'string' ? v : undefined);
   const message = str(body.error) || 'Unknown error';
-  return new ApiError(message, status, str(body.error_kind), str(body.field), str(body.code));
+  return new ApiError(message, status, str(body.error_kind), str(body.field), str(body.code), opErrorDetails(body));
 }
 
 /** The Hub is not responding (HTML 5xx to an /api/ call). */
