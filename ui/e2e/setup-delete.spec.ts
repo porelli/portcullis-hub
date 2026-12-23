@@ -245,7 +245,9 @@ for (const theme of ['dark', 'light'] as const) {
       await expect(result).toContainText('Group users_nextcloud-family is kept');
       await sheet.locator('[data-opp-close]').click();
       await expect(sheet).toBeHidden();
-      await expect(result.getByRole('link', { name: 'Back to Apps' })).toBeVisible();
+      const back = result.getByRole('link', { name: 'Back to Apps' });
+      await expect(back).toBeVisible();
+      expect((await back.boundingBox())!.height, 'a 44 px touch target').toBeGreaterThanOrEqual(44);
       await expectNoHorizontalScroll(page);
       await expectNoA11yViolations(page);
     });
