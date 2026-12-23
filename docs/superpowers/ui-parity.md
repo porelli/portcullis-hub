@@ -15,12 +15,12 @@ Columns: area | item | old source file:line | old test files | new test.
 | Updates (Plan 2) | 65 / 65 |
 | Apps, Marketplace, instance pages (Plan 3) | 272 / 511 |
 | Backups (Plan 4) | 0 / 46 |
-| Doctor + Usage + Live (Plan 5) | 0 / 135 |
+| Doctor + Usage + Live (Plan 5) | 1 / 135 |
 | Access (Plan 6) | 0 / 49 |
 | Settings (Plan 7) | 20 / 482 |
 | Audit + confirm page (Plan 8) | 0 / 27 |
 | people.<domain> (Plan 9) | 0 / 459 |
-| Total | 364 / 1806 |
+| Total | 365 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -816,7 +816,7 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Doctor + Usage + Live (Plan 5) | hook `data-share-sub` | web/share.js:222 | webui_share_disk_test.go, webui_share_test.go | new test: —
 - [ ] Doctor + Usage + Live (Plan 5) | hook `data-share-side` | web/share.js:223 | webui_share_test.go | new test: —
 - [ ] Doctor + Usage + Live (Plan 5) | hook `data-ipane` | web/usage.js:194 | webui_share_test.go, webui_usage_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-usage-age` | web/usage.js:240 | webui_share_test.go, webui_usage_test.go | new test: —
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-usage-age` | web/usage.js:240 | webui_share_test.go, webui_usage_test.go | new test: ui/apps/hub/test/usage-instance.test.ts::storage rows: shared not in total, not measured, stale dimmed with words
 - [ ] Doctor + Usage + Live (Plan 5) | hook `data-usage-view` | web/usage.js:272 | webui_share_test.go, webui_usage_test.go | new test: —
 - [ ] Doctor + Usage + Live (Plan 5) | hook `data-usage-job` | web/usage.js:285 | webui_usage_test.go | new test: —
 - [ ] Doctor + Usage + Live (Plan 5) | hook `data-usage-toggle` | web/usage.js:292 | webui_share_test.go, webui_usage_test.go | new test: —

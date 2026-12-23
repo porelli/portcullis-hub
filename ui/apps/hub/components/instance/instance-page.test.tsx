@@ -153,7 +153,6 @@ describe('<InstancePage>', () => {
     cleanup();
     const cases: [string, string][] = [
       ['backups', 'This tab is built in Plan 3e'],
-      ['usage', 'This tab is built in Plan 3e'],
     ];
     for (const [tab, title] of cases) {
       renderPage(<InstancePage id={FAMILY} tab={tab} />);
