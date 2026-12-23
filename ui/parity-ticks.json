@@ -489,5 +489,8 @@
   "Apps, Marketplace, instance pages (Plan 3) | hook `data-setup-err`": "ui/apps/hub/components/setup/setup-dialog.test.tsx::refusals land next to their fields",
   "Apps, Marketplace, instance pages (Plan 3) | value `data-setup-err=\"general\"`": "ui/apps/hub/components/setup/setup-dialog.test.tsx::refusals land next to their fields",
   "Settings (Plan 7) | hook `data-setup-server`": "ui/apps/hub/components/setup/setup-dialog.test.tsx::sections and hooks",
-  "Settings (Plan 7) | id `#setup-server`": "ui/apps/hub/components/setup/setup-dialog.test.tsx::sections and hooks"
+  "Settings (Plan 7) | id `#setup-server`": "ui/apps/hub/components/setup/setup-dialog.test.tsx::sections and hooks",
+  "Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-admin-view`": "ui/apps/hub/components/mail/admin-view-card.test.tsx::the warning uses the label",
+  "Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-admin-view-warning`": "ui/apps/hub/components/mail/admin-view-card.test.tsx::the warning uses the label",
+  "Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-admin-view-open`": "ui/apps/hub/components/mail/admin-view-card.test.tsx::the warning uses the label"
 }
