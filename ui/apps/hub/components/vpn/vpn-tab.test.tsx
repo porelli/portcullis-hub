@@ -269,9 +269,11 @@ describe('<VpnTab>', () => {
     dlg = await screen.findByRole('dialog');
     expect(within(dlg).getByRole('heading', { name: `Stop using ${ID} for Portcullis access?` })).toBeTruthy();
     expect(dlg).toHaveTextContent(`These apps accept only ${ID} and become unreachable: family, photos.`);
+    expect(Array.from(dlg.querySelectorAll('code')).map((c) => c.textContent)).toEqual(['family', 'photos']);
     expect(within(dlg).getByRole('button', { name: 'Cancel' })).toHaveFocus();
-    expect(within(dlg).getByRole('button', { name: 'Confirm' }).className).toContain('bg-danger');
-    await user.click(within(dlg).getByRole('button', { name: 'Confirm' }));
+    expect(within(dlg).queryByRole('button', { name: 'Confirm' })).toBeNull();
+    expect(within(dlg).getByRole('button', { name: 'Stop using it' }).className).toContain('bg-danger');
+    await user.click(within(dlg).getByRole('button', { name: 'Stop using it' }));
     await waitFor(() => expect(writes(sent)).toHaveLength(2));
     expect(writes(sent)[1]!.body).toEqual({ wired: false, refresh: '2m' });
   });
@@ -288,7 +290,7 @@ describe('<VpnTab>', () => {
     await user.click(screen.getByRole('button', { name: 'Save…' }));
     const dlg = await screen.findByRole('dialog');
     expect(dlg).not.toHaveTextContent('become unreachable');
-    await user.click(within(dlg).getByRole('button', { name: 'Confirm' }));
+    await user.click(within(dlg).getByRole('button', { name: 'Stop using it' }));
     // A static provider sends no refresh.
     await waitFor(() => expect(writes(sent)).toHaveLength(1));
     expect(writes(sent)[0]!.body).toEqual({ wired: false, refresh: '' });
@@ -350,7 +352,10 @@ describe('<VpnTab>', () => {
     expect(ipBox().value).toBe('100.65.0.9');
     expect(userBox().value).toBe('tom');
     expect(nameBox().value).toBe('pi-tom');
-    expect(ipBox()).toHaveAttribute('aria-describedby', alert.id);
+    for (const box of [ipBox(), userBox(), nameBox()]) {
+      expect(box).toHaveAttribute('aria-describedby', alert.id);
+      expect(box).toHaveAttribute('aria-invalid', 'true');
+    }
     expect(q('[data-vpn-result]')!.textContent).toBe('');
 
     // Accepted: the row clears and the view is read again.
@@ -364,7 +369,32 @@ describe('<VpnTab>', () => {
     expect(userBox().value).toBe('');
     expect(nameBox().value).toBe('');
     expect(within(q('[data-vpn-assign]')!).queryByRole('alert')).toBeNull();
+    expect(ipBox()).not.toHaveAttribute('aria-invalid');
     await waitFor(() => expect(sent.filter((s) => s.path === '/api/vpn').length).toBeGreaterThan(reads));
+  });
+
+  it('assign encodes an IPv6 address once in the PUT path', async () => {
+    const user = userEvent.setup();
+    const v6 = 'fd00:abcd::30';
+    const sent = serve({ routes: { [`PUT ${BASE}/vpn-static/fd00%3Aabcd%3A%3A30`]: noContent } });
+    renderPage(<VpnTab inst={netbird} />);
+    await ready();
+    await user.type(q<HTMLInputElement>('[data-vpn-s-ip]')!, v6);
+    await user.type(q<HTMLInputElement>('[data-vpn-s-user]')!, 'lea');
+    await user.keyboard('{Escape}');
+    await user.type(q<HTMLInputElement>('[data-vpn-s-name]')!, 'phone-lea');
+    await user.click(screen.getByRole('button', { name: 'Assign…' }));
+    const dlg = await screen.findByRole('dialog');
+    expect(within(dlg).getByRole('heading', { name: `Assign ${v6}?` })).toBeTruthy();
+    await user.click(within(dlg).getByRole('button', { name: 'Confirm' }));
+    await waitFor(() => expect(writes(sent)).toHaveLength(1));
+    expect(writes(sent)[0]).toEqual({
+      method: 'PUT',
+      path: `${BASE}/vpn-static/fd00%3Aabcd%3A%3A30`,
+      query: '',
+      body: { user: 'lea', name: 'phone-lea' },
+    });
+    expect(writes(sent)[0]!.path).toBe(`${BASE}/vpn-static/${encodeURIComponent(v6)}`);
   });
 
   it('remove encodes the IP', async () => {
@@ -465,7 +495,7 @@ describe('<VpnTab>', () => {
     await user.click(within(card).getByRole('button', { name: 'Save…' }));
     const dlg = await screen.findByRole('dialog');
     const footer = within(dlg).getByRole('button', { name: 'Cancel' }).parentElement!;
-    expect(footer).toContainElement(within(dlg).getByRole('button', { name: 'Confirm' }));
+    expect(footer).toContainElement(within(dlg).getByRole('button', { name: 'Stop using it' }));
     expect(footer.className).toContain('flex-col-reverse');
     expect(footer.className).toContain('sm:flex-row');
     expect((await axe(document.body, AXE_RULES)).violations).toEqual([]);

@@ -87,7 +87,19 @@ function ProviderCard({ id, p, v, wide }: { id: string; p: VPNProviderView; v: V
       const dead = vpnOnlyThrough(v.reach, id);
       ok = await confirm({
         title: 'Stop using ' + id + ' for Portcullis access?',
-        body: dead.length ? 'These apps accept only ' + id + ' and become unreachable: ' + dead.join(', ') + '.' : undefined,
+        body: dead.length ? (
+          <>
+            {'These apps accept only ' + id + ' and become unreachable: '}
+            {dead.map((d, i) => (
+              <React.Fragment key={d}>
+                {i > 0 && ', '}
+                <Mono>{d}</Mono>
+              </React.Fragment>
+            ))}
+            .
+          </>
+        ) : undefined,
+        confirmLabel: 'Stop using it',
         danger: true,
       });
     }
@@ -356,6 +368,7 @@ function StaticCard({ id, p, wide }: { id: string; p: VPNProviderView; wide: boo
             data-vpn-s-user=""
             style={TOUCH}
             value={row.user}
+            aria-invalid={refusal ? true : undefined}
             aria-describedby={described}
             onChange={(user) => edit({ user })}
           />
@@ -368,6 +381,7 @@ function StaticCard({ id, p, wide }: { id: string; p: VPNProviderView; wide: boo
             className={INPUT}
             style={TOUCH}
             value={row.name}
+            aria-invalid={refusal ? true : undefined}
             aria-describedby={described}
             onChange={(e) => edit({ name: e.target.value })}
           />
