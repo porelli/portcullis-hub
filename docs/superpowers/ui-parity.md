@@ -13,14 +13,14 @@ Columns: area | item | old source file:line | old test files | new test.
 |---|---|
 | Shell, fresh-auth, old links (Plan 1) | 7 / 32 |
 | Updates (Plan 2) | 65 / 65 |
-| Apps, Marketplace, instance pages (Plan 3) | 331 / 511 |
+| Apps, Marketplace, instance pages (Plan 3) | 350 / 511 |
 | Backups (Plan 4) | 0 / 46 |
 | Doctor + Usage + Live (Plan 5) | 1 / 135 |
 | Access (Plan 6) | 0 / 49 |
 | Settings (Plan 7) | 20 / 482 |
 | Audit + confirm page (Plan 8) | 0 / 27 |
 | people.<domain> (Plan 9) | 0 / 459 |
-| Total | 424 / 1806 |
+| Total | 443 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -145,8 +145,8 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Apps, Marketplace, instance pages (Plan 3) | test `TestDBHoldReleaseRoute` | internal/httpapi/webui_dbupgrade_test.go:102 | webui_dbupgrade_test.go | new test: ui/apps/hub/components/database/hold-card.test.tsx::hold release asks for the id and posts {confirm}
 - [x] Apps, Marketplace, instance pages (Plan 3) | test `TestDBBatchRoutes` | internal/httpapi/webui_dbupgrade_test.go:119 | webui_dbupgrade_test.go | new test: internal/httpapi/openapi_test.go::TestOpenAPIDataTabsSchemas
 - [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestHubDeleteWithoutBackupUI` | internal/httpapi/webui_delete_test.go:33 | webui_delete_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestHubDeleteBackupUI` | internal/httpapi/webui_delete_test.go:79 | webui_delete_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestHubDeleteBackupTypedRun` | internal/httpapi/webui_delete_test.go:117 | webui_delete_test.go | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | test `TestHubDeleteBackupUI` | internal/httpapi/webui_delete_test.go:79 | webui_delete_test.go | new test: ui/apps/hub/components/backups-tab/delete-backup-panel.test.tsx::delete panel: words, only-copy warning, names as text
+- [x] Apps, Marketplace, instance pages (Plan 3) | test `TestHubDeleteBackupTypedRun` | internal/httpapi/webui_delete_test.go:117 | webui_delete_test.go | new test: ui/apps/hub/components/backups-tab/delete-backup-panel.test.tsx::delete: exact archive name, encoded path
 - [x] Apps, Marketplace, instance pages (Plan 3) | test `TestDriftRenderWithErrorBox` | internal/httpapi/webui_drift_test.go:11 | webui_drift_test.go | new test: ui/apps/hub/components/apps/drift-alert.test.tsx::drift: busy words, other buttons disabled, error under the item
 - [x] Apps, Marketplace, instance pages (Plan 3) | test `TestDriftResolveBusyState` | internal/httpapi/webui_drift_test.go:67 | webui_drift_test.go | new test: ui/apps/hub/components/apps/drift-alert.test.tsx::drift: busy words, other buttons disabled, error under the item
 - [x] Apps, Marketplace, instance pages (Plan 3) | test `TestMarketplaceJSSafe` | internal/httpapi/webui_marketplace_test.go:22 | webui_marketplace_test.go | new test: ui/apps/hub/components/marketplace/marketplace-page.test.tsx::renders #mkt-root cards with hooks
@@ -437,23 +437,23 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Apps, Marketplace, instance pages (Plan 3) | id `#inst-del-result` | web/index.html:5044 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-inst-delete` | web/index.html:5045 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-inst-delete="1"` | web/index.html:5045 | webui_drift_test.go, webui_servers_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-bk-now` | web/index.html:5097 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-bk-result` | web/index.html:5100 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-bk-instance` | web/index.html:5109 | webui_backups_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-bk-restore` | web/index.html:5109 | webui_backups_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-bk-restore-as` | web/index.html:5110 | webui_backups_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-bk-template` | web/index.html:5110 | webui_backups_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-bk-delete` | web/index.html:5111 | webui_backups_test.go, webui_delete_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-bk-exists` | web/index.html:5111 | webui_backups_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-bk-panel` | web/index.html:5112 | webui_backups_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | id `#inst-restore-id` | web/index.html:5134 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-bk-go-new` | web/index.html:5135 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-bk-cancel` | web/index.html:5136 | webui_delete_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-bk-cancel="1"` | web/index.html:5136 | webui_delete_test.go, webui_drift_test.go, webui_servers_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-bk-go-same` | web/index.html:5144 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-bk-del-confirm` | web/index.html:5171 | webui_delete_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-bk-go-delete` | web/index.html:5172 | webui_delete_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-open-instance` | web/index.html:5218 | — | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-bk-now` | web/index.html:5097 | — | new test: ui/apps/hub/components/backups-tab/backups-tab.test.tsx::Back up now opens the sheet and shows the written line
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-bk-result` | web/index.html:5100 | — | new test: ui/apps/hub/components/backups-tab/backups-tab.test.tsx::Back up now opens the sheet and shows the written line
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-bk-instance` | web/index.html:5109 | webui_backups_test.go | new test: ui/apps/hub/components/backups-tab/backups-tab.test.tsx::list rows with their hooks and actions
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-bk-restore` | web/index.html:5109 | webui_backups_test.go | new test: ui/apps/hub/components/backups-tab/backups-tab.test.tsx::list rows with their hooks and actions
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-bk-restore-as` | web/index.html:5110 | webui_backups_test.go | new test: ui/apps/hub/components/backups-tab/backups-tab.test.tsx::list rows with their hooks and actions
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-bk-template` | web/index.html:5110 | webui_backups_test.go | new test: ui/apps/hub/components/backups-tab/backups-tab.test.tsx::list rows with their hooks and actions
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-bk-delete` | web/index.html:5111 | webui_backups_test.go, webui_delete_test.go | new test: ui/apps/hub/components/backups-tab/backups-tab.test.tsx::list rows with their hooks and actions
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-bk-exists` | web/index.html:5111 | webui_backups_test.go | new test: ui/apps/hub/components/backups-tab/backups-tab.test.tsx::list rows with their hooks and actions
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-bk-panel` | web/index.html:5112 | webui_backups_test.go | new test: ui/apps/hub/components/backups-tab/backups-tab.test.tsx::list rows with their hooks and actions
+- [x] Apps, Marketplace, instance pages (Plan 3) | id `#inst-restore-id` | web/index.html:5134 | — | new test: ui/apps/hub/components/backups-tab/restore-as-panel.test.tsx::restore as new refusal lands at #inst-restore-id
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-bk-go-new` | web/index.html:5135 | — | new test: ui/apps/hub/components/backups-tab/restore-as-panel.test.tsx::restore as new refusal lands at #inst-restore-id
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-bk-cancel` | web/index.html:5136 | webui_delete_test.go | new test: ui/apps/hub/components/backups-tab/restore-panel.test.tsx::restore here posts {archive} and opens the sheet
+- [x] Apps, Marketplace, instance pages (Plan 3) | value `data-bk-cancel="1"` | web/index.html:5136 | webui_delete_test.go, webui_drift_test.go, webui_servers_test.go | new test: ui/apps/hub/components/backups-tab/restore-panel.test.tsx::restore here posts {archive} and opens the sheet
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-bk-go-same` | web/index.html:5144 | — | new test: ui/apps/hub/components/backups-tab/restore-panel.test.tsx::restore here posts {archive} and opens the sheet
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-bk-del-confirm` | web/index.html:5171 | webui_delete_test.go | new test: ui/apps/hub/components/backups-tab/delete-backup-panel.test.tsx::delete: exact archive name, encoded path
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-bk-go-delete` | web/index.html:5172 | webui_delete_test.go | new test: ui/apps/hub/components/backups-tab/delete-backup-panel.test.tsx::delete: exact archive name, encoded path
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-open-instance` | web/index.html:5218 | — | new test: ui/apps/hub/components/backups-tab/restore-as-panel.test.tsx::restore as new success offers Open <target>
 - [x] Apps, Marketplace, instance pages (Plan 3) | value `data-part="bool"` | web/index.html:5343 | webui_records_test.go | new test: ui/apps/hub/components/settings/editors/bool.test.tsx::each data-part renders and reports canonical values
 - [x] Apps, Marketplace, instance pages (Plan 3) | value `data-ipane="logs"` | web/index.html:5350 | webui_usage_test.go | new test: ui/apps/hub/components/instance/tab-bar.test.tsx::tab bar: data-ptab / data-ipane, aria-current, phone scroll
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-reach` | web/index.html:5495 | — | new test: ui/apps/hub/components/instance/access-tab.test.tsx::shows mode, providers and public-links
