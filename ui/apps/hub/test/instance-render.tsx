@@ -115,11 +115,11 @@ export function PageProviders({
         <LeaveGuardProvider>
           <PageFlashProvider>
             <OpProgressProvider>
-              <SetupLauncherProvider launcher={spies.setup}>
-                <DeletedResultsProvider>
+              <DeletedResultsProvider>
+                <SetupLauncherProvider launcher={spies.setup}>
                   <DeleteLauncherProvider launcher={spies.del}>{children}</DeleteLauncherProvider>
-                </DeletedResultsProvider>
-              </SetupLauncherProvider>
+                </SetupLauncherProvider>
+              </DeletedResultsProvider>
             </OpProgressProvider>
           </PageFlashProvider>
         </LeaveGuardProvider>

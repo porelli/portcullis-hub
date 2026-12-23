@@ -70,11 +70,11 @@ export function renderApps(
     <ConfirmProvider>
       <TypedConfirmProvider>
         <OpProgressProvider>
-          <SetupLauncherProvider launcher={spies.setup}>
-            <DeletedResultsProvider>
+          <DeletedResultsProvider>
+            <SetupLauncherProvider launcher={spies.setup}>
               <DeleteLauncherProvider launcher={spies.del}>{ui}</DeleteLauncherProvider>
-            </DeletedResultsProvider>
-          </SetupLauncherProvider>
+            </SetupLauncherProvider>
+          </DeletedResultsProvider>
         </OpProgressProvider>
       </TypedConfirmProvider>
       <Toaster />

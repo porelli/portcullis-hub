@@ -6,6 +6,7 @@ import { axe } from 'vitest-axe';
 import type { CatalogEntry, InstanceDefaults, InstanceView, ManifestOption, OpRecord, RuntimeInfo, ServersPage, UsageView } from '@portcullis/api';
 import { useSetupLauncher, type SetupLauncher } from '../apps/launchers';
 import { PageFlashNotice, usePageFlashFor } from '../instance/page-flash';
+import { useDeletedResult } from '../delete/deleted-result';
 import { renderPage } from '../../test/instance-render';
 import { AXE_RULES, panelWith, portDef, stubWide, type Sent } from '../../test/test-render';
 import { appsCatalog, appsDirectory, jellyfinEnableRecord } from '../../test/fixtures/apps';
@@ -612,5 +613,35 @@ describe('<SetupDialog> while Start runs', () => {
     await waitFor(() => expect(q<HTMLInputElement>('#setup-label')).toBeEnabled());
     expect(q<HTMLInputElement>('#setup-label')!.value).toBe('Team');
     expect(q('[data-setup-err="general"]')).toHaveTextContent('the template source is syncing');
+  });
+});
+
+describe('<SetupLauncherProvider> and an old delete result', () => {
+  it('a new create for the id forgets the result of its old delete', async () => {
+    serve();
+    function Recorded() {
+      const r = useDeletedResult('nextcloud-team');
+      return (
+        <>
+          <button type="button" onClick={() => r.set({ name: 'Nextcloud · Team', warnings: [], noBackup: true })}>
+            Record
+          </button>
+          <span data-has-result={r.result ? 'yes' : 'no'} />
+        </>
+      );
+    }
+    renderPage(
+      <>
+        <Opener />
+        <Recorded />
+      </>
+    );
+    await userEvent.click(await screen.findByRole('button', { name: 'Record' }));
+    expect(q('[data-has-result]')).toHaveAttribute('data-has-result', 'yes');
+    await userEvent.click(screen.getByRole('button', { name: 'Open setup' }));
+    await find('#setup-sub-web');
+    await typeLabel('Team');
+    await userEvent.click(q('[data-setup-go="save"]')!);
+    await waitFor(() => expect(q('[data-has-result]')).toHaveAttribute('data-has-result', 'no'));
   });
 });

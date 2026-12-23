@@ -51,6 +51,17 @@ function useStore(): Store {
   return ctx;
 }
 
+/**
+ * Forgets id's recorded result (a new create for that id was sent: its
+ * page is the new instance's, never the old delete's). A no-op outside a
+ * <DeletedResultsProvider>.
+ */
+export function useForgetDeletedResult(): (id: string) => void {
+  const ctx = React.useContext(DeletedResultsContext);
+  const clear = ctx?.clear;
+  return React.useCallback((id: string) => clear?.(id), [clear]);
+}
+
 /** Every id's setter (the delete flow records the result of whichever id ended). */
 export function useDeletedResults(): Pick<Store, 'set' | 'clear'> {
   const { set, clear } = useStore();

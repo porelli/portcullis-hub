@@ -12,6 +12,7 @@ import * as React from 'react';
 import { confirm } from '@portcullis/ui';
 import { appName, type CatalogMap } from '../../lib/apps/model';
 import { useDeleteFlow } from '../delete/delete-flow';
+import { useForgetDeletedResult } from '../delete/deleted-result';
 import { SetupDialog } from '../setup/setup-dialog';
 import { SetupRun, type SetupRunInfo } from '../setup/setup-run';
 import { useOpProgress } from '../op/op-progress-context';
@@ -94,12 +95,15 @@ function SetupDialogHost({
   onCloseForm: (formKey: number) => void;
 }) {
   const progress = useOpProgress();
+  const forgetDeleted = useForgetDeletedResult();
   return (
     <SetupDialog
       template={template}
       another={another}
       onClose={() => onCloseForm(formKey)}
       onCreated={(c) => {
+        // The id is a new instance's now: its page never shows the old delete's result.
+        forgetDeleted(c.instance);
         const replaced = current.current !== formKey;
         onRun({ ...c, replaced });
         if (replaced) return;

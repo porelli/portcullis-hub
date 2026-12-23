@@ -74,13 +74,14 @@ export function HubShell({ children }: { children: React.ReactNode }) {
       <LeaveGuardProvider>
         <PageFlashProvider>
           <OpProgressProvider>
-            <SetupLauncherProvider>
-              <DeletedResultsProvider>
+            {/* Results outside the setup launcher: a new create forgets its id's old delete result. */}
+            <DeletedResultsProvider>
+              <SetupLauncherProvider>
                 <DeleteLauncherProvider>
                   <HubShellInner>{children}</HubShellInner>
                 </DeleteLauncherProvider>
-              </DeletedResultsProvider>
-            </SetupLauncherProvider>
+              </SetupLauncherProvider>
+            </DeletedResultsProvider>
           </OpProgressProvider>
         </PageFlashProvider>
       </LeaveGuardProvider>
