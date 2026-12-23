@@ -1,0 +1,13 @@
+{
+  "instance": "nextcloud-family",
+  "name": "Nextcloud · Family",
+  "takes_template": true,
+  "template": "",
+  "inherits": true,
+  "default": "standard",
+  "choices": [
+    {"id": "standard", "name": "Standard", "sentence": "A passkey or a YubiKey.", "score": {"tenths": 80, "reason": ""}, "default": true},
+    {"id": "strict", "name": "Strict", "sentence": "A YubiKey only.", "score": {"tenths": 100, "reason": ""}, "default": false}
+  ],
+  "blocked": []
+}

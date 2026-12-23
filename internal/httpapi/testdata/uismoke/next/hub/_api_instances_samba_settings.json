@@ -1,0 +1,83 @@
+{
+  "name": "Samba",
+  "template": "samba",
+  "enabled": true,
+  "sign_in_template": "",
+  "score": {"tenths": 80, "reason": ""},
+  "method": "none",
+  "capability": {"templates": false, "enforcement": "none"},
+  "sign_in_notes": [],
+  "tier": "protected@file",
+  "sections": ["General", "Shares", "People"],
+  "options": [
+    {"key": "workgroup", "label": "Workgroup", "type": "string", "section": "General", "applies": "reload", "effect": "reload", "default": "WORKGROUP", "default_display": "WORKGROUP", "description": "The Windows workgroup name."},
+    {"key": "proto", "label": "Protocol", "type": "enum", "section": "General", "applies": "restart", "effect": "restart", "default": "smb3", "default_display": "", "options": [{"value": "smb3", "label": "SMB 3 only"}, {"value": "smb2", "label": "SMB 2 and 3"}]},
+    {"key": "tm", "label": "Time Machine", "type": "bool", "section": "General", "applies": "reload", "effect": "reload", "default": false, "default_display": ""},
+    {"key": "admins", "label": "Admin groups", "type": "groups", "section": "General", "applies": "live", "effect": "none", "default_display": ""},
+    {"key": "admin_pw", "label": "Admin password", "type": "secret", "section": "General", "applies": "restart", "effect": "restart", "default_display": "", "generate": {"length": 24}, "description": "The local “admin” account, for emergencies only. Never shown again once saved."},
+    {"key": "guest_pw", "label": "Guest password", "type": "secret", "section": "General", "applies": "restart", "effect": "restart", "default_display": ""},
+    {
+      "key": "shares", "label": "Shares", "type": "records", "section": "Shares", "applies": "reload", "effect": "reload", "default_display": "", "max_items": 16,
+      "description": "Each share is one folder offered to Windows and Mac. Folders come from Settings → Storage.",
+      "record": {
+        "label": "Share", "title": "name", "requires_any": ["readers", "writers"],
+        "fields": [
+          {"key": "name", "label": "Share name", "type": "string", "required": true},
+          {"key": "folder", "label": "Folder", "type": "path", "required": true, "folder_only": true, "target": {"service": "smb", "mount": "/shares/{id}"}},
+          {"key": "readers", "label": "Who can open it", "type": "groups"},
+          {"key": "writers", "label": "Who can change files", "type": "groups"},
+          {"key": "read_only", "label": "Read only", "type": "bool", "default": false},
+          {"key": "limit", "label": "Limit", "type": "size", "allow_unlimited": true}
+        ]
+      }
+    },
+    {"key": "quota", "label": "Quota", "type": "size", "scope": "person", "section": "People", "applies": "restart", "effect": "restart", "default_display": "", "allow_unlimited": true, "resolve": "max", "resolve_choices": ["priority"], "default": "10GiB", "description": "How much each person may store in their home share."},
+    {"key": "tm_quota", "label": "Time Machine size", "type": "size", "scope": "group", "section": "People", "applies": "reload", "effect": "reload", "default_display": ""},
+    {"key": "motd", "label": "Message of the day", "type": "string", "section": "General", "applies": "next_sign_in", "effect": "none", "default_display": ""}
+  ],
+  "instance": {"workgroup": "WORKGROUP", "admins": ["admins", "family_adults"], "tm": true},
+  "instance_group_ids": {"admins": {"admins": 1, "family_adults": 3}},
+  "person": {
+    "quota": {
+      "default": 10737418240,
+      "resolve": "priority",
+      "rows": [
+        {"group": "family_adults", "group_id": 3, "value": 214748364800},
+        {"group": "family_kids", "group_id": 4, "value": 53687091200},
+        {"group": "guests", "group_id": 9, "value": 5368709120}
+      ]
+    }
+  },
+  "groups": {"tm_quota": [{"group": "family_adults", "group_id": 3, "value": 536870912000}]},
+  "secrets": {"admin_pw": {"set": true, "updated_at": "2026-12-09T10:00:00Z", "generated": true}, "guest_pw": {"set": true}},
+  "ports": {"SMB_PORT": "445", "SMB_PORT_BIND": "0.0.0.0", "NETBIOS_PORT": "139", "NETBIOS_PORT_BIND": "192.168.1.10"},
+  "port_definitions": [
+    {"key": "SMB_PORT", "label": "SMB", "description": "", "container": 445, "protocol": "tcp", "default": 445, "bind": "0.0.0.0", "required": false, "service": "samba", "network_mode_host": false, "range": "", "lan_only": true},
+    {"key": "NETBIOS_PORT", "label": "NetBIOS", "description": "", "container": 139, "protocol": "tcp", "default": 139, "bind": "0.0.0.0", "required": false, "service": "samba", "network_mode_host": false, "range": "", "lan_only": true}
+  ],
+  "population": {"count": 9},
+  "deliveries": {"units": {}, "pending": false},
+  "entries": {},
+  "directory_groups": ["admins", "family_adults", "family_kids", "ops"],
+  "records": {
+    "shares": {
+      "rev": "r1",
+      "items": [
+        {
+          "id": "aaaaaaaa", "position": 1, "title": "Family photos", "served": true, "secrets": {}, "mounts": {"folder": "/shares/aaaaaaaa"},
+          "values": {"name": "Family photos", "folder": "folder:photos", "readers": ["family_adults", "family_kids"], "read_only": true},
+          "group_ids": {"readers": {"family_adults": 3, "family_kids": 4}}
+        },
+        {
+          "id": "bbbbbbbb", "position": 2, "title": "Paperwork", "served": true, "secrets": {}, "mounts": {"folder": "/shares/bbbbbbbb"},
+          "values": {"name": "Paperwork", "folder": "folder:docs", "readers": ["family_adults"]},
+          "group_ids": {"readers": {"family_adults": 3}}
+        },
+        {
+          "id": "oooooooo", "position": 3, "title": "Old scans", "served": false, "why": "Folder is required", "secrets": {}, "mounts": {"folder": "/shares/oooooooo"},
+          "values": {"name": "Old scans"}, "group_ids": {}
+        }
+      ]
+    }
+  }
+}

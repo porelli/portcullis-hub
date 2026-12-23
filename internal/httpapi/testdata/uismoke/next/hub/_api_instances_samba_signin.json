@@ -1,0 +1,10 @@
+{
+  "instance": "samba",
+  "name": "Samba",
+  "takes_template": false,
+  "template": "",
+  "inherits": false,
+  "default": "standard",
+  "choices": [],
+  "blocked": []
+}
