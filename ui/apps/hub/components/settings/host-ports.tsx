@@ -12,8 +12,8 @@
  *   only; else the bind address (data-port="<KEY>_BIND"), the host port
  *   (data-port="<KEY>") and Reset (data-action="port-reset"), with "Leave
  *   the host port empty to disable this binding." when not required and
- *   the LAN-only warning (the mockup's words) while a LAN-only port binds
- *   every interface;
+ *   the LAN-only warning (the old words in full, ruling R30) while a
+ *   LAN-only port with a host port binds every interface;
  * - the refusal at its row (data-port-err; fields ports.<KEY> and
  *   ports.<KEY>_BIND, lib/settings/errors portKey).
  *
@@ -131,10 +131,10 @@ function PortRow({ p, draft, dispatch, error }: { p: PortDefinition; draft: Draf
       ) : (
         <>
           {!p.required && <small className={HINT}>Leave the host port empty to disable this binding.</small>}
-          {p.lan_only && EVERY_INTERFACE.includes(bind) && (
+          {p.lan_only && host !== '' && EVERY_INTERFACE.includes(bind) && (
             <div data-port-lan-warn="" className="rounded border border-warn px-3 py-2 text-sm text-warn-text">
-              {label} will listen on every interface of this server: bind it to a LAN address, or make sure your firewall blocks port{' '}
-              {host} from the internet.
+              {label} will listen on every interface of this server: bind it to a LAN address, or make sure your firewall or router blocks
+              port {host} from the internet (Docker-published ports bypass ufw).
             </div>
           )}
         </>

@@ -40,7 +40,7 @@ function show(panel: SettingsPanel = sambaPanel, errors?: Record<string, string>
 const row = (c: HTMLElement, key: string) => c.querySelector<HTMLElement>('[data-port-row="' + key + '"]')!;
 const input = (c: HTMLElement, key: string) => c.querySelector<HTMLInputElement>('input[data-port="' + key + '"]')!;
 const LAN_SMB =
-  'SMB will listen on every interface of this server: bind it to a LAN address, or make sure your firewall blocks port 445 from the internet.';
+  'SMB will listen on every interface of this server: bind it to a LAN address, or make sure your firewall or router blocks port 445 from the internet (Docker-published ports bypass ufw).';
 
 describe('<HostPorts>', () => {
   it('ports reset and LAN-only warning', async () => {
@@ -85,6 +85,22 @@ describe('<HostPorts>', () => {
     expect(input(container, 'SMB_PORT_BIND')).toHaveValue('0.0.0.0');
     expect(smb.querySelector('[data-port-lan-warn]')).toHaveTextContent(LAN_SMB);
     expect(body(seen.d!).ports).toEqual({ ...sambaPanel.ports, NETBIOS_PORT_BIND: '::' });
+  });
+
+  it('an empty host port shows no LAN-only warning', async () => {
+    const { container, seen } = show();
+    await ready();
+    const smb = row(container, 'SMB_PORT');
+    expect(smb.querySelector('[data-port-lan-warn]')).toHaveTextContent(LAN_SMB);
+    // Emptied: the binding is disabled, so there is no port to warn about.
+    await userEvent.clear(input(container, 'SMB_PORT'));
+    expect(input(container, 'SMB_PORT')).toHaveValue(null);
+    expect(body(seen.d!).ports).toEqual({ ...sambaPanel.ports, SMB_PORT: '' });
+    expect(smb.querySelector('[data-port-lan-warn]')).toBeNull();
+    expect(smb).not.toHaveTextContent('will listen on every interface');
+    // A port again: the warning is back.
+    await userEvent.type(input(container, 'SMB_PORT'), '445');
+    expect(smb.querySelector('[data-port-lan-warn]')).toHaveTextContent(LAN_SMB);
   });
 
   it('range and host-network ports, required, and a refusal at its row', async () => {
