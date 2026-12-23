@@ -1,0 +1,11 @@
+/* Accessibility: forced colours, reduced motion */
+@media (forced-colors: active) {
+  .pc-btn, .pc-input, .pc-imp { border: 1px solid CanvasText; }
+  .pc-alert { border: 1px solid CanvasText; border-left-width: 3px; }
+  .pc-nav a[aria-current=page] { outline: 1px solid CanvasText; outline-offset: -1px; }
+  .pc-arch, .pc-gate { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pc-btn, .pc-nav a, .pc-option { transition: none; }
+}

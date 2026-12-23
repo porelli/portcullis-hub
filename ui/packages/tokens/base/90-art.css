@@ -1,0 +1,38 @@
+/* Gate art: the arch and the bars in --pc-u units (the Keycloak theme's);
+   .pc-gate is the arch's opening, its bars down at -4, up (.up) at -38. */
+:root { --pc-u: min(calc(100vh / 35), calc(100vw / 33)); }
+
+.pc-arch,
+.pc-gate { position: fixed; bottom: 0; z-index: 0; pointer-events: none; }
+.pc-arch {
+  --pc-art-dark: url(art:arch-dark);
+  --pc-art-light: url(art:arch-light);
+  left: calc(50% - 16 * var(--pc-u));
+  width: calc(32 * var(--pc-u));
+  height: calc(34 * var(--pc-u));
+  background: var(--pc-art-dark) 0 0 / 100% 100% no-repeat;
+}
+.pc-gate {
+  --pc-art-dark: url(art:gate-dark);
+  --pc-art-light: url(art:gate-light);
+  left: calc(50% - 12 * var(--pc-u));
+  width: calc(24 * var(--pc-u));
+  height: calc(30 * var(--pc-u));
+  border-radius: 50% 50% 0 0 / 40% 40% 0 0;
+  background: var(--pc-art-dark) no-repeat;
+  background-size: calc(32 * var(--pc-u)) calc(68 * var(--pc-u));
+  background-position-x: calc(-4 * var(--pc-u));
+  background-position-y: calc(-4 * var(--pc-u));
+}
+.pc-gate.up { background-position-y: calc(-38 * var(--pc-u)); }
+
+.pc-art-on .pc-card { box-shadow: 0 10px 30px rgba(0, 0, 0, .45); }
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) .pc-arch,
+  :root:not([data-theme]) .pc-gate { background-image: var(--pc-art-light); }
+  :root:not([data-theme]) .pc-art-on .pc-card { box-shadow: 0 10px 30px rgba(0, 0, 0, .12); }
+}
+:root[data-theme=light] .pc-arch,
+:root[data-theme=light] .pc-gate { background-image: var(--pc-art-light); }
+:root[data-theme=light] .pc-art-on .pc-card { box-shadow: 0 10px 30px rgba(0, 0, 0, .12); }

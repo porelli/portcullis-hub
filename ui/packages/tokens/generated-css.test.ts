@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { gzipSync } from 'node:zlib';
 import { tokens } from './tokens.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -141,25 +142,191 @@ describe('Generated CSS structure', () => {
     });
   });
 
-  describe('touch target min-height', () => {
-    it('.pc-btn has min-height: var(--pc-touch)', () => {
-      // Match .pc-btn { ... }
-      const btnMatch = baseCSS.match(/\.pc-btn\s*\{([^}]+)\}/);
-      expect(btnMatch).toBeTruthy();
+  describe('portcullis-base.css (the server pages)', () => {
+    // Flat rules ({selector, body}) of a CSS text: at-rule preludes never
+    // match (their "{" is followed by a nested rule, not a "}").
+    function rules(css: string): { sel: string; body: string }[] {
+      const flat = css.replace(/\/\*[\s\S]*?\*\//g, '');
+      return [...flat.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({
+        sel: m[1].trim(),
+        body: m[2],
+      }));
+    }
 
-      const btnBlock = btnMatch![1];
-      expect(btnBlock).toContain('min-height: var(--pc-touch)');
+    // The bodies of every @media block whose condition is `cond`.
+    function media(css: string, cond: string): string {
+      const out: string[] = [];
+      const flat = css.replace(/\/\*[\s\S]*?\*\//g, '');
+      for (const m of flat.matchAll(/@media\s*([^{]+?)\s*\{/g)) {
+        if (m[1].replace(/\s+/g, ' ') !== cond) continue;
+        let depth = 1;
+        let i = m.index! + m[0].length;
+        const start = i;
+        for (; i < flat.length && depth > 0; i++) {
+          if (flat[i] === '{') depth++;
+          else if (flat[i] === '}') depth--;
+        }
+        out.push(flat.slice(start, i - 1));
+      }
+      return out.join('\n');
+    }
+
+    // The declarations a selector gets in css (any rule whose selector list
+    // names it exactly).
+    function decls(css: string, selector: string): string {
+      return rules(css)
+        .filter((r) => r.sel.split(',').map((s) => s.trim().replace(/\s+/g, ' ')).includes(selector))
+        .map((r) => r.body)
+        .join(';');
+    }
+
+    const artNames = ['arch-dark', 'arch-light', 'gate-dark', 'gate-light'] as const;
+    const art = (name: string) => readFileSync(join(__dirname, 'art', `${name}.svg`), 'utf-8');
+
+    it('every shared class exists', () => {
+      const classes = [
+        'pc-page', 'pc-main', 'pc-main--wide', 'pc-foot', 'pc-sub', 'pc-mono', 'pc-code',
+        'pc-top', 'pc-brand', 'pc-nav', 'pc-who',
+        'pc-imp',
+        'pc-card', 'pc-title', 'pc-h2', 'pc-brandline', 'pc-who-line', 'pc-mark-bars',
+        'pc-btn', 'pc-btn--primary', 'pc-btn--danger', 'pc-btn--ghost', 'pc-btn--sm', 'pc-btn--block',
+        'pc-actions', 'pc-inline-form',
+        'pc-alert', 'pc-alert--info', 'pc-alert--success', 'pc-alert--warn', 'pc-alert--danger',
+        'pc-field', 'pc-label', 'pc-input', 'pc-input--mono', 'pc-pw', 'pc-hint', 'pc-ferr',
+        'pc-req', 'pc-check', 'pc-choices', 'pc-choice',
+        'pc-options', 'pc-option', 'pc-list', 'pc-links', 'pc-kv', 'pc-steps', 'pc-steps--row',
+        'pc-head', 'pc-tiles', 'pc-tile', 'pc-panels', 'pc-empty',
+        'pc-arch', 'pc-gate', 'pc-art-on',
+      ];
+      const selectors = rules(baseCSS).map((r) => r.sel).join('\n');
+      const missing = classes.filter((c) => !new RegExp(`\\.${c}(?![\\w-])`).test(selectors));
+      expect(missing).toEqual([]);
+      expect(selectors).toMatch(/\.pc-imp \.sp(?![\w-])/);
+      expect(selectors).toMatch(/\.pc-gate\.up(?![\w-])/);
+      expect(decls(baseCSS, '.pc-inline-form')).toMatch(/display: contents/);
+      expect(decls(baseCSS, '.pc-mark-bars')).toMatch(/fill: var\(--pc-mark-bars\)/);
     });
 
-    it('.pc-field inputs have min-height: var(--pc-touch)', () => {
-      // Match .pc-field input, .pc-field select, .pc-field textarea { ... }
-      const fieldMatch = baseCSS.match(
-        /\.pc-field\s+input,\s*\.pc-field\s+select,\s*\.pc-field\s+textarea\s*\{([^}]+)\}/
-      );
-      expect(fieldMatch).toBeTruthy();
+    it('drops the old base classes', () => {
+      expect(baseCSS).not.toMatch(/\.pc-sitebar/);
+      expect(baseCSS).not.toMatch(/\.pc-field\s+(input|select|textarea)/);
+    });
 
-      const fieldBlock = fieldMatch![1];
-      expect(fieldBlock).toContain('min-height: var(--pc-touch)');
+    it('phone rules are one media query', () => {
+      const allowed = [
+        '(max-width: 640px)',
+        '(prefers-color-scheme: light)',
+        '(forced-colors: active)',
+        '(prefers-reduced-motion: reduce)',
+      ];
+      const conds = [...baseCSS.matchAll(/@media\s*([^{]+?)\s*\{/g)].map((m) => m[1].replace(/\s+/g, ' '));
+      expect(conds.length).toBeGreaterThan(0);
+      expect(conds.filter((c) => !allowed.includes(c))).toEqual([]);
+    });
+
+    it('no font-face, import or layer', () => {
+      expect(baseCSS).not.toMatch(/@font-face/);
+      expect(baseCSS).not.toMatch(/@import/);
+      expect(baseCSS).not.toMatch(/@layer/);
+      expect(baseCSS).not.toMatch(/!important/);
+    });
+
+    it('only data: SVG URLs', () => {
+      const urls = [...baseCSS.matchAll(/url\(/g)];
+      expect(urls.length).toBe(4);
+      const data = [...baseCSS.matchAll(/url\("data:image\/svg\+xml;base64,([A-Za-z0-9+/=]+)"\)/g)];
+      expect(data.length).toBe(4);
+      const decoded = data.map((m) => Buffer.from(m[1], 'base64').toString('utf-8')).sort();
+      expect(decoded).toEqual(artNames.map(art).sort());
+    });
+
+    it('art files are bare SVG (no title, no comments)', () => {
+      for (const name of artNames) {
+        const svg = art(name);
+        expect(svg.startsWith('<svg xmlns="http://www.w3.org/2000/svg"')).toBe(true);
+        expect(svg).not.toMatch(/<title|<!--/);
+      }
+    });
+
+    it('art colours are the tokens', () => {
+      for (const theme of ['dark', 'light'] as const) {
+        const t = tokens.art[theme];
+        for (const [kind, fill, opacity] of [
+          ['arch', t.arch, t.archOpacity],
+          ['gate', t.bars, t.barsOpacity],
+        ] as const) {
+          const svg = art(`${kind}-${theme}`);
+          const fills = [...svg.matchAll(/fill="([^"]+)"/g)].map((m) => m[1]);
+          const opacities = [...svg.matchAll(/opacity="([^"]+)"/g)].map((m) => parseFloat(m[1]));
+          expect(fills).toEqual([fill]);
+          expect(opacities).toEqual([opacity]);
+        }
+      }
+    });
+
+    it('art geometry is the theme sheet unit, and still', () => {
+      expect(decls(baseCSS, ':root')).toMatch(/--pc-u: min\(calc\(100vh \/ 35\), calc\(100vw \/ 33\)\)/);
+      const both = decls(baseCSS, '.pc-arch') + decls(baseCSS, '.pc-gate');
+      expect(decls(baseCSS, '.pc-arch')).toMatch(/position: fixed/);
+      expect(decls(baseCSS, '.pc-gate')).toMatch(/position: fixed/);
+      expect(both).toMatch(/bottom: 0/);
+      expect(decls(baseCSS, '.pc-arch')).toMatch(/width: calc\(32 \* var\(--pc-u\)\)/);
+      expect(decls(baseCSS, '.pc-arch')).toMatch(/height: calc\(34 \* var\(--pc-u\)\)/);
+      expect(decls(baseCSS, '.pc-gate')).toMatch(/width: calc\(24 \* var\(--pc-u\)\)/);
+      expect(decls(baseCSS, '.pc-gate')).toMatch(/height: calc\(30 \* var\(--pc-u\)\)/);
+      expect(decls(baseCSS, '.pc-gate')).toMatch(/background-position-y: calc\(-4 \* var\(--pc-u\)\)/);
+      expect(decls(baseCSS, '.pc-gate.up')).toMatch(/background-position-y: calc\(-38 \* var\(--pc-u\)\)/);
+      expect(baseCSS).not.toMatch(/animation(-[a-z-]+)?\s*:|@keyframes/);
+    });
+
+    it('light art under prefers-color-scheme and [data-theme=light]', () => {
+      const light = media(baseCSS, '(prefers-color-scheme: light)');
+      for (const sel of [':root:not([data-theme]) .pc-arch', ':root:not([data-theme]) .pc-gate']) {
+        expect(decls(light, sel)).toMatch(/background-image/);
+      }
+      for (const sel of [':root[data-theme=light] .pc-arch', ':root[data-theme=light] .pc-gate']) {
+        expect(decls(baseCSS, sel)).toMatch(/background-image/);
+      }
+    });
+
+    it('touch targets on phone', () => {
+      const phone = media(baseCSS, '(max-width: 640px)');
+      expect(phone.length).toBeGreaterThan(0);
+      for (const sel of ['.pc-btn', '.pc-nav a', '.pc-input', '.pc-option', '.pc-choice']) {
+        expect(decls(phone, sel), sel).toMatch(/min-height: var\(--pc-touch\)/);
+      }
+    });
+
+    it('.pc-btn has min-height: var(--pc-touch)', () => {
+      expect(decls(baseCSS, '.pc-btn')).toMatch(/min-height: var\(--pc-touch\)/);
+    });
+
+    it('focus ring', () => {
+      const focus = rules(baseCSS).filter((r) => r.sel.includes(':focus-visible'));
+      expect(focus.length).toBeGreaterThan(0);
+      for (const r of focus) expect(r.body).toMatch(/outline: 2px solid var\(--pc-focus\)/);
+    });
+
+    it('reduced motion', () => {
+      const reduce = media(baseCSS, '(prefers-reduced-motion: reduce)');
+      for (const sel of ['.pc-btn', '.pc-nav a', '.pc-option']) {
+        expect(decls(reduce, sel), sel).toMatch(/transition: none/);
+      }
+    });
+
+    it('forced colours', () => {
+      const forced = media(baseCSS, '(forced-colors: active)');
+      for (const sel of ['.pc-btn', '.pc-input', '.pc-alert', '.pc-imp']) {
+        expect(decls(forced, sel), sel).toMatch(/border: 1px solid CanvasText/);
+      }
+      expect(decls(forced, '.pc-nav a[aria-current=page]')).toMatch(/(border|outline): 1px solid CanvasText/);
+    });
+
+    it('size budget', () => {
+      const raw = Buffer.byteLength(baseCSS);
+      const gz = gzipSync(baseCSS, { level: 9 }).length;
+      expect(raw).toBeLessThanOrEqual(20480);
+      expect(gz).toBeLessThanOrEqual(4608);
     });
   });
 
@@ -218,9 +385,10 @@ describe('Generated CSS structure', () => {
       return out;
     }
 
-    it('every @font-face unicode-range in portcullis-base.css covers the arrows', () => {
-      expect([...baseCSS.matchAll(/@font-face/g)].length).toBeGreaterThan(0);
-      expect(uncovered(baseCSS)).toEqual([]);
+    it('every @font-face unicode-range in fonts/portcullis-fonts.css covers the arrows', () => {
+      const fontsCSS = readFileSync(join(distDir, 'fonts', 'portcullis-fonts.css'), 'utf-8');
+      expect([...fontsCSS.matchAll(/@font-face/g)].length).toBe(2);
+      expect(uncovered(fontsCSS)).toEqual([]);
     });
 
     it('every @font-face unicode-range in theme.css covers the arrows', () => {

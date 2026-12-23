@@ -1,0 +1,24 @@
+/* Portal: heading, app tiles, panels, empty state */
+.pc-head { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; margin: 0 0 20px; }
+.pc-head h1 { font-size: 22px; font-weight: 600; margin: 0; flex: 1; }
+.pc-head .pc-sub { width: 100%; margin: 0; }
+.pc-tiles { list-style: none; margin: 0 0 24px; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 12px; }
+.pc-tile { background: var(--pc-surface); border: 1px solid var(--pc-border); border-radius: 8px; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; }
+.pc-tile h3 { margin: 0; font-size: 14.5px; font-weight: 600; display: flex; align-items: center; gap: 10px; }
+.pc-tile h3 .em { width: 28px; height: 28px; border-radius: 6px; background: var(--pc-surface-2); display: inline-flex; align-items: center; justify-content: center; font-size: 15px; }
+.pc-tile p { margin: 0; color: var(--pc-text-muted); font-size: 13px; }
+.pc-tile .links { display: flex; flex-wrap: wrap; gap: 0 12px; margin-top: 4px; font-size: 13.5px; }
+.pc-tile .links a { min-height: 32px; display: inline-flex; align-items: center; font-weight: 500; }
+.pc-tile .note { background: none; padding: 0; font-size: 12.5px; color: var(--pc-text-muted); }
+.pc-panels { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.pc-panels .pc-card { padding: 12px 16px; margin: 0; }
+.pc-empty { border: 1px dashed var(--pc-border); border-radius: 8px; padding: 28px 16px; text-align: center; color: var(--pc-text-muted); margin: 0 0 24px; }
+.pc-empty .ic { width: 24px; height: 24px; display: block; margin: 0 auto 8px; }
+
+@media (max-width: 640px) {
+  .pc-tiles { grid-template-columns: 1fr; gap: 8px; }
+  .pc-tile { padding: 10px 12px; gap: 0; }
+  .pc-tile .links { margin-top: 0; }
+  .pc-tile .links a { min-height: var(--pc-touch); }
+  .pc-panels { grid-template-columns: 1fr; }
+}
