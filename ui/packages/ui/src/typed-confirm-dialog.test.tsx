@@ -1,8 +1,15 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, waitFor, act } from '@testing-library/react';
+import * as React from 'react';
+import { render as rtlRender, screen, waitFor, act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { axe } from 'vitest-axe';
 import { TypedConfirmProvider, typedConfirm } from './typed-confirm-dialog';
+import { READ_ONLY_REASON, SessionContext } from './shell/session-context';
+import { IMPERSONATING, makeSession } from '../test/session-fixture';
+
+/** Renders ui signed in (the approve is a write: read-only without a session). */
+const render = (ui: React.ReactElement) =>
+  rtlRender(<SessionContext.Provider value={makeSession()}>{ui}</SessionContext.Provider>);
 
 describe('TypedConfirmDialog', () => {
   it('has the required IDs', async () => {
@@ -791,5 +798,44 @@ describe('TypedConfirmDialog', () => {
     await user.click(screen.getByRole('button', { name: 'Trigger' }));
     const again = (await screen.findByRole('checkbox', { name: /Delete without a backup/ })) as HTMLInputElement;
     expect(again.checked).toBe(false);
+  });
+});
+
+describe('TypedConfirmDialog while impersonating', () => {
+  it('the approve is read-only with the reason, even with the id typed', async () => {
+    const user = userEvent.setup();
+    const onApprove = vi.fn(async () => {});
+    rtlRender(
+      <SessionContext.Provider value={makeSession({ impersonation: IMPERSONATING })}>
+        <TypedConfirmProvider>
+          <button
+            onClick={() =>
+              typedConfirm({
+                expected: 'grafana',
+                title: 'Delete grafana?',
+                body: 'b',
+                onApprove,
+                option: {
+                  label: 'Delete without a backup',
+                  description: 'Off by default.',
+                  whenOn: { note: 'No backup will be taken.', confirmLabel: 'Delete grafana without a backup' },
+                },
+              })
+            }
+          >
+            Trigger
+          </button>
+        </TypedConfirmProvider>
+      </SessionContext.Provider>
+    );
+    await user.click(screen.getByRole('button', { name: 'Trigger' }));
+    await user.type(await screen.findByRole('textbox'), 'grafana');
+    const approve = document.getElementById('cf-approve') as HTMLButtonElement;
+    expect(approve).toBeDisabled();
+    expect(approve).toHaveAttribute('title', READ_ONLY_REASON);
+    // The option is a write too.
+    expect(screen.getByRole('checkbox', { name: 'Delete without a backup' })).toBeDisabled();
+    await user.click(approve);
+    expect(onApprove).not.toHaveBeenCalled();
   });
 });

@@ -6,6 +6,7 @@ import { Button } from './button';
 import { Label } from './label';
 import { Input } from './input';
 import { Mono } from './mono';
+import { useCanWrite } from './shell/session-context';
 
 /**
  * A hook: `name` (data-name="") or `name=value` (data-name="value", the
@@ -63,6 +64,8 @@ export function TypedConfirmProvider({ children }: { children: React.ReactNode }
   const [error, setError] = React.useState<string | null>(null);
   const [optionOn, setOptionOn] = React.useState(false);
   const optionId = React.useId();
+  // The approve is a write; so is the option it carries (read-only while impersonating).
+  const canWrite = useCanWrite();
   const resolveRef = React.useRef<((value: boolean) => void) | null>(null);
   const inputRef = React.useRef<HTMLInputElement>(null);
 
@@ -228,7 +231,7 @@ export function TypedConfirmProvider({ children }: { children: React.ReactNode }
                     type="checkbox"
                     id={optionId}
                     checked={optionOn}
-                    disabled={isBusy}
+                    disabled={isBusy || !canWrite}
                     onChange={(e) => setOptionOn(e.target.checked)}
                     aria-describedby={optionId + '-d'}
                     className="shrink-0 rounded border-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
@@ -261,7 +264,10 @@ export function TypedConfirmProvider({ children }: { children: React.ReactNode }
             <Button variant="outline" onClick={handleCancel} {...cancelProps}>
               {options?.cancelLabel || 'Cancel'}
             </Button>
+            {/* A write (a delete, a move, a database upgrade): read-only while
+                impersonating, however the dialog was opened. */}
             <Button
+              write
               id="cf-approve"
               variant={options?.danger ? 'danger' : 'default'}
               onClick={handleConfirm}
