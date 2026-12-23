@@ -53,13 +53,19 @@ paths:
       operationId: getAiActivity
       tags: [ai]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: The AI access log
+      description: >-
+        Contract §15.11: the gate's access log, newest first, filtered by instance
+        and user. Query n (1-200, default 50) limits the results. Admins only.
+      parameters:
+        - {name: instance, in: query, schema: {type: string}, description: 'Instance id filter (empty = all).'}
+        - {name: n, in: query, schema: {type: integer}, description: 'Maximum lines (1-200, default 50).'}
       responses:
         "200":
-          description: OK (schema todo)
+          description: The access log lines.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/AIActivityResponse"}
         default:
           description: An error
           content:
@@ -70,13 +76,16 @@ paths:
       operationId: getAiProviders
       tags: [ai]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Model providers
+      description: >-
+        Contract §15.12: every model provider (Settings → AI). Secrets shown as
+        {set, updated_at} only. Admins only.
       responses:
         "200":
-          description: OK (schema todo)
+          description: The model providers.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/AIProvidersResponse"}
         default:
           description: An error
           content:
@@ -2332,15 +2341,18 @@ paths:
       operationId: getInstancesByIdAi
       tags: [apps]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: An instance's AI tab
+      description: >-
+        Contract §15.11: companions, their state, model provider selection (AI pages),
+        refusals. Admins only.
       parameters:
         - {name: id, in: path, required: true, schema: {type: string}}
       responses:
         "200":
-          description: OK (schema todo)
+          description: The AI tab.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/InstanceAIView"}
         default:
           description: An error
           content:
@@ -2350,20 +2362,30 @@ paths:
       operationId: putInstancesByIdAi
       tags: [apps]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Update AI companions or provider selection
+      description: >-
+        Contract §15.11: switches companions, sets modes, or sets an AI page's model
+        providers. A companion switch or mode change on an enabled instance runs in the
+        background (202); anything else answers the tab (200). Admins only; audited
+        ai.enable, ai.disable, ai.mode, ai.providers.
       parameters:
         - {name: id, in: path, required: true, schema: {type: string}}
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
-            schema: {}
+            schema: {$ref: "#/components/schemas/InstanceAIUpdate"}
       responses:
         "200":
-          description: OK (schema todo)
+          description: The AI tab with restart flag and warnings.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/InstanceAIResult"}
+        "202":
+          description: The operation started.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/AsyncOp"}
         default:
           description: An error
           content:
@@ -2374,20 +2396,24 @@ paths:
       operationId: postInstancesByIdAiDismiss
       tags: [apps]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Dismiss an unmatched AI revoke problem
+      description: >-
+        Contract §15.11: dismisses an unmatched app_oauth leaver (someone who left
+        before their app account could be matched). Admins only; audited
+        ai.credential.revoke "dismissed".
       parameters:
         - {name: id, in: path, required: true, schema: {type: string}}
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
-            schema: {}
+            schema: {$ref: "#/components/schemas/AIDismissBody"}
       responses:
         "200":
-          description: OK (schema todo)
+          description: Dismissed.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/AIDismissResponse"}
         default:
           description: An error
           content:
@@ -2398,20 +2424,23 @@ paths:
       operationId: postInstancesByIdAiRevoke
       tags: [apps]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Revoke AI credentials
+      description: >-
+        Contract §15.11: revokes one person's or everyone's credentials for a companion.
+        Admins only; audited ai.credential.revoke.
       parameters:
         - {name: id, in: path, required: true, schema: {type: string}}
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
-            schema: {}
+            schema: {$ref: "#/components/schemas/AIRevokeBody"}
       responses:
         "200":
-          description: OK (schema todo)
+          description: Revoked.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/AIRevokeResponse"}
         default:
           description: An error
           content:
@@ -2824,15 +2853,18 @@ paths:
       operationId: getInstancesByIdMailProvider
       tags: [apps]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: An instance's Mail tab
+      description: >-
+        Contract §19.9: the provider view, refusals, warning, and the Hub
+        listener's fresh sign-in parameters. 404 without a mail block. Admins only.
       parameters:
         - {name: id, in: path, required: true, schema: {type: string}}
       responses:
         "200":
-          description: OK (schema todo)
+          description: The Mail tab.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/MailProviderGetView"}
         default:
           description: An error
           content:
@@ -2842,20 +2874,24 @@ paths:
       operationId: putInstancesByIdMailProvider
       tags: [apps]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Wire, unwire or re-confirm a mail provider
+      description: >-
+        Contract §19.9: wired true wires (or re-confirms with block_hash and
+        proof), false unwires (drain true = drain first, the default). The
+        operation runs in the background. Admins only; audited mail.wire, mail.unwire.
       parameters:
         - {name: id, in: path, required: true, schema: {type: string}}
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
-            schema: {}
+            schema: {$ref: "#/components/schemas/MailProviderBody"}
       responses:
-        "200":
-          description: OK (schema todo)
+        "202":
+          description: The operation started.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/MailWireAccepted"}
         default:
           description: An error
           content:
@@ -3445,20 +3481,21 @@ paths:
       operationId: postInstancesByIdVpnDnsAck
       tags: [apps]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Acknowledge VPN DNS configuration
+      description: >-
+        Contract §11: acknowledges the VPN DNS records were configured. Admins only;
+        audited vpn.dns_ack.
       parameters:
         - {name: id, in: path, required: true, schema: {type: string}}
       requestBody:
-        required: false
         content:
           application/json:
-            schema: {}
+            schema:
+              type: object
+              additionalProperties: false
       responses:
-        "200":
-          description: OK (schema todo)
-          content:
-            application/json:
-              schema: {}
+        "204":
+          description: Acknowledged.
         default:
           description: An error
           content:
@@ -3469,20 +3506,23 @@ paths:
       operationId: putInstancesByIdVpnProvider
       tags: [apps]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Wire or unwire a VPN provider
+      description: >-
+        Contract §11: wires or unwires instance id as the VPN provider. Answers the
+        instance and wired flag. Admins only; audited vpn.wire, vpn.unwire.
       parameters:
         - {name: id, in: path, required: true, schema: {type: string}}
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
-            schema: {}
+            schema: {$ref: "#/components/schemas/VPNProviderBody"}
       responses:
         "200":
-          description: OK (schema todo)
+          description: Wired or unwired.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/VPNProviderResponse"}
         default:
           description: An error
           content:
@@ -3493,21 +3533,21 @@ paths:
       operationId: putInstancesByIdVpnStaticByIp
       tags: [apps]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Assign a static VPN IP
+      description: >-
+        Contract §11: assigns ip (percent-encoded for IPv6) to user/name. Admins only;
+        audited vpn.static_assign.
       parameters:
         - {name: id, in: path, required: true, schema: {type: string}}
         - {name: ip, in: path, required: true, schema: {type: string}}
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
-            schema: {}
+            schema: {$ref: "#/components/schemas/VPNStaticBody"}
       responses:
-        "200":
-          description: OK (schema todo)
-          content:
-            application/json:
-              schema: {}
+        "204":
+          description: Assigned.
         default:
           description: An error
           content:
@@ -3517,16 +3557,16 @@ paths:
       operationId: deleteInstancesByIdVpnStaticByIp
       tags: [apps]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Remove a static VPN IP
+      description: >-
+        Contract §11: removes the static assignment for ip. Admins only; audited
+        vpn.static_remove.
       parameters:
         - {name: id, in: path, required: true, schema: {type: string}}
         - {name: ip, in: path, required: true, schema: {type: string}}
       responses:
-        "200":
-          description: OK (schema todo)
-          content:
-            application/json:
-              schema: {}
+        "204":
+          description: Removed.
         default:
           description: An error
           content:
@@ -3625,18 +3665,22 @@ paths:
       operationId: postMailAdminView
       tags: [mail]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Open the mail admin view
+      description: >-
+        Contract §19.13: the wired provider's read-only admin view (URL and ticket).
+        Admins only, browser only (AI and MCP refused); audited mail.admin_view_opened.
       requestBody:
-        required: false
         content:
           application/json:
-            schema: {}
+            schema:
+              type: object
+              additionalProperties: false
       responses:
         "200":
-          description: OK (schema todo)
+          description: The admin view's URL and ticket.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/MailAdminViewResponse"}
         default:
           description: An error
           content:
@@ -3710,18 +3754,22 @@ paths:
       operationId: postMailProviderRetryVoid
       tags: [mail]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Retry the owed void now
+      description: >-
+        Contract §19.9: retries the revocation owed to the former provider
+        (409 when none owed). The operation runs in the background. Admins only.
       requestBody:
-        required: false
         content:
           application/json:
-            schema: {}
+            schema:
+              type: object
+              additionalProperties: false
       responses:
-        "200":
-          description: OK (schema todo)
+        "202":
+          description: The operation started.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/AsyncOp"}
         default:
           description: An error
           content:
@@ -3732,18 +3780,22 @@ paths:
       operationId: postMailProviderSwitch
       tags: [mail]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Switch to another mail provider
+      description: >-
+        Contract §19.9: switches to instance 'to' († fresh sign-in: the proof; confirm
+        and confirm_empty typed). The operation runs in the background. Admins only;
+        audited mail.switch.
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
-            schema: {}
+            schema: {$ref: "#/components/schemas/MailSwitchBody"}
       responses:
-        "200":
-          description: OK (schema todo)
+        "202":
+          description: The operation started.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/MailWireAccepted"}
         default:
           description: An error
           content:
@@ -3792,13 +3844,16 @@ paths:
       operationId: getMailStatus
       tags: [mail]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: The mail feature's state
+      description: >-
+        Contract §19.9: mail on/draining/off, the provider's status, and every
+        domain's state. Admins only.
       responses:
         "200":
-          description: OK (schema todo)
+          description: The mail status.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/MailStatusView"}
         default:
           description: An error
           content:
@@ -6395,18 +6450,21 @@ paths:
       operationId: putVpnSettings
       tags: [vpn]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Update VPN settings
+      description: >-
+        Contract §11: sets users_group, devices_per_person or expiry (only the given
+        fields). Answers the full settings. Admins only; audited vpn.settings.
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
-            schema: {}
+            schema: {$ref: "#/components/schemas/VPNSettingsUpdate"}
       responses:
         "200":
-          description: OK (schema todo)
+          description: The VPN settings.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/VPNSettingsView"}
         default:
           description: An error
           content:
@@ -7891,6 +7949,417 @@ components:
         server: {type: string}
         at: {type: string, format: date-time}
       required: [server, at]
+    # Mail Provider schemas
+    MailProviderGetView:
+      type: object
+      description: GET /api/instances/{id}/mail-provider's answer (the view plus fresh sign-in params).
+      additionalProperties: false
+      properties:
+        wired: {type: boolean}
+        mode: {type: string}
+        provider: {description: The provider's facts (kind-specific shape).}
+        void: {oneOf: [{$ref: "#/components/schemas/MailVoidView"}, {type: "null"}]}
+        held: {oneOf: [{$ref: "#/components/schemas/MailHold"}, {type: "null"}]}
+        refused_because: {type: array, items: {type: string}}
+        warning: {type: string}
+        hold_warning: {type: string}
+        block_hash: {type: string}
+        admin_view: {type: boolean}
+        label: {type: string}
+        switch_phrase: {type: string}
+        fresh_auth: {oneOf: [{$ref: "#/components/schemas/FreshAuthInfo"}, {type: "null"}]}
+      required: [wired, mode, provider, void, held, refused_because, warning, admin_view, label, fresh_auth]
+    MailVoidView:
+      type: object
+      description: An owed void (the last attempt to revoke from the former provider).
+      additionalProperties: false
+      properties:
+        reason: {type: string}
+        since: {type: string}
+        error: {type: string}
+      required: [reason, since, error]
+    MailHold:
+      type: object
+      description: A held mail provider (paused for re-confirmation after a template update).
+      additionalProperties: false
+      properties:
+        reason: {type: string}
+        since: {type: string, format: date-time}
+        stopped: {type: string, format: date-time}
+        down_owed: {type: boolean}
+        stop_error: {type: string}
+      required: [reason, since]
+    MailProviderBody:
+      type: object
+      description: PUT /api/instances/{id}/mail-provider's body.
+      additionalProperties: false
+      properties:
+        wired: {oneOf: [{type: boolean}, {type: "null"}], description: 'true = wire or re-confirm, false = unwire.'}
+        confirm: {type: string}
+        code: {type: string}
+        code_verifier: {type: string}
+        nonce: {type: string}
+        drain: {oneOf: [{type: boolean}, {type: "null"}]}
+        block_hash: {type: string}
+      required: [wired, confirm, code, code_verifier, nonce, drain, block_hash]
+    MailSwitchBody:
+      type: object
+      description: POST /api/mail/provider/switch's body.
+      additionalProperties: false
+      properties:
+        to: {type: string}
+        confirm: {type: string}
+        confirm_empty: {type: string}
+        code: {type: string}
+        code_verifier: {type: string}
+        nonce: {type: string}
+      required: [to, confirm, confirm_empty, code, code_verifier, nonce]
+    MailWireAccepted:
+      type: object
+      description: Wire/unwire/switch operation started (202 answer).
+      additionalProperties: false
+      properties:
+        op_id: {type: string}
+        op: {type: string}
+        instance: {type: string}
+        poll: {type: string}
+        warning: {type: string}
+      required: [op_id, op, instance, poll, warning]
+    MailAdminViewResponse:
+      type: object
+      description: POST /api/mail/admin-view's answer (the view's URL and ticket).
+      additionalProperties: false
+      properties:
+        url: {type: string}
+        ticket: {type: string}
+      required: [url, ticket]
+    MailStatusView:
+      type: object
+      description: GET /api/mail/status (the mail feature's state).
+      additionalProperties: false
+      properties:
+        mail: {type: string}
+        reachable: {type: boolean}
+        status:
+          oneOf:
+            - $ref: "#/components/schemas/MailProviderStatus"
+            - type: "null"
+        domains: {type: array, items: {$ref: "#/components/schemas/MailDomainStateRow"}}
+        provider: {oneOf: [{$ref: "#/components/schemas/MailProviderSummary"}, {type: "null"}]}
+      required: [mail, reachable, status, domains, provider]
+    MailProviderStatus:
+      type: object
+      description: The mail provider's status (mailprovider.Status).
+      additionalProperties: false
+      properties:
+        bootstrap: {type: boolean}
+        provider: {$ref: "#/components/schemas/MailStatusProvider"}
+        cert: {$ref: "#/components/schemas/MailStatusCert"}
+        dkim: {type: array, items: {$ref: "#/components/schemas/MailStatusDKIM"}}
+        mtasts: {type: array, items: {$ref: "#/components/schemas/MailStatusMTASTS"}}
+        dmarc: {type: array, items: {$ref: "#/components/schemas/MailStatusDMARC"}}
+        queue: {$ref: "#/components/schemas/MailStatusQueue"}
+        restored_at: {oneOf: [{type: string, format: date-time}, {type: "null"}]}
+        former: {type: array, items: {$ref: "#/components/schemas/MailStatusFormer"}}
+        dns: {type: object, additionalProperties: {type: string}}
+      required: [bootstrap, provider, cert, dkim, mtasts, dmarc, queue, restored_at, former, dns]
+    MailStatusProvider:
+      type: object
+      additionalProperties: false
+      properties:
+        name: {type: string}
+        version: {type: string}
+      required: [name, version]
+    MailStatusCert:
+      type: object
+      additionalProperties: false
+      properties:
+        not_after: {oneOf: [{type: string, format: date-time}, {type: "null"}]}
+        sans: {type: array, items: {type: string}}
+        spki_sha256: {type: string}
+      required: [not_after, sans, spki_sha256]
+    MailStatusDKIM:
+      type: object
+      additionalProperties: false
+      properties:
+        domain: {type: string}
+        algorithm: {type: string}
+        selector: {type: string}
+        stage: {type: string}
+        since: {type: string, format: date-time}
+      required: [domain, algorithm, selector, stage, since]
+    MailStatusMTASTS:
+      type: object
+      additionalProperties: false
+      properties:
+        domain: {type: string}
+        mode: {type: string}
+        since: {type: string, format: date-time}
+        enforce_ready: {type: boolean}
+      required: [domain, mode, since, enforce_ready]
+    MailStatusDMARC:
+      type: object
+      additionalProperties: false
+      properties:
+        domain: {type: string}
+        policy: {type: string}
+        since: {type: string, format: date-time}
+        proposed: {oneOf: [{type: string}, {type: "null"}]}
+      required: [domain, policy, since, proposed]
+    MailStatusQueue:
+      type: object
+      additionalProperties: false
+      properties:
+        messages: {type: integer}
+        deferred: {type: integer}
+      required: [messages, deferred]
+    MailStatusFormer:
+      type: object
+      additionalProperties: false
+      properties:
+        id: {type: string}
+        username: {type: string}
+        since: {type: string, format: date-time}
+      required: [id, username, since]
+    MailDomainStateRow:
+      type: object
+      additionalProperties: false
+      properties:
+        name: {type: string}
+        state: {type: string}
+      required: [name, state]
+    MailProviderSummary:
+      type: object
+      description: The wired provider's summary (never a secret).
+      additionalProperties: false
+      properties:
+        instance: {type: string}
+        template: {type: string}
+        label: {type: string}
+        version: {type: string}
+        mode: {type: string}
+        void: {oneOf: [{$ref: "#/components/schemas/MailVoidView"}, {type: "null"}]}
+        held: {type: boolean}
+        admin_view: {type: boolean}
+      required: [instance, template, label, version, mode, void, held, admin_view]
+    # AI schemas
+    InstanceAIView:
+      type: object
+      description: GET /api/instances/{id}/ai (the instance's AI tab).
+      additionalProperties: false
+      properties:
+        unsupported: {type: string}
+        alternative: {oneOf: [{$ref: "#/components/schemas/Alternative"}, {type: "null"}]}
+        master_off: {type: boolean}
+        refused: {type: string}
+        companions: {type: array, items: {$ref: "#/components/schemas/CompanionView"}}
+        providers: {type: array, items: {type: string}}
+        provider_kinds: {type: object, additionalProperties: {type: string}}
+      required: [unsupported, alternative, master_off, refused, companions, providers]
+    CompanionView:
+      type: object
+      description: One AI companion on the instance's AI tab.
+      additionalProperties: false
+      properties:
+        name: {type: string}
+        label: {type: string}
+        url: {type: string}
+        kind: {type: string}
+        identity_mode: {type: string}
+        upstream: {type: string}
+        source: {type: string}
+        modes: {type: array, items: {type: string}}
+        mode: {type: string}
+        enabled: {type: boolean}
+        status: {type: string}
+        last_error: {type: string}
+        population: {type: integer}
+        credentials: {type: integer}
+        revoking: {type: integer}
+        connections: {type: integer}
+        confirm: {type: array, items: {type: string}}
+        never: {type: array, items: {type: string}}
+        own_rules: {type: boolean}
+        unmatched: {type: array, items: {type: string}}
+      required: [name, label, url, kind, identity_mode, upstream, source, modes, mode, enabled, status, last_error, population, credentials, revoking, connections, confirm, never, own_rules]
+    InstanceAIUpdate:
+      type: object
+      description: PUT /api/instances/{id}/ai's body.
+      additionalProperties: false
+      properties:
+        companions: {type: object, additionalProperties: {$ref: "#/components/schemas/CompanionUpdate"}}
+        providers: {oneOf: [{type: array, items: {type: string}}, {type: "null"}]}
+      required: [companions, providers]
+    CompanionUpdate:
+      type: object
+      additionalProperties: false
+      properties:
+        enabled: {oneOf: [{type: boolean}, {type: "null"}]}
+        mode: {oneOf: [{type: string}, {type: "null"}]}
+      required: [enabled, mode]
+    InstanceAIResult:
+      type: object
+      description: PUT /api/instances/{id}/ai's 200 answer (the tab plus restart flag and warnings).
+      additionalProperties: false
+      properties:
+        unsupported: {type: string}
+        alternative: {oneOf: [{$ref: "#/components/schemas/Alternative"}, {type: "null"}]}
+        master_off: {type: boolean}
+        refused: {type: string}
+        companions: {type: array, items: {$ref: "#/components/schemas/CompanionView"}}
+        providers: {type: array, items: {type: string}}
+        provider_kinds: {type: object, additionalProperties: {type: string}}
+        restarts: {type: boolean}
+        warnings: {type: array, items: {type: string}}
+      required: [unsupported, alternative, master_off, refused, companions, providers, restarts, warnings]
+    AIRevokeBody:
+      type: object
+      description: POST /api/instances/{id}/ai/revoke's body.
+      additionalProperties: false
+      properties:
+        companion: {type: string}
+        user: {type: string}
+      required: [companion, user]
+    AIRevokeResponse:
+      type: object
+      description: POST /api/instances/{id}/ai/revoke's answer.
+      additionalProperties: false
+      properties:
+        status: {type: string}
+        instance: {type: string}
+        companion: {type: string}
+        user: {type: string}
+      required: [status, instance, companion, user]
+    AIDismissBody:
+      type: object
+      description: POST /api/instances/{id}/ai/dismiss's body.
+      additionalProperties: false
+      properties:
+        user: {type: string}
+        companion: {type: string}
+      required: [user, companion]
+    AIDismissResponse:
+      type: object
+      description: POST /api/instances/{id}/ai/dismiss's answer.
+      additionalProperties: false
+      properties:
+        status: {type: string}
+        instance: {type: string}
+        user: {type: string}
+      required: [status, instance, user]
+    AIActivityResponse:
+      type: object
+      description: GET /api/ai/activity's answer.
+      additionalProperties: false
+      properties:
+        lines: {type: array, items: {$ref: "#/components/schemas/AccessLine"}}
+        incomplete: {type: boolean}
+        older_not_loaded: {type: boolean}
+      required: [lines, incomplete, older_not_loaded]
+    AccessLine:
+      type: object
+      description: One AI access log line.
+      additionalProperties: false
+      properties:
+        time: {type: string, format: date-time}
+        user: {type: string}
+        client: {type: string}
+        resource: {type: string}
+        instance: {type: string}
+        companion: {type: string}
+        via: {type: string}
+        method: {type: string}
+        tool: {type: string}
+        args_sha256: {type: string}
+        decision: {type: string}
+        upstream_status: {type: integer}
+        duration_ms: {type: integer}
+        confirmation_id: {type: string}
+      required: [time, user, client, resource, instance, companion, via, method, tool, args_sha256, decision, upstream_status, duration_ms]
+    AIProvidersResponse:
+      type: object
+      description: GET /api/ai/providers's answer.
+      additionalProperties: false
+      properties:
+        providers: {type: array, items: {$ref: "#/components/schemas/ProviderView"}}
+      required: [providers]
+    ProviderView:
+      type: object
+      description: One model provider (Settings → AI).
+      additionalProperties: false
+      properties:
+        name: {type: string}
+        label: {type: string}
+        kind: {type: string}
+        instance: {type: string}
+        base_url: {type: string}
+        region: {type: string}
+        instance_name: {type: string}
+        api_version: {type: string}
+        deployments: {type: object, additionalProperties: {type: string}}
+        models:
+          type: object
+          additionalProperties: false
+          properties:
+            fetch: {type: boolean}
+            list: {type: array, items: {type: string}}
+          required: [fetch]
+        credentials: {type: string}
+        secrets: {type: object, additionalProperties: {$ref: "#/components/schemas/SecretView"}}
+        used_by: {type: array, items: {$ref: "#/components/schemas/ProviderUse"}}
+      required: [name, label, kind, models, credentials, secrets, used_by]
+    ProviderUse:
+      type: object
+      additionalProperties: false
+      properties:
+        instance: {type: string}
+        group: {type: string}
+        people: {oneOf: [{type: integer}, {type: "null"}]}
+        restarts: {type: boolean}
+      required: [instance, group, people, restarts]
+    Alternative:
+      type: object
+      description: An alternative template.
+      additionalProperties: false
+      properties:
+        name: {type: string}
+        source: {type: string}
+        note: {type: string}
+      required: [name, source, note]
+    # VPN schemas
+    VPNProviderBody:
+      type: object
+      description: PUT /api/instances/{id}/vpn-provider's body.
+      additionalProperties: false
+      properties:
+        wired: {type: boolean}
+        refresh: {type: string}
+      required: [wired]
+    VPNProviderResponse:
+      type: object
+      description: PUT /api/instances/{id}/vpn-provider's answer.
+      additionalProperties: false
+      properties:
+        instance: {type: string}
+        wired: {type: boolean}
+      required: [instance, wired]
+    VPNStaticBody:
+      type: object
+      description: PUT /api/instances/{id}/vpn-static/{ip}'s body.
+      additionalProperties: false
+      properties:
+        user: {type: string}
+        name: {type: string}
+      required: [user, name]
+    VPNSettingsUpdate:
+      type: object
+      description: PUT /api/vpn/settings's body.
+      additionalProperties: false
+      properties:
+        users_group: {oneOf: [{type: string}, {type: "null"}]}
+        devices_per_person: {oneOf: [{type: integer}, {type: "null"}]}
+        expiry: {oneOf: [{type: string}, {type: "null"}]}
+      required: [users_group, devices_per_person, expiry]
     Bypass:
       type: object
       additionalProperties: false
