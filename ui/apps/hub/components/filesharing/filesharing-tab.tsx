@@ -152,11 +152,12 @@ function RevokeCell({
         <span>
           Revoke <Mono className="text-xs">{r.user}</Mono>&apos;s password? Their devices lose access at once.
         </span>
-        <Button write type="button" size="sm" variant="danger" data-fs-revoke-go="" onClick={onGo}>
-          Revoke
-        </Button>
+        {/* Cancel first: the safe choice leads the tab order and has the focus. */}
         <Button ref={cancelRef} type="button" size="sm" variant="outline" data-fs-cancel="" onClick={onCancel}>
           Cancel
+        </Button>
+        <Button write type="button" size="sm" variant="danger" data-fs-revoke-go="" onClick={onGo}>
+          Revoke
         </Button>
       </span>
     );

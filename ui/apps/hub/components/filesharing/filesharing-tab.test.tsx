@@ -146,6 +146,8 @@ describe('<FileSharingTab>', () => {
     const go = act.querySelector<HTMLElement>('[data-fs-revoke-go]')!;
     expect(go).toHaveTextContent('Revoke');
     expect(go.className).toMatch(/bg-danger/);
+    // Cancel comes first in the DOM, so first in the tab order (the safe choice, as the other confirms).
+    expect([...act.querySelectorAll('button')]).toEqual([cancel, go]);
     // Cancel: back to Revoke…, nothing sent.
     await user.click(cancel);
     expect(row('marco').querySelector('[data-fs-revoke-go]')).toBeNull();

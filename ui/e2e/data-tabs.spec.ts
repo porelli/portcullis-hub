@@ -291,9 +291,13 @@ for (const theme of ['dark', 'light'] as const) {
       const act = marco.locator('[data-fs-act]');
       await expect(act).toContainText("Revoke marco's password? Their devices lose access at once.");
       await expect(act.locator('[data-fs-cancel]')).toBeFocused();
+      // Cancel first in the tab order, then the red Revoke.
+      expect(
+        await act.locator('button').evaluateAll((els) => els.map((e) => (e.hasAttribute('data-fs-cancel') ? 'cancel' : 'revoke')))
+      ).toEqual(['cancel', 'revoke']);
       await expectNoHorizontalScroll(page);
-      // axe on the confirm at rest: React reuses Revoke…'s button for the red
-      // Revoke, so its colours transition from the outline ones first.
+      // axe on the confirm at rest: a reused button's colours may still be
+      // transitioning (outline → danger) just after the confirm is drawn.
       await act
         .locator('[data-fs-revoke-go]')
         .evaluate((e) => Promise.all(e.getAnimations().map((a) => a.finished)));
