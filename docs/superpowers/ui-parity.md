@@ -13,14 +13,14 @@ Columns: area | item | old source file:line | old test files | new test.
 |---|---|
 | Shell, fresh-auth, old links (Plan 1) | 5 / 32 |
 | Updates (Plan 2) | 65 / 65 |
-| Apps, Marketplace, instance pages (Plan 3) | 87 / 511 |
+| Apps, Marketplace, instance pages (Plan 3) | 147 / 511 |
 | Backups (Plan 4) | 0 / 46 |
 | Doctor + Usage + Live (Plan 5) | 0 / 135 |
 | Access (Plan 6) | 0 / 49 |
-| Settings (Plan 7) | 0 / 482 |
+| Settings (Plan 7) | 20 / 482 |
 | Audit + confirm page (Plan 8) | 0 / 27 |
 | people.<domain> (Plan 9) | 0 / 459 |
-| Total | 157 / 1806 |
+| Total | 237 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -133,7 +133,7 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Apps, Marketplace, instance pages (Plan 3) | test `TestHubInstLineEscapes` | internal/httpapi/webui_apps_test.go:167 | webui_apps_test.go | new test: ui/apps/hub/test/apps-model.test.ts::escapes nothing by hand
 - [x] Apps, Marketplace, instance pages (Plan 3) | test `TestHubAppsPageStatic` | internal/httpapi/webui_apps_test.go:196 | webui_apps_test.go | new test: ui/apps/hub/components/apps/apps-table.test.tsx::rows match the mockup
 - [x] Apps, Marketplace, instance pages (Plan 3) | test `TestHubAppsPageCompat` | internal/httpapi/webui_apps_test.go:259 | webui_apps_test.go | new test: ui/apps/hub/components/apps/apps-table.test.tsx::compat badge and refused Enable
-- [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestHubOverviewNotesSanitised` | internal/httpapi/webui_apps_test.go:310 | webui_apps_test.go | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | test `TestHubOverviewNotesSanitised` | internal/httpapi/webui_apps_test.go:310 | webui_apps_test.go | new test: ui/apps/hub/components/instance/overview/signin-notes.test.tsx::sign-in notes are sanitised
 - [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestWebAvailabilityTab` | internal/httpapi/webui_availability_test.go:13 | webui_availability_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestWebAvailabilityRefusal` | internal/httpapi/webui_availability_test.go:76 | webui_availability_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestWebAvailabilityDisabledNodeNotSent` | internal/httpapi/webui_availability_test.go:141 | webui_availability_test.go | new test: —
@@ -216,7 +216,7 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-dbup-result` | web/dbupgrade.js:80 | webui_dbupgrade_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | fresh-auth `PortcullisFreshAuth.start` | web/dbupgrade.js:103 | webui_dbupgrade_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | fresh-auth `open('[data-dbup-box]')` (calls PortcullisFreshAuth.start) | web/dbupgrade.js:130 | webui_dbupgrade_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | route `/^#(?:apps\/[a-z0-9]+(?:-[a-z0-9]+)*(?:\/(?:overview\|settings\|groups\|filesharing\|logs\|usage\|backups\|ai\|vpn\|mail\|expert)\|\/settings\/[A-Za-z0-9_.-]{1,128})?\|settings\/(?:signin\|network\|storage\|mail\|ai\|servers\|ssh\|sources)\|access\/(?:ssh(?:\/(?:hosts\|hostgroups\|grants\|certs))?\|vpn)\|usage(?:\/storage)?\|backups(?:\/core)?)$/` | web/doctor.js:209 | webui_apps_test.go, webui_doctorlink_test.go, webui_filesharing_test.go, webui_mysignin_test.go | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | route `/^#(?:apps\/[a-z0-9]+(?:-[a-z0-9]+)*(?:\/(?:overview\|settings\|groups\|filesharing\|logs\|usage\|backups\|ai\|vpn\|mail\|expert)\|\/settings\/[A-Za-z0-9_.-]{1,128})?\|settings\/(?:signin\|network\|storage\|mail\|ai\|servers\|ssh\|sources)\|access\/(?:ssh(?:\/(?:hosts\|hostgroups\|grants\|certs))?\|vpn)\|usage(?:\/storage)?\|backups(?:\/core)?)$/` | web/doctor.js:209 | webui_apps_test.go, webui_doctorlink_test.go, webui_filesharing_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/instance/instance-page.test.tsx::doctor links' tab names all exist
 - [x] Apps, Marketplace, instance pages (Plan 3) | id `#tab-apps` | web/index.html:927 | webui_apps_test.go, webui_settingsnav_test.go | new test: ui/apps/hub/components/apps/apps-page.test.tsx::renders in #tab-apps and #apps-root
 - [x] Apps, Marketplace, instance pages (Plan 3) | id `#admin-hint` | web/index.html:928 | — | new test: ui/apps/hub/components/apps/admin-hint.test.tsx::admin hint only for the bootstrap admin
 - [x] Apps, Marketplace, instance pages (Plan 3) | id `#drift` | web/index.html:929 | webui_apps_test.go, webui_drift_test.go | new test: ui/apps/hub/components/apps/drift-alert.test.tsx::drift: busy words, other buttons disabled, error under the item
@@ -224,8 +224,8 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Apps, Marketplace, instance pages (Plan 3) | id `#user-sweep` | web/index.html:931 | — | new test: ui/apps/hub/components/apps/user-sweep-alert.test.tsx::user sweep: Resume enabled only on exactly "resume", posts {confirm:"resume"}
 - [x] Apps, Marketplace, instance pages (Plan 3) | id `#apps-root` | web/index.html:932 | — | new test: ui/apps/hub/components/apps/apps-page.test.tsx::renders in #tab-apps and #apps-root
 - [x] Apps, Marketplace, instance pages (Plan 3) | id `#mkt-root` | web/index.html:936 | webui_apps_test.go, webui_marketplace_test.go, webui_nav_test.go, webui_settingsnav_test.go | new test: ui/apps/hub/components/marketplace/marketplace-page.test.tsx::renders #mkt-root cards with hooks
-- [ ] Apps, Marketplace, instance pages (Plan 3) | id `#instance-page` | web/index.html:940 | webui_bypass_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | id `#tab-instance` | web/index.html:940 | webui_apps_test.go | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | id `#instance-page` | web/index.html:940 | webui_bypass_test.go | new test: ui/apps/hub/components/instance/tab-bar.test.tsx::tab bar: data-ptab / data-ipane, aria-current, phone scroll
+- [x] Apps, Marketplace, instance pages (Plan 3) | id `#tab-instance` | web/index.html:940 | webui_apps_test.go | new test: ui/apps/hub/components/instance/tab-bar.test.tsx::tab bar: data-ptab / data-ipane, aria-current, phone scroll
 - [ ] Apps, Marketplace, instance pages (Plan 3) | id `#op-modal` | web/index.html:1141 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | id `#op-modal-title` | web/index.html:1143 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | id `#op-modal-body` | web/index.html:1144 | — | new test: —
@@ -235,7 +235,7 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Apps, Marketplace, instance pages (Plan 3) | id `#op-panel` | web/index.html:1161 | — | new test: —
 - [x] Apps, Marketplace, instance pages (Plan 3) | id `#mkt-drawer` | web/index.html:1164 | webui_marketplace_test.go | new test: ui/apps/hub/components/marketplace/mkt-drawer.test.tsx::opens from Details and ?id=
 - [x] Apps, Marketplace, instance pages (Plan 3) | route `/^(?:apps)?$/` | web/index.html:1331 | webui_backups_test.go, webui_doctorlink_test.go, webui_marketplace_test.go, webui_nav_test.go, webui_settingsnav_test.go | new test: ui/e2e/apps.spec.ts::old hash #apps lands on /apps/
-- [ ] Apps, Marketplace, instance pages (Plan 3) | route `/^apps\/([a-z0-9-]+)(?:\/([a-z]+)(?:\/([A-Za-z0-9_.-]+))?)?$/` | web/index.html:1332 | webui_backups_test.go, webui_doctorlink_test.go, webui_marketplace_test.go, webui_nav_test.go, webui_settingsnav_test.go | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | route `/^apps\/([a-z0-9-]+)(?:\/([a-z]+)(?:\/([A-Za-z0-9_.-]+))?)?$/` | web/index.html:1332 | webui_backups_test.go, webui_doctorlink_test.go, webui_marketplace_test.go, webui_nav_test.go, webui_settingsnav_test.go | new test: ui/apps/hub/components/instance/instance-page.test.tsx::old hashes #apps/nextcloud and #apps/nextcloud/logs land on the page and tab
 - [x] Apps, Marketplace, instance pages (Plan 3) | route `/^marketplace(?:\?filter=([a-z0-9-]{1,63}))?$/` | web/index.html:1333 | webui_backups_test.go, webui_doctorlink_test.go, webui_marketplace_test.go, webui_nav_test.go, webui_settingsnav_test.go | new test: ui/e2e/apps.spec.ts::old hash #apps lands on /apps/
 - [x] Apps, Marketplace, instance pages (Plan 3) | route `/^marketplace\/([a-z0-9-]+)$/` | web/index.html:1334 | webui_backups_test.go, webui_doctorlink_test.go, webui_marketplace_test.go, webui_nav_test.go, webui_settingsnav_test.go | new test: ui/e2e/apps.spec.ts::old hash #apps lands on /apps/
 - [ ] Apps, Marketplace, instance pages (Plan 3) | id `#opp-sub` | web/index.html:1600 | — | new test: —
@@ -293,14 +293,14 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-user-sweep-resume` | web/index.html:3248 | — | new test: ui/apps/hub/components/apps/user-sweep-alert.test.tsx::user sweep: Resume enabled only on exactly "resume", posts {confirm:"resume"}
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-open-ports` | web/index.html:3289 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-op-error-close` | web/index.html:3301 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-ipane` | web/index.html:3321 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-ipane="settings"` | web/index.html:3321 | webui_nav_test.go, webui_settingsnav_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-log-lines` | web/index.html:3347 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-log-reload` | web/index.html:3347 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-log-service` | web/index.html:3347 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-log-service-pick` | web/index.html:3364 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | id `#log-service` | web/index.html:3364 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-log-lines-pick` | web/index.html:3368 | — | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-ipane` | web/index.html:3321 | — | new test: ui/apps/hub/components/instance/tab-bar.test.tsx::tab bar: data-ptab / data-ipane, aria-current, phone scroll
+- [x] Apps, Marketplace, instance pages (Plan 3) | value `data-ipane="settings"` | web/index.html:3321 | webui_nav_test.go, webui_settingsnav_test.go | new test: ui/apps/hub/components/instance/tab-bar.test.tsx::tab bar: data-ptab / data-ipane, aria-current, phone scroll
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-log-lines` | web/index.html:3347 | — | new test: ui/apps/hub/components/instance/logs-tab.test.tsx::pickers send service and lines
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-log-reload` | web/index.html:3347 | — | new test: ui/apps/hub/components/instance/logs-tab.test.tsx::pickers send service and lines
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-log-service` | web/index.html:3347 | — | new test: ui/apps/hub/components/instance/logs-tab.test.tsx::pickers send service and lines
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-log-service-pick` | web/index.html:3364 | — | new test: ui/apps/hub/components/instance/logs-tab.test.tsx::pickers send service and lines
+- [x] Apps, Marketplace, instance pages (Plan 3) | id `#log-service` | web/index.html:3364 | — | new test: ui/apps/hub/components/instance/logs-tab.test.tsx::pickers send service and lines
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-log-lines-pick` | web/index.html:3368 | — | new test: ui/apps/hub/components/instance/logs-tab.test.tsx::pickers send service and lines
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-env-box` | web/index.html:3397 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-x-override` | web/index.html:3421 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-x-save-override` | web/index.html:3424 | — | new test: —
@@ -336,10 +336,10 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-lan-ack` | web/index.html:3767 | — | new test: ui/apps/hub/components/apps/instance-actions.test.tsx::Enable asks LAN-only with a required tick
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-lan-cancel` | web/index.html:3768 | — | new test: ui/apps/hub/components/apps/instance-actions.test.tsx::Enable asks LAN-only with a required tick
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-lan-go` | web/index.html:3769 | — | new test: ui/apps/hub/components/apps/instance-actions.test.tsx::Enable asks LAN-only with a required tick
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-host-router` | web/index.html:3872 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | id `#host-` | web/index.html:3872 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-immutable` | web/index.html:3873 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-immutable="1"` | web/index.html:3873 | webui_drift_test.go, webui_servers_test.go | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-host-router` | web/index.html:3872 | — | new test: ui/apps/hub/components/instance/host-editor.test.tsx::fixed routers are read-only with their note
+- [x] Apps, Marketplace, instance pages (Plan 3) | id `#host-` | web/index.html:3872 | — | new test: ui/apps/hub/components/instance/host-editor.test.tsx::fixed routers are read-only with their note
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-immutable` | web/index.html:3873 | — | new test: ui/apps/hub/components/instance/host-editor.test.tsx::fixed routers are read-only with their note
+- [x] Apps, Marketplace, instance pages (Plan 3) | value `data-immutable="1"` | web/index.html:3873 | webui_drift_test.go, webui_servers_test.go | new test: ui/apps/hub/components/instance/host-editor.test.tsx::fixed routers are read-only with their note
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-compat-badge` | web/index.html:3939 | webui_apps_test.go | new test: ui/apps/hub/components/apps/apps-table.test.tsx::compat badge and refused Enable
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-enable` | web/index.html:4028 | — | new test: ui/apps/hub/components/apps/apps-table.test.tsx::rows match the mockup
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-inst-toggle` | web/index.html:4028 | webui_apps_test.go, webui_bypass_test.go | new test: ui/apps/hub/components/apps/apps-table.test.tsx::rows match the mockup
@@ -357,44 +357,44 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Apps, Marketplace, instance pages (Plan 3) | value `data-goto-tab="apps"` | web/index.html:4213 | webui_marketplace_test.go, webui_nav_test.go, webui_settingsnav_test.go | new test: ui/apps/hub/components/marketplace/marketplace-page.test.tsx::renders #mkt-root cards with hooks
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-install` | web/index.html:4215 | webui_apps_test.go, webui_marketplace_test.go | new test: ui/apps/hub/components/marketplace/marketplace-page.test.tsx::Install opens the setup launcher
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-apps-filter` | web/index.html:4222 | webui_apps_test.go, webui_marketplace_test.go | new test: ui/apps/hub/components/apps/apps-page.test.tsx::filter chip, unknown filter note, Show every app
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-page-head` | web/index.html:4223 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-page-flash` | web/index.html:4224 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | id `#doctor-line-` | web/index.html:4226 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | id `#op-banner-` | web/index.html:4226 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-ptab` | web/index.html:4228 | — | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-page-head` | web/index.html:4223 | — | new test: ui/apps/hub/components/instance/instance-header.test.tsx::header: name h1, mono id, host link, status, actions
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-page-flash` | web/index.html:4224 | — | new test: ui/apps/hub/components/instance/page-flash.test.tsx::page flash shows once
+- [x] Apps, Marketplace, instance pages (Plan 3) | id `#doctor-line-` | web/index.html:4226 | — | new test: ui/apps/hub/components/instance/instance-notices.test.tsx::doctor line links to /doctor/?instance=
+- [x] Apps, Marketplace, instance pages (Plan 3) | id `#op-banner-` | web/index.html:4226 | — | new test: ui/apps/hub/components/instance/instance-notices.test.tsx::op banner with Show progress opens the sheet
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-ptab` | web/index.html:4228 | — | new test: ui/apps/hub/components/instance/tab-bar.test.tsx::tab bar: data-ptab / data-ipane, aria-current, phone scroll
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-ps-form` | web/index.html:4278 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-action` | web/index.html:4304 | webui_records_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-action="discard"` | web/index.html:4304 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-ipane="expert"` | web/index.html:4306 | — | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | value `data-ipane="expert"` | web/index.html:4306 | — | new test: ui/apps/hub/components/instance/tab-bar.test.tsx::tab bar: data-ptab / data-ipane, aria-current, phone scroll
 - [ ] Apps, Marketplace, instance pages (Plan 3) | confirm `'Leave ' + (inst ? instName(inst) : pageCtx.id) + '? Its unsaved changes are lo…` | web/index.html:4313 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-opt` | web/index.html:4320 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-page-tab-go` | web/index.html:4336 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-page-tab-go="delete"` | web/index.html:4336 | webui_backups_test.go, webui_servers_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-page-tab-go="backups"` | web/index.html:4337 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-compat-reasons` | web/index.html:4343 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-pg-label` | web/index.html:4351 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | id `#pg-label` | web/index.html:4351 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-pg-label-save` | web/index.html:4352 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-pg-label-result` | web/index.html:4354 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-compose-project` | web/index.html:4358 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-page-tab-go="groups"` | web/index.html:4360 | webui_pending_test.go, webui_picker_test.go, webui_records_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | id `#inst-hosts-editor` | web/index.html:4372 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-reach-box` | web/index.html:4373 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-reach-section` | web/index.html:4373 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-pg-containers` | web/index.html:4374 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-pg-containers-reload` | web/index.html:4375 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | id `#inst-lastop` | web/index.html:4376 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-srv-inst-box` | web/index.html:4377 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-runs-on` | web/index.html:4391 | — | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-page-tab-go` | web/index.html:4336 | — | new test: ui/apps/hub/components/instance/instance-notices.test.tsx::notices for failed, deleting, restoring and refused compat
+- [x] Apps, Marketplace, instance pages (Plan 3) | value `data-page-tab-go="delete"` | web/index.html:4336 | webui_backups_test.go, webui_servers_test.go | new test: ui/apps/hub/components/instance/instance-notices.test.tsx::notices for failed, deleting, restoring and refused compat
+- [x] Apps, Marketplace, instance pages (Plan 3) | value `data-page-tab-go="backups"` | web/index.html:4337 | — | new test: ui/apps/hub/components/instance/instance-notices.test.tsx::notices for failed, deleting, restoring and refused compat
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-compat-reasons` | web/index.html:4343 | — | new test: ui/apps/hub/components/instance/instance-notices.test.tsx::notices for failed, deleting, restoring and refused compat
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-pg-label` | web/index.html:4351 | — | new test: ui/apps/hub/components/instance/overview/instance-card.test.tsx::label saves and says what people now see
+- [x] Apps, Marketplace, instance pages (Plan 3) | id `#pg-label` | web/index.html:4351 | — | new test: ui/apps/hub/components/instance/overview/instance-card.test.tsx::label saves and says what people now see
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-pg-label-save` | web/index.html:4352 | — | new test: ui/apps/hub/components/instance/overview/instance-card.test.tsx::label saves and says what people now see
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-pg-label-result` | web/index.html:4354 | — | new test: ui/apps/hub/components/instance/overview/instance-card.test.tsx::label saves and says what people now see
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-compose-project` | web/index.html:4358 | — | new test: ui/apps/hub/components/instance/overview/instance-card.test.tsx::facts list
+- [x] Apps, Marketplace, instance pages (Plan 3) | value `data-page-tab-go="groups"` | web/index.html:4360 | webui_pending_test.go, webui_picker_test.go, webui_records_test.go | new test: ui/apps/hub/components/instance/overview/instance-card.test.tsx::who is in it links to the Groups tab
+- [x] Apps, Marketplace, instance pages (Plan 3) | id `#inst-hosts-editor` | web/index.html:4372 | — | new test: ui/apps/hub/components/instance/host-editor.test.tsx::fixed routers are read-only with their note
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-reach-box` | web/index.html:4373 | — | new test: ui/apps/hub/components/instance/access-tab.test.tsx::shows mode, providers and public-links
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-reach-section` | web/index.html:4373 | — | new test: ui/apps/hub/components/instance/access-tab.test.tsx::shows mode, providers and public-links
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-pg-containers` | web/index.html:4374 | — | new test: ui/apps/hub/components/instance/overview/containers-card.test.tsx::containers: 4 of 5 running, restarting (3 times), refresh
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-pg-containers-reload` | web/index.html:4375 | — | new test: ui/apps/hub/components/instance/overview/containers-card.test.tsx::containers: 4 of 5 running, restarting (3 times), refresh
+- [x] Apps, Marketplace, instance pages (Plan 3) | id `#inst-lastop` | web/index.html:4376 | — | new test: ui/apps/hub/components/instance/overview/last-op-card.test.tsx::last op and newest backup lines; show steps opens the sheet
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-srv-inst-box` | web/index.html:4377 | — | new test: ui/apps/hub/components/instance/overview/server-card.test.tsx::move confirms with the typed id and opens the sheet
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-runs-on` | web/index.html:4391 | — | new test: ui/apps/hub/components/instance/overview/instance-card.test.tsx::facts list
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-managed-by-portcullis` | web/index.html:4409 | webui_mail_test.go, webui_marketplace_test.go | new test: ui/apps/hub/components/apps/apps-table.test.tsx::rows match the mockup
-- [ ] Apps, Marketplace, instance pages (Plan 3) | id `#inst-move-domain` | web/index.html:4416 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-inst-fill` | web/index.html:4417 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-inst-fill="1"` | web/index.html:4417 | webui_drift_test.go, webui_servers_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | id `#inst-hosts-result` | web/index.html:4419 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-inst-save-hosts` | web/index.html:4420 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-inst-save-hosts="1"` | web/index.html:4420 | webui_drift_test.go, webui_servers_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-grp-card` | web/index.html:4532 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-pg-create-groups` | web/index.html:4539 | — | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | id `#inst-move-domain` | web/index.html:4416 | — | new test: ui/apps/hub/components/instance/overview/addresses-card.test.tsx::Fill hostnames uses the chosen domain and keeps fixed rows
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-inst-fill` | web/index.html:4417 | — | new test: ui/apps/hub/components/instance/overview/addresses-card.test.tsx::Fill hostnames uses the chosen domain and keeps fixed rows
+- [x] Apps, Marketplace, instance pages (Plan 3) | value `data-inst-fill="1"` | web/index.html:4417 | webui_drift_test.go, webui_servers_test.go | new test: ui/apps/hub/components/instance/overview/addresses-card.test.tsx::Fill hostnames uses the chosen domain and keeps fixed rows
+- [x] Apps, Marketplace, instance pages (Plan 3) | id `#inst-hosts-result` | web/index.html:4419 | — | new test: ui/apps/hub/components/instance/overview/addresses-card.test.tsx::refusal shows in #inst-hosts-result and keeps the values
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-inst-save-hosts` | web/index.html:4420 | — | new test: ui/apps/hub/components/instance/overview/addresses-card.test.tsx::refusal shows in #inst-hosts-result and keeps the values
+- [x] Apps, Marketplace, instance pages (Plan 3) | value `data-inst-save-hosts="1"` | web/index.html:4420 | webui_drift_test.go, webui_servers_test.go | new test: ui/apps/hub/components/instance/overview/addresses-card.test.tsx::refusal shows in #inst-hosts-result and keeps the values
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-grp-card` | web/index.html:4532 | — | new test: ui/apps/hub/components/instance/groups-tab.test.tsx::missing admins group offers Create missing groups and posts {id}
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-pg-create-groups` | web/index.html:4539 | — | new test: ui/apps/hub/components/instance/groups-tab.test.tsx::missing admins group offers Create missing groups and posts {id}
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-inst-close` | web/index.html:4561 | webui_setup_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-inst-close="1"` | web/index.html:4561 | webui_drift_test.go, webui_servers_test.go, webui_setup_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-setup-err` | web/index.html:4654 | webui_setup_test.go | new test: —
@@ -455,17 +455,17 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-bk-go-delete` | web/index.html:5172 | webui_delete_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-open-instance` | web/index.html:5218 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-part="bool"` | web/index.html:5343 | webui_records_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-ipane="logs"` | web/index.html:5350 | webui_usage_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-reach` | web/index.html:5495 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-reach-mode` | web/index.html:5497 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | id `#reach-mode` | web/index.html:5497 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-reach-through` | web/index.html:5499 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-reach-via` | web/index.html:5500 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-reach-via="*"` | web/index.html:5500 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-reach-public-links` | web/index.html:5504 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-reach-save` | web/index.html:5507 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-reach-result` | web/index.html:5509 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | confirm `'Make ' + id + ' reachable ' + what + '? It restarts.'` | web/index.html:5520 | — | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | value `data-ipane="logs"` | web/index.html:5350 | webui_usage_test.go | new test: ui/apps/hub/components/instance/tab-bar.test.tsx::tab bar: data-ptab / data-ipane, aria-current, phone scroll
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-reach` | web/index.html:5495 | — | new test: ui/apps/hub/components/instance/access-tab.test.tsx::shows mode, providers and public-links
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-reach-mode` | web/index.html:5497 | — | new test: ui/apps/hub/components/instance/access-tab.test.tsx::shows mode, providers and public-links
+- [x] Apps, Marketplace, instance pages (Plan 3) | id `#reach-mode` | web/index.html:5497 | — | new test: ui/apps/hub/components/instance/access-tab.test.tsx::shows mode, providers and public-links
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-reach-through` | web/index.html:5499 | — | new test: ui/apps/hub/components/instance/access-tab.test.tsx::shows mode, providers and public-links
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-reach-via` | web/index.html:5500 | — | new test: ui/apps/hub/components/instance/access-tab.test.tsx::shows mode, providers and public-links
+- [x] Apps, Marketplace, instance pages (Plan 3) | value `data-reach-via="*"` | web/index.html:5500 | — | new test: ui/apps/hub/components/instance/access-tab.test.tsx::shows mode, providers and public-links
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-reach-public-links` | web/index.html:5504 | — | new test: ui/apps/hub/components/instance/access-tab.test.tsx::shows mode, providers and public-links
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-reach-save` | web/index.html:5507 | — | new test: ui/apps/hub/components/instance/access-tab.test.tsx::the confirm words and Save and restart PUTs the body
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-reach-result` | web/index.html:5509 | — | new test: ui/apps/hub/components/instance/access-tab.test.tsx::the confirm words and Save and restart PUTs the body
+- [x] Apps, Marketplace, instance pages (Plan 3) | confirm `'Make ' + id + ' reachable ' + what + '? It restarts.'` | web/index.html:5520 | — | new test: ui/apps/hub/components/instance/access-tab.test.tsx::the confirm words and Save and restart PUTs the body
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-vpn-provider` | web/index.html:5536 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-vpn-wire` | web/index.html:5537 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-vpn-refresh` | web/index.html:5538 | — | new test: —
@@ -1262,28 +1262,28 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Settings (Plan 7) | hook `data-srv-expect` | web/servers.js:400 | webui_servers_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-srv-typed` | web/servers.js:402 | webui_servers_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-srv-cancel` | web/servers.js:404 | webui_servers_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-srv-inst` | web/servers.js:409 | webui_servers_test.go | new test: —
-- [ ] Settings (Plan 7) | fresh-auth `fresh(action, …)` (calls PortcullisFreshAuth.start) | web/servers.js:461 | webui_servers_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-runs-on` | web/servers.js:552 | webui_servers_test.go | new test: —
+- [x] Settings (Plan 7) | hook `data-srv-inst` | web/servers.js:409 | webui_servers_test.go | new test: ui/apps/hub/components/instance/overview/server-card.test.tsx::move confirms with the typed id and opens the sheet
+- [x] Settings (Plan 7) | fresh-auth `fresh(action, …)` (calls PortcullisFreshAuth.start) | web/servers.js:461 | webui_servers_test.go | new test: ui/apps/hub/components/instance/overview/server-card.test.tsx::undo and leftover start freshAuth inside the approve click
+- [x] Settings (Plan 7) | hook `data-runs-on` | web/servers.js:552 | webui_servers_test.go | new test: ui/apps/hub/components/instance/overview/instance-card.test.tsx::facts list
 - [ ] Settings (Plan 7) | hook `data-setup-server` | web/servers.js:560 | webui_servers_test.go | new test: —
 - [ ] Settings (Plan 7) | id `#setup-server` | web/servers.js:560 | webui_servers_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-srv-undo` | web/servers.js:579 | webui_servers_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-srv-iact` | web/servers.js:581 | webui_servers_test.go | new test: —
-- [ ] Settings (Plan 7) | value `data-srv-iact="undo"` | web/servers.js:581 | webui_servers_test.go | new test: —
-- [ ] Settings (Plan 7) | value `data-srv-iact="leftover"` | web/servers.js:583 | webui_servers_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-srv-move-to` | web/servers.js:587 | webui_servers_test.go | new test: —
-- [ ] Settings (Plan 7) | value `data-srv-iact="move"` | web/servers.js:588 | webui_servers_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-srv-orphaned` | web/servers.js:592 | webui_servers_test.go | new test: —
-- [ ] Settings (Plan 7) | value `data-srv-iact="forget"` | web/servers.js:594 | webui_servers_test.go | new test: —
-- [ ] Settings (Plan 7) | value `data-srv-iact="lift"` | web/servers.js:596 | webui_servers_test.go | new test: —
-- [ ] Settings (Plan 7) | fresh-auth `fresh('undo')` (calls PortcullisFreshAuth.start) | web/servers.js:616 | webui_servers_test.go | new test: —
-- [ ] Settings (Plan 7) | fresh-auth `fresh('leftover')` (calls PortcullisFreshAuth.start) | web/servers.js:623 | webui_servers_test.go | new test: —
-- [ ] Settings (Plan 7) | fresh-auth `fresh('lift')` (calls PortcullisFreshAuth.start) | web/servers.js:635 | webui_servers_test.go | new test: —
-- [ ] Settings (Plan 7) | showConfirm `b, 'move', id, 'Move ' + id + ' to ' + serverName(sel ? sel.value : '') + '? It…` | web/servers.js:653 | webui_servers_test.go | new test: —
-- [ ] Settings (Plan 7) | showConfirm `b, 'undo', id, 'Undo the move of ' + id + '? Changes since the move are lost. T…` | web/servers.js:657 | webui_servers_test.go | new test: —
-- [ ] Settings (Plan 7) | showConfirm `b, 'leftover', id, 'Remove the old copy of ' + id + ' (its volumes on the old s…` | web/servers.js:660 | webui_servers_test.go | new test: —
-- [ ] Settings (Plan 7) | showConfirm `b, 'forget', id, 'Forget ' + id + '? Its state, Keycloak clients and groups are…` | web/servers.js:663 | webui_servers_test.go | new test: —
-- [ ] Settings (Plan 7) | showConfirm `b, 'lift', '', 'Lift the quarantine of ' + id + ' on ' + serverName(inst.server…` | web/servers.js:666 | webui_servers_test.go | new test: —
+- [x] Settings (Plan 7) | hook `data-srv-undo` | web/servers.js:579 | webui_servers_test.go | new test: ui/apps/hub/components/instance/overview/server-card.test.tsx::undo within 7 days only; after: The 7 days to undo it are over
+- [x] Settings (Plan 7) | hook `data-srv-iact` | web/servers.js:581 | webui_servers_test.go | new test: ui/apps/hub/components/instance/overview/server-card.test.tsx::undo within 7 days only; after: The 7 days to undo it are over
+- [x] Settings (Plan 7) | value `data-srv-iact="undo"` | web/servers.js:581 | webui_servers_test.go | new test: ui/apps/hub/components/instance/overview/server-card.test.tsx::undo within 7 days only; after: The 7 days to undo it are over
+- [x] Settings (Plan 7) | value `data-srv-iact="leftover"` | web/servers.js:583 | webui_servers_test.go | new test: ui/apps/hub/components/instance/overview/server-card.test.tsx::undo and leftover start freshAuth inside the approve click
+- [x] Settings (Plan 7) | hook `data-srv-move-to` | web/servers.js:587 | webui_servers_test.go | new test: ui/apps/hub/components/instance/overview/server-card.test.tsx::move confirms with the typed id and opens the sheet
+- [x] Settings (Plan 7) | value `data-srv-iact="move"` | web/servers.js:588 | webui_servers_test.go | new test: ui/apps/hub/components/instance/overview/server-card.test.tsx::move confirms with the typed id and opens the sheet
+- [x] Settings (Plan 7) | hook `data-srv-orphaned` | web/servers.js:592 | webui_servers_test.go | new test: ui/apps/hub/components/instance/overview/server-card.test.tsx::forget sends ?forget=1 with confirm and no fresh sign-in
+- [x] Settings (Plan 7) | value `data-srv-iact="forget"` | web/servers.js:594 | webui_servers_test.go | new test: ui/apps/hub/components/instance/overview/server-card.test.tsx::forget sends ?forget=1 with confirm and no fresh sign-in
+- [x] Settings (Plan 7) | value `data-srv-iact="lift"` | web/servers.js:596 | webui_servers_test.go | new test: ui/apps/hub/components/instance/overview/server-card.test.tsx::lift posts the proof
+- [x] Settings (Plan 7) | fresh-auth `fresh('undo')` (calls PortcullisFreshAuth.start) | web/servers.js:616 | webui_servers_test.go | new test: ui/apps/hub/components/instance/overview/server-card.test.tsx::undo and leftover start freshAuth inside the approve click
+- [x] Settings (Plan 7) | fresh-auth `fresh('leftover')` (calls PortcullisFreshAuth.start) | web/servers.js:623 | webui_servers_test.go | new test: ui/apps/hub/components/instance/overview/server-card.test.tsx::undo and leftover start freshAuth inside the approve click
+- [x] Settings (Plan 7) | fresh-auth `fresh('lift')` (calls PortcullisFreshAuth.start) | web/servers.js:635 | webui_servers_test.go | new test: ui/apps/hub/components/instance/overview/server-card.test.tsx::lift posts the proof
+- [x] Settings (Plan 7) | showConfirm `b, 'move', id, 'Move ' + id + ' to ' + serverName(sel ? sel.value : '') + '? It…` | web/servers.js:653 | webui_servers_test.go | new test: ui/apps/hub/components/instance/overview/server-card.test.tsx::move confirms with the typed id and opens the sheet
+- [x] Settings (Plan 7) | showConfirm `b, 'undo', id, 'Undo the move of ' + id + '? Changes since the move are lost. T…` | web/servers.js:657 | webui_servers_test.go | new test: ui/apps/hub/components/instance/overview/server-card.test.tsx::undo within 7 days only; after: The 7 days to undo it are over
+- [x] Settings (Plan 7) | showConfirm `b, 'leftover', id, 'Remove the old copy of ' + id + ' (its volumes on the old s…` | web/servers.js:660 | webui_servers_test.go | new test: ui/apps/hub/components/instance/overview/server-card.test.tsx::undo and leftover start freshAuth inside the approve click
+- [x] Settings (Plan 7) | showConfirm `b, 'forget', id, 'Forget ' + id + '? Its state, Keycloak clients and groups are…` | web/servers.js:663 | webui_servers_test.go | new test: ui/apps/hub/components/instance/overview/server-card.test.tsx::forget sends ?forget=1 with confirm and no fresh sign-in
+- [x] Settings (Plan 7) | showConfirm `b, 'lift', '', 'Lift the quarantine of ' + id + ' on ' + serverName(inst.server…` | web/servers.js:666 | webui_servers_test.go | new test: ui/apps/hub/components/instance/overview/server-card.test.tsx::lift posts the proof
 - [ ] Settings (Plan 7) | hook `data-settings-tab` | web/settingsnav.js:11 | webui_settingsnav_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-settings-section` | web/settingsnav.js:12 | webui_settingsnav_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-signin-action` | web/signin.js:34 | webui_impersonation_test.go, webui_mysignin_test.go, webui_signin_test.go | new test: —

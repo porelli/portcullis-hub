@@ -14,7 +14,8 @@ import type { Bypass, InstanceView } from '@portcullis/api';
 import { Mono, cn } from '@portcullis/ui';
 import { bypassDetails, bypassLabel } from '../../lib/apps/bypass';
 
-export type BypassScope = 'line' | 'page';
+/** 'access': the instance's Access tab, where every panel is always shown (`shown`). */
+export type BypassScope = 'line' | 'page' | 'access';
 
 const openSet = new Set<string>();
 const listeners = new Set<() => void>();
@@ -82,15 +83,22 @@ export function BypassDetails({
   scope,
   i,
   className,
+  shown = false,
+  heading = 'h5',
 }: {
   b: Bypass;
   inst: InstanceView;
   scope: BypassScope;
   i: number;
   className?: string;
+  /** Always shown, with no toggle (the Access tab). */
+  shown?: boolean;
+  /** The label's heading level: h5 under a row, h3 inside a card's h2 (the Access tab). */
+  heading?: 'h3' | 'h5';
 }) {
   const key = keyOf(scope, inst.id, i);
-  const open = useOpen(key);
+  const open = useOpen(key) || shown;
+  const Heading = heading;
   const d = bypassDetails(b);
   const hosts = b.hosts || [];
   return (
@@ -101,7 +109,7 @@ export function BypassDetails({
       hidden={!open}
       className={cn('rounded-md border border-warn/60 bg-surface-2 p-3 text-sm', className)}
     >
-      <h5 className="mb-2 font-semibold">{bypassLabel(b)}</h5>
+      <Heading className="mb-2 font-semibold">{bypassLabel(b)}</Heading>
       <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1">
         <dt className="text-text-muted">{d.hostLabel}</dt>
         <dd>

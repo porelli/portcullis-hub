@@ -1,0 +1,4 @@
+[
+  {"name": "family.example.net", "provider": "porkbun", "records_ok": true, "cert_not_after": null, "last_error": "", "state": "ready", "caa_ok": true, "dnssec": ""},
+  {"name": "later.example.net", "provider": "porkbun", "records_ok": false, "cert_not_after": null, "last_error": "", "state": "pending", "caa_ok": true, "dnssec": ""}
+]

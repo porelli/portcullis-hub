@@ -5,6 +5,7 @@ import type { OpRecord, UpdatePreview, UpdatesList } from '@portcullis/api';
 import { ConfirmProvider, Toaster } from '@portcullis/ui';
 import { InstanceUpdatesCard } from './instance-updates-card';
 import { OpProgressProvider } from '../op/op-progress-context';
+import { linkHref } from '../../test/test-render';
 import { OP_ID, running } from '../op/test-fixtures';
 import { FAILED_OP_ID, PLAN_HASH, heldMajor, listOf, paused } from './test-fixtures';
 import {
@@ -210,8 +211,7 @@ describe('<InstanceUpdatesCard>', () => {
     expect(alert).toHaveTextContent(refusal);
     expect(alert).toHaveTextContent(`Can't update nextcloud now: ${refusal} Open the Database tab`);
     // A database upgrade is pending (the preview's databases): the drawn link.
-    expect(within(alert as HTMLElement).getByRole('link', { name: 'Open the Database tab' })).toHaveAttribute(
-      'href',
+    expect(linkHref(within(alert as HTMLElement).getByRole('link', { name: 'Open the Database tab' }))).toBe(
       '/apps/instance/?id=nextcloud&tab=database'
     );
     // Disabled, as drawn, while the preview refuses.

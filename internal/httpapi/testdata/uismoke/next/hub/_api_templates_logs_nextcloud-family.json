@@ -1,0 +1,10 @@
+{
+  "lines": [
+    {"service": "app", "ts": "2026-12-22T07:41:02Z", "level": "", "line": "[notice] Apache/2.4.62 configured -- resuming normal operations"},
+    {"service": "office", "ts": "2026-12-22T07:41:09Z", "level": "warn", "line": "wsd-00001: Warning: unable to set seccomp filter"},
+    {"service": "office", "ts": "2026-12-22T07:41:12Z", "level": "error", "line": "ERROR: loolwsd exited with status 1"},
+    {"service": "db", "ts": "2026-12-22T07:41:13Z", "level": "info", "line": "LOG:  checkpoint complete"},
+    {"service": "redis", "ts": "", "level": "", "line": "1:M Ready to accept connections tcp"}
+  ],
+  "services": ["app", "db", "office", "redis"]
+}

@@ -1,17 +1,18 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, screen, cleanup, waitFor } from '@testing-library/react';
+import { screen, cleanup, waitFor } from '@testing-library/react';
 import { axe } from 'vitest-axe';
 import { redirectLegacyHash } from '@portcullis/routes';
-import { ConfirmProvider } from '@portcullis/ui';
 import InstancePage from '../app/apps/instance/page';
-import { OpProgressProvider } from '../components/op/op-progress-context';
 import { heldMajor, listOf } from '../components/updates/test-fixtures';
+import { AXE_RULES, stubWide } from './test-render';
+import { renderPage, servePage } from './instance-render';
 import { json, makeSession, mockApi, renderWithSession } from '../../../packages/ui/test/session-fixture';
 
 let search = '';
 vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(search),
   usePathname: () => '/apps/instance',
+  useRouter: () => ({ push: () => {}, replace: () => {} }),
 }));
 
 afterEach(() => {
@@ -19,6 +20,8 @@ afterEach(() => {
   search = '';
   vi.unstubAllGlobals();
 });
+
+const q = (sel: string) => document.querySelector<HTMLElement>(sel);
 
 describe('/apps/instance', () => {
   it('without an id renders <NotFound what="instance">', async () => {
@@ -38,65 +41,38 @@ describe('/apps/instance', () => {
     expect(await screen.findByRole('heading', { name: 'instance not found' })).toBeTruthy();
   });
 
-  it('with an id renders the instance placeholder', async () => {
-    search = '?id=nextcloud';
-    mockApi({
-      'GET /api/session': () => json(makeSession()),
-      'GET /api/instances': () => json([{ id: 'nextcloud', name: 'Nextcloud', label: '', template: 'nextcloud' }]),
-    });
-    const { container } = renderWithSession(<InstancePage />);
+  it('with an id renders the instance page in #tab-instance #instance-page', async () => {
+    stubWide(true);
+    search = '?id=nextcloud&tab=logs';
+    servePage();
+    const { container } = renderPage(<InstancePage />);
     expect(screen.queryByRole('heading', { name: 'instance not found' })).toBeNull();
-    // The h1 is the display name (Nextcloud), with the id under it.
-    await waitFor(() => expect(screen.getByRole('heading', { name: 'Nextcloud' })).toBeTruthy());
+    // Plan 2 Task 10b: the h1 is the display name, with the id under it.
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: 'Nextcloud · Home' })).toBeTruthy());
     expect(screen.getByText('nextcloud', { selector: '.font-mono' })).toBeTruthy();
-    expect(document.querySelector('[data-upd-section]')).toBeNull();
-    // Accessibility check (heading-order disabled: EmptyState has h3 after the page h1)
-    const results = await axe(container, {
-      rules: {
-        'heading-order': { enabled: false },
-      },
-    });
+    expect(q('#tab-instance #instance-page [data-page-head]')).toBeTruthy();
+    // ?tab= is read from the URL.
+    await waitFor(() => expect(q('#tab-instance #instance-page [data-ipane="logs"]')).toBeTruthy());
+    expect(q('[data-upd-section]')).toBeNull();
+    const results = await axe(container, AXE_RULES);
     expect(results.violations).toEqual([]);
   });
 
   it('/apps/instance/?id=x&tab=updates renders the card', async () => {
-    search = '?id=x&tab=updates';
-    vi.stubGlobal('matchMedia', (query: string) => ({
-      matches: true,
-      media: query,
-      addEventListener: () => {},
-      removeEventListener: () => {},
-    }));
-    mockApi({
-      'GET /api/session': () => json(makeSession()),
-      'GET /api/instances': () => json([{ id: 'x', name: 'App X', label: '', template: 'x' }]),
-      'GET /api/updates': () => json(listOf({ instance: 'x' })),
-      'GET /api/instances/x/update': () => json(heldMajor({ instance: 'x' })),
+    search = '?id=nextcloud&tab=updates';
+    stubWide(true);
+    servePage({
+      routes: {
+        'GET /api/updates': () => json(listOf({ instance: 'nextcloud' })),
+        'GET /api/instances/nextcloud/update': () => json(heldMajor({ instance: 'nextcloud' })),
+      },
     });
-    renderWithSession(
-      <ConfirmProvider>
-        <OpProgressProvider>
-          <InstancePage />
-        </OpProgressProvider>
-      </ConfirmProvider>
-    );
+    renderPage(<InstancePage />);
     // The h1 is the display name, with the id under it.
-    expect(await screen.findByRole('heading', { name: 'App X' })).toBeTruthy();
-    expect(screen.getByText('x', { selector: '.font-mono' })).toBeTruthy();
-    await waitFor(() => expect(document.querySelector('[data-upd-section] [data-upd-box] [data-upd-go]')).toBeTruthy());
-    expect(screen.queryByText('Instance page is coming')).toBeNull();
-  });
-
-  it('with an unknown id shows the id as fallback', async () => {
-    search = '?id=unknown';
-    mockApi({
-      'GET /api/session': () => json(makeSession()),
-      'GET /api/instances': () => json([{ id: 'nextcloud', name: 'Nextcloud' }]),
-    });
-    renderWithSession(<InstancePage />);
-    // The h1 falls back to the id when the instance is not in the list
-    await waitFor(() => expect(screen.getByRole('heading', { name: 'unknown' })).toBeTruthy());
-    expect(screen.getByText('unknown', { selector: '.font-mono' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Nextcloud · Home' })).toBeTruthy();
+    expect(screen.getByText('nextcloud', { selector: '.font-mono' })).toBeTruthy();
+    await waitFor(() => expect(q('[data-ipane="updates"] [data-upd-section] [data-upd-box] [data-upd-go]')).toBeTruthy());
+    expect(screen.queryByText(/This tab is built in Plan/)).toBeNull();
   });
 
   it('shows the id while loading and when API fails', async () => {
@@ -107,12 +83,13 @@ describe('/apps/instance', () => {
         throw new Error('Network error');
       },
     });
-    renderWithSession(<InstancePage />);
+    renderPage(<InstancePage />);
     // Wait for the session to load, then check the h1 shows the id
     await waitFor(() => expect(screen.getByRole('heading', { name: 'nextcloud' })).toBeTruthy());
     expect(screen.getByText('nextcloud', { selector: '.font-mono' })).toBeTruthy();
-    // The id remains as the fallback even after the API fails
-    await waitFor(() => expect(screen.getByRole('heading', { name: 'nextcloud' })).toBeTruthy());
+    // The id remains as the fallback after the API fails, with why.
+    await waitFor(() => expect(screen.getByRole('alert')).toBeTruthy());
+    expect(screen.getByRole('heading', { name: 'nextcloud' })).toBeTruthy();
   });
 
   it('the legacy hash #apps/x/updates redirects there', () => {

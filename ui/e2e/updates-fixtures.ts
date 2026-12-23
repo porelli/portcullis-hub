@@ -27,11 +27,16 @@
  * (the fresh-auth popup's too) is answered here or aborted. No fixture
  * holds a real secret: the fresh-auth code is a fixed placeholder.
  */
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import type { Page, Request, Route } from '@playwright/test';
 import type { AsyncOp, DBBatchPreview, ImagePull, OpRecord, OpStep, UpdatePreview, UpdatesList } from '@portcullis/api';
 import { failedAfterSwitch, running } from '../apps/hub/components/op/test-fixtures';
 import { BATCH_OPS, batchEndedList, batchRunningList, childRecord } from '../apps/hub/components/updates/test-fixtures';
-import { HUB_URL } from './fixtures-hub';
+import { HUB_URL, REPO_ROOT } from './fixtures-hub';
+
+/** nextcloud's logo (its catalog entry has logo_url): the instance page's header draws it. */
+const LOGO = resolve(REPO_ROOT, 'internal/httpapi/testdata/uismoke/next/hub/_api_catalog_nextcloud_logo.svg');
 
 export type Scenario = 'idle' | 'impersonating' | 'op-pulling' | 'running-batch' | 'ended-batch';
 
@@ -314,6 +319,10 @@ export async function routeUpdates(page: Page, scenario: Scenario): Promise<Upda
         body: `<!doctype html><meta http-equiv="refresh" content="0;url=${back.href.replace(/&/g, '&amp;')}"><title>Sign in</title>`,
       });
     }
+  );
+
+  await page.route(on('/api/catalog/nextcloud/logo.svg'), (route) =>
+    route.fulfill({ contentType: 'image/svg+xml', body: readFileSync(LOGO), headers: NO_STORE })
   );
 
   if (scenario === 'impersonating') {

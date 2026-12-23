@@ -538,7 +538,8 @@ for (const theme of ['dark', 'light'] as const) {
       await openCard(page, 'nextcloud');
       // The h1 is the display name (Nextcloud), with the id under it.
       await expect(page.locator('h1')).toHaveText('Nextcloud');
-      const mono = page.locator('h1 + .font-mono, h1 ~ .font-mono').first();
+      // Plan 3b's header: the mono id is on the line under the h1.
+      const mono = page.locator('[data-page-head] h1 ~ * .font-mono').first();
       await expect(mono).toHaveText('nextcloud');
       await expect(page.locator('[data-upd-reason]')).toContainText(
         "Held for you. nextcloud's mode applies patch and minor updates only"
@@ -570,7 +571,8 @@ for (const theme of ['dark', 'light'] as const) {
       const title = await h1.getAttribute('title');
       expect(title).toBe('Nextcloud · A Very Long Family Label That Should Truncate Properly At Narrow Widths');
       // The id shows under it
-      const mono = page.locator('h1 + .font-mono, h1 ~ .font-mono').first();
+      // Plan 3b's header: the mono id is on the line under the h1.
+      const mono = page.locator('[data-page-head] h1 ~ * .font-mono').first();
       await expect(mono).toHaveText('nextcloud-long');
       // No horizontal scroll at 390px
       await expectNoHorizontalScroll(page);

@@ -1,0 +1,11 @@
+{
+  "op": "enable",
+  "op_id": "op-family-enable",
+  "at": "2026-12-22T07:41:00Z",
+  "ok": true,
+  "stoppable": false,
+  "steps": [
+    {"key": "start", "label": "Start the containers", "state": "done"},
+    {"key": "check", "label": "Check it answers", "state": "done"}
+  ]
+}

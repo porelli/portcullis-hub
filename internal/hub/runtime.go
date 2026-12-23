@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"regexp"
 	"slices"
 	"sort"
 	"strings"
@@ -381,45 +382,200 @@ func (h *Hub) statusSkipsLocked(t *templates.Template) (inactive, scaledOff map[
 }
 
 // Logs returns the last lines of the app's containers (optionally one
-// service), interleaved by timestamp.
+// service), interleaved by timestamp. The MCP's get_logs reads it.
 func (h *Hub) Logs(ctx context.Context, id, service string, lines int) ([]byte, error) {
+	srcs, _, err := h.readLogs(ctx, id, service, lines, nil)
+	if err != nil {
+		return nil, err
+	}
+	sources := map[string][]byte{}
+	for _, s := range srcs {
+		sources[s.name] = []byte(s.text + "\n")
+	}
+	return docker.MergeLogs(sources, lines), nil
+}
+
+// logSource is one container's log output as readLogs read it: the
+// engine's timestamped lines, redacted.
+type logSource struct {
+	name, service, text string
+}
+
+// readLogs reads the last lines of each of instance id's containers
+// (optionally one service's) with the engine's timestamps — Docker,
+// Podman, Kubernetes or a worker's agent alike (rtOf) — prep'd (nil:
+// as read), then redacted (F44); services: the instance's services.
+func (h *Hub) readLogs(ctx context.Context, id, service string, lines int, prep func(string) string) ([]logSource, []string, error) {
 	t := h.Template(id)
 	if t == nil {
-		return nil, ErrNotFound
+		return nil, nil, ErrNotFound
 	}
 	if lines < 1 || lines > 10000 {
-		return nil, statusErr(400, "lines must be 1-10000")
+		return nil, nil, statusErr(400, "lines must be 1-10000")
 	}
 	cs, services, err := h.appContainers(ctx, t)
 	if service != "" && !contains(services, service) {
-		return nil, statusErr(400, "invalid service")
+		return nil, nil, statusErr(400, "invalid service")
 	}
 	if err != nil {
-		return nil, statusErr(502, "docker: %v", err)
+		return nil, nil, statusErr(502, "docker: %v", err)
 	}
 	// An instance's current NT hashes never reach the logs API (F44):
 	// unreadable ones = 503 before anything is read.
 	if _, err := h.redactCredentialHashes(t, "", false); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	sources := map[string][]byte{}
+	var out []logSource
 	for _, c := range cs {
 		if service != "" && c.Service != service {
 			continue
 		}
-		out, err := h.rtOf(id).Logs(ctx, c.ID, lines, true)
+		raw, err := h.rtOf(id).Logs(ctx, c.ID, lines, true)
 		if err != nil {
-			out = []byte(fmt.Sprintf("[hub: cannot read logs: %v]\n", err))
+			raw = []byte(fmt.Sprintf("[hub: cannot read logs: %v]\n", err))
+		}
+		s := string(raw)
+		if prep != nil {
+			s = prep(s)
 		}
 		// The engine caps the bytes it reads: a source may end in a cut
 		// hash.
-		red, rerr := h.redactCredentialHashes(t, strings.TrimRight(string(out), "\n"), true)
+		red, rerr := h.redactCredentialHashes(t, strings.TrimRight(s, "\n"), true)
 		if rerr != nil {
-			return nil, rerr
+			return nil, nil, rerr
 		}
-		sources[c.Name] = []byte(red + "\n")
+		out = append(out, logSource{name: c.Name, service: c.Service, text: red})
 	}
-	return docker.MergeLogs(sources, lines), nil
+	return out, services, nil
+}
+
+// LogLine is one line of GET /api/templates/logs/{id} (contract §11.9).
+type LogLine struct {
+	Service string `json:"service"`
+	// TS is the engine's RFC 3339 timestamp, at its precision; "" when
+	// the engine gave none.
+	TS string `json:"ts"`
+	// Level is error | warn | info | debug, or "" (levelOf).
+	Level string `json:"level"`
+	// Line is the text: ANSI escapes stripped, secrets redacted as in Logs.
+	Line string `json:"line"`
+}
+
+// LogsView is GET /api/templates/logs/{id}.
+type LogsView struct {
+	// Lines: oldest first, at most the asked lines per service.
+	Lines []LogLine `json:"lines"`
+	// Services: the instance's services, for the picker.
+	Services []string `json:"services"`
+}
+
+// LogLines is Logs as structured lines (the logs route): each
+// container's timestamped lines, ANSI escapes stripped before the
+// redaction, merged by time (stable), the newest lines kept per service.
+func (h *Hub) LogLines(ctx context.Context, id, service string, lines int) (LogsView, error) {
+	srcs, services, err := h.readLogs(ctx, id, service, lines, stripANSI)
+	if err != nil {
+		return LogsView{}, err
+	}
+	type stamped struct {
+		at time.Time
+		l  LogLine
+	}
+	var all []stamped
+	for _, s := range srcs {
+		if s.text == "" {
+			continue
+		}
+		for _, raw := range strings.Split(s.text, "\n") {
+			raw = strings.TrimSuffix(raw, "\r")
+			st := stamped{l: LogLine{Service: s.service, Line: raw}}
+			if sp := strings.IndexByte(raw, ' '); sp > 0 {
+				if at, err := time.Parse(time.RFC3339Nano, raw[:sp]); err == nil {
+					st.at, st.l.TS, st.l.Line = at, raw[:sp], raw[sp+1:]
+				}
+			}
+			st.l.Level = levelOf(st.l.Line)
+			all = append(all, st)
+		}
+	}
+	sort.SliceStable(all, func(i, j int) bool { return all[i].at.Before(all[j].at) })
+	// The newest lines of each service (a service's replicas together).
+	keep := make([]bool, len(all))
+	per := map[string]int{}
+	for i := len(all) - 1; i >= 0; i-- {
+		if per[all[i].l.Service] < lines {
+			per[all[i].l.Service]++
+			keep[i] = true
+		}
+	}
+	v := LogsView{Lines: []LogLine{}, Services: services}
+	if v.Services == nil {
+		v.Services = []string{}
+	}
+	for i, st := range all {
+		if keep[i] {
+			v.Lines = append(v.Lines, st.l)
+		}
+	}
+	return v, nil
+}
+
+// ansiRe: the terminal escapes a container writes — CSI (colours, cursor),
+// OSC (titles, links; BEL or ST ended), nF (character sets: tput sgr0's
+// ESC ( B), and the two-byte Fp (ESC 7 / 8 / = / >) and Fe escapes.
+var ansiRe = regexp.MustCompile(`\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)|[ -/]+[0-~]|[0-?]|[@-Z\\-_])`)
+
+// stripANSI removes the terminal escapes from s (logs are text, never
+// markup: contract §11.9).
+func stripANSI(s string) string {
+	if !strings.Contains(s, "\x1b") {
+		return s
+	}
+	return ansiRe.ReplaceAllString(s, "")
+}
+
+var (
+	// levelFieldRe: a JSON "level": "…" or a logfmt level=… value.
+	levelFieldRe = regexp.MustCompile(`(?i)"level"\s*:\s*"([^"]*)"|(?:^|[\s,{])level=(?:"([^"]*)"|([^\s,"}]+))`)
+	// levelTagRe: a bracketed level tag ([error], Apache's [mod:notice]).
+	levelTagRe = regexp.MustCompile(`(?i)\[(?:[\w.-]+:)?(emerg|alert|crit|critical|fatal|error|err|warn|warning|notice|info|debug|trace)\]`)
+	// levelWordRe: a bare upper-case level word.
+	levelWordRe = regexp.MustCompile(`\b(ERROR|WARNING|WARN|INFO|DEBUG)\b`)
+)
+
+// levelOf is a log line's level (error | warn | info | debug, or ""):
+// the first of a JSON / logfmt level value, a bracketed tag, a bare
+// upper-case word that names one. A numeric level is never guessed.
+func levelOf(line string) string {
+	if m := levelFieldRe.FindStringSubmatch(line); m != nil {
+		if l := levelWord(m[1] + m[2] + m[3]); l != "" {
+			return l
+		}
+	}
+	if m := levelTagRe.FindStringSubmatch(line); m != nil {
+		return levelWord(m[1])
+	}
+	if m := levelWordRe.FindStringSubmatch(line); m != nil {
+		return levelWord(m[1])
+	}
+	return ""
+}
+
+// levelWord maps a level name to error | warn | info | debug ("" when
+// it names none).
+func levelWord(v string) string {
+	v = strings.ToLower(v)
+	switch {
+	case v == "fatal" || v == "panic" || v == "emerg" || v == "alert" || strings.HasPrefix(v, "crit") || strings.HasPrefix(v, "err"):
+		return "error"
+	case strings.HasPrefix(v, "warn"):
+		return "warn"
+	case v == "info" || v == "notice":
+		return "info"
+	case v == "debug" || v == "trace":
+		return "debug"
+	}
+	return ""
 }
 
 // ExecResult is the outcome of Exec.

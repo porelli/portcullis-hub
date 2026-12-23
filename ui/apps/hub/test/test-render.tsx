@@ -103,3 +103,6 @@ export function panelWith(defs: PortDefinition[], ports: Record<string, string> 
 
 /** jsdom has no canvas: axe's colour-contrast rule can't run here. */
 export const AXE_RULES = { rules: { 'color-contrast': { enabled: false } } };
+
+/** A next/link's href as the export writes it: jsdom drops the trailing slash (trailingSlash is the build's). */
+export const linkHref = (el: Element) => (el.getAttribute('href') || '').replace(/^(\/[^?#]*[^/?#])(?=[?#]|$)/, '$1/');

@@ -3,7 +3,7 @@ import { screen, cleanup, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { axe } from 'vitest-axe';
 import { MissingGroupsAlert } from './missing-groups-alert';
-import { AXE_RULES, renderApps, serveApps } from '../../test/test-render';
+import { AXE_RULES, linkHref, renderApps, serveApps } from '../../test/test-render';
 import { appsMissingGroups } from '../../test/fixtures/apps';
 import { json } from '../../../../packages/ui/test/session-fixture';
 
@@ -43,10 +43,7 @@ describe('<MissingGroupsAlert>', () => {
     const ha = box.querySelector<HTMLButtonElement>('[data-create-groups="homeassistant"]')!;
     expect(ha).toHaveTextContent('Create');
     const haLine = ha.closest('[data-missing-item]')!;
-    expect(within(haLine as HTMLElement).getByRole('link', { name: 'homeassistant' })).toHaveAttribute(
-      'href',
-      '/apps/instance/?id=homeassistant'
-    );
+    expect(linkHref(within(haLine as HTMLElement).getByRole('link', { name: 'homeassistant' }))).toBe('/apps/instance/?id=homeassistant');
     expect(haLine).toHaveTextContent('homeassistant missing: users_homeassistant');
     expect(within(haLine as HTMLElement).getByRole('link', { name: 'users_homeassistant' })).toHaveAttribute(
       'href',

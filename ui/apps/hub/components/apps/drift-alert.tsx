@@ -11,6 +11,7 @@
  * keeps the box) until dismissed or the next action.
  */
 import * as React from 'react';
+import Link from 'next/link';
 import { RefreshCw, X } from 'lucide-react';
 import type { DriftItem } from '@portcullis/api';
 import { Button, Mono, confirm, toast } from '@portcullis/ui';
@@ -98,9 +99,9 @@ function Item({
 
   return (
     <div data-drift-item={d.id} className="flex flex-wrap items-center gap-x-3 gap-y-2">
-      <a className="text-accent underline-offset-2 hover:underline" href={instanceHref(d.id)}>
+      <Link className="text-accent underline-offset-2 hover:underline" href={instanceHref(d.id)}>
         <Mono>{d.id}</Mono>
-      </a>{' '}
+      </Link>{' '}
       <span className="flex-1">
         {d.message} · {d.running}/{d.total} running
       </span>

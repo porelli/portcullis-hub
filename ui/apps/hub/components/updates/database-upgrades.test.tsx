@@ -5,6 +5,7 @@ import type { DBBatchItem, DBBatchPreview, OpRecord, UpdatesList } from '@portcu
 import { ConfirmProvider, Toaster, TypedConfirmProvider, freshAuth, cancelFreshAuth } from '@portcullis/ui';
 import { DatabaseUpgrades } from './database-upgrades';
 import { fleetList } from './test-fixtures';
+import { linkHref } from '../../test/test-render';
 import { IMPERSONATING, json, makeSession, mockApi, renderWithSession } from '../../../../packages/ui/test/session-fixture';
 
 vi.mock('@portcullis/ui', async (importOriginal) => ({
@@ -167,8 +168,8 @@ describe('<DatabaseUpgrades>', () => {
     const mealie = q('[data-upd-db="mealie/postgres"]')!;
     expect(mealie).toHaveTextContent('upgrade available');
     expect(mealie).toHaveTextContent('The app runs pinned on its old database server until you upgrade it');
-    expect(within(wikijs).getByRole('link', { name: 'wikijs' })).toHaveAttribute('href', '/apps/instance/?id=wikijs');
-    expect(wikijs.querySelector('[data-upd-db-open]')).toHaveAttribute('href', '/apps/instance/?id=wikijs&tab=database');
+    expect(linkHref(within(wikijs).getByRole('link', { name: 'wikijs' }))).toBe('/apps/instance/?id=wikijs');
+    expect(linkHref(wikijs.querySelector('[data-upd-db-open]')!)).toBe('/apps/instance/?id=wikijs&tab=database');
     expect(mealie.querySelector('[data-upd-db-open]')).toHaveTextContent('Open');
     expect(document.querySelector('[data-upd-db-step]')).toBeNull();
 

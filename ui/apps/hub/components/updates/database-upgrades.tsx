@@ -12,6 +12,7 @@
  * click itself and then posts the proof.
  */
 import * as React from 'react';
+import Link from 'next/link';
 import type { ColumnDef } from '@tanstack/react-table';
 import { Lock } from 'lucide-react';
 import type { DBBatchItem, DBBatchPreview, DatabaseUpgradeView, OpStep, UpdatesList } from '@portcullis/api';
@@ -138,18 +139,18 @@ function StateCell({ r }: { r: Row }) {
 function OpenLink({ d, full }: { d: DatabaseUpgradeView; full?: boolean }) {
   return (
     <Button asChild variant="outline" size="sm" className={full ? 'w-full' : undefined}>
-      <a href={instanceHref(d.instance, 'database')} data-upd-db-open="">
+      <Link href={instanceHref(d.instance, 'database')} data-upd-db-open="">
         Open
-      </a>
+      </Link>
     </Button>
   );
 }
 
 function InstanceName({ d }: { d: DatabaseUpgradeView }) {
   return (
-    <a className="font-medium text-accent underline-offset-2 hover:underline" href={instanceHref(d.instance)}>
+    <Link className="font-medium text-accent underline-offset-2 hover:underline" href={instanceHref(d.instance)}>
       <Mono>{d.instance}</Mono>
-    </a>
+    </Link>
   );
 }
 

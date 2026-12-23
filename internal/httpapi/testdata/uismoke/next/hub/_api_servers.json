@@ -1,0 +1,8 @@
+{
+  "servers": [
+    {"id": "primary", "name": "primary", "state": "ready", "runtime": "docker", "rootless": false, "arch": "amd64", "cpus": 4, "mem_bytes": 8589934592, "disk_total": 1000000000000, "disk_free": 410000000000, "data_total": 1000000000000, "data_free": 410000000000, "instances": [], "kind": ""},
+    {"id": "nas-garage", "name": "nas-garage", "state": "ready", "runtime": "docker", "rootless": false, "arch": "amd64", "cpus": 4, "mem_bytes": 8589934592, "disk_total": 1000000000000, "disk_free": 410000000000, "data_total": 1000000000000, "data_free": 410000000000, "instances": [], "kind": "worker"}
+  ],
+  "fresh_auth": null,
+  "add_kind": "worker"
+}

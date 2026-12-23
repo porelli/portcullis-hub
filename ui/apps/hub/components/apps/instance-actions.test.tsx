@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { axe } from 'vitest-axe';
 import type { InstanceView } from '@portcullis/api';
 import { InstanceActions, opCardText } from './instance-actions';
-import { AXE_RULES, panelWith, portDef, recordFor, renderApps, serveApps, stubWide, type Sent } from '../../test/test-render';
+import { AXE_RULES, linkHref, panelWith, portDef, recordFor, renderApps, serveApps, stubWide, type Sent } from '../../test/test-render';
 import { appsOps, fixtureInstance } from '../../test/fixtures/apps';
 import { IMPERSONATING, json, makeSession } from '../../../../packages/ui/test/session-fixture';
 
@@ -184,7 +184,7 @@ describe('<InstanceActions>', () => {
       </div>
     );
     const link = await screen.findByRole('link', { name: 'Open Backups' });
-    expect(link).toHaveAttribute('href', '/apps/instance/?id=paperless&tab=backups');
+    expect(linkHref(link)).toBe('/apps/instance/?id=paperless&tab=backups');
     expect(q('[data-inst-act="paperless"]')!.contains(link)).toBe(true);
     expect((await find('[data-inst-act="gitea"]')).querySelector('button, a')).toBeNull();
   });

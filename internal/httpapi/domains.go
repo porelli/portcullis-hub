@@ -107,17 +107,25 @@ func (s *Server) handleDomains(w http.ResponseWriter, r *http.Request) {
 	if err := s.Hub.DomainsAvailable(); err != nil {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusServiceUnavailable)
-		json.NewEncoder(w).Encode(map[string]interface{}{"error": "domains disabled: " + err.Error(), "disabled": true, "domains": s.Hub.KnownDomains()})
+		json.NewEncoder(w).Encode(domainsUnavailable{Error: "domains disabled: " + err.Error(), Disabled: true, Domains: s.Hub.KnownDomains()})
 		return
 	}
 	list, err := s.Hub.RefreshDomains(r.Context())
 	if err != nil {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusServiceUnavailable)
-		json.NewEncoder(w).Encode(map[string]interface{}{"error": err.Error(), "domains": s.Hub.KnownDomains()})
+		json.NewEncoder(w).Encode(domainsUnavailable{Error: err.Error(), Domains: s.Hub.KnownDomains()})
 		return
 	}
 	writeJSON(w, list)
+}
+
+// domainsUnavailable is GET /api/domains' 503: why, and the last known
+// list (disabled: the service is not configured or not enabled).
+type domainsUnavailable struct {
+	Error    string           `json:"error"`
+	Disabled bool             `json:"disabled,omitempty"`
+	Domains  []domains.Domain `json:"domains"`
 }
 
 func (s *Server) handleEnrollDomain(w http.ResponseWriter, r *http.Request) {

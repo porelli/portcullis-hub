@@ -1385,13 +1385,17 @@ paths:
       operationId: getDoctor
       tags: [doctor]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: The doctor's report
+      description: >-
+        Every finding (sorted: severity, title, fingerprint), the unmuted
+        counts per severity, the muted count and the cached disk scans.
+        Admins only; no-store.
       responses:
         "200":
-          description: OK (schema todo)
+          description: The report.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/DoctorReport"}
         default:
           description: An error
           content:
@@ -1531,13 +1535,24 @@ paths:
       operationId: getDomains
       tags: [domains]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: The added domains
+      description: >-
+        The domains service's list (contract §11.7, §12.2). While the
+        service is unreachable or not configured: 503 with the reason and
+        the last known list. Admins only.
       responses:
         "200":
-          description: OK (schema todo)
+          description: The domains.
           content:
             application/json:
-              schema: {}
+              schema:
+                type: array
+                items: {$ref: "#/components/schemas/DomainView"}
+        "503":
+          description: The service is unavailable; the last known list.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/DomainsUnavailable"}
         default:
           description: An error
           content:
@@ -2244,15 +2259,34 @@ paths:
       operationId: deleteInstancesById
       tags: [apps]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Delete (or forget) an instance
+      description: >-
+        The guarded delete in the background (contract §11.4): confirm is
+        the instance id typed; backup false is the admin's explicit choice
+        to delete without a backup (omitted, null or true = back up
+        first). With ?forget=1 an orphaned instance is forgotten instead
+        (backup must be left out). Admins only; audited instance.delete /
+        instance.forget.
       parameters:
         - {name: id, in: path, required: true, schema: {type: string}}
+        - {name: forget, in: query, required: false, schema: {type: string, enum: ["1"]}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                confirm: {type: string, description: The instance id.}
+                backup: {type: boolean, description: false = delete without a backup (null is taken as omitted).}
+              required: [confirm]
       responses:
-        "200":
-          description: OK (schema todo)
+        "202":
+          description: Started.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/AsyncOp"}
         default:
           description: An error
           content:
@@ -2612,20 +2646,33 @@ paths:
       operationId: putInstancesByIdHosts
       tags: [apps]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Change an instance's hostnames
+      description: >-
+        One hostname per host router (contract §11.7); a fixed router,
+        a hostname another app uses or an invalid label is refused (400 /
+        409, text). Admins only; audited instance.update. Answers the
+        instance as GET /api/instances lists it.
       parameters:
         - {name: id, in: path, required: true, schema: {type: string}}
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
-            schema: {}
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                hosts:
+                  type: object
+                  description: host router → hostname.
+                  additionalProperties: {type: string}
+              required: [hosts]
       responses:
         "200":
-          description: OK (schema todo)
+          description: The instance.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/InstanceView"}
         default:
           description: An error
           content:
@@ -2636,20 +2683,28 @@ paths:
       operationId: putInstancesByIdLabel
       tags: [apps]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Change an instance's label
+      description: >-
+        The display label (contract §11.9). Admins only; audited
+        instance.update. Answers the instance as GET /api/instances lists it.
       parameters:
         - {name: id, in: path, required: true, schema: {type: string}}
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
-            schema: {}
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                label: {type: string}
+              required: [label]
       responses:
         "200":
-          description: OK (schema todo)
+          description: The instance.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/InstanceView"}
         default:
           description: An error
           content:
@@ -2702,20 +2757,31 @@ paths:
       operationId: postInstancesByIdMove
       tags: [apps]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Move an instance to another server
+      description: >-
+        In the background (contract §17.3). server is required: a server
+        id, or "" for the primary (null is refused, 400). Admins only;
+        audited instance.move.
       parameters:
         - {name: id, in: path, required: true, schema: {type: string}}
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
-            schema: {}
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                server:
+                  oneOf: [{type: string}, {type: "null"}]
+                  description: The server id ("" = the primary); null is refused.
+              required: [server]
       responses:
-        "200":
-          description: OK (schema todo)
+        "202":
+          description: Started.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/AsyncOp"}
         default:
           description: An error
           content:
@@ -2726,15 +2792,25 @@ paths:
       operationId: deleteInstancesByIdMoveLeftover
       tags: [apps]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Remove a move's leftover
+      description: >-
+        Removes what a move left on the old server (contract §17.3, †
+        fresh sign-in: the proof in the body; confirm is the instance id
+        typed). Admins only; audited instance.move_leftover_removed.
+        Answers the instance as GET /api/instances lists it.
       parameters:
         - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/ConfirmFreshBody"}
       responses:
         "200":
-          description: OK (schema todo)
+          description: The instance.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/InstanceView"}
         default:
           description: An error
           content:
@@ -2745,20 +2821,24 @@ paths:
       operationId: postInstancesByIdMoveUndo
       tags: [apps]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Undo a move
+      description: >-
+        In the background (contract §17.3, † fresh sign-in: the proof in
+        the body; confirm is the instance id typed — changes since the
+        move are lost). Admins only; audited instance.move_undo.
       parameters:
         - {name: id, in: path, required: true, schema: {type: string}}
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
-            schema: {}
+            schema: {$ref: "#/components/schemas/ConfirmFreshBody"}
       responses:
-        "200":
-          description: OK (schema todo)
+        "202":
+          description: Started.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/AsyncOp"}
         default:
           description: An error
           content:
@@ -2830,20 +2910,30 @@ paths:
       operationId: postInstancesByIdQuarantineLift
       tags: [apps]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Lift an instance's quarantine
+      description: >-
+        Lifts the quarantine a worker's instance is in (contract §17.3, †
+        fresh sign-in: the proof is the body). Admins only; audited
+        server.quarantine_lift.
       parameters:
         - {name: id, in: path, required: true, schema: {type: string}}
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
-            schema: {}
+            schema: {$ref: "#/components/schemas/FreshProof"}
       responses:
         "200":
-          description: OK (schema todo)
+          description: Lifted.
           content:
             application/json:
-              schema: {}
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  instance: {type: string}
+                  status: {type: string, enum: [lifted]}
+                required: [instance, status]
         default:
           description: An error
           content:
@@ -2854,20 +2944,21 @@ paths:
       operationId: putInstancesByIdReach
       tags: [apps]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Set an instance's reach
+      description: >-
+        Who can reach the instance (contract §11): mode internet or vpn,
+        via the providers ("*" = any), public_links. Admins only; audited
+        instance.reach. 204, no body.
       parameters:
         - {name: id, in: path, required: true, schema: {type: string}}
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
-            schema: {}
+            schema: {$ref: "#/components/schemas/ReachView"}
       responses:
-        "200":
-          description: OK (schema todo)
-          content:
-            application/json:
-              schema: {}
+        "204":
+          description: Set.
         default:
           description: An error
           content:
@@ -4168,13 +4259,18 @@ paths:
       operationId: getServers
       tags: [servers]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: The servers
+      description: >-
+        Every server, the primary first (contract §17.3), the Hub
+        listener's fresh sign-in parameters for the † actions (null when
+        fresh sign-in isn't set up) and what Add server adds. Never a join
+        code, a key, a secret or a serial. Admins only; no-store.
       responses:
         "200":
-          description: OK (schema todo)
+          description: The servers.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/ServersPage"}
         default:
           description: An error
           content:
@@ -5657,15 +5753,27 @@ paths:
       tags: [apps]
       x-portcullis-listener: hub
       x-portcullis-methods: [GET]
-      x-portcullis-schema: todo
+      summary: An instance's last operation
+      description: >-
+        Its last lifecycle operation record (contract §11.7), null when it
+        has none; also for an instance that is not enabled (a failed
+        enable). 404 (text) for an unknown instance.
       parameters:
         - {name: id, in: path, required: true, schema: {type: string}}
       responses:
         "200":
-          description: OK (schema todo)
+          description: The record, or null.
           content:
             application/json:
-              schema: {}
+              schema:
+                oneOf:
+                  - {$ref: "#/components/schemas/OpRecord"}
+                  - {type: "null"}
+        "404":
+          description: No such instance (text).
+          content:
+            text/plain:
+              schema: {type: string}
         default:
           description: An error
           content:
@@ -5677,15 +5785,24 @@ paths:
       tags: [apps]
       x-portcullis-listener: hub
       x-portcullis-methods: [GET]
-      x-portcullis-schema: todo
+      summary: An instance's container logs
+      description: >-
+        The last lines of the instance's containers, or of one service's
+        (contract §11.9), as structured lines: oldest first, at most
+        `lines` per service, ANSI escapes stripped, the instance's
+        credential hashes redacted; services lists the instance's
+        services for the picker. 400 for a bad lines or service, 404 for
+        an unknown instance, 502 when the engine can't be read.
       parameters:
         - {name: id, in: path, required: true, schema: {type: string}}
+        - {name: service, in: query, required: false, schema: {type: string}, description: One of the instance's compose services (else all containers).}
+        - {name: lines, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 10000, default: 200}}
       responses:
         "200":
-          description: OK (schema todo)
+          description: The lines.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/LogsView"}
         default:
           description: An error
           content:
@@ -6032,13 +6149,18 @@ paths:
       operationId: getVpn
       tags: [vpn]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: The VPN overview
+      description: >-
+        The VPN admin view (contract §11): mode, the wg service's health,
+        the built-in provider, every VPN-capable instance, the settings,
+        the instances stopped by a failed narrowing change and every
+        instance's reach but plain internet. Never key material. Admins only.
       responses:
         "200":
-          description: OK (schema todo)
+          description: The overview.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/VPNView"}
         default:
           description: An error
           content:
@@ -8431,3 +8553,305 @@ components:
         header: {type: string}
         format: {type: string}
       required: [env]
+    LogLine:
+      type: object
+      description: One container log line (hub.LogLine; contract §11.9). Text, never markup.
+      additionalProperties: false
+      properties:
+        service: {type: string}
+        ts:
+          type: string
+          description: The engine's RFC 3339 timestamp at its precision; "" when the engine gave none.
+        level:
+          type: string
+          enum: [error, warn, info, debug, ""]
+          description: From a JSON / logfmt level value, a bracketed tag or a bare upper-case word; "" when none.
+        line:
+          type: string
+          description: ANSI escapes stripped, the instance's credential hashes redacted.
+      required: [service, ts, level, line]
+    LogsView:
+      type: object
+      description: GET /api/templates/logs/{id} (hub.LogsView).
+      additionalProperties: false
+      properties:
+        lines:
+          type: array
+          description: Oldest first, at most the asked lines per service.
+          items: {$ref: "#/components/schemas/LogLine"}
+        services:
+          type: array
+          description: The instance's services, for the picker.
+          items: {type: string}
+      required: [lines, services]
+    ReachView:
+      type: object
+      description: An instance's reach (state.Reach; contract §11).
+      additionalProperties: false
+      properties:
+        mode: {type: string, enum: [internet, vpn]}
+        via:
+          oneOf: [{type: array, items: {type: string}}, {type: "null"}]
+          description: The providers ("*" = any).
+        public_links: {type: boolean}
+      required: [mode, via]
+    VPNView:
+      type: object
+      description: GET /api/vpn (hub.VPNView). Never key material.
+      additionalProperties: false
+      properties:
+        mode: {type: string}
+        public_enrol: {type: boolean}
+        wg: {$ref: "#/components/schemas/VPNWGView"}
+        builtin:
+          oneOf: [{$ref: "#/components/schemas/VPNBuiltinView"}, {type: "null"}]
+          description: The built-in provider; null when off.
+        providers: {type: array, items: {$ref: "#/components/schemas/VPNProviderView"}}
+        settings: {$ref: "#/components/schemas/VPNSettingsView"}
+        failed_closed:
+          type: array
+          description: Instances stopped because a narrowing VPN change couldn't be applied.
+          items: {type: string}
+        reach:
+          type: object
+          description: Every instance set to anything but plain internet.
+          additionalProperties: {$ref: "#/components/schemas/ReachView"}
+      required: [mode, public_enrol, wg, builtin, providers, settings, failed_closed, reach]
+    VPNWGView:
+      type: object
+      additionalProperties: false
+      properties:
+        up: {type: boolean}
+        error: {type: string}
+      required: [up, error]
+    VPNBuiltinView:
+      type: object
+      additionalProperties: false
+      properties:
+        subnet: {type: string}
+        port: {type: integer}
+        devices: {type: integer}
+        online: {type: integer}
+      required: [subnet, port, devices, online]
+    VPNProviderView:
+      type: object
+      description: One VPN-capable instance, wired or not.
+      additionalProperties: false
+      properties:
+        id: {type: string}
+        label: {type: string}
+        source: {type: string}
+        wired: {type: boolean}
+        stale: {type: boolean}
+        ranges: {type: array, items: {type: string}}
+        devices: {type: integer}
+        online: {type: integer}
+        refreshed_at: {oneOf: [{type: string, format: date-time}, {type: "null"}]}
+        last_error: {type: string}
+        compat: {oneOf: [{$ref: "#/components/schemas/Compat"}, {type: "null"}]}
+        problems: {type: array, items: {$ref: "#/components/schemas/VPNDropped"}}
+        dns_manual: {type: boolean}
+        dns_acked: {type: boolean}
+        dns_error: {type: string}
+        dns_records: {type: array, items: {$ref: "#/components/schemas/VPNRecord"}}
+        static: {type: array, items: {$ref: "#/components/schemas/VPNStatic"}}
+        refresh: {type: string}
+      required: [id, label, source, wired, stale, ranges, devices, online, refreshed_at, last_error, compat, problems, dns_manual, dns_acked, dns_error, dns_records, static, refresh]
+    VPNSettingsView:
+      type: object
+      additionalProperties: false
+      properties:
+        users_group: {type: string}
+        devices_per_person: {type: integer}
+        expiry: {type: string}
+      required: [users_group, devices_per_person, expiry]
+    VPNDropped:
+      type: object
+      description: A device left out of a provider's map, and why.
+      additionalProperties: false
+      properties:
+        id: {type: string}
+        reason: {type: string}
+      required: [id, reason]
+    VPNRecord:
+      type: object
+      additionalProperties: false
+      properties:
+        name: {type: string}
+        type: {type: string}
+        value: {type: string}
+      required: [name, type, value]
+    VPNStatic:
+      type: object
+      additionalProperties: false
+      properties:
+        ip: {type: string}
+        user: {type: string}
+        name: {type: string}
+      required: [ip, user, name]
+    ServersPage:
+      type: object
+      description: GET /api/servers.
+      additionalProperties: false
+      properties:
+        servers:
+          type: array
+          description: The primary first.
+          items: {$ref: "#/components/schemas/ServerView"}
+        fresh_auth:
+          oneOf: [{$ref: "#/components/schemas/FreshAuthInfo"}, {type: "null"}]
+        add_kind: {type: string, enum: [worker, cluster-node]}
+      required: [servers, fresh_auth, add_kind]
+    ServerView:
+      type: object
+      description: One server (hub.ServerView). Never a join code, a key, a secret or a serial.
+      additionalProperties: false
+      properties:
+        id: {type: string}
+        name: {type: string}
+        state: {type: string}
+        error: {type: string}
+        runtime: {type: string}
+        rootless: {type: boolean}
+        arch: {type: string}
+        cpus: {type: integer}
+        mem_bytes: {type: integer}
+        disk_total: {type: integer}
+        disk_free: {type: integer}
+        data_total: {type: integer}
+        data_free: {type: integer}
+        instances: {type: array, items: {type: string}}
+        last_contact: {type: string, format: date-time}
+        agent_version: {type: string}
+        cert_not_after: {type: string, format: date-time}
+        tunnel_ip: {type: string}
+        bind_roots: {type: array, items: {type: string}}
+        kind: {type: string}
+        role: {type: string}
+        class: {type: string}
+        site: {type: string}
+        mesh_ip: {type: string}
+        ingress: {type: boolean}
+        storage: {type: boolean}
+        revoke_confirmed: {type: boolean}
+      required: [id, name, state, runtime, rootless, arch, cpus, mem_bytes, disk_total, disk_free, data_total, data_free, instances]
+    DomainView:
+      type: object
+      description: One added domain (domains.Domain; contract §12.2).
+      additionalProperties: false
+      properties:
+        name: {type: string}
+        provider: {type: string}
+        records_ok: {type: boolean}
+        cert_not_after: {oneOf: [{type: string, format: date-time}, {type: "null"}]}
+        last_error: {type: string}
+        state: {type: string}
+        caa_ok: {type: boolean}
+        dnssec: {type: string}
+      required: [name, provider, records_ok, cert_not_after, last_error, state, caa_ok, dnssec]
+    DomainsUnavailable:
+      type: object
+      description: GET /api/domains' 503 (disabled when the service is not configured).
+      additionalProperties: false
+      properties:
+        error: {type: string}
+        disabled: {type: boolean}
+        domains: {type: array, items: {$ref: "#/components/schemas/DomainView"}}
+      required: [error, domains]
+    DoctorReport:
+      type: object
+      description: GET /api/doctor (doctor.Report).
+      additionalProperties: false
+      properties:
+        findings:
+          type: array
+          description: Sorted by severity, title, fingerprint.
+          items: {$ref: "#/components/schemas/DoctorFinding"}
+        counts:
+          type: object
+          description: Unmuted findings per severity.
+          additionalProperties: {type: integer}
+        muted: {type: integer}
+        scans: {type: array, items: {$ref: "#/components/schemas/DoctorScan"}}
+        dns_unavailable: {type: boolean}
+        mail_unavailable: {type: boolean}
+      required: [findings, counts, muted, scans]
+    DoctorFinding:
+      type: object
+      additionalProperties: false
+      properties:
+        fp: {type: string}
+        kind: {type: string}
+        severity: {type: string, enum: [problem, warning, info]}
+        title: {type: string}
+        why: {type: string}
+        fix_text: {type: string}
+        instances: {type: array, items: {type: string}}
+        folders: {type: array, items: {type: string}}
+        paths: {type: array, items: {type: string}}
+        domains: {type: array, items: {type: string}}
+        persons: {type: array, items: {type: string}}
+        fix_class: {type: string, enum: [one_click, explain, link]}
+        fix_kind: {type: string}
+        more_fix_kinds: {type: array, items: {type: string}}
+        steps: {type: array, items: {type: string}}
+        link: {$ref: "#/components/schemas/DoctorLink"}
+        partial: {type: boolean}
+        dismiss: {type: array, items: {$ref: "#/components/schemas/DoctorDismiss"}}
+        token: {type: string}
+        muted: {$ref: "#/components/schemas/DoctorMute"}
+      required: [fp, kind, severity, title, why, token]
+    DoctorLink:
+      type: object
+      additionalProperties: false
+      properties:
+        instance: {type: string}
+        option: {type: string}
+        tab: {type: string}
+        page: {type: string}
+        hash: {type: string}
+      required: [instance, option, hash]
+    DoctorDismiss:
+      type: object
+      additionalProperties: false
+      properties:
+        instance: {type: string}
+        companion: {type: string}
+        user: {type: string}
+      required: [instance, companion, user]
+    DoctorMute:
+      type: object
+      additionalProperties: false
+      properties:
+        reason: {type: string}
+        actor: {type: string}
+        at: {type: string, format: date-time}
+      required: [reason, actor, at]
+    DoctorScan:
+      type: object
+      additionalProperties: false
+      properties:
+        target: {type: string}
+        at: {type: string, format: date-time}
+        partial: {type: boolean}
+        entries: {type: integer}
+      required: [target, at, partial, entries]
+    FreshProof:
+      type: object
+      description: A † route's fresh sign-in proof (contract §17.3).
+      additionalProperties: false
+      properties:
+        code: {type: string}
+        code_verifier: {type: string}
+        nonce: {type: string}
+      required: [code, code_verifier, nonce]
+    ConfirmFreshBody:
+      type: object
+      description: A typed-id † route's body (the id typed, and the fresh sign-in proof).
+      additionalProperties: false
+      properties:
+        confirm: {type: string}
+        code: {type: string}
+        code_verifier: {type: string}
+        nonce: {type: string}
+      required: [confirm, code, code_verifier, nonce]

@@ -997,14 +997,13 @@ func (s *Server) handleTemplateLogs(w http.ResponseWriter, r *http.Request) {
 		}
 		lines = n
 	}
-	out, err := s.Hub.Logs(r.Context(), id, r.URL.Query().Get("service"), lines)
+	v, err := s.Hub.LogLines(r.Context(), id, r.URL.Query().Get("service"), lines)
 	if err != nil {
 		writeErr(w, err, http.StatusBadGateway)
 		return
 	}
-	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
-	w.Write(out)
+	writeJSON(w, v)
 }
 
 func (s *Server) handleTemplateExec(w http.ResponseWriter, r *http.Request) {

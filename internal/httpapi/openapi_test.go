@@ -16,6 +16,8 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"github.com/portcullis/hub/internal/directory"
+	"github.com/portcullis/hub/internal/doctor"
+	"github.com/portcullis/hub/internal/domains"
 	"github.com/portcullis/hub/internal/hub"
 	"github.com/portcullis/hub/internal/state"
 	"github.com/portcullis/hub/internal/templates"
@@ -549,6 +551,105 @@ func TestOpenAPIAppsListSchemas(t *testing.T) {
 	}
 }
 
+// TestOpenAPIInstanceShellSchemas: the operations the instance page's
+// shell, Overview, Groups, Access and Logs call (Plan 3b) have their
+// schemas, each answer and request body compared with the Go type the
+// handler writes or decodes, and the enums the UI switches on equal to
+// the Go constants.
+func TestOpenAPIInstanceShellSchemas(t *testing.T) {
+	spec := loadOpenAPI(t)
+	type check struct {
+		method, path string
+		status       string       // an answer's status
+		resp         reflect.Type // its JSON body (nil: none)
+		req          reflect.Type // the request body (nil: none)
+	}
+	ty := func(v any) reflect.Type { return reflect.TypeOf(v) }
+	for _, c := range []check{
+		{"get", "/api/templates/logs/{id}", "200", ty(hub.LogsView{}), nil},
+		{"get", "/api/templates/lastop/{id}", "200", ty((*hub.OpRecord)(nil)), nil},
+		{"put", "/api/instances/{id}/label", "200", ty(hub.InstanceView{}), ty(instanceLabelBody{})},
+		{"put", "/api/instances/{id}/hosts", "200", ty(hub.InstanceView{}), ty(instanceHostsBody{})},
+		{"put", "/api/instances/{id}/reach", "204", nil, ty(state.Reach{})},
+		{"post", "/api/instances/{id}/move", "202", ty(OpStarted{}), ty(moveBody{})},
+		{"post", "/api/instances/{id}/move/undo", "202", ty(OpStarted{}), ty(serverConfirmBody{})},
+		{"delete", "/api/instances/{id}/move-leftover", "200", ty(hub.InstanceView{}), ty(serverConfirmBody{})},
+		{"post", "/api/instances/{id}/quarantine/lift", "200", ty(quarantineLifted{}), ty(freshBody{})},
+		{"delete", "/api/instances/{id}", "202", ty(OpStarted{}), ty(deleteInstanceBody{})},
+		{"get", "/api/vpn", "200", ty(hub.VPNView{}), nil},
+		{"get", "/api/servers", "200", ty(serversPage{}), nil},
+		{"get", "/api/domains", "200", ty([]domains.Domain{}), nil},
+		{"get", "/api/domains", "503", ty(domainsUnavailable{}), nil},
+		{"get", "/api/doctor", "200", ty(doctor.Report{}), nil},
+	} {
+		k := strings.ToUpper(c.method) + " " + c.path
+		op, ok := spec.Paths[c.path][c.method]
+		if !ok {
+			t.Errorf("spec lacks %s", k)
+			continue
+		}
+		if op.Schema == "todo" {
+			t.Errorf("%s is still x-portcullis-schema: todo", k)
+		}
+		resp, ok := op.Responses[c.status]
+		switch {
+		case !ok:
+			t.Errorf("%s: no %s answer", k, c.status)
+		case c.resp == nil:
+			if len(resp.Content) != 0 {
+				t.Errorf("%s %s: a body, the handler writes none", k, c.status)
+			}
+		case resp.Content["application/json"].Schema == nil:
+			t.Errorf("%s: no %s application/json answer", k, c.status)
+		default:
+			checkSchema(t, spec, k+" "+c.status, resp.Content["application/json"].Schema, c.resp)
+		}
+		if c.req == nil {
+			if len(op.RequestBody.Content) != 0 {
+				t.Errorf("%s: a request body, the handler reads none", k)
+			}
+			continue
+		}
+		if !op.RequestBody.Required {
+			t.Errorf("%s: requestBody.required = false, the handler refuses a missing body", k)
+		}
+		if rs := op.RequestBody.Content["application/json"].Schema; rs == nil {
+			t.Errorf("%s: no application/json request body", k)
+		} else {
+			checkSchema(t, spec, k+" request", rs, c.req)
+		}
+	}
+	// GET /api/templates/lastop/{id}: 404 for an unknown instance.
+	if _, ok := spec.Paths["/api/templates/lastop/{id}"]["get"].Responses["404"]; !ok {
+		t.Error("GET /api/templates/lastop/{id}: no 404 answer")
+	}
+
+	// The enums, from the Go constants.
+	prop := func(schema, name string) []string {
+		props, _ := spec.Components.Schemas[schema]["properties"].(map[string]any)
+		p, _ := props[name].(map[string]any)
+		var got []string
+		for _, v := range asList(p["enum"]) {
+			got = append(got, fmt.Sprint(v))
+		}
+		return got
+	}
+	for _, e := range []struct {
+		schema, name string
+		want         []string
+	}{
+		{"LogLine", "level", []string{"error", "warn", "info", "debug", ""}},
+		{"ReachView", "mode", []string{state.ReachInternet, state.ReachVPN}},
+		{"ServersPage", "add_kind", []string{state.KindWorker, state.KindClusterNode}},
+		{"DoctorFinding", "severity", []string{string(doctor.Problem), string(doctor.Warning), string(doctor.Info)}},
+		{"DoctorFinding", "fix_class", []string{string(doctor.FixOneClick), string(doctor.FixExplain), string(doctor.FixLink)}},
+	} {
+		if got := prop(e.schema, e.name); !slices.Equal(got, e.want) {
+			t.Errorf("%s.%s enum = %q, want %q", e.schema, e.name, got, e.want)
+		}
+	}
+}
+
 func asList(v any) []any { l, _ := v.([]any); return l }
 
 // (rawMessageType is mcp.go's.)
@@ -639,6 +740,7 @@ var nullCollections = map[string]bool{
 	"hub.PublicAccessView.published":       true,
 	"hub.RuntimeView.uid_map":              true, // docker: no id maps
 	"hub.RuntimeView.gid_map":              true,
+	"state.Reach.via":                      true, // a stored reach read back from YAML
 }
 
 // nullableCollection: an always-written slice or map field that may be

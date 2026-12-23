@@ -9,6 +9,7 @@
  * Below md the rows stack as cards under their app's header.
  */
 import * as React from 'react';
+import Link from 'next/link';
 import type { ColumnDef } from '@tanstack/react-table';
 import { MoreHorizontal } from 'lucide-react';
 import { api, unwrap, type AsyncOp, type DirectoryView, type InstanceView, type OpSummary } from '@portcullis/api';
@@ -57,7 +58,7 @@ function useTable(): Ctx {
 }
 
 /** The instance's hosts, by router name (the old instLineHtml's order). */
-function hostsOf(i: InstanceView): string[] {
+export function hostsOf(i: InstanceView): string[] {
   const h = i.hosts || {};
   return Object.keys(h)
     .sort()
@@ -76,13 +77,13 @@ function InstanceName({ i, multi }: { i: InstanceView; multi: boolean }) {
   // A long name is cut with an ellipsis; the whole name is its title.
   return (
     <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
-      <a
+      <Link
         className="block min-w-0 max-w-full truncate font-medium text-accent underline-offset-2 hover:underline"
         href={instanceHref(i.id)}
         title={name}
       >
         {name}
-      </a>
+      </Link>
       {multi && <Mono className="text-xs text-text-muted">{i.id}</Mono>}
     </div>
   );
@@ -218,7 +219,7 @@ function RowMenu({ i }: { i: InstanceView }) {
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
           <DropdownMenuItem asChild style={{ minHeight: 'var(--pc-touch)' }}>
-            <a href={instanceHref(i.id)}>Open page</a>
+            <Link href={instanceHref(i.id)}>Open page</Link>
           </DropdownMenuItem>
           {host && (
             <DropdownMenuItem asChild style={{ minHeight: 'var(--pc-touch)' }}>
@@ -236,7 +237,7 @@ function RowMenu({ i }: { i: InstanceView }) {
             Back up now{!canWrite && <span className="ml-2 text-xs text-text-muted">{READ_ONLY_REASON}</span>}
           </DropdownMenuItem>
           <DropdownMenuItem asChild style={{ minHeight: 'var(--pc-touch)' }}>
-            <a href={instanceHref(i.id, 'logs')}>Logs</a>
+            <Link href={instanceHref(i.id, 'logs')}>Logs</Link>
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem

@@ -63,6 +63,24 @@ export type DirectoryView = components['schemas']['DirectoryView'];
 export type DirectoryGroup = components['schemas']['DirectoryGroup'];
 export type DirectoryUser = components['schemas']['DirectoryUser'];
 
+// The instance page (Plan 3b).
+/** GET /api/templates/logs/{id}: structured lines, text only. */
+export type LogsView = components['schemas']['LogsView'];
+export type LogLine = components['schemas']['LogLine'];
+/** PUT /api/instances/{id}/reach's body; GET /api/vpn's reach values. */
+export type ReachView = components['schemas']['ReachView'];
+export type VPNView = components['schemas']['VPNView'];
+export type VPNProviderView = components['schemas']['VPNProviderView'];
+/** GET /api/servers. */
+export type ServersPage = components['schemas']['ServersPage'];
+export type ServerView = components['schemas']['ServerView'];
+export type DomainView = components['schemas']['DomainView'];
+export type DomainsUnavailable = components['schemas']['DomainsUnavailable'];
+export type DoctorReport = components['schemas']['DoctorReport'];
+export type DoctorFinding = components['schemas']['DoctorFinding'];
+export type FreshProof = components['schemas']['FreshProof'];
+export type ConfirmFreshBody = components['schemas']['ConfirmFreshBody'];
+
 /**
  * Session loss detection.
  *

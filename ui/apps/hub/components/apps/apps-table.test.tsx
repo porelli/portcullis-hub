@@ -5,7 +5,7 @@ import { axe } from 'vitest-axe';
 import type { InstanceView } from '@portcullis/api';
 import { AppsTable } from './apps-table';
 import { resetBypassOpen } from './bypass-button';
-import { AXE_RULES, recordFor, renderApps, serveApps, stubWide } from '../../test/test-render';
+import { AXE_RULES, linkHref, recordFor, renderApps, serveApps, stubWide } from '../../test/test-render';
 import { groupRows } from '../../lib/apps/model';
 import { appsCatalog, appsInstances, appsOps, fixtureInstance } from '../../test/fixtures/apps';
 import { READ_ONLY_REASON } from '@portcullis/ui';
@@ -66,10 +66,7 @@ describe('<AppsTable>', () => {
 
     // nextcloud-family: the name links to its page, the mono id after it; running · 4 of 5.
     const fam = line('nextcloud-family');
-    expect(within(fam).getByRole('link', { name: 'Nextcloud · Family' })).toHaveAttribute(
-      'href',
-      '/apps/instance/?id=nextcloud-family'
-    );
+    expect(linkHref(within(fam).getByRole('link', { name: 'Nextcloud · Family' }))).toBe('/apps/instance/?id=nextcloud-family');
     expect(q('code', fam)).toHaveTextContent('nextcloud-family');
     expect(fam).toHaveTextContent('running · 4 of 5');
     const host = within(fam).getByRole('link', { name: 'family.example.org' });
@@ -84,12 +81,9 @@ describe('<AppsTable>', () => {
     expect(within(menu).getAllByRole('menuitem').map((m) => m.textContent)).toEqual([
       'Open page', 'Open app ↗', 'Back up now', 'Logs', 'Delete…',
     ]);
-    expect(within(menu).getByRole('menuitem', { name: 'Open page' })).toHaveAttribute('href', '/apps/instance/?id=nextcloud-family');
+    expect(linkHref(within(menu).getByRole('menuitem', { name: 'Open page' }))).toBe('/apps/instance/?id=nextcloud-family');
     expect(within(menu).getByRole('menuitem', { name: 'Open app ↗' })).toHaveAttribute('href', 'https://family.example.org');
-    expect(within(menu).getByRole('menuitem', { name: 'Logs' })).toHaveAttribute(
-      'href',
-      '/apps/instance/?id=nextcloud-family&tab=logs'
-    );
+    expect(linkHref(within(menu).getByRole('menuitem', { name: 'Logs' }))).toBe('/apps/instance/?id=nextcloud-family&tab=logs');
     await userEvent.keyboard('{Escape}');
 
     // nextcloud: the first host +1, setup job done.
@@ -97,10 +91,7 @@ describe('<AppsTable>', () => {
     expect(line('nextcloud')).toHaveTextContent('running · 5 of 5 · setup job done');
 
     // paperless: Open Backups.
-    expect(within(line('paperless')).getByRole('link', { name: 'Open Backups' })).toHaveAttribute(
-      'href',
-      '/apps/instance/?id=paperless&tab=backups'
-    );
+    expect(linkHref(within(line('paperless')).getByRole('link', { name: 'Open Backups' }))).toBe('/apps/instance/?id=paperless&tab=backups');
     expect(line('paperless')).toHaveTextContent('restore not finished');
 
     // jellyfin: Enabling · step 2 of 4, and Show progress.
@@ -252,7 +243,7 @@ describe('<AppsTable>', () => {
     expect(q('[data-app-logo="ghost"]')).toHaveTextContent(/^Gh$/);
     expect(q('img', block)).toBeNull();
     const row = line('ghost');
-    expect(within(row).getByRole('link', { name: 'ghost' })).toHaveAttribute('href', '/apps/instance/?id=ghost');
+    expect(linkHref(within(row).getByRole('link', { name: 'ghost' }))).toBe('/apps/instance/?id=ghost');
     expect(q('[data-inst-toggle="ghost"]')).toHaveTextContent('Disable');
     expect(within(row).getByRole('button', { name: 'More actions for ghost' })).toBeTruthy();
   });

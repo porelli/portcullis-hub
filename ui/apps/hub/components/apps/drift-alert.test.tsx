@@ -3,7 +3,7 @@ import { screen, cleanup, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { axe } from 'vitest-axe';
 import { DriftAlert } from './drift-alert';
-import { AXE_RULES, renderApps, serveApps } from '../../test/test-render';
+import { AXE_RULES, linkHref, renderApps, serveApps } from '../../test/test-render';
 import { appsDrift } from '../../test/fixtures/apps';
 import { json } from '../../../../packages/ui/test/session-fixture';
 
@@ -38,7 +38,7 @@ describe('<DriftAlert>', () => {
     expect(q('[data-drift-recheck]', box)).toHaveTextContent('Re-check');
 
     const gitea = q('[data-drift-item="gitea"]', box)!;
-    expect(within(gitea).getByRole('link', { name: 'gitea' })).toHaveAttribute('href', '/apps/instance/?id=gitea');
+    expect(linkHref(within(gitea).getByRole('link', { name: 'gitea' }))).toBe('/apps/instance/?id=gitea');
     expect(gitea).toHaveTextContent('disabled, but its containers are running · 2/3 running');
     expect(btn('gitea', 'stop')).toHaveTextContent('Stop & remove…');
     expect(btn('gitea', 'adopt')).toHaveTextContent('Enable…');
