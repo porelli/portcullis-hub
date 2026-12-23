@@ -5489,7 +5489,7 @@
       let v;
       try { v = await vpnView(); } catch (e) { box.innerHTML = '<p class="settings-empty">' + escapeHtml(e.message) + '</p>'; return; }
       const r = (v.reach || {})[id] || { mode: 'internet', via: [] };
-      const via = r.via && r.via.length ? r.via : ['*'];
+      const via = r.mode === 'vpn' ? (r.via || []) : ['*']; // a stored VPN-only via:[] (nobody) stays unticked; a re-save must not widen it to every provider
       const ids = vpnLiveIds(v);
       const label = pid => pid === 'builtin' ? 'Portcullis VPN (built-in)' : ((v.providers || []).find(p => p.id === pid) || {}).label || pid;
       let h = '<div class="inst-form" data-reach="' + escapeHtml(id) + '">' +
