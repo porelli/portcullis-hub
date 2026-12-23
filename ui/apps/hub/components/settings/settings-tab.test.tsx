@@ -53,7 +53,7 @@ type Call = { body: unknown; at: number };
 interface Serve {
   id?: string;
   /** GET …/settings: the panel of each read (n counts from 0), or that read's answer. */
-  panel?: SettingsPanel | ((n: number) => SettingsPanel | Response);
+  panel?: SettingsPanel | ((n: number) => SettingsPanel | Response | Promise<Response>);
   signin?: InstanceSignIn | null;
   /** POST …/settings/preview: the answer to the n-th preview (from 0). */
   preview?: (body: Record<string, unknown>, n: number) => Response | Promise<Response>;
@@ -75,7 +75,7 @@ function serve(o: Serve = {}) {
         const n = reads.panel++;
         const p = o.panel ?? sambaClean;
         const v = typeof p === 'function' ? p(n) : p;
-        return v instanceof Response ? v : json(v);
+        return v instanceof Response || v instanceof Promise ? v : json(v);
       },
       [`GET /api/instances/${id}/signin`]: () =>
         o.signin === null ? json({ error: 'sign-in unavailable' }, 503) : json(o.signin ?? (id === SAMBA ? sambaSignIn : familySignIn)),
@@ -471,6 +471,51 @@ describe('<SettingsTab>', () => {
     await waitFor(() => expect(workgroup().value).toBe('WORKGROUP'));
     expect(q('[data-ps-bar-error]')).toBeNull();
     expect(bar().queryByRole('button', { name: 'Reload' })).toBeNull();
+  });
+
+  it('while a save runs the options are inert (the old .ps-saving); a refusal makes them live again', async () => {
+    const put = deferred<Response>();
+    const { sent } = serve({ puts: [() => put.p] });
+    await show();
+    await userEvent.type(workgroup(), 'X');
+    await userEvent.click(saveBtn());
+    await waitFor(() => expect(q('[data-ps-bar]')).toHaveTextContent('Saving…'));
+    // The options can't take text the next Save wouldn't send.
+    const options = workgroup().closest('[inert]');
+    expect(options).not.toBeNull();
+    expect(options).toContainElement(q('[data-opt="admin_pw"]'));
+    // Save and the bar are not inside it.
+    expect(options).not.toContainElement(q('[data-ps-bar]'));
+    put.resolve(json({ error: 'setting shares: the records changed elsewhere', field: 'settings.shares', code: 'stale' }, 409));
+    await waitFor(() => expect(q('[data-ps-bar-error]')).toHaveTextContent('Refused (409): see Shares.'));
+    expect(workgroup().closest('[inert]')).toBeNull();
+    expect(workgroup().value).toBe('WORKGROUPX');
+    expect(sent.filter((s) => s.method === 'PUT').map((s) => s.body)).toEqual([{ values: { workgroup: 'WORKGROUPX' } }]);
+  });
+
+  it('after a save the form keeps the saved values (never the pre-save ones) until the panel is read; typed secrets go at once', async () => {
+    const secret = 'hunter2-typed-secret';
+    const reread = deferred<Response>();
+    const savedPanel = { ...sambaClean, instance: { ...sambaClean.instance, workgroup: 'WORKGROUPX' } };
+    const { reads } = serve({
+      panel: (n) => (n === 0 ? sambaClean : reread.p),
+      puts: [() => json(saved({ changed: ['workgroup', 'admin_pw'] }))],
+    });
+    await show();
+    await userEvent.type(workgroup(), 'X');
+    await userEvent.click(within(q('[data-opt="admin_pw"]')!).getByRole('button', { name: 'Replace' }));
+    await userEvent.type((await find('[data-secret-input="admin_pw"]')) as HTMLInputElement, secret);
+    await userEvent.click(saveBtn());
+    await waitFor(() => expect(reads.panel).toBe(2));
+    // The PUT answered, the panel isn't read yet: the saved value shows, the secret is gone.
+    expect(workgroup().value).toBe('WORKGROUPX');
+    expect(q('[data-secret-input="admin_pw"]')).toBeNull();
+    expect(document.documentElement.outerHTML).not.toContain(secret);
+    reread.resolve(json(savedPanel));
+    await waitFor(() => expect(q('[data-ps-flash]')).toHaveTextContent('Saved.'));
+    expect(workgroup().value).toBe('WORKGROUPX');
+    expect(barText()).toContain('No unsaved changes.');
+    expect(q('[data-secret-input="admin_pw"]')).toBeNull();
   });
 
   it('a failed read after a Save says why: no old values next to "Saved"', async () => {

@@ -10,6 +10,7 @@
  * any test on a console error or CSP violation.
  */
 import type { Locator, Page } from '@playwright/test';
+import { contrastOf } from './contrast';
 import { HUB_URL, LONG_PORTAL_NAME } from './fixtures-hub';
 import { expect, expectNoA11yViolations, expectNoHorizontalScroll, test } from './helpers';
 import { FAMILY, RESTART_OP_ID, SHELL_OUTPUT, routeSettings } from './settings-fixtures';
@@ -36,38 +37,6 @@ async function expectReadOnly(control: Locator) {
   const reasons = await control.page().evaluate((list) => list.map((id) => document.getElementById(id)?.textContent || ''), ids);
   expect(reasons, 'the read-only reason it points at').toContain(READ_ONLY);
 }
-
-/** The WCAG contrast ratio of el's text against the first opaque background behind it. */
-const textContrast = (el: Locator) =>
-  el.evaluate((e) => {
-    const c = document.createElement('canvas');
-    c.width = c.height = 1;
-    const ctx = c.getContext('2d', { willReadFrequently: true })!;
-    const rgba = (css: string) => {
-      ctx.clearRect(0, 0, 1, 1);
-      ctx.fillStyle = '#000';
-      ctx.fillStyle = css;
-      ctx.fillRect(0, 0, 1, 1);
-      return Array.from(ctx.getImageData(0, 0, 1, 1).data);
-    };
-    const lum = ([r, g, b]: number[]) => {
-      const [R, G, B] = [r!, g!, b!].map((v) => {
-        const s = v / 255;
-        return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
-      });
-      return 0.2126 * R! + 0.7152 * G! + 0.0722 * B!;
-    };
-    let bg: number[] = rgba(getComputedStyle(document.body).backgroundColor);
-    for (let n: Element | null = e; n; n = n.parentElement) {
-      const v = getComputedStyle(n).backgroundColor;
-      if (v && v !== 'transparent' && !/rgba\(.*,\s*0\)$/.test(v)) {
-        bg = rgba(v);
-        break;
-      }
-    }
-    const [a, b] = [lum(rgba(getComputedStyle(e).color)), lum(bg)].sort((x, y) => y - x);
-    return (a! + 0.05) / (b! + 0.05);
-  });
 
 for (const theme of ['dark', 'light'] as const) {
   test.describe(`${theme} theme`, () => {
@@ -163,9 +132,22 @@ for (const theme of ['dark', 'light'] as const) {
       expect(routes.sent.filter((s) => s.path.includes('/exec/'))).toEqual([
         { method: 'POST', path: `/api/templates/exec/${FAMILY}`, body: { service: 'app', command: 'uname -a' } },
       ]);
-      // The colours are the theme's: the output and the prompt at least 4.5:1 against the shell's background.
-      expect(await textContrast(out)).toBeGreaterThanOrEqual(4.5);
-      expect(await textContrast(out.locator('span').first())).toBeGreaterThanOrEqual(4.5);
+      // The dark terminal in both themes (R43): the shell's background is the same dark in
+      // either theme, and the output, the prompt, the service pick and the command line are
+      // at least 4.5:1 against it.
+      const termBg = await out.evaluate((e) => getComputedStyle(e.parentElement!).backgroundColor);
+      expect(termBg).toBe(await page.evaluate(() => {
+        const d = document.createElement('div');
+        d.className = 'bg-neutral-950';
+        document.body.append(d);
+        const v = getComputedStyle(d).backgroundColor;
+        d.remove();
+        return v;
+      }));
+      expect(await contrastOf(out)).toBeGreaterThanOrEqual(4.5);
+      expect(await contrastOf(out.locator('span').first())).toBeGreaterThanOrEqual(4.5);
+      expect(await contrastOf(page.locator('[data-x-term-svc]'))).toBeGreaterThanOrEqual(4.5);
+      expect(await contrastOf(page.locator('[data-x-term-cmd]'))).toBeGreaterThanOrEqual(4.5);
       await expect(page.locator('[data-x-term-cmd]')).toHaveValue('');
       await expectNoHorizontalScroll(page);
       await expectNoA11yViolations(page);

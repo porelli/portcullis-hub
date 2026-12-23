@@ -11,7 +11,7 @@
 import * as React from 'react';
 import { Terminal } from 'lucide-react';
 import { api, unwrap, type ExecResult } from '@portcullis/api';
-import { Button, useCanWrite } from '@portcullis/ui';
+import { Button, READ_ONLY_REASON, ReadOnlyReasonScope, useCanWrite } from '@portcullis/ui';
 import { OverviewCard } from '../instance/overview/card';
 
 type Line = { prompt?: string; text: string };
@@ -24,6 +24,7 @@ export function ContainerShell({ id, services }: { id: string; services: string[
   const [error, setError] = React.useState('');
   const [running, setRunning] = React.useState(false);
   const outRef = React.useRef<HTMLPreElement>(null);
+  const reasonId = React.useId();
 
   // A services list that changes (the compose view read again) keeps a pick it still has.
   const service = services.includes(svc) ? svc : services[0] ?? '';
@@ -61,7 +62,8 @@ export function ContainerShell({ id, services }: { id: string; services: string[
       action={<Terminal aria-hidden="true" className="h-4 w-4 text-text-muted" />}
     >
       <p className="mb-3 text-sm text-text-muted">Runs one command in a container (no interactive programs). Audited.</p>
-      <div className="overflow-hidden rounded border border-border bg-surface-2 text-text">
+      {/* The dark terminal in both themes, as the mockup draws it: the log viewer's palette (logs-tab.tsx). */}
+      <div className="overflow-hidden rounded border border-neutral-700 bg-neutral-950 text-neutral-200">
         <pre
           ref={outRef}
           data-x-term-out=""
@@ -72,18 +74,18 @@ export function ContainerShell({ id, services }: { id: string; services: string[
         >
           {lines.map((l, i) => (
             <React.Fragment key={i}>
-              {l.prompt && <span className="font-semibold text-accent">{l.prompt}</span>}
+              {l.prompt && <span className="font-semibold text-teal-300">{l.prompt}</span>}
               {l.text}
             </React.Fragment>
           ))}
         </pre>
-        <div className="flex flex-wrap items-center gap-2 border-t border-border p-2">
+        <div className="flex flex-wrap items-center gap-2 border-t border-neutral-700 p-2">
           <select
             data-x-term-svc=""
             aria-label="Service"
             value={service}
             onChange={(e) => setSvc(e.target.value)}
-            className="h-10 rounded border border-border bg-surface px-2 font-mono text-sm"
+            className="h-10 rounded border border-neutral-700 bg-neutral-950 px-2 font-mono text-sm text-neutral-200"
             style={{ minHeight: 'var(--pc-touch)' }}
           >
             {services.map((s) => (
@@ -92,7 +94,7 @@ export function ContainerShell({ id, services }: { id: string; services: string[
               </option>
             ))}
           </select>
-          <span aria-hidden="true" className="font-mono">
+          <span aria-hidden="true" className="font-mono text-teal-300">
             $
           </span>
           <input
@@ -110,14 +112,22 @@ export function ContainerShell({ id, services }: { id: string; services: string[
                 void run();
               }
             }}
-            className="h-10 min-w-0 flex-1 rounded border border-border bg-surface px-2 font-mono text-sm placeholder:text-text-muted"
+            className="h-10 min-w-0 flex-1 rounded border border-neutral-700 bg-neutral-950 px-2 font-mono text-sm text-neutral-200 placeholder:text-neutral-400"
             style={{ minHeight: 'var(--pc-touch)' }}
           />
-          <Button write size="sm" disabled={running} onClick={() => void run()}>
-            Run
-          </Button>
+          {/* The reason is said below the terminal, in the theme's colours (never muted text on the dark bar). */}
+          <ReadOnlyReasonScope id={reasonId}>
+            <Button write size="sm" disabled={running} onClick={() => void run()}>
+              Run
+            </Button>
+          </ReadOnlyReasonScope>
         </div>
       </div>
+      {!canWrite && (
+        <p id={reasonId} data-read-only-reason="" className="mt-2 text-xs text-text-muted">
+          {READ_ONLY_REASON}
+        </p>
+      )}
       {error && (
         <p role="alert" className="mt-2 text-sm text-danger-text">
           {error}

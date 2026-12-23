@@ -339,8 +339,10 @@ export function SettingsTab({ id, opt }: { id: string; opt?: string | null }) {
       const res = await unwrap<SaveResult>(await api.PUT('/api/instances/{id}/settings', { params: { path: { id } }, body: b }));
       if (!alive.current) return;
       const changed = (res.changed || []).map((k) => changedLabel(d, k));
-      // The draft (typed secrets with it) goes now, before the panel is read again.
-      setDraft(initDraft(d.panel, loaded?.signin, id));
+      // The typed secrets go now, before the panel is read again; the saved
+      // values stay shown (never the pre-save panel's) until load() adopts
+      // the new panel. The editors remount: a secret field is emptied.
+      setDraft({ ...d, secrets: {} });
       setGen((g) => g + 1);
       toast.success('Settings saved');
       if (await load()) {
@@ -517,7 +519,9 @@ export function SettingsTab({ id, opt }: { id: string; opt?: string | null }) {
           ))}
         </div>
       )}
-      <div key={gen} className="flex min-w-0 flex-col">
+      {/* While a save runs the options take no input (the old .ps-saving): text typed
+          now would show in a field that the next Save doesn't send. */}
+      <div key={gen} inert={saving} className="flex min-w-0 flex-col">
         <Section id="ps-signin" title="Sign-in">
           {p.sign_in && <SignInMode draft={draft} dispatch={dispatch} error={errors[SIGNIN_KEY]} />}
           <SignInTemplate draft={draft} signin={loaded.signin} signinError={loaded.signinError} dispatch={dispatch} error={errors[PICK_KEY]} />

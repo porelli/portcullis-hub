@@ -14,8 +14,9 @@
  * Every change returns a new Draft; the one given is never changed.
  *
  * A typed secret lives only in d.secrets (SecretEdit.value) while its
- * field is open: Discard and a save rebuild the draft from the panel, so
- * it's gone; it is never put into the panel, a URL or storage.
+ * field is open: Discard rebuilds the draft from the panel and a save
+ * drops d.secrets at once, so it's gone; it is never put into the panel, a
+ * URL or storage.
  */
 import type { InstanceSignIn, OptionView, PersonChange, Preview, SettingsBody, SettingsPanel } from '@portcullis/api';
 import { type GroupRow, rowsBody, rowsFrom } from './groups';

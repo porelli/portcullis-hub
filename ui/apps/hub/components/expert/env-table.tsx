@@ -342,7 +342,7 @@ function EnvBox({ id, name }: { id: string; name?: string }) {
             aria-invalid={add.error ? true : undefined}
             aria-describedby={add.error ? `env-new-err-${id}` : undefined}
             className={inputClass}
-        style={TOUCH}
+            style={TOUCH}
             value={add.name}
             onChange={(e) => {
               const v = e.target.value;
@@ -368,7 +368,7 @@ function EnvBox({ id, name }: { id: string; name?: string }) {
             spellCheck={false}
             autoComplete="off"
             className={inputClass}
-        style={TOUCH}
+            style={TOUCH}
             value={add.value}
             onChange={(e) => {
               const v = e.target.value;

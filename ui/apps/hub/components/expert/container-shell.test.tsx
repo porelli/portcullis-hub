@@ -90,7 +90,34 @@ describe('<ContainerShell>', () => {
     const run = await screen.findByRole('button', { name: 'Run' });
     await waitFor(() => expect(run).toBeDisabled());
     expect(document.body).toHaveTextContent('Read-only while impersonating');
+    // The reason is below the dark terminal (theme colours), and Run points at it.
+    const reason = q('[data-read-only-reason]')!;
+    expect(reason).toHaveTextContent('Read-only while impersonating');
+    expect(q('[data-x-term-out]')!.parentElement).not.toContainElement(reason);
+    expect(run.getAttribute('aria-describedby')?.split(/\s+/)).toContain(reason.id);
     await userEvent.type(q<HTMLInputElement>('[data-x-term-cmd]')!, 'ls{Enter}');
     expect(posts(sent)).toEqual([]);
+  });
+
+  it('the shell is the dark terminal in both themes (the log viewer palette, R43)', async () => {
+    serve(() => json({ output: 'ok\n', exitCode: 0 }));
+    renderPage(<ContainerShell id={FAMILY} services={['app']} />);
+    await screen.findByRole('button', { name: 'Run' });
+    await userEvent.type(q<HTMLInputElement>('[data-x-term-cmd]')!, 'ls{Enter}');
+    await waitFor(() => expect(q('[data-x-term-out]')!.textContent).toContain('ok'));
+    const out = q('[data-x-term-out]')!;
+    const box = out.parentElement!;
+    // Fixed palette classes, never the theme's tokens.
+    expect(box.className).toContain('bg-neutral-950');
+    expect(box.className).toContain('text-neutral-200');
+    expect(box.className).toContain('border-neutral-700');
+    expect(box.className).not.toMatch(/\b(bg-surface|text-text\b)/);
+    expect(out.querySelector('span')!.className).toContain('text-teal-300');
+    for (const sel of ['[data-x-term-svc]', '[data-x-term-cmd]']) {
+      const el = q(sel)!;
+      expect(el.className, sel).toContain('bg-neutral-950');
+      expect(el.className, sel).toContain('text-neutral-200');
+      expect(el.className, sel).not.toMatch(/\bbg-surface\b/);
+    }
   });
 });
