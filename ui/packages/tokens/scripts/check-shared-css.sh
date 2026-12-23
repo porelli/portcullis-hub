@@ -28,13 +28,19 @@ fi
 pinned_paths=()
 pinned_hashes=()
 
-while IFS= read -r line; do
+while IFS= read -r line || [[ -n "$line" ]]; do
   # Split into exactly 2 fields
-  read -r hash path <<< "$line"
+  read -r hash path extra <<< "$line"
 
   # Skip if either field is empty (blank lines, etc.)
   if [[ -z "$hash" || -z "$path" ]]; then
     continue
+  fi
+
+  # Reject rows with 3+ fields
+  if [[ -n "$extra" ]]; then
+    echo "check-shared-css: bad row (not two fields): $line" >&2
+    exit 1
   fi
 
   pinned_paths+=("$path")
@@ -44,17 +50,23 @@ done < scripts/shared-css.sha256
 # Read the copies table and check each one
 copy_count=0
 
-while IFS= read -r line; do
+while IFS= read -r line || [[ -n "$line" ]]; do
   # Skip comments and blank lines
   if [[ -z "$line" || "$line" =~ ^[[:space:]]*# ]]; then
     continue
   fi
 
   # Split into exactly 2 fields
-  read -r shared_path repo_path <<< "$line"
+  read -r shared_path repo_path extra <<< "$line"
 
   # Check both fields exist
   if [[ -z "$shared_path" || -z "$repo_path" ]]; then
+    echo "check-shared-css: bad row (not two fields): $line" >&2
+    exit 1
+  fi
+
+  # Reject rows with 3+ fields
+  if [[ -n "$extra" ]]; then
     echo "check-shared-css: bad row (not two fields): $line" >&2
     exit 1
   fi

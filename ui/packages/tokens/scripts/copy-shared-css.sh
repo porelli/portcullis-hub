@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # copy-shared-css.sh - Copy shared CSS files from a built dist to this repo.
 # Usage: copy-shared-css.sh <dist-shared-dir>
-# Verifies the dist's SHA256SUMS, copies files per scripts/shared-css.copies,
-# writes scripts/shared-css.sha256, and runs check-shared-css.sh.
+# Verifies the dist's SHA256SUMS against the dist (not against a Hub commit),
+# copies files per scripts/shared-css.copies, and writes scripts/shared-css.sha256.
+# After copying, diff the resulting pin against the Hub's shared.sha256 at the
+# commit you copied from to verify byte-for-byte agreement.
 set -euo pipefail
 
 if [[ $# -ne 1 ]]; then
@@ -10,7 +12,8 @@ if [[ $# -ne 1 ]]; then
   exit 1
 fi
 
-dist_dir="$1"
+# Resolve to absolute path before cd
+dist_dir="$(cd "$1" && pwd)"
 
 if [[ ! -d "$dist_dir" ]]; then
   echo "copy-shared-css: $dist_dir is not a directory" >&2
@@ -33,17 +36,22 @@ fi
 # Verify the dist: every row in SHA256SUMS must match its file
 echo "copy-shared-css: verifying $dist_dir/SHA256SUMS..."
 
-while IFS= read -r line; do
+while IFS= read -r line || [[ -n "$line" ]]; do
   # Skip blank lines
   if [[ -z "$line" ]]; then
     continue
   fi
 
   # Split into exactly 2 fields
-  read -r want_hash file_path <<< "$line"
+  read -r want_hash file_path extra <<< "$line"
 
   if [[ -z "$want_hash" || -z "$file_path" ]]; then
     echo "copy-shared-css: bad SHA256SUMS row: $line" >&2
+    exit 1
+  fi
+
+  if [[ -n "$extra" ]]; then
+    echo "copy-shared-css: bad SHA256SUMS row (not two fields): $line" >&2
     exit 1
   fi
 
@@ -70,7 +78,7 @@ fi
 dist_paths=()
 dist_hashes=()
 
-while IFS= read -r line; do
+while IFS= read -r line || [[ -n "$line" ]]; do
   if [[ -z "$line" ]]; then
     continue
   fi
@@ -82,19 +90,24 @@ while IFS= read -r line; do
   fi
 done < "$dist_dir/SHA256SUMS"
 
-# Copy each file from the copies table
-echo "copy-shared-css: copying files..."
+# Validate all copies table rows before writing anything
+echo "copy-shared-css: validating copies table..."
 
-while IFS= read -r line; do
+while IFS= read -r line || [[ -n "$line" ]]; do
   # Skip comments and blank lines
   if [[ -z "$line" || "$line" =~ ^[[:space:]]*# ]]; then
     continue
   fi
 
-  read -r shared_path repo_path <<< "$line"
+  read -r shared_path repo_path extra <<< "$line"
 
   if [[ -z "$shared_path" || -z "$repo_path" ]]; then
-    echo "copy-shared-css: bad row in shared-css.copies: $line" >&2
+    echo "copy-shared-css: bad row (not two fields): $line" >&2
+    exit 1
+  fi
+
+  if [[ -n "$extra" ]]; then
+    echo "copy-shared-css: bad row (not two fields): $line" >&2
     exit 1
   fi
 
@@ -110,6 +123,23 @@ while IFS= read -r line; do
   if [[ $found -eq 0 ]]; then
     echo "copy-shared-css: $shared_path in copies table but not in $dist_dir/SHA256SUMS" >&2
     exit 1
+  fi
+done < scripts/shared-css.copies
+
+# Now copy each file (all validations passed)
+echo "copy-shared-css: copying files..."
+
+while IFS= read -r line || [[ -n "$line" ]]; do
+  # Skip comments and blank lines
+  if [[ -z "$line" || "$line" =~ ^[[:space:]]*# ]]; then
+    continue
+  fi
+
+  read -r shared_path repo_path extra <<< "$line"
+
+  # Already validated above, but keep the checks for safety
+  if [[ -z "$shared_path" || -z "$repo_path" || -n "$extra" ]]; then
+    continue
   fi
 
   # Create parent directory if needed
