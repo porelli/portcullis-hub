@@ -142,6 +142,10 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
+        /**
+         * Delete a backup for good
+         * @description Contract §11.5 "Deleting a backup": removes the archive <id>/<name> when confirm is exactly that archive name. Admins only; audited instance.backup_delete. No MCP tool.
+         */
         delete: operations["deleteBackupsByIdByName"];
         options?: never;
         head?: never;
@@ -1475,6 +1479,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Restore a backup as a new instance
+         * @description Starts restoring archive into the new instance id in the background. Admins only; audited instance.restore.
+         */
         post: operations["postInstancesRestore"];
         delete?: never;
         options?: never;
@@ -1557,7 +1565,15 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * An instance's availability (Kubernetes)
+         * @description Contract §20.6: the priority, where it runs, the cluster's nodes and the current N−1 result per node. 409 "availability needs Kubernetes" off Kubernetes. Admins only.
+         */
         get: operations["getInstancesByIdAvailability"];
+        /**
+         * Set an instance's availability
+         * @description Contract §20.6: a raise to critical or high (or moving such an instance) first runs the N−1 check; a yellow, red or unknown result is the 409 AvailabilityRefusal and nothing changes (confirm_n_minus_1 goes past a yellow one only). Off Kubernetes any body is a 409 Error. An enabled instance restarts. Admins only; audited instance.availability.
+         */
         put: operations["putInstancesByIdAvailability"];
         post?: never;
         delete?: never;
@@ -1573,6 +1589,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * An instance's backups
+         * @description The instance's backup archives ([] when none). Admins only. Cache-Control: no-store.
+         */
         get: operations["getInstancesByIdBackups"];
         put?: never;
         /**
@@ -1593,6 +1613,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * An instance's per-person passwords (admin view)
+         * @description One entry per person_secret option: its population, each person's status, and the last hook report's folders. Metadata only, never a password or a hash. Admins only. Cache-Control: no-store.
+         */
         get: operations["getInstancesByIdCredentials"];
         put?: never;
         post?: never;
@@ -1612,6 +1636,10 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
+        /**
+         * Revoke a person's password
+         * @description Revokes user's credential of option key (the user is lower-cased). Admins only; audited credential.revoke. The handler reads no body.
+         */
         delete: operations["deleteInstancesByIdCredentialsByKeyByUser"];
         options?: never;
         head?: never;
@@ -1627,6 +1655,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Release a database hold
+         * @description Contract §13.19: ends the hold a failed rollback left (the data is right again, a backup restored), when confirm is the instance id. 409 when the instance isn't held. Admins only; no MCP tool.
+         */
         post: operations["postInstancesByIdDbHoldRelease"];
         delete?: never;
         options?: never;
@@ -1641,8 +1673,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * The database upgrade's preview
+         * @description Contract §13.19: per database service the plan, the backup choices, the plan hash and the line its confirmation types, the steps, why it can't run now, and the fresh sign-in's client. 404 for an instance never installed. Admins only. Cache-Control: no-store.
+         */
         get: operations["getInstancesByIdDbUpgrade"];
         put?: never;
+        /**
+         * Upgrade the instance's database
+         * @description Contract §13.19: starts the previewed plan after a fresh sign-in (code, code_verifier, nonce). What the start would refuse (a stale plan: 409) is answered before the fresh sign-in. No field skips the backup: an unknown field is a 400. Admins only; audited instance.db_upgrade.
+         */
         post: operations["postInstancesByIdDbUpgrade"];
         delete?: never;
         options?: never;
@@ -1899,6 +1939,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Restore a backup into the instance
+         * @description Starts replacing the instance's data with archive's in the background (a pre-restore backup is taken first). Admins only; audited instance.restore.
+         */
         post: operations["postInstancesByIdRestore"];
         delete?: never;
         options?: never;
@@ -3878,6 +3922,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * One instance's resource use
+         * @description Contract §11.11: the instance's group (its containers, totals, last hour and storage); a stopped instance's carries status stopped. 404 for an unknown instance. Admins only.
+         */
         get: operations["getUsageInstancesById"];
         put?: never;
         post?: never;
@@ -4497,6 +4545,183 @@ export interface components {
             pc_method?: string;
             /** @description Set when none of the person's methods can pass the governing rule (shown instead of the popup). */
             refusal?: string;
+        };
+        /** @description GET /api/instances/{id}/db-upgrade: hub.DBUpgradePreview's keys and the fresh sign-in's client. */
+        DBUpgradePreview: {
+            instance: string;
+            /** @description The database services to upgrade ([] when none needs it). */
+            services: components["schemas"]["ServicePlan"][];
+            plan_hash: string;
+            /** @description The line the confirmation types. */
+            typed: string;
+            /** @description The backup choices (instance always; database when the template allows it). */
+            backup_scopes: ("instance" | "database")[];
+            /** @description The database volumes are big enough to offer skipping the data check. */
+            data_check_skippable: boolean;
+            /** @description The database volumes' size, null when not measured. */
+            database_bytes: number | null;
+            /** @description Why it can't run now ([] when it can). */
+            refusals: string[];
+            /** @description The upgrade's steps, in order (none started). */
+            steps: components["schemas"]["DBUpgradeStep"][];
+            fresh_auth: components["schemas"]["FreshAuthInfo"] | null;
+        };
+        /** @description One step of a database upgrade's preview (hub.Step, as OpStep): only key and label are set, state is empty (not started). */
+        DBUpgradeStep: {
+            key: string;
+            label: string;
+            /** @description Empty in a preview. */
+            state: string;
+            percent?: number;
+            detail?: string;
+            /** Format: date-time */
+            started_at?: string;
+            /** Format: date-time */
+            ended_at?: string;
+            op_id?: string;
+            images?: components["schemas"]["ImagePull"][];
+            outcome?: string;
+            changes?: components["schemas"]["UpdateChange"][];
+        };
+        /** @description POST /api/instances/{id}/db-upgrade's body. No field skips the backup: an unknown field is a 400. */
+        DBUpgradeBody: {
+            /** @description The preview's plan_hash. */
+            plan_hash: string;
+            /** @description The preview's typed line, as typed. */
+            typed: string;
+            /**
+             * @description The backup's scope (default instance; database only when the preview offers it).
+             * @enum {string}
+             */
+            backup?: "instance" | "database";
+            /** @description Skip the data check (only when the preview's data_check_skippable). */
+            skip_data_check?: boolean;
+            /** @description The fresh sign-in's authorization code. */
+            code: string;
+            /** @description Its PKCE verifier. */
+            code_verifier: string;
+            nonce: string;
+        };
+        /** @description POST /api/instances/{id}/db-hold/release: the instance's databases after the release. */
+        DBHoldReleased: {
+            /** @description null when the instance declares no database. */
+            databases: components["schemas"]["DatabaseView"][] | null;
+            released: boolean;
+        };
+        /** @description One backup archive (hub.BackupEntry). */
+        BackupEntry: {
+            /** @description "<instance-id>/<YYYYMMDDTHHMMSSZ>.tar" */
+            archive: string;
+            instance: string;
+            template: string;
+            /** Format: date-time */
+            created_at: string;
+            reason: string;
+            /** @description Bytes. */
+            size: number;
+            /** @description The instance still exists (false for a deleted one's archive). */
+            instance_exists: boolean;
+        };
+        /** @description POST /api/instances/restore's body. */
+        RestoreAsBody: {
+            /** @description "<instance-id>/<YYYYMMDDTHHMMSSZ>.tar" */
+            archive: string;
+            /** @description The new instance id. */
+            id: string;
+            /** @description Host router → hostname (optional). */
+            hosts?: {
+                [key: string]: string;
+            };
+            label?: string;
+        };
+        /** @description One person_secret option of an instance for admins (hub.CredentialsView): metadata only, never a password or a hash. */
+        CredentialsView: {
+            instance: string;
+            key: string;
+            label: string;
+            /** @description The people the option applies to. */
+            population: number;
+            /** @description The rows with an active password. */
+            active: number;
+            rows: components["schemas"]["CredentialRow"][];
+            /** @description The last accepted hook report's folders ([] without one). */
+            folders: components["schemas"]["HookFolder"][];
+            last_sync?: components["schemas"]["UnitResult"];
+        };
+        /** @description One person on an admin's credentials view. */
+        CredentialRow: {
+            user: string;
+            /** @enum {string} */
+            status: "none" | "active" | "voided" | "unavailable" | "revoked";
+            /** Format: date-time */
+            since?: string;
+            reason?: string;
+            /** @description The person's person_id values by key. */
+            ids?: {
+                [key: string]: number;
+            };
+            /** @description Their person-scope values, displayed. */
+            values?: {
+                [key: string]: string;
+            };
+        };
+        /** @description One folder of a hook report (settings.HookFolder; contract §13.8). */
+        HookFolder: {
+            /** @description The path option key. */
+            option: string;
+            /** @description The directory (username). */
+            name: string;
+            /** @description The folder's owner uid. */
+            uid: number;
+            /** @description The uid isn't the person's current id. */
+            former: boolean;
+            /** @description The folder's size, null when unknown. */
+            bytes: number | null;
+        };
+        /** @description An instance's availability (hub.AvailabilityView; contract §20.6): the choice, the cluster's nodes and the N−1 result per node. */
+        AvailabilityView: {
+            /** @enum {string} */
+            priority: "critical" | "high" | "normal" | "low";
+            runs_on: components["schemas"]["RunsOn"];
+            nodes: components["schemas"]["AvailabilityNode"][];
+            n_minus_1: components["schemas"]["NMinus1Result"][];
+        };
+        /** @description One cluster node. */
+        AvailabilityNode: {
+            name: string;
+            class: string;
+            site: string;
+            /** @description A small node (it takes only instances pinned to it). */
+            small: boolean;
+        };
+        /** @description Where an instance runs (state.RunsOn): anywhere takes no class, site or nodes; prefer exactly one of class (home or cloud), site or nodes; only takes nodes (1–16). */
+        RunsOn: {
+            /** @enum {string} */
+            mode: "anywhere" | "prefer" | "only";
+            class?: string;
+            site?: string;
+            nodes?: string[];
+        };
+        /** @description The N−1 check of one node (nminus1.Result): what wouldn't have room if that node failed. */
+        NMinus1Result: {
+            node: string;
+            /** @enum {string} */
+            level: "green" | "yellow" | "red" | "unknown";
+            unplaced: string[];
+            evicted: string[];
+        };
+        /** @description PUT /api/instances/{id}/availability's body (strict: an unknown key is a 400). */
+        AvailabilityBody: {
+            /** @enum {string} */
+            priority: "critical" | "high" | "normal" | "low";
+            runs_on: components["schemas"]["RunsOn"];
+            /** @description Go ahead past a yellow N−1 result (never past red or unknown). */
+            confirm_n_minus_1?: boolean;
+        };
+        /** @description The 409 of a change the N−1 check refuses: its sentence and the per-node results. Nothing changed. */
+        AvailabilityRefusal: {
+            error: string;
+            n_minus_1: components["schemas"]["NMinus1Result"][];
         };
         /** @description Hub Settings → Updates (the answer has the defaults filled in). */
         UpdateSettings: {
@@ -6643,16 +6868,21 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description The archive ("<id>/<name>"), as typed. */
+                    confirm: string;
+                };
+            };
+        };
         responses: {
-            /** @description OK (schema todo) */
-            200: {
+            /** @description Deleted. */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": unknown;
-                };
+                content?: never;
             };
             /** @description An error */
             default: {
@@ -9608,19 +9838,19 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": components["schemas"]["RestoreAsBody"];
             };
         };
         responses: {
-            /** @description OK (schema todo) */
-            200: {
+            /** @description Started. */
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["AsyncOp"];
                 };
             };
             /** @description An error */
@@ -9823,13 +10053,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The availability. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["AvailabilityView"];
                 };
             };
             /** @description An error */
@@ -9852,19 +10082,28 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": components["schemas"]["AvailabilityBody"];
             };
         };
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The availability after the change. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["AvailabilityView"];
+                };
+            };
+            /** @description The N−1 check refused the change (AvailabilityRefusal), or the server isn't on Kubernetes (an Error). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AvailabilityRefusal"] | components["schemas"]["Error"];
                 };
             };
             /** @description An error */
@@ -9889,13 +10128,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The backups. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["BackupEntry"][];
                 };
             };
             /** @description An error */
@@ -9955,13 +10194,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The credentials views. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["CredentialsView"][];
                 };
             };
             /** @description An error */
@@ -9988,14 +10227,12 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
-            200: {
+            /** @description Revoked. */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": unknown;
-                };
+                content?: never;
             };
             /** @description An error */
             default: {
@@ -10017,19 +10254,22 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": {
+                    /** @description The instance id, as typed. */
+                    confirm: string;
+                };
             };
         };
         responses: {
-            /** @description OK (schema todo) */
+            /** @description Released. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["DBHoldReleased"];
                 };
             };
             /** @description An error */
@@ -10054,13 +10294,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The preview. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["DBUpgradePreview"];
                 };
             };
             /** @description An error */
@@ -10083,19 +10323,19 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": components["schemas"]["DBUpgradeBody"];
             };
         };
         responses: {
-            /** @description OK (schema todo) */
-            200: {
+            /** @description Started. */
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["AsyncOp"];
                 };
             };
             /** @description An error */
@@ -10613,19 +10853,22 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": {
+                    /** @description "<instance-id>/<YYYYMMDDTHHMMSSZ>.tar" */
+                    archive: string;
+                };
             };
         };
         responses: {
-            /** @description OK (schema todo) */
-            200: {
+            /** @description Started. */
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["AsyncOp"];
                 };
             };
             /** @description An error */
@@ -15185,13 +15428,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The instance's usage. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["UsageGroup"];
                 };
             };
             /** @description An error */

@@ -339,5 +339,7 @@
   "Apps, Marketplace, instance pages (Plan 3) | hook `data-x-override-msg`": "ui/apps/hub/components/expert/compose-layers.test.tsx::compose layers fold, override saves, restart asks then opens the sheet",
   "Apps, Marketplace, instance pages (Plan 3) | hook `data-x-term-out`": "ui/apps/hub/components/expert/container-shell.test.tsx::shell runs and shows the output as text",
   "Apps, Marketplace, instance pages (Plan 3) | hook `data-x-term-svc`": "ui/apps/hub/components/expert/container-shell.test.tsx::shell runs and shows the output as text",
-  "Apps, Marketplace, instance pages (Plan 3) | hook `data-x-term-cmd`": "ui/apps/hub/components/expert/container-shell.test.tsx::shell runs and shows the output as text"
+  "Apps, Marketplace, instance pages (Plan 3) | hook `data-x-term-cmd`": "ui/apps/hub/components/expert/container-shell.test.tsx::shell runs and shows the output as text",
+  "Apps, Marketplace, instance pages (Plan 3) | test `TestDBUpgradeRoutes`": "internal/httpapi/openapi_test.go::TestOpenAPIDataTabsSchemas",
+  "Apps, Marketplace, instance pages (Plan 3) | test `TestDBBatchRoutes`": "internal/httpapi/openapi_test.go::TestOpenAPIDataTabsSchemas"
 }

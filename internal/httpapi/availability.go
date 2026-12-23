@@ -6,6 +6,7 @@ import (
 
 	"github.com/portcullis/hub/internal/directory"
 	"github.com/portcullis/hub/internal/hub"
+	"github.com/portcullis/hub/internal/nminus1"
 	"github.com/portcullis/hub/internal/state"
 )
 
@@ -22,10 +23,19 @@ func (s *Server) registerAvailability(mux routeMux) {
 }
 
 // availabilityBody is the PUT's body (strict: an unknown key is a 400).
+// A missing or null runs_on is the zero RunsOn, whose empty mode Check
+// refuses.
 type availabilityBody struct {
-	Priority       string        `json:"priority"`
-	RunsOn         *state.RunsOn `json:"runs_on"`
-	ConfirmNMinus1 bool          `json:"confirm_n_minus_1"`
+	Priority       string       `json:"priority"`
+	RunsOn         state.RunsOn `json:"runs_on"`
+	ConfirmNMinus1 bool         `json:"confirm_n_minus_1,omitempty"`
+}
+
+// availabilityRefused is the PUT's 409 when the N−1 check refuses the
+// raise: its sentence and the per-node results.
+type availabilityRefused struct {
+	Error   string           `json:"error"`
+	NMinus1 []nminus1.Result `json:"n_minus_1"`
 }
 
 const availabilityUsage = `{"priority": "critical|high|normal|low", "runs_on": {"mode": "anywhere|prefer|only", "class"?, "site"?, "nodes"?: [...]}, "confirm_n_minus_1"?: true}`
@@ -68,14 +78,11 @@ func (s *Server) handleSetInstanceAvailability(w http.ResponseWriter, r *http.Re
 		http.Error(w, "body must be "+availabilityUsage, http.StatusBadRequest)
 		return
 	}
-	a := state.Availability{Priority: b.Priority}
-	if b.RunsOn != nil {
-		a.RunsOn = *b.RunsOn
-	}
+	a := state.Availability{Priority: b.Priority, RunsOn: b.RunsOn}
 	v, err := s.setAvailability(r.Context(), requestActor(r), id, a, b.ConfirmNMinus1)
 	if err != nil {
 		if n1 := hub.ErrorsAsN1(err); n1 != nil {
-			writeJSONStatus(w, http.StatusConflict, map[string]any{"error": n1.Msg, "n_minus_1": n1.Results})
+			writeJSONStatus(w, http.StatusConflict, availabilityRefused{Error: n1.Msg, NMinus1: n1.Results})
 			return
 		}
 		writeErr(w, err, http.StatusInternalServerError)
