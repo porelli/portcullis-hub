@@ -67,5 +67,10 @@
   "Updates (Plan 2) | hook `data-upd-det`": "ui/apps/hub/components/updates/batch-panel.test.tsx::404 record → no longer kept text",
   "Updates (Plan 2) | hook `data-upd-det-row`": "ui/apps/hub/components/updates/batch-panel.test.tsx::404 record → no longer kept text",
   "Updates (Plan 2) | hook `data-sig`": "ui/apps/hub/components/updates/batch-panel.test.tsx::an open Output stays open across a poll",
-  "Updates (Plan 2) | hook `data-upd-rest`": "ui/apps/hub/components/updates/batch-panel.test.tsx::an updated app stays in the batch list"
+  "Updates (Plan 2) | hook `data-upd-rest`": "ui/apps/hub/components/updates/batch-panel.test.tsx::an updated app stays in the batch list",
+  "Apps, Marketplace, instance pages (Plan 3) | test `TestHubStatusSummary`": "ui/apps/hub/test/apps-model.test.ts::words the running containers",
+  "Apps, Marketplace, instance pages (Plan 3) | test `TestHubInstStatus`": "ui/apps/hub/test/apps-model.test.ts::words the other states",
+  "Apps, Marketplace, instance pages (Plan 3) | test `TestHubNamesLine`": "ui/apps/hub/test/apps-model.test.ts::lists display first names, sorted, up to max",
+  "Apps, Marketplace, instance pages (Plan 3) | test `TestHubInstLineEscapes`": "ui/apps/hub/test/apps-model.test.ts::escapes nothing by hand",
+  "Apps, Marketplace, instance pages (Plan 3) | test `TestHubBypassBadgeWords`": "ui/apps/hub/test/apps-bypass.test.ts::words each kind"
 }

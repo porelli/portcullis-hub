@@ -13,14 +13,14 @@ Columns: area | item | old source file:line | old test files | new test.
 |---|---|
 | Shell, fresh-auth, old links (Plan 1) | 4 / 32 |
 | Updates (Plan 2) | 65 / 65 |
-| Apps, Marketplace, instance pages (Plan 3) | 0 / 511 |
+| Apps, Marketplace, instance pages (Plan 3) | 5 / 511 |
 | Backups (Plan 4) | 0 / 46 |
 | Doctor + Usage + Live (Plan 5) | 0 / 135 |
 | Access (Plan 6) | 0 / 49 |
 | Settings (Plan 7) | 0 / 482 |
 | Audit + confirm page (Plan 8) | 0 / 27 |
 | people.<domain> (Plan 9) | 0 / 459 |
-| Total | 69 / 1806 |
+| Total | 74 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -127,17 +127,17 @@ Columns: area | item | old source file:line | old test files | new test.
 
 ## Apps, Marketplace, instance pages (Plan 3)
 
-- [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestHubStatusSummary` | internal/httpapi/webui_apps_test.go:40 | webui_apps_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestHubNamesLine` | internal/httpapi/webui_apps_test.go:116 | webui_apps_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestHubInstStatus` | internal/httpapi/webui_apps_test.go:127 | webui_apps_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestHubInstLineEscapes` | internal/httpapi/webui_apps_test.go:167 | webui_apps_test.go | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | test `TestHubStatusSummary` | internal/httpapi/webui_apps_test.go:40 | webui_apps_test.go | new test: ui/apps/hub/test/apps-model.test.ts::words the running containers
+- [x] Apps, Marketplace, instance pages (Plan 3) | test `TestHubNamesLine` | internal/httpapi/webui_apps_test.go:116 | webui_apps_test.go | new test: ui/apps/hub/test/apps-model.test.ts::lists display first names, sorted, up to max
+- [x] Apps, Marketplace, instance pages (Plan 3) | test `TestHubInstStatus` | internal/httpapi/webui_apps_test.go:127 | webui_apps_test.go | new test: ui/apps/hub/test/apps-model.test.ts::words the other states
+- [x] Apps, Marketplace, instance pages (Plan 3) | test `TestHubInstLineEscapes` | internal/httpapi/webui_apps_test.go:167 | webui_apps_test.go | new test: ui/apps/hub/test/apps-model.test.ts::escapes nothing by hand
 - [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestHubAppsPageStatic` | internal/httpapi/webui_apps_test.go:196 | webui_apps_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestHubAppsPageCompat` | internal/httpapi/webui_apps_test.go:259 | webui_apps_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestHubOverviewNotesSanitised` | internal/httpapi/webui_apps_test.go:310 | webui_apps_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestWebAvailabilityTab` | internal/httpapi/webui_availability_test.go:13 | webui_availability_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestWebAvailabilityRefusal` | internal/httpapi/webui_availability_test.go:76 | webui_availability_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestWebAvailabilityDisabledNodeNotSent` | internal/httpapi/webui_availability_test.go:141 | webui_availability_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestHubBypassBadgeWords` | internal/httpapi/webui_bypass_test.go:28 | webui_bypass_test.go | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | test `TestHubBypassBadgeWords` | internal/httpapi/webui_bypass_test.go:28 | webui_bypass_test.go | new test: ui/apps/hub/test/apps-bypass.test.ts::words each kind
 - [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestHubBypassCardAndDetails` | internal/httpapi/webui_bypass_test.go:49 | webui_bypass_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestHubBypassWired` | internal/httpapi/webui_bypass_test.go:105 | webui_bypass_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestWebDatabaseCard` | internal/httpapi/webui_dbupgrade_test.go:14 | webui_dbupgrade_test.go | new test: —
