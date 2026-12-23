@@ -256,14 +256,15 @@ export function useLeaveGuard(key: string, dirty: boolean, name: string): void {
   });
 }
 
-/** router.push behind the guard: asks first while anything is dirty. */
-export function useGuardedNavigate(): (href: string) => Promise<void> {
+/** router.push behind the guard: asks first while anything is dirty. Resolves whether it left (false: Stay). */
+export function useGuardedNavigate(): (href: string) => Promise<boolean> {
   const guard = React.useContext(GuardContext);
   const router = useRouter();
   return React.useCallback(
     async (href: string) => {
-      if (guard && !(await guard.ask())) return;
+      if (guard && !(await guard.ask())) return false;
       router.push(href);
+      return true;
     },
     [guard, router]
   );

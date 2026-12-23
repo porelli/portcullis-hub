@@ -46,8 +46,10 @@ export function revealWhenShown(selector: string): void {
 function OpenSettings({ instance, action, onLeave }: { instance: string; action: HintAction; onLeave?: () => void }) {
   const navigate = useGuardedNavigate();
   const open = () => {
-    onLeave?.();
-    void navigate(instanceHref(instance, 'settings')).then(() => {
+    // The leave guard answers first: Stay keeps the sheet (or dialog) open and flashes nothing.
+    void navigate(instanceHref(instance, 'settings')).then((left) => {
+      if (!left) return;
+      onLeave?.();
       if (action === 'ports') revealWhenShown('[data-ports]');
     });
   };

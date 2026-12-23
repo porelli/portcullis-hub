@@ -4,6 +4,8 @@ import userEvent from '@testing-library/user-event';
 import { axe } from 'vitest-axe';
 import { OpHint } from './op-hint';
 import { PORT_HINT } from './test-fixtures';
+import { ConfirmProvider } from '@portcullis/ui';
+import { LeaveGuardProvider, useLeaveGuard } from '../instance/leave-guard';
 
 const push = vi.fn();
 vi.mock('next/navigation', () => ({
@@ -78,5 +80,33 @@ describe('<OpHint>', () => {
     await userEvent.click(openSettings()!);
     expect(onLeave).toHaveBeenCalledTimes(1);
     await waitFor(() => expect(push).toHaveBeenCalledWith('/apps/instance/?id=gitea&tab=settings'));
+  });
+});
+
+describe('<OpHint> behind the leave guard', () => {
+  it('Stay keeps the sheet open and flashes nothing; Leave closes it and opens Settings', async () => {
+    const onLeave = vi.fn();
+    function Dirty() {
+      useLeaveGuard('label:nextcloud-family', true, 'Nextcloud · Family');
+      return null;
+    }
+    render(
+      <ConfirmProvider>
+        <LeaveGuardProvider>
+          <Dirty />
+          <OpHint record={{ hint: PORT_HINT, hint_action: 'ports' }} instance="nextcloud-family" onLeave={onLeave} />
+        </LeaveGuardProvider>
+      </ConfirmProvider>
+    );
+    await userEvent.click(openSettings()!);
+    await userEvent.click(await screen.findByRole('button', { name: 'Stay' }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Stay' })).toBeNull());
+    expect(onLeave).not.toHaveBeenCalled();
+    expect(push).not.toHaveBeenCalled();
+
+    await userEvent.click(openSettings()!);
+    await userEvent.click(await screen.findByRole('button', { name: 'Leave' }));
+    await waitFor(() => expect(onLeave).toHaveBeenCalledTimes(1));
+    expect(push).toHaveBeenCalledWith('/apps/instance/?id=nextcloud-family&tab=settings');
   });
 });
