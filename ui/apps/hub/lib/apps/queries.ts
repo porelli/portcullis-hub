@@ -106,10 +106,15 @@ export function isDirectoryView(d: unknown): d is DirectoryView {
   return !!d && typeof d === 'object' && 'password_on' in d && 'suggestions' in d;
 }
 
-/** GET /api/directory: the users groups' members and names; null when it isn't the admin view. */
-export function useDirectory() {
+/**
+ * GET /api/directory: the users groups' members and names; null when it
+ * isn't the admin view. enabled: false reads nothing yet (a picker reads
+ * it once first used).
+ */
+export function useDirectory(enabled = true) {
   return useQuery({
     queryKey: ['directory'],
+    enabled,
     queryFn: async (): Promise<DirectoryView | null> => {
       const d: unknown = await unwrap<unknown>(await api.GET('/api/directory', {}));
       return isDirectoryView(d) ? d : null;

@@ -13,14 +13,14 @@ Columns: area | item | old source file:line | old test files | new test.
 |---|---|
 | Shell, fresh-auth, old links (Plan 1) | 5 / 32 |
 | Updates (Plan 2) | 65 / 65 |
-| Apps, Marketplace, instance pages (Plan 3) | 147 / 511 |
+| Apps, Marketplace, instance pages (Plan 3) | 189 / 511 |
 | Backups (Plan 4) | 0 / 46 |
 | Doctor + Usage + Live (Plan 5) | 0 / 135 |
 | Access (Plan 6) | 0 / 49 |
 | Settings (Plan 7) | 20 / 482 |
 | Audit + confirm page (Plan 8) | 0 / 27 |
 | people.<domain> (Plan 9) | 0 / 459 |
-| Total | 237 / 1806 |
+| Total | 279 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -173,7 +173,7 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestHubSetupStartFlow` | internal/httpapi/webui_setup_test.go:351 | webui_setup_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestSettingsSetupEditors` | internal/httpapi/webui_setup_test.go:394 | webui_setup_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestSetupResourceWarningsNode` | internal/httpapi/webui_setup_test.go:419 | webui_setup_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestSettingsMemoryHint` | internal/httpapi/webui_setup_test.go:494 | webui_setup_test.go | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | test `TestSettingsMemoryHint` | internal/httpapi/webui_setup_test.go:494 | webui_setup_test.go | new test: ui/apps/hub/components/settings/editors/memory-hint.test.tsx::memory hint words and warn
 - [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestSetupFormMemoryHint` | internal/httpapi/webui_setup_test.go:529 | webui_setup_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-avail-n1` | web/availability.js:72 | webui_availability_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-n1-level` | web/availability.js:75 | webui_availability_test.go, webui_ha_test.go | new test: —
@@ -275,9 +275,9 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-ai-mode` | web/index.html:2938 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-ai-save` | web/index.html:2943 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-ai-revoke-user` | web/index.html:2947 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-pick-population` | web/index.html:2947 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-pick` | web/index.html:2947 | webui_setup_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-pick="person"` | web/index.html:2947 | webui_impersonation_test.go, webui_mysignin_test.go, webui_picker_test.go, webui_totp_test.go | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-pick-population` | web/index.html:2947 | — | new test: ui/apps/hub/components/settings/editors/pick.test.tsx::pickers list groups and people
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-pick` | web/index.html:2947 | webui_setup_test.go | new test: ui/apps/hub/components/settings/editors/pick.test.tsx::pickers list groups and people
+- [x] Apps, Marketplace, instance pages (Plan 3) | value `data-pick="person"` | web/index.html:2947 | webui_impersonation_test.go, webui_mysignin_test.go, webui_picker_test.go, webui_totp_test.go | new test: ui/apps/hub/components/settings/editors/pick.test.tsx::pickers list groups and people
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-ai-revoke` | web/index.html:2948 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | confirm `'The app is running: saving AI support for ' + name + ' restarts it. Save?'` | web/index.html:2963 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | confirm `user ? 'Revoke ' + user + '\'s AI credentials for ' + name + ' now?' : 'Revoke …` | web/index.html:2992 | — | new test: —
@@ -363,11 +363,11 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Apps, Marketplace, instance pages (Plan 3) | id `#op-banner-` | web/index.html:4226 | — | new test: ui/apps/hub/components/instance/instance-notices.test.tsx::op banner with Show progress opens the sheet
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-ptab` | web/index.html:4228 | — | new test: ui/apps/hub/components/instance/tab-bar.test.tsx::tab bar: data-ptab / data-ipane, aria-current, phone scroll
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-ps-form` | web/index.html:4278 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-action` | web/index.html:4304 | webui_records_test.go | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-action` | web/index.html:4304 | webui_records_test.go | new test: ui/apps/hub/components/settings/editors/secret.test.tsx::secret: Replace shows a password field, Cancel empties it
 - [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-action="discard"` | web/index.html:4304 | — | new test: —
 - [x] Apps, Marketplace, instance pages (Plan 3) | value `data-ipane="expert"` | web/index.html:4306 | — | new test: ui/apps/hub/components/instance/tab-bar.test.tsx::tab bar: data-ptab / data-ipane, aria-current, phone scroll
 - [ ] Apps, Marketplace, instance pages (Plan 3) | confirm `'Leave ' + (inst ? instName(inst) : pageCtx.id) + '? Its unsaved changes are lo…` | web/index.html:4313 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-opt` | web/index.html:4320 | — | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-opt` | web/index.html:4320 | — | new test: ui/apps/hub/components/settings/editors/option-field.test.tsx::each data-part renders and reports canonical values
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-page-tab-go` | web/index.html:4336 | — | new test: ui/apps/hub/components/instance/instance-notices.test.tsx::notices for failed, deleting, restoring and refused compat
 - [x] Apps, Marketplace, instance pages (Plan 3) | value `data-page-tab-go="delete"` | web/index.html:4336 | webui_backups_test.go, webui_servers_test.go | new test: ui/apps/hub/components/instance/instance-notices.test.tsx::notices for failed, deleting, restoring and refused compat
 - [x] Apps, Marketplace, instance pages (Plan 3) | value `data-page-tab-go="backups"` | web/index.html:4337 | — | new test: ui/apps/hub/components/instance/instance-notices.test.tsx::notices for failed, deleting, restoring and refused compat
@@ -425,10 +425,10 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-setup-sub` | web/index.html:4768 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | id `#setup-sub-` | web/index.html:4768 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-setup-domain-name` | web/index.html:4769 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-ed` | web/index.html:4833 | webui_setup_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-part` | web/index.html:4847 | webui_setup_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-part="num"` | web/index.html:4847 | webui_setup_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-part="unl"` | web/index.html:4847 | webui_setup_test.go | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-ed` | web/index.html:4833 | webui_setup_test.go | new test: ui/apps/hub/components/settings/editors/option-field.test.tsx::each data-part renders and reports canonical values
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-part` | web/index.html:4847 | webui_setup_test.go | new test: ui/apps/hub/components/settings/editors/option-field.test.tsx::each data-part renders and reports canonical values
+- [x] Apps, Marketplace, instance pages (Plan 3) | value `data-part="num"` | web/index.html:4847 | webui_setup_test.go | new test: ui/apps/hub/components/settings/editors/size.test.tsx::each data-part renders and reports canonical values
+- [x] Apps, Marketplace, instance pages (Plan 3) | value `data-part="unl"` | web/index.html:4847 | webui_setup_test.go | new test: ui/apps/hub/components/settings/editors/size.test.tsx::each data-part renders and reports canonical values
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-setup-server` | web/index.html:4884 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-setup-err="general"` | web/index.html:4934 | webui_setup_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | id `#inst-del-confirm` | web/index.html:5039 | — | new test: —
@@ -454,7 +454,7 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-bk-del-confirm` | web/index.html:5171 | webui_delete_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-bk-go-delete` | web/index.html:5172 | webui_delete_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-open-instance` | web/index.html:5218 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-part="bool"` | web/index.html:5343 | webui_records_test.go | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | value `data-part="bool"` | web/index.html:5343 | webui_records_test.go | new test: ui/apps/hub/components/settings/editors/bool.test.tsx::each data-part renders and reports canonical values
 - [x] Apps, Marketplace, instance pages (Plan 3) | value `data-ipane="logs"` | web/index.html:5350 | webui_usage_test.go | new test: ui/apps/hub/components/instance/tab-bar.test.tsx::tab bar: data-ptab / data-ipane, aria-current, phone scroll
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-reach` | web/index.html:5495 | — | new test: ui/apps/hub/components/instance/access-tab.test.tsx::shows mode, providers and public-links
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-reach-mode` | web/index.html:5497 | — | new test: ui/apps/hub/components/instance/access-tab.test.tsx::shows mode, providers and public-links
@@ -556,37 +556,37 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-ps-strip` | web/settings.js:318 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-ps-flash` | web/settings.js:319 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-ps-bar` | web/settings.js:325 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-opt` | web/settings.js:383 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-err-for` | web/settings.js:404 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-key` | web/settings.js:438 | webui_records_test.go, webui_setup_test.go, webui_signin_test.go | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-opt` | web/settings.js:383 | — | new test: ui/apps/hub/components/settings/editors/option-field.test.tsx::each data-part renders and reports canonical values
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-err-for` | web/settings.js:404 | — | new test: ui/apps/hub/components/settings/editors/option-field.test.tsx::each data-part renders and reports canonical values
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-key` | web/settings.js:438 | webui_records_test.go, webui_setup_test.go, webui_signin_test.go | new test: ui/apps/hub/components/settings/editors/option-field.test.tsx::each data-part renders and reports canonical values
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-row` | web/settings.js:438 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-uid` | web/settings.js:438 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-where` | web/settings.js:457 | webui_records_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-ed` | web/settings.js:461 | webui_setup_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-part` | web/settings.js:465 | webui_setup_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-part="bool"` | web/settings.js:465 | webui_records_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-part="enum"` | web/settings.js:468 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-part="multi"` | web/settings.js:474 | webui_marketplace_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-part="num"` | web/settings.js:489 | webui_setup_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-part="unit"` | web/settings.js:490 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-part="unl"` | web/settings.js:491 | webui_setup_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-part="int"` | web/settings.js:504 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-pick-population` | web/settings.js:509 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-pick` | web/settings.js:509 | webui_setup_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-part="lines"` | web/settings.js:509 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-pick="group"` | web/settings.js:509 | webui_picker_test.go, webui_setup_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-pick="person"` | web/settings.js:509 | webui_impersonation_test.go, webui_mysignin_test.go, webui_picker_test.go, webui_totp_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-part="json"` | web/settings.js:512 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-part="text"` | web/settings.js:518 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-folder-pick` | web/settings.js:604 | webui_records_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-action` | web/settings.js:618 | webui_records_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-action="folder-change"` | web/settings.js:618 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-action="use-default"` | web/settings.js:672 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-action="secret-undo"` | web/settings.js:703 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-secret-input` | web/settings.js:706 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-action="secret-replace"` | web/settings.js:710 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-action="secret-generate"` | web/settings.js:711 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-action="secret-clear"` | web/settings.js:712 | — | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-where` | web/settings.js:457 | webui_records_test.go | new test: ui/apps/hub/components/settings/editors/option-field.test.tsx::each data-part renders and reports canonical values
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-ed` | web/settings.js:461 | webui_setup_test.go | new test: ui/apps/hub/components/settings/editors/option-field.test.tsx::each data-part renders and reports canonical values
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-part` | web/settings.js:465 | webui_setup_test.go | new test: ui/apps/hub/components/settings/editors/option-field.test.tsx::each data-part renders and reports canonical values
+- [x] Apps, Marketplace, instance pages (Plan 3) | value `data-part="bool"` | web/settings.js:465 | webui_records_test.go | new test: ui/apps/hub/components/settings/editors/bool.test.tsx::each data-part renders and reports canonical values
+- [x] Apps, Marketplace, instance pages (Plan 3) | value `data-part="enum"` | web/settings.js:468 | — | new test: ui/apps/hub/components/settings/editors/enum.test.tsx::each data-part renders and reports canonical values
+- [x] Apps, Marketplace, instance pages (Plan 3) | value `data-part="multi"` | web/settings.js:474 | webui_marketplace_test.go | new test: ui/apps/hub/components/settings/editors/multi.test.tsx::each data-part renders and reports canonical values
+- [x] Apps, Marketplace, instance pages (Plan 3) | value `data-part="num"` | web/settings.js:489 | webui_setup_test.go | new test: ui/apps/hub/components/settings/editors/size.test.tsx::each data-part renders and reports canonical values
+- [x] Apps, Marketplace, instance pages (Plan 3) | value `data-part="unit"` | web/settings.js:490 | — | new test: ui/apps/hub/components/settings/editors/size.test.tsx::each data-part renders and reports canonical values
+- [x] Apps, Marketplace, instance pages (Plan 3) | value `data-part="unl"` | web/settings.js:491 | webui_setup_test.go | new test: ui/apps/hub/components/settings/editors/size.test.tsx::each data-part renders and reports canonical values
+- [x] Apps, Marketplace, instance pages (Plan 3) | value `data-part="int"` | web/settings.js:504 | — | new test: ui/apps/hub/components/settings/editors/int.test.tsx::each data-part renders and reports canonical values
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-pick-population` | web/settings.js:509 | — | new test: ui/apps/hub/components/settings/editors/pick.test.tsx::pickers list groups and people
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-pick` | web/settings.js:509 | webui_setup_test.go | new test: ui/apps/hub/components/settings/editors/pick.test.tsx::pickers list groups and people
+- [x] Apps, Marketplace, instance pages (Plan 3) | value `data-part="lines"` | web/settings.js:509 | — | new test: ui/apps/hub/components/settings/editors/lines.test.tsx::each data-part renders and reports canonical values
+- [x] Apps, Marketplace, instance pages (Plan 3) | value `data-pick="group"` | web/settings.js:509 | webui_picker_test.go, webui_setup_test.go | new test: ui/apps/hub/components/settings/editors/pick.test.tsx::pickers list groups and people
+- [x] Apps, Marketplace, instance pages (Plan 3) | value `data-pick="person"` | web/settings.js:509 | webui_impersonation_test.go, webui_mysignin_test.go, webui_picker_test.go, webui_totp_test.go | new test: ui/apps/hub/components/settings/editors/pick.test.tsx::pickers list groups and people
+- [x] Apps, Marketplace, instance pages (Plan 3) | value `data-part="json"` | web/settings.js:512 | — | new test: ui/apps/hub/components/settings/editors/json.test.tsx::each data-part renders and reports canonical values
+- [x] Apps, Marketplace, instance pages (Plan 3) | value `data-part="text"` | web/settings.js:518 | — | new test: ui/apps/hub/components/settings/editors/text.test.tsx::each data-part renders and reports canonical values
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-folder-pick` | web/settings.js:604 | webui_records_test.go | new test: ui/apps/hub/components/settings/editors/folder.test.tsx::folder change and use default
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-action` | web/settings.js:618 | webui_records_test.go | new test: ui/apps/hub/components/settings/editors/secret.test.tsx::secret: Replace shows a password field, Cancel empties it
+- [x] Apps, Marketplace, instance pages (Plan 3) | value `data-action="folder-change"` | web/settings.js:618 | — | new test: ui/apps/hub/components/settings/editors/folder.test.tsx::folder change and use default
+- [x] Apps, Marketplace, instance pages (Plan 3) | value `data-action="use-default"` | web/settings.js:672 | — | new test: ui/apps/hub/components/settings/editors/folder.test.tsx::folder change and use default
+- [x] Apps, Marketplace, instance pages (Plan 3) | value `data-action="secret-undo"` | web/settings.js:703 | — | new test: ui/apps/hub/components/settings/editors/secret.test.tsx::secret: Replace shows a password field, Cancel empties it
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-secret-input` | web/settings.js:706 | — | new test: ui/apps/hub/components/settings/editors/secret.test.tsx::secret: Replace shows a password field, Cancel empties it
+- [x] Apps, Marketplace, instance pages (Plan 3) | value `data-action="secret-replace"` | web/settings.js:710 | — | new test: ui/apps/hub/components/settings/editors/secret.test.tsx::secret: Replace shows a password field, Cancel empties it
+- [x] Apps, Marketplace, instance pages (Plan 3) | value `data-action="secret-generate"` | web/settings.js:711 | — | new test: ui/apps/hub/components/settings/editors/secret.test.tsx::secret: Replace shows a password field, Cancel empties it
+- [x] Apps, Marketplace, instance pages (Plan 3) | value `data-action="secret-clear"` | web/settings.js:712 | — | new test: ui/apps/hub/components/settings/editors/secret.test.tsx::secret: Clear asks with the old words
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-row-group` | web/settings.js:734 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-rows` | web/settings.js:754 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-handle` | web/settings.js:758 | — | new test: —
@@ -636,8 +636,8 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-signin-pick-err` | web/settings.js:1486 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | confirm `'Clear ' + b.dataset.user + "'s " + ((o && o.label) \|\| key) + '? The app stops …` | web/settings.js:1862 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | confirm `'Remove ' + name + '? It stops being served when you save. No file is deleted.'` | web/settings.js:1916 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | confirm `'Clear ' + (o.label \|\| key) + '? The app loses this secret when you save.'` | web/settings.js:1960 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-mem-hint` | web/settings.js:2055 | webui_setup_test.go | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | confirm `'Clear ' + (o.label \|\| key) + '? The app loses this secret when you save.'` | web/settings.js:1960 | — | new test: ui/apps/hub/components/settings/editors/secret.test.tsx::secret: Clear asks with the old words
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-mem-hint` | web/settings.js:2055 | webui_setup_test.go | new test: ui/apps/hub/components/settings/editors/memory-hint.test.tsx::memory hint words and warn
 
 ## Backups (Plan 4)
 
