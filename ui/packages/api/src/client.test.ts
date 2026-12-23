@@ -240,6 +240,33 @@ describe('API client', () => {
       expect((await caught('/api/junk')).details).toBeUndefined();
     });
 
+    it('a busy 409 (the running op record) is never an OpError', async () => {
+      server.use(
+        http.post('/api/busy', () =>
+          HttpResponse.json(
+            { op: 'backup', op_id: '0123456789abcdef', at: '2026-12-22T09:00:00Z', ok: false, running: true, steps: [] },
+            { status: 409 }
+          )
+        ),
+        // A record that ended failed (its error set) is still a record, not this request's failure.
+        http.post('/api/busy-err', () =>
+          HttpResponse.json({ op: 'restart', op_id: 'fedcba', running: true, error: 'x', output: 'y' }, { status: 409 })
+        )
+      );
+      for (const path of ['/api/busy', '/api/busy-err']) {
+        const response = await api.POST(path as '/api/test', { body: {} });
+        const err = await unwrap(response).catch((e: unknown) => e);
+        expect(err).toBeInstanceOf(ApiError);
+        const e = err as Client.ApiError;
+        expect(e.status).toBe(409);
+        expect(e.kind).toBe('busy'); // BUSY_KIND
+        expect(e.details).toBeUndefined();
+        expect(e.message).toMatch(/^another operation is running: (backup|restart)\./);
+      }
+      const busy = (await unwrap(await api.POST('/api/busy' as '/api/test', { body: {} })).catch((e: unknown) => e)) as Client.ApiError;
+      expect(busy.busyOpId).toBe('0123456789abcdef');
+    });
+
     it('unwrap throws ApiError from text/plain 4xx (not session loss)', async () => {
       server.use(
         http.post('/api/test', () => {

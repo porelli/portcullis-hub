@@ -327,6 +327,9 @@ export class ApiError extends Error {
     super(message);
     this.name = 'ApiError';
   }
+
+  /** A busy answer (kind BUSY_KIND): the running operation's id, when the record named it. */
+  busyOpId?: string;
 }
 
 const HINT_ACTIONS: ReadonlySet<string> = new Set<HintAction>(['ports', 'settings']);
@@ -342,11 +345,34 @@ function opErrorDetails(body: Record<string, unknown>): OpErrorDetails | undefin
   return Object.keys(d).length ? d : undefined;
 }
 
+/** The kind of a busy answer: the instance's running operation's record, never a failure of this request's op. */
+export const BUSY_KIND = 'busy';
+
+/**
+ * An op record answered as the error body (a busy 409: another operation
+ * runs on the instance; contract §11.7): it names op_id or running, which
+ * no OpError or refusal body has.
+ */
+function isRecordBody(body: Record<string, unknown>): boolean {
+  return typeof body.op === 'string' && ('op_id' in body || 'running' in body);
+}
+
+/** A busy answer's ApiError: what runs (its op id in details.op_id), never OpError details. */
+function busyApiError(body: Record<string, unknown>, status: number): ApiError {
+  const op = typeof body.op === 'string' && body.op ? body.op : 'operation';
+  const err = new ApiError(`another operation is running: ${op}. Wait for it to end, or follow it in its progress.`, status, BUSY_KIND);
+  if (typeof body.op_id === 'string' && body.op_id) err.busyOpId = body.op_id;
+  return err;
+}
+
 /** A JSON error body's ApiError: error, error_kind, field and code (strings only), and the OpError details. */
 function jsonApiError(body: Record<string, unknown>, status: number): ApiError {
+  if (isRecordBody(body)) return busyApiError(body, status);
   const str = (v: unknown): string | undefined => (typeof v === 'string' ? v : undefined);
   const message = str(body.error) || 'Unknown error';
-  return new ApiError(message, status, str(body.error_kind), str(body.field), str(body.code), opErrorDetails(body));
+  // Only an OpError body (an error string) has OpError details.
+  const details = typeof body.error === 'string' ? opErrorDetails(body) : undefined;
+  return new ApiError(message, status, str(body.error_kind), str(body.field), str(body.code), details);
 }
 
 /** The Hub is not responding (HTML 5xx to an /api/ call). */
@@ -400,7 +426,7 @@ export async function unwrap<T>(response: FetchResult): Promise<T> {
     if (response.error) {
       // Check if it's a JSON response that openapi-fetch successfully parsed
       const errorBody = response.error as any;
-      if (errorBody && typeof errorBody === 'object' && 'error' in errorBody) {
+      if (errorBody && typeof errorBody === 'object' && ('error' in errorBody || isRecordBody(errorBody))) {
         throw jsonApiError(errorBody, status);
       }
       // If it's a SyntaxError (malformed JSON), report it as such
@@ -413,7 +439,7 @@ export async function unwrap<T>(response: FetchResult): Promise<T> {
     try {
       const clone = httpResponse.clone();
       const body = await clone.json();
-      if (body && typeof body === 'object' && 'error' in body) {
+      if (body && typeof body === 'object' && ('error' in body || isRecordBody(body))) {
         throw jsonApiError(body, status);
       }
     } catch (err) {
