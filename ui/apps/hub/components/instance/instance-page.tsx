@@ -32,12 +32,12 @@ import { DatabaseTab } from '../database/database-tab';
 import { UsageTab } from '../usage-tab/usage-tab';
 import { FileSharingTab } from '../filesharing/filesharing-tab';
 import { BackupsTab } from '../backups-tab/backups-tab';
+import { MailTab } from '../mail/mail-tab';
 
 /** The sub-plan that builds each tab not built yet. */
 const LATER: Partial<Record<TabKey, string>> = {
   ai: '3f',
   vpn: '3f',
-  mail: '3f',
 };
 
 /** The registry: each tab's body. */
@@ -54,6 +54,7 @@ function TabBody({ tab, inst, opt }: { tab: TabKey; inst: InstanceView; opt: str
   if (tab === 'availability') return <AvailabilityTab inst={inst} />;
   if (tab === 'database') return <DatabaseTab inst={inst} />;
   if (tab === 'backups') return <BackupsTab inst={inst} />;
+  if (tab === 'mail') return <MailTab id={inst.id} />;
   return <EmptyState title={'This tab is built in Plan ' + (LATER[tab] ?? '3')} />;
 }
 
