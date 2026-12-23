@@ -149,4 +149,60 @@ describe('<MailSwitchDialog>', () => {
     expect(await screen.findByText('Switching the mail server to maddy…')).toBeTruthy();
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
   });
+
+  it("a late answer for the first target doesn't overwrite the second's phrase", async () => {
+    let release: () => void = () => {};
+    const late = new Promise<void>((r) => {
+      release = r;
+    });
+    servePage({
+      routes: {
+        'GET /api/instances/mailcow/mail-provider': async () => {
+          await late;
+          return json(target('12 mailboxes start empty', 'fa-mailcow', 'Mailcow warning.'));
+        },
+        'GET /api/instances/maddy/mail-provider': () => json(target('3 mailboxes start empty', 'fa-maddy', 'Maddy warning.')),
+      },
+    });
+    renderPage(<MailSwitchDialog from="stalwart" candidates={['mailcow', 'maddy']} onClose={() => {}} />);
+    await screen.findByRole('dialog');
+    // mailcow's answer is still pending: switch to maddy, whose answer lands.
+    await userEvent.selectOptions(q<HTMLSelectElement>('#mailsw-to')!, 'maddy');
+    await waitFor(() => expect(q('[data-mail-switch-phrase]')!.textContent).toBe('3 mailboxes start empty'));
+    // Now mailcow's late answer lands: maddy's phrase, warning and client stay.
+    release();
+    await new Promise((r) => setTimeout(r, 30));
+    expect(q('[data-mail-switch-phrase]')!.textContent).toBe('3 mailboxes start empty');
+    expect(q('[data-mail-warning]')).toHaveTextContent('Maddy warning.');
+    fireEvent.change(q('#mailsw-confirm')!, { target: { value: 'maddy' } });
+    fireEvent.click(q('[data-mail-switch-go]')!);
+    expect(freshAuthMock.mock.calls[0]?.[0]).toEqual(fa('fa-maddy'));
+  });
+
+  it('a close while the switch is in flight calls onClose once', async () => {
+    let answer: () => void = () => {};
+    const pending = new Promise<void>((r) => {
+      answer = r;
+    });
+    const sent = servePage({
+      routes: {
+        'GET /api/instances/maddy/mail-provider': () => json(target('3 mailboxes start empty', 'fa-maddy', '')),
+        'POST /api/mail/provider/switch': async () => {
+          await pending;
+          return json({ op_id: 'op-sw', op: 'mail.switch', instance: 'maddy', poll: '', warning: '' }, 202);
+        },
+      },
+    });
+    const onClose = vi.fn();
+    renderPage(<MailSwitchDialog from="stalwart" candidates={['maddy']} onClose={onClose} />);
+    await waitFor(() => expect(q('[data-mail-switch-phrase]')!.textContent).toBe('3 mailboxes start empty'));
+    fireEvent.change(q('#mailsw-confirm')!, { target: { value: 'maddy' } });
+    fireEvent.click(q('[data-mail-switch-go]')!);
+    await waitFor(() => expect(posts(sent).length).toBe(1));
+    await userEvent.click(q('[data-mail-switch-cancel]')!);
+    expect(onClose).toHaveBeenCalledTimes(1);
+    answer();
+    expect(await screen.findByText('Switching the mail server to maddy…')).toBeTruthy();
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
 });

@@ -34,27 +34,20 @@ export function useMailProvider(id: string, enabled = true) {
 
 /**
  * PUT {wired: true, confirm, block_hash, …proof}: wire, or re-confirm a held
- * template. The Go handler (mailProviderBody) reads only the fields sent;
- * the cast is because the schema lists every field as required.
+ * template (only wired is required; the wire and unwire fields are disjoint).
  */
 export async function wireMail(id: string, confirm: string, blockHash: string, proof: FreshAuthProof) {
-  const body = { wired: true, confirm, block_hash: blockHash, ...proof };
+  const body: MailProviderBody = { wired: true, confirm, block_hash: blockHash, ...proof };
   return unwrap<MailWireAccepted>(
-    await api.PUT('/api/instances/{id}/mail-provider', {
-      params: { path: { id } },
-      body: body as MailProviderBody,
-    })
+    await api.PUT('/api/instances/{id}/mail-provider', { params: { path: { id } }, body })
   );
 }
 
 /** PUT {wired: false, drain}: unwire (the old UI's body, exactly). */
 export async function unwireMail(id: string, drain: boolean) {
-  const body = { wired: false, drain };
+  const body: MailProviderBody = { wired: false, drain };
   return unwrap<MailWireAccepted>(
-    await api.PUT('/api/instances/{id}/mail-provider', {
-      params: { path: { id } },
-      body: body as MailProviderBody,
-    })
+    await api.PUT('/api/instances/{id}/mail-provider', { params: { path: { id } }, body })
   );
 }
 

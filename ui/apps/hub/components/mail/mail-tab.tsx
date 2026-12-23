@@ -10,23 +10,25 @@
  *     the progress sheet), first under the tab bar;
  *   - the provider's warning;
  *   - Status (Mail server, Provider), and a held template update's reason;
- *   - the read-only admin view card, when wired and routed (on the phone
- *     it comes first: DOM order, with md: grid placement for the desktop's
- *     two columns);
- *   - the refusals, or the wire form (typed id, then the fresh sign-in in
- *     the click itself, then PUT {wired: true, confirm, block_hash, …proof});
- *   - "Stop using it as the mail server": Drain first and the red Unwire…,
- *     a confirm, then PUT {wired: false, drain}.
+ *   - the read-only admin view card, when wired and routed: on the phone
+ *     it comes first (DOM order); on the desktop the left column stacks
+ *     Status, then the admin view card (md:order-first on Status);
+ *   - in the right column, the refusals, or the wire form (typed id, then
+ *     the fresh sign-in in the click itself, then PUT {wired: true,
+ *     confirm, block_hash, …proof}), then "Stop using it as the mail
+ *     server": Drain first and the red Unwire…, a confirm, then PUT
+ *     {wired: false, drain}.
  *
- * A wrong id, a cancelled sign-in or a refused write is said inline
- * (data-mailp-status, role="alert"); the typed id is kept. Provider text
- * is rendered as text only.
+ * Each failure is said next to its control: the wire form's in its
+ * data-mailp-status (a wrong id, a cancelled sign-in, a refused PUT; the
+ * typed id is kept), Retry's in the void box, Unwire's in its dialog.
+ * Provider text is rendered as text only.
  */
 import * as React from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle } from 'lucide-react';
 import type { MailProviderGetView } from '@portcullis/api';
-import { Button, Mono, Skeleton, confirm, freshAuth, toast } from '@portcullis/ui';
+import { Button, Mono, Skeleton, cancelFreshAuth, confirm, freshAuth, toast } from '@portcullis/ui';
 import { useOpProgress } from '../op/op-progress-context';
 import { AdminViewCard } from './admin-view-card';
 import {
@@ -93,7 +95,17 @@ export function MailTab({ id }: { id: string }) {
   const [typed, setTyped] = React.useState('');
   const [drain, setDrain] = React.useState(true);
   const [status, setStatus] = React.useState<Status>({ text: '', warn: false });
+  const [retryError, setRetryError] = React.useState('');
   const [busy, setBusy] = React.useState(false);
+  const signing = React.useRef(false);
+
+  // Leaving the tab ends a fresh sign-in in progress (its popup closes).
+  React.useEffect(
+    () => () => {
+      if (signing.current) cancelFreshAuth();
+    },
+    []
+  );
 
   const refetch = () => {
     void qc.invalidateQueries({ queryKey: mailProviderKey(id) });
@@ -125,22 +137,26 @@ export function MailTab({ id }: { id: string }) {
     }
     setStatus({ text: '', warn: false });
     setBusy(true);
+    signing.current = true;
     // The fresh sign-in starts from the click itself: no await before it.
     freshAuth(v.fresh_auth, { onStatus: (s) => setStatus({ text: s, warn: false }) })
       .then(async (r) => {
+        signing.current = false;
         if (r.kind !== 'proof') throw new Error(NO_FRESH_AUTH);
         setStatus({ text: '', warn: false });
         await wireMail(id, t, v.block_hash || '', r.proof);
         toast.success('Wiring ' + id + ' as the mail server…');
         refetch();
       })
-      .catch((err: unknown) => setStatus({ text: failureText(err), warn: true }))
+      .catch((err: unknown) => {
+        signing.current = false;
+        setStatus({ text: failureText(err), warn: true });
+      })
       .finally(() => setBusy(false));
   };
 
   const unwire = async () => {
     const d = drain;
-    setStatus({ text: '', warn: false });
     const ok = await confirm({
       title: 'Unwire ' + id + ' as the mail server?',
       body: (
@@ -161,13 +177,13 @@ export function MailTab({ id }: { id: string }) {
   };
 
   const retry = async () => {
-    setStatus({ text: '', warn: false });
+    setRetryError('');
     try {
       const op = await retryMailVoid();
       toast.success('Retrying the void…');
       progress.open(op.instance || id, op.op_id);
     } catch (err) {
-      setStatus({ text: failureText(err), warn: true });
+      setRetryError(failureText(err));
     } finally {
       refetch();
     }
@@ -178,14 +194,19 @@ export function MailTab({ id }: { id: string }) {
   return (
     <div className="space-y-3" data-mail-tab="">
       {v.void && (
-        <div className={WARN} data-mail-void="">
+        <div className={`${WARN} flex-wrap`} data-mail-void="">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-          <span className="min-w-0 grow break-words" data-mail-void-text="">
+          <span className="min-w-0 flex-1 break-words" data-mail-void-text="">
             {voidText(v.void)}
           </span>
           <Button write variant="outline" size="sm" data-mailp-act="retry-void" onClick={() => void retry()}>
             Retry
           </Button>
+          {retryError && (
+            <p role="alert" className="basis-full text-danger-text" data-mail-void-error="">
+              {retryError}
+            </p>
+          )}
         </div>
       )}
       {v.warning && (
@@ -194,21 +215,26 @@ export function MailTab({ id }: { id: string }) {
         </div>
       )}
       {/*
-        DOM order is the phone's (the admin view card first); on md and up
-        the grid places Status and the admin view in the left column and
-        the actions in the right one (the desktop frame).
+        Two columns that stack on their own (the desktop frame): left
+        Status then the admin view card, right the actions. On the phone
+        both columns are display:contents, so the DOM order is the phone's
+        (the admin view card first); md:order-first puts Status back on top
+        of the left column.
       */}
       <div className="grid gap-3 md:grid-cols-2 md:items-start" data-mail-grid="">
-        {adminCard && (
-          <div className="md:col-start-1 md:row-start-2" data-mail-admin-slot="">
-            <AdminViewCard label={v.label || undefined} />
+        <div className="contents md:flex md:flex-col md:gap-3" data-mail-col="left">
+          {adminCard && (
+            <div data-mail-admin-slot="">
+              <AdminViewCard label={v.label || undefined} />
+            </div>
+          )}
+          <div className="md:order-first" data-mail-status-slot="">
+            <StatusCard v={v} />
           </div>
-        )}
-        <div className="md:col-start-1 md:row-start-1">
-          <StatusCard v={v} />
         </div>
+        <div className="contents md:flex md:flex-col md:gap-3" data-mail-col="right">
         {(refused.length > 0 || wireForm) && (
-          <section className={`${CARD} md:col-start-2 md:row-start-1`}>
+          <section className={CARD}>
             <h2 className={H2}>{actTitle}</h2>
             {refused.length > 0 && (
               <div role="alert">
@@ -241,12 +267,24 @@ export function MailTab({ id }: { id: string }) {
                   </Button>
                   <span className="text-text-muted">A fresh sign-in with your security key follows.</span>
                 </div>
+                <div data-mailp-status="">
+                  {status.text &&
+                    (status.warn ? (
+                      <p role="alert" className="text-danger-text">
+                        {status.text}
+                      </p>
+                    ) : (
+                      <p role="status" className="text-text-muted">
+                        {status.text}
+                      </p>
+                    ))}
+                </div>
               </div>
             )}
           </section>
         )}
         {v.wired && (
-          <section className={`${CARD} md:col-start-2 md:row-start-2`} data-mail-stop="">
+          <section className={CARD} data-mail-stop="">
             <h2 className={H2}>Stop using it as the mail server</h2>
             <label className="flex items-start gap-2" style={TOUCH}>
               <input
@@ -273,18 +311,7 @@ export function MailTab({ id }: { id: string }) {
             </Button>
           </section>
         )}
-      </div>
-      <div data-mailp-status="" className="text-sm">
-        {status.text &&
-          (status.warn ? (
-            <p role="alert" className="text-danger-text">
-              {status.text}
-            </p>
-          ) : (
-            <p role="status" className="text-text-muted">
-              {status.text}
-            </p>
-          ))}
+        </div>
       </div>
     </div>
   );

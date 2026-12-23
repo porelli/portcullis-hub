@@ -66,9 +66,16 @@ export function MailSwitchDialog({ from, candidates, onClose }: MailSwitchDialog
   const v = target.data;
   const readError = target.error ? target.error.message : '';
 
+  // onClose runs once: a close while the POST is in flight, then its answer, close only once.
+  const closed = React.useRef(false);
+  const closeOnce = () => {
+    if (closed.current) return;
+    closed.current = true;
+    onClose();
+  };
   const close = () => {
     if (signing.current) cancelFreshAuth();
-    onClose();
+    closeOnce();
   };
 
   const go = () => {
@@ -96,7 +103,7 @@ export function MailSwitchDialog({ from, candidates, onClose }: MailSwitchDialog
         void qc.invalidateQueries({ queryKey: ['mail-provider'] });
         void qc.invalidateQueries({ queryKey: ['instances'] });
         toast.success('Switching the mail server to ' + to + '…');
-        onClose();
+        closeOnce();
       })
       .catch((err: unknown) => {
         signing.current = false;

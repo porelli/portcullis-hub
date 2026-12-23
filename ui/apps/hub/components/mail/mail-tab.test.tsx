@@ -3,7 +3,7 @@ import { screen, cleanup, waitFor, within, fireEvent } from '@testing-library/re
 import userEvent from '@testing-library/user-event';
 import { axe } from 'vitest-axe';
 import type { MailProviderGetView } from '@portcullis/api';
-import { FreshAuthError, freshAuth } from '@portcullis/ui';
+import { FreshAuthError, cancelFreshAuth, freshAuth } from '@portcullis/ui';
 import { MailTab } from './mail-tab';
 import { AXE_RULES, recordFor, stubWide, type Sent } from '../../test/test-render';
 import { renderPage, servePage } from '../../test/instance-render';
@@ -23,6 +23,7 @@ vi.mock('@portcullis/ui', async (importOriginal) => ({
 }));
 
 const freshAuthMock = vi.mocked(freshAuth);
+const cancelMock = vi.mocked(cancelFreshAuth);
 
 const ID = 'stalwart';
 const PATH = `/api/instances/${ID}/mail-provider`;
@@ -87,6 +88,7 @@ async function shown() {
 beforeEach(() => {
   stubWide(true);
   freshAuthMock.mockReset();
+  cancelMock.mockReset();
   freshAuthMock.mockResolvedValue({ kind: 'proof', proof: PROOF });
 });
 afterEach(() => {
@@ -118,8 +120,8 @@ describe('<MailTab>', () => {
     expect(drain.closest('label')).toHaveTextContent('Senders keep delivering until every domain is off.');
     expect(act('unwire')).toHaveTextContent('Unwire…');
     expect(act('unwire')!.className).toContain('text-danger-text');
-    expect(q('[data-mailp-status]')).toBeTruthy();
-    expect(q('[data-mailp-status]')!.textContent).toBe('');
+    // The wire form's status lives in the wire form only.
+    expect(q('[data-mailp-status]')).toBeNull();
     expect((await axe(container, AXE_RULES)).violations).toEqual([]);
   });
 
@@ -148,6 +150,23 @@ describe('<MailTab>', () => {
     );
     expect(await screen.findByText('Retrying the void…')).toBeTruthy();
     await waitFor(() => expect(reads(sent)).toBeGreaterThan(1));
+  });
+
+  it('void: a refused Retry is said in the void box', async () => {
+    serve(view({ void: { reason: 'restore of stalwart', since: '2026-12-21T18:10:00', error: '' } }), {
+      'POST /api/mail/provider/retry-void': () => json({ error: 'no void is owed' }, 409),
+    });
+    const { container } = renderPage(<MailTab id={ID} />);
+    await shown();
+    await userEvent.click(act('retry-void')!);
+    const alert = await waitFor(() => {
+      const a = q('[data-mail-void] [role="alert"]');
+      if (!a) throw new Error('no alert');
+      return a;
+    });
+    expect(alert).toHaveTextContent('no void is owed');
+    expect(q('[data-mail-void-error]')).toBe(alert);
+    expect((await axe(container, AXE_RULES)).violations).toEqual([]);
   });
 
   it('held: reason, warning, Confirm the updated template', async () => {
@@ -232,6 +251,8 @@ describe('<MailTab>', () => {
     await shown();
     const input = q<HTMLInputElement>('#mailp-confirm')!;
     const status = () => q('[data-mailp-status]')!;
+    // The status is the wire form's own, next to its button.
+    expect(q('[data-mail-wire-form] [data-mailp-status]')).toBe(status());
 
     // A wrong id: said inline, nothing starts or is sent.
     fireEvent.change(input, { target: { value: 'stalwar' } });
@@ -260,6 +281,19 @@ describe('<MailTab>', () => {
     expect(status().querySelector('[role="alert"]')).toBeTruthy();
     expect(input.value).toBe(ID);
     expect(writes(sent2).length).toBe(1);
+  });
+
+  it('leaving the tab during the sign-in cancels it', async () => {
+    serve(unwired());
+    freshAuthMock.mockReturnValue(new Promise(() => {}));
+    const { unmount } = renderPage(<MailTab id={ID} />);
+    await shown();
+    fireEvent.change(q('#mailp-confirm')!, { target: { value: ID } });
+    fireEvent.click(act('wire')!);
+    expect(freshAuthMock).toHaveBeenCalledTimes(1);
+    expect(cancelMock).not.toHaveBeenCalled();
+    unmount();
+    expect(cancelMock).toHaveBeenCalledTimes(1);
   });
 
   it('unwire dialog words with and without drain', async () => {
@@ -319,12 +353,49 @@ describe('<MailTab>', () => {
     const status = q('[data-mail-status-card]')!;
     const stop = q('[data-mail-stop]')!;
     // jsdom has no layout: the phone's order is the DOM order (admin view,
-    // Status, Stop using it); md: grid placement puts Status back on top of
-    // the desktop's left column (Playwright checks the real layout).
+    // Status, Stop using it), the columns being display:contents there;
+    // md:order-first puts Status back on top of the desktop's left column
+    // (Playwright checks the real layout).
     expect(admin.compareDocumentPosition(status) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(status.compareDocumentPosition(stop) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(q('[data-mail-admin-slot]')!.className).toContain('md:row-start-2');
-    expect(status.parentElement!.className).toContain('md:row-start-1');
+    const left = q('[data-mail-col="left"]')!;
+    const right = q('[data-mail-col="right"]')!;
+    for (const col of [left, right]) {
+      expect(col.className.split(' ')).toEqual(expect.arrayContaining(['contents', 'md:flex', 'md:flex-col']));
+    }
     expect(q('[data-mail-grid]')!.className).toContain('md:grid-cols-2');
+    expect(left).toContainElement(admin);
+    expect(left).toContainElement(status);
+    expect(q('[data-mail-status-slot]')!.className).toContain('md:order-first');
+  });
+
+  it('desktop: each column stacks on its own', async () => {
+    // Wired, not held: the right column is Stop alone, at its top.
+    serve(view());
+    renderPage(<MailTab id={ID} />);
+    await shown();
+    const right = q('[data-mail-col="right"]')!;
+    expect(right.children).toHaveLength(1);
+    expect(right.firstElementChild).toBe(q('[data-mail-stop]'));
+    // No grid placement that would leave a cell empty.
+    expect(q('[data-mail-tab]')!.innerHTML).not.toMatch(/md:(row|col)-start/);
+    cleanup();
+
+    // Wired without the admin view: Status alone on the left, Stop on the right.
+    serve(view({ admin_view: false }));
+    renderPage(<MailTab id={ID} />);
+    await shown();
+    expect(q('[data-mail-col="left"]')!.children).toHaveLength(1);
+    expect(q('[data-mail-col="left"]')).toContainElement(q('[data-mail-status-card]'));
+    expect(q('[data-mail-col="right"]')!.firstElementChild).toBe(q('[data-mail-stop]'));
+    cleanup();
+
+    // Held: the re-confirm card on top of the right column, then Stop.
+    serve(view({ held: { reason: 'changed', since: '2026-12-21T18:10:00Z' }, block_hash: 'h' }));
+    renderPage(<MailTab id={ID} />);
+    await shown();
+    const r = q('[data-mail-col="right"]')!;
+    expect(r.firstElementChild).toContainElement(q('[data-mail-wire-form]'));
+    expect(r.lastElementChild).toBe(q('[data-mail-stop]'));
   });
 });

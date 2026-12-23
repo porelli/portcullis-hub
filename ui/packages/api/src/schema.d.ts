@@ -5147,12 +5147,13 @@ export interface components {
         MailProviderBody: {
             /** @description true = wire or re-confirm, false = unwire. */
             wired: boolean | null;
-            confirm: string;
-            code: string;
-            code_verifier: string;
-            nonce: string;
-            drain: boolean | null;
-            block_hash: string;
+            confirm?: string;
+            code?: string;
+            code_verifier?: string;
+            nonce?: string;
+            /** @description Unwire only: drain the mail domains first (omitted = true). */
+            drain?: boolean;
+            block_hash?: string;
         };
         /** @description POST /api/mail/provider/switch's body. */
         MailSwitchBody: {

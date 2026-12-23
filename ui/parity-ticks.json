@@ -500,7 +500,7 @@
   "Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-drain`": "ui/apps/hub/components/mail/mail-tab.test.tsx::wired: status, admin view card, drain and Unwire…",
   "Apps, Marketplace, instance pages (Plan 3) | hook `data-mailp-act`": "ui/apps/hub/components/mail/mail-tab.test.tsx::wired: status, admin view card, drain and Unwire…",
   "Apps, Marketplace, instance pages (Plan 3) | value `data-mailp-act=\"unwire\"`": "ui/apps/hub/components/mail/mail-tab.test.tsx::wired: status, admin view card, drain and Unwire…",
-  "Apps, Marketplace, instance pages (Plan 3) | hook `data-mailp-status`": "ui/apps/hub/components/mail/mail-tab.test.tsx::wired: status, admin view card, drain and Unwire…",
+  "Apps, Marketplace, instance pages (Plan 3) | hook `data-mailp-status`": "ui/apps/hub/components/mail/mail-tab.test.tsx::wrong id or cancelled sign-in: inline, id kept, nothing sent",
   "Apps, Marketplace, instance pages (Plan 3) | confirm `'Unwire ' + id + ' as the mail server? ' + how + ' Every mail password is voide…`": "ui/apps/hub/components/mail/mail-tab.test.tsx::unwire dialog words with and without drain",
   "Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-void`": "ui/apps/hub/components/mail/mail-tab.test.tsx::void: Retry posts and opens the sheet",
   "Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-void-text`": "ui/apps/hub/components/mail/mail-tab.test.tsx::void: Retry posts and opens the sheet",
