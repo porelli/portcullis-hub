@@ -13,7 +13,9 @@ export default defineConfig({
         },
       },
       {
-        esbuild: { jsx: 'automatic' },
+        // The apps' tsconfig says jsx: preserve (Next compiles JSX itself);
+        // Vite 8 transforms with oxc, so ask it for the automatic runtime.
+        oxc: { jsx: { runtime: 'automatic' } },
         test: {
           name: 'apps',
           root: './apps',
