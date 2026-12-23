@@ -13,14 +13,14 @@ Columns: area | item | old source file:line | old test files | new test.
 |---|---|
 | Shell, fresh-auth, old links (Plan 1) | 7 / 32 |
 | Updates (Plan 2) | 65 / 65 |
-| Apps, Marketplace, instance pages (Plan 3) | 418 / 511 |
+| Apps, Marketplace, instance pages (Plan 3) | 445 / 511 |
 | Backups (Plan 4) | 0 / 46 |
 | Doctor + Usage + Live (Plan 5) | 1 / 135 |
 | Access (Plan 6) | 0 / 49 |
 | Settings (Plan 7) | 22 / 482 |
 | Audit + confirm page (Plan 8) | 0 / 27 |
 | people.<domain> (Plan 9) | 0 / 459 |
-| Total | 513 / 1806 |
+| Total | 540 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -466,33 +466,33 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-reach-save` | web/index.html:5507 | — | new test: ui/apps/hub/components/instance/access-tab.test.tsx::the confirm words and Save and restart PUTs the body
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-reach-result` | web/index.html:5509 | — | new test: ui/apps/hub/components/instance/access-tab.test.tsx::the confirm words and Save and restart PUTs the body
 - [x] Apps, Marketplace, instance pages (Plan 3) | confirm `'Make ' + id + ' reachable ' + what + '? It restarts.'` | web/index.html:5520 | — | new test: ui/apps/hub/components/instance/access-tab.test.tsx::the confirm words and Save and restart PUTs the body
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-vpn-provider` | web/index.html:5536 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-vpn-wire` | web/index.html:5537 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-vpn-refresh` | web/index.html:5538 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-vpn-act` | web/index.html:5539 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-vpn-act="wire"` | web/index.html:5539 | webui_marketplace_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-vpn-static` | web/index.html:5551 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-vpn-ip` | web/index.html:5553 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-vpn-act="unassign"` | web/index.html:5553 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-vpn-s-ip` | web/index.html:5554 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-vpn-s-name` | web/index.html:5554 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-vpn-s-user` | web/index.html:5554 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-vpn-act="assign"` | web/index.html:5555 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-vpn-dns` | web/index.html:5557 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-vpn-act="dns-ack"` | web/index.html:5564 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-vpn-result` | web/index.html:5565 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | confirm `(dead.length ? 'These apps accept only ' + id + ' and become unreachable: ' + d…` | web/index.html:5587 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | confirm `'Use ' + id + ' for Portcullis access? Its devices become a way into VPN-only a…` | web/index.html:5588 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | confirm `'Traffic from ' + ip + ' counts as ' + user + '\'s device ' + name + '. Assign …` | web/index.html:5594 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-vpn-settings` | web/index.html:5620 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-vpn-users-group` | web/index.html:5621 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | id `#vpn-users-group` | web/index.html:5621 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-vpn-dpp` | web/index.html:5622 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | id `#vpn-dpp` | web/index.html:5622 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-vpn-expiry` | web/index.html:5623 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | id `#vpn-expiry` | web/index.html:5623 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-vpn-settings-result` | web/index.html:5625 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-vpn-settings-save` | web/index.html:5625 | — | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-vpn-provider` | web/index.html:5536 | — | new test: ui/apps/hub/components/vpn/vpn-tab.test.tsx::vpn tab: facts, left out reasons, static rows, DNS
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-vpn-wire` | web/index.html:5537 | — | new test: ui/apps/hub/components/vpn/vpn-tab.test.tsx::wire on asks with the access sentence; wire off lists the apps that become unreachable
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-vpn-refresh` | web/index.html:5538 | — | new test: ui/apps/hub/components/vpn/vpn-tab.test.tsx::wire on asks with the access sentence; wire off lists the apps that become unreachable
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-vpn-act` | web/index.html:5539 | — | new test: ui/apps/hub/components/vpn/vpn-tab.test.tsx::wire on asks with the access sentence; wire off lists the apps that become unreachable
+- [x] Apps, Marketplace, instance pages (Plan 3) | value `data-vpn-act="wire"` | web/index.html:5539 | webui_marketplace_test.go | new test: ui/apps/hub/components/vpn/vpn-tab.test.tsx::wire on asks with the access sentence; wire off lists the apps that become unreachable
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-vpn-static` | web/index.html:5551 | — | new test: ui/apps/hub/components/vpn/vpn-tab.test.tsx::vpn tab: facts, left out reasons, static rows, DNS
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-vpn-ip` | web/index.html:5553 | — | new test: ui/apps/hub/components/vpn/vpn-tab.test.tsx::vpn tab: facts, left out reasons, static rows, DNS
+- [x] Apps, Marketplace, instance pages (Plan 3) | value `data-vpn-act="unassign"` | web/index.html:5553 | — | new test: ui/apps/hub/components/vpn/vpn-tab.test.tsx::remove encodes the IP
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-vpn-s-ip` | web/index.html:5554 | — | new test: ui/apps/hub/components/vpn/vpn-tab.test.tsx::assign asks, then PUT; refusal kept in the row
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-vpn-s-name` | web/index.html:5554 | — | new test: ui/apps/hub/components/vpn/vpn-tab.test.tsx::assign asks, then PUT; refusal kept in the row
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-vpn-s-user` | web/index.html:5554 | — | new test: ui/apps/hub/components/vpn/vpn-tab.test.tsx::assign asks, then PUT; refusal kept in the row
+- [x] Apps, Marketplace, instance pages (Plan 3) | value `data-vpn-act="assign"` | web/index.html:5555 | — | new test: ui/apps/hub/components/vpn/vpn-tab.test.tsx::assign asks, then PUT; refusal kept in the row
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-vpn-dns` | web/index.html:5557 | — | new test: ui/apps/hub/components/vpn/vpn-tab.test.tsx::vpn tab: facts, left out reasons, static rows, DNS
+- [x] Apps, Marketplace, instance pages (Plan 3) | value `data-vpn-act="dns-ack"` | web/index.html:5564 | — | new test: ui/apps/hub/components/vpn/vpn-tab.test.tsx::dns ack posts
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-vpn-result` | web/index.html:5565 | — | new test: ui/apps/hub/components/vpn/vpn-tab.test.tsx::vpn tab: facts, left out reasons, static rows, DNS
+- [x] Apps, Marketplace, instance pages (Plan 3) | confirm `(dead.length ? 'These apps accept only ' + id + ' and become unreachable: ' + d…` | web/index.html:5587 | — | new test: ui/apps/hub/components/vpn/vpn-tab.test.tsx::wire on asks with the access sentence; wire off lists the apps that become unreachable
+- [x] Apps, Marketplace, instance pages (Plan 3) | confirm `'Use ' + id + ' for Portcullis access? Its devices become a way into VPN-only a…` | web/index.html:5588 | — | new test: ui/apps/hub/components/vpn/vpn-tab.test.tsx::wire on asks with the access sentence; wire off lists the apps that become unreachable
+- [x] Apps, Marketplace, instance pages (Plan 3) | confirm `'Traffic from ' + ip + ' counts as ' + user + '\'s device ' + name + '. Assign …` | web/index.html:5594 | — | new test: ui/apps/hub/components/vpn/vpn-tab.test.tsx::assign asks, then PUT; refusal kept in the row
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-vpn-settings` | web/index.html:5620 | — | new test: ui/apps/hub/components/vpn/vpn-settings-card.test.tsx::vpn settings card saves and shows refusals at the field
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-vpn-users-group` | web/index.html:5621 | — | new test: ui/apps/hub/components/vpn/vpn-settings-card.test.tsx::vpn settings card saves and shows refusals at the field
+- [x] Apps, Marketplace, instance pages (Plan 3) | id `#vpn-users-group` | web/index.html:5621 | — | new test: ui/apps/hub/components/vpn/vpn-settings-card.test.tsx::vpn settings card saves and shows refusals at the field
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-vpn-dpp` | web/index.html:5622 | — | new test: ui/apps/hub/components/vpn/vpn-settings-card.test.tsx::vpn settings card saves and shows refusals at the field
+- [x] Apps, Marketplace, instance pages (Plan 3) | id `#vpn-dpp` | web/index.html:5622 | — | new test: ui/apps/hub/components/vpn/vpn-settings-card.test.tsx::vpn settings card saves and shows refusals at the field
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-vpn-expiry` | web/index.html:5623 | — | new test: ui/apps/hub/components/vpn/vpn-settings-card.test.tsx::vpn settings card saves and shows refusals at the field
+- [x] Apps, Marketplace, instance pages (Plan 3) | id `#vpn-expiry` | web/index.html:5623 | — | new test: ui/apps/hub/components/vpn/vpn-settings-card.test.tsx::vpn settings card saves and shows refusals at the field
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-vpn-settings-result` | web/index.html:5625 | — | new test: ui/apps/hub/components/vpn/vpn-settings-card.test.tsx::vpn settings card saves and shows refusals at the field
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-vpn-settings-save` | web/index.html:5625 | — | new test: ui/apps/hub/components/vpn/vpn-settings-card.test.tsx::vpn settings card saves and shows refusals at the field
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-admin-view-warning` | web/mailprovider.js:44 | webui_mail_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-admin-view` | web/mailprovider.js:44 | webui_mail_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-admin-view-open` | web/mailprovider.js:45 | webui_mail_test.go | new test: —

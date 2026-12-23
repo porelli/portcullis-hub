@@ -2,9 +2,9 @@ import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { axe } from 'vitest-axe';
-import type { InstanceView, VPNView } from '@portcullis/api';
+import type { InstanceView, VPNProviderView, VPNView } from '@portcullis/api';
 import { VpnTab } from './vpn-tab';
-import { AXE_RULES, stubWide } from '../../test/test-render';
+import { AXE_RULES, stubWide, type Sent } from '../../test/test-render';
 import { renderPage, servePage } from '../../test/instance-render';
 import { pageInstances } from '../../test/fixtures/instance';
 import { json, type Route } from '../../../../packages/ui/test/session-fixture';
@@ -15,53 +15,66 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: () => {}, replace: () => {} }),
 }));
 
-// Use gitea as a VPN provider for testing
-const netbird: InstanceView = {
-  ...pageInstances.find((i) => i.id === 'gitea')!,
-  id: 'netbird',
-  label: 'NetBird',
-  name: 'NetBird',
-};
+const ID = 'netbird';
+const netbird: InstanceView = { ...pageInstances[0]!, id: ID };
+const BASE = `/api/instances/${ID}`;
 
-function vpnView(providerOverrides: Partial<VPNView['providers'][0]> = {}): VPNView {
+/** instance-tabs.html's VPN frame: NetBird · Family, 14 (9 online), fresh, two left out, lea's NAS, two records to configure. */
+function provider(o: Partial<VPNProviderView> = {}): VPNProviderView {
+  return {
+    id: ID,
+    label: 'NetBird · Family',
+    source: 'static',
+    wired: true,
+    stale: false,
+    ranges: ['100.64.0.0/10'],
+    devices: 14,
+    online: 9,
+    refreshed_at: '2026-12-22T08:01:00',
+    last_error: '',
+    compat: null,
+    problems: [
+      { id: 'pixel-old', reason: "its owner guest1 isn't in the VPN users group" },
+      { id: 'laptop-x', reason: 'no person matches its NetBird user' },
+    ],
+    dns_manual: true,
+    dns_acked: false,
+    dns_error: '',
+    dns_records: [
+      { name: 'family.example.org', type: 'A', value: '100.64.0.1' },
+      { name: 'photos.example.org', type: 'A', value: '100.64.0.1' },
+    ],
+    static: [{ ip: '100.64.0.20', user: 'lea', name: 'nas-lea' }],
+    refresh: '60s',
+    ...o,
+  };
+}
+
+function vpnView(p: VPNProviderView = provider(), o: Partial<VPNView> = {}): VPNView {
   return {
     mode: 'apps',
     public_enrol: false,
     wg: { up: true, error: '' },
-    builtin: null,
-    providers: [
-      {
-        id: 'netbird',
-        label: 'NetBird',
-        source: 'hook',
-        wired: true,
-        stale: false,
-        ranges: ['10.0.0.0/24', '10.0.1.0/24'],
-        devices: 14,
-        online: 9,
-        refreshed_at: '2026-12-22T08:01:00Z',
-        last_error: '',
-        compat: null,
-        problems: [],
-        dns_manual: false,
-        dns_acked: false,
-        dns_error: '',
-        dns_records: [
-          { name: 'netbird.example.org', value: '203.0.113.1' },
-          { name: 'netbird-api.example.org', value: '203.0.113.2' },
-        ],
-        static: [],
-        refresh: '60s',
-        ...providerOverrides,
-      },
-    ],
-    settings: { users_group: 'vpn-users', devices_per_person: 10, expiry: '1y' },
+    builtin: { subnet: '10.8.0.0/24', port: 51820, devices: 6, online: 2 },
+    providers: [p, { ...provider({ id: 'headscale', label: 'Headscale · Home' }) }],
+    settings: { users_group: 'vpn_users', devices_per_person: 10, expiry: '90d' },
     failed_closed: [],
     reach: {
-      'app1': { mode: 'vpn', via: ['netbird'], public_links: false },
-      'app2': { mode: 'vpn', via: ['*'], public_links: false },
+      photos: { mode: 'vpn', via: [ID], public_links: false },
+      family: { mode: 'vpn', via: [ID], public_links: false },
+      wiki: { mode: 'vpn', via: [ID, 'builtin'], public_links: false },
+      chat: { mode: 'vpn', via: ['*'], public_links: false },
+      blog: { mode: 'internet', via: [], public_links: false },
     },
+    ...o,
   };
+}
+
+const noContent = () => new Response(null, { status: 204 });
+
+function serve(o: { vpn?: VPNView; routes?: Record<string, Route> } = {}) {
+  const view = o.vpn ?? vpnView();
+  return servePage({ routes: { 'GET /api/vpn': () => json(view), ...o.routes } });
 }
 
 beforeEach(() => {
@@ -75,315 +88,393 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const tab = () => document.querySelector<HTMLElement>('[data-vpn-provider]');
+const q = <T extends Element = HTMLElement>(sel: string) => document.querySelector<T>(sel);
+const writes = (sent: Sent[]) => sent.filter((s) => s.method !== 'GET');
+async function ready() {
+  return waitFor(() => {
+    const el = q(`[data-vpn-provider="${ID}"]`);
+    if (!el) throw new Error('no provider card');
+    return el;
+  });
+}
+const facts = () =>
+  Array.from(q('[data-vpn-facts]')!.querySelectorAll('dt')).map((dt) => [dt.textContent, dt.nextElementSibling!.textContent]);
 
 describe('<VpnTab>', () => {
   it('vpn tab: facts, left out reasons, static rows, DNS', async () => {
-    const provider = vpnView({
-      problems: [
-        { id: 'device-1', reason: 'its owner guest1 isn\'t in the VPN users group' },
-        { id: 'device-2', reason: 'no person matches its NetBird user' },
-      ],
-      static: [
-        { ip: '10.0.0.100', user: 'alice', name: 'phone' },
-        { ip: '10.0.0.101', user: 'bob', name: 'laptop' },
-      ],
-      dns_manual: true,
-    });
-    servePage({ routes: { 'GET /api/vpn': () => json(provider) } });
+    serve();
     const { container } = renderPage(<VpnTab inst={netbird} />);
+    const card = await ready();
 
-    await waitFor(() => {
-      const t = tab();
-      if (!t) throw new Error('no tab');
-      return t;
-    });
-    const t = tab()!;
+    // The provider card: its name, Use for Portcullis access (a static provider has no refresh) and Save….
+    expect(within(card).getByRole('heading', { level: 2 })).toHaveTextContent('NetBird · Family');
+    expect(screen.getByLabelText('Use for Portcullis access')).toBe(q('[data-vpn-wire]'));
+    expect(q<HTMLInputElement>('[data-vpn-wire]')!.checked).toBe(true);
+    expect(q('[data-vpn-refresh]')).toBeNull();
+    expect(within(card).getByRole('button', { name: 'Save…' })).toHaveAttribute('data-vpn-act', 'wire');
+    expect(card.querySelector('[data-vpn-result]')).toBeTruthy();
 
-    // Provider name and facts
-    expect(t).toHaveAttribute('data-vpn-provider', 'netbird');
-    expect(within(t).getByRole('heading', { level: 2 })).toHaveTextContent('NetBird');
-    expect(t).toHaveTextContent('Ranges');
-    expect(t).toHaveTextContent('10.0.0.0/24, 10.0.1.0/24');
-    expect(t).toHaveTextContent('Devices');
-    expect(t).toHaveTextContent('14 (9 online)');
-    expect(t).toHaveTextContent('Map');
-    expect(t).toHaveTextContent('fresh · refreshed 22 Dec 08:01');
+    // The facts, as drawn.
+    expect(facts()).toEqual([
+      ['Ranges', '100.64.0.0/10'],
+      ['Devices', '14 (9 online)'],
+      ['Map', 'fresh · refreshed 22 Dec 08:01'],
+    ]);
 
-    // Wire section
-    expect(t.querySelector('[data-vpn-wire]')).toBeInTheDocument();
-    expect(t.querySelector('[data-vpn-refresh]')).toBeInTheDocument();
-    expect(t.querySelector('[data-vpn-act="wire"]')).toBeInTheDocument();
+    // Left out, with the Hub's reasons as words.
+    const left = within(card).getByRole('table', { name: 'Left out of the map' });
+    expect(within(left).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Device', 'Left out because']);
+    expect(within(left).getAllByRole('row').slice(1).map((r) => r.textContent)).toEqual([
+      "pixel-oldits owner guest1 isn't in the VPN users group",
+      'laptop-xno person matches its NetBird user',
+    ]);
 
-    // Left out table
-    const leftRows = t.querySelectorAll('table tbody tr');
-    expect(leftRows).toHaveLength(2);
-    expect(leftRows[0]).toHaveTextContent('device-1');
-    expect(leftRows[0]).toHaveTextContent('its owner guest1 isn\'t in the VPN users group');
-    expect(leftRows[1]).toHaveTextContent('device-2');
-    expect(leftRows[1]).toHaveTextContent('no person matches its NetBird user');
+    // Static assignments: Address (mono, data-vpn-ip), Person, Device, Remove; then the Assign row.
+    const stat = q('[data-vpn-static]')!;
+    expect(within(stat).getByRole('heading', { level: 2 })).toHaveTextContent('Static assignments');
+    const st = within(stat).getByRole('table', { name: 'Static assignments' });
+    expect(within(st).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Address', 'Person', 'Device', 'Actions']);
+    const ip = stat.querySelector('[data-vpn-ip]')!;
+    expect(ip.tagName).toBe('CODE');
+    expect(ip).toHaveTextContent('100.64.0.20');
+    expect(within(st).getAllByRole('row')[1]).toHaveTextContent('100.64.0.20leanas-leaRemove');
+    expect(within(st).getByRole('button', { name: 'Remove 100.64.0.20' })).toHaveAttribute('data-vpn-act', 'unassign');
+    expect(q('[data-vpn-s-ip]')).toHaveAttribute('placeholder', 'address');
+    expect(q('[data-vpn-s-user]')).toHaveAttribute('data-pick', 'person');
+    expect(q('[data-vpn-s-user]')).toHaveAttribute('data-pick-population', '');
+    expect(q('[data-vpn-s-name]')).toHaveAttribute('placeholder', 'device name');
+    expect(within(stat).getByRole('button', { name: 'Assign…' })).toHaveAttribute('data-vpn-act', 'assign');
 
-    // Static assignments section
-    const staticSection = t.querySelector('[data-vpn-static]');
-    expect(staticSection).toBeInTheDocument();
-    const staticRows = staticSection!.querySelectorAll('tbody tr');
-    expect(staticRows).toHaveLength(2);
-    expect(staticRows[0]!.querySelector('[data-vpn-ip]')).toHaveTextContent('10.0.0.100');
-    expect(staticRows[0]).toHaveTextContent('alice');
-    expect(staticRows[0]).toHaveTextContent('phone');
-    expect(staticRows[0]!.querySelector('[data-vpn-act="unassign"]')).toBeInTheDocument();
-
-    // Static assignment inputs
-    expect(staticSection!.querySelector('[data-vpn-s-ip]')).toBeInTheDocument();
-    expect(staticSection!.querySelector('[data-vpn-s-user]')).toBeInTheDocument();
-    expect(staticSection!.querySelector('[data-vpn-s-name]')).toBeInTheDocument();
-    expect(staticSection!.querySelector('[data-vpn-act="assign"]')).toBeInTheDocument();
-
-    // DNS section
-    const dnsSection = t.querySelector('[data-vpn-dns]');
-    expect(dnsSection).toBeInTheDocument();
-    expect(dnsSection).toHaveTextContent('Configure these records in the app by hand, then acknowledge.');
-    expect(dnsSection).toHaveTextContent('netbird.example.org');
-    expect(dnsSection).toHaveTextContent('203.0.113.1');
-    expect(dnsSection).toHaveTextContent('netbird-api.example.org');
-    expect(dnsSection).toHaveTextContent('203.0.113.2');
-    expect(dnsSection!.querySelector('[data-vpn-act="dns-ack"]')).toBeInTheDocument();
-
-    // Result area
-    expect(t.querySelector('[data-vpn-result]')).toBeInTheDocument();
-
-    // Accessibility
+    // DNS: the sentence, Name / Type / Value, I configured them.
+    const dns = q('[data-vpn-dns]')!;
+    expect(within(dns).getByRole('heading', { level: 2 })).toHaveTextContent('DNS');
+    expect(dns).toHaveTextContent('Configure these records in the app by hand, then acknowledge.');
+    const rec = within(dns).getByRole('table', { name: 'DNS records' });
+    expect(within(rec).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Name', 'Type', 'Value']);
+    expect(within(rec).getAllByRole('row').slice(1).map((r) => r.textContent)).toEqual([
+      'family.example.orgA100.64.0.1',
+      'photos.example.orgA100.64.0.1',
+    ]);
+    expect(within(dns).getByRole('button', { name: 'I configured them' })).toHaveAttribute('data-vpn-act', 'dns-ack');
     expect((await axe(container, AXE_RULES)).violations).toEqual([]);
   });
 
-  it('wire on asks with the access sentence; wire off lists the apps that become unreachable', async () => {
-    const provider = vpnView({ wired: false });
-    const sent = servePage({
-      routes: {
-        'GET /api/vpn': () => json(provider),
-        'PUT /api/instances/netbird/vpn-provider': (req) => {
-          return json({ instance: 'netbird', wired: req.body.wired });
-        },
-      },
+  it('a hook provider: the refresh, stale map, last error, the DNS hook failure, no static card', async () => {
+    serve({
+      vpn: vpnView(
+        provider({
+          source: 'hook',
+          stale: true,
+          refresh: '90s',
+          refreshed_at: '2025-11-02T07:05:00',
+          last_error: 'the map hook timed out',
+          problems: [],
+          dns_manual: false,
+          dns_error: 'exit status 2',
+          static: [],
+        })
+      ),
     });
-    const { container } = renderPage(<VpnTab inst={netbird} />);
-    const user = userEvent.setup({ delay: null });
-
-    await waitFor(() => {
-      if (!tab()) throw new Error('no tab');
-    });
-    const t = tab()!;
-    const wireCheckbox = t.querySelector<HTMLInputElement>('[data-vpn-wire]')!;
-    const wireBtn = t.querySelector<HTMLButtonElement>('[data-vpn-act="wire"]')!;
-
-    // Wire on: should ask with the access sentence
-    expect(wireCheckbox.checked).toBe(false);
-    await user.click(wireCheckbox);
-    await user.click(wireBtn);
-
-    await waitFor(() => {
-      const dialog = screen.queryByRole('alertdialog');
-      expect(dialog).toBeInTheDocument();
-    });
-    expect(screen.getByText('Use netbird for Portcullis access?')).toBeInTheDocument();
-    expect(screen.getByText(/Its devices become a way into VPN-only apps/i)).toBeInTheDocument();
-
-    await user.click(screen.getByRole('button', { name: /cancel|no/i }));
-    await waitFor(() => {
-      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
-    });
-    expect(sent).toHaveLength(0);
-
-    // Now try wire off (need to mock it as wired first)
-    provider.providers[0]!.wired = true;
-    servePage({
-      routes: {
-        'GET /api/vpn': () => json(provider),
-        'PUT /api/instances/netbird/vpn-provider': (req) => {
-          sent.push({ url: req.url, method: req.method, body: req.body });
-          return json({ instance: 'netbird', wired: req.body.wired });
-        },
-      },
-    });
-    cleanup();
     renderPage(<VpnTab inst={netbird} />);
+    await ready();
+    expect(screen.getByLabelText('refresh')).toBe(q('[data-vpn-refresh]'));
+    expect(q<HTMLInputElement>('[data-vpn-refresh]')!.value).toBe('90s');
+    expect(facts()).toEqual([
+      ['Ranges', '100.64.0.0/10'],
+      ['Devices', '14 (9 online)'],
+      ['Map', 'stale · refreshed 2 Nov 2025 07:05'],
+      ['Last error', 'the map hook timed out'],
+    ]);
+    expect(screen.queryByRole('table', { name: 'Left out of the map' })).toBeNull();
+    expect(q('[data-vpn-static]')).toBeNull();
+    expect(q('[data-vpn-dns]')).toHaveTextContent('The DNS hook failed: exit status 2');
+    expect(q('[data-vpn-act="dns-ack"]')).toBeNull();
+  });
 
-    await waitFor(() => {
-      if (!tab()) throw new Error('no tab');
+  it('not wired, acknowledged DNS, and an app with no VPN', async () => {
+    serve({ vpn: vpnView(provider({ wired: false, refreshed_at: null, dns_acked: true })) });
+    renderPage(<VpnTab inst={netbird} />);
+    await ready();
+    expect(facts()[2]).toEqual(['Map', 'not wired']);
+    expect(q('[data-vpn-dns]')).toHaveTextContent('Acknowledged.');
+    expect(q('[data-vpn-act="dns-ack"]')).toBeNull();
+    cleanup();
+
+    serve();
+    renderPage(<VpnTab inst={{ ...netbird, id: 'gitea' }} />);
+    expect(await screen.findByText('This app has no VPN.')).toBeTruthy();
+  });
+
+  it('a read error shows inline', async () => {
+    serve({ routes: { 'GET /api/vpn': () => json({ error: 'the VPN state is unreadable' }, 400) } });
+    renderPage(<VpnTab inst={netbird} />);
+    const err = await waitFor(() => {
+      const el = q('[data-vpn-tab-error]');
+      if (!el) throw new Error('no error');
+      return el;
     });
-    const t2 = tab()!;
-    const wireCheckbox2 = t2.querySelector<HTMLInputElement>('[data-vpn-wire]')!;
-    const wireBtn2 = t2.querySelector<HTMLButtonElement>('[data-vpn-act="wire"]')!;
+    expect(err).toHaveAttribute('role', 'alert');
+    expect(err).toHaveTextContent('the VPN state is unreadable');
+  });
 
-    expect(wireCheckbox2.checked).toBe(true);
-    await user.click(wireCheckbox2);
-    await user.click(wireBtn2);
-
-    await waitFor(() => {
-      const dialog = screen.queryByRole('alertdialog');
-      expect(dialog).toBeInTheDocument();
+  it('wire on asks with the access sentence; wire off lists the apps that become unreachable', async () => {
+    const user = userEvent.setup();
+    const view = vpnView(provider({ source: 'hook', wired: false }));
+    const sent = serve({
+      vpn: view,
+      // GET /api/vpn then answers what the PUT stored, as the Hub does.
+      routes: {
+        [`PUT ${BASE}/vpn-provider`]: async (req) => {
+          const b = (await req.json()) as { wired: boolean; refresh: string };
+          view.providers[0] = { ...view.providers[0]!, wired: b.wired, refresh: b.refresh };
+          return json({ instance: ID, wired: b.wired });
+        },
+      },
     });
-    expect(screen.getByText('Stop using netbird for Portcullis access?')).toBeInTheDocument();
-    expect(screen.getByText(/These apps accept only netbird and become unreachable: app1/i)).toBeInTheDocument();
+    renderPage(<VpnTab inst={netbird} />);
+    await ready();
+    const wire = () => q<HTMLInputElement>('[data-vpn-wire]')!;
+    const save = () => screen.getByRole('button', { name: 'Save…' });
+    expect(save()).toHaveAttribute('data-vpn-act', 'wire');
+    expect(q<HTMLInputElement>('[data-vpn-refresh]')!.value).toBe('60s');
+
+    // On: the access sentence; Cancel has the focus and sends nothing.
+    await user.click(wire());
+    await user.clear(q<HTMLInputElement>('[data-vpn-refresh]')!);
+    await user.type(q<HTMLInputElement>('[data-vpn-refresh]')!, '2m');
+    await user.click(save());
+    let dlg = await screen.findByRole('dialog');
+    expect(within(dlg).getByRole('heading', { name: `Use ${ID} for Portcullis access?` })).toBeTruthy();
+    expect(dlg).toHaveTextContent(
+      'Its devices become a way into VPN-only apps (still behind sign-in and bound to their owners).'
+    );
+    expect(within(dlg).getByRole('button', { name: 'Cancel' })).toHaveFocus();
+    expect(within(dlg).getByRole('button', { name: 'Confirm' }).className).not.toContain('bg-danger');
+    await user.click(within(dlg).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(writes(sent)).toEqual([]);
+
+    await user.click(save());
+    dlg = await screen.findByRole('dialog');
+    await user.click(within(dlg).getByRole('button', { name: 'Confirm' }));
+    await waitFor(() => expect(writes(sent)).toHaveLength(1));
+    expect(writes(sent)[0]).toEqual({ method: 'PUT', path: `${BASE}/vpn-provider`, query: '', body: { wired: true, refresh: '2m' } });
+    expect(await within(q('[data-vpn-result]')!).findByText('Saved.')).toBeTruthy();
+    await waitFor(() => expect(q<HTMLInputElement>('[data-vpn-refresh]')!.value).toBe('2m'));
+    expect(wire().checked).toBe(true);
+
+    // Off: the apps that accept only this provider, sorted, and a red approve.
+    await user.click(wire());
+    await user.click(save());
+    dlg = await screen.findByRole('dialog');
+    expect(within(dlg).getByRole('heading', { name: `Stop using ${ID} for Portcullis access?` })).toBeTruthy();
+    expect(dlg).toHaveTextContent(`These apps accept only ${ID} and become unreachable: family, photos.`);
+    expect(within(dlg).getByRole('button', { name: 'Cancel' })).toHaveFocus();
+    expect(within(dlg).getByRole('button', { name: 'Confirm' }).className).toContain('bg-danger');
+    await user.click(within(dlg).getByRole('button', { name: 'Confirm' }));
+    await waitFor(() => expect(writes(sent)).toHaveLength(2));
+    expect(writes(sent)[1]!.body).toEqual({ wired: false, refresh: '2m' });
+  });
+
+  it('wire off with no app depending on it has no list; a refusal shows in the result', async () => {
+    const user = userEvent.setup();
+    const sent = serve({
+      vpn: vpnView(provider(), { reach: { chat: { mode: 'vpn', via: ['*'], public_links: false } } }),
+      routes: { [`PUT ${BASE}/vpn-provider`]: () => json({ error: 'netbird is not a VPN provider' }, 400) },
+    });
+    renderPage(<VpnTab inst={netbird} />);
+    await ready();
+    await user.click(q('[data-vpn-wire]')!);
+    await user.click(screen.getByRole('button', { name: 'Save…' }));
+    const dlg = await screen.findByRole('dialog');
+    expect(dlg).not.toHaveTextContent('become unreachable');
+    await user.click(within(dlg).getByRole('button', { name: 'Confirm' }));
+    // A static provider sends no refresh.
+    await waitFor(() => expect(writes(sent)).toHaveLength(1));
+    expect(writes(sent)[0]!.body).toEqual({ wired: false, refresh: '' });
+    const alert = await within(q('[data-vpn-result]')!).findByRole('alert');
+    expect(alert).toHaveTextContent('netbird is not a VPN provider');
+    expect(q<HTMLInputElement>('[data-vpn-wire]')!.checked).toBe(false);
   });
 
   it('assign asks, then PUT; refusal kept in the row', async () => {
-    const provider = vpnView({ source: 'static', static: [] });
-    let callCount = 0;
-    const sent = servePage({
-      routes: {
-        'GET /api/vpn': () => json(provider),
-        'PUT /api/instances/netbird/vpn-static/10.0.0.200': (req) => {
-          callCount++;
-          if (callCount === 1) {
-            return new Response(JSON.stringify({ error: 'IP 10.0.0.200 is outside the ranges' }), { status: 400 });
-          }
-          return json({ ip: '10.0.0.200', ...req.body });
-        },
-      },
+    const user = userEvent.setup();
+    let answer: () => Response = () =>
+      json({ error: "100.65.0.9 is outside netbird's ranges (100.64.0.0/10)" }, 400);
+    const sent = serve({ routes: { [`PUT ${BASE}/vpn-static/100.65.0.9`]: () => answer() } });
+    renderPage(<VpnTab inst={netbird} />);
+    await ready();
+    const ipBox = () => q<HTMLInputElement>('[data-vpn-s-ip]')!;
+    const userBox = () => q<HTMLInputElement>('[data-vpn-s-user]')!;
+    const nameBox = () => q<HTMLInputElement>('[data-vpn-s-name]')!;
+    const assign = () => screen.getByRole('button', { name: 'Assign…' });
+    expect(assign()).toHaveAttribute('data-vpn-act', 'assign');
+    expect(userBox()).toHaveAttribute('data-pick', 'person');
+
+    // Nothing typed: said in the row, nothing asked or sent.
+    await user.click(assign());
+    expect(within(q('[data-vpn-assign]')!).getByRole('alert')).toHaveTextContent(
+      'Type the address, the person and the device name.'
+    );
+    expect(screen.queryByRole('dialog')).toBeNull();
+
+    await user.type(ipBox(), '100.65.0.9');
+    await user.type(userBox(), 'tom');
+    await user.keyboard('{Escape}');
+    await user.type(nameBox(), 'pi-tom');
+    expect(within(q('[data-vpn-assign]')!).queryByRole('alert')).toBeNull();
+
+    // The confirm's words; Cancel sends nothing.
+    await user.click(assign());
+    let dlg = await screen.findByRole('dialog');
+    expect(within(dlg).getByRole('heading', { name: 'Assign 100.65.0.9?' })).toBeTruthy();
+    expect(dlg).toHaveTextContent("Traffic from 100.65.0.9 counts as tom's device pi-tom.");
+    expect(within(dlg).getByRole('button', { name: 'Cancel' })).toHaveFocus();
+    await user.click(within(dlg).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(writes(sent)).toEqual([]);
+
+    // Refused: the Hub's words in the row, and every typed value kept.
+    await user.click(assign());
+    dlg = await screen.findByRole('dialog');
+    await user.click(within(dlg).getByRole('button', { name: 'Confirm' }));
+    await waitFor(() => expect(writes(sent)).toHaveLength(1));
+    expect(writes(sent)[0]).toEqual({
+      method: 'PUT',
+      path: `${BASE}/vpn-static/100.65.0.9`,
+      query: '',
+      body: { user: 'tom', name: 'pi-tom' },
     });
-    const { container } = renderPage(<VpnTab inst={netbird} />);
-    const user = userEvent.setup({ delay: null });
+    const alert = await within(q('[data-vpn-assign]')!).findByRole('alert');
+    expect(alert).toHaveTextContent("100.65.0.9 is outside netbird's ranges (100.64.0.0/10)");
+    expect(ipBox().value).toBe('100.65.0.9');
+    expect(userBox().value).toBe('tom');
+    expect(nameBox().value).toBe('pi-tom');
+    expect(ipBox()).toHaveAttribute('aria-describedby', alert.id);
+    expect(q('[data-vpn-result]')!.textContent).toBe('');
 
-    await waitFor(() => {
-      if (!tab()) throw new Error('no tab');
-    });
-    const t = tab()!;
-    const staticSection = t.querySelector('[data-vpn-static]')!;
-
-    const ipInput = staticSection.querySelector<HTMLInputElement>('[data-vpn-s-ip]')!;
-    const userInput = staticSection.querySelector<HTMLInputElement>('[data-vpn-s-user]')!;
-    const nameInput = staticSection.querySelector<HTMLInputElement>('[data-vpn-s-name]')!;
-    const assignBtn = staticSection.querySelector<HTMLButtonElement>('[data-vpn-act="assign"]')!;
-
-    // Try to assign with invalid IP
-    await user.type(ipInput, '10.0.0.200');
-    await user.type(userInput, 'charlie');
-    await user.type(nameInput, 'desktop');
-    await user.click(assignBtn);
-
-    await waitFor(() => {
-      const dialog = screen.queryByRole('alertdialog');
-      expect(dialog).toBeInTheDocument();
-    });
-    expect(screen.getByText(/Traffic from 10.0.0.200 counts as charlie's device desktop/i)).toBeInTheDocument();
-
-    await user.click(screen.getByRole('button', { name: /assign|ok|confirm/i }));
-
-    // Should show refusal in the row
-    await waitFor(() => {
-      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
-      const alert = staticSection.querySelector('[role="alert"]');
-      expect(alert).toBeInTheDocument();
-      expect(alert).toHaveTextContent('IP 10.0.0.200 is outside the ranges');
-    });
-
-    // Inputs should be kept
-    expect(ipInput.value).toBe('10.0.0.200');
-    expect(userInput.value).toBe('charlie');
-    expect(nameInput.value).toBe('desktop');
-
-    expect(sent).toHaveLength(1);
-    expect(sent[0]?.body).toEqual({ user: 'charlie', name: 'desktop' });
+    // Accepted: the row clears and the view is read again.
+    answer = noContent;
+    const reads = sent.filter((s) => s.path === '/api/vpn').length;
+    await user.click(assign());
+    dlg = await screen.findByRole('dialog');
+    await user.click(within(dlg).getByRole('button', { name: 'Confirm' }));
+    await waitFor(() => expect(writes(sent)).toHaveLength(2));
+    await waitFor(() => expect(ipBox().value).toBe(''));
+    expect(userBox().value).toBe('');
+    expect(nameBox().value).toBe('');
+    expect(within(q('[data-vpn-assign]')!).queryByRole('alert')).toBeNull();
+    await waitFor(() => expect(sent.filter((s) => s.path === '/api/vpn').length).toBeGreaterThan(reads));
   });
 
   it('remove encodes the IP', async () => {
-    const provider = vpnView({
-      source: 'static',
-      static: [
-        { ip: '10.0.0.100', user: 'alice', name: 'phone' },
-        { ip: '2001:db8::1', user: 'bob', name: 'laptop' },
-      ],
+    const user = userEvent.setup();
+    const v6 = 'fd00:abcd::20';
+    let answer: () => Response = () => json({ error: 'fd00:abcd::20 is not assigned' }, 404);
+    const sent = serve({
+      vpn: vpnView(provider({ static: [{ ip: v6, user: 'lea', name: 'nas-lea' }] })),
+      // The route is the path as it goes on the wire: encoded exactly once.
+      routes: { [`DELETE ${BASE}/vpn-static/fd00%3Aabcd%3A%3A20`]: () => answer() },
     });
-    const sent = servePage({
-      routes: {
-        'GET /api/vpn': () => json(provider),
-        [`DELETE /api/instances/netbird/vpn-static/${encodeURIComponent('2001:db8::1')}`]: (req) => {
-          return json({ removed: '2001:db8::1' });
-        },
-      },
+    renderPage(<VpnTab inst={netbird} />);
+    await ready();
+    const remove = () => screen.getByRole('button', { name: 'Remove ' + v6 });
+    expect(remove()).toHaveAttribute('data-vpn-act', 'unassign');
+    expect(q('[data-vpn-ip]')).toHaveTextContent(v6);
+    await user.click(remove());
+    await waitFor(() => expect(writes(sent)).toHaveLength(1));
+    expect(writes(sent)[0]).toEqual({
+      method: 'DELETE',
+      path: `${BASE}/vpn-static/${encodeURIComponent(v6)}`,
+      query: '',
+      body: undefined,
     });
-    const { container } = renderPage(<VpnTab inst={netbird} />);
-    const user = userEvent.setup({ delay: null });
+    // A refusal shows in its row.
+    const row = within(q('[data-vpn-static]')!).getAllByRole('row')[1]!;
+    expect(await within(row).findByRole('alert')).toHaveTextContent('fd00:abcd::20 is not assigned');
 
-    await waitFor(() => {
-      if (!tab()) throw new Error('no tab');
-    });
-    const t = tab()!;
-    const staticSection = t.querySelector('[data-vpn-static]')!;
-    const rows = staticSection.querySelectorAll('tbody tr');
-
-    // Remove the IPv6 address (should be URL-encoded)
-    const removeBtn = rows[1]!.querySelector<HTMLButtonElement>('[data-vpn-act="unassign"]')!;
-    expect(removeBtn).toBeInTheDocument();
-
-    await user.click(removeBtn);
-
-    await waitFor(() => {
-      const deletes = sent.filter(r => r.method === 'DELETE' && r.path?.includes('vpn-static'));
-      expect(deletes.length).toBeGreaterThan(0);
-    }, { timeout: 3000 });
-
-    // Check that IPv6 is properly encoded
-    const deletes = sent.filter(r => r.method === 'DELETE' && r.path?.includes('vpn-static'));
-    expect(deletes[0]?.path).toContain(encodeURIComponent('2001:db8::1'));
+    answer = noContent;
+    await user.click(remove());
+    await waitFor(() => expect(writes(sent)).toHaveLength(2));
+    expect(writes(sent)[1]!.path).toBe(`${BASE}/vpn-static/fd00%3Aabcd%3A%3A20`);
+    await waitFor(() => expect(within(row).queryByRole('alert')).toBeNull());
   });
 
   it('dns ack posts', async () => {
-    const provider = vpnView({ dns_manual: true, dns_acked: false });
-    const sent = servePage({
+    const user = userEvent.setup();
+    const view = vpnView();
+    let answer = (): Response => json({ error: 'netbird has no records to acknowledge' }, 409);
+    const sent = serve({
+      vpn: view,
       routes: {
-        'GET /api/vpn': () => json(provider),
-        'POST /api/instances/netbird/vpn-dns/ack': (req) => {
-          return json({ acked: true });
+        [`POST ${BASE}/vpn-dns/ack`]: () => {
+          const r = answer();
+          if (r.status === 204) view.providers[0]!.dns_acked = true;
+          return r;
         },
       },
     });
-    const { container } = renderPage(<VpnTab inst={netbird} />);
-    const user = userEvent.setup({ delay: null });
+    renderPage(<VpnTab inst={netbird} />);
+    await ready();
+    const dns = q('[data-vpn-dns]')!;
+    expect(within(dns).getByRole('button', { name: 'I configured them' })).toHaveAttribute('data-vpn-act', 'dns-ack');
+    await user.click(within(dns).getByRole('button', { name: 'I configured them' }));
+    await waitFor(() => expect(writes(sent)).toHaveLength(1));
+    expect(writes(sent)[0]).toEqual({ method: 'POST', path: `${BASE}/vpn-dns/ack`, query: '', body: undefined });
+    expect(await within(dns).findByRole('alert')).toHaveTextContent('netbird has no records to acknowledge');
 
-    await waitFor(() => {
-      if (!tab()) throw new Error('no tab');
-    });
-    const t = tab()!;
-    const dnsSection = t.querySelector('[data-vpn-dns]')!;
-    const ackBtn = dnsSection.querySelector<HTMLButtonElement>('[data-vpn-act="dns-ack"]')!;
-
-    await user.click(ackBtn);
-
-    await waitFor(() => {
-      const posts = sent.filter(r => r.method === 'POST' && r.path?.includes('vpn-dns/ack'));
-      expect(posts.length).toBeGreaterThan(0);
-    });
-    const posts = sent.filter(r => r.method === 'POST' && r.path?.includes('vpn-dns/ack'));
-    expect(posts[0]?.method).toBe('POST');
-    expect(posts[0]?.path).toContain('/api/instances/netbird/vpn-dns/ack');
+    answer = noContent;
+    await user.click(within(dns).getByRole('button', { name: 'I configured them' }));
+    await waitFor(() => expect(writes(sent)).toHaveLength(2));
+    // Read again: acknowledged.
+    expect(await within(dns).findByText('Acknowledged.')).toBeTruthy();
+    expect(within(dns).queryByRole('button', { name: 'I configured them' })).toBeNull();
   });
 
   it('phone: the confirm and the tables stack', async () => {
-    stubWide(false); // Phone viewport
-    const provider = vpnView({
-      problems: [{ id: 'device-1', reason: 'test reason' }],
-      static: [{ ip: '10.0.0.100', user: 'alice', name: 'phone' }],
-    });
-    servePage({ routes: { 'GET /api/vpn': () => json(provider) } });
+    stubWide(false);
+    const user = userEvent.setup();
+    serve();
     const { container } = renderPage(<VpnTab inst={netbird} />);
+    const card = await ready();
 
-    await waitFor(() => {
-      if (!tab()) throw new Error('no tab');
-    });
+    // Left out and static assignments are stacked rows, not tables.
+    expect(screen.queryByRole('table', { name: 'Left out of the map' })).toBeNull();
+    expect(screen.queryByRole('table', { name: 'Static assignments' })).toBeNull();
+    const left = within(card).getByRole('list', { name: 'Left out of the map' });
+    expect(within(left).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+      "pixel-oldits owner guest1 isn't in the VPN users group",
+      'laptop-xno person matches its NetBird user',
+    ]);
+    const stat = q('[data-vpn-static]')!;
+    const rows = within(within(stat).getByRole('list', { name: 'Static assignments' })).getAllByRole('listitem');
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toHaveTextContent('100.64.0.20lea · nas-leaRemove');
+    expect(within(rows[0]!).getByRole('button', { name: 'Remove 100.64.0.20' })).toHaveAttribute('data-vpn-act', 'unassign');
+    // The Assign row is one column on the phone (four only from md up).
+    const grid = q('[data-vpn-s-ip]')!.parentElement!;
+    expect(grid.className).toContain('grid-cols-1');
+    expect(grid.className).toContain('md:grid-cols-[');
+    // The cards stack (two columns only from lg up).
+    expect(q('[data-vpn-tab]')!.className).toMatch(/(^| )grid( |$)/);
+    expect(q('[data-vpn-tab]')!.className).toContain('lg:grid-cols-2');
+    expect((await axe(container, AXE_RULES)).violations).toEqual([]);
 
-    // Check that tables have responsive classes
-    const tables = container.querySelectorAll('table');
-    expect(tables.length).toBeGreaterThan(0);
+    // The confirm's buttons stack on the phone (side by side only from sm up).
+    await user.click(q('[data-vpn-wire]')!);
+    await user.click(within(card).getByRole('button', { name: 'Save…' }));
+    const dlg = await screen.findByRole('dialog');
+    const footer = within(dlg).getByRole('button', { name: 'Cancel' }).parentElement!;
+    expect(footer).toContainElement(within(dlg).getByRole('button', { name: 'Confirm' }));
+    expect(footer.className).toContain('flex-col-reverse');
+    expect(footer.className).toContain('sm:flex-row');
+    expect((await axe(document.body, AXE_RULES)).violations).toEqual([]);
+  });
 
-    // Tables should have responsive wrapper or classes for stacking on phone
-    tables.forEach(table => {
-      const wrapper = table.closest('[class*="overflow"]') || table.parentElement;
-      expect(wrapper).toBeInTheDocument();
-    });
-
-    // Accessibility check on phone
+  it('passes axe (desktop, hook provider)', async () => {
+    serve({ vpn: vpnView(provider({ source: 'hook', dns_manual: false, stale: true })) });
+    const { container } = renderPage(<VpnTab inst={netbird} />);
+    await ready();
     expect((await axe(container, AXE_RULES)).violations).toEqual([]);
   });
 });
