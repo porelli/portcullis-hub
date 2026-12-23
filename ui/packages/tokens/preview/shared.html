@@ -6,9 +6,10 @@
 <title>Portcullis shared CSS preview</title>
 <link rel="stylesheet" href="../../../dist/shared/portcullis-tokens.css">
 <link rel="stylesheet" href="../../../dist/shared/portcullis-base.css">
+<link rel="stylesheet" href="preview.css">
 </head>
 <body class="pc-page">
-<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" class="preview-sprite" aria-hidden="true">
 <symbol id="i-logout" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></symbol>
 <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0"/><circle cx="12" cy="12" r="3"/></symbol>
 <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></symbol>
@@ -29,21 +30,21 @@
 <section>
 <h1 class="pc-title">Tokens</h1>
 <p class="pc-sub">portcullis-tokens.css</p>
-<div style="display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px">
-<div style="width:96px;font:11px var(--pc-font-mono);color:var(--pc-text-muted)"><div style="height:36px;border-radius:6px;border:1px solid var(--pc-border);background:var(--pc-bg)"></div>--pc-bg</div>
-<div style="width:96px;font:11px var(--pc-font-mono);color:var(--pc-text-muted)"><div style="height:36px;border-radius:6px;border:1px solid var(--pc-border);background:var(--pc-surface)"></div>--pc-surface</div>
-<div style="width:96px;font:11px var(--pc-font-mono);color:var(--pc-text-muted)"><div style="height:36px;border-radius:6px;border:1px solid var(--pc-border);background:var(--pc-surface-2)"></div>--pc-surface-2</div>
-<div style="width:96px;font:11px var(--pc-font-mono);color:var(--pc-text-muted)"><div style="height:36px;border-radius:6px;border:1px solid var(--pc-border);background:var(--pc-border)"></div>--pc-border</div>
-<div style="width:96px;font:11px var(--pc-font-mono);color:var(--pc-text-muted)"><div style="height:36px;border-radius:6px;border:1px solid var(--pc-border);background:var(--pc-text)"></div>--pc-text</div>
-<div style="width:96px;font:11px var(--pc-font-mono);color:var(--pc-text-muted)"><div style="height:36px;border-radius:6px;border:1px solid var(--pc-border);background:var(--pc-text-muted)"></div>--pc-text-muted</div>
-<div style="width:96px;font:11px var(--pc-font-mono);color:var(--pc-text-muted)"><div style="height:36px;border-radius:6px;border:1px solid var(--pc-border);background:var(--pc-accent)"></div>--pc-accent</div>
-<div style="width:96px;font:11px var(--pc-font-mono);color:var(--pc-text-muted)"><div style="height:36px;border-radius:6px;border:1px solid var(--pc-border);background:var(--pc-info)"></div>--pc-info</div>
-<div style="width:96px;font:11px var(--pc-font-mono);color:var(--pc-text-muted)"><div style="height:36px;border-radius:6px;border:1px solid var(--pc-border);background:var(--pc-warn)"></div>--pc-warn</div>
-<div style="width:96px;font:11px var(--pc-font-mono);color:var(--pc-text-muted)"><div style="height:36px;border-radius:6px;border:1px solid var(--pc-border);background:var(--pc-danger)"></div>--pc-danger</div>
-<div style="width:96px;font:11px var(--pc-font-mono);color:var(--pc-text-muted)"><div style="height:36px;border-radius:6px;border:1px solid var(--pc-border);background:var(--pc-success)"></div>--pc-success</div>
-<div style="width:96px;font:11px var(--pc-font-mono);color:var(--pc-text-muted)"><div style="height:36px;border-radius:6px;border:1px solid var(--pc-border);background:var(--pc-focus)"></div>--pc-focus</div>
-<div style="width:96px;font:11px var(--pc-font-mono);color:var(--pc-text-muted)"><div style="height:36px;border-radius:6px;border:1px solid var(--pc-border);background:var(--pc-arch)"></div>--pc-arch</div>
-<div style="width:96px;font:11px var(--pc-font-mono);color:var(--pc-text-muted)"><div style="height:36px;border-radius:6px;border:1px solid var(--pc-border);background:var(--pc-brass)"></div>--pc-brass</div>
+<div class="preview-tokens">
+<div class="preview-token"><div class="preview-token-box bg"></div>--pc-bg</div>
+<div class="preview-token"><div class="preview-token-box surface"></div>--pc-surface</div>
+<div class="preview-token"><div class="preview-token-box surface-2"></div>--pc-surface-2</div>
+<div class="preview-token"><div class="preview-token-box border"></div>--pc-border</div>
+<div class="preview-token"><div class="preview-token-box text"></div>--pc-text</div>
+<div class="preview-token"><div class="preview-token-box text-muted"></div>--pc-text-muted</div>
+<div class="preview-token"><div class="preview-token-box accent"></div>--pc-accent</div>
+<div class="preview-token"><div class="preview-token-box info"></div>--pc-info</div>
+<div class="preview-token"><div class="preview-token-box warn"></div>--pc-warn</div>
+<div class="preview-token"><div class="preview-token-box danger"></div>--pc-danger</div>
+<div class="preview-token"><div class="preview-token-box success"></div>--pc-success</div>
+<div class="preview-token"><div class="preview-token-box focus"></div>--pc-focus</div>
+<div class="preview-token"><div class="preview-token-box arch"></div>--pc-arch</div>
+<div class="preview-token"><div class="preview-token-box brass"></div>--pc-brass</div>
 </div>
 </section>
 
@@ -113,13 +114,13 @@
 
 <section>
 <h2 class="pc-h2">Art <span class="pc-sub">pc-arch, pc-gate</span></h2>
-<div style="position:relative;height:200px;border:1px solid var(--pc-border);border-radius:var(--pc-radius);overflow:hidden"><div class="pc-arch"></div><div class="pc-gate"></div></div>
-<div style="position:relative;height:200px;border:1px solid var(--pc-border);border-radius:var(--pc-radius);overflow:hidden;margin-top:12px"><div class="pc-arch"></div><div class="pc-gate up"></div></div>
+<div class="preview-art"><div class="pc-arch"></div><div class="pc-gate"></div></div>
+<div class="preview-art"><div class="pc-arch"></div><div class="pc-gate up"></div></div>
 </section>
 
 <section id="long-variant">
 <h2 class="pc-h2">Long variant</h2>
-<header class="pc-top"><a class="pc-brand" href="#"><svg class="mark" aria-hidden="true"><use href="#i-mark"/></svg>very-long-subdomain.example-organisation.org</a><nav class="pc-nav" aria-label="Portcullis sites (long domain)"><a data-site="portal" href="#" aria-current="page">Portal</a><a data-site="hub" href="#">Hub</a><a data-site="people" href="#">People</a><a data-site="signin" href="#">Sign-in</a></nav><div class="pc-who"><span class="pc-who-l">Signed in as <b>alice-with-a-very-long-username-here</b></span><form method="post" action="https://auth.example.org/oauth2/sign_out" enctype="text/plain" class="pc-inline-form"><button type="submit" class="pc-btn pc-btn--sm" id="pn-sign-out"><svg class="ic sm" aria-hidden="true"><use href="#i-logout"/></svg>Sign out</button></form></div></header>
+<header class="pc-top"><a class="pc-brand" href="#"><svg class="mark" aria-hidden="true"><use href="#i-mark"/></svg>very-long-subdomain.example-organisation.org</a><nav class="pc-nav" aria-label="Portcullis sites (long domain)"><a data-site="portal" href="#" aria-current="page">Portal</a><a data-site="hub" href="#">Hub</a><a data-site="people" href="#">People</a><a data-site="signin" href="#">Sign-in</a></nav><div class="pc-who"><span class="pc-who-l">Signed in as <b>alice-with-a-very-long-username-here-000</b></span><form method="post" action="https://auth.example.org/oauth2/sign_out" enctype="text/plain" class="pc-inline-form"><button type="submit" class="pc-btn pc-btn--sm" id="pn-sign-out"><svg class="ic sm" aria-hidden="true"><use href="#i-logout"/></svg>Sign out</button></form></div></header>
 </section>
 
 </main>

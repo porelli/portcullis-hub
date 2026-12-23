@@ -231,6 +231,16 @@ describe('Generated CSS structure', () => {
       expect(baseCSS).not.toMatch(/\.pc-field\s+(input|select|textarea)/);
     });
 
+    it('.ic icon dimensions', () => {
+      const icDecls = decls(baseCSS, '.ic');
+      expect(icDecls).toMatch(/width: 16px/);
+      expect(icDecls).toMatch(/height: 16px/);
+
+      const icSmDecls = decls(baseCSS, '.ic.sm');
+      expect(icSmDecls).toMatch(/width: 14px/);
+      expect(icSmDecls).toMatch(/height: 14px/);
+    });
+
     it('phone rules are one media query', () => {
       const allowed = [
         '(max-width: 640px)',

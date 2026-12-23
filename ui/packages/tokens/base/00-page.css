@@ -27,6 +27,10 @@
 
 .pc-page :focus-visible { outline: 2px solid var(--pc-focus); outline-offset: 2px; }
 
+.ic { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vertical-align: -3px; }
+.ic.sm { width: 14px; height: 14px; }
+.ic.lg { width: 20px; height: 20px; }
+
 .pc-main { position: relative; z-index: 2; width: 100%; max-width: 30rem; margin: 0 auto; padding: 80px 20px 40px; flex: 1; }
 .pc-main.pc-main--wide { max-width: 64rem; padding-top: 32px; }
 .pc-foot { position: relative; z-index: 2; text-align: center; font-size: 12px; color: var(--pc-text-muted); padding: 0 16px 20px; }

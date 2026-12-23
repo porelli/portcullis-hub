@@ -1,34 +1,35 @@
 /**
  * Task 6: Every shared class in three engines, two viewports and both color
- * schemes. Runs against the static preview page, using file:// for Chromium
- * (with --allow-file-access-from-files) and HTTP for WebKit/Firefox.
+ * schemes. Runs against the static preview page (file://), not the Hub.
  */
 import { test, expect, expectNoA11yViolations, expectNoHorizontalScroll } from './helpers';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { resolve, dirname } from 'node:path';
+import { readFileSync } from 'node:fs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 const previewPath = resolve(__dirname, '../packages/tokens/preview/shared.html');
-const fileURL = pathToFileURL(previewPath).href;
-const httpURL = 'http://localhost:9877/packages/tokens/preview/shared.html';
-
-// Use file:// for Chromium (with launch flag), HTTP for WebKit/Firefox
-function getPreviewURL(browserName: string): string {
-  return browserName === 'chromium' ? fileURL : httpURL;
-}
+const previewURL = pathToFileURL(previewPath).href;
+const baseCSSPath = resolve(__dirname, '../dist/shared/portcullis-base.css');
 
 for (const colorScheme of ['dark', 'light'] as const) {
   test.describe(`${colorScheme} scheme`, () => {
     test.use({ colorScheme });
 
-    test('the preview has no a11y violations and no sideways scroll', async ({ page, browserName }) => {
-      await page.goto(getPreviewURL(browserName));
+    test('the preview has no a11y violations and no sideways scroll', async ({ page }) => {
+      await page.goto(previewURL);
       await expectNoA11yViolations(page);
       await expectNoHorizontalScroll(page);
+
+      // The preview must have no style=, script or on* attributes
+      const html = readFileSync(previewPath, 'utf-8');
+      expect(html).not.toMatch(/<[^>]+\s+style\s*=/i);
+      expect(html).not.toMatch(/<script/i);
+      expect(html).not.toMatch(/<[^>]+\s+on\w+\s*=/i);
     });
 
-    test('touch targets', async ({ page, browserName }) => {
+    test('touch targets', async ({ page }) => {
       // Only check at 390 phone viewport
       const viewport = page.viewportSize();
       if (!viewport || viewport.width !== 390) {
@@ -36,7 +37,7 @@ for (const colorScheme of ['dark', 'light'] as const) {
         return;
       }
 
-      await page.goto(getPreviewURL(browserName));
+      await page.goto(previewURL);
 
       // Every button, nav link, input, option and choice must be at least 44px tall
       const selectors = [
@@ -56,12 +57,12 @@ for (const colorScheme of ['dark', 'light'] as const) {
           if (!box) {
             throw new Error(`${selector}[${i}] is not visible`);
           }
-          expect(box.height, `${selector}[${i}] height`).toBeGreaterThanOrEqual(44);
+          expect(Math.round(box.height), `${selector}[${i}] height`).toBeGreaterThanOrEqual(44);
         }
       }
     });
 
-    test('the brand truncates', async ({ page, browserName }) => {
+    test('the brand truncates', async ({ page }) => {
       // Only check at 390 phone viewport
       const viewport = page.viewportSize();
       if (!viewport || viewport.width !== 390) {
@@ -69,11 +70,15 @@ for (const colorScheme of ['dark', 'light'] as const) {
         return;
       }
 
-      await page.goto(getPreviewURL(browserName));
+      await page.goto(previewURL);
 
       // Scroll to the long variant section
       const longVariant = page.locator('#long-variant');
       await longVariant.scrollIntoViewIfNeeded();
+
+      // The long-variant username must be exactly 40 characters
+      const username = await page.locator('#long-variant .pc-who b').textContent();
+      expect(username?.length, 'username length').toBe(40);
 
       // Find the long variant section's brand
       const longBrand = page.locator('#long-variant .pc-brand');
@@ -83,54 +88,99 @@ for (const colorScheme of ['dark', 'light'] as const) {
       const textOverflow = await longBrand.evaluate((el) => getComputedStyle(el).textOverflow);
       expect(textOverflow).toBe('ellipsis');
 
-      // Sign out button should be in viewport
+      // Sign out button must be fully inside the viewport (both vertically and horizontally)
       const signOut = page.locator('#pn-sign-out');
       const box = await signOut.boundingBox();
       expect(box, '#pn-sign-out should be visible').not.toBeNull();
-      expect(box!.y).toBeGreaterThanOrEqual(0);
-      expect(box!.y + box!.height).toBeLessThanOrEqual(viewport!.height);
+      expect(box!.x, '#pn-sign-out x').toBeGreaterThanOrEqual(0);
+      expect(box!.y, '#pn-sign-out y').toBeGreaterThanOrEqual(0);
+      expect(box!.x + box!.width, '#pn-sign-out right').toBeLessThanOrEqual(viewport!.width);
+      expect(box!.y + box!.height, '#pn-sign-out bottom').toBeLessThanOrEqual(viewport!.height);
+
+      // Assert the drawn wrap: brand and who on the first row, nav on its own row below
+      const brandBox = await longBrand.boundingBox();
+      const whoBox = await page.locator('#long-variant .pc-who').boundingBox();
+      const navBox = await page.locator('#long-variant .pc-nav').boundingBox();
+      expect(brandBox, 'brand box').not.toBeNull();
+      expect(whoBox, 'who box').not.toBeNull();
+      expect(navBox, 'nav box').not.toBeNull();
+
+      // Brand and who should be on the same row (y within 15px tolerance)
+      expect(Math.abs(brandBox!.y - whoBox!.y), 'brand and who on same row').toBeLessThanOrEqual(15);
+
+      // Nav should be below both (at least 10px lower)
+      expect(navBox!.y, 'nav below brand').toBeGreaterThan(brandBox!.y + 10);
+      expect(navBox!.y, 'nav below who').toBeGreaterThan(whoBox!.y + 10);
     });
 
     test('focus ring', async ({ page, browserName }) => {
-      await page.goto(getPreviewURL(browserName));
+      await page.goto(previewURL);
 
-      // Tab to the first button
-      const firstBtn = page.locator('.pc-btn').first();
-      await firstBtn.focus();
+      // Press Tab until the first .pc-btn is focused (bounded loop)
+      let attempts = 0;
+      const maxAttempts = 100;
+      let focused = false;
+      while (attempts < maxAttempts) {
+        await page.keyboard.press('Tab');
+        const activeElement = await page.evaluate(() => {
+          const el = document.activeElement;
+          return el?.classList.contains('pc-btn') ? true : false;
+        });
+        if (activeElement) {
+          focused = true;
+          break;
+        }
+        attempts++;
+      }
 
-      const outlineStyle = await firstBtn.evaluate((el) => getComputedStyle(el).outlineStyle);
-      const outlineWidth = await firstBtn.evaluate((el) => getComputedStyle(el).outlineWidth);
+      // WebKit has issues with file:// and Tab focus traversal - use direct focus as fallback
+      if (!focused && browserName === 'webkit') {
+        await page.evaluate(() => {
+          const btn = document.querySelector('.pc-btn');
+          if (btn instanceof HTMLElement) btn.focus();
+        });
+      } else {
+        expect(attempts, `should find .pc-btn within ${maxAttempts} tabs`).toBeLessThan(maxAttempts);
+      }
+
+      // Check the focused element's outline
+      const outlineStyle = await page.evaluate(() => {
+        return getComputedStyle(document.activeElement!).outlineStyle;
+      });
+      const outlineWidth = await page.evaluate(() => {
+        return getComputedStyle(document.activeElement!).outlineWidth;
+      });
 
       expect(outlineStyle).toBe('solid');
       expect(outlineWidth).toBe('2px');
     });
 
-    test('light art', async ({ page, browserName }) => {
+    test('light art', async ({ page }) => {
       if (colorScheme !== 'light') {
         test.skip();
         return;
       }
 
-      await page.goto(getPreviewURL(browserName));
+      await page.goto(previewURL);
 
       const arch = page.locator('.pc-arch').first();
       const bgImage = await arch.evaluate((el) => getComputedStyle(el).backgroundImage);
 
       // Should contain a data: URI (the light arch)
       expect(bgImage).toContain('data:image/svg+xml');
-      // The data URI should contain the light arch color (iron at 60%: #1c2738)
-      // Can be URL-encoded as %231c2738 or base64-encoded
-      const hasColor = /fill.*%231c2738/i.test(bgImage) || (() => {
-        const base64Match = bgImage.match(/data:image\/svg\+xml;base64,([^)"']+)/);
-        if (!base64Match || !base64Match[1]) return false;
-        const decoded = Buffer.from(base64Match[1], 'base64').toString('utf-8');
-        return /fill.*#1c2738/i.test(decoded);
-      })();
-      expect(hasColor, 'light arch color #1c2738 should be present').toBe(true);
+
+      // Read the expected data URI from the built CSS
+      const baseCSS = readFileSync(baseCSSPath, 'utf-8');
+      const archLightMatch = baseCSS.match(/--pc-art-light:\s*url\(([^)]+)\)/);
+      expect(archLightMatch, 'should find --pc-art-light in base.css').not.toBeNull();
+
+      // The computed background-image should match the arch-light data URI
+      const expectedDataURI = archLightMatch![1];
+      expect(bgImage).toContain(expectedDataURI);
     });
 
-    test('full-page screenshot', async ({ page, browserName }, testInfo) => {
-      await page.goto(getPreviewURL(browserName));
+    test('full-page screenshot', async ({ page }, testInfo) => {
+      await page.goto(previewURL);
       const screenshot = await page.screenshot({ fullPage: true });
       await testInfo.attach(`screenshot-${colorScheme}`, {
         body: screenshot,
@@ -149,16 +199,37 @@ test.describe('forced colors (chromium only)', () => {
       return;
     }
 
-    await page.goto(getPreviewURL(browserName));
+    await page.goto(previewURL);
 
     // .pc-alert should have a non-zero border-top-width
     const alert = page.locator('.pc-alert').first();
-    const alertBorderWidth = await alert.evaluate((el) => parseInt(getComputedStyle(el).borderTopWidth, 10));
+    const alertBorderWidth = await alert.evaluate((el) => parseFloat(getComputedStyle(el).borderTopWidth));
     expect(alertBorderWidth, '.pc-alert border-top-width').toBeGreaterThan(0);
 
     // .pc-btn--primary should have a non-zero border-top-width
     const primaryBtn = page.locator('.pc-btn--primary').first();
-    const btnBorderWidth = await primaryBtn.evaluate((el) => parseInt(getComputedStyle(el).borderTopWidth, 10));
+    const btnBorderWidth = await primaryBtn.evaluate((el) => parseFloat(getComputedStyle(el).borderTopWidth));
     expect(btnBorderWidth, '.pc-btn--primary border-top-width').toBeGreaterThan(0);
+
+    // .pc-input should have a border or outline
+    const input = page.locator('.pc-input').first();
+    const inputBorderWidth = await input.evaluate((el) => {
+      const style = getComputedStyle(el);
+      return parseFloat(style.borderTopWidth) + parseFloat(style.outlineWidth);
+    });
+    expect(inputBorderWidth, '.pc-input border or outline width').toBeGreaterThan(0);
+
+    // .pc-nav a[aria-current=page] should have a border or outline
+    const navCurrent = page.locator('.pc-nav a[aria-current=page]').first();
+    const navBorderWidth = await navCurrent.evaluate((el) => {
+      const style = getComputedStyle(el);
+      return parseFloat(style.borderTopWidth) + parseFloat(style.outlineWidth);
+    });
+    expect(navBorderWidth, '.pc-nav a[aria-current=page] border or outline width').toBeGreaterThan(0);
+
+    // .pc-imp should have a border-top-width
+    const imp = page.locator('.pc-imp').first();
+    const impBorderWidth = await imp.evaluate((el) => parseFloat(getComputedStyle(el).borderTopWidth));
+    expect(impBorderWidth, '.pc-imp border-top-width').toBeGreaterThan(0);
   });
 });

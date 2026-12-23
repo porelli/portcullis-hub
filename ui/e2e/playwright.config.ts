@@ -26,22 +26,8 @@ export default defineConfig({
   projects: engines.flatMap((browserName) =>
     Object.entries(sizes).map(([size, viewport]) => ({
       name: `${browserName}-${size}`,
-      use: {
-        browserName,
-        viewport,
-        // Allow file:// to load local CSS files for shared-css.spec.ts (Chromium only)
-        launchOptions: browserName === 'chromium' ? {
-          args: ['--allow-file-access-from-files'],
-        } : undefined,
-      },
+      use: { browserName, viewport },
     }))
   ),
-  webServer: [
-    fixtureHubServer,
-    {
-      command: 'npx http-server .. -p 9877 --cors -s -c-1',
-      port: 9877,
-      reuseExistingServer: !process.env.CI,
-    },
-  ],
+  webServer: fixtureHubServer,
 });
