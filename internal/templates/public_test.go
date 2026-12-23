@@ -160,10 +160,10 @@ func TestExtractToken(t *testing.T) {
 func TestExtractTokenErrorNamesNoValue(t *testing.T) {
 	pa := ncAccess()
 	for _, in := range []string{
-		"bad SECRET1!",                                                       // not a valid token
-		"https://cloud.example.org/s/SECRET2!x",                              // a URL whose segment is invalid
-		"https://other.example.org/x/SECRET3",                                // not a share URL of this app
-		"http://[::1%SECRET4/s/abc",                                          // not a URL at all
+		"bad SECRET1!",                          // not a valid token
+		"https://cloud.example.org/s/SECRET2!x", // a URL whose segment is invalid
+		"https://other.example.org/x/SECRET3",   // not a share URL of this app
+		"http://[::1%SECRET4/s/abc",             // not a URL at all
 		"https://cloud.example.org/s/" + "SECRET5" + strings.Repeat("a", 40), // too long
 	} {
 		_, err := ExtractToken(pa, in)

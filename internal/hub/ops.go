@@ -40,6 +40,15 @@ const (
 	OpAI = "ai"
 )
 
+// OpWarning is a warning with what it concerns (OpRecord.WarningDetails, beside Warnings).
+type OpWarning struct {
+	Text    string `json:"text"`              // the same text as in Warnings
+	Code    string `json:"code"`              // volume_emptied | database_only | folder_ref_dropped | path_shared | archived_rows | placeholder_rows | rolled_back | other
+	Setting string `json:"setting,omitempty"` // the option key it concerns
+	Path    string `json:"path,omitempty"`    // a host path
+	Volume  string `json:"volume,omitempty"`
+}
+
 // OpRecord is an app's last lifecycle operation, kept in
 // <data>/ops/<id>.json so a failure stays explainable after a reload —
 // also for an app that is not enabled (a failed enable).
@@ -68,8 +77,11 @@ type OpRecord struct {
 	Running  bool              `json:"running,omitempty"`
 	Result   map[string]string `json:"result,omitempty"`
 	Warnings []string          `json:"warnings,omitempty"`
-	Status   int               `json:"status,omitempty"`
-	Actor    string            `json:"actor,omitempty"`
+	// WarningDetails: coded warnings beside Warnings (each Text =
+	// Warnings[i]; contract §11.7 "The op record").
+	WarningDetails []OpWarning `json:"warning_details,omitempty"`
+	Status         int         `json:"status,omitempty"`
+	Actor          string      `json:"actor,omitempty"`
 	// Progress (progress.go, contract §11.7 "The op record"): the
 	// operation's steps in order, what it created (written as it
 	// happens), and its Stop state. StoppedBy / StoppedAt: who pressed

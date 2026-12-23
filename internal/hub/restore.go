@@ -30,8 +30,18 @@ import (
 type RestoreResult struct {
 	// PreRestoreBackup: the backup taken before a same-instance restore
 	// (relative to <data>/backups).
-	PreRestoreBackup string   `json:"pre_restore_backup,omitempty"`
-	Warnings         []string `json:"warnings,omitempty"`
+	PreRestoreBackup string      `json:"pre_restore_backup,omitempty"`
+	Warnings         []string    `json:"warnings,omitempty"`
+	WarningDetails   []OpWarning `json:"warning_details,omitempty"`
+}
+
+// warn appends a warning to res with its code and optional detail fields,
+// keeping text and detail in sync.
+func (res *RestoreResult) warn(code, text string, opt OpWarning) {
+	res.Warnings = append(res.Warnings, text)
+	opt.Text = text
+	opt.Code = code
+	res.WarningDetails = append(res.WarningDetails, opt)
 }
 
 // volumePlan is one volume a restore fills.
@@ -362,7 +372,9 @@ func (h *Hub) restoreSteps(ctx context.Context, p *Progress, id, archive string,
 	}
 	// Values naming a shared folder that is gone are cleared (§11.6,
 	// §13.15: restores never refuse folder values).
-	res.Warnings = append(res.Warnings, dropMissingFolderRefs(&sb.cfg, h.folderDefs())...)
+	for _, w := range dropMissingFolderRefs(&sb.cfg, h.folderDefs()) {
+		res.warn("folder_ref_dropped", w, OpWarning{})
+	}
 	if err := h.configProblem(view, &sb.cfg, archive); err != nil {
 		return err
 	}
@@ -371,7 +383,9 @@ func (h *Hub) restoreSteps(ctx context.Context, p *Progress, id, archive string,
 			return err
 		}
 	}
-	res.Warnings = append(res.Warnings, h.checkArchivedRows(context.Background(), view, sb.cfg.Settings, false)...)
+	for _, w := range h.checkArchivedRows(context.Background(), view, sb.cfg.Settings, false) {
+		res.warn("archived_rows", w, OpWarning{})
+	}
 	plan, err := h.restorePlan(id, view, sb)
 	if err != nil {
 		return err
@@ -380,11 +394,11 @@ func (h *Hub) restoreSteps(ctx context.Context, p *Progress, id, archive string,
 		// A derived volume is never archived: emptied without a warning
 		// (the app rebuilds it, §11.6).
 		if pl.tar == "" && !view.Derived(pl.key) {
-			res.Warnings = append(res.Warnings, fmt.Sprintf("volume %s is not in the archive: it was emptied (its data is in the pre-restore backup)", pl.vol.Name))
+			res.warn("volume_emptied", fmt.Sprintf("volume %s is not in the archive: it was emptied (its data is in the pre-restore backup)", pl.vol.Name), OpWarning{Volume: pl.vol.Name})
 		}
 	}
 	if sb.m.Scope == ScopeDatabase {
-		res.Warnings = append(res.Warnings, "a database-only backup (a database upgrade's): only its database volumes were restored, the instance's other volumes are kept as they are")
+		res.warn("database_only", "a database-only backup (a database upgrade's): only its database volumes were restored, the instance's other volumes are kept as they are", OpWarning{})
 	}
 	wasEnabled := view.Enabled
 	p.Before(beforeEnabled, strconv.FormatBool(wasEnabled))
@@ -457,13 +471,17 @@ func (h *Hub) restoreSteps(ctx context.Context, p *Progress, id, archive string,
 	}
 	if applyErr == nil {
 		if cerr := h.clearRestoring(id, keep); cerr != nil {
-			res.Warnings = append(res.Warnings, cerr.Error())
+			res.warn("other", cerr.Error(), OpWarning{})
 		}
 		// No longer restoring: the gate file lists its companions again
 		// (those whose revoke_all succeeded).
 		h.writePolicyLogged()
-		res.Warnings = append(res.Warnings, air.warnings...)
-		res.Warnings = append(res.Warnings, h.bindPlaceholderRows(context.Background(), id)...)
+		for _, w := range air.warnings {
+			res.warn("other", w, OpWarning{})
+		}
+		for _, w := range h.bindPlaceholderRows(context.Background(), id) {
+			res.warn("placeholder_rows", w, OpWarning{})
+		}
 		log.Printf("instance %s restored from %s (pre-restore backup %s)", id, archive, pre.Archive)
 		if air.err != nil {
 			// The data is restored; a companion whose revoke_all failed is
@@ -480,7 +498,7 @@ func (h *Hub) restoreSteps(ctx context.Context, p *Progress, id, archive string,
 		return &OpError{Record: h.opRecordOf(id, OpRestore, applyErr, false), Err: applyErr}
 	}
 	if cerr := h.clearRestoring(id, keep); cerr != nil {
-		res.Warnings = append(res.Warnings, cerr.Error())
+		res.warn("rolled_back", cerr.Error(), OpWarning{})
 	}
 	h.writePolicyLogged()
 	applyErr = withSecrets(fmt.Errorf("restore from %s failed: %w — the previous data was put back (pre-restore backup %s)", archive, applyErr, pre.Archive), extra)
@@ -908,22 +926,35 @@ func (h *Hub) applyRestore(ctx context.Context, id string, sb *staged, plan []vo
 			return air, fmt.Errorf("helper image %s: %w", HelperImage, err)
 		}
 	}
-	var total, sent int64
+	// Build per-volume progress with total sizes
+	var volProgress []VolumeProgress
+	var total int64
 	for _, p := range plan {
+		var size int64
 		if p.tar != "" {
 			if fi, err := os.Stat(p.tar); err == nil {
-				total += fi.Size()
+				size = fi.Size()
+				total += size
 			}
 		}
+		volProgress = append(volProgress, VolumeProgress{
+			Volume:     p.vol.Name,
+			DoneBytes:  0,
+			TotalBytes: size,
+		})
 	}
-	for _, p := range plan {
+
+	var sent int64
+	for i, p := range plan {
 		if err := ctx.Err(); err != nil {
 			return air, err
 		}
 		base := sent
 		_, err := h.fillVolumeWith(ctx, id, p.vol, p.existed, p.tar, fillOpts{count: func(n int64) {
 			sent = base + n
-			rep.Percent(StepVolumes, pctOf(sent, total), mib(sent)+" of "+mib(total)+" written")
+			// Update this volume's progress
+			volProgress[i].DoneBytes = n
+			rep.Volumes(StepVolumes, pctOf(sent, total), mib(sent)+" of "+mib(total)+" written", slices.Clone(volProgress))
 		}})
 		if err != nil {
 			if cerr := ctx.Err(); cerr != nil {
@@ -931,6 +962,8 @@ func (h *Hub) applyRestore(ctx context.Context, id string, sb *staged, plan []vo
 			}
 			return air, err
 		}
+		// Mark this volume complete
+		volProgress[i].DoneBytes = volProgress[i].TotalBytes
 	}
 	if h.testHookApplyRestore != nil {
 		if err := h.testHookApplyRestore("volumes"); err != nil {
@@ -1255,7 +1288,9 @@ func (h *Hub) restoreAsSteps(ctx context.Context, p *Progress, archive, newID st
 		return statusErr(503, "Docker is not available: cannot restore volumes")
 	}
 	defs := h.folderDefs()
-	res.Warnings = append(res.Warnings, dropMissingFolderRefs(&sb.cfg, defs)...)
+	for _, w := range dropMissingFolderRefs(&sb.cfg, defs) {
+		res.warn("folder_ref_dropped", w, OpWarning{})
+	}
 	if err := h.configProblem(&tmpl, &sb.cfg, archive); err != nil {
 		return err
 	}
@@ -1264,11 +1299,15 @@ func (h *Hub) restoreAsSteps(ctx context.Context, p *Progress, archive, newID st
 			return err
 		}
 	}
-	res.Warnings = append(res.Warnings, h.checkArchivedRows(context.Background(), &tmpl, sb.cfg.Settings, true)...)
+	for _, w := range h.checkArchivedRows(context.Background(), &tmpl, sb.cfg.Settings, true) {
+		res.warn("archived_rows", w, OpWarning{})
+	}
 	// Kept folder values (spec call 17, S12): the new instance uses the
 	// folder without an assignment preview, read-only unless its template
 	// declares write (write confirmations are never copied).
-	res.Warnings = append(res.Warnings, restoredFolderWarnings(&tmpl, newID, &sb.cfg, defs)...)
+	for _, w := range restoredFolderWarnings(&tmpl, newID, &sb.cfg, defs) {
+		res.warn("other", w, OpWarning{})
+	}
 	h.mu.RLock()
 	groupsAPI := h.groups
 	h.mu.RUnlock()
@@ -1281,7 +1320,7 @@ func (h *Hub) restoreAsSteps(ctx context.Context, p *Progress, archive, newID st
 	if sb.cfg.Settings != nil {
 		for _, st := range tmpl.Manifest.Options() {
 			if v, ok := sb.cfg.Settings.Values[st.Key]; ok && st.Type == templates.TypePath && v != nil && !isFolderValue(v) {
-				res.Warnings = append(res.Warnings, fmt.Sprintf("setting %s mounts host path %v, as instance %s did: the two instances share that directory unless you change it", st.Key, v, sb.m.Instance))
+				res.warn("path_shared", fmt.Sprintf("setting %s mounts host path %v, as instance %s did: the two instances share that directory unless you change it", st.Key, v, sb.m.Instance), OpWarning{Setting: st.Key, Path: fmt.Sprintf("%v", v)})
 			}
 		}
 	}
@@ -1298,7 +1337,7 @@ func (h *Hub) restoreAsSteps(ctx context.Context, p *Progress, archive, newID st
 	// restored into a new id: it gets new derived groups (§11.6).
 	if label == "" && sb.cfg.Label != "" {
 		if lerr := CheckLabel(sb.cfg.Label); lerr != nil {
-			res.Warnings = append(res.Warnings, "the archive's label was dropped: "+lerr.Error())
+			res.warn("other", "the archive's label was dropped: "+lerr.Error(), OpWarning{})
 		} else {
 			label = sb.cfg.Label
 		}
@@ -1400,7 +1439,9 @@ func (h *Hub) restoreAsSteps(ctx context.Context, p *Progress, archive, newID st
 	if v := h.findLocked(newID); v != nil {
 		next, has, w := h.restoredAILocked(v, sb.ai, sb.aiErr, true, state.AIInstance{})
 		h.setRestoredAILocked(newID, next, has)
-		res.Warnings = append(res.Warnings, w...)
+		for _, warn := range w {
+			res.warn("other", warn, OpWarning{})
+		}
 	}
 	h.oweAIRevokeLocked(newID)
 	if v := h.findLocked(newID); v != nil {
@@ -1412,7 +1453,9 @@ func (h *Hub) restoreAsSteps(ctx context.Context, p *Progress, archive, newID st
 	} else if envErr = h.restoreSecretsLocked(v, sb.secrets, true); envErr == nil {
 		// The archive's env overrides, copied and checked against the
 		// template and the copied secrets (§11.9).
-		res.Warnings = append(res.Warnings, h.restoredEnvOverridesLocked(v)...)
+		for _, w := range h.restoredEnvOverridesLocked(v) {
+			res.warn("other", w, OpWarning{})
+		}
 		if sb.env != nil {
 			// Secrets copied, generate-declared ones regenerated (as client
 			// secret_envs are), before the env is written from them.
@@ -1437,14 +1480,16 @@ func (h *Hub) restoreAsSteps(ctx context.Context, p *Progress, archive, newID st
 			continue
 		}
 		if groupsAPI == nil {
-			res.Warnings = append(res.Warnings, fmt.Sprintf("group %s was not created: users & groups is not available", g))
+			res.warn("other", fmt.Sprintf("group %s was not created: users & groups is not available", g), OpWarning{})
 			continue
 		}
 		if err := ctx.Err(); err != nil {
 			return err
 		}
 		ok, w, err := groupsAPI.CreateInstanceGroup(context.Background(), actor, g)
-		res.Warnings = append(res.Warnings, w...)
+		for _, warn := range w {
+			res.warn("other", warn, OpWarning{})
+		}
 		if ok {
 			createdGroups = append(createdGroups, g)
 			made = append(made, g)
@@ -1529,10 +1574,12 @@ func (h *Hub) restoreAsSteps(ctx context.Context, p *Progress, archive, newID st
 	}
 	p.Done(StepConfig)
 	// Its starting rows, bound to the new id's groups.
-	res.Warnings = append(res.Warnings, h.bindPlaceholderRows(context.Background(), newID)...)
+	for _, w := range h.bindPlaceholderRows(context.Background(), newID) {
+		res.warn("placeholder_rows", w, OpWarning{})
+	}
 	if v := h.Template(newID); v != nil {
 		if w := h.oauthCopyForRestoreAs(v, sb.m.Instance, newID); w != "" {
-			res.Warnings = append(res.Warnings, w)
+			res.warn("other", w, OpWarning{})
 		}
 	}
 	h.writePolicyLogged()

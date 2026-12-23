@@ -698,6 +698,11 @@ func (h *Hub) startAgain(t *templates.Template) error {
 // none). commit is called right before the archive's rename: false (a
 // Stop) leaves no archive.
 func (h *Hub) writeBackup(ctx context.Context, p *Progress, id, dir, stage string, m *BackupManifest, vols map[string]docker.Volume, commit func() bool) (*BackupEntry, error) {
+	// Get storage cache for total_bytes
+	h.usage.storeMu.Lock()
+	store := h.storageLoadLocked()
+	h.usage.storeMu.Unlock()
+
 	for _, k := range sortedVolumeKeys(vols) {
 		key := StepVolumePrefix + k
 		member := "volumes/" + k + ".tar"
@@ -707,10 +712,22 @@ func (h *Hub) writeBackup(ctx context.Context, p *Progress, id, dir, stage strin
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
+		// Get total bytes from storage cache if available
+		var totalBytes int64
+		if store != nil && store.Entries != nil {
+			if entry, ok := store.Entries[vols[k].Name]; ok && entry.AllocBytes != nil {
+				totalBytes = *entry.AllocBytes
+			}
+		}
 		var copied int64
 		sum, err := h.copyVolumeOut(ctx, id, vols[k].Name, dst, func(n int64) {
 			copied = n
-			p.DetailThrottled(key, mib(n)+" copied")
+			detail := mib(n) + " copied"
+			p.Volumes(key, 0, detail, []VolumeProgress{{
+				Volume:     vols[k].Name,
+				DoneBytes:  n,
+				TotalBytes: totalBytes,
+			}})
 		})
 		if err != nil {
 			if ctx.Err() != nil {

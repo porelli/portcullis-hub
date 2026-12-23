@@ -42,6 +42,13 @@ const progressThrottle = 500 * time.Millisecond
 // detailMax clips a step's detail (one line, redacted first).
 const detailMax = 300
 
+// VolumeProgress is one volume of a backup or restore step (Step.Volumes).
+type VolumeProgress struct {
+	Volume     string `json:"volume"` // the engine volume name, e.g. pc-nextcloud-family_data
+	DoneBytes  int64  `json:"done_bytes"`
+	TotalBytes int64  `json:"total_bytes"` // 0 = unknown
+}
+
 // Step is one step of an operation's op record.
 type Step struct {
 	Key       string     `json:"key"`
@@ -58,6 +65,9 @@ type Step struct {
 	// Images: a pull step only (a start's images, an update's or a
 	// database upgrade's pull): one entry per image, in the detail's order.
 	Images []ImagePull `json:"images,omitempty"`
+	// Volumes: a backup or restore step (volume:<key> or volumes): one
+	// entry per volume being copied.
+	Volumes []VolumeProgress `json:"volumes,omitempty"`
 	// Outcome: a batch's per-app step only, once that app's turn ended
 	// (Outcome*); the detail says the same in words.
 	Outcome string `json:"outcome,omitempty"`
@@ -298,16 +308,22 @@ func (p *Progress) Start(key string) {
 // one-line detail; written at most every progressThrottle (the last
 // value is flushed after it).
 func (p *Progress) Percent(key string, pct int, detail string) {
-	p.percent(key, pct, detail, nil, false)
+	p.percent(key, pct, detail, nil, nil, false, false)
 }
 
 // Images is Percent for a pull step, with its images: one entry per
 // image (Step.Images, copied), written with the percent and the detail.
 func (p *Progress) Images(key string, pct int, detail string, images []ImagePull) {
-	p.percent(key, pct, detail, images, true)
+	p.percent(key, pct, detail, images, nil, true, false)
 }
 
-func (p *Progress) percent(key string, pct int, detail string, images []ImagePull, withImages bool) {
+// Volumes sets a running step's percentage, detail, and per-volume progress
+// (Step.Volumes, copied); written at most every progressThrottle like Percent.
+func (p *Progress) Volumes(key string, pct int, detail string, vols []VolumeProgress) {
+	p.percent(key, pct, detail, nil, vols, false, true)
+}
+
+func (p *Progress) percent(key string, pct int, detail string, images []ImagePull, vols []VolumeProgress, withImages, withVolumes bool) {
 	if p == nil {
 		return
 	}
@@ -321,6 +337,9 @@ func (p *Progress) percent(key string, pct int, detail string, images []ImagePul
 	s.Percent, s.Detail = &pct, detail
 	if withImages {
 		s.Images = slices.Clone(images)
+	}
+	if withVolumes {
+		s.Volumes = slices.Clone(vols)
 	}
 	if s.State == StepWaiting {
 		// A change of state is written at once; only the percent and
