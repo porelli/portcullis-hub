@@ -8218,8 +8218,8 @@ components:
       additionalProperties: false
       properties:
         companion: {type: string}
-        user: {type: string}
-      required: [companion, user]
+        user: {type: string, description: 'The person whose credentials to revoke (omitted = everyone).'}
+      required: [companion]
     AIRevokeResponse:
       type: object
       description: POST /api/instances/{id}/ai/revoke's answer.
@@ -8236,8 +8236,8 @@ components:
       additionalProperties: false
       properties:
         user: {type: string}
-        companion: {type: string}
-      required: [user, companion]
+        companion: {type: string, description: 'The companion to dismiss (omitted = every companion).'}
+      required: [user]
     AIDismissResponse:
       type: object
       description: POST /api/instances/{id}/ai/dismiss's answer.

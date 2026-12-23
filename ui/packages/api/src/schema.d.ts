@@ -5318,7 +5318,8 @@ export interface components {
         /** @description POST /api/instances/{id}/ai/revoke's body. */
         AIRevokeBody: {
             companion: string;
-            user: string;
+            /** @description The person whose credentials to revoke (omitted = everyone). */
+            user?: string;
         };
         /** @description POST /api/instances/{id}/ai/revoke's answer. */
         AIRevokeResponse: {
@@ -5330,7 +5331,8 @@ export interface components {
         /** @description POST /api/instances/{id}/ai/dismiss's body. */
         AIDismissBody: {
             user: string;
-            companion: string;
+            /** @description The companion to dismiss (omitted = every companion). */
+            companion?: string;
         };
         /** @description POST /api/instances/{id}/ai/dismiss's answer. */
         AIDismissResponse: {

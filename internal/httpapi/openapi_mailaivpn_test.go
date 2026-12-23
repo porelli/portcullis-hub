@@ -57,7 +57,7 @@ func TestOpenAPIMailAIVPNSchemas(t *testing.T) {
 	// aiRevokeBody is POST /api/instances/{id}/ai/revoke's body.
 	type aiRevokeBody struct {
 		Companion string `json:"companion"`
-		User      string `json:"user"`
+		User      string `json:"user,omitempty"` // omitted = everyone
 	}
 
 	// aiRevokeResponse is POST /api/instances/{id}/ai/revoke's answer.
@@ -71,7 +71,7 @@ func TestOpenAPIMailAIVPNSchemas(t *testing.T) {
 	// aiDismissBody is POST /api/instances/{id}/ai/dismiss's body.
 	type aiDismissBody struct {
 		User      string `json:"user"`
-		Companion string `json:"companion"`
+		Companion string `json:"companion,omitempty"` // omitted = every companion
 	}
 
 	// aiDismissResponse is POST /api/instances/{id}/ai/dismiss's answer.
