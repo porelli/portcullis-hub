@@ -149,7 +149,12 @@ export function SettingsTab({ id, opt }: { id: string; opt?: string | null }) {
   // A new draft from the panel: the editors are new (half-typed text and typed secrets go).
   const [gen, setGen] = React.useState(0);
   const [invalid, setInvalidState] = React.useState<Record<string, string>>({});
-  const [refusal, setRefusal] = React.useState<Refusal>(NO_REFUSAL);
+  // A refused save stays (with its Reload offer) until Reload, Discard or a
+  // save; a preview's refusal goes with the next preview that answers.
+  const [saveRefusal, setSaveRefusal] = React.useState<Refusal>(NO_REFUSAL);
+  const [previewRefusal, setPreviewRefusal] = React.useState<Refusal>(NO_REFUSAL);
+  // Save was clicked while a value was marked: the bar says so while one is.
+  const [blockedClick, setBlockedClick] = React.useState(false);
   const [preview, setPreview] = React.useState<{ key: string; p: Preview | null; error: string }>({ key: '', p: null, error: '' });
   const [saving, setSaving] = React.useState(false);
   const [flash, setFlash] = React.useState<{ changed: string[]; warnings: string[] } | null>(null);
@@ -200,7 +205,9 @@ export function SettingsTab({ id, opt }: { id: string; opt?: string | null }) {
       setDraft(initDraft(l.panel, l.signin, id));
       setGen((g) => g + 1);
       setInvalid({});
-      setRefusal(NO_REFUSAL);
+      setSaveRefusal(NO_REFUSAL);
+      setPreviewRefusal(NO_REFUSAL);
+      setBlockedClick(false);
       setFolderNotes({});
       setPreview({ key: '', p: null, error: '' });
     },
@@ -240,14 +247,14 @@ export function SettingsTab({ id, opt }: { id: string; opt?: string | null }) {
   }, [id, adopt]);
 
   /** A refusal at its field (with the bar's "see …"), else in the bar. */
-  const place = React.useCallback((err: unknown) => {
+  const refusalOf = React.useCallback((err: unknown): Refusal => {
     const d = draftRef.current;
     const e = err instanceof ApiError ? err : new ApiError(err instanceof Error ? err.message : String(err), 0);
     const msg = refusalText(e);
     // A 5xx never names a field: the bar.
     const key = d && e.status < 500 ? fieldKey(e, d) : undefined;
-    if (d && key) setRefusal({ errors: { [key]: msg }, bar: barError(e, key, errorLabel(d, key)), status: e.status });
-    else setRefusal({ errors: {}, bar: msg, status: e.status });
+    if (d && key) return { errors: { [key]: msg }, bar: barError(e, key, errorLabel(d, key)), status: e.status };
+    return { errors: {}, bar: msg, status: e.status };
   }, []);
 
   const runPreview = React.useCallback(async () => {
@@ -260,14 +267,14 @@ export function SettingsTab({ id, opt }: { id: string; opt?: string | null }) {
         await api.POST('/api/instances/{id}/settings/preview', { params: { path: { id } }, body: body(d) }),
       );
       if (!alive.current || n !== seq.current) return;
-      setRefusal(NO_REFUSAL);
+      setPreviewRefusal(NO_REFUSAL);
       setPreview({ key, p, error: '' });
     } catch (err) {
       if (!alive.current || n !== seq.current) return;
       setPreview({ key: '', p: null, error: err instanceof Error ? err.message : String(err) });
-      place(err);
+      setPreviewRefusal(refusalOf(err));
     }
-  }, [id, place]);
+  }, [id, refusalOf]);
 
   // Every edit (a typed secret's too: bodyKey hides its text, the secrets
   // object is new) runs the preview DEBOUNCE_MS after the last; a new
@@ -320,14 +327,14 @@ export function SettingsTab({ id, opt }: { id: string; opt?: string | null }) {
     const b = body(d);
     if (!Object.keys(b).length) return;
     if (Object.keys(invalidRef.current).length) {
-      setRefusal({ errors: {}, bar: FIX_FIRST, status: 0 });
+      setBlockedClick(true);
       return;
     }
     // A preview still in flight answers a body that is no longer the bar's.
     seq.current++;
     savingRef.current = true;
     setSaving(true);
-    setRefusal(NO_REFUSAL);
+    setSaveRefusal(NO_REFUSAL);
     try {
       const res = await unwrap<SaveResult>(await api.PUT('/api/instances/{id}/settings', { params: { path: { id } }, body: b }));
       if (!alive.current) return;
@@ -336,12 +343,18 @@ export function SettingsTab({ id, opt }: { id: string; opt?: string | null }) {
       setDraft(initDraft(d.panel, loaded?.signin, id));
       setGen((g) => g + 1);
       toast.success('Settings saved');
-      await load();
-      if (!alive.current) return;
-      setFlash({ changed, warnings: res.warnings || [] });
+      if (await load()) {
+        if (alive.current) setFlash({ changed, warnings: res.warnings || [] });
+      } else if (alive.current) {
+        // The saved values can't be shown: no stale panel, only why (the old render's failure).
+        setDraft(null);
+        setLoaded(null);
+      }
     } catch (err) {
       if (!alive.current) return;
-      place(err);
+      setSaveRefusal(refusalOf(err));
+      // The kept draft's preview was dropped by the save: ask again.
+      void runPreview();
     } finally {
       savingRef.current = false;
       if (alive.current) setSaving(false);
@@ -421,12 +434,10 @@ export function SettingsTab({ id, opt }: { id: string; opt?: string | null }) {
     }
     setOptNote('');
     el.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+    // A data attribute only (styled by [data-opt-flash] in styles.css): the
+    // element's className stays React's.
     el.setAttribute('data-opt-flash', '');
-    el.classList.add('ring-2', 'ring-accent', 'rounded');
-    window.setTimeout(() => {
-      el.removeAttribute('data-opt-flash');
-      el.classList.remove('ring-2', 'ring-accent', 'rounded');
-    }, 2500);
+    window.setTimeout(() => el.removeAttribute('data-opt-flash'), 2500);
   }, [shown, opt]);
 
   if (!draft || !loaded) {
@@ -443,7 +454,10 @@ export function SettingsTab({ id, opt }: { id: string; opt?: string | null }) {
   const p = draft.panel;
   const current = preview.p && preview.key === editKey ? preview.p : null;
   // A removed record's refusals go with it (its fields' marks go as they unmount).
-  const errors = dropDead(draft, refusal.errors);
+  const errors = dropDead(draft, { ...previewRefusal.errors, ...saveRefusal.errors });
+  const blocked = Object.keys(invalid).length > 0;
+  const barErr = saveRefusal.bar || previewRefusal.bar || (blockedClick && blocked ? FIX_FIRST : '');
+  const stale = saveRefusal.status === 409 || (!saveRefusal.bar && previewRefusal.status === 409);
   const groups = sectionsOf(p);
   const nav: SectionLink[] = [{ id: 'ps-deliveries', title: 'Deliveries' }];
   nav.push({ id: 'ps-signin', title: 'Sign-in' });
@@ -542,9 +556,9 @@ export function SettingsTab({ id, opt }: { id: string; opt?: string | null }) {
         effect={effectText(draft, current)}
         records={recordLines(current)}
         changes={changesText(draft, current)}
-        blocked={Object.keys(invalid).length > 0}
-        error={refusal.bar}
-        stale={refusal.status === 409}
+        blocked={blocked}
+        error={barErr}
+        stale={stale}
         onDiscard={discard}
         onReload={() => void reload()}
       />

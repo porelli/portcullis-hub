@@ -7,6 +7,7 @@ import type { DeliveryReport, InstanceSignIn, RecordView, SaveResult, SettingsPa
 import { READ_ONLY_REASON } from '@portcullis/ui';
 import { FOLDER_NOTE, SettingsTab } from './settings-tab';
 import { FIX_FIRST } from './save-bar';
+import { DEBOUNCE_MS } from '../../lib/settings/values';
 import { renderPage, servePage } from '../../test/instance-render';
 import { AXE_RULES, type Sent } from '../../test/test-render';
 import { editorFolders } from '../../test/editor-render';
@@ -51,8 +52,8 @@ type Call = { body: unknown; at: number };
 
 interface Serve {
   id?: string;
-  /** GET …/settings: the panel of each read (n counts from 0). */
-  panel?: SettingsPanel | ((n: number) => SettingsPanel);
+  /** GET …/settings: the panel of each read (n counts from 0), or that read's answer. */
+  panel?: SettingsPanel | ((n: number) => SettingsPanel | Response);
   signin?: InstanceSignIn | null;
   /** POST …/settings/preview: the answer to the n-th preview (from 0). */
   preview?: (body: Record<string, unknown>, n: number) => Response | Promise<Response>;
@@ -73,7 +74,8 @@ function serve(o: Serve = {}) {
       [`GET /api/instances/${id}/settings`]: () => {
         const n = reads.panel++;
         const p = o.panel ?? sambaClean;
-        return json(typeof p === 'function' ? p(n) : p);
+        const v = typeof p === 'function' ? p(n) : p;
+        return v instanceof Response ? v : json(v);
       },
       [`GET /api/instances/${id}/signin`]: () =>
         o.signin === null ? json({ error: 'sign-in unavailable' }, 503) : json(o.signin ?? (id === SAMBA ? sambaSignIn : familySignIn)),
@@ -121,6 +123,30 @@ const sectionHeads = (form: HTMLElement) =>
 const barText = () => q('[data-ps-bar-text]')!.textContent || '';
 const workgroup = () => screen.getByRole('textbox', { name: 'Workgroup' }) as HTMLInputElement;
 const saveBtn = () => q('[data-action="save"]') as HTMLButtonElement;
+
+/**
+ * With vi.useFakeTimers: move the test's clock by ms, then let the mocked
+ * fetches and their answers (promise chains, no timers) run.
+ */
+async function advance(ms: number) {
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(ms);
+  });
+  for (let i = 0; i < 20; i++) {
+    await act(async () => {
+      await Promise.resolve();
+    });
+  }
+}
+
+/** The clock is the test's from here (the panel is read): only setTimeout, so React and the fetches run as ever. */
+function fakeClock() {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  // Testing Library's async wrapper (userEvent's, waitFor's) waits on a
+  // setTimeout(0) and moves fake clocks only through a global `jest`: give
+  // it vitest's (afterEach's unstubAllGlobals takes it away).
+  vi.stubGlobal('jest', { advanceTimersByTime: (ms: number) => vi.advanceTimersByTime(ms) });
+}
 
 describe('<SettingsTab>', () => {
   it('renders strip, sections, ports and the bar', async () => {
@@ -172,6 +198,8 @@ describe('<SettingsTab>', () => {
     await show();
     const row = () => q('[data-unit="hook:sync-users"]')!;
     expect(row()).toHaveTextContent('failed: smbpasswd failed');
+    // The old hook: Retry is [data-action="retry"].
+    expect(screen.getByRole('button', { name: 'Retry' })).toBe(q('[data-action="retry"]'));
     await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
     await waitFor(() => expect(row()).toHaveTextContent('Hook sync-userslast applied: synced 3 people22 Dec 08:00'));
     const posts = sent.filter((s) => s.method === 'POST' && s.path.endsWith('/settings/retry'));
@@ -204,23 +232,32 @@ describe('<SettingsTab>', () => {
     });
     await show();
     await waitFor(() => expect(previews.length).toBe(1));
-    const user = userEvent.setup();
-    await user.type(workgroup(), 'XYZ');
-    const typed = Date.now();
-    // While typing nothing is asked; then one preview, at least 400 ms after the last key.
-    await waitFor(() => expect(previews.length).toBe(2), { timeout: 2000 });
-    expect(previews[1]!.at - typed).toBeGreaterThanOrEqual(380);
-    expect(previews[1]!.body).toEqual({ values: { workgroup: 'WORKGROUPXYZ' } });
-    await new Promise((r) => setTimeout(r, 600));
+    fakeClock();
+    // Keys 300 ms apart (under the debounce): the timer starts again at each.
+    await userEvent.setup({ delay: 300, advanceTimers: vi.advanceTimersByTime }).type(workgroup(), 'XY');
+    expect(previews.length).toBe(1);
+    // The last key, with no wait after it: the clock stands at that key.
+    const user = userEvent.setup({ delay: null, advanceTimers: vi.advanceTimersByTime });
+    await user.type(workgroup(), 'Z');
+    // Nothing is asked until 400 ms after the last key.
+    expect(previews.length).toBe(1);
+    await advance(DEBOUNCE_MS - 1);
+    expect(previews.length).toBe(1);
+    // Then one preview, of the whole edit.
+    await advance(1);
     expect(previews.length).toBe(2);
-    await waitFor(() => expect(q('[data-ps-effect]')).toHaveTextContent('Saving reloads Samba · Home'));
+    expect(previews[1]!.body).toEqual({ values: { workgroup: 'WORKGROUPXYZ' } });
+    await advance(1000);
+    expect(previews.length).toBe(2);
+    expect(q('[data-ps-effect]')).toHaveTextContent('Saving reloads Samba · Home');
     expect(Array.from(document.querySelectorAll('[data-ps-records] li')).map((l) => l.textContent)).toEqual([
       'Adds the share Untitled (not served until it has a name)',
     ]);
     expect(q('[data-ps-changes]')).toBeNull();
     // A person-value change: "Quota: 2 people get a new value".
     await user.selectOptions(q('[data-resolve][data-key="quota"]') as HTMLSelectElement, '');
-    await waitFor(() => expect(q('[data-ps-changes]')).toHaveTextContent('Quota: 2 people get a new value'), { timeout: 2000 });
+    await advance(DEBOUNCE_MS);
+    expect(q('[data-ps-changes]')).toHaveTextContent('Quota: 2 people get a new value');
     expect(previews.length).toBe(3);
     // Before its preview answers, a changed body says "Checking what saving does…".
     await user.type(workgroup(), '1');
@@ -260,14 +297,18 @@ describe('<SettingsTab>', () => {
     const { previews } = serve({ preview: (_b, n) => (n === 1 ? first.p : json(previewOf({ effect: 'reload' }))) });
     await show();
     await waitFor(() => expect(previews.length).toBe(1));
-    await userEvent.type(workgroup(), 'A');
-    await waitFor(() => expect(previews.length).toBe(2), { timeout: 2000 });
-    await userEvent.type(workgroup(), 'B');
-    await waitFor(() => expect(previews.length).toBe(3), { timeout: 2000 });
-    await waitFor(() => expect(q('[data-ps-effect]')).toHaveTextContent('Saving reloads Samba · Home'));
+    fakeClock();
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    await user.type(workgroup(), 'A');
+    await advance(DEBOUNCE_MS);
+    expect(previews.length).toBe(2);
+    await user.type(workgroup(), 'B');
+    await advance(DEBOUNCE_MS);
+    expect(previews.length).toBe(3);
+    expect(q('[data-ps-effect]')).toHaveTextContent('Saving reloads Samba · Home');
     // The older request answers last, for another body and effect: dropped.
     first.resolve(json(previewOf({ effect: 'restart' })));
-    await new Promise((r) => setTimeout(r, 50));
+    await advance(0);
     expect(q('[data-ps-effect]')).toHaveTextContent('Saving reloads Samba · Home');
   });
 
@@ -279,6 +320,7 @@ describe('<SettingsTab>', () => {
         () => json({ error: 'setting shares/aaaaaaaa/name: taken', field: 'settings.shares.record.aaaaaaaa.name', code: 'conflict' }, 409),
         () => json({ error: 'port SMB_PORT_BIND: not an address', field: 'ports.SMB_PORT_BIND' }, 400),
         () => json({ error: 'setting quota: group family_kids was renamed', field: 'settings.quota.group.family_kids' }, 409),
+        () => json({ error: 'setting quota for lea: too big', field: 'settings.quota.person.lea' }, 400),
         () => json({ error: 'something else' }, 400),
       ],
     });
@@ -316,6 +358,14 @@ describe('<SettingsTab>', () => {
       r.querySelector<HTMLInputElement>('[data-row-group]')?.value === 'family_kids',
     )!;
     expect(kids).toHaveTextContent('Refused (409): setting quota: group family_kids was renamed');
+
+    // One person's value: at the option's own slot.
+    await userEvent.click(saveBtn());
+    await waitFor(() => expect(q('[data-err-for="quota"]')).toHaveTextContent('setting quota for lea: too big'));
+    expect(q('[data-err-for="quota"]')).not.toHaveAttribute('hidden');
+    expect(q('[data-err-for="quota"]')).toHaveAttribute('role', 'alert');
+    expect(barErr()).toHaveTextContent('See Quota.');
+    expect(kids).not.toHaveTextContent('family_kids was renamed');
 
     // No field: the bar.
     await userEvent.click(saveBtn());
@@ -386,11 +436,65 @@ describe('<SettingsTab>', () => {
     expect(count('PUT', '/settings')).toBe(1);
   });
 
+  it('a refused Save previews again; an edit after it keeps the refusal and Reload until Discard', async () => {
+    const inFlight = deferred<Response>();
+    const { previews } = serve({
+      // The edit's preview hangs: Save is clicked while it is asked.
+      preview: (_b, n) => (n === 1 ? inFlight.p : json(previewOf({ effect: 'reload' }))),
+      puts: [() => json({ error: 'setting shares: the records changed elsewhere', field: 'settings.shares', code: 'stale' }, 409)],
+    });
+    await show();
+    await waitFor(() => expect(previews.length).toBe(1));
+    await userEvent.type(workgroup(), 'X');
+    await waitFor(() => expect(previews.length).toBe(2), { timeout: 2000 });
+    await userEvent.click(saveBtn());
+    await waitFor(() => expect(q('[data-ps-bar-error]')).toHaveTextContent('Refused (409): see Shares.'));
+    // The save dropped that answer; the kept draft is previewed again.
+    inFlight.resolve(json(previewOf({ effect: 'restart' })));
+    await waitFor(() => expect(previews.length).toBe(3));
+    expect(previews[2]!.body).toEqual({ values: { workgroup: 'WORKGROUPX' } });
+    await waitFor(() => expect(q('[data-ps-effect]')).toHaveTextContent('Saving reloads Samba · Home'));
+    expect(q('[data-ps-effect]')).not.toHaveTextContent('Checking what saving does…');
+    const bar = () => within(q('[data-ps-bar]')!);
+
+    // An edit after the refusal: its preview answers; the refusal and Reload stay.
+    await userEvent.type(workgroup(), 'Y');
+    await waitFor(() => expect(previews.length).toBe(4), { timeout: 2000 });
+    expect(previews[3]!.body).toEqual({ values: { workgroup: 'WORKGROUPXY' } });
+    await waitFor(() => expect(q('[data-ps-effect]')).toHaveTextContent('Saving reloads Samba · Home'));
+    expect(q('[data-ps-bar-error]')).toHaveTextContent('Refused (409): see Shares.');
+    expect(q('[data-err-for="shares"]')).toHaveTextContent('Refused (409): setting shares: the records changed elsewhere');
+    expect(bar().getByRole('button', { name: 'Reload' })).toBeEnabled();
+
+    // Discard ends it.
+    await userEvent.click(q('[data-action="discard"]')!);
+    await waitFor(() => expect(workgroup().value).toBe('WORKGROUP'));
+    expect(q('[data-ps-bar-error]')).toBeNull();
+    expect(bar().queryByRole('button', { name: 'Reload' })).toBeNull();
+  });
+
+  it('a failed read after a Save says why: no old values next to "Saved"', async () => {
+    serve({
+      panel: (n) => (n === 0 ? sambaClean : json({ error: 'the hub is busy' }, 503)),
+      puts: [() => json(saved({ changed: ['workgroup'] }))],
+    });
+    await show();
+    await userEvent.type(workgroup(), 'X');
+    await userEvent.click(saveBtn());
+    const err = await screen.findByText(/^Failed to load settings: /);
+    expect(err).toHaveAttribute('role', 'alert');
+    expect(err).toHaveTextContent('the hub is busy');
+    expect(q('[data-ps-flash]')).toBeNull();
+    expect(q('form[data-ps-form]')).toBeNull();
+    expect(screen.queryByRole('textbox', { name: 'Workgroup' })).toBeNull();
+  });
+
   it('Discard restores the panel and empties secrets', async () => {
     const secret = 'hunter2-typed-secret';
     const { previews, reads } = serve();
-    await show();
+    await show({ extra: <a href="/apps/">All apps</a> });
     await waitFor(() => expect(previews.length).toBe(1));
+    expect(q('[data-action="discard"]')).toBeDisabled();
     const box = q('[data-opt="admin_pw"]')!;
     await userEvent.click(within(box).getByRole('button', { name: 'Replace' }));
     const input = (await find('[data-secret-input="admin_pw"]')) as HTMLInputElement;
@@ -407,8 +511,33 @@ describe('<SettingsTab>', () => {
     expect(document.documentElement.outerHTML).not.toContain(secret);
     expect(window.location.href).not.toContain(secret);
 
-    await userEvent.click(q('[data-action="discard"]')!);
-    await waitFor(() => expect(reads.panel).toBe(2));
+    // The old pageDirty: an enabled Discard is unsaved work, so leaving asks.
+    let followed = false;
+    const stop = (e: MouseEvent) => {
+      if (!(e.target instanceof Element && e.target.closest('a[href]'))) return;
+      if (!e.defaultPrevented) followed = true;
+      e.preventDefault(); // jsdom can't navigate
+    };
+    window.addEventListener('click', stop);
+    try {
+      expect(q('[data-action="discard"]')).toBeEnabled();
+      await userEvent.click(screen.getByRole('link', { name: 'All apps' }));
+      const dlg = await screen.findByRole('dialog');
+      expect(dlg).toHaveTextContent('Leave Samba · Home?');
+      await userEvent.click(within(dlg).getByRole('button', { name: 'Stay' }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      expect(followed).toBe(false);
+
+      await userEvent.click(q('[data-action="discard"]')!);
+      await waitFor(() => expect(reads.panel).toBe(2));
+      // Discarded: no unsaved work, the link is followed without asking.
+      expect(q('[data-action="discard"]')).toBeDisabled();
+      await userEvent.click(screen.getByRole('link', { name: 'All apps' }));
+      expect(followed).toBe(true);
+      expect(screen.queryByRole('dialog')).toBeNull();
+    } finally {
+      window.removeEventListener('click', stop);
+    }
     expect(q('[data-secret-input="admin_pw"]')).toBeNull();
     expect(workgroup().value).toBe('WORKGROUP');
     expect(barText()).toContain('No unsaved changes.');
@@ -426,11 +555,14 @@ describe('<SettingsTab>', () => {
     const box = await find('[data-opt="shares"][data-opt-flash]');
     expect(box.scrollIntoView).toHaveBeenCalled();
     expect(q('[data-opt-note]')).toBeNull();
+    // The flash is the attribute only: React's className of the option is untouched.
+    const flashedClass = box.className;
     cleanup();
     serve();
     await show({ opt: 'nope' });
     expect(await find('[data-opt-note]')).toHaveTextContent('No setting nope: showing all');
     expect(q('[data-opt-flash]')).toBeNull();
+    expect(q('[data-opt="shares"]')!.className).toBe(flashedClass);
   });
 
   it('dirty settings make leaving ask', async () => {
@@ -587,7 +719,10 @@ describe('<SettingsTab>', () => {
     await show();
     await screen.findAllByText(READ_ONLY_REASON);
     for (const a of ['save', 'discard', 'retry', 'secret-replace', 'secret-generate', 'secret-clear', 'record-add', 'use-default', 'row-add', 'port-reset']) {
-      for (const b of Array.from(document.querySelectorAll<HTMLButtonElement>(`[data-action="${a}"]`))) {
+      const all = Array.from(document.querySelectorAll<HTMLButtonElement>(`[data-action="${a}"]`));
+      // Each is drawn (a selector that matches nothing would pass unseen).
+      expect(all.length, a).toBeGreaterThan(0);
+      for (const b of all) {
         expect(b, a).toBeDisabled();
         expect(b, a).toHaveAttribute('title', READ_ONLY_REASON);
       }
