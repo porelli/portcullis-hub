@@ -252,7 +252,6 @@
   "Apps, Marketplace, instance pages (Plan 3) | value `data-pick=\"person\"`": "ui/apps/hub/components/settings/editors/pick.test.tsx::pickers list groups and people",
   "Apps, Marketplace, instance pages (Plan 3) | hook `data-folder-pick`": "ui/apps/hub/components/settings/editors/folder.test.tsx::folder change and use default",
   "Apps, Marketplace, instance pages (Plan 3) | value `data-action=\"folder-change\"`": "ui/apps/hub/components/settings/editors/folder.test.tsx::folder change and use default",
-  "Apps, Marketplace, instance pages (Plan 3) | value `data-action=\"use-default\"`": "ui/apps/hub/components/settings/editors/folder.test.tsx::folder change and use default",
   "Apps, Marketplace, instance pages (Plan 3) | hook `data-action`": "ui/apps/hub/components/settings/editors/secret.test.tsx::secret: Replace shows a password field, Cancel empties it",
   "Apps, Marketplace, instance pages (Plan 3) | hook `data-secret-input`": "ui/apps/hub/components/settings/editors/secret.test.tsx::secret: Replace shows a password field, Cancel empties it",
   "Apps, Marketplace, instance pages (Plan 3) | value `data-action=\"secret-replace\"`": "ui/apps/hub/components/settings/editors/secret.test.tsx::secret: Replace shows a password field, Cancel empties it",

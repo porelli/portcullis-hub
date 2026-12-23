@@ -6,6 +6,7 @@ import { axe } from 'vitest-axe';
 import { Pick, matchItems, type PickProps } from './pick';
 import { renderEditor, serveEditors } from '../../../test/editor-render';
 import { AXE_RULES } from '../../../test/test-render';
+import { IMPERSONATING, makeSession } from '../../../../../packages/ui/test/session-fixture';
 
 afterEach(cleanup);
 
@@ -135,6 +136,19 @@ describe('<Pick>', () => {
     await userEvent.keyboard('{ArrowDown}{Enter}');
     expect(gs.at(-1)).toEqual({ v: 'adults', picked: 'adults' });
     expect(sent.some((s) => s.path === '/api/directory')).toBe(false);
+  });
+
+  it('a picker used directly is disabled while impersonating', async () => {
+    serveEditors({}, makeSession({ impersonation: IMPERSONATING }));
+    // No disabled from the caller: Pick fails closed on its own.
+    renderEditor(
+      <>
+        <HeldPick kind="group" label="Row group" seen={[]} items={[{ value: 'adults' }]} />
+        <HeldPick kind="person" multi label="People" seen={[]} />
+      </>
+    );
+    expect(await screen.findByRole('combobox', { name: 'Row group' })).toBeDisabled();
+    expect(screen.getByRole('combobox', { name: 'People' })).toBeDisabled();
   });
 
   it('matchItems ranks a name prefix, another prefix, then a substring, at most 8', () => {

@@ -90,69 +90,63 @@ export function jsonErrorAt(s: string): JsonError | null {
     if (s[i] !== ch) throw new Stop(i, 'expected “' + ch + '”');
     i++;
   };
-  const value = (): void => {
+  // An object's key and its ":" (the value follows).
+  const key = () => {
     ws();
     if (i >= s.length) throw end();
-    const c = s[i]!;
-    if (c === '{') {
-      i++;
+    if (s[i] !== '"') throw bad();
+    string();
+    ws();
+    expect(':');
+  };
+  /**
+   * The whole text, iteratively: the open arrays and objects are a stack
+   * (no recursion, so any nesting depth only costs memory).
+   */
+  const whole = () => {
+    const open: ('[' | '{')[] = [];
+    for (;;) {
+      // A value: a scalar, or a container opened (then its first value or key).
       ws();
-      if (s[i] === '}') {
+      if (i >= s.length) throw end();
+      const c = s[i]!;
+      if (c === '{' || c === '[') {
         i++;
-        return;
-      }
-      for (;;) {
         ws();
-        if (i >= s.length) throw end();
-        if (s[i] !== '"') throw bad();
-        string();
-        ws();
-        expect(':');
-        value();
-        ws();
-        if (i >= s.length) throw end();
-        if (s[i] === ',') {
-          i++;
+        if (s[i] === (c === '{' ? '}' : ']')) i++; // empty: a whole value
+        else {
+          open.push(c);
+          if (c === '{') key();
           continue;
         }
-        if (s[i] === '}') {
+      } else if (c === '"') string();
+      else if (c === '-' || /[0-9]/.test(c)) number();
+      else if (c === 't') lit('true');
+      else if (c === 'f') lit('false');
+      else if (c === 'n') lit('null');
+      else throw bad();
+      // After a value: close what ends here, or go on after a ",".
+      for (;;) {
+        if (!open.length) return;
+        ws();
+        if (i >= s.length) throw end();
+        const top = open[open.length - 1]!;
+        if (s[i] === ',') {
           i++;
-          return;
+          if (top === '{') key();
+          break;
+        }
+        if (s[i] === (top === '{' ? '}' : ']')) {
+          i++;
+          open.pop();
+          continue;
         }
         throw bad();
       }
     }
-    if (c === '[') {
-      i++;
-      ws();
-      if (s[i] === ']') {
-        i++;
-        return;
-      }
-      for (;;) {
-        value();
-        ws();
-        if (i >= s.length) throw end();
-        if (s[i] === ',') {
-          i++;
-          continue;
-        }
-        if (s[i] === ']') {
-          i++;
-          return;
-        }
-        throw bad();
-      }
-    }
-    if (c === '"') return string();
-    if (c === '-' || /[0-9]/.test(c)) return number();
-    if (c === 't') return lit('true');
-    if (c === 'f') return lit('false');
-    if (c === 'n') return lit('null');
-    throw bad();
   };
   try {
-    value();
+    whole();
     ws();
     if (i < s.length) throw bad();
     return null;

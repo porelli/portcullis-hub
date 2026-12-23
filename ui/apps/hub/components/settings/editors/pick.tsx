@@ -19,6 +19,7 @@ import * as React from 'react';
 import type { DirectoryGroup } from '@portcullis/api';
 import { cn } from '@portcullis/ui';
 import { useDirectory } from '../../../lib/apps/queries';
+import { useEditorOff } from './option-field';
 
 export const PICK_MAX = 8;
 
@@ -117,6 +118,8 @@ export function Pick({
   ...rest
 }: PickProps) {
   const [used, setUsed] = React.useState(false);
+  // Inert while writes are refused (an impersonation), whatever the caller passes: fails closed.
+  const off = useEditorOff(disabled);
   const dir = useDirectory(used && !items);
   const [open, setOpen] = React.useState(false);
   const [active, setActive] = React.useState(-1);
@@ -218,7 +221,7 @@ export function Pick({
     'data-pick': kind,
     'data-pick-population': population ? '' : undefined,
     value,
-    disabled,
+    disabled: off,
     onFocus: () => setUsed(true),
     onBlur: close,
     onKeyDown,

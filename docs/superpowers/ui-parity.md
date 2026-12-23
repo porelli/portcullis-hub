@@ -13,14 +13,14 @@ Columns: area | item | old source file:line | old test files | new test.
 |---|---|
 | Shell, fresh-auth, old links (Plan 1) | 5 / 32 |
 | Updates (Plan 2) | 65 / 65 |
-| Apps, Marketplace, instance pages (Plan 3) | 189 / 511 |
+| Apps, Marketplace, instance pages (Plan 3) | 188 / 511 |
 | Backups (Plan 4) | 0 / 46 |
 | Doctor + Usage + Live (Plan 5) | 0 / 135 |
 | Access (Plan 6) | 0 / 49 |
 | Settings (Plan 7) | 20 / 482 |
 | Audit + confirm page (Plan 8) | 0 / 27 |
 | people.<domain> (Plan 9) | 0 / 459 |
-| Total | 279 / 1806 |
+| Total | 278 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -581,7 +581,7 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-folder-pick` | web/settings.js:604 | webui_records_test.go | new test: ui/apps/hub/components/settings/editors/folder.test.tsx::folder change and use default
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-action` | web/settings.js:618 | webui_records_test.go | new test: ui/apps/hub/components/settings/editors/secret.test.tsx::secret: Replace shows a password field, Cancel empties it
 - [x] Apps, Marketplace, instance pages (Plan 3) | value `data-action="folder-change"` | web/settings.js:618 | — | new test: ui/apps/hub/components/settings/editors/folder.test.tsx::folder change and use default
-- [x] Apps, Marketplace, instance pages (Plan 3) | value `data-action="use-default"` | web/settings.js:672 | — | new test: ui/apps/hub/components/settings/editors/folder.test.tsx::folder change and use default
+- [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-action="use-default"` | web/settings.js:672 | — | new test: —
 - [x] Apps, Marketplace, instance pages (Plan 3) | value `data-action="secret-undo"` | web/settings.js:703 | — | new test: ui/apps/hub/components/settings/editors/secret.test.tsx::secret: Replace shows a password field, Cancel empties it
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-secret-input` | web/settings.js:706 | — | new test: ui/apps/hub/components/settings/editors/secret.test.tsx::secret: Replace shows a password field, Cancel empties it
 - [x] Apps, Marketplace, instance pages (Plan 3) | value `data-action="secret-replace"` | web/settings.js:710 | — | new test: ui/apps/hub/components/settings/editors/secret.test.tsx::secret: Replace shows a password field, Cancel empties it

@@ -21,6 +21,13 @@ export function fullDate(iso: string | undefined): string {
   return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}, ${two(d.getHours())}:${two(d.getMinutes())}`;
 }
 
+/** "9 Dec 2026" (a secret's "updated …"); the raw value when it isn't a date. */
+export function dayDate(iso: string | undefined): string {
+  const d = parse(iso);
+  if (!d) return String(iso || '');
+  return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
+}
+
 /** "22 Dec 03:00" this year, "22 Dec 2025 03:00" another; the raw value when it isn't a date. */
 export function shortDate(iso: string | undefined, now: Date = new Date()): string {
   const d = parse(iso);

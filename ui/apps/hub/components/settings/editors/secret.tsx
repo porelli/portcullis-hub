@@ -20,17 +20,9 @@
 import * as React from 'react';
 import type { SecretView } from '@portcullis/api';
 import { Button, confirm } from '@portcullis/ui';
+import { dayDate } from '../../../lib/instance/format';
 import type { SecretEdit } from '../../../lib/settings/draft';
 import { type EditorOption, labelOf, useEditorOff } from './option-field';
-
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-
-/** "9 Dec 2026" on the browser's clock; the raw value when it isn't a date. */
-export function dayDate(iso: string): string {
-  const d = new Date(iso);
-  if (isNaN(d.getTime())) return iso;
-  return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
-}
 
 /** The status line: "Set (updated 9 Dec 2026, generated)" / "Not set". */
 export function secretStatus(s: SecretView | undefined): { set: boolean; detail: string } {

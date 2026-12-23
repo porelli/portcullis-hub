@@ -3,7 +3,7 @@ import * as React from 'react';
 import { cleanup, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { axe } from 'vitest-axe';
-import { JsonEditor, jsonErrorAt } from './json';
+import { JsonEditor, jsonErrorAt, readJson } from './json';
 import type { Reading } from './option-field';
 import { Held, opt, renderEditor, serveEditors } from '../../../test/editor-render';
 import { AXE_RULES } from '../../../test/test-render';
@@ -58,5 +58,16 @@ describe('<JsonEditor>', () => {
     expect(jsonErrorAt('"a\nb"')).toEqual({ message: 'unexpected line break in a string', line: 1, column: 3 });
     expect(jsonErrorAt('01')).toEqual({ message: 'unexpected “1”', line: 1, column: 2 });
     expect(jsonErrorAt('{"a": [1, {"b": null}], "c": -1.5e3, "d": "\\u00e9\\n"}')).toBeNull();
+    expect(jsonErrorAt('{ }')).toBeNull();
+    expect(jsonErrorAt('[1,]')).toEqual({ message: 'unexpected “]”', line: 1, column: 4 });
+    expect(jsonErrorAt('{"a": {"b": [1, {"c": 2}}]}')).toEqual({ message: 'unexpected “}”', line: 1, column: 25 });
+  });
+
+  it('very deep nesting is located without a stack overflow', () => {
+    const n = 200_000;
+    expect(jsonErrorAt('['.repeat(n))).toEqual({ message: 'unexpected end', line: 1, column: n + 1 });
+    expect(jsonErrorAt('[{"a":'.repeat(n) + '1' + '}]'.repeat(n))).toBeNull();
+    // The editor's reading never throws out of onChange.
+    expect(readJson('{"a":'.repeat(n))).toEqual({ error: `Not valid JSON: unexpected end at line 1, column ${5 * n + 1}.` });
   });
 });
