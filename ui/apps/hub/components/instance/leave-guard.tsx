@@ -27,9 +27,16 @@ interface Guard {
   clear(): void;
   /** Records the URL the admin is on (what Stay restores after a pop). */
   snap(): void;
-  /** Resolves true when leaving is fine: nothing dirty, or Leave chosen. */
-  ask(): Promise<boolean>;
+  /**
+   * Resolves true when leaving is fine: nothing dirty, or Leave chosen.
+   * While a dialog is already open it resolves false (never a second one).
+   * kind 'pop': the browser has already moved, so the URL isn't snapped.
+   */
+  ask(kind?: AskKind): Promise<boolean>;
 }
+
+/** What the open dialog asks about: a link or a navigate call, or a Back/Forward. */
+type AskKind = 'nav' | 'pop';
 
 const GuardContext = React.createContext<Guard | null>(null);
 
@@ -48,6 +55,8 @@ function askLeave(name: string): Promise<boolean> {
 function guardedLink(e: MouseEvent): HTMLAnchorElement | null {
   if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return null;
   const el = e.target instanceof Element ? e.target.closest('a[href]') : null;
+  // An SVG <a> (SVGAElement) fails open: it passes through unguarded. The
+  // Hub draws none for navigation.
   if (!(el instanceof HTMLAnchorElement)) return null;
   const target = el.getAttribute('target');
   if ((target && target !== '_self') || el.hasAttribute('download')) return null;
@@ -66,7 +75,7 @@ function guardedLink(e: MouseEvent): HTMLAnchorElement | null {
 export function LeaveGuardProvider({ children }: { children: React.ReactNode }) {
   const sources = React.useRef(new Map<string, Source>());
   const here = React.useRef<{ href: string; state: unknown } | null>(null);
-  const asking = React.useRef(false);
+  const asking = React.useRef<AskKind | null>(null);
   // Set while a Leave replays the click or the pop: the guard stands aside.
   const passing = React.useRef(false);
 
@@ -74,6 +83,9 @@ export function LeaveGuardProvider({ children }: { children: React.ReactNode }) 
     const dirtyName = () => {
       for (const s of sources.current.values()) if (s.dirty) return s.name;
       return null;
+    };
+    const snap = () => {
+      here.current = { href: window.location.href, state: window.history.state };
     };
     return {
       set: (key, src) => {
@@ -85,17 +97,20 @@ export function LeaveGuardProvider({ children }: { children: React.ReactNode }) 
       clear: () => {
         sources.current.clear();
       },
-      snap: () => {
-        here.current = { href: window.location.href, state: window.history.state };
-      },
-      ask: async () => {
+      snap,
+      ask: async (kind = 'nav') => {
+        // A link or a navigate call: the URL is still the page's own, so
+        // this refreshes what Stay restores (unguarded code may have run
+        // router.replace without a source re-rendering).
+        if (kind === 'nav') snap();
         const name = dirtyName();
         if (name === null) return true;
-        asking.current = true;
+        if (asking.current) return false;
+        asking.current = kind;
         try {
           return await askLeave(name);
         } finally {
-          asking.current = false;
+          asking.current = null;
         }
       },
     };
@@ -106,9 +121,14 @@ export function LeaveGuardProvider({ children }: { children: React.ReactNode }) 
     const dirty = () => [...sources.current.values()].some((s) => s.dirty);
 
     const onClick = (e: MouseEvent) => {
-      if (passing.current || !dirty()) return;
-      const link = guardedLink(e);
-      if (!link) return;
+      if (passing.current) return;
+      const link = dirty() ? guardedLink(e) : null;
+      if (!link) {
+        // Passing through: the page hasn't moved yet, so refresh the URL
+        // Stay restores.
+        guard.snap();
+        return;
+      }
       // Before next/link's own handler (React's, on the root) sees it.
       e.preventDefault();
       e.stopImmediatePropagation();
@@ -132,9 +152,17 @@ export function LeaveGuardProvider({ children }: { children: React.ReactNode }) 
       }
       // The browser has already moved: keep the router from following.
       e.stopImmediatePropagation();
-      if (asking.current) return;
       const back = here.current;
-      void guard.ask().then((leave) => {
+      if (asking.current === 'nav') {
+        // A Back while a link's dialog is open: undo the move now, so the
+        // URL stays the page's whatever the dialog's answer (on Leave the
+        // link still wins).
+        if (back) window.history.pushState(back.state, '', back.href);
+        return;
+      }
+      // A second Back while a pop's dialog is open: its Stay restores.
+      if (asking.current === 'pop') return;
+      void guard.ask('pop').then((leave) => {
         if (!leave) {
           if (back) window.history.pushState(back.state, '', back.href);
           return;

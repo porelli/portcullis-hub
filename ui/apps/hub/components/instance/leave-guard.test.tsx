@@ -108,20 +108,34 @@ describe('<LeaveGuardProvider>', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     cleanup();
 
+    onLink.mockReset();
     renderGuard(<Page onLink={onLink} />);
-    const noDefault = (el: HTMLElement, init: MouseEventInit = {}) => {
+    /** Clicks el; true when the click reached el with its default intact. */
+    const reached = (el: HTMLElement, init: MouseEventInit = {}) => {
       const ev = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0, ...init });
-      // jsdom doesn't navigate: stop it from logging "not implemented".
-      document.addEventListener('click', (e) => e.preventDefault(), { once: true });
+      let intact = false;
+      el.addEventListener(
+        'click',
+        (e) => {
+          intact = !e.defaultPrevented;
+          // jsdom doesn't navigate: stop it from logging "not implemented".
+          e.preventDefault();
+        },
+        { once: true }
+      );
       el.dispatchEvent(ev);
+      return intact;
     };
-    noDefault(screen.getByRole('link', { name: 'Top' }));
-    noDefault(screen.getByRole('link', { name: 'Audit' }));
-    noDefault(screen.getByRole('link', { name: 'File' }));
-    noDefault(screen.getByRole('link', { name: 'Backups' }), { metaKey: true });
-    noDefault(screen.getByRole('link', { name: 'Backups' }), { ctrlKey: true });
-    noDefault(screen.getByRole('link', { name: 'Backups' }), { shiftKey: true });
-    noDefault(screen.getByRole('link', { name: 'Backups' }), { button: 1 });
+    expect(reached(screen.getByRole('link', { name: 'Top' }))).toBe(true);
+    expect(reached(screen.getByRole('link', { name: 'Audit' }))).toBe(true);
+    expect(reached(screen.getByRole('link', { name: 'File' }))).toBe(true);
+    const backups = screen.getByRole('link', { name: 'Backups' });
+    expect(reached(backups, { metaKey: true })).toBe(true);
+    expect(reached(backups, { ctrlKey: true })).toBe(true);
+    expect(reached(backups, { shiftKey: true })).toBe(true);
+    expect(reached(backups, { button: 1 })).toBe(true);
+    // The page's own handler (next/link's) saw every modified click.
+    expect(onLink).toHaveBeenCalledTimes(4);
     await new Promise((r) => setTimeout(r, 20));
     expect(screen.queryByRole('dialog')).toBeNull();
   });
@@ -220,6 +234,73 @@ describe('<LeaveGuardProvider>', () => {
     } finally {
       window.removeEventListener('popstate', router);
     }
+  });
+
+  it('a Back while the link dialog is open keeps the URL on Stay; Leave still follows the link', async () => {
+    const router = vi.fn();
+    window.addEventListener('popstate', router);
+    try {
+      const onLink = vi.fn();
+      renderGuard(<Page onLink={onLink} />);
+      await userEvent.click(screen.getByRole('link', { name: 'Backups' }));
+      let dlg = await screen.findByRole('dialog');
+      act(() => {
+        window.history.replaceState(null, '', '/apps/');
+        window.dispatchEvent(new PopStateEvent('popstate', { state: null }));
+      });
+      // Undone at once: the URL is the page's while the dialog is open.
+      expect(here()).toBe(START);
+      expect(router).not.toHaveBeenCalled();
+      expect(screen.getAllByRole('dialog')).toHaveLength(1);
+      await userEvent.click(within(dlg).getByRole('button', { name: 'Stay' }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      expect(here()).toBe(START);
+      expect(onLink).not.toHaveBeenCalled();
+
+      await userEvent.click(screen.getByRole('link', { name: 'Backups' }));
+      dlg = await screen.findByRole('dialog');
+      act(() => {
+        window.history.replaceState(null, '', '/apps/');
+        window.dispatchEvent(new PopStateEvent('popstate', { state: null }));
+      });
+      await userEvent.click(within(dlg).getByRole('button', { name: 'Leave' }));
+      await waitFor(() => expect(onLink).toHaveBeenCalledOnce());
+      expect(router).not.toHaveBeenCalled();
+    } finally {
+      window.removeEventListener('popstate', router);
+    }
+  });
+
+  it('a second navigate call while the dialog is open opens no second dialog', async () => {
+    renderGuard(<Page />);
+    await userEvent.click(screen.getByRole('button', { name: 'Go apps' }));
+    const dlg = await screen.findByRole('dialog');
+    // A second call (not a click: the modal dialog blocks pointer events).
+    act(() => {
+      screen.getByRole('button', { name: 'Go apps', hidden: true }).click();
+    });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.getAllByRole('dialog')).toHaveLength(1);
+    expect(screen.getByRole('dialog')).toBe(dlg);
+    await userEvent.click(within(dlg).getByRole('button', { name: 'Leave' }));
+    await waitFor(() => expect(push).toHaveBeenCalledExactlyOnceWith('/apps/'));
+  });
+
+  it('Stay after a pop restores the URL a router.replace moved to', async () => {
+    renderGuard(<Page />);
+    // An unguarded router.replace while dirty (no source re-render): the
+    // next guarded click snaps the page's URL.
+    act(() => window.history.replaceState(null, '', START + '&opt=a'));
+    await userEvent.click(screen.getByRole('link', { name: 'Backups' }));
+    const dlg = await screen.findByRole('dialog');
+    await userEvent.click(within(dlg).getByRole('button', { name: 'Stay' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    act(() => {
+      window.history.replaceState(null, '', '/apps/');
+      window.dispatchEvent(new PopStateEvent('popstate', { state: null }));
+    });
+    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Stay' }));
+    await waitFor(() => expect(here()).toBe(START + '&opt=a'));
   });
 
   it('a pop on a clean page goes straight through', async () => {
