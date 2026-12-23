@@ -1,7 +1,11 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { act } from 'react';
 import type { Root } from 'react-dom/client';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import RootLayout from '../app/layout';
+import { HubShell } from '../app/hub-shell';
+import { appsDrift, appsInstances, appsMissingGroups, appsOps } from './fixtures/apps';
+import { json, makeSession, mockApi } from '../../../packages/ui/test/session-fixture';
 import { hydrateDocument } from '../../../packages/ui/test/hydrate';
 import { hoistThemeInit } from '../../../scripts/hoist-theme-init.mjs';
 
@@ -80,5 +84,43 @@ describe('hub root layout', () => {
     root = r;
     expect(errors).toEqual([]);
     expect(document.documentElement.dataset.theme).toBe('light');
+  });
+});
+
+describe('hub shell nav', () => {
+  afterEach(() => cleanup());
+
+  it('nav: #apps-tab [data-badge=attention] reads 2 with its label', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query.includes('min-width: 768px'),
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+    mockApi({
+      'GET /api/session': () => json(makeSession()),
+      'GET /api/updates': () => json({ instances: [], batch: null }),
+      'GET /api/instances': () => json(appsInstances),
+      'GET /api/drift': () => json(appsDrift),
+      'GET /api/instances/missing-groups': () => json(appsMissingGroups),
+      'GET /api/instances/ops': () => json(appsOps),
+    });
+    render(
+      <HubShell>
+        <p>page</p>
+      </HubShell>
+    );
+    const sidebar = await screen.findByRole('navigation', { name: 'Main' });
+    const apps = within(sidebar).getByRole('link', { name: /Apps/ });
+    expect(apps).toHaveAttribute('id', 'apps-tab');
+    // gitea (drift) and homeassistant (drift, missing group, failed enable, error).
+    const badge = await waitFor(() => {
+      const b = apps.querySelector('[data-badge="attention"]');
+      if (!b) throw new Error('no attention badge');
+      return b;
+    });
+    expect(badge).toHaveTextContent('2');
+    expect(badge).toHaveClass('bg-danger');
+    expect(apps).toHaveTextContent('2 app instances need attention');
   });
 });

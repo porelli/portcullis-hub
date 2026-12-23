@@ -14,15 +14,29 @@ import {
 import { AppProviders, AppShell, ImpersonationBanner, type NavItem } from '@portcullis/ui';
 import { badgeCounts, updatesNavBadges } from '../lib/updates/badges';
 import { useUpdatesList } from '../lib/updates/queries';
+import { appsNavBadges, attentionIds } from '../lib/apps/attention';
+import { useDrift, useInstanceOps, useInstances, useMissingGroups } from '../lib/apps/queries';
 import { OpProgressProvider } from '../components/op/op-progress-context';
 import { DeleteLauncherProvider, SetupLauncherProvider } from '../components/apps/launchers';
 
 /** The Hub's 9 sections (spec "Layout"), in this order. */
 function useHubNav(): NavItem[] {
   const { data: updatesList } = useUpdatesList({ poll: false });
+  // The Apps count: the instances that need attention (drift, a missing
+  // group, a failed last operation, the error state).
+  const { data: instances } = useInstances();
+  const { data: drift } = useDrift();
+  const { data: missing } = useMissingGroups();
+  const { data: ops } = useInstanceOps();
 
   return [
-    { href: '/apps/', label: 'Apps', icon: Boxes },
+    {
+      href: '/apps/',
+      label: 'Apps',
+      icon: Boxes,
+      id: 'apps-tab',
+      badges: () => (instances ? appsNavBadges(attentionIds(instances, drift, missing, ops).size) : undefined),
+    },
     {
       href: '/updates/',
       label: 'Updates',

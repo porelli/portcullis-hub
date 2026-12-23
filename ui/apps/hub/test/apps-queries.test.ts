@@ -151,13 +151,28 @@ describe('apps queries', () => {
       expect(keys).toEqual(['drift', 'instance-ops', 'instances']);
     });
 
+    it('useResolveDrift refreshes drift, instances and ops after a refusal too', async () => {
+      POST.mockResolvedValue({ error: { error: 'no drift for gitea' }, response: new Response(null, { status: 404 }) });
+      const spy = vi.spyOn(client, 'invalidateQueries');
+      const { result } = renderHook(() => useResolveDrift(), { wrapper });
+      await act(async () => {
+        await expect(result.current.mutateAsync({ id: 'gitea', action: 'stop' })).rejects.toThrow();
+      });
+      expect(spy.mock.calls.map((c) => (c[0] as { queryKey: string[] }).queryKey[0]).sort()).toEqual([
+        'drift',
+        'instance-ops',
+        'instances',
+      ]);
+    });
+
     it('useRecheckDrift posts no body and stores the new report', async () => {
       const fresh = { ...appsDrift, items: [] };
       POST.mockResolvedValue(ok(fresh));
       const keys = await run(() => useRecheckDrift(), undefined);
       expect(POST).toHaveBeenCalledWith('/api/drift', {});
       expect(client.getQueryData(['drift'])).toEqual(fresh);
-      expect(keys).toEqual(['instances']);
+      // The op summaries refresh with the instances, never lagging them.
+      expect(keys).toEqual(['instance-ops', 'instances']);
     });
 
     it('useCreateMissingGroups posts one id, or none for all', async () => {

@@ -117,7 +117,9 @@ export function useResolveDrift() {
   return useMutation({
     mutationFn: async (v: { id: string; action: DriftAction }) =>
       unwrap<DriftResolved>(await api.POST('/api/drift/resolve', { body: { id: v.id, action: v.action } })),
-    onSuccess: () => invalidate(qc, 'drift', 'instances', 'instance-ops'),
+    // Settled, not success: a refused resolve (404/409, resolved elsewhere)
+    // refreshes the report too.
+    onSettled: () => invalidate(qc, 'drift', 'instances', 'instance-ops'),
   });
 }
 
@@ -128,7 +130,8 @@ export function useRecheckDrift() {
     mutationFn: async (_?: void) => unwrap<DriftReport>(await api.POST('/api/drift', {})),
     onSuccess: (report) => {
       qc.setQueryData(['drift'], report);
-      invalidate(qc, 'instances');
+      // The op summaries poll on their own: refresh them with the instances.
+      invalidate(qc, 'instances', 'instance-ops');
     },
   });
 }

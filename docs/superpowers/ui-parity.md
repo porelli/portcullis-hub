@@ -11,16 +11,16 @@ Columns: area | item | old source file:line | old test files | new test.
 
 | Area | Lines |
 |---|---|
-| Shell, fresh-auth, old links (Plan 1) | 4 / 32 |
+| Shell, fresh-auth, old links (Plan 1) | 5 / 32 |
 | Updates (Plan 2) | 65 / 65 |
-| Apps, Marketplace, instance pages (Plan 3) | 28 / 511 |
+| Apps, Marketplace, instance pages (Plan 3) | 50 / 511 |
 | Backups (Plan 4) | 0 / 46 |
 | Doctor + Usage + Live (Plan 5) | 0 / 135 |
 | Access (Plan 6) | 0 / 49 |
 | Settings (Plan 7) | 0 / 482 |
 | Audit + confirm page (Plan 8) | 0 / 27 |
 | people.<domain> (Plan 9) | 0 / 459 |
-| Total | 97 / 1806 |
+| Total | 120 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -42,7 +42,7 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Shell, fresh-auth, old links (Plan 1) | id `#site-nav` | web/index.html:864 | — | new test: —
 - [ ] Shell, fresh-auth, old links (Plan 1) | id `#runtime-badge` | web/index.html:866 | webui_apps_test.go | new test: —
 - [ ] Shell, fresh-auth, old links (Plan 1) | hook `data-tab` | web/index.html:873 | webui_apps_test.go, webui_backups_test.go, webui_live_test.go, webui_nav_test.go, webui_usage_test.go | new test: —
-- [ ] Shell, fresh-auth, old links (Plan 1) | value `data-tab="apps"` | web/index.html:873 | webui_marketplace_test.go, webui_nav_test.go, webui_settingsnav_test.go | new test: —
+- [x] Shell, fresh-auth, old links (Plan 1) | value `data-tab="apps"` | web/index.html:873 | webui_marketplace_test.go, webui_nav_test.go, webui_settingsnav_test.go | new test: ui/apps/hub/test/layout.test.tsx::nav: #apps-tab [data-badge=attention] reads 2 with its label
 - [x] Shell, fresh-auth, old links (Plan 1) | hook `data-upd-badge` | web/index.html:874 | — | new test: ui/packages/ui/src/shell/app-shell.test.tsx::renders two badges with labels
 - [x] Shell, fresh-auth, old links (Plan 1) | id `#updates-tab` | web/index.html:874 | webui_backups_test.go | new test: ui/packages/ui/src/shell/app-shell.test.tsx::renders two badges with labels
 - [ ] Shell, fresh-auth, old links (Plan 1) | value `data-tab="updates"` | web/index.html:874 | webui_backups_test.go, webui_settingsnav_test.go | new test: —
@@ -147,8 +147,8 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestHubDeleteWithoutBackupUI` | internal/httpapi/webui_delete_test.go:33 | webui_delete_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestHubDeleteBackupUI` | internal/httpapi/webui_delete_test.go:79 | webui_delete_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestHubDeleteBackupTypedRun` | internal/httpapi/webui_delete_test.go:117 | webui_delete_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestDriftRenderWithErrorBox` | internal/httpapi/webui_drift_test.go:11 | webui_drift_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestDriftResolveBusyState` | internal/httpapi/webui_drift_test.go:67 | webui_drift_test.go | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | test `TestDriftRenderWithErrorBox` | internal/httpapi/webui_drift_test.go:11 | webui_drift_test.go | new test: ui/apps/hub/components/apps/drift-alert.test.tsx::drift: busy words, other buttons disabled, error under the item
+- [x] Apps, Marketplace, instance pages (Plan 3) | test `TestDriftResolveBusyState` | internal/httpapi/webui_drift_test.go:67 | webui_drift_test.go | new test: ui/apps/hub/components/apps/drift-alert.test.tsx::drift: busy words, other buttons disabled, error under the item
 - [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestMarketplaceJSSafe` | internal/httpapi/webui_marketplace_test.go:22 | webui_marketplace_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestMarketplaceSearchNode` | internal/httpapi/webui_marketplace_test.go:198 | webui_marketplace_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestMarketplaceFiltersNode` | internal/httpapi/webui_marketplace_test.go:247 | webui_marketplace_test.go | new test: —
@@ -217,12 +217,12 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Apps, Marketplace, instance pages (Plan 3) | fresh-auth `PortcullisFreshAuth.start` | web/dbupgrade.js:103 | webui_dbupgrade_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | fresh-auth `open('[data-dbup-box]')` (calls PortcullisFreshAuth.start) | web/dbupgrade.js:130 | webui_dbupgrade_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | route `/^#(?:apps\/[a-z0-9]+(?:-[a-z0-9]+)*(?:\/(?:overview\|settings\|groups\|filesharing\|logs\|usage\|backups\|ai\|vpn\|mail\|expert)\|\/settings\/[A-Za-z0-9_.-]{1,128})?\|settings\/(?:signin\|network\|storage\|mail\|ai\|servers\|ssh\|sources)\|access\/(?:ssh(?:\/(?:hosts\|hostgroups\|grants\|certs))?\|vpn)\|usage(?:\/storage)?\|backups(?:\/core)?)$/` | web/doctor.js:209 | webui_apps_test.go, webui_doctorlink_test.go, webui_filesharing_test.go, webui_mysignin_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | id `#tab-apps` | web/index.html:927 | webui_apps_test.go, webui_settingsnav_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | id `#admin-hint` | web/index.html:928 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | id `#drift` | web/index.html:929 | webui_apps_test.go, webui_drift_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | id `#missing-groups` | web/index.html:930 | webui_apps_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | id `#user-sweep` | web/index.html:931 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | id `#apps-root` | web/index.html:932 | — | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | id `#tab-apps` | web/index.html:927 | webui_apps_test.go, webui_settingsnav_test.go | new test: ui/apps/hub/components/apps/apps-page.test.tsx::renders in #tab-apps and #apps-root
+- [x] Apps, Marketplace, instance pages (Plan 3) | id `#admin-hint` | web/index.html:928 | — | new test: ui/apps/hub/components/apps/admin-hint.test.tsx::admin hint only for the bootstrap admin
+- [x] Apps, Marketplace, instance pages (Plan 3) | id `#drift` | web/index.html:929 | webui_apps_test.go, webui_drift_test.go | new test: ui/apps/hub/components/apps/drift-alert.test.tsx::drift: busy words, other buttons disabled, error under the item
+- [x] Apps, Marketplace, instance pages (Plan 3) | id `#missing-groups` | web/index.html:930 | webui_apps_test.go | new test: ui/apps/hub/components/apps/missing-groups-alert.test.tsx::missing groups: Create posts {id}; Create missing groups posts {}
+- [x] Apps, Marketplace, instance pages (Plan 3) | id `#user-sweep` | web/index.html:931 | — | new test: ui/apps/hub/components/apps/user-sweep-alert.test.tsx::user sweep: Resume enabled only on exactly "resume", posts {confirm:"resume"}
+- [x] Apps, Marketplace, instance pages (Plan 3) | id `#apps-root` | web/index.html:932 | — | new test: ui/apps/hub/components/apps/apps-page.test.tsx::renders in #tab-apps and #apps-root
 - [ ] Apps, Marketplace, instance pages (Plan 3) | id `#mkt-root` | web/index.html:936 | webui_apps_test.go, webui_marketplace_test.go, webui_nav_test.go, webui_settingsnav_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | id `#instance-page` | web/index.html:940 | webui_bypass_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | id `#tab-instance` | web/index.html:940 | webui_apps_test.go | new test: —
@@ -282,15 +282,15 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Apps, Marketplace, instance pages (Plan 3) | confirm `'The app is running: saving AI support for ' + name + ' restarts it. Save?'` | web/index.html:2963 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | confirm `user ? 'Revoke ' + user + '\'s AI credentials for ' + name + ' now?' : 'Revoke …` | web/index.html:2992 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | confirm `'Dismiss ' + user + '? Only do this once their account was deactivated or delet…` | web/index.html:3007 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-drift-recheck` | web/index.html:3116 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-drift-item` | web/index.html:3119 | webui_drift_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-drift-action` | web/index.html:3124 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-drift-id` | web/index.html:3124 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-drift-error` | web/index.html:3126 | webui_drift_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | confirm `meta.confirm.replace('%s', id)` | web/index.html:3145 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-create-groups` | web/index.html:3186 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | id `#user-sweep-confirm` | web/index.html:3247 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-user-sweep-resume` | web/index.html:3248 | — | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-drift-recheck` | web/index.html:3116 | — | new test: ui/apps/hub/components/apps/drift-alert.test.tsx::drift: busy words, other buttons disabled, error under the item
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-drift-item` | web/index.html:3119 | webui_drift_test.go | new test: ui/apps/hub/components/apps/drift-alert.test.tsx::drift: busy words, other buttons disabled, error under the item
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-drift-action` | web/index.html:3124 | — | new test: ui/apps/hub/components/apps/drift-alert.test.tsx::drift: busy words, other buttons disabled, error under the item
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-drift-id` | web/index.html:3124 | — | new test: ui/apps/hub/components/apps/drift-alert.test.tsx::drift: busy words, other buttons disabled, error under the item
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-drift-error` | web/index.html:3126 | webui_drift_test.go | new test: ui/apps/hub/components/apps/drift-alert.test.tsx::drift: busy words, other buttons disabled, error under the item
+- [x] Apps, Marketplace, instance pages (Plan 3) | confirm `meta.confirm.replace('%s', id)` | web/index.html:3145 | — | new test: ui/apps/hub/components/apps/drift-alert.test.tsx::drift confirm uses the old words; Cancel focused; no POST on cancel
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-create-groups` | web/index.html:3186 | — | new test: ui/apps/hub/components/apps/missing-groups-alert.test.tsx::missing groups: Create posts {id}; Create missing groups posts {}
+- [x] Apps, Marketplace, instance pages (Plan 3) | id `#user-sweep-confirm` | web/index.html:3247 | — | new test: ui/apps/hub/components/apps/user-sweep-alert.test.tsx::user sweep: Resume enabled only on exactly "resume", posts {confirm:"resume"}
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-user-sweep-resume` | web/index.html:3248 | — | new test: ui/apps/hub/components/apps/user-sweep-alert.test.tsx::user sweep: Resume enabled only on exactly "resume", posts {confirm:"resume"}
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-open-ports` | web/index.html:3289 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-op-error-close` | web/index.html:3301 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-ipane` | web/index.html:3321 | — | new test: —
@@ -348,15 +348,15 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Apps, Marketplace, instance pages (Plan 3) | id `#bypass-` | web/index.html:4086 | — | new test: ui/apps/hub/components/apps/bypass-button.test.tsx::bypass button opens details below the row
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-bypass-kind` | web/index.html:4089 | — | new test: ui/apps/hub/components/apps/bypass-button.test.tsx::bypass button opens details below the row
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-inst-line` | web/index.html:4115 | — | new test: ui/apps/hub/components/apps/apps-table.test.tsx::rows match the mockup
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-apps-chip` | web/index.html:4135 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-apps-filter-clear` | web/index.html:4136 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-add-app` | web/index.html:4138 | — | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-apps-chip` | web/index.html:4135 | — | new test: ui/apps/hub/components/apps/apps-page.test.tsx::filter chip, unknown filter note, Show every app
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-apps-filter-clear` | web/index.html:4136 | — | new test: ui/apps/hub/components/apps/apps-page.test.tsx::filter chip, unknown filter note, Show every app
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-add-app` | web/index.html:4138 | — | new test: ui/apps/hub/components/apps/apps-page.test.tsx::header line and Add app link
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-app-block` | web/index.html:4147 | — | new test: ui/apps/hub/components/apps/apps-table.test.tsx::rows match the mockup
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-add-instance` | web/index.html:4150 | — | new test: ui/apps/hub/components/apps/apps-table.test.tsx::Add instance opens the setup launcher with another:true
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-goto-tab` | web/index.html:4213 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-goto-tab="apps"` | web/index.html:4213 | webui_marketplace_test.go, webui_nav_test.go, webui_settingsnav_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-install` | web/index.html:4215 | webui_apps_test.go, webui_marketplace_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-apps-filter` | web/index.html:4222 | webui_apps_test.go, webui_marketplace_test.go | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-apps-filter` | web/index.html:4222 | webui_apps_test.go, webui_marketplace_test.go | new test: ui/apps/hub/components/apps/apps-page.test.tsx::filter chip, unknown filter note, Show every app
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-page-head` | web/index.html:4223 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-page-flash` | web/index.html:4224 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | id `#doctor-line-` | web/index.html:4226 | — | new test: —
@@ -534,7 +534,7 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Apps, Marketplace, instance pages (Plan 3) | id `#mkt-drawer` | web/marketplace.js:9 | webui_marketplace_test.go | new test: —
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-add-instance` | web/marketplace.js:26 | webui_apps_test.go, webui_filesharing_test.go, webui_mail_test.go, webui_marketplace_test.go | new test: ui/apps/hub/components/apps/apps-table.test.tsx::Add instance opens the setup launcher with another:true
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-install` | web/marketplace.js:26 | webui_apps_test.go, webui_marketplace_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-apps-filter` | web/marketplace.js:27 | webui_apps_test.go, webui_marketplace_test.go | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-apps-filter` | web/marketplace.js:27 | webui_apps_test.go, webui_marketplace_test.go | new test: ui/apps/hub/components/apps/apps-page.test.tsx::filter chip, unknown filter note, Show every app
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-mkt-clear` | web/marketplace.js:40 | webui_marketplace_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-mkt-close` | web/marketplace.js:40 | webui_marketplace_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-mkt-open` | web/marketplace.js:40 | webui_marketplace_test.go | new test: —
