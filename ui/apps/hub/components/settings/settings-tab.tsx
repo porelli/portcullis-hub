@@ -318,7 +318,7 @@ export function SettingsTab({ id, opt }: { id: string; opt?: string | null }) {
 
   const name = (draft && (draft.panel.name || draft.id)) || id;
   const dirty = !!draft && isDirty(draft);
-  useLeaveGuard('settings', dirty, name);
+  useLeaveGuard('settings:' + id, dirty, name);
 
   const save = async () => {
     const d = draftRef.current;

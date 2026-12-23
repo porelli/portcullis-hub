@@ -172,7 +172,7 @@ for (const theme of ['dark', 'light'] as const) {
       // The progress sheet: right at desktop size, bottom on the phone.
       const sheet = sheetOf(page);
       await expect(sheet).toBeVisible();
-      await expect(sheet.getByRole('heading')).toHaveText(/immich/);
+      await expect(sheet.getByRole('heading')).toHaveText(/Immich/);
       await expect(sheet).toContainText('Downloading the new images');
       // The pull step's images, one per line: 312 of 690 MB with its bar, done, waiting.
       const images = sheet.locator('[data-opp-step=pull] [data-opp-image]');

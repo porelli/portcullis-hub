@@ -1154,6 +1154,10 @@ func TestInstancesListOneEngineCallPerServer(t *testing.T) {
 		rec = append(rec, r)
 		return r
 	})
+	// The start's background work (the VPN label check restarts the
+	// fixture's instances: down, up) ends first: only the request is
+	// measured.
+	e.s.Hub.Wait()
 	p0, w0 := len(primary.Calls()), len(worker.Calls())
 	statusOf(t, e)
 	const want = "{Instance: Service: Helper:false All:true Names:false}"

@@ -1,8 +1,15 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, waitFor, act } from '@testing-library/react';
+import * as React from 'react';
+import { render as rtlRender, screen, waitFor, act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { axe } from 'vitest-axe';
 import { TypedConfirmProvider, typedConfirm } from './typed-confirm-dialog';
+import { READ_ONLY_REASON, SessionContext } from './shell/session-context';
+import { IMPERSONATING, makeSession } from '../test/session-fixture';
+
+/** Renders ui signed in (the approve is a write: read-only without a session). */
+const render = (ui: React.ReactElement) =>
+  rtlRender(<SessionContext.Provider value={makeSession()}>{ui}</SessionContext.Provider>);
 
 describe('TypedConfirmDialog', () => {
   it('has the required IDs', async () => {
@@ -712,5 +719,157 @@ describe('TypedConfirmDialog', () => {
       // Button should be re-enabled
       expect(confirmButton).not.toBeDisabled();
     });
+  });
+
+  const optionOpts = (onApprove?: (r: { option: boolean }) => Promise<void>) => ({
+    expected: 'grafana',
+    title: 'Delete Grafana?',
+    body: 'Deleting grafana is permanent.',
+    confirmLabel: 'Back up and delete grafana',
+    danger: true,
+    hooks: { approve: 'inst-delete=1', input: 'inst-del-confirm' },
+    option: {
+      label: 'Delete without a backup',
+      description: 'Off by default.',
+      hook: 'inst-del-nobackup',
+      noteHook: 'inst-del-nobackup-warn',
+      whenOn: { note: 'No backup will be taken.', confirmLabel: 'Delete grafana without a backup' },
+    },
+    onApprove,
+  });
+
+  it('typed: option row off by default, ticking renames and shows the note', async () => {
+    const user = userEvent.setup();
+    render(
+      <TypedConfirmProvider>
+        <button onClick={() => typedConfirm(optionOpts())}>Trigger</button>
+      </TypedConfirmProvider>
+    );
+    await user.click(screen.getByRole('button', { name: 'Trigger' }));
+    const box = (await screen.findByRole('checkbox', { name: /Delete without a backup/ })) as HTMLInputElement;
+    expect(box.checked).toBe(false);
+    expect(box).toHaveAttribute('data-inst-del-nobackup');
+    expect(box).toHaveAccessibleDescription('Off by default.');
+    const approve = document.getElementById('cf-approve') as HTMLButtonElement;
+    // A hook with a value: data-inst-delete="1".
+    expect(approve.getAttribute('data-inst-delete')).toBe('1');
+    expect(document.getElementById('cf-typed')).toHaveAttribute('data-inst-del-confirm');
+    expect(approve).toHaveTextContent('Back up and delete grafana');
+    expect(document.querySelector('[data-inst-del-nobackup-warn]')).toBeNull();
+    expect(screen.queryByText('No backup will be taken.')).toBeNull();
+
+    await user.click(box);
+    expect(box.checked).toBe(true);
+    expect(approve).toHaveTextContent('Delete grafana without a backup');
+    const note = document.querySelector('[data-inst-del-nobackup-warn]');
+    expect(note).toHaveTextContent('No backup will be taken.');
+    // The row turns red while ticked.
+    expect(box.closest('[data-cf-option]')?.className).toMatch(/border-danger/);
+    expect((await axe(document.body, { rules: { 'color-contrast': { enabled: false } } })).violations).toEqual([]);
+
+    await user.click(box);
+    expect(approve).toHaveTextContent('Back up and delete grafana');
+    expect(document.querySelector('[data-inst-del-nobackup-warn]')).toBeNull();
+  });
+
+  it('typed: onApprove gets the option', async () => {
+    const user = userEvent.setup();
+    const seen: boolean[] = [];
+    const onApprove = vi.fn(async (r: { option: boolean }) => {
+      seen.push(r.option);
+      throw new Error('refused');
+    });
+    render(
+      <TypedConfirmProvider>
+        <button onClick={() => typedConfirm(optionOpts(onApprove))}>Trigger</button>
+      </TypedConfirmProvider>
+    );
+    await user.click(screen.getByRole('button', { name: 'Trigger' }));
+    const input = (await screen.findByRole('textbox')) as HTMLInputElement;
+    await user.type(input, 'grafana');
+    const approve = document.getElementById('cf-approve') as HTMLButtonElement;
+    await user.click(approve);
+    await screen.findByRole('alert');
+    await user.click(screen.getByRole('checkbox', { name: /Delete without a backup/ }));
+    await user.click(approve);
+    await waitFor(() => expect(seen).toEqual([false, true]));
+    // A fresh dialog starts unticked.
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    await user.click(screen.getByRole('button', { name: 'Trigger' }));
+    const again = (await screen.findByRole('checkbox', { name: /Delete without a backup/ })) as HTMLInputElement;
+    expect(again.checked).toBe(false);
+  });
+});
+
+describe('TypedConfirmDialog while impersonating', () => {
+  it('the approve is read-only with the reason, even with the id typed', async () => {
+    const user = userEvent.setup();
+    const onApprove = vi.fn(async () => {});
+    rtlRender(
+      <SessionContext.Provider value={makeSession({ impersonation: IMPERSONATING })}>
+        <TypedConfirmProvider>
+          <button
+            onClick={() =>
+              typedConfirm({
+                expected: 'grafana',
+                title: 'Delete grafana?',
+                body: 'b',
+                onApprove,
+                option: {
+                  label: 'Delete without a backup',
+                  description: 'Off by default.',
+                  whenOn: { note: 'No backup will be taken.', confirmLabel: 'Delete grafana without a backup' },
+                },
+              })
+            }
+          >
+            Trigger
+          </button>
+        </TypedConfirmProvider>
+      </SessionContext.Provider>
+    );
+    await user.click(screen.getByRole('button', { name: 'Trigger' }));
+    await user.type(await screen.findByRole('textbox'), 'grafana');
+    const approve = document.getElementById('cf-approve') as HTMLButtonElement;
+    expect(approve).toBeDisabled();
+    expect(approve).toHaveAttribute('title', READ_ONLY_REASON);
+    // The option is a write too.
+    expect(screen.getByRole('checkbox', { name: 'Delete without a backup' })).toBeDisabled();
+    await user.click(approve);
+    expect(onApprove).not.toHaveBeenCalled();
+  });
+});
+
+describe('TypedConfirmDialog while the approve is in flight', () => {
+  it('holdWhileBusy: Cancel, Esc and × do nothing; the dialog ends with the answer', async () => {
+    const user = userEvent.setup();
+    let finish: () => void = () => {};
+    const onApprove = vi.fn(() => new Promise<void>((r) => (finish = r)));
+    const results: boolean[] = [];
+    render(
+      <TypedConfirmProvider>
+        <button
+          onClick={() =>
+            void typedConfirm({ expected: 'grafana', title: 'Delete grafana?', body: 'b', onApprove, holdWhileBusy: true }).then(
+              (ok) => results.push(ok)
+            )
+          }
+        >
+          Trigger
+        </button>
+      </TypedConfirmProvider>
+    );
+    await user.click(screen.getByRole('button', { name: 'Trigger' }));
+    await user.type(await screen.findByRole('textbox'), 'grafana');
+    await user.click(document.getElementById('cf-approve')!);
+    expect(onApprove).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Close' })).toBeDisabled();
+    await user.keyboard('{Escape}');
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(results).toEqual([]);
+    await act(async () => finish());
+    await waitFor(() => expect(results).toEqual([true]));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 });

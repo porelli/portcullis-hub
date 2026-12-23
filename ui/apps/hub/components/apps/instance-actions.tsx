@@ -8,24 +8,18 @@
  */
 import * as React from 'react';
 import Link from 'next/link';
-import { api, unwrap, type InstanceView, type OpSummary, type SettingsPanel } from '@portcullis/api';
+import { api, unwrap, type ApiError, type InstanceView, type OpSummary, type SettingsPanel } from '@portcullis/api';
 import { Button, confirm, cn } from '@portcullis/ui';
 import { useOpProgress } from '../op/op-progress-context';
+import { hasOpError, showOpError } from '../op/op-error-dialog';
 import { opWords } from '../op/op-words';
 import { useDisable, useEnable } from '../../lib/apps/queries';
 import { lanOnlyOpenPorts, type OpenPort } from './lan-only';
 import { instanceHref } from '../../lib/updates/format';
 
-/** The old OP_WORDS' short words (opCardText), else the op's -ing word. */
-const OP_SHORT: Record<string, string> = {
-  ai: 'Switching AI',
-  usage_measure: 'Measuring',
-  db_upgrade: 'Upgrading the database',
-};
-
 /** "Enabling… show progress" (the old opCardText). */
 export function opCardText(op: Pick<OpSummary, 'op' | 'stopping'>): string {
-  return (op.stopping ? 'Stopping…' : (OP_SHORT[op.op] || opWords(op.op).ing) + '…') + ' show progress';
+  return (op.stopping ? 'Stopping…' : opWords(op.op).short + '…') + ' show progress';
 }
 
 function LanBody({ open }: { open: OpenPort[] }) {
@@ -53,9 +47,18 @@ async function readPanel(id: string): Promise<SettingsPanel | null> {
   }
 }
 
+/**
+ * What an Enable did: the op it started, the LAN-only check declined
+ * (nothing sent, or the dialog closed after a refusal), or the POST's
+ * refusal when no dialog was open to show it. The setup form's Start
+ * (3d) reads it; the buttons ignore it.
+ */
+export type EnableResult = { opId: string } | { declined: true } | { error: string };
+
 export interface InstanceActionsApi {
-  enable(): Promise<void>;
-  disable(): Promise<void>;
+  /** from: the button pressed (an op error dialog gives it the focus back). */
+  enable(from?: HTMLElement | null): Promise<EnableResult>;
+  disable(from?: HTMLElement | null): Promise<void>;
   busy: boolean;
   /** The last refusal when no dialog was open to show it. */
   error: string | null;
@@ -68,9 +71,12 @@ export function useInstanceActions(id: string): InstanceActionsApi {
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
 
-  const enable = React.useCallback(async () => {
+  // A refusal that names its op (an OpError answer) gets the op error
+  // dialog; any other stays inline (error) or in the confirm.
+  const enable = React.useCallback(async (from?: HTMLElement | null): Promise<EnableResult> => {
     setError(null);
     setBusy(true);
+    let opErr: ApiError | null = null;
     try {
       const open = lanOnlyOpenPorts(await readPanel(id));
       let opId = '';
@@ -85,37 +91,59 @@ export function useInstanceActions(id: string): InstanceActionsApi {
           hooks: { approve: 'lan-go', cancel: 'lan-cancel' },
           confirmLabel: 'Enable',
           onApprove: async () => {
-            opId = (await enableM.mutateAsync(id)).op_id;
+            try {
+              opId = (await enableM.mutateAsync(id)).op_id;
+            } catch (err) {
+              if (!hasOpError(err)) throw err;
+              opErr = err;
+            }
           },
         });
-        if (!ok) return;
+        if (!ok) return { declined: true };
       } else {
         try {
           opId = (await enableM.mutateAsync(id)).op_id;
         } catch (err) {
-          setError((err as Error).message || 'Failed');
-          return;
+          if (hasOpError(err)) opErr = err;
+          else {
+            const msg = (err as Error).message || 'Failed';
+            setError(msg);
+            return { error: msg };
+          }
         }
       }
+      if (opErr) {
+        showOpError(opErr, id, from);
+        return { error: (opErr as ApiError).message || 'Failed' };
+      }
       progress.open(id, opId || undefined);
+      return { opId };
     } finally {
       setBusy(false);
     }
   }, [id, enableM, progress]);
 
-  const disable = React.useCallback(async () => {
+  const disable = React.useCallback(async (from?: HTMLElement | null) => {
     setError(null);
     let opId = '';
+    let opErr: ApiError | null = null;
     const ok = await confirm({
       title: `Disable ${id}?`,
       body: `Disable ${id} and remove its containers? Its data, settings and backups are kept; Enable starts it again.`,
       confirmLabel: 'Disable',
       danger: true,
       onApprove: async () => {
-        opId = (await disableM.mutateAsync(id)).op_id;
+        try {
+          opId = (await disableM.mutateAsync(id)).op_id;
+        } catch (err) {
+          if (!hasOpError(err)) throw err;
+          opErr = err;
+        }
       },
     });
-    if (ok) progress.open(id, opId || undefined);
+    if (!ok) return;
+    if (opErr) showOpError(opErr, id, from);
+    else progress.open(id, opId || undefined);
   }, [id, disableM, progress]);
 
   return { enable, disable, busy: busy || enableM.isPending || disableM.isPending, error };
@@ -164,7 +192,10 @@ export function InstanceActions({ inst, op, full }: { inst: InstanceView; op?: O
           data-enable={on ? '0' : '1'}
           disabled={actions.busy || !!refused}
           aria-describedby={refused ? reasonId : undefined}
-          onClick={() => void (on ? actions.disable() : actions.enable())}
+          onClick={(e) => {
+            const from = e.currentTarget;
+            void (on ? actions.disable(from) : actions.enable(from));
+          }}
         >
           {on ? 'Disable' : 'Enable'}
         </Button>

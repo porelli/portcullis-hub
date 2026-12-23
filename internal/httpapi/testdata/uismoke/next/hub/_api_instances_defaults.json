@@ -1,0 +1,16 @@
+{
+  "template": "nextcloud",
+  "id": "nextcloud-team",
+  "domain": "example.org",
+  "multi": true,
+  "legacy": false,
+  "routers": [
+    { "router": "office", "subdomain": "office", "immutable": false },
+    { "router": "web", "subdomain": "cloud", "immutable": false }
+  ],
+  "domains": [
+    { "name": "example.org", "main": true, "assignable": true },
+    { "name": "family.example.net", "main": false, "state": "ready", "assignable": true }
+  ],
+  "hosts": { "web": "cloud-team.example.org", "office": "office-team.example.org" }
+}

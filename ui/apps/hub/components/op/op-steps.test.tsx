@@ -1,8 +1,12 @@
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import { render, screen, within, cleanup, fireEvent } from '@testing-library/react';
 import { axe } from 'vitest-axe';
 import { OpSteps } from './op-steps';
-import { failed, failedAfterSwitch, onWorker, running, stopped, updated } from './test-fixtures';
+import { failed, failedAfterSwitch, onWorker, running, settingUp, setupPortFailed, stopped, updated } from './test-fixtures';
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), prefetch: vi.fn() }),
+}));
 
 afterEach(cleanup);
 
@@ -237,6 +241,102 @@ describe('<OpSteps>', () => {
   it('notes a running op past the point of no return', () => {
     render(<OpSteps record={running({ point_of_no_return: true })} />);
     expect(screen.getByText('past the point of no return — finishing')).toBeVisible();
+  });
+
+  it('a setup shows per-image lines', () => {
+    const { container } = render(<OpSteps record={settingUp()} />);
+    const pull = container.querySelector('[data-opp-step="enable:images"]')!;
+    expect(pull).toHaveTextContent('running: Downloading the images');
+    expect(pull).toHaveTextContent('61%');
+    const imgs = within(pull as HTMLElement).getByRole('list', { name: 'Images of Downloading the images' });
+    expect(within(imgs).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+      'docker.io/library/nextcloud:30-apache402 of 660 MB',
+      'docker.io/collabora/code:24.04done',
+      'docker.io/library/postgres:17waiting',
+    ]);
+  });
+
+  it('enable undo note under Undo', () => {
+    const note = 'Only what this enable created is undone. Images already downloaded are kept.';
+    const stopping = {
+      ...running({ stopping: true, stopped_at: running().at, stopped_by: 'admin@example.org' }),
+      op: 'enable',
+      steps: [
+        { key: 'images', label: 'Downloading images', state: 'stopped' as const },
+        { key: 'undo:down', label: 'Removing the containers', state: 'running' as const },
+      ],
+    };
+    const { container, rerender } = render(<OpSteps record={stopping} />);
+    const undo = screen.getByRole('list', { name: 'Undo steps' });
+    const noteEl = screen.getByText(note);
+    // Under the Undo heading, before its steps.
+    expect(noteEl.compareDocumentPosition(screen.getByText('Undo')) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
+    expect(noteEl.compareDocumentPosition(undo) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // Another op's undo has no such note.
+    rerender(<OpSteps record={{ ...stopping, op: 'restart' }} />);
+    expect(container).not.toHaveTextContent(note);
+  });
+
+  it('each phase note', () => {
+    const at = running().at;
+    // Running, past the point of no return.
+    const { container, rerender } = render(<OpSteps record={running({ point_of_no_return: true })} />);
+    expect(container).toHaveTextContent('past the point of no return — finishing');
+    // Running, no longer stoppable.
+    rerender(<OpSteps record={running({ stoppable: false })} />);
+    expect(container).toHaveTextContent("finishing — it can't be stopped any more");
+    // Stopping, the containers taken down and no volume removed.
+    rerender(
+      <OpSteps
+        record={{
+          ...setupPortFailed(),
+          running: true,
+          stopping: true,
+          stopped_at: at,
+          steps: [{ key: 'undo:down', label: 'Removing the containers', state: 'running' }],
+        }}
+      />
+    );
+    expect(container).toHaveTextContent('Stopping: the containers are removed, the volumes kept.');
+    // Ended ok after a Stop was asked.
+    rerender(<OpSteps record={{ ...updated(), stopped_by: 'admin@example.org' }} />);
+    expect(container).toHaveTextContent('finished before Stop took effect');
+    rerender(<OpSteps record={updated()} stopSent />);
+    expect(container).toHaveTextContent('finished before Stop took effect');
+    // Interrupted, stoppable.
+    rerender(<OpSteps record={{ ...failed(), interrupted: true, stoppable: true }} />);
+    expect(container).toHaveTextContent('interrupted: the Hub stopped while this ran. Stop undoes what it did.');
+    // The record is gone.
+    rerender(<OpSteps record={{ ...failed(), error: undefined }} gone />);
+    expect(container).toHaveTextContent(
+      "The Hub no longer keeps this operation's record (it keeps the last 20 per app): its outcome can't be read. Check the app to see where it stands."
+    );
+    // The undo failed, Stop again retries.
+    rerender(
+      <OpSteps
+        record={{
+          ...setupPortFailed(),
+          stopped_at: at,
+          stoppable: true,
+          error: 'compose down: boom',
+          steps: [{ key: 'undo:down', label: 'Removing the containers', state: 'failed', detail: 'compose down: boom' }],
+        }}
+      />
+    );
+    expect(container).toHaveTextContent('Not undone yet: Removing the containers. Stop again retries what is left.');
+    // An ok result: its label and value.
+    rerender(<OpSteps record={{ ...updated(), result: { backup: 'nextcloud-family/2026-12-22T0741.tar.zst' }, warnings: [] }} />);
+    expect(container).toHaveTextContent('Automatic backupnextcloud-family/2026-12-22T0741.tar.zst');
+  });
+
+  it('the hint and a long output: the hint wraps, the output scrolls in its details', () => {
+    const output = Array.from({ length: 200 }, (_, i) => `line ${i} `.repeat(20)).join('\n');
+    const { container } = render(<OpSteps record={{ ...setupPortFailed(), output }} instance="nextcloud-family" />);
+    expect(container).toHaveTextContent('Port 9980 is used by another app.');
+    expect(container.querySelector('[data-open-ports="nextcloud-family"]')).toHaveTextContent('Open Settings');
+    const pre = container.querySelector('details pre')!;
+    expect(pre.className).toMatch(/overflow-auto/);
+    expect(pre.className).toMatch(/max-h-64/);
   });
 
   it('passes axe (running, failed, on a worker, ended ok)', async () => {

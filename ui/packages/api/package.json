@@ -7,9 +7,9 @@
     ".": "./src/client.ts"
   },
   "dependencies": {
-    "openapi-fetch": "0.13.3"
+    "openapi-fetch": "0.17.0"
   },
   "devDependencies": {
-    "msw": "2.7.3"
+    "msw": "3.0.12"
   }
 }

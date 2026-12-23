@@ -10,7 +10,8 @@
  */
 import * as React from 'react';
 import { Square } from 'lucide-react';
-import type { OpRecord } from '@portcullis/api';
+import { useQueryClient } from '@tanstack/react-query';
+import { ApiError, type InstanceView, type OpRecord } from '@portcullis/api';
 import {
   Button,
   Mono,
@@ -24,7 +25,9 @@ import {
 } from '@portcullis/ui';
 import { opClock } from '../../lib/updates/format';
 import { useLastOpRecord, useOpRecord, useStopOp } from '../../lib/updates/queries';
+import { instName, type CatalogMap } from '../../lib/apps/model';
 import { OpSteps } from './op-steps';
+import { OpThen } from './op-then';
 import { opPhase, opWords, stopRefusal, type OpPhase, type OpWords } from './op-words';
 
 const KEEPS_GOING = 'you can close this, it keeps going';
@@ -84,16 +87,37 @@ export interface OpProgressSheetProps {
   /** The operation; without it, the instance's last one. */
   opId?: string;
   onClose: () => void;
+  /** Opens another operation of the instance (the "then:" note's show). */
+  onOpen?: (opId: string) => void;
 }
 
-export function OpProgressSheet({ instance, opId, onClose }: OpProgressSheetProps) {
+/** The instance's name as the Apps list says it, from the cached list (else its id). */
+function useInstanceName(instance: string): string {
+  const qc = useQueryClient();
+  const list = qc.getQueryData<InstanceView[]>(['instances']);
+  const inst = list?.find((i) => i.id === instance);
+  return inst ? instName(inst, qc.getQueryData<CatalogMap>(['templates'])) : instance;
+}
+
+export function OpProgressSheet({ instance, opId, onClose, onOpen }: OpProgressSheetProps) {
   const wide = useMediaQuery('(min-width: 768px)');
   const last = useLastOpRecord(instance, { enabled: !opId });
   const id = opId ?? last.data?.op_id;
   const op = useOpRecord(instance, id, 'sheet');
-  const record = op.data ?? (opId ? undefined : last.data);
+  const name = useInstanceName(instance);
+  const fetched = op.data ?? (opId ? undefined : last.data);
   const error = op.error ?? last.error;
+  // Asked by op id: a 404 means the Hub no longer keeps it (rotated away);
+  // another op id's answer is never shown as this one's.
+  const gone = !!id && op.error instanceof ApiError && op.error.status === 404;
+  const otherOp = !gone && !!fetched && !!id && fetched.op_id !== id;
+  const record: OpRecord | undefined = otherOp
+    ? undefined
+    : gone
+      ? { ...(fetched ?? { op: '', at: '' }), op_id: id, running: false, stopping: false, stoppable: false, ok: false }
+      : fetched;
   const stop = useStopOp(instance);
+  const [stopSent, setStopSent] = React.useState(false);
 
   const [confirming, setConfirming] = React.useState(false);
   const [notice, setNotice] = React.useState('');
@@ -104,8 +128,10 @@ export function OpProgressSheet({ instance, opId, onClose }: OpProgressSheetProp
   const pendingFocus = React.useRef<'keep' | 'stop' | 'close' | null>(null);
 
   const phase = record ? opPhase(record) : null;
-  const words = opWords(record?.op ?? '');
-  const title = record && phase ? words.title(instance, phase) : instance;
+  const words = opWords(record?.op ?? '', record);
+  let title = name;
+  if (gone) title = `${words.ing} ${name} — its record is no longer kept`;
+  else if (record && phase) title = words.title(name, phase);
 
   // The live region speaks when the phase changes, never on a poll that
   // leaves it as it was (nor on the first record).
@@ -113,9 +139,17 @@ export function OpProgressSheet({ instance, opId, onClose }: OpProgressSheetProp
   if (phase && phase !== live.phase) setLive({ phase, text: live.phase ? title : '' });
 
   const sending = stop.isPending;
+  // A running op, or one that ended half-undone (interrupted, its undo
+  // failed): Stop undoes what is left.
+  const resumable = phase === 'interrupted' || phase === 'undo_failed';
   const canStop =
-    !!record?.running && !!record.stoppable && !record.point_of_no_return && !record.stopping && !sending;
-  const stoppingShown = !!record?.running && (!!record.stopping || sending);
+    !gone &&
+    (!!record?.running || resumable) &&
+    !!record?.stoppable &&
+    !record.point_of_no_return &&
+    !record.stopping &&
+    !sending;
+  const stoppingShown = !!record && (!!record.running || resumable) && (!!record.stopping || sending);
   const showConfirm = confirming && canStop;
 
   React.useEffect(() => {
@@ -139,6 +173,7 @@ export function OpProgressSheet({ instance, opId, onClose }: OpProgressSheetProp
     pendingFocus.current = 'close';
     setConfirming(false);
     setNotice('');
+    setStopSent(true);
     stop.mutate(sent, {
       onSuccess: ({ refused, record: r }) => {
         if (refused) setNotice(`Stop refused: ${stopRefusal(r, sent)}`);
@@ -148,7 +183,9 @@ export function OpProgressSheet({ instance, opId, onClose }: OpProgressSheetProp
   };
 
   let sub: React.ReactNode;
-  if (record && phase) sub = <SubLine record={record} phase={phase} words={words} />;
+  if (otherOp) sub = "The record can't be read right now: the Hub answered another operation.";
+  else if (gone) sub = fetched?.at ? <SubLine record={record!} phase="interrupted" words={words} /> : '';
+  else if (record && phase) sub = <SubLine record={record} phase={phase} words={words} />;
   else if (error) sub = `The operation can't be read right now: ${error.message}`;
   else sub = 'Loading…';
 
@@ -158,6 +195,7 @@ export function OpProgressSheet({ instance, opId, onClose }: OpProgressSheetProp
     <Sheet open onOpenChange={(open) => !open && onClose()}>
       <SheetContent
         side={wide ? 'right' : 'bottom'}
+        id="op-panel"
         className={cn('flex flex-col gap-0 p-0', wide ? 'w-full! sm:max-w-md!' : 'max-h-[85dvh]')}
         onOpenAutoFocus={(e) => {
           e.preventDefault();
@@ -165,12 +203,16 @@ export function OpProgressSheet({ instance, opId, onClose }: OpProgressSheetProp
         }}
       >
         <div className="border-b border-border p-4 pr-14">
-          <SheetTitle ref={titleRef} tabIndex={-1} className="focus:outline-none">
-            {title}
+          {/* The old ids on spans inside Radix's title and description, whose
+              own ids label and describe the dialog. */}
+          <SheetTitle ref={titleRef} tabIndex={-1} className="[overflow-wrap:anywhere] focus:outline-none">
+            <span id="opp-title">{title}</span>
           </SheetTitle>
-          <SheetDescription className="mt-1">{sub}</SheetDescription>
+          <SheetDescription className="mt-1">
+            <span id="opp-sub">{sub}</span>
+          </SheetDescription>
         </div>
-        <p aria-live="polite" className="sr-only">
+        <p id="opp-live" aria-live="polite" className="sr-only">
           {live.text}
         </p>
         {/* Scrolls when the steps overflow (a phone): a named region in the tab
@@ -179,6 +221,7 @@ export function OpProgressSheet({ instance, opId, onClose }: OpProgressSheetProp
           role="region"
           aria-label="Steps"
           tabIndex={0}
+          id="opp-body"
           data-opp-body=""
           className="min-h-0 flex-1 overflow-y-auto p-4 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
         >
@@ -187,13 +230,23 @@ export function OpProgressSheet({ instance, opId, onClose }: OpProgressSheetProp
               {notice}
             </p>
           )}
-          {record && <OpSteps record={record} />}
+          {record && (
+            <OpSteps record={record} instance={instance} onLeave={onClose} stopSent={stopSent} gone={gone} />
+          )}
+          {record && !gone && !record.running && onOpen && (
+            <div className="mt-3">
+              <OpThen instance={instance} record={record} onShow={onOpen} />
+            </div>
+          )}
         </div>
-        <div className="sticky bottom-0 flex flex-col gap-2 border-t border-border bg-surface p-4 md:flex-row md:items-center md:justify-end">
+        <div
+          id="opp-actions"
+          className="sticky bottom-0 flex flex-col gap-2 border-t border-border bg-surface p-4 md:flex-row md:items-center md:justify-end"
+        >
           {showConfirm ? (
             <>
               <p id="opp-confirm-q" className="text-sm md:mr-auto">
-                Stop {lcFirst(words.ing)} {instance} and undo what it did?
+                Stop {lcFirst(words.ing)} {name} and undo what it did?
               </p>
               <Button ref={keepRef} variant="outline" size="lg" className={footerButton} data-opp-stop-cancel onClick={keepGoing}>
                 Keep going
@@ -215,7 +268,7 @@ export function OpProgressSheet({ instance, opId, onClose }: OpProgressSheetProp
               {canStop && (
                 <Button ref={stopRef} write variant="danger" size="lg" className={footerButton} data-opp-stop onClick={askStop}>
                   <Square aria-hidden="true" className="h-4 w-4" />
-                  Stop
+                  {phase === 'undo_failed' ? 'Stop again' : 'Stop'}
                 </Button>
               )}
               {stoppingShown && (

@@ -348,3 +348,88 @@ describe('Lockfile check: paths stay inside ui/', () => {
     expectRejected(runCheck(basePkg(), lock), 'node_modules/@portcullis/x', 'apps/../packages/api', 'inside ui/');
   });
 });
+
+describe('Lockfile check: bundled dependencies (inBundle)', () => {
+  // A bundler with resolved + integrity, shipping @s/a (which bundles b) in its tarball.
+  const bundler = {
+    version: '1.0.0',
+    resolved: 'https://registry.npmjs.org/bundler/-/bundler-1.0.0.tgz',
+    integrity: SHA512,
+    bundleDependencies: ['@s/a', 'b'],
+  };
+  const member = (extra = {}) => ({ version: '1.0.0', inBundle: true, ...extra });
+
+  it('accepts bundle members under a bundler that has resolved and integrity', () => {
+    const lock = baseLock({
+      'node_modules/bundler': bundler,
+      'node_modules/bundler/node_modules/@s/a': member(),
+      'node_modules/bundler/node_modules/b': member(),
+      'node_modules/bundler/node_modules/@s/a/node_modules/c': member(),
+    });
+    const result = runCheck(basePkg(), lock);
+    expect(result.stderr).toBe('');
+    expect(result.passed).toBe(true);
+  });
+
+  it('rejects a forged entry without integrity that is not inBundle', () => {
+    const lock = baseLock({
+      'node_modules/bundler': bundler,
+      'node_modules/bundler/node_modules/b': { version: '1.0.0' },
+    });
+    expectRejected(runCheck(basePkg(), lock), 'node_modules/bundler/node_modules/b', 'missing resolved', 'missing integrity');
+  });
+
+  it('rejects a top-level inBundle entry (no bundler)', () => {
+    const lock = baseLock({ 'node_modules/evil': member() });
+    expectRejected(runCheck(basePkg(), lock), 'node_modules/evil', 'not under a bundling package');
+  });
+
+  it('rejects inBundle that is not exactly true', () => {
+    const lock = baseLock({
+      'node_modules/bundler': bundler,
+      'node_modules/bundler/node_modules/b': member({ inBundle: 'yes' }),
+    });
+    expectRejected(runCheck(basePkg(), lock), 'node_modules/bundler/node_modules/b', 'exactly true');
+  });
+
+  it('rejects a bundle member whose bundler has no integrity', () => {
+    const { integrity, ...noIntegrity } = bundler;
+    const lock = baseLock({
+      'node_modules/bundler': noIntegrity,
+      'node_modules/bundler/node_modules/b': member(),
+    });
+    expectRejected(runCheck(basePkg(), lock), 'node_modules/bundler/node_modules/b', 'no single sha512 integrity');
+  });
+
+  it('rejects a bundle member whose bundler is not on the registry', () => {
+    const lock = baseLock({
+      'node_modules/bundler': { ...bundler, resolved: 'https://evil.example/bundler.tgz' },
+      'node_modules/bundler/node_modules/b': member(),
+    });
+    expectRejected(runCheck(basePkg(), lock), 'node_modules/bundler/node_modules/b', 'resolved');
+  });
+
+  it('rejects a bundle member the bundler does not list in bundleDependencies', () => {
+    const lock = baseLock({
+      'node_modules/bundler': bundler,
+      'node_modules/bundler/node_modules/evil': member(),
+    });
+    expectRejected(runCheck(basePkg(), lock), 'node_modules/bundler/node_modules/evil', 'bundleDependencies');
+  });
+
+  it('rejects a bundle member under a workspace folder or a link', () => {
+    const lock = baseLock({
+      'apps/hub/node_modules/b': member(),
+      'node_modules/@portcullis/hub/node_modules/b': member(),
+    });
+    expectRejected(runCheck(basePkg(), lock), 'apps/hub/node_modules/b', 'node_modules/@portcullis/hub/node_modules/b');
+  });
+
+  it('still validates resolved and integrity when a bundle member has them', () => {
+    const lock = baseLock({
+      'node_modules/bundler': bundler,
+      'node_modules/bundler/node_modules/b': member({ resolved: 'https://evil.example/b.tgz', integrity: SHA512 }),
+    });
+    expectRejected(runCheck(basePkg(), lock), 'node_modules/bundler/node_modules/b', 'resolved does not start with');
+  });
+});

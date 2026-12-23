@@ -166,6 +166,27 @@ describe('<DriftAlert>', () => {
     });
   });
 
+  it('an OpError answer opens the op error dialog, not the inline line', async () => {
+    const user = userEvent.setup();
+    serveApps({
+      'GET /api/drift': () => json(appsDrift),
+      'POST /api/drift/resolve': () =>
+        json({ error: 'compose up failed', op: 'start', output: 'exit 1', rolled_back: true }, 500),
+      'POST /api/drift': () => json(appsDrift),
+      'GET /api/instances': () => json([]),
+      'GET /api/instances/ops': () => json({}),
+    });
+    renderApps(<DriftAlert />);
+    await find('#drift');
+    await user.click(btn('homeassistant', 'start'));
+    const dlg = await screen.findByRole('dialog', { name: 'homeassistant: start failed' });
+    expect(dlg).toHaveTextContent('compose up failed — rolled back: the previous state was put back.');
+    expect(q('[data-drift-error]', q('[data-drift-item="homeassistant"]')!)).not.toBeVisible();
+    await user.click(q<HTMLButtonElement>('[data-op-error-close]')!);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(btn('homeassistant', 'start')).toHaveFocus();
+  });
+
   it('drift 404 shows inline and re-checks', async () => {
     const user = userEvent.setup();
     let gets = 0;
