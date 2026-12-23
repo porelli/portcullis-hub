@@ -72,7 +72,9 @@ describe('<UsageTab>', () => {
     });
     expect(row).toHaveAttribute('data-usage-age', 'measured 50 h ago');
     expect(row).toHaveTextContent('pc-nextcloud-family_old2.0 GiB measured 50 h ago');
-    expect(row.className).toMatch(/opacity-/);
+    // Dimmed by the muted colour, never an opacity (it took the muted words below AA).
+    expect(row.className).toMatch(/\btext-text-muted\b/);
+    expect(row.className).not.toMatch(/opacity-/);
     // Only the stale row.
     expect(document.querySelectorAll('[data-usage-age]')).toHaveLength(1);
     // The Disk card is dimmed and says so too.

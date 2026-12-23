@@ -23,7 +23,11 @@ import {
 } from '../../lib/usage/instance';
 import { useInstanceUsage, useUsageOverview } from '../../lib/usage/queries';
 
-const DIM = 'opacity-60';
+/**
+ * A dimmed figure: the muted text colour, never an opacity (60 % opacity
+ * took the muted words under it below AA contrast, in both themes).
+ */
+const DIM = 'text-text-muted';
 const SECTION = 'min-w-0 space-y-2 rounded-lg border border-border bg-surface p-4';
 
 function Card({ c }: { c: UsageCard }) {
