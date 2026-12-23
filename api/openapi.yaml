@@ -5788,7 +5788,7 @@ paths:
       summary: An instance's container logs
       description: >-
         The last lines of the instance's containers, or of one service's
-        (contract §11.7), as structured lines: oldest first, at most
+        (contract §11.9), as structured lines: oldest first, at most
         `lines` per service, ANSI escapes stripped, the instance's
         credential hashes redacted; services lists the instance's
         services for the picker. 400 for a bad lines or service, 404 for
@@ -8555,7 +8555,7 @@ components:
       required: [env]
     LogLine:
       type: object
-      description: One container log line (hub.LogLine; contract §11.7). Text, never markup.
+      description: One container log line (hub.LogLine; contract §11.9). Text, never markup.
       additionalProperties: false
       properties:
         service: {type: string}

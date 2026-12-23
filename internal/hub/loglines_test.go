@@ -125,7 +125,11 @@ func TestLogLinesStripANSI(t *testing.T) {
 		"2026-12-22T07:41:10Z \x1b[31mred\x1b[0m\n"+
 			"2026-12-22T07:41:11Z \x1b]0;title\x07\x1b[1;32mINFO\x1b[0m ok\r\n"+
 			"2026-12-22T07:41:12Z <script>alert(1)</script>\n"+
-			"2026-12-22T07:41:13Z "+long+"\n",
+			"2026-12-22T07:41:13Z "+long+"\n"+
+			// nF (tput sgr0's ESC ( B) and Fp (ESC 7 / 8 / =) escapes.
+			"2026-12-22T07:41:14Z \x1b(B\x1b[mreset\n"+
+			"2026-12-22T07:41:15Z \x1b7save\x1b8\n"+
+			"2026-12-22T07:41:16Z \x1b=k\n",
 		"")
 	v, err := f.h.LogLines(context.Background(), "other", "web", 100)
 	if err != nil {
@@ -135,9 +139,14 @@ func TestLogLinesStripANSI(t *testing.T) {
 	for _, l := range v.Lines {
 		got = append(got, l.Line)
 	}
-	want := []string{"red", "INFO ok", "<script>alert(1)</script>", long}
+	want := []string{"red", "INFO ok", "<script>alert(1)</script>", long, "reset", "save", "k"}
 	if !slices.Equal(got, want) {
 		t.Errorf("lines = %q, want %q", got, want)
+	}
+	for _, l := range got {
+		if strings.Contains(l, "\x1b") {
+			t.Errorf("an ESC byte survived in %q", l)
+		}
 	}
 	if v.Lines[1].Level != "info" {
 		t.Errorf("level after stripping = %q", v.Lines[1].Level)

@@ -173,7 +173,7 @@ func (e logsEngine) Logs(ctx context.Context, id string, n int, ts bool) ([]byte
 }
 
 // TestTemplateLogsJSON: GET /api/templates/logs/{id} answers the JSON
-// LogsView (contract §11.7), validated as before.
+// LogsView (contract §11.9), validated as before.
 func TestTemplateLogsJSON(t *testing.T) {
 	e := newInstEnvWith(t, t.TempDir(), nil, func(f *fakeEngine) dockerrt.Engine {
 		return logsEngine{Engine: f, project: "portcullis-grafana", svc: map[string]string{"g1": "web"},

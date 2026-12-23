@@ -449,7 +449,7 @@ func (h *Hub) readLogs(ctx context.Context, id, service string, lines int, prep 
 	return out, services, nil
 }
 
-// LogLine is one line of GET /api/templates/logs/{id} (contract §11.7).
+// LogLine is one line of GET /api/templates/logs/{id} (contract §11.9).
 type LogLine struct {
 	Service string `json:"service"`
 	// TS is the engine's RFC 3339 timestamp, at its precision; "" when
@@ -521,11 +521,12 @@ func (h *Hub) LogLines(ctx context.Context, id, service string, lines int) (Logs
 }
 
 // ansiRe: the terminal escapes a container writes — CSI (colours, cursor),
-// OSC (titles, links; BEL or ST ended) and the other two-byte escapes.
-var ansiRe = regexp.MustCompile(`\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)|[@-Z\\-_])`)
+// OSC (titles, links; BEL or ST ended), nF (character sets: tput sgr0's
+// ESC ( B), and the two-byte Fp (ESC 7 / 8 / = / >) and Fe escapes.
+var ansiRe = regexp.MustCompile(`\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)|[ -/]+[0-~]|[0-?]|[@-Z\\-_])`)
 
 // stripANSI removes the terminal escapes from s (logs are text, never
-// markup: contract §11.7).
+// markup: contract §11.9).
 func stripANSI(s string) string {
 	if !strings.Contains(s, "\x1b") {
 		return s
