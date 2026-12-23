@@ -333,7 +333,9 @@ func (h *Hub) restoreInstance(ctx context.Context, id, archive string, actor dir
 	}
 	ready()
 	err = h.restoreSteps(ctx, p, id, archive, actor, view, e, res)
-	p.SetWarningDetails(res.WarningDetails)
+	// Its warnings' codes: the final record pairs each of res.Warnings
+	// (the operation's answer) with its entry (Progress.AddWarnings).
+	p.AddWarnings(res.WarningDetails...)
 	return res, h.settleOp(id, OpRestore, p, err)
 }
 
@@ -1225,7 +1227,9 @@ func (h *Hub) restoreInstanceAs(ctx context.Context, archive, newID string, acto
 	p.Before(beforeNewID, "true")
 	ready()
 	err = h.restoreAsSteps(ctx, p, archive, newID, actor, hosts, label, res)
-	p.SetWarningDetails(res.WarningDetails)
+	// Its warnings' codes: the final record pairs each of res.Warnings
+	// (the operation's answer) with its entry (Progress.AddWarnings).
+	p.AddWarnings(res.WarningDetails...)
 	return res, h.settleOp(newID, OpRestore, p, err)
 }
 

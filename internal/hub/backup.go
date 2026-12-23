@@ -698,9 +698,17 @@ func (h *Hub) startAgain(t *templates.Template) error {
 // none). commit is called right before the archive's rename: false (a
 // Stop) leaves no archive.
 func (h *Hub) writeBackup(ctx context.Context, p *Progress, id, dir, stage string, m *BackupManifest, vols map[string]docker.Volume, commit func() bool) (*BackupEntry, error) {
-	// Get storage cache for total_bytes
+	// Each volume's total_bytes (Step.Volumes): the storage cache's last
+	// alloc_bytes for it on the primary (0: not measured), read once.
+	totals := map[string]int64{}
 	h.usage.storeMu.Lock()
-	store := h.storageLoadLocked()
+	if sf := h.storageLoadLocked(); sf != nil {
+		for _, v := range vols {
+			if e, ok := sf.Entries["volume:"+v.Name]; ok && e.AllocBytes != nil {
+				totals[v.Name] = *e.AllocBytes
+			}
+		}
+	}
 	h.usage.storeMu.Unlock()
 
 	for _, k := range sortedVolumeKeys(vols) {
@@ -712,22 +720,10 @@ func (h *Hub) writeBackup(ctx context.Context, p *Progress, id, dir, stage strin
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		// Get total bytes from storage cache if available
-		var totalBytes int64
-		if store != nil && store.Entries != nil {
-			if entry, ok := store.Entries[vols[k].Name]; ok && entry.AllocBytes != nil {
-				totalBytes = *entry.AllocBytes
-			}
-		}
 		var copied int64
 		sum, err := h.copyVolumeOut(ctx, id, vols[k].Name, dst, func(n int64) {
 			copied = n
-			detail := mib(n) + " copied"
-			p.VolumesThrottled(key, detail, []VolumeProgress{{
-				Volume:     vols[k].Name,
-				DoneBytes:  n,
-				TotalBytes: totalBytes,
-			}})
+			p.VolumesThrottled(key, mib(n)+" copied", []VolumeProgress{{Volume: vols[k].Name, DoneBytes: n, TotalBytes: totals[vols[k].Name]}})
 		})
 		if err != nil {
 			if ctx.Err() != nil {

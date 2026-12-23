@@ -5,167 +5,247 @@ import (
 	"testing"
 
 	"github.com/portcullis/hub/internal/directory"
+	"github.com/portcullis/hub/internal/state"
 )
 
-// TestRestoreStepVolumes: the volumes step lists every volume with its tar
-// size, and a finished restore has done_bytes == total_bytes on each.
+// TestRestoreStepVolumes: the volumes step lists every planned volume
+// with its tar's size; a finished restore has done_bytes == total_bytes
+// on each.
 func TestRestoreStepVolumes(t *testing.T) {
 	f, _, _ := grafanaB(t)
-
-	// Create a backup
+	const data, cache = "portcullis_grafana-b-grafana-data", "portcullis_grafana-b-cache"
+	f.engine.addVolume(cache, "portcullis-grafana-b", "cache", 0, fakeFile{Name: "c", Mode: 0644, Body: strings.Repeat("y", 8<<10)})
 	entry, err := f.h.BackupInstance("grafana-b", directory.Human("root"))
 	if err != nil {
 		t.Fatal(err)
 	}
-
-	// Restore from backup
-	res, err := f.h.RestoreInstance("grafana-b", entry.Archive, directory.Human("root"))
-	if err != nil {
+	_, members, _ := readArchive(t, archivePath(f, entry.Archive))
+	want := map[string]int64{data: int64(len(members["volumes/grafana-data.tar"])), cache: int64(len(members["volumes/cache.tar"]))}
+	if want[data] == 0 || want[cache] == 0 {
+		t.Fatalf("archive members: %v", want)
+	}
+	if _, err := f.h.RestoreInstance("grafana-b", entry.Archive, directory.Human("root")); err != nil {
 		t.Fatal(err)
 	}
-
-	// Check the op record
-	rec := f.h.LastOp("grafana-b")
-	if rec == nil {
-		t.Fatal("no op record found")
-	}
-
-	// Find the volumes step
-	var found bool
-	var volStep Step
-	for _, s := range rec.Steps {
-		if s.Key == StepVolumes && s.State == StepDone {
-			found = true
-			volStep = s
-			break
+	for _, r := range []OpRecord{*f.h.LastOp("grafana-b"), opFile(t, f.h, "grafana-b")} {
+		s := stepOf(r, StepVolumes)
+		if s.State != StepDone || len(s.Volumes) != len(want) {
+			t.Fatalf("volumes step = %+v", s)
 		}
-	}
-	if !found {
-		t.Fatal("no volumes step found in op record")
-	}
-
-	// Should have volume entries
-	if len(volStep.Volumes) == 0 {
-		t.Fatal("volumes step has no volume progress entries")
-	}
-
-	// Check that done_bytes == total_bytes for finished restore
-	for _, vp := range volStep.Volumes {
-		if vp.TotalBytes == 0 {
-			t.Errorf("volume %s: total_bytes is 0, want >0", vp.Volume)
+		for _, v := range s.Volumes {
+			if v.TotalBytes != want[v.Volume] || v.DoneBytes != v.TotalBytes {
+				t.Errorf("entry %+v, want total = done = %d", v, want[v.Volume])
+			}
 		}
-		if vp.DoneBytes != vp.TotalBytes {
-			t.Errorf("volume %s: done_bytes=%d, total_bytes=%d, want equal", vp.Volume, vp.DoneBytes, vp.TotalBytes)
-		}
-	}
-
-	// Check that result exists
-	if res == nil {
-		t.Fatal("restore result is nil")
 	}
 }
 
-// TestRestoreWarningCodes: warnings have codes matching their meaning.
+// checkWarningDetails: r has warnings, each with its detail (same order,
+// Text == Warnings[i], a code); it answers the details by code.
+func checkWarningDetails(t *testing.T, r OpRecord) map[string][]OpWarning {
+	t.Helper()
+	if len(r.Warnings) == 0 {
+		t.Fatalf("no warnings: %+v", r)
+	}
+	if len(r.WarningDetails) != len(r.Warnings) {
+		t.Fatalf("%d warnings, %d details: %q / %+v", len(r.Warnings), len(r.WarningDetails), r.Warnings, r.WarningDetails)
+	}
+	byCode := map[string][]OpWarning{}
+	for i, d := range r.WarningDetails {
+		if d.Text != r.Warnings[i] || d.Code == "" {
+			t.Errorf("detail %d = %+v, warning %q", i, d, r.Warnings[i])
+		}
+		byCode[d.Code] = append(byCode[d.Code], d)
+	}
+	return byCode
+}
+
+// records is id's final op record in memory (what the op API answers)
+// and on disk.
+func records(t *testing.T, f *fixture, id string) []OpRecord {
+	t.Helper()
+	mem := f.h.LastOp(id)
+	if mem == nil {
+		t.Fatalf("%s: no op record", id)
+	}
+	return []OpRecord{*mem, opFile(t, f.h, id)}
+}
+
+// TestRestoreWarningCodes: real restores' warnings carry their codes and
+// what they concern, beside the same texts.
 func TestRestoreWarningCodes(t *testing.T) {
-	t.Run("warn_helper", func(t *testing.T) {
-		res := &RestoreResult{}
-
-		// Test basic warning
-		res.warn("other", "test warning", OpWarning{})
-		if len(res.Warnings) != 1 {
-			t.Fatalf("expected 1 warning, got %d", len(res.Warnings))
-		}
-		if len(res.WarningDetails) != 1 {
-			t.Fatalf("expected 1 warning detail, got %d", len(res.WarningDetails))
-		}
-		if res.Warnings[0] != "test warning" {
-			t.Errorf("warning text: got %q, want %q", res.Warnings[0], "test warning")
-		}
-		if res.WarningDetails[0].Code != "other" {
-			t.Errorf("warning code: got %q, want %q", res.WarningDetails[0].Code, "other")
-		}
-		if res.WarningDetails[0].Text != res.Warnings[0] {
-			t.Error("warning detail text doesn't match warnings text")
-		}
-
-		// Test warning with volume
-		res.warn("volume_emptied", "volume missing", OpWarning{Volume: "pc-test_data"})
-		if len(res.Warnings) != 2 {
-			t.Fatalf("expected 2 warnings, got %d", len(res.Warnings))
-		}
-		if res.WarningDetails[1].Code != "volume_emptied" {
-			t.Errorf("warning code: got %q, want %q", res.WarningDetails[1].Code, "volume_emptied")
-		}
-		if res.WarningDetails[1].Volume != "pc-test_data" {
-			t.Errorf("warning volume: got %q, want %q", res.WarningDetails[1].Volume, "pc-test_data")
-		}
-
-		// Test that Text==Warnings[i]
-		for i := range res.Warnings {
-			if res.WarningDetails[i].Text != res.Warnings[i] {
-				t.Errorf("WarningDetails[%d].Text != Warnings[%d]", i, i)
-			}
-		}
-	})
-
-	t.Run("text_matches_in_op_record", func(t *testing.T) {
+	t.Run("volume_emptied", func(t *testing.T) {
 		f, _, _ := grafanaB(t)
-
 		entry, err := f.h.BackupInstance("grafana-b", directory.Human("root"))
 		if err != nil {
 			t.Fatal(err)
 		}
+		const cache = "portcullis_grafana-b-cache"
+		f.engine.addVolume(cache, "portcullis-grafana-b", "cache", 0, fakeFile{Name: "x", Body: "later"})
+		if _, err := f.h.RestoreInstance("grafana-b", entry.Archive, directory.Human("root")); err != nil {
+			t.Fatal(err)
+		}
+		for _, r := range records(t, f, "grafana-b") {
+			ds := checkWarningDetails(t, r)["volume_emptied"]
+			if len(ds) != 1 || ds[0].Volume != cache || !strings.Contains(ds[0].Text, cache+" is not in the archive") {
+				t.Errorf("volume_emptied = %+v", ds)
+			}
+		}
+	})
 
-		res, err := f.h.RestoreInstance("grafana-b", entry.Archive, directory.Human("root"))
+	t.Run("database_only", func(t *testing.T) {
+		files := vikFiles(18, "[17, 18]", "[17]")
+		files["manifest.yaml"] = strings.Replace(files["manifest.yaml"], "    clients: [vik-init]\n", "    clients: [vik-init]\n    database_only_backup: true\n", 1)
+		d := newDBOpFixture(t, files)
+		rec, err := d.start(DBUpgradeRequest{Backup: ScopeDatabase})
+		if err != nil || !rec.OK {
+			t.Fatalf("%v %+v", err, rec)
+		}
+		// The asynchronous path (StartRestore), as the UI runs it.
+		a, err := d.h.StartRestore("vik", rec.Result["archive"], dbAdmin)
 		if err != nil {
 			t.Fatal(err)
 		}
-
-		// If there are any warnings, check they all have details
-		if len(res.Warnings) > 0 {
-			if len(res.WarningDetails) != len(res.Warnings) {
-				t.Fatalf("warning count mismatch: Warnings=%d, WarningDetails=%d", len(res.Warnings), len(res.WarningDetails))
-			}
-
-			for i, w := range res.Warnings {
-				if res.WarningDetails[i].Text != w {
-					t.Errorf("warning[%d] text mismatch: detail.Text=%q, Warnings[%d]=%q", i, res.WarningDetails[i].Text, i, w)
-				}
-				if res.WarningDetails[i].Code == "" {
-					t.Errorf("warning[%d] has empty code", i)
-				}
-			}
-		}
-
-		// Check op record also has matching warnings
-		rec := f.h.LastOp("grafana-b")
-		if rec != nil && len(rec.Warnings) > 0 {
-			if len(rec.WarningDetails) != len(rec.Warnings) {
-				t.Errorf("op record: Warnings=%d, WarningDetails=%d", len(rec.Warnings), len(rec.WarningDetails))
-			}
-			for i := range rec.Warnings {
-				if i < len(rec.WarningDetails) && rec.WarningDetails[i].Text != rec.Warnings[i] {
-					t.Errorf("op record warning[%d] mismatch", i)
-				}
+		waitOp(t, d.h, "vik", a.OpID)
+		for _, r := range records(t, d.fixture, "vik") {
+			if ds := checkWarningDetails(t, r)["database_only"]; len(ds) != 1 || !strings.HasPrefix(ds[0].Text, "a database-only backup") {
+				t.Errorf("database_only = %+v", ds)
 			}
 		}
 	})
 
-	t.Run("warning_secrets_redacted", func(t *testing.T) {
-		// Test that warning details get redacted like warnings
-		res := &RestoreResult{}
-		secret := "supersecret123"
-		res.warn("other", "error: "+secret, OpWarning{Path: "/data/" + secret})
-
-		// The RestoreResult itself has the unredacted values
-		if !strings.Contains(res.Warnings[0], secret) {
-			t.Error("RestoreResult warning should have unredacted secret")
+	t.Run("path_shared_and_other", func(t *testing.T) {
+		f := mediaB(t, "data_dir", "/srv/nextcloud")
+		entry, err := f.h.BackupInstance("media-b", directory.Human("root"))
+		if err != nil {
+			t.Fatal(err)
 		}
-		if !strings.Contains(res.WarningDetails[0].Path, secret) {
-			t.Error("RestoreResult detail path should have unredacted secret")
+		if _, err := f.h.RestoreInstanceAs(entry.Archive, "media-c", directory.Human("root")); err != nil {
+			t.Fatal(err)
 		}
-
-		// When it flows through Progress and into op record, it will be redacted
-		// (tested in the actual restore flow)
+		for _, r := range records(t, f, "media-c") {
+			byCode := checkWarningDetails(t, r)
+			ps := byCode["path_shared"]
+			if len(ps) != 1 || ps[0].Setting != "data_dir" || ps[0].Path != "/srv/nextcloud" || !strings.Contains(ps[0].Text, "/srv/nextcloud") {
+				t.Errorf("path_shared = %+v", ps)
+			}
+			// No users & groups in this fixture: the new id's groups aren't
+			// created, warned uncoded ("other").
+			if os := byCode["other"]; len(os) == 0 || !strings.HasSuffix(os[0].Text, "was not created: users & groups is not available") {
+				t.Errorf("other = %+v", os)
+			}
+		}
 	})
+}
+
+// TestRestoreWarningsRedacted: a warning carrying a secret (a host path
+// holding the instance's secret) is redacted in Warnings and in its
+// detail's Text and Path alike — in memory and in <data>/ops/<id>.json.
+func TestRestoreWarningsRedacted(t *testing.T) {
+	f := mediaB(t, "data_dir", "")
+	// The archived instance's secret (the archive's env): a restore
+	// redacts the archive's secrets (Progress.Redact).
+	const secret = "hunter2-media-secret"
+	writeFile(t, f.h.envPath("media-b"), "GF_SECRET="+secret+"\n")
+	if err := f.h.save("media-b", SettingsUpdate{Values: vals("data_dir", "/srv/"+secret)}); err != nil {
+		t.Fatal(err)
+	}
+	entry, err := f.h.BackupInstance("media-b", directory.Human("root"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, err := f.h.StartRestoreAs(entry.Archive, "media-c", directory.Human("root"), nil, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	waitOp(t, f.h, "media-c", a.OpID)
+	for _, r := range records(t, f, "media-c") {
+		ps := checkWarningDetails(t, r)["path_shared"]
+		if len(ps) != 1 || ps[0].Setting != "data_dir" || !strings.HasPrefix(ps[0].Path, "/srv/") || ps[0].Path == "/srv/"+secret {
+			t.Fatalf("path_shared = %+v", ps)
+		}
+		for _, s := range append(append([]string(nil), r.Warnings...), ps[0].Text, ps[0].Path) {
+			if strings.Contains(s, secret) {
+				t.Errorf("secret in the record: %q", s)
+			}
+		}
+	}
+}
+
+// TestRestoreWarningsRolledBack: a restore over an unfinished one (state
+// "restoring": rolled back from its pre-restore backup first) records
+// that warning (rolled_back, reported while it runs) and its own
+// (volume_emptied, its answer) — each once, details paired by text, on
+// the synchronous and the asynchronous path.
+func TestRestoreWarningsRolledBack(t *testing.T) {
+	for _, async := range []bool{false, true} {
+		f, _, _ := grafanaB(t)
+		const cache = "portcullis_grafana-b-cache"
+		entry, err := f.h.BackupInstance("grafana-b", directory.Human("root"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		f.engine.addVolume(cache, "portcullis-grafana-b", "cache", 0, fakeFile{Name: "x", Body: "later"})
+		first, err := f.h.RestoreInstance("grafana-b", entry.Archive, directory.Human("root"))
+		if err != nil || first.PreRestoreBackup == "" {
+			t.Fatal(first, err)
+		}
+		// Interrupted mid-restore: state.yaml still says restoring.
+		f.h.mu.Lock()
+		e := f.h.st.Instances["grafana-b"]
+		e.State, e.Backup = state.InstanceRestoring, first.PreRestoreBackup
+		f.h.st.Instances["grafana-b"] = e
+		f.h.saveLocked()
+		f.h.mu.Unlock()
+		if async {
+			a, err := f.h.StartRestore("grafana-b", entry.Archive, directory.Human("root"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			waitOp(t, f.h, "grafana-b", a.OpID)
+		} else if _, err := f.h.RestoreInstance("grafana-b", entry.Archive, directory.Human("root")); err != nil {
+			t.Fatal(err)
+		}
+		for _, r := range records(t, f, "grafana-b") {
+			if !r.OK {
+				t.Fatalf("async=%v: %+v", async, r)
+			}
+			byCode := checkWarningDetails(t, r)
+			if len(byCode["rolled_back"]) != 1 || !strings.Contains(byCode["rolled_back"][0].Text, "was rolled back from its pre-restore backup "+first.PreRestoreBackup) ||
+				len(byCode["volume_emptied"]) != 1 || byCode["volume_emptied"][0].Volume != cache {
+				t.Errorf("async=%v: details %+v", async, r.WarningDetails)
+			}
+			// Each text once.
+			seen := map[string]bool{}
+			for _, w := range r.Warnings {
+				if seen[w] {
+					t.Errorf("async=%v: %q twice", async, w)
+				}
+				seen[w] = true
+			}
+		}
+	}
+}
+
+// mediaB is a created media-b whose template has a path setting key (a
+// mount on its web service); value "" leaves it unset.
+func mediaB(t *testing.T, key, value string) *fixture {
+	t.Helper()
+	m := strings.NewReplacer("grafana", "media", "Grafana", "Media", "GRAFANA", "MEDIA").Replace(v2GrafanaManifest) +
+		"settings:\n  options:\n    - {key: " + key + ", label: Data, type: path, target: {service: web, mount: /data-dir}}\n"
+	c := strings.NewReplacer("grafana", "media", "GRAFANA", "MEDIA").Replace(v2GrafanaCompose)
+	f := newInstanceFixtureExtra(t, nil, nil, map[string][2]string{"media": {m, c}})
+	simulateCompose(f, 0)
+	if f.h.Template("media") == nil {
+		t.Fatal("media not loaded")
+	}
+	if err := f.h.CreateInstance("media", "media-b", nil); err != nil {
+		t.Fatal(err)
+	}
+	if value != "" {
+		if err := f.h.save("media-b", SettingsUpdate{Values: vals(key, value)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return f
 }

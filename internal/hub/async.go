@@ -183,9 +183,9 @@ func (h *Hub) finishAsync(id, op string, p *Progress, result map[string]string, 
 		r.Hint, r.HintAction = opHint(r.Error + "\n" + r.Output)
 	}
 	p.mu.Lock()
-	opID, actor, warningDetails := p.rec.OpID, p.rec.Actor, p.rec.WarningDetails
+	opID, actor := p.rec.OpID, p.rec.Actor
 	p.mu.Unlock()
-	r.OpID, r.Running, r.Result, r.Warnings, r.WarningDetails, r.Actor = opID, false, result, warnings, warningDetails, actor
+	r.OpID, r.Running, r.Result, r.Warnings, r.Actor = opID, false, result, warnings, actor
 	if err != nil {
 		r.Status = errStatus(err)
 		if !(isStopErr(err) && p.stopAccepted()) {
