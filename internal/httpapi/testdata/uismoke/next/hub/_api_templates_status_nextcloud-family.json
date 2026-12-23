@@ -1,0 +1,7 @@
+[
+  {"name": "pc-nextcloud-family-app-1", "service": "app", "state": "running", "status": "running (healthy)"},
+  {"name": "pc-nextcloud-family-db-1", "service": "db", "state": "running", "status": "running (healthy)"},
+  {"name": "pc-nextcloud-family-redis-1", "service": "redis", "state": "running", "status": "running"},
+  {"name": "pc-nextcloud-family-office-1", "service": "office", "state": "restarting", "status": "restarting (3 times)"},
+  {"name": "pc-nextcloud-family-setup-1", "service": "setup", "state": "exited", "status": "exited (0)", "job": true, "job_state": "done"}
+]
