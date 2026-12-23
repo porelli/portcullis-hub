@@ -163,35 +163,45 @@ func extraFunc(enrolled []Domain) func(string) bool {
 // instance already has this host (a domain that stopped being assignable
 // keeps its hostnames, §12.3).
 func placeHost(router, host, main string, enrolled []Domain, keep bool) error {
+	field := hostField(router)
 	if host == main {
-		return statusErr(409, "hostname %s is a core hostname (the portal)", host)
+		return fieldErr(409, field, CodeNotAllowed, "hostname %s is a core hostname (the portal)", host)
 	}
 	if !templates.ValidHostname(host) {
-		return statusErr(400, "hostname %q (host router %s) is not a valid hostname (lowercase labels, no scheme, port or wildcard, at most 253 characters)", host, router)
+		return fieldErr(400, field, CodeInvalid, "hostname %q (host router %s) is not a valid hostname (lowercase labels, no scheme, port or wildcard, at most 253 characters)", host, router)
 	}
 	if d, ok := extraDomainOf(host, enrolled); ok {
 		if rest := strings.TrimSuffix(strings.TrimSuffix(host, d.Name), "."); rest != "" && !templates.ValidLabel(rest) {
-			return statusErr(400, "hostname %s (host router %s): only %s or <label>.%s — the domain's certificate covers one label", host, router, d.Name, d.Name)
+			return fieldErr(400, field, CodeInvalid, "hostname %s (host router %s): only %s or <label>.%s — the domain's certificate covers one label", host, router, d.Name, d.Name)
 		}
 		if d.State == DomainUnreachable && !keep {
 			return errDomainsUnreachable(host, router, d.Name)
 		}
 		if d.State == DomainMissing && !keep {
-			return statusErr(409, "hostname %s (host router %s): domain %s is no longer listed by the domains service (state %q): add it again before giving it new hostnames", host, router, d.Name, d.State)
+			return fieldErr(409, field, CodeNotAllowed, "hostname %s (host router %s): domain %s is no longer listed by the domains service (state %q): add it again before giving it new hostnames", host, router, d.Name, d.State)
 		}
 		if d.State != DomainReady && !keep {
-			return statusErr(409, "hostname %s (host router %s): domain %s is not assignable yet (state %q: its records or certificate are not ready)", host, router, d.Name, d.State)
+			return fieldErr(409, field, CodeNotAllowed, "hostname %s (host router %s): domain %s is not assignable yet (state %q: its records or certificate are not ready)", host, router, d.Name, d.State)
 		}
 		return nil
 	}
 	label, ok := strings.CutSuffix(host, "."+main)
 	if !ok {
-		return statusErr(400, "hostname %s (host router %s) is neither <label>.%s nor on an added domain", host, router, main)
+		return fieldErr(400, field, CodeInvalid, "hostname %s (host router %s) is neither <label>.%s nor on an added domain", host, router, main)
 	}
 	if !templates.ValidLabel(label) {
-		return statusErr(400, "hostname %s (host router %s): only <label>.%s — deeper names need an added domain", host, router, main)
+		return fieldErr(400, field, CodeInvalid, "hostname %s (host router %s): only <label>.%s — deeper names need an added domain", host, router, main)
 	}
 	return nil
+}
+
+// hostField is host router r's field (§11.9): hosts.<router>, hosts when
+// the refusal names none.
+func hostField(r string) string {
+	if r == "" {
+		return "hosts"
+	}
+	return "hosts." + r
 }
 
 // instanceSuffix is the id without a leading "<template>-" (§11.3).
@@ -227,7 +237,7 @@ func defaultHostsFor(t *templates.Template, id, domain string) (map[string]strin
 	for r, sub := range t.HostRouters {
 		h, ok := defaultHost(sub, suffix, domain)
 		if !ok {
-			return nil, statusErr(400, "host router %s: no valid default hostname for %s-%s.%s — give an explicit hostname", r, sub, suffix, domain)
+			return nil, fieldErr(400, hostField(r), CodeRequired, "host router %s: no valid default hostname for %s-%s.%s — give an explicit hostname", r, sub, suffix, domain)
 		}
 		out[r] = h
 	}
@@ -277,7 +287,7 @@ func (h *Hub) resolveHostsLocked(t *templates.Template, id string, hosts, curren
 	sort.Strings(routers)
 	for _, r := range routers {
 		if _, ok := t.HostRouters[r]; !ok {
-			return templates.Template{}, statusErr(400, "%s is not a host router of template %s", r, t.TemplateID)
+			return templates.Template{}, fieldErr(400, "hosts", CodeUnknown, "%s is not a host router of template %s", r, t.TemplateID)
 		}
 		host := NormalizeHost(hosts[r])
 		keep := false
@@ -291,14 +301,14 @@ func (h *Hub) resolveHostsLocked(t *templates.Template, id string, hosts, curren
 	}
 	view, err := h.newViewLocked(t, id, norm, extraFunc(enrolled))
 	if err != nil {
-		return templates.Template{}, statusErr(400, "%v", err)
+		return templates.Template{}, fieldErr(400, "hosts", CodeInvalid, "%v", err)
 	}
 	// Hostnames the routing can't serve (a router mixing main- and
 	// extra-domain hosts, a chain reaching portcullis-auth on an extra
 	// domain) are refused now, not at the next enable.
 	if len(view.ExtraHosts) > 0 {
 		if _, err := h.routeLabelsLocked(&view); err != nil {
-			return templates.Template{}, statusErr(400, "these hostnames can't be routed: %v", err)
+			return templates.Template{}, fieldErr(400, "hosts", CodeInvalid, "these hostnames can't be routed: %v", err)
 		}
 	}
 	return view, nil
@@ -322,11 +332,11 @@ func (h *Hub) checkInstanceHostsLocked(v *templates.Template, runtime map[string
 	for _, r := range routers {
 		host := v.Hosts[r]
 		if o, ok := seen[host]; ok {
-			return statusErr(409, "hostname %s is used by host routers %s and %s", host, o, r)
+			return fieldErr(409, hostField(r), CodeInUse, "hostname %s is used by host routers %s and %s", host, o, r)
 		}
 		seen[host] = r
 		if host == main {
-			return statusErr(409, "hostname %s is a core hostname (the portal)", host)
+			return fieldErr(409, hostField(r), CodeNotAllowed, "hostname %s is a core hostname (the portal)", host)
 		}
 	}
 	// Every host, main or extra-domain, whatever its classification: never
@@ -337,14 +347,23 @@ func (h *Hub) checkInstanceHostsLocked(v *templates.Template, runtime map[string
 		host := v.Hosts[r]
 		for sub := range coreSubs {
 			if c := sub + "." + main; host == c || strings.HasSuffix(host, "."+c) {
-				return statusErr(409, "hostname %s (host router %s) is at or under the core hostname %s", host, r, c)
+				return fieldErr(409, hostField(r), CodeNotAllowed, "hostname %s (host router %s) is at or under the core hostname %s", host, r, c)
 			}
 		}
+	}
+	// routerOf is the router of a main-domain host label ("" = none).
+	routerOf := func(sub string) string {
+		for _, r := range routers {
+			if v.Hosts[r] == sub+"."+main {
+				return r
+			}
+		}
+		return ""
 	}
 	mine := map[string]bool{}
 	for _, sub := range v.Subdomains {
 		if coreSubs[sub] {
-			return statusErr(409, "hostname %s.%s is a core hostname", sub, h.cfg.Domain)
+			return fieldErr(409, hostField(routerOf(sub)), CodeNotAllowed, "hostname %s.%s is a core hostname", sub, h.cfg.Domain)
 		}
 		mine[sub] = true
 	}
@@ -368,12 +387,12 @@ func (h *Hub) checkInstanceHostsLocked(v *templates.Template, runtime map[string
 	}
 	for _, r := range routers {
 		if why := mailHost(v.Hosts[r]); why != "" {
-			return statusErr(409, "%s", why)
+			return fieldErr(409, hostField(r), CodeNotAllowed, "%s", why)
 		}
 	}
 	for _, sub := range v.Subdomains {
 		if why := mailHost(sub + "." + main); why != "" {
-			return statusErr(409, "%s", why)
+			return fieldErr(409, hostField(routerOf(sub)), CodeNotAllowed, "%s", why)
 		}
 	}
 	subClash := func(subs []string) string {
@@ -391,11 +410,11 @@ func (h *Hub) checkInstanceHostsLocked(v *templates.Template, runtime map[string
 		}
 		for _, oh := range o.Hosts {
 			if r, ok := seen[oh]; ok {
-				return statusErr(409, "hostname %s (host router %s) is already used by instance %s", oh, r, o.ID)
+				return fieldErr(409, hostField(r), CodeInUse, "hostname %s (host router %s) is already used by instance %s", oh, r, o.ID)
 			}
 		}
 		if s := subClash(o.Subdomains); s != "" {
-			return statusErr(409, "hostname %s.%s is already routed by instance %s", s, h.cfg.Domain, o.ID)
+			return fieldErr(409, hostField(routerOf(s)), CodeInUse, "hostname %s.%s is already routed by instance %s", s, h.cfg.Domain, o.ID)
 		}
 	}
 	// Instances without a view (template missing, hosts no longer fit)
@@ -406,7 +425,7 @@ func (h *Hub) checkInstanceHostsLocked(v *templates.Template, runtime map[string
 		}
 		for _, oh := range e.Hosts {
 			if r, ok := seen[NormalizeHost(oh)]; ok {
-				return statusErr(409, "hostname %s (host router %s) is held by instance %s (its template is missing or broken)", oh, r, id)
+				return fieldErr(409, hostField(r), CodeInUse, "hostname %s (host router %s) is held by instance %s (its template is missing or broken)", oh, r, id)
 			}
 		}
 	}
@@ -417,8 +436,11 @@ func (h *Hub) checkInstanceHostsLocked(v *templates.Template, runtime map[string
 		// Snapshots store full hosts (v5), main-domain and extra-domain.
 		for _, host := range append(append([]string{}, snap.Hosts...), snap.PublicHosts...) {
 			label, onMain := strings.CutSuffix(host, "."+main)
-			if _, ok := seen[host]; ok || (onMain && mine[label]) {
-				return statusErr(409, "hostname %s is still published for instance %s (its template is missing)", host, id)
+			if r, ok := seen[host]; ok || (onMain && mine[label]) {
+				if !ok {
+					r = routerOf(label)
+				}
+				return fieldErr(409, hostField(r), CodeInUse, "hostname %s is still published for instance %s (its template is missing)", host, id)
 			}
 		}
 	}
@@ -436,7 +458,7 @@ func (h *Hub) checkInstanceHostsLocked(v *templates.Template, runtime map[string
 		}
 		for _, oh := range runtime[id] {
 			if r, ok := seen[NormalizeHost(oh)]; ok {
-				return statusErr(409, "hostname %s (host router %s) is still routed by the running project of %s — restart or stop it first", oh, r, id)
+				return fieldErr(409, hostField(r), CodeInUse, "hostname %s (host router %s) is still routed by the running project of %s — restart or stop it first", oh, r, id)
 			}
 		}
 	}
@@ -450,7 +472,7 @@ func (h *Hub) checkInstanceHostsLocked(v *templates.Template, runtime map[string
 		// enrolled team-a.<main> can't take a template's team-a.<main>.
 		for _, s := range tt.Subdomains {
 			if r, ok := seen[s+"."+main]; ok {
-				return statusErr(409, "hostname %s.%s (host router %s) is the default hostname of template %s (source %s)", s, h.cfg.Domain, r, tt.ID, tt.Source)
+				return fieldErr(409, hostField(r), CodeInUse, "hostname %s.%s (host router %s) is the default hostname of template %s (source %s)", s, h.cfg.Domain, r, tt.ID, tt.Source)
 			}
 		}
 	}

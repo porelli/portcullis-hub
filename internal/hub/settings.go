@@ -259,18 +259,18 @@ func parseRows(kinds *settings.Registry, folders FolderSource, o *templates.Opti
 	out := make([]state.GroupValue, 0, len(rows))
 	for i, r := range rows {
 		if !validRowGroup(r.Group) {
-			return nil, statusErr(400, "setting %s: row %d: %q is not a group name", o.Key, i+1, r.Group)
+			return nil, fieldErr(400, settingField(o.Key), CodeInvalid, "setting %s: row %d: %q is not a group name", o.Key, i+1, r.Group)
 		}
 		if seen[strings.ToLower(r.Group)] {
-			return nil, statusErr(400, "setting %s: group %s has more than one row (one value per group)", o.Key, r.Group)
+			return nil, fieldErr(400, groupField(o.Key, r.Group), CodeTaken, "setting %s: group %s has more than one row (one value per group)", o.Key, r.Group)
 		}
 		seen[strings.ToLower(r.Group)] = true
 		if r.Value == nil {
-			return nil, statusErr(400, "setting %s: group %s: no value", o.Key, r.Group)
+			return nil, fieldErr(400, groupField(o.Key, r.Group), CodeRequired, "setting %s: group %s: no value", o.Key, r.Group)
 		}
 		v, err := parseValue(kinds, folders, o, r.Value)
 		if err != nil {
-			return nil, statusErr(400, "setting %s: group %s: %v", o.Key, r.Group, err)
+			return nil, fieldErr(400, groupField(o.Key, r.Group), CodeInvalid, "setting %s: group %s: %v", o.Key, r.Group, err)
 		}
 		out = append(out, state.GroupValue{Group: r.Group, GroupID: r.GroupID, Value: storedValue(v)})
 	}
@@ -283,7 +283,7 @@ func rowsFromInput(o *templates.Option, in []GroupValueInput) ([]state.GroupValu
 	for i, r := range in {
 		v, err := decodeRaw(r.Value)
 		if err != nil {
-			return nil, statusErr(400, "setting %s: row %d: %v", o.Key, i+1, err)
+			return nil, fieldErr(400, settingField(o.Key), CodeInvalid, "setting %s: row %d: %v", o.Key, i+1, err)
 		}
 		out = append(out, state.GroupValue{Group: r.Group, Value: v})
 	}
@@ -294,14 +294,14 @@ func rowsFromInput(o *templates.Option, in []GroupValueInput) ([]state.GroupValu
 // o (required, stored canonical), a rule the template offers, valid rows.
 func parsePerson(kinds *settings.Registry, folders FolderSource, o *templates.Option, p state.PersonSetting) (state.PersonSetting, error) {
 	if p.Default == nil {
-		return p, statusErr(400, "setting %s: a per-person option needs a default", o.Key)
+		return p, fieldErr(400, settingField(o.Key), CodeRequired, "setting %s: a per-person option needs a default", o.Key)
 	}
 	def, err := parseValue(kinds, folders, o, p.Default)
 	if err != nil {
-		return p, statusErr(400, "setting %s: default: %v", o.Key, err)
+		return p, fieldErr(400, settingField(o.Key), CodeInvalid, "setting %s: default: %v", o.Key, err)
 	}
 	if p.Resolve != "" && p.Resolve != o.Resolve && !slices.Contains(o.ResolveChoices, p.Resolve) {
-		return p, statusErr(400, "setting %s: resolve %q is not one the template offers", o.Key, p.Resolve)
+		return p, fieldErr(400, settingField(o.Key), CodeNotAllowed, "setting %s: resolve %q is not one the template offers", o.Key, p.Resolve)
 	}
 	rows, err := parseRows(kinds, folders, o, p.Rows)
 	if err != nil {
@@ -334,36 +334,37 @@ func parseSettings(t *templates.Template, kinds *settings.Registry, folders Fold
 	scoped := func(key, scope string) (*templates.Option, error) {
 		o := optionByKey(t, key)
 		if o == nil {
-			return nil, statusErr(400, "unknown setting %q", clip(key, 64))
+			return nil, fieldErr(400, settingField(clip(key, 64)), CodeUnknown, "unknown setting %q", clip(key, 64))
 		}
 		if hubSetOption(o) {
 			// Per-person values the Hub computes (F5): no admin value.
-			return nil, statusErr(400, "setting %s is set by the Hub for each person: it takes no admin value", key)
+			return nil, fieldErr(400, settingField(key), CodeNotAllowed, "setting %s is set by the Hub for each person: it takes no admin value", key)
 		}
 		if o.EffectiveScope() != scope {
-			return nil, statusErr(400, "setting %s is a %s option, not %s", key, o.EffectiveScope(), scope)
+			return nil, fieldErr(400, settingField(key), CodeNotAllowed, "setting %s is a %s option, not %s", key, o.EffectiveScope(), scope)
 		}
 		return o, nil
 	}
 	for _, k := range slices.Sorted(maps.Keys(u.Values)) {
 		if templates.IsAddress(k) && !u.addresses {
-			return nil, statusErr(400, "setting %s is a record field: save records through records (§13.20)", clip(k, 64))
+			return nil, fieldErr(400, settingField(clip(k, 64)), CodeNotAllowed, "setting %s is a record field: save records through records (§13.20)", clip(k, 64))
 		}
 		o, err := scoped(k, templates.ScopeInstance)
 		if err != nil {
 			return nil, err
 		}
 		if o.Type == templates.TypeRecords {
-			return nil, statusErr(400, "setting %s is a records option: save it through records (§13.20)", k)
+			return nil, fieldErr(400, settingField(k), CodeNotAllowed, "setting %s is a records option: save it through records (§13.20)", k)
 		}
 		if o.Type == templates.TypeSecret {
 			// Write-only secrets (contract §13.10) have their own store;
-			// a secret is never taken as a plain value.
-			return nil, statusErr(400, "setting %s is a secret: secret values are write-only and can't be set as a plain value", k)
+			// a secret is never taken as a plain value. The refusal names
+			// the option, never the value.
+			return nil, fieldErr(400, settingField(k), CodeNotAllowed, "setting %s is a secret: secret values are write-only and can't be set as a plain value", k)
 		}
 		raw, err := decodeRaw(u.Values[k])
 		if err != nil {
-			return nil, statusErr(400, "setting %s: %v", k, err)
+			return nil, fieldErr(400, settingField(k), CodeInvalid, "setting %s: %v", k, err)
 		}
 		if raw == nil {
 			out.values[k] = nil
@@ -374,10 +375,10 @@ func parseSettings(t *templates.Template, kinds *settings.Registry, folders Fold
 		}
 		v, err := parseValue(kinds, folders, o, raw)
 		if err != nil {
-			return nil, statusErr(400, "setting %s: %v", k, err)
+			return nil, fieldErr(400, settingField(k), CodeInvalid, "setting %s: %v", k, err)
 		}
 		if _, err := renderOptionEnv(o, v); err != nil {
-			return nil, statusErr(400, "setting %s: %v", k, err)
+			return nil, fieldErr(400, settingField(k), CodeInvalid, "setting %s: %v", k, err)
 		}
 		out.values[k] = v
 		if isGroupOption(o) {
@@ -402,7 +403,7 @@ func parseSettings(t *templates.Template, kinds *settings.Registry, folders Fold
 		sent(k, pc.Rows)
 		def, err := decodeRaw(pc.Default)
 		if err != nil {
-			return nil, statusErr(400, "setting %s: default: %v", k, err)
+			return nil, fieldErr(400, settingField(k), CodeInvalid, "setting %s: default: %v", k, err)
 		}
 		rows, err := rowsFromInput(o, pc.Rows)
 		if err != nil {
@@ -422,7 +423,7 @@ func parseSettings(t *templates.Template, kinds *settings.Registry, folders Fold
 		if o.Type == templates.TypeSecret {
 			// Never stored in state.yaml nor served (the validator refuses
 			// the template too).
-			return nil, statusErr(400, "setting %s is a secret: a secret takes no group records (only an instance value, set under secrets)", k)
+			return nil, fieldErr(400, settingField(k), CodeNotAllowed, "setting %s is a secret: a secret takes no group records (only an instance value, set under secrets)", k)
 		}
 		sent(k, u.Groups[k])
 		in, err := rowsFromInput(o, u.Groups[k])
@@ -439,7 +440,7 @@ func parseSettings(t *templates.Template, kinds *settings.Registry, folders Fold
 			recs = append(recs, settings.Row{Group: r.Group, Value: v})
 		}
 		if _, err := renderGroupEnv(o, recs); err != nil {
-			return nil, statusErr(400, "setting %s: %v", k, err)
+			return nil, fieldErr(400, settingField(k), CodeInvalid, "setting %s: %v", k, err)
 		}
 		out.groups[k] = rows
 	}
@@ -448,11 +449,11 @@ func parseSettings(t *templates.Template, kinds *settings.Registry, folders Fold
 	}
 	for _, k := range slices.Sorted(maps.Keys(u.Secrets)) {
 		if templates.IsAddress(k) && !u.addresses {
-			return nil, statusErr(400, "setting %s is a record field: set record secrets through records (§13.20)", clip(k, 64))
+			return nil, fieldErr(400, settingField(clip(k, 64)), CodeNotAllowed, "setting %s is a record field: set record secrets through records (§13.20)", clip(k, 64))
 		}
 		o := optionByKey(t, k)
 		if o == nil || o.Type != templates.TypeSecret {
-			return nil, statusErr(400, "setting %q is not a secret option", clip(k, 64))
+			return nil, fieldErr(400, settingField(clip(k, 64)), CodeUnknown, "setting %q is not a secret option", clip(k, 64))
 		}
 		op, err := parseSecretChange(kinds, o, u.Secrets[k])
 		if err != nil {
@@ -470,10 +471,10 @@ func parseSettings(t *templates.Template, kinds *settings.Registry, folders Fold
 // the value.
 func parseSecretChange(kinds *settings.Registry, o *templates.Option, c SecretChange) (secretOp, error) {
 	if o.EffectiveScope() != templates.ScopeInstance {
-		return secretOp{}, statusErr(400, "setting %s: only instance secrets can be set", o.Key)
+		return secretOp{}, fieldErr(400, settingField(o.Key), CodeNotAllowed, "setting %s: only instance secrets can be set", o.Key)
 	}
 	if c.Value != nil && *c.Value == "" && !c.Clear && !c.Generate {
-		return secretOp{}, statusErr(400, "setting %s: an empty value doesn't clear a secret: clearing needs an explicit action (clear)", o.Key)
+		return secretOp{}, fieldErr(400, settingField(o.Key), CodeRequired, "setting %s: an empty value doesn't clear a secret: clearing needs an explicit action (clear)", o.Key)
 	}
 	n := 0
 	for _, b := range []bool{c.Value != nil, c.Generate, c.Clear} {
@@ -482,14 +483,14 @@ func parseSecretChange(kinds *settings.Registry, o *templates.Option, c SecretCh
 		}
 	}
 	if n != 1 {
-		return secretOp{}, statusErr(400, "setting %s: give exactly one of a value, generate or clear", o.Key)
+		return secretOp{}, fieldErr(400, settingField(o.Key), CodeInvalid, "setting %s: give exactly one of a value, generate or clear", o.Key)
 	}
 	switch {
 	case c.Clear:
 		return secretOp{clear: true}, nil
 	case c.Generate:
 		if o.Generate == nil {
-			return secretOp{}, statusErr(400, "setting %s: the template declares no generate for this secret: enter a value", o.Key)
+			return secretOp{}, fieldErr(400, settingField(o.Key), CodeNotAllowed, "setting %s: the template declares no generate for this secret: enter a value", o.Key)
 		}
 		v, err := generateSecret(o.Generate)
 		if err != nil {
@@ -499,10 +500,11 @@ func parseSecretChange(kinds *settings.Registry, o *templates.Option, c SecretCh
 	}
 	v, err := parseValue(kinds, nil, o, *c.Value)
 	if err != nil {
-		return secretOp{}, statusErr(400, "setting %s: %s", o.Key, redactValues(err.Error(), []string{*c.Value}))
+		// Named by its option; the typed value is redacted from the text.
+		return secretOp{}, fieldErr(400, settingField(o.Key), CodeInvalid, "setting %s: %s", o.Key, redactValues(err.Error(), []string{*c.Value}))
 	}
 	if _, err := renderOptionEnv(o, v); err != nil {
-		return secretOp{}, statusErr(400, "setting %s: %s", o.Key, redactValues(err.Error(), []string{*c.Value}))
+		return secretOp{}, fieldErr(400, settingField(o.Key), CodeInvalid, "setting %s: %s", o.Key, redactValues(err.Error(), []string{*c.Value}))
 	}
 	return secretOp{value: *c.Value}, nil
 }
@@ -516,15 +518,15 @@ func validatePorts(t *templates.Template, ports map[string]string) error {
 	}
 	for _, k := range slices.Sorted(maps.Keys(ports)) {
 		if !known[k] {
-			return statusErr(400, "unknown port setting %q", clip(k, 64))
+			return fieldErr(400, "ports."+clip(k, 64), CodeUnknown, "unknown port setting %q", clip(k, 64))
 		}
 		if templates.HasControlChars(ports[k]) {
-			return statusErr(400, "port setting %s contains control characters", k)
+			return fieldErr(400, "ports."+k, CodeInvalid, "port setting %s contains control characters", k)
 		}
 	}
 	for _, p := range t.Manifest.Ports {
 		if b := ports[p.Key+"_BIND"]; b != "" && net.ParseIP(b) == nil {
-			return statusErr(400, "bind address for %s must be an IP address", p.Key)
+			return fieldErr(400, "ports."+p.Key+"_BIND", CodeInvalid, "bind address for %s must be an IP address", p.Key)
 		}
 		v, ok := ports[p.Key]
 		if !ok {
@@ -532,18 +534,18 @@ func validatePorts(t *templates.Template, ports map[string]string) error {
 		}
 		if v == "" {
 			if p.Required {
-				return statusErr(400, "port %s is required", p.Key)
+				return fieldErr(400, "ports."+p.Key, CodeRequired, "port %s is required", p.Key)
 			}
 			continue
 		}
 		if p.Range != "" {
 			if _, _, ok := parsePortRange(v); !ok {
-				return statusErr(400, "port range %s must be low-high within 1-65535", p.Key)
+				return fieldErr(400, "ports."+p.Key, CodeInvalid, "port range %s must be low-high within 1-65535", p.Key)
 			}
 			continue
 		}
 		if n, err := strconv.Atoi(v); err != nil || n < 1 || n > 65535 {
-			return statusErr(400, "port %s must be 1-65535", p.Key)
+			return fieldErr(400, "ports."+p.Key, CodeInvalid, "port %s must be 1-65535", p.Key)
 		}
 	}
 	return nil
@@ -642,23 +644,23 @@ func configCheck(t *templates.Template, kinds *settings.Registry, folders Folder
 		nl := t.Manifest.Auth.NativeLogin
 		switch {
 		case !t.Manifest.Auth.HasNativeLogin():
-			out = append(out, statusErr(400, "this app has no sign-in choice (its template doesn't declare auth.native_login)"))
+			out = append(out, fieldErr(400, "sign_in", CodeNotAllowed, "this app has no sign-in choice (its template doesn't declare auth.native_login)"))
 		case *u.SignIn == SignInNative && declaresHeaders(&t.Manifest):
 			// Headers need group-gate in front (spec call 13): without
 			// it nothing strips a client's forged copy.
-			out = append(out, statusErr(400, "the app's own login without Portcullis can't be chosen: its settings deliver headers (%s), which need Portcullis sign-in", strings.Join(headerNames(&t.Manifest), ", ")))
+			out = append(out, fieldErr(400, "sign_in", CodeNotAllowed, "the app's own login without Portcullis can't be chosen: its settings deliver headers (%s), which need Portcullis sign-in", strings.Join(headerNames(&t.Manifest), ", ")))
 		case *u.SignIn == SignInNative && !nl.AllowWithoutGateway:
-			out = append(out, statusErr(400, "this template doesn't allow the app's own login without Portcullis"))
+			out = append(out, fieldErr(400, "sign_in", CodeNotAllowed, "this template doesn't allow the app's own login without Portcullis"))
 		case *u.SignIn != SignInNative && *u.SignIn != SignInGateway:
-			out = append(out, statusErr(400, "sign-in must be %q or %q", SignInGateway, SignInNative))
+			out = append(out, fieldErr(400, "sign_in", CodeInvalid, "sign-in must be %q or %q", SignInGateway, SignInNative))
 		}
 	}
 	if u.SignInTemplate != nil && *u.SignInTemplate != "" {
 		switch {
 		case !configCapability(t, native).Templates:
-			out = append(out, statusErr(400, "sign-in template: this app takes none (auth method %s: Portcullis doesn't sign people in to it, or its YubiKey certificate is its sign-in)", configCapability(t, native).Enforcement))
+			out = append(out, fieldErr(400, "sign_in_template", CodeNotAllowed, "sign-in template: this app takes none (auth method %s: Portcullis doesn't sign people in to it, or its YubiKey certificate is its sign-in)", configCapability(t, native).Enforcement))
 		case !state.SignInTemplateIDRe.MatchString(*u.SignInTemplate):
-			out = append(out, statusErr(400, "sign-in template %q: not a template id", clip(*u.SignInTemplate, 64)))
+			out = append(out, fieldErr(400, "sign_in_template", CodeInvalid, "sign-in template %q: not a template id", clip(*u.SignInTemplate, 64)))
 		}
 	}
 	if _, err := validatePublic(t, u); err != nil {
@@ -1201,9 +1203,13 @@ func pickableLocked(si state.SignIn, pick *string) error {
 		return nil
 	}
 	if !state.SignInTemplateIDRe.MatchString(*pick) {
-		return statusErr(400, "sign-in template %q: not a template id", clip(*pick, 64))
+		return fieldErr(400, "sign_in_template", CodeInvalid, "sign-in template %q: not a template id", clip(*pick, 64))
 	}
-	return pickable(si, *pick)
+	err := pickable(si, *pick)
+	if err != nil && errStatus(err) == 404 {
+		return withField(err, "sign_in_template", CodeUnknown)
+	}
+	return withField(err, "sign_in_template", CodeNotAllowed)
 }
 
 // nextSettingsLocked applies parsed to cur: the new settings, the effect
@@ -1267,7 +1273,7 @@ func (h *Hub) nextSettingsLocked(t *templates.Template, cur state.InstanceSettin
 		// A record field may be left empty: its record is then incomplete,
 		// stored and not served (§13.20, ruling R10).
 		if (okA && o.Required && settingsEmpty(after) || !okA && o.Required) && !templates.IsAddress(k) {
-			return next, nil, nil, nil, statusErr(400, "setting %s is required", k)
+			return next, nil, nil, nil, fieldErr(400, settingField(k), CodeRequired, "setting %s is required", k)
 		}
 		if okA == okB && reflect.DeepEqual(after, before) {
 			continue
@@ -1301,7 +1307,7 @@ func (h *Hub) nextSettingsLocked(t *templates.Template, cur state.InstanceSettin
 				continue
 			}
 			if o.Required {
-				return next, nil, nil, nil, statusErr(400, "setting %s is required", k)
+				return next, nil, nil, nil, fieldErr(400, settingField(k), CodeRequired, "setting %s is required", k)
 			}
 			delete(next.Secrets, k)
 			detail = secretCleared
@@ -1336,12 +1342,12 @@ func (h *Hub) nextSettingsLocked(t *templates.Template, cur state.InstanceSettin
 		ids := parsed.groupIDs[k]
 		for _, n := range slices.Sorted(maps.Keys(ids)) {
 			if old, ok := cur.GroupIDs[k][n]; ok && old != 0 && old != ids[n] {
-				return next, nil, nil, nil, statusErr(409, "setting %s: group %s was re-created since it was saved (id %d, now %d): remove it, save, then add it again", k, n, old, ids[n])
+				return next, nil, nil, nil, fieldErr(409, settingField(k), CodeStale, "setting %s: group %s was re-created since it was saved (id %d, now %d): remove it, save, then add it again", k, n, old, ids[n])
 			}
 			// The id the panel showed must still be the stored one: a
 			// stale panel never re-binds a purged or re-created group.
 			if sent, ok := parsed.sentValueIDs[k][n]; ok && (cur.GroupIDs[k][n] != sent || ids[n] != sent) {
-				return next, nil, nil, nil, statusErr(409, "setting %s: group %s was re-created since it was saved (or removed from the setting): reload, then add it again", k, n)
+				return next, nil, nil, nil, fieldErr(409, settingField(k), CodeStale, "setting %s: group %s was re-created since it was saved (or removed from the setting): reload, then add it again", k, n)
 			}
 		}
 		if len(ids) == 0 {
@@ -1371,7 +1377,7 @@ func (h *Hub) nextSettingsLocked(t *templates.Template, cur state.InstanceSettin
 		}
 	}
 	if touched := recordsTouched(parsed); len(touched) > 0 {
-		if err := h.checkRecordsLocked(t, next, touched); err != nil {
+		if err := h.checkRecordsLocked(t, next, touched, parsed); err != nil {
 			return next, nil, nil, nil, err
 		}
 	}

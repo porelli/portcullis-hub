@@ -237,17 +237,28 @@ export const api = createClient<paths>({
 });
 
 /**
- * API Error class with status code and optional error kind.
+ * API Error class with status code, optional error kind and, for a
+ * refusal that names what it concerns (contract §11.9, §13.12), its
+ * `field` ("" = the form as a whole) and `code`.
  */
 export class ApiError extends Error {
   constructor(
     message: string,
     public status: number,
-    public kind?: string
+    public kind?: string,
+    public field?: string,
+    public code?: string
   ) {
     super(message);
     this.name = 'ApiError';
   }
+}
+
+/** A JSON error body's ApiError: error, error_kind, field and code (strings only). */
+function jsonApiError(body: Record<string, unknown>, status: number): ApiError {
+  const str = (v: unknown): string | undefined => (typeof v === 'string' ? v : undefined);
+  const message = str(body.error) || 'Unknown error';
+  return new ApiError(message, status, str(body.error_kind), str(body.field), str(body.code));
 }
 
 /** The Hub is not responding (HTML 5xx to an /api/ call). */
@@ -302,9 +313,7 @@ export async function unwrap<T>(response: FetchResult): Promise<T> {
       // Check if it's a JSON response that openapi-fetch successfully parsed
       const errorBody = response.error as any;
       if (errorBody && typeof errorBody === 'object' && 'error' in errorBody) {
-        const message = errorBody.error || 'Unknown error';
-        const kind = errorBody.error_kind;
-        throw new ApiError(message, status, kind);
+        throw jsonApiError(errorBody, status);
       }
       // If it's a SyntaxError (malformed JSON), report it as such
       if (errorBody instanceof SyntaxError) {
@@ -317,9 +326,7 @@ export async function unwrap<T>(response: FetchResult): Promise<T> {
       const clone = httpResponse.clone();
       const body = await clone.json();
       if (body && typeof body === 'object' && 'error' in body) {
-        const message = body.error || 'Unknown error';
-        const kind = body.error_kind;
-        throw new ApiError(message, status, kind);
+        throw jsonApiError(body, status);
       }
     } catch (err) {
       // Body was already consumed or invalid JSON

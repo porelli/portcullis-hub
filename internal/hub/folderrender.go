@@ -465,12 +465,12 @@ func folderSaveCheck(t *templates.Template, cur state.InstanceSettings, folders 
 		}
 		if _, _, isRef, _ := folderRefOf(raw); isRef {
 			if settings.PerPersonTree(o) {
-				return statusErr(http.StatusConflict, errPerPersonFolder, k)
+				return fieldErr(http.StatusConflict, settingField(k), CodeNotAllowed, errPerPersonFolder, k)
 			}
-			return statusErr(http.StatusConflict, "setting %s: a shared folder value can't be set here: assign through Settings → Storage", k)
+			return fieldErr(http.StatusConflict, settingField(k), CodeNotAllowed, "setting %s: a shared folder value can't be set here: assign through Settings → Storage", k)
 		}
 		if id, _, isRef, _ := folderRefOf(cur.Values[k]); isRef {
-			return statusErr(http.StatusConflict, "setting %s uses shared folder %s: assign through Settings → Storage", k, id)
+			return fieldErr(http.StatusConflict, settingField(k), CodeNotAllowed, "setting %s uses shared folder %s: assign through Settings → Storage", k, id)
 		}
 	}
 	opts := t.Manifest.Options()
@@ -488,7 +488,7 @@ func folderSaveCheck(t *templates.Template, cur state.InstanceSettings, folders 
 			continue
 		}
 		if _, changed := u.Values[owner.Key]; changed {
-			return statusErr(http.StatusConflict, "setting %s: set by shared folder %s (gid %d)", owner.Key, f.Name, f.GID)
+			return fieldErr(http.StatusConflict, settingField(owner.Key), CodeFixed, "setting %s: set by shared folder %s (gid %d)", owner.Key, f.Name, f.GID)
 		}
 	}
 	return nil
@@ -510,7 +510,7 @@ func gidRangeSaveCheck(t *templates.Template, parsed *parsedSettings) error {
 	sort.Strings(keys)
 	for _, k := range keys {
 		if n, ok := idNumber(parsed.values[k]); ok && templates.InFolderGIDRange(n) {
-			return statusErr(http.StatusConflict, "setting %s (%s): %s (such values come only from a folder assignment)", k, refs[k], errGIDReserved)
+			return fieldErr(http.StatusConflict, settingField(k), CodeNotAllowed, "setting %s (%s): %s (such values come only from a folder assignment)", k, refs[k], errGIDReserved)
 		}
 	}
 	return nil

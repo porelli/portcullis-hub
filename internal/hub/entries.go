@@ -488,6 +488,15 @@ func (h *Hub) setEntry(ctx context.Context, instance, key, user string, raw json
 		h.auditOp(actor, "settings.person_value", target, detail, err)
 		return nil, nil, err
 	}
+	// adminField names the person's value in an admin's refusal (§13.12:
+	// settings.<key>.person.<user>); a person's own route keeps its plain
+	// text answer.
+	adminField := func(err error, code string) error {
+		if !admin {
+			return err
+		}
+		return withField(err, "settings."+key+".person."+user, code)
+	}
 	noEntry := func() (*MyEntry, *EntryRow, error) {
 		refused = true
 		return nil, nil, errNoEntry
@@ -518,7 +527,7 @@ func (h *Hub) setEntry(ctx context.Context, instance, key, user string, raw json
 	}
 	if admin && !o.AdminOverride {
 		h.mu.Unlock()
-		return refuse(statusErr(403, "setting %s: admins can't set this value (the template has no admin_override); an admin can clear it", key), "refused")
+		return refuse(adminField(statusErr(403, "setting %s: admins can't set this value (the template has no admin_override); an admin can clear it", key), CodeNotAllowed), "refused")
 	}
 	v, perr := decodeRaw(raw)
 	if perr == nil && v == nil {
@@ -532,7 +541,7 @@ func (h *Hub) setEntry(ctx context.Context, instance, key, user string, raw json
 	}
 	if perr != nil {
 		h.mu.Unlock()
-		return refuse(statusErr(400, "%s: %v", o.Label, perr), "refused")
+		return refuse(adminField(statusErr(400, "%s: %v", o.Label, perr), CodeInvalid), "refused")
 	}
 	s := h.st.Settings[instance].Clone()
 	if !h.typeMatchesLocked(t, key, o) {
@@ -546,7 +555,7 @@ func (h *Hub) setEntry(ctx context.Context, instance, key, user string, raw json
 			}
 			if other, ok := keep[u]; ok && entryKey(other) == entryKey(v) {
 				h.mu.Unlock()
-				return refuse(statusErr(409, "%s: this value is already registered for %s by another person", o.Label, instanceName(t)),
+				return refuse(adminField(statusErr(409, "%s: this value is already registered for %s by another person", o.Label, instanceName(t)), CodeTaken),
 					"refused: "+h.kinds.Display(o, v)+" is held by "+u)
 			}
 		}

@@ -77,13 +77,13 @@ type CreateRequest struct {
 func CheckLabel(label string) error {
 	switch {
 	case strings.TrimSpace(label) == "" && !hasHiddenText(label) && !templates.HasControlChars(label):
-		return statusErr(400, "a label is required (1–%d characters)", LabelMaxRunes)
+		return fieldErr(400, "label", CodeRequired, "a label is required (1–%d characters)", LabelMaxRunes)
 	case templates.HasControlChars(label) || hasHiddenText(label):
-		return statusErr(400, "the label must be one line of visible text: no control, invisible or format characters (%s)", VisibleText(label))
+		return fieldErr(400, "label", CodeInvalid, "the label must be one line of visible text: no control, invisible or format characters (%s)", VisibleText(label))
 	case utf8.RuneCountInString(label) > LabelMaxRunes:
-		return statusErr(400, "the label is longer than %d characters", LabelMaxRunes)
+		return fieldErr(400, "label", CodeInvalid, "the label is longer than %d characters", LabelMaxRunes)
 	case strings.TrimSpace(label) != label:
-		return statusErr(400, "the label may not start or end with white space")
+		return fieldErr(400, "label", CodeInvalid, "the label may not start or end with white space")
 	}
 	return nil
 }
@@ -207,24 +207,49 @@ func checkGroupChoice(t *templates.Template, gc GroupChoice) error {
 	switch gc.Mode {
 	case "", GroupsNew:
 		if gc.Users != "" || gc.Admins != "" {
-			return statusErr(400, "groups: users and admins are only for mode %q", GroupsExisting)
+			return fieldErr(400, "groups", CodeNotAllowed, "groups: users and admins are only for mode %q", GroupsExisting)
 		}
 		return nil
 	case GroupsExisting:
 	default:
-		return statusErr(400, "groups: mode must be %q or %q", GroupsNew, GroupsExisting)
+		return fieldErr(400, "groups", CodeInvalid, "groups: mode must be %q or %q", GroupsNew, GroupsExisting)
 	}
 	switch {
 	case raw.AccessGroup == "" && gc.Users != "":
-		return statusErr(400, "groups: template %s has no access group: leave users out", tid)
+		return fieldErr(400, "groups.users", CodeNotAllowed, "groups: template %s has no access group: leave users out", tid)
 	case raw.AdminGroup == "" && gc.Admins != "":
-		return statusErr(400, "groups: template %s has no admin group: leave admins out", tid)
+		return fieldErr(400, "groups.admins", CodeNotAllowed, "groups: template %s has no admin group: leave admins out", tid)
 	case raw.AccessGroup != "" && strings.TrimSpace(gc.Users) == "":
-		return statusErr(400, "groups: users (the group whose people can use it) is required")
+		return fieldErr(400, "groups.users", CodeRequired, "groups: users (the group whose people can use it) is required")
 	case raw.AdminGroup != "" && strings.TrimSpace(gc.Admins) == "":
-		return statusErr(400, "groups: admins (the group whose people administer it) is required")
+		return fieldErr(400, "groups.admins", CodeRequired, "groups: admins (the group whose people administer it) is required")
 	}
 	return nil
+}
+
+// bindGroupField is the field a binding refusal of users / admins is
+// about: the group it names (an unknown or ambiguous one), the users
+// group for a privileged one, else groups.
+func bindGroupField(err error, users, admins string) (field, code string) {
+	var ug *directory.UnknownGroupError
+	name, code := "", CodeInvalid
+	switch {
+	case errors.As(err, &ug):
+		name, code = ug.Name, CodeUnknown
+	case strings.HasPrefix(err.Error(), "the users group "):
+		return "groups.users", CodePrivileged
+	default:
+		if rest, ok := strings.CutPrefix(err.Error(), "group "); ok {
+			name, _, _ = strings.Cut(rest, " ")
+		}
+	}
+	switch {
+	case name != "" && strings.EqualFold(name, users):
+		return "groups.users", code
+	case name != "" && strings.EqualFold(name, admins):
+		return "groups.admins", code
+	}
+	return "groups", code
 }
 
 // bindGroups resolves an "existing" choice against LLDAP (Groups.
@@ -239,13 +264,24 @@ func (h *Hub) bindGroups(ctx context.Context, gc GroupChoice) (users, admins str
 	if groupsAPI == nil {
 		return "", "", statusErr(503, "users & groups is not available: the groups to bind can't be checked")
 	}
-	users, admins, err = groupsAPI.CheckBindGroups(ctx, strings.TrimSpace(gc.Users), strings.TrimSpace(gc.Admins))
+	wantU, wantA := strings.TrimSpace(gc.Users), strings.TrimSpace(gc.Admins)
+	users, admins, err = groupsAPI.CheckBindGroups(ctx, wantU, wantA)
 	var de *directory.Error
 	switch {
 	case errors.As(err, &de):
-		return "", "", &StatusError{Status: de.Status, Err: err}
+		err = &StatusError{Status: de.Status, Err: err}
 	case errors.Is(err, directory.ErrUnknownGroup):
-		return "", "", &StatusError{Status: 400, Err: err}
+		err = &StatusError{Status: 400, Err: err}
+	}
+	// A refusal of the choice (4xx) names the group it is about; the
+	// directory unavailable (5xx) is about none.
+	var se *StatusError
+	if errors.As(err, &se) && se.Status >= 400 && se.Status < 500 {
+		field, code := bindGroupField(err, wantU, wantA)
+		return "", "", withField(err, field, code)
+	}
+	if se != nil {
+		return "", "", err
 	}
 	return users, admins, err
 }

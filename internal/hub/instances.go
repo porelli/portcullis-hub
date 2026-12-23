@@ -480,16 +480,16 @@ func (h *Hub) createEntry(req CreateRequest, users, admins string) (*priorSettin
 	def := id == templateID
 	if !def {
 		if !templates.InstanceIDRe.MatchString(id) {
-			return nil, statusErr(400, "instance id %q must match %s", id, templates.InstanceIDRe)
+			return nil, fieldErr(400, "id", CodeInvalid, "instance id %q must match %s", id, templates.InstanceIDRe)
 		}
 		if strings.HasPrefix(id, templates.ReservedInstancePrefix) {
-			return nil, statusErr(400, "instance id %q: ids starting with %q are reserved", id, templates.ReservedInstancePrefix)
+			return nil, fieldErr(400, "id", CodeNotAllowed, "instance id %q: ids starting with %q are reserved", id, templates.ReservedInstancePrefix)
 		}
 	} else if !templates.ValidID(id) {
-		return nil, statusErr(400, "invalid template id %q", id)
+		return nil, fieldErr(400, "id", CodeInvalid, "invalid template id %q", id)
 	}
 	if err := templates.CheckIDShape(id); err != nil {
-		return nil, statusErr(400, "instance %v", err)
+		return nil, fieldErr(400, "id", CodeInvalid, "instance %v", err)
 	}
 	h.mu.RLock()
 	cur, exists := h.st.Instances[id]
@@ -497,11 +497,11 @@ func (h *Hub) createEntry(req CreateRequest, users, admins string) (*priorSettin
 	exists = exists || (def && h.st.IsEnabled(id))
 	h.mu.RUnlock()
 	if exists {
-		return nil, statusErr(409, "instance %s already exists", id)
+		return nil, fieldErr(409, "id", CodeTaken, "instance %s already exists", id)
 	}
 	// A recorded copy of id on the target (final review M1): never adopted.
 	if keptOn(cur, req.Server) {
-		return nil, statusErr(409, "%s still holds an earlier copy of %s: remove it first", serverLabel(req.Server), id)
+		return nil, fieldErr(409, "server", CodeInUse, "%s still holds an earlier copy of %s: remove it first", serverLabel(req.Server), id)
 	}
 	// Runtime compatibility (contract §11.10): a template that can't run
 	// here is never created (the API's create and restore into a new id
@@ -540,7 +540,7 @@ func (h *Hub) createEntry(req CreateRequest, users, admins string) (*priorSettin
 		}
 		for _, c := range cs {
 			if c.Project == projectName(id) {
-				return nil, statusErr(409, "compose project %s already exists (stop and remove it first)", projectName(id))
+				return nil, fieldErr(409, "id", CodeTaken, "compose project %s already exists (stop and remove it first)", projectName(id))
 			}
 		}
 	}
@@ -565,7 +565,7 @@ func (h *Hub) createEntry(req CreateRequest, users, admins string) (*priorSettin
 		}
 		for _, v := range vs {
 			if mine[strings.ToLower(v.Name)] || v.Labels[docker.LabelProject] == projectName(id) {
-				return nil, statusErr(409, "volume %s already exists (a leftover of a deleted instance or someone else's): remove it, or choose another instance id", v.Name)
+				return nil, fieldErr(409, "id", CodeTaken, "volume %s already exists (a leftover of a deleted instance or someone else's): remove it, or choose another instance id", v.Name)
 			}
 		}
 	}
@@ -586,17 +586,17 @@ func (h *Hub) createEntry(req CreateRequest, users, admins string) (*priorSettin
 	}
 	cur, ok := h.st.Instances[id]
 	if (ok && !(def && pickOnlyEntry(cur, id))) || (def && h.st.IsEnabled(id)) {
-		return nil, statusErr(409, "instance %s already exists", id)
+		return nil, fieldErr(409, "id", CodeTaken, "instance %s already exists", id)
 	}
 	if !def {
 		if !t.Manifest.Multi() {
-			return nil, statusErr(409, "template %s is instances: single — it runs only as its default instance%s", templateID, singleReason(t))
+			return nil, fieldErr(409, "id", CodeNotAllowed, "template %s is instances: single — it runs only as its default instance%s", templateID, singleReason(t))
 		}
 		if err := h.checkInstanceNamesLocked(t, id); err != nil {
 			return nil, err
 		}
 		if c := templates.CoreContainerClash(id, t.Services); c != "" {
-			return nil, statusErr(409, "instance id %s: its container %s would be a core service's container name", id, c)
+			return nil, fieldErr(409, "id", CodeNotAllowed, "instance id %s: its container %s would be a core service's container name", id, c)
 		}
 		if err := aliasesFitInstance(t, id); err != nil {
 			return nil, err
@@ -637,11 +637,11 @@ func (h *Hub) createEntry(req CreateRequest, users, admins string) (*priorSettin
 			return nil, statusErr(500, "instance %s: setup values reached the create unchecked", id)
 		}
 		if h.catalogGen != req.setupGen {
-			return nil, statusErr(409, "the template changed while creating: try again")
+			return nil, fieldErr(409, "", CodeSyncing, "the template changed while creating: try again")
 		}
 		if req.setup != nil {
 			if next, _, _, _, err = h.nextSettingsLocked(t, next, req.setup); err != nil {
-				return nil, err
+				return nil, setupField(err)
 			}
 		}
 	}
@@ -693,10 +693,10 @@ func singleReason(t *templates.Template) string {
 // template id, or with another instance (§11.1). Caller must hold mu.
 func (h *Hub) checkInstanceNamesLocked(t *templates.Template, id string) error {
 	if _, ok := h.st.Instances[id]; ok {
-		return statusErr(409, "instance %s already exists", id)
+		return fieldErr(409, "id", CodeTaken, "instance %s already exists", id)
 	}
 	if h.templateIDs[id] || h.catalogLocked(id) != nil {
-		return statusErr(409, "instance id %s is a template id (the default instance of that template)", id)
+		return fieldErr(409, "id", CodeTaken, "instance id %s is a template id (the default instance of that template)", id)
 	}
 	r := h.reservationsLocked(func(tid string) *templates.Template { return h.catalogLocked(tid) }, "")
 	for _, tt := range h.allTemplates {
@@ -706,7 +706,7 @@ func (h *Hub) checkInstanceNamesLocked(t *templates.Template, id string) error {
 	}
 	if c, who := r.match(nameClaims(t.NamesFor(id))); who != "" {
 		kind, name, _ := strings.Cut(c, "\x00")
-		return statusErr(409, "instance id %s: its %s %s is already used by %s", id, kind, name, who)
+		return fieldErr(409, "id", CodeTaken, "instance id %s: its %s %s is already used by %s", id, kind, name, who)
 	}
 	return nil
 }

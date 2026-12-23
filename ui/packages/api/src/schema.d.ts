@@ -4003,10 +4003,14 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        /** @description An error answer. Many routes answer errors as text/plain instead (http.Error); the generated client treats a non-JSON body as text. */
+        /** @description An error answer. Many routes answer errors as text/plain instead (http.Error); the generated client treats a non-JSON body as text. A refusal that names what it concerns (contract §11.9, §13.12: create and settings) adds field and code. */
         Error: {
             error: string;
             error_kind?: string;
+            /** @description What the refusal concerns ("" = the form as a whole). Create: label, id, hosts, hosts.<router>, groups, groups.users, groups.admins, setup.<key>, server, priority. Settings: settings.<key>, settings.<key>.group.<group>, settings.<key>.record.<id>.<field>, settings.<key>.person.<user>, ports.<key>, sign_in, sign_in_template, public_access. Never a secret value. */
+            field?: string;
+            /** @enum {string} */
+            code?: "required" | "invalid" | "taken" | "in_use" | "fixed" | "unknown" | "not_allowed" | "privileged" | "too_many" | "stale" | "syncing";
         };
         /** @description GET /api/session (contract §5.1): the runtime values the static pages get from the Hub. Every key is always present; it holds no token or secret of any kind. */
         Session: {

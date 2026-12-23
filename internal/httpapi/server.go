@@ -332,6 +332,8 @@ func writeJSON(w http.ResponseWriter, v interface{}) {
 // writeErr maps hub errors to HTTP statuses; def is used for plain errors.
 // A failed lifecycle operation (*hub.OpError) is answered as JSON
 // {error, op, output, hint, rolled_back}: compose's output is the cause.
+// A refusal that names its field (*hub.FieldError) is JSON {error, field,
+// code}; every other refusal is plain text.
 func writeErr(w http.ResponseWriter, err error, def int) {
 	code := errStatus(err, def)
 	if rec := opRecordOf(err); rec != nil {
@@ -357,6 +359,18 @@ func writeErr(w http.ResponseWriter, err error, def int) {
 	var refused *docker.RefusedError
 	if errors.As(err, &refused) {
 		http.Error(w, clipMessage(refused.Message(), 2000), code)
+		return
+	}
+	// A refusal naming what it concerns (contract §11.9, §13.12): JSON
+	// {error, field, code}, its error the text plain refusals answer.
+	var fe *hub.FieldError
+	if errors.As(err, &fe) {
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		writeJSONStatus(w, code, map[string]string{
+			"error": clipMessage(err.Error(), 2000),
+			"field": fe.Field,
+			"code":  fe.Code,
+		})
 		return
 	}
 	// Errors that went through an op record were redacted, then clipped

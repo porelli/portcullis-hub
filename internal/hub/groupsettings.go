@@ -123,7 +123,7 @@ func (h *Hub) bindRowsForSave(ctx context.Context, t *templates.Template, parsed
 func privilegedDefaults(t *templates.Template, parsed *parsedSettings) error {
 	for _, k := range slices.Sorted(maps.Keys(parsed.person)) {
 		if o := optionByKey(t, k); o.Privileged && !reflect.DeepEqual(parsed.person[k].Default, lowestValue(o)) {
-			return statusErr(400, "setting %s: a privileged option's default must be its lowest-ranked value %v", k, lowestValue(o))
+			return fieldErr(400, settingField(k), CodePrivileged, "setting %s: a privileged option's default must be its lowest-ranked value %v", k, lowestValue(o))
 		}
 	}
 	return nil
@@ -166,11 +166,11 @@ func (h *Hub) bindRowsWith(t *templates.Template, parsed *parsedSettings, m *dir
 			r := &rows[i]
 			name := placeholderGroup(t, r.Group)
 			if name == "" {
-				return statusErr(400, "setting %s: %s: the template has no such group", o.Key, r.Group)
+				return fieldErr(400, groupField(o.Key, r.Group), CodeUnknown, "setting %s: %s: the template has no such group", o.Key, r.Group)
 			}
 			// {{ADMIN_GROUP}} and admin_<id> are one group: one row.
 			if prev, dup := seen[strings.ToLower(name)]; dup {
-				return statusErr(400, "setting %s: %s and %s are the same group %s (one value per group)", o.Key, prev, r.Group, name)
+				return fieldErr(400, groupField(o.Key, r.Group), CodeTaken, "setting %s: %s and %s are the same group %s (one value per group)", o.Key, prev, r.Group, name)
 			}
 			seen[strings.ToLower(name)] = r.Group
 			mg, ok := m.Groups[name]
@@ -180,12 +180,12 @@ func (h *Hub) bindRowsWith(t *templates.Template, parsed *parsedSettings, m *dir
 					warnings = append(warnings, fmt.Sprintf("setting %s: the row for %s (%s) grants nothing until that group exists", o.Key, r.Group, name))
 					continue
 				}
-				return statusErr(400, "setting %s: group %s doesn't exist", o.Key, name)
+				return fieldErr(400, groupField(o.Key, r.Group), CodeUnknown, "setting %s: group %s doesn't exist", o.Key, name)
 			}
 			r.GroupID = mg.ID
 			// The snapshot's PrivilegeProblem answer (Membership.Privilege).
 			if why := m.Privilege[name]; o.Privileged && why != "" {
-				return statusErr(400, "setting %s: group %s can't grant a privileged value: %s", o.Key, name, why)
+				return fieldErr(400, groupField(o.Key, r.Group), CodePrivileged, "setting %s: group %s can't grant a privileged value: %s", o.Key, name, why)
 			}
 		}
 		return nil
@@ -209,7 +209,7 @@ func (h *Hub) bindRowsWith(t *templates.Template, parsed *parsedSettings, m *dir
 		for _, n := range groupNames(parsed.values[k]) {
 			mg, ok := m.Groups[placeholderGroup(t, n)]
 			if !ok {
-				return nil, statusErr(400, "setting %s: group %s doesn't exist", k, n)
+				return nil, fieldErr(400, settingField(k), CodeUnknown, "setting %s: group %s doesn't exist", k, n)
 			}
 			ids[n] = mg.ID
 		}
@@ -240,14 +240,14 @@ func staleRebind(cur state.InstanceSettings, parsed *parsedSettings) error {
 		}
 		for _, r := range sent {
 			if id := old[r.Group]; id != 0 && r.GroupID != 0 && id != r.GroupID {
-				return statusErr(409, "setting %s: group %s was re-created since its row was saved; remove the row and add it again", key, r.Group)
+				return fieldErr(409, groupField(key, r.Group), CodeStale, "setting %s: group %s was re-created since its row was saved; remove the row and add it again", key, r.Group)
 			}
 			want, sentID := parsed.sentIDs[key][strings.ToLower(r.Group)]
 			if !sentID {
 				continue
 			}
 			if have, ok := folded[strings.ToLower(r.Group)]; !ok || have != want {
-				return statusErr(409, "setting %s: group %s was re-created since its row was saved; remove the row and add it again", key, r.Group)
+				return fieldErr(409, groupField(key, r.Group), CodeStale, "setting %s: group %s was re-created since its row was saved; remove the row and add it again", key, r.Group)
 			}
 		}
 		return nil
