@@ -1,0 +1,6 @@
+{
+  "folders": [
+    {"id": "photos", "name": "Photos", "path": "/srv/photos", "server": "", "description": "", "gid": 10100, "adopted": false, "uses": []},
+    {"id": "docs", "name": "Paperwork", "path": "/srv/docs", "server": "", "description": "", "gid": 10100, "adopted": false, "uses": []}
+  ]
+}

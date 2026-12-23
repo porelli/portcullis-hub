@@ -1789,13 +1789,14 @@ paths:
       operationId: getFolders
       tags: [folders]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: The shared folders
+      description: Each folder with its uses and last operation, check and apply. Admins only.
       responses:
         "200":
-          description: OK (schema todo)
+          description: The folders.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/FoldersList"}
         default:
           description: An error
           content:
@@ -2583,15 +2584,19 @@ paths:
       operationId: getInstancesByIdEnv
       tags: [apps]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: An instance's environment rows
+      description: >-
+        Contract §11.9: per variable its default, source, value and whether
+        it is overridden or Hub-set. Secret rows never carry a value.
+        Admins only.
       parameters:
         - {name: id, in: path, required: true, schema: {type: string}}
       responses:
         "200":
-          description: OK (schema todo)
+          description: The rows.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/EnvView"}
         default:
           description: An error
           content:
@@ -2602,21 +2607,33 @@ paths:
       operationId: putInstancesByIdEnvByName
       tags: [apps]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Override or add an environment variable
+      description: >-
+        Contract §11.9: Hub-set variables (PORTCULLIS_* among them),
+        secrets and invalid names are refused. An enabled
+        instance restarts. Admins only; audited settings.env, never with
+        the value.
       parameters:
         - {name: id, in: path, required: true, schema: {type: string}}
         - {name: name, in: path, required: true, schema: {type: string}}
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
-            schema: {}
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                value:
+                  oneOf: [{type: string}, {type: "null"}]
+                  description: The value; null is refused (400).
+              required: [value]
       responses:
         "200":
-          description: OK (schema todo)
+          description: The variable's row and the effect.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/EnvChange"}
         default:
           description: An error
           content:
@@ -2626,16 +2643,19 @@ paths:
       operationId: deleteInstancesByIdEnvByName
       tags: [apps]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Reset an environment variable
+      description: >-
+        Back to its default (a variable you added is removed: row null). An
+        enabled instance restarts. Admins only; audited settings.env.
       parameters:
         - {name: id, in: path, required: true, schema: {type: string}}
         - {name: name, in: path, required: true, schema: {type: string}}
       responses:
         "200":
-          description: OK (schema todo)
+          description: The variable's row and the effect.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/EnvChange"}
         default:
           description: An error
           content:
@@ -3014,20 +3034,25 @@ paths:
       operationId: putInstancesByIdSettings
       tags: [apps]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Save an instance's settings
+      description: >-
+        Contract §13: only what changed. A refusal names its field and code
+        (400 / 409; a stale records revision or group id is a 409). Admins
+        only; audited settings.change (a sign-in mode change also
+        app.sign_in), secret values never.
       parameters:
         - {name: id, in: path, required: true, schema: {type: string}}
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
-            schema: {}
+            schema: {$ref: "#/components/schemas/SettingsBody"}
       responses:
         "200":
-          description: OK (schema todo)
+          description: Saved.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/SaveResult"}
         default:
           description: An error
           content:
@@ -3038,22 +3063,31 @@ paths:
       operationId: putInstancesByIdSettingsEntriesByKeyByUser
       tags: [apps]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Set a person's value as the admin
+      description: >-
+        The option needs admin_override (else 403). Body at most
+        hub.EntryBodyMax (413 beyond). Admins only; audited
+        settings.person_value.
       parameters:
         - {name: id, in: path, required: true, schema: {type: string}}
         - {name: key, in: path, required: true, schema: {type: string}}
         - {name: user, in: path, required: true, schema: {type: string}}
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
-            schema: {}
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                value: {description: The person's value (the option's type decides the shape).}
+              required: [value]
       responses:
         "200":
-          description: OK (schema todo)
+          description: The person's entry.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/EntryRow"}
         default:
           description: An error
           content:
@@ -3063,17 +3097,15 @@ paths:
       operationId: deleteInstancesByIdSettingsEntriesByKeyByUser
       tags: [apps]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Clear a person's value as the admin
+      description: Admins only (always allowed); audited settings.person_value.
       parameters:
         - {name: id, in: path, required: true, schema: {type: string}}
         - {name: key, in: path, required: true, schema: {type: string}}
         - {name: user, in: path, required: true, schema: {type: string}}
       responses:
-        "200":
-          description: OK (schema todo)
-          content:
-            application/json:
-              schema: {}
+        "204":
+          description: Cleared.
         default:
           description: An error
           content:
@@ -3084,20 +3116,23 @@ paths:
       operationId: postInstancesByIdSettingsPreview
       tags: [apps]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Preview a settings save
+      description: >-
+        What saving the body would do (contract §13); nothing is stored. A
+        refusal names its field and code, as the save's. Admins only.
       parameters:
         - {name: id, in: path, required: true, schema: {type: string}}
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
-            schema: {}
+            schema: {$ref: "#/components/schemas/SettingsBody"}
       responses:
         "200":
-          description: OK (schema todo)
+          description: The preview.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/Preview"}
         default:
           description: An error
           content:
@@ -3108,21 +3143,31 @@ paths:
       operationId: postInstancesByIdSettingsRecordsByKey
       tags: [apps]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Add a record (one step)
+      description: >-
+        Stores an empty record of a records option (contract §13.12, §13.20,
+        ruling R10): rev is the panel's records revision (a stale one is a
+        409; a group at its maximum is refused). Admins only; audited
+        settings.record_add.
       parameters:
         - {name: id, in: path, required: true, schema: {type: string}}
         - {name: key, in: path, required: true, schema: {type: string}}
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
-            schema: {}
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                rev: {type: string}
+              required: [rev]
       responses:
         "200":
-          description: OK (schema todo)
+          description: Added.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/RecordAdded"}
         default:
           description: An error
           content:
@@ -3133,20 +3178,26 @@ paths:
       operationId: postInstancesByIdSettingsRetry
       tags: [apps]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Retry an instance's deliveries
+      description: >-
+        Runs the instance's deliveries again (the panel's Retry). The
+        handler reads no body. Admins only; audited settings.retry.
       parameters:
         - {name: id, in: path, required: true, schema: {type: string}}
       requestBody:
         required: false
         content:
           application/json:
-            schema: {}
+            schema:
+              type: object
+              additionalProperties: false
+              properties: {}
       responses:
         "200":
-          description: OK (schema todo)
+          description: The delivery run's outcome.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/DeliveryReport"}
         default:
           description: An error
           content:
@@ -3157,15 +3208,18 @@ paths:
       operationId: getInstancesByIdSignin
       tags: [apps]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: An instance's sign-in template pick
+      description: >-
+        Its choices (with their scores) and who can't meet the template.
+        Admins only.
       parameters:
         - {name: id, in: path, required: true, schema: {type: string}}
       responses:
         "200":
-          description: OK (schema todo)
+          description: The pick.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/InstanceSignIn"}
         default:
           description: An error
           content:
@@ -5624,15 +5678,19 @@ paths:
       tags: [apps]
       x-portcullis-listener: hub
       x-portcullis-methods: [GET, PUT]
-      x-portcullis-schema: todo
+      summary: An instance's compose layers (Expert)
+      description: >-
+        The template's compose.yml and the Hub override (read-only), the
+        custom override (editable), its rules, the -f order and the
+        services.
       parameters:
         - {name: id, in: path, required: true, schema: {type: string}}
       responses:
         "200":
-          description: OK (schema todo)
+          description: The layers.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/ComposeView"}
         default:
           description: An error
           content:
@@ -5643,20 +5701,31 @@ paths:
       tags: [apps]
       x-portcullis-listener: hub
       x-portcullis-methods: [GET, PUT]
-      x-portcullis-schema: todo
+      summary: Save an instance's custom compose override (Expert)
+      description: >-
+        Validated and stored ("" removes it); it applies on the next
+        restart. A missing or null user_override is refused (400). Audited
+        app.compose_override, never with the content.
       parameters:
         - {name: id, in: path, required: true, schema: {type: string}}
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
-            schema: {}
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                user_override:
+                  oneOf: [{type: string}, {type: "null"}]
+                  description: The override's YAML ("" removes it); null is refused.
+              required: [user_override]
       responses:
         "200":
-          description: OK (schema todo)
+          description: Saved or removed.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/OverrideSaved"}
         default:
           description: An error
           content:
@@ -5728,20 +5797,29 @@ paths:
       tags: [apps]
       x-portcullis-listener: hub
       x-portcullis-methods: [POST]
-      x-portcullis-schema: todo
+      summary: Run a command in an instance's container (Expert)
+      description: >-
+        Runs command in service. Audited instance.exec with the service and
+        the exit code only (the command and its output may hold anything).
       parameters:
         - {name: id, in: path, required: true, schema: {type: string}}
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
-            schema: {}
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                service: {type: string}
+                command: {type: string}
+              required: [service, command]
       responses:
         "200":
-          description: OK (schema todo)
+          description: The output and exit code.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/ExecResult"}
         default:
           description: An error
           content:
@@ -5814,20 +5892,26 @@ paths:
       tags: [apps]
       x-portcullis-listener: hub
       x-portcullis-methods: [POST]
-      x-portcullis-schema: todo
+      summary: Restart an instance
+      description: >-
+        In the background (contract §11.7). The handler reads no body.
+        Audited instance.restart.
       parameters:
         - {name: id, in: path, required: true, schema: {type: string}}
       requestBody:
         required: false
         content:
           application/json:
-            schema: {}
+            schema:
+              type: object
+              additionalProperties: false
+              properties: {}
       responses:
-        "200":
-          description: OK (schema todo)
+        "202":
+          description: Started.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/AsyncOp"}
         default:
           description: An error
           content:
@@ -6335,9 +6419,24 @@ components:
       description: >-
         An error answer. Many routes answer errors as text/plain instead
         (http.Error); the generated client treats a non-JSON body as text.
+        A refusal that names what it concerns (contract §11.9, §13.12:
+        create and settings) adds field and code.
       properties:
         error: {type: string}
         error_kind: {type: string}
+        field:
+          type: string
+          description: >-
+            What the refusal concerns ("" = the form as a whole). Create:
+            label, id, hosts, hosts.<router>, groups, groups.users,
+            groups.admins, setup.<key>, server, priority. Settings:
+            settings.<key>, settings.<key>.group.<group>,
+            settings.<key>.record.<id>.<field>,
+            settings.<key>.person.<user>, ports.<key>, sign_in,
+            sign_in_template, public_access. Never a secret value.
+        code:
+          type: string
+          enum: [required, invalid, taken, in_use, fixed, unknown, not_allowed, privileged, too_many, stale, syncing]
       required: [error]
     Session:
       type: object
@@ -8855,3 +8954,372 @@ components:
         code_verifier: {type: string}
         nonce: {type: string}
       required: [confirm, code, code_verifier, nonce]
+    SettingsBody:
+      type: object
+      description: >-
+        PUT /api/instances/{id}/settings and its preview's body (contract
+        §13): only what changed; every key may be left out (absent =
+        unchanged). Unknown keys are refused (400, a fixed message that
+        never echoes the body); at most 256 KiB.
+      additionalProperties: false
+      properties:
+        values:
+          type: object
+          description: option key → its new value (the option's type decides the shape).
+          additionalProperties: {description: The option's value.}
+        value_group_ids:
+          type: object
+          description: >-
+            group / groups option key → group name → the id the panel showed
+            (a stale one is a 409); added names go without.
+          additionalProperties: {type: object, additionalProperties: {type: integer}}
+        person:
+          type: object
+          description: person-scope option key → its new default and group rows.
+          additionalProperties: {$ref: "#/components/schemas/PersonChange"}
+        groups:
+          type: object
+          description: group-scope option key → its group rows.
+          additionalProperties: {type: array, items: {$ref: "#/components/schemas/GroupValueInput"}}
+        secrets:
+          type: object
+          description: secret option key → its change (write-only, never answered).
+          additionalProperties: {$ref: "#/components/schemas/SecretChange"}
+        ports:
+          type: object
+          description: port key → the host port.
+          additionalProperties: {type: string}
+        sign_in_template:
+          type: string
+          description: The instance's sign-in template pick ("" = the default).
+        public_access:
+          description: true | false | "default".
+          oneOf:
+            - {type: boolean}
+            - {type: string, enum: [default]}
+        public_mode: {type: string}
+        public_tokens: {type: array, items: {type: string}}
+        sign_in: {type: string}
+        records:
+          type: object
+          description: records option key → its change (contract §13.12).
+          additionalProperties: {$ref: "#/components/schemas/RecordsChange"}
+    PersonChange:
+      type: object
+      description: A person-scope option's change.
+      additionalProperties: false
+      properties:
+        default: {description: The default value.}
+        resolve: {type: string}
+        rows: {type: array, items: {$ref: "#/components/schemas/GroupValueInput"}}
+      required: [default, rows]
+    GroupValueInput:
+      type: object
+      description: One group row (group_id the id the panel showed, absent for an added row).
+      additionalProperties: false
+      properties:
+        group: {type: string}
+        value: {description: The group's value.}
+        group_id: {type: integer}
+      required: [group, value]
+    SecretChange:
+      type: object
+      description: >-
+        One secret change: exactly one of value, generate, clear (the Hub
+        checks it). Write-only: a value is never answered, logged or audited.
+      additionalProperties: false
+      properties:
+        value: {type: string}
+        generate: {type: boolean}
+        clear: {type: boolean}
+    RecordsChange:
+      type: object
+      description: >-
+        One records option's change (contract §13.12): the panel's rev, the
+        whole desired order and the removed ids. A stale rev is a 409.
+      additionalProperties: false
+      properties:
+        rev: {type: string}
+        items: {type: array, items: {$ref: "#/components/schemas/RecordItemInput"}}
+        remove: {type: array, items: {type: string}}
+      required: [rev, items]
+    RecordItemInput:
+      type: object
+      description: One record of the order (no id = new).
+      additionalProperties: false
+      properties:
+        id: {type: string}
+        values:
+          type: object
+          description: field key → its value.
+          additionalProperties: {description: The field's value.}
+        group_ids:
+          type: object
+          description: group / groups field key → group name → the id the panel showed.
+          additionalProperties: {type: object, additionalProperties: {type: integer}}
+        secrets:
+          type: object
+          description: secret field key → its change.
+          additionalProperties: {$ref: "#/components/schemas/SecretChange"}
+      required: [values]
+    SaveResult:
+      type: object
+      description: A settings save's answer (hub.SaveResult).
+      additionalProperties: false
+      properties:
+        effect: {type: string, enum: [none, reload, restart]}
+        changed: {type: array, items: {type: string}}
+        warnings: {type: array, items: {type: string}}
+        deliveries: {$ref: "#/components/schemas/DeliveryReport"}
+        records:
+          type: object
+          description: records option key → its ids in item order and its new revision.
+          additionalProperties: {$ref: "#/components/schemas/RecordsSaved"}
+      required: [effect, changed]
+    RecordsSaved:
+      type: object
+      additionalProperties: false
+      properties:
+        ids: {type: array, items: {type: string}}
+        rev: {type: string}
+      required: [ids, rev]
+    DeliveryReport:
+      type: object
+      description: A delivery run's outcome per unit (hub.DeliveryReport).
+      additionalProperties: false
+      properties:
+        instance: {type: string}
+        units: {type: array, items: {$ref: "#/components/schemas/UnitResult"}}
+      required: [instance, units]
+    Preview:
+      type: object
+      description: >-
+        What saving a settings body would do (hub.Preview; nothing is
+        stored). plan_hash is for the Portcullis MCP: the HTTP save ignores it.
+      additionalProperties: false
+      properties:
+        effect: {type: string, enum: [none, reload, restart]}
+        options:
+          type: object
+          description: option key → its preview.
+          additionalProperties: {$ref: "#/components/schemas/OptionPreview"}
+        population: {$ref: "#/components/schemas/PopulationView"}
+        warnings: {type: array, items: {type: string}}
+        records:
+          type: array
+          description: What the save does to records ("Adds share Scans …").
+          items: {type: string}
+        plan_hash: {type: string}
+      required: [effect, options, population, warnings, plan_hash]
+    OptionPreview:
+      type: object
+      additionalProperties: false
+      properties:
+        people: {type: array, items: {$ref: "#/components/schemas/PersonPreview"}}
+        changes: {type: integer}
+        no_access:
+          type: object
+          additionalProperties: {type: integer}
+      required: [people, changes, no_access]
+    PersonPreview:
+      type: object
+      additionalProperties: false
+      properties:
+        user: {type: string}
+        display: {type: string}
+        reason: {$ref: "#/components/schemas/ResolveReason"}
+      required: [user, display, reason]
+    ResolveReason:
+      type: object
+      description: How a person's value was resolved (settings.Reason).
+      additionalProperties: false
+      properties:
+        source: {type: string, enum: [group, default, combined, fail-closed]}
+        group: {type: string}
+        groups: {type: array, items: {type: string}}
+        rule: {type: string}
+        others: {type: array, items: {$ref: "#/components/schemas/ResolveCandidate"}}
+      required: [source, rule]
+    ResolveCandidate:
+      type: object
+      description: A losing group row.
+      additionalProperties: false
+      properties:
+        group: {type: string}
+        value: {}
+      required: [group, value]
+    RecordAdded:
+      type: object
+      description: The one-step add's answer (the new record's id and the records revision).
+      additionalProperties: false
+      properties:
+        id: {type: string}
+        rev: {type: string}
+      required: [id, rev]
+    InstanceSignIn:
+      type: object
+      description: >-
+        GET /api/instances/{id}/signin (hub.InstanceSignInView): the
+        instance's sign-in template pick, its choices and who can't meet it.
+      additionalProperties: false
+      properties:
+        instance: {type: string}
+        name: {type: string}
+        takes_template: {type: boolean}
+        template: {type: string}
+        inherits: {type: boolean}
+        default: {type: string}
+        choices: {type: array, items: {$ref: "#/components/schemas/TemplateChoice"}}
+        blocked: {type: array, items: {$ref: "#/components/schemas/BlockedPerson"}}
+        people_unknown: {type: string}
+      required: [instance, name, takes_template, template, inherits, default, choices, blocked]
+    TemplateChoice:
+      type: object
+      additionalProperties: false
+      properties:
+        id: {type: string}
+        name: {type: string}
+        sentence: {type: string}
+        score: {$ref: "#/components/schemas/SignInScore"}
+        default: {type: boolean}
+      required: [id, name, sentence, score, default]
+    BlockedPerson:
+      type: object
+      description: A person who can't meet a sign-in template, and why.
+      additionalProperties: false
+      properties:
+        user: {type: string}
+        why: {type: string}
+      required: [user, why]
+    EnvView:
+      type: object
+      description: GET /api/instances/{id}/env (contract §11.9).
+      additionalProperties: false
+      properties:
+        rows: {type: array, items: {$ref: "#/components/schemas/EnvRow"}}
+      required: [rows]
+    EnvRow:
+      type: object
+      description: >-
+        One environment variable (hub.EnvRow). A secret row never carries
+        its value; hub_set rows can't be overridden.
+      additionalProperties: false
+      properties:
+        name: {type: string}
+        default: {type: string}
+        source: {type: string, enum: [template, hub, option, custom]}
+        value: {type: string}
+        overridden: {type: boolean}
+        hub_set: {type: boolean}
+        secret: {type: boolean}
+      required: [name, default, source, value, overridden, hub_set, secret]
+    EnvChange:
+      type: object
+      description: >-
+        An env override's or reset's answer: the variable's row now (null
+        when a variable you added was removed) and the effect.
+      additionalProperties: false
+      properties:
+        row:
+          oneOf:
+            - $ref: "#/components/schemas/EnvRow"
+            - type: "null"
+        effect: {type: string, enum: [none, restart]}
+      required: [row, effect]
+    ComposeView:
+      type: object
+      description: >-
+        GET /api/templates/compose/{id} (hub.ComposeView): the template's
+        compose.yml and the Hub override (read-only), the custom override
+        (editable; "" = none), the rules, the -f order and the services.
+      additionalProperties: false
+      properties:
+        compose: {type: string}
+        hub_override: {type: string}
+        hub_override_error: {type: string}
+        user_override: {type: string}
+        enabled: {type: boolean}
+        rules: {type: array, items: {type: string}}
+        files: {type: array, items: {type: string}}
+        services:
+          description: compose.yml's service names (null when it doesn't parse).
+          oneOf:
+            - {type: array, items: {type: string}}
+            - {type: "null"}
+      required: [compose, hub_override, user_override, enabled, rules, files, services]
+    OverrideSaved:
+      type: object
+      description: A custom override save's answer (it applies on the next restart).
+      additionalProperties: false
+      properties:
+        restart_required: {type: boolean}
+        status: {type: string, enum: [saved, removed]}
+      required: [restart_required, status]
+    ExecResult:
+      type: object
+      description: A command's output and exit code.
+      additionalProperties: false
+      properties:
+        output: {type: string}
+        exitCode: {type: integer}
+      required: [output, exitCode]
+    FoldersList:
+      type: object
+      description: GET /api/folders.
+      additionalProperties: false
+      properties:
+        folders: {type: array, items: {$ref: "#/components/schemas/FolderView"}}
+      required: [folders]
+    FolderView:
+      type: object
+      description: A shared folder (hub.FolderView).
+      additionalProperties: false
+      properties:
+        id: {type: string}
+        name: {type: string}
+        path: {type: string}
+        server: {type: string, description: '"" = the primary.'}
+        description: {type: string}
+        gid: {type: integer}
+        adopted: {type: boolean}
+        uses: {type: array, items: {$ref: "#/components/schemas/FolderUse"}}
+        last_op: {$ref: "#/components/schemas/OpRecord"}
+        last_check: {$ref: "#/components/schemas/FolderScanSummary"}
+        last_apply: {$ref: "#/components/schemas/FolderApply"}
+      required: [id, name, path, server, description, gid, adopted, uses]
+    FolderUse:
+      type: object
+      description: An option of an instance that uses the folder.
+      additionalProperties: false
+      properties:
+        instance: {type: string}
+        key: {type: string}
+        label: {type: string}
+        subpath: {type: string}
+        access: {type: string}
+        declared: {type: boolean}
+        read_only: {type: boolean}
+      required: [instance, key, label, subpath, access, declared, read_only]
+    FolderScanSummary:
+      type: object
+      description: The folder's last disk scan.
+      additionalProperties: false
+      properties:
+        target: {type: string}
+        at: {type: string, format: date-time}
+        partial: {type: boolean}
+        entries: {type: integer}
+      required: [target, at, partial, entries]
+    FolderApply:
+      type: object
+      description: The folder's last apply (its snapshot, for "Undo last fix…").
+      additionalProperties: false
+      properties:
+        at: {type: string, format: date-time}
+        files: {type: string, description: rw | r}
+        owner_uid: {type: integer}
+        snapshot: {type: string}
+        root_dev: {type: integer}
+        root_ino: {type: integer}
+        root_mount_root: {type: string}
+      required: [at, files]

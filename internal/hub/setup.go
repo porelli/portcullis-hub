@@ -121,7 +121,7 @@ func (h *Hub) fixedChoicesErrLocked(t *templates.Template) error {
 	}
 	for _, k := range s.FixedKeys {
 		if why := fixedChoiceMisfit(h.kinds, h.folderSourceLocked(), t, k, s); why != "" {
-			return statusErr(http.StatusConflict, "setup choice %s no longer fits the template: %s (it was fixed at the first start; restore the template version that fits it, or create a new instance and restore a backup into it)", k, why)
+			return fieldErr(http.StatusConflict, "setup."+k, CodeFixed, "setup choice %s no longer fits the template: %s (it was fixed at the first start; restore the template version that fits it, or create a new instance and restore a backup into it)", k, why)
 		}
 	}
 	return nil
@@ -237,7 +237,7 @@ func checkSetupKeys(t *templates.Template, setup map[string]json.RawMessage) err
 	for _, k := range slices.Sorted(maps.Keys(setup)) {
 		o := optionByKey(t, k)
 		if o == nil || !o.Setup {
-			return statusErr(http.StatusBadRequest, "setup: %s is not a setup option of template %s", clip(k, 64), t.TemplateID)
+			return fieldErr(http.StatusBadRequest, "setup."+clip(k, 64), CodeNotAllowed, "setup: %s is not a setup option of template %s", clip(k, 64), t.TemplateID)
 		}
 	}
 	return nil
@@ -285,5 +285,5 @@ func fixedAfterStartErr(o *templates.Option) error {
 	if label == "" {
 		label = o.Key
 	}
-	return statusErr(http.StatusConflict, "%s is fixed after the first start: changing it would mean moving the data (create a new instance and restore a backup into it)", label)
+	return fieldErr(http.StatusConflict, settingField(o.Key), CodeFixed, "%s is fixed after the first start: changing it would mean moving the data (create a new instance and restore a backup into it)", label)
 }

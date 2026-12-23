@@ -12,6 +12,7 @@ import { TAB_KEYS } from '../../lib/instance/tabs';
 import { AXE_RULES, stubWide } from '../../test/test-render';
 import { renderPage, servePage } from '../../test/instance-render';
 import { FAMILY, pageInstances } from '../../test/fixtures/instance';
+import { emptyPreview, familyPanel, familySignIn } from '../../test/fixtures/settings';
 import { json } from '../../../../packages/ui/test/session-fixture';
 
 vi.mock('next/navigation', () => ({
@@ -123,9 +124,34 @@ describe('<InstancePage>', () => {
     await waitFor(() => expect(logs.querySelector('[data-log-lines]')).toHaveTextContent('No log lines.'));
     expect(logs).not.toHaveTextContent('This tab is built in Plan');
     cleanup();
+    // Settings is 3c Task 8's tab.
+    servePage({
+      routes: {
+        [`GET /api/instances/${FAMILY}/settings`]: () => json(familyPanel),
+        [`GET /api/instances/${FAMILY}/signin`]: () => json(familySignIn),
+        [`POST /api/instances/${FAMILY}/settings/preview`]: () => json(emptyPreview),
+      },
+    });
+    renderPage(<InstancePage id={FAMILY} tab="settings" />);
+    const settings = await find('[data-ipane="settings"]');
+    await waitFor(() => expect(settings.querySelector('form[data-ps-form] [data-ps-bar]')).toBeTruthy());
+    expect(settings).not.toHaveTextContent('This tab is built in Plan');
+    cleanup();
+    // Expert is 3c Task 9's tab.
+    servePage({
+      routes: {
+        [`GET /api/instances/${FAMILY}/env`]: () => json({ rows: [] }),
+        [`GET /api/templates/compose/${FAMILY}`]: () =>
+          json({ compose: '', hub_override: '', user_override: '', enabled: false, rules: [], files: [], services: [] }),
+      },
+    });
+    renderPage(<InstancePage id={FAMILY} tab="expert" />);
+    const expert = await find('[data-ipane="expert"]');
+    await waitFor(() => expect(expert.querySelector('[data-env-box]')).toBeTruthy());
+    await waitFor(() => expect(expert.querySelector('[data-x-override]')).toBeTruthy());
+    expect(expert).not.toHaveTextContent('This tab is built in Plan');
+    cleanup();
     const cases: [string, string][] = [
-      ['settings', 'This tab is built in Plan 3c'],
-      ['expert', 'This tab is built in Plan 3c'],
       ['backups', 'This tab is built in Plan 3e'],
       ['usage', 'This tab is built in Plan 3e'],
     ];
@@ -200,6 +226,31 @@ describe('<InstancePage>', () => {
     renderPage(<InstancePage id={id} tab={tab} />, { del });
     await find('[data-ipane="overview"]');
     await waitFor(() => expect(del.open).toHaveBeenCalledWith('nextcloud'));
+  });
+
+  it('old hash #apps/<id>/settings/<field> lands on the Settings tab at the option', async () => {
+    stubWide(true);
+    Element.prototype.scrollIntoView = vi.fn();
+    // The third segment of /^apps\/([a-z0-9-]+)(?:\/([a-z]+)(?:\/([A-Za-z0-9_.-]+))?)?$/ (web/index.html:1332),
+    // the doctor's `\/settings\/[A-Za-z0-9_.-]{1,128}` links (web/doctor.js:209). One and two segments too.
+    expect(landing('#apps/' + FAMILY)).toMatchObject({ id: FAMILY, tab: null });
+    expect(landing('#apps/' + FAMILY + '/settings')).toMatchObject({ id: FAMILY, tab: 'settings', search: '?id=' + FAMILY + '&tab=settings' });
+    const to = redirectLegacyHash({ hash: '#apps/' + FAMILY + '/settings/max_upload', search: '' }, { app: 'hub' })!;
+    const u = new URL(to, 'http://hub.test');
+    expect(u.pathname).toBe('/apps/instance/');
+    expect([u.searchParams.get('id'), u.searchParams.get('tab'), u.searchParams.get('opt')]).toEqual([FAMILY, 'settings', 'max_upload']);
+    servePage({
+      routes: {
+        [`GET /api/instances/${FAMILY}/settings`]: () => json(familyPanel),
+        [`GET /api/instances/${FAMILY}/signin`]: () => json(familySignIn),
+        [`POST /api/instances/${FAMILY}/settings/preview`]: () => json(emptyPreview),
+      },
+    });
+    renderPage(<InstancePage id={FAMILY} tab={u.searchParams.get('tab')} opt={u.searchParams.get('opt')} />);
+    const box = await find('[data-ipane="settings"] [data-opt="max_upload"][data-opt-flash]');
+    expect(box.scrollIntoView).toHaveBeenCalled();
+    expect(q('[data-ptab="settings"]')).toHaveAttribute('aria-current', 'page');
+    expect(q('[data-opt-note]')).toBeNull();
   });
 
   it("doctor links' tab names all exist", () => {

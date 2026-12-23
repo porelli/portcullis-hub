@@ -80,23 +80,25 @@ func (s *Server) clearEntry(ctx context.Context, a directory.Actor, id, key, use
 	return s.Hub.ClearEntryAsAdmin(ctx, id, key, user, a)
 }
 
-// settingsBody is the PUT / preview body.
+// settingsBody is the PUT / preview body. It is only decoded: omitempty
+// marks the keys a body may leave out (the OpenAPI schema's optional
+// ones, TestOpenAPISettingsExpertSchemas).
 type settingsBody struct {
-	Values   map[string]json.RawMessage       `json:"values"`
-	ValueIDs map[string]map[string]int        `json:"value_group_ids"`
-	Person   map[string]hub.PersonChange      `json:"person"`
-	Groups   map[string][]hub.GroupValueInput `json:"groups"`
-	Secrets  map[string]secretBody            `json:"secrets"`
-	Ports    map[string]string                `json:"ports"`
+	Values   map[string]json.RawMessage       `json:"values,omitempty"`
+	ValueIDs map[string]map[string]int        `json:"value_group_ids,omitempty"`
+	Person   map[string]hub.PersonChange      `json:"person,omitempty"`
+	Groups   map[string][]hub.GroupValueInput `json:"groups,omitempty"`
+	Secrets  map[string]secretBody            `json:"secrets,omitempty"`
+	Ports    map[string]string                `json:"ports,omitempty"`
 	// SignInTemplate: the instance's sign-in template pick ("" = the
 	// default; absent = unchanged).
-	SignInTemplate *string          `json:"sign_in_template"`
-	PublicAccess   *json.RawMessage `json:"public_access"` // true | false | "default"
-	PublicMode     *string          `json:"public_mode"`
-	PublicTokens   *[]string        `json:"public_tokens"`
-	SignIn         *string          `json:"sign_in"`
+	SignInTemplate *string          `json:"sign_in_template,omitempty"`
+	PublicAccess   *json.RawMessage `json:"public_access,omitempty"` // true | false | "default"
+	PublicMode     *string          `json:"public_mode,omitempty"`
+	PublicTokens   *[]string        `json:"public_tokens,omitempty"`
+	SignIn         *string          `json:"sign_in,omitempty"`
 	// Records: records options' changes (§13.12).
-	Records map[string]recordsBody `json:"records"`
+	Records map[string]recordsBody `json:"records,omitempty"`
 }
 
 // recordsBody is one records option's change: the panel's rev, the whole
@@ -104,23 +106,23 @@ type settingsBody struct {
 type recordsBody struct {
 	Rev    string           `json:"rev"`
 	Items  []recordItemBody `json:"items"`
-	Remove []string         `json:"remove"`
+	Remove []string         `json:"remove,omitempty"`
 }
 
 // recordItemBody is one record of the order (no id = new).
 type recordItemBody struct {
-	ID       string                     `json:"id"`
+	ID       string                     `json:"id,omitempty"`
 	Values   map[string]json.RawMessage `json:"values"`
-	GroupIDs map[string]map[string]int  `json:"group_ids"`
-	Secrets  map[string]secretBody      `json:"secrets"`
+	GroupIDs map[string]map[string]int  `json:"group_ids,omitempty"`
+	Secrets  map[string]secretBody      `json:"secrets,omitempty"`
 }
 
 // secretBody is one secret change: exactly one of value, generate, clear
 // (the Hub checks it).
 type secretBody struct {
-	Value    *string `json:"value"`
-	Generate bool    `json:"generate"`
-	Clear    bool    `json:"clear"`
+	Value    *string `json:"value,omitempty"`
+	Generate bool    `json:"generate,omitempty"`
+	Clear    bool    `json:"clear,omitempty"`
 }
 
 // settingsUsage is the fixed message of a body that doesn't decode.
@@ -301,9 +303,7 @@ func (s *Server) handleAddRecord(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	var b struct {
-		Rev string `json:"rev"`
-	}
+	var b addRecordBody
 	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&b); err != nil || dec.Decode(&struct{}{}) != io.EOF {
@@ -317,6 +317,11 @@ func (s *Server) handleAddRecord(w http.ResponseWriter, r *http.Request) {
 	}
 	noStore(w)
 	writeJSON(w, res)
+}
+
+// addRecordBody is the one-step add's body.
+type addRecordBody struct {
+	Rev string `json:"rev"`
 }
 
 // addRecord is the one-step add's work (route only: the MCP adds records

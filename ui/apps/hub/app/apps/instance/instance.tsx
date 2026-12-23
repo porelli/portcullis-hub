@@ -11,11 +11,12 @@ import { InstancePage } from '../../../components/instance/instance-page';
 export function Instance() {
   const id = useQueryParam('id');
   const tab = useQueryParam('tab');
+  const opt = useQueryParam('opt');
   if (!id) return <NotFound what="instance" />;
   return (
     <div id="tab-instance">
       <div id="instance-page">
-        <InstancePage id={id} tab={tab} />
+        <InstancePage id={id} tab={tab} opt={opt} />
       </div>
     </div>
   );

@@ -67,22 +67,30 @@ func parseRecords(t *templates.Template, kinds *settings.Registry, folders Folde
 		rc := u.Records[key]
 		rec := recordsOption(t, key)
 		if rec == nil {
-			return statusErr(400, "setting %s is not a records option", clip(key, 64))
+			return fieldErr(400, settingField(clip(key, 64)), CodeUnknown, "setting %s is not a records option", clip(key, 64))
 		}
 		plan := &recordsPlan{rev: rc.Rev, new: map[string]bool{}, folders: map[string]string{}}
+		// fieldFor is record id's field f; a new record's id is the
+		// server's, unknown to the form: the records option as a whole.
+		fieldFor := func(id, f string) string {
+			if plan.new[id] {
+				return settingField(key)
+			}
+			return recordField(key, id, f)
+		}
 		seen := map[string]bool{}
 		for _, id := range rc.Remove {
 			if !templates.RecordIDRe.MatchString(id) {
-				return statusErr(400, "setting %s: remove: %q is not a record id", key, clip(id, 16))
+				return fieldErr(400, settingField(key), CodeInvalid, "setting %s: remove: %q is not a record id", key, clip(id, 16))
 			}
 			if seen[id] {
-				return statusErr(400, "setting %s: record %s is listed twice", key, id)
+				return fieldErr(400, settingField(key), CodeInvalid, "setting %s: record %s is listed twice", key, id)
 			}
 			seen[id] = true
 			plan.remove = append(plan.remove, id)
 		}
 		if len(rc.Items) > *rec.MaxItems {
-			return statusErr(409, "setting %s: at most %d %ss", key, *rec.MaxItems, strings.ToLower(rec.Record.Label))
+			return fieldErr(409, settingField(key), CodeTooMany, "setting %s: at most %d %ss", key, *rec.MaxItems, strings.ToLower(rec.Record.Label))
 		}
 		for i, it := range rc.Items {
 			pos := i + 1
@@ -95,21 +103,21 @@ func parseRecords(t *templates.Template, kinds *settings.Registry, folders Folde
 				}
 				plan.new[id] = true
 			} else if !templates.RecordIDRe.MatchString(id) {
-				return statusErr(400, "setting %s: %s: %q is not a record id", key, where, clip(id, 16))
+				return fieldErr(400, settingField(key), CodeInvalid, "setting %s: %s: %q is not a record id", key, where, clip(id, 16))
 			}
 			if seen[id] {
-				return statusErr(400, "setting %s: record %s is listed twice", key, id)
+				return fieldErr(400, settingField(key), CodeInvalid, "setting %s: record %s is listed twice", key, id)
 			}
 			seen[id] = true
 			plan.order = append(plan.order, id)
 			for f := range it.Values {
 				if rec.RecordField(f) == nil {
-					return statusErr(400, "setting %s: %s: %q is not a field of the record", key, where, clip(f, 32))
+					return fieldErr(400, fieldFor(id, clip(f, 32)), CodeUnknown, "setting %s: %s: %q is not a field of the record", key, where, clip(f, 32))
 				}
 			}
 			for f := range it.Secrets {
 				if fo := rec.RecordField(f); fo == nil || fo.Type != templates.TypeSecret {
-					return statusErr(400, "setting %s: %s: %q is not a secret field of the record", key, where, clip(f, 32))
+					return fieldErr(400, fieldFor(id, clip(f, 32)), CodeUnknown, "setting %s: %s: %q is not a secret field of the record", key, where, clip(f, 32))
 				}
 			}
 			for fi := range rec.Record.Fields {
@@ -119,12 +127,16 @@ func parseRecords(t *templates.Template, kinds *settings.Registry, folders Folde
 				label := where + ": " + f.Label
 				if f.Type == templates.TypeSecret {
 					if _, sent := it.Values[f.Key]; sent {
-						return statusErr(400, "setting %s: %s is a secret: secret values are write-only and can't be set as a plain value", key, label)
+						return fieldErr(400, fieldFor(id, f.Key), CodeNotAllowed, "setting %s: %s is a secret: secret values are write-only and can't be set as a plain value", key, label)
 					}
 					if c, ok := it.Secrets[f.Key]; ok {
 						op, err := parseSecretChange(kinds, o, c)
 						if err != nil {
-							return statusErr(errStatus(err), "setting %s: %s: %v", key, label, unwrapStatus(err))
+							_, code := fieldOf(err)
+							if code == "" { // not a refusal (generating failed)
+								return statusErr(errStatus(err), "setting %s: %s: %v", key, label, unwrapStatus(err))
+							}
+							return fieldErr(errStatus(err), fieldFor(id, f.Key), code, "setting %s: %s: %v", key, label, unwrapStatus(err))
 						}
 						out.secrets[addr] = op
 					}
@@ -139,7 +151,7 @@ func parseRecords(t *templates.Template, kinds *settings.Registry, folders Folde
 				}
 				v, err := decodeRaw(raw)
 				if err != nil {
-					return statusErr(400, "setting %s: %s: %v", key, label, err)
+					return fieldErr(400, fieldFor(id, f.Key), CodeInvalid, "setting %s: %s: %v", key, label, err)
 				}
 				if v == nil {
 					if !plan.new[id] {
@@ -150,18 +162,18 @@ func parseRecords(t *templates.Template, kinds *settings.Registry, folders Folde
 				if f.Type == templates.TypePath {
 					if str, ok := v.(string); ok && strings.HasPrefix(str, folderPrefix) {
 						if plan.new[id] {
-							return statusErr(409, "setting %s: %s: a shared folder value can't be set here: assign through Settings → Storage", key, label)
+							return fieldErr(409, fieldFor(id, f.Key), CodeNotAllowed, "setting %s: %s: a shared folder value can't be set here: assign through Settings → Storage", key, label)
 						}
 						plan.folders[addr] = str
 						continue
 					}
 					if f.FolderOnly {
-						return statusErr(400, "setting %s: %s: %s uses shared folders: add one under Settings → Storage", key, label, t.Manifest.Name)
+						return fieldErr(400, fieldFor(id, f.Key), CodeNotAllowed, "setting %s: %s: %s uses shared folders: add one under Settings → Storage", key, label, t.Manifest.Name)
 					}
 				}
 				pv, err := kinds.Parse(o, v)
 				if err != nil {
-					return statusErr(400, "setting %s: %s: %v", key, label, err)
+					return fieldErr(400, fieldFor(id, f.Key), CodeInvalid, "setting %s: %s: %v", key, label, err)
 				}
 				out.values[addr] = pv
 				if isGroupOption(o) {
@@ -180,7 +192,7 @@ func parseRecords(t *templates.Template, kinds *settings.Registry, folders Folde
 		}
 		for _, id := range plan.remove {
 			if slices.Contains(plan.order, id) {
-				return statusErr(400, "setting %s: record %s is both kept and removed", key, id)
+				return fieldErr(400, settingField(key), CodeInvalid, "setting %s: record %s is both kept and removed", key, id)
 			}
 		}
 		if out.records == nil {
@@ -193,6 +205,9 @@ func parseRecords(t *templates.Template, kinds *settings.Registry, folders Folde
 
 // unwrapStatus is a StatusError's message without its status.
 func unwrapStatus(err error) error {
+	if fe, ok := err.(*FieldError); ok {
+		err = fe.cause
+	}
 	if se, ok := err.(*StatusError); ok {
 		return se.Err
 	}
@@ -220,7 +235,7 @@ func (h *Hub) applyRecordsLocked(t *templates.Template, cur state.InstanceSettin
 		plan := parsed.records[key]
 		rec := recordsOption(t, key)
 		if plan.rev != recordsRev(cur, key) {
-			return nil, nil, nil, statusErr(http.StatusConflict, "the %ss changed since you opened the panel: reload it", strings.ToLower(rec.Record.Label))
+			return nil, nil, nil, fieldErr(http.StatusConflict, settingField(key), CodeStale, "the %ss changed since you opened the panel: reload it", strings.ToLower(rec.Record.Label))
 		}
 		listed := map[string]bool{}
 		for _, id := range plan.order {
@@ -228,7 +243,7 @@ func (h *Hub) applyRecordsLocked(t *templates.Template, cur state.InstanceSettin
 		}
 		for _, id := range plan.remove {
 			if !cur.HasRecord(key, id) {
-				return nil, nil, nil, statusErr(http.StatusConflict, "setting %s: record %s is not stored (removed meanwhile?): reload the panel", key, id)
+				return nil, nil, nil, fieldErr(http.StatusConflict, settingField(key), CodeStale, "setting %s: record %s is not stored (removed meanwhile?): reload the panel", key, id)
 			}
 			listed[id] = true
 		}
@@ -236,23 +251,23 @@ func (h *Hub) applyRecordsLocked(t *templates.Template, cur state.InstanceSettin
 		for _, id := range plan.order {
 			switch {
 			case plan.new[id] && taken[id]:
-				return nil, nil, nil, statusErr(http.StatusConflict, "setting %s: a new record drew a used id: save again", key)
+				return nil, nil, nil, fieldErr(http.StatusConflict, settingField(key), CodeStale, "setting %s: a new record drew a used id: save again", key)
 			case !plan.new[id] && !cur.HasRecord(key, id):
-				return nil, nil, nil, statusErr(http.StatusConflict, "setting %s: record %s is not stored (removed meanwhile?): reload the panel", key, id)
+				return nil, nil, nil, fieldErr(http.StatusConflict, settingField(key), CodeStale, "setting %s: record %s is not stored (removed meanwhile?): reload the panel", key, id)
 			}
 		}
 		for i, r := range cur.Records[key] {
 			if !listed[r.ID] {
-				return nil, nil, nil, statusErr(http.StatusBadRequest, "record %s (%s) is missing: list it in remove to delete it", h.recordName(t, cur, rec, r.ID, i+1), r.ID)
+				return nil, nil, nil, fieldErr(http.StatusBadRequest, settingField(key), CodeRequired, "record %s (%s) is missing: list it in remove to delete it", h.recordName(t, cur, rec, r.ID, i+1), r.ID)
 			}
 		}
 		for addr, sent := range plan.folders {
 			if fmt.Sprint(cur.Values[addr]) != sent {
-				return nil, nil, nil, statusErr(http.StatusConflict, "setting %s: a shared folder value can't change here: assign through Settings → Storage", addr)
+				return nil, nil, nil, fieldErr(http.StatusConflict, settingField(addr), CodeNotAllowed, "setting %s: a shared folder value can't change here: assign through Settings → Storage", addr)
 			}
 		}
 		if len(plan.order) > *rec.MaxItems {
-			return nil, nil, nil, statusErr(http.StatusConflict, "setting %s: at most %d %ss", key, *rec.MaxItems, strings.ToLower(rec.Record.Label))
+			return nil, nil, nil, fieldErr(http.StatusConflict, settingField(key), CodeTooMany, "setting %s: at most %d %ss", key, *rec.MaxItems, strings.ToLower(rec.Record.Label))
 		}
 		// Removals: values, secrets and the folder use go (nothing on
 		// disk), the id is tombstoned.
@@ -323,11 +338,21 @@ func (h *Hub) applyRecordsLocked(t *templates.Template, cur state.InstanceSettin
 // checkRecordsLocked are the cross-record rules of next after a save
 // (§13.20): unique fields (case-folded where the template says), one
 // device once per option, devices only where the engine can pass them.
-// Errors name the record and the field. Caller holds mu.
-func (h *Hub) checkRecordsLocked(t *templates.Template, next state.InstanceSettings, touched map[string]bool) error {
+// Errors name the record and the field (their field: the record field;
+// for a record new in parsed, the records option). Caller holds mu.
+func (h *Hub) checkRecordsLocked(t *templates.Template, next state.InstanceSettings, touched map[string]bool, parsed *parsedSettings) error {
 	for _, rec := range t.Manifest.RecordsOptions() {
 		if !touched[rec.Key] {
 			continue
+		}
+		fieldFor := func(id, f string) string {
+			if parsed == nil {
+				return recordField(rec.Key, id, f)
+			}
+			if p := parsed.records[rec.Key]; p != nil && p.new[id] {
+				return settingField(rec.Key)
+			}
+			return recordField(rec.Key, id, f)
 		}
 		recs := next.Records[rec.Key]
 		for _, u := range rec.Record.Unique {
@@ -345,7 +370,7 @@ func (h *Hub) checkRecordsLocked(t *templates.Template, next state.InstanceSetti
 					k = strings.ToLower(str)
 				}
 				if j, dup := first[k]; dup {
-					return statusErr(400, "%s: %s: already used by %s", h.recordName(t, next, rec, r.ID, i+1), f.Label,
+					return fieldErr(400, fieldFor(r.ID, f.Key), CodeTaken, "%s: %s: already used by %s", h.recordName(t, next, rec, r.ID, i+1), f.Label,
 						strings.ToLower(h.recordName(t, next, rec, recs[j].ID, j+1)[:1])+h.recordName(t, next, rec, recs[j].ID, j+1)[1:])
 				}
 				first[k] = i
@@ -364,10 +389,10 @@ func (h *Hub) checkRecordsLocked(t *templates.Template, next state.InstanceSetti
 					continue
 				}
 				if h.compatOnFor(t.ID) {
-					return statusErr(409, "%s: %s: host devices can't be passed on this server's container engine (rootless Podman or Kubernetes)", h.recordName(t, next, rec, r.ID, i+1), f.Label)
+					return fieldErr(409, fieldFor(r.ID, f.Key), CodeNotAllowed, "%s: %s: host devices can't be passed on this server's container engine (rootless Podman or Kubernetes)", h.recordName(t, next, rec, r.ID, i+1), f.Label)
 				}
 				if j, dup := first[p]; dup {
-					return statusErr(400, "%s: %s: %s is already %s %d's", h.recordName(t, next, rec, r.ID, i+1), f.Label, p, strings.ToLower(rec.Record.Label), j+1)
+					return fieldErr(400, fieldFor(r.ID, f.Key), CodeInUse, "%s: %s: %s is already %s %d's", h.recordName(t, next, rec, r.ID, i+1), f.Label, p, strings.ToLower(rec.Record.Label), j+1)
 				}
 				first[p] = i
 			}
@@ -422,7 +447,7 @@ func (h *Hub) AddRecord(id, key, rev string, actor directory.Actor) (res *Record
 	}
 	rec := recordsOption(t, key)
 	if rec == nil {
-		return nil, statusErr(400, "setting %s is not a records option", clip(key, 64))
+		return nil, fieldErr(400, settingField(clip(key, 64)), CodeUnknown, "setting %s is not a records option", clip(key, 64))
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -431,10 +456,10 @@ func (h *Hub) AddRecord(id, key, rev string, actor directory.Actor) (res *Record
 	}
 	cur := h.st.Settings[id]
 	if rev != recordsRev(cur, key) {
-		return nil, statusErr(http.StatusConflict, "the %ss changed since you opened the panel: reload it", strings.ToLower(rec.Record.Label))
+		return nil, fieldErr(http.StatusConflict, settingField(key), CodeStale, "the %ss changed since you opened the panel: reload it", strings.ToLower(rec.Record.Label))
 	}
 	if len(cur.Records[key]) >= *rec.MaxItems {
-		return nil, statusErr(http.StatusConflict, "setting %s: at most %d %ss", key, *rec.MaxItems, strings.ToLower(rec.Record.Label))
+		return nil, fieldErr(http.StatusConflict, settingField(key), CodeTooMany, "setting %s: at most %d %ss", key, *rec.MaxItems, strings.ToLower(rec.Record.Label))
 	}
 	rid, err := newRecordID(takenRecordIDs(cur, key))
 	if err != nil {

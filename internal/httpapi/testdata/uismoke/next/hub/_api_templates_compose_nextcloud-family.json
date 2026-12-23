@@ -1,0 +1,16 @@
+{
+  "compose": "services:\n  app:\n    image: nextcloud:30-apache\n",
+  "hub_override": "services:\n  app:\n    labels:\n      traefik.enable: \"true\"\n",
+  "user_override": "services:\n  app:\n    environment:\n      LOG_LEVEL: debug\n",
+  "enabled": true,
+  "rules": [
+    "environment, labels, healthcheck, resource limits of existing services",
+    "no new services, ports, volumes or privileges"
+  ],
+  "files": [
+    "templates/nextcloud/compose.yml",
+    "instances/nextcloud-family/hub-override.yml",
+    "instances/nextcloud-family/custom-override.yml"
+  ],
+  "services": ["app", "db"]
+}

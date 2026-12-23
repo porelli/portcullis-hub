@@ -2,7 +2,7 @@ import { describe, it, expect, afterEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { axe } from 'vitest-axe';
-import { Button } from '../button';
+import { Button, ReadOnlyReasonScope } from '../button';
 import { READ_ONLY_REASON, useCanWrite } from './session-context';
 import { makeSession, mockApi, json, renderWithSession, IMPERSONATING } from '../../test/session-fixture';
 
@@ -183,5 +183,25 @@ describe('<Button write>', () => {
       expect(button).toBeDisabled();
       expect(describedBy(button).map((e) => e.textContent)).toEqual(['Needs a name', 'Read-only while impersonating']);
     });
+  });
+
+  it('inside a ReadOnlyReasonScope: no text of its own, described by the part\'s one reason', async () => {
+    impersonating();
+    renderWithSession(
+      <div>
+        <ReadOnlyReasonScope id="opt-reason">
+          <Button write>Replace</Button>
+          <Button write>Generate</Button>
+        </ReadOnlyReasonScope>
+        <p id="opt-reason">{READ_ONLY_REASON}</p>
+      </div>
+    );
+    const replace = await screen.findByRole('button', { name: 'Replace' });
+    expect(replace).toBeDisabled();
+    expect(replace).toHaveAttribute('title', READ_ONLY_REASON);
+    for (const b of [replace, screen.getByRole('button', { name: 'Generate' })]) {
+      expect(describedBy(b).map((e) => e.id)).toEqual(['opt-reason']);
+    }
+    expect(screen.getAllByText(READ_ONLY_REASON)).toHaveLength(1);
   });
 });

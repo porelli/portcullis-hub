@@ -154,6 +154,32 @@ func TestExtractToken(t *testing.T) {
 	}
 }
 
+// TestExtractTokenErrorNamesNoValue (R31): a refused share URL or token
+// is a secret; the error names the problem, never the pasted text or the
+// token read out of it (the error flows into the JSON answer and logs).
+func TestExtractTokenErrorNamesNoValue(t *testing.T) {
+	pa := ncAccess()
+	for _, in := range []string{
+		"bad SECRET1!",                                                       // not a valid token
+		"https://cloud.example.org/s/SECRET2!x",                              // a URL whose segment is invalid
+		"https://other.example.org/x/SECRET3",                                // not a share URL of this app
+		"http://[::1%SECRET4/s/abc",                                          // not a URL at all
+		"https://cloud.example.org/s/" + "SECRET5" + strings.Repeat("a", 40), // too long
+	} {
+		_, err := ExtractToken(pa, in)
+		if err == nil {
+			t.Fatalf("ExtractToken(%q) accepted", in)
+		}
+		if strings.Contains(err.Error(), "SECRET") {
+			t.Errorf("ExtractToken(%q) error carries the value: %v", in, err)
+		}
+	}
+	// The pattern still helps the admin.
+	if _, err := ExtractToken(pa, "a b"); err == nil || !strings.Contains(err.Error(), pa.TokenPattern) {
+		t.Errorf("invalid-token error lacks the pattern: %v", err)
+	}
+}
+
 const publicCompose = "services:\n" +
 	"  app:\n    labels:\n" +
 	"      traefik.http.routers.app.rule: Host(`cloud.${PORTCULLIS_DOMAIN:-portcullis.local}`)\n" +

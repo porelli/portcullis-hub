@@ -219,7 +219,28 @@ func TestHubSetupErrorPlacement(t *testing.T) {
 			Groups struct{ Users, Admins string } `json:"groups"`
 		}
 		json.Unmarshal([]byte(c.body), &body)
-		in = append(in, sent{strings.TrimSpace(b), map[string]string{"users": body.Groups.Users, "admins": body.Groups.Admins}})
+		// The old UI's apiError reads a JSON answer's error (a refusal
+		// that names its field, contract §11.9); the field it names is
+		// the one the old UI places the message at.
+		msg := strings.TrimSpace(b)
+		var ans struct{ Error, Field, Code string }
+		if json.Unmarshal([]byte(b), &ans) == nil && ans.Error != "" {
+			msg = ans.Error
+			want := map[string]string{"label": "label", "id": "id", "users": "groups.users", "admins": "groups.admins", "users,admins": "groups.users"}[c.field]
+			if k, ok := strings.CutPrefix(c.field, "setup:"); ok {
+				want = "setup." + k
+			}
+			if c.field == "hosts" {
+				if !strings.HasPrefix(ans.Field, "hosts") {
+					t.Errorf("%s: field %q, want hosts…", c.body, ans.Field)
+				}
+			} else if ans.Field != want || ans.Code == "" {
+				t.Errorf("%s: field %q code %q, want %q", c.body, ans.Field, ans.Code, want)
+			}
+		} else {
+			t.Errorf("%s: %q names no field", c.body, b)
+		}
+		in = append(in, sent{msg, map[string]string{"users": body.Groups.Users, "admins": body.Groups.Admins}})
 	}
 	b, _ := json.Marshal(in)
 	got, ok := setupJS(t, `(() => {

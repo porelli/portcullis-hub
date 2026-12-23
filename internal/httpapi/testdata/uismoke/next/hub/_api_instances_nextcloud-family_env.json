@@ -1,0 +1,11 @@
+{
+  "rows": [
+    {"name": "PHP_MEMORY_LIMIT", "default": "512M", "source": "template", "value": "1G", "overridden": true, "hub_set": false, "secret": false},
+    {"name": "NEXTCLOUD_TRUSTED_DOMAINS", "default": "family.example.org", "source": "hub", "value": "", "overridden": false, "hub_set": true, "secret": false},
+    {"name": "OVERWRITEPROTOCOL", "default": "https", "source": "template", "value": "", "overridden": false, "hub_set": false, "secret": false},
+    {"name": "SMTP_HOST", "default": "mail.example.org", "source": "option", "value": "", "overridden": false, "hub_set": true, "secret": false},
+    {"name": "POSTGRES_PASSWORD", "default": "[set]", "source": "hub", "value": "", "overridden": false, "hub_set": true, "secret": true},
+    {"name": "APACHE_DISABLE_REWRITE_IP", "default": "1", "source": "template", "value": "", "overridden": false, "hub_set": false, "secret": false},
+    {"name": "MY_DEBUG_FLAG", "default": "", "source": "custom", "value": "true", "overridden": true, "hub_set": false, "secret": false}
+  ]
+}

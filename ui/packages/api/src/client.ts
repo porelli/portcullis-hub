@@ -81,6 +81,58 @@ export type DoctorFinding = components['schemas']['DoctorFinding'];
 export type FreshProof = components['schemas']['FreshProof'];
 export type ConfirmFreshBody = components['schemas']['ConfirmFreshBody'];
 
+// The instance page's Settings and Expert tabs (Plan 3c).
+/** PUT /api/instances/{id}/settings and its preview's body: only what changed. */
+export type SettingsBody = components['schemas']['SettingsBody'];
+export type PersonChange = components['schemas']['PersonChange'];
+export type GroupValueInput = components['schemas']['GroupValueInput'];
+/** A secret change: write-only (never answered). */
+export type SecretChange = components['schemas']['SecretChange'];
+export type RecordsChange = components['schemas']['RecordsChange'];
+export type RecordItemInput = components['schemas']['RecordItemInput'];
+export type SaveResult = components['schemas']['SaveResult'];
+export type RecordsSaved = components['schemas']['RecordsSaved'];
+/** POST /api/instances/{id}/settings/retry; SaveResult.deliveries. */
+export type DeliveryReport = components['schemas']['DeliveryReport'];
+export type UnitResult = components['schemas']['UnitResult'];
+export type Preview = components['schemas']['Preview'];
+export type OptionPreview = components['schemas']['OptionPreview'];
+export type PersonPreview = components['schemas']['PersonPreview'];
+/** SettingsPanel.options[]: one option as the panel shows it. */
+export type OptionView = components['schemas']['OptionView'];
+/** A records option's field (OptionView.record.fields[]). */
+export type ManifestOption = components['schemas']['ManifestOption'];
+export type PersonSetting = components['schemas']['PersonSetting'];
+export type GroupValue = components['schemas']['GroupValue'];
+export type SecretView = components['schemas']['SecretView'];
+export type PopulationView = components['schemas']['PopulationView'];
+export type RecordsView = components['schemas']['RecordsView'];
+export type RecordView = components['schemas']['RecordView'];
+export type ResolveReason = components['schemas']['ResolveReason'];
+/** POST /api/instances/{id}/settings/records/{key}: {id, rev}. */
+export type RecordAdded = components['schemas']['RecordAdded'];
+/** PUT /api/instances/{id}/settings/entries/{key}/{user}. */
+export type EntryRow = components['schemas']['EntryRow'];
+/** GET /api/instances/{id}/signin. */
+export type InstanceSignIn = components['schemas']['InstanceSignIn'];
+export type TemplateChoice = components['schemas']['TemplateChoice'];
+export type BlockedPerson = components['schemas']['BlockedPerson'];
+/** GET /api/instances/{id}/env: {rows}. */
+export type EnvView = components['schemas']['EnvView'];
+/** One env row as the server sends it (secret rows carry no value). */
+export type EnvRowView = components['schemas']['EnvRow'];
+/** PUT / DELETE /api/instances/{id}/env/{name}: {row, effect}. */
+export type EnvChange = components['schemas']['EnvChange'];
+/** GET /api/templates/compose/{id}. */
+export type ComposeView = components['schemas']['ComposeView'];
+/** PUT /api/templates/compose/{id}: {restart_required, status}. */
+export type OverrideSaved = components['schemas']['OverrideSaved'];
+/** POST /api/templates/exec/{id}. */
+export type ExecResult = components['schemas']['ExecResult'];
+/** GET /api/folders: {folders}. */
+export type FoldersList = components['schemas']['FoldersList'];
+export type FolderView = components['schemas']['FolderView'];
+
 /**
  * Session loss detection.
  *
@@ -237,17 +289,28 @@ export const api = createClient<paths>({
 });
 
 /**
- * API Error class with status code and optional error kind.
+ * API Error class with status code, optional error kind and, for a
+ * refusal that names what it concerns (contract §11.9, §13.12), its
+ * `field` ("" = the form as a whole) and `code`.
  */
 export class ApiError extends Error {
   constructor(
     message: string,
     public status: number,
-    public kind?: string
+    public kind?: string,
+    public field?: string,
+    public code?: string
   ) {
     super(message);
     this.name = 'ApiError';
   }
+}
+
+/** A JSON error body's ApiError: error, error_kind, field and code (strings only). */
+function jsonApiError(body: Record<string, unknown>, status: number): ApiError {
+  const str = (v: unknown): string | undefined => (typeof v === 'string' ? v : undefined);
+  const message = str(body.error) || 'Unknown error';
+  return new ApiError(message, status, str(body.error_kind), str(body.field), str(body.code));
 }
 
 /** The Hub is not responding (HTML 5xx to an /api/ call). */
@@ -302,9 +365,7 @@ export async function unwrap<T>(response: FetchResult): Promise<T> {
       // Check if it's a JSON response that openapi-fetch successfully parsed
       const errorBody = response.error as any;
       if (errorBody && typeof errorBody === 'object' && 'error' in errorBody) {
-        const message = errorBody.error || 'Unknown error';
-        const kind = errorBody.error_kind;
-        throw new ApiError(message, status, kind);
+        throw jsonApiError(errorBody, status);
       }
       // If it's a SyntaxError (malformed JSON), report it as such
       if (errorBody instanceof SyntaxError) {
@@ -317,9 +378,7 @@ export async function unwrap<T>(response: FetchResult): Promise<T> {
       const clone = httpResponse.clone();
       const body = await clone.json();
       if (body && typeof body === 'object' && 'error' in body) {
-        const message = body.error || 'Unknown error';
-        const kind = body.error_kind;
-        throw new ApiError(message, status, kind);
+        throw jsonApiError(body, status);
       }
     } catch (err) {
       // Body was already consumed or invalid JSON

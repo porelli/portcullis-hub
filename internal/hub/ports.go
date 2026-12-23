@@ -160,7 +160,7 @@ func (h *Hub) checkPortsLocked(t *templates.Template, candidate []portBinding) e
 			for _, p := range mailPorts {
 				m := portBinding{Bind: "0.0.0.0", Port: p, Protocol: "tcp"}
 				if portOverlap(c, m) {
-					return statusErr(409, "port %s is mail's (the mail provider gets %d/tcp while the mail slot is open): change %s", portDesc(c), p, c.Key)
+					return fieldErr(409, portField(c), CodeNotAllowed, "port %s is mail's (the mail provider gets %d/tcp while the mail slot is open): change %s", portDesc(c), p, c.Key)
 				}
 			}
 		}
@@ -186,9 +186,18 @@ func (h *Hub) checkPortsLocked(t *templates.Template, candidate []portBinding) e
 				if e.Custom {
 					where = "change its custom override (Expert)"
 				}
-				return statusErr(409, "port %s already claimed by enabled app %s — %s to free it", portDesc(c), enabledID, where)
+				return fieldErr(409, portField(c), CodeInUse, "port %s already claimed by enabled app %s — %s to free it", portDesc(c), enabledID, where)
 			}
 		}
 	}
 	return nil
+}
+
+// portField is a Settings port's field, ports.<key>; a custom
+// override's port (Expert) is the form as a whole.
+func portField(p portBinding) string {
+	if p.Custom || p.Key == "" {
+		return ""
+	}
+	return "ports." + p.Key
 }

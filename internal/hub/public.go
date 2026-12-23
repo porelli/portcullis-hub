@@ -336,7 +336,7 @@ func (h *Hub) applyPublicUpdateLocked(t *templates.Template, u SettingsUpdate) (
 	after := h.publicLocked(t, t.Public)
 	if after.Active() && t.Public == nil {
 		restore()
-		return false, statusErr(400, "public exceptions of %s can't be routed", t.ID)
+		return false, fieldErr(400, "public_access", CodeNotAllowed, "public exceptions of %s can't be routed", t.ID)
 	}
 	return !equalStrings(before.Routed, after.Routed) || before.Enabled != after.Enabled || before.Blocked != after.Blocked ||
 		before.Explicit != after.Explicit || before.Mode != after.Mode || !equalStrings(before.Tokens, after.Tokens), nil
@@ -350,21 +350,24 @@ func validatePublic(t *templates.Template, u SettingsUpdate) ([]string, error) {
 		return nil, nil
 	}
 	if pa == nil {
-		return nil, statusErr(400, "%s declares no public exceptions", t.ID)
+		return nil, fieldErr(400, "public_access", CodeNotAllowed, "%s declares no public exceptions", t.ID)
 	}
 	var tokens []string
 	if u.PublicTokens != nil {
 		if len(*u.PublicTokens) > 0 && !pa.HasTokenPaths() {
-			return nil, statusErr(400, "%s has no per-share paths; it can only open all shares", t.ID)
+			return nil, fieldErr(400, "public_access", CodeNotAllowed, "%s has no per-share paths; it can only open all shares", t.ID)
 		}
 		seen := map[string]bool{}
-		for _, in := range *u.PublicTokens {
+		for i, in := range *u.PublicTokens {
 			if strings.TrimSpace(in) == "" {
 				continue
 			}
 			tok, err := templates.ExtractToken(pa, in)
 			if err != nil {
-				return nil, statusErr(400, "%v", err)
+				// A share token is a secret: the refusal names
+				// public_access and the line (1-based, of public_tokens),
+				// and ExtractToken's error never quotes the value.
+				return nil, fieldErr(400, "public_access", CodeInvalid, "listed shares, line %d: %v", i+1, err)
 			}
 			if !seen[tok] {
 				seen[tok] = true
@@ -372,7 +375,7 @@ func validatePublic(t *templates.Template, u SettingsUpdate) ([]string, error) {
 			}
 		}
 		if len(tokens) > templates.MaxPublicTokens {
-			return nil, statusErr(400, "at most %d listed shares per app (got %d)", templates.MaxPublicTokens, len(tokens))
+			return nil, fieldErr(400, "public_access", CodeTooMany, "at most %d listed shares per app (got %d)", templates.MaxPublicTokens, len(tokens))
 		}
 	}
 	if u.PublicMode != nil {
@@ -380,10 +383,10 @@ func validatePublic(t *templates.Template, u SettingsUpdate) ([]string, error) {
 		case "", templates.ModeAll:
 		case templates.ModeListed:
 			if !pa.HasTokenPaths() {
-				return nil, statusErr(400, "%s has no per-share paths; mode listed is not available", t.ID)
+				return nil, fieldErr(400, "public_access", CodeNotAllowed, "%s has no per-share paths; mode listed is not available", t.ID)
 			}
 		default:
-			return nil, statusErr(400, "public mode must be all or listed")
+			return nil, fieldErr(400, "public_access", CodeInvalid, "public mode must be all or listed")
 		}
 	}
 	// Routable at all: turning exceptions on for a template whose public
@@ -395,7 +398,7 @@ func validatePublic(t *templates.Template, u SettingsUpdate) ([]string, error) {
 			mode = *u.PublicMode
 		}
 		if mode != templates.ModeListed || len(tokens) > 0 {
-			return nil, statusErr(400, "public exceptions of %s can't be routed", t.ID)
+			return nil, fieldErr(400, "public_access", CodeNotAllowed, "public exceptions of %s can't be routed", t.ID)
 		}
 	}
 	return tokens, nil

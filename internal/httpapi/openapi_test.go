@@ -19,6 +19,7 @@ import (
 	"github.com/portcullis/hub/internal/doctor"
 	"github.com/portcullis/hub/internal/domains"
 	"github.com/portcullis/hub/internal/hub"
+	"github.com/portcullis/hub/internal/settings"
 	"github.com/portcullis/hub/internal/state"
 	"github.com/portcullis/hub/internal/templates"
 )
@@ -650,6 +651,109 @@ func TestOpenAPIInstanceShellSchemas(t *testing.T) {
 	}
 }
 
+// TestOpenAPISettingsExpertSchemas: the operations the instance page's
+// Settings and Expert tabs call (Plan 3c) have their schemas, each answer
+// and request body compared with the Go type the handler writes or
+// decodes, and the enums the UI switches on equal to the Go constants.
+func TestOpenAPISettingsExpertSchemas(t *testing.T) {
+	spec := loadOpenAPI(t)
+	type check struct {
+		method, path string
+		status       string       // the success answer's status
+		resp         reflect.Type // its JSON body (nil: none)
+		req          reflect.Type // the request body (nil: none)
+		// ignored: the handler reads no body (an optional empty object).
+		ignored bool
+	}
+	ty := func(v any) reflect.Type { return reflect.TypeOf(v) }
+	for _, c := range []check{
+		{"put", "/api/instances/{id}/settings", "200", ty(hub.SaveResult{}), ty(settingsBody{}), false},
+		{"post", "/api/instances/{id}/settings/preview", "200", ty(hub.Preview{}), ty(settingsBody{}), false},
+		{"post", "/api/instances/{id}/settings/retry", "200", ty(hub.DeliveryReport{}), nil, true},
+		{"post", "/api/instances/{id}/settings/records/{key}", "200", ty(hub.RecordAdded{}), ty(addRecordBody{}), false},
+		{"put", "/api/instances/{id}/settings/entries/{key}/{user}", "200", ty(hub.EntryRow{}), ty(entryBody{}), false},
+		{"delete", "/api/instances/{id}/settings/entries/{key}/{user}", "204", nil, nil, false},
+		{"get", "/api/instances/{id}/signin", "200", ty(hub.InstanceSignInView{}), nil, false},
+		{"get", "/api/instances/{id}/env", "200", ty(envView{}), nil, false},
+		{"put", "/api/instances/{id}/env/{name}", "200", ty(hub.EnvChange{}), ty(envValueBody{}), false},
+		{"delete", "/api/instances/{id}/env/{name}", "200", ty(hub.EnvChange{}), nil, false},
+		{"get", "/api/templates/compose/{id}", "200", ty(hub.ComposeView{}), nil, false},
+		{"put", "/api/templates/compose/{id}", "200", ty(overrideSaved{}), ty(userOverrideBody{}), false},
+		{"post", "/api/templates/exec/{id}", "200", ty(hub.ExecResult{}), ty(execBody{}), false},
+		{"post", "/api/templates/restart/{id}", "202", ty(OpStarted{}), nil, true},
+		{"get", "/api/folders", "200", ty(foldersView{}), nil, false},
+	} {
+		k := strings.ToUpper(c.method) + " " + c.path
+		op, ok := spec.Paths[c.path][c.method]
+		if !ok {
+			t.Errorf("spec lacks %s", k)
+			continue
+		}
+		if op.Schema == "todo" {
+			t.Errorf("%s is still x-portcullis-schema: todo", k)
+		}
+		resp, ok := op.Responses[c.status]
+		switch {
+		case !ok:
+			t.Errorf("%s: no %s answer", k, c.status)
+		case c.resp == nil:
+			if len(resp.Content) != 0 {
+				t.Errorf("%s %s: a body, the handler writes none", k, c.status)
+			}
+		case resp.Content["application/json"].Schema == nil:
+			t.Errorf("%s: no %s application/json answer", k, c.status)
+		default:
+			checkSchema(t, spec, k+" "+c.status, resp.Content["application/json"].Schema, c.resp)
+		}
+		rs := op.RequestBody.Content["application/json"].Schema
+		switch {
+		case c.ignored:
+			props, _ := rs["properties"].(map[string]any)
+			if op.RequestBody.Required || rs == nil || rs["type"] != "object" || rs["additionalProperties"] != false || len(props) != 0 {
+				t.Errorf("%s: the handler reads no body: want an optional empty object, got required=%v %v", k, op.RequestBody.Required, rs)
+			}
+		case c.req == nil:
+			if len(op.RequestBody.Content) != 0 {
+				t.Errorf("%s: a request body, the handler reads none", k)
+			}
+		case !op.RequestBody.Required:
+			t.Errorf("%s: requestBody.required = false, the handler refuses a missing body", k)
+		case rs == nil:
+			t.Errorf("%s: no application/json request body", k)
+		default:
+			checkSchema(t, spec, k+" request", rs, c.req)
+		}
+	}
+
+	// The enums, from the Go constants.
+	prop := func(schema, name string) []string {
+		props, _ := spec.Components.Schemas[schema]["properties"].(map[string]any)
+		p, _ := props[name].(map[string]any)
+		var got []string
+		for _, v := range asList(p["enum"]) {
+			got = append(got, fmt.Sprint(v))
+		}
+		return got
+	}
+	effects := []string{settings.EffectNone, settings.EffectReload, settings.EffectRestart}
+	for _, e := range []struct {
+		schema, name string
+		want         []string
+	}{
+		{"SaveResult", "effect", effects},
+		{"Preview", "effect", effects},
+		// An env change restarts an enabled instance, else nothing.
+		{"EnvChange", "effect", []string{settings.EffectNone, settings.EffectRestart}},
+		{"EnvRow", "source", []string{hub.EnvSourceTemplate, hub.EnvSourceHub, hub.EnvSourceOption, hub.EnvSourceCustom}},
+		{"ResolveReason", "source", []string{settings.ReasonGroup, settings.ReasonDefault, settings.ReasonCombined, settings.ReasonFailClosed}},
+		{"OverrideSaved", "status", []string{"saved", "removed"}},
+	} {
+		if got := prop(e.schema, e.name); !slices.Equal(got, e.want) {
+			t.Errorf("%s.%s enum = %q, want %q", e.schema, e.name, got, e.want)
+		}
+	}
+}
+
 func asList(v any) []any { l, _ := v.([]any); return l }
 
 // (rawMessageType is mcp.go's.)
@@ -737,6 +841,7 @@ func embeddedJSONFields(typ reflect.Type, depth int) []jsonField {
 // key): their schemas are oneOf [array|object, null].
 var nullCollections = map[string]bool{
 	"hub.AppSettingsView.port_definitions": true, // a template without ports
+	"hub.ComposeView.services":             true, // a compose.yml that doesn't parse
 	"hub.PublicAccessView.published":       true,
 	"hub.RuntimeView.uid_map":              true, // docker: no id maps
 	"hub.RuntimeView.gid_map":              true,

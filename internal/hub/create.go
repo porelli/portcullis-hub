@@ -103,10 +103,10 @@ func (h *Hub) createInstance(ctx context.Context, req CreateRequest, actor direc
 	}
 	if id != templateID {
 		if !templates.InstanceIDRe.MatchString(id) {
-			return res, statusErr(400, "instance id %q must match %s", id, templates.InstanceIDRe)
+			return res, fieldErr(400, "id", CodeInvalid, "instance id %q must match %s", id, templates.InstanceIDRe)
 		}
 		if err := templates.CheckIDShape(id); err != nil {
-			return res, statusErr(400, "instance %v", err)
+			return res, fieldErr(400, "id", CodeInvalid, "instance %v", err)
 		}
 	}
 	if err := CheckLabel(req.Label); err != nil {
@@ -141,20 +141,21 @@ func (h *Hub) createInstance(ctx context.Context, req CreateRequest, actor direc
 	// Placement (Task 10): every refusal a 409 before anything exists.
 	if req.Server != "" {
 		if err := h.checkPlacement(context.Background(), t, req.Server); err != nil {
-			return res, err
+			return res, withField(err, "server", CodeNotAllowed)
 		}
 		if err := h.checkReservedID(id, req.Server); err != nil {
-			return res, err
+			return res, withField(err, "id", CodeTaken)
 		}
 		if err := h.checkWorkerClean(context.Background(), req.Server, id); err != nil {
-			return res, err
+			return res, withField(err, "server", CodeInUse)
 		}
 	}
 	// The setup choices (§11.9, §13.18): checked like a settings save's
 	// values before anything is created, against the catalog read above;
 	// createEntry stores exactly this result (409 if the catalog changed).
+	// Their refusals name setup.<key>.
 	if req.setup, err = h.parseSetup(context.Background(), normServer(req.Server), t, req.Setup); err != nil {
-		return res, err
+		return res, setupField(err)
 	}
 	req.checked = true
 	bound := req.Groups.Mode == GroupsExisting
@@ -194,7 +195,7 @@ func (h *Hub) createInstance(ctx context.Context, req CreateRequest, actor direc
 		req.recheck = func() error {
 			u, a, err := h.bindGroups(context.Background(), req.Groups)
 			if err == nil && (u != users || a != admins) {
-				err = statusErr(409, "the groups to bind changed meanwhile (%s, %s): retry", u, a)
+				err = fieldErr(409, "groups", CodeStale, "the groups to bind changed meanwhile (%s, %s): retry", u, a)
 			}
 			return err
 		}

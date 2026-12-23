@@ -161,7 +161,12 @@ func (s *Server) handleFolders(w http.ResponseWriter, r *http.Request) {
 		fs = []hub.FolderView{}
 	}
 	noStore(w)
-	writeJSON(w, map[string]any{"folders": fs})
+	writeJSON(w, foldersView{Folders: fs})
+}
+
+// foldersView is GET /api/folders' answer.
+type foldersView struct {
+	Folders []hub.FolderView `json:"folders"`
 }
 
 func (s *Server) handleCreateFolder(w http.ResponseWriter, r *http.Request) {

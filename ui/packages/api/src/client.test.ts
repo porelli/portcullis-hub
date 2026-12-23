@@ -124,6 +124,74 @@ describe('API client', () => {
       }
     });
 
+    it('ApiError carries field and code', async () => {
+      server.use(
+        http.post('/api/test', () =>
+          HttpResponse.json(
+            {
+              error: 'hostname office-a.example.org (host router office) is already used by instance files-a',
+              field: 'hosts.office',
+              code: 'in_use'
+            },
+            { status: 409 }
+          )
+        ),
+        http.post('/api/form', () =>
+          HttpResponse.json(
+            { error: 'the template changed while creating: try again', field: '', code: 'syncing' },
+            { status: 409 }
+          )
+        ),
+        http.post('/api/plain', () =>
+          HttpResponse.json({ error: 'Platform not found', error_kind: 'no_platform' }, { status: 409 })
+        ),
+        http.post('/api/text', () =>
+          new HttpResponse('busy', { status: 503, headers: { 'Content-Type': 'text/plain' } })
+        ),
+        http.post('/api/junk', () =>
+          HttpResponse.json({ error: 'refused', field: 42, code: ['x'] }, { status: 400 })
+        )
+      );
+      const caught = async (path: string): Promise<Client.ApiError> => {
+        const response = await api.POST(path as '/api/test', { body: {} });
+        try {
+          await unwrap(response);
+        } catch (err) {
+          expect(err).toBeInstanceOf(ApiError);
+          return err as Client.ApiError;
+        }
+        throw new Error('no ApiError');
+      };
+
+      const named = await caught('/api/test');
+      expect(named.status).toBe(409);
+      expect(named.message).toBe(
+        'hostname office-a.example.org (host router office) is already used by instance files-a'
+      );
+      expect(named.field).toBe('hosts.office');
+      expect(named.code).toBe('in_use');
+
+      // "" is the form as a whole: kept as "", not dropped.
+      const form = await caught('/api/form');
+      expect(form.field).toBe('');
+      expect(form.code).toBe('syncing');
+
+      const plain = await caught('/api/plain');
+      expect(plain.field).toBeUndefined();
+      expect(plain.code).toBeUndefined();
+      expect(plain.kind).toBe('no_platform');
+
+      const text = await caught('/api/text');
+      expect(text.field).toBeUndefined();
+      expect(text.code).toBeUndefined();
+
+      // Only strings are taken.
+      const junk = await caught('/api/junk');
+      expect(junk.message).toBe('refused');
+      expect(junk.field).toBeUndefined();
+      expect(junk.code).toBeUndefined();
+    });
+
     it('unwrap throws ApiError from text/plain 4xx (not session loss)', async () => {
       server.use(
         http.post('/api/test', () => {

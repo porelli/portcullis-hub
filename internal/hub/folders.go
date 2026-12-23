@@ -1211,7 +1211,7 @@ func (h *Hub) dockerRootValuesRule(ctx context.Context, server string, t *templa
 		if err := h.dockerRootRule(ctx, server, path.Clean(p)); err != nil {
 			var se *StatusError
 			if errors.As(err, &se) && se.Status == http.StatusBadRequest {
-				return statusErr(http.StatusBadRequest, "setting %s: %v", k, err)
+				return fieldErr(http.StatusBadRequest, settingField(k), CodeNotAllowed, "setting %s: %v", k, err)
 			}
 			return err
 		}

@@ -11,16 +11,16 @@ Columns: area | item | old source file:line | old test files | new test.
 
 | Area | Lines |
 |---|---|
-| Shell, fresh-auth, old links (Plan 1) | 5 / 32 |
+| Shell, fresh-auth, old links (Plan 1) | 7 / 32 |
 | Updates (Plan 2) | 65 / 65 |
-| Apps, Marketplace, instance pages (Plan 3) | 147 / 511 |
+| Apps, Marketplace, instance pages (Plan 3) | 270 / 511 |
 | Backups (Plan 4) | 0 / 46 |
 | Doctor + Usage + Live (Plan 5) | 0 / 135 |
 | Access (Plan 6) | 0 / 49 |
 | Settings (Plan 7) | 20 / 482 |
 | Audit + confirm page (Plan 8) | 0 / 27 |
 | people.<domain> (Plan 9) | 0 / 459 |
-| Total | 237 / 1806 |
+| Total | 362 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -32,8 +32,8 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Shell, fresh-auth, old links (Plan 1) | id `#who` | web/directory.js:476 | webui_impersonation_test.go, webui_live_test.go, webui_signin_test.go | new test: —
 - [ ] Shell, fresh-auth, old links (Plan 1) | hook `data-pn-signout` | web/directory.js:477 | webui_impersonation_test.go | new test: —
 - [ ] Shell, fresh-auth, old links (Plan 1) | id `#pn-sign-out` | web/directory.js:478 | webui_impersonation_test.go | new test: —
-- [ ] Shell, fresh-auth, old links (Plan 1) | hook `data-env-new-name` | web/index.html:499 | — | new test: —
-- [ ] Shell, fresh-auth, old links (Plan 1) | hook `data-env-new-value` | web/index.html:500 | — | new test: —
+- [x] Shell, fresh-auth, old links (Plan 1) | hook `data-env-new-name` | web/index.html:499 | — | new test: ui/apps/hub/components/expert/env-table.test.tsx::add form refuses bad names inline and sends nothing
+- [x] Shell, fresh-auth, old links (Plan 1) | hook `data-env-new-value` | web/index.html:500 | — | new test: ui/apps/hub/components/expert/env-table.test.tsx::add form refuses bad names inline and sends nothing
 - [ ] Shell, fresh-auth, old links (Plan 1) | hook `data-mail-switch-status` | web/index.html:704 | — | new test: —
 - [ ] Shell, fresh-auth, old links (Plan 1) | hook `data-dr-link` | web/index.html:716 | webui_doctorlink_test.go | new test: —
 - [ ] Shell, fresh-auth, old links (Plan 1) | hook `data-share-key` | web/index.html:778 | webui_share_test.go | new test: —
@@ -168,13 +168,13 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestHubSetupDeriveID` | internal/httpapi/webui_setup_test.go:57 | webui_setup_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestHubSetupRequestBody` | internal/httpapi/webui_setup_test.go:120 | webui_setup_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestHubSetupErrorPlacement` | internal/httpapi/webui_setup_test.go:178 | webui_setup_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestHubSetupFirstGroupsWording` | internal/httpapi/webui_setup_test.go:283 | webui_setup_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestHubSetupSmallRules` | internal/httpapi/webui_setup_test.go:310 | webui_setup_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestHubSetupStartFlow` | internal/httpapi/webui_setup_test.go:330 | webui_setup_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestSettingsSetupEditors` | internal/httpapi/webui_setup_test.go:373 | webui_setup_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestSetupResourceWarningsNode` | internal/httpapi/webui_setup_test.go:398 | webui_setup_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestSettingsMemoryHint` | internal/httpapi/webui_setup_test.go:473 | webui_setup_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestSetupFormMemoryHint` | internal/httpapi/webui_setup_test.go:508 | webui_setup_test.go | new test: —
+- [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestHubSetupFirstGroupsWording` | internal/httpapi/webui_setup_test.go:304 | webui_setup_test.go | new test: —
+- [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestHubSetupSmallRules` | internal/httpapi/webui_setup_test.go:331 | webui_setup_test.go | new test: —
+- [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestHubSetupStartFlow` | internal/httpapi/webui_setup_test.go:351 | webui_setup_test.go | new test: —
+- [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestSettingsSetupEditors` | internal/httpapi/webui_setup_test.go:394 | webui_setup_test.go | new test: —
+- [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestSetupResourceWarningsNode` | internal/httpapi/webui_setup_test.go:419 | webui_setup_test.go | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | test `TestSettingsMemoryHint` | internal/httpapi/webui_setup_test.go:494 | webui_setup_test.go | new test: ui/apps/hub/components/settings/editors/memory-hint.test.tsx::memory hint words and warn
+- [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestSetupFormMemoryHint` | internal/httpapi/webui_setup_test.go:529 | webui_setup_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-avail-n1` | web/availability.js:72 | webui_availability_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-n1-level` | web/availability.js:75 | webui_availability_test.go, webui_ha_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-avail-tab` | web/availability.js:83 | webui_availability_test.go | new test: —
@@ -216,7 +216,7 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-dbup-result` | web/dbupgrade.js:80 | webui_dbupgrade_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | fresh-auth `PortcullisFreshAuth.start` | web/dbupgrade.js:103 | webui_dbupgrade_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | fresh-auth `open('[data-dbup-box]')` (calls PortcullisFreshAuth.start) | web/dbupgrade.js:130 | webui_dbupgrade_test.go | new test: —
-- [x] Apps, Marketplace, instance pages (Plan 3) | route `/^#(?:apps\/[a-z0-9]+(?:-[a-z0-9]+)*(?:\/(?:overview\|settings\|groups\|filesharing\|logs\|usage\|backups\|ai\|vpn\|mail\|expert)\|\/settings\/[A-Za-z0-9_.-]{1,128})?\|settings\/(?:signin\|network\|storage\|mail\|ai\|servers\|ssh\|sources)\|access\/(?:ssh(?:\/(?:hosts\|hostgroups\|grants\|certs))?\|vpn)\|usage(?:\/storage)?\|backups(?:\/core)?)$/` | web/doctor.js:209 | webui_apps_test.go, webui_doctorlink_test.go, webui_filesharing_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/instance/instance-page.test.tsx::doctor links' tab names all exist
+- [x] Apps, Marketplace, instance pages (Plan 3) | route `/^#(?:apps\/[a-z0-9]+(?:-[a-z0-9]+)*(?:\/(?:overview\|settings\|groups\|filesharing\|logs\|usage\|backups\|ai\|vpn\|mail\|expert)\|\/settings\/[A-Za-z0-9_.-]{1,128})?\|settings\/(?:signin\|network\|storage\|mail\|ai\|servers\|ssh\|sources)\|access\/(?:ssh(?:\/(?:hosts\|hostgroups\|grants\|certs))?\|vpn)\|usage(?:\/storage)?\|backups(?:\/core)?)$/` | web/doctor.js:209 | webui_apps_test.go, webui_doctorlink_test.go, webui_filesharing_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/instance/instance-page.test.tsx::old hash #apps/<id>/settings/<field> lands on the Settings tab at the option
 - [x] Apps, Marketplace, instance pages (Plan 3) | id `#tab-apps` | web/index.html:927 | webui_apps_test.go, webui_settingsnav_test.go | new test: ui/apps/hub/components/apps/apps-page.test.tsx::renders in #tab-apps and #apps-root
 - [x] Apps, Marketplace, instance pages (Plan 3) | id `#admin-hint` | web/index.html:928 | — | new test: ui/apps/hub/components/apps/admin-hint.test.tsx::admin hint only for the bootstrap admin
 - [x] Apps, Marketplace, instance pages (Plan 3) | id `#drift` | web/index.html:929 | webui_apps_test.go, webui_drift_test.go | new test: ui/apps/hub/components/apps/drift-alert.test.tsx::drift: busy words, other buttons disabled, error under the item
@@ -235,7 +235,7 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Apps, Marketplace, instance pages (Plan 3) | id `#op-panel` | web/index.html:1161 | — | new test: —
 - [x] Apps, Marketplace, instance pages (Plan 3) | id `#mkt-drawer` | web/index.html:1164 | webui_marketplace_test.go | new test: ui/apps/hub/components/marketplace/mkt-drawer.test.tsx::opens from Details and ?id=
 - [x] Apps, Marketplace, instance pages (Plan 3) | route `/^(?:apps)?$/` | web/index.html:1331 | webui_backups_test.go, webui_doctorlink_test.go, webui_marketplace_test.go, webui_nav_test.go, webui_settingsnav_test.go | new test: ui/e2e/apps.spec.ts::old hash #apps lands on /apps/
-- [x] Apps, Marketplace, instance pages (Plan 3) | route `/^apps\/([a-z0-9-]+)(?:\/([a-z]+)(?:\/([A-Za-z0-9_.-]+))?)?$/` | web/index.html:1332 | webui_backups_test.go, webui_doctorlink_test.go, webui_marketplace_test.go, webui_nav_test.go, webui_settingsnav_test.go | new test: ui/apps/hub/components/instance/instance-page.test.tsx::old hashes #apps/nextcloud and #apps/nextcloud/logs land on the page and tab
+- [x] Apps, Marketplace, instance pages (Plan 3) | route `/^apps\/([a-z0-9-]+)(?:\/([a-z]+)(?:\/([A-Za-z0-9_.-]+))?)?$/` | web/index.html:1332 | webui_backups_test.go, webui_doctorlink_test.go, webui_marketplace_test.go, webui_nav_test.go, webui_settingsnav_test.go | new test: ui/apps/hub/components/instance/instance-page.test.tsx::old hash #apps/<id>/settings/<field> lands on the Settings tab at the option
 - [x] Apps, Marketplace, instance pages (Plan 3) | route `/^marketplace(?:\?filter=([a-z0-9-]{1,63}))?$/` | web/index.html:1333 | webui_backups_test.go, webui_doctorlink_test.go, webui_marketplace_test.go, webui_nav_test.go, webui_settingsnav_test.go | new test: ui/e2e/apps.spec.ts::old hash #apps lands on /apps/
 - [x] Apps, Marketplace, instance pages (Plan 3) | route `/^marketplace\/([a-z0-9-]+)$/` | web/index.html:1334 | webui_backups_test.go, webui_doctorlink_test.go, webui_marketplace_test.go, webui_nav_test.go, webui_settingsnav_test.go | new test: ui/e2e/apps.spec.ts::old hash #apps lands on /apps/
 - [ ] Apps, Marketplace, instance pages (Plan 3) | id `#opp-sub` | web/index.html:1600 | — | new test: —
@@ -251,9 +251,9 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-opp-stop` | web/index.html:1657 | — | new test: —
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-inst-act` | web/index.html:1962 | — | new test: ui/apps/hub/components/apps/apps-table.test.tsx::rows match the mockup
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-op-show` | web/index.html:1968 | webui_backups_test.go | new test: ui/apps/hub/components/apps/apps-table.test.tsx::rows match the mockup
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-signin-toggle` | web/index.html:2066 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-public-id` | web/index.html:2087 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-pub-token-remove` | web/index.html:2121 | — | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-signin-toggle` | web/index.html:2066 | — | new test: ui/apps/hub/components/settings/signin-mode.test.tsx::sign-in mode words and the native warning
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-public-id` | web/index.html:2087 | — | new test: ui/apps/hub/components/settings/public-exceptions.test.tsx::public exceptions: token rule, remove, active line
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-pub-token-remove` | web/index.html:2121 | — | new test: ui/apps/hub/components/settings/public-exceptions.test.tsx::public exceptions: token rule, remove, active line
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-ai-tab` | web/index.html:2807 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-ai-unsupported` | web/index.html:2815 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-ai-goto-settings` | web/index.html:2826 | — | new test: —
@@ -269,15 +269,15 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-ai-companion` | web/index.html:2910 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-ai-unmatched` | web/index.html:2926 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-ai-dismiss` | web/index.html:2928 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-user` | web/index.html:2928 | webui_emailverify_test.go, webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-user` | web/index.html:2928 | webui_emailverify_test.go, webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: ui/apps/hub/components/settings/person-entries.test.tsx::entries sections, edit saves, clear asks with the old words
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-ai-own-rules` | web/index.html:2932 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-ai-sw` | web/index.html:2936 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-ai-mode` | web/index.html:2938 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-ai-save` | web/index.html:2943 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-ai-revoke-user` | web/index.html:2947 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-pick-population` | web/index.html:2947 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-pick` | web/index.html:2947 | webui_setup_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-pick="person"` | web/index.html:2947 | webui_impersonation_test.go, webui_mysignin_test.go, webui_picker_test.go, webui_totp_test.go | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-pick-population` | web/index.html:2947 | — | new test: ui/apps/hub/components/settings/editors/pick.test.tsx::pickers list groups and people
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-pick` | web/index.html:2947 | webui_setup_test.go | new test: ui/apps/hub/components/settings/editors/pick.test.tsx::pickers list groups and people
+- [x] Apps, Marketplace, instance pages (Plan 3) | value `data-pick="person"` | web/index.html:2947 | webui_impersonation_test.go, webui_mysignin_test.go, webui_picker_test.go, webui_totp_test.go | new test: ui/apps/hub/components/settings/editors/pick.test.tsx::pickers list groups and people
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-ai-revoke` | web/index.html:2948 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | confirm `'The app is running: saving AI support for ' + name + ' restarts it. Save?'` | web/index.html:2963 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | confirm `user ? 'Revoke ' + user + '\'s AI credentials for ' + name + ' now?' : 'Revoke …` | web/index.html:2992 | — | new test: —
@@ -301,26 +301,26 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-log-service-pick` | web/index.html:3364 | — | new test: ui/apps/hub/components/instance/logs-tab.test.tsx::pickers send service and lines
 - [x] Apps, Marketplace, instance pages (Plan 3) | id `#log-service` | web/index.html:3364 | — | new test: ui/apps/hub/components/instance/logs-tab.test.tsx::pickers send service and lines
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-log-lines-pick` | web/index.html:3368 | — | new test: ui/apps/hub/components/instance/logs-tab.test.tsx::pickers send service and lines
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-env-box` | web/index.html:3397 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-x-override` | web/index.html:3421 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-x-save-override` | web/index.html:3424 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-x-restart` | web/index.html:3425 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-x-override-msg` | web/index.html:3426 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-x-term-out` | web/index.html:3433 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-x-term-svc` | web/index.html:3435 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-x-term-cmd` | web/index.html:3437 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-env-row` | web/index.html:3475 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-env-reset` | web/index.html:3483 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-env-input` | web/index.html:3488 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-env-set` | web/index.html:3490 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-env-cell` | web/index.html:3494 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-env-override` | web/index.html:3495 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-env-add-form` | web/index.html:3498 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-env-add` | web/index.html:3501 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-env-add-cancel` | web/index.html:3502 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-env-add-open` | web/index.html:3503 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-env-msg` | web/index.html:3504 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-env-cancel` | web/index.html:3528 | — | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-env-box` | web/index.html:3397 | — | new test: ui/apps/hub/components/expert/env-table.test.tsx::env rows: sources, states and locks with links
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-x-override` | web/index.html:3421 | — | new test: ui/apps/hub/components/expert/compose-layers.test.tsx::compose layers fold, override saves, restart asks then opens the sheet
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-x-save-override` | web/index.html:3424 | — | new test: ui/apps/hub/components/expert/compose-layers.test.tsx::compose layers fold, override saves, restart asks then opens the sheet
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-x-restart` | web/index.html:3425 | — | new test: ui/apps/hub/components/expert/compose-layers.test.tsx::compose layers fold, override saves, restart asks then opens the sheet
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-x-override-msg` | web/index.html:3426 | — | new test: ui/apps/hub/components/expert/compose-layers.test.tsx::compose layers fold, override saves, restart asks then opens the sheet
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-x-term-out` | web/index.html:3433 | — | new test: ui/apps/hub/components/expert/container-shell.test.tsx::shell runs and shows the output as text
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-x-term-svc` | web/index.html:3435 | — | new test: ui/apps/hub/components/expert/container-shell.test.tsx::shell runs and shows the output as text
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-x-term-cmd` | web/index.html:3437 | — | new test: ui/apps/hub/components/expert/container-shell.test.tsx::shell runs and shows the output as text
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-env-row` | web/index.html:3475 | — | new test: ui/apps/hub/components/expert/env-table.test.tsx::env rows: sources, states and locks with links
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-env-reset` | web/index.html:3483 | — | new test: ui/apps/hub/components/expert/env-table.test.tsx::env rows: sources, states and locks with links
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-env-input` | web/index.html:3488 | — | new test: ui/apps/hub/components/expert/env-table.test.tsx::env rows: sources, states and locks with links
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-env-set` | web/index.html:3490 | — | new test: ui/apps/hub/components/expert/env-table.test.tsx::env rows: sources, states and locks with links
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-env-cell` | web/index.html:3494 | — | new test: ui/apps/hub/components/expert/env-table.test.tsx::env rows: sources, states and locks with links
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-env-override` | web/index.html:3495 | — | new test: ui/apps/hub/components/expert/env-table.test.tsx::env rows: sources, states and locks with links
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-env-add-form` | web/index.html:3498 | — | new test: ui/apps/hub/components/expert/env-table.test.tsx::add form refuses bad names inline and sends nothing
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-env-add` | web/index.html:3501 | — | new test: ui/apps/hub/components/expert/env-table.test.tsx::add form refuses bad names inline and sends nothing
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-env-add-cancel` | web/index.html:3502 | — | new test: ui/apps/hub/components/expert/env-table.test.tsx::add form refuses bad names inline and sends nothing
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-env-add-open` | web/index.html:3503 | — | new test: ui/apps/hub/components/expert/env-table.test.tsx::add form refuses bad names inline and sends nothing
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-env-msg` | web/index.html:3504 | — | new test: ui/apps/hub/components/expert/env-table.test.tsx::Override… then Save PUTs the value; Reset DELETEs
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-env-cancel` | web/index.html:3528 | — | new test: ui/apps/hub/components/expert/env-table.test.tsx::Override… then Save PUTs the value; Reset DELETEs
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-fs-view` | web/index.html:3658 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-fs-key` | web/index.html:3666 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-fs-row` | web/index.html:3666 | — | new test: —
@@ -362,12 +362,12 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Apps, Marketplace, instance pages (Plan 3) | id `#doctor-line-` | web/index.html:4226 | — | new test: ui/apps/hub/components/instance/instance-notices.test.tsx::doctor line links to /doctor/?instance=
 - [x] Apps, Marketplace, instance pages (Plan 3) | id `#op-banner-` | web/index.html:4226 | — | new test: ui/apps/hub/components/instance/instance-notices.test.tsx::op banner with Show progress opens the sheet
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-ptab` | web/index.html:4228 | — | new test: ui/apps/hub/components/instance/tab-bar.test.tsx::tab bar: data-ptab / data-ipane, aria-current, phone scroll
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-ps-form` | web/index.html:4278 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-action` | web/index.html:4304 | webui_records_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-action="discard"` | web/index.html:4304 | — | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-ps-form` | web/index.html:4278 | — | new test: ui/apps/hub/components/settings/settings-tab.test.tsx::renders strip, sections, ports and the bar
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-action` | web/index.html:4304 | webui_records_test.go | new test: ui/apps/hub/components/settings/editors/secret.test.tsx::secret: Replace shows a password field, Cancel empties it
+- [x] Apps, Marketplace, instance pages (Plan 3) | value `data-action="discard"` | web/index.html:4304 | — | new test: ui/apps/hub/components/settings/settings-tab.test.tsx::Discard restores the panel and empties secrets
 - [x] Apps, Marketplace, instance pages (Plan 3) | value `data-ipane="expert"` | web/index.html:4306 | — | new test: ui/apps/hub/components/instance/tab-bar.test.tsx::tab bar: data-ptab / data-ipane, aria-current, phone scroll
 - [ ] Apps, Marketplace, instance pages (Plan 3) | confirm `'Leave ' + (inst ? instName(inst) : pageCtx.id) + '? Its unsaved changes are lo…` | web/index.html:4313 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-opt` | web/index.html:4320 | — | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-opt` | web/index.html:4320 | — | new test: ui/apps/hub/components/settings/editors/option-field.test.tsx::each data-part renders and reports canonical values
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-page-tab-go` | web/index.html:4336 | — | new test: ui/apps/hub/components/instance/instance-notices.test.tsx::notices for failed, deleting, restoring and refused compat
 - [x] Apps, Marketplace, instance pages (Plan 3) | value `data-page-tab-go="delete"` | web/index.html:4336 | webui_backups_test.go, webui_servers_test.go | new test: ui/apps/hub/components/instance/instance-notices.test.tsx::notices for failed, deleting, restoring and refused compat
 - [x] Apps, Marketplace, instance pages (Plan 3) | value `data-page-tab-go="backups"` | web/index.html:4337 | — | new test: ui/apps/hub/components/instance/instance-notices.test.tsx::notices for failed, deleting, restoring and refused compat
@@ -425,10 +425,10 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-setup-sub` | web/index.html:4768 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | id `#setup-sub-` | web/index.html:4768 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-setup-domain-name` | web/index.html:4769 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-ed` | web/index.html:4833 | webui_setup_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-part` | web/index.html:4847 | webui_setup_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-part="num"` | web/index.html:4847 | webui_setup_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-part="unl"` | web/index.html:4847 | webui_setup_test.go | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-ed` | web/index.html:4833 | webui_setup_test.go | new test: ui/apps/hub/components/settings/editors/option-field.test.tsx::each data-part renders and reports canonical values
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-part` | web/index.html:4847 | webui_setup_test.go | new test: ui/apps/hub/components/settings/editors/option-field.test.tsx::each data-part renders and reports canonical values
+- [x] Apps, Marketplace, instance pages (Plan 3) | value `data-part="num"` | web/index.html:4847 | webui_setup_test.go | new test: ui/apps/hub/components/settings/editors/size.test.tsx::each data-part renders and reports canonical values
+- [x] Apps, Marketplace, instance pages (Plan 3) | value `data-part="unl"` | web/index.html:4847 | webui_setup_test.go | new test: ui/apps/hub/components/settings/editors/size.test.tsx::each data-part renders and reports canonical values
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-setup-server` | web/index.html:4884 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-setup-err="general"` | web/index.html:4934 | webui_setup_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | id `#inst-del-confirm` | web/index.html:5039 | — | new test: —
@@ -454,7 +454,7 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-bk-del-confirm` | web/index.html:5171 | webui_delete_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-bk-go-delete` | web/index.html:5172 | webui_delete_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-open-instance` | web/index.html:5218 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-part="bool"` | web/index.html:5343 | webui_records_test.go | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | value `data-part="bool"` | web/index.html:5343 | webui_records_test.go | new test: ui/apps/hub/components/settings/editors/bool.test.tsx::each data-part renders and reports canonical values
 - [x] Apps, Marketplace, instance pages (Plan 3) | value `data-ipane="logs"` | web/index.html:5350 | webui_usage_test.go | new test: ui/apps/hub/components/instance/tab-bar.test.tsx::tab bar: data-ptab / data-ipane, aria-current, phone scroll
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-reach` | web/index.html:5495 | — | new test: ui/apps/hub/components/instance/access-tab.test.tsx::shows mode, providers and public-links
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-reach-mode` | web/index.html:5497 | — | new test: ui/apps/hub/components/instance/access-tab.test.tsx::shows mode, providers and public-links
@@ -551,93 +551,93 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-mkt-toggle` | web/marketplace.js:239 | webui_marketplace_test.go | new test: ui/apps/hub/components/marketplace/marketplace-page.test.tsx::category chip and toggles
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-mkt-empty` | web/marketplace.js:257 | webui_marketplace_test.go | new test: ui/apps/hub/components/marketplace/marketplace-page.test.tsx::empty state and Clear filters
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-mkt-for` | web/marketplace.js:376 | webui_apps_test.go, webui_filesharing_test.go, webui_mail_test.go, webui_marketplace_test.go | new test: ui/apps/hub/components/marketplace/marketplace-page.test.tsx::renders #mkt-root cards with hooks
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-ps-form` | web/settings.js:220 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-signin-pick` | web/settings.js:225 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-ps-strip` | web/settings.js:318 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-ps-flash` | web/settings.js:319 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-ps-bar` | web/settings.js:325 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-opt` | web/settings.js:383 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-err-for` | web/settings.js:404 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-key` | web/settings.js:438 | webui_records_test.go, webui_setup_test.go, webui_signin_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-row` | web/settings.js:438 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-uid` | web/settings.js:438 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-where` | web/settings.js:457 | webui_records_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-ed` | web/settings.js:461 | webui_setup_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-part` | web/settings.js:465 | webui_setup_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-part="bool"` | web/settings.js:465 | webui_records_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-part="enum"` | web/settings.js:468 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-part="multi"` | web/settings.js:474 | webui_marketplace_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-part="num"` | web/settings.js:489 | webui_setup_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-part="unit"` | web/settings.js:490 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-part="unl"` | web/settings.js:491 | webui_setup_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-part="int"` | web/settings.js:504 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-pick-population` | web/settings.js:509 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-pick` | web/settings.js:509 | webui_setup_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-part="lines"` | web/settings.js:509 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-pick="group"` | web/settings.js:509 | webui_picker_test.go, webui_setup_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-pick="person"` | web/settings.js:509 | webui_impersonation_test.go, webui_mysignin_test.go, webui_picker_test.go, webui_totp_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-part="json"` | web/settings.js:512 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-part="text"` | web/settings.js:518 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-folder-pick` | web/settings.js:604 | webui_records_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-action` | web/settings.js:618 | webui_records_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-action="folder-change"` | web/settings.js:618 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-action="use-default"` | web/settings.js:672 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-action="secret-undo"` | web/settings.js:703 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-secret-input` | web/settings.js:706 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-action="secret-replace"` | web/settings.js:710 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-action="secret-generate"` | web/settings.js:711 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-action="secret-clear"` | web/settings.js:712 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-row-group` | web/settings.js:734 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-rows` | web/settings.js:754 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-handle` | web/settings.js:758 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-action="row-up"` | web/settings.js:764 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-action="row-down"` | web/settings.js:765 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-action="row-remove"` | web/settings.js:767 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-action="row-add"` | web/settings.js:780 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-refused-group` | web/settings.js:793 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-resolve` | web/settings.js:799 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-who-list` | web/settings.js:806 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-who` | web/settings.js:806 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-entry-edit` | web/settings.js:838 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-user` | web/settings.js:840 | webui_emailverify_test.go, webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-action="entry-save"` | web/settings.js:840 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-action="entry-cancel"` | web/settings.js:841 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-entry-row` | web/settings.js:847 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-action="entry-edit"` | web/settings.js:856 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-action="entry-clear"` | web/settings.js:857 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-entries` | web/settings.js:868 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-entries-count` | web/settings.js:870 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-entry-search` | web/settings.js:871 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-entries-list` | web/settings.js:872 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-entry-error` | web/settings.js:873 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-entries-delivered` | web/settings.js:881 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-entries-stored` | web/settings.js:884 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-entries-notset` | web/settings.js:888 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-who-search` | web/settings.js:965 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-action="who-prev"` | web/settings.js:1022 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-action="who-next"` | web/settings.js:1024 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-port` | web/settings.js:1063 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-action="port-reset"` | web/settings.js:1071 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-action="retry"` | web/settings.js:1103 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-unit` | web/settings.js:1111 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-records` | web/settings.js:1279 | — | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-ps-form` | web/settings.js:220 | — | new test: ui/apps/hub/components/settings/settings-tab.test.tsx::renders strip, sections, ports and the bar
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-signin-pick` | web/settings.js:225 | — | new test: ui/apps/hub/components/settings/signin-template.test.tsx::template pick lists people who can't meet it
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-ps-strip` | web/settings.js:318 | — | new test: ui/apps/hub/components/settings/settings-tab.test.tsx::renders strip, sections, ports and the bar
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-ps-flash` | web/settings.js:319 | — | new test: ui/apps/hub/components/settings/settings-tab.test.tsx::Save during a preview still saves once
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-ps-bar` | web/settings.js:325 | — | new test: ui/apps/hub/components/settings/settings-tab.test.tsx::renders strip, sections, ports and the bar
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-opt` | web/settings.js:383 | — | new test: ui/apps/hub/components/settings/editors/option-field.test.tsx::each data-part renders and reports canonical values
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-err-for` | web/settings.js:404 | — | new test: ui/apps/hub/components/settings/editors/option-field.test.tsx::each data-part renders and reports canonical values
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-key` | web/settings.js:438 | webui_records_test.go, webui_setup_test.go, webui_signin_test.go | new test: ui/apps/hub/components/settings/editors/option-field.test.tsx::each data-part renders and reports canonical values
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-row` | web/settings.js:438 | — | new test: ui/apps/hub/components/settings/group-rows.test.tsx::rows move by keyboard and buttons; ranks follow
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-uid` | web/settings.js:438 | — | new test: ui/apps/hub/components/settings/group-rows.test.tsx::rows move by keyboard and buttons; ranks follow
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-where` | web/settings.js:457 | webui_records_test.go | new test: ui/apps/hub/components/settings/editors/option-field.test.tsx::each data-part renders and reports canonical values
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-ed` | web/settings.js:461 | webui_setup_test.go | new test: ui/apps/hub/components/settings/editors/option-field.test.tsx::each data-part renders and reports canonical values
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-part` | web/settings.js:465 | webui_setup_test.go | new test: ui/apps/hub/components/settings/editors/option-field.test.tsx::each data-part renders and reports canonical values
+- [x] Apps, Marketplace, instance pages (Plan 3) | value `data-part="bool"` | web/settings.js:465 | webui_records_test.go | new test: ui/apps/hub/components/settings/editors/bool.test.tsx::each data-part renders and reports canonical values
+- [x] Apps, Marketplace, instance pages (Plan 3) | value `data-part="enum"` | web/settings.js:468 | — | new test: ui/apps/hub/components/settings/editors/enum.test.tsx::each data-part renders and reports canonical values
+- [x] Apps, Marketplace, instance pages (Plan 3) | value `data-part="multi"` | web/settings.js:474 | webui_marketplace_test.go | new test: ui/apps/hub/components/settings/editors/multi.test.tsx::each data-part renders and reports canonical values
+- [x] Apps, Marketplace, instance pages (Plan 3) | value `data-part="num"` | web/settings.js:489 | webui_setup_test.go | new test: ui/apps/hub/components/settings/editors/size.test.tsx::each data-part renders and reports canonical values
+- [x] Apps, Marketplace, instance pages (Plan 3) | value `data-part="unit"` | web/settings.js:490 | — | new test: ui/apps/hub/components/settings/editors/size.test.tsx::each data-part renders and reports canonical values
+- [x] Apps, Marketplace, instance pages (Plan 3) | value `data-part="unl"` | web/settings.js:491 | webui_setup_test.go | new test: ui/apps/hub/components/settings/editors/size.test.tsx::each data-part renders and reports canonical values
+- [x] Apps, Marketplace, instance pages (Plan 3) | value `data-part="int"` | web/settings.js:504 | — | new test: ui/apps/hub/components/settings/editors/int.test.tsx::each data-part renders and reports canonical values
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-pick-population` | web/settings.js:509 | — | new test: ui/apps/hub/components/settings/editors/pick.test.tsx::pickers list groups and people
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-pick` | web/settings.js:509 | webui_setup_test.go | new test: ui/apps/hub/components/settings/editors/pick.test.tsx::pickers list groups and people
+- [x] Apps, Marketplace, instance pages (Plan 3) | value `data-part="lines"` | web/settings.js:509 | — | new test: ui/apps/hub/components/settings/editors/lines.test.tsx::each data-part renders and reports canonical values
+- [x] Apps, Marketplace, instance pages (Plan 3) | value `data-pick="group"` | web/settings.js:509 | webui_picker_test.go, webui_setup_test.go | new test: ui/apps/hub/components/settings/editors/pick.test.tsx::pickers list groups and people
+- [x] Apps, Marketplace, instance pages (Plan 3) | value `data-pick="person"` | web/settings.js:509 | webui_impersonation_test.go, webui_mysignin_test.go, webui_picker_test.go, webui_totp_test.go | new test: ui/apps/hub/components/settings/editors/pick.test.tsx::pickers list groups and people
+- [x] Apps, Marketplace, instance pages (Plan 3) | value `data-part="json"` | web/settings.js:512 | — | new test: ui/apps/hub/components/settings/editors/json.test.tsx::each data-part renders and reports canonical values
+- [x] Apps, Marketplace, instance pages (Plan 3) | value `data-part="text"` | web/settings.js:518 | — | new test: ui/apps/hub/components/settings/editors/text.test.tsx::each data-part renders and reports canonical values
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-folder-pick` | web/settings.js:604 | webui_records_test.go | new test: ui/apps/hub/components/settings/editors/folder.test.tsx::folder change and use default
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-action` | web/settings.js:618 | webui_records_test.go | new test: ui/apps/hub/components/settings/editors/secret.test.tsx::secret: Replace shows a password field, Cancel empties it
+- [x] Apps, Marketplace, instance pages (Plan 3) | value `data-action="folder-change"` | web/settings.js:618 | — | new test: ui/apps/hub/components/settings/editors/folder.test.tsx::folder change and use default
+- [x] Apps, Marketplace, instance pages (Plan 3) | value `data-action="use-default"` | web/settings.js:672 | — | new test: ui/apps/hub/components/settings/settings-tab.test.tsx::Use default resets an instance option; the default is said
+- [x] Apps, Marketplace, instance pages (Plan 3) | value `data-action="secret-undo"` | web/settings.js:703 | — | new test: ui/apps/hub/components/settings/editors/secret.test.tsx::secret: Replace shows a password field, Cancel empties it
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-secret-input` | web/settings.js:706 | — | new test: ui/apps/hub/components/settings/editors/secret.test.tsx::secret: Replace shows a password field, Cancel empties it
+- [x] Apps, Marketplace, instance pages (Plan 3) | value `data-action="secret-replace"` | web/settings.js:710 | — | new test: ui/apps/hub/components/settings/editors/secret.test.tsx::secret: Replace shows a password field, Cancel empties it
+- [x] Apps, Marketplace, instance pages (Plan 3) | value `data-action="secret-generate"` | web/settings.js:711 | — | new test: ui/apps/hub/components/settings/editors/secret.test.tsx::secret: Replace shows a password field, Cancel empties it
+- [x] Apps, Marketplace, instance pages (Plan 3) | value `data-action="secret-clear"` | web/settings.js:712 | — | new test: ui/apps/hub/components/settings/editors/secret.test.tsx::secret: Clear asks with the old words
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-row-group` | web/settings.js:734 | — | new test: ui/apps/hub/components/settings/group-rows.test.tsx::rows move by keyboard and buttons; ranks follow
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-rows` | web/settings.js:754 | — | new test: ui/apps/hub/components/settings/group-rows.test.tsx::rows move by keyboard and buttons; ranks follow
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-handle` | web/settings.js:758 | — | new test: ui/apps/hub/components/settings/group-rows.test.tsx::rows move by keyboard and buttons; ranks follow
+- [x] Apps, Marketplace, instance pages (Plan 3) | value `data-action="row-up"` | web/settings.js:764 | — | new test: ui/apps/hub/components/settings/group-rows.test.tsx::rows move by keyboard and buttons; ranks follow
+- [x] Apps, Marketplace, instance pages (Plan 3) | value `data-action="row-down"` | web/settings.js:765 | — | new test: ui/apps/hub/components/settings/group-rows.test.tsx::rows move by keyboard and buttons; ranks follow
+- [x] Apps, Marketplace, instance pages (Plan 3) | value `data-action="row-remove"` | web/settings.js:767 | — | new test: ui/apps/hub/components/settings/group-rows.test.tsx::rows move by keyboard and buttons; ranks follow
+- [x] Apps, Marketplace, instance pages (Plan 3) | value `data-action="row-add"` | web/settings.js:780 | — | new test: ui/apps/hub/components/settings/group-rows.test.tsx::rows move by keyboard and buttons; ranks follow
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-refused-group` | web/settings.js:793 | — | new test: ui/apps/hub/components/settings/group-rows.test.tsx::privileged refusal shows data-refused-group
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-resolve` | web/settings.js:799 | — | new test: ui/apps/hub/components/settings/group-rows.test.tsx::privileged refusal shows data-refused-group
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-who-list` | web/settings.js:806 | — | new test: ui/apps/hub/components/settings/who-gets-what.test.tsx::who gets what pages and searches
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-who` | web/settings.js:806 | — | new test: ui/apps/hub/components/settings/who-gets-what.test.tsx::who gets what pages and searches
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-entry-edit` | web/settings.js:838 | — | new test: ui/apps/hub/components/settings/person-entries.test.tsx::entries sections, edit saves, clear asks with the old words
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-user` | web/settings.js:840 | webui_emailverify_test.go, webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: ui/apps/hub/components/settings/person-entries.test.tsx::entries sections, edit saves, clear asks with the old words
+- [x] Apps, Marketplace, instance pages (Plan 3) | value `data-action="entry-save"` | web/settings.js:840 | — | new test: ui/apps/hub/components/settings/person-entries.test.tsx::entries sections, edit saves, clear asks with the old words
+- [x] Apps, Marketplace, instance pages (Plan 3) | value `data-action="entry-cancel"` | web/settings.js:841 | — | new test: ui/apps/hub/components/settings/person-entries.test.tsx::entries sections, edit saves, clear asks with the old words
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-entry-row` | web/settings.js:847 | — | new test: ui/apps/hub/components/settings/person-entries.test.tsx::entries sections, edit saves, clear asks with the old words
+- [x] Apps, Marketplace, instance pages (Plan 3) | value `data-action="entry-edit"` | web/settings.js:856 | — | new test: ui/apps/hub/components/settings/person-entries.test.tsx::entries sections, edit saves, clear asks with the old words
+- [x] Apps, Marketplace, instance pages (Plan 3) | value `data-action="entry-clear"` | web/settings.js:857 | — | new test: ui/apps/hub/components/settings/person-entries.test.tsx::entries sections, edit saves, clear asks with the old words
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-entries` | web/settings.js:868 | — | new test: ui/apps/hub/components/settings/person-entries.test.tsx::entries sections, edit saves, clear asks with the old words
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-entries-count` | web/settings.js:870 | — | new test: ui/apps/hub/components/settings/person-entries.test.tsx::entries sections, edit saves, clear asks with the old words
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-entry-search` | web/settings.js:871 | — | new test: ui/apps/hub/components/settings/person-entries.test.tsx::entries sections, edit saves, clear asks with the old words
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-entries-list` | web/settings.js:872 | — | new test: ui/apps/hub/components/settings/person-entries.test.tsx::entries sections, edit saves, clear asks with the old words
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-entry-error` | web/settings.js:873 | — | new test: ui/apps/hub/components/settings/person-entries.test.tsx::entries sections, edit saves, clear asks with the old words
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-entries-delivered` | web/settings.js:881 | — | new test: ui/apps/hub/components/settings/person-entries.test.tsx::entries sections, edit saves, clear asks with the old words
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-entries-stored` | web/settings.js:884 | — | new test: ui/apps/hub/components/settings/person-entries.test.tsx::entries sections, edit saves, clear asks with the old words
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-entries-notset` | web/settings.js:888 | — | new test: ui/apps/hub/components/settings/person-entries.test.tsx::entries sections, edit saves, clear asks with the old words
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-who-search` | web/settings.js:965 | — | new test: ui/apps/hub/components/settings/who-gets-what.test.tsx::who gets what pages and searches
+- [x] Apps, Marketplace, instance pages (Plan 3) | value `data-action="who-prev"` | web/settings.js:1022 | — | new test: ui/apps/hub/components/settings/who-gets-what.test.tsx::who gets what pages and searches
+- [x] Apps, Marketplace, instance pages (Plan 3) | value `data-action="who-next"` | web/settings.js:1024 | — | new test: ui/apps/hub/components/settings/who-gets-what.test.tsx::who gets what pages and searches
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-port` | web/settings.js:1063 | — | new test: ui/apps/hub/components/settings/host-ports.test.tsx::ports reset and LAN-only warning
+- [x] Apps, Marketplace, instance pages (Plan 3) | value `data-action="port-reset"` | web/settings.js:1071 | — | new test: ui/apps/hub/components/settings/host-ports.test.tsx::ports reset and LAN-only warning
+- [x] Apps, Marketplace, instance pages (Plan 3) | value `data-action="retry"` | web/settings.js:1103 | — | new test: ui/apps/hub/components/settings/settings-tab.test.tsx::retry posts and shows the run
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-unit` | web/settings.js:1111 | — | new test: ui/apps/hub/components/settings/settings-tab.test.tsx::retry posts and shows the run
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-records` | web/settings.js:1279 | — | new test: ui/apps/hub/components/settings/records-group.test.tsx::cards with served and not-served words
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-id` | web/settings.js:1287 | webui_mail_test.go, webui_records_test.go | new test: ui/apps/hub/components/marketplace/marketplace-page.test.tsx::renders #mkt-root cards with hooks
-- [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-action="record-undo"` | web/settings.js:1287 | webui_records_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-action="record-add"` | web/settings.js:1292 | webui_records_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-record` | web/settings.js:1310 | webui_records_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-record-title` | web/settings.js:1311 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-action="save"` | web/settings.js:1432 | webui_availability_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-action="discard"` | web/settings.js:1433 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-ps-bar-text` | web/settings.js:1434 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-ps-effect` | web/settings.js:1443 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-ps-changes` | web/settings.js:1445 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-ps-records` | web/settings.js:1448 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-ps-bar-error` | web/settings.js:1451 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-signin-pick-err` | web/settings.js:1486 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | confirm `'Clear ' + b.dataset.user + "'s " + ((o && o.label) \|\| key) + '? The app stops …` | web/settings.js:1862 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | confirm `'Remove ' + name + '? It stops being served when you save. No file is deleted.'` | web/settings.js:1916 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | confirm `'Clear ' + (o.label \|\| key) + '? The app loses this secret when you save.'` | web/settings.js:1960 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-mem-hint` | web/settings.js:2055 | webui_setup_test.go | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | value `data-action="record-undo"` | web/settings.js:1287 | webui_records_test.go | new test: ui/apps/hub/components/settings/records-group.test.tsx::remove shows the pending line; Undo restores it in place
+- [x] Apps, Marketplace, instance pages (Plan 3) | value `data-action="record-add"` | web/settings.js:1292 | webui_records_test.go | new test: ui/apps/hub/components/settings/records-group.test.tsx::add reserves a record and shows a dashed card
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-record` | web/settings.js:1310 | webui_records_test.go | new test: ui/apps/hub/components/settings/records-group.test.tsx::cards with served and not-served words
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-record-title` | web/settings.js:1311 | — | new test: ui/apps/hub/components/settings/records-group.test.tsx::cards with served and not-served words
+- [x] Apps, Marketplace, instance pages (Plan 3) | value `data-action="save"` | web/settings.js:1432 | webui_availability_test.go | new test: ui/apps/hub/components/settings/settings-tab.test.tsx::Save during a preview still saves once
+- [x] Apps, Marketplace, instance pages (Plan 3) | value `data-action="discard"` | web/settings.js:1433 | — | new test: ui/apps/hub/components/settings/settings-tab.test.tsx::Discard restores the panel and empties secrets
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-ps-bar-text` | web/settings.js:1434 | — | new test: ui/apps/hub/components/settings/save-bar.test.tsx::shows the effect, the record lines, the changes and the blocking error
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-ps-effect` | web/settings.js:1443 | — | new test: ui/apps/hub/components/settings/save-bar.test.tsx::shows the effect, the record lines, the changes and the blocking error
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-ps-changes` | web/settings.js:1445 | — | new test: ui/apps/hub/components/settings/save-bar.test.tsx::shows the effect, the record lines, the changes and the blocking error
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-ps-records` | web/settings.js:1448 | — | new test: ui/apps/hub/components/settings/save-bar.test.tsx::shows the effect, the record lines, the changes and the blocking error
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-ps-bar-error` | web/settings.js:1451 | — | new test: ui/apps/hub/components/settings/save-bar.test.tsx::shows the effect, the record lines, the changes and the blocking error
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-signin-pick-err` | web/settings.js:1486 | — | new test: ui/apps/hub/components/settings/signin-template.test.tsx::template pick lists people who can't meet it
+- [x] Apps, Marketplace, instance pages (Plan 3) | confirm `'Clear ' + b.dataset.user + "'s " + ((o && o.label) \|\| key) + '? The app stops …` | web/settings.js:1862 | — | new test: ui/apps/hub/components/settings/person-entries.test.tsx::entries sections, edit saves, clear asks with the old words
+- [x] Apps, Marketplace, instance pages (Plan 3) | confirm `'Remove ' + name + '? It stops being served when you save. No file is deleted.'` | web/settings.js:1916 | — | new test: ui/apps/hub/components/settings/records-group.test.tsx::remove shows the pending line; Undo restores it in place
+- [x] Apps, Marketplace, instance pages (Plan 3) | confirm `'Clear ' + (o.label \|\| key) + '? The app loses this secret when you save.'` | web/settings.js:1960 | — | new test: ui/apps/hub/components/settings/editors/secret.test.tsx::secret: Clear asks with the old words
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-mem-hint` | web/settings.js:2055 | webui_setup_test.go | new test: ui/apps/hub/components/settings/editors/memory-hint.test.tsx::memory hint words and warn
 
 ## Backups (Plan 4)
 
