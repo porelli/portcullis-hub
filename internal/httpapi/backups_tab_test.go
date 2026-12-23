@@ -113,6 +113,12 @@ func TestBackupsTabTools(t *testing.T) {
 // carry in_core on every entry.
 func TestListBackupsInCore(t *testing.T) {
 	e := newInstEnv(t)
+
+	// Create an instance and back it up to get a real archive
+	e.runOp(t, "POST", "/api/instances", `{"id":"test-inst","template":"grafana","label":"Test"}`)
+	e.runOp(t, "POST", "/api/instances/test-inst/backups", "")
+
+	// GET /api/backups should list the archive with in_core
 	resp, b := doAs(t, e.hub, "root", "GET", "/api/backups", "")
 	if resp.StatusCode != 200 {
 		t.Fatalf("GET /api/backups = %d %s", resp.StatusCode, b)
@@ -121,42 +127,97 @@ func TestListBackupsInCore(t *testing.T) {
 	if err := json.Unmarshal([]byte(b), &list); err != nil {
 		t.Fatal(err)
 	}
+	if len(list) == 0 {
+		t.Fatal("list is empty after creating backup")
+	}
 	for i, e := range list {
-		if _, ok := e["in_core"]; !ok {
+		inCore, ok := e["in_core"]
+		if !ok {
 			t.Errorf("entry %d lacks in_core: %v", i, e)
+		}
+		// Should be a valid in_core value
+		if ic, ok := inCore.(string); !ok || (ic != "offsite" && ic != "local" && ic != "not_yet" && ic != "unknown") {
+			t.Errorf("entry %d in_core = %v, want valid value", i, inCore)
+		}
+	}
+
+	// GET /api/instances/{id}/backups should also carry in_core
+	resp, b = doAs(t, e.hub, "root", "GET", "/api/instances/test-inst/backups", "")
+	if resp.StatusCode != 200 {
+		t.Fatalf("GET /api/instances/test-inst/backups = %d %s", resp.StatusCode, b)
+	}
+	var instList []map[string]any
+	if err := json.Unmarshal([]byte(b), &instList); err != nil {
+		t.Fatal(err)
+	}
+	if len(instList) == 0 {
+		t.Fatal("instance backup list is empty")
+	}
+	for i, e := range instList {
+		if _, ok := e["in_core"]; !ok {
+			t.Errorf("instance entry %d lacks in_core: %v", i, e)
 		}
 	}
 }
 
 // TestNavCounts: GET /api/nav-counts answers with backups and doctor counts.
 func TestNavCounts(t *testing.T) {
-	e := newInstEnv(t)
-	// Admin gets backups and doctor
+	root := t.TempDir()
+	e := newInstEnvAt(t, root)
+
+	// Build fixture: stale core backup
+	dir := filepath.Join(root, "project", "monitoring", "textfile")
+	if err := os.MkdirAll(dir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	// Offsite 48h ago (stale)
+	offsiteAt := time.Now().Add(-48 * time.Hour).Unix()
+	offBody := fmt.Sprintf("portcullis_backup_last_success_timestamp_seconds{kind=\"offsite\"} %d\nportcullis_backup_duration_seconds{kind=\"offsite\"} 300\nportcullis_backup_size_bytes{kind=\"offsite\"} 2048\n", offsiteAt)
+	if err := os.WriteFile(filepath.Join(dir, "backup_offsite.prom"), []byte(offBody), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	// Admin gets exact fixture
 	resp, b := doAs(t, e.hub, "root", "GET", "/api/nav-counts", "")
 	if resp.StatusCode != 200 || resp.Header.Get("Cache-Control") != "no-store" {
 		t.Fatalf("GET /api/nav-counts = %d %s (Cache-Control %q)", resp.StatusCode, b, resp.Header.Get("Cache-Control"))
 	}
+
+	// Assert exact JSON (doctor will have problems/warnings from fixture)
 	var v struct {
-		Backups      json.RawMessage `json:"backups"`
-		Doctor       json.RawMessage `json:"doctor"`
-		BackupsError string          `json:"backups_error"`
-		DoctorError  string          `json:"doctor_error"`
+		Backups *struct {
+			CoreStale        bool `json:"core_stale"`
+			CoreOverdue      bool `json:"core_overdue"`
+			SkippedSchedules int  `json:"skipped_schedules"`
+		} `json:"backups"`
+		Doctor *struct {
+			Problems int `json:"problems"`
+			Warnings int `json:"warnings"`
+		} `json:"doctor"`
+		BackupsError string `json:"backups_error"`
+		DoctorError  string `json:"doctor_error"`
 	}
 	if err := json.Unmarshal([]byte(b), &v); err != nil {
-		t.Fatal(err)
+		t.Fatalf("unmarshal: %v, body: %s", err, b)
 	}
-	// Backups should always be present for admins
-	if string(v.Backups) == "null" {
-		t.Errorf("nav-counts lacks backups: %s", b)
+	if v.Backups == nil {
+		t.Fatalf("backups is null: %s", b)
 	}
-	// Doctor may be null with an error in test environments
-	if string(v.Doctor) == "null" && v.DoctorError == "" {
-		t.Errorf("nav-counts: doctor is null but no error: %s", b)
+	if !v.Backups.CoreStale {
+		t.Errorf("core_stale = false, want true (48h old offsite)")
+	}
+	if v.Backups.CoreOverdue {
+		t.Errorf("core_overdue = true, want false (no config_reported)")
+	}
+	// skipped_schedules will be 0 in this test (no offline servers created)
+	// Doctor may be null with error in test env, or have counts
+	if v.Doctor == nil && v.DoctorError == "" {
+		t.Errorf("doctor null but no error: %s", b)
 	}
 
-	// People listener answers 404
+	// People listener answers 404 (not 405)
 	resp, _ = doAs(t, e.ppl, "root", "GET", "/api/nav-counts", "")
-	if resp.StatusCode != 404 && resp.StatusCode != 405 {
+	if resp.StatusCode != 404 {
 		t.Errorf("people GET /api/nav-counts = %d, want 404", resp.StatusCode)
 	}
 
@@ -169,18 +230,50 @@ func TestNavCounts(t *testing.T) {
 
 // TestSessionTimeZone: GET /api/session includes time_zone.
 func TestSessionTimeZone(t *testing.T) {
-	e := newInstEnv(t)
-	resp, b := doAs(t, e.hub, "root", "GET", "/api/session", "")
-	if resp.StatusCode != 200 {
-		t.Fatalf("GET /api/session = %d %s", resp.StatusCode, b)
+	cases := []struct {
+		name string
+		tz   string
+		want string
+	}{
+		{"valid zone", "Europe/Rome", "Europe/Rome"},
+		{"empty", "", "UTC"},
+		{"invalid", "Not/AZone", "UTC"},
 	}
-	var v struct {
-		TimeZone string `json:"time_zone"`
-	}
-	if err := json.Unmarshal([]byte(b), &v); err != nil {
-		t.Fatal(err)
-	}
-	if v.TimeZone == "" {
-		t.Errorf("session lacks time_zone: %s", b)
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			e := newInstEnv(t)
+			e.s.Hub.SetTimeZone(tc.tz)
+
+			// Test hub listener
+			resp, b := doAs(t, e.hub, "root", "GET", "/api/session", "")
+			if resp.StatusCode != 200 {
+				t.Fatalf("hub GET /api/session = %d %s", resp.StatusCode, b)
+			}
+			var hubV struct {
+				TimeZone string `json:"time_zone"`
+			}
+			if err := json.Unmarshal([]byte(b), &hubV); err != nil {
+				t.Fatal(err)
+			}
+			if hubV.TimeZone != tc.want {
+				t.Errorf("hub time_zone = %q, want %q", hubV.TimeZone, tc.want)
+			}
+
+			// Test people listener
+			resp, b = doAs(t, e.ppl, "root", "GET", "/api/session", "")
+			if resp.StatusCode != 200 {
+				t.Fatalf("people GET /api/session = %d %s", resp.StatusCode, b)
+			}
+			var pplV struct {
+				TimeZone string `json:"time_zone"`
+			}
+			if err := json.Unmarshal([]byte(b), &pplV); err != nil {
+				t.Fatal(err)
+			}
+			if pplV.TimeZone != tc.want {
+				t.Errorf("people time_zone = %q, want %q", pplV.TimeZone, tc.want)
+			}
+		})
 	}
 }

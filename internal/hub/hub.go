@@ -1194,6 +1194,8 @@ func (h *Hub) Domain() string { return h.cfg.Domain }
 
 func (h *Hub) TimeZone() string { return h.cfg.TimeZone }
 
+func (h *Hub) SetTimeZone(tz string) { h.cfg.TimeZone = tz }
+
 func (h *Hub) statePath() string        { return filepath.Join(h.cfg.DataDir, "state.yaml") }
 func (h *Hub) policyPath() string       { return filepath.Join(h.cfg.DataDir, "group-gate-policy.json") }
 func (h *Hub) attributesPath() string   { return filepath.Join(h.cfg.DataDir, policy.UserAttributesFile) }
