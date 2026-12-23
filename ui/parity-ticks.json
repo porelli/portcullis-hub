@@ -114,5 +114,12 @@
   "Apps, Marketplace, instance pages (Plan 3) | hook `data-apps-chip`": "ui/apps/hub/components/apps/apps-page.test.tsx::filter chip, unknown filter note, Show every app",
   "Apps, Marketplace, instance pages (Plan 3) | hook `data-apps-filter-clear`": "ui/apps/hub/components/apps/apps-page.test.tsx::filter chip, unknown filter note, Show every app",
   "Apps, Marketplace, instance pages (Plan 3) | hook `data-apps-filter`": "ui/apps/hub/components/apps/apps-page.test.tsx::filter chip, unknown filter note, Show every app",
+  "Apps, Marketplace, instance pages (Plan 3) | test `TestMarketplaceSearchNode`": "ui/apps/hub/test/marketplace-model.test.ts::search",
+  "Apps, Marketplace, instance pages (Plan 3) | test `TestMarketplaceFiltersNode`": "ui/apps/hub/test/marketplace-model.test.ts::filters",
+  "Apps, Marketplace, instance pages (Plan 3) | test `TestMarketplaceCategoryOrderNode`": "ui/apps/hub/test/marketplace-model.test.ts::category order",
+  "Apps, Marketplace, instance pages (Plan 3) | test `TestMarketplaceOtherCategoryNode`": "ui/apps/hub/test/marketplace-model.test.ts::other category",
+  "Apps, Marketplace, instance pages (Plan 3) | test `TestMarketplaceDeepLinksNode`": "ui/apps/hub/test/marketplace-model.test.ts::deep links",
+  "Apps, Marketplace, instance pages (Plan 3) | test `TestMarketplaceStaleNode`": "ui/apps/hub/test/marketplace-model.test.ts::stale",
+  "Apps, Marketplace, instance pages (Plan 3) | test `TestMarketplaceResourceWarningsNode`": "ui/apps/hub/test/marketplace-model.test.ts::resource warnings",
   "Shell, fresh-auth, old links (Plan 1) | value `data-tab=\"apps\"`": "ui/apps/hub/test/layout.test.tsx::nav: #apps-tab [data-badge=attention] reads 2 with its label"
 }

@@ -13,14 +13,14 @@ Columns: area | item | old source file:line | old test files | new test.
 |---|---|
 | Shell, fresh-auth, old links (Plan 1) | 5 / 32 |
 | Updates (Plan 2) | 65 / 65 |
-| Apps, Marketplace, instance pages (Plan 3) | 50 / 511 |
+| Apps, Marketplace, instance pages (Plan 3) | 57 / 511 |
 | Backups (Plan 4) | 0 / 46 |
 | Doctor + Usage + Live (Plan 5) | 0 / 135 |
 | Access (Plan 6) | 0 / 49 |
 | Settings (Plan 7) | 0 / 482 |
 | Audit + confirm page (Plan 8) | 0 / 27 |
 | people.<domain> (Plan 9) | 0 / 459 |
-| Total | 120 / 1806 |
+| Total | 127 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -150,17 +150,17 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Apps, Marketplace, instance pages (Plan 3) | test `TestDriftRenderWithErrorBox` | internal/httpapi/webui_drift_test.go:11 | webui_drift_test.go | new test: ui/apps/hub/components/apps/drift-alert.test.tsx::drift: busy words, other buttons disabled, error under the item
 - [x] Apps, Marketplace, instance pages (Plan 3) | test `TestDriftResolveBusyState` | internal/httpapi/webui_drift_test.go:67 | webui_drift_test.go | new test: ui/apps/hub/components/apps/drift-alert.test.tsx::drift: busy words, other buttons disabled, error under the item
 - [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestMarketplaceJSSafe` | internal/httpapi/webui_marketplace_test.go:22 | webui_marketplace_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestMarketplaceSearchNode` | internal/httpapi/webui_marketplace_test.go:198 | webui_marketplace_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestMarketplaceFiltersNode` | internal/httpapi/webui_marketplace_test.go:247 | webui_marketplace_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestMarketplaceCategoryOrderNode` | internal/httpapi/webui_marketplace_test.go:282 | webui_marketplace_test.go | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | test `TestMarketplaceSearchNode` | internal/httpapi/webui_marketplace_test.go:198 | webui_marketplace_test.go | new test: ui/apps/hub/test/marketplace-model.test.ts::search
+- [x] Apps, Marketplace, instance pages (Plan 3) | test `TestMarketplaceFiltersNode` | internal/httpapi/webui_marketplace_test.go:247 | webui_marketplace_test.go | new test: ui/apps/hub/test/marketplace-model.test.ts::filters
+- [x] Apps, Marketplace, instance pages (Plan 3) | test `TestMarketplaceCategoryOrderNode` | internal/httpapi/webui_marketplace_test.go:282 | webui_marketplace_test.go | new test: ui/apps/hub/test/marketplace-model.test.ts::category order
 - [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestMarketplaceDrawerNode` | internal/httpapi/webui_marketplace_test.go:303 | webui_marketplace_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestMarketplaceCardsNode` | internal/httpapi/webui_marketplace_test.go:379 | webui_marketplace_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestMarketplaceDeepLinksNode` | internal/httpapi/webui_marketplace_test.go:414 | webui_marketplace_test.go | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | test `TestMarketplaceDeepLinksNode` | internal/httpapi/webui_marketplace_test.go:414 | webui_marketplace_test.go | new test: ui/apps/hub/test/marketplace-model.test.ts::deep links
 - [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestMarketplaceRefreshKeepsNodes` | internal/httpapi/webui_marketplace_test.go:449 | webui_marketplace_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestMarketplaceReloadNode` | internal/httpapi/webui_marketplace_test.go:494 | webui_marketplace_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestMarketplaceStaleNode` | internal/httpapi/webui_marketplace_test.go:516 | webui_marketplace_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestMarketplaceOtherCategoryNode` | internal/httpapi/webui_marketplace_test.go:557 | webui_marketplace_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestMarketplaceResourceWarningsNode` | internal/httpapi/webui_marketplace_test.go:588 | webui_marketplace_test.go | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | test `TestMarketplaceStaleNode` | internal/httpapi/webui_marketplace_test.go:516 | webui_marketplace_test.go | new test: ui/apps/hub/test/marketplace-model.test.ts::stale
+- [x] Apps, Marketplace, instance pages (Plan 3) | test `TestMarketplaceOtherCategoryNode` | internal/httpapi/webui_marketplace_test.go:557 | webui_marketplace_test.go | new test: ui/apps/hub/test/marketplace-model.test.ts::other category
+- [x] Apps, Marketplace, instance pages (Plan 3) | test `TestMarketplaceResourceWarningsNode` | internal/httpapi/webui_marketplace_test.go:588 | webui_marketplace_test.go | new test: ui/apps/hub/test/marketplace-model.test.ts::resource warnings
 - [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestRecordsBodyJS` | internal/httpapi/webui_records_test.go:75 | webui_records_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestRecordAddedJS` | internal/httpapi/webui_records_test.go:107 | webui_records_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestRecordsHtmlJS` | internal/httpapi/webui_records_test.go:135 | webui_records_test.go | new test: —
