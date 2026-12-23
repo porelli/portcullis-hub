@@ -16,7 +16,7 @@
  *   running db_upgrade record (the progress sheet);
  * - POST …/db-hold/release: {databases, released};
  * - GET …/backups: the mockup's three archives plus LONG_ARCHIVE (60
- *   characters); POST /api/instances/restore: 409 {error, field: "id"}
+ *   characters); POST /api/instances/restore: 409 {error, field: "id", code: "taken"}
  *   for TAKEN_ID; DELETE /api/backups/<id>/<name>: 204, the archive gone;
  * - GET /api/usage/instances/nextcloud-family: the Usage frame, with the
  *   db volume measured 50 h ago (dimmed: the Disk card too), a volume not
@@ -80,7 +80,8 @@ export const OLDER = `${FAMILY}/2026-12-21T0300.tar.zst`;
 export const LONG_ARCHIVE = `${FAMILY}/2026-12-20T0300-before-v31.0-update.tar.zst`;
 /** An id another instance already has (restore as new refused at #inst-restore-id). */
 export const TAKEN_ID = 'nextcloud-taken';
-export const TAKEN_REFUSAL = `an instance ${TAKEN_ID} already exists`;
+/** restoreInstanceAs's words (internal/hub/restore.go), answered as {error, field: "id", code: "taken"}. */
+export const TAKEN_REFUSAL = `instance ${TAKEN_ID} already exists`;
 
 export const LAN_FP = 'fp-lan-samba';
 export const LAN_TITLE = 'SMB listens on every interface.';
@@ -353,7 +354,7 @@ export async function routeDataTabs(page: Page, scenario: Scenario): Promise<Dat
     if (r.method() !== 'POST') return route.fallback();
     record(r);
     const b = body(r) as { id?: string };
-    if (b.id === TAKEN_ID) return answer(route, { error: TAKEN_REFUSAL, field: 'id' }, 409);
+    if (b.id === TAKEN_ID) return answer(route, { error: TAKEN_REFUSAL, field: 'id', code: 'taken' }, 409);
     return answer(route, { op_id: 'op-restore-new', op: 'restore', instance: b.id, poll: '' }, 202);
   });
   await page.route(on(/^\/api\/backups\/[^/]+\/[^/]+$/), (route) => {

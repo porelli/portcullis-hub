@@ -9853,7 +9853,7 @@ export interface operations {
                     "application/json": components["schemas"]["AsyncOp"];
                 };
             };
-            /** @description An error */
+            /** @description An error. A refusal of the new id names it, as create's (Error field "id"; code "invalid" for a 400 id that doesn't match the id rule or has a reserved shape, "taken" for a 409 id another instance already has). */
             default: {
                 headers: {
                     [name: string]: unknown;

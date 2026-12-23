@@ -2281,7 +2281,11 @@ paths:
             application/json:
               schema: {$ref: "#/components/schemas/AsyncOp"}
         default:
-          description: An error
+          description: >-
+            An error. A refusal of the new id names it, as create's
+            (Error field "id"; code "invalid" for a 400 id that doesn't
+            match the id rule or has a reserved shape, "taken" for a 409
+            id another instance already has).
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
