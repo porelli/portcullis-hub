@@ -44,6 +44,13 @@ export type TypedConfirmOptions = {
   note?: React.ReactNode;
   option?: TypedConfirmOption;
   onApprove?: (r: { option: boolean }) => Promise<void>;
+  /**
+   * While onApprove runs, Cancel, Esc, × and outside clicks do nothing: the
+   * dialog ends with onApprove's answer (a request that, cancelled, would
+   * run untracked: the delete). Off, Cancel stays live while busy (a fresh
+   * sign-in onApprove waits on can be given up).
+   */
+  holdWhileBusy?: boolean;
   hooks?: {
     dialog?: string;
     input?: string;
@@ -60,7 +67,15 @@ export function TypedConfirmProvider({ children }: { children: React.ReactNode }
   const [isOpen, setIsOpen] = React.useState(false);
   const [options, setOptions] = React.useState<TypedConfirmOptions | null>(null);
   const [inputValue, setInputValue] = React.useState('');
-  const [isBusy, setIsBusy] = React.useState(false);
+  const [isBusy, setIsBusyState] = React.useState(false);
+  // Read by Cancel / Esc / outside clicks, which must not end a
+  // holdWhileBusy dialog while onApprove's request is in flight (it would
+  // run untracked).
+  const busyRef = React.useRef(false);
+  const setIsBusy = React.useCallback((b: boolean, hold = false) => {
+    busyRef.current = b && hold;
+    setIsBusyState(b);
+  }, []);
   const [error, setError] = React.useState<string | null>(null);
   const [optionOn, setOptionOn] = React.useState(false);
   const optionId = React.useId();
@@ -85,7 +100,7 @@ export function TypedConfirmProvider({ children }: { children: React.ReactNode }
       setOptionOn(false);
       resolveRef.current = resolve;
     });
-  }, []);
+  }, [setIsBusy]);
 
   // Register the typedConfirm function globally
   React.useEffect(() => {
@@ -126,7 +141,7 @@ export function TypedConfirmProvider({ children }: { children: React.ReactNode }
     const thisResolver = resolveRef.current;
 
     // Call onApprove synchronously
-    setIsBusy(true);
+    setIsBusy(true, !!options?.holdWhileBusy);
     setError(null);
 
     // Still synchronous (a fresh sign-in starts inside the click); a
@@ -160,9 +175,11 @@ export function TypedConfirmProvider({ children }: { children: React.ReactNode }
           setError(truncated);
         }
       });
-  }, [options, optionOn]);
+  }, [options, optionOn, setIsBusy]);
 
   const handleCancel = React.useCallback(() => {
+    // Busy: the approve's request is in flight; the dialog ends with its answer.
+    if (busyRef.current) return;
     if (resolveRef.current) {
       resolveRef.current(false);
       resolveRef.current = null;
@@ -173,9 +190,10 @@ export function TypedConfirmProvider({ children }: { children: React.ReactNode }
     setIsBusy(false);
     setError(null);
     setOptionOn(false);
-  }, []);
+  }, [setIsBusy]);
 
   const isMatch = options?.expected === inputValue;
+  const holding = isBusy && !!options?.holdWhileBusy;
 
   const dialogProps = hookProps(options?.hooks?.dialog);
   const inputProps = hookProps(options?.hooks?.input);
@@ -190,7 +208,12 @@ export function TypedConfirmProvider({ children }: { children: React.ReactNode }
     <>
       {children}
       <Dialog open={isOpen} onOpenChange={(open) => !open && handleCancel()}>
-        <DialogContent {...dialogProps}>
+        <DialogContent
+          {...dialogProps}
+          closeProps={{ disabled: holding }}
+          onEscapeKeyDown={(e) => busyRef.current && e.preventDefault()}
+          onInteractOutside={(e) => busyRef.current && e.preventDefault()}
+        >
           <DialogHeader>
             <DialogTitle>{options?.title}</DialogTitle>
             {/* A div, not Radix's <p>: a rich body holds paragraphs and lists. */}
@@ -261,7 +284,7 @@ export function TypedConfirmProvider({ children }: { children: React.ReactNode }
             </div>
           )}
           <DialogFooter>
-            <Button variant="outline" onClick={handleCancel} {...cancelProps}>
+            <Button variant="outline" onClick={handleCancel} disabled={holding} {...cancelProps}>
               {options?.cancelLabel || 'Cancel'}
             </Button>
             {/* A write (a delete, a move, a database upgrade): read-only while

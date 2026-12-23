@@ -839,3 +839,37 @@ describe('TypedConfirmDialog while impersonating', () => {
     expect(onApprove).not.toHaveBeenCalled();
   });
 });
+
+describe('TypedConfirmDialog while the approve is in flight', () => {
+  it('holdWhileBusy: Cancel, Esc and × do nothing; the dialog ends with the answer', async () => {
+    const user = userEvent.setup();
+    let finish: () => void = () => {};
+    const onApprove = vi.fn(() => new Promise<void>((r) => (finish = r)));
+    const results: boolean[] = [];
+    render(
+      <TypedConfirmProvider>
+        <button
+          onClick={() =>
+            void typedConfirm({ expected: 'grafana', title: 'Delete grafana?', body: 'b', onApprove, holdWhileBusy: true }).then(
+              (ok) => results.push(ok)
+            )
+          }
+        >
+          Trigger
+        </button>
+      </TypedConfirmProvider>
+    );
+    await user.click(screen.getByRole('button', { name: 'Trigger' }));
+    await user.type(await screen.findByRole('textbox'), 'grafana');
+    await user.click(document.getElementById('cf-approve')!);
+    expect(onApprove).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Close' })).toBeDisabled();
+    await user.keyboard('{Escape}');
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(results).toEqual([]);
+    await act(async () => finish());
+    await waitFor(() => expect(results).toEqual([true]));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+});

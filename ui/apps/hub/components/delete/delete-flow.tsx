@@ -144,6 +144,8 @@ export function useDeleteFlow(): DeleteFlow {
           expected: id,
           confirmLabel: `Back up and delete ${id}`,
           danger: true,
+          // Cancelled while the DELETE is in flight, the delete would run untracked.
+          holdWhileBusy: true,
           hooks: { approve: 'inst-delete=1', input: 'inst-del-confirm' },
           option: {
             label: retry ? 'Continue without a backup' : 'Delete without a backup',

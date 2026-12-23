@@ -261,3 +261,27 @@ describe('useDeleteFlow', () => {
     expect(dlg).toHaveTextContent('Its app stays in the Marketplace; installing it again starts a fresh instance.');
   });
 });
+
+describe('useDeleteFlow while the DELETE is in flight', () => {
+  it('Cancel, Esc and × do nothing until the Hub answers, then the sheet follows the op', async () => {
+    let answer: (r: Response) => void = () => {};
+    servePage({
+      instances: () => pageInstances,
+      routes: {
+        [`DELETE /api/instances/${FAMILY}`]: () => new Promise<Response>((r) => (answer = r)),
+        [`GET /api/instances/${FAMILY}/op`]: () => json(deleteRecord({ running: true, ok: false })),
+      },
+    });
+    renderFlow();
+    const dlg = await openDialog();
+    await userEvent.type(typed(), FAMILY);
+    await userEvent.click(approve());
+    await waitFor(() => expect(within(dlg).getByRole('button', { name: 'Cancel' })).toBeDisabled());
+    expect(within(dlg).getByRole('button', { name: 'Close' })).toBeDisabled();
+    await userEvent.keyboard('{Escape}');
+    expect(screen.getByRole('dialog', { name: 'Delete Nextcloud · Family?' })).toBeInTheDocument();
+    answer(json({ op_id: OP, op: 'delete', instance: FAMILY, poll: '' }, 202));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Delete Nextcloud · Family?' })).toBeNull());
+    expect(await screen.findByText(/Deleting/)).toBeTruthy();
+  });
+});
