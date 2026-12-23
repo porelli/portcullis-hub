@@ -13,14 +13,14 @@ Columns: area | item | old source file:line | old test files | new test.
 |---|---|
 | Shell, fresh-auth, old links (Plan 1) | 5 / 32 |
 | Updates (Plan 2) | 65 / 65 |
-| Apps, Marketplace, instance pages (Plan 3) | 141 / 511 |
+| Apps, Marketplace, instance pages (Plan 3) | 147 / 511 |
 | Backups (Plan 4) | 0 / 46 |
 | Doctor + Usage + Live (Plan 5) | 0 / 135 |
 | Access (Plan 6) | 0 / 49 |
 | Settings (Plan 7) | 20 / 482 |
 | Audit + confirm page (Plan 8) | 0 / 27 |
 | people.<domain> (Plan 9) | 0 / 459 |
-| Total | 231 / 1806 |
+| Total | 237 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -295,12 +295,12 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-op-error-close` | web/index.html:3301 | — | new test: —
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-ipane` | web/index.html:3321 | — | new test: ui/apps/hub/components/instance/tab-bar.test.tsx::tab bar: data-ptab / data-ipane, aria-current, phone scroll
 - [x] Apps, Marketplace, instance pages (Plan 3) | value `data-ipane="settings"` | web/index.html:3321 | webui_nav_test.go, webui_settingsnav_test.go | new test: ui/apps/hub/components/instance/tab-bar.test.tsx::tab bar: data-ptab / data-ipane, aria-current, phone scroll
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-log-lines` | web/index.html:3347 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-log-reload` | web/index.html:3347 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-log-service` | web/index.html:3347 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-log-service-pick` | web/index.html:3364 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | id `#log-service` | web/index.html:3364 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-log-lines-pick` | web/index.html:3368 | — | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-log-lines` | web/index.html:3347 | — | new test: ui/apps/hub/components/instance/logs-tab.test.tsx::pickers send service and lines
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-log-reload` | web/index.html:3347 | — | new test: ui/apps/hub/components/instance/logs-tab.test.tsx::pickers send service and lines
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-log-service` | web/index.html:3347 | — | new test: ui/apps/hub/components/instance/logs-tab.test.tsx::pickers send service and lines
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-log-service-pick` | web/index.html:3364 | — | new test: ui/apps/hub/components/instance/logs-tab.test.tsx::pickers send service and lines
+- [x] Apps, Marketplace, instance pages (Plan 3) | id `#log-service` | web/index.html:3364 | — | new test: ui/apps/hub/components/instance/logs-tab.test.tsx::pickers send service and lines
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-log-lines-pick` | web/index.html:3368 | — | new test: ui/apps/hub/components/instance/logs-tab.test.tsx::pickers send service and lines
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-env-box` | web/index.html:3397 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-x-override` | web/index.html:3421 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-x-save-override` | web/index.html:3424 | — | new test: —

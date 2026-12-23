@@ -221,5 +221,11 @@
   "Apps, Marketplace, instance pages (Plan 3) | hook `data-reach-public-links`": "ui/apps/hub/components/instance/access-tab.test.tsx::shows mode, providers and public-links",
   "Apps, Marketplace, instance pages (Plan 3) | hook `data-reach-save`": "ui/apps/hub/components/instance/access-tab.test.tsx::the confirm words and Save and restart PUTs the body",
   "Apps, Marketplace, instance pages (Plan 3) | hook `data-reach-result`": "ui/apps/hub/components/instance/access-tab.test.tsx::the confirm words and Save and restart PUTs the body",
-  "Apps, Marketplace, instance pages (Plan 3) | confirm `'Make ' + id + ' reachable ' + what + '? It restarts.'`": "ui/apps/hub/components/instance/access-tab.test.tsx::the confirm words and Save and restart PUTs the body"
+  "Apps, Marketplace, instance pages (Plan 3) | confirm `'Make ' + id + ' reachable ' + what + '? It restarts.'`": "ui/apps/hub/components/instance/access-tab.test.tsx::the confirm words and Save and restart PUTs the body",
+  "Apps, Marketplace, instance pages (Plan 3) | hook `data-log-lines`": "ui/apps/hub/components/instance/logs-tab.test.tsx::pickers send service and lines",
+  "Apps, Marketplace, instance pages (Plan 3) | hook `data-log-reload`": "ui/apps/hub/components/instance/logs-tab.test.tsx::pickers send service and lines",
+  "Apps, Marketplace, instance pages (Plan 3) | hook `data-log-service`": "ui/apps/hub/components/instance/logs-tab.test.tsx::pickers send service and lines",
+  "Apps, Marketplace, instance pages (Plan 3) | hook `data-log-service-pick`": "ui/apps/hub/components/instance/logs-tab.test.tsx::pickers send service and lines",
+  "Apps, Marketplace, instance pages (Plan 3) | id `#log-service`": "ui/apps/hub/components/instance/logs-tab.test.tsx::pickers send service and lines",
+  "Apps, Marketplace, instance pages (Plan 3) | hook `data-log-lines-pick`": "ui/apps/hub/components/instance/logs-tab.test.tsx::pickers send service and lines"
 }

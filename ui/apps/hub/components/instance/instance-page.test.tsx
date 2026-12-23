@@ -97,6 +97,13 @@ describe('<InstancePage>', () => {
     await waitFor(() => expect(access.querySelector('[data-reach-section] [data-reach-mode]')).toBeTruthy());
     expect(access).not.toHaveTextContent('This tab is built in Plan');
     cleanup();
+    // Logs is Task 9's tab.
+    servePage({ routes: { [`GET /api/templates/logs/${FAMILY}`]: () => json({ lines: [], services: [] }) } });
+    renderPage(<InstancePage id={FAMILY} tab="logs" />);
+    const logs = await find('[data-ipane="logs"]');
+    await waitFor(() => expect(logs.querySelector('[data-log-lines]')).toHaveTextContent('No log lines.'));
+    expect(logs).not.toHaveTextContent('This tab is built in Plan');
+    cleanup();
     const cases: [string, string][] = [
       ['settings', 'This tab is built in Plan 3c'],
       ['expert', 'This tab is built in Plan 3c'],
