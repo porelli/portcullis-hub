@@ -182,14 +182,13 @@ describe('settings records', () => {
   });
 
   it("the bar's record lines are the preview's", () => {
-    const d = go();
     const p: Preview = {
       effect: 'reload', options: {}, population: { count: 9 }, warnings: [], plan_hash: 'h',
       records: ['Adds the share Untitled (not served until it has a name)', 'Removes the share Old scans: 3 people lose access to it'],
     };
-    expect(recordLines(d, p)).toEqual(p.records);
-    expect(recordLines(d, { ...p, records: undefined })).toEqual([]);
-    expect(recordLines(d)).toEqual([]);
+    expect(recordLines(p)).toEqual(p.records);
+    expect(recordLines({ ...p, records: undefined })).toEqual([]);
+    expect(recordLines()).toEqual([]);
   });
 
   it('a records draft is part of the body', () => {

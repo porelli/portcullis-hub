@@ -6,7 +6,7 @@
  * given are never changed (a no-op answers them as they are).
  */
 import type { GroupValue, GroupValueInput, OptionPreview, OptionView, PersonPreview, PopulationView } from '@portcullis/api';
-import { UNRESOLVED, plural } from './values';
+import { RULE_OF, UNRESOLVED, display, plural } from './values';
 
 /**
  * One row: uid is the draft's own (never sent); group0 / gid0 are the
@@ -116,8 +116,22 @@ export function staleRows(rows: GroupRow[], directory: string[]): string[] {
 
 // ── who gets what ──────────────────────────────────────────────────────
 
-/** One person's line: their value and the group that gave it (also: their other groups). */
-export type WhoRow = { user: string; value: string; from: string; group?: string; also?: string[] };
+/** A piece of a who row's why: words, or a group name (shown as a link to the group's page). */
+export type WhyPart = { text: string } | { group: string };
+
+/** One person's line: their value and why they get it. */
+export type WhoRow = { user: string; value: string; why: WhyPart[] };
+
+/** parts of groups between sep (each group followed by its own after, if any). */
+function groupList(groups: string[], sep: string, after?: (i: number) => string): WhyPart[] {
+  const out: WhyPart[] = [];
+  groups.forEach((g, i) => {
+    if (i > 0) out.push({ text: sep });
+    out.push({ group: g });
+    if (after) out.push({ text: after(i) });
+  });
+  return out;
+}
 
 /** A person's value as shown ("… (fail-closed)"). */
 export function personValue(p: PersonPreview): string {
@@ -126,37 +140,42 @@ export function personValue(p: PersonPreview): string {
 }
 
 /**
- * A person's line. The old reasonText's sources, in the mockup's words: a
- * group's value is "from <group>" with the person's other groups as
- * "also" (the old "largest of a (v), b (v)").
+ * A person's line: the old reasonText's sources and words. The priority
+ * rule is the mockup's "from <group> (also in <others>)"; the other rules
+ * of several groups name each with its value, as the old panel did:
+ * "largest of a (200 GiB), b (50 GiB)" (RULE_OF, else "<rule> of").
  */
-function whoRow(p: PersonPreview): WhoRow {
+function whoRow(o: OptionView, p: PersonPreview): WhoRow {
   const r = p.reason || ({} as PersonPreview['reason']);
-  const row: WhoRow = { user: p.user, value: personValue(p), from: '' };
+  const others = r.others || [];
+  let why: WhyPart[] = [];
   switch (r.source) {
     case 'group':
-      row.from = 'from ' + r.group;
-      row.group = r.group;
-      if ((r.others || []).length) row.also = r.others!.map((c) => c.group);
+      if (others.length && r.rule !== 'priority') {
+        const vals = [p.display, ...others.map((c) => display(o, c.value))];
+        why = [{ text: (RULE_OF[r.rule] || r.rule + ' of') + ' ' }, ...groupList([r.group || '', ...others.map((c) => c.group)], ', ', (i) => ' (' + vals[i] + ')')];
+      } else {
+        why = [{ text: 'from ' }, { group: r.group || '' }];
+        if (others.length) why.push({ text: ' (also in ' }, ...groupList(others.map((c) => c.group), ', '), { text: ')' });
+      }
       break;
     case 'default':
-      row.from = 'everyone else with access';
+      why = [{ text: 'everyone else with access' }];
       break;
     case 'combined':
-      row.from = 'combined from ' + (r.groups || []).join(', ');
+      why = [{ text: 'combined from ' }, ...groupList(r.groups || [], ', ')];
       break;
     case 'fail-closed':
-      row.from =
-        'fail-closed: the rows could not be resolved safely' +
-        ((r.others || []).length ? ' (' + r.others!.map((c) => c.group).join(', ') + ')' : '');
+      why = [{ text: 'fail-closed: the rows could not be resolved safely' }];
+      if (others.length) why.push({ text: ' (' }, ...groupList(others.map((c) => c.group), ', '), { text: ')' });
       break;
   }
-  return row;
+  return { user: p.user, value: personValue(p), why };
 }
 
-/** A who row's why, as the mockup says it: "from family_adults (also in family_kids)". */
+/** A who row's why as text: "from family_adults (also in family_kids)". */
 export function whyText(r: WhoRow): string {
-  return r.from + (r.also && r.also.length ? ' (also in ' + r.also.join(', ') + ')' : '');
+  return r.why.map((x) => ('group' in x ? x.group : x.text)).join('');
 }
 
 export type WhoPage = { rows: WhoRow[]; total: number; page: number; pages: number; range: string };
@@ -167,8 +186,8 @@ export type WhoPage = { rows: WhoRow[]; total: number; page: number; pages: numb
  * apply), searched by q (user, value or why) and paged: page (0-based,
  * clamped to the last) of size people; range is "1–3 of 9".
  */
-export function whoGetsWhat(_o: OptionView, op: OptionPreview | undefined, q: string, page: number, size = 3): WhoPage {
-  const hits = whoMatches(op, q);
+export function whoGetsWhat(o: OptionView, op: OptionPreview | undefined, q: string, page: number, size = 3): WhoPage {
+  const hits = whoMatches(o, op, q);
   const pages = Math.max(1, Math.ceil(hits.length / size));
   const at = Math.min(Math.max(page, 0), pages - 1);
   const rows = hits.slice(at * size, (at + 1) * size);
@@ -177,8 +196,8 @@ export function whoGetsWhat(_o: OptionView, op: OptionPreview | undefined, q: st
 }
 
 /** The preview's people as who rows, those q matches (user, value or why, any case). */
-function whoMatches(op: OptionPreview | undefined, q: string): WhoRow[] {
-  const all = (op?.people || []).map(whoRow);
+function whoMatches(o: OptionView, op: OptionPreview | undefined, q: string): WhoRow[] {
+  const all = (op?.people || []).map((p) => whoRow(o, p));
   const needle = q.trim().toLowerCase();
   if (!needle) return all;
   return all.filter(
@@ -190,10 +209,10 @@ function whoMatches(op: OptionPreview | undefined, q: string): WhoRow[] {
 }
 
 /** The old list's notes ('' when there are people to show). */
-export function whoNote(pop: PopulationView, op: OptionPreview | undefined, q: string, previewError: string): string {
+export function whoNote(o: OptionView, pop: PopulationView, op: OptionPreview | undefined, q: string, previewError: string): string {
   if (pop.why) return 'Nobody gets a per-person value: ' + pop.why + '.';
   if (!op) return previewError ? 'No preview: fix the error above.' : 'Loading the preview…';
-  if (!whoMatches(op, q).length) return q.trim() ? 'Nobody matches.' : 'Nobody has access.';
+  if (!whoMatches(o, op, q).length) return q.trim() ? 'Nobody matches.' : 'Nobody has access.';
   return '';
 }
 

@@ -305,6 +305,6 @@ export function changedLabel(d: Draft, k: string): string {
 }
 
 /** The bar's record lines: what the save does to records, as the preview says it. */
-export function recordLines(_d: Draft, preview?: Preview | null): string[] {
+export function recordLines(preview?: Preview | null): string[] {
   return (preview && preview.records) || [];
 }

@@ -44,9 +44,13 @@ describe('settings group rows', () => {
     expect(p1.pages).toBe(3);
     expect(p1.range).toBe('1–3 of 9');
     expect(p1.rows).toEqual([
-      { user: 'lea', value: '200 GB', from: 'from family_adults', group: 'family_adults' },
-      { user: 'marco', value: '200 GB', from: 'from family_adults', group: 'family_adults', also: ['family_kids'] },
-      { user: 'tom', value: '50 GB', from: 'from family_kids', group: 'family_kids' },
+      { user: 'lea', value: '200 GB', why: [{ text: 'from ' }, { group: 'family_adults' }] },
+      {
+        user: 'marco',
+        value: '200 GB',
+        why: [{ text: 'from ' }, { group: 'family_adults' }, { text: ' (also in ' }, { group: 'family_kids' }, { text: ')' }],
+      },
+      { user: 'tom', value: '50 GB', why: [{ text: 'from ' }, { group: 'family_kids' }] },
     ]);
     expect(p1.rows.map(whyText)).toEqual(['from family_adults', 'from family_adults (also in family_kids)', 'from family_kids']);
     const p3 = whoGetsWhat(quota, nine, '', 2);
@@ -68,15 +72,39 @@ describe('settings group rows', () => {
     expect(whoGetsWhat(quota, nine, '', 0, 50).rows).toHaveLength(9);
   });
 
+  it('who gets what: the largest and smallest rules name every group with its value (the old words)', () => {
+    const ruled: OptionPreview = {
+      changes: 0,
+      no_access: {},
+      people: [
+        person('marco', '200 GiB', { source: 'group', group: 'family_adults', rule: 'max', others: [{ group: 'family_kids', value: 50 * GiB }] }),
+        person('tom', '5 GiB', { source: 'group', group: 'guests', rule: 'min', others: [{ group: 'family_kids', value: 50 * GiB }] }),
+        person('lea', '200 GiB', { source: 'group', group: 'family_adults', rule: 'max' }),
+        person('ugo', '1 GiB', { source: 'group', group: 'ops', rule: 'odd', others: [{ group: 'admins', value: 2 * GiB }] }),
+      ],
+    };
+    const p = whoGetsWhat(quota, ruled, '', 0, 50);
+    expect(p.rows.map(whyText)).toEqual([
+      'largest of family_adults (200 GiB), family_kids (50 GiB)',
+      'smallest of guests (5 GiB), family_kids (50 GiB)',
+      'from family_adults',
+      'odd of ops (1 GiB), admins (2 GiB)',
+    ]);
+    expect(p.rows[0]!.why.filter((x) => 'group' in x)).toEqual([{ group: 'family_adults' }, { group: 'family_kids' }]);
+    // The losing values are searched too.
+    expect(whoGetsWhat(quota, ruled, '50 gib', 0).rows.map((r) => r.user)).toEqual(['marco', 'tom']);
+    expect(whoNote(quota, { count: 4 }, ruled, '50 GiB', '')).toBe('');
+  });
+
   it("who gets what's notes, as the old panel said them", () => {
-    expect(whoNote({ count: 0, why: 'the directory is unavailable' }, nine, '', '')).toBe(
+    expect(whoNote(quota, { count: 0, why: 'the directory is unavailable' }, nine, '', '')).toBe(
       'Nobody gets a per-person value: the directory is unavailable.',
     );
-    expect(whoNote({ count: 9 }, undefined, '', '')).toBe('Loading the preview…');
-    expect(whoNote({ count: 9 }, undefined, '', 'bad')).toBe('No preview: fix the error above.');
-    expect(whoNote({ count: 9 }, { ...nine, people: [] }, '', '')).toBe('Nobody has access.');
-    expect(whoNote({ count: 9 }, nine, 'zzz', '')).toBe('Nobody matches.');
-    expect(whoNote({ count: 9 }, nine, '', '')).toBe('');
+    expect(whoNote(quota, { count: 9 }, undefined, '', '')).toBe('Loading the preview…');
+    expect(whoNote(quota, { count: 9 }, undefined, '', 'bad')).toBe('No preview: fix the error above.');
+    expect(whoNote(quota, { count: 9 }, { ...nine, people: [] }, '', '')).toBe('Nobody has access.');
+    expect(whoNote(quota, { count: 9 }, nine, 'zzz', '')).toBe('Nobody matches.');
+    expect(whoNote(quota, { count: 9 }, nine, '', '')).toBe('');
     expect(noAccessLines(nine, 'Samba · Home')).toEqual([
       { group: 'guests', before: '2 members of ', after: ' have no access to Samba · Home and get nothing.' },
     ]);
