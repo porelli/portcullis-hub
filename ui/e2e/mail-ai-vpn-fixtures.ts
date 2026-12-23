@@ -10,7 +10,9 @@
  *
  * - the catalog: stalwart and mailcow are mail providers, nextcloud and
  *   gitea declare manifest.ai, netbird declares manifest.vpn; mailcow and
- *   netbird are instances too (their last operation: none);
+ *   netbird are instances too (their last operation: none); stalwart,
+ *   mailcow and netbird each run one container (GET /api/templates/status/<id>,
+ *   which the page reads for a running instance);
  * - GET /api/instances/stalwart/mail-provider: mail-wired (and the
  *   default): the mockup's wired Stalwart, a void of the mail passwords
  *   owed, the admin view on; mail-held: its template update held (typed
@@ -42,6 +44,7 @@ import type { BrowserContext, Page, Request, Route } from '@playwright/test';
 import type {
   AIActivityResponse,
   CatalogEntry,
+  ContainerStatus,
   InstanceAIResult,
   InstanceAIView,
   InstanceView,
@@ -324,7 +327,7 @@ export interface MailAIVPNRoutes {
   adminLoads: string[];
   /** Every request URL of the page's context (the ticket must be in none). */
   urls: string[];
-  /** Every answer with a status >= 400 and every failed request of the page ("<status> <method> <url>"). */
+  /** Every answer of the page with a status >= 400 ("<status> <method> <url>"). */
   failures: string[];
   /** How many times a GET path was answered here. */
   reads(path: string): number;
@@ -340,12 +343,11 @@ export async function routeMailAIVPN(page: Page, scenario: Scenario): Promise<Ma
   await routeAdminStub(page.context(), adminLoads);
   const urls: string[] = [];
   page.context().on('request', (r) => urls.push(r.url()));
-  // Every failed answer and failed request, by URL (the guard's console line names none).
+  // Every failed answer, by URL (the guard's "Failed to load resource" line names none).
   const failures: string[] = [];
   page.on('response', (r) => {
     if (r.status() >= 400) failures.push(`${r.status()} ${r.request().method()} ${r.url()}`);
   });
-  page.on('requestfailed', (r) => failures.push(`failed (${r.failure()?.errorText ?? ''}) ${r.method()} ${r.url()}`));
 
   const sent: Sent[] = [];
   const record = (r: Request) => sent.push({ method: r.method(), path: new URL(r.url()).pathname, body: body(r) });
@@ -369,6 +371,18 @@ export async function routeMailAIVPN(page: Page, scenario: Scenario): Promise<Ma
 
   await get('/api/instances', () => e2eInstances);
   await get('/api/templates', () => e2eCatalog);
+  // GET /api/templates/status/<id> (the Overview's containers, read for a
+  // running instance; the fixture Hub records nextcloud-family's and
+  // samba's only): one running container each.
+  for (const [id, service] of [
+    [STALWART, 'stalwart'],
+    [MAILCOW, 'mailcow'],
+    [NETBIRD, 'netbird'],
+  ] as const) {
+    await get(`/api/templates/status/${id}`, (): ContainerStatus[] => [
+      { name: `pc-${id}-${service}-1`, service, state: 'running', status: 'running (healthy)' },
+    ]);
+  }
   for (const id of [MAILCOW, NETBIRD]) {
     await page.route(on(`/api/templates/lastop/${id}`), (route) =>
       route.request().method() === 'GET'

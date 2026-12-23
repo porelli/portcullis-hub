@@ -58,15 +58,18 @@ async function routeMailAIVPN(page: Page, scenario: Scenario): Promise<MailAIVPN
 
 /**
  * The guard's "Failed to load resource" line names no URL: each failed
- * answer and failed request of the test is printed and annotated, so a
- * failing run says which one it was. The guard itself is unchanged.
+ * answer is annotated, and one this suite never answers on purpose (a 404
+ * or a 5xx: a GET nothing routes) is printed too, so a failing run says
+ * which it was. Quiet on a passing run; the guard itself is unchanged.
  */
 test.afterEach(async ({}, testInfo) => {
   const failures = current?.failures ?? [];
   current = undefined;
-  if (!failures.length) return;
   for (const f of failures) testInfo.annotations.push({ type: 'failed answer', description: f });
-  console.log(`[${testInfo.project.name}] ${testInfo.title}: failed answers:\n  ${failures.join('\n  ')}`);
+  const unrouted = failures.filter((f) => /^(404|5\d\d) /.test(f));
+  if (unrouted.length) {
+    console.log(`[${testInfo.project.name}] ${testInfo.title}: unrouted answers:\n  ${unrouted.join('\n  ')}`);
+  }
 });
 
 /** The shell is up, the instance's header shows and the tab's pane is drawn. */
@@ -420,25 +423,28 @@ for (const theme of ['dark', 'light'] as const) {
       await expectNoA11yViolations(page);
     });
 
-    test('every tab at 390 px and 1440 px: axe and no horizontal scroll', async ({ page }) => {
-      await routeMailAIVPN(page, 'mail-wired');
-      for (const width of [390, 1440]) {
-        await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
-        for (const [id, tab, ready] of [
-          [STALWART, 'mail', '[data-mail-admin-view]'],
-          [MAILCOW, 'mail', '[data-mail-refused]'],
-          [FAMILY, 'ai', '[data-ai-activity]'],
-          [GITEA, 'ai', '[data-ai-providers-sel]'],
-          [NETBIRD, 'vpn', '[data-vpn-static]'],
-        ] as const) {
-          await openTab(page, tab, id);
+    // One test per tab, one load each: the page is resized in place (no
+    // navigation between the checks, so no prefetch is cut short).
+    for (const [id, tab, ready] of [
+      [STALWART, 'mail', '[data-mail-admin-view]'],
+      [MAILCOW, 'mail', '[data-mail-refused]'],
+      [FAMILY, 'ai', '[data-ai-activity]'],
+      [GITEA, 'ai', '[data-ai-providers-sel]'],
+      [NETBIRD, 'vpn', '[data-vpn-static]'],
+    ] as const) {
+      test(`${id} ${tab} tab at 390 px and 1440 px: axe and no horizontal scroll`, async ({ page }) => {
+        await routeMailAIVPN(page, 'mail-wired');
+        await page.setViewportSize({ width: 390, height: 844 });
+        await openTab(page, tab, id);
+        for (const width of [390, 1440]) {
+          await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
           await expect(page.locator(ready).first()).toBeVisible();
+          await expect.poll(() => page.evaluate(() => window.innerWidth)).toBe(width);
           await expectNoHorizontalScroll(page);
           await expectNoA11yViolations(page);
-          await settle(page);
         }
-      }
-    });
+      });
+    }
 
     test('impersonating: every write on the Mail, AI and VPN tabs is read-only, every view still reads', async ({
       page,
