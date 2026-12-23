@@ -323,6 +323,25 @@ func (p *Progress) Volumes(key string, pct int, detail string, vols []VolumeProg
 	p.percent(key, pct, detail, nil, vols, false, true)
 }
 
+// VolumesThrottled sets a running step's detail and per-volume progress
+// (Step.Volumes, copied) like Volumes does, without touching Percent (an
+// indeterminate step: a backup's volume copy, whose size isn't known from
+// the cache): written at most every progressThrottle.
+func (p *Progress) VolumesThrottled(key, detail string, vols []VolumeProgress) {
+	if p == nil {
+		return
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	s := p.stepLocked(key, false)
+	if s == nil || s.State != StepRunning {
+		return
+	}
+	s.Detail = detail
+	s.Volumes = slices.Clone(vols)
+	p.throttledLocked()
+}
+
 func (p *Progress) percent(key string, pct int, detail string, images []ImagePull, vols []VolumeProgress, withImages, withVolumes bool) {
 	if p == nil {
 		return
@@ -560,6 +579,37 @@ func (p *Progress) Warn(text string) {
 	p.writeLocked()
 }
 
+// WarnCoded adds a coded warning (text to Warnings, text+code+opt to
+// WarningDetails), written at once; both lists stay in sync.
+func (p *Progress) WarnCoded(code, text string, opt OpWarning) {
+	if p == nil || text == "" {
+		return
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if slices.Contains(p.rec.Warnings, text) {
+		return
+	}
+	p.rec.Warnings = append(p.rec.Warnings, text)
+	opt.Text = text
+	opt.Code = code
+	p.rec.WarningDetails = append(p.rec.WarningDetails, opt)
+	p.writeLocked()
+}
+
+// SetWarningDetails sets the operation's warning details (from a
+// RestoreResult / DeleteResult) alongside rec.Warnings; called by
+// restoreInstance / restoreInstanceAs / deleteInstance so sync and async
+// records match.
+func (p *Progress) SetWarningDetails(details []OpWarning) {
+	if p == nil || len(details) == 0 {
+		return
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.rec.WarningDetails = slices.Clone(details)
+}
+
 // Created records something the operation made (kind CreatedVolumes,
 // CreatedKeycloakClients or CreatedGroups), persisted at once: a Stop —
 // also of an interrupted operation — undoes exactly these.
@@ -722,6 +772,19 @@ func (p *Progress) recordLocked() OpRecord {
 			r.Warnings[i] = clipRunes(redact(w), 600)
 		}
 	}
+	if p.rec.WarningDetails != nil {
+		r.WarningDetails = make([]OpWarning, len(p.rec.WarningDetails))
+		if redact == nil {
+			redact = p.h.secretRedactor(p.id, p.extra)
+		}
+		for i, wd := range p.rec.WarningDetails {
+			wd.Text = clipRunes(redact(wd.Text), 600)
+			if wd.Path != "" {
+				wd.Path = clipRunes(redact(wd.Path), 600)
+			}
+			r.WarningDetails[i] = wd
+		}
+	}
 	for i := range r.Steps {
 		s := &r.Steps[i]
 		if s.Percent != nil {
@@ -814,10 +877,26 @@ func (p *Progress) finish(r OpRecord, err error) {
 			ws[i] = clipRunes(redact(w), 600)
 		}
 		r.Warnings = ws
+		// Redact WarningDetails.Text to match redacted Warnings
+		if len(r.WarningDetails) > 0 {
+			wds := make([]OpWarning, len(r.WarningDetails))
+			for i, wd := range r.WarningDetails {
+				wd.Text = clipRunes(redact(wd.Text), 600)
+				if wd.Path != "" {
+					wd.Path = clipRunes(redact(wd.Path), 600)
+				}
+				wds[i] = wd
+			}
+			r.WarningDetails = wds
+		}
 	}
-	for _, w := range cur.Warnings {
+	for i, w := range cur.Warnings {
 		if !slices.Contains(r.Warnings, w) {
 			r.Warnings = append(r.Warnings, w)
+			// Carry the corresponding detail
+			if i < len(cur.WarningDetails) {
+				r.WarningDetails = append(r.WarningDetails, cur.WarningDetails[i])
+			}
 		}
 	}
 	r.StoppedBy, r.StoppedAt, r.PointOfNoReturn = cur.StoppedBy, cur.StoppedAt, cur.PointOfNoReturn

@@ -723,7 +723,7 @@ func (h *Hub) writeBackup(ctx context.Context, p *Progress, id, dir, stage strin
 		sum, err := h.copyVolumeOut(ctx, id, vols[k].Name, dst, func(n int64) {
 			copied = n
 			detail := mib(n) + " copied"
-			p.Volumes(key, 0, detail, []VolumeProgress{{
+			p.VolumesThrottled(key, detail, []VolumeProgress{{
 				Volume:     vols[k].Name,
 				DoneBytes:  n,
 				TotalBytes: totalBytes,

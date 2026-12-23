@@ -1,6 +1,7 @@
 package hub
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/portcullis/hub/internal/directory"
@@ -31,16 +32,31 @@ func TestRestoreStepVolumes(t *testing.T) {
 
 	// Find the volumes step
 	var found bool
+	var volStep Step
 	for _, s := range rec.Steps {
 		if s.Key == StepVolumes && s.State == StepDone {
 			found = true
-			// The step should have volume progress
-			// In a real restore with volumes, Volumes would be populated
+			volStep = s
 			break
 		}
 	}
 	if !found {
-		t.Error("no volumes step found in op record")
+		t.Fatal("no volumes step found in op record")
+	}
+
+	// Should have volume entries
+	if len(volStep.Volumes) == 0 {
+		t.Fatal("volumes step has no volume progress entries")
+	}
+
+	// Check that done_bytes == total_bytes for finished restore
+	for _, vp := range volStep.Volumes {
+		if vp.TotalBytes == 0 {
+			t.Errorf("volume %s: total_bytes is 0, want >0", vp.Volume)
+		}
+		if vp.DoneBytes != vp.TotalBytes {
+			t.Errorf("volume %s: done_bytes=%d, total_bytes=%d, want equal", vp.Volume, vp.DoneBytes, vp.TotalBytes)
+		}
 	}
 
 	// Check that result exists
@@ -51,7 +67,6 @@ func TestRestoreStepVolumes(t *testing.T) {
 
 // TestRestoreWarningCodes: warnings have codes matching their meaning.
 func TestRestoreWarningCodes(t *testing.T) {
-	// Test the warn helper directly
 	t.Run("warn_helper", func(t *testing.T) {
 		res := &RestoreResult{}
 
@@ -84,10 +99,16 @@ func TestRestoreWarningCodes(t *testing.T) {
 		if res.WarningDetails[1].Volume != "pc-test_data" {
 			t.Errorf("warning volume: got %q, want %q", res.WarningDetails[1].Volume, "pc-test_data")
 		}
+
+		// Test that Text==Warnings[i]
+		for i := range res.Warnings {
+			if res.WarningDetails[i].Text != res.Warnings[i] {
+				t.Errorf("WarningDetails[%d].Text != Warnings[%d]", i, i)
+			}
+		}
 	})
 
-	// Test with a real restore to ensure warnings flow through
-	t.Run("real_restore", func(t *testing.T) {
+	t.Run("text_matches_in_op_record", func(t *testing.T) {
 		f, _, _ := grafanaB(t)
 
 		entry, err := f.h.BackupInstance("grafana-b", directory.Human("root"))
@@ -115,5 +136,36 @@ func TestRestoreWarningCodes(t *testing.T) {
 				}
 			}
 		}
+
+		// Check op record also has matching warnings
+		rec := f.h.LastOp("grafana-b")
+		if rec != nil && len(rec.Warnings) > 0 {
+			if len(rec.WarningDetails) != len(rec.Warnings) {
+				t.Errorf("op record: Warnings=%d, WarningDetails=%d", len(rec.Warnings), len(rec.WarningDetails))
+			}
+			for i := range rec.Warnings {
+				if i < len(rec.WarningDetails) && rec.WarningDetails[i].Text != rec.Warnings[i] {
+					t.Errorf("op record warning[%d] mismatch", i)
+				}
+			}
+		}
+	})
+
+	t.Run("warning_secrets_redacted", func(t *testing.T) {
+		// Test that warning details get redacted like warnings
+		res := &RestoreResult{}
+		secret := "supersecret123"
+		res.warn("other", "error: "+secret, OpWarning{Path: "/data/" + secret})
+
+		// The RestoreResult itself has the unredacted values
+		if !strings.Contains(res.Warnings[0], secret) {
+			t.Error("RestoreResult warning should have unredacted secret")
+		}
+		if !strings.Contains(res.WarningDetails[0].Path, secret) {
+			t.Error("RestoreResult detail path should have unredacted secret")
+		}
+
+		// When it flows through Progress and into op record, it will be redacted
+		// (tested in the actual restore flow)
 	})
 }

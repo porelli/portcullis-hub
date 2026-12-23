@@ -333,6 +333,7 @@ func (h *Hub) restoreInstance(ctx context.Context, id, archive string, actor dir
 	}
 	ready()
 	err = h.restoreSteps(ctx, p, id, archive, actor, view, e, res)
+	p.SetWarningDetails(res.WarningDetails)
 	return res, h.settleOp(id, OpRestore, p, err)
 }
 
@@ -498,7 +499,7 @@ func (h *Hub) restoreSteps(ctx context.Context, p *Progress, id, archive string,
 		return &OpError{Record: h.opRecordOf(id, OpRestore, applyErr, false), Err: applyErr}
 	}
 	if cerr := h.clearRestoring(id, keep); cerr != nil {
-		res.warn("rolled_back", cerr.Error(), OpWarning{})
+		res.warn("other", cerr.Error(), OpWarning{})
 	}
 	h.writePolicyLogged()
 	applyErr = withSecrets(fmt.Errorf("restore from %s failed: %w — the previous data was put back (pre-restore backup %s)", archive, applyErr, pre.Archive), extra)
@@ -648,7 +649,7 @@ func (h *Hub) recoverRestoreLocked(id string, view *templates.Template, preArchi
 	// instance is consistent again.
 	msg := fmt.Sprintf("an unfinished restore of %s was rolled back from its pre-restore backup %s", id, preArchive)
 	if p != nil {
-		p.Warn(msg)
+		p.WarnCoded("rolled_back", msg, OpWarning{})
 		return nil
 	}
 	_ = h.finishOp(id, OpRestore, errors.New(msg), true)
@@ -970,7 +971,7 @@ func (h *Hub) applyRestore(ctx context.Context, id string, sb *staged, plan []vo
 			return air, err
 		}
 	}
-	rep.Percent(StepVolumes, 100, mib(total)+" written")
+	rep.Volumes(StepVolumes, 100, mib(total)+" written", volProgress)
 	rep.Done(StepVolumes)
 	if err := ctx.Err(); err != nil {
 		return air, err
@@ -1119,7 +1120,7 @@ func (h *Hub) rollbackStaged(id string, view *templates.Template, pre *staged, w
 	}
 	if err == nil && air.err != nil {
 		if p != nil {
-			p.Warn("AI support: " + h.opRecordOf(id, OpAI, air.err, false).Error)
+			p.WarnCoded("other", "AI support: "+h.opRecordOf(id, OpAI, air.err, false).Error, OpWarning{})
 		} else {
 			h.finishOp(id, OpAI, air.err, false)
 		}
@@ -1224,6 +1225,7 @@ func (h *Hub) restoreInstanceAs(ctx context.Context, archive, newID string, acto
 	p.Before(beforeNewID, "true")
 	ready()
 	err = h.restoreAsSteps(ctx, p, archive, newID, actor, hosts, label, res)
+	p.SetWarningDetails(res.WarningDetails)
 	return res, h.settleOp(newID, OpRestore, p, err)
 }
 

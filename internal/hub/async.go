@@ -305,12 +305,6 @@ func (h *Hub) StartBackup(id string, actor directory.Actor) (*AsyncOp, error) {
 func (h *Hub) StartRestore(id, archive string, actor directory.Actor) (*AsyncOp, error) {
 	return h.startAsync(id, OpRestore, actor, []Step{}, func(ctx context.Context, ready func()) (map[string]string, []string, error) {
 		res, err := h.restoreInstance(ctx, id, archive, actor, ready)
-		// Record warning details into the progress
-		if p := progressFrom(ctx); p != nil && res != nil {
-			p.mu.Lock()
-			p.rec.WarningDetails = res.WarningDetails
-			p.mu.Unlock()
-		}
 		return restoreResult(res, archive, ""), restoreWarnings(res), err
 	})
 }
@@ -322,12 +316,6 @@ func (h *Hub) StartRestore(id, archive string, actor directory.Actor) (*AsyncOp,
 func (h *Hub) StartRestoreAs(archive, newID string, actor directory.Actor, hosts map[string]string, label string) (*AsyncOp, error) {
 	return h.startAsync(newID, OpRestore, actor, []Step{}, func(ctx context.Context, ready func()) (map[string]string, []string, error) {
 		res, err := h.restoreInstanceAs(ctx, archive, newID, actor, hosts, label, ready)
-		// Record warning details into the progress
-		if p := progressFrom(ctx); p != nil && res != nil {
-			p.mu.Lock()
-			p.rec.WarningDetails = res.WarningDetails
-			p.mu.Unlock()
-		}
 		return restoreResult(res, archive, newID), restoreWarnings(res), err
 	})
 }
