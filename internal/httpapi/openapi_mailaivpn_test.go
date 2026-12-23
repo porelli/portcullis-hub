@@ -85,9 +85,9 @@ func TestOpenAPIMailAIVPNSchemas(t *testing.T) {
 
 	// aiActivityResponse is GET /api/ai/activity's answer.
 	type aiActivityResponse struct {
-		Lines            []hub.AccessLine `json:"lines"`
-		Incomplete       bool             `json:"incomplete"`
-		OlderNotLoaded   bool             `json:"older_not_loaded"`
+		Lines          []hub.AccessLine `json:"lines"`
+		Incomplete     bool             `json:"incomplete"`
+		OlderNotLoaded bool             `json:"older_not_loaded"`
 	}
 
 	// aiProvidersResponse is GET /api/ai/providers's answer.
