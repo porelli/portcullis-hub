@@ -1,121 +1,131 @@
 import { describe, it, expect } from 'vitest';
-import { companionFacts, activityRow, restartWarning } from '../lib/ai/model';
+import {
+  activityRow,
+  companionFacts,
+  companionState,
+  decisionWord,
+  greyedReason,
+  isLocalHost,
+  providerChoices,
+  providerReach,
+  restartWarning,
+  safeHttps,
+  sourceBadge,
+} from '../lib/ai/model';
+import { aiView, anthropic, companion, line, provider } from '../components/ai/test-fixtures';
 import { FAMILY } from './fixtures/instance';
 
-describe('AI model', () => {
-  it('companion facts and state', () => {
-    const c = {
-      name: 'mcp-claude',
-      mcp_url: 'https://mcp.example.com/v1',
-      server: 'https://app.example.com',
-      identity: 'app_oauth',
-      people_all: false,
-      people: ['alice', 'bob'],
-      credentials: { active: 3, being_revoked: 1 },
-      asks_to_confirm: ['tool_a', 'tool_b'],
-      never_allowed: ['tool_c'],
-    };
+const run = { state: 'enabled' as const };
+const stop = { state: 'disabled' as const };
 
-    const facts = companionFacts(c);
-    expect(facts.mcpUrl).toBe('https://mcp.example.com/v1');
-    expect(facts.server).toBe('https://app.example.com');
-    expect(facts.identity).toBe('app_oauth');
-    expect(facts.people).toBe('alice, bob');
-    expect(facts.credentials).toBe('3 active, 1 being revoked');
-    expect(facts.asksToConfirm).toBe('tool_a, tool_b');
-    expect(facts.neverAllowed).toBe('tool_c');
-
-    // people_all: true
-    const facts2 = companionFacts({ ...c, people_all: true });
-    expect(facts2.people).toBe('Everyone');
-
-    // No people
-    const facts3 = companionFacts({ ...c, people: [] });
-    expect(facts3.people).toBe('—');
-
-    // No credentials being revoked
-    const facts4 = companionFacts({ ...c, credentials: { active: 2, being_revoked: 0 } });
-    expect(facts4.credentials).toBe('2 active');
-
-    // Empty tool lists
-    const facts5 = companionFacts({ ...c, asks_to_confirm: [], never_allowed: [] });
-    expect(facts5.asksToConfirm).toBe('—');
-    expect(facts5.neverAllowed).toBe('—');
+describe('lib/ai/model', () => {
+  it('companionFacts: the mockup order, credentials for app tokens only, empty lists left out', () => {
+    expect(companionFacts(companion())).toEqual([
+      { label: 'MCP URL', codes: ['https://family.example.org/mcp'] },
+      { label: 'Server', text: 'a companion container', source: 'https://github.com/example/nextcloud-mcp' },
+      { label: 'Identity', text: 'an app token per person, made by the Hub' },
+      { label: 'People', text: "4 (the app's settings population: who can use it with AI)" },
+      { label: 'Credentials', text: '3 active, 1 being revoked' },
+      { label: 'Asks to confirm', codes: ['delete_file', 'share_file'] },
+      { label: 'Never allowed', codes: ['admin_users'] },
+    ]);
+    const f = companionFacts(
+      companion({ url: '', kind: 'builtin', source: 'javascript:x', identity_mode: 'identity_headers', confirm: [], never: [] })
+    );
+    expect(f.map((x) => x.label)).toEqual(['Server', 'Identity', 'People']);
+    expect(f[0]).toEqual({ label: 'Server', text: 'built into the app', source: undefined });
+    expect(f[1]!.text).toBe('the gate tells the app who the person is (identity headers)');
+    expect(companionFacts(companion({ revoking: 0 })).find((x) => x.label === 'Credentials')!.text).toBe('3 active');
+    expect(companionFacts(companion({ identity_mode: 'weird' }))[2]!.text).toBe('weird');
   });
 
-  it('activity: (no valid token), unknown, decision words; error inline', () => {
-    // Normal activity
-    const row1 = activityRow({
-      time: '2026-12-23T10:00:00Z',
-      user: 'alice',
-      client: 'Claude Desktop',
-      resource: 'files',
-      instance: 'test',
-      companion: 'mcp-claude',
-      via: 'direct',
-      method: 'GET',
-      tool: 'get_file',
-      args_sha256: 'abc123',
-      decision: 'allowed',
-      upstream_status: 200,
-      duration_ms: 50,
+  it('companionState and sourceBadge: words for every status', () => {
+    const v = aiView();
+    expect(companionState(companion({ status: 'on' }), v)).toEqual({
+      word: 'on',
+      tone: 'ok',
+      sentence: 'On: AI assistants of the people below can use it.',
     });
-    expect(row1.person).toBe('alice');
-    expect(row1.client).toBe('Claude Desktop');
-    expect(row1.decision).toBe('allowed');
-
-    // No user: "(no valid token)"
-    const row2 = activityRow({
-      time: '2026-12-23T10:01:00Z',
-      user: '',
-      client: 'Claude Desktop',
-      resource: 'files',
-      instance: 'test',
-      companion: 'mcp-claude',
-      via: 'direct',
-      method: 'GET',
-      tool: 'list_files',
-      args_sha256: 'def456',
-      decision: 'denied',
-      upstream_status: 403,
-      duration_ms: 10,
+    expect(companionState(companion({ status: 'failed' }), v).tone).toBe('bad');
+    expect(companionState(companion({ status: 'unavailable' }), { master_off: false, refused: 'no access group' }).sentence).toBe(
+      'On, but unavailable now: no access group'
+    );
+    expect(companionState(companion({ status: 'unavailable' }), { master_off: true, refused: '' }).sentence).toBe(
+      'On, but unavailable now: AI support is off on this Portcullis.'
+    );
+    expect(companionState(companion({ status: 'new-thing' }), v)).toEqual({ word: 'new-thing', tone: 'off', sentence: '' });
+    expect(sourceBadge({ upstream: 'official' }).word).toBe('official');
+    expect(sourceBadge({ upstream: 'community' })).toEqual({
+      word: 'community',
+      sentence: 'A community MCP server, vetted for this template.',
+      tone: 'warn',
     });
-    expect(row2.person).toBe('(no valid token)');
-
-    // No client: "unknown"
-    const row3 = activityRow({
-      time: '2026-12-23T10:02:00Z',
-      user: 'bob',
-      client: '',
-      resource: 'files',
-      instance: 'test',
-      companion: 'mcp-claude',
-      via: 'direct',
-      method: 'GET',
-      tool: 'read_file',
-      args_sha256: 'ghi789',
-      decision: 'rate_limited',
-      upstream_status: 429,
-      duration_ms: 5,
-    });
-    expect(row3.client).toBe('unknown');
   });
 
-  it('companion names render as text', () => {
-    const c = {
-      name: '<script>alert("xss")</script>',
-      mcp_url: 'https://mcp.example.com/v1',
-      server: 'https://app.example.com',
-      identity: 'app_oauth',
-      people_all: true,
-      credentials: { active: 1, being_revoked: 0 },
-      asks_to_confirm: [],
-      never_allowed: [],
-    };
+  it('activityRow: (no valid token), unknown, the tool or the method', () => {
+    expect(activityRow(line())).toEqual({
+      time: '2026-12-22T07:58:00',
+      person: 'lea',
+      client: 'claude-desktop',
+      what: FAMILY + '__list_files',
+      via: 'nextcloud-mcp · gate',
+      decision: 'allow',
+    });
+    const r = activityRow(line({ user: '', client: '', tool: '', method: 'tools/list', companion: '' }));
+    expect([r.person, r.client, r.what, r.via]).toEqual(['(no valid token)', 'unknown', 'tools/list', 'gate']);
+  });
 
-    const facts = companionFacts(c);
-    // The name itself isn't returned by companionFacts, but the component should render it as text
-    // This test confirms that the model doesn't do HTML escaping (the component will)
-    expect(c.name).toContain('<script>');
+  it('decisionWord: always a word', () => {
+    expect(decisionWord('allow')).toEqual({ word: '✓ allowed', tone: 'ok' });
+    expect(decisionWord('rate_limited')).toEqual({ word: 'rate limited', tone: 'warn' });
+    expect(decisionWord('confirm:abc')).toEqual({ word: '⏸ waiting for confirmation', tone: 'info' });
+    expect(decisionWord('deny:never allowed')).toEqual({ word: '✗ denied: never allowed', tone: 'bad' });
+    expect(decisionWord('other')).toEqual({ word: 'other', tone: 'off' });
+    expect(decisionWord('')).toEqual({ word: 'unknown', tone: 'off' });
+  });
+
+  it('restartWarning: only while running and not greyed; router labels only through the gate', () => {
+    const v = aiView();
+    expect(restartWarning(run, v)).toBe(
+      'The app is running: switching AI support on or off, or changing its mode, restarts it (its router labels change).'
+    );
+    expect(restartWarning(stop, v)).toBeNull();
+    expect(restartWarning(run, { ...v, master_off: true })).toBeNull();
+    expect(restartWarning(run, { ...v, refused: 'x' })).toBeNull();
+    expect(restartWarning(run, { ...v, companions: [companion({ identity_mode: 'app_oauth' })] })).toBe(
+      'The app is running: switching AI support on or off, or changing its mode, restarts it.'
+    );
+    expect(greyedReason({ master_off: false, refused: '' })).toBe('');
+    expect(greyedReason({ master_off: false, refused: 'no group' })).toBe("AI support can't be switched on: no group");
+  });
+
+  it('providerReach: your network or not, by host', () => {
+    expect(providerReach(provider())).toBe('Requests go to ollama.lan (your network).');
+    expect(providerReach(anthropic)).toBe('Requests leave your network for api.anthropic.com.');
+    expect(providerReach(provider({ base_url: 'https://openrouter.ai/api/v1' }))).toBe(
+      'Requests leave your network for openrouter.ai.'
+    );
+    expect(providerReach(provider({ base_url: 'http://192.168.1.20:8000' }))).toBe('Requests go to 192.168.1.20 (your network).');
+    expect(providerReach(provider({ kind: 'litellm', base_url: undefined, instance: 'litellm' }))).toBe(
+      'Requests go to litellm (your network).'
+    );
+    expect(providerReach(provider({ kind: 'bedrock', base_url: undefined, region: 'eu-west-1' }))).toBe(
+      'Requests leave your network for bedrock-runtime.eu-west-1.amazonaws.com.'
+    );
+    expect(providerReach(provider({ kind: 'openai_compatible', base_url: 'not a url', label: 'Mine' }))).toBe(
+      'What people send on the AI page, and what their apps return to it, goes to Mine.'
+    );
+    for (const h of ['localhost', 'ollama', '10.0.0.5', '172.16.0.1', '[::1]', 'fd12::1', 'box.home.arpa']) expect(isLocalHost(h)).toBe(true);
+    for (const h of ['8.8.8.8', '172.32.0.1', 'api.openai.com', '']) expect(isLocalHost(h)).toBe(false);
+  });
+
+  it('providerChoices and safeHttps', () => {
+    const google = provider({ name: 'gem', kind: 'google' });
+    const r = providerChoices({ provider_kinds: { openai_compatible: 'many' }, providers: ['ollama', 'gone'] }, [provider(), google]);
+    expect(r.usable.map((p) => p.name)).toEqual(['ollama']);
+    expect(r.gone).toEqual(['gone']);
+    expect(safeHttps('https://x.example/a')).toBe(true);
+    expect(safeHttps('http://x.example')).toBe(false);
+    expect(safeHttps('https://x" onmouseover="y')).toBe(false);
   });
 });

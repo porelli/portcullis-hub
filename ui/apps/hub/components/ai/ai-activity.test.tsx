@@ -1,11 +1,14 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
-import { cleanup, waitFor, screen } from '@testing-library/react';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import { axe } from 'vitest-axe';
+import type { AIActivityResponse } from '@portcullis/api';
 import { AIActivity } from './ai-activity';
+import { AITab } from './ai-tab';
+import { aiView, line, stopped } from './test-fixtures';
+import { AXE_RULES, linkHref, stubWide } from '../../test/test-render';
 import { renderPage, servePage } from '../../test/instance-render';
-import { AXE_RULES, stubWide } from '../../test/test-render';
 import { FAMILY } from '../../test/fixtures/instance';
-import { json, makeSession } from '../../../../packages/ui/test/session-fixture';
+import { json } from '../../../../packages/ui/test/session-fixture';
 
 vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(''),
@@ -13,95 +16,120 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: () => {}, replace: () => {} }),
 }));
 
+const ACTIVITY = 'GET /api/ai/activity';
+
+/** The mockup's three rows, plus a rate-limited one. */
+const lines = [
+  line(),
+  line({ time: '2026-12-22T07:59:00', tool: 'delete_file', decision: 'confirm:c-1', confirmation_id: 'c-1' }),
+  line({ time: '2026-12-21T22:10:00', user: '', client: '', tool: '', method: 'tools/list', decision: 'deny:no valid token' }),
+  line({ time: '2026-12-21T22:00:00', decision: 'rate_limited' }),
+];
+const answer = (o: Partial<AIActivityResponse> = {}): AIActivityResponse => ({
+  lines,
+  incomplete: false,
+  older_not_loaded: false,
+  ...o,
+});
+
+beforeEach(() => {
+  stubWide(true);
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date(2026, 11, 23, 9, 0, 0));
+});
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
-beforeEach(() => stubWide(true));
 
 const q = <T extends Element = HTMLElement>(sel: string) => document.querySelector<T>(sel);
-
-function serve(routes = {}, session = makeSession()) {
-  return servePage({ session, routes });
-}
-
-const mockActivity = {
-  entries: [
-    {
-      time: '2026-12-23T10:00:00Z',
-      user: 'alice',
-      client: 'Claude Desktop',
-      tool: 'get_file',
-      decision: 'allowed',
-    },
-    {
-      time: '2026-12-23T10:01:00Z',
-      user: null,
-      client: 'Claude Code',
-      tool: 'list_files',
-      decision: 'denied',
-    },
-    {
-      time: '2026-12-23T10:02:00Z',
-      user: 'bob',
-      client: null,
-      tool: 'read_file',
-      decision: 'rate_limited',
-    },
-  ],
-  incomplete: false,
-};
+const rows = () => Array.from(document.querySelectorAll<HTMLElement>('[data-ai-row]'));
 
 describe('<AIActivity>', () => {
   it('activity: (no valid token), unknown, decision words; error inline', async () => {
-    serve({ [`GET /api/ai/activity`]: () => json(mockActivity) });
-    const { container } = renderPage(<AIActivity instanceId={FAMILY} />);
-    await waitFor(() => expect(q('[data-ai-activity]')).toBeTruthy());
-
-    const activity = q('[data-ai-activity]')!;
-
-    // Check for the three rows
-    const rows = activity.querySelectorAll('tbody tr');
-    expect(rows.length).toBe(3);
-
-    // First row: normal
-    expect(rows[0].textContent).toContain('alice');
-    expect(rows[0].textContent).toContain('Claude Desktop');
-    expect(rows[0].textContent).toContain('allowed');
-
-    // Second row: no user = "(no valid token)"
-    expect(rows[1].textContent).toContain('(no valid token)');
-    expect(rows[1].textContent).toContain('Claude Code');
-
-    // Third row: no client = "unknown"
-    expect(rows[2].textContent).toContain('bob');
-    expect(rows[2].textContent).toContain('unknown');
-
-    // Check help text
-    expect(activity.textContent).toContain('The newest 20 requests from the gate\'s access log');
-
-    // Check link to audit tab
-    expect(q('[data-ai-older]')!.getAttribute('href')).toBe(`/audit/?via=ai&instance=${FAMILY}`);
-
+    const sent = servePage({ routes: { [ACTIVITY]: () => json(answer()) } });
+    const { container } = renderPage(<AIActivity id={FAMILY} />);
+    await waitFor(() => expect(rows()).toHaveLength(4));
+    const req = sent.find((s) => s.path === '/api/ai/activity')!;
+    expect(new URLSearchParams(req.query).get('instance')).toBe(FAMILY);
+    expect(new URLSearchParams(req.query).get('n')).toBe('20');
+    const box = q('[data-ai-activity]')!;
+    expect(within(box).getByRole('heading', { level: 2 })).toHaveTextContent('Recent AI activity');
+    expect(within(box).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Time', 'Person', 'Client', 'What', 'Decision']);
+    const cells = (r: HTMLElement) => Array.from(r.querySelectorAll('td')).map((td) => td.textContent);
+    expect(cells(rows()[0]!)).toEqual([
+      '22 Dec 07:58',
+      'lea',
+      'claude-desktop',
+      `${FAMILY}__list_filesnextcloud-mcp · gate`,
+      '✓ allowed',
+    ]);
+    expect(cells(rows()[1]!)[4]).toBe('⏸ waiting for confirmation');
+    // No person, no client: their words; the method when no tool.
+    expect(cells(rows()[2]!)).toEqual([
+      '21 Dec 22:10',
+      '(no valid token)',
+      'unknown',
+      'tools/listnextcloud-mcp · gate',
+      '✗ denied: no valid token',
+    ]);
+    expect(cells(rows()[3]!)[4]).toBe('rate limited');
     expect((await axe(container, AXE_RULES)).violations).toEqual([]);
+
+    // The phone: the same words, stacked.
+    cleanup();
+    stubWide(false);
+    servePage({ routes: { [ACTIVITY]: () => json(answer()) } });
+    renderPage(<AIActivity id={FAMILY} />);
+    await waitFor(() => expect(rows()).toHaveLength(4));
+    expect(rows()[2]).toHaveTextContent('(no valid token)');
+    expect(rows()[2]).toHaveTextContent('unknown');
+    expect(rows()[2]).toHaveTextContent('✗ denied: no valid token');
+
+    // A read error shows inline in the card, and the rest of the tab works.
+    cleanup();
+    stubWide(true);
+    servePage({
+      routes: {
+        [`GET /api/instances/${FAMILY}/ai`]: () => json(aiView()),
+        [ACTIVITY]: () => json({ error: "the gate's access log can't be read" }, 503),
+      },
+    });
+    renderPage(<AITab inst={stopped} />);
+    const alert = await waitFor(() => {
+      const a = q('[data-ai-activity] [role="alert"]');
+      if (!a) throw new Error('no alert');
+      return a;
+    });
+    expect(alert).toHaveTextContent("the gate's access log can't be read");
+    expect(q('[data-ai-companion="nextcloud-mcp"]')).not.toBeNull();
+    expect(q<HTMLButtonElement>('[data-ai-save]')!.disabled).toBe(false);
+    expect(q('[data-ai-older]')).toBeNull();
   });
 
   it('older and incomplete', async () => {
-    serve({ [`GET /api/ai/activity`]: () => json({ ...mockActivity, incomplete: true }) });
-    renderPage(<AIActivity instanceId={FAMILY} />);
-    await waitFor(() => expect(q('[data-ai-activity]')).toBeTruthy());
+    servePage({ routes: { [ACTIVITY]: () => json(answer({ incomplete: true, older_not_loaded: true })) } });
+    renderPage(<AIActivity id={FAMILY} />);
+    await waitFor(() => expect(rows()).toHaveLength(4));
+    const box = q('[data-ai-activity]')!;
+    expect(q('[data-ai-incomplete]')).toHaveTextContent(
+      "Some AI requests may be missing: a gate replica's access log couldn't all be read right now."
+    );
+    expect(box).toHaveTextContent("Older activity isn't loaded.");
+    expect(box).toHaveTextContent(
+      "The newest 20 requests from the gate's access log (never the arguments or results). All of them: the Audit tab, “via AI”."
+    );
+    const older = q('[data-ai-older]')!;
+    expect(older).toHaveTextContent('Audit');
+    expect(linkHref(older)).toBe(`/audit/?via=ai&instance=${FAMILY}`);
 
-    expect(q('[data-ai-incomplete]')).toBeTruthy();
-    expect(q('[data-ai-incomplete]')!.textContent).toContain('incomplete');
-  });
-
-  it('activity read error shows inline', async () => {
-    serve({ [`GET /api/ai/activity`]: () => ({ status: 500, body: { error: 'Failed to read activity log' } }) });
-    renderPage(<AIActivity instanceId={FAMILY} />);
-    await waitFor(() => expect(q('[data-ai-activity]')).toBeTruthy());
-
-    const activity = q('[data-ai-activity]')!;
-    expect(activity.querySelector('[role="alert"]')).toBeTruthy();
-    expect(activity.textContent).toContain('Failed to read activity log');
+    // Complete, nothing yet: no notes, the empty words.
+    cleanup();
+    servePage({ routes: { [ACTIVITY]: () => json(answer({ lines: [] })) } });
+    renderPage(<AIActivity id={FAMILY} />);
+    expect(await screen.findByText('No AI requests yet.')).toBeInTheDocument();
+    expect(q('[data-ai-incomplete]')).toBeNull();
+    expect(q('[data-ai-activity]')).not.toHaveTextContent("Older activity isn't loaded.");
   });
 });

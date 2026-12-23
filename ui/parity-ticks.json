@@ -509,5 +509,9 @@
   "Apps, Marketplace, instance pages (Plan 3) | hook `data-ai-goto-settings`": "ui/apps/hub/components/ai/ai-tab.test.tsx::AI off server-wide greys the switches and links to Settings → AI",
   "Apps, Marketplace, instance pages (Plan 3) | hook `data-ai-activity`": "ui/apps/hub/components/ai/ai-activity.test.tsx::activity: (no valid token), unknown, decision words; error inline",
   "Apps, Marketplace, instance pages (Plan 3) | hook `data-ai-older`": "ui/apps/hub/components/ai/ai-activity.test.tsx::older and incomplete",
-  "Apps, Marketplace, instance pages (Plan 3) | hook `data-ai-incomplete`": "ui/apps/hub/components/ai/ai-activity.test.tsx::older and incomplete"
+  "Apps, Marketplace, instance pages (Plan 3) | hook `data-ai-incomplete`": "ui/apps/hub/components/ai/ai-activity.test.tsx::older and incomplete",
+  "Apps, Marketplace, instance pages (Plan 3) | confirm `'The app is running: saving its model providers restarts it. Save?'`": "ui/apps/hub/components/ai/ai-providers-card.test.tsx::providers save asks while running, then PUT {providers}",
+  "Apps, Marketplace, instance pages (Plan 3) | confirm `'The app is running: saving AI support for ' + name + ' restarts it. Save?'`": "ui/apps/hub/components/ai/companion-card.test.tsx::switch and mode save asks while running, then PUT {companion, enabled, mode}",
+  "Apps, Marketplace, instance pages (Plan 3) | confirm `user ? 'Revoke ' + user + '\\'s AI credentials for ' + name + ' now?' : 'Revoke …`": "ui/apps/hub/components/ai/companion-card.test.tsx::revoke one person vs everyone: dialog words and body",
+  "Apps, Marketplace, instance pages (Plan 3) | confirm `'Dismiss ' + user + '? Only do this once their account was deactivated or delet…`": "ui/apps/hub/components/ai/companion-card.test.tsx::dismiss dialog words and POST"
 }

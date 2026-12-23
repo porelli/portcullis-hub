@@ -1,150 +1,122 @@
 'use client';
 
 /**
- * <AITab instanceId isRunning>: The AI tab that reads /api/instances/{id}/ai and shows companions, providers, and activity.
+ * <AITab inst>: the instance's AI tab (the old loadAITab / aiTabHtml;
+ * instance-tabs.html's AI and AI-unsupported frames). It reads GET
+ * /api/instances/{id}/ai. Supported: the greyed note (AI off on this
+ * Portcullis, or refused), the restart note while the app runs, a card
+ * per companion and the recent activity (its own read: an error there
+ * stays in its card). Unsupported: why, the unvetted alternative, and for
+ * an AI page (provider_kinds) its model provider selection, which reads
+ * GET /api/ai/providers.
  */
 import * as React from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { api, type InstanceAIView, type ProviderView } from '@portcullis/api';
-import { EmptyState } from '@portcullis/ui';
-import { CompanionCard } from './companion-card';
-import { AIProvidersCard } from './ai-providers-card';
+import Link from 'next/link';
+import { useQueryClient } from '@tanstack/react-query';
+import type { InstanceAIResult, InstanceView } from '@portcullis/api';
+import { Skeleton } from '@portcullis/ui';
+import { greyedReason, isRunning, restartWarning, safeHttps } from '../../lib/ai/model';
+import { instanceHref } from '../../lib/updates/format';
 import { AIActivity } from './ai-activity';
+import { aiKey, useInstanceAI, viewOf } from './ai-api';
+import { AIProvidersCard } from './ai-providers-card';
+import { CompanionCard } from './companion-card';
 
-interface AITabProps {
-  instanceId: string;
-  isRunning: boolean;
-}
-
-function UnsupportedView({ view }: { view: any }) {
-  const [providers, setProviders] = React.useState<ProviderView[]>([]);
-
-  React.useEffect(() => {
-    if (view.provider_kinds && view.provider_kinds.length > 0) {
-      // Fetch available providers
-      api.GET('/api/ai/providers').then((response) => {
-        if (response.data) {
-          setProviders(response.data.providers || []);
-        }
-      });
-    }
-  }, [view.provider_kinds]);
-
+function OffNote() {
   return (
-    <div data-ai-unsupported="" className="space-y-4">
-      <div className="rounded-lg border border-border bg-surface p-4">
-        <h3 className="text-base font-semibold">Not available for this app</h3>
-        <p className="mt-2 text-sm text-text-muted">{view.why}</p>
-      </div>
-
-      {view.alternative && (
-        <div className="rounded-lg border border-border bg-surface p-4">
-          <h3 className="text-base font-semibold">An alternative not vetted by Portcullis</h3>
-          <p className="mt-2 text-sm text-text-muted">
-            Portcullis doesn&apos;t run it or check what it does.
-          </p>
-          <a
-            href={view.alternative.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="mt-2 inline-block text-sm underline hover:no-underline"
-          >
-            {view.alternative.label}
-          </a>
-        </div>
-      )}
-
-      {providers.length > 0 && (
-        <div className="rounded-lg border border-border bg-surface p-4">
-          <h3 className="text-base font-semibold">Compatible model providers</h3>
-          <ul className="mt-2 space-y-1 text-sm">
-            {providers.map((p) => (
-              <li key={p.name}>
-                {p.label} ({p.kind})
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-    </div>
+    <p data-ai-greyed="" className="rounded-md border border-warn/60 p-3 text-sm text-warn-text">
+      AI support is off on this Portcullis: the switches are greyed out.{' '}
+      <Link data-ai-goto-settings="" className="underline" href="/settings/?section=ai">
+        Settings → AI
+      </Link>
+    </p>
   );
 }
 
-function AIOffWarning() {
-  return (
-    <div data-ai-greyed="" className="rounded-lg border border-border bg-surface p-4">
-      <p className="text-sm">
-        AI support is off on this Portcullis: the switches are greyed out.{' '}
-        <a data-ai-goto-settings="" href="/settings/?section=ai" className="underline hover:no-underline">
-          Settings → AI
-        </a>
-      </p>
-    </div>
-  );
-}
-
-export function AITab({ instanceId, isRunning }: AITabProps) {
+export function AITab({ inst }: { inst: InstanceView }) {
+  const id = inst.id;
+  const { data: v, error } = useInstanceAI(id);
   const queryClient = useQueryClient();
+  const running = isRunning(inst);
+  const onSaved = (res: InstanceAIResult) => queryClient.setQueryData(aiKey(id), viewOf(res));
 
-  const { data: view, error } = useQuery({
-    queryKey: ['instance-ai', instanceId],
-    queryFn: async () => {
-      const response = await api.GET('/api/instances/{id}/ai', {
-        params: { path: { id: instanceId } },
-      });
-      if (response.error) throw new Error(response.error.error || 'Failed to load AI view');
-      return response.data!;
-    },
-  });
-
-  const handleUpdate = async () => {
-    await queryClient.invalidateQueries({ queryKey: ['instance-ai', instanceId] });
-  };
-
-  const handleProvidersUpdate = async (providers: string[]) => {
-    // TODO: Call PUT /api/instances/{id}/ai with {providers}
-    await handleUpdate();
-  };
-
+  let body: React.ReactNode;
   if (error) {
-    return <EmptyState title="Failed to load AI settings" description={error.message} />;
-  }
-
-  if (!view) {
-    return <EmptyState title="Loading…" />;
-  }
-
-  if (view.unsupported) {
-    return <UnsupportedView view={view} />;
-  }
-
-  const aiEnabled = !view.master_off;
-
-  return (
-    <div data-ai-tab={instanceId} className="space-y-4">
-      {!aiEnabled && <AIOffWarning />}
-
-      {/* Model providers */}
-      {view.provider_kinds && Object.keys(view.provider_kinds).length > 0 && (
-        <div className="text-sm text-text-muted">
-          Model provider selection: {Object.values(view.provider_kinds).join(', ')}
+    body = (
+      <p role="alert" className="text-sm text-danger-text">
+        {error.message || "The AI settings can't be read right now."}
+      </p>
+    );
+  } else if (!v) {
+    body = <Skeleton className="h-32" />;
+  } else if (v.unsupported) {
+    const a = v.alternative;
+    body = (
+      <div className="max-w-3xl space-y-3">
+        <section className="space-y-2 rounded-lg border border-border bg-surface p-4">
+          <h2 className="text-base font-semibold">AI support</h2>
+          <p data-ai-unsupported="" className="text-sm">
+            Not available for this app: {v.unsupported}
+          </p>
+          {a && (a.name || a.source) && (
+            <p data-ai-alternative="" className="break-words text-sm">
+              An alternative <b>not vetted by Portcullis</b>: {a.name}
+              {a.source && (
+                <>
+                  {' — '}
+                  {safeHttps(a.source) ? (
+                    <a className="underline" href={a.source} target="_blank" rel="noopener noreferrer">
+                      {a.source} ↗
+                    </a>
+                  ) : (
+                    <code>{a.source}</code>
+                  )}
+                </>
+              )}
+              {a.note && ' (' + a.note + ')'}. Portcullis doesn&apos;t run it or check what it does.
+            </p>
+          )}
+        </section>
+        {v.provider_kinds && <AIProvidersCard id={id} view={v} running={running} onSaved={onSaved} />}
+        {v.master_off && <OffNote />}
+      </div>
+    );
+  } else {
+    const greyed = greyedReason(v);
+    const note = restartWarning(inst, v);
+    body = (
+      <div className="space-y-3">
+        {v.master_off ? (
+          <OffNote />
+        ) : (
+          v.refused && (
+            <p data-ai-greyed="" className="rounded-md border border-warn/60 p-3 text-sm text-warn-text">
+              AI support can&apos;t be switched on: {v.refused}.{' '}
+              <Link className="underline" href={instanceHref(id, 'settings')}>
+                Open the app&apos;s settings
+              </Link>{' '}
+              to change its access policy.
+            </p>
+          )
+        )}
+        {note && (
+          <p data-ai-restart-note="" className="rounded-md border border-info/60 p-3 text-sm">
+            {note}
+          </p>
+        )}
+        <div className="grid gap-3 lg:grid-cols-2">
+          <div className="min-w-0 space-y-3">
+            {(v.companions || []).map((c) => (
+              <CompanionCard key={c.name} id={id} view={v} c={c} greyed={greyed} running={running} onSaved={onSaved} />
+            ))}
+          </div>
+          <div className="min-w-0">
+            <AIActivity id={id} />
+          </div>
         </div>
-      )}
+      </div>
+    );
+  }
 
-      {/* Companions */}
-      {view.companions &&
-        view.companions.map((companion: any) => (
-          <CompanionCard
-            key={companion.name}
-            companion={companion}
-            instanceId={instanceId}
-            isRunning={isRunning}
-            onUpdate={handleUpdate}
-          />
-        ))}
-
-      {/* Activity */}
-      {aiEnabled && <AIActivity instanceId={instanceId} />}
-    </div>
-  );
+  return <div data-ai-tab={id}>{body}</div>;
 }

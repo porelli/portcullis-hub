@@ -54,7 +54,7 @@ function TabBody({ tab, inst, opt }: { tab: TabKey; inst: InstanceView; opt: str
   if (tab === 'availability') return <AvailabilityTab inst={inst} />;
   if (tab === 'database') return <DatabaseTab inst={inst} />;
   if (tab === 'backups') return <BackupsTab inst={inst} />;
-  if (tab === 'ai') return <AITab instanceId={inst.id} isRunning={inst.status?.job === 'running'} />;
+  if (tab === 'ai') return <AITab inst={inst} />;
   return <EmptyState title={'This tab is built in Plan ' + (LATER[tab] ?? '3')} />;
 }
 
