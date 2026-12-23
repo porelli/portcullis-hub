@@ -7999,9 +7999,9 @@ components:
         code: {type: string}
         code_verifier: {type: string}
         nonce: {type: string}
-        drain: {oneOf: [{type: boolean}, {type: "null"}]}
+        drain: {type: boolean, description: 'Unwire only: drain the mail domains first (omitted = true).'}
         block_hash: {type: string}
-      required: [wired, confirm, code, code_verifier, nonce, drain, block_hash]
+      required: [wired]
     MailSwitchBody:
       type: object
       description: POST /api/mail/provider/switch's body.

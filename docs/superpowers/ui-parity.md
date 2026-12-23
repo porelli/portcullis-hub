@@ -13,14 +13,14 @@ Columns: area | item | old source file:line | old test files | new test.
 |---|---|
 | Shell, fresh-auth, old links (Plan 1) | 7 / 32 |
 | Updates (Plan 2) | 65 / 65 |
-| Apps, Marketplace, instance pages (Plan 3) | 472 / 511 |
+| Apps, Marketplace, instance pages (Plan 3) | 506 / 511 |
 | Backups (Plan 4) | 0 / 46 |
 | Doctor + Usage + Live (Plan 5) | 1 / 135 |
 | Access (Plan 6) | 0 / 49 |
 | Settings (Plan 7) | 22 / 482 |
 | Audit + confirm page (Plan 8) | 0 / 27 |
 | people.<domain> (Plan 9) | 0 / 459 |
-| Total | 567 / 1806 |
+| Total | 601 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -496,41 +496,41 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-admin-view-warning` | web/mailprovider.js:44 | webui_mail_test.go | new test: ui/apps/hub/components/mail/admin-view-card.test.tsx::the warning uses the label
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-admin-view` | web/mailprovider.js:44 | webui_mail_test.go | new test: ui/apps/hub/components/mail/admin-view-card.test.tsx::the warning uses the label
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-admin-view-open` | web/mailprovider.js:45 | webui_mail_test.go | new test: ui/apps/hub/components/mail/admin-view-card.test.tsx::the warning uses the label
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-tab` | web/mailprovider.js:137 | webui_mail_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-warning` | web/mailprovider.js:138 | webui_mail_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-mode` | web/mailprovider.js:139 | webui_mail_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-provider-info` | web/mailprovider.js:140 | webui_mail_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-void-text` | web/mailprovider.js:142 | webui_mail_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-void` | web/mailprovider.js:142 | webui_mail_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-mailp-act` | web/mailprovider.js:143 | webui_mail_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-mailp-act="retry-void"` | web/mailprovider.js:143 | webui_mail_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-held-reason` | web/mailprovider.js:146 | webui_mail_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-held` | web/mailprovider.js:146 | webui_mail_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-hold-warning` | web/mailprovider.js:146 | webui_mail_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-refused` | web/mailprovider.js:148 | webui_mail_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-wire-form` | web/mailprovider.js:151 | webui_mail_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-confirm` | web/mailprovider.js:153 | webui_mail_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | id `#mailp-confirm` | web/mailprovider.js:153 | webui_mail_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-mailp-act="wire"` | web/mailprovider.js:154 | webui_marketplace_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-drain` | web/mailprovider.js:160 | webui_mail_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-mailp-act="unwire"` | web/mailprovider.js:161 | webui_mail_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-mailp-status` | web/mailprovider.js:163 | webui_mail_test.go | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-tab` | web/mailprovider.js:137 | webui_mail_test.go | new test: ui/apps/hub/components/mail/mail-tab.test.tsx::wired: status, admin view card, drain and Unwire…
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-warning` | web/mailprovider.js:138 | webui_mail_test.go | new test: ui/apps/hub/components/mail/mail-tab.test.tsx::wired: status, admin view card, drain and Unwire…
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-mode` | web/mailprovider.js:139 | webui_mail_test.go | new test: ui/apps/hub/components/mail/mail-tab.test.tsx::wired: status, admin view card, drain and Unwire…
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-provider-info` | web/mailprovider.js:140 | webui_mail_test.go | new test: ui/apps/hub/components/mail/mail-tab.test.tsx::wired: status, admin view card, drain and Unwire…
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-void-text` | web/mailprovider.js:142 | webui_mail_test.go | new test: ui/apps/hub/components/mail/mail-tab.test.tsx::void: Retry posts and opens the sheet
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-void` | web/mailprovider.js:142 | webui_mail_test.go | new test: ui/apps/hub/components/mail/mail-tab.test.tsx::void: Retry posts and opens the sheet
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-mailp-act` | web/mailprovider.js:143 | webui_mail_test.go | new test: ui/apps/hub/components/mail/mail-tab.test.tsx::wired: status, admin view card, drain and Unwire…
+- [x] Apps, Marketplace, instance pages (Plan 3) | value `data-mailp-act="retry-void"` | web/mailprovider.js:143 | webui_mail_test.go | new test: ui/apps/hub/components/mail/mail-tab.test.tsx::void: Retry posts and opens the sheet
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-held-reason` | web/mailprovider.js:146 | webui_mail_test.go | new test: ui/apps/hub/components/mail/mail-tab.test.tsx::held: reason, warning, Confirm the updated template
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-held` | web/mailprovider.js:146 | webui_mail_test.go | new test: ui/apps/hub/components/mail/mail-tab.test.tsx::held: reason, warning, Confirm the updated template
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-hold-warning` | web/mailprovider.js:146 | webui_mail_test.go | new test: ui/apps/hub/components/mail/mail-tab.test.tsx::held: reason, warning, Confirm the updated template
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-refused` | web/mailprovider.js:148 | webui_mail_test.go | new test: ui/apps/hub/components/mail/mail-tab.test.tsx::refused: list, no wire form
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-wire-form` | web/mailprovider.js:151 | webui_mail_test.go | new test: ui/apps/hub/components/mail/mail-tab.test.tsx::wire: exact id, then freshAuth in the click, then PUT with block_hash and proof
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-confirm` | web/mailprovider.js:153 | webui_mail_test.go | new test: ui/apps/hub/components/mail/mail-tab.test.tsx::wire: exact id, then freshAuth in the click, then PUT with block_hash and proof
+- [x] Apps, Marketplace, instance pages (Plan 3) | id `#mailp-confirm` | web/mailprovider.js:153 | webui_mail_test.go | new test: ui/apps/hub/components/mail/mail-tab.test.tsx::wire: exact id, then freshAuth in the click, then PUT with block_hash and proof
+- [x] Apps, Marketplace, instance pages (Plan 3) | value `data-mailp-act="wire"` | web/mailprovider.js:154 | webui_marketplace_test.go | new test: ui/apps/hub/components/mail/mail-tab.test.tsx::wire: exact id, then freshAuth in the click, then PUT with block_hash and proof
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-drain` | web/mailprovider.js:160 | webui_mail_test.go | new test: ui/apps/hub/components/mail/mail-tab.test.tsx::wired: status, admin view card, drain and Unwire…
+- [x] Apps, Marketplace, instance pages (Plan 3) | value `data-mailp-act="unwire"` | web/mailprovider.js:161 | webui_mail_test.go | new test: ui/apps/hub/components/mail/mail-tab.test.tsx::wired: status, admin view card, drain and Unwire…
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-mailp-status` | web/mailprovider.js:163 | webui_mail_test.go | new test: ui/apps/hub/components/mail/mail-tab.test.tsx::wrong id or cancelled sign-in: inline, id kept, nothing sent
 - [x] Apps, Marketplace, instance pages (Plan 3) | fresh-auth `PortcullisFreshAuth.start` | web/mailprovider.js:198 | webui_mail_test.go | new test: ui/apps/hub/components/database/upgrade-panel.test.tsx::freshAuth is called synchronously in the click, then POST carries the proof and choices
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-tab-error` | web/mailprovider.js:213 | webui_mail_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | fresh-auth `fresh('wire:')` (calls PortcullisFreshAuth.start) | web/mailprovider.js:228 | webui_mail_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | confirm `'Unwire ' + id + ' as the mail server? ' + how + ' Every mail password is voide…` | web/mailprovider.js:250 | webui_mail_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-switch` | web/mailprovider.js:265 | webui_mail_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-switch-cancel` | web/mailprovider.js:269 | webui_mail_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-switch-to` | web/mailprovider.js:278 | webui_mail_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | id `#mailsw-to` | web/mailprovider.js:278 | webui_mail_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-switch-confirm` | web/mailprovider.js:279 | webui_mail_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | id `#mailsw-confirm` | web/mailprovider.js:279 | webui_mail_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-switch-empty` | web/mailprovider.js:280 | webui_mail_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-switch-phrase` | web/mailprovider.js:280 | webui_mail_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | id `#mailsw-empty` | web/mailprovider.js:280 | webui_mail_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-switch-status` | web/mailprovider.js:281 | webui_mail_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-switch-go` | web/mailprovider.js:282 | webui_mail_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | fresh-auth `fresh('switch:')` (calls PortcullisFreshAuth.start) | web/mailprovider.js:306 | webui_mail_test.go | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-tab-error` | web/mailprovider.js:213 | webui_mail_test.go | new test: ui/apps/hub/components/mail/mail-tab.test.tsx::tab read error
+- [x] Apps, Marketplace, instance pages (Plan 3) | fresh-auth `fresh('wire:')` (calls PortcullisFreshAuth.start) | web/mailprovider.js:228 | webui_mail_test.go | new test: ui/apps/hub/components/mail/mail-tab.test.tsx::wire: exact id, then freshAuth in the click, then PUT with block_hash and proof
+- [x] Apps, Marketplace, instance pages (Plan 3) | confirm `'Unwire ' + id + ' as the mail server? ' + how + ' Every mail password is voide…` | web/mailprovider.js:250 | webui_mail_test.go | new test: ui/apps/hub/components/mail/mail-tab.test.tsx::unwire dialog words with and without drain
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-switch` | web/mailprovider.js:265 | webui_mail_test.go | new test: ui/apps/hub/components/mail/mail-switch-dialog.test.tsx::switch: no candidates; phrase loads per target; freshAuth then POST
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-switch-cancel` | web/mailprovider.js:269 | webui_mail_test.go | new test: ui/apps/hub/components/mail/mail-switch-dialog.test.tsx::switch: no candidates; phrase loads per target; freshAuth then POST
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-switch-to` | web/mailprovider.js:278 | webui_mail_test.go | new test: ui/apps/hub/components/mail/mail-switch-dialog.test.tsx::switch: no candidates; phrase loads per target; freshAuth then POST
+- [x] Apps, Marketplace, instance pages (Plan 3) | id `#mailsw-to` | web/mailprovider.js:278 | webui_mail_test.go | new test: ui/apps/hub/components/mail/mail-switch-dialog.test.tsx::switch: no candidates; phrase loads per target; freshAuth then POST
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-switch-confirm` | web/mailprovider.js:279 | webui_mail_test.go | new test: ui/apps/hub/components/mail/mail-switch-dialog.test.tsx::switch: no candidates; phrase loads per target; freshAuth then POST
+- [x] Apps, Marketplace, instance pages (Plan 3) | id `#mailsw-confirm` | web/mailprovider.js:279 | webui_mail_test.go | new test: ui/apps/hub/components/mail/mail-switch-dialog.test.tsx::switch: no candidates; phrase loads per target; freshAuth then POST
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-switch-empty` | web/mailprovider.js:280 | webui_mail_test.go | new test: ui/apps/hub/components/mail/mail-switch-dialog.test.tsx::switch: no candidates; phrase loads per target; freshAuth then POST
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-switch-phrase` | web/mailprovider.js:280 | webui_mail_test.go | new test: ui/apps/hub/components/mail/mail-switch-dialog.test.tsx::switch: no candidates; phrase loads per target; freshAuth then POST
+- [x] Apps, Marketplace, instance pages (Plan 3) | id `#mailsw-empty` | web/mailprovider.js:280 | webui_mail_test.go | new test: ui/apps/hub/components/mail/mail-switch-dialog.test.tsx::switch: no candidates; phrase loads per target; freshAuth then POST
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-switch-status` | web/mailprovider.js:281 | webui_mail_test.go | new test: ui/apps/hub/components/mail/mail-switch-dialog.test.tsx::switch: no candidates; phrase loads per target; freshAuth then POST
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-switch-go` | web/mailprovider.js:282 | webui_mail_test.go | new test: ui/apps/hub/components/mail/mail-switch-dialog.test.tsx::switch: no candidates; phrase loads per target; freshAuth then POST
+- [x] Apps, Marketplace, instance pages (Plan 3) | fresh-auth `fresh('switch:')` (calls PortcullisFreshAuth.start) | web/mailprovider.js:306 | webui_mail_test.go | new test: ui/apps/hub/components/mail/mail-switch-dialog.test.tsx::switch: no candidates; phrase loads per target; freshAuth then POST
 - [x] Apps, Marketplace, instance pages (Plan 3) | id `#mkt-drawer` | web/marketplace.js:9 | webui_marketplace_test.go | new test: ui/apps/hub/components/marketplace/mkt-drawer.test.tsx::opens from Details and ?id=
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-add-instance` | web/marketplace.js:26 | webui_apps_test.go, webui_filesharing_test.go, webui_mail_test.go, webui_marketplace_test.go | new test: ui/apps/hub/components/apps/apps-table.test.tsx::Add instance opens the setup launcher with another:true
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-install` | web/marketplace.js:26 | webui_apps_test.go, webui_marketplace_test.go | new test: ui/apps/hub/components/marketplace/marketplace-page.test.tsx::Install opens the setup launcher

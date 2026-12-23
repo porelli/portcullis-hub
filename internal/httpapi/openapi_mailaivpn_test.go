@@ -27,15 +27,17 @@ func TestOpenAPIMailAIVPNSchemas(t *testing.T) {
 		Warning string `json:"warning"`
 	}
 
-	// mailProviderBody is PUT /api/instances/{id}/mail-provider's body.
+	// mailProviderBody is PUT /api/instances/{id}/mail-provider's body:
+	// wired is required; the wire fields (confirm, the proof, block_hash)
+	// and the unwire's drain are disjoint, each read only when sent.
 	type mailProviderBody struct {
 		Wired        *bool  `json:"wired"`
-		Confirm      string `json:"confirm"`
-		Code         string `json:"code"`
-		CodeVerifier string `json:"code_verifier"`
-		Nonce        string `json:"nonce"`
-		Drain        *bool  `json:"drain"`
-		BlockHash    string `json:"block_hash"`
+		Confirm      string `json:"confirm,omitempty"`
+		Code         string `json:"code,omitempty"`
+		CodeVerifier string `json:"code_verifier,omitempty"`
+		Nonce        string `json:"nonce,omitempty"`
+		Drain        *bool  `json:"drain,omitempty"` // omitted = true
+		BlockHash    string `json:"block_hash,omitempty"`
 	}
 
 	// mailSwitchBody is POST /api/mail/provider/switch's body.

@@ -34,11 +34,10 @@ import { FileSharingTab } from '../filesharing/filesharing-tab';
 import { BackupsTab } from '../backups-tab/backups-tab';
 import { VpnTab } from '../vpn/vpn-tab';
 import { AITab } from '../ai/ai-tab';
+import { MailTab } from '../mail/mail-tab';
 
-/** The sub-plan that builds each tab not built yet. */
-const LATER: Partial<Record<TabKey, string>> = {
-  mail: '3f',
-};
+/** The sub-plan that builds each tab not built yet (none left after 3f). */
+const LATER: Partial<Record<TabKey, string>> = {};
 
 /** The registry: each tab's body. */
 function TabBody({ tab, inst, opt }: { tab: TabKey; inst: InstanceView; opt: string | null }) {
@@ -56,6 +55,7 @@ function TabBody({ tab, inst, opt }: { tab: TabKey; inst: InstanceView; opt: str
   if (tab === 'backups') return <BackupsTab inst={inst} />;
   if (tab === 'vpn') return <VpnTab inst={inst} />;
   if (tab === 'ai') return <AITab inst={inst} />;
+  if (tab === 'mail') return <MailTab id={inst.id} />;
   return <EmptyState title={'This tab is built in Plan ' + (LATER[tab] ?? '3')} />;
 }
 
