@@ -13,14 +13,14 @@ Columns: area | item | old source file:line | old test files | new test.
 |---|---|
 | Shell, fresh-auth, old links (Plan 1) | 7 / 32 |
 | Updates (Plan 2) | 65 / 65 |
-| Apps, Marketplace, instance pages (Plan 3) | 270 / 511 |
+| Apps, Marketplace, instance pages (Plan 3) | 283 / 511 |
 | Backups (Plan 4) | 0 / 46 |
 | Doctor + Usage + Live (Plan 5) | 0 / 135 |
 | Access (Plan 6) | 0 / 49 |
 | Settings (Plan 7) | 20 / 482 |
 | Audit + confirm page (Plan 8) | 0 / 27 |
 | people.<domain> (Plan 9) | 0 / 459 |
-| Total | 362 / 1806 |
+| Total | 375 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -232,23 +232,23 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Apps, Marketplace, instance pages (Plan 3) | id `#op-modal-actions` | web/index.html:1145 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | id `#inst-modal` | web/index.html:1150 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | id `#inst-modal-box` | web/index.html:1151 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | id `#op-panel` | web/index.html:1161 | — | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | id `#op-panel` | web/index.html:1161 | — | new test: ui/apps/hub/components/op/op-progress-sheet.test.tsx::opp ids and hooks are on the sheet
 - [x] Apps, Marketplace, instance pages (Plan 3) | id `#mkt-drawer` | web/index.html:1164 | webui_marketplace_test.go | new test: ui/apps/hub/components/marketplace/mkt-drawer.test.tsx::opens from Details and ?id=
 - [x] Apps, Marketplace, instance pages (Plan 3) | route `/^(?:apps)?$/` | web/index.html:1331 | webui_backups_test.go, webui_doctorlink_test.go, webui_marketplace_test.go, webui_nav_test.go, webui_settingsnav_test.go | new test: ui/e2e/apps.spec.ts::old hash #apps lands on /apps/
 - [x] Apps, Marketplace, instance pages (Plan 3) | route `/^apps\/([a-z0-9-]+)(?:\/([a-z]+)(?:\/([A-Za-z0-9_.-]+))?)?$/` | web/index.html:1332 | webui_backups_test.go, webui_doctorlink_test.go, webui_marketplace_test.go, webui_nav_test.go, webui_settingsnav_test.go | new test: ui/apps/hub/components/instance/instance-page.test.tsx::old hash #apps/<id>/settings/<field> lands on the Settings tab at the option
 - [x] Apps, Marketplace, instance pages (Plan 3) | route `/^marketplace(?:\?filter=([a-z0-9-]{1,63}))?$/` | web/index.html:1333 | webui_backups_test.go, webui_doctorlink_test.go, webui_marketplace_test.go, webui_nav_test.go, webui_settingsnav_test.go | new test: ui/e2e/apps.spec.ts::old hash #apps lands on /apps/
 - [x] Apps, Marketplace, instance pages (Plan 3) | route `/^marketplace\/([a-z0-9-]+)$/` | web/index.html:1334 | webui_backups_test.go, webui_doctorlink_test.go, webui_marketplace_test.go, webui_nav_test.go, webui_settingsnav_test.go | new test: ui/e2e/apps.spec.ts::old hash #apps lands on /apps/
-- [ ] Apps, Marketplace, instance pages (Plan 3) | id `#opp-sub` | web/index.html:1600 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | id `#opp-title` | web/index.html:1600 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-opp-close` | web/index.html:1601 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | id `#opp-live` | web/index.html:1602 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | id `#opp-actions` | web/index.html:1603 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | id `#opp-body` | web/index.html:1603 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-opp-then` | web/index.html:1640 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | id `#opp-confirm-q` | web/index.html:1653 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-opp-stop-cancel` | web/index.html:1654 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-opp-stop-go` | web/index.html:1655 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-opp-stop` | web/index.html:1657 | — | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | id `#opp-sub` | web/index.html:1600 | — | new test: ui/apps/hub/components/op/op-progress-sheet.test.tsx::opp ids and hooks are on the sheet
+- [x] Apps, Marketplace, instance pages (Plan 3) | id `#opp-title` | web/index.html:1600 | — | new test: ui/apps/hub/components/op/op-progress-sheet.test.tsx::opp ids and hooks are on the sheet
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-opp-close` | web/index.html:1601 | — | new test: ui/apps/hub/components/op/op-progress-sheet.test.tsx::opp ids and hooks are on the sheet
+- [x] Apps, Marketplace, instance pages (Plan 3) | id `#opp-live` | web/index.html:1602 | — | new test: ui/apps/hub/components/op/op-progress-sheet.test.tsx::opp ids and hooks are on the sheet
+- [x] Apps, Marketplace, instance pages (Plan 3) | id `#opp-actions` | web/index.html:1603 | — | new test: ui/apps/hub/components/op/op-progress-sheet.test.tsx::opp ids and hooks are on the sheet
+- [x] Apps, Marketplace, instance pages (Plan 3) | id `#opp-body` | web/index.html:1603 | — | new test: ui/apps/hub/components/op/op-progress-sheet.test.tsx::opp ids and hooks are on the sheet
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-opp-then` | web/index.html:1640 | — | new test: ui/apps/hub/components/op/op-then.test.tsx::then: a newer op shows after 2 s and opens it
+- [x] Apps, Marketplace, instance pages (Plan 3) | id `#opp-confirm-q` | web/index.html:1653 | — | new test: ui/apps/hub/components/op/op-progress-sheet.test.tsx::Stop asks inline, Keep going is focused, Yes stop posts op_id
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-opp-stop-cancel` | web/index.html:1654 | — | new test: ui/apps/hub/components/op/op-progress-sheet.test.tsx::Stop asks inline, Keep going is focused, Yes stop posts op_id
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-opp-stop-go` | web/index.html:1655 | — | new test: ui/apps/hub/components/op/op-progress-sheet.test.tsx::Stop asks inline, Keep going is focused, Yes stop posts op_id
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-opp-stop` | web/index.html:1657 | — | new test: ui/apps/hub/components/op/op-progress-sheet.test.tsx::opp ids and hooks are on the sheet
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-inst-act` | web/index.html:1962 | — | new test: ui/apps/hub/components/apps/apps-table.test.tsx::rows match the mockup
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-op-show` | web/index.html:1968 | webui_backups_test.go | new test: ui/apps/hub/components/apps/apps-table.test.tsx::rows match the mockup
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-signin-toggle` | web/index.html:2066 | — | new test: ui/apps/hub/components/settings/signin-mode.test.tsx::sign-in mode words and the native warning
@@ -291,7 +291,7 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-create-groups` | web/index.html:3186 | — | new test: ui/apps/hub/components/apps/missing-groups-alert.test.tsx::missing groups: Create posts {id}; Create missing groups posts {}
 - [x] Apps, Marketplace, instance pages (Plan 3) | id `#user-sweep-confirm` | web/index.html:3247 | — | new test: ui/apps/hub/components/apps/user-sweep-alert.test.tsx::user sweep: Resume enabled only on exactly "resume", posts {confirm:"resume"}
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-user-sweep-resume` | web/index.html:3248 | — | new test: ui/apps/hub/components/apps/user-sweep-alert.test.tsx::user sweep: Resume enabled only on exactly "resume", posts {confirm:"resume"}
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-open-ports` | web/index.html:3289 | — | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-open-ports` | web/index.html:3289 | — | new test: ui/apps/hub/components/op/op-hint.test.tsx::hint: Open Settings only with hint_action
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-op-error-close` | web/index.html:3301 | — | new test: —
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-ipane` | web/index.html:3321 | — | new test: ui/apps/hub/components/instance/tab-bar.test.tsx::tab bar: data-ptab / data-ipane, aria-current, phone scroll
 - [x] Apps, Marketplace, instance pages (Plan 3) | value `data-ipane="settings"` | web/index.html:3321 | webui_nav_test.go, webui_settingsnav_test.go | new test: ui/apps/hub/components/instance/tab-bar.test.tsx::tab bar: data-ptab / data-ipane, aria-current, phone scroll

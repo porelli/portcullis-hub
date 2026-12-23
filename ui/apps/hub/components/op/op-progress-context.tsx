@@ -27,6 +27,7 @@ export function OpProgressProvider({ children }: { children: React.ReactNode }) 
           instance={shown.instance}
           opId={shown.opId}
           onClose={() => setShown(null)}
+          onOpen={(opId) => setShown({ instance: shown.instance, opId })}
         />
       )}
     </OpProgressContext.Provider>

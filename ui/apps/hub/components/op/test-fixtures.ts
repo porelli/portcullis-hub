@@ -200,3 +200,66 @@ export function updated(): OpRecord {
     })),
   };
 }
+
+// ── 3d: the op-panel.html mockup's setup of nextcloud-family ──
+
+export const SETUP_OP_ID = 'fedcba9876543210';
+
+/** Nextcloud · Family being set up (create, then enable): its images mid-pull. */
+export function settingUp(over: Partial<OpRecord> = {}): OpRecord {
+  return {
+    op: 'create',
+    op_id: SETUP_OP_ID,
+    at: at(7, 40),
+    ok: false,
+    running: true,
+    stoppable: true,
+    actor: 'admin@example.org',
+    steps: [
+      { key: 'instance', label: 'Creating the instance', state: 'done', started_at: at(7, 40), ended_at: at(7, 40, 2) },
+      {
+        key: 'enable:images',
+        label: 'Downloading the images',
+        state: 'running',
+        percent: 61,
+        started_at: at(7, 40, 2),
+        images: [
+          img('docker.io/library/nextcloud:30-apache', 'pulling', 402 * MB, 660 * MB),
+          img('docker.io/collabora/code:24.04', 'done', 300 * MB, 300 * MB),
+          img('docker.io/library/postgres:17', 'waiting'),
+        ],
+      },
+      waiting('enable:start', 'Starting the containers'),
+      waiting('enable:job', 'Running the setup job'),
+      waiting('enable:healthy', 'Waiting for the app to be healthy'),
+    ],
+    ...over,
+  };
+}
+
+export const PORT_HINT = 'Port 9980 is used by another app. Change the Office port in Settings → Host ports.';
+
+/** The setup failed on a taken host port and was rolled back (the mockup's phone frame). */
+export function setupPortFailed(over: Partial<OpRecord> = {}): OpRecord {
+  return {
+    ...settingUp(),
+    running: false,
+    stoppable: false,
+    at: at(7, 41),
+    rolled_back: true,
+    error: 'office: Bind for 0.0.0.0:9980 failed: port is already allocated',
+    hint: PORT_HINT,
+    hint_action: 'ports',
+    output:
+      'Container pc-nextcloud-family-office-1 Creating\nError response from daemon: driver failed programming external\n' +
+      'connectivity on endpoint pc-nextcloud-family-office-1: Bind for\n0.0.0.0:9980 failed: port is already allocated',
+    steps: [
+      { key: 'instance', label: 'Creating the instance', state: 'done', started_at: at(7, 40), ended_at: at(7, 40, 2) },
+      { key: 'enable:images', label: 'Downloading the images', state: 'done', started_at: at(7, 40, 2), ended_at: at(7, 40, 50) },
+      { key: 'enable:start', label: 'Starting the containers', state: 'failed', started_at: at(7, 40, 50), ended_at: at(7, 41) },
+      { key: 'undo:down', label: 'Removing the containers', state: 'done', started_at: at(7, 41), ended_at: at(7, 41, 3) },
+      { key: 'undo:keep', label: 'Keeping the volumes', state: 'done', started_at: at(7, 41, 3), ended_at: at(7, 41, 3) },
+    ],
+    ...over,
+  };
+}

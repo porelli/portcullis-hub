@@ -339,5 +339,18 @@
   "Apps, Marketplace, instance pages (Plan 3) | hook `data-x-override-msg`": "ui/apps/hub/components/expert/compose-layers.test.tsx::compose layers fold, override saves, restart asks then opens the sheet",
   "Apps, Marketplace, instance pages (Plan 3) | hook `data-x-term-out`": "ui/apps/hub/components/expert/container-shell.test.tsx::shell runs and shows the output as text",
   "Apps, Marketplace, instance pages (Plan 3) | hook `data-x-term-svc`": "ui/apps/hub/components/expert/container-shell.test.tsx::shell runs and shows the output as text",
-  "Apps, Marketplace, instance pages (Plan 3) | hook `data-x-term-cmd`": "ui/apps/hub/components/expert/container-shell.test.tsx::shell runs and shows the output as text"
+  "Apps, Marketplace, instance pages (Plan 3) | hook `data-x-term-cmd`": "ui/apps/hub/components/expert/container-shell.test.tsx::shell runs and shows the output as text",
+  "Apps, Marketplace, instance pages (Plan 3) | id `#op-panel`": "ui/apps/hub/components/op/op-progress-sheet.test.tsx::opp ids and hooks are on the sheet",
+  "Apps, Marketplace, instance pages (Plan 3) | id `#opp-title`": "ui/apps/hub/components/op/op-progress-sheet.test.tsx::opp ids and hooks are on the sheet",
+  "Apps, Marketplace, instance pages (Plan 3) | id `#opp-sub`": "ui/apps/hub/components/op/op-progress-sheet.test.tsx::opp ids and hooks are on the sheet",
+  "Apps, Marketplace, instance pages (Plan 3) | id `#opp-live`": "ui/apps/hub/components/op/op-progress-sheet.test.tsx::opp ids and hooks are on the sheet",
+  "Apps, Marketplace, instance pages (Plan 3) | id `#opp-body`": "ui/apps/hub/components/op/op-progress-sheet.test.tsx::opp ids and hooks are on the sheet",
+  "Apps, Marketplace, instance pages (Plan 3) | id `#opp-actions`": "ui/apps/hub/components/op/op-progress-sheet.test.tsx::opp ids and hooks are on the sheet",
+  "Apps, Marketplace, instance pages (Plan 3) | hook `data-opp-close`": "ui/apps/hub/components/op/op-progress-sheet.test.tsx::opp ids and hooks are on the sheet",
+  "Apps, Marketplace, instance pages (Plan 3) | hook `data-opp-stop`": "ui/apps/hub/components/op/op-progress-sheet.test.tsx::opp ids and hooks are on the sheet",
+  "Apps, Marketplace, instance pages (Plan 3) | id `#opp-confirm-q`": "ui/apps/hub/components/op/op-progress-sheet.test.tsx::Stop asks inline, Keep going is focused, Yes stop posts op_id",
+  "Apps, Marketplace, instance pages (Plan 3) | hook `data-opp-stop-cancel`": "ui/apps/hub/components/op/op-progress-sheet.test.tsx::Stop asks inline, Keep going is focused, Yes stop posts op_id",
+  "Apps, Marketplace, instance pages (Plan 3) | hook `data-opp-stop-go`": "ui/apps/hub/components/op/op-progress-sheet.test.tsx::Stop asks inline, Keep going is focused, Yes stop posts op_id",
+  "Apps, Marketplace, instance pages (Plan 3) | hook `data-opp-then`": "ui/apps/hub/components/op/op-then.test.tsx::then: a newer op shows after 2 s and opens it",
+  "Apps, Marketplace, instance pages (Plan 3) | hook `data-open-ports`": "ui/apps/hub/components/op/op-hint.test.tsx::hint: Open Settings only with hint_action"
 }

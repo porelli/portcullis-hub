@@ -16,16 +16,9 @@ import { useDisable, useEnable } from '../../lib/apps/queries';
 import { lanOnlyOpenPorts, type OpenPort } from './lan-only';
 import { instanceHref } from '../../lib/updates/format';
 
-/** The old OP_WORDS' short words (opCardText), else the op's -ing word. */
-const OP_SHORT: Record<string, string> = {
-  ai: 'Switching AI',
-  usage_measure: 'Measuring',
-  db_upgrade: 'Upgrading the database',
-};
-
 /** "Enabling… show progress" (the old opCardText). */
 export function opCardText(op: Pick<OpSummary, 'op' | 'stopping'>): string {
-  return (op.stopping ? 'Stopping…' : (OP_SHORT[op.op] || opWords(op.op).ing) + '…') + ' show progress';
+  return (op.stopping ? 'Stopping…' : opWords(op.op).short + '…') + ' show progress';
 }
 
 function LanBody({ open }: { open: OpenPort[] }) {
