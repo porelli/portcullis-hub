@@ -25,10 +25,10 @@ import { OverviewTab } from './overview/overview-tab';
 import { GroupsTab } from './groups-tab';
 import { AccessTab } from './access-tab';
 import { LogsTab } from './logs-tab';
+import { SettingsTab } from '../settings/settings-tab';
 
 /** The sub-plan that builds each tab not built yet. */
 const LATER: Partial<Record<TabKey, string>> = {
-  settings: '3c',
   expert: '3c',
   database: '3e',
   backups: '3e',
@@ -41,8 +41,9 @@ const LATER: Partial<Record<TabKey, string>> = {
 };
 
 /** The registry: each tab's body. */
-function TabBody({ tab, inst }: { tab: TabKey; inst: InstanceView }) {
+function TabBody({ tab, inst, opt }: { tab: TabKey; inst: InstanceView; opt: string | null }) {
   if (tab === 'overview') return <OverviewTab inst={inst} />;
+  if (tab === 'settings') return <SettingsTab id={inst.id} opt={opt} />;
   if (tab === 'updates') return <InstanceUpdatesCard id={inst.id} />;
   if (tab === 'groups') return <GroupsTab inst={inst} />;
   if (tab === 'access') return <AccessTab inst={inst} />;
@@ -71,7 +72,7 @@ function Pending({ id, error }: { id: string; error?: Error | null }) {
   );
 }
 
-function Shown({ inst, tabParam }: { inst: InstanceView; tabParam: string | null }) {
+function Shown({ inst, tabParam, opt }: { inst: InstanceView; tabParam: string | null; opt: string | null }) {
   const id = inst.id;
   const { data: catalog } = useCatalog();
   const { data: runtime } = useRuntime();
@@ -104,20 +105,21 @@ function Shown({ inst, tabParam }: { inst: InstanceView; tabParam: string | null
       <div>
         <TabBar id={id} tabs={tabs} active={resolved.tab} />
         <TabPanel tab={resolved.tab}>
-          <TabBody tab={resolved.tab} inst={inst} />
+          <TabBody tab={resolved.tab} inst={inst} opt={opt} />
         </TabPanel>
       </div>
     </div>
   );
 }
 
-export function InstancePage({ id, tab }: { id: string; tab: string | null }) {
+/** opt: `?opt=<key>`, the Settings tab's option to scroll to (the old #apps/<id>/settings/<key>). */
+export function InstancePage({ id, tab, opt = null }: { id: string; tab: string | null; opt?: string | null }) {
   const { data: instances, error } = useInstances();
   const inst = instances?.find((i) => i.id === id);
   let body: React.ReactNode;
   if (!instances) body = <Pending id={id} error={error} />;
   else if (!inst) body = <MissingPage id={id} />;
   // Keyed by id: another instance is a new visit (its own ?tab=delete, its own state).
-  else body = <Shown key={inst.id} inst={inst} tabParam={tab} />;
+  else body = <Shown key={inst.id} inst={inst} tabParam={tab} opt={opt} />;
   return <section className="p-4 md:p-6">{body}</section>;
 }

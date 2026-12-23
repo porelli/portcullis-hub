@@ -301,7 +301,8 @@ export function changesText(d: Draft, preview?: Preview | null): string {
   }
   if (!parts.length) return '';
   const one = (p: { n: number }) => plural(p.n, 'person gets', 'people get') + ' a new value';
-  if (parts.length === 1) return 'Changes: ' + one(parts[0]!);
+  // One option: named, as the mockup draws it ("Quota: 2 people get a new value").
+  if (parts.length === 1) return parts[0]!.label + ': ' + one(parts[0]!);
   return 'Changes: ' + parts.map((p) => p.label + ': ' + one(p)).join('; ');
 }
 

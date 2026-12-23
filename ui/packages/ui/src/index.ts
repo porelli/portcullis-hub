@@ -1,4 +1,4 @@
-export { Button, type ButtonProps } from './button';
+export { Button, ReadOnlyReasonScope, type ButtonProps } from './button';
 export { Badge, type BadgeProps } from './badge';
 export * from './dialog';
 export { ConfirmProvider, confirm } from './confirm-dialog';

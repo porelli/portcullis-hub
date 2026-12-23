@@ -16,7 +16,7 @@
  */
 import * as React from 'react';
 import type { OptionView } from '@portcullis/api';
-import { READ_ONLY_REASON, cn, useCanWrite } from '@portcullis/ui';
+import { READ_ONLY_REASON, ReadOnlyReasonScope, cn, useCanWrite } from '@portcullis/ui';
 import { appliesText, scopeOf } from '../../../lib/settings/values';
 
 /** What an editor reads of an option: an OptionView, or a records field or setup option. */
@@ -121,6 +121,7 @@ export interface OptionFieldProps {
 
 export function OptionField({ o, error, needs, className, children }: OptionFieldProps) {
   const canWrite = useCanWrite();
+  const reasonId = React.useId();
   const applies = appliesText(o);
   return (
     <div data-opt={o.key} className={cn('flex min-w-0 flex-col gap-2 py-3', className)}>
@@ -155,8 +156,13 @@ export function OptionField({ o, error, needs, className, children }: OptionFiel
           .
         </div>
       )}
-      {children}
-      {!canWrite && <div className="text-xs text-text-muted">{READ_ONLY_REASON}</div>}
+      {/* The option says the reason once: its write buttons point at it. */}
+      <ReadOnlyReasonScope id={reasonId}>{children}</ReadOnlyReasonScope>
+      {!canWrite && (
+        <div id={reasonId} data-read-only-reason="" className="text-xs text-text-muted">
+          {READ_ONLY_REASON}
+        </div>
+      )}
       {(o.warnings || []).map((w) => (
         <div key={w} className="text-sm text-warn-text">
           <span aria-hidden="true">⚠ </span>

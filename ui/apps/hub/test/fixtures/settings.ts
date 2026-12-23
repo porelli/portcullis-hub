@@ -9,7 +9,7 @@
  * Type-only imports: the old UI's Node harness (task 3's golden body)
  * loaded this file as it is.
  */
-import type { InstanceSignIn, OptionView, PortDefinition, SettingsPanel } from '@portcullis/api';
+import type { InstanceSignIn, OptionView, PortDefinition, Preview, SettingsPanel } from '@portcullis/api';
 
 const GiB = 2 ** 30;
 
@@ -178,3 +178,10 @@ export const familySignIn: InstanceSignIn = {
   ],
   blocked: [],
 };
+
+/** A preview with nothing to say (effect none, nobody). */
+export function previewOf(p: Partial<Preview> = {}): Preview {
+  return { effect: 'none', options: {}, population: { count: 9 }, warnings: [], plan_hash: 'h1', ...p };
+}
+
+export const emptyPreview: Preview = previewOf();

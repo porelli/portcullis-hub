@@ -300,8 +300,9 @@ function RecordCard({ o, draft, it, index, up, down, errors, dispatch, onFolder,
           />
         ))}
       </div>
+      {/* A standing hint, not a refusal: plain text (never announced as an alert). */}
       {st.need && (
-        <div role="alert" className="text-sm text-danger-text">
+        <div data-record-need="" className="text-sm text-warn-text">
           {st.need}
         </div>
       )}
@@ -324,6 +325,12 @@ interface FieldProps {
 /** The old recordFieldInner: head, description, the editor (or the folder pick), the path hint and the error slot. */
 function RecordField({ o, draft, it, f, name, error, dispatch, onFolder, onInvalid }: FieldProps) {
   const addr = o.key + '/' + it.id + '/' + f.key;
+  // A field that goes (its record removed) takes its mark with it.
+  const invalidRef = React.useRef(onInvalid);
+  React.useEffect(() => {
+    invalidRef.current = onInvalid;
+  });
+  React.useEffect(() => () => invalidRef.current?.(addr, null), [addr]);
   const v = it.values[f.key];
   const label = name + ' ' + (f.label || f.key);
   const fo = { ...f, key: addr } as EditorOption;
@@ -377,8 +384,12 @@ function RecordField({ o, draft, it, f, name, error, dispatch, onFolder, onInval
   );
 }
 
-/** The old pathHint: the mount (with the record's id) and "the app writes here as uid:gid". */
-function PathHint({ f, id, draft }: { f: ManifestOption; id: string; draft: Draft }) {
+/**
+ * The old pathHint: the mount (a record field's with its record's id) and
+ * "the app writes here as uid:gid". Shared with the tab's instance path
+ * options (no id: the mount as the template says it).
+ */
+export function PathHint({ f, id, draft }: { f: Pick<ManifestOption, 'target' | 'mode' | 'writes_as'>; id?: string; draft: Draft }) {
   const ref = (x: number | string): string => {
     if (typeof x === 'number') return String(x);
     const ro = draft.panel.options.find((p) => p.key === x);
@@ -389,7 +400,7 @@ function PathHint({ f, id, draft }: { f: ManifestOption; id: string; draft: Draf
     <>
       {f.target && (
         <div className="text-sm text-text-muted">
-          Mounted in {f.target.service} at <Mono>{f.target.mount.replace('{id}', id)}</Mono>
+          Mounted in {f.target.service} at <Mono>{id === undefined ? f.target.mount : f.target.mount.replace('{id}', id)}</Mono>
           {f.mode ? ' (' + f.mode + ')' : ''}.
         </div>
       )}

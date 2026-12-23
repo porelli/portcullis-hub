@@ -213,7 +213,25 @@ describe('the settings draft', () => {
   it('changesText words', () => {
     const d = setPersonDefault(samba(), 'quota', 1);
     const op = { people: [], changes: 2, no_access: {} };
-    expect(changesText(d, preview('restart', { options: { quota: op } }))).toBe('Changes: 2 people get a new value');
+    // One option is named, as the mockup (and Task 8's brief) words it.
+    expect(changesText(d, preview('restart', { options: { quota: op } }))).toBe('Quota: 2 people get a new value');
+    // Several: the old "Changes: <label>: …; <label>: …".
+    const d2 = setPersonDefault(
+      initDraft(
+        {
+          ...structuredClone(sambaPanel),
+          options: [...sambaPanel.options, { ...sambaPanel.options.find((o) => o.key === 'quota')!, key: 'quota2', label: 'Home size' }],
+        },
+        undefined,
+        'samba-home',
+      ),
+      'quota2',
+      2,
+    );
+    const both = setPersonDefault(d2, 'quota', 1);
+    expect(changesText(both, preview('restart', { options: { quota: op, quota2: { ...op, changes: 1 } } }))).toBe(
+      'Changes: Quota: 2 people get a new value; Home size: 1 person gets a new value',
+    );
     expect(changesText(d)).toBe('');
   });
 });

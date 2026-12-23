@@ -54,11 +54,25 @@ type ChildProps = {
 
 const preventClick: React.MouseEventHandler = (e) => e.preventDefault();
 
+/**
+ * The id of a reason element a part already shows (a settings option's
+ * one "Read-only while impersonating" line): a blocked <Button write>
+ * inside points its aria-describedby at it and shows no text of its own,
+ * so the reason is said once per part, not once per button.
+ */
+const ReadOnlyReasonContext = React.createContext<string | null>(null);
+
+export function ReadOnlyReasonScope({ id, children }: { id: string; children: React.ReactNode }) {
+  return <ReadOnlyReasonContext.Provider value={id}>{children}</ReadOnlyReasonContext.Provider>;
+}
+
 const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
   ({ className, variant, size, asChild = false, write = false, style, disabled, title, children, onClick, ...props }, ref) => {
     const Comp = asChild ? Slot : 'button';
     const canWrite = useCanWrite();
-    const reasonId = React.useId();
+    const ownReasonId = React.useId();
+    const scopeReasonId = React.useContext(ReadOnlyReasonContext);
+    const reasonId = scopeReasonId || ownReasonId;
     const blocked = write && !canWrite;
     const describedBy = blocked
       ? [props['aria-describedby'], reasonId].filter(Boolean).join(' ')
@@ -95,9 +109,11 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     return (
       <span data-write-blocked="" title={READ_ONLY_REASON} className="inline-flex flex-wrap items-center gap-2">
         {button}
-        <span id={reasonId} className="text-xs text-text-muted">
-          {READ_ONLY_REASON}
-        </span>
+        {!scopeReasonId && (
+          <span id={reasonId} className="text-xs text-text-muted">
+            {READ_ONLY_REASON}
+          </span>
+        )}
       </span>
     );
   }
