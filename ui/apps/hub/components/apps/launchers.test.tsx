@@ -5,7 +5,8 @@ import { axe } from 'vitest-axe';
 import { useQueryClient } from '@tanstack/react-query';
 import { useDeleteLauncher, useSetupLauncher } from './launchers';
 import { AXE_RULES, renderApps, serveApps } from '../../test/test-render';
-import { appsCatalog } from '../../test/fixtures/apps';
+import { appsCatalog, appsInstances } from '../../test/fixtures/apps';
+import { json } from '../../../../packages/ui/test/session-fixture';
 
 afterEach(() => {
   cleanup();
@@ -55,14 +56,15 @@ describe('launchers', () => {
     expect(sent.filter((s) => s.path !== '/api/session')).toEqual([]);
   });
 
-  it('delete opens the placeholder for the id', async () => {
-    serveApps();
+  it('delete opens the typed delete dialog for the id', async () => {
+    serveApps({ 'GET /api/instances': () => json(appsInstances) });
     renderApps(<Openers />);
     await userEvent.click(await screen.findByRole('button', { name: 'Delete' }));
     const dlg = await screen.findByRole('dialog');
-    expect(within(dlg).getByRole('heading', { name: 'Delete nextcloud-family?' })).toBeTruthy();
-    expect(dlg).toHaveTextContent('This form arrives with Plan 3d.');
-    expect(document.querySelector('#cf-approve')).toBeNull();
+    expect(within(dlg).getByRole('heading', { name: 'Delete Nextcloud · Family?' })).toBeTruthy();
+    expect(dlg).not.toHaveTextContent('Plan 3d');
+    expect(document.querySelector('#cf-typed')).toHaveAttribute('data-inst-del-confirm');
+    expect(document.querySelector('#cf-approve')).toHaveAttribute('data-inst-delete', '1');
   });
 
   it('a spy launcher replaces the body, not the API', async () => {

@@ -13,14 +13,14 @@ Columns: area | item | old source file:line | old test files | new test.
 |---|---|
 | Shell, fresh-auth, old links (Plan 1) | 7 / 32 |
 | Updates (Plan 2) | 65 / 65 |
-| Apps, Marketplace, instance pages (Plan 3) | 288 / 511 |
+| Apps, Marketplace, instance pages (Plan 3) | 295 / 511 |
 | Backups (Plan 4) | 0 / 46 |
 | Doctor + Usage + Live (Plan 5) | 0 / 135 |
 | Access (Plan 6) | 0 / 49 |
 | Settings (Plan 7) | 20 / 482 |
 | Audit + confirm page (Plan 8) | 0 / 27 |
 | people.<domain> (Plan 9) | 0 / 459 |
-| Total | 380 / 1806 |
+| Total | 387 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -144,7 +144,7 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestDBUpgradeRoutes` | internal/httpapi/webui_dbupgrade_test.go:65 | webui_dbupgrade_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestDBHoldReleaseRoute` | internal/httpapi/webui_dbupgrade_test.go:102 | webui_dbupgrade_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestDBBatchRoutes` | internal/httpapi/webui_dbupgrade_test.go:119 | webui_dbupgrade_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestHubDeleteWithoutBackupUI` | internal/httpapi/webui_delete_test.go:33 | webui_delete_test.go | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | test `TestHubDeleteWithoutBackupUI` | internal/httpapi/webui_delete_test.go:33 | webui_delete_test.go | new test: ui/apps/hub/components/delete/delete-flow.test.tsx::delete without backup sends backup:false and says gone for good
 - [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestHubDeleteBackupUI` | internal/httpapi/webui_delete_test.go:79 | webui_delete_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestHubDeleteBackupTypedRun` | internal/httpapi/webui_delete_test.go:117 | webui_delete_test.go | new test: —
 - [x] Apps, Marketplace, instance pages (Plan 3) | test `TestDriftRenderWithErrorBox` | internal/httpapi/webui_drift_test.go:11 | webui_drift_test.go | new test: ui/apps/hub/components/apps/drift-alert.test.tsx::drift: busy words, other buttons disabled, error under the item
@@ -431,12 +431,12 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Apps, Marketplace, instance pages (Plan 3) | value `data-part="unl"` | web/index.html:4847 | webui_setup_test.go | new test: ui/apps/hub/components/settings/editors/size.test.tsx::each data-part renders and reports canonical values
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-setup-server` | web/index.html:4884 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-setup-err="general"` | web/index.html:4934 | webui_setup_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | id `#inst-del-confirm` | web/index.html:5039 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-inst-del-nobackup` | web/index.html:5041 | webui_delete_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-inst-del-nobackup-warn` | web/index.html:5043 | webui_delete_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | id `#inst-del-result` | web/index.html:5044 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-inst-delete` | web/index.html:5045 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-inst-delete="1"` | web/index.html:5045 | webui_drift_test.go, webui_servers_test.go | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | id `#inst-del-confirm` | web/index.html:5039 | — | new test: ui/apps/hub/components/delete/delete-flow.test.tsx::typed id must match exactly; #cf-typed and #cf-approve[data-inst-delete]
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-inst-del-nobackup` | web/index.html:5041 | webui_delete_test.go | new test: ui/apps/hub/components/delete/delete-flow.test.tsx::delete without backup sends backup:false and says gone for good
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-inst-del-nobackup-warn` | web/index.html:5043 | webui_delete_test.go | new test: ui/apps/hub/components/delete/delete-flow.test.tsx::delete without backup sends backup:false and says gone for good
+- [x] Apps, Marketplace, instance pages (Plan 3) | id `#inst-del-result` | web/index.html:5044 | — | new test: ui/apps/hub/components/delete/deleted-result.test.tsx::result page: backup line, warnings, no-backup line
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-inst-delete` | web/index.html:5045 | — | new test: ui/apps/hub/components/delete/delete-flow.test.tsx::typed id must match exactly; #cf-typed and #cf-approve[data-inst-delete]
+- [x] Apps, Marketplace, instance pages (Plan 3) | value `data-inst-delete="1"` | web/index.html:5045 | webui_drift_test.go, webui_servers_test.go | new test: ui/apps/hub/components/delete/delete-flow.test.tsx::typed id must match exactly; #cf-typed and #cf-approve[data-inst-delete]
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-bk-now` | web/index.html:5097 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-bk-result` | web/index.html:5100 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-bk-instance` | web/index.html:5109 | webui_backups_test.go | new test: —

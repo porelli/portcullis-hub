@@ -357,5 +357,12 @@
   "Apps, Marketplace, instance pages (Plan 3) | id `#op-modal-title`": "ui/apps/hub/components/op/op-error-dialog.test.tsx::op error dialog shows error, hint with Open Settings, output, Close",
   "Apps, Marketplace, instance pages (Plan 3) | id `#op-modal-body`": "ui/apps/hub/components/op/op-error-dialog.test.tsx::op error dialog shows error, hint with Open Settings, output, Close",
   "Apps, Marketplace, instance pages (Plan 3) | id `#op-modal-actions`": "ui/apps/hub/components/op/op-error-dialog.test.tsx::op error dialog shows error, hint with Open Settings, output, Close",
-  "Apps, Marketplace, instance pages (Plan 3) | hook `data-op-error-close`": "ui/apps/hub/components/op/op-error-dialog.test.tsx::op error dialog shows error, hint with Open Settings, output, Close"
+  "Apps, Marketplace, instance pages (Plan 3) | hook `data-op-error-close`": "ui/apps/hub/components/op/op-error-dialog.test.tsx::op error dialog shows error, hint with Open Settings, output, Close",
+  "Apps, Marketplace, instance pages (Plan 3) | test `TestHubDeleteWithoutBackupUI`": "ui/apps/hub/components/delete/delete-flow.test.tsx::delete without backup sends backup:false and says gone for good",
+  "Apps, Marketplace, instance pages (Plan 3) | hook `data-inst-del-nobackup`": "ui/apps/hub/components/delete/delete-flow.test.tsx::delete without backup sends backup:false and says gone for good",
+  "Apps, Marketplace, instance pages (Plan 3) | hook `data-inst-del-nobackup-warn`": "ui/apps/hub/components/delete/delete-flow.test.tsx::delete without backup sends backup:false and says gone for good",
+  "Apps, Marketplace, instance pages (Plan 3) | id `#inst-del-confirm`": "ui/apps/hub/components/delete/delete-flow.test.tsx::typed id must match exactly; #cf-typed and #cf-approve[data-inst-delete]",
+  "Apps, Marketplace, instance pages (Plan 3) | hook `data-inst-delete`": "ui/apps/hub/components/delete/delete-flow.test.tsx::typed id must match exactly; #cf-typed and #cf-approve[data-inst-delete]",
+  "Apps, Marketplace, instance pages (Plan 3) | value `data-inst-delete=\"1\"`": "ui/apps/hub/components/delete/delete-flow.test.tsx::typed id must match exactly; #cf-typed and #cf-approve[data-inst-delete]",
+  "Apps, Marketplace, instance pages (Plan 3) | id `#inst-del-result`": "ui/apps/hub/components/delete/deleted-result.test.tsx::result page: backup line, warnings, no-backup line"
 }

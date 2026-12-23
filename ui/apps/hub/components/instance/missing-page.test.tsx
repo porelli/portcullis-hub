@@ -3,6 +3,7 @@ import { screen, cleanup, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { axe } from 'vitest-axe';
 import { MissingPage } from './missing-page';
+import { useDeletedResult } from '../delete/deleted-result';
 import { AXE_RULES } from '../../test/test-render';
 import { renderPage, servePage } from '../../test/instance-render';
 
@@ -46,5 +47,31 @@ describe('<MissingPage>', () => {
     expect(back.getAttribute('href')).toMatch(APPS_HREF);
     expect(back).toHaveAttribute('data-goto-tab', 'apps');
     expect((await axe(second.container, AXE_RULES)).violations).toEqual([]);
+  });
+
+  it('a deleted instance shows its result instead (also for a template id)', async () => {
+    servePage();
+    function Record() {
+      const r = useDeletedResult('gitea');
+      return (
+        <button type="button" onClick={() => r.set({ name: 'Gitea', warnings: [], noBackup: true })}>
+          Record
+        </button>
+      );
+    }
+    const { container } = renderPage(
+      <>
+        <Record />
+        <MissingPage id="gitea" />
+      </>
+    );
+    await screen.findByRole('heading', { level: 1, name: /There is no instance|isn't installed/ });
+    expect(document.getElementById('inst-del-result')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Record' }));
+    const result = document.getElementById('inst-del-result')!;
+    expect(result).toHaveTextContent('Deleted Gitea (gitea).');
+    expect(result).toHaveTextContent('No backup was taken (as you chose): its data is gone for good.');
+    expect(screen.queryByRole('button', { name: 'Install…' })).toBeNull();
+    expect((await axe(container, AXE_RULES)).violations).toEqual([]);
   });
 });
