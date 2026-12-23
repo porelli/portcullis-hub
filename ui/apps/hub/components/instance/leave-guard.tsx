@@ -25,6 +25,8 @@ interface Guard {
   set(key: string, src: Source): void;
   remove(key: string): void;
   clear(): void;
+  /** Forgets the sources of instance id only (keys "<part>:<id>"). */
+  clearOf(id: string): void;
   /** Records the URL the admin is on (what Stay restores after a pop). */
   snap(): void;
   /**
@@ -124,6 +126,11 @@ export function LeaveGuardProvider({ children }: { children: React.ReactNode }) 
       },
       clear: () => {
         sources.current.clear();
+      },
+      clearOf: (id) => {
+        for (const key of [...sources.current.keys()]) {
+          if (key.slice(key.indexOf(':') + 1) === id && key.includes(':')) sources.current.delete(key);
+        }
       },
       snap,
       ask: async (kind = 'nav') => {
@@ -269,4 +276,14 @@ export function useGuardedNavigate(): (href: string) => Promise<void> {
 export function useClearLeaveGuards(): () => void {
   const guard = React.useContext(GuardContext);
   return React.useCallback(() => guard?.clear(), [guard]);
+}
+
+/**
+ * A function that forgets instance id's sources only (their keys end in
+ * ":<id>"): a deleted instance's drafts can't be saved anywhere, another
+ * instance's still can.
+ */
+export function useClearLeaveGuardsOf(): (id: string) => void {
+  const guard = React.useContext(GuardContext);
+  return React.useCallback((id: string) => guard?.clearOf(id), [guard]);
 }

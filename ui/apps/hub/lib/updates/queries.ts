@@ -79,6 +79,9 @@ export async function fetchOpRecord(instance: string, opId: string): Promise<OpR
   return unwrap<OpRecord>(res);
 }
 
+/** How many failed reads of an op record end a watcher that follows it (the sheet still says why). */
+export const OP_WATCH_GIVE_UP_ERRORS = 5;
+
 /**
  * useOpRecord: fetches an operation record with polling based on mode.
  * - 'sheet': polls at 1000ms while running

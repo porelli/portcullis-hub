@@ -285,3 +285,69 @@ describe('useDeleteFlow while the DELETE is in flight', () => {
     expect(await screen.findByText(/Deleting/)).toBeTruthy();
   });
 });
+
+describe('the delete watcher', () => {
+  it('ends without moving an admin who left (sheet closed, another page): the toast, the result kept', async () => {
+    let ended = false;
+    let reads = 0;
+    servePage({
+      instances: () => pageInstances,
+      routes: {
+        [`DELETE /api/instances/${FAMILY}`]: () =>
+          json({ op_id: OP, op: 'delete', instance: FAMILY, poll: '' }, 202),
+        [`GET /api/instances/${FAMILY}/op`]: () => {
+          reads++;
+          return json(ended ? deleteRecord({ result: { no_backup: 'true' } }) : deleteRecord({ running: true, ok: false }));
+        },
+      },
+    });
+    renderFlow();
+    await openDialog();
+    await userEvent.type(typed(), FAMILY);
+    await userEvent.click(approve());
+    const close = await waitFor(() => {
+      const el = document.querySelector<HTMLButtonElement>('[data-opp-close]');
+      if (!el) throw new Error('no sheet');
+      return el;
+    });
+    await userEvent.click(close);
+    await waitFor(() => expect(document.querySelector('#op-panel')).toBeNull());
+    // jsdom's page is "/", not the instance's: the admin moved on.
+    ended = true;
+    const before = reads;
+    await waitFor(() => expect(reads).toBeGreaterThan(before), { timeout: 3000 });
+    await waitFor(() => expect(screen.getByText(`${FAMILY} deleted`)).toBeTruthy(), { timeout: 3000 });
+    expect(nav.push).not.toHaveBeenCalled();
+  });
+
+  it('a record gone (404) ends it: no polling for ever', async () => {
+    let reads = 0;
+    servePage({
+      instances: () => pageInstances,
+      routes: {
+        [`DELETE /api/instances/${FAMILY}`]: () =>
+          json({ op_id: OP, op: 'delete', instance: FAMILY, poll: '' }, 202),
+        [`GET /api/instances/${FAMILY}/op`]: () => {
+          reads++;
+          return json({ error: 'no such operation' }, 404);
+        },
+      },
+    });
+    renderFlow();
+    await openDialog();
+    await userEvent.type(typed(), FAMILY);
+    await userEvent.click(approve());
+    await waitFor(() => expect(reads).toBeGreaterThan(0));
+    // Close the sheet: only the watcher would still poll.
+    const close = await waitFor(() => {
+      const el = document.querySelector<HTMLButtonElement>('[data-opp-close]');
+      if (!el) throw new Error('no sheet');
+      return el;
+    });
+    await userEvent.click(close);
+    const settled = reads;
+    await new Promise((r) => setTimeout(r, 2500));
+    expect(reads).toBeLessThanOrEqual(settled + 1);
+    expect(nav.push).not.toHaveBeenCalled();
+  });
+});

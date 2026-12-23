@@ -12,13 +12,25 @@ import { OpProgressSheet } from './op-progress-sheet';
 
 export interface OpProgress {
   open(instance: string, opId?: string): void;
+  /** The sheet is open now on an operation of instance. */
+  isOpen(instance: string): boolean;
 }
 
 const OpProgressContext = React.createContext<OpProgress | null>(null);
 
 export function OpProgressProvider({ children }: { children: React.ReactNode }) {
   const [shown, setShown] = React.useState<{ instance: string; opId?: string } | null>(null);
-  const value = React.useMemo<OpProgress>(() => ({ open: (instance, opId) => setShown({ instance, opId }) }), []);
+  const shownRef = React.useRef(shown);
+  React.useEffect(() => {
+    shownRef.current = shown;
+  }, [shown]);
+  const value = React.useMemo<OpProgress>(
+    () => ({
+      open: (instance, opId) => setShown({ instance, opId }),
+      isOpen: (instance) => shownRef.current?.instance === instance,
+    }),
+    []
+  );
   return (
     <OpProgressContext.Provider value={value}>
       {children}

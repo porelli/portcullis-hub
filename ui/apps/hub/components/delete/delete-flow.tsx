@@ -15,12 +15,12 @@
  */
 import * as React from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { api, unwrap, type AsyncOp, type InstanceView } from '@portcullis/api';
+import { ApiError, api, unwrap, type AsyncOp, type InstanceView } from '@portcullis/api';
 import { Mono, toast, typedConfirm } from '@portcullis/ui';
 import { instName, type CatalogMap } from '../../lib/apps/model';
-import { useOpRecord } from '../../lib/updates/queries';
+import { OP_WATCH_GIVE_UP_ERRORS, useOpRecord } from '../../lib/updates/queries';
 import { useOpProgress } from '../op/op-progress-context';
-import { useClearLeaveGuards, useGuardedNavigate } from '../instance/leave-guard';
+import { useClearLeaveGuardsOf, useGuardedNavigate } from '../instance/leave-guard';
 import { useDeletedResults } from './deleted-result';
 
 const NOTE = 'rounded-md border border-warn/60 p-2 text-sm text-warn-text';
@@ -77,19 +77,35 @@ interface Watch {
  * polling while the sheet is open) until it ends, then records the
  * result and opens the instance's page, or (failed) reads the list again.
  */
+
+/** The admin is on instance id's page now (read at the moment, not at render). */
+function onPageOf(id: string): boolean {
+  if (typeof window === 'undefined') return false;
+  const path = window.location.pathname.replace(/\/+$/, '');
+  return path === '/apps/instance' && new URLSearchParams(window.location.search).get('id') === id;
+}
+
 function DeleteWatcher({ watch, onEnd }: { watch: Watch; onEnd: () => void }) {
-  const { data } = useOpRecord(watch.id, watch.opId, 'sheet');
+  const { data, error, errorUpdateCount } = useOpRecord(watch.id, watch.opId, 'sheet');
   const qc = useQueryClient();
   const results = useDeletedResults();
-  const clearGuards = useClearLeaveGuards();
+  const progress = useOpProgress();
+  const clearGuardsOf = useClearLeaveGuardsOf();
   const navigate = useGuardedNavigate();
   const ended = React.useRef(false);
 
   React.useEffect(() => {
-    if (ended.current || !data || data.running) return;
-    if (data.op_id && data.op_id !== watch.opId) return; // another op's record: never this one's end
+    if (ended.current) return;
+    // The record can't be followed: rotated away (404), another op's
+    // record answered for it, or reads failing for good. The sheet says
+    // why; the list is read again.
+    const gone =
+      (error instanceof ApiError && error.status === 404) ||
+      errorUpdateCount >= OP_WATCH_GIVE_UP_ERRORS ||
+      (!!data && !!data.op_id && data.op_id !== watch.opId);
+    if (!gone && (!data || data.running)) return;
     ended.current = true;
-    if (data.ok) {
+    if (!gone && data && data.ok) {
       const r = data.result || {};
       results.set(watch.id, {
         name: watch.name,
@@ -100,14 +116,20 @@ function DeleteWatcher({ watch, onEnd }: { watch: Watch; onEnd: () => void }) {
       // The page shows the result at once, without waiting for the next poll.
       qc.setQueryData<InstanceView[]>(['instances'], (l) => l?.filter((i) => i.id !== watch.id));
       toast.success(watch.id + ' deleted');
-      // The instance is gone: its unsaved drafts can't be saved anywhere.
-      clearGuards();
-      void navigate('/apps/instance/?id=' + encodeURIComponent(watch.id));
+      // The instance is gone: its own unsaved drafts can't be saved anywhere
+      // (another instance's still can: never cleared here).
+      clearGuardsOf(watch.id);
+      // Only an admin still with this delete (its page or its sheet) is
+      // taken to the result; anyone else stays put (the toast says it, the
+      // result is kept for its page).
+      if (onPageOf(watch.id) || progress.isOpen(watch.id)) {
+        void navigate('/apps/instance/?id=' + encodeURIComponent(watch.id));
+      }
     }
     void qc.invalidateQueries({ queryKey: ['instances'] });
     void qc.invalidateQueries({ queryKey: ['instance-ops'] });
     onEnd();
-  }, [data, watch, qc, results, clearGuards, navigate, onEnd]);
+  }, [data, error, errorUpdateCount, watch, qc, results, progress, clearGuardsOf, navigate, onEnd]);
 
   return null;
 }
