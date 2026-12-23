@@ -13,14 +13,14 @@ Columns: area | item | old source file:line | old test files | new test.
 |---|---|
 | Shell, fresh-auth, old links (Plan 1) | 7 / 32 |
 | Updates (Plan 2) | 65 / 65 |
-| Apps, Marketplace, instance pages (Plan 3) | 418 / 511 |
+| Apps, Marketplace, instance pages (Plan 3) | 438 / 511 |
 | Backups (Plan 4) | 0 / 46 |
 | Doctor + Usage + Live (Plan 5) | 1 / 135 |
 | Access (Plan 6) | 0 / 49 |
 | Settings (Plan 7) | 22 / 482 |
 | Audit + confirm page (Plan 8) | 0 / 27 |
 | people.<domain> (Plan 9) | 0 / 459 |
-| Total | 513 / 1806 |
+| Total | 533 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -254,31 +254,31 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-signin-toggle` | web/index.html:2066 | — | new test: ui/apps/hub/components/settings/signin-mode.test.tsx::sign-in mode words and the native warning
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-public-id` | web/index.html:2087 | — | new test: ui/apps/hub/components/settings/public-exceptions.test.tsx::public exceptions: token rule, remove, active line
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-pub-token-remove` | web/index.html:2121 | — | new test: ui/apps/hub/components/settings/public-exceptions.test.tsx::public exceptions: token rule, remove, active line
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-ai-tab` | web/index.html:2807 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-ai-unsupported` | web/index.html:2815 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-ai-goto-settings` | web/index.html:2826 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-ai-greyed` | web/index.html:2826 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-ai-activity` | web/index.html:2836 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-ai-older` | web/index.html:2837 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-ai-incomplete` | web/index.html:2838 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-ai-providers-sel` | web/index.html:2859 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-ai-prov-sel` | web/index.html:2867 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-ai-prov-sel-save` | web/index.html:2876 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-ai-result` | web/index.html:2877 | — | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-ai-tab` | web/index.html:2807 | — | new test: ui/apps/hub/components/ai/ai-tab.test.tsx::AI off server-wide greys the switches and links to Settings → AI
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-ai-unsupported` | web/index.html:2815 | — | new test: ui/apps/hub/components/ai/ai-tab.test.tsx::unsupported with alternative and provider kinds
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-ai-goto-settings` | web/index.html:2826 | — | new test: ui/apps/hub/components/ai/ai-tab.test.tsx::AI off server-wide greys the switches and links to Settings → AI
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-ai-greyed` | web/index.html:2826 | — | new test: ui/apps/hub/components/ai/ai-tab.test.tsx::AI off server-wide greys the switches and links to Settings → AI
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-ai-activity` | web/index.html:2836 | — | new test: ui/apps/hub/components/ai/ai-activity.test.tsx::activity: (no valid token), unknown, decision words; error inline
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-ai-older` | web/index.html:2837 | — | new test: ui/apps/hub/components/ai/ai-activity.test.tsx::older and incomplete
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-ai-incomplete` | web/index.html:2838 | — | new test: ui/apps/hub/components/ai/ai-activity.test.tsx::older and incomplete
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-ai-providers-sel` | web/index.html:2859 | — | new test: ui/apps/hub/components/ai/ai-providers-card.test.tsx::providers save asks while running, then PUT {providers}
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-ai-prov-sel` | web/index.html:2867 | — | new test: ui/apps/hub/components/ai/ai-providers-card.test.tsx::providers save asks while running, then PUT {providers}
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-ai-prov-sel-save` | web/index.html:2876 | — | new test: ui/apps/hub/components/ai/ai-providers-card.test.tsx::providers save asks while running, then PUT {providers}
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-ai-result` | web/index.html:2877 | — | new test: ui/apps/hub/components/ai/companion-card.test.tsx::switch and mode save asks while running, then PUT {companion, enabled, mode}
 - [ ] Apps, Marketplace, instance pages (Plan 3) | confirm `'The app is running: saving its model providers restarts it. Save?'` | web/index.html:2885 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-ai-companion` | web/index.html:2910 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-ai-unmatched` | web/index.html:2926 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-ai-dismiss` | web/index.html:2928 | — | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-ai-companion` | web/index.html:2910 | — | new test: ui/apps/hub/components/ai/companion-card.test.tsx::companion facts and state
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-ai-unmatched` | web/index.html:2926 | — | new test: ui/apps/hub/components/ai/companion-card.test.tsx::dismiss dialog words and POST
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-ai-dismiss` | web/index.html:2928 | — | new test: ui/apps/hub/components/ai/companion-card.test.tsx::dismiss dialog words and POST
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-user` | web/index.html:2928 | webui_emailverify_test.go, webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: ui/apps/hub/components/settings/person-entries.test.tsx::entries sections, edit saves, clear asks with the old words
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-ai-own-rules` | web/index.html:2932 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-ai-sw` | web/index.html:2936 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-ai-mode` | web/index.html:2938 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-ai-save` | web/index.html:2943 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-ai-revoke-user` | web/index.html:2947 | — | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-ai-own-rules` | web/index.html:2932 | — | new test: ui/apps/hub/components/ai/companion-card.test.tsx::companion facts and state
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-ai-sw` | web/index.html:2936 | — | new test: ui/apps/hub/components/ai/companion-card.test.tsx::switch and mode save asks while running, then PUT {companion, enabled, mode}
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-ai-mode` | web/index.html:2938 | — | new test: ui/apps/hub/components/ai/companion-card.test.tsx::switch and mode save asks while running, then PUT {companion, enabled, mode}
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-ai-save` | web/index.html:2943 | — | new test: ui/apps/hub/components/ai/companion-card.test.tsx::switch and mode save asks while running, then PUT {companion, enabled, mode}
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-ai-revoke-user` | web/index.html:2947 | — | new test: ui/apps/hub/components/ai/companion-card.test.tsx::revoke one person vs everyone: dialog words and body
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-pick-population` | web/index.html:2947 | — | new test: ui/apps/hub/components/settings/editors/pick.test.tsx::pickers list groups and people
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-pick` | web/index.html:2947 | webui_setup_test.go | new test: ui/apps/hub/components/settings/editors/pick.test.tsx::pickers list groups and people
 - [x] Apps, Marketplace, instance pages (Plan 3) | value `data-pick="person"` | web/index.html:2947 | webui_impersonation_test.go, webui_mysignin_test.go, webui_picker_test.go, webui_totp_test.go | new test: ui/apps/hub/components/settings/editors/pick.test.tsx::pickers list groups and people
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-ai-revoke` | web/index.html:2948 | — | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-ai-revoke` | web/index.html:2948 | — | new test: ui/apps/hub/components/ai/companion-card.test.tsx::revoke one person vs everyone: dialog words and body
 - [ ] Apps, Marketplace, instance pages (Plan 3) | confirm `'The app is running: saving AI support for ' + name + ' restarts it. Save?'` | web/index.html:2963 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | confirm `user ? 'Revoke ' + user + '\'s AI credentials for ' + name + ' now?' : 'Revoke …` | web/index.html:2992 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | confirm `'Dismiss ' + user + '? Only do this once their account was deactivated or delet…` | web/index.html:3007 | — | new test: —
