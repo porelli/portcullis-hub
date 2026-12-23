@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Portcullis shared CSS preview</title>
+<link rel="stylesheet" href="../../../dist/shared/portcullis-tokens.css">
+<link rel="stylesheet" href="../../../dist/shared/portcullis-base.css">
+<link rel="stylesheet" href="preview.css">
+</head>
+<body class="pc-page">
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" class="preview-sprite" aria-hidden="true">
+<symbol id="i-logout" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></symbol>
+<symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0"/><circle cx="12" cy="12" r="3"/></symbol>
+<symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></symbol>
+<symbol id="i-checkc" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></symbol>
+<symbol id="i-alert" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></symbol>
+<symbol id="i-xc" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/></symbol>
+<symbol id="i-fingerprint" viewBox="0 0 24 24"><path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4"/><path d="M14 13.12c0 2.38 0 6.38-1 8.88"/><path d="M17.29 21.02c.12-.6.43-2.3.5-3.02"/><path d="M2 12a10 10 0 0 1 18-6"/><path d="M2 16h.01"/><path d="M21.8 16c.2-2 .131-5.354 0-6"/><path d="M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2"/><path d="M8.65 22c.21-.66.45-1.32.57-2"/><path d="M9 6.8a6 6 0 0 1 9 5.2v2"/></symbol>
+<symbol id="i-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+<symbol id="i-key" viewBox="0 0 24 24"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5"/></symbol>
+<symbol id="i-cert" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><circle cx="11" cy="15" r="2.5"/><path d="m12.5 17 1 4-2.5-1.2L8.5 21l1-4"/></symbol>
+<symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+<symbol id="i-ext" viewBox="0 0 24 24"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></symbol>
+<symbol id="i-mark" viewBox="0 0 32 32"><path fill="#e3ac52" stroke="none" d="M5 11h22v2H5z M5 17h22v2H5z M9 7h2v14l-1 2.5-1-2.5z M15 4h2v17l-1 2.5-1-2.5z M21 7h2v14l-1 2.5-1-2.5z"/><path class="arch" stroke="none" d="M2 30V16a14 14 0 0 1 28 0v14h-3V16a11 11 0 0 0-22 0v14z"/></symbol>
+</svg>
+
+<main class="pc-main pc-main--wide">
+
+<section>
+<h1 class="pc-title">Tokens</h1>
+<p class="pc-sub">portcullis-tokens.css</p>
+<div class="preview-tokens">
+<div class="preview-token"><div class="preview-token-box bg"></div>--pc-bg</div>
+<div class="preview-token"><div class="preview-token-box surface"></div>--pc-surface</div>
+<div class="preview-token"><div class="preview-token-box surface-2"></div>--pc-surface-2</div>
+<div class="preview-token"><div class="preview-token-box border"></div>--pc-border</div>
+<div class="preview-token"><div class="preview-token-box text"></div>--pc-text</div>
+<div class="preview-token"><div class="preview-token-box text-muted"></div>--pc-text-muted</div>
+<div class="preview-token"><div class="preview-token-box accent"></div>--pc-accent</div>
+<div class="preview-token"><div class="preview-token-box info"></div>--pc-info</div>
+<div class="preview-token"><div class="preview-token-box warn"></div>--pc-warn</div>
+<div class="preview-token"><div class="preview-token-box danger"></div>--pc-danger</div>
+<div class="preview-token"><div class="preview-token-box success"></div>--pc-success</div>
+<div class="preview-token"><div class="preview-token-box focus"></div>--pc-focus</div>
+<div class="preview-token"><div class="preview-token-box arch"></div>--pc-arch</div>
+<div class="preview-token"><div class="preview-token-box brass"></div>--pc-brass</div>
+</div>
+</section>
+
+<section>
+<h1 class="pc-title">Site bar <span class="pc-sub">pc-top, pc-brand, pc-nav, pc-who</span> and banner <span class="pc-sub">pc-imp</span></h1>
+<header class="pc-top"><a class="pc-brand" href="#"><svg class="mark" aria-hidden="true"><use href="#i-mark"/></svg>example.org</a><nav class="pc-nav" aria-label="Portcullis sites (person)"><a data-site="portal" href="#" aria-current="page">Portal</a><a data-site="hub" href="#">Hub</a><a data-site="people" href="#">People</a><a data-site="signin" href="#">Sign-in</a></nav><div class="pc-who"><span class="pc-who-l">Signed in as <b>alice</b></span><form method="post" action="https://auth.example.org/oauth2/sign_out" enctype="text/plain" class="pc-inline-form"><button type="submit" class="pc-btn pc-btn--sm"><svg class="ic sm" aria-hidden="true"><use href="#i-logout"/></svg>Sign out</button></form></div></header>
+
+<div class="pc-imp" id="pc-imp-banner" role="alert"><svg class="ic" aria-hidden="true"><use href="#i-eye"/></svg><span class="sp">You are signed in as <b>bob</b> (by alice) · reason "checking his calendar sync" · 12 min left</span><a class="pc-btn pc-btn--sm" href="#">Stop</a></div>
+
+<header class="pc-top"><a class="pc-brand" href="#"><svg class="mark" aria-hidden="true"><use href="#i-mark"/></svg>example.org</a><nav class="pc-nav" aria-label="Portcullis sites (impersonated)"><a data-site="portal" href="#" aria-current="page">Portal</a><a data-site="people" href="#">People</a><a data-site="signin" href="#">Sign-in</a></nav><div class="pc-who"><span class="pc-who-l">Signed in as <b>bob</b></span><a class="pc-btn pc-btn--sm" href="#" title="https://people.example.org/impersonation/stop"><svg class="ic sm" aria-hidden="true"><use href="#i-logout"/></svg>Sign out</a></div></header>
+</section>
+
+<section>
+<h2 class="pc-h2">Buttons <span class="pc-sub">pc-btn, --primary, --danger, --ghost, --sm, --block</span></h2>
+<div class="pc-actions">
+<a class="pc-btn pc-btn--primary" href="#">Primary</a>
+<a class="pc-btn" href="#">Default</a>
+<a class="pc-btn pc-btn--danger" href="#">Danger</a>
+<a class="pc-btn pc-btn--ghost" href="#">Ghost</a>
+<a class="pc-btn pc-btn--sm" href="#">Small</a>
+<a class="pc-btn pc-btn--primary" href="#">Focused</a>
+</div>
+</section>
+
+<section>
+<h2 class="pc-h2">Alerts <span class="pc-sub">pc-alert--info/success/warn/danger</span></h2>
+<div class="pc-alert pc-alert--info" role="status"><svg class="ic" aria-hidden="true"><use href="#i-info"/></svg><div>Info: the plain fact.</div></div>
+<div class="pc-alert pc-alert--success" role="status"><svg class="ic" aria-hidden="true"><use href="#i-checkc"/></svg><div>Success: done.</div></div>
+<div class="pc-alert pc-alert--warn" role="status"><svg class="ic" aria-hidden="true"><use href="#i-alert"/></svg><div>Warning: try again in a minute.</div></div>
+<div class="pc-alert pc-alert--danger" role="alert"><svg class="ic" aria-hidden="true"><use href="#i-xc"/></svg><div>Danger: refused, and why.</div></div>
+</section>
+
+<section>
+<h2 class="pc-h2">Fields <span class="pc-sub">pc-field, pc-input(--mono), pc-hint, pc-ferr, pc-req, pc-check, pc-choices</span></h2>
+<div class="pc-field"><label for="field1">Label</label><input class="pc-input" id="field1" value="Value"><span class="pc-hint">A hint under the field.</span></div>
+<div class="pc-field"><label for="field2">Code<span class="pc-req">*</span></label><input class="pc-input pc-input--mono" id="field2" value="318 204" aria-invalid="true"><span class="pc-ferr"><svg class="ic sm" aria-hidden="true"><use href="#i-xc"/></svg>Invalid authenticator code.</span></div>
+<label class="pc-check"><input type="checkbox" checked><span>Sign out from other devices</span></label>
+<fieldset class="pc-choices"><legend>Choose one</legend><label class="pc-choice"><input type="radio" name="choice1" checked>First</label><label class="pc-choice"><input type="radio" name="choice1">Second</label></fieldset>
+</section>
+
+<section>
+<h2 class="pc-h2">Card + title <span class="pc-sub">pc-card, pc-title, pc-sub, pc-code, pc-mono</span></h2>
+<section class="pc-card"><h1 class="pc-title">A card title</h1><p>Body text, <code>code</code>, <span class="pc-mono">mono-id</span>.</p><p class="pc-sub">Muted line.</p></section>
+</section>
+
+<section>
+<h2 class="pc-h2">Options <span class="pc-sub">pc-options, pc-option</span></h2>
+<ul class="pc-options"><li><button class="pc-option"><svg class="ic" aria-hidden="true"><use href="#i-fingerprint"/></svg><span class="t"><b>Option</b><span>What it does.</span></span><svg class="ic" aria-hidden="true"><use href="#i-right"/></svg></button></li></ul>
+</section>
+
+<section>
+<h2 class="pc-h2">Lists <span class="pc-sub">pc-list, pc-links, pc-kv</span></h2>
+<ul class="pc-list"><li><svg class="ic" aria-hidden="true"><use href="#i-key"/></svg><span>a list row <span class="pc-sub">— a note</span></span></li><li><svg class="ic" aria-hidden="true"><use href="#i-cert"/></svg><span>another row</span></li></ul>
+<ul class="pc-links"><li><a href="#"><svg class="ic" aria-hidden="true"><use href="#i-users"/></svg>A link row<svg class="ic sm" aria-hidden="true"><use href="#i-ext"/></svg></a></li><li><a href="#"><svg class="ic" aria-hidden="true"><use href="#i-key"/></svg>Another<svg class="ic sm" aria-hidden="true"><use href="#i-ext"/></svg></a></li></ul>
+<dl class="pc-kv"><dt>Key</dt><dd><span class="pc-mono">value-id</span></dd><dt>Expires</dt><dd>2026-12-25 10:00 UTC</dd></dl>
+</section>
+
+<section>
+<h2 class="pc-h2">Steps <span class="pc-sub">pc-steps</span></h2>
+<ol class="pc-steps"><li class="done"><span class="n">1</span><span><b>Done step</b></span></li><li class="cur"><span class="n">2</span><span><b>Current step</b><span class="pc-sub">Its detail.</span></span></li><li><span class="n">3</span><span><b>Next step</b></span></li></ol>
+</section>
+
+<section>
+<h2 class="pc-h2">Tiles <span class="pc-sub">pc-tiles, pc-tile</span></h2>
+<ul class="pc-tiles"><li class="pc-tile"><h3><span class="em">☁️</span> Tile</h3><p>Description.</p><p class="links"><a href="#">Open</a></p></li></ul>
+</section>
+
+<section>
+<h2 class="pc-h2">Art <span class="pc-sub">pc-arch, pc-gate</span></h2>
+<div class="preview-art"><div class="pc-arch"></div><div class="pc-gate"></div></div>
+<div class="preview-art"><div class="pc-arch"></div><div class="pc-gate up"></div></div>
+</section>
+
+<section id="long-variant">
+<h2 class="pc-h2">Long variant</h2>
+<header class="pc-top"><a class="pc-brand" href="#"><svg class="mark" aria-hidden="true"><use href="#i-mark"/></svg>very-long-subdomain.example-organisation.org</a><nav class="pc-nav" aria-label="Portcullis sites (long domain)"><a data-site="portal" href="#" aria-current="page">Portal</a><a data-site="hub" href="#">Hub</a><a data-site="people" href="#">People</a><a data-site="signin" href="#">Sign-in</a></nav><div class="pc-who"><span class="pc-who-l">Signed in as <b>alice-with-a-very-long-username-here-000</b></span><form method="post" action="https://auth.example.org/oauth2/sign_out" enctype="text/plain" class="pc-inline-form"><button type="submit" class="pc-btn pc-btn--sm" id="pn-sign-out"><svg class="ic sm" aria-hidden="true"><use href="#i-logout"/></svg>Sign out</button></form></div></header>
+</section>
+
+</main>
+
+</body>
+</html>

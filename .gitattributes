@@ -1,3 +1,11 @@
 # The CLI's goldens are compared byte for byte on every OS (Windows
 # checkouts must not turn their LF into CRLF).
 cmd/portcullis/**/testdata/** -text
+
+# The shared CSS sources are pinned by sha256; a CRLF checkout would
+# move the pin.
+ui/packages/tokens/scripts/*.sh -text
+ui/packages/tokens/shared.sha256 -text
+ui/packages/tokens/base/*.css -text
+ui/packages/tokens/art/*.svg -text
+ui/packages/tokens/fonts/LICENSE-*.txt -text

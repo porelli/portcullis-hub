@@ -199,6 +199,27 @@ describe('warn-text', () => {
   }
 });
 
+// Info and success as text colors
+describe('the *-text colours read on bg and surface', () => {
+  for (const name of ['dark', 'light'] as const) {
+    const theme = tokens.colors[name];
+    for (const [colorName, color] of [
+      ['infoText', theme.infoText],
+      ['successText', theme.successText],
+      ['warnText', theme.warnText],
+      ['dangerText', theme.dangerText],
+    ] as const) {
+      it(`${name}: ${colorName} on bg reaches at least 4.5:1`, () => {
+        expect(contrastRatio(color, theme.bg)).toBeGreaterThanOrEqual(4.5);
+      });
+
+      it(`${name}: ${colorName} on surface reaches at least 4.5:1`, () => {
+        expect(contrastRatio(color, theme.surface)).toBeGreaterThanOrEqual(4.5);
+      });
+    }
+  }
+});
+
 // Logo mark colors (WCAG 1.4.11 non-text: 3:1)
 describe('logo mark arch color', () => {
   describe('dark theme', () => {

@@ -40,6 +40,13 @@ const sharedDir = join(distDir, 'shared');
 const requiredShared = [
   'portcullis-tokens.css',
   'portcullis-base.css',
+  'fonts/portcullis-fonts.css',
+  'fonts/LICENSE-Inter.txt',
+  'fonts/LICENSE-JetBrainsMono.txt',
+  'fonts/inter-latin-wght-normal.woff2',
+  'fonts/jetbrains-mono-latin-wght-normal.woff2',
+  'check-shared-css.sh',
+  'copy-shared-css.sh',
   'SHA256SUMS',
 ];
 for (const file of requiredShared) {
@@ -69,8 +76,8 @@ function checkFiles(dir, basePath) {
       }
       checkFiles(fullPath, relativePath);
     } else if (stat.isFile()) {
-      // Allow SHA256SUMS in shared/ directory
-      if (basePath === 'shared' && entry === 'SHA256SUMS') {
+      // Allow SHA256SUMS and .sh scripts in shared/ directory
+      if (basePath === 'shared' && (entry === 'SHA256SUMS' || entry.endsWith('.sh'))) {
         continue;
       }
       // Allow each app's /theme-init.js and /freshauth-callback.js (its root only; checked below)

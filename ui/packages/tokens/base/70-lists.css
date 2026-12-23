@@ -1,0 +1,46 @@
+/* Option rows ("Try another way", method picks: each row a submit button) */
+.pc-options { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.pc-option { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 10px 14px; border: 1px solid var(--pc-border); border-radius: 8px; background: var(--pc-bg); color: var(--pc-text); text-align: left; font: inherit; cursor: pointer; transition: border-color 150ms ease; }
+.pc-option:hover { border-color: var(--pc-accent); }
+.pc-option > .ic:first-child { width: 20px; height: 20px; color: var(--pc-accent); }
+.pc-option .t { flex: 1; min-width: 0; }
+.pc-option .t b { display: block; font-weight: 600; font-size: 14px; }
+.pc-option .t span { display: block; font-size: 12.5px; color: var(--pc-text-muted); }
+.pc-option > .ic:last-child { color: var(--pc-text-muted); }
+
+/* Method lists ("accepts any one of"), plain link lists, key/value */
+.pc-list { list-style: none; margin: 0 0 16px; padding: 0; border: 1px solid var(--pc-border); border-radius: var(--pc-radius); }
+.pc-list li { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-top: 1px solid var(--pc-border); font-size: 14px; }
+.pc-list li:first-child { border-top: 0; }
+.pc-list li > .ic { margin-top: 3px; color: var(--pc-text-muted); }
+.pc-list li .pc-sub { display: block; }
+.pc-links { list-style: none; margin: 0; padding: 0; }
+.pc-links li { border-top: 1px solid var(--pc-border); }
+.pc-links li:first-child { border-top: 0; }
+.pc-links a { display: flex; align-items: center; gap: 10px; min-height: var(--pc-touch); color: var(--pc-text); text-decoration: none; font-size: 14px; }
+.pc-links a .ic:last-child { margin-left: auto; color: var(--pc-text-muted); }
+.pc-links a .ic:first-child { color: var(--pc-text-muted); }
+.pc-kv { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0 0 16px; font-size: 13.5px; }
+.pc-kv dt { color: var(--pc-text-muted); }
+.pc-kv dd { margin: 0; }
+
+/* Steps (enroll, the setup flow across enroll and Keycloak) */
+.pc-steps { list-style: none; margin: 0 0 20px; padding: 0; display: flex; flex-direction: column; gap: 0; }
+.pc-steps li { display: flex; gap: 12px; align-items: flex-start; padding: 8px 0; font-size: 14px; position: relative; }
+.pc-steps li .n { flex: none; width: 26px; height: 26px; border-radius: 50%; border: 1px solid var(--pc-border); display: inline-flex; align-items: center; justify-content: center; font: 600 12px var(--pc-font-mono); color: var(--pc-text-muted); background: var(--pc-bg); }
+.pc-steps li.cur .n { border-color: var(--pc-accent); color: var(--pc-accent); }
+.pc-steps li.done .n { background: var(--pc-success); border-color: var(--pc-success); color: var(--pc-success-fg); }
+.pc-steps li .pc-sub { display: block; }
+.pc-steps li li { padding: 0; display: block; }
+.pc-steps li.cur b { color: var(--pc-text); }
+.pc-steps.pc-steps--row { flex-direction: row; gap: 4px; margin-bottom: 16px; }
+.pc-steps--row li { flex: 1; flex-direction: column; gap: 6px; padding: 0; font-size: 12px; color: var(--pc-text-muted); }
+.pc-steps--row li::after { content: ""; position: absolute; top: 13px; left: 32px; right: 4px; height: 1px; background: var(--pc-border); }
+.pc-steps--row li:last-child::after { display: none; }
+.pc-steps--row li.cur { color: var(--pc-text); font-weight: 500; }
+
+@media (max-width: 640px) {
+  .pc-option { min-height: var(--pc-touch); }
+  .pc-kv { grid-template-columns: 1fr; gap: 0; }
+  .pc-kv dd { margin-bottom: 8px; }
+}

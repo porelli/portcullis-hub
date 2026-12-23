@@ -1,0 +1,12 @@
+/* Alerts: tinted, a left rule, an icon and words (never colour alone) */
+.pc-alert { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: var(--pc-radius); background: var(--pc-surface-2); border-left: 3px solid var(--pc-info); font-size: 13.5px; margin: 0 0 16px; }
+.pc-alert > .ic { margin-top: 2px; color: var(--pc-info-text); }
+.pc-alert p:last-child { margin: 0; }
+.pc-alert--info { border-left-color: var(--pc-info); }
+.pc-alert--info > .ic { color: var(--pc-info-text); }
+.pc-alert--warn { border-left-color: var(--pc-warn); }
+.pc-alert--warn > .ic { color: var(--pc-warn-text); }
+.pc-alert--danger { border-left-color: var(--pc-danger); }
+.pc-alert--danger > .ic { color: var(--pc-danger-text); }
+.pc-alert--success { border-left-color: var(--pc-success); }
+.pc-alert--success > .ic { color: var(--pc-success-text); }

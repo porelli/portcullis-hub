@@ -1,0 +1,41 @@
+/* Page: body.pc-page, the column (pc-main), the foot, links, text helpers */
+.pc-page,
+.pc-page *,
+.pc-page *::before,
+.pc-page *::after {
+  box-sizing: border-box;
+}
+
+.pc-page {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  margin: 0;
+  background: var(--pc-bg);
+  color: var(--pc-text);
+  font: 14px/1.5 var(--pc-font-sans);
+}
+
+/* :where(): link classes below win by order */
+.pc-page :where(a) { color: var(--pc-accent); text-decoration: none; text-underline-offset: 3px; }
+.pc-page :where(a:hover) { text-decoration: underline; }
+.pc-page :where(p) { margin: 0 0 12px; }
+.pc-page :where(code), .pc-code { font: 12.5px var(--pc-font-mono); background: var(--pc-surface-2); border-radius: 4px; padding: 1px 5px; }
+.pc-mono { font-family: var(--pc-font-mono); font-size: 13px; }
+.pc-sub { color: var(--pc-text-muted); font-size: 13px; }
+
+.pc-page :focus-visible { outline: 2px solid var(--pc-focus); outline-offset: 2px; }
+
+.ic { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vertical-align: -3px; }
+.ic.sm { width: 14px; height: 14px; }
+.ic.lg { width: 20px; height: 20px; }
+
+.pc-main { position: relative; z-index: 2; width: 100%; max-width: 30rem; margin: 0 auto; padding: 80px 20px 40px; flex: 1; }
+.pc-main.pc-main--wide { max-width: 64rem; padding-top: 32px; }
+.pc-foot { position: relative; z-index: 2; text-align: center; font-size: 12px; color: var(--pc-text-muted); padding: 0 16px 20px; }
+
+@media (max-width: 640px) {
+  .pc-main { padding: 24px 16px 28px; }
+  .pc-main.pc-main--wide { padding-top: 16px; }
+}

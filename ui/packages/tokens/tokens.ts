@@ -18,6 +18,7 @@ export const tokens = {
       accentFg: '#042f2e', // dark teal for contrast
       info: '#2563eb', // blue-600
       infoFg: '#eff6ff', // blue-50
+      infoText: '#93c5fd', // blue-300: info as text
       warn: '#b45309', // amber-700 (darker for contrast)
       warnFg: '#ffffff', // white for better contrast
       warnText: '#f59e0b', // amber-500: warn as text (warn itself is a fill)
@@ -26,6 +27,7 @@ export const tokens = {
       dangerText: '#f87171', // red-400: danger as text (danger itself is a fill)
       success: '#047857', // emerald-700 (darker for contrast)
       successFg: '#ffffff', // white for better contrast
+      successText: '#34d399', // emerald-400: success as text
       focus: '#14b8a6', // teal-500
       markBars: '#e3ac52', // logo gold bars (same in both themes)
       markArch: '#e8edf5', // logo arch light gray
@@ -42,6 +44,7 @@ export const tokens = {
       accentFg: '#f0fdfa', // teal-50
       info: '#1e40af', // blue-800
       infoFg: '#eff6ff', // blue-50
+      infoText: '#1e40af', // blue-800: info as text
       warn: '#b45309', // amber-700
       warnFg: '#fffbeb', // amber-50
       warnText: '#b45309', // amber-700: warn as text
@@ -50,6 +53,7 @@ export const tokens = {
       dangerText: '#b91c1c', // red-700: danger as text
       success: '#047857', // emerald-700
       successFg: '#ecfdf5', // emerald-50
+      successText: '#047857', // emerald-700: success as text
       focus: '#0b726a', // matches accent (R35)
       markBars: '#e3ac52', // logo gold bars (same in both themes)
       markArch: '#171717', // logo arch dark (matches text)
@@ -75,5 +79,19 @@ export const tokens = {
   fonts: {
     sans: 'Inter Variable, system-ui, sans-serif',
     mono: 'JetBrains Mono Variable, ui-monospace, monospace',
+  },
+  art: {
+    dark: {
+      arch: '#e8edf5',
+      archOpacity: 0.9,
+      bars: '#e3ac52',
+      barsOpacity: 0.6,
+    },
+    light: {
+      arch: '#1c2738',
+      archOpacity: 0.6,
+      bars: '#c48a2c',
+      barsOpacity: 0.7,
+    },
   },
 };

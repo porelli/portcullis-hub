@@ -1,0 +1,49 @@
+/* Preview-only styles (not shipped) */
+
+/* SVG sprite positioning */
+.preview-sprite { position: absolute; }
+
+/* Token swatch container */
+.preview-tokens { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; }
+
+/* Individual token swatch */
+.preview-token {
+  width: 96px;
+  font: 11px var(--pc-font-mono);
+  color: var(--pc-text-muted);
+}
+
+.preview-token-box {
+  height: 36px;
+  border-radius: 6px;
+  border: 1px solid var(--pc-border);
+}
+
+/* Token variable backgrounds */
+.preview-token-box.bg { background: var(--pc-bg); }
+.preview-token-box.surface { background: var(--pc-surface); }
+.preview-token-box.surface-2 { background: var(--pc-surface-2); }
+.preview-token-box.border { background: var(--pc-border); }
+.preview-token-box.text { background: var(--pc-text); }
+.preview-token-box.text-muted { background: var(--pc-text-muted); }
+.preview-token-box.accent { background: var(--pc-accent); }
+.preview-token-box.info { background: var(--pc-info); }
+.preview-token-box.warn { background: var(--pc-warn); }
+.preview-token-box.danger { background: var(--pc-danger); }
+.preview-token-box.success { background: var(--pc-success); }
+.preview-token-box.focus { background: var(--pc-focus); }
+.preview-token-box.arch { background: var(--pc-arch); }
+.preview-token-box.brass { background: var(--pc-brass); }
+
+/* Art demo containers */
+.preview-art {
+  position: relative;
+  height: 200px;
+  border: 1px solid var(--pc-border);
+  border-radius: var(--pc-radius);
+  overflow: hidden;
+}
+
+.preview-art + .preview-art {
+  margin-top: 12px;
+}

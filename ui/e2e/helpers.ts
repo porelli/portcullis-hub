@@ -61,11 +61,13 @@ export const test = base.extend<{ pageErrors: string[] }>({
 
 export { expect };
 
-/** axe (WCAG 2.0/2.1/2.2 A and AA) finds no violation on the page as it is now. */
-export async function expectNoA11yViolations(page: Page) {
-  const results = await new AxeBuilder({ page })
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
-    .analyze();
+/** axe (WCAG 2.0/2.1/2.2 A and AA) finds no violation on the page as it is now. On file:// axe can't read the CSSOM. */
+export async function expectNoA11yViolations(page: Page, opts?: { preload?: boolean }) {
+  const builder = new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']);
+  if (opts?.preload === false) {
+    builder.options({ preload: false });
+  }
+  const results = await builder.analyze();
   const summary = results.violations.map(
     (v) => `${v.id} (${v.impact}): ${v.help} — ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`
   );

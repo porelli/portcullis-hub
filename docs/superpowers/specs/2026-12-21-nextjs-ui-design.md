@@ -20,8 +20,8 @@ The user wants Portcullis to look modern, polished and professional, with **ever
    - the Next apps;
    - the group-gate pages (step-up, needs-stronger, present-certificate, ended, signout, signed-out, signin-unavailable, portal, site bar, impersonation banner, VPN-only);
    - the Keycloak login theme and the extension's FreeMarker pages;
-   - enroll's invite page;
-   - the docs site's theme.
+   - enroll's invite page.
+   The docs site keeps Zensical's standard theme (user ruling 2026-12-23: documentation isn't migrated or restyled).
 3. **Same or stronger security posture:**
    - every page gets a strict CSP, including the main Hub page, which has none today;
    - same CSRF rules and same listener separation;
@@ -154,7 +154,7 @@ The user wants Portcullis to look modern, polished and professional, with **ever
 - **Tokens:**
   - The single source is `ui/packages/tokens`: CSS custom properties plus a Tailwind theme.
   - The same build also produces `portcullis-tokens.css` and a small `portcullis-base.css`, holding the components that server-rendered pages need: page frame, card, button, alert, form field and the site bar.
-  - Those two files are copied, byte for byte with a sha256 check, into core's group-gate, the Keycloak theme, enroll and the docs theme.
+  - Those two files are copied, byte for byte with a sha256 check, into core's group-gate, the Keycloak theme and enroll.
 - **people.&lt;domain&gt;** uses the same system. Family members use it, so its pages favour plain-language status lines over dense tables. The same components are used either way.
 
 ## Surfaces
@@ -167,7 +167,7 @@ The user wants Portcullis to look modern, polished and professional, with **ever
 | group-gate pages | core (Python today, Rust after the switch) | Restyled with the shared CSS. They stay script-free, with the CSS sha256 kept in their CSP. Done in the Rust gate if the switch has happened by then, otherwise in both |
 | Keycloak login theme and extension pages | core `keycloak/themes/portcullis`, portcullis-keycloak | Restyled: `portcullis.css` becomes tokens + base, the FTL markup follows the shared patterns, `keycloak.v2` stays the parent |
 | enroll invite page | core `enroll/web/invite.html` | Restyled |
-| Docs site | portcullis-docs (Zensical) | Theme colours and type from the tokens; dark default |
+| Docs site | portcullis-docs (Zensical) | Unchanged: Zensical's standard theme (user ruling 2026-12-23) |
 
 All of the restyles ship in the same release as the Hub cutover, so the whole product changes look at once.
 
@@ -218,7 +218,7 @@ All of the restyles ship in the same release as the Hub cutover, so the whole pr
 - **The Rust gate and enroll.**
   - group-gate pages are restyled **only in the Rust gate, after the switch**. The Rust/Python comparison and shadow run are never re-baselined for a restyle, and the gate restyle is the last item before cutover.
   - enroll is restyled in whichever implementation is live when the gate restyle starts. If the Rust enroll port follows later, its comparison baseline is the restyled page.
-- **What "one release" means.** No repo is tagged, and core pulls the Hub's `edge`. The cutover is **coordinated merges on the same day** in the fixed order docs → portcullis-keycloak (wait for its `edge` image) → Hub `feat/ui-next` → main (wait for `edge`) → core (selector and theme updates).
+- **What "one release" means.** No repo is tagged, and core pulls the Hub's `edge`. The cutover is **coordinated merges on the same day** in the fixed order docs (content notes only) → portcullis-keycloak (wait for its `edge` image) → Hub `feat/ui-next` → main (wait for `edge`) → core (selector and theme updates).
   - Before it, the last old-UI Hub image digest is recorded in the cutover PR.
   - Rollback: pin `HUB_IMAGE` to that digest and revert the Hub merge.
   - The API doesn't change at cutover, so core needs no rollback.
