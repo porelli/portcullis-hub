@@ -47,9 +47,17 @@ async function readPanel(id: string): Promise<SettingsPanel | null> {
   }
 }
 
+/**
+ * What an Enable did: the op it started, the LAN-only check declined
+ * (nothing sent, or the dialog closed after a refusal), or the POST's
+ * refusal when no dialog was open to show it. The setup form's Start
+ * (3d) reads it; the buttons ignore it.
+ */
+export type EnableResult = { opId: string } | { declined: true } | { error: string };
+
 export interface InstanceActionsApi {
   /** from: the button pressed (an op error dialog gives it the focus back). */
-  enable(from?: HTMLElement | null): Promise<void>;
+  enable(from?: HTMLElement | null): Promise<EnableResult>;
   disable(from?: HTMLElement | null): Promise<void>;
   busy: boolean;
   /** The last refusal when no dialog was open to show it. */
@@ -65,7 +73,7 @@ export function useInstanceActions(id: string): InstanceActionsApi {
 
   // A refusal that names its op (an OpError answer) gets the op error
   // dialog; any other stays inline (error) or in the confirm.
-  const enable = React.useCallback(async (from?: HTMLElement | null) => {
+  const enable = React.useCallback(async (from?: HTMLElement | null): Promise<EnableResult> => {
     setError(null);
     setBusy(true);
     let opErr: ApiError | null = null;
@@ -91,20 +99,25 @@ export function useInstanceActions(id: string): InstanceActionsApi {
             }
           },
         });
-        if (!ok) return;
+        if (!ok) return { declined: true };
       } else {
         try {
           opId = (await enableM.mutateAsync(id)).op_id;
         } catch (err) {
           if (hasOpError(err)) opErr = err;
           else {
-            setError((err as Error).message || 'Failed');
-            return;
+            const msg = (err as Error).message || 'Failed';
+            setError(msg);
+            return { error: msg };
           }
         }
       }
-      if (opErr) showOpError(opErr, id, from);
-      else progress.open(id, opId || undefined);
+      if (opErr) {
+        showOpError(opErr, id, from);
+        return { error: (opErr as ApiError).message || 'Failed' };
+      }
+      progress.open(id, opId || undefined);
+      return { opId };
     } finally {
       setBusy(false);
     }
