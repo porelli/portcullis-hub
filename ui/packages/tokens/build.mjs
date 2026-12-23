@@ -267,6 +267,12 @@ writeFileSync(join(distFontsDir, 'portcullis-fonts.css'), generateFontsCSS());
 cpSync(join(fontsDir, 'LICENSE-Inter.txt'), join(distFontsDir, 'LICENSE-Inter.txt'));
 cpSync(join(fontsDir, 'LICENSE-JetBrainsMono.txt'), join(distFontsDir, 'LICENSE-JetBrainsMono.txt'));
 
+console.log('Copying scripts...');
+// Copy the owner scripts
+const scriptsDir = join(__dirname, 'scripts');
+cpSync(join(scriptsDir, 'check-shared-css.sh'), join(distDir, 'check-shared-css.sh'));
+cpSync(join(scriptsDir, 'copy-shared-css.sh'), join(distDir, 'copy-shared-css.sh'));
+
 console.log('Generating SHA256SUMS...');
 
 // Collect all files under distDir (recursively), excluding SHA256SUMS and theme.css

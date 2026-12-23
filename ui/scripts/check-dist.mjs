@@ -72,8 +72,8 @@ function checkFiles(dir, basePath) {
       }
       checkFiles(fullPath, relativePath);
     } else if (stat.isFile()) {
-      // Allow SHA256SUMS in shared/ directory
-      if (basePath === 'shared' && entry === 'SHA256SUMS') {
+      // Allow SHA256SUMS and .sh scripts in shared/ directory
+      if (basePath === 'shared' && (entry === 'SHA256SUMS' || entry.endsWith('.sh'))) {
         continue;
       }
       // Allow each app's /theme-init.js and /freshauth-callback.js (its root only; checked below)
