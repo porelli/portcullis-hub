@@ -141,6 +141,30 @@ func TestHubVPNUI(t *testing.T) {
 	}
 }
 
+// TestHubReachFormKeepsEmptyVia (static): the Access editor shows a stored
+// VPN-only reach with via [] (nobody can reach it) with no provider ticked,
+// so a plain re-save keeps via [] instead of widening it to ["*"]. Only an
+// instance not yet VPN-only starts with "every VPN provider" ticked.
+func TestHubReachFormKeepsEmptyVia(t *testing.T) {
+	b, err := fs.ReadFile(web.FS, "index.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := string(b)
+	i := strings.Index(h, "async function loadReach(")
+	j := strings.Index(h, "async function saveReach(")
+	if i < 0 || j < i {
+		t.Fatal("loadReach / saveReach not found")
+	}
+	load := h[i:j]
+	if !strings.Contains(load, "const via = r.mode === 'vpn' ? (r.via || []) : ['*'];") {
+		t.Error("loadReach doesn't show a VPN-only reach's stored via as is")
+	}
+	if strings.Contains(load, "r.via && r.via.length ? r.via : ['*']") {
+		t.Error("loadReach still turns a VPN-only via [] into every provider (a re-save widens access)")
+	}
+}
+
 // M1 (final review): assign_vpn_address takes the contract's two shapes,
 // {id, ip, user, name} (D) or {id, ip, remove: true} (W), and refuses
 // anything else (400) before the Hub is called.
