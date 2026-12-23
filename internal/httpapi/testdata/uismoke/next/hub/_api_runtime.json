@@ -1,0 +1,12 @@
+{
+  "runtime": "podman",
+  "verified": true,
+  "engine": "Podman Engine",
+  "engine_version": "5.0.0",
+  "mismatch": "",
+  "rootless": true,
+  "uid_map": null,
+  "gid_map": null,
+  "unprivileged_port_start": 1024,
+  "selinux": false
+}

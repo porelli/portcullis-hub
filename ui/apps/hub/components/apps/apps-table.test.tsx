@@ -262,6 +262,26 @@ describe('<AppsTable>', () => {
     expect(card).toHaveTextContent('users_gitea(6)');
   });
 
+  it('long names truncate with a title', async () => {
+    stubWide(false);
+    serveApps();
+    const label = 'Nextcloud of the Very Long Named Family Archive for Overflow';
+    const host = 'very-long-subdomain-name-for-the-overflow-checks.example.org';
+    table(
+      appsInstances.map((i) =>
+        i.id === 'nextcloud-family' ? { ...i, name: '', label, hosts: { nextcloud: host } } : i
+      )
+    );
+    await loaded();
+    const card = line('nextcloud-family');
+    const name = within(card).getByRole('link', { name: 'Nextcloud · ' + label });
+    expect(name).toHaveAttribute('title', 'Nextcloud · ' + label);
+    expect(name).toHaveClass('truncate');
+    const addr = within(card).getByRole('link', { name: host });
+    expect(addr).toHaveAttribute('title', host);
+    expect(addr).toHaveClass('truncate');
+  });
+
   it('passes axe (desktop with details open, and phone)', async () => {
     serveApps();
     const { container } = table();

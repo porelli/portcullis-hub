@@ -144,5 +144,8 @@
   "Apps, Marketplace, instance pages (Plan 3) | test `TestMarketplaceDrawerNode`": "ui/apps/hub/components/marketplace/mkt-drawer.test.tsx::opens from Details and ?id=",
   "Apps, Marketplace, instance pages (Plan 3) | hook `data-mkt-open`": "ui/apps/hub/components/marketplace/mkt-drawer.test.tsx::opens from Details and ?id=",
   "Apps, Marketplace, instance pages (Plan 3) | hook `data-mkt-close`": "ui/apps/hub/components/marketplace/mkt-drawer.test.tsx::opens from Details and ?id=",
+  "Apps, Marketplace, instance pages (Plan 3) | route `/^(?:apps)?$/`": "ui/e2e/apps.spec.ts::old hash #apps lands on /apps/",
+  "Apps, Marketplace, instance pages (Plan 3) | route `/^marketplace(?:\\?filter=([a-z0-9-]{1,63}))?$/`": "ui/e2e/apps.spec.ts::old hash #apps lands on /apps/",
+  "Apps, Marketplace, instance pages (Plan 3) | route `/^marketplace\\/([a-z0-9-]+)$/`": "ui/e2e/apps.spec.ts::old hash #apps lands on /apps/",
   "Shell, fresh-auth, old links (Plan 1) | value `data-tab=\"apps\"`": "ui/apps/hub/test/layout.test.tsx::nav: #apps-tab [data-badge=attention] reads 2 with its label"
 }

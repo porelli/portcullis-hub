@@ -135,7 +135,7 @@ export function MarketplacePage() {
     <section className="min-w-0 space-y-3 p-4 md:p-6">
       <nav aria-label="Breadcrumb" className="text-sm text-text-muted">
         <span>
-          <Link href="/apps/" data-goto-tab="apps" className="text-accent hover:underline">
+          <Link href="/apps/" data-goto-tab="apps" className="text-accent underline underline-offset-2">
             Apps
           </Link>
           {' / Add an app'}

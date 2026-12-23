@@ -1,0 +1,3 @@
+{
+  "instances": [{ "instance": "homeassistant", "creatable": ["users_homeassistant"] }]
+}

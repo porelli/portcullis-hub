@@ -75,10 +75,16 @@ function enableShown(i: InstanceView, op?: OpSummary): boolean {
 
 function InstanceName({ i, multi }: { i: InstanceView; multi: boolean }) {
   const { catalog } = useTable();
+  const name = instName(i, catalog);
+  // A long name is cut with an ellipsis; the whole name is its title.
   return (
-    <div className="flex flex-wrap items-baseline gap-x-2">
-      <a className="font-medium text-accent underline-offset-2 hover:underline" href={instanceHref(i.id)}>
-        {instName(i, catalog)}
+    <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+      <a
+        className="block min-w-0 max-w-full truncate font-medium text-accent underline-offset-2 hover:underline"
+        href={instanceHref(i.id)}
+        title={name}
+      >
+        {name}
       </a>
       {multi && <Mono className="text-xs text-text-muted">{i.id}</Mono>}
     </div>
@@ -108,11 +114,17 @@ function Address({ i }: { i: InstanceView }) {
     );
   }
   return (
-    <span>
-      <a className="text-accent underline-offset-2 hover:underline" href={'https://' + hosts[0]} target="_blank" rel="noopener">
+    <span className="inline-flex min-w-0 max-w-full items-baseline">
+      <a
+        className="min-w-0 truncate text-accent underline-offset-2 hover:underline"
+        href={'https://' + hosts[0]}
+        target="_blank"
+        rel="noopener"
+        title={hosts[0]}
+      >
         {hosts[0]}
       </a>
-      {hosts.length > 1 && <span className="text-text-muted"> +{hosts.length - 1}</span>}
+      {hosts.length > 1 && <span className="shrink-0 whitespace-pre text-text-muted"> +{hosts.length - 1}</span>}
     </span>
   );
 }
@@ -341,7 +353,7 @@ function Card({ i, multi }: { i: InstanceView; multi: boolean }) {
       data-attention={attention.has(i.id) ? '' : undefined}
     >
       <div className="flex items-start gap-2">
-        <div className="grow">
+        <div className="min-w-0 grow">
           <InstanceName i={i} multi={multi} />
         </div>
       </div>
