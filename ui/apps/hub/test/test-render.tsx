@@ -6,7 +6,7 @@
 import * as React from 'react';
 import { vi } from 'vitest';
 import type { OpRecord, PortDefinition, SettingsPanel } from '@portcullis/api';
-import { ConfirmProvider, Toaster } from '@portcullis/ui';
+import { ConfirmProvider, Toaster, TypedConfirmProvider } from '@portcullis/ui';
 import { OpProgressProvider } from '../components/op/op-progress-context';
 import {
   DeleteLauncherProvider,
@@ -14,6 +14,7 @@ import {
   type DeleteLauncher,
   type SetupLauncher,
 } from '../components/apps/launchers';
+import { DeletedResultsProvider } from '../components/delete/deleted-result';
 import { appsCatalogList, appsDirectory, jellyfinEnableRecord } from './fixtures/apps';
 import { json, makeSession, mockApi, renderWithSession, type Route } from '../../../packages/ui/test/session-fixture';
 
@@ -67,11 +68,15 @@ export function renderApps(
 ) {
   return renderWithSession(
     <ConfirmProvider>
-      <OpProgressProvider>
-        <SetupLauncherProvider launcher={spies.setup}>
-          <DeleteLauncherProvider launcher={spies.del}>{ui}</DeleteLauncherProvider>
-        </SetupLauncherProvider>
-      </OpProgressProvider>
+      <TypedConfirmProvider>
+        <OpProgressProvider>
+          <SetupLauncherProvider launcher={spies.setup}>
+            <DeletedResultsProvider>
+              <DeleteLauncherProvider launcher={spies.del}>{ui}</DeleteLauncherProvider>
+            </DeletedResultsProvider>
+          </SetupLauncherProvider>
+        </OpProgressProvider>
+      </TypedConfirmProvider>
       <Toaster />
     </ConfirmProvider>
   );

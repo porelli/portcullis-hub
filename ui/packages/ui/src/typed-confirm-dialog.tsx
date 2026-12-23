@@ -7,7 +7,33 @@ import { Label } from './label';
 import { Input } from './input';
 import { Mono } from './mono';
 
-type TypedConfirmOptions = {
+/**
+ * A hook: `name` (data-name="") or `name=value` (data-name="value", the
+ * old UI's data-inst-delete="1").
+ */
+function hookProps(hook: string | undefined): Record<string, string> {
+  if (!hook) return {};
+  const eq = hook.indexOf('=');
+  return eq < 0 ? { [`data-${hook}`]: '' } : { [`data-${hook.slice(0, eq)}`]: hook.slice(eq + 1) };
+}
+
+/**
+ * An opt-in choice row under the typed id (the delete's "Delete without a
+ * backup"): a bordered checkbox row, off by default, red while ticked;
+ * while ticked whenOn.note shows and the approve button says
+ * whenOn.confirmLabel. onApprove receives whether it is ticked.
+ */
+export type TypedConfirmOption = {
+  label: React.ReactNode;
+  description: React.ReactNode;
+  /** On the checkbox. */
+  hook?: string;
+  /** On whenOn.note. */
+  noteHook?: string;
+  whenOn: { note: React.ReactNode; confirmLabel: string };
+};
+
+export type TypedConfirmOptions = {
   expected: string;
   title: string;
   body: React.ReactNode;
@@ -15,7 +41,8 @@ type TypedConfirmOptions = {
   cancelLabel?: string;
   danger?: boolean;
   note?: React.ReactNode;
-  onApprove?: () => Promise<void>;
+  option?: TypedConfirmOption;
+  onApprove?: (r: { option: boolean }) => Promise<void>;
   hooks?: {
     dialog?: string;
     input?: string;
@@ -34,6 +61,8 @@ export function TypedConfirmProvider({ children }: { children: React.ReactNode }
   const [inputValue, setInputValue] = React.useState('');
   const [isBusy, setIsBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  const [optionOn, setOptionOn] = React.useState(false);
+  const optionId = React.useId();
   const resolveRef = React.useRef<((value: boolean) => void) | null>(null);
   const inputRef = React.useRef<HTMLInputElement>(null);
 
@@ -50,6 +79,7 @@ export function TypedConfirmProvider({ children }: { children: React.ReactNode }
       setIsOpen(true);
       setIsBusy(false);
       setError(null);
+      setOptionOn(false);
       resolveRef.current = resolve;
     });
   }, []);
@@ -100,7 +130,7 @@ export function TypedConfirmProvider({ children }: { children: React.ReactNode }
     // synchronous throw ends like a rejection, never leaving it busy.
     let promise: Promise<void>;
     try {
-      promise = onApprove();
+      promise = onApprove({ option: !!options?.option && optionOn });
     } catch (err) {
       promise = Promise.reject(err);
     }
@@ -127,7 +157,7 @@ export function TypedConfirmProvider({ children }: { children: React.ReactNode }
           setError(truncated);
         }
       });
-  }, [options]);
+  }, [options, optionOn]);
 
   const handleCancel = React.useCallback(() => {
     if (resolveRef.current) {
@@ -139,15 +169,19 @@ export function TypedConfirmProvider({ children }: { children: React.ReactNode }
     setInputValue('');
     setIsBusy(false);
     setError(null);
+    setOptionOn(false);
   }, []);
 
   const isMatch = options?.expected === inputValue;
 
-  const dialogProps = options?.hooks?.dialog ? { [`data-${options.hooks.dialog}`]: '' } : {};
-  const inputProps = options?.hooks?.input ? { [`data-${options.hooks.input}`]: '' } : {};
-  const phraseProps = options?.hooks?.phrase ? { [`data-${options.hooks.phrase}`]: '' } : {};
-  const approveProps = options?.hooks?.approve ? { [`data-${options.hooks.approve}`]: '' } : {};
-  const cancelProps = options?.hooks?.cancel ? { [`data-${options.hooks.cancel}`]: '' } : {};
+  const dialogProps = hookProps(options?.hooks?.dialog);
+  const inputProps = hookProps(options?.hooks?.input);
+  const phraseProps = hookProps(options?.hooks?.phrase);
+  const approveProps = hookProps(options?.hooks?.approve);
+  const cancelProps = hookProps(options?.hooks?.cancel);
+  const option = options?.option;
+  const ticked = !!option && optionOn;
+  const confirmLabel = ticked ? option.whenOn.confirmLabel : options?.confirmLabel || 'Confirm';
 
   return (
     <>
@@ -182,6 +216,41 @@ export function TypedConfirmProvider({ children }: { children: React.ReactNode }
               />
               {options?.note && <div className="text-sm text-muted-foreground">{options.note}</div>}
             </div>
+            {option && (
+              <div
+                data-cf-option=""
+                className={
+                  'grid gap-2 rounded-md border p-2 ' + (ticked ? 'border-danger bg-danger/10' : 'border-border')
+                }
+              >
+                <div className="flex items-start gap-2">
+                  <input
+                    type="checkbox"
+                    id={optionId}
+                    checked={optionOn}
+                    disabled={isBusy}
+                    onChange={(e) => setOptionOn(e.target.checked)}
+                    aria-describedby={optionId + '-d'}
+                    className="shrink-0 rounded border-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+                    style={{ minWidth: 'var(--pc-touch)', minHeight: 'var(--pc-touch)' }}
+                    {...hookProps(option.hook)}
+                  />
+                  <div className="min-w-0 pt-2 text-sm">
+                    <label htmlFor={optionId} className={'font-medium' + (ticked ? ' text-danger-text' : '')}>
+                      {option.label}
+                    </label>
+                    <div id={optionId + '-d'} className="text-text-muted">
+                      {option.description}
+                    </div>
+                  </div>
+                </div>
+                {ticked && (
+                  <div className="break-words text-sm font-medium text-danger-text" {...hookProps(option.noteHook)}>
+                    {option.whenOn.note}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
           {error && (
             <div role="alert" className="text-sm text-danger-text">
@@ -199,7 +268,7 @@ export function TypedConfirmProvider({ children }: { children: React.ReactNode }
               disabled={!isMatch || isBusy}
               {...approveProps}
             >
-              {options?.confirmLabel || 'Confirm'}
+              {confirmLabel}
             </Button>
           </DialogFooter>
         </DialogContent>

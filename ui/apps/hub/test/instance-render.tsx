@@ -16,6 +16,7 @@ import {
 } from '../components/apps/launchers';
 import { LeaveGuardProvider } from '../components/instance/leave-guard';
 import { PageFlashProvider } from '../components/instance/page-flash';
+import { DeletedResultsProvider } from '../components/delete/deleted-result';
 import {
   FAMILY,
   emptyDoctor,
@@ -115,7 +116,9 @@ export function PageProviders({
           <PageFlashProvider>
             <OpProgressProvider>
               <SetupLauncherProvider launcher={spies.setup}>
-                <DeleteLauncherProvider launcher={spies.del}>{children}</DeleteLauncherProvider>
+                <DeletedResultsProvider>
+                  <DeleteLauncherProvider launcher={spies.del}>{children}</DeleteLauncherProvider>
+                </DeletedResultsProvider>
               </SetupLauncherProvider>
             </OpProgressProvider>
           </PageFlashProvider>

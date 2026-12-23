@@ -6,6 +6,7 @@
  * such instance, with Back to Apps. It also fires when the instance is
  * deleted elsewhere while its page is open, so it forgets every unsaved
  * draft first: a dirty tab never traps the admin here (Review Focus 1).
+ * After a delete from this Hub it shows the delete's result instead.
  */
 import * as React from 'react';
 import Link from 'next/link';
@@ -13,6 +14,7 @@ import { Button, Mono, Skeleton } from '@portcullis/ui';
 import { appName } from '../../lib/apps/model';
 import { useCatalog } from '../../lib/apps/queries';
 import { useSetupLauncher } from '../apps/launchers';
+import { DeletedResult, useDeletedResult } from '../delete/deleted-result';
 import { useClearLeaveGuards } from './leave-guard';
 
 function Crumbs({ app }: { app?: string }) {
@@ -30,7 +32,10 @@ export function MissingPage({ id }: { id: string }) {
   const { data: catalog, isPending } = useCatalog();
   const setup = useSetupLauncher();
   const clear = useClearLeaveGuards();
+  const { result: deleted } = useDeletedResult(id);
   React.useEffect(() => clear(), [clear]);
+
+  if (deleted) return <DeletedResult id={id} result={deleted} />;
 
   // Which of the two it is depends on the catalog: wait for it (an
   // unreadable catalog says there is no such instance).

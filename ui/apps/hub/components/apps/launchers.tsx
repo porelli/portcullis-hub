@@ -4,13 +4,14 @@
  * The setup and delete launchers: one seam each for the whole Hub. The
  * Apps list, the Marketplace and the instance page open them; Plan 3d
  * replaces the bodies (the setup form, the delete dialog), never this API.
- * Until then both open a placeholder dialog (dev-only, behind HUB_UI=next).
+ * Delete opens the typed delete dialog (components/delete/delete-flow).
  * A test can pass `launcher` to spy on the calls.
  */
 import * as React from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { confirm } from '@portcullis/ui';
 import { appName, type CatalogMap } from '../../lib/apps/model';
+import { useDeleteFlow } from '../delete/delete-flow';
 
 export interface SetupLauncher {
   open(template: string, opts?: { another?: boolean }): void;
@@ -42,16 +43,21 @@ export function SetupLauncherProvider({ children, launcher }: { children: React.
 }
 
 export function DeleteLauncherProvider({ children, launcher }: { children: React.ReactNode; launcher?: DeleteLauncher }) {
-  const value = React.useMemo<DeleteLauncher>(
-    () =>
-      launcher ?? {
-        open(id) {
-          void confirm({ title: 'Delete ' + id + '?', body: PLACEHOLDER, confirmLabel: null });
-        },
-      },
-    [launcher]
+  if (launcher) return <DeleteLauncherContext.Provider value={launcher}>{children}</DeleteLauncherContext.Provider>;
+  return <RealDeleteLauncher>{children}</RealDeleteLauncher>;
+}
+
+/** The delete dialog and its op watchers (Plan 3d: useDeleteFlow). */
+function RealDeleteLauncher({ children }: { children: React.ReactNode }) {
+  const flow = useDeleteFlow();
+  const { open } = flow;
+  const value = React.useMemo<DeleteLauncher>(() => ({ open }), [open]);
+  return (
+    <DeleteLauncherContext.Provider value={value}>
+      {children}
+      {flow.watchers}
+    </DeleteLauncherContext.Provider>
   );
-  return <DeleteLauncherContext.Provider value={value}>{children}</DeleteLauncherContext.Provider>;
 }
 
 export function useSetupLauncher(): SetupLauncher {
