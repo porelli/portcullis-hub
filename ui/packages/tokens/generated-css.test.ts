@@ -171,6 +171,25 @@ describe('Generated CSS structure', () => {
       return out.join('\n');
     }
 
+    // css with every @media block cut out.
+    function outsideMedia(css: string): string {
+      const flat = css.replace(/\/\*[\s\S]*?\*\//g, '');
+      let out = '';
+      let i = 0;
+      for (const m of flat.matchAll(/@media\s*[^{]+\{/g)) {
+        if (m.index! < i) continue;
+        out += flat.slice(i, m.index);
+        let depth = 1;
+        let j = m.index! + m[0].length;
+        for (; j < flat.length && depth > 0; j++) {
+          if (flat[j] === '{') depth++;
+          else if (flat[j] === '}') depth--;
+        }
+        i = j;
+      }
+      return out + flat.slice(i);
+    }
+
     // The declarations a selector gets in css (any rule whose selector list
     // names it exactly).
     function decls(css: string, selector: string): string {
@@ -298,7 +317,8 @@ describe('Generated CSS structure', () => {
     });
 
     it('.pc-btn has min-height: var(--pc-touch)', () => {
-      expect(decls(baseCSS, '.pc-btn')).toMatch(/min-height: var\(--pc-touch\)/);
+      // Outside any @media: the phone rule alone must not satisfy it.
+      expect(decls(outsideMedia(baseCSS), '.pc-btn')).toMatch(/min-height: var\(--pc-touch\)/);
     });
 
     it('focus ring', () => {
@@ -312,6 +332,13 @@ describe('Generated CSS structure', () => {
       for (const sel of ['.pc-btn', '.pc-nav a', '.pc-option']) {
         expect(decls(reduce, sel), sel).toMatch(/transition: none/);
       }
+      // Every selector with a transition anywhere is reset there.
+      const moving = rules(outsideMedia(baseCSS))
+        .filter((r) => /transition\s*:/.test(r.body))
+        .flatMap((r) => r.sel.split(',').map((s) => s.trim().replace(/\s+/g, ' ')));
+      expect(moving.length).toBeGreaterThan(0);
+      for (const sel of moving) expect(decls(reduce, sel), sel).toMatch(/transition: none/);
+      expect(rules(media(baseCSS, '(max-width: 640px)')).filter((r) => /transition\s*:/.test(r.body))).toEqual([]);
     });
 
     it('forced colours', () => {
@@ -319,7 +346,17 @@ describe('Generated CSS structure', () => {
       for (const sel of ['.pc-btn', '.pc-input', '.pc-alert', '.pc-imp']) {
         expect(decls(forced, sel), sel).toMatch(/border: 1px solid CanvasText/);
       }
-      expect(decls(forced, '.pc-nav a[aria-current=page]')).toMatch(/(border|outline): 1px solid CanvasText/);
+      expect(decls(forced, '.pc-nav a[aria-current=page]')).toMatch(/border: 1px solid CanvasText/);
+    });
+
+    it('forced colours never override the focus ring', () => {
+      // An outline in the forced-colors block could out-rank
+      // .pc-page :focus-visible; only a rule that excludes focus may set one.
+      const forced = media(baseCSS, '(forced-colors: active)');
+      const outlines = rules(forced).filter(
+        (r) => /(^|;)\s*outline(-[a-z]+)?\s*:/.test(r.body) && !r.sel.includes(':not(:focus-visible)')
+      );
+      expect(outlines.map((r) => r.sel)).toEqual([]);
     });
 
     it('size budget', () => {
