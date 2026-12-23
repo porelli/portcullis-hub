@@ -13,14 +13,14 @@ Columns: area | item | old source file:line | old test files | new test.
 |---|---|
 | Shell, fresh-auth, old links (Plan 1) | 7 / 32 |
 | Updates (Plan 2) | 65 / 65 |
-| Apps, Marketplace, instance pages (Plan 3) | 272 / 511 |
+| Apps, Marketplace, instance pages (Plan 3) | 284 / 511 |
 | Backups (Plan 4) | 0 / 46 |
 | Doctor + Usage + Live (Plan 5) | 1 / 135 |
 | Access (Plan 6) | 0 / 49 |
 | Settings (Plan 7) | 20 / 482 |
 | Audit + confirm page (Plan 8) | 0 / 27 |
 | people.<domain> (Plan 9) | 0 / 459 |
-| Total | 365 / 1806 |
+| Total | 377 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -321,18 +321,18 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-env-add-open` | web/index.html:3503 | — | new test: ui/apps/hub/components/expert/env-table.test.tsx::add form refuses bad names inline and sends nothing
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-env-msg` | web/index.html:3504 | — | new test: ui/apps/hub/components/expert/env-table.test.tsx::Override… then Save PUTs the value; Reset DELETEs
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-env-cancel` | web/index.html:3528 | — | new test: ui/apps/hub/components/expert/env-table.test.tsx::Override… then Save PUTs the value; Reset DELETEs
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-fs-view` | web/index.html:3658 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-fs-key` | web/index.html:3666 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-fs-row` | web/index.html:3666 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-fs-user` | web/index.html:3666 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-fs-act` | web/index.html:3668 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-fs-revoke` | web/index.html:3669 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-doctor-fix` | web/index.html:3707 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-doctor-fp` | web/index.html:3707 | webui_filesharing_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-doctor-fix="rebind_port"` | web/index.html:3707 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-fs-reload` | web/index.html:3710 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-fs-revoke-go` | web/index.html:3722 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-fs-cancel` | web/index.html:3723 | — | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-fs-view` | web/index.html:3658 | — | new test: ui/apps/hub/components/filesharing/filesharing-tab.test.tsx::rows words from credRowStatus
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-fs-key` | web/index.html:3666 | — | new test: ui/apps/hub/components/filesharing/filesharing-tab.test.tsx::rows words from credRowStatus
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-fs-row` | web/index.html:3666 | — | new test: ui/apps/hub/components/filesharing/filesharing-tab.test.tsx::rows words from credRowStatus
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-fs-user` | web/index.html:3666 | — | new test: ui/apps/hub/components/filesharing/filesharing-tab.test.tsx::rows words from credRowStatus
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-fs-act` | web/index.html:3668 | — | new test: ui/apps/hub/components/filesharing/filesharing-tab.test.tsx::revoke asks inline, Cancel focused, then DELETE and the 30 s note
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-fs-revoke` | web/index.html:3669 | — | new test: ui/apps/hub/components/filesharing/filesharing-tab.test.tsx::revoke asks inline, Cancel focused, then DELETE and the 30 s note
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-doctor-fix` | web/index.html:3707 | — | new test: ui/apps/hub/components/filesharing/filesharing-tab.test.tsx::LAN-only banner links to the doctor fix
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-doctor-fp` | web/index.html:3707 | webui_filesharing_test.go | new test: ui/apps/hub/components/filesharing/filesharing-tab.test.tsx::LAN-only banner links to the doctor fix
+- [x] Apps, Marketplace, instance pages (Plan 3) | value `data-doctor-fix="rebind_port"` | web/index.html:3707 | — | new test: ui/apps/hub/components/filesharing/filesharing-tab.test.tsx::LAN-only banner links to the doctor fix
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-fs-reload` | web/index.html:3710 | — | new test: ui/apps/hub/components/filesharing/filesharing-tab.test.tsx::refresh refetches
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-fs-revoke-go` | web/index.html:3722 | — | new test: ui/apps/hub/components/filesharing/filesharing-tab.test.tsx::revoke asks inline, Cancel focused, then DELETE and the 30 s note
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-fs-cancel` | web/index.html:3723 | — | new test: ui/apps/hub/components/filesharing/filesharing-tab.test.tsx::revoke asks inline, Cancel focused, then DELETE and the 30 s note
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-lan-ack` | web/index.html:3767 | — | new test: ui/apps/hub/components/apps/instance-actions.test.tsx::Enable asks LAN-only with a required tick
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-lan-cancel` | web/index.html:3768 | — | new test: ui/apps/hub/components/apps/instance-actions.test.tsx::Enable asks LAN-only with a required tick
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-lan-go` | web/index.html:3769 | — | new test: ui/apps/hub/components/apps/instance-actions.test.tsx::Enable asks LAN-only with a required tick

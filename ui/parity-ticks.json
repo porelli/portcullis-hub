@@ -342,5 +342,17 @@
   "Apps, Marketplace, instance pages (Plan 3) | hook `data-x-term-cmd`": "ui/apps/hub/components/expert/container-shell.test.tsx::shell runs and shows the output as text",
   "Apps, Marketplace, instance pages (Plan 3) | test `TestDBUpgradeRoutes`": "internal/httpapi/openapi_test.go::TestOpenAPIDataTabsSchemas",
   "Apps, Marketplace, instance pages (Plan 3) | test `TestDBBatchRoutes`": "internal/httpapi/openapi_test.go::TestOpenAPIDataTabsSchemas",
-  "Doctor + Usage + Live (Plan 5) | hook `data-usage-age`": "ui/apps/hub/test/usage-instance.test.ts::storage rows: shared not in total, not measured, stale dimmed with words"
+  "Doctor + Usage + Live (Plan 5) | hook `data-usage-age`": "ui/apps/hub/test/usage-instance.test.ts::storage rows: shared not in total, not measured, stale dimmed with words",
+  "Apps, Marketplace, instance pages (Plan 3) | hook `data-fs-view`": "ui/apps/hub/components/filesharing/filesharing-tab.test.tsx::rows words from credRowStatus",
+  "Apps, Marketplace, instance pages (Plan 3) | hook `data-fs-key`": "ui/apps/hub/components/filesharing/filesharing-tab.test.tsx::rows words from credRowStatus",
+  "Apps, Marketplace, instance pages (Plan 3) | hook `data-fs-row`": "ui/apps/hub/components/filesharing/filesharing-tab.test.tsx::rows words from credRowStatus",
+  "Apps, Marketplace, instance pages (Plan 3) | hook `data-fs-user`": "ui/apps/hub/components/filesharing/filesharing-tab.test.tsx::rows words from credRowStatus",
+  "Apps, Marketplace, instance pages (Plan 3) | hook `data-fs-act`": "ui/apps/hub/components/filesharing/filesharing-tab.test.tsx::revoke asks inline, Cancel focused, then DELETE and the 30 s note",
+  "Apps, Marketplace, instance pages (Plan 3) | hook `data-fs-revoke`": "ui/apps/hub/components/filesharing/filesharing-tab.test.tsx::revoke asks inline, Cancel focused, then DELETE and the 30 s note",
+  "Apps, Marketplace, instance pages (Plan 3) | hook `data-fs-revoke-go`": "ui/apps/hub/components/filesharing/filesharing-tab.test.tsx::revoke asks inline, Cancel focused, then DELETE and the 30 s note",
+  "Apps, Marketplace, instance pages (Plan 3) | hook `data-fs-cancel`": "ui/apps/hub/components/filesharing/filesharing-tab.test.tsx::revoke asks inline, Cancel focused, then DELETE and the 30 s note",
+  "Apps, Marketplace, instance pages (Plan 3) | hook `data-doctor-fix`": "ui/apps/hub/components/filesharing/filesharing-tab.test.tsx::LAN-only banner links to the doctor fix",
+  "Apps, Marketplace, instance pages (Plan 3) | hook `data-doctor-fp`": "ui/apps/hub/components/filesharing/filesharing-tab.test.tsx::LAN-only banner links to the doctor fix",
+  "Apps, Marketplace, instance pages (Plan 3) | value `data-doctor-fix=\"rebind_port\"`": "ui/apps/hub/components/filesharing/filesharing-tab.test.tsx::LAN-only banner links to the doctor fix",
+  "Apps, Marketplace, instance pages (Plan 3) | hook `data-fs-reload`": "ui/apps/hub/components/filesharing/filesharing-tab.test.tsx::refresh refetches"
 }
