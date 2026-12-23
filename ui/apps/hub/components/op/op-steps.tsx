@@ -295,7 +295,12 @@ export function OpSteps({ record, instance, onLeave, stopSent, gone }: OpStepsPr
       {showError && record.output && (
         <details className="text-sm">
           <summary className="cursor-pointer select-none">Output</summary>
-          <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap rounded bg-surface-2 p-2 font-mono text-xs">
+          {/* Scrolls inside the sheet: focusable, so the keyboard can scroll it (axe scrollable-region-focusable). */}
+          <pre
+            tabIndex={0}
+            aria-label="Output"
+            className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap rounded bg-surface-2 p-2 font-mono text-xs [overflow-wrap:anywhere] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+          >
             {record.output}
           </pre>
         </details>
