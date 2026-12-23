@@ -255,7 +255,8 @@ export function UpgradePanel({ inst, onClose }: { inst: InstanceView; onClose: (
         />
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <Button variant="outline" size="sm" data-dbup-cancel="" onClick={onCancel}>
+        {/* Disabled while the start is posted: closing would lose its refusal or the started op. */}
+        <Button variant="outline" size="sm" data-dbup-cancel="" disabled={phase === 'posting'} onClick={onCancel}>
           Cancel
         </Button>
         <Button write variant="danger" size="sm" data-dbup-go="" disabled={!ready} onClick={onGo}>

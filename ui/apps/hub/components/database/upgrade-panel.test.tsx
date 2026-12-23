@@ -185,6 +185,30 @@ describe('<UpgradePanel>', () => {
     expect(r.onClose).toHaveBeenCalledTimes(1);
   });
 
+  it('Cancel is disabled while the start is posted, so its refusal is not lost', async () => {
+    let answer!: (r: Response) => void;
+    const posted = new Promise<Response>((resolve) => (answer = resolve));
+    servePage({
+      routes: {
+        [`GET /api/instances/${FAMILY}/db-upgrade`]: () => json(preview()),
+        [`POST /api/instances/${FAMILY}/db-upgrade`]: () => posted,
+      },
+    });
+    const { onClose } = await renderPanel();
+    const cancel = () => q<HTMLButtonElement>('[data-dbup-cancel]')!;
+    fireEvent.change(typed(), { target: { value: PHRASE } });
+    expect(cancel().disabled).toBe(false);
+    fireEvent.click(go());
+    // The proof is in: the POST is on its way.
+    await waitFor(() => expect(cancel().disabled).toBe(true));
+    fireEvent.click(cancel());
+    expect(onClose).not.toHaveBeenCalled();
+    answer(json({ error: 'the plan changed: review it again' }, 409));
+    await waitFor(() => expect(q('[data-dbup-result]')!.textContent).toContain('the plan changed'));
+    expect(cancel().disabled).toBe(false);
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
   it('refusals show and Upgrade now stays disabled', async () => {
     const sent = serve(preview({ refusals: ['nextcloud-family is being backed up'] }));
     await renderPanel();
