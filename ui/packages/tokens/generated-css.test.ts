@@ -422,12 +422,6 @@ describe('Generated CSS structure', () => {
       return out;
     }
 
-    it('every @font-face unicode-range in fonts/portcullis-fonts.css covers the arrows', () => {
-      const fontsCSS = readFileSync(join(distDir, 'fonts', 'portcullis-fonts.css'), 'utf-8');
-      expect([...fontsCSS.matchAll(/@font-face/g)].length).toBe(2);
-      expect(uncovered(fontsCSS)).toEqual([]);
-    });
-
     it('every @font-face unicode-range in theme.css covers the arrows', () => {
       // theme.css has no @font-face today; any it gains must cover them.
       const themeCSS = readFileSync(join(distDir, 'theme.css'), 'utf-8');

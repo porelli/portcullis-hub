@@ -248,6 +248,10 @@ for (const file of fontFiles) {
 }
 writeFileSync(join(distFontsDir, 'portcullis-fonts.css'), generateFontsCSS());
 
+// Copy licence files
+cpSync(join(fontsDir, 'LICENSE-Inter.txt'), join(distFontsDir, 'LICENSE-Inter.txt'));
+cpSync(join(fontsDir, 'LICENSE-JetBrainsMono.txt'), join(distFontsDir, 'LICENSE-JetBrainsMono.txt'));
+
 console.log('Generating SHA256SUMS...');
 // Generate SHA256SUMS
 const checksums = [];
@@ -255,7 +259,9 @@ const distFiles = [
   'portcullis-tokens.css',
   'portcullis-base.css',
   'fonts/portcullis-fonts.css',
-  ...fontFiles.map(f => `fonts/${f}`)
+  ...fontFiles.map(f => `fonts/${f}`),
+  'fonts/LICENSE-Inter.txt',
+  'fonts/LICENSE-JetBrainsMono.txt'
 ];
 
 for (const file of distFiles.sort()) {

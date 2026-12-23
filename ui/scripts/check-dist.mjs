@@ -40,6 +40,9 @@ const sharedDir = join(distDir, 'shared');
 const requiredShared = [
   'portcullis-tokens.css',
   'portcullis-base.css',
+  'fonts/portcullis-fonts.css',
+  'fonts/LICENSE-Inter.txt',
+  'fonts/LICENSE-JetBrainsMono.txt',
   'SHA256SUMS',
 ];
 for (const file of requiredShared) {

@@ -194,3 +194,76 @@ describe('the cmap check', () => {
     });
   }
 });
+
+// The fonts bundle (dist/shared/fonts/portcullis-fonts.css and the licences).
+describe('the fonts bundle', () => {
+  const distDir = process.env.DIST_DIR || join(here, '../../dist');
+  const bundleCSS = join(distDir, 'shared/fonts/portcullis-fonts.css');
+  const licenceInter = join(distDir, 'shared/fonts/LICENSE-Inter.txt');
+  const licenceJBM = join(distDir, 'shared/fonts/LICENSE-JetBrainsMono.txt');
+
+  it('the bundle declares both families', () => {
+    const css = readFileSync(bundleCSS, 'utf-8');
+    // Two @font-face rules: Inter Variable (100 900), JetBrains Mono Variable (100 800).
+    const faces = [...css.matchAll(/@font-face\s*\{([^}]+)\}/g)].map((m) => m[1]);
+    expect(faces.length).toBe(2);
+
+    const inter = faces.find((f) => /font-family:\s*['"]Inter Variable['"]/.test(f));
+    expect(inter).toBeTruthy();
+    expect(inter).toMatch(/font-weight:\s*100\s+900/);
+
+    const jbm = faces.find((f) => /font-family:\s*['"]JetBrains Mono Variable['"]/.test(f));
+    expect(jbm).toBeTruthy();
+    expect(jbm).toMatch(/font-weight:\s*100\s+800/);
+  });
+
+  it('URLs relative to the bundle', () => {
+    const css = readFileSync(bundleCSS, 'utf-8');
+    expect(css).toMatch(/src:\s*url\(inter-latin-wght-normal\.woff2\)/);
+    expect(css).toMatch(/src:\s*url\(jetbrains-mono-latin-wght-normal\.woff2\)/);
+  });
+
+  it('unicode-range covers the arrows', () => {
+    // The arrows the UI prints: ← ↑ → ↓ ↗ ↩ (the fonts carry U+2190-21FF).
+    const css = readFileSync(bundleCSS, 'utf-8');
+    const faces = [...css.matchAll(/@font-face\s*\{([^}]+)\}/g)];
+    expect(faces.length).toBe(2);
+
+    function covers(range: string, cp: number): boolean {
+      return range.split(',').some((item) => {
+        const m = item.trim().match(/^U\+([0-9A-F]+)(?:-([0-9A-F]+))?$/i);
+        if (!m) return false;
+        const lo = parseInt(m[1], 16);
+        const hi = m[2] ? parseInt(m[2], 16) : lo;
+        return cp >= lo && cp <= hi;
+      });
+    }
+
+    for (const match of faces) {
+      const range = match[1].match(/unicode-range:\s*([^;]+);/);
+      expect(range).toBeTruthy();
+      for (const cp of arrows) {
+        expect(covers(range![1], cp), `U+${cp.toString(16).toUpperCase()} not in range`).toBe(true);
+      }
+    }
+  });
+
+  it('licences travel with the fonts', () => {
+    const interSource = readFileSync(join(here, 'fonts/LICENSE-Inter.txt'));
+    const jbmSource = readFileSync(join(here, 'fonts/LICENSE-JetBrainsMono.txt'));
+    const interDist = readFileSync(licenceInter);
+    const jbmDist = readFileSync(licenceJBM);
+
+    expect(interDist.equals(interSource)).toBe(true);
+    expect(jbmDist.equals(jbmSource)).toBe(true);
+  });
+
+  it('subset.sh names its source', () => {
+    const script = readFileSync(join(here, 'fonts/subset.sh'), 'utf-8');
+    // The header (before 'set -euo pipefail') names both upstream zips and U+2190-21FF.
+    const header = script.split('set -euo pipefail')[0];
+    expect(header).toMatch(/Inter.*4\.1.*https:\/\/github\.com\/rsms\/inter\/releases\/download\/v4\.1\/Inter-4\.1\.zip/i);
+    expect(header).toMatch(/JetBrains.*Mono.*2\.304.*https:\/\/github\.com\/JetBrains\/JetBrainsMono\/releases\/download\/v2\.304\/JetBrainsMono-2\.304\.zip/i);
+    expect(header).toMatch(/U\+2190-21FF/);
+  });
+});
