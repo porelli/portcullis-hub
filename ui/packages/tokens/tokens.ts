@@ -24,7 +24,9 @@ export const tokens = {
       danger: '#dc2626', // red-600
       dangerFg: '#ffffff', // white for better contrast
       dangerText: '#f87171', // red-400: danger as text (danger itself is a fill)
+      infoText: '#93c5fd', // blue-300: info as text
       success: '#047857', // emerald-700 (darker for contrast)
+      successText: '#34d399', // emerald-400: success as text
       successFg: '#ffffff', // white for better contrast
       focus: '#14b8a6', // teal-500
       markBars: '#e3ac52', // logo gold bars (same in both themes)
@@ -48,7 +50,9 @@ export const tokens = {
       danger: '#b91c1c', // red-700
       dangerFg: '#fef2f2', // red-50
       dangerText: '#b91c1c', // red-700: danger as text
+      infoText: '#1e40af', // blue-800: info as text
       success: '#047857', // emerald-700
+      successText: '#047857', // emerald-700: success as text
       successFg: '#ecfdf5', // emerald-50
       focus: '#0b726a', // matches accent (R35)
       markBars: '#e3ac52', // logo gold bars (same in both themes)
@@ -75,5 +79,19 @@ export const tokens = {
   fonts: {
     sans: 'Inter Variable, system-ui, sans-serif',
     mono: 'JetBrains Mono Variable, ui-monospace, monospace',
+  },
+  art: {
+    dark: {
+      arch: '#e8edf5',
+      archOpacity: 0.9,
+      bars: '#e3ac52',
+      barsOpacity: 0.6,
+    },
+    light: {
+      arch: '#1c2738',
+      archOpacity: 0.6,
+      bars: '#c48a2c',
+      barsOpacity: 0.7,
+    },
   },
 };

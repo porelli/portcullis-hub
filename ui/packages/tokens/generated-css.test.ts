@@ -163,6 +163,36 @@ describe('Generated CSS structure', () => {
     });
   });
 
+  describe('info and success text tokens', () => {
+    it('dark theme has --pc-info-text: #93c5fd', () => {
+      const rootMatch = tokensCSS.match(/:root\s*\{([^}]+)\}/);
+      expect(rootMatch).toBeTruthy();
+      expect(rootMatch![1]).toContain('--pc-info-text: #93c5fd');
+    });
+
+    it('light theme has --pc-info-text: #1e40af', () => {
+      const lightMatch = tokensCSS.match(
+        /@media\s*\(prefers-color-scheme:\s*light\)\s*\{[^}]*:root:not\(\[data-theme\]\)\s*\{([^}]+)\}/s
+      );
+      expect(lightMatch).toBeTruthy();
+      expect(lightMatch![1]).toContain('--pc-info-text: #1e40af');
+    });
+
+    it('dark theme has --pc-success-text: #34d399', () => {
+      const rootMatch = tokensCSS.match(/:root\s*\{([^}]+)\}/);
+      expect(rootMatch).toBeTruthy();
+      expect(rootMatch![1]).toContain('--pc-success-text: #34d399');
+    });
+
+    it('light theme has --pc-success-text: #047857', () => {
+      const lightMatch = tokensCSS.match(
+        /@media\s*\(prefers-color-scheme:\s*light\)\s*\{[^}]*:root:not\(\[data-theme\]\)\s*\{([^}]+)\}/s
+      );
+      expect(lightMatch).toBeTruthy();
+      expect(lightMatch![1]).toContain('--pc-success-text: #047857');
+    });
+  });
+
   describe('arrow unicode-range (the Arrows block)', () => {
     // The arrows the UI prints: ← ↑ → ↓ ↗ ↩ (the fonts carry U+2190-21FF).
     const arrows = [0x2190, 0x2191, 0x2192, 0x2193, 0x2197, 0x21a9];

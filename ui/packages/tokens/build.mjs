@@ -50,8 +50,10 @@ function generateProperties(theme, colorScheme) {
   --pc-danger: ${theme.danger};
   --pc-danger-fg: ${theme.dangerFg};
   --pc-danger-text: ${theme.dangerText};
+  --pc-info-text: ${theme.infoText};
   --pc-success: ${theme.success};
   --pc-success-fg: ${theme.successFg};
+  --pc-success-text: ${theme.successText};
   --pc-focus: ${theme.focus};
   --pc-mark-bars: ${theme.markBars};
   --pc-mark-arch: ${theme.markArch};
@@ -312,8 +314,10 @@ function generateThemeCSS() {
   --color-danger: var(--pc-danger);
   --color-danger-fg: var(--pc-danger-fg);
   --color-danger-text: var(--pc-danger-text);
+  --color-info-text: var(--pc-info-text);
   --color-success: var(--pc-success);
   --color-success-fg: var(--pc-success-fg);
+  --color-success-text: var(--pc-success-text);
   --color-focus: var(--pc-focus);
   --color-mark-bars: var(--pc-mark-bars);
   --color-mark-arch: var(--pc-mark-arch);
