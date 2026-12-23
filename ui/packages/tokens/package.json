@@ -8,6 +8,7 @@
   },
   "scripts": {
     "build": "node build.mjs",
+    "pin": "node build.mjs --pin",
     "test": "vitest run"
   }
 }

@@ -11,18 +11,33 @@ import { join, dirname, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
+
+// Parse arguments
 // --out <dir>: write everything (theme.css too) into dir instead of
 // dist/shared and this folder (generated-css.test.ts builds into a temp dir).
 const outAt = process.argv.indexOf('--out');
 const outDir = outAt > 0 ? process.argv[outAt + 1] : '';
 if (outAt > 0 && !outDir) throw new Error('build.mjs: --out needs a directory');
+
+// --pin: write SHA256SUMS to shared.sha256 (the pin file) and exit.
+// Refuse to combine with --out (the pin is for the default dist/shared location).
+const pinMode = process.argv.includes('--pin');
+if (pinMode && outDir) {
+  throw new Error('build.mjs: --pin cannot be combined with --out');
+}
+
 const distDir = outDir || join(__dirname, '../../dist/shared');
 const themeDir = outDir || __dirname;
 const fontsDir = join(__dirname, 'fonts');
 const distFontsDir = join(distDir, 'fonts');
+const pinFile = join(__dirname, 'shared.sha256');
 
 // Import tokens
-const tokensModule = await import('./tokens.ts');
+// TOKENS_FILE env var (test-only): import from that file instead of ./tokens.ts
+const tokensPath = process.env.TOKENS_FILE
+  ? new URL(`file://${process.env.TOKENS_FILE}`).href
+  : './tokens.ts';
+const tokensModule = await import(tokensPath);
 const tokens = tokensModule.tokens;
 
 // Create dist directories
@@ -253,25 +268,93 @@ cpSync(join(fontsDir, 'LICENSE-Inter.txt'), join(distFontsDir, 'LICENSE-Inter.tx
 cpSync(join(fontsDir, 'LICENSE-JetBrainsMono.txt'), join(distFontsDir, 'LICENSE-JetBrainsMono.txt'));
 
 console.log('Generating SHA256SUMS...');
-// Generate SHA256SUMS
-const checksums = [];
-const distFiles = [
-  'portcullis-tokens.css',
-  'portcullis-base.css',
-  'fonts/portcullis-fonts.css',
-  ...fontFiles.map(f => `fonts/${f}`),
-  'fonts/LICENSE-Inter.txt',
-  'fonts/LICENSE-JetBrainsMono.txt'
-];
 
-for (const file of distFiles.sort()) {
+// Collect all files under distDir (recursively), excluding SHA256SUMS and theme.css
+function collectFiles(dir, base = '') {
+  const files = [];
+  const entries = readdirSync(dir, { withFileTypes: true });
+  for (const entry of entries) {
+    const relPath = base ? `${base}/${entry.name}` : entry.name;
+    if (entry.name === 'SHA256SUMS' || entry.name === 'theme.css') continue;
+    if (entry.isDirectory()) {
+      files.push(...collectFiles(join(dir, entry.name), relPath));
+    } else {
+      files.push(relPath);
+    }
+  }
+  return files;
+}
+
+const distFiles = collectFiles(distDir).sort();
+const checksums = [];
+
+for (const file of distFiles) {
   const filepath = join(distDir, file);
   const hash = sha256File(filepath);
   checksums.push(`${hash}  ${file}`);
 }
 
-writeFileSync(join(distDir, 'SHA256SUMS'), checksums.join('\n') + '\n');
+const sumsContent = checksums.join('\n') + '\n';
+writeFileSync(join(distDir, 'SHA256SUMS'), sumsContent);
+
+// In --pin mode: write to shared.sha256 and exit
+if (pinMode) {
+  writeFileSync(pinFile, sumsContent);
+  console.log('✓ Pin file updated: shared.sha256');
+  console.log(`  - ${distFiles.length} files pinned`);
+  process.exit(0);
+}
+
+// Otherwise: check against the pin
+try {
+  const pinnedContent = readFileSync(pinFile, 'utf-8');
+  if (sumsContent !== pinnedContent) {
+    // Parse both to show specific differences
+    const builtMap = new Map();
+    const pinnedMap = new Map();
+
+    for (const line of checksums) {
+      const [hash, ...pathParts] = line.split(/\s+/);
+      const path = pathParts.join(' ');
+      builtMap.set(path, hash);
+    }
+
+    for (const line of pinnedContent.trim().split('\n')) {
+      const [hash, ...pathParts] = line.split(/\s+/);
+      const path = pathParts.join(' ');
+      pinnedMap.set(path, hash);
+    }
+
+    const differences = [];
+    const allPaths = new Set([...builtMap.keys(), ...pinnedMap.keys()]);
+
+    for (const path of Array.from(allPaths).sort()) {
+      const builtHash = builtMap.get(path);
+      const pinnedHash = pinnedMap.get(path);
+
+      if (!builtHash && pinnedHash) {
+        differences.push(`  ${path}: missing in built (pinned: ${pinnedHash})`);
+      } else if (builtHash && !pinnedHash) {
+        differences.push(`  ${path}: missing in pin (built: ${builtHash})`);
+      } else if (builtHash !== pinnedHash) {
+        differences.push(`  ${path}:\n    pinned: ${pinnedHash}\n    built:  ${builtHash}`);
+      }
+    }
+
+    console.error('ERROR: Built SHA256SUMS does not match shared.sha256');
+    console.error(differences.join('\n'));
+    console.error('\nRun `npm run pin -w packages/tokens` to update the pin.');
+    process.exit(1);
+  }
+} catch (err) {
+  if (err.code === 'ENOENT') {
+    console.error('ERROR: shared.sha256 not found');
+    console.error('Run `npm run pin -w packages/tokens` to create it.');
+    process.exit(1);
+  }
+  throw err;
+}
 
 console.log('✓ Build complete');
 console.log(`  - ${distFiles.length} files in dist/shared/`);
-console.log(`  - SHA256SUMS generated`);
+console.log(`  - SHA256SUMS matches shared.sha256`);
