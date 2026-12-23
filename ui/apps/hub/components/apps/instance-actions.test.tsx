@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { axe } from 'vitest-axe';
 import type { InstanceView } from '@portcullis/api';
 import { InstanceActions, opCardText } from './instance-actions';
-import { AXE_RULES, panelWith, portDef, recordFor, renderApps, serveApps, stubWide, type Sent } from './test-render';
+import { AXE_RULES, panelWith, portDef, recordFor, renderApps, serveApps, stubWide, type Sent } from '../../test/test-render';
 import { appsOps, fixtureInstance } from '../../test/fixtures/apps';
 import { IMPERSONATING, json, makeSession } from '../../../../packages/ui/test/session-fixture';
 

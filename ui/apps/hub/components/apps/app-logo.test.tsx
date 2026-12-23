@@ -2,7 +2,7 @@ import { describe, it, expect, afterEach } from 'vitest';
 import { render, cleanup, fireEvent } from '@testing-library/react';
 import { axe } from 'vitest-axe';
 import { AppLogo, logoSrc } from './app-logo';
-import { AXE_RULES } from './test-render';
+import { AXE_RULES } from '../../test/test-render';
 
 afterEach(cleanup);
 

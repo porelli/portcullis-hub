@@ -5,16 +5,6 @@ import type { CatalogEntry, RuntimeInfo, UsageView } from '@portcullis/api';
  * Pure functions; no React, no DOM.
  */
 
-/** The category order from web/marketplace.js, with Other last. */
-export const CATEGORY_ORDER: string[] = [
-  'mail',
-  'storage',
-  'media',
-  'vpn',
-  'weird-thing',
-  'other',
-];
-
 /** The category of a template: its manifest's category slug, or 'other' when it names none. */
 export function categoryOf(t: CatalogEntry): string {
   const slug = t.manifest.category || '';
@@ -32,17 +22,12 @@ export type MktFilters = {
 };
 
 /**
- * matches: t passes the search, the filters and the runtime.
+ * matches: t passes the search and the filters ("Works here" reads the
+ * template's own verdict, which the Hub judged for its runtime).
  * The search is a trimmed, case-insensitive plain substring over name, description, id and tags.
  * Never a RegExp built from input (Review Focus 4).
  */
-export function matches(
-  t: CatalogEntry,
-  q: string,
-  filters: MktFilters,
-  installed: Set<string>,
-  runtime: RuntimeInfo
-): boolean {
+export function matches(t: CatalogEntry, q: string, filters: MktFilters, installed: Set<string>): boolean {
   // Search: a plain substring, normalized (NFKC, lowercase).
   const query = norm(q.trim());
   if (query) {
@@ -66,51 +51,33 @@ export function matches(
 }
 
 /**
- * categoryCounts: the count of templates in each category, following the search and filters.
- * Returns a Record<string, number> where keys are category slugs and values are counts.
+ * categoryCounts: every category of list, in order (the Hub's
+ * category_rank, then label; Other last), each with the count of its
+ * templates that pass the search and filters (0 when none does).
  */
 export function categoryCounts(
   list: CatalogEntry[],
   q: string,
   filters: MktFilters,
-  installed: Set<string>,
-  runtime: RuntimeInfo
-): Record<string, number> {
-  const counts: Record<string, number> = {};
-
+  installed: Set<string>
+): Array<{ slug: string; count: number }> {
+  const cats = new Map<string, { rank: number; label: string; count: number }>();
   for (const t of list) {
-    if (matches(t, q, filters, installed, runtime)) {
-      const cat = categoryOf(t);
-      counts[cat] = (counts[cat] || 0) + 1;
+    const slug = categoryOf(t);
+    let c = cats.get(slug);
+    if (!c) {
+      c = { rank: t.category_rank, label: t.category_label || slug, count: 0 };
+      cats.set(slug, c);
     }
+    if (matches(t, q, filters, installed)) c.count++;
   }
-
-  // Sort by category_rank, then label (from CATEGORY_ORDER)
-  const sorted: Record<string, number> = {};
-  const categories = new Map<string, { rank: number; label: string }>();
-
-  for (const t of list) {
-    const cat = categoryOf(t);
-    if (!categories.has(cat)) {
-      categories.set(cat, { rank: t.category_rank, label: t.category_label || cat });
-    }
-  }
-
-  // Sort categories by rank, then label
-  const sortedCats = Array.from(categories.entries())
+  return Array.from(cats.entries())
     .sort(([slugA, a], [slugB, b]) => {
       if (slugA === 'other') return 1;
       if (slugB === 'other') return -1;
       return a.rank - b.rank || a.label.localeCompare(b.label);
-    });
-
-  for (const [slug] of sortedCats) {
-    if (counts[slug] !== undefined) {
-      sorted[slug] = counts[slug];
-    }
-  }
-
-  return sorted;
+    })
+    .map(([slug, c]) => ({ slug, count: c.count }));
 }
 
 /**
@@ -162,7 +129,9 @@ export function cardBadges(t: CatalogEntry): Array<{ label: string; meaning: str
 
 /**
  * compatLine: the compat verdict and words for a template.
- * Returns {verdict: 'ok' | 'limited' | 'refused', words: string, reasons: string[]}.
+ * Returns {verdict, words, reasons}; verdict is the Hub's own status
+ * (internal/templates: ok | degraded | refused), degraded in the
+ * mockup's words "works, with limits".
  *
  * Fails closed: while the runtime is unknown (GET /api/runtime hasn't
  * answered, or failed: undefined, null or an empty runtime), the template's
@@ -172,7 +141,7 @@ export function cardBadges(t: CatalogEntry): Array<{ label: string; meaning: str
 export function compatLine(
   t: CatalogEntry,
   runtime: RuntimeInfo | null | undefined
-): { verdict: 'ok' | 'limited' | 'refused'; words: string; reasons: string[] } {
+): { verdict: 'ok' | 'degraded' | 'refused'; words: string; reasons: string[] } {
   const c = t.compat;
   if (!c || (runtime?.runtime && c.runtime !== runtime.runtime)) {
     return { verdict: 'ok', words: '', reasons: [] };
@@ -183,43 +152,49 @@ export function compatLine(
   }
 
   if (c.status === 'degraded') {
-    return { verdict: 'limited', words: 'works, with limits', reasons: c.reasons || [] };
+    return { verdict: 'degraded', words: 'works, with limits', reasons: c.reasons || [] };
   }
 
   return { verdict: 'ok', words: 'works', reasons: [] };
 }
 
 /**
- * resourceWarnings: the warnings for a template's resource requirements.
- * Returns an array of warning strings.
+ * A resource need ("needs ≥ 4 GiB RAM") and, when this server falls short,
+ * its warning ("more than this server has (3 GiB)"; '' otherwise). The
+ * sentence the old UI showed is need + ' ' + warn.
  */
-export function resourceWarnings(t: CatalogEntry, host: UsageView): string[] {
+export type ResourceNeed = { need: string; warn: string };
+
+/**
+ * resourceNeeds: each resource the template declares, in the old order
+ * (RAM, then free disk), with its warning when host (GET /api/usage; not
+ * read yet = undefined, no warning) has less.
+ */
+export function resourceNeeds(t: CatalogEntry, host: UsageView | undefined): ResourceNeed[] {
   const r = t.manifest.resources;
   if (!r) return [];
+  const primary = host?.hosts.primary;
+  const out: ResourceNeed[] = [];
 
-  const warnings: string[] = [];
-  const primary = host.hosts.primary;
-  if (!primary) return [];
-
-  if (typeof r.min_memory_mib === 'number' && primary.memory_bytes !== null) {
-    const minBytes = r.min_memory_mib * 1048576;
-    if (primary.memory_bytes < minBytes) {
-      warnings.push(
-        `needs ≥ ${fmtMiB(r.min_memory_mib)} RAM more than this server has (${fmtMiB(Math.round(primary.memory_bytes / 1048576))})`
-      );
-    }
+  if (typeof r.min_memory_mib === 'number') {
+    const mem = primary?.memory_bytes;
+    const short = typeof mem === 'number' && mem < r.min_memory_mib * 1048576;
+    out.push({
+      need: `needs ≥ ${fmtMiB(r.min_memory_mib)} RAM`,
+      warn: short ? `more than this server has (${fmtMiB(Math.round(mem / 1048576))})` : '',
+    });
   }
 
-  if (typeof r.min_disk_gib === 'number' && primary.disk_free_bytes !== null) {
-    const minBytes = r.min_disk_gib * (1 << 30);
-    if (primary.disk_free_bytes < minBytes) {
-      warnings.push(
-        `needs ≥ ${r.min_disk_gib} GiB free disk more than this server has free (${fmtGiB(primary.disk_free_bytes)})`
-      );
-    }
+  if (typeof r.min_disk_gib === 'number') {
+    const free = primary?.disk_free_bytes;
+    const short = typeof free === 'number' && free < r.min_disk_gib * (1 << 30);
+    out.push({
+      need: `needs ≥ ${r.min_disk_gib} GiB free disk`,
+      warn: short ? `more than this server has free (${fmtGiB(free)})` : '',
+    });
   }
 
-  return warnings;
+  return out;
 }
 
 /**
@@ -249,13 +224,6 @@ export function deepLink(
   return {};
 }
 
-/**
- * isStale: the catalog is stale after 30 minutes.
- */
-export function isStale(fetchedAt: number, now: number): boolean {
-  return now - fetchedAt > 30 * 60 * 1000;
-}
-
 // ── helpers ───────────────────────────────────────────────
 
 /** norm: NFKC, lowercase (a decomposed é matches a precomposed one). */
@@ -270,7 +238,7 @@ function noteOf(a: { notes: string }): string | null {
   return plain || null;
 }
 
-/** fmtMiB: format MiB as "X MiB" or "X.Y GiB". */
+/** fmtMiB (web/marketplace.js): format MiB as "X MiB" or "X.Y GiB". */
 function fmtMiB(mib: number): string {
   if (mib < 1024) return mib + ' MiB';
   const g = mib / 1024;

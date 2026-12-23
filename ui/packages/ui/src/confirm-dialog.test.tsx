@@ -965,16 +965,28 @@ describe('ConfirmDialog', () => {
     // Approve button should be disabled
     expect(approveButton).toBeDisabled();
 
-    // Try to click the disabled approve button (should do nothing)
+    // A disabled button can't take the focus; Enter pressed for real on the
+    // dialog and on the checkbox approves nothing.
+    const checkbox = screen.getByRole('checkbox', { name: 'I understand the consequences' });
+    approveButton.focus();
+    expect(document.activeElement).not.toBe(approveButton);
+    const dialog = screen.getByRole('dialog');
+    dialog.focus();
+    expect(document.activeElement).toBe(dialog);
+    await user.keyboard('{Enter}');
+    checkbox.focus();
+    expect(document.activeElement).toBe(checkbox);
+    await user.keyboard('{Enter}');
+    // A click on the disabled button does nothing either.
     await user.click(approveButton);
 
     // Dialog should still be open and result should be undefined
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(screen.getByRole('dialog')).toBeInTheDocument();
     expect(result).toBeUndefined();
+    expect(checkbox).not.toBeChecked();
 
     // Now tick the checkbox
-    const checkbox = screen.getByRole('checkbox', { name: 'I understand the consequences' });
     await user.click(checkbox);
 
     // Approve button should now be enabled
@@ -982,8 +994,10 @@ describe('ConfirmDialog', () => {
       expect(approveButton).not.toBeDisabled();
     });
 
-    // Now click the approve button (it should work)
-    await user.click(approveButton);
+    // Enter on the focused approve button now approves.
+    approveButton.focus();
+    expect(document.activeElement).toBe(approveButton);
+    await user.keyboard('{Enter}');
 
     await waitFor(() => {
       expect(result).toBe(true);

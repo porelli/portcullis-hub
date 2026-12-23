@@ -29,6 +29,7 @@ import {
   useSession,
 } from '@portcullis/ui';
 import { instName, instStatus, type AppGroup, type CatalogMap } from '../../lib/apps/model';
+import { peopleGroupHref } from '../../lib/apps/people';
 import { useCatalog, useDirectory } from '../../lib/apps/queries';
 import { useOpRecord } from '../../lib/updates/queries';
 import { instanceHref, plural } from '../../lib/updates/format';
@@ -62,10 +63,6 @@ function hostsOf(i: InstanceView): string[] {
     .sort()
     .map((r) => h[r]!)
     .filter(Boolean);
-}
-
-function groupHref(peopleURL: string, g: string): string {
-  return peopleURL + '#groups/' + encodeURIComponent(g);
 }
 
 /** Does the main action show Enable (with a refused verdict's reasons next to it)? */
@@ -136,7 +133,7 @@ function UsersGroup({ i }: { i: InstanceView }) {
   const grp = directory && directory.available !== false ? (directory.groups || []).find((x) => x.name === g) || null : undefined;
   return (
     <span className="inline-flex flex-wrap items-center gap-1.5">
-      <a className="text-accent underline-offset-2 hover:underline" href={groupHref(peopleURL, g)}>
+      <a className="text-accent underline-offset-2 hover:underline" href={peopleGroupHref(peopleURL, g)}>
         <Mono className="text-xs">{g}</Mono>
       </a>
       {grp === null ? (

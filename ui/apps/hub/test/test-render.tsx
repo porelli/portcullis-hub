@@ -7,10 +7,15 @@ import * as React from 'react';
 import { vi } from 'vitest';
 import type { OpRecord, PortDefinition, SettingsPanel } from '@portcullis/api';
 import { ConfirmProvider, Toaster } from '@portcullis/ui';
-import { OpProgressProvider } from '../op/op-progress-context';
-import { DeleteLauncherProvider, SetupLauncherProvider, type DeleteLauncher, type SetupLauncher } from './launchers';
-import { appsCatalogList, appsDirectory, jellyfinEnableRecord } from '../../test/fixtures/apps';
-import { json, makeSession, mockApi, renderWithSession, type Route } from '../../../../packages/ui/test/session-fixture';
+import { OpProgressProvider } from '../components/op/op-progress-context';
+import {
+  DeleteLauncherProvider,
+  SetupLauncherProvider,
+  type DeleteLauncher,
+  type SetupLauncher,
+} from '../components/apps/launchers';
+import { appsCatalogList, appsDirectory, jellyfinEnableRecord } from './fixtures/apps';
+import { json, makeSession, mockApi, renderWithSession, type Route } from '../../../packages/ui/test/session-fixture';
 
 export function stubWide(wide: boolean) {
   vi.stubGlobal('matchMedia', (query: string) => ({

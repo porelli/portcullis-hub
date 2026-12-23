@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { axe } from 'vitest-axe';
 import { useQueryClient } from '@tanstack/react-query';
 import { useDeleteLauncher, useSetupLauncher } from './launchers';
-import { AXE_RULES, renderApps, serveApps } from './test-render';
+import { AXE_RULES, renderApps, serveApps } from '../../test/test-render';
 import { appsCatalog } from '../../test/fixtures/apps';
 
 afterEach(() => {

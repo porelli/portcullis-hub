@@ -72,6 +72,8 @@ export function MarketplacePage() {
   // null: no chip picked yet, ?filter= decides.
   const [picked, setPicked] = React.useState<string | null>(null);
   const [filters, setFilters] = React.useState<MktFilters>(NO_FILTERS);
+  // The template whose drawer was last open (a reload that drops it closes the drawer).
+  const [shown, setShown] = React.useState<string | null>(null);
 
   const list = React.useMemo(() => Object.values(catalog.data || {}), [catalog.data]);
   const rt = runtime ?? UNKNOWN_RUNTIME;
@@ -98,15 +100,14 @@ export function MarketplacePage() {
   const opened = catalog.data && idParam ? deepLink({ id: idParam }, list) : {};
 
   // Every category in order (rank, then label; Other last), counted with the search and filters.
-  const order = Object.keys(categoryCounts(list, '', NO_FILTERS, installed, rt));
-  const counts = categoryCounts(list, raw, active, installed, rt);
+  const counts = categoryCounts(list, raw, active, installed);
   const labels = new Map(list.map((t) => [categoryOf(t), categoryLabel(t)]));
-  const chips: CategoryChip[] = order.map((slug) => ({ slug, label: labels.get(slug) || slug, count: counts[slug] || 0 }));
-  const total = Object.values(counts).reduce((a, b) => a + b, 0);
+  const chips: CategoryChip[] = counts.map(({ slug, count }) => ({ slug, label: labels.get(slug) || slug, count }));
+  const total = counts.reduce((a, c) => a + c.count, 0);
 
-  const hits = list.filter((t) => (!cat || categoryOf(t) === cat) && matches(t, raw, active, installed, rt));
-  const groups = order
-    .map((slug) => ({ slug, label: labels.get(slug) || slug, items: hits.filter((t) => categoryOf(t) === slug).sort(byName) }))
+  const hits = list.filter((t) => (!cat || categoryOf(t) === cat) && matches(t, raw, active, installed));
+  const groups = counts
+    .map(({ slug }) => ({ slug, label: labels.get(slug) || slug, items: hits.filter((t) => categoryOf(t) === slug).sort(byName) }))
     .filter((g) => g.items.length);
 
   const query = raw.trim();
@@ -121,15 +122,28 @@ export function MarketplacePage() {
     setPicked('');
     setFilters(NO_FILTERS);
   };
-  const setId = (id: string | null) => {
-    const next = new URLSearchParams(params.toString());
-    if (id) next.set('id', id);
-    else next.delete('id');
-    const qs = next.toString();
-    router.replace(MARKETPLACE_PATH + (qs ? '?' + qs : ''), { scroll: false });
-  };
+  const setId = React.useCallback(
+    (id: string | null) => {
+      const next = new URLSearchParams(params.toString());
+      if (id) next.set('id', id);
+      else next.delete('id');
+      const qs = next.toString();
+      router.replace(MARKETPLACE_PATH + (qs ? '?' + qs : ''), { scroll: false });
+    },
+    [params, router]
+  );
   const openDetails = (id: string) => setId(id);
   const closeDetails = () => setId(null);
+
+  // A reload that drops the open drawer's template (web/marketplace.js
+  // refresh({reload})) closes the drawer and removes ?id=, with no note:
+  // only a deep link to an id that never was shows "No app …".
+  if (opened.id && opened.id !== shown) setShown(opened.id);
+  else if (!idParam && shown !== null) setShown(null);
+  const gone = !!idParam && idParam === shown && !opened.id && !!catalog.data;
+  React.useEffect(() => {
+    if (gone) setId(null);
+  }, [gone, setId]);
 
   return (
     <section className="min-w-0 space-y-3 p-4 md:p-6">
@@ -173,7 +187,7 @@ export function MarketplacePage() {
         </p>
       )}
 
-      {opened.note && (
+      {opened.note && !gone && (
         <p role="status" data-mkt-id-note="" className="text-sm text-warn-text">
           {opened.note}
         </p>

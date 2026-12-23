@@ -3,7 +3,7 @@ import { screen, cleanup, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { axe } from 'vitest-axe';
 import { MissingGroupsAlert } from './missing-groups-alert';
-import { AXE_RULES, renderApps, serveApps } from './test-render';
+import { AXE_RULES, renderApps, serveApps } from '../../test/test-render';
 import { appsMissingGroups } from '../../test/fixtures/apps';
 import { json } from '../../../../packages/ui/test/session-fixture';
 

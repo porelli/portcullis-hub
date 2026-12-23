@@ -5,10 +5,11 @@ import { axe } from 'vitest-axe';
 import type { InstanceView } from '@portcullis/api';
 import { AppsTable } from './apps-table';
 import { resetBypassOpen } from './bypass-button';
-import { AXE_RULES, recordFor, renderApps, serveApps, stubWide } from './test-render';
+import { AXE_RULES, recordFor, renderApps, serveApps, stubWide } from '../../test/test-render';
 import { groupRows } from '../../lib/apps/model';
 import { appsCatalog, appsInstances, appsOps, fixtureInstance } from '../../test/fixtures/apps';
-import { json } from '../../../../packages/ui/test/session-fixture';
+import { READ_ONLY_REASON } from '@portcullis/ui';
+import { IMPERSONATING, json, makeSession } from '../../../../packages/ui/test/session-fixture';
 
 beforeEach(() => stubWide(true));
 afterEach(() => {
@@ -217,6 +218,29 @@ describe('<AppsTable>', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'More actions for Gitea' }));
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Back up now' }));
     await waitFor(() => expect(within(line('gitea')).getByRole('alert')).toHaveTextContent('gitea is busy'));
+  });
+
+  it('impersonating: Add instance, Back up now and Delete… are read-only, with the reason', async () => {
+    const setup = { open: vi.fn() };
+    const del = { open: vi.fn() };
+    const sent = serveApps({}, makeSession({ impersonation: IMPERSONATING }));
+    table(appsInstances, { setup, del });
+    const add = await find<HTMLButtonElement>('[data-add-instance="nextcloud"]');
+    await waitFor(() => expect(add).toBeDisabled());
+    expect(add.closest('[data-write-blocked]')).toHaveTextContent(READ_ONLY_REASON);
+
+    await userEvent.click(await screen.findByRole('button', { name: 'More actions for Gitea' }));
+    const backup = await find('[data-inst-backup="gitea"]');
+    const remove = q('[data-inst-delete="gitea"]')!;
+    for (const item of [backup, remove]) {
+      expect(item).toHaveAttribute('aria-disabled', 'true');
+      expect(item).toHaveTextContent(READ_ONLY_REASON);
+    }
+    await userEvent.click(backup);
+    await userEvent.click(remove);
+    expect(del.open).not.toHaveBeenCalled();
+    expect(setup.open).not.toHaveBeenCalled();
+    expect(sent.some((s) => s.method !== 'GET')).toBe(false);
   });
 
   it('unknown template keeps its row', async () => {

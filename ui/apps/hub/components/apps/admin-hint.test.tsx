@@ -2,7 +2,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { screen, cleanup, waitFor } from '@testing-library/react';
 import { axe } from 'vitest-axe';
 import { AdminHint } from './admin-hint';
-import { AXE_RULES, renderApps, serveApps } from './test-render';
+import { AXE_RULES, renderApps, serveApps } from '../../test/test-render';
 import { makeSession } from '../../../../packages/ui/test/session-fixture';
 
 afterEach(() => {

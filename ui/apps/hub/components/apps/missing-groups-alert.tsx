@@ -13,6 +13,7 @@ import { X } from 'lucide-react';
 import { Button, Mono, cn, toast, useSession } from '@portcullis/ui';
 import { useCreateMissingGroups, useMissingGroups } from '../../lib/apps/queries';
 import { instanceHref } from '../../lib/updates/format';
+import { peopleGroupHref } from '../../lib/apps/people';
 
 const LINK = 'text-accent underline-offset-2 hover:underline';
 
@@ -22,7 +23,7 @@ function GroupLinks({ groups, peopleURL }: { groups: string[]; peopleURL: string
       {groups.map((g, n) => (
         <React.Fragment key={g}>
           {n > 0 && ', '}
-          <a className={LINK} href={peopleURL + '#groups/' + encodeURIComponent(g)}>
+          <a className={LINK} href={peopleGroupHref(peopleURL, g)}>
             <Mono>{g}</Mono>
           </a>
         </React.Fragment>
@@ -128,7 +129,7 @@ export function MissingGroupsAlert() {
                 <>
                   {mine.length > 0 && ' · '}
                   missing (create on the{' '}
-                  <a className={LINK} href={peopleURL + '#groups'}>
+                  <a className={LINK} href={peopleGroupHref(peopleURL)}>
                     people page
                   </a>
                   ): <GroupLinks groups={other} peopleURL={peopleURL} />

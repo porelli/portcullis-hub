@@ -7,7 +7,7 @@
  * and for a template this server refuses, the reason as a red line that
  * the disabled Install… (or Add instance) points at.
  *
- * The footer: the compat badge (limited or refused, for this runtime), then
+ * The footer: the compat badge (degraded or refused, for this runtime), then
  * an installed app's "in use · n instance(s)", Show in Apps and, when it is
  * multi-instance, Add instance; any other app's Install…; then Details.
  */
@@ -69,6 +69,7 @@ export function MktCard({
   const why = refusedWhy(t, compat);
   const blocked = refused ? { disabled: true, 'aria-describedby': whyId } : {};
   const community = t.source !== 'portcullis';
+  const badges = cardBadges(t);
 
   return (
     <div
@@ -97,9 +98,9 @@ export function MktCard({
         </span>
       </div>
       <p className="text-sm leading-snug text-text-muted">{m.description}</p>
-      {cardBadges(t).length > 0 && (
+      {badges.length > 0 && (
         <div className="flex flex-wrap gap-1.5">
-          {cardBadges(t).map((b) => (
+          {badges.map((b) => (
             <span key={b.label} className={cn(BADGE, badgeTone(b.label))} {...badgeHook(t, b.label)}>
               {b.label}
             </span>

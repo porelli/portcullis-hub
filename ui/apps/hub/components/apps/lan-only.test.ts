@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import type { PortDefinition, SettingsPanel } from '@portcullis/api';
 import { lanOnlyOpenPorts } from './lan-only';
-import { panelWith, portDef } from './test-render';
+import { panelWith, portDef } from '../../test/test-render';
 
 describe('lanOnlyOpenPorts (the old confirmLanOnly filter)', () => {
   it('lists each lan_only port on every interface, with its label and port', () => {
@@ -36,6 +36,15 @@ describe('lanOnlyOpenPorts (the old confirmLanOnly filter)', () => {
       { label: 'A', port: '1445' },
       { label: 'B', port: '6000-6010' },
       { label: 'D', port: '4' },
+    ]);
+  });
+
+  it('keeps the old falsy handling: only a set "" is off; null or 0 still listens on the default', () => {
+    const defs = [portDef('N', { default: 5000 }), portDef('Z', { default: 6000 }), portDef('E', { default: 7000 })];
+    const ports = { N: null, Z: 0, E: '' } as unknown as Record<string, string>;
+    expect(lanOnlyOpenPorts(panelWith(defs, ports))).toEqual([
+      { label: 'N', port: '5000' },
+      { label: 'Z', port: '6000' },
     ]);
   });
 

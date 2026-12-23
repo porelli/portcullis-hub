@@ -1,11 +1,11 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
-import { screen, cleanup, waitFor, within } from '@testing-library/react';
+import { screen, cleanup, fireEvent, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { axe } from 'vitest-axe';
 import type { CatalogEntry, UsageView } from '@portcullis/api';
 import MarketplaceRoute from '../../app/apps/marketplace/page';
 import type { SetupLauncher } from '../apps/launchers';
-import { AXE_RULES, renderApps, serveApps, stubWide } from '../apps/test-render';
+import { AXE_RULES, renderApps, serveApps, stubWide } from '../../test/test-render';
 import { appsInstances } from '../../test/fixtures/apps';
 import { MAILCOW_REASON, mktCatalogList, mktRuntime, mktStatus } from '../../test/fixtures/marketplace';
 import { json } from '../../../../packages/ui/test/session-fixture';
@@ -149,14 +149,35 @@ function usage(memory: number, disk: number): UsageView {
   } as UsageView;
 }
 
-function serve(o: { runtime?: () => Response | Promise<Response>; usage?: UsageView } = {}) {
+function serve(
+  o: {
+    runtime?: () => Response | Promise<Response>;
+    usage?: UsageView;
+    usageRoute?: () => Promise<Response>;
+    templates?: () => CatalogEntry[];
+  } = {}
+) {
   return serveApps({
-    'GET /api/templates': () => json(catalog),
+    'GET /api/templates': () => json(o.templates ? o.templates() : catalog),
     'GET /api/runtime': o.runtime ?? (() => json(mktRuntime)),
     'GET /api/status': () => json(mktStatus),
     'GET /api/instances': () => json(appsInstances),
-    'GET /api/usage': () => json(o.usage ?? usage(3 * GiB, 50 * GiB)),
+    'GET /api/usage': o.usageRoute ?? (() => json(o.usage ?? usage(3 * GiB, 50 * GiB))),
   });
+}
+
+/** GET /api/usage answers only when the test says so. */
+function heldUsage() {
+  const held: Array<(r: Response) => void> = [];
+  return {
+    route: () => new Promise<Response>((res) => held.push(res)),
+    answer(u: UsageView) {
+      for (const res of held.splice(0)) res(json(u));
+    },
+    get waiting() {
+      return held.length;
+    },
+  };
 }
 
 const root = () => document.getElementById('mkt-root')!;
@@ -342,6 +363,89 @@ describe('<MktDrawer>', () => {
     expect(why.textContent).toBe("Can't run under rootless Podman: " + MAILCOW_REASON);
     expect(install.getAttribute('aria-describedby')).toBe(why.id);
     expect(setup.open).toHaveBeenCalledTimes(2);
+  });
+
+  it('usage still pending: a close or unmount opens nothing, ?id= stays removed, a newer open wins', async () => {
+    // Close before /api/usage answers: nothing reopens, ?id= stays removed.
+    let u = heldUsage();
+    serve({ usageRoute: u.route });
+    const user = userEvent.setup();
+    renderApps(<MarketplaceRoute />);
+    await loaded();
+    await user.click(details('nextcloud'));
+    await opened();
+    await waitFor(() => expect(u.waiting).toBe(1));
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(drawer()).toBeNull());
+    const after = nav.replaced.length;
+    u.answer(usage(1 * GiB, 1 * GiB));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(drawer()).toBeNull();
+    expect(nav.get()).toBe('');
+    expect(nav.replaced.length).toBe(after);
+
+    // A second Details while the first's usage is pending wins.
+    cleanup();
+    nav.set('');
+    u = heldUsage();
+    serve({ usageRoute: u.route });
+    renderApps(<MarketplaceRoute />);
+    await loaded();
+    await user.click(details('immich'));
+    await opened();
+    await waitFor(() => expect(u.waiting).toBe(1));
+    // The card behind the modal sheet, clicked as a script would.
+    fireEvent.click(details('nextcloud'));
+    await waitFor(() => expect(drawer()?.getAttribute('data-mkt-for')).toBe('nextcloud'));
+    expect(nav.get()).toBe('?id=nextcloud');
+    u.answer(usage(3 * GiB, 8 * GiB));
+    await waitFor(() => expect(drawer()!.querySelectorAll('[data-mkt-res-warn]')).toHaveLength(2));
+    expect(drawer()!.getAttribute('data-mkt-for')).toBe('nextcloud');
+    expect(document.querySelectorAll('[role="dialog"]')).toHaveLength(1);
+    expect(nav.get()).toBe('?id=nextcloud');
+
+    // Unmounted (the admin left) before it answers: nothing opens, no error.
+    cleanup();
+    nav.set('');
+    nav.replaced.length = 0;
+    u = heldUsage();
+    serve({ usageRoute: u.route });
+    const errors = vi.spyOn(console, 'error');
+    const { unmount } = renderApps(<MarketplaceRoute />);
+    await loaded();
+    await user.click(details('nextcloud'));
+    await opened();
+    await waitFor(() => expect(u.waiting).toBe(1));
+    unmount();
+    u.answer(usage(1 * GiB, 1 * GiB));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(drawer()).toBeNull();
+    expect(nav.replaced).toEqual(['/apps/marketplace/?id=nextcloud']);
+    expect(errors).not.toHaveBeenCalled();
+  });
+
+  it('a reload that drops the open template removes its card and closes its drawer', async () => {
+    let list = catalog;
+    serve({ templates: () => list });
+    const user = userEvent.setup();
+    const { client } = renderApps(<MarketplaceRoute />);
+    await loaded();
+    await user.click(details('immich'));
+    await opened();
+
+    // A refetch with the same templates: the drawer stays.
+    await client.invalidateQueries({ queryKey: ['templates'] });
+    expect(drawer()?.getAttribute('data-mkt-for')).toBe('immich');
+
+    // A reload without it: the card goes, the drawer closes, ?id= is removed (no note).
+    list = catalog.filter((t) => t.id !== 'immich');
+    await client.invalidateQueries({ queryKey: ['templates'] });
+    await waitFor(() => expect(root().querySelector('[data-mkt-card="immich"]')).toBeNull());
+    await waitFor(() => expect(drawer()).toBeNull());
+    await waitFor(() => expect(nav.get()).toBe(''));
+    expect(nav.replaced.at(-1)).toBe('/apps/marketplace/');
+    expect(screen.queryByText(/No app immich/)).toBeNull();
+    expect(root().querySelectorAll('[data-mkt-card]').length).toBe(catalog.length - 1);
   });
 
   it('unknown ?id= shows the note, no drawer', async () => {

@@ -5,7 +5,7 @@ import { axe } from 'vitest-axe';
 import type { CatalogEntry, InstanceView } from '@portcullis/api';
 import MarketplaceRoute from '../../app/apps/marketplace/page';
 import type { SetupLauncher } from '../apps/launchers';
-import { AXE_RULES, renderApps, serveApps, stubWide } from '../apps/test-render';
+import { AXE_RULES, renderApps, serveApps, stubWide } from '../../test/test-render';
 import { appsInstances } from '../../test/fixtures/apps';
 import { MAILCOW_REASON, mktCatalogList, mktRuntime, mktStatus } from '../../test/fixtures/marketplace';
 import { json } from '../../../../packages/ui/test/session-fixture';
@@ -286,7 +286,14 @@ describe('<MarketplacePage>', () => {
 
   it("refresh keeps the focused card's Details button focused", async () => {
     let list = appsInstances;
-    serve({ instances: () => list });
+    let templateCalls = 0;
+    serve({
+      instances: () => list,
+      templates: () => {
+        templateCalls++;
+        return json(mktCatalogList.map((t) => ({ ...t })));
+      },
+    });
     const { client } = renderApps(<MarketplaceRoute />);
     await loaded();
     const details = root().querySelector<HTMLButtonElement>('[data-mkt-open="nextcloud"]')!;
@@ -299,6 +306,15 @@ describe('<MarketplacePage>', () => {
     );
     expect(root().querySelector('[data-mkt-open="nextcloud"]')).toBe(details);
     expect(root().querySelector('[data-mkt-card="nextcloud"]')).toBe(card);
+    expect(document.activeElement).toBe(details);
+
+    // A templates refetch with equal data: every card stays the same node.
+    const other = root().querySelector('[data-mkt-card="immich"]')!;
+    const before = templateCalls;
+    await client.invalidateQueries({ queryKey: ['templates'] });
+    await waitFor(() => expect(templateCalls).toBe(before + 1));
+    expect(root().querySelector('[data-mkt-card="immich"]')).toBe(other);
+    expect(root().querySelector('[data-mkt-open="nextcloud"]')).toBe(details);
     expect(document.activeElement).toBe(details);
   });
 });

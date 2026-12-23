@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { axe } from 'vitest-axe';
 import AppsRoute from '../../app/apps/page';
 import { AppsFilterLink } from './apps-page';
-import { AXE_RULES, recordFor, renderApps, serveApps, stubWide } from './test-render';
+import { AXE_RULES, recordFor, renderApps, serveApps, stubWide } from '../../test/test-render';
 import {
   appsDrift,
   appsInstances,

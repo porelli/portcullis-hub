@@ -27,7 +27,7 @@ import {
 import { initials } from '../../lib/apps/model';
 import { useCatalog, useInstances, useRuntime, useUsage } from '../../lib/apps/queries';
 import { plural } from '../../lib/updates/format';
-import { cardBadges, compatLine, resourceWarnings } from '../../lib/marketplace/model';
+import { cardBadges, compatLine, resourceNeeds } from '../../lib/marketplace/model';
 import { AppLogo } from '../apps/app-logo';
 import { AppsFilterLink } from '../apps/apps-page';
 import { useSetupLauncher } from '../apps/launchers';
@@ -56,25 +56,6 @@ function capabilities(t: CatalogEntry): string[] {
   if (po.length || m.placement === 'primary_only')
     out.push('Runs on the primary server only' + (po.length ? ' (' + po.join('; ') + ')' : ''));
   return out;
-}
-
-/** fmtMiB (web/marketplace.js). */
-function fmtMiB(mib: number): string {
-  if (mib < 1024) return mib + ' MiB';
-  const g = mib / 1024;
-  return (Number.isInteger(g) ? String(g) : g.toFixed(1)) + ' GiB';
-}
-
-/** Each resource need, with resourceWarnings' "more than this server has …" when the host falls short. */
-function resources(t: CatalogEntry, warnings: string[]): Array<{ need: string; warn: string }> {
-  const r = t.manifest.resources || {};
-  const needs: string[] = [];
-  if (typeof r.min_memory_mib === 'number') needs.push('needs ≥ ' + fmtMiB(r.min_memory_mib) + ' RAM');
-  if (typeof r.min_disk_gib === 'number') needs.push('needs ≥ ' + r.min_disk_gib + ' GiB free disk');
-  return needs.map((need) => {
-    const w = warnings.find((x) => x.startsWith(need + ' '));
-    return { need, warn: w ? w.slice(need.length + 1) : '' };
-  });
 }
 
 /** Section headings: h3 under the sheet's h2 title (heading order). */
@@ -122,7 +103,7 @@ export function MktDrawer({ id, onClose }: { id: string; onClose: () => void }) 
   const req = opts.filter((o) => o.required).map((o) => o.label || o.key);
   const caps = capabilities(t);
   const badges = cardBadges(t);
-  const res = resources(t, usage ? resourceWarnings(t, usage) : []);
+  const res = resourceNeeds(t, usage);
   const reasons = t.compat?.reasons || [];
   const shots = (t.screenshot_urls || []).map((_, i) => ({
     src: `/api/catalog/${encodeURIComponent(t.id)}/screenshots/${i}`,

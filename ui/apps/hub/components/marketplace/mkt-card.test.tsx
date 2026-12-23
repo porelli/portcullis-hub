@@ -5,7 +5,7 @@ import { axe } from 'vitest-axe';
 import type { CatalogEntry } from '@portcullis/api';
 import { MktCard } from './mkt-card';
 import type { SetupLauncher } from '../apps/launchers';
-import { AXE_RULES, renderApps, serveApps } from '../apps/test-render';
+import { AXE_RULES, renderApps, serveApps } from '../../test/test-render';
 import { MAILCOW_REASON, mktCatalogList, mktRuntime } from '../../test/fixtures/marketplace';
 import { IMPERSONATING, makeSession } from '../../../../packages/ui/test/session-fixture';
 

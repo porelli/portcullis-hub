@@ -3,8 +3,8 @@
 /**
  * <StatusBadge status>: an instance's status as a soft badge, a dot and
  * its words (never colour alone). <CompatBadge compat>: the runtime
- * verdict's badge (the old data-compat-badge), shown for a limited or
- * refused verdict only.
+ * verdict's badge (the old data-compat-badge), shown for a degraded
+ * ("works, with limits") or refused verdict only.
  */
 import * as React from 'react';
 import type { Compat } from '@portcullis/api';
@@ -43,7 +43,7 @@ export function StatusBadge({ status, className }: { status: InstStatus; classNa
 export function compatWords(c: Compat | undefined | null): { text: string; tone: StatusTone } | null {
   if (!c) return null;
   if (c.status === 'refused') return { text: "can't run here", tone: 'danger' };
-  if (c.status === 'degraded' || c.status === 'limited') return { text: 'works, with limits', tone: 'warn' };
+  if (c.status === 'degraded') return { text: 'works, with limits', tone: 'warn' };
   return null;
 }
 

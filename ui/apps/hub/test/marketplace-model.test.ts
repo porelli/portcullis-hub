@@ -1,15 +1,13 @@
 import { describe, it, expect } from 'vitest';
 import type { CatalogEntry, RuntimeInfo, UsageView } from '@portcullis/api';
 import {
-  CATEGORY_ORDER,
   categoryOf,
   matches,
   categoryCounts,
   cardBadges,
   compatLine,
-  resourceWarnings,
+  resourceNeeds,
   deepLink,
-  isStale,
   type MktFilters,
 } from '../lib/marketplace/model';
 
@@ -245,7 +243,7 @@ describe('marketplace model', () => {
       const filters: MktFilters = { works: false, sso: false, ai: false, multi: false, noweb: false, installed: false };
 
       // All templates
-      expect(CATALOG.filter(t => matches(t, '', filters, installed, runtime)).map(t => t.id)).toEqual([
+      expect(CATALOG.filter(t => matches(t, '', filters, installed)).map(t => t.id)).toEqual([
         'nextcloud',
         'stalwart',
         'immich',
@@ -255,25 +253,25 @@ describe('marketplace model', () => {
       ]);
 
       // Search "NEXT" (case-insensitive, trimmed)
-      expect(CATALOG.filter(t => matches(t, '  NEXT ', filters, installed, runtime)).map(t => t.id)).toEqual(['nextcloud']);
+      expect(CATALOG.filter(t => matches(t, '  NEXT ', filters, installed)).map(t => t.id)).toEqual(['nextcloud']);
 
       // Search "PHOTO" (in description)
-      expect(CATALOG.filter(t => matches(t, 'PHOTO', filters, installed, runtime)).map(t => t.id)).toEqual(['immich']);
+      expect(CATALOG.filter(t => matches(t, 'PHOTO', filters, installed)).map(t => t.id)).toEqual(['immich']);
 
       // Search "smtp" (in tags)
-      expect(CATALOG.filter(t => matches(t, 'smtp', filters, installed, runtime)).map(t => t.id)).toEqual(['stalwart']);
+      expect(CATALOG.filter(t => matches(t, 'smtp', filters, installed)).map(t => t.id)).toEqual(['stalwart']);
 
       // Review Focus 4: regex metacharacters are plain text
-      expect(CATALOG.filter(t => matches(t, '(.*', filters, installed, runtime))).toHaveLength(0);
+      expect(CATALOG.filter(t => matches(t, '(.*', filters, installed))).toHaveLength(0);
 
       // Review Focus 4: XSS attempt
-      expect(CATALOG.filter(t => matches(t, '<img onerror=x>', filters, installed, runtime))).toHaveLength(0);
+      expect(CATALOG.filter(t => matches(t, '<img onerror=x>', filters, installed))).toHaveLength(0);
 
       // Review Focus 4: "next(" should work
-      expect(CATALOG.filter(t => matches(t, 'next(', filters, installed, runtime))).toHaveLength(0);
+      expect(CATALOG.filter(t => matches(t, 'next(', filters, installed))).toHaveLength(0);
 
       // Review Focus 4: "Immich " with trailing space
-      expect(CATALOG.filter(t => matches(t, 'Immich ', filters, installed, runtime)).map(t => t.id)).toEqual(['immich']);
+      expect(CATALOG.filter(t => matches(t, 'Immich ', filters, installed)).map(t => t.id)).toEqual(['immich']);
     });
   });
 
@@ -282,7 +280,7 @@ describe('marketplace model', () => {
 
     it('filters by works', () => {
       const filters: MktFilters = { ...noFilters, works: true };
-      expect(CATALOG.filter(t => matches(t, '', filters, installed, runtime)).map(t => t.id)).toEqual([
+      expect(CATALOG.filter(t => matches(t, '', filters, installed)).map(t => t.id)).toEqual([
         'stalwart',
         'immich',
         'smb',
@@ -293,7 +291,7 @@ describe('marketplace model', () => {
 
     it('filters by sso', () => {
       const filters: MktFilters = { ...noFilters, sso: true };
-      expect(CATALOG.filter(t => matches(t, '', filters, installed, runtime)).map(t => t.id)).toEqual([
+      expect(CATALOG.filter(t => matches(t, '', filters, installed)).map(t => t.id)).toEqual([
         'nextcloud',
         'stalwart',
         'immich',
@@ -302,27 +300,27 @@ describe('marketplace model', () => {
 
     it('filters by ai', () => {
       const filters: MktFilters = { ...noFilters, ai: true };
-      expect(CATALOG.filter(t => matches(t, '', filters, installed, runtime)).map(t => t.id)).toEqual(['stalwart']);
+      expect(CATALOG.filter(t => matches(t, '', filters, installed)).map(t => t.id)).toEqual(['stalwart']);
     });
 
     it('filters by multi', () => {
       const filters: MktFilters = { ...noFilters, multi: true };
-      expect(CATALOG.filter(t => matches(t, '', filters, installed, runtime)).map(t => t.id)).toEqual(['nextcloud']);
+      expect(CATALOG.filter(t => matches(t, '', filters, installed)).map(t => t.id)).toEqual(['nextcloud']);
     });
 
     it('filters by noweb', () => {
       const filters: MktFilters = { ...noFilters, noweb: true };
-      expect(CATALOG.filter(t => matches(t, '', filters, installed, runtime)).map(t => t.id)).toEqual(['smb']);
+      expect(CATALOG.filter(t => matches(t, '', filters, installed)).map(t => t.id)).toEqual(['smb']);
     });
 
     it('filters by installed', () => {
       const filters: MktFilters = { ...noFilters, installed: true };
-      expect(CATALOG.filter(t => matches(t, '', filters, installed, runtime)).map(t => t.id)).toEqual(['immich']);
+      expect(CATALOG.filter(t => matches(t, '', filters, installed)).map(t => t.id)).toEqual(['immich']);
     });
 
     it('combines filters (AND logic)', () => {
       const filters: MktFilters = { ...noFilters, sso: true, ai: false };
-      expect(CATALOG.filter(t => matches(t, '', filters, installed, runtime)).map(t => t.id)).toEqual([
+      expect(CATALOG.filter(t => matches(t, '', filters, installed)).map(t => t.id)).toEqual([
         'nextcloud',
         'stalwart',
         'immich',
@@ -333,21 +331,32 @@ describe('marketplace model', () => {
   describe('category order', () => {
     it('returns categories in the correct order (by rank, then label)', () => {
       const noFilters: MktFilters = { works: false, sso: false, ai: false, multi: false, noweb: false, installed: false };
-      const counts = categoryCounts(CATALOG, '', noFilters, installed, runtime);
+      const counts = categoryCounts(CATALOG, '', noFilters, installed);
 
-      const keys = Object.keys(counts);
-      expect(keys).toEqual(['mail', 'storage', 'media', 'vpn', 'weird-thing']);
-
-      expect(counts['mail']).toBe(1);
-      expect(counts['storage']).toBe(2);
-      expect(counts['media']).toBe(1);
-      expect(counts['vpn']).toBe(1);
-      expect(counts['weird-thing']).toBe(1);
+      // An ordered array (category_rank, then label), never object key order.
+      expect(Array.isArray(counts)).toBe(true);
+      expect(counts).toEqual([
+        { slug: 'mail', count: 1 },
+        { slug: 'storage', count: 2 },
+        { slug: 'media', count: 1 },
+        { slug: 'vpn', count: 1 },
+        { slug: 'weird-thing', count: 1 },
+      ]);
     });
 
-    it('provides CATEGORY_ORDER constant', () => {
-      expect(CATEGORY_ORDER).toBeDefined();
-      expect(Array.isArray(CATEGORY_ORDER)).toBe(true);
+    it('orders by category_rank whatever the list order, a tie by label', () => {
+      const noFilters: MktFilters = { works: false, sso: false, ai: false, multi: false, noweb: false, installed: false };
+      const reversed = [...CATALOG].reverse();
+      expect(categoryCounts(reversed, '', noFilters, installed).map((c) => c.slug)).toEqual([
+        'mail', 'storage', 'media', 'vpn', 'weird-thing',
+      ]);
+      // A numeric-looking slug would jump first in object key order; the array keeps the rank.
+      const media = CATALOG.find((t) => categoryOf(t) === 'media')!;
+      const numeric = { ...media, id: 'n1', category_rank: 500, category_label: 'Zeta', manifest: { ...media.manifest, category: '123' } };
+      const tie = { ...media, id: 'n2', category_rank: 500, category_label: 'Alpha', manifest: { ...media.manifest, category: 'alpha' } };
+      expect(categoryCounts([numeric, tie, ...CATALOG], '', noFilters, installed).map((c) => c.slug).slice(-3)).toEqual([
+        'alpha', '123', 'weird-thing',
+      ]);
     });
   });
 
@@ -377,11 +386,9 @@ describe('marketplace model', () => {
 
       const withNocat = [...CATALOG, nocat];
       const noFilters: MktFilters = { works: false, sso: false, ai: false, multi: false, noweb: false, installed: false };
-      const counts = categoryCounts(withNocat, '', noFilters, installed, runtime);
+      const counts = categoryCounts(withNocat, '', noFilters, installed);
 
-      const keys = Object.keys(counts);
-      expect(keys[keys.length - 1]).toBe('other');
-      expect(counts['other']).toBe(1);
+      expect(counts.at(-1)).toEqual({ slug: 'other', count: 1 });
     });
 
     it('handles NFD/NFC normalization (decomposed é matches precomposed)', () => {
@@ -405,7 +412,7 @@ describe('marketplace model', () => {
 
       const filters: MktFilters = { works: false, sso: false, ai: false, multi: false, noweb: false, installed: false };
       // Decomposed é: cafe\u0301 (e + combining acute accent)
-      expect(matches(nocat, 'cafe\u0301', filters, installed, runtime)).toBe(true);
+      expect(matches(nocat, 'cafe\u0301', filters, installed)).toBe(true);
     });
   });
 
@@ -495,17 +502,6 @@ describe('marketplace model', () => {
     });
   });
 
-  describe('stale', () => {
-    it('marks catalog as stale after 30 minutes', () => {
-      const fetchedAt = new Date('2024-01-01T12:00:00Z').getTime();
-      const now1 = new Date('2024-01-01T12:29:00Z').getTime();
-      const now2 = new Date('2024-01-01T12:31:00Z').getTime();
-
-      expect(isStale(fetchedAt, now1)).toBe(false);
-      expect(isStale(fetchedAt, now2)).toBe(true);
-    });
-  });
-
   describe('resource warnings', () => {
     it('warns when server has less RAM than min_memory_mib', () => {
       const nextcloud = CATALOG.find(t => t.id === 'nextcloud')!;
@@ -546,9 +542,18 @@ describe('marketplace model', () => {
         window: '',
       };
 
-      const warnings = resourceWarnings(nextcloud, host);
-      expect(warnings).toContain('needs ≥ 2 GiB RAM more than this server has (1.5 GiB)');
-      expect(warnings).toContain('needs ≥ 10 GiB free disk more than this server has free (8 GiB)');
+      const needs = resourceNeeds(nextcloud, host);
+      // Structured: the need and its warning; together the old sentence.
+      expect(needs).toEqual([
+        { need: 'needs ≥ 2 GiB RAM', warn: 'more than this server has (1.5 GiB)' },
+        { need: 'needs ≥ 10 GiB free disk', warn: 'more than this server has free (8 GiB)' },
+      ]);
+      expect(needs.map((n) => n.need + ' ' + n.warn)).toEqual([
+        'needs ≥ 2 GiB RAM more than this server has (1.5 GiB)',
+        'needs ≥ 10 GiB free disk more than this server has free (8 GiB)',
+      ]);
+      // Usage not read yet: the needs, no warning.
+      expect(resourceNeeds(nextcloud, undefined).map((n) => n.warn)).toEqual(['', '']);
     });
 
     it('no warnings when server has enough resources', () => {
@@ -590,18 +595,21 @@ describe('marketplace model', () => {
         window: '',
       };
 
-      const warnings = resourceWarnings(nextcloud, host);
-      expect(warnings).toHaveLength(0);
+      expect(resourceNeeds(nextcloud, host)).toEqual([
+        { need: 'needs ≥ 2 GiB RAM', warn: '' },
+        { need: 'needs ≥ 10 GiB free disk', warn: '' },
+      ]);
     });
   });
 
   describe('counts follow search and filters', () => {
     it('returns zero counts when search matches nothing', () => {
       const filters: MktFilters = { works: false, sso: false, ai: false, multi: false, noweb: false, installed: false };
-      const counts = categoryCounts(CATALOG, 'kanban', filters, installed, runtime);
+      const counts = categoryCounts(CATALOG, 'kanban', filters, installed);
 
-      // All counts should be 0 since "kanban" matches nothing
-      Object.values(counts).forEach(count => {
+      // Every category is still listed, each at 0, since "kanban" matches nothing.
+      expect(counts.length).toBe(5);
+      counts.forEach(({ count }) => {
         expect(count).toBe(0);
       });
     });

@@ -59,22 +59,16 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
     };
   }, [confirmFn]);
 
-  // Focus Cancel button when dialog opens
-  React.useEffect(() => {
-    if (isOpen && cancelButtonRef.current) {
-      // Small delay to ensure the dialog is fully rendered
-      const timer = setTimeout(() => {
-        cancelButtonRef.current?.focus();
-      }, 0);
-      return () => clearTimeout(timer);
-    }
-  }, [isOpen]);
-
   const handleConfirm = React.useCallback(() => {
     const { onApprove, confirmLabel } = options || {};
 
     // If confirmLabel is null, there's no approve button, so this shouldn't be called
     if (confirmLabel === null) {
+      return;
+    }
+    // Defence in depth: the approve button is disabled until the ack is
+    // ticked, and nothing else (Enter, a script) approves without it.
+    if (options?.ack && !isAckTicked) {
       return;
     }
 
@@ -127,7 +121,7 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
           setError(truncated);
         }
       });
-  }, [options]);
+  }, [options, isAckTicked]);
 
   const handleCancel = React.useCallback(() => {
     if (resolveRef.current) {

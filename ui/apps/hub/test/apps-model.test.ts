@@ -150,6 +150,18 @@ describe('namesLine', () => {
     expect(namesLine(members, appsUsers, 6)).toBe('Anna, Lea, Marco, Tom, Ugo, zoe');
     expect(namesLine(['someone'], [], 4)).toBe('someone');
   });
+
+  it('the old cases: padded display names, an empty display name, no members', () => {
+    const users = [
+      { username: 'alice', display_name: 'Alice Smith' },
+      { username: 'bob', display_name: '  Bob  ' },
+      { username: 'carol', display_name: '' },
+      { username: 'dave', display_name: 'Dave' },
+    ] as unknown as typeof appsUsers;
+    expect(namesLine(['bob', 'alice', 'carol'], users, 5)).toBe('Alice, Bob, carol');
+    expect(namesLine(['dave', 'carol', 'bob', 'alice', 'erin', 'frank', 'gus'], users, 3)).toBe('Alice, Bob, carol, … +4');
+    expect(namesLine([], users, 3)).toBe('');
+  });
 });
 
 describe('groupRows', () => {

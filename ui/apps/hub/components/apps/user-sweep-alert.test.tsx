@@ -3,7 +3,7 @@ import { screen, cleanup, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { axe } from 'vitest-axe';
 import { UserSweepAlert } from './user-sweep-alert';
-import { AXE_RULES, renderApps, serveApps } from './test-render';
+import { AXE_RULES, renderApps, serveApps } from '../../test/test-render';
 import { appsUserSweep } from '../../test/fixtures/apps';
 import { json } from '../../../../packages/ui/test/session-fixture';
 

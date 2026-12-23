@@ -15,15 +15,17 @@ const EVERY_INTERFACE = ['0.0.0.0', '::', '[::]', ''];
 
 export function lanOnlyOpenPorts(panel: SettingsPanel | null | undefined): OpenPort[] {
   if (!panel || typeof panel !== 'object') return [];
-  const ports: Record<string, string> = panel.ports || {};
+  // The old values exactly: only a set "" means disabled; any other falsy
+  // value (null, 0) still listens and shows the default port.
+  const ports: Record<string, unknown> = panel.ports || {};
   const open: OpenPort[] = [];
   for (const p of panel.port_definitions || []) {
     if (!p || !p.lan_only) continue;
-    const host = p.key in ports ? String(ports[p.key] ?? '') : String(p.range || p.default || '');
+    const host: unknown = p.key in ports ? ports[p.key] : String(p.range || p.default || '');
     if (host === '' && !p.required) continue; // disabled
     const bind = ports[p.key + '_BIND'] || p.bind || '0.0.0.0';
-    if (!p.network_mode_host && !EVERY_INTERFACE.includes(bind)) continue;
-    open.push({ label: p.label || p.key, port: host || String(p.default || '') });
+    if (!p.network_mode_host && !EVERY_INTERFACE.includes(bind as string)) continue;
+    open.push({ label: p.label || p.key, port: host ? String(host) : String(p.default || '') });
   }
   return open;
 }

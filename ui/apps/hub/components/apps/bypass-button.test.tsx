@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { axe } from 'vitest-axe';
 import type { Bypass, InstanceView } from '@portcullis/api';
 import { BypassButton, BypassDetails, resetBypassOpen, type BypassScope } from './bypass-button';
-import { AXE_RULES } from './test-render';
+import { AXE_RULES } from '../../test/test-render';
 import { fixtureInstance } from '../../test/fixtures/apps';
 
 afterEach(() => {
