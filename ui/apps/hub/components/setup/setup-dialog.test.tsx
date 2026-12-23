@@ -597,3 +597,20 @@ describe('<SetupRun> watchers end', () => {
     expect(nav.push).not.toHaveBeenCalled();
   });
 });
+
+describe('<SetupDialog> while Start runs', () => {
+  it('nothing can be edited until the Hub answers; a refusal gives the fields back', async () => {
+    let answer: (r: Response) => void = () => {};
+    serve({ create: () => new Promise<Response>((r) => (answer = r)) });
+    await openForm();
+    await typeLabel('Team');
+    await userEvent.click(q('[data-setup-go="start"]')!);
+    await waitFor(() => expect(q<HTMLInputElement>('#setup-label')).toBeDisabled());
+    expect(q<HTMLInputElement>('#setup-sub-web')).toBeDisabled();
+    expect(q<HTMLFieldSetElement>('[data-setup-fields]')!.disabled).toBe(true);
+    answer(json({ error: 'the template source is syncing; try again in a minute' }, 409));
+    await waitFor(() => expect(q<HTMLInputElement>('#setup-label')).toBeEnabled());
+    expect(q<HTMLInputElement>('#setup-label')!.value).toBe('Team');
+    expect(q('[data-setup-err="general"]')).toHaveTextContent('the template source is syncing');
+  });
+});

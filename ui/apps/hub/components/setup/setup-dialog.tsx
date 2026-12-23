@@ -421,8 +421,11 @@ export function SetupDialog({ template: tid, another, onClose, onCreated }: Setu
             autoComplete="off"
             noValidate
             onSubmit={(e) => e.preventDefault()}
-            className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4"
+            className="flex min-h-0 flex-1 flex-col overflow-y-auto p-4"
           >
+            {/* Busy (Start reads the values, then sends them): nothing can be
+                edited, so nothing typed meanwhile is lost or overwritten. */}
+            <fieldset disabled={busy} data-setup-fields="" className="m-0 flex min-w-0 flex-col gap-4 border-0 p-0">
             <ErrSlot slot="general" msg={generalMsg} />
 
             <Section title="Name">
@@ -739,6 +742,7 @@ export function SetupDialog({ template: tid, another, onClose, onCreated }: Setu
                 ))}
               </section>
             )}
+            </fieldset>
           </form>
           <div
             data-setup-footer=""
