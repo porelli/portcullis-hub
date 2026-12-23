@@ -238,6 +238,47 @@ for (const theme of ['dark', 'light'] as const) {
       await expectNoHorizontalScroll(page);
     });
 
+    test('leave guard: from the Apps list, the browser Back asks first', async ({ page }) => {
+      await routeInstance(page, 'running');
+      // The main entry route: the Apps list, then the instance's row link
+      // (a client-side move, so Back is a popstate in the same document).
+      await page.goto(new URL('apps/', HUB_URL).href);
+      await expect(page.locator('header').getByText(LONG_PORTAL_NAME)).toBeVisible();
+      const appsUrl = here(page);
+      await page.locator(`#apps-root [data-inst-line=${FAMILY}]`).getByRole('link', { name: FAMILY_NAME, exact: true }).click();
+      await page.waitForURL((u) => u.pathname === '/apps/instance/' && u.searchParams.get('id') === FAMILY);
+      await expect(page.locator('[data-page-head] h1')).toHaveText(FAMILY_NAME);
+      const url = here(page);
+      // Still the same document: the row link moved client-side.
+      expect(await page.evaluate(() => performance.getEntriesByType('navigation').length)).toBe(1);
+      expect(await page.evaluate(() => new URL((performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming).name).pathname)).toBe('/apps/');
+
+      const draft = page.locator('#pg-label');
+      await expect(draft).toHaveValue('Family');
+      await draft.fill(DRAFT_LABEL);
+      const leave = page.getByRole('dialog', { name: `Leave ${FAMILY_NAME}?` });
+      const stay = leave.getByRole('button', { name: 'Stay' });
+
+      // Back: the styled dialog, Stay focused; Stay keeps the URL and the draft.
+      await page.goBack({ waitUntil: 'commit' }).catch(() => null);
+      await expect(leave).toBeVisible();
+      await expect(leave).toContainText('Its unsaved changes are lost.');
+      await expect(stay).toBeFocused();
+      await expectNoA11yViolations(page);
+      await stay.click();
+      await expect(leave).toBeHidden();
+      await expect.poll(() => here(page)).toBe(url);
+      await expect(draft).toHaveValue(DRAFT_LABEL);
+      await expectNoHorizontalScroll(page);
+
+      // Back again, and Leave goes to the Apps list.
+      await page.goBack({ waitUntil: 'commit' }).catch(() => null);
+      await expect(leave).toBeVisible();
+      await leave.getByRole('button', { name: 'Leave' }).click();
+      await expect.poll(() => here(page)).toBe(appsUrl);
+      await expect(page.locator('#apps-root [data-inst-line]').first()).toBeVisible();
+    });
+
     test('logs: a 5000-character line and a markup-looking one stay text', async ({ page }) => {
       const routes = await routeInstance(page, 'running');
       await routes.longLogs();

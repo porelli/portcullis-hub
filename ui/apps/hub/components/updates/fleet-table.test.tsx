@@ -5,6 +5,7 @@ import type { UpdatesList } from '@portcullis/api';
 import { ConfirmProvider, Toaster } from '@portcullis/ui';
 import { FleetTable } from './fleet-table';
 import { OpProgressProvider } from '../op/op-progress-context';
+import { linkHref } from '../../test/test-render';
 import { running } from '../op/test-fixtures';
 import { FAILED_OP_ID, fleetList, heldMajor } from './test-fixtures';
 import { json, makeSession, mockApi, renderWithSession } from '../../../../packages/ui/test/session-fixture';
@@ -78,7 +79,7 @@ describe('<FleetTable>', () => {
     expect(document.querySelectorAll('thead th')[5]!.firstElementChild!.className).toMatch(/sr-only/);
 
     // The instance links to its page.
-    expect(within(rowOf('immich')).getByRole('link', { name: 'immich' })).toHaveAttribute('href', '/apps/instance/?id=immich');
+    expect(linkHref(within(rowOf('immich')).getByRole('link', { name: 'immich' }))).toBe('/apps/instance/?id=immich');
 
     // immich: Update… with its kind; changes are changeText lines; mode short with the long title.
     const one = q<HTMLButtonElement>('[data-upd-one="immich"]')!;
@@ -91,19 +92,13 @@ describe('<FleetTable>', () => {
     expect(within(rowOf('immich')).getByText('applied in the next window 03:00–05:00')).toBeTruthy();
 
     // gitea: a Review… link to its Updates tab.
-    expect(within(rowOf('gitea')).getByRole('link', { name: 'Review…' })).toHaveAttribute(
-      'href',
-      '/apps/instance/?id=gitea&tab=updates'
-    );
+    expect(linkHref(within(rowOf('gitea')).getByRole('link', { name: 'Review…' }))).toBe('/apps/instance/?id=gitea&tab=updates');
     // wikijs: Database…
-    expect(within(rowOf('wikijs')).getByRole('link', { name: 'Database…' })).toHaveAttribute(
-      'href',
-      '/apps/instance/?id=wikijs&tab=database'
-    );
+    expect(linkHref(within(rowOf('wikijs')).getByRole('link', { name: 'Database…' }))).toBe('/apps/instance/?id=wikijs&tab=database');
     // stalwart: the mail provider tag and its Mail tab link.
     expect(within(rowOf('stalwart')).getByText('mail provider')).toBeTruthy();
     const mail = q<HTMLAnchorElement>('[data-upd-mail]')!;
-    expect(mail).toHaveAttribute('href', '/apps/instance/?id=stalwart&tab=mail');
+    expect(linkHref(mail)).toBe('/apps/instance/?id=stalwart&tab=mail');
     expect(mail).toHaveTextContent('Update on Mail tab');
     expect(within(rowOf('stalwart')).queryByText('mail provider')).toBeTruthy();
 
@@ -157,12 +152,10 @@ describe('<FleetTable>', () => {
     await waitFor(() => expect(rows()).toHaveLength(7));
     await userEvent.click(within(rowOf('immich')).getByRole('button', { name: 'More for immich' }));
     const menu = await screen.findByRole('menu');
-    expect(within(menu).getByRole('menuitem', { name: "Open immich's Updates tab" })).toHaveAttribute(
-      'href',
+    expect(linkHref(within(menu).getByRole('menuitem', { name: "Open immich's Updates tab" }))).toBe(
       '/apps/instance/?id=immich&tab=updates'
     );
-    expect(within(menu).getByRole('menuitem', { name: 'Change update mode…' })).toHaveAttribute(
-      'href',
+    expect(linkHref(within(menu).getByRole('menuitem', { name: 'Change update mode…' }))).toBe(
       '/apps/instance/?id=immich&tab=updates#upd-mode'
     );
     expect(within(menu).getByRole('menuitem', { name: 'Backups of immich' })).toHaveAttribute(

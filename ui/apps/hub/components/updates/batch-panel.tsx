@@ -16,6 +16,7 @@
  * Details never carries `data-upd-now`: the row's own "now" line does.
  */
 import * as React from 'react';
+import Link from 'next/link';
 import { useQueries } from '@tanstack/react-query';
 import { Check, ChevronDown, CircleHelp, CircleX, Clock, ExternalLink, Loader2, SkipForward, Square, TriangleAlert, X, type LucideIcon } from 'lucide-react';
 import { ApiError, type OpRecord, type UpdateNow, type UpdatesList, type UpdateView } from '@portcullis/api';
@@ -131,14 +132,14 @@ function RowAction({ row, u }: { row: BatchRow; u?: UpdateView }) {
   if (u.status === 'database') {
     return (
       <Button asChild variant="ghost" size="sm">
-        <a href={instanceHref(u.instance, 'database')}>Database…</a>
+        <Link href={instanceHref(u.instance, 'database')}>Database…</Link>
       </Button>
     );
   }
   if (u.status === 'failed') {
     return (
       <Button asChild variant="ghost" size="sm">
-        <a href={instanceHref(u.instance, 'updates')}>Review…</a>
+        <Link href={instanceHref(u.instance, 'updates')}>Review…</Link>
       </Button>
     );
   }
@@ -308,13 +309,13 @@ type RowProps = {
 /** The instance's page; on a phone card a 44 px (--pc-touch) target. */
 function InstanceLink({ id, touch }: { id: string; touch?: boolean }) {
   return (
-    <a
+    <Link
       className={cn('font-medium text-accent underline-offset-2 hover:underline', touch && 'inline-flex min-w-0 items-center')}
       style={touch ? { minHeight: 'var(--pc-touch)' } : undefined}
       href={instanceHref(id)}
     >
       <Mono className="break-all">{id}</Mono>
-    </a>
+    </Link>
   );
 }
 

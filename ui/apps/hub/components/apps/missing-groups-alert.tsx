@@ -8,6 +8,7 @@
  * group page on people.<domain>.
  */
 import * as React from 'react';
+import Link from 'next/link';
 import type { MissingGroupsCreated } from '@portcullis/api';
 import { X } from 'lucide-react';
 import { Button, Mono, cn, toast, useSession } from '@portcullis/ui';
@@ -116,9 +117,9 @@ export function MissingGroupsAlert() {
         const other = m.other || [];
         return (
           <div key={m.instance} data-missing-item={m.instance} className="flex flex-wrap items-center gap-x-3 gap-y-2">
-            <a className={LINK} href={instanceHref(m.instance)}>
+            <Link className={LINK} href={instanceHref(m.instance)}>
               <Mono>{m.instance}</Mono>
-            </a>{' '}
+            </Link>{' '}
             <span className="flex-1">
               {mine.length > 0 && (
                 <>

@@ -8,6 +8,7 @@
  * hidden behind "Show them". Below md the rows stack as cards.
  */
 import * as React from 'react';
+import Link from 'next/link';
 import type { ColumnDef } from '@tanstack/react-table';
 import { CircleAlert, CircleX, Loader2, Lock, Mail, MoreHorizontal, Pause, ShieldAlert } from 'lucide-react';
 import type { UpdateNow, UpdatesList, UpdateView } from '@portcullis/api';
@@ -52,9 +53,9 @@ function useFleet(): Ctx {
 
 function InstanceName({ u }: { u: UpdateView }) {
   return (
-    <a className="font-medium text-accent underline-offset-2 hover:underline" href={instanceHref(u.instance)}>
+    <Link className="font-medium text-accent underline-offset-2 hover:underline" href={instanceHref(u.instance)}>
       <Mono>{u.instance}</Mono>
-    </a>
+    </Link>
   );
 }
 
@@ -232,26 +233,26 @@ function MainAction({ u, full }: { u: UpdateView; full?: boolean }) {
     case 'review':
       return (
         <Button asChild variant="outline" size="sm" className={width}>
-          <a href={instanceHref(id, 'updates')}>Review…</a>
+          <Link href={instanceHref(id, 'updates')}>Review…</Link>
         </Button>
       );
     case 'database':
       return (
         <Button asChild variant="outline" size="sm" className={width}>
-          <a href={instanceHref(id, 'database')}>Database…</a>
+          <Link href={instanceHref(id, 'database')}>Database…</Link>
         </Button>
       );
     case 'mail':
       return (
         <Button asChild variant="outline" size="sm" className={width}>
-          <a
+          <Link
             href={instanceHref(id, 'mail')}
             data-upd-mail=""
             title="The mail server holds everyone's mail: confirm its update with a fresh sign-in"
           >
             <Lock className="h-4 w-4" aria-hidden="true" />
             Update on Mail tab
-          </a>
+          </Link>
         </Button>
       );
     case 'wait':
@@ -275,10 +276,10 @@ function RowMenu({ u }: { u: UpdateView }) {
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         <DropdownMenuItem asChild>
-          <a href={instanceHref(id, 'updates')}>Open {id}&apos;s Updates tab</a>
+          <Link href={instanceHref(id, 'updates')}>Open {id}&apos;s Updates tab</Link>
         </DropdownMenuItem>
         <DropdownMenuItem asChild>
-          <a href={`${instanceHref(id, 'updates')}#upd-mode`}>Change update mode…</a>
+          <Link href={`${instanceHref(id, 'updates')}#upd-mode`}>Change update mode…</Link>
         </DropdownMenuItem>
         <DropdownMenuItem asChild>
           <a href={`/backups/?instance=${encodeURIComponent(id)}`}>Backups of {id}</a>

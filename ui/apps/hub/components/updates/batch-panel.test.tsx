@@ -6,6 +6,7 @@ import type { OpRecord, UpdatesList } from '@portcullis/api';
 import { ConfirmProvider, Toaster } from '@portcullis/ui';
 import UpdatesRoute from '../../app/updates/page';
 import { OpProgressProvider } from '../op/op-progress-context';
+import { linkHref } from '../../test/test-render';
 import { failedAfterSwitch, running } from '../op/test-fixtures';
 import { BATCH_OPS, BATCH_OP_ID, batchEndedList, batchRunningList, childRecord } from './test-fixtures';
 import { json, makeSession, mockApi, renderWithSession } from '../../../../packages/ui/test/session-fixture';
@@ -151,10 +152,7 @@ describe('<BatchPanel>', () => {
     expect(rowOf('instance:gitea')).toHaveTextContent('10m 02s');
     expect(rowOf('instance:gitea')).toHaveTextContent('rolled back; automatic updates paused');
     expect(rowOf('instance:wikijs')).toHaveTextContent('its database upgrade comes first');
-    expect(within(rowOf('instance:wikijs')).getByRole('link', { name: 'Database…' })).toHaveAttribute(
-      'href',
-      '/apps/instance/?id=wikijs&tab=database'
-    );
+    expect(linkHref(within(rowOf('instance:wikijs')).getByRole('link', { name: 'Database…' }))).toBe('/apps/instance/?id=wikijs&tab=database');
 
     // firefly-iii: its running step on the row (the page's one data-upd-now).
     expect(rowOf('instance:firefly-iii')).toHaveTextContent('Downloading the new images (2 of 8) · 1m 12s');

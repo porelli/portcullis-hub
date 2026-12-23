@@ -9,6 +9,7 @@
  * confirm, then the progress sheet).
  */
 import * as React from 'react';
+import Link from 'next/link';
 import type { ColumnDef } from '@tanstack/react-table';
 import { useQueryClient } from '@tanstack/react-query';
 import { CircleX, Info, Pause, Play } from 'lucide-react';
@@ -385,12 +386,12 @@ export function InstanceUpdatesCard({ id }: { id: string }) {
                 {blocked && (
                   <>
                     {' '}
-                    <a
+                    <Link
                       className="text-text underline underline-offset-2"
                       href={instanceHref(id, 'database')}
                     >
                       Open the Database tab
-                    </a>
+                    </Link>
                   </>
                 )}
               </span>

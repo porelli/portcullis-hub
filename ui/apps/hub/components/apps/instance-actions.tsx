@@ -7,12 +7,14 @@
  * and the instance page share it (the old instActionsHtml / opCardText).
  */
 import * as React from 'react';
+import Link from 'next/link';
 import { api, unwrap, type InstanceView, type OpSummary, type SettingsPanel } from '@portcullis/api';
 import { Button, confirm, cn } from '@portcullis/ui';
 import { useOpProgress } from '../op/op-progress-context';
 import { opWords } from '../op/op-words';
 import { useDisable, useEnable } from '../../lib/apps/queries';
 import { lanOnlyOpenPorts, type OpenPort } from './lan-only';
+import { instanceHref } from '../../lib/updates/format';
 
 /** The old OP_WORDS' short words (opCardText), else the op's -ing word. */
 const OP_SHORT: Record<string, string> = {
@@ -144,7 +146,7 @@ export function InstanceActions({ inst, op, full }: { inst: InstanceView; op?: O
   } else if (inst.state === 'restoring') {
     body = (
       <Button asChild variant="outline" size="sm" className={width}>
-        <a href={`/apps/instance/?id=${encodeURIComponent(id)}&tab=backups`}>Open Backups</a>
+        <Link href={instanceHref(id, 'backups')}>Open Backups</Link>
       </Button>
     );
   } else {
