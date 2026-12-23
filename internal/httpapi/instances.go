@@ -580,9 +580,7 @@ func (s *Server) handleDeleteBackup(w http.ResponseWriter, r *http.Request) {
 	if !s.adminOnly(w, r) {
 		return
 	}
-	var b struct {
-		Confirm string `json:"confirm"`
-	}
+	var b deleteBackupBody
 	if !decodeStrict(w, r, &b, `{"confirm": "<instance-id>/<YYYYMMDDTHHMMSSZ>.tar"}`) {
 		return
 	}
@@ -593,6 +591,26 @@ func (s *Server) handleDeleteBackup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// deleteBackupBody is DELETE /api/backups/{id}/{name}'s: the archive
+// ("<id>/<name>") typed.
+type deleteBackupBody struct {
+	Confirm string `json:"confirm"`
+}
+
+// restoreBody is POST /api/instances/{id}/restore's.
+type restoreBody struct {
+	Archive string `json:"archive"`
+}
+
+// restoreAsBody is POST /api/instances/restore's (hosts and label are
+// optional).
+type restoreAsBody struct {
+	Archive string            `json:"archive"`
+	ID      string            `json:"id"`
+	Hosts   map[string]string `json:"hosts,omitempty"`
+	Label   string            `json:"label,omitempty"`
 }
 
 func (s *Server) handleBackups(w http.ResponseWriter, r *http.Request) {
@@ -653,9 +671,7 @@ func (s *Server) handleRestoreInstance(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	var b struct {
-		Archive string `json:"archive"`
-	}
+	var b restoreBody
 	if !decodeStrict(w, r, &b, `{"archive": "<instance-id>/<YYYYMMDDTHHMMSSZ>.tar"}`) {
 		return
 	}
@@ -672,12 +688,7 @@ func (s *Server) handleRestoreAs(w http.ResponseWriter, r *http.Request) {
 	if !s.adminOnly(w, r) {
 		return
 	}
-	var b struct {
-		Archive string            `json:"archive"`
-		ID      string            `json:"id"`
-		Hosts   map[string]string `json:"hosts"`
-		Label   string            `json:"label"`
-	}
+	var b restoreAsBody
 	if !decodeStrict(w, r, &b, `{"archive": "<instance-id>/<YYYYMMDDTHHMMSSZ>.tar", "id": "<new instance-id>", "hosts": {"<host router>": "<hostname>"} (optional), "label": "<label>" (optional)}`) {
 		return
 	}

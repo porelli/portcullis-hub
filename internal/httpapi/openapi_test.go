@@ -19,6 +19,8 @@ import (
 	"github.com/portcullis/hub/internal/doctor"
 	"github.com/portcullis/hub/internal/domains"
 	"github.com/portcullis/hub/internal/hub"
+	"github.com/portcullis/hub/internal/nminus1"
+	"github.com/portcullis/hub/internal/runtime"
 	"github.com/portcullis/hub/internal/settings"
 	"github.com/portcullis/hub/internal/state"
 	"github.com/portcullis/hub/internal/templates"
@@ -845,6 +847,7 @@ var nullCollections = map[string]bool{
 	"hub.PublicAccessView.published":       true,
 	"hub.RuntimeView.uid_map":              true, // docker: no id maps
 	"hub.RuntimeView.gid_map":              true,
+	"httpapi.dbHoldReleased.databases":     true, // an instance that declares no database
 	"state.Reach.via":                      true, // a stored reach read back from YAML
 }
 
@@ -1149,5 +1152,173 @@ func TestOpenAPISetupDeleteSchemas(t *testing.T) {
 		if !slices.Equal(got, want) {
 			t.Errorf("%s.hint_action enum = %q, want %q", schema, got, want)
 		}
+	}
+}
+
+// TestOpenAPIDataTabsSchemas (Plan 3e): the operations the instance
+// page's Database, Backups, Usage, File sharing and Availability tabs
+// call have their schemas, each answer and request body compared with the
+// Go type the handler writes or decodes, the enums the UI switches on
+// equal to the Go constants, and each route still answers on its pattern
+// (administrators only, never on the people listener: it replaces
+// TestDBUpgradeRoutes and TestDBBatchRoutes in the parity map).
+func TestOpenAPIDataTabsSchemas(t *testing.T) {
+	spec := loadOpenAPI(t)
+	ty := func(v any) reflect.Type { return reflect.TypeOf(v) }
+	for _, c := range []struct {
+		method, path, status string
+		resp, req            reflect.Type // nil: no body
+		ignored              bool         // the handler reads no body (an optional empty object)
+	}{
+		{"get", "/api/instances/{id}/db-upgrade", "200", ty(dbUpgradePreviewView{}), nil, false},
+		{"post", "/api/instances/{id}/db-upgrade", "202", ty(OpStarted{}), ty(dbUpgradeBody{}), false},
+		{"post", "/api/instances/{id}/db-hold/release", "200", ty(dbHoldReleased{}), ty(dbHoldReleaseBody{}), false},
+		{"get", "/api/instances/{id}/backups", "200", ty([]hub.BackupEntry{}), nil, false},
+		{"post", "/api/instances/{id}/backups", "202", ty(OpStarted{}), nil, true},
+		{"post", "/api/instances/{id}/restore", "202", ty(OpStarted{}), ty(restoreBody{}), false},
+		{"post", "/api/instances/restore", "202", ty(OpStarted{}), ty(restoreAsBody{}), false},
+		{"delete", "/api/backups/{id}/{name}", "204", nil, ty(deleteBackupBody{}), false},
+		{"get", "/api/usage/instances/{id}", "200", ty(hub.UsageGroup{}), nil, false},
+		{"get", "/api/instances/{id}/credentials", "200", ty([]hub.CredentialsView{}), nil, false},
+		{"delete", "/api/instances/{id}/credentials/{key}/{user}", "204", nil, nil, false},
+		{"get", "/api/instances/{id}/availability", "200", ty(hub.AvailabilityView{}), nil, false},
+		{"put", "/api/instances/{id}/availability", "200", ty(hub.AvailabilityView{}), ty(availabilityBody{}), false},
+		{"put", "/api/instances/{id}/availability", "409", ty(availabilityRefused{}), ty(availabilityBody{}), false},
+	} {
+		k := strings.ToUpper(c.method) + " " + c.path
+		op, ok := spec.Paths[c.path][c.method]
+		if !ok {
+			t.Errorf("spec lacks %s", k)
+			continue
+		}
+		if op.Schema == "todo" {
+			t.Errorf("%s is still x-portcullis-schema: todo", k)
+		}
+		resp, ok := op.Responses[c.status]
+		switch {
+		case !ok:
+			t.Errorf("%s: no %s answer", k, c.status)
+		case c.resp == nil:
+			if len(resp.Content) != 0 {
+				t.Errorf("%s %s: a body, the handler writes none", k, c.status)
+			}
+		case resp.Content["application/json"].Schema == nil:
+			t.Errorf("%s: no %s application/json answer", k, c.status)
+		case c.status == "409":
+			// The N−1 refusal, or any other 409 (off Kubernetes, busy):
+			// oneOf [AvailabilityRefusal, Error].
+			alts := asList(resp.Content["application/json"].Schema["oneOf"])
+			var a0, a1 map[string]any
+			if len(alts) == 2 {
+				a0, _ = alts[0].(map[string]any)
+				a1, _ = alts[1].(map[string]any)
+			}
+			if a0["$ref"] != "#/components/schemas/AvailabilityRefusal" || a1["$ref"] != "#/components/schemas/Error" {
+				t.Errorf("%s 409: want oneOf [AvailabilityRefusal, Error], got %v", k, resp.Content["application/json"].Schema)
+			} else {
+				checkSchema(t, spec, k+" 409", a0, c.resp)
+			}
+		default:
+			checkSchema(t, spec, k+" "+c.status, resp.Content["application/json"].Schema, c.resp)
+		}
+		rs := op.RequestBody.Content["application/json"].Schema
+		switch {
+		case c.ignored:
+			props, _ := rs["properties"].(map[string]any)
+			if op.RequestBody.Required || rs == nil || rs["type"] != "object" || rs["additionalProperties"] != false || len(props) != 0 {
+				t.Errorf("%s: the handler reads no body: want an optional empty object, got required=%v %v", k, op.RequestBody.Required, rs)
+			}
+		case c.req == nil:
+			if len(op.RequestBody.Content) != 0 {
+				t.Errorf("%s: a request body, the handler reads none", k)
+			}
+		case !op.RequestBody.Required || rs == nil:
+			t.Errorf("%s: want a required application/json request body", k)
+		default:
+			checkSchema(t, spec, k+" request", rs, c.req)
+		}
+	}
+
+	// The enums, from the Go constants (items: an array property's).
+	enum := func(schema, name string, items bool) []string {
+		props, _ := spec.Components.Schemas[schema]["properties"].(map[string]any)
+		p, _ := props[name].(map[string]any)
+		if items {
+			p, _ = p["items"].(map[string]any)
+		}
+		var got []string
+		for _, v := range asList(p["enum"]) {
+			got = append(got, fmt.Sprint(v))
+		}
+		return got
+	}
+	scopes := []string{hub.ScopeInstance, hub.ScopeDatabase}
+	priorities := []string{runtime.PriorityCritical, runtime.PriorityHigh, runtime.PriorityNormal, runtime.PriorityLow}
+	for _, e := range []struct {
+		schema, name string
+		items        bool
+		want         []string
+	}{
+		{"DBUpgradePreview", "backup_scopes", true, scopes},
+		{"DBUpgradeBody", "backup", false, scopes},
+		{"CredentialRow", "status", false, []string{hub.CredStatusNone, hub.CredStatusActive, hub.CredStatusVoided, hub.CredStatusUnavailable, hub.CredStatusRevoked}},
+		{"AvailabilityView", "priority", false, priorities},
+		{"AvailabilityBody", "priority", false, priorities},
+		{"RunsOn", "mode", false, []string{runtime.RunsOnAnywhere, runtime.RunsOnPrefer, runtime.RunsOnOnly}},
+		{"NMinus1Result", "level", false, []string{string(nminus1.Green), string(nminus1.Yellow), string(nminus1.Red), string(nminus1.Unknown)}},
+	} {
+		if got := enum(e.schema, e.name, e.items); !slices.Equal(got, e.want) {
+			t.Errorf("%s.%s enum = %q, want %q", e.schema, e.name, got, e.want)
+		}
+	}
+
+	// Each route answers on its pattern: a non-administrator is refused
+	// by the handler (403, not the mux's 404 or 405), and the people
+	// listener doesn't serve it.
+	e := newToolEnv(t, nil, nil)
+	for _, r := range []struct{ method, path, body string }{
+		{"GET", "/api/instances/secretapp/db-upgrade", ""},
+		{"POST", "/api/instances/secretapp/db-upgrade", `{"plan_hash":"x","typed":"y"}`},
+		{"POST", "/api/instances/secretapp/db-hold/release", `{"confirm":"secretapp"}`},
+		{"GET", "/api/updates/db-upgrades", ""},
+		{"POST", "/api/updates/db-upgrades", `{"plan_hash":"x","typed":"y"}`},
+		{"GET", "/api/instances/secretapp/backups", ""},
+		{"POST", "/api/instances/secretapp/backups", ""},
+		{"POST", "/api/instances/secretapp/restore", `{"archive":"secretapp/20260101T000000Z.tar"}`},
+		{"POST", "/api/instances/restore", `{"archive":"secretapp/20260101T000000Z.tar","id":"secretapp2"}`},
+		{"DELETE", "/api/backups/secretapp/20260101T000000Z.tar", `{"confirm":"secretapp/20260101T000000Z.tar"}`},
+		{"GET", "/api/usage/instances/secretapp", ""},
+		{"GET", "/api/instances/secretapp/credentials", ""},
+		{"DELETE", "/api/instances/secretapp/credentials/pw/alice", ""},
+		{"GET", "/api/instances/secretapp/availability", ""},
+		{"PUT", "/api/instances/secretapp/availability", `{"priority":"normal","runs_on":{"mode":"anywhere"}}`},
+	} {
+		if code, b := e.do(t, "alice", r.method, r.path, r.body); code != 403 {
+			t.Errorf("%s %s as a non-administrator: %d %s, want 403", r.method, r.path, code, b)
+		}
+		if resp, _ := doAs(t, e.ppl, "root", r.method, r.path, r.body); resp.StatusCode != 404 {
+			t.Errorf("%s %s on the people listener: %d, want 404", r.method, r.path, resp.StatusCode)
+		}
+	}
+	// An administrator's preview carries the schema's keys.
+	if err := e.s.Hub.Enable("secretapp"); err != nil {
+		t.Fatal(err)
+	}
+	code, b := e.do(t, "root", "GET", "/api/instances/secretapp/db-upgrade", "")
+	var got map[string]json.RawMessage
+	if code != 200 || json.Unmarshal([]byte(b), &got) != nil {
+		t.Fatalf("preview: %d %s", code, b)
+	}
+	var keys, want []string
+	for k := range got {
+		keys = append(keys, k)
+	}
+	for _, r := range asList(spec.Components.Schemas["DBUpgradePreview"]["required"]) {
+		want = append(want, fmt.Sprint(r))
+	}
+	sort.Strings(keys)
+	sort.Strings(want)
+	if !slices.Equal(keys, want) {
+		t.Errorf("preview keys = %v, want DBUpgradePreview's required %v", keys, want)
 	}
 }

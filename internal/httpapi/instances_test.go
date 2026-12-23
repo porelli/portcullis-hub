@@ -803,7 +803,13 @@ func TestBackupRestoreRoutes(t *testing.T) {
 		{"/api/instances/grafana-team-a/restore", `{"archive":"grafana-lab/20261102T153000Z.tar"}`, 400, ""},
 		{"/api/instances/grafana-team-a/restore", `{"archive":"grafana-team-a/20201102T153000Z.tar"}`, 404, ""},
 		{"/api/instances/restore", `{"archive":"grafana-team-a/20201102T153000Z.tar","id":"grafana-c"}`, 404, ""},
-		{"/api/instances/restore", `{"archive":"` + entry.Archive + `","id":"grafana-team-a"}`, 409, "instance grafana-team-a already exists\n"},
+		// The new id's refusals name their field, as create's (the UI shows them at #inst-restore-id).
+		{"/api/instances/restore", `{"archive":"` + entry.Archive + `","id":"grafana-team-a"}`, 409,
+			`{"code":"taken","error":"instance grafana-team-a already exists","field":"id"}` + "\n"},
+		{"/api/instances/restore", `{"archive":"` + entry.Archive + `","id":"Bad_ID"}`, 400,
+			`{"code":"invalid","error":"instance id \"Bad_ID\" must match ^[a-z][a-z0-9-]{0,30}$","field":"id"}` + "\n"},
+		{"/api/instances/restore", `{"archive":"` + entry.Archive + `","id":"hub"}`, 400,
+			`{"code":"invalid","error":"instance id \"hub\" is reserved for core and the Hub","field":"id"}` + "\n"},
 	} {
 		if code, b := e.do(t, "root", "POST", c.path, c.body); code != c.code || (c.msg != "" && b != c.msg) {
 			t.Errorf("%s %s = %d %s, want %d", c.path, c.body, code, b, c.code)

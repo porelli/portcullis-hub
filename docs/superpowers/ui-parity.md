@@ -13,14 +13,14 @@ Columns: area | item | old source file:line | old test files | new test.
 |---|---|
 | Shell, fresh-auth, old links (Plan 1) | 7 / 32 |
 | Updates (Plan 2) | 65 / 65 |
-| Apps, Marketplace, instance pages (Plan 3) | 338 / 511 |
+| Apps, Marketplace, instance pages (Plan 3) | 418 / 511 |
 | Backups (Plan 4) | 0 / 46 |
-| Doctor + Usage + Live (Plan 5) | 0 / 135 |
+| Doctor + Usage + Live (Plan 5) | 1 / 135 |
 | Access (Plan 6) | 0 / 49 |
 | Settings (Plan 7) | 22 / 482 |
 | Audit + confirm page (Plan 8) | 0 / 27 |
 | people.<domain> (Plan 9) | 0 / 459 |
-| Total | 432 / 1806 |
+| Total | 513 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -134,19 +134,19 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Apps, Marketplace, instance pages (Plan 3) | test `TestHubAppsPageStatic` | internal/httpapi/webui_apps_test.go:196 | webui_apps_test.go | new test: ui/apps/hub/components/apps/apps-table.test.tsx::rows match the mockup
 - [x] Apps, Marketplace, instance pages (Plan 3) | test `TestHubAppsPageCompat` | internal/httpapi/webui_apps_test.go:259 | webui_apps_test.go | new test: ui/apps/hub/components/apps/apps-table.test.tsx::compat badge and refused Enable
 - [x] Apps, Marketplace, instance pages (Plan 3) | test `TestHubOverviewNotesSanitised` | internal/httpapi/webui_apps_test.go:310 | webui_apps_test.go | new test: ui/apps/hub/components/instance/overview/signin-notes.test.tsx::sign-in notes are sanitised
-- [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestWebAvailabilityTab` | internal/httpapi/webui_availability_test.go:13 | webui_availability_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestWebAvailabilityRefusal` | internal/httpapi/webui_availability_test.go:76 | webui_availability_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestWebAvailabilityDisabledNodeNotSent` | internal/httpapi/webui_availability_test.go:141 | webui_availability_test.go | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | test `TestWebAvailabilityTab` | internal/httpapi/webui_availability_test.go:13 | webui_availability_test.go | new test: ui/apps/hub/components/availability/availability-tab.test.tsx::tab renders priority, runs on, nodes and N−1
+- [x] Apps, Marketplace, instance pages (Plan 3) | test `TestWebAvailabilityRefusal` | internal/httpapi/webui_availability_test.go:76 | webui_availability_test.go | new test: ui/apps/hub/components/availability/availability-tab.test.tsx::refused raise asks inline; Raise anyway resends with force
+- [x] Apps, Marketplace, instance pages (Plan 3) | test `TestWebAvailabilityDisabledNodeNotSent` | internal/httpapi/webui_availability_test.go:141 | webui_availability_test.go | new test: ui/apps/hub/test/availability-model.test.ts::disabled node is not sent
 - [x] Apps, Marketplace, instance pages (Plan 3) | test `TestHubBypassBadgeWords` | internal/httpapi/webui_bypass_test.go:28 | webui_bypass_test.go | new test: ui/apps/hub/test/apps-bypass.test.ts::words each kind
 - [x] Apps, Marketplace, instance pages (Plan 3) | test `TestHubBypassCardAndDetails` | internal/httpapi/webui_bypass_test.go:49 | webui_bypass_test.go | new test: ui/apps/hub/components/apps/bypass-button.test.tsx::bypass button opens details below the row
 - [x] Apps, Marketplace, instance pages (Plan 3) | test `TestHubBypassWired` | internal/httpapi/webui_bypass_test.go:105 | webui_bypass_test.go | new test: ui/apps/hub/components/apps/bypass-button.test.tsx::bypass button opens details below the row
-- [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestWebDatabaseCard` | internal/httpapi/webui_dbupgrade_test.go:14 | webui_dbupgrade_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestDBUpgradeRoutes` | internal/httpapi/webui_dbupgrade_test.go:65 | webui_dbupgrade_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestDBHoldReleaseRoute` | internal/httpapi/webui_dbupgrade_test.go:102 | webui_dbupgrade_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestDBBatchRoutes` | internal/httpapi/webui_dbupgrade_test.go:119 | webui_dbupgrade_test.go | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | test `TestWebDatabaseCard` | internal/httpapi/webui_dbupgrade_test.go:14 | webui_dbupgrade_test.go | new test: ui/apps/hub/components/database/database-tab.test.tsx::database card rows and words
+- [x] Apps, Marketplace, instance pages (Plan 3) | test `TestDBUpgradeRoutes` | internal/httpapi/webui_dbupgrade_test.go:65 | webui_dbupgrade_test.go | new test: internal/httpapi/openapi_test.go::TestOpenAPIDataTabsSchemas
+- [x] Apps, Marketplace, instance pages (Plan 3) | test `TestDBHoldReleaseRoute` | internal/httpapi/webui_dbupgrade_test.go:102 | webui_dbupgrade_test.go | new test: ui/apps/hub/components/database/hold-card.test.tsx::hold release asks for the id and posts {confirm}
+- [x] Apps, Marketplace, instance pages (Plan 3) | test `TestDBBatchRoutes` | internal/httpapi/webui_dbupgrade_test.go:119 | webui_dbupgrade_test.go | new test: internal/httpapi/openapi_test.go::TestOpenAPIDataTabsSchemas
 - [x] Apps, Marketplace, instance pages (Plan 3) | test `TestHubDeleteWithoutBackupUI` | internal/httpapi/webui_delete_test.go:33 | webui_delete_test.go | new test: ui/apps/hub/components/delete/delete-flow.test.tsx::delete without backup sends backup:false and says gone for good
-- [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestHubDeleteBackupUI` | internal/httpapi/webui_delete_test.go:79 | webui_delete_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestHubDeleteBackupTypedRun` | internal/httpapi/webui_delete_test.go:117 | webui_delete_test.go | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | test `TestHubDeleteBackupUI` | internal/httpapi/webui_delete_test.go:79 | webui_delete_test.go | new test: ui/apps/hub/components/backups-tab/delete-backup-panel.test.tsx::delete panel: words, only-copy warning, names as text
+- [x] Apps, Marketplace, instance pages (Plan 3) | test `TestHubDeleteBackupTypedRun` | internal/httpapi/webui_delete_test.go:117 | webui_delete_test.go | new test: ui/apps/hub/components/backups-tab/delete-backup-panel.test.tsx::delete: exact archive name, encoded path
 - [x] Apps, Marketplace, instance pages (Plan 3) | test `TestDriftRenderWithErrorBox` | internal/httpapi/webui_drift_test.go:11 | webui_drift_test.go | new test: ui/apps/hub/components/apps/drift-alert.test.tsx::drift: busy words, other buttons disabled, error under the item
 - [x] Apps, Marketplace, instance pages (Plan 3) | test `TestDriftResolveBusyState` | internal/httpapi/webui_drift_test.go:67 | webui_drift_test.go | new test: ui/apps/hub/components/apps/drift-alert.test.tsx::drift: busy words, other buttons disabled, error under the item
 - [x] Apps, Marketplace, instance pages (Plan 3) | test `TestMarketplaceJSSafe` | internal/httpapi/webui_marketplace_test.go:22 | webui_marketplace_test.go | new test: ui/apps/hub/components/marketplace/marketplace-page.test.tsx::renders #mkt-root cards with hooks
@@ -175,47 +175,47 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Apps, Marketplace, instance pages (Plan 3) | test `TestSetupResourceWarningsNode` | internal/httpapi/webui_setup_test.go:419 | webui_setup_test.go | new test: ui/apps/hub/test/setup-resources.test.ts::resource warnings
 - [x] Apps, Marketplace, instance pages (Plan 3) | test `TestSettingsMemoryHint` | internal/httpapi/webui_setup_test.go:494 | webui_setup_test.go | new test: ui/apps/hub/components/settings/editors/memory-hint.test.tsx::memory hint words and warn
 - [x] Apps, Marketplace, instance pages (Plan 3) | test `TestSetupFormMemoryHint` | internal/httpapi/webui_setup_test.go:529 | webui_setup_test.go | new test: ui/apps/hub/test/setup-resources.test.ts::memory hint in the form
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-avail-n1` | web/availability.js:72 | webui_availability_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-n1-level` | web/availability.js:75 | webui_availability_test.go, webui_ha_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-avail-tab` | web/availability.js:83 | webui_availability_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-avail-priority` | web/availability.js:85 | webui_availability_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | id `#avail-priority` | web/availability.js:85 | webui_availability_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-avail-mode` | web/availability.js:89 | webui_availability_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-avail-prefer` | web/availability.js:93 | webui_availability_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-avail-prefer-kind` | web/availability.js:94 | webui_availability_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-avail-class` | web/availability.js:95 | webui_availability_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-avail-site` | web/availability.js:97 | webui_availability_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-avail-nodes` | web/availability.js:101 | webui_availability_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-avail-node` | web/availability.js:104 | webui_availability_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-avail-act` | web/availability.js:109 | webui_availability_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-avail-act="save"` | web/availability.js:109 | webui_availability_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-avail-confirm` | web/availability.js:111 | webui_availability_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-avail-status` | web/availability.js:111 | webui_availability_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-avail-n1-error` | web/availability.js:160 | webui_availability_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-avail-act="confirm"` | web/availability.js:161 | webui_availability_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-avail-act="cancel"` | web/availability.js:162 | webui_availability_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-avail-error` | web/availability.js:171 | webui_availability_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | confirm `r.refused.error + '.\n\nRaise ' + id + ' to ' + priority + ' anyway?'` | web/availability.js:233 | webui_availability_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-check` | web/dbupgrade.js:5 | webui_dbupgrade_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-dbup-section` | web/dbupgrade.js:30 | webui_dbupgrade_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-dbup-row` | web/dbupgrade.js:33 | webui_dbupgrade_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-dbup-open` | web/dbupgrade.js:40 | webui_dbupgrade_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-dbup-hold-id` | web/dbupgrade.js:43 | webui_dbupgrade_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-dbup-hold` | web/dbupgrade.js:43 | webui_dbupgrade_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-dbup-release` | web/dbupgrade.js:44 | webui_dbupgrade_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-dbup-box` | web/dbupgrade.js:47 | webui_dbupgrade_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-dbup-dialog` | web/dbupgrade.js:60 | webui_dbupgrade_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-dbup-refusals` | web/dbupgrade.js:62 | webui_dbupgrade_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-dbup-backup` | web/dbupgrade.js:70 | webui_dbupgrade_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-dbup-skip` | web/dbupgrade.js:74 | webui_dbupgrade_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-dbup-typed-want` | web/dbupgrade.js:77 | webui_dbupgrade_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-dbup-typed` | web/dbupgrade.js:78 | webui_dbupgrade_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | id `#dbup-typed` | web/dbupgrade.js:78 | webui_dbupgrade_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-dbup-go` | web/dbupgrade.js:79 | webui_dbupgrade_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-dbup-cancel` | web/dbupgrade.js:80 | webui_dbupgrade_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-dbup-result` | web/dbupgrade.js:80 | webui_dbupgrade_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | fresh-auth `PortcullisFreshAuth.start` | web/dbupgrade.js:103 | webui_dbupgrade_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | fresh-auth `open('[data-dbup-box]')` (calls PortcullisFreshAuth.start) | web/dbupgrade.js:130 | webui_dbupgrade_test.go | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-avail-n1` | web/availability.js:72 | webui_availability_test.go | new test: ui/apps/hub/components/availability/availability-tab.test.tsx::tab renders priority, runs on, nodes and N−1
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-n1-level` | web/availability.js:75 | webui_availability_test.go, webui_ha_test.go | new test: ui/apps/hub/components/availability/availability-tab.test.tsx::tab renders priority, runs on, nodes and N−1
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-avail-tab` | web/availability.js:83 | webui_availability_test.go | new test: ui/apps/hub/components/availability/availability-tab.test.tsx::tab renders priority, runs on, nodes and N−1
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-avail-priority` | web/availability.js:85 | webui_availability_test.go | new test: ui/apps/hub/components/availability/availability-tab.test.tsx::tab renders priority, runs on, nodes and N−1
+- [x] Apps, Marketplace, instance pages (Plan 3) | id `#avail-priority` | web/availability.js:85 | webui_availability_test.go | new test: ui/apps/hub/components/availability/availability-tab.test.tsx::tab renders priority, runs on, nodes and N−1
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-avail-mode` | web/availability.js:89 | webui_availability_test.go | new test: ui/apps/hub/components/availability/availability-tab.test.tsx::tab renders priority, runs on, nodes and N−1
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-avail-prefer` | web/availability.js:93 | webui_availability_test.go | new test: ui/apps/hub/components/availability/availability-tab.test.tsx::tab renders priority, runs on, nodes and N−1
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-avail-prefer-kind` | web/availability.js:94 | webui_availability_test.go | new test: ui/apps/hub/components/availability/availability-tab.test.tsx::tab renders priority, runs on, nodes and N−1
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-avail-class` | web/availability.js:95 | webui_availability_test.go | new test: ui/apps/hub/components/availability/availability-tab.test.tsx::tab renders priority, runs on, nodes and N−1
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-avail-site` | web/availability.js:97 | webui_availability_test.go | new test: ui/apps/hub/components/availability/availability-tab.test.tsx::tab renders priority, runs on, nodes and N−1
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-avail-nodes` | web/availability.js:101 | webui_availability_test.go | new test: ui/apps/hub/components/availability/availability-tab.test.tsx::tab renders priority, runs on, nodes and N−1
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-avail-node` | web/availability.js:104 | webui_availability_test.go | new test: ui/apps/hub/components/availability/availability-tab.test.tsx::tab renders priority, runs on, nodes and N−1
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-avail-act` | web/availability.js:109 | webui_availability_test.go | new test: ui/apps/hub/components/availability/availability-tab.test.tsx::tab renders priority, runs on, nodes and N−1
+- [x] Apps, Marketplace, instance pages (Plan 3) | value `data-avail-act="save"` | web/availability.js:109 | webui_availability_test.go | new test: ui/apps/hub/components/availability/availability-tab.test.tsx::tab renders priority, runs on, nodes and N−1
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-avail-confirm` | web/availability.js:111 | webui_availability_test.go | new test: ui/apps/hub/components/availability/availability-tab.test.tsx::refused raise asks inline; Raise anyway resends with force
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-avail-status` | web/availability.js:111 | webui_availability_test.go | new test: ui/apps/hub/components/availability/availability-tab.test.tsx::tab renders priority, runs on, nodes and N−1
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-avail-n1-error` | web/availability.js:160 | webui_availability_test.go | new test: ui/apps/hub/components/availability/availability-tab.test.tsx::N−1 unavailable says why; Save still works
+- [x] Apps, Marketplace, instance pages (Plan 3) | value `data-avail-act="confirm"` | web/availability.js:161 | webui_availability_test.go | new test: ui/apps/hub/components/availability/availability-tab.test.tsx::refused raise asks inline; Raise anyway resends with force
+- [x] Apps, Marketplace, instance pages (Plan 3) | value `data-avail-act="cancel"` | web/availability.js:162 | webui_availability_test.go | new test: ui/apps/hub/components/availability/availability-tab.test.tsx::refused raise asks inline; Raise anyway resends with force
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-avail-error` | web/availability.js:171 | webui_availability_test.go | new test: ui/apps/hub/components/availability/availability-tab.test.tsx::a plain error shows inline, no confirm
+- [x] Apps, Marketplace, instance pages (Plan 3) | confirm `r.refused.error + '.\n\nRaise ' + id + ' to ' + priority + ' anyway?'` | web/availability.js:233 | webui_availability_test.go | new test: ui/apps/hub/components/availability/availability-tab.test.tsx::refused raise asks inline; Raise anyway resends with force
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-check` | web/dbupgrade.js:5 | webui_dbupgrade_test.go | new test: ui/apps/hub/components/database/upgrade-panel.test.tsx::panel: plan, steps, backup choice, skip only when big
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-dbup-section` | web/dbupgrade.js:30 | webui_dbupgrade_test.go | new test: ui/apps/hub/components/database/database-tab.test.tsx::database card rows and words
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-dbup-row` | web/dbupgrade.js:33 | webui_dbupgrade_test.go | new test: ui/apps/hub/components/database/database-tab.test.tsx::database card rows and words
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-dbup-open` | web/dbupgrade.js:40 | webui_dbupgrade_test.go | new test: ui/apps/hub/components/database/database-tab.test.tsx::database card rows and words
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-dbup-hold-id` | web/dbupgrade.js:43 | webui_dbupgrade_test.go | new test: ui/apps/hub/components/database/hold-card.test.tsx::hold release asks for the id and posts {confirm}
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-dbup-hold` | web/dbupgrade.js:43 | webui_dbupgrade_test.go | new test: ui/apps/hub/components/database/hold-card.test.tsx::hold release asks for the id and posts {confirm}
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-dbup-release` | web/dbupgrade.js:44 | webui_dbupgrade_test.go | new test: ui/apps/hub/components/database/hold-card.test.tsx::hold release asks for the id and posts {confirm}
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-dbup-box` | web/dbupgrade.js:47 | webui_dbupgrade_test.go | new test: ui/apps/hub/components/database/upgrade-panel.test.tsx::panel: plan, steps, backup choice, skip only when big
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-dbup-dialog` | web/dbupgrade.js:60 | webui_dbupgrade_test.go | new test: ui/apps/hub/components/database/upgrade-panel.test.tsx::panel: plan, steps, backup choice, skip only when big
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-dbup-refusals` | web/dbupgrade.js:62 | webui_dbupgrade_test.go | new test: ui/apps/hub/components/database/upgrade-panel.test.tsx::refusals show and Upgrade now stays disabled
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-dbup-backup` | web/dbupgrade.js:70 | webui_dbupgrade_test.go | new test: ui/apps/hub/components/database/upgrade-panel.test.tsx::panel: plan, steps, backup choice, skip only when big
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-dbup-skip` | web/dbupgrade.js:74 | webui_dbupgrade_test.go | new test: ui/apps/hub/components/database/upgrade-panel.test.tsx::panel: plan, steps, backup choice, skip only when big
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-dbup-typed-want` | web/dbupgrade.js:77 | webui_dbupgrade_test.go | new test: ui/apps/hub/components/database/upgrade-panel.test.tsx::typed phrase exact match enables Upgrade now
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-dbup-typed` | web/dbupgrade.js:78 | webui_dbupgrade_test.go | new test: ui/apps/hub/components/database/upgrade-panel.test.tsx::typed phrase exact match enables Upgrade now
+- [x] Apps, Marketplace, instance pages (Plan 3) | id `#dbup-typed` | web/dbupgrade.js:78 | webui_dbupgrade_test.go | new test: ui/apps/hub/components/database/upgrade-panel.test.tsx::typed phrase exact match enables Upgrade now
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-dbup-go` | web/dbupgrade.js:79 | webui_dbupgrade_test.go | new test: ui/apps/hub/components/database/upgrade-panel.test.tsx::typed phrase exact match enables Upgrade now
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-dbup-cancel` | web/dbupgrade.js:80 | webui_dbupgrade_test.go | new test: ui/apps/hub/components/database/upgrade-panel.test.tsx::typed phrase exact match enables Upgrade now
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-dbup-result` | web/dbupgrade.js:80 | webui_dbupgrade_test.go | new test: ui/apps/hub/components/database/upgrade-panel.test.tsx::refusals show and Upgrade now stays disabled
+- [x] Apps, Marketplace, instance pages (Plan 3) | fresh-auth `PortcullisFreshAuth.start` | web/dbupgrade.js:103 | webui_dbupgrade_test.go | new test: ui/apps/hub/components/database/upgrade-panel.test.tsx::freshAuth is called synchronously in the click, then POST carries the proof and choices
+- [x] Apps, Marketplace, instance pages (Plan 3) | fresh-auth `open('[data-dbup-box]')` (calls PortcullisFreshAuth.start) | web/dbupgrade.js:130 | webui_dbupgrade_test.go | new test: ui/apps/hub/components/database/upgrade-panel.test.tsx::freshAuth is called synchronously in the click, then POST carries the proof and choices
 - [x] Apps, Marketplace, instance pages (Plan 3) | route `/^#(?:apps\/[a-z0-9]+(?:-[a-z0-9]+)*(?:\/(?:overview\|settings\|groups\|filesharing\|logs\|usage\|backups\|ai\|vpn\|mail\|expert)\|\/settings\/[A-Za-z0-9_.-]{1,128})?\|settings\/(?:signin\|network\|storage\|mail\|ai\|servers\|ssh\|sources)\|access\/(?:ssh(?:\/(?:hosts\|hostgroups\|grants\|certs))?\|vpn)\|usage(?:\/storage)?\|backups(?:\/core)?)$/` | web/doctor.js:209 | webui_apps_test.go, webui_doctorlink_test.go, webui_filesharing_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/instance/instance-page.test.tsx::old hash #apps/<id>/settings/<field> lands on the Settings tab at the option
 - [x] Apps, Marketplace, instance pages (Plan 3) | id `#tab-apps` | web/index.html:927 | webui_apps_test.go, webui_settingsnav_test.go | new test: ui/apps/hub/components/apps/apps-page.test.tsx::renders in #tab-apps and #apps-root
 - [x] Apps, Marketplace, instance pages (Plan 3) | id `#admin-hint` | web/index.html:928 | — | new test: ui/apps/hub/components/apps/admin-hint.test.tsx::admin hint only for the bootstrap admin
@@ -321,18 +321,18 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-env-add-open` | web/index.html:3503 | — | new test: ui/apps/hub/components/expert/env-table.test.tsx::add form refuses bad names inline and sends nothing
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-env-msg` | web/index.html:3504 | — | new test: ui/apps/hub/components/expert/env-table.test.tsx::Override… then Save PUTs the value; Reset DELETEs
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-env-cancel` | web/index.html:3528 | — | new test: ui/apps/hub/components/expert/env-table.test.tsx::Override… then Save PUTs the value; Reset DELETEs
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-fs-view` | web/index.html:3658 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-fs-key` | web/index.html:3666 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-fs-row` | web/index.html:3666 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-fs-user` | web/index.html:3666 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-fs-act` | web/index.html:3668 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-fs-revoke` | web/index.html:3669 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-doctor-fix` | web/index.html:3707 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-doctor-fp` | web/index.html:3707 | webui_filesharing_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-doctor-fix="rebind_port"` | web/index.html:3707 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-fs-reload` | web/index.html:3710 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-fs-revoke-go` | web/index.html:3722 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-fs-cancel` | web/index.html:3723 | — | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-fs-view` | web/index.html:3658 | — | new test: ui/apps/hub/components/filesharing/filesharing-tab.test.tsx::rows words from credRowStatus
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-fs-key` | web/index.html:3666 | — | new test: ui/apps/hub/components/filesharing/filesharing-tab.test.tsx::rows words from credRowStatus
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-fs-row` | web/index.html:3666 | — | new test: ui/apps/hub/components/filesharing/filesharing-tab.test.tsx::rows words from credRowStatus
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-fs-user` | web/index.html:3666 | — | new test: ui/apps/hub/components/filesharing/filesharing-tab.test.tsx::rows words from credRowStatus
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-fs-act` | web/index.html:3668 | — | new test: ui/apps/hub/components/filesharing/filesharing-tab.test.tsx::revoke asks inline, Cancel focused, then DELETE and the 30 s note
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-fs-revoke` | web/index.html:3669 | — | new test: ui/apps/hub/components/filesharing/filesharing-tab.test.tsx::revoke asks inline, Cancel focused, then DELETE and the 30 s note
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-doctor-fix` | web/index.html:3707 | — | new test: ui/apps/hub/components/filesharing/filesharing-tab.test.tsx::LAN-only banner links to the doctor fix
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-doctor-fp` | web/index.html:3707 | webui_filesharing_test.go | new test: ui/apps/hub/components/filesharing/filesharing-tab.test.tsx::LAN-only banner links to the doctor fix
+- [x] Apps, Marketplace, instance pages (Plan 3) | value `data-doctor-fix="rebind_port"` | web/index.html:3707 | — | new test: ui/apps/hub/components/filesharing/filesharing-tab.test.tsx::LAN-only banner links to the doctor fix
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-fs-reload` | web/index.html:3710 | — | new test: ui/apps/hub/components/filesharing/filesharing-tab.test.tsx::refresh refetches
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-fs-revoke-go` | web/index.html:3722 | — | new test: ui/apps/hub/components/filesharing/filesharing-tab.test.tsx::revoke asks inline, Cancel focused, then DELETE and the 30 s note
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-fs-cancel` | web/index.html:3723 | — | new test: ui/apps/hub/components/filesharing/filesharing-tab.test.tsx::revoke asks inline, Cancel focused, then DELETE and the 30 s note
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-lan-ack` | web/index.html:3767 | — | new test: ui/apps/hub/components/apps/instance-actions.test.tsx::Enable asks LAN-only with a required tick
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-lan-cancel` | web/index.html:3768 | — | new test: ui/apps/hub/components/apps/instance-actions.test.tsx::Enable asks LAN-only with a required tick
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-lan-go` | web/index.html:3769 | — | new test: ui/apps/hub/components/apps/instance-actions.test.tsx::Enable asks LAN-only with a required tick
@@ -437,23 +437,23 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Apps, Marketplace, instance pages (Plan 3) | id `#inst-del-result` | web/index.html:5044 | — | new test: ui/apps/hub/components/delete/deleted-result.test.tsx::result page: backup line, warnings, no-backup line
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-inst-delete` | web/index.html:5045 | — | new test: ui/apps/hub/components/delete/delete-flow.test.tsx::typed id must match exactly; #cf-typed and #cf-approve[data-inst-delete]
 - [x] Apps, Marketplace, instance pages (Plan 3) | value `data-inst-delete="1"` | web/index.html:5045 | webui_drift_test.go, webui_servers_test.go | new test: ui/apps/hub/components/delete/delete-flow.test.tsx::typed id must match exactly; #cf-typed and #cf-approve[data-inst-delete]
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-bk-now` | web/index.html:5097 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-bk-result` | web/index.html:5100 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-bk-instance` | web/index.html:5109 | webui_backups_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-bk-restore` | web/index.html:5109 | webui_backups_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-bk-restore-as` | web/index.html:5110 | webui_backups_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-bk-template` | web/index.html:5110 | webui_backups_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-bk-delete` | web/index.html:5111 | webui_backups_test.go, webui_delete_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-bk-exists` | web/index.html:5111 | webui_backups_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-bk-panel` | web/index.html:5112 | webui_backups_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | id `#inst-restore-id` | web/index.html:5134 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-bk-go-new` | web/index.html:5135 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-bk-cancel` | web/index.html:5136 | webui_delete_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-bk-cancel="1"` | web/index.html:5136 | webui_delete_test.go, webui_drift_test.go, webui_servers_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-bk-go-same` | web/index.html:5144 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-bk-del-confirm` | web/index.html:5171 | webui_delete_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-bk-go-delete` | web/index.html:5172 | webui_delete_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-open-instance` | web/index.html:5218 | — | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-bk-now` | web/index.html:5097 | — | new test: ui/apps/hub/components/backups-tab/backups-tab.test.tsx::Back up now opens the sheet and shows the written line
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-bk-result` | web/index.html:5100 | — | new test: ui/apps/hub/components/backups-tab/backups-tab.test.tsx::Back up now opens the sheet and shows the written line
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-bk-instance` | web/index.html:5109 | webui_backups_test.go | new test: ui/apps/hub/components/backups-tab/backups-tab.test.tsx::list rows with their hooks and actions
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-bk-restore` | web/index.html:5109 | webui_backups_test.go | new test: ui/apps/hub/components/backups-tab/backups-tab.test.tsx::list rows with their hooks and actions
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-bk-restore-as` | web/index.html:5110 | webui_backups_test.go | new test: ui/apps/hub/components/backups-tab/backups-tab.test.tsx::list rows with their hooks and actions
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-bk-template` | web/index.html:5110 | webui_backups_test.go | new test: ui/apps/hub/components/backups-tab/backups-tab.test.tsx::list rows with their hooks and actions
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-bk-delete` | web/index.html:5111 | webui_backups_test.go, webui_delete_test.go | new test: ui/apps/hub/components/backups-tab/backups-tab.test.tsx::list rows with their hooks and actions
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-bk-exists` | web/index.html:5111 | webui_backups_test.go | new test: ui/apps/hub/components/backups-tab/backups-tab.test.tsx::list rows with their hooks and actions
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-bk-panel` | web/index.html:5112 | webui_backups_test.go | new test: ui/apps/hub/components/backups-tab/backups-tab.test.tsx::list rows with their hooks and actions
+- [x] Apps, Marketplace, instance pages (Plan 3) | id `#inst-restore-id` | web/index.html:5134 | — | new test: ui/apps/hub/components/backups-tab/restore-as-panel.test.tsx::restore as new refusal lands at #inst-restore-id
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-bk-go-new` | web/index.html:5135 | — | new test: ui/apps/hub/components/backups-tab/restore-as-panel.test.tsx::restore as new refusal lands at #inst-restore-id
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-bk-cancel` | web/index.html:5136 | webui_delete_test.go | new test: ui/apps/hub/components/backups-tab/restore-panel.test.tsx::restore here posts {archive} and opens the sheet
+- [x] Apps, Marketplace, instance pages (Plan 3) | value `data-bk-cancel="1"` | web/index.html:5136 | webui_delete_test.go, webui_drift_test.go, webui_servers_test.go | new test: ui/apps/hub/components/backups-tab/restore-panel.test.tsx::restore here posts {archive} and opens the sheet
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-bk-go-same` | web/index.html:5144 | — | new test: ui/apps/hub/components/backups-tab/restore-panel.test.tsx::restore here posts {archive} and opens the sheet
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-bk-del-confirm` | web/index.html:5171 | webui_delete_test.go | new test: ui/apps/hub/components/backups-tab/delete-backup-panel.test.tsx::delete: exact archive name, encoded path
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-bk-go-delete` | web/index.html:5172 | webui_delete_test.go | new test: ui/apps/hub/components/backups-tab/delete-backup-panel.test.tsx::delete: exact archive name, encoded path
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-open-instance` | web/index.html:5218 | — | new test: ui/apps/hub/components/backups-tab/restore-as-panel.test.tsx::restore as new success offers Open <target>
 - [x] Apps, Marketplace, instance pages (Plan 3) | value `data-part="bool"` | web/index.html:5343 | webui_records_test.go | new test: ui/apps/hub/components/settings/editors/bool.test.tsx::each data-part renders and reports canonical values
 - [x] Apps, Marketplace, instance pages (Plan 3) | value `data-ipane="logs"` | web/index.html:5350 | webui_usage_test.go | new test: ui/apps/hub/components/instance/tab-bar.test.tsx::tab bar: data-ptab / data-ipane, aria-current, phone scroll
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-reach` | web/index.html:5495 | — | new test: ui/apps/hub/components/instance/access-tab.test.tsx::shows mode, providers and public-links
@@ -515,7 +515,7 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-drain` | web/mailprovider.js:160 | webui_mail_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-mailp-act="unwire"` | web/mailprovider.js:161 | webui_mail_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-mailp-status` | web/mailprovider.js:163 | webui_mail_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | fresh-auth `PortcullisFreshAuth.start` | web/mailprovider.js:198 | webui_mail_test.go | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | fresh-auth `PortcullisFreshAuth.start` | web/mailprovider.js:198 | webui_mail_test.go | new test: ui/apps/hub/components/database/upgrade-panel.test.tsx::freshAuth is called synchronously in the click, then POST carries the proof and choices
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-tab-error` | web/mailprovider.js:213 | webui_mail_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | fresh-auth `fresh('wire:')` (calls PortcullisFreshAuth.start) | web/mailprovider.js:228 | webui_mail_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | confirm `'Unwire ' + id + ' as the mail server? ' + how + ' Every mail password is voide…` | web/mailprovider.js:250 | webui_mail_test.go | new test: —
@@ -816,7 +816,7 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Doctor + Usage + Live (Plan 5) | hook `data-share-sub` | web/share.js:222 | webui_share_disk_test.go, webui_share_test.go | new test: —
 - [ ] Doctor + Usage + Live (Plan 5) | hook `data-share-side` | web/share.js:223 | webui_share_test.go | new test: —
 - [ ] Doctor + Usage + Live (Plan 5) | hook `data-ipane` | web/usage.js:194 | webui_share_test.go, webui_usage_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-usage-age` | web/usage.js:240 | webui_share_test.go, webui_usage_test.go | new test: —
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-usage-age` | web/usage.js:240 | webui_share_test.go, webui_usage_test.go | new test: ui/apps/hub/test/usage-instance.test.ts::storage rows: shared not in total, not measured, stale dimmed with words
 - [ ] Doctor + Usage + Live (Plan 5) | hook `data-usage-view` | web/usage.js:272 | webui_share_test.go, webui_usage_test.go | new test: —
 - [ ] Doctor + Usage + Live (Plan 5) | hook `data-usage-job` | web/usage.js:285 | webui_usage_test.go | new test: —
 - [ ] Doctor + Usage + Live (Plan 5) | hook `data-usage-toggle` | web/usage.js:292 | webui_share_test.go, webui_usage_test.go | new test: —

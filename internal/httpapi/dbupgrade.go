@@ -87,9 +87,7 @@ func (s *Server) handleDBHoldRelease(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	var b struct {
-		Confirm string `json:"confirm"`
-	}
+	var b dbHoldReleaseBody
 	if !decodeStrict(w, r, &b, `{"confirm": "<instance-id>"}`) {
 		return
 	}
@@ -98,16 +96,36 @@ func (s *Server) handleDBHoldRelease(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, defaultStatus(err, http.StatusInternalServerError), http.StatusInternalServerError)
 		return
 	}
-	writeJSON(w, map[string]any{"released": true, "databases": s.Hub.InstanceDatabases(id)})
+	writeJSON(w, dbHoldReleased{Databases: s.Hub.InstanceDatabases(id), Released: true})
+}
+
+// dbHoldReleaseBody is POST /api/instances/{id}/db-hold/release's.
+type dbHoldReleaseBody struct {
+	Confirm string `json:"confirm"`
+}
+
+// dbHoldReleased is its answer: the instance's databases after the
+// release (null when it declares none). The keys in the old map's
+// (sorted) order.
+type dbHoldReleased struct {
+	Databases []hub.DatabaseView `json:"databases"`
+	Released  bool               `json:"released"`
 }
 
 // dbUpgradeBody is POST /api/instances/{id}/db-upgrade's.
 type dbUpgradeBody struct {
 	PlanHash      string `json:"plan_hash"`
 	Typed         string `json:"typed"`
-	Backup        string `json:"backup"`
-	SkipDataCheck bool   `json:"skip_data_check"`
+	Backup        string `json:"backup,omitempty"`
+	SkipDataCheck bool   `json:"skip_data_check,omitempty"`
 	freshBody
+}
+
+// dbUpgradePreviewView is GET /api/instances/{id}/db-upgrade: the
+// preview and the fresh sign-in's client.
+type dbUpgradePreviewView struct {
+	*hub.DBUpgradePreview
+	FreshAuth *freshauth.AuthorizeInfo `json:"fresh_auth"`
 }
 
 const dbUpgradeUsage = `{"plan_hash": "<the preview's>", "typed": "<the preview's typed line>", "backup": "instance"|"database" (optional), "skip_data_check": false (optional), ` + freshUsage + `}`
@@ -126,10 +144,7 @@ func (s *Server) handleDBUpgradePreview(w http.ResponseWriter, r *http.Request) 
 		writeAPIErr(w, err)
 		return
 	}
-	writeJSON(w, struct {
-		*hub.DBUpgradePreview
-		FreshAuth *freshauth.AuthorizeInfo `json:"fresh_auth"`
-	}{p, s.Hub.AdminFreshAuthInfo()})
+	writeJSON(w, dbUpgradePreviewView{p, s.Hub.AdminFreshAuthInfo()})
 }
 
 func (s *Server) handleDBUpgrade(w http.ResponseWriter, r *http.Request) {

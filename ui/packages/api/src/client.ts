@@ -138,6 +138,33 @@ export type InstanceCreateBody = components['schemas']['InstanceCreateBody'];
 export type InstanceDefaults = components['schemas']['InstanceDefaults'];
 export type HostRouter = components['schemas']['HostRouter'];
 export type InstanceDomain = components['schemas']['InstanceDomain'];
+/** GET /api/instances/{id}/db-upgrade: the plan, steps, refusals and fresh_auth. */
+export type DBUpgradePreview = components['schemas']['DBUpgradePreview'];
+export type DBUpgradeStep = components['schemas']['DBUpgradeStep'];
+/** POST /api/instances/{id}/db-upgrade's body (202 AsyncOp). */
+export type DBUpgradeBody = components['schemas']['DBUpgradeBody'];
+/** POST /api/instances/{id}/db-hold/release: {databases, released}. */
+export type DBHoldReleased = components['schemas']['DBHoldReleased'];
+export type DatabaseView = components['schemas']['DatabaseView'];
+/** GET /api/instances/{id}/backups: one archive. */
+export type BackupView = components['schemas']['BackupEntry'];
+/** POST /api/instances/restore's body (202 AsyncOp). */
+export type RestoreAsBody = components['schemas']['RestoreAsBody'];
+/** GET /api/usage/instances/{id}: the instance's usage group. */
+export type InstanceUsage = components['schemas']['UsageGroup'];
+/** GET /api/instances/{id}/credentials: one entry per person_secret option. */
+export type CredentialsView = components['schemas']['CredentialsView'];
+export type CredentialRow = components['schemas']['CredentialRow'];
+export type HookFolder = components['schemas']['HookFolder'];
+/** GET / PUT /api/instances/{id}/availability. */
+export type AvailabilityView = components['schemas']['AvailabilityView'];
+export type AvailabilityNode = components['schemas']['AvailabilityNode'];
+export type RunsOn = components['schemas']['RunsOn'];
+export type NMinus1Result = components['schemas']['NMinus1Result'];
+/** PUT /api/instances/{id}/availability's body. */
+export type AvailabilityBody = components['schemas']['AvailabilityBody'];
+/** PUT /api/instances/{id}/availability's 409 when the N−1 check refuses. */
+export type AvailabilityRefusal = components['schemas']['AvailabilityRefusal'];
 /** What an op record's hint points at (`ports` | `settings`). */
 export type HintAction = NonNullable<OpRecord['hint_action']>;
 

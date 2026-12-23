@@ -1146,11 +1146,12 @@ func (h *Hub) restoreInstanceAs(ctx context.Context, archive, newID string, acto
 	if !archiveRe.MatchString(archive) {
 		return res, statusErr(400, "archive must be <instance-id>/<YYYYMMDDTHHMMSSZ>.tar, relative to the backups directory")
 	}
+	// The id refusals name their field, as create's (§11.9): the UI puts them at the id input.
 	if !templates.InstanceIDRe.MatchString(newID) {
-		return res, statusErr(400, "instance id %q must match %s", newID, templates.InstanceIDRe)
+		return res, fieldErr(400, "id", CodeInvalid, "instance id %q must match %s", newID, templates.InstanceIDRe)
 	}
 	if err := templates.CheckIDShape(newID); err != nil {
-		return res, statusErr(400, "instance %v", err)
+		return res, fieldErr(400, "id", CodeInvalid, "instance %v", err)
 	}
 	if label != "" {
 		if err := CheckLabel(label); err != nil {
@@ -1169,7 +1170,7 @@ func (h *Hub) restoreInstanceAs(ctx context.Context, archive, newID string, acto
 	groupsAPI := h.groups
 	h.mu.RUnlock()
 	if exists {
-		return res, statusErr(409, "instance %s already exists", newID)
+		return res, fieldErr(409, "id", CodeTaken, "instance %s already exists", newID)
 	}
 	// In use until the restore ends: DeleteBackup refuses it meanwhile.
 	defer h.leaseArchive(archive)()
