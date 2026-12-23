@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { ApiError } from '@portcullis/api';
 import { initDraft } from '../lib/settings/draft';
 import { addRecord } from '../lib/settings/records';
-import { barError, errorLabel, fieldKey, PICK_KEY, refusalText } from '../lib/settings/errors';
+import { barError, errorLabel, fieldKey, PICK_KEY, PUBLIC_KEY, SIGNIN_KEY, portKey, refusalText } from '../lib/settings/errors';
 import { sambaPanel } from './fixtures/settings';
 
 const err = (field: string | undefined, status = 400, msg = 'refused') => new ApiError(msg, status, undefined, field, 'invalid');
@@ -40,16 +40,41 @@ describe('settings refusals by field', () => {
     expect(fieldKey(err('settings.gone'), d)).toBeUndefined();
     expect(fieldKey(err(undefined), d)).toBeUndefined();
     expect(fieldKey(err(''), d)).toBeUndefined();
-    expect(fieldKey(err('ports.SMB_PORT'), d)).toBeUndefined();
-    expect(fieldKey(err('sign_in'), d)).toBeUndefined();
-    expect(fieldKey(err('public_access'), d)).toBeUndefined();
     expect(fieldKey(err('setup.workgroup'), d)).toBeUndefined();
     expect(fieldKey(err('settings.Bad-Key'), d)).toBeUndefined();
   });
 
+  it('fieldKey routes sign-in, public access and port refusals to their slots', () => {
+    const d = initDraft(structuredClone(sambaPanel));
+    // ports.<key>: that port's row, the host port or its bind address.
+    expect(fieldKey(err('ports.SMB_PORT'), d)).toBe(portKey('SMB_PORT'));
+    expect(fieldKey(err('ports.SMB_PORT_BIND'), d)).toBe(portKey('SMB_PORT'));
+    expect(portKey('SMB_PORT')).toBe('port:SMB_PORT');
+    // A port the panel hasn't got: the bar's.
+    expect(fieldKey(err('ports.NOPE'), d)).toBeUndefined();
+    expect(fieldKey(err('ports.NOPE_BIND'), d)).toBeUndefined();
+    // Without a draft: the port as named.
+    expect(fieldKey(err('ports.SMB_PORT_BIND'))).toBe('port:SMB_PORT_BIND');
+    expect(fieldKey(err('ports.bad key'))).toBeUndefined();
+    // The sign-in mode and the public exceptions.
+    expect(fieldKey(err('sign_in'), d)).toBe(SIGNIN_KEY);
+    expect(fieldKey(err('public_access'), d)).toBe(PUBLIC_KEY);
+    expect(SIGNIN_KEY).toBe('signin-mode');
+    expect(PUBLIC_KEY).toBe('public-access');
+    // Their labels in the bar.
+    expect(errorLabel(d, portKey('SMB_PORT'))).toBe('SMB');
+    expect(errorLabel(d, SIGNIN_KEY)).toBe('Sign-in mode');
+    expect(errorLabel(d, PUBLIC_KEY)).toBe('Public exceptions');
+    expect(barError(err('sign_in', 400), SIGNIN_KEY, errorLabel(d, SIGNIN_KEY))).toBe('See Sign-in mode.');
+    expect(barError(err('ports.SMB_PORT', 409), portKey('SMB_PORT'), 'SMB')).toBe('Refused (409): see SMB.');
+  });
+
   it('barError, as the old placeError', () => {
-    expect(barError(err('settings.workgroup', 409), 'Workgroup')).toBe('Refused (409): see Workgroup.');
-    expect(barError(err('settings.workgroup', 400), 'Workgroup')).toBe('See Workgroup.');
+    expect(barError(err('settings.workgroup', 409), 'workgroup', 'Workgroup')).toBe('Refused (409): see Workgroup.');
+    expect(barError(err('settings.workgroup', 400), 'workgroup', 'Workgroup')).toBe('See Workgroup.');
+    // An option labelled "Sign-in" is an option: the pick's wording is the pick key's only.
+    expect(barError(err('settings.signin', 400), 'signin', 'Sign-in')).toBe('See Sign-in.');
+    expect(barError(err('settings.signin', 409), 'signin', 'Sign-in')).toBe('Refused (409): see Sign-in.');
     expect(refusalText(err('x', 409, 'changed elsewhere'))).toBe('Refused (409): changed elsewhere');
     expect(refusalText(err('x', 400, 'not a size'))).toBe('not a size');
     expect(refusalText(err('x', 403, 'not allowed'))).toBe('Error 403: not allowed');
@@ -62,7 +87,9 @@ describe('settings refusals by field', () => {
     expect(errorLabel(d, 'shares/bbbbbbbb/name')).toBe('Share 2 › Share name');
     expect(errorLabel(d, PICK_KEY)).toBe('Sign-in');
     // The pick's bar, as the old: lower-case "see" without a 409.
-    expect(barError(err('sign_in_template', 400), errorLabel(d, PICK_KEY))).toBe('see Sign-in.');
-    expect(barError(err('sign_in_template', 409), errorLabel(d, PICK_KEY))).toBe('Refused (409): see Sign-in.');
+    expect(barError(err('sign_in_template', 400), PICK_KEY, errorLabel(d, PICK_KEY))).toBe('see Sign-in.');
+    expect(barError(err('sign_in_template', 409), PICK_KEY, errorLabel(d, PICK_KEY))).toBe('Refused (409): see Sign-in.');
+    // Whatever label it is given, the pick key keeps the pick's wording.
+    expect(barError(err('sign_in_template', 400), PICK_KEY, 'Sign-in template')).toBe('see Sign-in.');
   });
 });

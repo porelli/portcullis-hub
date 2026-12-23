@@ -13,14 +13,14 @@ Columns: area | item | old source file:line | old test files | new test.
 |---|---|
 | Shell, fresh-auth, old links (Plan 1) | 5 / 32 |
 | Updates (Plan 2) | 65 / 65 |
-| Apps, Marketplace, instance pages (Plan 3) | 227 / 511 |
+| Apps, Marketplace, instance pages (Plan 3) | 234 / 511 |
 | Backups (Plan 4) | 0 / 46 |
 | Doctor + Usage + Live (Plan 5) | 0 / 135 |
 | Access (Plan 6) | 0 / 49 |
 | Settings (Plan 7) | 20 / 482 |
 | Audit + confirm page (Plan 8) | 0 / 27 |
 | people.<domain> (Plan 9) | 0 / 459 |
-| Total | 317 / 1806 |
+| Total | 324 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -251,9 +251,9 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-opp-stop` | web/index.html:1657 | — | new test: —
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-inst-act` | web/index.html:1962 | — | new test: ui/apps/hub/components/apps/apps-table.test.tsx::rows match the mockup
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-op-show` | web/index.html:1968 | webui_backups_test.go | new test: ui/apps/hub/components/apps/apps-table.test.tsx::rows match the mockup
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-signin-toggle` | web/index.html:2066 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-public-id` | web/index.html:2087 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-pub-token-remove` | web/index.html:2121 | — | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-signin-toggle` | web/index.html:2066 | — | new test: ui/apps/hub/components/settings/signin-mode.test.tsx::sign-in mode words and the native warning
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-public-id` | web/index.html:2087 | — | new test: ui/apps/hub/components/settings/public-exceptions.test.tsx::public exceptions: token rule, remove, active line
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-pub-token-remove` | web/index.html:2121 | — | new test: ui/apps/hub/components/settings/public-exceptions.test.tsx::public exceptions: token rule, remove, active line
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-ai-tab` | web/index.html:2807 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-ai-unsupported` | web/index.html:2815 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-ai-goto-settings` | web/index.html:2826 | — | new test: —
@@ -552,7 +552,7 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-mkt-empty` | web/marketplace.js:257 | webui_marketplace_test.go | new test: ui/apps/hub/components/marketplace/marketplace-page.test.tsx::empty state and Clear filters
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-mkt-for` | web/marketplace.js:376 | webui_apps_test.go, webui_filesharing_test.go, webui_mail_test.go, webui_marketplace_test.go | new test: ui/apps/hub/components/marketplace/marketplace-page.test.tsx::renders #mkt-root cards with hooks
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-ps-form` | web/settings.js:220 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-signin-pick` | web/settings.js:225 | — | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-signin-pick` | web/settings.js:225 | — | new test: ui/apps/hub/components/settings/signin-template.test.tsx::template pick lists people who can't meet it
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-ps-strip` | web/settings.js:318 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-ps-flash` | web/settings.js:319 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-ps-bar` | web/settings.js:325 | — | new test: —
@@ -616,8 +616,8 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-who-search` | web/settings.js:965 | — | new test: ui/apps/hub/components/settings/who-gets-what.test.tsx::who gets what pages and searches
 - [x] Apps, Marketplace, instance pages (Plan 3) | value `data-action="who-prev"` | web/settings.js:1022 | — | new test: ui/apps/hub/components/settings/who-gets-what.test.tsx::who gets what pages and searches
 - [x] Apps, Marketplace, instance pages (Plan 3) | value `data-action="who-next"` | web/settings.js:1024 | — | new test: ui/apps/hub/components/settings/who-gets-what.test.tsx::who gets what pages and searches
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-port` | web/settings.js:1063 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-action="port-reset"` | web/settings.js:1071 | — | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-port` | web/settings.js:1063 | — | new test: ui/apps/hub/components/settings/host-ports.test.tsx::ports reset and LAN-only warning
+- [x] Apps, Marketplace, instance pages (Plan 3) | value `data-action="port-reset"` | web/settings.js:1071 | — | new test: ui/apps/hub/components/settings/host-ports.test.tsx::ports reset and LAN-only warning
 - [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-action="retry"` | web/settings.js:1103 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-unit` | web/settings.js:1111 | — | new test: —
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-records` | web/settings.js:1279 | — | new test: ui/apps/hub/components/settings/records-group.test.tsx::cards with served and not-served words
@@ -633,7 +633,7 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-ps-changes` | web/settings.js:1445 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-ps-records` | web/settings.js:1448 | — | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-ps-bar-error` | web/settings.js:1451 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-signin-pick-err` | web/settings.js:1486 | — | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-signin-pick-err` | web/settings.js:1486 | — | new test: ui/apps/hub/components/settings/signin-template.test.tsx::template pick lists people who can't meet it
 - [x] Apps, Marketplace, instance pages (Plan 3) | confirm `'Clear ' + b.dataset.user + "'s " + ((o && o.label) \|\| key) + '? The app stops …` | web/settings.js:1862 | — | new test: ui/apps/hub/components/settings/person-entries.test.tsx::entries sections, edit saves, clear asks with the old words
 - [x] Apps, Marketplace, instance pages (Plan 3) | confirm `'Remove ' + name + '? It stops being served when you save. No file is deleted.'` | web/settings.js:1916 | — | new test: ui/apps/hub/components/settings/records-group.test.tsx::remove shows the pending line; Undo restores it in place
 - [x] Apps, Marketplace, instance pages (Plan 3) | confirm `'Clear ' + (o.label \|\| key) + '? The app loses this secret when you save.'` | web/settings.js:1960 | — | new test: ui/apps/hub/components/settings/editors/secret.test.tsx::secret: Clear asks with the old words

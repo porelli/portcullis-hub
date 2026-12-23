@@ -296,5 +296,12 @@
   "Apps, Marketplace, instance pages (Plan 3) | value `data-action=\"entry-cancel\"`": "ui/apps/hub/components/settings/person-entries.test.tsx::entries sections, edit saves, clear asks with the old words",
   "Apps, Marketplace, instance pages (Plan 3) | value `data-action=\"entry-edit\"`": "ui/apps/hub/components/settings/person-entries.test.tsx::entries sections, edit saves, clear asks with the old words",
   "Apps, Marketplace, instance pages (Plan 3) | value `data-action=\"entry-clear\"`": "ui/apps/hub/components/settings/person-entries.test.tsx::entries sections, edit saves, clear asks with the old words",
-  "Apps, Marketplace, instance pages (Plan 3) | confirm `'Clear ' + b.dataset.user + \"'s \" + ((o && o.label) || key) + '? The app stops …`": "ui/apps/hub/components/settings/person-entries.test.tsx::entries sections, edit saves, clear asks with the old words"
+  "Apps, Marketplace, instance pages (Plan 3) | confirm `'Clear ' + b.dataset.user + \"'s \" + ((o && o.label) || key) + '? The app stops …`": "ui/apps/hub/components/settings/person-entries.test.tsx::entries sections, edit saves, clear asks with the old words",
+  "Apps, Marketplace, instance pages (Plan 3) | hook `data-signin-toggle`": "ui/apps/hub/components/settings/signin-mode.test.tsx::sign-in mode words and the native warning",
+  "Apps, Marketplace, instance pages (Plan 3) | hook `data-signin-pick`": "ui/apps/hub/components/settings/signin-template.test.tsx::template pick lists people who can't meet it",
+  "Apps, Marketplace, instance pages (Plan 3) | hook `data-signin-pick-err`": "ui/apps/hub/components/settings/signin-template.test.tsx::template pick lists people who can't meet it",
+  "Apps, Marketplace, instance pages (Plan 3) | hook `data-public-id`": "ui/apps/hub/components/settings/public-exceptions.test.tsx::public exceptions: token rule, remove, active line",
+  "Apps, Marketplace, instance pages (Plan 3) | hook `data-pub-token-remove`": "ui/apps/hub/components/settings/public-exceptions.test.tsx::public exceptions: token rule, remove, active line",
+  "Apps, Marketplace, instance pages (Plan 3) | hook `data-port`": "ui/apps/hub/components/settings/host-ports.test.tsx::ports reset and LAN-only warning",
+  "Apps, Marketplace, instance pages (Plan 3) | value `data-action=\"port-reset\"`": "ui/apps/hub/components/settings/host-ports.test.tsx::ports reset and LAN-only warning"
 }
