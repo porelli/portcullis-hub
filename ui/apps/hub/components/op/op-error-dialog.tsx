@@ -60,7 +60,10 @@ function Output({ text }: { text: string }) {
       </summary>
       <pre
         ref={ref}
-        className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap rounded bg-surface-2 p-2 font-mono text-xs [overflow-wrap:anywhere]"
+        // Focusable: the keyboard can scroll it (axe scrollable-region-focusable).
+        tabIndex={0}
+        aria-label="Output"
+        className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap rounded bg-surface-2 p-2 font-mono text-xs [overflow-wrap:anywhere] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
       >
         {text}
       </pre>
@@ -94,7 +97,8 @@ export function OpErrorDialogHost() {
       {shown && d && (
         <DialogContent
           id="op-modal"
-          className="max-w-2xl"
+          // Important: cn doesn't merge, and DialogContent's own max-w-lg stays in the list.
+          className="max-w-2xl!"
           onOpenAutoFocus={(e) => {
             e.preventDefault();
             closeRef.current?.focus();

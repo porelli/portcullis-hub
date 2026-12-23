@@ -397,11 +397,15 @@ export function SetupDialog({ template: tid, another, onClose, onCreated }: Setu
           e.preventDefault();
           labelRef.current?.focus();
         }}
+        // cn doesn't merge classes: DialogContent's own grid, w-full, max-w-lg,
+        // p-6 and centring stay in the list, so each override is important
+        // (as the op sheet's), else the grid never shrinks the body and the
+        // footer falls below the screen.
         className={cn(
-          'flex max-w-none flex-col gap-0 p-0',
+          'flex! max-w-none! flex-col gap-0! p-0!',
           wide
-            ? 'max-h-[90dvh] w-[min(46rem,calc(100vw-2rem))]'
-            : 'top-auto bottom-0 left-0 h-[calc(100dvh-1.5rem)] w-full translate-x-0 translate-y-0 rounded-b-none'
+            ? 'max-h-[90dvh] w-[min(46rem,calc(100vw-2rem))]!'
+            : 'top-auto! bottom-0 left-0! h-[calc(100dvh-1.5rem)] w-full translate-x-0! translate-y-0! rounded-b-none'
         )}
       >
         <div id="inst-modal-box" ref={boxRef} className="flex min-h-0 flex-1 flex-col">
