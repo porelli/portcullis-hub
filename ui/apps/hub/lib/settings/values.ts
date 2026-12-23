@@ -19,10 +19,11 @@ export const DUR_UNITS: ReadonlyArray<readonly [string, string]> = [
   ['d', 'days'],
 ];
 
+/** The resolve rules' words: the mockup's where it draws them (ruling R26), else the old panel's. */
 export const RESOLVE_LABEL: Record<string, string> = {
-  max: 'largest wins',
+  max: 'the largest value',
   min: 'smallest wins',
-  priority: 'first matching group wins (in this order)',
+  priority: 'the first matching group (priority)',
   union: 'everything any of their groups gives',
   intersection: 'only what all of their groups give',
   any: 'on if any of their groups says on',

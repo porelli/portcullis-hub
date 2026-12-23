@@ -11,27 +11,29 @@
  * - the delivered values (data-entries-delivered), "Stored, not delivered"
  *   (data-entries-stored, with why) and "Not set" (data-entries-notset);
  * - each row (data-entry-row, data-user): the person, the value masked
- *   (never the whole value: not in the DOM, the URL, storage or a log),
+ *   (a text or number value masked, as the mockup draws; a bool or enum
+ *   by its word: person_entered values are never secrets, settings.go),
  *   "entered, 3 Dec 2026" or "set by <admin>, …", and *Edit* (entry-edit;
  *   *Set* on a person without one; only with the template's
  *   admin_override, and only for people in the population) and *Clear…*
  *   (entry-clear, with the old confirm);
- * - the edit form (data-entry-edit): the option's editor, never prefilled
- *   with the stored value, Save / Cancel (entry-save / entry-cancel);
- *   Save PUTs …/settings/entries/<key>/<user> {value}, Clear DELETEs it;
+ * - the edit form (data-entry-edit): the option's editor holding that
+ *   person's stored value (ruling R25, the mockup), Save / Cancel
+ *   (entry-save with data-user / entry-cancel); Save PUTs
+ *   …/settings/entries/<key>/<user> {value}, Clear DELETEs it;
  * - a refusal in data-entry-error.
  *
  * These go straight to the entries API, never through the draft; after
- * one, onChanged() reloads the panel's entries (the draft is kept).
+ * one, whether it worked or not, onChanged() reloads the panel's entries
+ * (the draft is kept), as the old entryRequest did.
  */
 import * as React from 'react';
 import { api, unwrap, type ApiError, type EntryRow, type OptionView, type SettingsPanel } from '@portcullis/api';
 import { Button, Input, confirm, toast } from '@portcullis/ui';
 import { dayDate } from '../../lib/instance/format';
 import { refusalText } from '../../lib/settings/errors';
-import { plural } from '../../lib/settings/values';
+import { choiceLabel, display, plural } from '../../lib/settings/values';
 import { Editor } from './editors/editor';
-import type { Reading } from './editors/option-field';
 
 export type EntriesView = SettingsPanel['entries'][string];
 
@@ -46,17 +48,25 @@ export interface PersonEntriesProps {
 }
 
 /**
- * A value as the list shows it: never whole. A value of five or more
- * words keeps its first two and its last ("+41 79 *** 12", the mockup's
- * phone numbers); one of eight or more characters its first three and
- * last two ("lea***rg"); anything shorter is "***".
+ * A text value as the list shows it: never whole, and mostly hidden. A
+ * value of five or more words keeps its first two and its last ("+41 79
+ * *** 12", the mockup's phone numbers); one of twelve or more characters
+ * its first two and last two ("le***rg": at most a third of it); anything
+ * shorter is "***".
  */
 export function maskValue(display: string): string {
   const t = String(display == null ? '' : display).trim();
   const words = t.split(/\s+/);
   if (words.length >= 5) return words.slice(0, 2).join(' ') + ' *** ' + words[words.length - 1];
-  if (t.length >= 8) return t.slice(0, 3) + '***' + t.slice(-2);
+  if (t.length >= 12) return t.slice(0, 2) + '***' + t.slice(-2);
   return '***';
+}
+
+/** What the list shows of a stored value: a bool or enum by its word, anything else masked. */
+function shownValue(o: OptionView, r: EntryRow): string {
+  if (o.type === 'bool') return display(o, r.value);
+  if (o.type === 'enum') return choiceLabel(o, r.value);
+  return maskValue(r.display);
 }
 
 const ROWS = 'flex flex-col divide-y divide-border';
@@ -68,8 +78,11 @@ export function PersonEntries({ id, o, entries, onChanged }: PersonEntriesProps)
   const [edit, setEdit] = React.useState<string | null>(null);
   const [error, setError] = React.useState('');
   const [busy, setBusy] = React.useState(false);
-  // The admin's typed reading: only while the form is open (never the stored value).
-  const typed = React.useRef<Reading | null>(null);
+  // The form's value (the editors are controlled: a bool or enum shows only
+  // what it is given) and why the typed text is no value ('' for none);
+  // emptied when the form closes.
+  const [value, setValue] = React.useState<unknown>(null);
+  const [bad, setBad] = React.useState('');
   const root = React.useRef<HTMLDivElement>(null);
   const focusEdit = React.useRef<string | null>(null);
   const live = React.useRef(true);
@@ -96,46 +109,49 @@ export function PersonEntries({ id, o, entries, onChanged }: PersonEntriesProps)
   const needle = q.trim().toLowerCase();
   const match = (user: string) => !needle || user.toLowerCase().includes(needle);
 
-  const open = (user: string) => {
-    typed.current = null;
+  const open = (user: string, stored: unknown) => {
+    setValue(stored === undefined ? null : stored);
+    setBad('');
     setError('');
     focusEdit.current = user;
     setEdit(user);
   };
   const close = () => {
-    typed.current = null;
+    setValue(null);
+    setBad('');
     setError('');
     setEdit(null);
   };
   const path = (user: string) => ({ params: { path: { id, key: o.key, user } } });
 
-  const request = async (user: string, value?: unknown) => {
+  /** Sets (v given) or clears user's value. */
+  const request = async (user: string, v?: unknown) => {
     setBusy(true);
     setError('');
     try {
-      if (value === undefined) {
+      if (v === undefined) {
         await unwrap<void>(await api.DELETE('/api/instances/{id}/settings/entries/{key}/{user}', path(user)));
       } else {
-        await unwrap<EntryRow>(await api.PUT('/api/instances/{id}/settings/entries/{key}/{user}', { ...path(user), body: { value } }));
+        await unwrap<EntryRow>(await api.PUT('/api/instances/{id}/settings/entries/{key}/{user}', { ...path(user), body: { value: v } }));
       }
       if (!live.current) return;
-      typed.current = null;
-      setEdit(null);
-      toast.success(value === undefined ? 'Value cleared' : 'Value saved');
-      onChanged?.();
+      close();
+      toast.success(v === undefined ? 'Value cleared' : 'Value saved');
     } catch (err) {
       if (live.current) setError(refusalText(err as ApiError));
     } finally {
-      if (live.current) setBusy(false);
+      if (live.current) {
+        setBusy(false);
+        onChanged?.();
+      }
     }
   };
   const save = (user: string) => {
-    const r = typed.current;
-    if (!r || r.error !== undefined || r.empty) {
-      setError((r && r.error) || 'enter a value (Clear removes it)');
+    if (bad || value === null || value === undefined) {
+      setError(bad || 'enter a value (Clear removes it)');
       return;
     }
-    void request(user, r.value);
+    void request(user, value);
   };
   const clear = async (user: string) => {
     const ok = await confirm({
@@ -152,10 +168,15 @@ export function PersonEntries({ id, o, entries, onChanged }: PersonEntriesProps)
       <Editor
         o={o}
         where="entry"
-        value={null}
+        value={value}
         label={label + ' for ' + user}
         onChange={(r) => {
-          typed.current = r;
+          if (r.error !== undefined) {
+            setBad(r.error);
+            return;
+          }
+          setBad('');
+          setValue(r.empty ? null : r.value);
         }}
         className="block min-w-0 flex-1"
       />
@@ -167,28 +188,28 @@ export function PersonEntries({ id, o, entries, onChanged }: PersonEntriesProps)
       </Button>
     </span>
   );
-  const editBtn = (user: string, text: string) => (
-    <Button write type="button" variant="ghost" size="sm" data-action="entry-edit" data-key={o.key} data-user={user} onClick={() => open(user)}>
+  const editBtn = (user: string, text: string, stored: unknown) => (
+    <Button write type="button" variant="ghost" size="sm" data-action="entry-edit" data-key={o.key} data-user={user} onClick={() => open(user, stored)}>
       {text}
     </Button>
   );
 
   const row = (r: EntryRow) => (
-    <li key={r.user} data-entry-row={r.user} data-user={r.user} className={ROW}>
+    <li key={r.user} data-entry-row={r.user} className={ROW}>
       <span className="font-medium">{r.user}</span>
       {edit === r.user ? (
         form(r.user)
       ) : (
         <>
           <span data-entry-value="" className="font-mono">
-            {maskValue(r.display)}
+            {shownValue(o, r)}
           </span>
           <span className="min-w-0 break-words text-sm text-text-muted">
             {(r.set_by && r.set_by !== r.user ? 'set by ' + r.set_by : 'entered') + ', ' + dayDate(r.updated_at)}
             {r.delivered ? '' : ' · not delivered: ' + (r.why || 'unknown')}
           </span>
           <span className="flex flex-wrap gap-2 sm:ml-auto">
-            {o.admin_override && r.why !== 'no access' && r.why !== 'directory unavailable' && editBtn(r.user, 'Edit')}
+            {o.admin_override && r.why !== 'no access' && r.why !== 'directory unavailable' && editBtn(r.user, 'Edit', r.value)}
             <Button
               write
               type="button"
@@ -254,9 +275,9 @@ export function PersonEntries({ id, o, entries, onChanged }: PersonEntriesProps)
               <div className={SUB}>Not set</div>
               <ul data-entries-notset="" className={ROWS}>
                 {n.map((u) => (
-                  <li key={u} data-entry-row={u} data-user={u} className={ROW}>
+                  <li key={u} data-entry-row={u} className={ROW}>
                     <span className="font-medium">{u}</span>
-                    {edit === u ? form(u) : o.admin_override && <span className="sm:ml-auto">{editBtn(u, 'Set')}</span>}
+                    {edit === u ? form(u) : o.admin_override && <span className="sm:ml-auto">{editBtn(u, 'Set', null)}</span>}
                   </li>
                 ))}
               </ul>

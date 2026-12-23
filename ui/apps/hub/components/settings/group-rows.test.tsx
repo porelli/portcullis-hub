@@ -148,6 +148,12 @@ describe('<GroupRows>', () => {
     );
     // The others have none.
     expect(within(rowOf(container, 'family_adults')).queryByRole('alert')).toBeNull();
+    // It's reported at once (it blocks the save, as the old rowErrors did), and goes with the row.
+    const savedKey = 'quota\u0000' + guests.getAttribute('data-uid') + '\u0000saved';
+    expect(invalid[savedKey]).toBe('group guests is no longer in the directory: choose another or remove the row');
+    expect(Object.entries(invalid).filter(([, m]) => m)).toHaveLength(1);
+    await userEvent.click(btn(guests, 'row-remove'));
+    expect(invalid[savedKey]).toBeNull();
     // A typed group is judged once it's complete, not on each keystroke.
     await userEvent.click(container.querySelector('[data-action="row-add"]')!);
     const input = rowOf(container, '').querySelector<HTMLInputElement>('input[data-row-group]')!;
@@ -177,9 +183,14 @@ describe('<GroupRows>', () => {
     };
     const panel: SettingsPanel = { ...sambaPanel, options: sambaPanel.options.map((o) => (o.key === 'quota' ? priv : o)) };
     const refusal = { field: 'settings.quota.group.guests' };
+    const invalid: Record<string, string | null> = {};
     const { container, seen } = await show(panel, 'quota', {
+      invalid,
       errors: (d) => ({ [fieldKey(refusal, d)!]: "Can't grant a privileged value: guests — has members without a security key" }),
     });
+    // The refused saved row is reported at once too.
+    const kidsKey = 'quota\u0000' + rowOf(container, 'family_kids').getAttribute('data-uid') + '\u0000saved';
+    expect(invalid[kidsKey]).toBe("can't grant a privileged value: has members without a security key");
     const refused = container.querySelector('[data-refused-group="family_kids"]')!;
     expect(refused).toHaveTextContent('family_kids — has members without a security key');
     expect(refused.closest('div')).toHaveTextContent("Can't grant a privileged value:");
@@ -196,8 +207,8 @@ describe('<GroupRows>', () => {
     const resolve = container.querySelector<HTMLSelectElement>('[data-resolve][data-key="quota"]')!;
     expect(resolve).toHaveAccessibleName('When someone is in several groups:');
     expect(Array.from(resolve.options).map((x) => [x.value, x.text])).toEqual([
-      ['', 'largest wins (template)'],
-      ['priority', 'first matching group wins (in this order)'],
+      ['', 'the largest value (template)'],
+      ['priority', 'the first matching group (priority)'],
     ]);
     expect(resolve.value).toBe('priority');
     expect((await axe(container, AXE_RULES)).violations).toEqual([]);

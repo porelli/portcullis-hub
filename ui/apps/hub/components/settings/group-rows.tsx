@@ -24,7 +24,9 @@
  * Errors are by draft key (lib/settings/errors): a row is
  * "<key>\u0000<uid>", the default row the option's key. errors are the
  * server's refusals; onInvalid(key, msg | null) reports this component's
- * own (a row without a usable group, an editor's text that is no value).
+ * own: a row without a usable group ("<key>\0<uid>"), an editor's text
+ * that is no value ("…\0value", "<key>\0default") and a saved row whose
+ * group is stale or refused ("<key>\0<uid>\0saved", at once).
  */
 import * as React from 'react';
 import type { OptionView } from '@portcullis/api';
@@ -37,6 +39,7 @@ import {
   moveRow,
   removeRow,
   rowGroupError,
+  savedRowErrors,
   setRowGroup,
   setRowValue,
 } from '../../lib/settings/groups';
@@ -104,6 +107,32 @@ export function GroupRows({ o, draft, dispatch, errors, onInvalid }: GroupRowsPr
   });
 
   const rows = draft.groups[o.key];
+  const dirGroups = draft.panel.directory_groups;
+  const saved = React.useMemo(() => (rows ? savedRowErrors(o, rows, dirGroups || []) : {}), [o, rows, dirGroups]);
+
+  // The saved rows' at-once errors are reported too (they block the save,
+  // as the old rowErrors did), under "<key>\0<uid>\0saved" so a typed
+  // group's own error never clears them; gone rows report null.
+  const reported = React.useRef<Record<string, string>>({});
+  const invalidRef = React.useRef(onInvalid);
+  React.useEffect(() => {
+    invalidRef.current = onInvalid;
+  });
+  React.useEffect(() => {
+    const now: Record<string, string> = {};
+    for (const [uid, why] of Object.entries(saved)) now[o.key + '\u0000' + uid + '\u0000saved'] = why;
+    const before = reported.current;
+    for (const k of Object.keys(before)) if (!(k in now)) invalidRef.current?.(k, null);
+    for (const [k, why] of Object.entries(now)) if (before[k] !== why) invalidRef.current?.(k, why);
+    reported.current = now;
+  }, [saved, o.key]);
+  React.useEffect(
+    () => () => {
+      for (const k of Object.keys(reported.current)) invalidRef.current?.(k, null);
+    },
+    [],
+  );
+
   if (!rows) return null;
   const p = draft.person[o.key];
   const rule = p ? p.resolve || o.resolve || 'max' : '';
@@ -215,7 +244,7 @@ export function GroupRows({ o, draft, dispatch, errors, onInvalid }: GroupRowsPr
       <ol data-rows={o.key} className="flex min-w-0 flex-col gap-2">
         {rows.map((r, i) => {
           const rk = rowKey(o.key, r.uid);
-          const stale = r.group && r.group === r.group0 ? rowGroupError(o, rows, r.uid, r.group, true, dir) : null;
+          const stale = saved[r.uid] || null;
           const err = (errors && errors[rk]) || own[rk] || own[rk + '\u0000value'] || stale || '';
           const name = r.group || 'row';
           return (

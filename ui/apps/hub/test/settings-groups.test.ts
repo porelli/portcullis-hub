@@ -9,6 +9,7 @@ import {
   removeRow,
   rowGroupError,
   rowsFrom,
+  savedRowErrors,
   staleRows,
   whoGetsWhat,
   whoNote,
@@ -128,6 +129,31 @@ describe('settings group rows', () => {
     expect(rowGroupError(quota, rows, guests.uid, 'guests', true, d.panel.directory_groups)).toBe(
       'group guests is no longer in the directory: choose another or remove the row',
     );
+  });
+
+  it('saved rows that are stale or refused at once', () => {
+    const d = initDraft(structuredClone(sambaPanel));
+    const rows = d.groups.quota!;
+    const uid = (g: string) => rows.find((r) => r.group === g)!.uid;
+    expect(savedRowErrors(quota, rows, d.panel.directory_groups)).toEqual({
+      [uid('guests')]: 'group guests is no longer in the directory: choose another or remove the row',
+    });
+    const priv: OptionView = {
+      ...quota, privileged: true,
+      group_choices: [
+        { name: 'family_adults', disabled: false },
+        { name: 'family_kids', disabled: true, reason: 'has members without a security key' },
+        { name: 'guests', disabled: false },
+      ],
+    };
+    expect(savedRowErrors(priv, rows, d.panel.directory_groups)).toEqual({
+      [uid('family_kids')]: "can't grant a privileged value: has members without a security key",
+    });
+    // A row moved to another group, or a new one, is judged when edited, not here.
+    const moved = rows.map((r) => (r.group === 'guests' ? { ...r, group: 'ghosts' } : r));
+    expect(savedRowErrors(quota, addRow(moved, 0), d.panel.directory_groups)).toEqual({});
+    // The directory unknown: the server decides.
+    expect(savedRowErrors(quota, rows, [])).toEqual({});
   });
 
   it('a row group: the old reasons', () => {

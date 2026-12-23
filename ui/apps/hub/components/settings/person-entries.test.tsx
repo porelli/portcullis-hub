@@ -59,7 +59,7 @@ function show(routes = {}, session = makeSession(), o: OptionView = phone) {
   return { ...r, sent, onChanged };
 }
 
-const users = (c: Element | null) => Array.from(c ? c.querySelectorAll('[data-entry-row]') : []).map((x) => x.getAttribute('data-user'));
+const users = (c: Element | null) => Array.from(c ? c.querySelectorAll('[data-entry-row]') : []).map((x) => x.getAttribute('data-entry-row'));
 const row = (c: HTMLElement, u: string) => c.querySelector<HTMLElement>('[data-entry-row="' + u + '"]')!;
 
 describe('<PersonEntries>', () => {
@@ -104,6 +104,9 @@ describe('<PersonEntries>', () => {
     const form = row(container, 'tom').querySelector('[data-entry-edit="tom"]')!;
     const input = within(form as HTMLElement).getByLabelText<HTMLInputElement>('Phone number for 2FA SMS for tom');
     expect(input).toHaveFocus();
+    expect(input.value).toBe('');
+    // The old hook: data-user on Save (settings.js:840).
+    expect(form.querySelector('[data-action="entry-save"]')).toHaveAttribute('data-user', 'tom');
     await userEvent.click(form.querySelector('[data-action="entry-save"]')!);
     expect(container.querySelector('[data-entry-error]')).toHaveTextContent('enter a value (Clear removes it)');
     expect(container.querySelector('[data-entry-error]')).toHaveAttribute('role', 'alert');
@@ -142,18 +145,71 @@ describe('<PersonEntries>', () => {
   });
 
   it('a refusal shows in data-entry-error with the server words', async () => {
-    const { container } = show({
+    const { container, onChanged } = show({
       ['PUT ' + BASE + 'lea']: () => json({ error: 'the value is already registered by another person', field: 'settings.phone.person.lea', code: 'unique' }, 409),
     });
     await screen.findByText('3 of 4 people with access have entered one');
     await userEvent.click(within(row(container, 'lea')).getByRole('button', { name: 'Edit' }));
+    await userEvent.clear(screen.getByLabelText('Phone number for 2FA SMS for lea'));
     await userEvent.type(screen.getByLabelText('Phone number for 2FA SMS for lea'), '+41 78 555 01 02');
     await userEvent.click(container.querySelector('[data-action="entry-save"]')!);
     const err = await screen.findByRole('alert');
     expect(err).toHaveAttribute('data-entry-error');
     expect(err).toHaveTextContent('Refused (409): the value is already registered by another person');
-    // The form stays open with what the admin typed.
+    // The form stays open with what the admin typed; the entries are reloaded anyway (the old entryRequest).
     expect(container.querySelector('[data-entry-edit="lea"]')).toBeTruthy();
+    expect(onChanged).toHaveBeenCalledTimes(1);
+  });
+
+  it('a bool value: shown as on / off, edited from the stored value, false can be set', async () => {
+    const twofa: OptionView = { ...phone, key: 'sms', label: 'SMS codes', type: 'bool', unique: false };
+    const sent = serveEditors({
+      ['PUT /api/instances/' + SAMBA + '/settings/entries/sms/lea']: () => json(entry('lea', 'off', { value: false })),
+    });
+    const ents: EntriesView = { rows: [entry('lea', 'on', { value: true }), entry('ben', 'off', { value: false })], not_set: [] };
+    const { container } = renderEditor(<PersonEntries id={SAMBA} o={twofa} entries={ents} />);
+    await screen.findByText('2 of 2 people with access have entered one');
+    expect(row(container, 'lea').querySelector('[data-entry-value]')).toHaveTextContent('on');
+    expect(row(container, 'ben').querySelector('[data-entry-value]')).toHaveTextContent('off');
+    await userEvent.click(within(row(container, 'lea')).getByRole('button', { name: 'Edit' }));
+    const sw = screen.getByRole<HTMLInputElement>('switch', { name: 'SMS codes for lea' });
+    expect(sw.checked).toBe(true);
+    await userEvent.click(sw);
+    expect(sw.checked).toBe(false);
+    await userEvent.click(sw);
+    expect(sw.checked).toBe(true);
+    await userEvent.click(sw);
+    expect(sw.checked).toBe(false);
+    await userEvent.click(container.querySelector('[data-action="entry-save"]')!);
+    await act(async () => {});
+    expect(sent.filter((s) => s.method === 'PUT')).toEqual([
+      { method: 'PUT', path: '/api/instances/' + SAMBA + '/settings/entries/sms/lea', query: '', body: { value: false } },
+    ]);
+  });
+
+  it('an enum value: shown by its label, the pick shows and is saved', async () => {
+    const lang: OptionView = {
+      ...phone, key: 'lang', label: 'Language', type: 'enum', unique: false,
+      options: [{ value: 'en', label: 'English' }, { value: 'it', label: 'Italiano' }],
+    };
+    const sent = serveEditors({
+      ['PUT /api/instances/' + SAMBA + '/settings/entries/lang/tom']: () => json(entry('tom', 'Italiano', { value: 'it' })),
+    });
+    const ents: EntriesView = { rows: [entry('lea', 'en', { value: 'en' })], not_set: ['tom'] };
+    const { container } = renderEditor(<PersonEntries id={SAMBA} o={lang} entries={ents} />);
+    await screen.findByText('1 of 2 people with access has entered one');
+    expect(row(container, 'lea').querySelector('[data-entry-value]')).toHaveTextContent('English');
+    await userEvent.click(within(row(container, 'lea')).getByRole('button', { name: 'Edit' }));
+    expect(screen.getByRole<HTMLInputElement>('radio', { name: 'English' }).checked).toBe(true);
+    await userEvent.click(container.querySelector('[data-action="entry-cancel"]')!);
+    await userEvent.click(within(row(container, 'tom')).getByRole('button', { name: 'Set' }));
+    const it = screen.getByRole<HTMLInputElement>('radio', { name: 'Italiano' });
+    expect(it.checked).toBe(false);
+    await userEvent.click(it);
+    expect(it.checked).toBe(true);
+    await userEvent.click(container.querySelector('[data-action="entry-save"]')!);
+    await act(async () => {});
+    expect(sent.filter((s) => s.method === 'PUT').map((s) => s.body)).toEqual([{ value: 'it' }]);
   });
 
   it('values are masked', async () => {
@@ -161,16 +217,19 @@ describe('<PersonEntries>', () => {
     await screen.findByText('3 of 4 people with access have entered one');
     const html = () => document.documentElement.outerHTML;
     for (const v of FULL) expect(html()).not.toContain(v);
-    // The edit form never holds the stored value.
+    // The edit form holds that one person's stored value, as the mockup draws (ruling R25); the rest stay masked.
     await userEvent.click(within(row(container, 'lea')).getByRole('button', { name: 'Edit' }));
-    expect(screen.getByLabelText<HTMLInputElement>('Phone number for 2FA SMS for lea').value).toBe('');
+    expect(screen.getByLabelText<HTMLInputElement>('Phone number for 2FA SMS for lea').value).toBe(FULL[0]);
+    for (const v of FULL.slice(1)) expect(html()).not.toContain(v);
+    await userEvent.click(container.querySelector('[data-action="entry-cancel"]')!);
     for (const v of FULL) expect(html()).not.toContain(v);
     expect(localStorage.length + sessionStorage.length).toBe(0);
     expect(window.location.href).not.toContain('555');
-    // The mask: never the whole value.
+    // The mask: most of a value stays hidden.
     expect(maskValue('+41 79 555 01 12')).toBe('+41 79 *** 12');
-    expect(maskValue('lea@example.org')).toBe('lea***rg');
-    expect(maskValue('1234567')).toBe('***');
+    expect(maskValue('lea@example.org')).toBe('le***rg');
+    expect(maskValue('12345678901')).toBe('***');
+    expect(maskValue('12345678')).toBe('***');
     expect(maskValue('')).toBe('***');
   });
 

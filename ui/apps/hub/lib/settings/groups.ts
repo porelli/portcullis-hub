@@ -114,6 +114,22 @@ export function staleRows(rows: GroupRow[], directory: string[]): string[] {
   return rows.filter((r) => r.group && r.group === r.group0 && !known.has(r.group.toLowerCase())).map((r) => r.uid);
 }
 
+/**
+ * The saved rows' errors at once, by uid: a row still naming the group it
+ * was saved with whose group has gone from the directory or is refused
+ * (the old rowsHtml put these in rowErrors, where they block the save).
+ * A new row, or one moved to another group, is judged when it's edited.
+ */
+export function savedRowErrors(o: OptionView, rows: GroupRow[], directory: string[]): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const r of rows) {
+    if (!r.group || r.group !== r.group0) continue;
+    const why = rowGroupError(o, rows, r.uid, r.group, true, directory);
+    if (why) out[r.uid] = why;
+  }
+  return out;
+}
+
 // ── who gets what ──────────────────────────────────────────────────────
 
 /** A piece of a who row's why: words, or a group name (shown as a link to the group's page). */

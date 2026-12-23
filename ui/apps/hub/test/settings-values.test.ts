@@ -68,8 +68,10 @@ describe('settings values', () => {
   it('the old words, verbatim', () => {
     expect(UNRESOLVED).toBe("unresolved: the app's own default applies");
     expect(DEBOUNCE_MS).toBe(400);
-    expect(RESOLVE_LABEL.priority).toBe('first matching group wins (in this order)');
-    expect(RESOLVE_LABEL.max).toBe('largest wins');
+    // The mockup's words where it draws them (ruling R26), else the old ones.
+    expect(RESOLVE_LABEL.priority).toBe('the first matching group (priority)');
+    expect(RESOLVE_LABEL.max).toBe('the largest value');
+    expect(RESOLVE_LABEL.min).toBe('smallest wins');
     expect(APPLIES.reload).toBe('applies: after a reload');
     expect(NO_RESTART_TEXT.account_creation).toBe(
       'Applies to accounts created from now on (existing accounts keep their value); no restart',
