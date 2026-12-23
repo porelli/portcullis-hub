@@ -133,13 +133,18 @@ export function AIActivity({ id }: { id: string }) {
           Some AI requests may be missing: a gate replica&apos;s access log couldn&apos;t all be read right now.
         </p>
       )}
-      {data?.older_not_loaded && <p className="text-sm text-text-muted">Older activity isn&apos;t loaded.</p>}
+      {data?.older_not_loaded && (
+        <p data-ai-older="" className="text-sm text-text-muted">
+          Older activity isn&apos;t loaded.
+        </p>
+      )}
       {body}
-      {data && !error && (
+      {/* Only under a non-empty table (the old UI). */}
+      {!error && rows.length > 0 && (
         <p className="text-sm text-text-muted">
           The newest {ACTIVITY_N} requests from the gate&apos;s access log (never the arguments or results). All of them:
           the{' '}
-          <Link data-ai-older="" className="underline" href={'/audit/?via=ai&instance=' + encodeURIComponent(id)}>
+          <Link data-ai-audit="" className="underline" href={'/audit/?via=ai&instance=' + encodeURIComponent(id)}>
             Audit
           </Link>{' '}
           tab, “via AI”.

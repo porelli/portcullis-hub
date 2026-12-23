@@ -206,11 +206,15 @@ export function isLocalHost(h: string): boolean {
 /**
  * Where a provider's requests go (the mockup's line): "Requests go to
  * <host> (your network)." or "Requests leave your network for <host>.";
- * a LiteLLM installed here stays on the network. Without a known host, the
+ * a LiteLLM installed here is on the network but forwards to its own
+ * providers (said so). An unknown host counts as remote. Without a host, the
  * old aiEgress sentence.
  */
 export function providerReach(p: ProviderView): string {
-  if (p.kind === 'litellm' && p.instance) return 'Requests go to ' + p.instance + ' (your network).';
+  // LiteLLM runs here, but it is a proxy: say where it sends them on.
+  if (p.kind === 'litellm' && p.instance) {
+    return 'Requests go to ' + p.instance + ' (your network), which forwards them to the providers configured in it.';
+  }
   const host = hostOf(p.base_url) || defaultHost(p);
   if (!host) return 'What people send on the AI page, and what their apps return to it, goes to ' + (p.label || p.name) + '.';
   return isLocalHost(host) ? 'Requests go to ' + host + ' (your network).' : 'Requests leave your network for ' + host + '.';

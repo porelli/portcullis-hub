@@ -105,9 +105,13 @@ describe('lib/ai/model', () => {
     expect(providerReach(provider({ base_url: 'https://openrouter.ai/api/v1' }))).toBe(
       'Requests leave your network for openrouter.ai.'
     );
+    // A host it can't place counts as remote (never overstates privacy).
+    expect(providerReach(provider({ base_url: 'http://gpu-box.example.net:8000' }))).toBe(
+      'Requests leave your network for gpu-box.example.net.'
+    );
     expect(providerReach(provider({ base_url: 'http://192.168.1.20:8000' }))).toBe('Requests go to 192.168.1.20 (your network).');
     expect(providerReach(provider({ kind: 'litellm', base_url: undefined, instance: 'litellm' }))).toBe(
-      'Requests go to litellm (your network).'
+      'Requests go to litellm (your network), which forwards them to the providers configured in it.'
     );
     expect(providerReach(provider({ kind: 'bedrock', base_url: undefined, region: 'eu-west-1' }))).toBe(
       'Requests leave your network for bedrock-runtime.eu-west-1.amazonaws.com.'

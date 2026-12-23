@@ -126,6 +126,7 @@ export function CompanionCard({
   };
 
   const revoke = async () => {
+    if (busy) return;
     const user = revokeUser.trim().toLowerCase();
     if (
       !(await confirm({
@@ -136,15 +137,19 @@ export function CompanionCard({
       }))
     )
       return;
+    setBusy(true);
     setResult(null);
     try {
       await revokeAI(id, name, user);
       setRevokeUser('');
+      void queryClient.invalidateQueries({ queryKey: ['ai-activity', id] });
       await reload();
       setResult({ ok: true, text: 'Revoked for ' + (user || 'everyone') + '.' });
       toast.success('AI credentials revoked.');
     } catch (err) {
       fail(err);
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -212,7 +217,7 @@ export function CompanionCard({
             {c.unmatched!.map((u) => (
               <li key={u} className="flex flex-wrap items-center gap-2">
                 <Mono className="text-xs">{u}</Mono>
-                <Button write type="button" size="sm" variant="outline" data-ai-dismiss="" data-user={u} onClick={() => void dismiss(u)}>
+                <Button write type="button" size="sm" variant="danger" data-ai-dismiss="" data-user={u} onClick={() => void dismiss(u)}>
                   Dismiss…
                 </Button>
               </li>
@@ -277,7 +282,7 @@ export function CompanionCard({
                 onChange={(v) => setRevokeUser(v)}
               />
             </div>
-            <Button write type="button" size="sm" variant="outline" className="text-danger-text" data-ai-revoke="" onClick={() => void revoke()}>
+            <Button write type="button" size="sm" variant="outline" className="text-danger-text" data-ai-revoke="" disabled={busy} onClick={() => void revoke()}>
               Revoke AI credentials now…
             </Button>
           </div>

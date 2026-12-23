@@ -202,9 +202,20 @@ describe('<CompanionCard>', () => {
   });
 
   it('revoke one person vs everyone: dialog words and body', async () => {
-    const sent = serve(aiView(), { [REVOKE]: () => json({ status: 'revoked' }) });
+    let release: () => void = () => {};
+    let held = true;
+    const sent = serve(aiView(), {
+      [REVOKE]: () =>
+        held
+          ? new Promise<Response>((res) => {
+              release = () => res(json({ status: 'revoked' }));
+            })
+          : json({ status: 'revoked' }),
+    });
     show(stopped);
     const c = await card();
+    const activityReads = () => sent.filter((s) => s.path === '/api/ai/activity').length;
+    await waitFor(() => expect(activityReads()).toBe(1));
 
     // Empty: everyone (revoke_all), red.
     await userEvent.click(q('[data-ai-revoke]')!);
@@ -213,7 +224,14 @@ describe('<CompanionCard>', () => {
     expect(within(dialog).getByRole('button', { name: 'Revoke' }).className).toMatch(/danger/);
     await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Cancel' })).toHaveFocus());
     await userEvent.click(within(dialog).getByRole('button', { name: 'Revoke' }));
+    // In flight: Revoke is disabled (no second POST).
+    await waitFor(() => expect(q<HTMLButtonElement>('[data-ai-revoke]')!.disabled).toBe(true));
+    held = false;
+    release();
     await waitFor(() => expect(c.querySelector('[data-ai-result]')).toHaveTextContent('Revoked for everyone.'));
+    expect(q<HTMLButtonElement>('[data-ai-revoke]')!.disabled).toBe(false);
+    // The activity is read again.
+    await waitFor(() => expect(activityReads()).toBe(2));
 
     // One person, chosen with the person picker.
     const pick = q<HTMLInputElement>('[data-ai-revoke-user]')!;
@@ -261,6 +279,8 @@ describe('<CompanionCard>', () => {
     );
     const btn = within(box).getByRole('button', { name: 'Dismiss…' });
     expect(btn).toHaveAttribute('data-ai-dismiss');
+    // Red, like the old btn-danger.
+    expect(btn.className).toMatch(/bg-danger/);
     expect(btn).toHaveAttribute('data-user', 'giulia');
     expect(within(box).getByText('giulia').tagName).toBe('CODE');
 

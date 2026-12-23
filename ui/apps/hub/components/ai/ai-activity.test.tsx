@@ -105,7 +105,7 @@ describe('<AIActivity>', () => {
     expect(alert).toHaveTextContent("the gate's access log can't be read");
     expect(q('[data-ai-companion="nextcloud-mcp"]')).not.toBeNull();
     expect(q<HTMLButtonElement>('[data-ai-save]')!.disabled).toBe(false);
-    expect(q('[data-ai-older]')).toBeNull();
+    expect(q('[data-ai-audit]')).toBeNull();
   });
 
   it('older and incomplete', async () => {
@@ -116,20 +116,23 @@ describe('<AIActivity>', () => {
     expect(q('[data-ai-incomplete]')).toHaveTextContent(
       "Some AI requests may be missing: a gate replica's access log couldn't all be read right now."
     );
-    expect(box).toHaveTextContent("Older activity isn't loaded.");
+    // data-ai-older: the old UI's note when older lines aren't loaded.
+    expect(q('[data-ai-older]')).toHaveTextContent("Older activity isn't loaded.");
     expect(box).toHaveTextContent(
       "The newest 20 requests from the gate's access log (never the arguments or results). All of them: the Audit tab, “via AI”."
     );
-    const older = q('[data-ai-older]')!;
-    expect(older).toHaveTextContent('Audit');
-    expect(linkHref(older)).toBe(`/audit/?via=ai&instance=${FAMILY}`);
+    const audit = q('[data-ai-audit]')!;
+    expect(audit).toHaveTextContent('Audit');
+    expect(linkHref(audit)).toBe(`/audit/?via=ai&instance=${FAMILY}`);
 
-    // Complete, nothing yet: no notes, the empty words.
+    // Complete, older all loaded, nothing yet: no notes, the empty words, no newest-20 note.
     cleanup();
     servePage({ routes: { [ACTIVITY]: () => json(answer({ lines: [] })) } });
     renderPage(<AIActivity id={FAMILY} />);
     expect(await screen.findByText('No AI requests yet.')).toBeInTheDocument();
     expect(q('[data-ai-incomplete]')).toBeNull();
-    expect(q('[data-ai-activity]')).not.toHaveTextContent("Older activity isn't loaded.");
+    expect(q('[data-ai-older]')).toBeNull();
+    expect(q('[data-ai-audit]')).toBeNull();
+    expect(q('[data-ai-activity]')).not.toHaveTextContent('The newest 20 requests');
   });
 });
