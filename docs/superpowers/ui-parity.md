@@ -13,14 +13,14 @@ Columns: area | item | old source file:line | old test files | new test.
 |---|---|
 | Shell, fresh-auth, old links (Plan 1) | 7 / 32 |
 | Updates (Plan 2) | 65 / 65 |
-| Apps, Marketplace, instance pages (Plan 3) | 272 / 511 |
+| Apps, Marketplace, instance pages (Plan 3) | 295 / 511 |
 | Backups (Plan 4) | 0 / 46 |
 | Doctor + Usage + Live (Plan 5) | 0 / 135 |
 | Access (Plan 6) | 0 / 49 |
 | Settings (Plan 7) | 20 / 482 |
 | Audit + confirm page (Plan 8) | 0 / 27 |
 | people.<domain> (Plan 9) | 0 / 459 |
-| Total | 364 / 1806 |
+| Total | 387 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -140,9 +140,9 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Apps, Marketplace, instance pages (Plan 3) | test `TestHubBypassBadgeWords` | internal/httpapi/webui_bypass_test.go:28 | webui_bypass_test.go | new test: ui/apps/hub/test/apps-bypass.test.ts::words each kind
 - [x] Apps, Marketplace, instance pages (Plan 3) | test `TestHubBypassCardAndDetails` | internal/httpapi/webui_bypass_test.go:49 | webui_bypass_test.go | new test: ui/apps/hub/components/apps/bypass-button.test.tsx::bypass button opens details below the row
 - [x] Apps, Marketplace, instance pages (Plan 3) | test `TestHubBypassWired` | internal/httpapi/webui_bypass_test.go:105 | webui_bypass_test.go | new test: ui/apps/hub/components/apps/bypass-button.test.tsx::bypass button opens details below the row
-- [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestWebDatabaseCard` | internal/httpapi/webui_dbupgrade_test.go:14 | webui_dbupgrade_test.go | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | test `TestWebDatabaseCard` | internal/httpapi/webui_dbupgrade_test.go:14 | webui_dbupgrade_test.go | new test: ui/apps/hub/components/database/database-tab.test.tsx::database card rows and words
 - [x] Apps, Marketplace, instance pages (Plan 3) | test `TestDBUpgradeRoutes` | internal/httpapi/webui_dbupgrade_test.go:65 | webui_dbupgrade_test.go | new test: internal/httpapi/openapi_test.go::TestOpenAPIDataTabsSchemas
-- [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestDBHoldReleaseRoute` | internal/httpapi/webui_dbupgrade_test.go:102 | webui_dbupgrade_test.go | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | test `TestDBHoldReleaseRoute` | internal/httpapi/webui_dbupgrade_test.go:102 | webui_dbupgrade_test.go | new test: ui/apps/hub/components/database/hold-card.test.tsx::hold release asks for the id and posts {confirm}
 - [x] Apps, Marketplace, instance pages (Plan 3) | test `TestDBBatchRoutes` | internal/httpapi/webui_dbupgrade_test.go:119 | webui_dbupgrade_test.go | new test: internal/httpapi/openapi_test.go::TestOpenAPIDataTabsSchemas
 - [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestHubDeleteWithoutBackupUI` | internal/httpapi/webui_delete_test.go:33 | webui_delete_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestHubDeleteBackupUI` | internal/httpapi/webui_delete_test.go:79 | webui_delete_test.go | new test: —
@@ -196,26 +196,26 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-avail-act="cancel"` | web/availability.js:162 | webui_availability_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-avail-error` | web/availability.js:171 | webui_availability_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | confirm `r.refused.error + '.\n\nRaise ' + id + ' to ' + priority + ' anyway?'` | web/availability.js:233 | webui_availability_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-check` | web/dbupgrade.js:5 | webui_dbupgrade_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-dbup-section` | web/dbupgrade.js:30 | webui_dbupgrade_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-dbup-row` | web/dbupgrade.js:33 | webui_dbupgrade_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-dbup-open` | web/dbupgrade.js:40 | webui_dbupgrade_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-dbup-hold-id` | web/dbupgrade.js:43 | webui_dbupgrade_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-dbup-hold` | web/dbupgrade.js:43 | webui_dbupgrade_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-dbup-release` | web/dbupgrade.js:44 | webui_dbupgrade_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-dbup-box` | web/dbupgrade.js:47 | webui_dbupgrade_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-dbup-dialog` | web/dbupgrade.js:60 | webui_dbupgrade_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-dbup-refusals` | web/dbupgrade.js:62 | webui_dbupgrade_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-dbup-backup` | web/dbupgrade.js:70 | webui_dbupgrade_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-dbup-skip` | web/dbupgrade.js:74 | webui_dbupgrade_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-dbup-typed-want` | web/dbupgrade.js:77 | webui_dbupgrade_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-dbup-typed` | web/dbupgrade.js:78 | webui_dbupgrade_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | id `#dbup-typed` | web/dbupgrade.js:78 | webui_dbupgrade_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-dbup-go` | web/dbupgrade.js:79 | webui_dbupgrade_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-dbup-cancel` | web/dbupgrade.js:80 | webui_dbupgrade_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-dbup-result` | web/dbupgrade.js:80 | webui_dbupgrade_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | fresh-auth `PortcullisFreshAuth.start` | web/dbupgrade.js:103 | webui_dbupgrade_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | fresh-auth `open('[data-dbup-box]')` (calls PortcullisFreshAuth.start) | web/dbupgrade.js:130 | webui_dbupgrade_test.go | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-check` | web/dbupgrade.js:5 | webui_dbupgrade_test.go | new test: ui/apps/hub/components/database/upgrade-panel.test.tsx::panel: plan, steps, backup choice, skip only when big
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-dbup-section` | web/dbupgrade.js:30 | webui_dbupgrade_test.go | new test: ui/apps/hub/components/database/database-tab.test.tsx::database card rows and words
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-dbup-row` | web/dbupgrade.js:33 | webui_dbupgrade_test.go | new test: ui/apps/hub/components/database/database-tab.test.tsx::database card rows and words
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-dbup-open` | web/dbupgrade.js:40 | webui_dbupgrade_test.go | new test: ui/apps/hub/components/database/database-tab.test.tsx::database card rows and words
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-dbup-hold-id` | web/dbupgrade.js:43 | webui_dbupgrade_test.go | new test: ui/apps/hub/components/database/hold-card.test.tsx::hold release asks for the id and posts {confirm}
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-dbup-hold` | web/dbupgrade.js:43 | webui_dbupgrade_test.go | new test: ui/apps/hub/components/database/hold-card.test.tsx::hold release asks for the id and posts {confirm}
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-dbup-release` | web/dbupgrade.js:44 | webui_dbupgrade_test.go | new test: ui/apps/hub/components/database/hold-card.test.tsx::hold release asks for the id and posts {confirm}
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-dbup-box` | web/dbupgrade.js:47 | webui_dbupgrade_test.go | new test: ui/apps/hub/components/database/upgrade-panel.test.tsx::panel: plan, steps, backup choice, skip only when big
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-dbup-dialog` | web/dbupgrade.js:60 | webui_dbupgrade_test.go | new test: ui/apps/hub/components/database/upgrade-panel.test.tsx::panel: plan, steps, backup choice, skip only when big
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-dbup-refusals` | web/dbupgrade.js:62 | webui_dbupgrade_test.go | new test: ui/apps/hub/components/database/upgrade-panel.test.tsx::refusals show and Upgrade now stays disabled
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-dbup-backup` | web/dbupgrade.js:70 | webui_dbupgrade_test.go | new test: ui/apps/hub/components/database/upgrade-panel.test.tsx::panel: plan, steps, backup choice, skip only when big
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-dbup-skip` | web/dbupgrade.js:74 | webui_dbupgrade_test.go | new test: ui/apps/hub/components/database/upgrade-panel.test.tsx::panel: plan, steps, backup choice, skip only when big
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-dbup-typed-want` | web/dbupgrade.js:77 | webui_dbupgrade_test.go | new test: ui/apps/hub/components/database/upgrade-panel.test.tsx::typed phrase exact match enables Upgrade now
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-dbup-typed` | web/dbupgrade.js:78 | webui_dbupgrade_test.go | new test: ui/apps/hub/components/database/upgrade-panel.test.tsx::typed phrase exact match enables Upgrade now
+- [x] Apps, Marketplace, instance pages (Plan 3) | id `#dbup-typed` | web/dbupgrade.js:78 | webui_dbupgrade_test.go | new test: ui/apps/hub/components/database/upgrade-panel.test.tsx::typed phrase exact match enables Upgrade now
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-dbup-go` | web/dbupgrade.js:79 | webui_dbupgrade_test.go | new test: ui/apps/hub/components/database/upgrade-panel.test.tsx::typed phrase exact match enables Upgrade now
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-dbup-cancel` | web/dbupgrade.js:80 | webui_dbupgrade_test.go | new test: ui/apps/hub/components/database/upgrade-panel.test.tsx::typed phrase exact match enables Upgrade now
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-dbup-result` | web/dbupgrade.js:80 | webui_dbupgrade_test.go | new test: ui/apps/hub/components/database/upgrade-panel.test.tsx::refusals show and Upgrade now stays disabled
+- [x] Apps, Marketplace, instance pages (Plan 3) | fresh-auth `PortcullisFreshAuth.start` | web/dbupgrade.js:103 | webui_dbupgrade_test.go | new test: ui/apps/hub/components/database/upgrade-panel.test.tsx::freshAuth is called synchronously in the click, then POST carries the proof and choices
+- [x] Apps, Marketplace, instance pages (Plan 3) | fresh-auth `open('[data-dbup-box]')` (calls PortcullisFreshAuth.start) | web/dbupgrade.js:130 | webui_dbupgrade_test.go | new test: ui/apps/hub/components/database/upgrade-panel.test.tsx::freshAuth is called synchronously in the click, then POST carries the proof and choices
 - [x] Apps, Marketplace, instance pages (Plan 3) | route `/^#(?:apps\/[a-z0-9]+(?:-[a-z0-9]+)*(?:\/(?:overview\|settings\|groups\|filesharing\|logs\|usage\|backups\|ai\|vpn\|mail\|expert)\|\/settings\/[A-Za-z0-9_.-]{1,128})?\|settings\/(?:signin\|network\|storage\|mail\|ai\|servers\|ssh\|sources)\|access\/(?:ssh(?:\/(?:hosts\|hostgroups\|grants\|certs))?\|vpn)\|usage(?:\/storage)?\|backups(?:\/core)?)$/` | web/doctor.js:209 | webui_apps_test.go, webui_doctorlink_test.go, webui_filesharing_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/instance/instance-page.test.tsx::old hash #apps/<id>/settings/<field> lands on the Settings tab at the option
 - [x] Apps, Marketplace, instance pages (Plan 3) | id `#tab-apps` | web/index.html:927 | webui_apps_test.go, webui_settingsnav_test.go | new test: ui/apps/hub/components/apps/apps-page.test.tsx::renders in #tab-apps and #apps-root
 - [x] Apps, Marketplace, instance pages (Plan 3) | id `#admin-hint` | web/index.html:928 | — | new test: ui/apps/hub/components/apps/admin-hint.test.tsx::admin hint only for the bootstrap admin
@@ -515,7 +515,7 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-drain` | web/mailprovider.js:160 | webui_mail_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-mailp-act="unwire"` | web/mailprovider.js:161 | webui_mail_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-mailp-status` | web/mailprovider.js:163 | webui_mail_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | fresh-auth `PortcullisFreshAuth.start` | web/mailprovider.js:198 | webui_mail_test.go | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | fresh-auth `PortcullisFreshAuth.start` | web/mailprovider.js:198 | webui_mail_test.go | new test: ui/apps/hub/components/database/upgrade-panel.test.tsx::freshAuth is called synchronously in the click, then POST carries the proof and choices
 - [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-tab-error` | web/mailprovider.js:213 | webui_mail_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | fresh-auth `fresh('wire:')` (calls PortcullisFreshAuth.start) | web/mailprovider.js:228 | webui_mail_test.go | new test: —
 - [ ] Apps, Marketplace, instance pages (Plan 3) | confirm `'Unwire ' + id + ' as the mail server? ' + how + ' Every mail password is voide…` | web/mailprovider.js:250 | webui_mail_test.go | new test: —
