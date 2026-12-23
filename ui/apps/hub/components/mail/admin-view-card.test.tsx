@@ -3,8 +3,8 @@ import { screen, cleanup, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { axe } from 'vitest-axe';
 import { AXE_RULES } from '../../test/test-render';
-import { json, makeSession, mockApi, renderWithSession } from '../../../../packages/ui/test/session-fixture';
-import { Toaster } from '@portcullis/ui';
+import { IMPERSONATING, json, makeSession, mockApi, renderWithSession } from '../../../../packages/ui/test/session-fixture';
+import { READ_ONLY_REASON } from '@portcullis/ui';
 import { AdminViewCard } from './admin-view-card';
 
 afterEach(() => {
@@ -12,9 +12,9 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function mockSession() {
+function mockSession(session = makeSession()) {
   mockApi({
-    'GET /api/session': () => json(makeSession()),
+    'GET /api/session': () => json(session),
   });
 }
 
@@ -22,12 +22,7 @@ describe('<AdminViewCard>', () => {
   it('the warning uses the label', async () => {
     mockSession();
 
-    renderWithSession(
-      <>
-        <AdminViewCard label="Stalwart" />
-        <Toaster />
-      </>
-    );
+    renderWithSession(<AdminViewCard label="Stalwart" />);
 
     const card = await screen.findByTestId('mail-admin-view');
     expect(card).toBeInTheDocument();
@@ -50,12 +45,7 @@ describe('<AdminViewCard>', () => {
 
     const mockPost = vi.fn();
 
-    renderWithSession(
-      <>
-        <AdminViewCard label="Stalwart" onPost={mockPost} />
-        <Toaster />
-      </>
-    );
+    renderWithSession(<AdminViewCard label="Stalwart" onPost={mockPost} />);
 
     const button = await screen.findByTestId('mail-admin-view-open');
     await userEvent.click(button);
@@ -70,12 +60,14 @@ describe('<AdminViewCard>', () => {
 
     // Post should not have been called
     expect(mockPost).not.toHaveBeenCalled();
+    // Open was called with about:blank
+    expect(mockOpen).toHaveBeenCalledWith('about:blank', expect.any(String));
   });
 
   it('malformed answer closes the tab', async () => {
     mockSession();
 
-    const mockWindow = { location: { href: '' }, closed: false, close: vi.fn(), opener: null, postMessage: vi.fn() };
+    const mockWindow = { location: { href: '' }, closed: false, close: vi.fn(), opener: {}, postMessage: vi.fn() };
     const mockOpen = vi.fn(() => mockWindow);
     vi.stubGlobal('open', mockOpen);
 
@@ -84,12 +76,7 @@ describe('<AdminViewCard>', () => {
       ticket: 'v1.a.b',
     }));
 
-    renderWithSession(
-      <>
-        <AdminViewCard label="Stalwart" onPost={mockPost} />
-        <Toaster />
-      </>
-    );
+    renderWithSession(<AdminViewCard label="Stalwart" onPost={mockPost} />);
 
     const button = await screen.findByTestId('mail-admin-view-open');
     await userEvent.click(button);
@@ -97,6 +84,9 @@ describe('<AdminViewCard>', () => {
     await waitFor(() => {
       expect(mockWindow.close).toHaveBeenCalled();
     });
+
+    // Opener should be cleared
+    expect(mockWindow.opener).toBeNull();
 
     // Should show error inline
     await waitFor(() => {
@@ -108,7 +98,7 @@ describe('<AdminViewCard>', () => {
   it('post error closes the tab', async () => {
     mockSession();
 
-    const mockWindow = { location: { href: '' }, closed: false, close: vi.fn(), opener: null, postMessage: vi.fn() };
+    const mockWindow = { location: { href: '' }, closed: false, close: vi.fn(), opener: {}, postMessage: vi.fn() };
     const mockOpen = vi.fn(() => mockWindow);
     vi.stubGlobal('open', mockOpen);
 
@@ -116,12 +106,7 @@ describe('<AdminViewCard>', () => {
       throw new Error('server refused');
     });
 
-    renderWithSession(
-      <>
-        <AdminViewCard label="Stalwart" onPost={mockPost} />
-        <Toaster />
-      </>
-    );
+    renderWithSession(<AdminViewCard label="Stalwart" onPost={mockPost} />);
 
     const button = await screen.findByTestId('mail-admin-view-open');
     await userEvent.click(button);
@@ -130,22 +115,25 @@ describe('<AdminViewCard>', () => {
       expect(mockWindow.close).toHaveBeenCalled();
     });
 
+    // Opener should be cleared
+    expect(mockWindow.opener).toBeNull();
+
     // Should show error inline
     await waitFor(() => {
       const alert = screen.getByRole('alert');
       expect(alert).toHaveTextContent('server refused');
+    });
+
+    // Button should be enabled again after failure
+    await waitFor(() => {
+      expect(button).toBeEnabled();
     });
   });
 
   it('vitest-axe passes on the card', async () => {
     mockSession();
 
-    const { container } = renderWithSession(
-      <>
-        <AdminViewCard label="Stalwart" />
-        <Toaster />
-      </>
-    );
+    const { container } = renderWithSession(<AdminViewCard label="Stalwart" />);
 
     // Wait for the card to load
     await screen.findByTestId('mail-admin-view');
@@ -163,18 +151,13 @@ describe('<AdminViewCard>', () => {
       resolvePost = resolve;
     });
 
-    const mockWindow = { location: { href: '' }, closed: false, close: vi.fn(), opener: null, postMessage: vi.fn() };
+    const mockWindow = { location: { href: '' }, closed: true, close: vi.fn(), opener: {}, postMessage: vi.fn() };
     const mockOpen = vi.fn(() => mockWindow);
     vi.stubGlobal('open', mockOpen);
 
     const mockPost = vi.fn(() => postPromise);
 
-    renderWithSession(
-      <>
-        <AdminViewCard label="Stalwart" onPost={mockPost} />
-        <Toaster />
-      </>
-    );
+    renderWithSession(<AdminViewCard label="Stalwart" onPost={mockPost} />);
 
     const button = await screen.findByTestId('mail-admin-view-open');
     await userEvent.click(button);
@@ -192,13 +175,48 @@ describe('<AdminViewCard>', () => {
       )
     ).toBeInTheDocument();
 
-    // Resolve with valid ticket (but make hand-over fail quickly by closing the window)
+    // Resolve with valid ticket (window is already closed so hand-over fails quickly)
     resolvePost!({
       url: 'https://mail.example.org/portcullis/open',
       ticket: 'v1.abc.def',
     });
 
-    // Wait for the navigation to happen
-    await waitFor(() => expect(mockWindow.location.href).toBe('https://mail.example.org/portcullis/open'));
+    // Wait for error
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeInTheDocument(), { timeout: 1000 });
+
+    // Opener should be cleared
+    expect(mockWindow.opener).toBeNull();
+  });
+
+  it('impersonating: button disabled with READ_ONLY_REASON', async () => {
+    mockSession(makeSession({ impersonation: IMPERSONATING }));
+
+    renderWithSession(<AdminViewCard label="Stalwart" />);
+
+    const button = await screen.findByTestId('mail-admin-view-open');
+    await waitFor(() => expect(button).toBeDisabled());
+    expect(button.closest('[data-write-blocked]')).toHaveTextContent(READ_ONLY_REASON);
+  });
+
+  it('default post via mockApi', async () => {
+    mockApi({
+      'GET /api/session': () => json(makeSession()),
+      'POST /api/mail/admin-view': () => json({ url: 'https://mail.example.org/portcullis/open', ticket: 'v1.abc.def' }),
+    });
+
+    const mockWindow = { location: { href: '' }, closed: true, close: vi.fn(), opener: {}, postMessage: vi.fn() };
+    const mockOpen = vi.fn(() => mockWindow);
+    vi.stubGlobal('open', mockOpen);
+
+    renderWithSession(<AdminViewCard label="Stalwart" />);
+
+    const button = await screen.findByTestId('mail-admin-view-open');
+    await userEvent.click(button);
+
+    // Wait for navigation (window is closed so hand-over will fail)
+    await waitFor(() => expect(mockWindow.location.href).toBe('https://mail.example.org/portcullis/open'), { timeout: 1000 });
+
+    // Error should appear
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeInTheDocument(), { timeout: 1000 });
   });
 });

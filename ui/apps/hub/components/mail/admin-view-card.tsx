@@ -1,8 +1,9 @@
 'use client';
 
 import * as React from 'react';
-import { Eye, ExternalLink, Loader } from 'lucide-react';
+import { Eye, ExternalLink, Loader, XCircle } from 'lucide-react';
 import { Button } from '@portcullis/ui';
+import { api, unwrap, type MailAdminViewResponse } from '@portcullis/api';
 import { adminViewWarning, openAdminView } from '../../lib/mail/admin-view';
 
 export interface AdminViewCardProps {
@@ -35,17 +36,8 @@ export function AdminViewCard({ label, onPost }: AdminViewCardProps) {
       const result = await openAdminView({
         open: window.open.bind(window),
         post: onPost || (async () => {
-          // Default implementation using fetch
-          const response = await fetch('/api/mail/admin-view', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({}),
-          });
-          if (!response.ok) {
-            const data = await response.json();
-            throw new Error(data.error || `HTTP ${response.status}`);
-          }
-          return response.json();
+          // Default implementation using the typed API client
+          return unwrap<MailAdminViewResponse>(await api.POST('/api/mail/admin-view', { body: {} }));
         }),
       });
 
@@ -75,7 +67,7 @@ export function AdminViewCard({ label, onPost }: AdminViewCardProps) {
     >
       <h2 className="flex items-center gap-2">
         <Eye className="h-5 w-5" aria-hidden="true" />
-        The mail server's own admin screen
+        The mail server&apos;s own admin screen
       </h2>
 
       <p
@@ -88,9 +80,9 @@ export function AdminViewCard({ label, onPost }: AdminViewCardProps) {
 
       <Button
         variant="default"
-        size="sm"
         onClick={handleOpen}
         disabled={isOpening}
+        write
         data-mail-admin-view-open=""
         data-testid="mail-admin-view-open"
         className="mb-2"
@@ -103,7 +95,7 @@ export function AdminViewCard({ label, onPost }: AdminViewCardProps) {
         ) : (
           <>
             <ExternalLink className="h-4 w-4" aria-hidden="true" />
-            Open {displayLabel}'s admin (read-only)
+            Open {displayLabel}&apos;s admin (read-only)
           </>
         )}
       </Button>
@@ -116,31 +108,8 @@ export function AdminViewCard({ label, onPost }: AdminViewCardProps) {
       )}
 
       {error && (
-        <div
-          className="note bad mt-3"
-          role="alert"
-          style={{
-            display: 'flex',
-            alignItems: 'flex-start',
-            gap: '8px',
-            padding: '12px',
-            borderRadius: '4px',
-            backgroundColor: 'var(--pc-danger-bg)',
-            color: 'var(--pc-danger-text)',
-          }}
-        >
-          <svg
-            className="h-5 w-5 flex-shrink-0"
-            aria-hidden="true"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-          >
-            <circle cx="12" cy="12" r="10" />
-            <path d="m15 9-6 6" />
-            <path d="m9 9 6 6" />
-          </svg>
+        <div role="alert" className="text-sm text-danger-text mt-3 flex items-start gap-2">
+          <XCircle className="h-5 w-5 flex-shrink-0" aria-hidden="true" />
           <span>{error}</span>
         </div>
       )}

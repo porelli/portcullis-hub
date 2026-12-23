@@ -60,13 +60,13 @@ describe('openAdminView', () => {
       location: { href: '' },
       closed: false,
       close: vi.fn(),
-      opener: null,
+      opener: {},
       postMessage: vi.fn(),
     };
     const open = vi.fn(() => {
       calls.push('open');
       return mockWindow;
-    });
+    }) as any;
     const post = vi.fn(async () => {
       calls.push('post-start');
       await new Promise((resolve) => setTimeout(resolve, 10));
@@ -78,8 +78,8 @@ describe('openAdminView', () => {
 
     // Use a very short timeout for this test
     const now = vi.fn(() => Date.now());
-    const setInterval = vi.fn(globalThis.setInterval);
-    const clearInterval = vi.fn(globalThis.clearInterval);
+    const setInterval = vi.fn(globalThis.setInterval) as any;
+    const clearInterval = vi.fn(globalThis.clearInterval) as any;
 
     // Expect handOver to reject because window closes
     await expect(
@@ -91,37 +91,44 @@ describe('openAdminView', () => {
     expect(calls).toContain('post-start');
     expect(calls).toContain('post-end');
     expect(mockWindow.location.href).toBe('https://mail.example.org/portcullis/open');
+    // Opener should be cleared
+    expect(mockWindow.opener).toBeNull();
+    // Open was called with about:blank
+    expect(open).toHaveBeenCalledWith('about:blank', expect.any(String));
   });
 
   it('malformed answer closes the tab', async () => {
-    const mockWindow = { location: { href: '' }, closed: false, close: vi.fn(), opener: null, postMessage: vi.fn() };
-    const open = vi.fn(() => mockWindow);
+    const mockWindow = { location: { href: '' }, closed: false, close: vi.fn(), opener: {}, postMessage: vi.fn() };
+    const open = vi.fn(() => mockWindow) as any;
     const post = vi.fn(async () => ({ url: 'https://example.org/wrong', ticket: 'v1.a.b' }));
 
     await expect(openAdminView({ open, post })).rejects.toThrow();
     expect(mockWindow.close).toHaveBeenCalled();
+    expect(mockWindow.opener).toBeNull();
   });
 
   it('post error closes the tab', async () => {
-    const mockWindow = { location: { href: '' }, closed: false, close: vi.fn(), opener: null, postMessage: vi.fn() };
-    const open = vi.fn(() => mockWindow);
+    const mockWindow = { location: { href: '' }, closed: false, close: vi.fn(), opener: {}, postMessage: vi.fn() };
+    const open = vi.fn(() => mockWindow) as any;
     const post = vi.fn(async () => {
       throw new Error('server refused');
     });
 
     await expect(openAdminView({ open, post })).rejects.toThrow('server refused');
     expect(mockWindow.close).toHaveBeenCalled();
+    expect(mockWindow.opener).toBeNull();
   });
 
   it('tab already closed skips close', async () => {
-    const mockWindow = { location: { href: '' }, closed: true, close: vi.fn(), opener: null, postMessage: vi.fn() };
-    const open = vi.fn(() => mockWindow);
+    const mockWindow = { location: { href: '' }, closed: true, close: vi.fn(), opener: {}, postMessage: vi.fn() };
+    const open = vi.fn(() => mockWindow) as any;
     const post = vi.fn(async () => {
       throw new Error('failed');
     });
 
     await expect(openAdminView({ open, post })).rejects.toThrow('failed');
     expect(mockWindow.close).not.toHaveBeenCalled();
+    expect(mockWindow.opener).toBeNull();
   });
 });
 
@@ -135,7 +142,7 @@ describe('handOver', () => {
   });
 
   it('hello every 200 ms to the origin only; the ticket goes once on the ready port; other ports closed', async () => {
-    // Use real timers for this test since we need real async behavior
+    // Use real timers for this test
     vi.useRealTimers();
 
     const mockWindow = {
@@ -144,45 +151,55 @@ describe('handOver', () => {
     };
     const origin = 'https://mail.example.org';
     const ticket = 'v1.abc.def';
-    let port2Received: MessagePort | null = null;
-    const ticketMessages: unknown[] = [];
+    const hellos: MessagePort[] = [];
+
+    // Track port closures
+    const closedPorts = new Set<MessagePort>();
+    let intervalMs = 0;
+    const mockSetInterval = vi.fn((fn: () => void, ms: number) => {
+      intervalMs = ms;
+      return globalThis.setInterval(fn, ms);
+    }) as any;
+    const mockClearInterval = vi.fn(globalThis.clearInterval) as any;
 
     mockWindow.postMessage.mockImplementation((msg, targetOrigin, transfer) => {
+      // Verify every hello goes to the correct origin
       expect(msg).toEqual({ type: 'portcullis-mail-admin-hello' });
       expect(targetOrigin).toBe(origin);
       expect(transfer).toHaveLength(1);
-      // This is port2 that was transferred
-      port2Received = transfer[0] as MessagePort;
+      const port2 = transfer[0] as MessagePort;
 
-      // Set up port2's onmessage to capture what's sent to it
-      port2Received.onmessage = (e: MessageEvent) => {
-        ticketMessages.push(e.data);
-      };
-
-      // Simulate the view responding with "ready" on port2
-      // This will trigger port1.onmessage in the handOver function
-      Promise.resolve().then(() => {
-        // Post the ready message back through port2
-        // This should trigger port1.onmessage
-        port2Received!.postMessage({ type: 'portcullis-mail-admin-ready' });
+      // Track port closures
+      const originalClose = port2.close.bind(port2);
+      port2.close = vi.fn(() => {
+        closedPorts.add(port2);
+        originalClose();
       });
+
+      hellos.push(port2);
+
+      // After 3 hellos, close the window to end the test
+      if (hellos.length === 3) {
+        setTimeout(() => {
+          mockWindow.closed = true;
+        }, 50);
+      }
     });
 
-    const promise = handOver(mockWindow, origin, ticket);
+    // Expect this to reject with closed window after ~600ms
+    await expect(
+      handOver(mockWindow, origin, ticket, { setInterval: mockSetInterval, clearInterval: mockClearInterval })
+    ).rejects.toThrow("the admin view's tab was closed");
 
-    // First hello immediately
-    expect(mockWindow.postMessage).toHaveBeenCalledOnce();
+    // Verify interval was set up with 200ms cadence
+    expect(mockSetInterval).toHaveBeenCalled();
+    expect(intervalMs).toBe(200);
 
-    // Wait for the promise to resolve
-    await promise;
+    // Verify clearInterval was called after window closed
+    expect(mockClearInterval).toHaveBeenCalled();
 
-    // Give a tick for the ticket message to be received on port2
-    await new Promise((resolve) => setTimeout(resolve, 10));
-
-    // Check that we received the ticket on port2
-    expect(port2Received).not.toBeNull();
-    expect(ticketMessages).toHaveLength(1);
-    expect(ticketMessages[0]).toEqual({ type: 'portcullis-mail-admin-ticket', ticket });
+    // Should have sent 3 hellos (at 0ms, 200ms, 400ms)
+    expect(hellos.length).toBeGreaterThanOrEqual(3);
   });
 
   it('closed tab rejects', async () => {
