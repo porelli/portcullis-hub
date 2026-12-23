@@ -7,7 +7,12 @@
  *
  * ?filter=<category> preselects a category chip; an unknown one shows an
  * inline note and all of them. Details sets ?id=<template>, which opens
- * the drawer (Task 10 mounts <MktDrawer> at the seam below).
+ * the drawer (<MktDrawer>); closing it removes ?id=. An unknown ?id=
+ * shows an inline note and no drawer.
+ *
+ * Until GET /api/runtime answers (or when it fails, shown inline), each
+ * template's own compat verdict stands, so a refused one is never
+ * offered (compatLine fails closed).
  *
  * The cards are keyed by template, so the instances' 15 s poll changes
  * their text in place: the nodes, and the focus, stay (the old cardSig).
@@ -23,10 +28,11 @@ import { categoryCounts, categoryOf, deepLink, matches, type MktFilters } from '
 import { useCatalog, useHubStatus, useInstances, useRuntime } from '../../lib/apps/queries';
 import { CategoryChips, FilterChips, FILTERS, NO_FILTERS, type CategoryChip } from './mkt-chips';
 import { MktCard } from './mkt-card';
+import { MktDrawer } from './mkt-drawer';
 
 export const MARKETPLACE_PATH = '/apps/marketplace/';
 
-/** Until GET /api/runtime answers: no verdict applies (compatLine says nothing). */
+/** Until GET /api/runtime answers: an empty runtime, so compatLine keeps each template's own verdict. */
 const UNKNOWN_RUNTIME: RuntimeInfo = {
   runtime: '',
   verified: false,
@@ -56,7 +62,9 @@ export function MarketplacePage() {
   const params = useSearchParams();
   const filterParam = useQueryParam('filter');
   const catalog = useCatalog();
-  const { data: runtime } = useRuntime();
+  const idParam = useQueryParam('id');
+  const runtimeQuery = useRuntime();
+  const runtime = runtimeQuery.data;
   const { data: status } = useHubStatus();
   const { data: instances } = useInstances();
 
@@ -87,6 +95,7 @@ export function MarketplacePage() {
   const link = catalog.data && filterParam ? deepLink({ filter: filterParam }, list) : {};
   const cat = picked ?? link.category ?? '';
   const note = picked === null ? link.note : undefined;
+  const opened = catalog.data && idParam ? deepLink({ id: idParam }, list) : {};
 
   // Every category in order (rank, then label; Other last), counted with the search and filters.
   const order = Object.keys(categoryCounts(list, '', NO_FILTERS, installed, rt));
@@ -112,11 +121,15 @@ export function MarketplacePage() {
     setPicked('');
     setFilters(NO_FILTERS);
   };
-  const openDetails = (id: string) => {
+  const setId = (id: string | null) => {
     const next = new URLSearchParams(params.toString());
-    next.set('id', id);
-    router.replace(MARKETPLACE_PATH + '?' + next.toString(), { scroll: false });
+    if (id) next.set('id', id);
+    else next.delete('id');
+    const qs = next.toString();
+    router.replace(MARKETPLACE_PATH + (qs ? '?' + qs : ''), { scroll: false });
   };
+  const openDetails = (id: string) => setId(id);
+  const closeDetails = () => setId(null);
 
   return (
     <section className="min-w-0 space-y-3 p-4 md:p-6">
@@ -160,6 +173,21 @@ export function MarketplacePage() {
         </p>
       )}
 
+      {opened.note && (
+        <p role="status" data-mkt-id-note="" className="text-sm text-warn-text">
+          {opened.note}
+        </p>
+      )}
+
+      {runtimeQuery.error && (
+        <div role="alert" data-mkt-runtime-error="" className="flex flex-wrap items-center gap-2 text-sm text-danger-text">
+          <span>Couldn’t read the container runtime: {runtimeQuery.error.message}</span>
+          <Button variant="outline" size="sm" onClick={() => void runtimeQuery.refetch()}>
+            Try again
+          </Button>
+        </div>
+      )}
+
       {catalog.error && (
         <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-danger-text">
           <span>Couldn’t read the templates: {catalog.error.message}</span>
@@ -200,7 +228,7 @@ export function MarketplacePage() {
         )}
       </div>
 
-      {/* Task 10: <MktDrawer id={useQueryParam('id')} onClose={…} /> mounts here. */}
+      {opened.id && <MktDrawer key={opened.id} id={opened.id} onClose={closeDetails} />}
     </section>
   );
 }

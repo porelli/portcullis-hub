@@ -140,5 +140,9 @@
   "Apps, Marketplace, instance pages (Plan 3) | test `TestMarketplaceReloadNode`": "ui/apps/hub/components/marketplace/marketplace-page.test.tsx::read error with Try again",
   "Apps, Marketplace, instance pages (Plan 3) | hook `data-mkt-empty`": "ui/apps/hub/components/marketplace/marketplace-page.test.tsx::empty state and Clear filters",
   "Apps, Marketplace, instance pages (Plan 3) | hook `data-mkt-clear`": "ui/apps/hub/components/marketplace/marketplace-page.test.tsx::empty state and Clear filters",
+  "Apps, Marketplace, instance pages (Plan 3) | id `#mkt-drawer`": "ui/apps/hub/components/marketplace/mkt-drawer.test.tsx::opens from Details and ?id=",
+  "Apps, Marketplace, instance pages (Plan 3) | test `TestMarketplaceDrawerNode`": "ui/apps/hub/components/marketplace/mkt-drawer.test.tsx::opens from Details and ?id=",
+  "Apps, Marketplace, instance pages (Plan 3) | hook `data-mkt-open`": "ui/apps/hub/components/marketplace/mkt-drawer.test.tsx::opens from Details and ?id=",
+  "Apps, Marketplace, instance pages (Plan 3) | hook `data-mkt-close`": "ui/apps/hub/components/marketplace/mkt-drawer.test.tsx::opens from Details and ?id=",
   "Shell, fresh-auth, old links (Plan 1) | value `data-tab=\"apps\"`": "ui/apps/hub/test/layout.test.tsx::nav: #apps-tab [data-badge=attention] reads 2 with its label"
 }

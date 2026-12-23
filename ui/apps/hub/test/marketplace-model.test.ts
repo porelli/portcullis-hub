@@ -456,6 +456,17 @@ describe('marketplace model', () => {
 
       expect(compat.verdict).toBe('ok');
     });
+
+    it('fails closed while the runtime is unknown: the template compat is authoritative', () => {
+      const nextcloud = CATALOG.find(t => t.id === 'nextcloud')!;
+      for (const rt of [undefined, null, { ...runtime, runtime: '' }]) {
+        const compat = compatLine(nextcloud, rt);
+        expect(compat.verdict).toBe('refused');
+        expect(compat.reasons).toEqual(['needs a privileged port', 'uses host networking']);
+      }
+      // A known, different runtime makes the verdict moot.
+      expect(compatLine(nextcloud, { ...runtime, runtime: 'docker' }).verdict).toBe('ok');
+    });
   });
 
   describe('deep links', () => {

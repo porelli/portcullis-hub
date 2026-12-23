@@ -163,13 +163,18 @@ export function cardBadges(t: CatalogEntry): Array<{ label: string; meaning: str
 /**
  * compatLine: the compat verdict and words for a template.
  * Returns {verdict: 'ok' | 'limited' | 'refused', words: string, reasons: string[]}.
+ *
+ * Fails closed: while the runtime is unknown (GET /api/runtime hasn't
+ * answered, or failed: undefined, null or an empty runtime), the template's
+ * own compat (its runtime and verdict) is authoritative, so a refused
+ * template stays refused. Only a known, different runtime makes it moot.
  */
 export function compatLine(
   t: CatalogEntry,
-  runtime: RuntimeInfo
+  runtime: RuntimeInfo | null | undefined
 ): { verdict: 'ok' | 'limited' | 'refused'; words: string; reasons: string[] } {
   const c = t.compat;
-  if (!c || c.runtime !== runtime.runtime) {
+  if (!c || (runtime?.runtime && c.runtime !== runtime.runtime)) {
     return { verdict: 'ok', words: '', reasons: [] };
   }
 

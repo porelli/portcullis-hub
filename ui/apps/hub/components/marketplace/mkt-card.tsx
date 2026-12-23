@@ -27,6 +27,12 @@ function compatWhere(runtime: string): string {
   return runtime === 'kubernetes' ? 'on Kubernetes' : 'under rootless Podman';
 }
 
+/** A refused template's red line ("Can't run under rootless Podman: …"); '' otherwise. The card and the drawer share it. */
+export function refusedWhy(t: CatalogEntry, compat: ReturnType<typeof compatLine>): string {
+  if (compat.verdict !== 'refused' || !t.compat) return '';
+  return "Can't run " + compatWhere(t.compat.runtime) + ': ' + compat.reasons.join('; ');
+}
+
 const BADGE = 'inline-flex items-center rounded border px-1.5 text-xs font-semibold leading-5 whitespace-nowrap';
 
 function badgeTone(label: string): string {
@@ -57,9 +63,10 @@ export function MktCard({
   const setup = useSetupLauncher();
   const whyId = React.useId();
   const m = t.manifest;
-  const compat = runtime ? compatLine(t, runtime) : null;
-  const refused = compat?.verdict === 'refused';
-  const why = refused && t.compat ? "Can't run " + compatWhere(t.compat.runtime) + ': ' + compat.reasons.join('; ') : '';
+  // Unknown runtime: the template's own verdict stands (compatLine fails closed).
+  const compat = compatLine(t, runtime);
+  const refused = compat.verdict === 'refused';
+  const why = refusedWhy(t, compat);
   const blocked = refused ? { disabled: true, 'aria-describedby': whyId } : {};
   const community = t.source !== 'portcullis';
 
@@ -117,7 +124,7 @@ export function MktCard({
         data-mkt-use={t.id}
         className="mt-auto flex flex-wrap items-center gap-2 border-t border-border/60 pt-2"
       >
-        {compat && compat.verdict !== 'ok' && <CompatBadge compat={t.compat} />}
+        {compat.verdict !== 'ok' && <CompatBadge compat={t.compat} />}
         {inUse > 0 && (
           <span className="inline-flex items-center rounded-full border border-success/50 bg-surface-2 px-2.5 py-0.5 text-xs font-medium text-text">
             in use · {plural(inUse, 'instance')}

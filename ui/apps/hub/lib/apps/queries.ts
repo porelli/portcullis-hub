@@ -21,6 +21,7 @@ import {
   type MissingGroupsCreated,
   type OpSummary,
   type RuntimeInfo,
+  type UsageView,
   type UserSweepStatus,
 } from '@portcullis/api';
 import { usePoll } from '@portcullis/ui';
@@ -59,6 +60,16 @@ export function useRuntime() {
   return useQuery({
     queryKey: ['runtime'],
     queryFn: async () => unwrap<RuntimeInfo>(await api.GET('/api/runtime', {})),
+    staleTime: Infinity,
+  });
+}
+
+/** GET /api/usage, read once when the Marketplace drawer opens (the host's RAM and free disk). */
+export function useUsage(enabled = true) {
+  return useQuery({
+    queryKey: ['usage'],
+    queryFn: async () => unwrap<UsageView>(await api.GET('/api/usage', {})),
+    enabled,
     staleTime: Infinity,
   });
 }
