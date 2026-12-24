@@ -769,5 +769,13 @@
   "Access (Plan 6) | id `#access-root`": "ui/apps/hub/components/access/access-page.test.tsx::three tabs, ssh first; picking one replaces the URL",
   "Access (Plan 6) | hook `data-ssh-section`": "ui/apps/hub/components/access/ssh-section.test.tsx::pills with counts and the settings link",
   "Access (Plan 6) | hook `data-ssh-settings-link`": "ui/apps/hub/components/access/ssh-section.test.tsx::pills with counts and the settings link",
-  "Access (Plan 6) | hook `data-ssh-body`": "ui/apps/hub/components/access/ssh-section.test.tsx::pills with counts and the settings link"
+  "Access (Plan 6) | hook `data-ssh-body`": "ui/apps/hub/components/access/ssh-section.test.tsx::pills with counts and the settings link",
+  "Access (Plan 6) | fresh-auth `fresh('code')` (calls PortcullisFreshAuth.start)": "ui/apps/hub/components/ssh/host-menu.test.tsx::new code: fresh in onSelect, then the dialog",
+  "Access (Plan 6) | confirm `'Remove ' + hst.id + '? A managed host removes its Portcullis accounts and file…`": "ui/apps/hub/components/ssh/remove-host.test.tsx::dialog with Cancel focused; approve starts the popup; sends DELETE with the proof",
+  "Access (Plan 6) | fresh-auth `fresh('remove-host')` (calls PortcullisFreshAuth.start)": "ui/apps/hub/components/ssh/remove-host.test.tsx::dialog with Cancel focused; approve starts the popup; sends DELETE with the proof",
+  "Access (Plan 6) | hook `data-ssh-trust`": "ui/apps/hub/components/ssh/hosts.test.tsx::unmanaged trust command with Copy",
+  "Access (Plan 6) | hook `data-ssh-host`": "ui/apps/hub/components/ssh/hosts.test.tsx::rows, words and detail rows",
+  "Access (Plan 6) | hook `data-ssh-new-host`": "ui/apps/hub/components/ssh/add-host-sheet.test.tsx::add host opens the popup in the click, then shows the code",
+  "Access (Plan 6) | fresh-auth `fresh('host')` (calls PortcullisFreshAuth.start)": "ui/apps/hub/components/ssh/add-host-sheet.test.tsx::add host opens the popup in the click, then shows the code",
+  "Access (Plan 6) | hook `data-ssh-access`": "ui/apps/hub/components/ssh/who-can-reach.test.tsx::sheet with the table and Open in Access preview"
 }

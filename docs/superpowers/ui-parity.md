@@ -16,11 +16,11 @@ Columns: area | item | old source file:line | old test files | new test.
 | Apps, Marketplace, instance pages (Plan 3) | 511 / 511 |
 | Backups (Plan 4) | 46 / 46 |
 | Doctor + Usage + Live (Plan 5) | 135 / 135 |
-| Access (Plan 6) | 12 / 49 |
+| Access (Plan 6) | 20 / 49 |
 | Settings (Plan 7) | 22 / 482 |
 | Audit + confirm page (Plan 8) | 0 / 27 |
 | people.<domain> (Plan 9) | 0 / 459 |
-| Total | 798 / 1806 |
+| Total | 806 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -851,13 +851,13 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Access (Plan 6) | hook `data-ssh-fresh` | web/ssh.js:143 | webui_access_test.go, webui_ssh_test.go | new test: ui/apps/hub/components/ssh/fresh-note.test.tsx::note, button and inline failure
 - [x] Access (Plan 6) | hook `data-ssh-code` | web/ssh.js:149 | webui_access_test.go, webui_ssh_test.go | new test: ui/apps/hub/components/ssh/code-dialog.test.tsx::shown once and dropped
 - [x] Access (Plan 6) | hook `data-ssh-code-box` | web/ssh.js:151 | webui_access_test.go, webui_ssh_test.go | new test: ui/apps/hub/components/ssh/code-dialog.test.tsx::shown once and dropped
-- [ ] Access (Plan 6) | fresh-auth `fresh('code')` (calls PortcullisFreshAuth.start) | web/ssh.js:180 | webui_access_test.go, webui_ssh_test.go | new test: —
-- [ ] Access (Plan 6) | confirm `'Remove ' + hst.id + '? A managed host removes its Portcullis accounts and file…` | web/ssh.js:190 | webui_access_test.go, webui_ssh_test.go | new test: —
-- [ ] Access (Plan 6) | fresh-auth `fresh('remove-host')` (calls PortcullisFreshAuth.start) | web/ssh.js:191 | webui_access_test.go, webui_ssh_test.go | new test: —
-- [ ] Access (Plan 6) | hook `data-ssh-trust` | web/ssh.js:198 | webui_access_test.go, webui_ssh_test.go | new test: —
-- [ ] Access (Plan 6) | hook `data-ssh-host` | web/ssh.js:201 | webui_access_test.go, webui_ssh_test.go | new test: —
-- [ ] Access (Plan 6) | hook `data-ssh-new-host` | web/ssh.js:210 | webui_access_test.go, webui_ssh_test.go | new test: —
-- [ ] Access (Plan 6) | fresh-auth `fresh('host')` (calls PortcullisFreshAuth.start) | web/ssh.js:221 | webui_access_test.go, webui_ssh_test.go | new test: —
+- [x] Access (Plan 6) | fresh-auth `fresh('code')` (calls PortcullisFreshAuth.start) | web/ssh.js:180 | webui_access_test.go, webui_ssh_test.go | new test: ui/apps/hub/components/ssh/host-menu.test.tsx::new code: fresh in onSelect, then the dialog
+- [x] Access (Plan 6) | confirm `'Remove ' + hst.id + '? A managed host removes its Portcullis accounts and file…` | web/ssh.js:190 | webui_access_test.go, webui_ssh_test.go | new test: ui/apps/hub/components/ssh/remove-host.test.tsx::dialog with Cancel focused; approve starts the popup; sends DELETE with the proof
+- [x] Access (Plan 6) | fresh-auth `fresh('remove-host')` (calls PortcullisFreshAuth.start) | web/ssh.js:191 | webui_access_test.go, webui_ssh_test.go | new test: ui/apps/hub/components/ssh/remove-host.test.tsx::dialog with Cancel focused; approve starts the popup; sends DELETE with the proof
+- [x] Access (Plan 6) | hook `data-ssh-trust` | web/ssh.js:198 | webui_access_test.go, webui_ssh_test.go | new test: ui/apps/hub/components/ssh/hosts.test.tsx::unmanaged trust command with Copy
+- [x] Access (Plan 6) | hook `data-ssh-host` | web/ssh.js:201 | webui_access_test.go, webui_ssh_test.go | new test: ui/apps/hub/components/ssh/hosts.test.tsx::rows, words and detail rows
+- [x] Access (Plan 6) | hook `data-ssh-new-host` | web/ssh.js:210 | webui_access_test.go, webui_ssh_test.go | new test: ui/apps/hub/components/ssh/add-host-sheet.test.tsx::add host opens the popup in the click, then shows the code
+- [x] Access (Plan 6) | fresh-auth `fresh('host')` (calls PortcullisFreshAuth.start) | web/ssh.js:221 | webui_access_test.go, webui_ssh_test.go | new test: ui/apps/hub/components/ssh/add-host-sheet.test.tsx::add host opens the popup in the click, then shows the code
 - [ ] Access (Plan 6) | hook `data-ssh-hg-form` | web/ssh.js:243 | webui_access_test.go, webui_ssh_test.go | new test: —
 - [ ] Access (Plan 6) | hook `data-ssh-hg` | web/ssh.js:244 | webui_access_test.go, webui_ssh_test.go | new test: —
 - [ ] Access (Plan 6) | confirm `'Delete host group ' + g.id + '? Refused while grants or hosts use it.'` | web/ssh.js:256 | webui_access_test.go, webui_ssh_test.go | new test: —
@@ -867,7 +867,7 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Access (Plan 6) | hook `data-ssh-confirm` | web/ssh.js:330 | webui_access_test.go, webui_ssh_test.go | new test: —
 - [ ] Access (Plan 6) | hook `data-ssh-preview` | web/ssh.js:332 | webui_access_test.go, webui_ssh_test.go | new test: —
 - [ ] Access (Plan 6) | fresh-auth `fresh('grant')` (calls PortcullisFreshAuth.start) | web/ssh.js:363 | webui_access_test.go, webui_ssh_test.go | new test: —
-- [ ] Access (Plan 6) | hook `data-ssh-access` | web/ssh.js:388 | webui_access_test.go, webui_ssh_test.go | new test: —
+- [x] Access (Plan 6) | hook `data-ssh-access` | web/ssh.js:388 | webui_access_test.go, webui_ssh_test.go | new test: ui/apps/hub/components/ssh/who-can-reach.test.tsx::sheet with the table and Open in Access preview
 - [ ] Access (Plan 6) | confirm `'Revoke every unexpired SSH certificate of ' + u + '?'` | web/ssh.js:424 | webui_access_test.go, webui_ssh_test.go | new test: —
 - [ ] Access (Plan 6) | hook `data-ssh-incomplete` | web/ssh.js:428 | webui_access_test.go, webui_ssh_test.go | new test: —
 - [ ] Access (Plan 6) | confirm `'Revoke ' + fps.length + ' key(s)? Hosts refuse them from their next sync.'` | web/ssh.js:442 | webui_access_test.go, webui_ssh_test.go | new test: —

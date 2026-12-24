@@ -24,7 +24,7 @@ import {
 export const ENROL_COMMAND = 'sudo portcullis host enroll < code.txt';
 
 // Dialogs are bottom sheets below md (the Plan 2 dialogs' classes).
-const PHONE = 'max-md:top-auto! max-md:bottom-0 max-md:left-0! max-md:max-w-none! max-md:translate-x-0! max-md:translate-y-0! max-md:rounded-b-none';
+export const PHONE = 'max-md:top-auto! max-md:bottom-0 max-md:left-0! max-md:max-w-none! max-md:translate-x-0! max-md:translate-y-0! max-md:rounded-b-none';
 
 export interface CodeDialogProps {
   id: string;
