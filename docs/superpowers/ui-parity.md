@@ -16,11 +16,11 @@ Columns: area | item | old source file:line | old test files | new test.
 | Apps, Marketplace, instance pages (Plan 3) | 511 / 511 |
 | Backups (Plan 4) | 46 / 46 |
 | Doctor + Usage + Live (Plan 5) | 135 / 135 |
-| Access (Plan 6) | 35 / 49 |
+| Access (Plan 6) | 42 / 49 |
 | Settings (Plan 7) | 22 / 482 |
 | Audit + confirm page (Plan 8) | 0 / 27 |
 | people.<domain> (Plan 9) | 0 / 459 |
-| Total | 821 / 1806 |
+| Total | 828 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -829,16 +829,16 @@ Columns: area | item | old source file:line | old test files | new test.
 ## Access (Plan 6)
 
 - [ ] Access (Plan 6) | test `TestAccessJSSafe` | internal/httpapi/webui_access_test.go:16 | webui_access_test.go | new test: —
-- [ ] Access (Plan 6) | test `TestAccessVPNRemoveConfirms` | internal/httpapi/webui_access_test.go:58 | webui_access_test.go | new test: —
-- [ ] Access (Plan 6) | test `TestAccessSignInHistoryNode` | internal/httpapi/webui_access_test.go:123 | webui_access_test.go | new test: —
+- [x] Access (Plan 6) | test `TestAccessVPNRemoveConfirms` | internal/httpapi/webui_access_test.go:58 | webui_access_test.go | new test: ui/apps/hub/components/access/vpn-devices.test.tsx::remove asks with the names and sends nothing on Cancel
+- [x] Access (Plan 6) | test `TestAccessSignInHistoryNode` | internal/httpapi/webui_access_test.go:123 | webui_access_test.go | new test: ui/apps/hub/components/access/signin-history.test.tsx::refused before any request; valid name loads; Older passes the cursor
 - [ ] Access (Plan 6) | test `TestMySSHCard` | internal/httpapi/webui_ssh_test.go:37 | webui_ssh_test.go | new test: —
 - [x] Access (Plan 6) | test `TestSSHTabPrivilegedCheck` | internal/httpapi/webui_ssh_test.go:73 | webui_ssh_test.go | new test: ui/apps/hub/components/ssh/host-group-sheet.test.tsx::save sends only editable fields
 - [ ] Access (Plan 6) | test `TestPagesLoadEachScriptOnce` | internal/httpapi/webui_ssh_test.go:101 | webui_ssh_test.go | new test: —
-- [ ] Access (Plan 6) | hook `data-vpn-remove` | web/access.js:100 | webui_access_test.go | new test: —
-- [ ] Access (Plan 6) | confirm `'Remove ' + d.user + '’s VPN device “' + d.name + '”? It can’t connect any more…` | web/access.js:111 | webui_access_test.go, webui_nav_test.go | new test: —
-- [ ] Access (Plan 6) | hook `data-hist-kind` | web/access.js:181 | webui_access_test.go, webui_nav_test.go | new test: —
-- [ ] Access (Plan 6) | hook `data-hist-older` | web/access.js:190 | webui_access_test.go | new test: —
-- [ ] Access (Plan 6) | hook `data-hist-out` | web/access.js:198 | webui_access_test.go, webui_nav_test.go | new test: —
+- [x] Access (Plan 6) | hook `data-vpn-remove` | web/access.js:100 | webui_access_test.go | new test: ui/apps/hub/components/access/vpn-devices.test.tsx::remove asks with the names and sends nothing on Cancel
+- [x] Access (Plan 6) | confirm `'Remove ' + d.user + '’s VPN device “' + d.name + '”? It can’t connect any more…` | web/access.js:111 | webui_access_test.go, webui_nav_test.go | new test: ui/apps/hub/components/access/vpn-devices.test.tsx::remove asks with the names and sends nothing on Cancel
+- [x] Access (Plan 6) | hook `data-hist-kind` | web/access.js:181 | webui_access_test.go, webui_nav_test.go | new test: ui/apps/hub/components/access/signin-history.test.tsx::refused before any request; valid name loads; Older passes the cursor
+- [x] Access (Plan 6) | hook `data-hist-older` | web/access.js:190 | webui_access_test.go | new test: ui/apps/hub/components/access/signin-history.test.tsx::refused before any request; valid name loads; Older passes the cursor
+- [x] Access (Plan 6) | hook `data-hist-out` | web/access.js:198 | webui_access_test.go, webui_nav_test.go | new test: ui/apps/hub/components/access/signin-history.test.tsx::refused before any request; valid name loads; Older passes the cursor
 - [x] Access (Plan 6) | hook `data-access-body` | web/access.js:227 | webui_access_test.go, webui_nav_test.go | new test: ui/apps/hub/components/access/access-page.test.tsx::three tabs, ssh first; picking one replaces the URL
 - [x] Access (Plan 6) | hook `data-access-section` | web/access.js:229 | webui_access_test.go, webui_nav_test.go | new test: ui/apps/hub/components/access/access-page.test.tsx::three tabs, ssh first; picking one replaces the URL
 - [x] Access (Plan 6) | id `#tab-access` | web/index.html:972 | webui_nav_test.go | new test: ui/apps/hub/components/access/access-page.test.tsx::three tabs, ssh first; picking one replaces the URL

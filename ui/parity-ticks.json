@@ -792,5 +792,12 @@
   "Access (Plan 6) | hook `data-ssh-incomplete`": "ui/apps/hub/components/ssh/certificates.test.tsx::incomplete note",
   "Access (Plan 6) | confirm `'Revoke ' + fps.length + ' key(s)? Hosts refuse them from their next sync.'`": "ui/apps/hub/components/ssh/certificates.test.tsx::selection bar dedupes and revokes",
   "Access (Plan 6) | fresh-auth `fresh('unrevoke')` (calls PortcullisFreshAuth.start)": "ui/apps/hub/components/ssh/unrevoke.test.tsx::typed full fingerprint, then the popup in the click",
-  "Access (Plan 6) | fresh-auth `fresh('host-key')` (calls PortcullisFreshAuth.start)": "ui/apps/hub/components/ssh/sign-host-key-sheet.test.tsx::fresh in the click; the certificate with Copy"
+  "Access (Plan 6) | fresh-auth `fresh('host-key')` (calls PortcullisFreshAuth.start)": "ui/apps/hub/components/ssh/sign-host-key-sheet.test.tsx::fresh in the click; the certificate with Copy",
+  "Access (Plan 6) | test `TestAccessVPNRemoveConfirms`": "ui/apps/hub/components/access/vpn-devices.test.tsx::remove asks with the names and sends nothing on Cancel",
+  "Access (Plan 6) | hook `data-vpn-remove`": "ui/apps/hub/components/access/vpn-devices.test.tsx::remove asks with the names and sends nothing on Cancel",
+  "Access (Plan 6) | confirm `'Remove ' + d.user + '’s VPN device “' + d.name + '”? It can’t connect any more…`": "ui/apps/hub/components/access/vpn-devices.test.tsx::remove asks with the names and sends nothing on Cancel",
+  "Access (Plan 6) | test `TestAccessSignInHistoryNode`": "ui/apps/hub/components/access/signin-history.test.tsx::refused before any request; valid name loads; Older passes the cursor",
+  "Access (Plan 6) | hook `data-hist-kind`": "ui/apps/hub/components/access/signin-history.test.tsx::refused before any request; valid name loads; Older passes the cursor",
+  "Access (Plan 6) | hook `data-hist-older`": "ui/apps/hub/components/access/signin-history.test.tsx::refused before any request; valid name loads; Older passes the cursor",
+  "Access (Plan 6) | hook `data-hist-out`": "ui/apps/hub/components/access/signin-history.test.tsx::refused before any request; valid name loads; Older passes the cursor"
 }

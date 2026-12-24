@@ -31,6 +31,8 @@ import { HostGroupSheet } from '../ssh/host-group-sheet';
 import { HostGroups } from '../ssh/host-groups';
 import { Hosts } from '../ssh/hosts';
 import { SignHostKeySheet } from '../ssh/sign-host-key-sheet';
+import { SignInHistory } from './signin-history';
+import { VPNDevices } from './vpn-devices';
 
 export interface AccessParams {
   user: string;
@@ -83,5 +85,5 @@ export const SSH_ACTION_LABELS: Readonly<Partial<Record<SSHSub, string>>> = {
 export const ACCESS_SLOTS: AccessSlots = {
   actions: { hosts: AddHostSheet, hostgroups: HostGroupSheet, grants: GrantSheet, certs: SignHostKeySheet },
   ssh: { hosts: Hosts, hostgroups: HostGroups, grants: Grants, access: AccessPreview, certs: Certificates },
-  sections: {},
+  sections: { vpn: VPNDevices, signins: SignInHistory },
 };
