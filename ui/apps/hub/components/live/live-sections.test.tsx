@@ -98,6 +98,10 @@ describe('<LiveSections>', () => {
     expect(text(rows[0]!)).toContain('root as carol');
     expect(text(rows[0]!)).toContain('active now');
     expect(text(rows[2]!)).toContain('being impersonated by root');
+    // A hostile name is encoded in its link.
+    expect(linkHref(within(rows[1]!).getByRole('link', { name: '<img src=x onerror=alert(1)>' }))).toBe(
+      '/access/?section=signins&user=%3Cimg%20src%3Dx%20onerror%3Dalert(1)%3E'
+    );
     expect(text(rows[2]!)).toContain('idle 30 min');
     expect(linkHref(within(rows[2]!).getByRole('link', { name: 'dave' }))).toBe('/access/?section=signins&user=dave');
 
@@ -154,6 +158,17 @@ describe('<LiveSections>', () => {
     expect(text(evs[4]!)).toContain('name unavailable');
 
     expect((await axe(container, AXE_RULES)).violations).toEqual([]);
+
+    // A truncated people list: "Showing <sessions> of <total>", or "of more" with no total.
+    cleanup();
+    const trunc = liveView();
+    trunc.people = { ...trunc.people, truncated: true, sessions: 12, total: 14 };
+    const t1 = await show(trunc);
+    expect(t1.sec('people').querySelector('[data-live-truncated]')).toHaveTextContent('Showing 12 of 14 sessions.');
+    cleanup();
+    trunc.people = { ...trunc.people, total: -1 };
+    const t2 = await show(trunc);
+    expect(t2.sec('people').querySelector('[data-live-truncated]')).toHaveTextContent('Showing 12 of more sessions.');
   });
 
   it('below md the tables become rows, with the same hooks', async () => {
@@ -235,5 +250,20 @@ describe('<LiveSections>', () => {
     rerender(<LiveSections v={liveView()} now={NOW + 20_000} />);
     expect(document.activeElement).toBe(summary);
     expect(details('quiet').open).toBe(true);
+
+    // A new sign-in on top: the rows below are kept, and a focused person link keeps its focus.
+    const alice = within(sec('signins').querySelector<HTMLElement>('[data-live-signins]')!).getByRole('link', { name: 'alice' });
+    alice.focus();
+    const newer = liveView();
+    newer.signins.events.unshift({ at: '2026-12-18T14:29:55Z', user: 'erin', kind: 'sign_in', methods: ['password'], error: '', by: '' });
+    // An exact duplicate gets its own row too.
+    newer.signins.events.push({ ...newer.signins.events.at(-1)! });
+    rerender(<LiveSections v={newer} now={NOW + 30_000} />);
+    expect(sec('signins').querySelectorAll('[data-live-signin]')).toHaveLength(7);
+    expect(document.activeElement).toBe(alice);
+    expect(alice.isConnected).toBe(true);
+    // Still alice's link (an index key would have reused it for erin's row).
+    expect(alice).toHaveTextContent(/^alice$/);
+    expect(sec('signins').querySelectorAll('[data-live-signin]')[1]!.contains(alice)).toBe(true);
   });
 });

@@ -566,7 +566,16 @@ function SignIns({ v, wide, open, onOpen }: { v: LiveView; wide: boolean; open: 
   const s = v.signins || ({} as LiveView['signins']);
   const ips = s.failed_ips || [];
   const evs = s.events || [];
-  const key = (e: LiveSignIn, i: number) => `${i}\n${e.at}\n${e.kind}\n${e.user}`;
+  // Keyed on what the event is (an occurrence suffix only for exact
+  // duplicates), never its index: a new sign-in on top keeps every row.
+  const seen = new Map<string, number>();
+  const keys = evs.map((e) => {
+    const base = `${e.at}|${e.kind}|${e.user}|${e.by}`;
+    const n = seen.get(base) ?? 0;
+    seen.set(base, n + 1);
+    return n ? `${base}|${n}` : base;
+  });
+  const key = (_e: LiveSignIn, i: number) => keys[i]!;
   let list: React.ReactNode;
   if (s.error) list = <Cant why={s.error} />;
   else if (!evs.length) list = <Empty>No sign-ins in the last hour.</Empty>;
