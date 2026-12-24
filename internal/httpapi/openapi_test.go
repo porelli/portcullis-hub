@@ -16,6 +16,7 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"github.com/portcullis/hub/internal/cliapi"
+	"github.com/portcullis/hub/internal/confirm"
 	"github.com/portcullis/hub/internal/directory"
 	"github.com/portcullis/hub/internal/doctor"
 	"github.com/portcullis/hub/internal/domains"
@@ -1801,6 +1802,118 @@ func TestOpenAPIAccessSchemas(t *testing.T) {
 		{"HistoryEntry", "kind", kinds(signinhistory.KindSignIn, signinhistory.KindStepUp, signinhistory.KindFailed, signinhistory.KindConfirmed,
 			signinhistory.KindOpened, signinhistory.KindHelp, signinhistory.KindMethod, signinhistory.KindCertificate,
 			signinhistory.KindSSHCertificate, signinhistory.KindImpersonation)},
+	} {
+		if got := enum(e.schema, e.name); !slices.Equal(got, e.want) {
+			t.Errorf("%s.%s enum = %q, want %q", e.schema, e.name, got, e.want)
+		}
+	}
+}
+
+// The confirm page's request body and answer on the wire: the decision
+// is the only key the handler insists on (decisionBody's others may be
+// left out: "" = none); the answer is a map with one key.
+type (
+	decisionWire struct {
+		Decision string `json:"decision"`
+		Typed    string `json:"typed,omitempty"`
+		proofWire
+	}
+	decidedWire struct {
+		State string `json:"state"`
+	}
+)
+
+// TestOpenAPIAuditConfirmSchemas (Plan 8): the confirm page's read and
+// decision and the Audit page's GET /api/audit have their schemas, each
+// answer and request body compared with the Go type the handler writes or
+// decodes; the decision's 409 is the state JSON or the typed check's
+// text; the enums the UI switches on equal the Go constants.
+func TestOpenAPIAuditConfirmSchemas(t *testing.T) {
+	spec := loadOpenAPI(t)
+	ty := func(v any) reflect.Type { return reflect.TypeOf(v) }
+	if got, want := wireKeys(ty(decisionWire{})), wireKeys(ty(decisionBody{})); !slices.Equal(got, want) {
+		t.Errorf("decisionWire keys %v, want decisionBody's %v", got, want)
+	}
+	for _, c := range []struct {
+		method, path, status string
+		resp, req            reflect.Type // nil: no body
+	}{
+		{"get", "/api/me/confirmations/{id}", "200", ty(confirmationJSON{}), nil},
+		{"post", "/api/me/confirmations/{id}", "200", ty(decidedWire{}), ty(decisionWire{})},
+		{"post", "/api/me/confirmations/{id}", "409", ty(decidedWire{}), ty(decisionWire{})},
+		{"get", "/api/audit", "200", ty(auditPage{}), nil},
+	} {
+		k := strings.ToUpper(c.method) + " " + c.path
+		op, ok := spec.Paths[c.path][c.method]
+		if !ok {
+			t.Errorf("spec lacks %s", k)
+			continue
+		}
+		if op.Schema == "todo" {
+			t.Errorf("%s is still x-portcullis-schema: todo", k)
+		}
+		resp, ok := op.Responses[c.status]
+		switch {
+		case !ok:
+			t.Errorf("%s: no %s answer", k, c.status)
+		case resp.Content["application/json"].Schema == nil:
+			t.Errorf("%s: no %s application/json answer", k, c.status)
+		default:
+			checkSchema(t, spec, k+" "+c.status, resp.Content["application/json"].Schema, c.resp)
+		}
+		if c.status == "409" {
+			// "type <check> to confirm" (X-Portcullis-Error-Kind:
+			// typed_mismatch) is http.Error's text.
+			if s := resp.Content["text/plain"].Schema; s["type"] != "string" {
+				t.Errorf("%s 409: want a text/plain string alternative, got %v", k, s)
+			}
+		}
+		rs := op.RequestBody.Content["application/json"].Schema
+		switch {
+		case c.req == nil:
+			if len(op.RequestBody.Content) != 0 {
+				t.Errorf("%s: a request body, the handler reads none", k)
+			}
+		case !op.RequestBody.Required || rs == nil:
+			t.Errorf("%s: want a required application/json request body", k)
+		default:
+			checkSchema(t, spec, k+" request", rs, c.req)
+		}
+	}
+
+	// The confirmation's state is one named enum (ConfirmationState) on
+	// the view and both decision answers.
+	if got, want := asList(spec.Components.Schemas["ConfirmationState"]["enum"]), []any{
+		confirm.Pending, confirm.Approved, confirm.Declined, confirm.Consumed, confirm.Expired,
+	}; !slices.Equal(got, want) {
+		t.Errorf("ConfirmationState enum = %q, want %q", got, want)
+	}
+	stateRef := func(schema string) any {
+		props, _ := spec.Components.Schemas[schema]["properties"].(map[string]any)
+		p, _ := props["state"].(map[string]any)
+		return p["$ref"]
+	}
+	for _, s := range []string{"ConfirmationView", "ConfirmationDecided"} {
+		if got := stateRef(s); got != "#/components/schemas/ConfirmationState" {
+			t.Errorf("%s.state = %v, want $ref ConfirmationState", s, got)
+		}
+	}
+	enum := func(schema, name string) []string {
+		props, _ := spec.Components.Schemas[schema]["properties"].(map[string]any)
+		p, _ := props[name].(map[string]any)
+		var got []string
+		for _, v := range asList(p["enum"]) {
+			got = append(got, fmt.Sprint(v))
+		}
+		return got
+	}
+	for _, e := range []struct {
+		schema, name string
+		want         []string
+	}{
+		{"ConfirmationDecision", "decision", []string{"approve", "decline"}},
+		{"AuditItem", "source", []string{"audit", "access"}},
+		{"AuditAccess", "state", []string{"ok", "unavailable"}},
 	} {
 		if got := enum(e.schema, e.name); !slices.Equal(got, e.want) {
 			t.Errorf("%s.%s enum = %q, want %q", e.schema, e.name, got, e.want)

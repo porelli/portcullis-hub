@@ -99,6 +99,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * One page of the Audit page
+         * @description Administrators only, Hub listener (contract §15.11). One page, newest first: at most 100 audit entries (filter=all; ai: only what was done through the Portcullis MCP) and, with filter=access, the via-AI entries merged with at most 100 AI access-log lines. before is the older page's cursor (a page's next, opaque). An unreadable access log is still 200, with access {state: unavailable, why}. A malformed filter or cursor is 400 (text), a non-administrator 403 (text).
+         */
         get: operations["getAudit"];
         put?: never;
         post?: never;
@@ -2628,8 +2632,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * The confirm page's confirmation
+         * @description The caller's own confirmation created for this listener (contract §15.6 "The page", §5.1), every text already visible text; no-store. Another person's, another listener's or an unknown id is 404 (JSON); no caller 401 (text).
+         */
         get: operations["getMeConfirmationsById"];
         put?: never;
+        /**
+         * Approve or decline a confirmation
+         * @description The caller decides their own pending confirmation (contract §5.1, §15.6): approve needs the fresh sign-in's proof (code, code_verifier, nonce) and, when the view has one, the typed check. 409 is the state JSON when it is no longer pending, or the text "type <check> to confirm" (X-Portcullis-Error-Kind: typed_mismatch). 403 (text) a refused fresh sign-in, 404 (text) not the caller's, 400 (text) a malformed body (unknown keys, trailing data, another decision), 413 over 8 KiB, 429, 503; no caller 401.
+         */
         post: operations["postMeConfirmationsById"];
         delete?: never;
         options?: never;
@@ -5702,6 +5714,79 @@ export interface components {
             duration_ms: number;
             confirmation_id?: string;
         };
+        /** @description GET /api/audit's answer (contract §15.11): one page of the Audit page, newest first. next is the older page's cursor (absent: nothing older); incomplete: access lines may be missing (a gate replica's log was unread, §20.10); access only with filter=access. */
+        AuditPage: {
+            items: components["schemas"]["AuditItem"][];
+            next?: string;
+            incomplete: boolean;
+            access?: components["schemas"]["AuditAccess"];
+        };
+        /** @description One item: an audit entry (source audit, entry set) or an AI access-log line (source access, line set). With filter all or ai every item is source audit. */
+        AuditItem: {
+            /** @enum {string} */
+            source: "audit" | "access";
+            /** Format: date-time */
+            time: string;
+            entry?: components["schemas"]["AuditEntry"];
+            line?: components["schemas"]["AccessLine"];
+        };
+        /** @description One audit log entry (directory.AuditEntry). via is "ai" on what was done through the Portcullis MCP, client then the AI client. */
+        AuditEntry: {
+            /** Format: date-time */
+            time: string;
+            actor: string;
+            action: string;
+            target: string;
+            detail?: string;
+            /** @description ok, refused or error. */
+            result: string;
+            error?: string;
+            via?: string;
+            client?: string;
+        };
+        /** @description The AI access log's state on a filter=access page: unavailable (why the reason, at most 200 characters) still answers the via-AI entries. */
+        AuditAccess: {
+            /** @enum {string} */
+            state: "ok" | "unavailable";
+            why?: string;
+        };
+        /**
+         * @description A confirmation's state (contract §5.1).
+         * @enum {string}
+         */
+        ConfirmationState: "pending" | "approved" | "declined" | "consumed" | "expired";
+        /** @description GET /api/me/confirmations/{id}'s answer: the confirm page's view. Every text is already visible text; arguments is the canonical JSON, never clipped; typed the check to type ("" = none); decided_at absent while undecided; fresh_auth the fresh sign-in's client (null when the listener has none configured). */
+        ConfirmationView: {
+            id: string;
+            state: components["schemas"]["ConfirmationState"];
+            tool: string;
+            target: string;
+            resource: string;
+            client: string;
+            consequences: string[];
+            arguments: string;
+            typed: string;
+            /** Format: date-time */
+            created: string;
+            /** Format: date-time */
+            expires: string;
+            /** Format: date-time */
+            decided_at?: string;
+            fresh_auth: components["schemas"]["FreshAuthInfo"] | null;
+        };
+        /** @description POST /api/me/confirmations/{id}'s body (§5.1): approve needs the fresh sign-in's code, code_verifier and nonce, and typed when the view has a check. */
+        ConfirmationDecision: {
+            /** @enum {string} */
+            decision: "approve" | "decline";
+            typed?: string;
+            code?: string;
+            code_verifier?: string;
+            nonce?: string;
+        };
+        /** @description The decision's answer (200) or a not-pending refusal (409). */
+        ConfirmationDecided: {
+            state: components["schemas"]["ConfirmationState"];
+        };
         /** @description GET /api/ai/providers's answer. */
         AIProvidersResponse: {
             providers: components["schemas"]["ProviderView"][];
@@ -8268,13 +8353,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The page. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["AuditPage"];
                 };
             };
             /** @description An error */
@@ -13638,13 +13723,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The confirmation. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["ConfirmationView"];
                 };
             };
             /** @description An error */
@@ -13667,19 +13752,29 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": components["schemas"]["ConfirmationDecision"];
             };
         };
         responses: {
-            /** @description OK (schema todo) */
+            /** @description Decided; the new state. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["ConfirmationDecided"];
+                };
+            };
+            /** @description No longer pending (JSON, its state), or the typed check did not match (text, X-Portcullis-Error-Kind: typed_mismatch). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfirmationDecided"];
+                    "text/plain": string;
                 };
             };
             /** @description An error */
