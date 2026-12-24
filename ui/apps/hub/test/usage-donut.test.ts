@@ -95,7 +95,13 @@ describe('lib/usage/donut', () => {
 
   it('shares sum to 100', () => {
     // TestShareCapacityNode: 8 CPUs, the host using 4, an app reading 6.
-    expect(shares([6, 0, 2], 8)).toEqual(['75 %', '0 %', '25 %']);
+    const v = {
+      hosts: { primary: { cpus: 8, cpu_used_cores: 4, memory_bytes: 100, mem_used_bytes: 50 } },
+      apps: [{ instance: 'a', name: 'A', server: 'primary', totals: { cpu_cores: 6, mem_bytes: 10 } }],
+      core: null,
+    } as unknown as UsageView;
+    const d = slices(v, 'cpu', 'primary');
+    expect(shares(d.slices.map((s) => s.value), d.total)).toEqual(['75 %', '0 %', '25 %']);
     expect(shares([1, 1, 1], 3)).toEqual(['34 %', '33 %', '33 %']);
     expect(shares([996, 4], 1000)).toEqual(['> 99 %', '< 1 %']);
     expect(shares([999, 1], 1000)).toEqual(['> 99 %', '< 1 %']);

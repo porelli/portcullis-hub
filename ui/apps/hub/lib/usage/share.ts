@@ -46,6 +46,8 @@ export interface Donut {
   /** The ring's whole (null: nothing to measure against). */
   total: number | null;
   unit: Unit;
+  /** What the donut shows: a metric of slices(), 'storage' for diskDonut (drill donuts carry none). */
+  metric?: Metric | 'storage';
   caption: string;
   missing: { label: string; why: string }[];
   /** Why there is no donut (the host's figures are not measured, no such server). */
@@ -149,7 +151,7 @@ function appSlices(view: UsageView, server: string, ks: (keyof UsageSample)[]) {
 export function slices(view: UsageView, metric: Metric, server = 'primary'): Donut {
   const f = FIELDS[metric];
   const host: UsageHost | undefined = view.hosts?.[server];
-  const d: Donut = { slices: [], total: null, unit: f.unit, caption: '', missing: [] };
+  const d: Donut = { slices: [], total: null, unit: f.unit, metric, caption: '', missing: [] };
   if (!host) {
     d.why = 'no such server';
     return d;
@@ -234,7 +236,7 @@ function otherHint(disk: DiskView): string | undefined {
  */
 export function diskDonut(view: UsageView, storage: StorageView, disk: DiskView): Donut {
   const server = serverOf(disk);
-  const d: Donut = { slices: [], total: null, unit: 'bytes', caption: '', missing: [] };
+  const d: Donut = { slices: [], total: null, unit: 'bytes', metric: 'storage', caption: '', missing: [] };
   const col = named(view, server);
   const mine = (g: { server?: string }) => serverOf(g) === server;
   const groups = (storage.apps ?? []).filter(mine);
