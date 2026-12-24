@@ -144,6 +144,19 @@ describe('<AddHostSheet>', () => {
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Add a host' })).toBeNull());
   });
 
+  it('managed without a code: just Added <id>.', async () => {
+    const { answer } = fakePopup();
+    serveSSH({ 'POST /api/ssh/hosts': () => json({ id: 'web-3', code: '' }) });
+    renderSSH(<Harness />);
+    const sheet = await screen.findByRole('dialog', { name: 'Add a host' });
+    await fill(sheet, 'web-3');
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Add host' }));
+    await answer();
+    expect(await screen.findByText('Added web-3.')).toBeTruthy();
+    expect(screen.queryByText(/host trust command/)).toBeNull();
+    expect(document.querySelector('[data-ssh-code-box]')).toBeNull();
+  });
+
   it('a refusal stays in the sheet; Add host is off without an id', async () => {
     const { answer } = fakePopup();
     serveSSH({ 'POST /api/ssh/hosts': () => json({ error: 'ssh: host build-2 already exists' }, 409) });

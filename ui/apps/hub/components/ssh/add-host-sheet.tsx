@@ -114,8 +114,9 @@ export function AddHostSheet({ open, onOpenChange }: ActionSlotProps) {
         void invalidateSSH(qc);
         reset();
         onOpenChange(false);
-        if (a?.code) setEnrol({ id: a.id || body.id, code: a.code });
-        else toast.success(`Added ${body.id}. Set it up with the host group's host trust command.`);
+        if (!body.managed) toast.success(`Added ${body.id}. Set it up with the host group's host trust command.`);
+        else if (a?.code) setEnrol({ id: a.id || body.id, code: a.code });
+        else toast.success(`Added ${body.id}.`);
       },
       (err: unknown) => {
         add.reset();

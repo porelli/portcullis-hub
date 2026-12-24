@@ -15,7 +15,7 @@
  */
 import * as React from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { MoreHorizontal } from 'lucide-react';
+import { Lock, MoreHorizontal } from 'lucide-react';
 import { api, unwrap, type SSHHostView } from '@portcullis/api';
 import {
   Button,
@@ -115,7 +115,8 @@ export function HostMenu({ host: h, go }: HostMenuProps) {
       <DropdownMenuContent align="end">
         {live && (
           <>
-            <DropdownMenuItem disabled={!canWrite} className={ROW} onSelect={newCode}>
+            <DropdownMenuItem disabled={!canWrite} className={ROW} onSelect={newCode} data-ssh-new-code="">
+              <Lock className="h-4 w-4" aria-hidden="true" />
               New enrolment code…{blocked}
             </DropdownMenuItem>
             <DropdownMenuItem disabled={!canWrite} className={ROW} onSelect={() => setAccountOpen(true)}>
@@ -169,7 +170,9 @@ export function HostMenu({ host: h, go }: HostMenuProps) {
                   newCode();
                   setSheetOpen(false);
                 }}
+                data-ssh-new-code=""
               >
+                <Lock className="h-4 w-4" aria-hidden="true" />
                 New enrolment code…
               </Button>
               <Button

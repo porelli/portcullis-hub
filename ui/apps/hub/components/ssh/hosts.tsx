@@ -33,7 +33,17 @@ import { WhoCanReach, type ReachTarget } from './who-can-reach';
 
 const HEADS = ['Host', 'Host groups', 'State', 'Last sync', 'Bundle applied / current', 'Host certificate until'];
 
-const hasDetail = (h: SSHHostView) => !h.managed || (h.notes || []).length > 0 || (h.findings || []).length > 0;
+/** An unmanaged host's groups that have a trust command. */
+function trustOf(h: SSHHostView, groups: SSHHostGroupView[]): { g: string; cmd: string }[] {
+  if (h.managed) return [];
+  return (h.host_groups || [])
+    .map((g) => ({ g, cmd: groups.find((x) => x.id === g)?.trust_command || '' }))
+    .filter((x) => x.cmd);
+}
+
+/** A detail row only when it has something to say: notes, findings or a trust command. */
+const hasDetail = (h: SSHHostView, groups: SSHHostGroupView[]) =>
+  (h.notes || []).length > 0 || (h.findings || []).length > 0 || trustOf(h, groups).length > 0;
 
 const addresses = (h: SSHHostView) => [...(h.names || []), ...(h.addrs || [])].join(', ');
 
@@ -79,11 +89,7 @@ function CopyTrust({ group, command }: { group: string; command: string }) {
 
 /** The detail of a host: notes, findings as text, an unmanaged host's trust commands. */
 function Detail({ h, groups }: { h: SSHHostView; groups: SSHHostGroupView[] }) {
-  const trust = h.managed
-    ? []
-    : (h.host_groups || [])
-        .map((g) => ({ g, cmd: groups.find((x) => x.id === g)?.trust_command || '' }))
-        .filter((x) => x.cmd);
+  const trust = trustOf(h, groups);
   return (
     <div className="min-w-0 space-y-2 break-words text-sm">
       {(h.notes || []).map((n, i) => (
@@ -187,7 +193,7 @@ function Table({ hosts, ctx }: { hosts: SSHHostView[]; ctx: RowCtx }) {
         <tbody>
           {hosts.map((h) => (
             <React.Fragment key={h.id}>
-              <tr data-ssh-host={h.id} className={hasDetail(h) ? '' : 'border-b border-border'}>
+              <tr data-ssh-host={h.id} className={hasDetail(h, ctx.groups) ? '' : 'border-b border-border'}>
                 <td className="p-2 align-top">
                   <HostCell h={h} />
                 </td>
@@ -204,7 +210,7 @@ function Table({ hosts, ctx }: { hosts: SSHHostView[]; ctx: RowCtx }) {
                   <Actions h={h} ctx={ctx} />
                 </td>
               </tr>
-              {hasDetail(h) && (
+              {hasDetail(h, ctx.groups) && (
                 <tr data-ssh-detail={h.id} className="border-b border-border">
                   <td colSpan={7} className="px-2 pb-3">
                     <details open className="group rounded border border-border bg-surface-2/50 p-2">
@@ -253,7 +259,7 @@ function Card({ h, ctx }: { h: SSHHostView; ctx: RowCtx }) {
       </div>
       {second && <p className="break-words text-text-muted">{second}</p>}
       <p className="break-words text-text-muted">{cardLine(h, ctx.t)}</p>
-      {hasDetail(h) && <Detail h={h} groups={ctx.groups} />}
+      {hasDetail(h, ctx.groups) && <Detail h={h} groups={ctx.groups} />}
       <Actions h={h} ctx={ctx} />
     </div>
   );

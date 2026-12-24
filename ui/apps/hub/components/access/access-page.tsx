@@ -46,7 +46,7 @@ import {
   type AccessTarget,
 } from './slots';
 
-export const SIGNINS_STATUS = 'One person’s sign-ins, failed sign-ins, apps opened, certificates and help';
+export const SIGNINS_STATUS = "One person's sign-ins, failed sign-ins, apps opened, certificates and help";
 
 const ICONS: Record<Section, React.ComponentType<{ className?: string; 'aria-hidden'?: boolean }>> = {
   ssh: Terminal,

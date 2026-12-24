@@ -110,7 +110,7 @@ describe('<AccessPage>', () => {
     await userEvent.click(tab('signins'));
     expect(replace).toHaveBeenLastCalledWith(null, '', '/access/?section=signins');
     expect(q('[data-access-body]')!.getAttribute('data-access-body')).toBe('signins');
-    expect(status()).toBe('One person’s sign-ins, failed sign-ins, apps opened, certificates and help');
+    expect(status()).toBe("One person's sign-ins, failed sign-ins, apps opened, certificates and help");
 
     // Back to SSH: the other parameters are gone, so Hosts.
     await userEvent.click(tab('ssh'));

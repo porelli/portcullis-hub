@@ -38,6 +38,8 @@ describe('<HostMenu>', () => {
     const { baseElement, client } = renderSSH(<HostMenu host={host('web-2')} go={() => {}} />);
     await userEvent.click(await screen.findByRole('button', { name: 'More actions for web-2' }));
     const item = await screen.findByRole('menuitem', { name: 'New enrolment code…' });
+    // Always fresh: the item carries the lock icon.
+    expect(item.querySelector('svg.lucide-lock[aria-hidden="true"]')).not.toBeNull();
     fireEvent.click(item);
     // Read synchronously, right after the select handler returned.
     expect(open).toHaveBeenCalledTimes(1);

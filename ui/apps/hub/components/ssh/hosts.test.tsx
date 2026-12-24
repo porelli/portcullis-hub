@@ -4,14 +4,25 @@
  * trust command with Copy), the phone cards and the ⋯ bottom sheet.
  */
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
-import { cleanup, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { axe } from 'vitest-axe';
+import { cancelFreshAuth } from '@portcullis/ui';
 import { AXE_RULES, linkHref, stubWide } from '../../test/test-render';
 import { json } from '../../../../packages/ui/test/session-fixture';
 import { EMPTY_PARAMS } from '../access/slots';
 import { Hosts } from './hosts';
-import { HOSTILE_FINDING, LAB_TRUST, freezeDate, renderSSH, serveSSH } from './test-helpers';
+import {
+  HOSTILE_FINDING,
+  LAB_TRUST,
+  fakePopup,
+  freezeDate,
+  mockGroups,
+  mockHosts,
+  renderSSH,
+  serveSSH,
+  writes,
+} from './test-helpers';
 
 vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(''),
@@ -24,6 +35,7 @@ beforeEach(() => {
   stubWide(true);
 });
 afterEach(() => {
+  cancelFreshAuth();
   cleanup();
   vi.useRealTimers();
   vi.restoreAllMocks();
@@ -166,6 +178,37 @@ describe('<Hosts>', () => {
     expect((await axe(baseElement, AXE_RULES)).violations).toEqual([]);
     await userEvent.click(certs);
     expect(go).toHaveBeenCalledWith({ section: 'ssh', sub: 'certs', params: { host_groups: 'web' } });
+  });
+
+  it('phone sheet: New enrolment code… opens the popup inside the click', async () => {
+    stubWide(false);
+    const { open } = fakePopup();
+    const sent = serveSSH();
+    await mount();
+    await userEvent.click(within(row('web-2')).getByRole('button', { name: 'More actions for web-2' }));
+    const sheet = await screen.findByRole('dialog', { name: 'web-2' });
+    const item = within(sheet).getByRole('button', { name: 'New enrolment code…' });
+    expect(item.querySelector('svg.lucide-lock[aria-hidden="true"]')).not.toBeNull();
+    fireEvent.click(item);
+    // Read synchronously, right after the click handler returned.
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(writes(sent)).toEqual([]);
+  });
+
+  it('no empty detail row: an unmanaged host whose groups have no trust command', async () => {
+    const nas = mockHosts().find((h) => h.id === 'nas')!;
+    const sent = serveSSH({
+      'GET /api/ssh/hosts': () => json({ hosts: [nas] }),
+      'GET /api/ssh/hostgroups': () =>
+        json({ host_groups: mockGroups().map((g) => (g.id === 'lab' ? { ...g, trust_command: '' } : g)) }),
+    });
+    renderSSH(<Hosts params={EMPTY_PARAMS} go={() => {}} />);
+    await waitFor(() => expect(row('nas')).not.toBeNull());
+    // Once the host groups have been read too.
+    await waitFor(() => expect(sent.some((s) => s.path === '/api/ssh/hostgroups')).toBe(true));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(detail('nas')).toBeNull();
+    expect(row('nas').textContent).not.toContain('Unmanaged:');
   });
 
   it('a removed host has only Remove host…', async () => {
