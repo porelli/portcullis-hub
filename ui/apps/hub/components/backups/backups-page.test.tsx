@@ -5,8 +5,8 @@ import { axe } from 'vitest-axe';
 import BackupsRoute from '../../app/backups/page';
 import { AXE_RULES } from '../../test/test-render';
 import { NOW, core, doctor, entry, run, sched } from './test-fixtures';
-import { json, makeSession, mockApi, renderWithSession, type Route } from '../../../../packages/ui/test/session-fixture';
-
+import { renderPage } from '../../test/instance-render';
+import { json, makeSession, mockApi, type Route } from '../../../../packages/ui/test/session-fixture';
 let search = '';
 vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(search),
@@ -36,6 +36,7 @@ function serve(over: Record<string, Route> = {}) {
     'GET /api/backups': () =>
       json([entry(), entry({ archive: 'vault/20261217T000000Z.tar', instance: 'vault', created_at: '2026-12-17T00:00:00Z' })]),
     'GET /api/doctor': () => json(doctor()),
+    'GET /api/instances/ops': () => json({}),
     ...over,
   };
   const counted: Record<string, Route> = {};
@@ -58,7 +59,7 @@ const loaded = () =>
 describe('<BackupsPage>', () => {
   it('renders in #backups-root with three sections', async () => {
     serve();
-    const { container } = renderWithSession(<BackupsRoute />);
+    const { container } = renderPage(<BackupsRoute />);
     await loaded();
     const root = document.querySelector<HTMLElement>('#backups-root')!;
     expect(within(root).getByRole('heading', { level: 1, name: 'Backups' })).toBeTruthy();
@@ -93,7 +94,7 @@ describe('<BackupsPage>', () => {
         return json(core({ local: run(2, 60, 2048) }));
       },
     });
-    renderWithSession(<BackupsRoute />);
+    renderPage(<BackupsRoute />);
     await waitFor(() => expect(document.querySelector('#backups-core [data-bk-loading]')).toBeTruthy());
     expect(Element.prototype.scrollIntoView).not.toHaveBeenCalled();
     release();
@@ -112,7 +113,7 @@ describe('<BackupsPage>', () => {
     const calls = serve({
       'GET /api/backups/schedules': () => (fail ? json({ error: "the Hub couldn't reach nas-2's agent" }, 502) : json([sched()])),
     });
-    renderWithSession(<BackupsRoute />);
+    renderPage(<BackupsRoute />);
     const scheds = await waitFor(() => {
       const el = document.querySelector<HTMLElement>('[data-bk-scheds]');
       if (!el || !within(el).queryByRole('alert')) throw new Error('no error yet');

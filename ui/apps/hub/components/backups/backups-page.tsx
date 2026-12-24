@@ -16,6 +16,7 @@ import { useQueryParam } from '@portcullis/ui';
 import { headerStatus, totals } from '../../lib/backups/model';
 import { useBackups, useCoreBackup } from '../../lib/backups/queries';
 import { useNow } from '../../lib/time/hub-time';
+import { ArchivesSection } from './archives-section';
 import { CoreCard } from './core-card';
 import { SchedulesCard } from './schedules-card';
 
@@ -48,6 +49,7 @@ function useScrollToCore(on: boolean) {
 
 export function BackupsPage() {
   const section = useQueryParam('section');
+  const instance = useQueryParam('instance');
   useScrollToCore(section === 'core');
 
   return (
@@ -67,7 +69,8 @@ export function BackupsPage() {
         <CoreCard />
         <SchedulesCard />
       </div>
-      {/* The instance archives (data-bk-archives, filtered by ?instance=) go here. */}
+      <ArchivesSection instance={instance ?? ''} />
+      {/* Task 8 wires ArchivesSection's onBackUp (the Back up an instance… dialog). */}
     </section>
   );
 }
