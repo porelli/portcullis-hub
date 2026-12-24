@@ -10,5 +10,6 @@
   "bootstrap_admin": false,
   "impersonation": null,
   "fresh_auth": null,
-  "time_zone": "Europe/Rome"
+  "time_zone": "Europe/Rome",
+  "metrics_url": "https://metrics.example.org/d/portcullis-usage"
 }

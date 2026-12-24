@@ -13,7 +13,35 @@ import (
 	"strings"
 	"syscall"
 	"testing"
+
+	"github.com/portcullis/hub/internal/doctor"
+	"github.com/portcullis/hub/internal/hub"
 )
+
+// TestUIFixtureHubShapes: the fixture Hub's Doctor, Usage and Live mocks
+// (Plan 5's suites, and the ones they extend) decode into the real
+// handlers' answers with no unknown field, so the suites never test a
+// shape the Hub doesn't send.
+func TestUIFixtureHubShapes(t *testing.T) {
+	for name, v := range map[string]any{
+		"_api_doctor.json":        &doctor.Report{},
+		"_api_nav-counts.json":    &navCounts{},
+		"_api_usage.json":         &hub.UsageView{},
+		"_api_usage_storage.json": &hub.StorageView{},
+		"_api_live.json":          &hub.LiveView{},
+		"_api_folders.json":       &foldersView{},
+	} {
+		b, err := os.ReadFile(filepath.Join(nextFixtureDir, "hub", name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		dec := json.NewDecoder(bytes.NewReader(b))
+		dec.DisallowUnknownFields()
+		if err := dec.Decode(v); err != nil {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}
 
 // nextFixtureDir holds the Next UI suite's mocks, one folder per
 // listener: a GET of /a/b is answered by <listener>/_a_b.json when it

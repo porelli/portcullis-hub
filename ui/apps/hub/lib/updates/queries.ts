@@ -4,6 +4,8 @@ import { useMutation, useQueryClient, useQuery } from '@tanstack/react-query';
 import {
   api,
   unwrap,
+  requestJSON,
+  requestResult,
   type UpdatesList,
   type UpdateSettings,
   type UpdatePreview,
@@ -13,6 +15,7 @@ import {
   type DBBatchPreview,
 } from '@portcullis/api';
 import { usePoll } from '@portcullis/ui';
+import { opEndpoints, isSafePollUrl } from '../../components/op/op-endpoints';
 
 /**
  * useUpdatesList: polls the updates list at 3000ms while batch is running
@@ -73,10 +76,7 @@ export function useUpdatePreview(id: string, options: { enabled?: boolean } = {}
 
 /** GET …/op?op_id=: one record, under the query key ['op-record', instance, opId]. */
 export async function fetchOpRecord(instance: string, opId: string): Promise<OpRecord> {
-  const res = await api.GET('/api/instances/{id}/op', {
-    params: { path: { id: instance }, query: { op_id: opId } },
-  });
-  return unwrap<OpRecord>(res);
+  return requestJSON<OpRecord>(opEndpoints(instance).record(opId));
 }
 
 /** How many failed reads of an op record end a watcher that follows it (the sheet still says why). */
@@ -117,6 +117,35 @@ export function useOpRecord(
 }
 
 /**
+ * useOpRecordAt: fetches an operation record at a poll URL, with polling at 1000ms while running.
+ * Only accepts poll URLs that pass isSafePollUrl validation.
+ */
+export function useOpRecordAt(poll: string | undefined, opId: string | undefined) {
+  return usePoll(
+    ['op-record-at', poll, opId],
+    async () => {
+      if (!poll || !opId) throw new Error('No poll URL or operation ID');
+
+      // Security: validate the poll URL
+      if (!isSafePollUrl(poll)) {
+        throw new Error('Invalid poll URL: failed security validation');
+      }
+
+      return requestJSON<OpRecord>(poll);
+    },
+    (data) => {
+      if (!data) return 1000;
+      return data.running ? 1000 : false;
+    },
+    {
+      enabled: !!(poll && opId),
+      staleTime: (data) => (data && !data.running ? Infinity : 0),
+      refetchOnMount: 'always',
+    }
+  );
+}
+
+/**
  * useLastOpRecord: an instance's last operation record (GET …/op without
  * op_id), fetched once, for a progress sheet opened without an op id: its
  * op_id then names the record useOpRecord polls.
@@ -124,12 +153,7 @@ export function useOpRecord(
 export function useLastOpRecord(instance: string, options: { enabled?: boolean } = {}) {
   return useQuery({
     queryKey: ['op-record', instance, 'last'],
-    queryFn: async () => {
-      const res = await api.GET('/api/instances/{id}/op', {
-        params: { path: { id: instance } },
-      });
-      return unwrap<OpRecord>(res);
-    },
+    queryFn: () => requestJSON<OpRecord>(opEndpoints(instance).record()),
     enabled: options.enabled ?? true,
     staleTime: 0,
     refetchOnMount: 'always',
@@ -147,10 +171,15 @@ export function useStopOp(instance: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (opId: string): Promise<{ refused: boolean; record: OpRecord }> => {
-      const res = await api.POST('/api/instances/{id}/op/stop', {
-        params: { path: { id: instance } },
-        body: { op_id: opId },
-      });
+      const endpoints = opEndpoints(instance);
+      const stopPath = endpoints.stop;
+      if (!stopPath) {
+        throw new Error('This operation cannot be stopped');
+      }
+
+      const res = await requestResult(stopPath, { method: 'POST', body: { op_id: opId } });
+      // A 409 with the op record: it can't be stopped (refused). Any other
+      // answer is unwrapped: the record, or an ApiError (never a raw body).
       const body: unknown = res.error;
       if (res.response.status === 409 && body && typeof body === 'object' && 'op' in body) {
         return { refused: true, record: body as OpRecord };

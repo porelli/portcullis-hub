@@ -1,11 +1,15 @@
 package doctor
 
 import (
+	"maps"
 	"os"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/portcullis/hub/internal/uiroute"
 )
 
 // TestLinkRoute: a link's hash is built only from parts that validate;
@@ -192,5 +196,134 @@ func TestEveryKindHasALinkOrNone(t *testing.T) {
 		case got != nil && got.Route() == "":
 			t.Errorf("%s's default link %+v doesn't validate", k, got)
 		}
+	}
+}
+
+// TestLinkOpenRouteAndLabel: Run sets a link's new-UI route beside its
+// hash, worded as the old page's linkOf (web/doctor.js) did.
+func TestLinkOpenRouteAndLabel(t *testing.T) {
+	cases := []struct {
+		l    Link
+		want *uiroute.Link
+	}{
+		{Link{Instance: "immich", Tab: "settings"},
+			&uiroute.Link{Route: "/apps/instance/", Params: map[string]string{"id": "immich", "tab": "settings"}, Label: "Open Settings tab"}},
+		{Link{Page: PageUsageStorage},
+			&uiroute.Link{Route: "/usage/", Params: map[string]string{"view": "storage"}, Label: "Open Usage → Storage"}},
+		{Link{Instance: "grafana", Option: "smtp.host"},
+			&uiroute.Link{Route: "/apps/instance/", Params: map[string]string{"id": "grafana", "tab": "settings", "opt": "smtp.host"}, Label: "Open setting"}},
+		{Link{Instance: "grafana"}, &uiroute.Link{Route: "/apps/instance/", Params: map[string]string{"id": "grafana"}, Label: "Open app"}},
+		{Link{Instance: "grafana", Tab: "overview"}, &uiroute.Link{Route: "/apps/instance/", Params: map[string]string{"id": "grafana"}, Label: "Open app"}},
+		{Link{Instance: "files", Tab: "filesharing"},
+			&uiroute.Link{Route: "/apps/instance/", Params: map[string]string{"id": "files", "tab": "filesharing"}, Label: "Open File sharing tab"}},
+		{Link{Page: PageSettingsNetwork}, &uiroute.Link{Route: "/settings/", Params: map[string]string{"section": "network"}, Label: "Open Settings → Network"}},
+		{Link{Page: PageBackupsCore}, &uiroute.Link{Route: "/backups/", Params: map[string]string{"section": "core"}, Label: "Open Backups → Core backups"}},
+		{Link{Page: PageAccessSSHGrants}, &uiroute.Link{Route: "/access/", Params: map[string]string{"section": "ssh", "sub": "grants"}, Label: "Open Access → SSH grants"}},
+		{Link{Page: PageUsage}, &uiroute.Link{Route: "/usage/", Label: "Open Usage"}},
+		// An invalid part: no link at all, so no hash and no open.
+		{Link{Instance: "Immich", Tab: "settings"}, nil},
+		{Link{Instance: "immich", Tab: "bogus"}, nil},
+	}
+	for _, c := range cases {
+		l := c.l
+		f := Finding{Kind: KindOOMKilled, Link: &l}
+		finishLink(&f)
+		if c.want == nil {
+			if f.Link != nil {
+				t.Errorf("%+v kept a link %+v", c.l, f.Link)
+			}
+			continue
+		}
+		if f.Link == nil || f.Link.Hash == "" || f.Link.Open == nil {
+			t.Errorf("%+v → link %+v", c.l, f.Link)
+			continue
+		}
+		o := f.Link.Open
+		if o.Route != c.want.Route || !maps.Equal(o.Params, c.want.Params) || o.Label != c.want.Label {
+			t.Errorf("%+v → open %+v, want %+v", c.l, *o, *c.want)
+		}
+	}
+}
+
+// TestEveryLinkHasARoute: every hash Route can build from the tabs and
+// pages maps to a new-UI route (none falls through).
+func TestEveryLinkHasARoute(t *testing.T) {
+	ls := []Link{{Instance: "a-b1"}, {Instance: "a", Option: "x_y.z-1"}, {Instance: "a", Tab: "settings", Option: "k"}}
+	for p := range linkPages {
+		ls = append(ls, Link{Page: p})
+	}
+	for tab := range linkTabs {
+		ls = append(ls, Link{Instance: "a-b1", Tab: tab})
+	}
+	for _, l := range ls {
+		o := openOf(l.Route())
+		if o == nil {
+			t.Errorf("%+v (%s) has no new-UI route", l, l.Route())
+			continue
+		}
+		if o.Label == "Open page" || o.Label == "Open app tab" {
+			t.Errorf("%+v: no label (%q)", l, o.Label)
+		}
+	}
+}
+
+// TestFindingFixSpecs: a one-click finding describes each of its fixes
+// (the old page's FIX_LABEL / FIX_PARAMS), in fix_kind, more_fix_kinds
+// order; an explain-only finding has none.
+func TestFindingFixSpecs(t *testing.T) {
+	f := Finding{Class: FixOneClick, FixKind: FixRebindPort}
+	finishFixes(&f)
+	want := []FixSpec{{Kind: FixRebindPort, Label: "Rebind…", Params: []FixParam{{Name: "address", Label: "LAN address to bind to", Placeholder: "192.168.1.10"}}}}
+	if !reflect.DeepEqual(f.Fixes, want) {
+		t.Errorf("rebind_port fixes = %+v", f.Fixes)
+	}
+	f = Finding{Kind: KindFolderOwner, Class: FixOneClick, FixKind: FixReapplyFolder, MoreFixes: []string{FixUndoFolder}}
+	finishFixes(&f)
+	want = []FixSpec{{Kind: FixReapplyFolder, Label: "Apply again…"}, {Kind: FixUndoFolder, Label: "Undo last fix…"}}
+	if !reflect.DeepEqual(f.Fixes, want) {
+		t.Errorf("folder_owner fixes = %+v", f.Fixes)
+	}
+	f = Finding{Class: FixOneClick, FixKind: FixManageAsFolder}
+	finishFixes(&f)
+	want = []FixSpec{{Kind: FixManageAsFolder, Label: "Manage as shared folder…", Params: []FixParam{
+		{Name: "name", Label: "Folder name (optional)", Placeholder: "Family media", Optional: true},
+		{Name: "id", Label: "Folder id (optional)", Placeholder: "family-media", Optional: true},
+	}}}
+	if !reflect.DeepEqual(f.Fixes, want) {
+		t.Errorf("manage_as_folder fixes = %+v", f.Fixes)
+	}
+	for k, l := range map[string]string{FixRevokeLeaver: "Revoke the password…", FixPersonTreeOwner: "Fix the owner…", FixDNSApply: "Fix…"} {
+		f = Finding{Class: FixOneClick, FixKind: k}
+		finishFixes(&f)
+		if len(f.Fixes) != 1 || f.Fixes[0].Kind != k || f.Fixes[0].Label != l || f.Fixes[0].Params != nil {
+			t.Errorf("%s fixes = %+v", k, f.Fixes)
+		}
+	}
+	f = Finding{Class: FixExplain, Steps: []string{"x"}}
+	finishFixes(&f)
+	if f.Fixes != nil {
+		t.Errorf("explain-only fixes = %+v", f.Fixes)
+	}
+	// Each finding gets its own copy (the Hub fills in per-server hints).
+	a, b := Finding{Class: FixOneClick, FixKind: FixRebindPort}, Finding{Class: FixOneClick, FixKind: FixRebindPort}
+	finishFixes(&a)
+	finishFixes(&b)
+	a.Fixes[0].Params[0].Hint = "x"
+	if b.Fixes[0].Params[0].Hint != "" || fixSpecs[FixRebindPort].Params[0].Hint != "" {
+		t.Error("fix specs share their parameters")
+	}
+	// Run sets them.
+	r := Run(&Inputs{Ports: []PortIn{{Instance: "samba", Key: "SAMBA_SMB", Service: "samba", Port: 445, Container: 445, Protocol: "tcp", LanOnly: true}}}, nil)
+	n := 0
+	for _, f := range r.Findings {
+		if f.FixKind == FixRebindPort {
+			n++
+			if len(f.Fixes) != 1 || f.Fixes[0].Label != "Rebind…" {
+				t.Errorf("Run: %+v", f.Fixes)
+			}
+		}
+	}
+	if n != 1 {
+		t.Errorf("Run: %d rebind_port findings in %+v", n, r.Findings)
 	}
 }

@@ -340,4 +340,60 @@ describe('<OpProgressSheet>', () => {
     await screen.findByRole('dialog', { name: 'Updating firefly-iii failed' });
     expect((await axe(second.baseElement, rules)).violations).toEqual([]);
   });
+
+  it('opens _usage and its Stop posts the storage stop', async () => {
+    const stopBodies: unknown[] = [];
+    const fetchMock = mockApi({
+      'GET /api/session': () => json(makeSession()),
+      'GET /api/usage/storage/op': () =>
+        json({
+          op: 'measure_storage',
+          op_id: 'measure001',
+          at: new Date().toISOString(),
+          ok: false,
+          running: true,
+          stoppable: true,
+          actor: 'admin@example.org',
+          steps: [
+            { key: 'scan', label: 'Scanning storage', state: 'running', started_at: new Date().toISOString() },
+          ],
+        }),
+      'POST /api/usage/storage/op/stop': async (req) => {
+        stopBodies.push(await req.json());
+        return json(
+          {
+            op: 'measure_storage',
+            op_id: 'measure001',
+            at: new Date().toISOString(),
+            ok: false,
+            running: true,
+            stopping: true,
+            stoppable: false,
+            actor: 'admin@example.org',
+            steps: [],
+          },
+          202
+        );
+      },
+    });
+
+    renderWithSession(<OpProgressSheet instance="_usage" opId="measure001" onClose={() => {}} />);
+    await screen.findByRole('dialog', { name: /storage/i });
+    const user = userEvent.setup();
+    await user.click(stopButton()!);
+    await user.click(document.querySelector<HTMLButtonElement>('[data-opp-stop-go]')!);
+    await waitFor(() => expect(stopBodies).toEqual([{ op_id: 'measure001' }]));
+
+    // Verify it called the storage stop endpoint, not the instance endpoint
+    const stopCalls = fetchMock.mock.calls.filter(
+      ([r]) => r.method === 'POST' && new URL(r.url).pathname === '/api/usage/storage/op/stop'
+    );
+    expect(stopCalls.length).toBe(1);
+
+    // Verify it never called the instance stop endpoint
+    const instanceStopCalls = fetchMock.mock.calls.filter(
+      ([r]) => r.method === 'POST' && new URL(r.url).pathname === '/api/instances/_usage/op/stop'
+    );
+    expect(instanceStopCalls.length).toBe(0);
+  });
 });

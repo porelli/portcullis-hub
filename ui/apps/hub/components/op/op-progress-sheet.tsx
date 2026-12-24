@@ -28,7 +28,8 @@ import { useLastOpRecord, useOpRecord, useStopOp } from '../../lib/updates/queri
 import { instName, type CatalogMap } from '../../lib/apps/model';
 import { OpSteps } from './op-steps';
 import { OpThen } from './op-then';
-import { opPhase, opWords, stopRefusal, type OpPhase, type OpWords } from './op-words';
+import { stopQuestion, opPhase, opWords, stopRefusal, type OpPhase, type OpWords } from './op-words';
+import { opEndpoints } from './op-endpoints';
 
 const KEEPS_GOING = 'you can close this, it keeps going';
 
@@ -142,8 +143,10 @@ export function OpProgressSheet({ instance, opId, onClose, onOpen }: OpProgressS
   // A running op, or one that ended half-undone (interrupted, its undo
   // failed): Stop undoes what is left.
   const resumable = phase === 'interrupted' || phase === 'undo_failed';
+  const hasStopEndpoint = !!opEndpoints(instance).stop;
   const canStop =
     !gone &&
+    hasStopEndpoint &&
     (!!record?.running || resumable) &&
     !!record?.stoppable &&
     !record.point_of_no_return &&
@@ -151,6 +154,11 @@ export function OpProgressSheet({ instance, opId, onClose, onOpen }: OpProgressS
     !sending;
   const stoppingShown = !!record && (!!record.running || resumable) && (!!record.stopping || sending);
   const showConfirm = confirming && canStop;
+  // The op's own question when its Stop undoes nothing (a measurement keeps what it measured).
+  const stopAsk = stopQuestion(record?.op ?? '') ?? {
+    q: `Stop ${lcFirst(words.ing)} ${name} and undo what it did?`,
+    yes: 'Yes, stop',
+  };
 
   React.useEffect(() => {
     const target = pendingFocus.current;
@@ -246,7 +254,7 @@ export function OpProgressSheet({ instance, opId, onClose, onOpen }: OpProgressS
           {showConfirm ? (
             <>
               <p id="opp-confirm-q" className="text-sm md:mr-auto">
-                Stop {lcFirst(words.ing)} {name} and undo what it did?
+                {stopAsk.q}
               </p>
               <Button ref={keepRef} variant="outline" size="lg" className={footerButton} data-opp-stop-cancel onClick={keepGoing}>
                 Keep going
@@ -260,7 +268,7 @@ export function OpProgressSheet({ instance, opId, onClose, onOpen }: OpProgressS
                 aria-describedby="opp-confirm-q"
                 onClick={yesStop}
               >
-                Yes, stop
+                {stopAsk.yes}
               </Button>
             </>
           ) : (

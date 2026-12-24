@@ -129,4 +129,38 @@ describe('<UsageTab>', () => {
     expect(document.querySelectorAll('[data-usage-ctr]')).toHaveLength(4);
     expect((await axe(container, AXE_RULES)).violations).toEqual([]);
   });
+
+  it('last hour sparklines while the tab is shown', async () => {
+    vi.useRealTimers();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });
+    vi.setSystemTime(USAGE_NOW);
+    vi.stubGlobal('jest', { advanceTimersByTime: (ms: number) => vi.advanceTimersByTime(ms) });
+    const withHistory = {
+      ...familyUsage,
+      history: {
+        t: ['2026-12-22T09:00:00Z', '2026-12-22T09:30:00Z', '2026-12-22T10:00:00Z'],
+        cpu_cores: { app: [0.1, 0.2, 0.3] },
+        mem_bytes: { app: [100 * 1024 ** 2, 200 * 1024 ** 2, 300 * 1024 ** 2] },
+      },
+    };
+    const sent = serve(withHistory);
+    const reads = () => sent.filter((s) => s.path === `/api/usage/instances/${FAMILY}`).length;
+    const advance = async (ms: number) => {
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(ms);
+      });
+    };
+    const { unmount } = renderPage(<UsageTab id={FAMILY} />);
+    await advance(0);
+    await waitFor(() => expect(q('[data-usage-history]')).not.toBeNull());
+    expect(reads()).toBe(1);
+    // Sparklines are shown
+    expect(document.querySelectorAll('[data-usage-history] svg')).not.toHaveLength(0);
+    // Unmount the tab (another tab shown): the old poll's data-ipane check
+    // (stop while its pane isn't the active one) is the tab leaving.
+    unmount();
+    await advance(60_000);
+    // No new reads while the tab is hidden
+    expect(reads()).toBe(1);
+  });
 });

@@ -150,6 +150,9 @@ type usageState struct {
 	storeMu   sync.Mutex
 	store     *storageFile
 	fixer     func(ctx context.Context, r fixerRun) (*folderfix.Report, error)
+	// measureDone / measureTotal: the running (else last) measurement's
+	// targets that ended and that it planned (StorageRunningOp).
+	measureDone, measureTotal atomic.Int64
 	// scrapedAt: the metrics listener's last scrape (Unix ns; 0 = never).
 	scrapedAt atomic.Int64
 	// workers: each ready worker's sampler state (usage_workers.go);

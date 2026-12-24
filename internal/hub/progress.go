@@ -492,6 +492,18 @@ func (p *Progress) Undone(key string) {
 	}
 }
 
+// SetScanResult stores the numeric scan result in the operation record
+// (doctor scan only).
+func (p *Progress) SetScanResult(scan *ScanResult) {
+	if p == nil {
+		return
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.rec.Scan = scan
+	p.writeLocked()
+}
+
 func (p *Progress) endLocked(key, state string, err error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -797,6 +809,12 @@ func (p *Progress) recordLocked() OpRecord {
 		r.Steps = make([]Step, len(p.rec.Steps))
 		copy(r.Steps, p.rec.Steps)
 	}
+	// Copy Scan if present
+	if p.rec.Scan != nil {
+		scan := *p.rec.Scan
+		scan.SkippedPaths = slices.Clone(p.rec.Scan.SkippedPaths)
+		r.Scan = &scan
+	}
 	var redact func(string) string
 	r.Warnings, r.WarningDetails = nil, nil
 	if len(p.warns) > 0 {
@@ -885,7 +903,7 @@ func (p *Progress) finish(r OpRecord, err error) {
 			s.State, s.EndedAt = StepDone, &end
 		}
 	}
-	r.OpID, r.Steps, r.Created, r.Before = cur.OpID, cur.Steps, cur.Created, cur.Before
+	r.OpID, r.Steps, r.Created, r.Before, r.Scan = cur.OpID, cur.Steps, cur.Created, cur.Before, cur.Scan
 	// The final warnings (r.Warnings in: the operation's own answer; any
 	// r.WarningDetails in is ignored): one entry list (mergeWarnings) is
 	// redacted like the record's (a restore's archive secrets: Redact, the

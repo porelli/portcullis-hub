@@ -1,4 +1,4 @@
 {
   "backups": { "core_stale": true, "core_overdue": false, "skipped_schedules": 1 },
-  "doctor": { "problems": 0, "warnings": 2 }
+  "doctor": { "problems": 1, "warnings": 3 }
 }

@@ -1,8 +1,9 @@
 {
-  "sampled_at": null,
-  "interval_s": 0,
+  "sampled_at": "2026-12-23T10:39:52.000Z",
+  "interval_s": 15,
   "stale": false,
-  "engine": { "runtime": "podman", "verified": true },
+  "window": "last",
+  "engine": { "runtime": "docker", "verified": true },
   "hosts": {
     "primary": {
       "name": "primary",
@@ -15,33 +16,141 @@
       "blk_write_bps": null
     }
   },
-  "apps": [],
+  "apps": [
+    {
+      "instance": "nextcloud-family",
+      "template": "nextcloud",
+      "name": "Nextcloud · Family",
+      "status": "running",
+      "server": "primary",
+      "jobs_done": 3,
+      "jobs_failed": 0,
+      "totals": { "cpu_cores": 0.62, "mem_bytes": 2791728742, "mem_limit_bytes": 4294967296, "cpu_limit_cores": null, "pids": 143, "pids_limit": 2048, "net_rx_bps": 1258291.2, "net_tx_bps": 624640, "blk_read_bps": 1153433.6, "blk_write_bps": 1003520 },
+      "partial": false,
+      "containers": [
+        { "id12": "3f9a1c0d2e7b", "service": "app", "number": 1, "state": "running", "sample": { "cpu_cores": 0.41, "mem_bytes": 1503238554, "mem_limit_bytes": 2147483648, "cpu_limit_cores": 4, "pids": 96, "pids_limit": 1024, "net_rx_bps": null, "net_tx_bps": null, "blk_read_bps": null, "blk_write_bps": null }, "limits": { "mem_bytes": 2147483648, "cpu_cores": 4, "pids": 1024 }, "oom_killed": false, "restarts": 0 },
+        { "id12": "db0000000000", "service": "db", "number": 1, "state": "running", "sample": { "cpu_cores": 0.18, "mem_bytes": 1181116006, "mem_limit_bytes": 2147483648, "cpu_limit_cores": null, "pids": 41, "pids_limit": 512, "net_rx_bps": null, "net_tx_bps": null, "blk_read_bps": null, "blk_write_bps": null }, "limits": { "mem_bytes": 2147483648, "cpu_cores": null, "pids": 512 }, "oom_killed": false, "restarts": 0 },
+        { "id12": "setup0000000", "service": "setup", "number": 3, "state": "exited", "sample": { "cpu_cores": 0, "mem_bytes": 0, "mem_limit_bytes": 0, "cpu_limit_cores": null, "pids": null, "pids_limit": null, "net_rx_bps": null, "net_tx_bps": null, "blk_read_bps": null, "blk_write_bps": null }, "limits": { "mem_bytes": 0, "cpu_cores": null, "pids": 0 }, "oom_killed": false, "restarts": 0, "helper": true, "job": true, "job_state": "done" }
+      ]
+    },
+    {
+      "instance": "immich",
+      "template": "immich",
+      "name": "Immich",
+      "status": "running",
+      "server": "primary",
+      "jobs_done": 0,
+      "jobs_failed": 0,
+      "totals": { "cpu_cores": 0.48, "mem_bytes": 5368709120, "mem_limit_bytes": 6442450944, "cpu_limit_cores": null, "pids": 212, "pids_limit": 4096, "net_rx_bps": 419840, "net_tx_bps": 225280, "blk_read_bps": null, "blk_write_bps": null },
+      "partial": false,
+      "containers": [
+        { "id12": "81bb0e4a77c2", "service": "immich-server", "number": 1, "state": "running", "sample": { "cpu_cores": 0.31, "mem_bytes": 1503238554, "mem_limit_bytes": 2147483648, "cpu_limit_cores": null, "pids": null, "pids_limit": null, "net_rx_bps": null, "net_tx_bps": null, "blk_read_bps": null, "blk_write_bps": null }, "limits": { "mem_bytes": 2147483648, "cpu_cores": 2, "pids": 2048 }, "oom_killed": false, "restarts": 0 },
+        { "id12": "c0de1e55aa10", "service": "immich-machine-learning", "number": 1, "state": "running", "sample": { "cpu_cores": 0.14, "mem_bytes": 3328599654, "mem_limit_bytes": 4294967296, "cpu_limit_cores": null, "pids": null, "pids_limit": null, "net_rx_bps": null, "net_tx_bps": null, "blk_read_bps": null, "blk_write_bps": null }, "limits": { "mem_bytes": 4294967296, "cpu_cores": null, "pids": 1024 }, "oom_killed": true, "restarts": 0 }
+      ]
+    },
+    {
+      "instance": "jellyfin",
+      "template": "jellyfin",
+      "name": "Jellyfin",
+      "status": "running",
+      "server": "primary",
+      "jobs_done": 0,
+      "jobs_failed": 0,
+      "totals": { "cpu_cores": 0.09, "mem_bytes": 1503238554, "mem_limit_bytes": 0, "cpu_limit_cores": null, "pids": 38, "pids_limit": null, "net_rx_bps": 30720, "net_tx_bps": 4404019.2, "blk_read_bps": null, "blk_write_bps": null },
+      "partial": false,
+      "containers": [
+        { "id12": "jellyfin0000", "service": "jellyfin", "number": 1, "state": "running", "sample": { "cpu_cores": 0.09, "mem_bytes": 1503238554, "mem_limit_bytes": 0, "cpu_limit_cores": null, "pids": null, "pids_limit": null, "net_rx_bps": null, "net_tx_bps": null, "blk_read_bps": null, "blk_write_bps": null }, "limits": { "mem_bytes": 0, "cpu_cores": null, "pids": 0 }, "oom_killed": false, "restarts": 0 }
+      ]
+    },
+    {
+      "instance": "paperless",
+      "template": "paperless",
+      "name": "Paperless",
+      "status": "job_failed",
+      "server": "primary",
+      "jobs_done": 0,
+      "jobs_failed": 0,
+      "totals": { "cpu_cores": 0.05, "mem_bytes": 639631360, "mem_limit_bytes": 2147483648, "cpu_limit_cores": null, "pids": 22, "pids_limit": null, "net_rx_bps": 2048, "net_tx_bps": 1024, "blk_read_bps": null, "blk_write_bps": null },
+      "partial": true,
+      "containers": [
+        { "id12": "migrate00000", "service": "migrate", "number": 1, "state": "exited", "sample": { "cpu_cores": 0, "mem_bytes": 0, "mem_limit_bytes": 0, "cpu_limit_cores": null, "pids": null, "pids_limit": null, "net_rx_bps": null, "net_tx_bps": null, "blk_read_bps": null, "blk_write_bps": null }, "limits": { "mem_bytes": 0, "cpu_cores": null, "pids": 0 }, "oom_killed": false, "restarts": 0, "job": true, "job_state": "failed", "error": "exited 1" }
+      ],
+      "why": "migrate.1 exited 1"
+    },
+    {
+      "instance": "vaultwarden",
+      "template": "vaultwarden",
+      "name": "Vaultwarden",
+      "status": "running",
+      "server": "primary",
+      "jobs_done": 0,
+      "jobs_failed": 0,
+      "totals": { "cpu_cores": 0.01, "mem_bytes": 996147200, "mem_limit_bytes": 1073741824, "cpu_limit_cores": null, "pids": null, "pids_limit": null, "net_rx_bps": null, "net_tx_bps": null, "blk_read_bps": null, "blk_write_bps": null },
+      "partial": false,
+      "containers": [
+        { "id12": "vaultwarden0", "service": "vaultwarden", "number": 1, "state": "running", "sample": { "cpu_cores": 0.01, "mem_bytes": 996147200, "mem_limit_bytes": 0, "cpu_limit_cores": null, "pids": null, "pids_limit": null, "net_rx_bps": null, "net_tx_bps": null, "blk_read_bps": null, "blk_write_bps": null }, "limits": { "mem_bytes": 1073741824, "cpu_cores": null, "pids": 0 }, "oom_killed": false, "restarts": 0 }
+      ]
+    },
+    {
+      "instance": "gitea",
+      "template": "gitea",
+      "name": "Gitea",
+      "status": "not_measured",
+      "server": "primary",
+      "jobs_done": 0,
+      "jobs_failed": 0,
+      "totals": { "cpu_cores": null, "mem_bytes": null, "mem_limit_bytes": null, "cpu_limit_cores": null, "pids": null, "pids_limit": null, "net_rx_bps": null, "net_tx_bps": null, "blk_read_bps": null, "blk_write_bps": null },
+      "partial": false,
+      "containers": [],
+      "why": "the engine didn't answer for this project"
+    },
+    {
+      "instance": "wiki",
+      "template": "wiki",
+      "name": "Wiki",
+      "status": "stopped",
+      "server": "primary",
+      "jobs_done": 0,
+      "jobs_failed": 0,
+      "totals": { "cpu_cores": null, "mem_bytes": null, "mem_limit_bytes": null, "cpu_limit_cores": null, "pids": null, "pids_limit": null, "net_rx_bps": null, "net_tx_bps": null, "blk_read_bps": null, "blk_write_bps": null },
+      "partial": false,
+      "containers": [
+        { "id12": "wiki00000000", "service": "wiki", "number": 1, "state": "exited", "sample": { "cpu_cores": 0, "mem_bytes": 0, "mem_limit_bytes": 0, "cpu_limit_cores": null, "pids": null, "pids_limit": null, "net_rx_bps": null, "net_tx_bps": null, "blk_read_bps": null, "blk_write_bps": null }, "limits": { "mem_bytes": 0, "cpu_cores": null, "pids": 0 }, "oom_killed": false, "restarts": 0 }
+      ]
+    }
+  ],
+  "unknown_projects": [
+    {
+      "instance": "",
+      "template": "",
+      "name": "old-wordpress",
+      "status": "running",
+      "server": "primary",
+      "jobs_done": 0,
+      "jobs_failed": 0,
+      "totals": { "cpu_cores": 0.02, "mem_bytes": 188743680, "mem_limit_bytes": 0, "cpu_limit_cores": null, "pids": 9, "pids_limit": null, "net_rx_bps": null, "net_tx_bps": null, "blk_read_bps": null, "blk_write_bps": null },
+      "partial": false,
+      "containers": [
+        { "id12": "wordpress000", "service": "wordpress", "number": 1, "state": "running", "sample": { "cpu_cores": 0.02, "mem_bytes": 188743680, "mem_limit_bytes": 0, "cpu_limit_cores": null, "pids": null, "pids_limit": null, "net_rx_bps": null, "net_tx_bps": null, "blk_read_bps": null, "blk_write_bps": null }, "limits": { "mem_bytes": 0, "cpu_cores": null, "pids": 0 }, "oom_killed": false, "restarts": 0 }
+      ]
+    }
+  ],
   "core": {
     "instance": "core",
-    "template": "core",
-    "name": "core",
+    "template": "",
+    "name": "Core",
     "status": "running",
     "server": "primary",
     "jobs_done": 0,
     "jobs_failed": 0,
-    "totals": {
-      "cpu_cores": null,
-      "mem_bytes": null,
-      "mem_limit_bytes": null,
-      "cpu_limit_cores": null,
-      "pids": null,
-      "pids_limit": null,
-      "net_rx_bps": null,
-      "net_tx_bps": null,
-      "blk_read_bps": null,
-      "blk_write_bps": null
-    },
+    "totals": { "cpu_cores": 0.31, "mem_bytes": 3650722202, "mem_limit_bytes": 0, "cpu_limit_cores": null, "pids": 412, "pids_limit": null, "net_rx_bps": null, "net_tx_bps": null, "blk_read_bps": null, "blk_write_bps": null },
     "partial": false,
-    "containers": []
+    "containers": [
+      { "id12": "hub000000000", "service": "hub", "number": 1, "state": "running", "sample": { "cpu_cores": 0.2, "mem_bytes": 1073741824, "mem_limit_bytes": 0, "cpu_limit_cores": null, "pids": null, "pids_limit": null, "net_rx_bps": null, "net_tx_bps": null, "blk_read_bps": null, "blk_write_bps": null }, "limits": { "mem_bytes": 0, "cpu_cores": null, "pids": 0 }, "oom_killed": false, "restarts": 0 },
+      { "id12": "keycloak0000", "service": "keycloak", "number": 1, "state": "running", "sample": { "cpu_cores": 0.11, "mem_bytes": 2576980378, "mem_limit_bytes": 0, "cpu_limit_cores": null, "pids": null, "pids_limit": null, "net_rx_bps": null, "net_tx_bps": null, "blk_read_bps": null, "blk_write_bps": null }, "limits": { "mem_bytes": 0, "cpu_cores": null, "pids": 0 }, "oom_killed": false, "restarts": 0 }
+    ]
   },
-  "unknown_projects": [],
-  "not_shown": 0,
+  "not_shown": 3,
   "over_limit": 0,
-  "metrics_scraped": false,
-  "window": ""
+  "metrics_scraped": true
 }

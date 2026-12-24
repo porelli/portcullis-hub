@@ -226,6 +226,62 @@ export type VPNStaticBody = components['schemas']['VPNStaticBody'];
 /** PUT /api/vpn/settings's body. */
 export type VPNSettingsUpdate = components['schemas']['VPNSettingsUpdate'];
 
+// Doctor, Usage and Live (Plan 5).
+/** A finding's one-click fix and its parameters (DoctorFinding.fixes). */
+export type FixSpec = components['schemas']['FixSpec'];
+export type FixParam = components['schemas']['FixParam'];
+/** A new-UI page and its label (DoctorLink.open, LiveOp.open). */
+export type RouteLink = components['schemas']['RouteLink'];
+/** A background operation's 202: where to poll its op record. */
+export type OpAccepted = components['schemas']['OpAccepted'];
+/** A doctor scan's numeric outcome (OpRecord.scan). */
+export type ScanResult = components['schemas']['ScanResult'];
+export type SkippedPath = components['schemas']['SkippedPath'];
+/** POST /api/doctor/findings/{fp}/preview's body and answer. */
+export type FixPreviewBody = components['schemas']['FixPreviewBody'];
+export type FixPlan = components['schemas']['FixPlan'];
+export type AssignPlan = components['schemas']['AssignPlan'];
+export type UsePlan = components['schemas']['UsePlan'];
+export type DiskPlan = components['schemas']['DiskPlan'];
+export type PlanCounts = components['schemas']['PlanCounts'];
+export type PlanCount = components['schemas']['PlanCount'];
+/** POST /api/doctor/findings/{fp}/apply's body (202 OpAccepted). */
+export type FixApplyBody = components['schemas']['FixApplyBody'];
+/** POST /api/doctor/findings/{fp}/mute's body (204). */
+export type MuteBody = components['schemas']['MuteBody'];
+/** GET /api/usage/storage. */
+export type StorageView = components['schemas']['StorageView'];
+export type StorageRunningOp = components['schemas']['StorageRunningOp'];
+export type DiskView = components['schemas']['DiskView'];
+export type Reclaim = components['schemas']['Reclaim'];
+export type StorageGroup = components['schemas']['StorageGroup'];
+export type StorageItem = components['schemas']['StorageItem'];
+export type FolderStorage = components['schemas']['FolderStorage'];
+export type ImagesView = components['schemas']['ImagesView'];
+export type ImageGroup = components['schemas']['ImageGroup'];
+export type BackupsStorage = components['schemas']['BackupsStorage'];
+/** POST /api/usage/storage/measure's body (202 OpAccepted). */
+export type UsageMeasureBody = components['schemas']['UsageMeasureBody'];
+/** POST /api/usage/storage/op/stop's body (202 OpRecord). */
+export type UsageStopBody = components['schemas']['UsageStopBody'];
+/** GET /api/usage/export.csv's view (a download link, not an API call: the answer is text/csv). */
+export type UsageCSVView = NonNullable<paths['/api/usage/export.csv']['get']['parameters']['query']>['view'];
+/** GET /api/live. */
+export type LiveView = components['schemas']['LiveView'];
+export type LivePeople = components['schemas']['LivePeople'];
+export type LivePerson = components['schemas']['LivePerson'];
+export type LiveImpersonation = components['schemas']['LiveImpersonation'];
+export type LiveApps = components['schemas']['LiveApps'];
+export type LiveApp = components['schemas']['LiveApp'];
+export type LiveOpened = components['schemas']['LiveOpened'];
+export type LiveOp = components['schemas']['LiveOp'];
+/** What a Live op acts on (`instance` | `updates` | `doctor` | `mail` | `usage` | `folder` | `server` | `domain` | `other`). */
+export type LiveTargetKind = LiveOp['target_kind'];
+export type LiveSignIns = components['schemas']['LiveSignIns'];
+export type LiveSignIn = components['schemas']['LiveSignIn'];
+export type LiveIP = components['schemas']['LiveIP'];
+export type LiveExtras = components['schemas']['LiveExtras'];
+
 /**
  * Session loss detection.
  *
@@ -371,6 +427,9 @@ async function fetchWithSessionDetection(input: Request, init?: RequestInit): Pr
   if (pathname.startsWith('/api/') && response.status >= 500 && response.status <= 599) {
     const contentType = (response.headers.get('content-type') ?? '').toLowerCase();
     if (mediaType(contentType) === 'text/html') {
+      // Nobody reads the proxy's page: release its body. An unread body keeps
+      // the request open in Chromium (its loading never finishes) until GC.
+      void response.body?.cancel().catch(() => {});
       throw new ApiError(
         `The Hub isn't answering right now (HTTP ${response.status}). Try again in a moment.`,
         response.status,
@@ -570,3 +629,74 @@ export async function unwrap<T>(response: FetchResult): Promise<T> {
 
 /** The longest text/plain error body shown as a message. */
 const MAX_MESSAGE = 200;
+
+/** A requestResult call: GET without a body, or a JSON write. */
+export interface RequestJSONInit {
+  method?: 'GET' | 'POST' | 'PUT' | 'DELETE';
+  /** Sent as JSON (Content-Type: application/json). */
+  body?: unknown;
+}
+
+/**
+ * requestResult calls an /api/ path that is not in the typed client (a
+ * computed op-record or Stop path) through the same session detection as
+ * `api`: redirect: 'manual', a lost session rejects with SessionLostError,
+ * an HTML 5xx with the "isn't answering" ApiError. Its result is the one
+ * openapi-fetch gives, for unwrap: `data` on a 2xx (a malformed JSON body
+ * is an ApiError), `error` on any other status: the parsed body when it is
+ * application/json and parses, else its text. A caller that treats a
+ * particular answer itself (Stop's 409 with the op record) reads `error`
+ * first, then hands the result to unwrap.
+ */
+export async function requestResult(path: string, init: RequestJSONInit = {}): Promise<FetchResult> {
+  const method = init.method ?? 'GET';
+  const headers = new Headers();
+  const hasBody = init.body !== undefined;
+  if (hasBody) headers.set('Content-Type', 'application/json');
+  const request = new Request(new URL(path, location.href).href, {
+    method,
+    headers,
+    credentials: 'same-origin',
+    redirect: 'manual',
+    body: hasBody ? JSON.stringify(init.body) : undefined,
+  });
+  const response = await fetchWithSessionDetection(request);
+  const status = response.status;
+
+  if (status === 204) {
+    void response.body?.cancel().catch(() => {});
+    return { response };
+  }
+  if (response.ok) {
+    try {
+      return { data: await response.json(), response };
+    } catch {
+      throw new ApiError('Invalid JSON response', status);
+    }
+  }
+
+  let text: string;
+  try {
+    text = await response.text();
+  } catch {
+    throw new ApiError('Could not read error response', status);
+  }
+  const contentType = response.headers.get('content-type') || '';
+  if (contentType.includes('application/json')) {
+    try {
+      return { error: JSON.parse(text) as unknown, response };
+    } catch {
+      return { error: new SyntaxError('Invalid JSON response'), response };
+    }
+  }
+  return { error: text, response };
+}
+
+/**
+ * requestJSON: requestResult, unwrapped. The answer's data, or the
+ * ApiError unwrap maps (the same messages as the typed client: never a
+ * raw HTML or JSON body), or SessionLostError.
+ */
+export async function requestJSON<T>(path: string, init: RequestJSONInit = {}): Promise<T> {
+  return unwrap<T>(await requestResult(path, init));
+}

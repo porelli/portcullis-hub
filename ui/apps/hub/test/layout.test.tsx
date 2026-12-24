@@ -162,4 +162,81 @@ describe('hub shell nav', () => {
     expect(badge).toHaveClass('text-warn-fg');
     expect(backups).toHaveTextContent('the core backup is stale; 1 scheduled run skipped');
   });
+
+  it('nav: Doctor shows grey warnings and red problems; Doctor, Usage and Live link to their pages', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query.includes('min-width: 768px'),
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+    mockApi({
+      'GET /api/session': () => json(makeSession()),
+      'GET /api/updates': () => json({ instances: [], batch: null }),
+      'GET /api/nav-counts': () => json({ backups: null, doctor: { problems: 1, warnings: 3 } }),
+    });
+    render(
+      <HubShell>
+        <p>page</p>
+      </HubShell>
+    );
+    const sidebar = await screen.findByRole('navigation', { name: 'Main' });
+    const doctor = within(sidebar).getByRole('link', { name: /Doctor/ });
+    expect(doctor).toHaveAttribute('id', 'doctor-tab');
+    // next/link drops the trailing slash outside the build's trailingSlash config.
+    expect(doctor.getAttribute('href')).toMatch(/^\/doctor\/?$/);
+    const warning = await waitFor(() => {
+      const b = doctor.querySelector('[data-badge="warning"]');
+      if (!b) throw new Error('no warning badge');
+      return b;
+    });
+    expect(warning).toHaveTextContent('3');
+    expect(warning).toHaveClass('bg-surface-2');
+    expect(warning).toHaveClass('text-text-muted');
+    expect(warning).toHaveAttribute('title', '3 warnings');
+    const problem = doctor.querySelector('[data-badge="problem"]');
+    expect(problem).toHaveTextContent('1');
+    expect(problem).toHaveClass('bg-danger');
+    expect(problem).toHaveAttribute('title', '1 problem');
+    // Warnings first, then problems (the Updates order: grey, then red).
+    expect(warning.compareDocumentPosition(problem!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    // Usage sits under Doctor, then Live (TestUsageTabPlacement, TestLiveTabWired).
+    const usage = within(sidebar).getByRole('link', { name: /Usage/ });
+    const live = within(sidebar).getByRole('link', { name: /Live/ });
+    expect(usage).toHaveAttribute('id', 'usage-tab');
+    expect(usage.getAttribute('href')).toMatch(/^\/usage\/?$/);
+    expect(live).toHaveAttribute('id', 'live-tab');
+    expect(live.getAttribute('href')).toMatch(/^\/live\/?$/);
+    const links = within(sidebar).getAllByRole('link');
+    const at = (el: HTMLElement) => links.indexOf(el);
+    expect(at(usage)).toBe(at(doctor) + 1);
+    expect(at(live)).toBe(at(usage) + 1);
+  });
+
+  it('nav: no Doctor badge when the doctor counts failed', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query.includes('min-width: 768px'),
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+    const fetchMock = mockApi({
+      'GET /api/session': () => json(makeSession()),
+      'GET /api/updates': () => json({ instances: [], batch: null }),
+      'GET /api/nav-counts': () =>
+        json({ backups: null, doctor: { problems: 0, warnings: 0 }, doctor_error: 'the doctor could not run' }),
+    });
+    render(
+      <HubShell>
+        <p>page</p>
+      </HubShell>
+    );
+    const sidebar = await screen.findByRole('navigation', { name: 'Main' });
+    await waitFor(() =>
+      expect(fetchMock.mock.calls.some(([r]) => new URL((r as Request).url).pathname === '/api/nav-counts')).toBe(true)
+    );
+    const doctor = within(sidebar).getByRole('link', { name: /Doctor/ });
+    expect(doctor.querySelector('[data-badge]')).toBeNull();
+  });
 });

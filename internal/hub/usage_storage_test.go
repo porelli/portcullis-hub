@@ -902,3 +902,154 @@ func TestStorageDiskRoles(t *testing.T) {
 		}
 	}
 }
+
+// TestStorageItemWhy: an item's why is its error with the "not measured"
+// prefix said once (TestUsageJSNotMeasuredOnce's cases): the page writes
+// "not measured" itself; any other error stays as it is.
+func TestStorageItemWhy(t *testing.T) {
+	for in, want := range map[string]string{
+		"not measured: not measured on Kubernetes":                      "not measured on Kubernetes",
+		"not measured: the cluster has no metrics API (metrics-server)": "the cluster has no metrics API (metrics-server)",
+		"not measured: not measured: not measured on Kubernetes":        "not measured on Kubernetes",
+		"Not measured: timed out":                                       "timed out",
+		"timed out":                                                     "timed out",
+		"permission denied":                                             "permission denied",
+		"":                                                              "",
+	} {
+		if g := storageWhy(in); g != want {
+			t.Errorf("storageWhy(%q) = %q, want %q", in, g, want)
+		}
+	}
+	// Through the view: a failed target's item carries both.
+	e := newStorageEnv(t)
+	e.rep = func(r fixerRun) (*folderfix.Report, error) {
+		return nil, errors.New("not measured: not measured on Kubernetes")
+	}
+	if _, _, err := e.measure(t, ""); err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, g := range e.h.UsageStorage().Apps {
+		for _, it := range g.Items {
+			if it.Error == "" {
+				continue
+			}
+			found = true
+			if it.Why != storageWhy(it.Error) || strings.HasPrefix(it.Why, "not measured: ") {
+				t.Errorf("%s: error %q, why %q", it.Target, it.Error, it.Why)
+			}
+		}
+	}
+	if !found {
+		t.Fatal("no failed item")
+	}
+}
+
+// TestStorageRunningOpCounts: a running measurement says how many of its
+// targets ended of how many it planned; the JSON keeps op_id, op and
+// instance.
+func TestStorageRunningOpCounts(t *testing.T) {
+	e := newStorageEnv(t)
+	h := e.h
+	h.opsMu.Lock()
+	h.ops[opKeyUsage] = OpRecord{Op: OpUsageMeasure, OpID: "op-m", Running: true, At: time.Now()}
+	h.opsMu.Unlock()
+	h.usage.measureTotal.Store(11)
+	h.usage.measureDone.Store(4)
+	v := h.UsageStorage()
+	if v.RunningOp == nil || v.RunningOp.OpID != "op-m" || v.RunningOp.Op != OpUsageMeasure || v.RunningOp.Instance != opKeyUsage ||
+		v.RunningOp.Done != 4 || v.RunningOp.Total != 11 {
+		t.Fatalf("running_op = %+v", v.RunningOp)
+	}
+	b, _ := json.Marshal(v.RunningOp)
+	if want := `{"op_id":"op-m","op":"usage_measure","instance":"_usage","done":4,"total":11}`; string(b) != want {
+		t.Errorf("JSON %s, want %s", b, want)
+	}
+	h.opsMu.Lock()
+	delete(h.ops, opKeyUsage)
+	h.opsMu.Unlock()
+
+	// A real run: while its first walk runs, the plan is known and not
+	// all of it ended; at the end every target ended.
+	inFirst, release := make(chan struct{}), make(chan struct{})
+	var first sync.Once
+	e.rep = func(fixerRun) (*folderfix.Report, error) {
+		first.Do(func() { close(inFirst); <-release })
+		return &folderfix.Report{Version: 1, Mode: "usage", AllocBytes: 3}, nil
+	}
+	if _, err := h.StartUsageMeasure(directory.Actor{User: "alice"}, ""); err != nil {
+		t.Fatal(err)
+	}
+	<-inFirst
+	ro := h.UsageStorage().RunningOp
+	close(release)
+	if ro == nil || ro.Total != 8 || ro.Done >= ro.Total {
+		t.Errorf("mid-run running_op = %+v", ro)
+	}
+	r := waitUsageOp(t, h)
+	if !r.OK || h.usage.measureDone.Load() != 8 || h.usage.measureTotal.Load() != 8 {
+		t.Errorf("end: %+v, done %d of %d", r, h.usage.measureDone.Load(), h.usage.measureTotal.Load())
+	}
+	if h.UsageStorage().RunningOp != nil {
+		t.Error("a running_op after the run")
+	}
+}
+
+// TestDiskOtherAndReclaim (TestShareDiskBreakdownNode's Go half): what a
+// disk's "Other used" holds, and the host commands that reclaim space on
+// the primary's engine data disk.
+func TestDiskOtherAndReclaim(t *testing.T) {
+	someUnused := []ImagesView{{Server: "primary", Unused: ImageGroup{Count: 5}}}
+	noneUnused := []ImagesView{{Server: "primary", Unused: ImageGroup{Count: 0}}}
+	failed := []ImagesView{{Server: "primary", Error: "not measured on Kubernetes"}}
+	prune := func(rt string) Reclaim { return Reclaim{Cmd: rt + " image prune -a", What: "unused_images"} }
+	builder := Reclaim{Cmd: "docker builder prune", What: "build_cache"}
+	engine := []string{"system", "container_logs", "writable_layers", "build_cache"}
+	for _, c := range []struct {
+		name    string
+		disk    DiskView
+		rt      string
+		images  []ImagesView
+		other   []string
+		reclaim []Reclaim
+	}{
+		{"docker", DiskView{Server: "primary", Role: DiskDockerData}, "docker", someUnused, engine, []Reclaim{prune("docker"), builder}},
+		{"docker, core backups", DiskView{Server: "primary", Role: DiskDockerData, CoreBackups: "/opt/portcullis/backups"}, "docker", someUnused,
+			append(slices.Clone(engine), "core_backups"), []Reclaim{prune("docker"), builder}},
+		{"podman", DiskView{Server: "primary", Role: DiskDockerData}, "podman", someUnused, engine, []Reclaim{prune("podman")}},
+		{"kubernetes", DiskView{Server: "primary", Role: DiskDockerData}, "kubernetes", failed, engine, []Reclaim{}},
+		{"none unused", DiskView{Server: "primary", Role: DiskDockerData}, "docker", noneUnused, engine, []Reclaim{builder}},
+		{"list failed", DiskView{Server: "primary", Role: DiskDockerData}, "docker", failed, engine, []Reclaim{prune("docker"), builder}},
+		{"never listed", DiskView{Server: "primary", Role: DiskDockerData}, "docker", nil, engine, []Reclaim{prune("docker"), builder}},
+		{"worker", DiskView{Server: "w1", Role: DiskDockerData}, "docker", someUnused, engine, []Reclaim{}},
+		{"folder_root", DiskView{Server: "primary", Role: DiskFolderRoot}, "docker", someUnused, []string{"system"}, []Reclaim{}},
+		{"folder_root, core backups", DiskView{Server: "primary", Role: DiskFolderRoot, CoreBackups: "/x/backups"}, "docker", someUnused, []string{"system", "core_backups"}, []Reclaim{}},
+	} {
+		d := c.disk
+		diskBreakdown(&d, c.rt, c.images)
+		if !slices.Equal(d.OtherIncludes, c.other) {
+			t.Errorf("%s: other_includes %q, want %q", c.name, d.OtherIncludes, c.other)
+		}
+		if d.Reclaim == nil || !slices.Equal(d.Reclaim, c.reclaim) {
+			t.Errorf("%s: reclaim %+v, want %+v", c.name, d.Reclaim, c.reclaim)
+		}
+	}
+	b, _ := json.Marshal(Reclaim{Cmd: "docker builder prune", What: "build_cache"})
+	if string(b) != `{"cmd":"docker builder prune","what":"build_cache"}` {
+		t.Errorf("JSON %s", b)
+	}
+	// Through the view: every disk has both lists.
+	e := newStorageEnv(t)
+	if _, _, err := e.measure(t, ""); err != nil {
+		t.Fatal(err)
+	}
+	disks := e.h.UsageStorage().Disks
+	if len(disks) == 0 {
+		t.Fatal("no disks")
+	}
+	for _, d := range disks {
+		if len(d.OtherIncludes) == 0 || d.OtherIncludes[0] != "system" || d.Reclaim == nil {
+			t.Errorf("disk %s: %+v", d.Device, d)
+		}
+	}
+}

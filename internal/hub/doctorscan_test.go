@@ -252,7 +252,7 @@ func TestScanCacheCorrupt(t *testing.T) {
 	}
 	// A rescan rewrites it.
 	h2 := reopenInit(t, f)
-	h2.runDoctorScan(context.Background())
+	h2.runDoctorScan(context.Background(), context.Background())
 	h3 := reopen(t, f)
 	if len(h3.scanCache()) != 4 || h3.lastFullScan().IsZero() {
 		t.Errorf("after the rescan: %v", h3.scanCache())
@@ -302,7 +302,7 @@ func TestScanCacheBounded(t *testing.T) {
 
 func TestScanRunsReadOnlyWithCaps(t *testing.T) {
 	f, d := scanFixture(t)
-	f.h.runDoctorScan(context.Background())
+	f.h.runDoctorScan(context.Background(), context.Background())
 	var folderScan, pathScan []string
 	for _, s := range f.engine.fx().Specs() {
 		if fixerMode(s.Cmd) != "scan" {
@@ -358,7 +358,7 @@ func TestHandTypedTargetRefused(t *testing.T) {
 	d.symlinks["/srv/shared"] = true
 	d.paths["/srv/dl"].mountRoot = "/elsewhere"
 	d.fakeDisk.mu.Unlock()
-	f.h.runDoctorScan(context.Background())
+	f.h.runDoctorScan(context.Background(), context.Background())
 	for _, s := range f.engine.fx().Specs() {
 		if fixerMode(s.Cmd) == "scan" && s.Binds[0].Source == "/srv/shared" {
 			t.Error("a symlinked target was bound")
@@ -398,7 +398,7 @@ func TestScheduledScanSkipsBusyFolder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, warns := f.h.runDoctorScan(context.Background())
+	_, warns := f.h.runDoctorScan(context.Background(), context.Background())
 	unlock()
 	c := f.h.scanCache()
 	if !c["/srv/media"].At.Equal(t0) {
@@ -429,7 +429,7 @@ func TestRuntimeGIDCheck(t *testing.T) {
 		return &docker.ExecResult{Output: []byte("Name:\ts6\nGid:\t0\t0\t0\t0\nGroups:\t0 \nName:\tapp\nGid:\t3000\t3000\t3000\t3000\nGroups:\t3000 60002 \ncat: /proc/9/status: No such file\n"), ExitCode: 1}, nil
 	}
 	f.engine.mu.Unlock()
-	f.h.runDoctorScan(context.Background())
+	f.h.runDoctorScan(context.Background(), context.Background())
 	f.engine.mu.Lock()
 	got := slices.Clone(calls)
 	f.engine.mu.Unlock()
@@ -578,7 +578,7 @@ func TestRuntimePidHostSkipped(t *testing.T) {
 	n := 0
 	f.engine.execFn = func(id string, cmd []string) (*docker.ExecResult, error) { n++; return &docker.ExecResult{}, nil }
 	f.engine.mu.Unlock()
-	f.h.runDoctorScan(context.Background())
+	f.h.runDoctorScan(context.Background(), context.Background())
 	f.engine.mu.Lock()
 	calls := n
 	f.engine.mu.Unlock()
@@ -617,7 +617,7 @@ func TestRuntimeUnreadableRecorded(t *testing.T) {
 		return &docker.ExecResult{Output: []byte("exec: not found"), ExitCode: 127}, nil
 	}
 	f.engine.mu.Unlock()
-	f.h.runDoctorScan(context.Background())
+	f.h.runDoctorScan(context.Background(), context.Background())
 	rt := f.h.scanRuntime()
 	if len(rt) != 2 {
 		t.Fatalf("runtime = %+v", rt)
@@ -651,7 +651,7 @@ func TestHungGIDExecSkipped(t *testing.T) {
 		return &docker.ExecResult{ExitCode: -1, TimedOut: true, ExecID: "e-" + cmd[0]}, nil
 	}
 	f.engine.mu.Unlock()
-	f.h.runDoctorScan(context.Background())
+	f.h.runDoctorScan(context.Background(), context.Background())
 	if rt := f.h.scanRuntime(); len(rt) != 1 || !strings.Contains(rt[0].Err, "timed out") {
 		t.Fatalf("first run: %+v", rt)
 	}
@@ -659,7 +659,7 @@ func TestHungGIDExecSkipped(t *testing.T) {
 	f.engine.mu.Lock()
 	n0 := n
 	f.engine.mu.Unlock()
-	f.h.runDoctorScan(context.Background())
+	f.h.runDoctorScan(context.Background(), context.Background())
 	f.engine.mu.Lock()
 	n1 := n
 	f.engine.mu.Unlock()
@@ -671,7 +671,7 @@ func TestHungGIDExecSkipped(t *testing.T) {
 	}
 	// Once it ended, the container is read again.
 	f.engine.setExecRunning("e-cat", false)
-	f.h.runDoctorScan(context.Background())
+	f.h.runDoctorScan(context.Background(), context.Background())
 	f.engine.mu.Lock()
 	n2 := n
 	f.engine.mu.Unlock()
@@ -701,7 +701,7 @@ func TestVerifyScanCarriesPrincipals(t *testing.T) {
 // (deleted and re-created with the same id and path) is not judged.
 func TestCacheMatchesFolderDevIno(t *testing.T) {
 	f, _ := scanFixture(t)
-	f.h.runDoctorScan(context.Background())
+	f.h.runDoctorScan(context.Background(), context.Background())
 	f.h.mu.Lock()
 	m := f.h.st.Folders["media"]
 	m.Ino++
@@ -791,7 +791,7 @@ func TestRuntimePartialAndSharedPIDs(t *testing.T) {
 		return &docker.ExecResult{Output: []byte("Gid:\t3000\t3000\t3000\t3000\nGroups:\t3000\n")}, nil
 	}
 	f.engine.mu.Unlock()
-	f.h.runDoctorScan(context.Background())
+	f.h.runDoctorScan(context.Background(), context.Background())
 	f.engine.mu.Lock()
 	got := slices.Clone(execs)
 	f.engine.mu.Unlock()
@@ -841,7 +841,7 @@ func TestRuntimeDroppedAfterStart(t *testing.T) {
 		return &docker.ExecResult{Output: []byte("Gid:\t3000\t3000\t3000\t3000\nGroups:\t3000 60002\n")}, nil
 	}
 	f.engine.mu.Unlock()
-	f.h.runDoctorScan(context.Background())
+	f.h.runDoctorScan(context.Background(), context.Background())
 	runtimeHit := func() bool {
 		r, err := f.h.Doctor(context.Background())
 		if err != nil {
@@ -885,10 +885,247 @@ func TestDoctorScanClassifiesIdentity(t *testing.T) {
 		d.mu.Lock()
 		d.paths["/srv/media"].dev, d.paths["/srv/media"].mountRoot = 2050, c.mountRoot
 		d.mu.Unlock()
-		f.h.runDoctorScan(context.Background())
+		f.h.runDoctorScan(context.Background(), context.Background())
 		e, ok := f.h.scanEntries()["/srv/media"]
 		if !ok || !strings.Contains(e.Err, c.want) {
 			t.Errorf("%s: entry = %+v, want an error with %q", name, e, c.want)
+		}
+	}
+}
+
+// ── Task 2: numeric scan results and steps ──────────────
+
+// TestDoctorScanResultNumbers: 12 targets, one unmounted giving
+// scan:{targets:12, scanned:11, failed:0, skipped:1, skipped_paths:[{path:"/mnt/usb", why:"isn't mounted"}]}
+// with result.scanned "11".
+func TestDoctorScanResultNumbers(t *testing.T) {
+	f, d, _ := assignFixture(t)
+	f.h.SetPeople(newFakePeople())
+
+	// Create 12 shared folders (they always become scan targets)
+	// assignFixture creates media and docs, so we need 10 more
+	enableQuiet(f, "immich", "nas", "arr", "samba", "nextcloud", "paperless")
+
+	// Create 10 more shared folders to get to 12 total
+	for i := 1; i <= 10; i++ {
+		id := fmt.Sprintf("test%d", i)
+		p := fmt.Sprintf("/srv/test%d", i)
+		e := d.add(p, "ext4")
+		f.h.mu.Lock()
+		f.h.st.Folders[id] = state.Folder{
+			Name: "Test " + fmt.Sprint(i), Path: p,
+			GID: 60000 + i, Dev: e.dev, Ino: e.ino, MountRoot: p,
+			CreatedAt: time.Now().UTC(),
+		}
+		// Update folderGIDs
+		f.h.st.FolderGIDs = append(f.h.st.FolderGIDs, 60000+i)
+		f.h.mu.Unlock()
+	}
+
+	// Make folder test1 busy so it's skipped
+	f.h.mu.Lock()
+	err := f.h.saveStateLocked()
+	f.h.mu.Unlock()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Lock test1 folder so it's skipped as busy
+	unlock, err := f.h.folderLock("test1")
+	if err == nil {
+		defer unlock()
+	}
+
+	op, err := f.h.StartDoctorScan(admin)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	r := waitDoctorOp(t, f.h)
+	if r == nil || r.OpID != op.OpID {
+		t.Fatalf("op record not found or mismatched")
+	}
+
+	if r.Scan == nil {
+		t.Fatal("OpRecord.Scan is nil, expected ScanResult")
+	}
+
+	if r.Scan.Targets != 12 {
+		t.Errorf("Scan.Targets = %d, want 12", r.Scan.Targets)
+	}
+	if r.Scan.Scanned != 11 {
+		t.Errorf("Scan.Scanned = %d, want 11", r.Scan.Scanned)
+	}
+	if r.Scan.Failed != 0 {
+		t.Errorf("Scan.Failed = %d, want 0", r.Scan.Failed)
+	}
+	if r.Scan.Skipped != 1 {
+		t.Errorf("Scan.Skipped = %d, want 1", r.Scan.Skipped)
+	}
+
+	if len(r.Scan.SkippedPaths) != 1 {
+		t.Errorf("len(Scan.SkippedPaths) = %d, want 1", len(r.Scan.SkippedPaths))
+	} else {
+		sp := r.Scan.SkippedPaths[0]
+		if !strings.Contains(sp.Path, "/srv/test1") {
+			t.Errorf("SkippedPaths[0].Path = %q, want to contain '/srv/test1'", sp.Path)
+		}
+		if !strings.Contains(sp.Why, "busy") {
+			t.Errorf("SkippedPaths[0].Why = %q, want to contain 'busy'", sp.Why)
+		}
+	}
+
+	if r.Result["scanned"] != "11" {
+		t.Errorf("Result[scanned] = %q, want %q", r.Result["scanned"], "11")
+	}
+
+	// The busy target's step (labelled with its own path) is finished as
+	// skipped, with why; every other step is done without a detail.
+	for i, s := range r.Steps {
+		if s.State != StepDone {
+			t.Errorf("Steps[%d] %q state = %q, want done", i, s.Label, s.State)
+		}
+		if s.Label == "/srv/test1" {
+			if !strings.HasPrefix(s.Detail, "skipped: ") || !strings.Contains(s.Detail, "busy") {
+				t.Errorf("busy step detail = %q, want skipped: …busy…", s.Detail)
+			}
+		} else if strings.HasPrefix(s.Detail, "skipped: ") {
+			t.Errorf("Steps[%d] %q detail = %q, want not skipped", i, s.Label, s.Detail)
+		}
+	}
+}
+
+// M2: targets left after a shutdown are finished as skipped, never left
+// waiting in the ended record.
+func TestDoctorScanShutdownSkipsSteps(t *testing.T) {
+	f, _ := scanFixture(t)
+	f.h.SetPeople(newFakePeople())
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	f.h.scanCacheMu.Lock()
+	f.h.scanCtx = ctx
+	f.h.scanCacheMu.Unlock()
+	testScanHook = cancel // the first scanned target ends the Hub's context
+	defer func() { testScanHook = nil }()
+
+	if _, err := f.h.StartDoctorScan(admin); err != nil {
+		t.Fatal(err)
+	}
+	r := waitDoctorOp(t, f.h)
+	if len(r.Steps) < 2 {
+		t.Fatalf("steps = %+v, want at least 2 targets", r.Steps)
+	}
+	if r.Steps[0].State != StepDone || r.Steps[0].Detail != "" {
+		t.Errorf("first step = %+v, want done (scanned)", r.Steps[0])
+	}
+	for i, s := range r.Steps[1:] {
+		if s.State != StepDone || s.Detail != "skipped: the Hub is shutting down" {
+			t.Errorf("Steps[%d] = %q %q, want done, skipped: the Hub is shutting down", i+1, s.State, s.Detail)
+		}
+	}
+	if r.Scan == nil || r.Scan.Skipped != len(r.Steps)-1 {
+		t.Errorf("scan = %+v, want %d skipped", r.Scan, len(r.Steps)-1)
+	}
+}
+
+// TestDoctorScanSteps: mid-scan, 12 steps with exactly 5 done while running.
+func TestDoctorScanSteps(t *testing.T) {
+	f, d, _ := assignFixture(t)
+	f.h.SetPeople(newFakePeople())
+
+	// Create 12 shared folders
+	for i := 1; i <= 10; i++ {
+		id := fmt.Sprintf("scan%d", i)
+		p := fmt.Sprintf("/srv/scan%d", i)
+		e := d.add(p, "ext4")
+		f.h.mu.Lock()
+		f.h.st.Folders[id] = state.Folder{
+			Name: "Scan " + fmt.Sprint(i), Path: p,
+			GID: 61000 + i, Dev: e.dev, Ino: e.ino, MountRoot: p,
+			CreatedAt: time.Now().UTC(),
+		}
+		f.h.st.FolderGIDs = append(f.h.st.FolderGIDs, 61000+i)
+		f.h.mu.Unlock()
+	}
+
+	f.h.mu.Lock()
+	err := f.h.saveStateLocked()
+	f.h.mu.Unlock()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Use a channel to block after exactly 5 targets have been scanned
+	blockChan := make(chan struct{})
+	var scanCount int
+	var mu sync.Mutex
+	var blocked bool
+
+	// Hook to block after target 5
+	testScanHook = func() {
+		mu.Lock()
+		scanCount++
+		count := scanCount
+		if count == 5 && !blocked {
+			blocked = true
+			mu.Unlock()
+			// After 5th scan completes, block before 6th
+			<-blockChan
+			return
+		}
+		mu.Unlock()
+	}
+	defer func() { testScanHook = nil }()
+
+	op, err := f.h.StartDoctorScan(admin)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Wait for exactly 5 scans to complete
+	deadline := time.Now().Add(10 * time.Second)
+	for time.Now().Before(deadline) {
+		mu.Lock()
+		count := scanCount
+		mu.Unlock()
+		if count >= 5 {
+			time.Sleep(50 * time.Millisecond) // Let the step state update
+			break
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+
+	// Check mid-scan state: exactly 5 done, 7 waiting
+	r := f.h.LastOp(opKeyDoctor)
+	if r == nil || r.OpID != op.OpID {
+		close(blockChan)
+		t.Fatal("op record not found or mismatched")
+	}
+
+	if len(r.Steps) != 12 {
+		close(blockChan)
+		t.Fatalf("len(Steps) = %d, want 12", len(r.Steps))
+	}
+
+	doneCount := 0
+	for _, step := range r.Steps {
+		if step.State == StepDone {
+			doneCount++
+		}
+	}
+	if doneCount != 5 {
+		close(blockChan)
+		t.Fatalf("mid-scan: done steps = %d, want exactly 5", doneCount)
+	}
+
+	// Unblock and wait for completion
+	close(blockChan)
+	r = waitDoctorOp(t, f.h)
+
+	// All steps should now be done
+	for i, step := range r.Steps {
+		if step.State != StepDone && step.State != StepFailed {
+			t.Errorf("Steps[%d].State = %q, want done or failed (after completion)", i, step.State)
 		}
 	}
 }

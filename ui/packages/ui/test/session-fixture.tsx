@@ -23,6 +23,7 @@ export function makeSession(over: Partial<Session> = {}): Session {
     impersonation: null,
     fresh_auth: null,
     time_zone: 'UTC',
+    metrics_url: 'https://metrics.example.test/d/portcullis-usage',
     ...over,
   };
 }

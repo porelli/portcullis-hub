@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"maps"
 	"slices"
 	"sort"
 	"strings"
@@ -15,7 +16,9 @@ import (
 
 	"github.com/portcullis/hub/internal/keycloak"
 	"github.com/portcullis/hub/internal/signinhistory"
+	"github.com/portcullis/hub/internal/state"
 	"github.com/portcullis/hub/internal/templates"
+	"github.com/portcullis/hub/internal/uiroute"
 )
 
 // The Live page (contract §11.13): what is happening now, from sources
@@ -188,6 +191,84 @@ type LiveOp struct {
 	Stopping  bool      `json:"stopping"`
 	Link      string    `json:"link"`
 	Error     string    `json:"error,omitempty"`
+	// TargetLabel: what it acts on, in words (an instance's name, "the
+	// update batch", "shared folder <name>", "server <id>", …);
+	// TargetKind: LiveTarget*; ActorLabel: Actor, else who started it
+	// ("the maintenance window", "the doctor", "schedule"); Open: Link as
+	// a new-UI route labelled "Open" (nil for an instance's op and an
+	// unknown key).
+	TargetLabel string        `json:"target_label"`
+	TargetKind  string        `json:"target_kind"`
+	ActorLabel  string        `json:"actor_label"`
+	Open        *uiroute.Link `json:"open,omitempty"`
+}
+
+// A Live op's target kinds (LiveOp.TargetKind).
+const (
+	LiveTargetInstance = "instance"
+	LiveTargetUpdates  = "updates"
+	LiveTargetDoctor   = "doctor"
+	LiveTargetMail     = "mail"
+	LiveTargetUsage    = "usage"
+	LiveTargetFolder   = "folder"
+	LiveTargetServer   = "server"
+	LiveTargetDomain   = "domain"
+	LiveTargetOther    = "other"
+)
+
+// liveOpTarget is key's target words and kind (web/live.js's opTarget;
+// a folder by its name, folders: the Hub's, nil = none known). name: an
+// instance's display name ("" = its id).
+func liveOpTarget(key, name string, folders map[string]state.Folder) (label, kind string) {
+	switch {
+	case templates.ValidID(key):
+		if name == "" {
+			name = key
+		}
+		return name, LiveTargetInstance
+	case key == opKeyUpdates:
+		return "the update batch", LiveTargetUpdates
+	case key == opKeyDoctor:
+		return "the doctor\u2019s scan", LiveTargetDoctor
+	case key == opKeyMail:
+		return "the mail provider", LiveTargetMail
+	case key == opKeyUsage:
+		return "storage", LiveTargetUsage
+	case strings.HasPrefix(key, "_folder."):
+		id := strings.TrimPrefix(key, "_folder.")
+		if f, ok := folders[id]; ok && f.Name != "" {
+			id = f.Name
+		}
+		return "shared folder " + id, LiveTargetFolder
+	case strings.HasPrefix(key, serverOpPrefix):
+		return "server " + strings.TrimPrefix(key, serverOpPrefix), LiveTargetServer
+	case strings.HasPrefix(key, "_domain."):
+		return "domain " + strings.TrimPrefix(key, "_domain."), LiveTargetDomain
+	}
+	return key, LiveTargetOther
+}
+
+// liveOpActor is who started the op (web/live.js's opActor).
+func liveOpActor(key, actor string) string {
+	switch {
+	case actor != "":
+		return actor
+	case key == opKeyUpdates:
+		return "the maintenance window"
+	case key == opKeyDoctor:
+		return "the doctor"
+	}
+	return "schedule"
+}
+
+// liveOpOpen is a Link hash as the new UI's route, labelled "Open" (nil:
+// no link, or one the route table doesn't know).
+func liveOpOpen(link string) *uiroute.Link {
+	route, params, ok := uiroute.FromHash(link)
+	if !ok {
+		return nil
+	}
+	return &uiroute.Link{Route: route, Params: params, Label: "Open"}
 }
 
 // LiveSignIns are the last hour's sign-ins. Failures counts every
@@ -795,6 +876,9 @@ func (h *Hub) liveOps(now time.Time) (running, failed []LiveOp) {
 		recs[k] = r
 	}
 	h.opsMu.Unlock()
+	h.mu.RLock()
+	folders := maps.Clone(h.st.Folders)
+	h.mu.RUnlock()
 	running, failed = []LiveOp{}, []LiveOp{}
 	for k, r := range recs {
 		_, installed := names[k]
@@ -808,6 +892,9 @@ func (h *Hub) liveOps(now time.Time) (running, failed []LiveOp) {
 			o.Instance = k
 			o.Name = names[k]
 		}
+		o.TargetLabel, o.TargetKind = liveOpTarget(k, o.Name, folders)
+		o.ActorLabel = liveOpActor(k, r.Actor)
+		o.Open = liveOpOpen(o.Link)
 		o.Index, o.Step = currentStep(r.Steps)
 		if r.Running {
 			running = append(running, o)

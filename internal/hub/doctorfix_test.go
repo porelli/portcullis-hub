@@ -3,6 +3,7 @@ package hub
 import (
 	"context"
 	"errors"
+	"fmt"
 	"maps"
 	"net/netip"
 	"os"
@@ -127,6 +128,10 @@ func TestRebindApply(t *testing.T) {
 	rec := waitInstanceOp(t, f, "samba", op.OpID)
 	if !rec.OK || rec.RolledBack {
 		t.Fatalf("rebind = %+v", rec)
+	}
+	// The restart step names the app as lines do (its display name).
+	if want, got := "Restart "+appName(f.h.Template("samba")), stepOf(*rec, "restart").Label; got != want {
+		t.Errorf("restart label = %q, want %q", got, want)
 	}
 	if p := storedPorts(f, "samba"); p["SAMBA_SMB_BIND"] != "192.168.1.10" {
 		t.Errorf("ports = %v", p)
@@ -799,4 +804,101 @@ func TestManageAsFolderFailedOpNamesDefinition(t *testing.T) {
 	if fs, _ := foldersOf(f); fs["media"].GID != 60000 {
 		t.Errorf("folders = %v", fs)
 	}
+}
+
+// ── Task 2: steps for fix operations ────────────────────
+
+// TestFixOpsReportSteps: for every registered fixer, a successful apply's
+// record has ≥ 1 step and all of them done; a failing rebind restart has
+// restart failed.
+func TestFixOpsReportSteps(t *testing.T) {
+	// Test successful rebind_port apply
+	t.Run("rebind_port_success", func(t *testing.T) {
+		f, _ := rebindFixture(t)
+		ctx := context.Background()
+		plan, err := f.h.PreviewFix(ctx, smbFP, map[string]string{"address": "192.168.1.50"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		op, err := f.h.ApplyFix(ctx, smbFP, map[string]string{"address": "192.168.1.50"}, plan.Hash, admin)
+		if err != nil {
+			t.Fatal(err)
+		}
+		rec := waitInstanceOp(t, f, op.Instance, op.OpID)
+		if !rec.OK {
+			t.Fatalf("rebind failed: %+v", rec)
+		}
+		// Should have exactly 3 steps (override, restart, audit)
+		if len(rec.Steps) != 3 {
+			t.Fatalf("len(Steps) = %d, want 3", len(rec.Steps))
+		}
+		// Check exact keys and all done
+		expectedKeys := []string{"override", "restart", "audit"}
+		for i, step := range rec.Steps {
+			if step.Key != expectedKeys[i] {
+				t.Errorf("Steps[%d].Key = %q, want %q", i, step.Key, expectedKeys[i])
+			}
+			if step.State != StepDone {
+				t.Errorf("Steps[%d].State = %q, want %q", i, step.State, StepDone)
+			}
+		}
+		// The restart label names the app by its display name (appName), not its id.
+		if want := "Restart " + appName(f.h.Template("samba")); rec.Steps[1].Label != want {
+			t.Errorf("restart label = %q, want %q", rec.Steps[1].Label, want)
+		}
+	})
+
+	// Test failing rebind restart
+	t.Run("rebind_port_restart_failed", func(t *testing.T) {
+		f, _ := rebindFixture(t)
+		ctx := context.Background()
+		plan, err := f.h.PreviewFix(ctx, smbFP, map[string]string{"address": "192.168.1.50"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		// Make the first up (restart) fail
+		hook, n := f.runner.upHook, 0
+		f.runner.upHook = func(p string) {
+			hook(p)
+			n++
+			if n == 1 {
+				f.runner.upErr = fmt.Errorf("simulated restart failure")
+			} else {
+				f.runner.upErr = nil
+			}
+		}
+		op, err := f.h.ApplyFix(ctx, smbFP, map[string]string{"address": "192.168.1.50"}, plan.Hash, admin)
+		if err != nil {
+			t.Fatal(err)
+		}
+		rec := waitInstanceOp(t, f, op.Instance, op.OpID)
+		if rec.OK {
+			t.Fatal("rebind should have failed")
+		}
+		// Should have restart step as failed
+		if len(rec.Steps) != 3 {
+			t.Fatalf("len(Steps) = %d, want 3", len(rec.Steps))
+		}
+		if rec.Steps[1].Key != "restart" || rec.Steps[1].State != StepFailed {
+			t.Errorf("restart step: Key=%q State=%q, want Key=restart State=failed", rec.Steps[1].Key, rec.Steps[1].State)
+		}
+	})
+
+	// Test all registered fixers have Steps() that return ≥1 step
+	t.Run("all_fixers_have_steps", func(t *testing.T) {
+		fixersMu.RLock()
+		defer fixersMu.RUnlock()
+		for kind, fixer := range fixers {
+			steps := fixer.Steps(doctor.Finding{}, nil)
+			if len(steps) < 1 {
+				t.Errorf("fixer %s Steps() returned %d steps, want >= 1", kind, len(steps))
+			}
+			// All steps should start in waiting state
+			for i, step := range steps {
+				if step.State != StepWaiting {
+					t.Errorf("fixer %s Steps()[%d].State = %q, want %q", kind, i, step.State, StepWaiting)
+				}
+			}
+		}
+	})
 }

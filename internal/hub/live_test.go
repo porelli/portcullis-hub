@@ -585,6 +585,80 @@ func TestLiveOps(t *testing.T) {
 	}
 }
 
+// TestLiveOpLabels: each op says what it acts on (a folder by its name),
+// who started it (or which schedule) and where it opens in the new UI
+// (an instance's: nowhere, its progress panel).
+func TestLiveOpLabels(t *testing.T) {
+	lf := newLiveFixture(t)
+	h := lf.f.h
+	h.mu.Lock()
+	if h.st.Folders == nil {
+		h.st.Folders = map[string]state.Folder{}
+	}
+	h.st.Folders["media"] = state.Folder{Name: "Family photos", Path: "/srv/media"}
+	h.mu.Unlock()
+	at := liveT.Add(-time.Minute)
+	h.opsMu.Lock()
+	h.ops["grafana"] = OpRecord{Op: "enable", Running: true, At: at, Actor: "root"}
+	h.ops[opKeyUpdates] = OpRecord{Op: "update_batch", Running: true, At: at}
+	h.ops[opKeyDoctor] = OpRecord{Op: "doctor_scan", Running: true, At: at}
+	h.ops[opKeyMail] = OpRecord{Op: "restart", Running: true, At: at, Actor: "ann"}
+	h.ops[opKeyUsage] = OpRecord{Op: "usage_measure", Running: true, At: at}
+	h.ops[opKeyFolder("media")] = OpRecord{Op: OpFolderAssign, Running: true, At: at}
+	h.ops[opKeyFolder("gone")] = OpRecord{Op: OpFolderAssign, Running: true, At: at}
+	h.ops[serverOpPrefix+"nas-2"] = OpRecord{Op: "enrol", Running: true, At: at}
+	h.ops[opKeyDomain("example.org")] = OpRecord{Op: "dns_fix", Running: true, At: at}
+	h.ops[opKeyHA] = OpRecord{Op: "ha", Running: true, At: at}
+	h.opsMu.Unlock()
+	type want struct {
+		label, kind, actor string
+		open               string // route?k=v as JSON, "" none
+	}
+	wants := map[string]want{
+		"grafana":             {"", "instance", "root", ""},
+		opKeyUpdates:          {"the update batch", "updates", "the maintenance window", `{"route":"/updates/","label":"Open"}`},
+		opKeyDoctor:           {"the doctor\u2019s scan", "doctor", "the doctor", `{"route":"/doctor/","label":"Open"}`},
+		opKeyMail:             {"the mail provider", "mail", "ann", `{"route":"/settings/","params":{"section":"mail"},"label":"Open"}`},
+		opKeyUsage:            {"storage", "usage", "schedule", `{"route":"/usage/","params":{"view":"storage"},"label":"Open"}`},
+		"_folder.media":       {"shared folder Family photos", "folder", "schedule", `{"route":"/settings/","params":{"section":"storage"},"label":"Open"}`},
+		"_folder.gone":        {"shared folder gone", "folder", "schedule", `{"route":"/settings/","params":{"section":"storage"},"label":"Open"}`},
+		"_server.nas-2":       {"server nas-2", "server", "schedule", `{"route":"/settings/","params":{"section":"servers"},"label":"Open"}`},
+		"_domain.example.org": {"domain example.org", "domain", "schedule", `{"route":"/settings/","params":{"section":"network"},"label":"Open"}`},
+		opKeyHA:               {opKeyHA, "other", "schedule", ""},
+	}
+	v := lf.live(t)
+	if len(v.Ops) != len(wants) {
+		t.Fatalf("ops = %+v", v.Ops)
+	}
+	for _, o := range v.Ops {
+		w, ok := wants[o.Key]
+		if !ok {
+			t.Errorf("unexpected op %s", o.Key)
+			continue
+		}
+		if o.Key == "grafana" {
+			w.label = o.Name
+			if o.Name == "" {
+				t.Error("grafana has no name")
+			}
+		}
+		open := ""
+		if o.Open != nil {
+			b, _ := json.Marshal(o.Open)
+			open = string(b)
+		}
+		if o.TargetLabel != w.label || o.TargetKind != w.kind || o.ActorLabel != w.actor || open != w.open {
+			t.Errorf("%s: label %q kind %q actor %q open %s, want %+v", o.Key, o.TargetLabel, o.TargetKind, o.ActorLabel, open, w)
+		}
+	}
+	b, _ := json.Marshal(v.Ops[0])
+	for _, k := range []string{`"target_label":`, `"target_kind":`, `"actor_label":`} {
+		if !strings.Contains(string(b), k) {
+			t.Errorf("JSON lacks %s: %s", k, b)
+		}
+	}
+}
+
 // TestLiveIncomplete: from group-gate's replicas, one that couldn't be
 // read marks the apps incomplete, with the others' opens.
 func TestLiveIncomplete(t *testing.T) {

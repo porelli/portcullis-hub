@@ -985,6 +985,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Apply a finding's one-click fix
+         * @description Contract §14.6: the preview's plan_hash and the same params; a change since the preview is refused. Runs in the background: 202 with where to poll (a folder fix the folder's record, a DNS fix the domain's, a rebind the instance's). An unknown fingerprint is a 404. Admins only.
+         */
         post: operations["postDoctorFindingsByFpApply"];
         delete?: never;
         options?: never;
@@ -1001,7 +1005,15 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Mute a finding
+         * @description Contract §14.5: a one-line reason (at most 200 characters) and the finding's token from GET /api/doctor (a finding that changed since is refused). It comes back as soon as what it judged changes. 204; admins only.
+         */
         post: operations["postDoctorFindingsByFpMute"];
+        /**
+         * Unmute a finding
+         * @description 204; admins only. No body.
+         */
         delete: operations["deleteDoctorFindingsByFpMute"];
         options?: never;
         head?: never;
@@ -1017,6 +1029,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Preview a finding's one-click fix
+         * @description Contract §14.6: what the fix would do (nothing changes) and the plan_hash the apply needs. params.fix picks one of the finding's fixes (Finding.fixes); the fix's own params (FixSpec.params) go beside it. Explain-only and link findings have no preview (409). Admins only; no-store.
+         */
         post: operations["postDoctorFindingsByFpPreview"];
         delete?: never;
         options?: never;
@@ -1031,6 +1047,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * The doctor's last disk-check operation record
+         * @description Running, then ok / error with its scan (numeric outcome) and warnings. 404 when none is recorded. Admins only; no-store.
+         */
         get: operations["getDoctorOp"];
         put?: never;
         post?: never;
@@ -1049,6 +1069,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Run the doctor's disk checks now
+         * @description Runs in the background: 202, polled at /api/doctor/op. The body is ignored. Admins only.
+         */
         post: operations["postDoctorScan"];
         delete?: never;
         options?: never;
@@ -1147,6 +1171,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * A domain's last operation record
+         * @description A doctor DNS fix's poll (OpAccepted.poll). 404 when none is recorded. Admins only; no-store.
+         */
         get: operations["getDomainsByNameOp"];
         put?: never;
         post?: never;
@@ -1304,6 +1332,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * A shared folder's last operation record
+         * @description A folder fix's poll (OpAccepted.poll). 404 when none is recorded. Admins only; no-store.
+         */
         get: operations["getFoldersByIdOp"];
         put?: never;
         post?: never;
@@ -2308,6 +2340,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * Live activity
+         * @description Contract §11.13: gateway sessions, running impersonations, app opens and network, running and recently failed operations, the last hour's sign-ins and the extra counts. Each source's failure is its own section's error. Administrators only (a delegate's 403); no-store.
+         */
         get: operations["getLive"];
         put?: never;
         post?: never;
@@ -4002,6 +4038,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * Export a usage view as CSV
+         * @description Contract §11.11 (U22): an attachment portcullis-usage-<view>-<UTC time>.csv. Any other view is a 400. Admins only; no-store. Not a JSON answer: download it (a link), not through the API client.
+         */
         get: operations["getUsageExportCsv"];
         put?: never;
         post?: never;
@@ -4038,6 +4078,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * Storage use
+         * @description Contract §11.11: the disks, each instance's storage, the shared folders, core's items, the image lists and the Hub's backups, from the last measurement (never the engine); running_op while one runs. Admins only; no-store.
+         */
         get: operations["getUsageStorage"];
         put?: never;
         post?: never;
@@ -4056,6 +4100,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Measure storage now
+         * @description All (an empty object), or one instance. Runs in the background: 202, polled at /api/usage/storage/op. A body over 1 KiB is a 413. Admins only.
+         */
         post: operations["postUsageStorageMeasure"];
         delete?: never;
         options?: never;
@@ -4070,6 +4118,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * The last storage measurement's operation record
+         * @description 404 when none is recorded. Admins only; no-store.
+         */
         get: operations["getUsageStorageOp"];
         put?: never;
         post?: never;
@@ -4088,6 +4140,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Stop the running storage measurement
+         * @description {"op_id": "<16 hex>"} stops only that measurement; {} whatever runs. 202 with the record (stopping). A body over 1 KiB is a 413. Admins only; no-store.
+         */
         post: operations["postUsageStorageOpStop"];
         delete?: never;
         options?: never;
@@ -4316,6 +4372,8 @@ export interface components {
             fresh_auth: components["schemas"]["SessionFreshAuth"] | null;
             /** @description The Hub's time zone: its TZ value when the Hub knows that zone, otherwise "UTC" (both listeners). */
             time_zone: string;
+            /** @description Grafana's usage dashboard, https://metrics.<domain>/d/portcullis-usage, on the Hub listener; "" on the people listener (and without a domain). */
+            metrics_url: string;
         };
         /** @description The running impersonation of this browser (never its id). */
         SessionImpersonation: {
@@ -4575,6 +4633,27 @@ export interface components {
             before?: {
                 [key: string]: string;
             };
+            scan?: components["schemas"]["ScanResult"];
+        };
+        /** @description The numeric outcome of a doctor scan (OpRecord.Scan). */
+        ScanResult: {
+            /** @description Total number of scan targets. */
+            targets: number;
+            /** @description Number successfully scanned. */
+            scanned: number;
+            /** @description Number that failed to scan. */
+            failed: number;
+            /** @description Number skipped. */
+            skipped: number;
+            /** @description Paths that were skipped and why. */
+            skipped_paths: components["schemas"]["SkippedPath"][];
+        };
+        /** @description One target path skipped during a doctor scan. */
+        SkippedPath: {
+            /** @description The target path that was skipped. */
+            path: string;
+            /** @description The reason it was skipped. */
+            why: string;
         };
         /** @description What an operation made (a Stop undoes exactly these); the three lists are always present. */
         Created: {
@@ -6495,6 +6574,8 @@ export interface components {
             measured_at: string | null;
             duration_ms: number;
             error?: string;
+            /** @description error without its "not measured" prefix(es); the page says "not measured" once itself. */
+            why?: string;
         };
         RuleExpr: {
             op: string;
@@ -6718,6 +6799,8 @@ export interface components {
             fix_class?: "one_click" | "explain" | "link";
             fix_kind?: string;
             more_fix_kinds?: string[];
+            /** @description One per fix_kind then more_fix_kinds, in that order (one_click only). */
+            fixes?: components["schemas"]["FixSpec"][];
             steps?: string[];
             link?: components["schemas"]["DoctorLink"];
             partial?: boolean;
@@ -6731,6 +6814,29 @@ export interface components {
             tab?: string;
             page?: string;
             hash: string;
+            open?: components["schemas"]["RouteLink"];
+        };
+        /** @description A new-UI page (a fixed export path plus query parameters) and its label (uiroute.Link). */
+        RouteLink: {
+            route: string;
+            params?: {
+                [key: string]: string;
+            };
+            label: string;
+        };
+        /** @description One of a one-click finding's fixes (doctor.FixSpec); params.fix = kind picks it. */
+        FixSpec: {
+            kind: string;
+            label: string;
+            params?: components["schemas"]["FixParam"][];
+        };
+        FixParam: {
+            name: string;
+            label: string;
+            placeholder?: string;
+            hint?: string;
+            choices?: string[];
+            optional?: boolean;
         };
         DoctorDismiss: {
             instance: string;
@@ -6749,6 +6855,350 @@ export interface components {
             at: string;
             partial: boolean;
             entries: number;
+        };
+        /** @description A background operation's 202 answer (contract §14.8, §11.7): poll is where its record is read (/api/folders/<id>/op, /api/domains/<name>/op, /api/doctor/op, /api/usage/storage/op, or /api/instances/<instance>/op?op_id=<op_id>). */
+        OpAccepted: {
+            op_id: string;
+            op: string;
+            /** @description The op key (_folder.<id>, _domain.<name>, _doctor, _usage, or an instance id). */
+            instance: string;
+            poll: string;
+            /** @description A shared folder's operation only - the folder's id. */
+            folder?: string;
+            /** @description A doctor DNS fix only - the domain. */
+            domain?: string;
+        };
+        /** @description POST /api/doctor/findings/{fp}/preview's body: params.fix picks one of the finding's fixes (FixSpec.kind), its FixParam names go beside it. Unknown keys are a 400. */
+        FixPreviewBody: {
+            params?: {
+                [key: string]: string;
+            };
+        };
+        /** @description POST /api/doctor/findings/{fp}/apply's body - the preview's plan_hash and the same params. */
+        FixApplyBody: {
+            plan_hash: string;
+            params?: {
+                [key: string]: string;
+            };
+        };
+        /** @description POST /api/doctor/findings/{fp}/mute's body. */
+        MuteBody: {
+            /** @description Why, one line of at most 200 characters. */
+            reason: string;
+            /** @description The finding's token from GET /api/doctor. */
+            token: string;
+        };
+        /** @description A one-click fix's preview (hub.FixPlan). */
+        FixPlan: {
+            fp: string;
+            fix_kind: string;
+            lines: string[];
+            warnings?: string[];
+            assign?: components["schemas"]["AssignPlan"];
+            plan_hash: string;
+            /** @description The fix changes data on disk, ownership, ACLs or credentials. */
+            touches_data: boolean;
+        };
+        /** @description A folder fix's assignment (or undo) plan (hub.AssignPlan). */
+        AssignPlan: {
+            folder: string;
+            gid: number;
+            path: string;
+            uses: components["schemas"]["UsePlan"][];
+            disk?: components["schemas"]["DiskPlan"];
+            /** @description Running instances stopped and started. */
+            restarts: string[];
+            downtime: string;
+            lines: string[];
+            warnings?: string[];
+            plan_hash: string;
+            /** @description An undo only - the apply snapshot it restores. */
+            snapshot?: string;
+        };
+        /** @description One use of the folder as the apply would leave it (hub.UsePlan). */
+        UsePlan: {
+            instance: string;
+            key: string;
+            subpath?: string;
+            write?: boolean;
+            label: string;
+            access: string;
+            read_only: boolean;
+            declared: boolean;
+            joins_group: string;
+            /** @description What the apply writes per use (null in an undo plan). */
+            env: {
+                [key: string]: string;
+            } | null;
+            /** @enum {string} */
+            change: "add" | "remove" | "keep";
+        };
+        /** @description What the fixer would do to the folder on disk (hub.DiskPlan). */
+        DiskPlan: {
+            files: string;
+            owner_uid?: number;
+            mkdir?: string[];
+            counts?: components["schemas"]["PlanCounts"];
+            entries: number;
+            partial: boolean;
+            dev: number;
+            ino: number;
+        };
+        /** @description The entries an apply changes, by change (folderfix.PlanCounts). */
+        PlanCounts: {
+            changes: number;
+            digest: string;
+            change_group: components["schemas"]["PlanCount"];
+            add_setgid: components["schemas"]["PlanCount"];
+            add_default_acl: components["schemas"]["PlanCount"];
+            change_owner: components["schemas"]["PlanCount"];
+            narrowed: components["schemas"]["PlanCount"];
+            /** @description Previous gid → entries given a named group entry for it. */
+            keep_group: {
+                [key: string]: number;
+            };
+            /** @description Previous owner uid → entries given a named user entry. */
+            keep_user: {
+                [key: string]: number;
+            };
+            lose_access: components["schemas"]["PlanCount"];
+        };
+        /** @description A count of entries and a sample of their paths (folderfix.Count). */
+        PlanCount: {
+            n: number;
+            sample?: string[];
+        };
+        /** @description POST /api/usage/storage/measure's body - {} measures all. */
+        UsageMeasureBody: {
+            instance?: string;
+        };
+        /** @description POST /api/usage/storage/op/stop's body - {} stops whatever runs. */
+        UsageStopBody: {
+            op_id?: string;
+        };
+        /** @description GET /api/usage/storage (hub.StorageView; contract §11.11). */
+        StorageView: {
+            measured_at: string | null;
+            running_op: components["schemas"]["StorageRunningOp"] | null;
+            metrics_scraped: boolean;
+            disks: components["schemas"]["DiskView"][];
+            apps: components["schemas"]["StorageGroup"][];
+            folders: components["schemas"]["FolderStorage"][];
+            core: components["schemas"]["StorageItem"][];
+            /** @description Each measured server's image list, grouped. */
+            images: components["schemas"]["ImagesView"][];
+            /** @description The Hub's instance backups (null - never measured). */
+            backups: components["schemas"]["BackupsStorage"] | null;
+        };
+        /** @description The running measurement - its op (as the 202 named it) and how many of its planned targets ended (0 of 0 while it lists them). */
+        StorageRunningOp: {
+            op_id: string;
+            op: string;
+            instance: string;
+            done: number;
+            total: number;
+        };
+        /** @description One filesystem (hub.DiskView). */
+        DiskView: {
+            server: string;
+            dev: number;
+            /** @description dev as <major>:<minor>. */
+            device: string;
+            /** @enum {string} */
+            role: "docker_data" | "folder_root" | "agent_data" | "other";
+            /** @description A host path on it (absent - unknown). */
+            path?: string;
+            free_bytes: number;
+            total_bytes: number;
+            used_percent: number;
+            owners: string[];
+            /** @description The host path of core's own backups directory when the core checkout is on this disk. */
+            core_backups?: string;
+            /** @description What its "Other used" holds that the Hub can't measure. */
+            other_includes: ("system" | "container_logs" | "writable_layers" | "build_cache" | "core_backups")[];
+            /** @description Host commands that free space on it (the Hub runs none). */
+            reclaim: components["schemas"]["Reclaim"][];
+        };
+        /** @description One host command that frees space on a disk. */
+        Reclaim: {
+            cmd: string;
+            /** @enum {string} */
+            what: "unused_images" | "build_cache";
+        };
+        /** @description One shared folder's storage, from the doctor's scan (hub.FolderStorage). */
+        FolderStorage: {
+            id: string;
+            name: string;
+            server: string;
+            alloc_bytes: number | null;
+            partial: boolean;
+            used_by: string[];
+            measured_at: string | null;
+            note?: string;
+        };
+        /** @description One server's image list, grouped (hub.ImagesView). */
+        ImagesView: {
+            server: string;
+            measured_at: string | null;
+            error?: string;
+            total: number;
+            core: components["schemas"]["ImageGroup"];
+            other: components["schemas"]["ImageGroup"];
+            unused: components["schemas"]["ImageGroup"];
+        };
+        /** @description A group of images (bytes null - the shared size isn't known). */
+        ImageGroup: {
+            count: number;
+            untagged: number;
+            bytes: number | null;
+            bytes_max: number;
+        };
+        /** @description The instance backups under the Hub's data directory (hub.BackupsStorage). */
+        BackupsStorage: {
+            alloc_bytes: number | null;
+            archives: number;
+            partial: boolean;
+            dev?: number;
+            /** @description The core volume item whose figure already holds them. */
+            inside?: string;
+            measured_at: string | null;
+            error?: string;
+        };
+        /** @description GET /api/live (hub.LiveView; contract §11.13). */
+        LiveView: {
+            /** Format: date-time */
+            generated_at: string;
+            people: components["schemas"]["LivePeople"];
+            impersonations: components["schemas"]["LiveImpersonation"][];
+            apps: components["schemas"]["LiveApps"];
+            ops: components["schemas"]["LiveOp"][];
+            /** @description Failed within the hour. */
+            failed_ops: components["schemas"]["LiveOp"][];
+            signins: components["schemas"]["LiveSignIns"];
+            extras: components["schemas"]["LiveExtras"];
+        };
+        /** @description The gateway sessions, one row per person (and one per administrator signed in as them). */
+        LivePeople: {
+            rows: components["schemas"]["LivePerson"][];
+            sessions: number;
+            /** @description Keycloak's count of the gateway's sessions (-1 - unknown). */
+            total: number;
+            truncated: boolean;
+            error?: string;
+            marks_error?: string;
+            marks_partial: boolean;
+        };
+        LivePerson: {
+            user: string;
+            /** @description The administrator who started these sessions signed in as the person. */
+            by: string;
+            /** @description An administrator is signed in as the person, no session matched. */
+            impersonated_by: string;
+            sessions: number;
+            /** Format: date-time */
+            started: string;
+            /** Format: date-time */
+            last_access: string;
+            active: boolean;
+        };
+        LiveImpersonation: {
+            id: string;
+            admin: string;
+            person: string;
+            reason: string;
+            /** Format: date-time */
+            started: string;
+            /** Format: date-time */
+            until: string;
+        };
+        /** @description The enabled instances; each source's failure is its own error. */
+        LiveApps: {
+            rows: components["schemas"]["LiveApp"][];
+            opened_error?: string;
+            net_error?: string;
+            oidc_error?: string;
+            incomplete: boolean;
+            partial: boolean;
+        };
+        LiveApp: {
+            instance: string;
+            name: string;
+            /** @description Who opened it in the last 15 minutes. */
+            opened: components["schemas"]["LiveOpened"][];
+            net_rx_bps: number | null;
+            net_tx_bps: number | null;
+            net_partial: boolean;
+            oidc_active: number | null;
+            oidc_offline: number | null;
+            quiet: boolean;
+        };
+        LiveOpened: {
+            user: string;
+            /** Format: date-time */
+            at: string;
+            by: string;
+        };
+        /** @description A running operation, or one failed within the hour. */
+        LiveOp: {
+            key: string;
+            instance?: string;
+            name?: string;
+            op: string;
+            op_id: string;
+            step: string;
+            /** @description The current step, 1-based, of total. */
+            index: number;
+            total: number;
+            /**
+             * Format: date-time
+             * @description When a running one started, when a failed one ended.
+             */
+            at: string;
+            actor: string;
+            stoppable: boolean;
+            stopping: boolean;
+            /** @description The old UI's hash ("" - an instance's progress panel). */
+            link: string;
+            error?: string;
+            target_label: string;
+            /** @enum {string} */
+            target_kind: "instance" | "updates" | "doctor" | "mail" | "usage" | "folder" | "server" | "domain" | "other";
+            actor_label: string;
+            open?: components["schemas"]["RouteLink"];
+        };
+        /** @description The last hour's sign-ins (IPs for failures only). */
+        LiveSignIns: {
+            events: components["schemas"]["LiveSignIn"][];
+            truncated: boolean;
+            failures: number;
+            failures_incomplete: boolean;
+            unknown_failures: number;
+            failed_ips: components["schemas"]["LiveIP"][];
+            error?: string;
+            failures_error?: string;
+        };
+        LiveSignIn: {
+            /** Format: date-time */
+            at: string;
+            user: string;
+            removed?: boolean;
+            unresolved?: boolean;
+            kind: string;
+            methods: string[];
+            error: string;
+            by: string;
+        };
+        LiveIP: {
+            ip: string;
+            count: number;
+        };
+        /** @description Counts shown when their source exists (null - none). */
+        LiveExtras: {
+            vpn_online: number | null;
+            vpn_error?: string;
+            ai_active: number | null;
+            ai_incomplete: boolean;
+            ai_error?: string;
         };
         /** @description A † route's fresh sign-in proof (contract §17.3). */
         FreshProof: {
@@ -9148,19 +9598,19 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": components["schemas"]["FixApplyBody"];
             };
         };
         responses: {
-            /** @description OK (schema todo) */
-            200: {
+            /** @description Accepted. */
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["OpAccepted"];
                 };
             };
             /** @description An error */
@@ -9183,20 +9633,18 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": components["schemas"]["MuteBody"];
             };
         };
         responses: {
-            /** @description OK (schema todo) */
-            200: {
+            /** @description Muted. */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": unknown;
-                };
+                content?: never;
             };
             /** @description An error */
             default: {
@@ -9220,14 +9668,12 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
-            200: {
+            /** @description Unmuted. */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": unknown;
-                };
+                content?: never;
             };
             /** @description An error */
             default: {
@@ -9249,19 +9695,19 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": components["schemas"]["FixPreviewBody"];
             };
         };
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The plan. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["FixPlan"];
                 };
             };
             /** @description An error */
@@ -9284,13 +9730,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The op record. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["OpRecord"];
                 };
             };
             /** @description An error */
@@ -9313,17 +9759,17 @@ export interface operations {
         };
         requestBody?: {
             content: {
-                "application/json": unknown;
+                "application/json": Record<string, never>;
             };
         };
         responses: {
-            /** @description OK (schema todo) */
-            200: {
+            /** @description Accepted. */
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["OpAccepted"];
                 };
             };
             /** @description An error */
@@ -9551,13 +9997,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The op record. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["OpRecord"];
                 };
             };
             /** @description An error */
@@ -9947,13 +10393,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The op record. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["OpRecord"];
                 };
             };
             /** @description An error */
@@ -12072,13 +12518,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The live view. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["LiveView"];
                 };
             };
             /** @description An error */
@@ -15950,20 +16396,22 @@ export interface operations {
     };
     getUsageExportCsv: {
         parameters: {
-            query?: never;
+            query: {
+                view: "apps" | "containers" | "storage";
+            };
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The CSV. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "text/csv": string;
                 };
             };
             /** @description An error */
@@ -16017,13 +16465,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The storage view. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["StorageView"];
                 };
             };
             /** @description An error */
@@ -16044,19 +16492,19 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": components["schemas"]["UsageMeasureBody"];
             };
         };
         responses: {
-            /** @description OK (schema todo) */
-            200: {
+            /** @description Accepted. */
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["OpAccepted"];
                 };
             };
             /** @description An error */
@@ -16079,13 +16527,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The op record. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["OpRecord"];
                 };
             };
             /** @description An error */
@@ -16106,19 +16554,19 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": components["schemas"]["UsageStopBody"];
             };
         };
         responses: {
-            /** @description OK (schema todo) */
-            200: {
+            /** @description Stopping. */
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["OpRecord"];
                 };
             };
             /** @description An error */

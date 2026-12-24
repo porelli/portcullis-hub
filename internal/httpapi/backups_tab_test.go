@@ -1,8 +1,11 @@
 package httpapi
 
 import (
+	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"log"
 	"os"
 	"path/filepath"
 	"strings"
@@ -237,7 +240,7 @@ func TestNavCounts(t *testing.T) {
 	if resp.StatusCode != 200 || resp.Header.Get("Cache-Control") != "no-store" {
 		t.Fatalf("GET /api/nav-counts = %d %s (Cache-Control %q)", resp.StatusCode, b, resp.Header.Get("Cache-Control"))
 	}
-	if want := `{"backups":{"core_stale":true,"core_overdue":false,"skipped_schedules":1},"doctor":null,"doctor_error":"users \u0026 groups is not available"}`; strings.TrimSpace(b) != want {
+	if want := `{"backups":{"core_stale":true,"core_overdue":false,"skipped_schedules":1},"doctor":null,"doctor_error":"Users \u0026 Groups is not available."}`; strings.TrimSpace(b) != want {
 		t.Errorf("doctor failing: body\n%s\nwant\n%s", b, want)
 	}
 
@@ -291,6 +294,33 @@ func TestNavCounts(t *testing.T) {
 	resp, b = doAs(t, e.hub, "dana", "GET", "/api/nav-counts", "")
 	if resp.StatusCode != 403 {
 		t.Errorf("dana GET /api/nav-counts = %d %s, want 403", resp.StatusCode, b)
+	}
+}
+
+// TestNavCountsDoctorErrorWords: doctor_error is one of two fixed
+// sentences, never the error's own text (it may name paths or hosts);
+// the raw error goes to the Hub's log only.
+func TestNavCountsDoctorErrorWords(t *testing.T) {
+	var logged bytes.Buffer
+	log.SetOutput(&logged)
+	t.Cleanup(func() { log.SetOutput(os.Stderr) })
+	for _, c := range []struct {
+		err  error
+		want string
+		log  bool
+	}{
+		{hub.ErrDoctorNoPeople, "Users & Groups is not available.", false},
+		{fmt.Errorf("wrapped: %w", hub.ErrDoctorNoPeople), "Users & Groups is not available.", false},
+		{&hub.StatusError{Status: 503, Err: errors.New("the container engine is not verified: /srv/secret-path")}, "The doctor couldn't run right now.", true},
+		{errors.New("dial tcp 10.0.0.7:443: connection refused"), "The doctor couldn't run right now.", true},
+	} {
+		logged.Reset()
+		if g := navDoctorError(c.err); g != c.want {
+			t.Errorf("%v: %q, want %q", c.err, g, c.want)
+		}
+		if c.log && !strings.Contains(logged.String(), c.err.Error()) {
+			t.Errorf("%v: not logged (%q)", c.err, logged.String())
+		}
 	}
 }
 

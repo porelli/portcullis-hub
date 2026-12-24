@@ -151,4 +151,18 @@ describe('lib/usage/instance', () => {
     expect(isStale(hoursAgo(48.1), USAGE_NOW)).toBe(true);
     expect(isStale(null, USAGE_NOW)).toBe(false);
   });
+
+  it('not measured reads once from why (TestUsageJSNotMeasuredOnce)', () => {
+    // The old code stripped "not measured: " from error; the new code reads why directly.
+    const items = [
+      item('volume', 'v1', null, { error: 'not measured: permission denied', why: 'permission denied' }),
+      item('volume', 'v2', null, { error: 'not measured: not measured: timeout', why: 'timeout' }),
+    ];
+    const rows = storageRows({ ...familyUsage, storage: { ...familyUsage.storage!, items } }, USAGE_NOW);
+    expect(rows[0]!.note).toBe('not measured (permission denied)');
+    expect(rows[1]!.note).toBe('not measured (timeout)');
+    // No duplication of "not measured" prefix.
+    expect(rows[0]!.note).not.toContain('not measured: not measured');
+    expect(rows[1]!.note).not.toContain('not measured: not measured');
+  });
 });

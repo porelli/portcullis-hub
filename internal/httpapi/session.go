@@ -68,6 +68,9 @@ type sessionView struct {
 	Impersonation  *sessionImpersonation `json:"impersonation"`
 	FreshAuth      *sessionFreshAuth     `json:"fresh_auth"`
 	TimeZone       string                `json:"time_zone"` // TZ value when valid, else "UTC"
+	// MetricsURL: Grafana's usage dashboard on metrics.<domain> (the Hub
+	// listener only; "" on people or without a domain).
+	MetricsURL string `json:"metrics_url"`
 }
 
 // sessionImpersonation is the running impersonation of this browser
@@ -102,8 +105,11 @@ func (s *Server) handleSession(w http.ResponseWriter, r *http.Request) {
 		HubURL: sessionURL(pv.HubURL, "hub", pv.Domain), PeopleURL: sessionURL(pv.PeopleURL, "people", pv.Domain),
 		PortalName: pv.PortalName, User: pv.User, Email: r.Header.Get("X-Forwarded-Email"),
 		IsAdmin: true, BootstrapAdmin: pv.BootstrapAdmin, TimeZone: s.timeZone()}
+	if pv.Domain != "" {
+		v.MetricsURL = "https://metrics." + pv.Domain + "/d/portcullis-usage"
+	}
 	if isPeople(r) {
-		v.Listener, v.IsAdmin = "people", false
+		v.Listener, v.IsAdmin, v.MetricsURL = "people", false, ""
 		if s.Directory != nil {
 			c, ok := s.caller(w, r)
 			if !ok {

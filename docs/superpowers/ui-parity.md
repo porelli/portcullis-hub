@@ -15,12 +15,12 @@ Columns: area | item | old source file:line | old test files | new test.
 | Updates (Plan 2) | 65 / 65 |
 | Apps, Marketplace, instance pages (Plan 3) | 511 / 511 |
 | Backups (Plan 4) | 46 / 46 |
-| Doctor + Usage + Live (Plan 5) | 1 / 135 |
+| Doctor + Usage + Live (Plan 5) | 135 / 135 |
 | Access (Plan 6) | 0 / 49 |
 | Settings (Plan 7) | 22 / 482 |
 | Audit + confirm page (Plan 8) | 0 / 27 |
 | people.<domain> (Plan 9) | 0 / 459 |
-| Total | 652 / 1806 |
+| Total | 786 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -690,141 +690,141 @@ Columns: area | item | old source file:line | old test files | new test.
 
 ## Doctor + Usage + Live (Plan 5)
 
-- [ ] Doctor + Usage + Live (Plan 5) | test `TestDoctorLinkPattern` | internal/httpapi/webui_doctorlink_test.go:19 | webui_doctorlink_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | test `TestDoctorLinkOfNode` | internal/httpapi/webui_doctorlink_test.go:67 | webui_doctorlink_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | test `TestLiveSectionsRender` | internal/httpapi/webui_live_test.go:59 | webui_live_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | test `TestLiveSectionsErrors` | internal/httpapi/webui_live_test.go:107 | webui_live_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | test `TestLiveTabWired` | internal/httpapi/webui_live_test.go:143 | webui_live_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | test `TestShareDiskBreakdownNode` | internal/httpapi/webui_share_disk_test.go:28 | webui_share_disk_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | test `TestShareDiskHintsRenderNode` | internal/httpapi/webui_share_disk_test.go:115 | webui_share_disk_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | test `TestDonutGeometry` | internal/httpapi/webui_share_test.go:77 | webui_share_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | test `TestShareTooltipSelectNode` | internal/httpapi/webui_share_test.go:155 | webui_share_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | test `TestShareSlicesNode` | internal/httpapi/webui_share_test.go:306 | webui_share_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | test `TestShareDrillNode` | internal/httpapi/webui_share_test.go:390 | webui_share_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | test `TestShareServersNode` | internal/httpapi/webui_share_test.go:438 | webui_share_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | test `TestShareCSPFriendly` | internal/httpapi/webui_share_test.go:477 | webui_share_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | test `TestShareCapacityNode` | internal/httpapi/webui_share_test.go:546 | webui_share_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | test `TestShareStorageMissingNode` | internal/httpapi/webui_share_test.go:594 | webui_share_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | test `TestShareLabelsNode` | internal/httpapi/webui_share_test.go:629 | webui_share_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | test `TestUsageJSEscapesAndDelegates` | internal/httpapi/webui_usage_test.go:28 | webui_usage_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | test `TestUsageJSPollsOnlyWhenVisible` | internal/httpapi/webui_usage_test.go:53 | webui_usage_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | test `TestUsageJSBinaryUnits` | internal/httpapi/webui_usage_test.go:66 | webui_usage_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | test `TestUsageSparklineNumbersOnly` | internal/httpapi/webui_usage_test.go:88 | webui_usage_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | test `TestUsageTabPlacement` | internal/httpapi/webui_usage_test.go:104 | webui_usage_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | test `TestUsageCSVLinks` | internal/httpapi/webui_usage_test.go:125 | webui_usage_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | test `TestUsageStorageView` | internal/httpapi/webui_usage_test.go:134 | webui_usage_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | test `TestOppStopUsageKey` | internal/httpapi/webui_usage_test.go:148 | webui_usage_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | test `TestUsageJSNotMeasuredOnce` | internal/httpapi/webui_usage_test.go:167 | webui_usage_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | test `TestUsageJSJobWords` | internal/httpapi/webui_usage_test.go:188 | webui_usage_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-doctor-fix` | web/doctor.js:10 | webui_apps_test.go, webui_doctorlink_test.go, webui_filesharing_test.go, webui_mysignin_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-doctor-fp` | web/doctor.js:10 | webui_filesharing_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-doctor-goto` | web/doctor.js:103 | webui_filesharing_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-dr-scan-result` | web/doctor.js:123 | webui_apps_test.go, webui_doctorlink_test.go, webui_filesharing_test.go, webui_mysignin_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-dr-fix` | web/doctor.js:132 | webui_apps_test.go, webui_doctorlink_test.go, webui_filesharing_test.go, webui_mysignin_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-dr-fp` | web/doctor.js:157 | webui_apps_test.go, webui_doctorlink_test.go, webui_filesharing_test.go, webui_mysignin_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-dr-scan` | web/doctor.js:180 | webui_apps_test.go, webui_doctorlink_test.go, webui_filesharing_test.go, webui_mysignin_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-dr-last` | web/doctor.js:181 | webui_apps_test.go, webui_doctorlink_test.go, webui_filesharing_test.go, webui_mysignin_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-dr-dns-unavailable` | web/doctor.js:185 | webui_apps_test.go, webui_doctorlink_test.go, webui_filesharing_test.go, webui_mysignin_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-dr-mail-unavailable` | web/doctor.js:186 | webui_apps_test.go, webui_doctorlink_test.go, webui_filesharing_test.go, webui_mysignin_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-dr-sev` | web/doctor.js:191 | webui_apps_test.go, webui_doctorlink_test.go, webui_filesharing_test.go, webui_mysignin_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-dr-token` | web/doctor.js:232 | webui_apps_test.go, webui_doctorlink_test.go, webui_filesharing_test.go, webui_mysignin_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-dr-title` | web/doctor.js:233 | webui_apps_test.go, webui_doctorlink_test.go, webui_filesharing_test.go, webui_mysignin_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-dr-explain` | web/doctor.js:249 | webui_apps_test.go, webui_doctorlink_test.go, webui_filesharing_test.go, webui_mysignin_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-dr-dis-comp` | web/doctor.js:251 | webui_apps_test.go, webui_doctorlink_test.go, webui_filesharing_test.go, webui_mysignin_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-dr-dis-inst` | web/doctor.js:251 | webui_apps_test.go, webui_doctorlink_test.go, webui_filesharing_test.go, webui_mysignin_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-dr-dismiss` | web/doctor.js:251 | webui_apps_test.go, webui_doctorlink_test.go, webui_filesharing_test.go, webui_mysignin_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-dr-dis-user` | web/doctor.js:252 | webui_apps_test.go, webui_doctorlink_test.go, webui_filesharing_test.go, webui_mysignin_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-dr-link` | web/doctor.js:255 | webui_doctorlink_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-dr-unmute` | web/doctor.js:256 | webui_apps_test.go, webui_doctorlink_test.go, webui_filesharing_test.go, webui_mysignin_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-dr-mute` | web/doctor.js:257 | webui_apps_test.go, webui_doctorlink_test.go, webui_filesharing_test.go, webui_mysignin_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-dr-steps` | web/doctor.js:259 | webui_apps_test.go, webui_doctorlink_test.go, webui_filesharing_test.go, webui_mysignin_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-dr-panel` | web/doctor.js:260 | webui_apps_test.go, webui_doctorlink_test.go, webui_filesharing_test.go, webui_mysignin_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-dr-fixkind` | web/doctor.js:276 | webui_apps_test.go, webui_doctorlink_test.go, webui_filesharing_test.go, webui_mysignin_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-dr-param` | web/doctor.js:279 | webui_apps_test.go, webui_doctorlink_test.go, webui_filesharing_test.go, webui_mysignin_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-dr-preview` | web/doctor.js:280 | webui_apps_test.go, webui_doctorlink_test.go, webui_filesharing_test.go, webui_mysignin_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-dr-op` | web/doctor.js:282 | webui_apps_test.go, webui_doctorlink_test.go, webui_filesharing_test.go, webui_mysignin_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-dr-plan` | web/doctor.js:282 | webui_apps_test.go, webui_doctorlink_test.go, webui_filesharing_test.go, webui_mysignin_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-dr-apply` | web/doctor.js:283 | webui_apps_test.go, webui_doctorlink_test.go, webui_filesharing_test.go, webui_mysignin_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-dr-cancel` | web/doctor.js:284 | webui_apps_test.go, webui_doctorlink_test.go, webui_filesharing_test.go, webui_mysignin_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-dr-lines` | web/doctor.js:311 | webui_apps_test.go, webui_doctorlink_test.go, webui_filesharing_test.go, webui_mysignin_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-dr-progress` | web/doctor.js:334 | webui_apps_test.go, webui_doctorlink_test.go, webui_filesharing_test.go, webui_mysignin_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-dr-reload` | web/doctor.js:351 | webui_apps_test.go, webui_doctorlink_test.go, webui_filesharing_test.go, webui_mysignin_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-dr-reason` | web/doctor.js:366 | webui_apps_test.go, webui_doctorlink_test.go, webui_filesharing_test.go, webui_mysignin_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-dr-mute-go` | web/doctor.js:367 | webui_apps_test.go, webui_doctorlink_test.go, webui_filesharing_test.go, webui_mysignin_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | confirm `'Dismiss ' + user + '? Only do this once their account was deactivated or delet…` | web/doctor.js:395 | webui_apps_test.go, webui_doctorlink_test.go, webui_filesharing_test.go, webui_mysignin_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-tab` | web/doctor.js:471 | webui_apps_test.go, webui_backups_test.go, webui_live_test.go, webui_nav_test.go, webui_usage_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | value `data-tab="doctor"` | web/doctor.js:471 | webui_usage_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-share-key` | web/donut.js:14 | webui_share_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-share-side` | web/donut.js:106 | webui_share_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-share-sub` | web/donut.js:106 | webui_share_disk_test.go, webui_share_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-share-tip` | web/donut.js:106 | webui_share_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-share-app` | web/donut.js:107 | webui_share_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | id `#tab-doctor` | web/index.html:961 | — | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | id `#doctor-root` | web/index.html:967 | — | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | id `#tab-usage` | web/index.html:978 | webui_usage_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | id `#usage-root` | web/index.html:984 | webui_usage_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | id `#tab-live` | web/index.html:988 | webui_live_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | id `#live-root` | web/index.html:990 | webui_live_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | route `/^doctor$/` | web/index.html:1338 | webui_backups_test.go, webui_doctorlink_test.go, webui_marketplace_test.go, webui_nav_test.go, webui_settingsnav_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | route `/^usage(?:\/(share\|apps\|containers\|storage))?$/` | web/index.html:1339 | webui_backups_test.go, webui_doctorlink_test.go, webui_marketplace_test.go, webui_nav_test.go, webui_settingsnav_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | route `/^live$/` | web/index.html:1340 | webui_backups_test.go, webui_doctorlink_test.go, webui_marketplace_test.go, webui_nav_test.go, webui_settingsnav_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-live-cant` | web/live.js:64 | webui_live_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-live-empty` | web/live.js:66 | webui_live_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-live-strip` | web/live.js:107 | webui_live_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-live-imp` | web/live.js:114 | webui_live_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-live-imp-row` | web/live.js:115 | webui_live_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-live-marks-partial` | web/live.js:127 | webui_live_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-live-truncated` | web/live.js:128 | webui_live_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-live-people` | web/live.js:129 | webui_live_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-live-by` | web/live.js:134 | webui_live_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-live-person` | web/live.js:134 | webui_live_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-live-app` | web/live.js:145 | webui_live_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-live-incomplete` | web/live.js:154 | webui_live_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-live-partial` | web/live.js:155 | webui_live_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-live-apps` | web/live.js:160 | webui_live_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-live-details` | web/live.js:164 | webui_live_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | value `data-live-details="quiet"` | web/live.js:164 | webui_live_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-live-quiet` | web/live.js:165 | webui_live_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-live-op` | web/live.js:175 | webui_live_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-live-op-row` | web/live.js:178 | webui_live_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-live-ops` | web/live.js:186 | webui_live_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-live-failed` | web/live.js:188 | webui_live_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | value `data-live-details="failed"` | web/live.js:188 | webui_access_test.go, webui_dbupgrade_test.go, webui_emailverify_test.go, webui_live_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-live-unknown` | web/live.js:211 | webui_live_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-live-ips` | web/live.js:214 | webui_live_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | value `data-live-details="ips"` | web/live.js:214 | webui_live_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-live-signins` | web/live.js:221 | webui_live_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-live-removed` | web/live.js:223 | webui_live_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-live-unresolved` | web/live.js:224 | webui_live_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-live-signin` | web/live.js:226 | webui_live_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-live-head` | web/live.js:241 | webui_live_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-live-error` | web/live.js:242 | webui_live_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-live-sec` | web/live.js:242 | webui_live_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-share-app` | web/share.js:34 | webui_share_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-share-back` | web/share.js:34 | webui_share_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-share-server` | web/share.js:34 | webui_share_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-share-window` | web/share.js:34 | webui_share_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-share-row` | web/share.js:80 | webui_share_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-share-tipbox` | web/share.js:105 | webui_share_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-share-reclaim` | web/share.js:109 | webui_share_disk_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-share-card` | web/share.js:110 | webui_share_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-share-why` | web/share.js:142 | webui_share_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-share-wait` | web/share.js:161 | webui_share_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-share` | web/share.js:162 | webui_share_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-share-key` | web/share.js:203 | webui_share_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-share-tip` | web/share.js:221 | webui_share_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-share-sub` | web/share.js:222 | webui_share_disk_test.go, webui_share_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-share-side` | web/share.js:223 | webui_share_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-ipane` | web/usage.js:194 | webui_share_test.go, webui_usage_test.go | new test: —
+- [x] Doctor + Usage + Live (Plan 5) | test `TestDoctorLinkPattern` | internal/httpapi/webui_doctorlink_test.go:19 | webui_doctorlink_test.go | new test: internal/uiroute/uiroute_test.go::TestFromHashMatchesLegacyTable
+- [x] Doctor + Usage + Live (Plan 5) | test `TestDoctorLinkOfNode` | internal/httpapi/webui_doctorlink_test.go:67 | webui_doctorlink_test.go | new test: internal/doctor/links_test.go::TestLinkOpenRouteAndLabel
+- [x] Doctor + Usage + Live (Plan 5) | test `TestLiveSectionsRender` | internal/httpapi/webui_live_test.go:59 | webui_live_test.go | new test: ui/apps/hub/components/live/live-sections.test.tsx::sections render with their hooks
+- [x] Doctor + Usage + Live (Plan 5) | test `TestLiveSectionsErrors` | internal/httpapi/webui_live_test.go:107 | webui_live_test.go | new test: ui/apps/hub/components/live/live-sections.test.tsx::a source that can't be read says so, never nobody
+- [x] Doctor + Usage + Live (Plan 5) | test `TestLiveTabWired` | internal/httpapi/webui_live_test.go:143 | webui_live_test.go | new test: ui/apps/hub/components/live/live-page.test.tsx::renders in #live-root and polls every 10 s only while visible
+- [x] Doctor + Usage + Live (Plan 5) | test `TestShareDiskBreakdownNode` | internal/httpapi/webui_share_disk_test.go:28 | webui_share_disk_test.go | new test: ui/apps/hub/test/usage-share.test.ts::disk breakdown with other_includes and reclaim from the server
+- [x] Doctor + Usage + Live (Plan 5) | test `TestShareDiskHintsRenderNode` | internal/httpapi/webui_share_disk_test.go:115 | webui_share_disk_test.go | new test: ui/apps/hub/components/usage/share-card.test.tsx::disk hints, upTo and reclaim commands render
+- [x] Doctor + Usage + Live (Plan 5) | test `TestDonutGeometry` | internal/httpapi/webui_share_test.go:77 | webui_share_test.go | new test: ui/apps/hub/test/usage-donut.test.ts::donut geometry
+- [x] Doctor + Usage + Live (Plan 5) | test `TestShareTooltipSelectNode` | internal/httpapi/webui_share_test.go:155 | webui_share_test.go | new test: ui/apps/hub/components/usage/share-view.test.tsx::tooltip and selection by hover, focus and tap; second click drills
+- [x] Doctor + Usage + Live (Plan 5) | test `TestShareSlicesNode` | internal/httpapi/webui_share_test.go:306 | webui_share_test.go | new test: ui/apps/hub/test/usage-share.test.ts::metric slices
+- [x] Doctor + Usage + Live (Plan 5) | test `TestShareDrillNode` | internal/httpapi/webui_share_test.go:390 | webui_share_test.go | new test: ui/apps/hub/test/usage-share.test.ts::drill by container
+- [x] Doctor + Usage + Live (Plan 5) | test `TestShareServersNode` | internal/httpapi/webui_share_test.go:438 | webui_share_test.go | new test: ui/apps/hub/test/usage-share.test.ts::servers and a worker's why
+- [x] Doctor + Usage + Live (Plan 5) | test `TestShareCSPFriendly` | internal/httpapi/webui_share_test.go:477 | webui_share_test.go | new test: ui/apps/hub/components/usage/donut.test.tsx::slices carry the share hooks and names; no style attributes
+- [x] Doctor + Usage + Live (Plan 5) | test `TestShareCapacityNode` | internal/httpapi/webui_share_test.go:546 | webui_share_test.go | new test: ui/apps/hub/test/usage-share.test.ts::capacity and free
+- [x] Doctor + Usage + Live (Plan 5) | test `TestShareStorageMissingNode` | internal/httpapi/webui_share_test.go:594 | webui_share_test.go | new test: ui/apps/hub/test/usage-share.test.ts::storage missing items
+- [x] Doctor + Usage + Live (Plan 5) | test `TestShareLabelsNode` | internal/httpapi/webui_share_test.go:629 | webui_share_test.go | new test: ui/apps/hub/test/usage-share.test.ts::labels
+- [x] Doctor + Usage + Live (Plan 5) | test `TestUsageJSEscapesAndDelegates` | internal/httpapi/webui_usage_test.go:28 | webui_usage_test.go | new test: ui/apps/hub/components/usage/usage-page.test.tsx::values are text nodes
+- [x] Doctor + Usage + Live (Plan 5) | test `TestUsageJSPollsOnlyWhenVisible` | internal/httpapi/webui_usage_test.go:53 | webui_usage_test.go | new test: ui/apps/hub/test/usage-queries.test.ts::polls only when visible (TestUsageJSPollsOnlyWhenVisible)
+- [x] Doctor + Usage + Live (Plan 5) | test `TestUsageJSBinaryUnits` | internal/httpapi/webui_usage_test.go:66 | webui_usage_test.go | new test: ui/apps/hub/test/usage-format.test.ts::binary units (TestUsageJSBinaryUnits)
+- [x] Doctor + Usage + Live (Plan 5) | test `TestUsageSparklineNumbersOnly` | internal/httpapi/webui_usage_test.go:88 | webui_usage_test.go | new test: ui/apps/hub/components/usage/sparkline.test.tsx::numbers only, gaps break the line (TestUsageSparklineNumbersOnly)
+- [x] Doctor + Usage + Live (Plan 5) | test `TestUsageTabPlacement` | internal/httpapi/webui_usage_test.go:104 | webui_usage_test.go | new test: ui/apps/hub/test/layout.test.tsx::nav: Doctor shows grey warnings and red problems; Doctor, Usage and Live link to their pages
+- [x] Doctor + Usage + Live (Plan 5) | test `TestUsageCSVLinks` | internal/httpapi/webui_usage_test.go:125 | webui_usage_test.go | new test: ui/apps/hub/components/usage/usage-page.test.tsx::CSV menu links
+- [x] Doctor + Usage + Live (Plan 5) | test `TestUsageStorageView` | internal/httpapi/webui_usage_test.go:134 | webui_usage_test.go | new test: ui/apps/hub/components/usage/storage-view.test.tsx::disks, apps, folders and core sections
+- [x] Doctor + Usage + Live (Plan 5) | test `TestOppStopUsageKey` | internal/httpapi/webui_usage_test.go:148 | webui_usage_test.go | new test: ui/apps/hub/components/op/op-endpoints.test.ts::every key kind maps
+- [x] Doctor + Usage + Live (Plan 5) | test `TestUsageJSNotMeasuredOnce` | internal/httpapi/webui_usage_test.go:167 | webui_usage_test.go | new test: ui/apps/hub/test/usage-instance.test.ts::not measured reads once from why (TestUsageJSNotMeasuredOnce)
+- [x] Doctor + Usage + Live (Plan 5) | test `TestUsageJSJobWords` | internal/httpapi/webui_usage_test.go:188 | webui_usage_test.go | new test: ui/apps/hub/test/usage-format.test.ts::job words (TestUsageJSJobWords)
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-doctor-fix` | web/doctor.js:10 | webui_apps_test.go, webui_doctorlink_test.go, webui_filesharing_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/doctor/doctor-focus.test.tsx::?fp rings the card and opens the fix; a gone finding gets the note
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-doctor-fp` | web/doctor.js:10 | webui_filesharing_test.go | new test: ui/apps/hub/components/doctor/doctor-focus.test.tsx::?fp rings the card and opens the fix; a gone finding gets the note
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-doctor-goto` | web/doctor.js:103 | webui_filesharing_test.go | new test: ui/apps/hub/components/doctor/doctor-focus.test.tsx::?fp rings the card and opens the fix; a gone finding gets the note
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-dr-scan-result` | web/doctor.js:123 | webui_apps_test.go, webui_doctorlink_test.go, webui_filesharing_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/doctor/scan-button.test.tsx::progress in the status line, then the numeric result note
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-dr-fix` | web/doctor.js:132 | webui_apps_test.go, webui_doctorlink_test.go, webui_filesharing_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/doctor/finding-card.test.tsx::card parts and action row
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-dr-fp` | web/doctor.js:157 | webui_apps_test.go, webui_doctorlink_test.go, webui_filesharing_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/doctor/finding-card.test.tsx::card parts and action row
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-dr-scan` | web/doctor.js:180 | webui_apps_test.go, webui_doctorlink_test.go, webui_filesharing_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/doctor/scan-button.test.tsx::progress in the status line, then the numeric result note
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-dr-last` | web/doctor.js:181 | webui_apps_test.go, webui_doctorlink_test.go, webui_filesharing_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/doctor/doctor-page.test.tsx::renders in #doctor-root with groups, chips and muted fold
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-dr-dns-unavailable` | web/doctor.js:185 | webui_apps_test.go, webui_doctorlink_test.go, webui_filesharing_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/doctor/doctor-page.test.tsx::dns and mail unavailable alerts
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-dr-mail-unavailable` | web/doctor.js:186 | webui_apps_test.go, webui_doctorlink_test.go, webui_filesharing_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/doctor/doctor-page.test.tsx::dns and mail unavailable alerts
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-dr-sev` | web/doctor.js:191 | webui_apps_test.go, webui_doctorlink_test.go, webui_filesharing_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/doctor/doctor-page.test.tsx::renders in #doctor-root with groups, chips and muted fold
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-dr-token` | web/doctor.js:232 | webui_apps_test.go, webui_doctorlink_test.go, webui_filesharing_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/doctor/finding-card.test.tsx::card parts and action row
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-dr-title` | web/doctor.js:233 | webui_apps_test.go, webui_doctorlink_test.go, webui_filesharing_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/doctor/finding-card.test.tsx::card parts and action row
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-dr-explain` | web/doctor.js:249 | webui_apps_test.go, webui_doctorlink_test.go, webui_filesharing_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/doctor/finding-card.test.tsx::Explain toggles the steps
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-dr-dis-comp` | web/doctor.js:251 | webui_apps_test.go, webui_doctorlink_test.go, webui_filesharing_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/doctor/finding-card.test.tsx::card parts and action row
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-dr-dis-inst` | web/doctor.js:251 | webui_apps_test.go, webui_doctorlink_test.go, webui_filesharing_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/doctor/finding-card.test.tsx::card parts and action row
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-dr-dismiss` | web/doctor.js:251 | webui_apps_test.go, webui_doctorlink_test.go, webui_filesharing_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/doctor/finding-card.test.tsx::card parts and action row
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-dr-dis-user` | web/doctor.js:252 | webui_apps_test.go, webui_doctorlink_test.go, webui_filesharing_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/doctor/finding-card.test.tsx::card parts and action row
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-dr-link` | web/doctor.js:255 | webui_doctorlink_test.go | new test: ui/apps/hub/components/doctor/finding-card.test.tsx::link label and route from open
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-dr-unmute` | web/doctor.js:256 | webui_apps_test.go, webui_doctorlink_test.go, webui_filesharing_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/doctor/finding-card.test.tsx::card parts and action row
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-dr-mute` | web/doctor.js:257 | webui_apps_test.go, webui_doctorlink_test.go, webui_filesharing_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/doctor/finding-card.test.tsx::card parts and action row
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-dr-steps` | web/doctor.js:259 | webui_apps_test.go, webui_doctorlink_test.go, webui_filesharing_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/doctor/finding-card.test.tsx::Explain toggles the steps
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-dr-panel` | web/doctor.js:260 | webui_apps_test.go, webui_doctorlink_test.go, webui_filesharing_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/doctor/finding-card.test.tsx::card parts and action row
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-dr-fixkind` | web/doctor.js:276 | webui_apps_test.go, webui_doctorlink_test.go, webui_filesharing_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/doctor/fix-panel.test.tsx::params, preview lines and downtime; Apply off until previewed and after an edit
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-dr-param` | web/doctor.js:279 | webui_apps_test.go, webui_doctorlink_test.go, webui_filesharing_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/doctor/fix-panel.test.tsx::params, preview lines and downtime; Apply off until previewed and after an edit
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-dr-preview` | web/doctor.js:280 | webui_apps_test.go, webui_doctorlink_test.go, webui_filesharing_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/doctor/fix-panel.test.tsx::params, preview lines and downtime; Apply off until previewed and after an edit
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-dr-op` | web/doctor.js:282 | webui_apps_test.go, webui_doctorlink_test.go, webui_filesharing_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/doctor/fix-panel.test.tsx::apply follows the poll URL with step progress, then Run the doctor again and Close
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-dr-plan` | web/doctor.js:282 | webui_apps_test.go, webui_doctorlink_test.go, webui_filesharing_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/doctor/fix-panel.test.tsx::params, preview lines and downtime; Apply off until previewed and after an edit
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-dr-apply` | web/doctor.js:283 | webui_apps_test.go, webui_doctorlink_test.go, webui_filesharing_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/doctor/fix-panel.test.tsx::params, preview lines and downtime; Apply off until previewed and after an edit
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-dr-cancel` | web/doctor.js:284 | webui_apps_test.go, webui_doctorlink_test.go, webui_filesharing_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/doctor/fix-panel.test.tsx::params, preview lines and downtime; Apply off until previewed and after an edit
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-dr-lines` | web/doctor.js:311 | webui_apps_test.go, webui_doctorlink_test.go, webui_filesharing_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/doctor/fix-panel.test.tsx::params, preview lines and downtime; Apply off until previewed and after an edit
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-dr-progress` | web/doctor.js:334 | webui_apps_test.go, webui_doctorlink_test.go, webui_filesharing_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/doctor/fix-panel.test.tsx::apply follows the poll URL with step progress, then Run the doctor again and Close
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-dr-reload` | web/doctor.js:351 | webui_apps_test.go, webui_doctorlink_test.go, webui_filesharing_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/doctor/fix-panel.test.tsx::apply follows the poll URL with step progress, then Run the doctor again and Close
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-dr-reason` | web/doctor.js:366 | webui_apps_test.go, webui_doctorlink_test.go, webui_filesharing_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/doctor/mute-panel.test.tsx::reason required, posts reason and token, 409 words
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-dr-mute-go` | web/doctor.js:367 | webui_apps_test.go, webui_doctorlink_test.go, webui_filesharing_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/doctor/mute-panel.test.tsx::reason required, posts reason and token, 409 words
+- [x] Doctor + Usage + Live (Plan 5) | confirm `'Dismiss ' + user + '? Only do this once their account was deactivated or delet…` | web/doctor.js:395 | webui_apps_test.go, webui_doctorlink_test.go, webui_filesharing_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/doctor/use-dismiss.test.tsx::styled confirm, Cancel focused, posts user and companion
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-tab` | web/doctor.js:471 | webui_apps_test.go, webui_backups_test.go, webui_live_test.go, webui_nav_test.go, webui_usage_test.go | new test: ui/apps/hub/test/layout.test.tsx::nav: Doctor shows grey warnings and red problems; Doctor, Usage and Live link to their pages
+- [x] Doctor + Usage + Live (Plan 5) | value `data-tab="doctor"` | web/doctor.js:471 | webui_usage_test.go | new test: ui/apps/hub/test/layout.test.tsx::nav: Doctor shows grey warnings and red problems; Doctor, Usage and Live link to their pages
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-share-key` | web/donut.js:14 | webui_share_test.go | new test: ui/apps/hub/components/usage/donut.test.tsx::slices carry the share hooks and names; no style attributes
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-share-side` | web/donut.js:106 | webui_share_test.go | new test: ui/apps/hub/components/usage/donut.test.tsx::slices carry the share hooks and names; no style attributes
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-share-sub` | web/donut.js:106 | webui_share_disk_test.go, webui_share_test.go | new test: ui/apps/hub/components/usage/donut.test.tsx::slices carry the share hooks and names; no style attributes
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-share-tip` | web/donut.js:106 | webui_share_test.go | new test: ui/apps/hub/components/usage/donut.test.tsx::slices carry the share hooks and names; no style attributes
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-share-app` | web/donut.js:107 | webui_share_test.go | new test: ui/apps/hub/components/usage/donut.test.tsx::slices carry the share hooks and names; no style attributes
+- [x] Doctor + Usage + Live (Plan 5) | id `#tab-doctor` | web/index.html:961 | — | new test: ui/apps/hub/test/layout.test.tsx::nav: Doctor shows grey warnings and red problems; Doctor, Usage and Live link to their pages
+- [x] Doctor + Usage + Live (Plan 5) | id `#doctor-root` | web/index.html:967 | — | new test: ui/apps/hub/components/doctor/doctor-page.test.tsx::renders in #doctor-root with groups, chips and muted fold
+- [x] Doctor + Usage + Live (Plan 5) | id `#tab-usage` | web/index.html:978 | webui_usage_test.go | new test: ui/apps/hub/test/layout.test.tsx::nav: Doctor shows grey warnings and red problems; Doctor, Usage and Live link to their pages
+- [x] Doctor + Usage + Live (Plan 5) | id `#usage-root` | web/index.html:984 | webui_usage_test.go | new test: ui/apps/hub/components/usage/usage-page.test.tsx::renders in #usage-root and opens on Share
+- [x] Doctor + Usage + Live (Plan 5) | id `#tab-live` | web/index.html:988 | webui_live_test.go | new test: ui/apps/hub/test/layout.test.tsx::nav: Doctor shows grey warnings and red problems; Doctor, Usage and Live link to their pages
+- [x] Doctor + Usage + Live (Plan 5) | id `#live-root` | web/index.html:990 | webui_live_test.go | new test: ui/apps/hub/components/live/live-page.test.tsx::failed refresh keeps the last answer with its time; hidden says paused
+- [x] Doctor + Usage + Live (Plan 5) | route `/^doctor$/` | web/index.html:1338 | webui_backups_test.go, webui_doctorlink_test.go, webui_marketplace_test.go, webui_nav_test.go, webui_settingsnav_test.go | new test: ui/e2e/doctor.spec.ts::doctor link
+- [x] Doctor + Usage + Live (Plan 5) | route `/^usage(?:\/(share\|apps\|containers\|storage))?$/` | web/index.html:1339 | webui_backups_test.go, webui_doctorlink_test.go, webui_marketplace_test.go, webui_nav_test.go, webui_settingsnav_test.go | new test: ui/apps/hub/components/usage/usage-page.test.tsx::the old hash #usage/containers lands on By container
+- [x] Doctor + Usage + Live (Plan 5) | route `/^live$/` | web/index.html:1340 | webui_backups_test.go, webui_doctorlink_test.go, webui_marketplace_test.go, webui_nav_test.go, webui_settingsnav_test.go | new test: ui/e2e/live.spec.ts::live page
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-live-cant` | web/live.js:64 | webui_live_test.go | new test: ui/apps/hub/components/live/live-sections.test.tsx::a source that can't be read says so, never nobody
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-live-empty` | web/live.js:66 | webui_live_test.go | new test: ui/apps/hub/components/live/live-sections.test.tsx::a source that can't be read says so, never nobody
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-live-strip` | web/live.js:107 | webui_live_test.go | new test: ui/apps/hub/components/live/live-sections.test.tsx::sections render with their hooks
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-live-imp` | web/live.js:114 | webui_live_test.go | new test: ui/apps/hub/components/live/live-sections.test.tsx::sections render with their hooks
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-live-imp-row` | web/live.js:115 | webui_live_test.go | new test: ui/apps/hub/components/live/live-sections.test.tsx::sections render with their hooks
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-live-marks-partial` | web/live.js:127 | webui_live_test.go | new test: ui/apps/hub/components/live/live-sections.test.tsx::sections render with their hooks
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-live-truncated` | web/live.js:128 | webui_live_test.go | new test: ui/apps/hub/components/live/live-sections.test.tsx::sections render with their hooks
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-live-people` | web/live.js:129 | webui_live_test.go | new test: ui/apps/hub/components/live/live-sections.test.tsx::sections render with their hooks
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-live-by` | web/live.js:134 | webui_live_test.go | new test: ui/apps/hub/components/live/live-sections.test.tsx::sections render with their hooks
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-live-person` | web/live.js:134 | webui_live_test.go | new test: ui/apps/hub/components/live/live-sections.test.tsx::sections render with their hooks
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-live-app` | web/live.js:145 | webui_live_test.go | new test: ui/apps/hub/components/live/live-sections.test.tsx::sections render with their hooks
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-live-incomplete` | web/live.js:154 | webui_live_test.go | new test: ui/apps/hub/components/live/live-sections.test.tsx::sections render with their hooks
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-live-partial` | web/live.js:155 | webui_live_test.go | new test: ui/apps/hub/components/live/live-sections.test.tsx::sections render with their hooks
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-live-apps` | web/live.js:160 | webui_live_test.go | new test: ui/apps/hub/components/live/live-sections.test.tsx::sections render with their hooks
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-live-details` | web/live.js:164 | webui_live_test.go | new test: ui/apps/hub/components/live/live-sections.test.tsx::details stay open and focus stays across a poll
+- [x] Doctor + Usage + Live (Plan 5) | value `data-live-details="quiet"` | web/live.js:164 | webui_live_test.go | new test: ui/apps/hub/components/live/live-sections.test.tsx::details stay open and focus stays across a poll
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-live-quiet` | web/live.js:165 | webui_live_test.go | new test: ui/apps/hub/components/live/live-sections.test.tsx::sections render with their hooks
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-live-op` | web/live.js:175 | webui_live_test.go | new test: ui/apps/hub/components/live/live-sections.test.tsx::sections render with their hooks
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-live-op-row` | web/live.js:178 | webui_live_test.go | new test: ui/apps/hub/components/live/live-sections.test.tsx::sections render with their hooks
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-live-ops` | web/live.js:186 | webui_live_test.go | new test: ui/apps/hub/components/live/live-sections.test.tsx::sections render with their hooks
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-live-failed` | web/live.js:188 | webui_live_test.go | new test: ui/apps/hub/components/live/live-sections.test.tsx::sections render with their hooks
+- [x] Doctor + Usage + Live (Plan 5) | value `data-live-details="failed"` | web/live.js:188 | webui_access_test.go, webui_dbupgrade_test.go, webui_emailverify_test.go, webui_live_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: ui/apps/hub/components/live/live-sections.test.tsx::details stay open and focus stays across a poll
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-live-unknown` | web/live.js:211 | webui_live_test.go | new test: ui/apps/hub/components/live/live-sections.test.tsx::sections render with their hooks
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-live-ips` | web/live.js:214 | webui_live_test.go | new test: ui/apps/hub/components/live/live-sections.test.tsx::sections render with their hooks
+- [x] Doctor + Usage + Live (Plan 5) | value `data-live-details="ips"` | web/live.js:214 | webui_live_test.go | new test: ui/apps/hub/components/live/live-sections.test.tsx::details stay open and focus stays across a poll
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-live-signins` | web/live.js:221 | webui_live_test.go | new test: ui/apps/hub/components/live/live-sections.test.tsx::sections render with their hooks
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-live-removed` | web/live.js:223 | webui_live_test.go | new test: ui/apps/hub/components/live/live-sections.test.tsx::sections render with their hooks
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-live-unresolved` | web/live.js:224 | webui_live_test.go | new test: ui/apps/hub/components/live/live-sections.test.tsx::sections render with their hooks
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-live-signin` | web/live.js:226 | webui_live_test.go | new test: ui/apps/hub/components/live/live-sections.test.tsx::sections render with their hooks
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-live-head` | web/live.js:241 | webui_live_test.go | new test: ui/apps/hub/components/live/live-page.test.tsx::failed refresh keeps the last answer with its time; hidden says paused
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-live-error` | web/live.js:242 | webui_live_test.go | new test: ui/apps/hub/components/live/live-page.test.tsx::failed refresh keeps the last answer with its time; hidden says paused
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-live-sec` | web/live.js:242 | webui_live_test.go | new test: ui/apps/hub/components/live/live-sections.test.tsx::sections render with their hooks
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-share-app` | web/share.js:34 | webui_share_test.go | new test: ui/apps/hub/components/usage/donut.test.tsx::slices carry the share hooks and names; no style attributes
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-share-back` | web/share.js:34 | webui_share_test.go | new test: ui/apps/hub/components/usage/share-view.test.tsx::drill and back restores focus
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-share-server` | web/share.js:34 | webui_share_test.go | new test: ui/apps/hub/components/usage/share-view.test.tsx::window toggle and server picker
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-share-window` | web/share.js:34 | webui_share_test.go | new test: ui/apps/hub/components/usage/share-view.test.tsx::window toggle and server picker
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-share-row` | web/share.js:80 | webui_share_test.go | new test: ui/apps/hub/components/usage/share-view.test.tsx::tooltip and selection by hover, focus and tap; second click drills
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-share-tipbox` | web/share.js:105 | webui_share_test.go | new test: ui/apps/hub/components/usage/share-view.test.tsx::tooltip and selection by hover, focus and tap; second click drills
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-share-reclaim` | web/share.js:109 | webui_share_disk_test.go | new test: ui/apps/hub/components/usage/share-card.test.tsx::disk hints, upTo and reclaim commands render
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-share-card` | web/share.js:110 | webui_share_test.go | new test: ui/apps/hub/components/usage/share-view.test.tsx::tooltip and selection by hover, focus and tap; second click drills
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-share-why` | web/share.js:142 | webui_share_test.go | new test: ui/apps/hub/components/usage/share-card.test.tsx::missing rows say why
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-share-wait` | web/share.js:161 | webui_share_test.go | new test: ui/apps/hub/components/usage/share-view.test.tsx::storage: the measurement age, a card per disk, and Loading… while unread
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-share` | web/share.js:162 | webui_share_test.go | new test: ui/apps/hub/components/usage/share-view.test.tsx::tooltip and selection by hover, focus and tap; second click drills
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-share-key` | web/share.js:203 | webui_share_test.go | new test: ui/apps/hub/components/usage/donut.test.tsx::slices carry the share hooks and names; no style attributes
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-share-tip` | web/share.js:221 | webui_share_test.go | new test: ui/apps/hub/components/usage/donut.test.tsx::slices carry the share hooks and names; no style attributes
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-share-sub` | web/share.js:222 | webui_share_disk_test.go, webui_share_test.go | new test: ui/apps/hub/components/usage/donut.test.tsx::slices carry the share hooks and names; no style attributes
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-share-side` | web/share.js:223 | webui_share_test.go | new test: ui/apps/hub/components/usage/donut.test.tsx::slices carry the share hooks and names; no style attributes
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-ipane` | web/usage.js:194 | webui_share_test.go, webui_usage_test.go | new test: ui/apps/hub/components/usage-tab/usage-tab.test.tsx::last hour sparklines while the tab is shown
 - [x] Doctor + Usage + Live (Plan 5) | hook `data-usage-age` | web/usage.js:240 | webui_share_test.go, webui_usage_test.go | new test: ui/apps/hub/test/usage-instance.test.ts::storage rows: shared not in total, not measured, stale dimmed with words
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-usage-view` | web/usage.js:272 | webui_share_test.go, webui_usage_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-usage-job` | web/usage.js:285 | webui_usage_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-usage-toggle` | web/usage.js:292 | webui_share_test.go, webui_usage_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-usage-sort` | web/usage.js:312 | webui_share_test.go, webui_usage_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-usage-filter` | web/usage.js:323 | webui_share_test.go, webui_usage_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-usage-share` | web/usage.js:347 | webui_share_test.go, webui_usage_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-usage-head` | web/usage.js:349 | webui_share_test.go, webui_usage_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-usage-measure` | web/usage.js:410 | webui_usage_test.go | new test: —
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-usage-view` | web/usage.js:272 | webui_share_test.go, webui_usage_test.go | new test: ui/apps/hub/components/usage/usage-page.test.tsx::view tabs and ?view=
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-usage-job` | web/usage.js:285 | webui_usage_test.go | new test: ui/apps/hub/components/usage/by-app.test.tsx::sort, caret, status words, bars and lower bounds
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-usage-toggle` | web/usage.js:292 | webui_share_test.go, webui_usage_test.go | new test: ui/apps/hub/components/usage/by-app.test.tsx::sort, caret, status words, bars and lower bounds
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-usage-sort` | web/usage.js:312 | webui_share_test.go, webui_usage_test.go | new test: ui/apps/hub/components/usage/by-app.test.tsx::sort, caret, status words, bars and lower bounds
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-usage-filter` | web/usage.js:323 | webui_share_test.go, webui_usage_test.go | new test: ui/apps/hub/components/usage/by-container.test.tsx::filter keeps focus and counts; columns menu
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-usage-share` | web/usage.js:347 | webui_share_test.go, webui_usage_test.go | new test: ui/apps/hub/components/usage/usage-page.test.tsx::renders in #usage-root and opens on Share
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-usage-head` | web/usage.js:349 | webui_share_test.go, webui_usage_test.go | new test: ui/apps/hub/components/usage/usage-page.test.tsx::renders in #usage-root and opens on Share
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-usage-measure` | web/usage.js:410 | webui_usage_test.go | new test: ui/apps/hub/components/usage/storage-view.test.tsx::measure posts the instance and a refusal shows inline
 
 ## Access (Plan 6)
 

@@ -195,6 +195,10 @@ func (mailActionFixer) TouchesData() bool { return false }
 // fails it (contract §14.6: doctor_apply_fix is D for both).
 func (mailActionFixer) AlwaysConfirm() bool { return true }
 
+func (mailActionFixer) Steps(f doctor.Finding, params map[string]string) []Step {
+	return []Step{{Key: "configure", Label: "Configure mail policy", State: StepWaiting}}
+}
+
 func (mailActionFixer) fixTarget(_ *Hub, f doctor.Finding, _ map[string]string) string {
 	return strings.Join(f.Domains, ",")
 }
@@ -259,7 +263,9 @@ func (f mailActionFixer) Apply(h *Hub, fd doctor.Finding, params map[string]stri
 	if planHash == "" || hash != planHash {
 		return nil, statusErr(http.StatusConflict, "the setup changed since the preview")
 	}
-	return h.startAsync(opKeyDomain(name), f.kind, actor, nil, func(ctx context.Context, ready func()) (map[string]string, []string, error) {
+	steps := f.Steps(fd, params)
+	return h.startAsync(opKeyDomain(name), f.kind, actor, steps, func(ctx context.Context, ready func()) (map[string]string, []string, error) {
+		p := progressFrom(ctx)
 		domain, _, hash, err := h.mailFixPlan(ctx, f.kind, fd, params)
 		if err != nil {
 			return nil, nil, err
@@ -268,9 +274,12 @@ func (f mailActionFixer) Apply(h *Hub, fd doctor.Finding, params map[string]stri
 			return nil, nil, statusErr(http.StatusConflict, "the setup changed since the preview")
 		}
 		ready()
+		p.Start("configure")
 		if err := h.MailAction(ctx, f.action, domain, actor); err != nil {
+			p.Fail("configure", err)
 			return nil, nil, err
 		}
+		p.Done("configure")
 		return map[string]string{"domain": domain}, nil, nil
 	})
 }
@@ -286,6 +295,10 @@ func (mailConfirmRemovalFixer) Kind() string { return doctor.FixMailConfirmRemov
 func (mailConfirmRemovalFixer) TouchesData() bool { return true }
 
 func (mailConfirmRemovalFixer) AlwaysConfirm() bool { return true }
+
+func (mailConfirmRemovalFixer) Steps(f doctor.Finding, params map[string]string) []Step {
+	return []Step{{Key: "confirm", Label: "Confirm mailbox removal", State: StepWaiting}}
+}
 
 // confirmRemovalPlan is the preview's one line and the hash over the
 // pending uuids.

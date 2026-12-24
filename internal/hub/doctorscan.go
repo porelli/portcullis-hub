@@ -70,6 +70,9 @@ const (
 	scanCacheVersion      = 1
 )
 
+// testScanHook, if set, is called after each target scan completes (tests only).
+var testScanHook func()
+
 // ScanTarget is one disk scan: a shared folder (Folder) or a hand-typed
 // host path (Folder ""); Principals are the identities judged there
 // (folderfix names them "<instance>" or "<instance>.<n>"), Target the
@@ -372,6 +375,7 @@ func (h *Hub) startDoctorScan(actor directory.Actor) (*AsyncOp, error) {
 	}
 	h.mu.RLock()
 	noPeople := h.people == nil
+	targets := h.scanTargetsLocked()
 	h.mu.RUnlock()
 	if noPeople {
 		return nil, statusErr(http.StatusServiceUnavailable, "users & groups is not available")
@@ -379,14 +383,25 @@ func (h *Hub) startDoctorScan(actor directory.Actor) (*AsyncOp, error) {
 	if h.noEngine() {
 		return nil, statusErr(http.StatusServiceUnavailable, "the disk check needs the Docker Engine API")
 	}
-	return h.startAsync(opKeyDoctor, OpDoctorScan, actor, nil, func(_ context.Context, ready func()) (map[string]string, []string, error) {
+	// Create one step per target
+	steps := make([]Step, len(targets))
+	for i, t := range targets {
+		steps[i] = Step{
+			Key:   fmt.Sprintf("target:%d", i),
+			Label: t.Path,
+			State: StepWaiting,
+		}
+	}
+	return h.startAsync(opKeyDoctor, OpDoctorScan, actor, steps, func(ctx context.Context, ready func()) (map[string]string, []string, error) {
 		if !h.scanMu.TryLock() {
 			return nil, nil, statusErr(http.StatusConflict, "a disk check is already running")
 		}
 		ready()
 		res, warns := func() (map[string]string, []string) {
 			defer h.scanMu.Unlock()
-			return h.runDoctorScan(h.doctorContext())
+			// The targets the steps were planned from (step target:i is
+			// targets[i]): a folder added meanwhile waits for the next run.
+			return h.runDoctorScanTargets(h.doctorContext(), ctx, targets)
 		}()
 		h.auditScan(actor, fmt.Sprintf("targets=%s scanned=%s failed=%s skipped=%s containers=%s",
 			res["targets"], res["scanned"], res["failed"], res["skipped"], res["containers"]), nil)
@@ -428,7 +443,7 @@ func (h *Hub) RunDoctorScans(ctx context.Context, every time.Duration) {
 		case !h.scanMu.TryLock():
 			log.Printf("doctor: a disk check is already running: the scheduled one is skipped")
 		default:
-			res, warns := h.runDoctorScan(ctx)
+			res, warns := h.runDoctorScan(ctx, context.Background())
 			h.scanMu.Unlock()
 			log.Printf("doctor: scheduled disk check: %d scanned, %d failed, %d skipped, %s containers%s",
 				countOf(res["scanned"]), countOf(res["failed"]), countOf(res["skipped"]), res["containers"], warnSuffix(warns))
@@ -461,11 +476,26 @@ func (h *Hub) doctorContext() context.Context {
 // scanMu), then reads the running containers' gids, and caches it all.
 // A failed target is cached as failed (scan_failed) and the others go on;
 // a busy folder, or a target past the run's budget, keeps its previous
-// result.
-func (h *Hub) runDoctorScan(ctx context.Context) (map[string]string, []string) {
-	start := time.Now().UTC()
+// result. opCtx is the operation context (for Progress); ctx is the cancellation
+// context (from doctorContext).
+func (h *Hub) runDoctorScan(ctx context.Context, opCtx context.Context) (map[string]string, []string) {
 	h.mu.RLock()
 	targets := h.scanTargetsLocked()
+	h.mu.RUnlock()
+	return h.runDoctorScanTargets(ctx, opCtx, targets)
+}
+
+// runDoctorScanTargets is runDoctorScan over targets, read by the caller
+// (an on-demand scan planned its steps from them: step target:i is
+// targets[i]). Every target's step ends: done when scanned, failed when
+// its scan failed, and done with a "skipped: <why>" detail when it was
+// not scanned (busy, the time budget, a Hub shutdown): a finished record
+// never leaves a step waiting.
+func (h *Hub) runDoctorScanTargets(ctx context.Context, opCtx context.Context, targets []ScanTarget) (map[string]string, []string) {
+	defer h.invalidateNavDoctor() // the scan's findings change the navigation's counts
+	p := progressFrom(opCtx)
+	start := time.Now().UTC()
+	h.mu.RLock()
 	var enabled []string
 	for i := range h.instances {
 		if h.st.IsEnabled(h.instances[i].ID) {
@@ -476,36 +506,63 @@ func (h *Hub) runDoctorScan(ctx context.Context) (map[string]string, []string) {
 	sort.Strings(enabled)
 	var warns []string
 	scanned, failed, skipped := 0, 0, 0
+	var skippedPaths []SkippedPath
 	keep := map[string]bool{}
-	for _, t := range targets {
+	for i, t := range targets {
+		stepKey := fmt.Sprintf("target:%d", i)
 		keep[t.Path] = true
-		if ctx.Err() != nil {
+		skip := func(why string) {
 			skipped++
+			skippedPaths = append(skippedPaths, SkippedPath{Path: t.Path, Why: why})
+			p.Done(stepKey)
+			p.Detail(stepKey, "skipped: "+why)
+		}
+		if ctx.Err() != nil {
+			skip("the Hub is shutting down")
 			continue
 		}
 		if time.Since(start) > doctorScanBudget {
-			skipped++
-			warns = append(warns, fmt.Sprintf("%s: not checked, the run's time budget (%s) is spent; its previous check is kept", t.Path, doctorScanBudget))
+			why := fmt.Sprintf("not checked, the run's time budget (%s) is spent; its previous check is kept", doctorScanBudget)
+			warns = append(warns, fmt.Sprintf("%s: %s", t.Path, why))
+			skip(why)
 			continue
 		}
+		p.Start(stepKey)
 		e, why := h.scanOne(ctx, t)
 		if why != "" {
-			skipped++
 			warns = append(warns, why)
+			skip(why)
 			continue
 		}
 		if e.Err != "" {
 			failed++
+			p.Fail(stepKey, fmt.Errorf("%s", e.Err))
 		} else {
 			scanned++
+			p.Done(stepKey)
 		}
 		h.putScan(e)
+		if testScanHook != nil {
+			testScanHook()
+		}
 	}
 	if ctx.Err() != nil {
 		warns = append(warns, "stopped: the Hub is shutting down")
 	}
 	rt := h.collectRuntime(ctx, enabled)
 	h.finishScanRun(start, keep, rt, ctx.Err() == nil)
+
+	// Store ScanResult in the operation record
+	if p != nil {
+		p.SetScanResult(&ScanResult{
+			Targets:      len(targets),
+			Scanned:      scanned,
+			Failed:       failed,
+			Skipped:      skipped,
+			SkippedPaths: skippedPaths,
+		})
+	}
+
 	return map[string]string{"targets": strconv.Itoa(len(targets)), "scanned": strconv.Itoa(scanned),
 		"failed": strconv.Itoa(failed), "skipped": strconv.Itoa(skipped), "containers": strconv.Itoa(len(rt))}, warns
 }

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"log"
 	"net/http"
+	"net/netip"
 	"slices"
 	"sort"
 	"strings"
@@ -33,7 +34,7 @@ func (h *Hub) Doctor(ctx context.Context) (*doctor.Report, error) {
 	noPeople := h.people == nil
 	h.mu.RUnlock()
 	if noPeople {
-		return nil, statusErr(http.StatusServiceUnavailable, "users & groups is not available")
+		return nil, ErrDoctorNoPeople
 	}
 	in, err := h.doctorInputs(ctx)
 	if err != nil {
@@ -46,7 +47,59 @@ func (h *Hub) Doctor(ctx context.Context) (*doctor.Report, error) {
 	}
 	h.mu.RUnlock()
 	r := doctor.Run(in, mutes)
+	h.fixHints(&r)
 	return &r, nil
+}
+
+// fixHints fills the per-server words of r's fixes: rebind_port's address
+// hint names the port's server's Local networks (the list rebindAddress
+// checks against). No choices: the Hub knows the networks, not the
+// host's addresses.
+func (h *Hub) fixHints(r *doctor.Report) {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	for i := range r.Findings {
+		f := &r.Findings[i]
+		for j := range f.Fixes {
+			if f.Fixes[j].Kind != doctor.FixRebindPort {
+				continue
+			}
+			p, ok := h.rebindPortLocked(*f)
+			if !ok {
+				continue
+			}
+			srv, known := h.st.Servers[p.Server]
+			if p.Server != "" && (!known || srv.State == ServerRevoked) {
+				continue // its Local networks are unknown (rebindAddress refuses)
+			}
+			hint := rebindHint(p.Server, srv, h.localNetworksOfLocked(p.Server, srv))
+			for k := range f.Fixes[j].Params {
+				if f.Fixes[j].Params[k].Name == "address" {
+					f.Fixes[j].Params[k].Hint = hint
+				}
+			}
+		}
+	}
+}
+
+// rebindHint is rebind_port's address hint for server id (s its entry; ""
+// = the primary, "this server"): "" without networks.
+func rebindHint(id string, s state.Server, nets []netip.Prefix) string {
+	if len(nets) == 0 {
+		return ""
+	}
+	name := "this server"
+	switch {
+	case id != "" && s.Name != "":
+		name = s.Name
+	case id != "":
+		name = "server " + id
+	}
+	ps := make([]string, len(nets))
+	for i, n := range nets {
+		ps[i] = n.String()
+	}
+	return "An address in " + name + "'s Local networks: " + strings.Join(ps, ", ")
 }
 
 // pathIn is u as the doctor reads it (field by field: TestPathInCopiesEveryField).
@@ -248,6 +301,7 @@ func (h *Hub) personInputsLocked(t *templates.Template, m *directory.Membership)
 // reason).
 func (h *Hub) MuteFinding(ctx context.Context, fp, reason string, actor directory.Actor, token string) error {
 	err := h.muteFinding(ctx, fp, reason, actor, token)
+	h.invalidateNavDoctor()
 	h.auditDoctor(actor, "doctor.mute", fp, firstRunes(strings.TrimSpace(reason), muteReasonMax), err)
 	return err
 }
@@ -309,6 +363,7 @@ func (h *Hub) UnmuteFinding(fp string, actor directory.Actor) error {
 	} else {
 		err = h.unmuteFinding(fp)
 	}
+	h.invalidateNavDoctor()
 	h.auditDoctor(actor, "doctor.unmute", fp, "", err)
 	return err
 }

@@ -116,25 +116,35 @@ func writeOpAccepted(w http.ResponseWriter, op *hub.AsyncOp) {
 	writeJSONStatus(w, http.StatusAccepted, opAcceptedBody(op))
 }
 
-// opAcceptedBody is writeOpAccepted's body (also the Portcullis MCP
-// tools' answer to a started operation).
-func opAcceptedBody(op *hub.AsyncOp) map[string]string {
-	body := map[string]string{"op_id": op.OpID, "op": op.Op, "instance": op.Instance}
+// OpAccepted is writeOpAccepted's body (also the Portcullis MCP tools'
+// answer to a started operation): Folder is set for a shared folder's
+// operation, Domain for a doctor DNS fix.
+type OpAccepted struct {
+	OpID     string `json:"op_id"`
+	Op       string `json:"op"`
+	Instance string `json:"instance"`
+	Poll     string `json:"poll"`
+	Folder   string `json:"folder,omitempty"`
+	Domain   string `json:"domain,omitempty"`
+}
+
+func opAcceptedBody(op *hub.AsyncOp) OpAccepted {
+	body := OpAccepted{OpID: op.OpID, Op: op.Op, Instance: op.Instance}
 	switch fid, isFolder := strings.CutPrefix(op.Instance, "_folder."); {
 	case isFolder:
-		body["folder"] = fid
-		body["poll"] = "/api/folders/" + fid + "/op"
+		body.Folder = fid
+		body.Poll = "/api/folders/" + fid + "/op"
 	case strings.HasPrefix(op.Instance, "_domain."):
 		// A doctor DNS fix (DNS hardening, F2).
 		name := strings.TrimPrefix(op.Instance, "_domain.")
-		body["domain"] = name
-		body["poll"] = "/api/domains/" + name + "/op"
+		body.Domain = name
+		body.Poll = "/api/domains/" + name + "/op"
 	case op.Instance == "_doctor":
-		body["poll"] = "/api/doctor/op"
+		body.Poll = "/api/doctor/op"
 	case op.Instance == "_usage":
-		body["poll"] = "/api/usage/storage/op"
+		body.Poll = "/api/usage/storage/op"
 	default:
-		body["poll"] = instanceOpPoll(op)
+		body.Poll = instanceOpPoll(op)
 	}
 	return body
 }

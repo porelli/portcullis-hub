@@ -29,7 +29,21 @@ func getSession(t *testing.T, srv *httptest.Server, user string, hdr map[string]
 
 // sessionKeys are GET /api/session's keys, exactly (contract §5.1).
 var sessionKeys = []string{"listener", "domain", "hub_url", "people_url", "portal_name", "user", "email",
-	"is_admin", "bootstrap_admin", "impersonation", "fresh_auth", "time_zone"}
+	"is_admin", "bootstrap_admin", "impersonation", "fresh_auth", "time_zone", "metrics_url"}
+
+// TestSessionMetricsURL: the Hub listener names Grafana's usage
+// dashboard on metrics.<domain>; the people listener names none.
+func TestSessionMetricsURL(t *testing.T) {
+	e := newImpEnv(t)
+	if v, _ := getSession(t, e.hub, "root", nil); v["metrics_url"] != "https://metrics.example.org/d/portcullis-usage" {
+		t.Errorf("hub metrics_url = %#v", v["metrics_url"])
+	}
+	for _, u := range []string{"root", "bob"} {
+		if v, _ := getSession(t, e.people, u, nil); v["metrics_url"] != "" {
+			t.Errorf("people (%s) metrics_url = %#v, want \"\"", u, v["metrics_url"])
+		}
+	}
+}
 
 func checkSessionKeys(t *testing.T, v map[string]any) {
 	t.Helper()

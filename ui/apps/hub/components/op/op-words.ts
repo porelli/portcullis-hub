@@ -105,6 +105,23 @@ const OP_WORDS: Record<string, Base> = {
   mail_unwire: { ing: 'Unwiring', ed: 'unwired', short: 'Unwiring' },
 };
 
+/**
+ * The sheet's inline Stop question and its yes, for an op whose Stop
+ * undoes nothing (the rest ask "Stop <ing> <app> and undo what it did?",
+ * "Yes, stop").
+ */
+export const STOP_QUESTIONS: Record<string, { q: string; yes: string }> = {
+  usage_measure: {
+    q: 'Stop measuring? The targets done so far keep their new figures; the rest keep the old ones.',
+    yes: 'Stop',
+  },
+};
+
+/** op's own Stop question (STOP_QUESTIONS' own keys only: never a prototype name), else undefined. */
+export function stopQuestion(op: string): { q: string; yes: string } | undefined {
+  return Object.hasOwn(STOP_QUESTIONS, op) ? STOP_QUESTIONS[op] : undefined;
+}
+
 /** A setup: a create whose record runs the enable too (steps keyed `enable:…`). */
 const SETUP: Base = { ing: 'Setting up', ed: 'set up', short: 'Setting up', stopped: 'the new instance was removed' };
 

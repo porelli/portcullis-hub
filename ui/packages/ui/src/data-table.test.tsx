@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import { axe } from 'vitest-axe';
 import { createColumnHelper, type ColumnDef } from '@tanstack/react-table';
 import { DataTable } from './data-table';
@@ -236,5 +236,21 @@ describe('DataTable', () => {
     expect(container.querySelectorAll('dl')).toHaveLength(0);
     const cards = [...container.querySelectorAll('[data-row]')];
     expect(cards.map((c) => c.textContent)).toEqual(['card Item One', 'card Item Two', 'card Item Three']);
+  });
+
+  it('columnVisibility hides columns in the table and the stacked pairs', () => {
+    stubViewport(true);
+    const { container, rerender } = render(<DataTable columns={columns} data={data} columnVisibility={{ name: false }} />);
+    expect([...container.querySelectorAll('th')].map((th) => th.textContent)).toEqual(['ID', 'Status']);
+    expect(container.querySelectorAll('tbody tr:first-child td')).toHaveLength(2);
+    rerender(<DataTable columns={columns} data={data} columnVisibility={{}} />);
+    expect([...container.querySelectorAll('th')].map((th) => th.textContent)).toEqual(['ID', 'Name', 'Status']);
+    cleanup();
+    stubViewport(false);
+    const stacked = render(<DataTable columns={columns} data={data} columnVisibility={{ status: false }} />);
+    expect(stackedPairs(stacked.container)[0]).toEqual([
+      ['ID', '1'],
+      ['Name', 'Item One'],
+    ]);
   });
 });

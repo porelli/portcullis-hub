@@ -156,6 +156,10 @@ func (dnsApplyFixer) Kind() string { return doctor.FixDNSApply }
 // TouchesData: DNS records at the provider, no data on disk, no access.
 func (dnsApplyFixer) TouchesData() bool { return false }
 
+func (dnsApplyFixer) Steps(f doctor.Finding, params map[string]string) []Step {
+	return []Step{{Key: "apply", Label: "Apply DNS changes", State: StepWaiting}}
+}
+
 func (dnsApplyFixer) fixTarget(_ *Hub, f doctor.Finding, _ map[string]string) string {
 	return strings.Join(f.Domains, ",") + " sets=" + strings.Join(doctor.DNSFixSets(f.Kind), ",")
 }
@@ -229,7 +233,9 @@ func (dnsApplyFixer) Apply(h *Hub, f doctor.Finding, params map[string]string, p
 	if err != nil {
 		return nil, err
 	}
-	return h.startAsync(opKeyDomain(name), OpDNSApply, actor, nil, func(ctx context.Context, ready func()) (map[string]string, []string, error) {
+	steps := (dnsApplyFixer{}).Steps(f, params)
+	return h.startAsync(opKeyDomain(name), OpDNSApply, actor, steps, func(ctx context.Context, ready func()) (map[string]string, []string, error) {
+		p := progressFrom(ctx)
 		pl, err := h.dnsApplyPlan(ctx, f, params)
 		if err != nil {
 			return nil, nil, err
@@ -238,10 +244,13 @@ func (dnsApplyFixer) Apply(h *Hub, f doctor.Finding, params map[string]string, p
 			return nil, nil, errDNSChanged()
 		}
 		ready()
+		p.Start("apply")
 		d, err := h.ApplyDomainDNS(ctx, actor, name, pl.sets)
 		if err != nil {
+			p.Fail("apply", err)
 			return nil, nil, err
 		}
+		p.Done("apply")
 		return map[string]string{"domain": name, "sets": strings.Join(pl.sets, ","), "state": d.State}, nil, nil
 	})
 }
@@ -259,6 +268,10 @@ func (dnssecSignFixer) TouchesData() bool { return false }
 // AlwaysConfirm: doctor_apply_fix is D for it (security ruling, like
 // enable_domain_dnssec).
 func (dnssecSignFixer) AlwaysConfirm() bool { return true }
+
+func (dnssecSignFixer) Steps(f doctor.Finding, params map[string]string) []Step {
+	return []Step{{Key: "sign", Label: "Enable DNSSEC signing", State: StepWaiting}}
+}
 
 func (dnssecSignFixer) fixTarget(_ *Hub, f doctor.Finding, _ map[string]string) string {
 	return strings.Join(f.Domains, ",")
@@ -302,7 +315,9 @@ func (dnssecSignFixer) Apply(h *Hub, f doctor.Finding, params map[string]string,
 	if err != nil {
 		return nil, err
 	}
-	return h.startAsync(opKeyDomain(name), OpDNSSECSign, actor, nil, func(ctx context.Context, ready func()) (map[string]string, []string, error) {
+	steps := (dnssecSignFixer{}).Steps(f, params)
+	return h.startAsync(opKeyDomain(name), OpDNSSECSign, actor, steps, func(ctx context.Context, ready func()) (map[string]string, []string, error) {
+		p := progressFrom(ctx)
 		_, zone, hash, err := h.dnssecSignPlan(ctx, f, params)
 		if err != nil {
 			return nil, nil, err
@@ -311,10 +326,13 @@ func (dnssecSignFixer) Apply(h *Hub, f doctor.Finding, params map[string]string,
 			return nil, nil, errDNSChanged()
 		}
 		ready()
+		p.Start("sign")
 		d, err := h.EnableDomainDNSSEC(ctx, actor, name)
 		if err != nil {
+			p.Fail("sign", err)
 			return nil, nil, err
 		}
+		p.Done("sign")
 		return map[string]string{"domain": name, "zone": zone, "state": d.State}, nil, nil
 	})
 }

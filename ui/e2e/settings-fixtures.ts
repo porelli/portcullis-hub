@@ -96,8 +96,19 @@ const folder = (id: string, name: string, path: string): FolderView => ({
   uses: [],
 });
 
-/** GET /api/folders: the shares' folders (photos, docs), as the editors' unit tests have them. */
-export const e2eFolders = { folders: [folder('photos', 'Photos', '/srv/photos'), folder('docs', 'Paperwork', '/srv/docs')] };
+/**
+ * GET /api/folders: the shares' folders (photos, docs), as the editors'
+ * unit tests have them, then the Doctor's facts line's (Plan 5:
+ * family-photos, family-media; plan5-fixtures.ts).
+ */
+export const e2eFolders = {
+  folders: [
+    folder('photos', 'Photos', '/srv/photos'),
+    folder('docs', 'Paperwork', '/srv/docs'),
+    folder('family-photos', 'Family photos', '/srv/family-photos'),
+    folder('family-media', 'Family media', '/srv/family-media'),
+  ],
+};
 
 /** Each recorded answer (the file under FIXTURES) and the shared fixture it must equal. */
 export const RECORDED_SETTINGS: Record<string, unknown> = {

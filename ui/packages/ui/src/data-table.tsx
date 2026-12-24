@@ -7,6 +7,7 @@ import {
   useReactTable,
   type ColumnDef,
   type Table as TanStackTable,
+  type VisibilityState,
 } from '@tanstack/react-table';
 import { useMediaQuery } from './lib/use-media-query';
 import { cn } from './lib/utils';
@@ -19,6 +20,8 @@ interface DataTableProps<TData, TValue> {
   rowProps?: (row: TData) => React.HTMLAttributes<HTMLElement> & Record<`data-${string}`, string | undefined>;
   /** The stacked view's card of a row (below md), instead of label/value pairs. */
   renderCard?: (row: TData) => React.ReactNode;
+  /** Column id → shown (false hides it; a missing id is shown). The caller owns the state (its column menu). */
+  columnVisibility?: VisibilityState;
 }
 
 type RowExtras<TData> = Pick<DataTableProps<TData, unknown>, 'rowProps' | 'renderCard'>;
@@ -29,6 +32,7 @@ export function DataTable<TData, TValue>({
   className,
   rowProps,
   renderCard,
+  columnVisibility,
 }: DataTableProps<TData, TValue>) {
   const isDesktop = useMediaQuery('(min-width: 768px)');
 
@@ -36,6 +40,7 @@ export function DataTable<TData, TValue>({
     data,
     columns,
     getCoreRowModel: getCoreRowModel(),
+    ...(columnVisibility ? { state: { columnVisibility } } : {}),
   });
 
   if (!isDesktop) {
@@ -85,7 +90,7 @@ function TableView<TData>({
             ))
           ) : (
             <tr>
-              <td colSpan={table.getAllColumns().length} className="h-24 text-center">
+              <td colSpan={table.getVisibleLeafColumns().length} className="h-24 text-center">
                 No results.
               </td>
             </tr>

@@ -56,6 +56,7 @@ export function item(kind: string, target: string, bytes: number | null, o: Part
     in_total: true,
     measured_at: hoursAgo(3),
     duration_ms: 1200,
+    why: o.error?.replace(/^(not measured:? ?)+/, ''),
     ...o,
   };
 }
