@@ -799,5 +799,7 @@
   "Access (Plan 6) | test `TestAccessSignInHistoryNode`": "ui/apps/hub/components/access/signin-history.test.tsx::refused before any request; valid name loads; Older passes the cursor",
   "Access (Plan 6) | hook `data-hist-kind`": "ui/apps/hub/components/access/signin-history.test.tsx::refused before any request; valid name loads; Older passes the cursor",
   "Access (Plan 6) | hook `data-hist-older`": "ui/apps/hub/components/access/signin-history.test.tsx::refused before any request; valid name loads; Older passes the cursor",
-  "Access (Plan 6) | hook `data-hist-out`": "ui/apps/hub/components/access/signin-history.test.tsx::refused before any request; valid name loads; Older passes the cursor"
+  "Access (Plan 6) | hook `data-hist-out`": "ui/apps/hub/components/access/signin-history.test.tsx::refused before any request; valid name loads; Older passes the cursor",
+  "Access (Plan 6) | hook `data-ssh-enabled`": "ui/apps/hub/components/ssh/ssh-settings.test.tsx::switch, lifetime and fresh retry on save",
+  "Access (Plan 6) | test `TestMySSHCard`": "ui/apps/people/components/ssh/ssh-card.test.tsx::card lists as text with commands and https download"
 }

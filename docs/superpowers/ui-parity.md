@@ -16,11 +16,11 @@ Columns: area | item | old source file:line | old test files | new test.
 | Apps, Marketplace, instance pages (Plan 3) | 511 / 511 |
 | Backups (Plan 4) | 46 / 46 |
 | Doctor + Usage + Live (Plan 5) | 135 / 135 |
-| Access (Plan 6) | 42 / 49 |
+| Access (Plan 6) | 44 / 49 |
 | Settings (Plan 7) | 22 / 482 |
 | Audit + confirm page (Plan 8) | 0 / 27 |
 | people.<domain> (Plan 9) | 0 / 459 |
-| Total | 828 / 1806 |
+| Total | 830 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -831,7 +831,7 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Access (Plan 6) | test `TestAccessJSSafe` | internal/httpapi/webui_access_test.go:16 | webui_access_test.go | new test: —
 - [x] Access (Plan 6) | test `TestAccessVPNRemoveConfirms` | internal/httpapi/webui_access_test.go:58 | webui_access_test.go | new test: ui/apps/hub/components/access/vpn-devices.test.tsx::remove asks with the names and sends nothing on Cancel
 - [x] Access (Plan 6) | test `TestAccessSignInHistoryNode` | internal/httpapi/webui_access_test.go:123 | webui_access_test.go | new test: ui/apps/hub/components/access/signin-history.test.tsx::refused before any request; valid name loads; Older passes the cursor
-- [ ] Access (Plan 6) | test `TestMySSHCard` | internal/httpapi/webui_ssh_test.go:37 | webui_ssh_test.go | new test: —
+- [x] Access (Plan 6) | test `TestMySSHCard` | internal/httpapi/webui_ssh_test.go:37 | webui_ssh_test.go | new test: ui/apps/people/components/ssh/ssh-card.test.tsx::card lists as text with commands and https download
 - [x] Access (Plan 6) | test `TestSSHTabPrivilegedCheck` | internal/httpapi/webui_ssh_test.go:73 | webui_ssh_test.go | new test: ui/apps/hub/components/ssh/host-group-sheet.test.tsx::save sends only editable fields
 - [ ] Access (Plan 6) | test `TestPagesLoadEachScriptOnce` | internal/httpapi/webui_ssh_test.go:101 | webui_ssh_test.go | new test: —
 - [x] Access (Plan 6) | hook `data-vpn-remove` | web/access.js:100 | webui_access_test.go | new test: ui/apps/hub/components/access/vpn-devices.test.tsx::remove asks with the names and sends nothing on Cancel
@@ -873,7 +873,7 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Access (Plan 6) | confirm `'Revoke ' + fps.length + ' key(s)? Hosts refuse them from their next sync.'` | web/ssh.js:442 | webui_access_test.go, webui_ssh_test.go | new test: ui/apps/hub/components/ssh/certificates.test.tsx::selection bar dedupes and revokes
 - [x] Access (Plan 6) | fresh-auth `fresh('unrevoke')` (calls PortcullisFreshAuth.start) | web/ssh.js:453 | webui_access_test.go, webui_ssh_test.go | new test: ui/apps/hub/components/ssh/unrevoke.test.tsx::typed full fingerprint, then the popup in the click
 - [x] Access (Plan 6) | fresh-auth `fresh('host-key')` (calls PortcullisFreshAuth.start) | web/ssh.js:467 | webui_access_test.go, webui_ssh_test.go | new test: ui/apps/hub/components/ssh/sign-host-key-sheet.test.tsx::fresh in the click; the certificate with Copy
-- [ ] Access (Plan 6) | hook `data-ssh-enabled` | web/ssh.js:494 | webui_access_test.go, webui_ssh_test.go | new test: —
+- [x] Access (Plan 6) | hook `data-ssh-enabled` | web/ssh.js:494 | webui_access_test.go, webui_ssh_test.go | new test: ui/apps/hub/components/ssh/ssh-settings.test.tsx::switch, lifetime and fresh retry on save
 - [x] Access (Plan 6) | hook `data-ssh-section` | web/ssh.js:526 | webui_access_test.go, webui_ssh_test.go | new test: ui/apps/hub/components/access/ssh-section.test.tsx::pills with counts and the settings link
 - [x] Access (Plan 6) | hook `data-ssh-settings-link` | web/ssh.js:528 | webui_access_test.go, webui_ssh_test.go | new test: ui/apps/hub/components/access/ssh-section.test.tsx::pills with counts and the settings link
 - [x] Access (Plan 6) | hook `data-ssh-body` | web/ssh.js:530 | webui_access_test.go, webui_ssh_test.go | new test: ui/apps/hub/components/access/ssh-section.test.tsx::pills with counts and the settings link
