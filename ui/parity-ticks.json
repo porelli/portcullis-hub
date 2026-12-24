@@ -806,5 +806,12 @@
   "Access (Plan 6) | test `TestPagesLoadEachScriptOnce`": "ui/scripts/csp-manifest.test.mjs::a page loading a script twice fails the build",
   "Access (Plan 6) | route `/^access(?:\\/ssh(?:\\/([a-z]+))?)?$/`": "ui/e2e/access.spec.ts::old hashes land",
   "Access (Plan 6) | route `/^access\\/vpn$/`": "ui/e2e/access.spec.ts::old hashes land",
-  "Access (Plan 6) | route `/^access\\/signins(?:\\?user=([a-z0-9._-]{1,64}))?$/`": "ui/e2e/access.spec.ts::old hashes land"
+  "Access (Plan 6) | route `/^access\\/signins(?:\\?user=([a-z0-9._-]{1,64}))?$/`": "ui/e2e/access.spec.ts::old hashes land",
+  "Audit + confirm page (Plan 8) | value `data-on=\"audit-filter\"`": "ui/apps/hub/components/audit/audit-filter.test.tsx::three choices change the filter",
+  "Audit + confirm page (Plan 8) | id `#pd-audit-filter`": "ui/apps/hub/components/audit/audit-filter.test.tsx::three choices change the filter",
+  "Audit + confirm page (Plan 8) | value `data-act=\"audit-reload\"`": "ui/apps/hub/components/audit/audit-page.test.tsx::Refresh refetches the first page",
+  "Audit + confirm page (Plan 8) | id `#pd-audit-h`": "ui/apps/hub/components/audit/audit-page.test.tsx::mounts in #tab-audit #audit-root with the heading in #pd-audit-h",
+  "Audit + confirm page (Plan 8) | id `#tab-audit`": "ui/apps/hub/components/audit/audit-page.test.tsx::mounts in #tab-audit #audit-root with the heading in #pd-audit-h",
+  "Audit + confirm page (Plan 8) | id `#audit-root`": "ui/apps/hub/components/audit/audit-page.test.tsx::mounts in #tab-audit #audit-root with the heading in #pd-audit-h",
+  "Audit + confirm page (Plan 8) | hook `data-audit-incomplete`": "ui/apps/hub/components/audit/audit-page.test.tsx::incomplete and unavailable notes"
 }

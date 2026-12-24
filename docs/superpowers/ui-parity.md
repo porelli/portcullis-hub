@@ -18,9 +18,9 @@ Columns: area | item | old source file:line | old test files | new test.
 | Doctor + Usage + Live (Plan 5) | 135 / 135 |
 | Access (Plan 6) | 49 / 49 |
 | Settings (Plan 7) | 22 / 482 |
-| Audit + confirm page (Plan 8) | 0 / 27 |
+| Audit + confirm page (Plan 8) | 7 / 27 |
 | people.<domain> (Plan 9) | 0 / 459 |
-| Total | 835 / 1806 |
+| Total | 842 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -1384,13 +1384,13 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Audit + confirm page (Plan 8) | fresh-auth `PortcullisFreshAuth.start` | web/confirm.js:93 | webui_mysignin_test.go, webui_totp_test.go | new test: —
 - [ ] Audit + confirm page (Plan 8) | fresh-auth `startApprove()` (calls PortcullisFreshAuth.start) | web/confirm.js:107 | webui_mysignin_test.go, webui_totp_test.go | new test: —
 - [ ] Audit + confirm page (Plan 8) | fresh-auth `PortcullisFreshAuth.cancel` | web/confirm.js:111 | webui_mysignin_test.go, webui_totp_test.go | new test: —
-- [ ] Audit + confirm page (Plan 8) | value `data-on="audit-filter"` | web/directory.js:2861 | — | new test: —
-- [ ] Audit + confirm page (Plan 8) | value `data-act="audit-reload"` | web/directory.js:2864 | — | new test: —
-- [ ] Audit + confirm page (Plan 8) | id `#pd-audit-filter` | web/directory.js:2866 | — | new test: —
-- [ ] Audit + confirm page (Plan 8) | id `#pd-audit-h` | web/directory.js:2866 | — | new test: —
-- [ ] Audit + confirm page (Plan 8) | hook `data-audit-incomplete` | web/directory.js:2905 | — | new test: —
-- [ ] Audit + confirm page (Plan 8) | id `#tab-audit` | web/index.html:994 | — | new test: —
-- [ ] Audit + confirm page (Plan 8) | id `#audit-root` | web/index.html:999 | — | new test: —
+- [x] Audit + confirm page (Plan 8) | value `data-on="audit-filter"` | web/directory.js:2861 | — | new test: ui/apps/hub/components/audit/audit-filter.test.tsx::three choices change the filter
+- [x] Audit + confirm page (Plan 8) | value `data-act="audit-reload"` | web/directory.js:2864 | — | new test: ui/apps/hub/components/audit/audit-page.test.tsx::Refresh refetches the first page
+- [x] Audit + confirm page (Plan 8) | id `#pd-audit-filter` | web/directory.js:2866 | — | new test: ui/apps/hub/components/audit/audit-filter.test.tsx::three choices change the filter
+- [x] Audit + confirm page (Plan 8) | id `#pd-audit-h` | web/directory.js:2866 | — | new test: ui/apps/hub/components/audit/audit-page.test.tsx::mounts in #tab-audit #audit-root with the heading in #pd-audit-h
+- [x] Audit + confirm page (Plan 8) | hook `data-audit-incomplete` | web/directory.js:2905 | — | new test: ui/apps/hub/components/audit/audit-page.test.tsx::incomplete and unavailable notes
+- [x] Audit + confirm page (Plan 8) | id `#tab-audit` | web/index.html:994 | — | new test: ui/apps/hub/components/audit/audit-page.test.tsx::mounts in #tab-audit #audit-root with the heading in #pd-audit-h
+- [x] Audit + confirm page (Plan 8) | id `#audit-root` | web/index.html:999 | — | new test: ui/apps/hub/components/audit/audit-page.test.tsx::mounts in #tab-audit #audit-root with the heading in #pd-audit-h
 - [ ] Audit + confirm page (Plan 8) | route `/^audit$/` | web/index.html:1346 | webui_backups_test.go, webui_doctorlink_test.go, webui_marketplace_test.go, webui_nav_test.go, webui_settingsnav_test.go | new test: —
 
 ## people.<domain> (Plan 9)
