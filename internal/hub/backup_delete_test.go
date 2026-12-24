@@ -1,6 +1,7 @@
 package hub
 
 import (
+	"context"
 	"errors"
 	"os"
 	"path/filepath"
@@ -159,6 +160,25 @@ func TestDeleteBackupRefusedForUnfinishedDelete(t *testing.T) {
 	if err := f.h.DeleteBackup(l[0].Archive, l[0].Archive, directory.Human("root")); err != nil {
 		t.Errorf("delete after the instance's delete = %v", err)
 	}
+}
+
+// TestListBackupsLeavesInCore: ListBackups (the delete path, get_instance's
+// newest_backup, move's estimate) never reads the core backup status —
+// InCore stays empty; FillInCore (the client-facing lists) sets it.
+func TestListBackupsLeavesInCore(t *testing.T) {
+	f, _, _ := grafanaB(t)
+	if _, err := f.h.BackupInstance("grafana-b", directory.Human("root")); err != nil {
+		t.Fatal(err)
+	}
+	l := mustList(t, f)
+	if len(l) != 1 || l[0].InCore != "" {
+		t.Fatalf("ListBackups = %+v, want one entry with InCore empty", l)
+	}
+	f.h.FillInCore(context.Background(), l)
+	if l[0].InCore != InCoreUnknown {
+		t.Errorf("FillInCore: InCore = %q, want %q (no core status source)", l[0].InCore, InCoreUnknown)
+	}
+	f.h.FillInCore(context.Background(), nil) // nothing to fill: no read, no panic
 }
 
 func mustList(t *testing.T, f *fixture) []BackupEntry {

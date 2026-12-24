@@ -18,6 +18,13 @@ describe('hub time', () => {
     vi.unstubAllGlobals();
   });
 
+  it('a zone the browser lacks formats in UTC instead of throwing', () => {
+    expect(formatHubDateTime(ISO, 'Not/AZone')).toBe('22 Dec 2026, 01:30');
+    expect(formatHubHHMM(ISO, 'Local')).toBe('01:30');
+    // Cached per zone: a second call answers the same.
+    expect(formatHubDateTime(ISO, 'Not/AZone')).toBe('22 Dec 2026, 01:30');
+  });
+
   it("formats in the Hub's zone, not the browser's", () => {
     // The browser zone really is Auckland: its own formatting is 14:30.
     expect(new Intl.DateTimeFormat().resolvedOptions().timeZone).toBe('Pacific/Auckland');

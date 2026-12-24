@@ -3,8 +3,9 @@
 /**
  * useRefreshOnOpEnd(): reads the archives (and the sidebar's counts) again
  * when an operation that can change the archive list ends: a backup, a
- * restore (restore as new reports op "restore" too), an instance delete or
- * an update (it can write a pre-update archive). It watches the query
+ * restore (restore as new reports op "restore" too), an instance delete,
+ * an update (it can write a pre-update archive), a database upgrade or a
+ * move (both write an archive). It watches the query
  * cache: an op record the page reads (a panel's or the sheet's poll)
  * turning not running, or such an op leaving the instances' op summaries'
  * running state (useInstanceOps, which it keeps polling). Each op_id once.
@@ -18,7 +19,7 @@ import { useInstanceOps } from '../../lib/apps/queries';
 import { invalidateBackups } from '../../lib/backups/queries';
 
 /** The operations that can change the archive list. */
-export const ARCHIVE_OPS = new Set(['backup', 'restore', 'delete', 'update']);
+export const ARCHIVE_OPS = new Set(['backup', 'restore', 'delete', 'update', 'db_upgrade', 'move']);
 
 export function useRefreshOnOpEnd() {
   const qc = useQueryClient();

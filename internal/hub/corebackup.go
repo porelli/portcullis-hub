@@ -425,9 +425,9 @@ func nextScheduleSlot(s state.BackupSchedule, now time.Time, done string) *time.
 // InCoreOf returns whether the archive created at createdAt is covered by a
 // core backup run (web/backups.js inCore, 84–97): "offsite" when the offsite
 // run covers it, "local" when only local does, "not_yet" when no run does,
-// "unknown" when core can't be read.
+// "unknown" when core can't be read or the archive's time isn't known.
 func InCoreOf(createdAt time.Time, core CoreBackupStatus) string {
-	if core.Error != "" || core.Source == CoreBackupNone || core.Source == "" {
+	if createdAt.IsZero() || core.Error != "" || core.Source == CoreBackupNone || core.Source == "" {
 		return InCoreUnknown
 	}
 	c := createdAt.Unix()

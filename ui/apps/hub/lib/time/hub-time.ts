@@ -22,18 +22,27 @@ interface Fields {
   minute: number;
 }
 
+const newFormat = (timeZone: string) =>
+  new Intl.DateTimeFormat('en-GB', {
+    day: 'numeric',
+    month: 'numeric',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: 'numeric',
+    hourCycle: 'h23',
+    timeZone,
+  });
+
 function fields(d: Date, zone: string): Fields {
   let f = formats.get(zone);
   if (!f) {
-    f = new Intl.DateTimeFormat('en-GB', {
-      day: 'numeric',
-      month: 'numeric',
-      year: 'numeric',
-      hour: 'numeric',
-      minute: 'numeric',
-      hourCycle: 'h23',
-      timeZone: zone,
-    });
+    // A zone this browser's ICU lacks (or one no browser knows) throws a
+    // RangeError: UTC instead, cached under the zone so it throws once.
+    try {
+      f = newFormat(zone);
+    } catch {
+      f = newFormat('UTC');
+    }
     formats.set(zone, f);
   }
   const out: Fields = { day: 0, month: 0, year: 0, hour: 0, minute: 0 };

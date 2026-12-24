@@ -100,6 +100,11 @@ describe('<ArchivesSection>', () => {
     expect(reads()).toBe(2);
     act(() => client.setQueryData(['op-record', 'nextcloud', 'op-up'], ended('op-up', 'update')));
     await waitFor(() => expect(reads()).toBe(3));
+    // A database upgrade and a move write archives too.
+    act(() => client.setQueryData(['op-record', 'vik', 'op-db'], ended('op-db', 'db_upgrade')));
+    await waitFor(() => expect(reads()).toBe(4));
+    act(() => client.setQueryData(['op-record', 'grafana', 'op-mv'], ended('op-mv', 'move')));
+    await waitFor(() => expect(reads()).toBe(5));
   });
 
   it('writes are read-only while impersonating; the filters still work', async () => {

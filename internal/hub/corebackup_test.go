@@ -354,6 +354,7 @@ func TestBackupInCore(t *testing.T) {
 		{"err", T(0), CoreBackupStatus{Source: CoreBackupTextfile, Error: "bad"}, InCoreUnknown},
 		{"none", T(0), CoreBackupStatus{Source: CoreBackupNone}, InCoreUnknown},
 		{"nocore", T(0), CoreBackupStatus{}, InCoreUnknown},
+		{"zeroCreatedAt", time.Time{}, core, InCoreUnknown}, // no created_at: not "offsite"
 	}
 
 	for _, tc := range cases {

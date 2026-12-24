@@ -77,6 +77,10 @@ func (s *Server) handleNavCounts(w http.ResponseWriter, r *http.Request) {
 		CoreOverdue:      core.Overdue,
 		SkippedSchedules: skipped,
 	}
+	// A core status that can't be read: its flags are unknown (false),
+	// backups_error says why (contract §11.7: a failing source sets its
+	// *_error); the UI then shows no Backups badge.
+	v.BackupsError = core.Error
 
 	// Doctor: folderAdmin or higher (like handleDoctor), which is admins only.
 	// Since the route itself is admins only, everyone who reaches here can read the doctor.

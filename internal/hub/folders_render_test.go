@@ -656,7 +656,7 @@ func TestRestoreClearsMissingFolderRefs(t *testing.T) {
 	c := &instanceConfig{Settings: &state.InstanceSettings{Values: map[string]any{"movies": "folder:gone", "tv": "folder:media/tv", "library": "/srv/x"},
 		Types: map[string]string{"movies": "path", "tv": "path", "library": "path"}}}
 	w := dropMissingFolderRefs(c, map[string]state.Folder{"media": {}})
-	if !reflect.DeepEqual(w, []string{"setting movies named shared folder gone, which doesn't exist; cleared"}) {
+	if !reflect.DeepEqual(w, []droppedFolderRef{{Setting: "movies", Text: "setting movies named shared folder gone, which doesn't exist; cleared"}}) {
 		t.Errorf("warnings = %q", w)
 	}
 	if _, ok := c.Settings.Values["movies"]; ok || c.Settings.Values["tv"] != "folder:media/tv" || c.Settings.Values["library"] != "/srv/x" {

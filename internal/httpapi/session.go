@@ -124,14 +124,15 @@ func (s *Server) handleSession(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, v)
 }
 
-// timeZone returns the Hub's time zone: TZ when time.LoadLocation accepts it,
-// otherwise "UTC".
+// timeZone returns the Hub's time zone: TZ (a leading ':' stripped, the
+// POSIX form Go's own initLocal accepts) when time.LoadLocation accepts it,
+// otherwise "UTC". "Local" is "UTC" too: it names no zone a browser can use.
 func (s *Server) timeZone() string {
 	if s.Hub == nil {
 		return "UTC"
 	}
-	tz := s.Hub.TimeZone()
-	if tz == "" {
+	tz := strings.TrimPrefix(s.Hub.TimeZone(), ":")
+	if tz == "" || tz == "Local" {
 		return "UTC"
 	}
 	if _, err := time.LoadLocation(tz); err != nil {

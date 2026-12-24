@@ -114,6 +114,38 @@ func TestRestoreWarningCodes(t *testing.T) {
 		}
 	})
 
+	t.Run("folder_ref_dropped", func(t *testing.T) {
+		f, d := jellyfinFixture(t)
+		simulateCompose(f, 0)
+		addFolder(t, f, d, "gone", "Gone", "/srv/gone", 60002)
+		setStored(f, "jellyfin", "movies", "folder:gone")
+		entry, err := f.h.BackupInstance("jellyfin", directory.Human("root"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		f.h.mu.Lock()
+		delete(f.h.st.Folders, "gone")
+		f.h.mu.Unlock()
+		const text = "setting movies named shared folder gone, which doesn't exist; cleared"
+		check := func(id string) {
+			t.Helper()
+			for _, r := range records(t, f, id) {
+				ds := checkWarningDetails(t, r)["folder_ref_dropped"]
+				if len(ds) != 1 || ds[0].Setting != "movies" || ds[0].Text != text {
+					t.Errorf("%s: folder_ref_dropped = %+v", id, ds)
+				}
+			}
+		}
+		if _, err := f.h.RestoreInstance("jellyfin", entry.Archive, directory.Human("root")); err != nil {
+			t.Fatal(err)
+		}
+		check("jellyfin")
+		if _, err := f.h.RestoreInstanceAs(entry.Archive, "jellyfin-c", directory.Human("root")); err != nil {
+			t.Fatal(err)
+		}
+		check("jellyfin-c")
+	})
+
 	t.Run("path_shared_and_other", func(t *testing.T) {
 		f := mediaB(t, "data_dir", "/srv/nextcloud")
 		entry, err := f.h.BackupInstance("media-b", directory.Human("root"))

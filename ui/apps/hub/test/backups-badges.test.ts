@@ -53,6 +53,20 @@ describe('backupsNavBadges', () => {
     expect(badges).toBeUndefined();
   });
 
+  it('returns undefined when backups_error is set (the core status could not be read)', () => {
+    const navCounts: NavCounts = {
+      backups: {
+        core_stale: false,
+        core_overdue: false,
+        skipped_schedules: 1,
+      },
+      doctor: null,
+      backups_error: "backup_offsite.prom isn't a regular file",
+    };
+
+    expect(backupsNavBadges(navCounts)).toBeUndefined();
+  });
+
   it('label with core_overdue', () => {
     const navCounts: NavCounts = {
       backups: {

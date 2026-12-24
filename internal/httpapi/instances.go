@@ -625,7 +625,7 @@ func (s *Server) handleBackups(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	list, err := s.listBackups(id)
+	list, err := s.listBackups(r.Context(), id)
 	noStore(w)
 	if err != nil {
 		writeErr(w, err, http.StatusInternalServerError)
@@ -635,8 +635,9 @@ func (s *Server) handleBackups(w http.ResponseWriter, r *http.Request) {
 }
 
 // listBackups is the backups list (routes, list_backups and
-// list_backups_all; id "" = every instance's, deleted ones included).
-func (s *Server) listBackups(id string) ([]hub.BackupEntry, error) {
+// list_backups_all; id "" = every instance's, deleted ones included), with
+// in_core filled from one core backup status read bounded by ctx.
+func (s *Server) listBackups(ctx context.Context, id string) ([]hub.BackupEntry, error) {
 	list, err := s.Hub.ListBackups(id)
 	if err != nil {
 		return nil, defaultStatus(err, http.StatusInternalServerError)
@@ -644,6 +645,7 @@ func (s *Server) listBackups(id string) ([]hub.BackupEntry, error) {
 	if list == nil {
 		list = []hub.BackupEntry{}
 	}
+	s.Hub.FillInCore(ctx, list)
 	return list, nil
 }
 

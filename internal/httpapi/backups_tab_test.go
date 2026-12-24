@@ -267,6 +267,20 @@ func TestNavCounts(t *testing.T) {
 		t.Errorf("after a mute: %s", b)
 	}
 
+	// The core status fails to read (a .prom that is a directory): its
+	// flags are unknown (false), backups_error says why; the skipped
+	// schedules still count.
+	if err := os.Remove(filepath.Join(dir, "backup_offsite.prom")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(filepath.Join(dir, "backup_offsite.prom"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	_, b = doAs(t, e.hub, "root", "GET", "/api/nav-counts", "")
+	if !strings.Contains(b, `"backups":{"core_stale":false,"core_overdue":false,"skipped_schedules":1}`) || !strings.Contains(b, `"backups_error":"backup_offsite.prom isn't a regular file"`) {
+		t.Errorf("core failing: %s", b)
+	}
+
 	// People listener answers 404 (not 405)
 	resp, _ = doAs(t, e.ppl, "root", "GET", "/api/nav-counts", "")
 	if resp.StatusCode != 404 {
@@ -290,6 +304,9 @@ func TestSessionTimeZone(t *testing.T) {
 		{"valid zone", "Europe/Rome", "Europe/Rome"},
 		{"empty", "", "UTC"},
 		{"invalid", "Not/AZone", "UTC"},
+		{"posix colon", ":Europe/Rome", "Europe/Rome"},
+		{"colon path", ":/etc/localtime", "UTC"},
+		{"Local", "Local", "UTC"},
 	}
 
 	for _, tc := range cases {

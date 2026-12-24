@@ -376,7 +376,7 @@ func (h *Hub) restoreSteps(ctx context.Context, p *Progress, id, archive string,
 	// Values naming a shared folder that is gone are cleared (§11.6,
 	// §13.15: restores never refuse folder values).
 	for _, w := range dropMissingFolderRefs(&sb.cfg, h.folderDefs()) {
-		res.warn("folder_ref_dropped", w, OpWarning{})
+		res.warn("folder_ref_dropped", w.Text, OpWarning{Setting: w.Setting})
 	}
 	if err := h.configProblem(view, &sb.cfg, archive); err != nil {
 		return err
@@ -1295,7 +1295,7 @@ func (h *Hub) restoreAsSteps(ctx context.Context, p *Progress, archive, newID st
 	}
 	defs := h.folderDefs()
 	for _, w := range dropMissingFolderRefs(&sb.cfg, defs) {
-		res.warn("folder_ref_dropped", w, OpWarning{})
+		res.warn("folder_ref_dropped", w.Text, OpWarning{Setting: w.Setting})
 	}
 	if err := h.configProblem(&tmpl, &sb.cfg, archive); err != nil {
 		return err
