@@ -138,9 +138,14 @@ export function ShareView({ view, storage, window, server, onWindow, onServer, s
     for (const n of root.current.querySelectorAll<HTMLButtonElement>('button[data-share-app]')) {
       if (n.getAttribute('data-share-app') === f.app) {
         n.focus();
-        break;
+        return;
       }
     }
+    // The app has no legend name any more (gone, or folded into "More
+    // apps"): the first card's heading, else the share root. Never body.
+    const to = root.current.querySelector<HTMLElement>('[data-share-card] .share-title') ?? root.current;
+    to.setAttribute('tabindex', '-1');
+    to.focus();
   }, [app]);
 
   const openApp = (id: string) => {

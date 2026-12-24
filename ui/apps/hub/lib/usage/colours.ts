@@ -107,8 +107,10 @@ export class SlotMap extends Map<string, number> {
  * backups, Shared between apps, Shared folders, App images, Core images and
  * Other containers' images take the donut's free slots in that order (the
  * lowest first; a slot an app holds in another donut of the call only when
- * no other is free). App images takes cat-6 when it is free; Unused images
- * is App images' slot, hatched. No free slot: cat-more. A slot is free when
+ * no other is free). App images prefers cat-6 only when no named app holds
+ * cat-6 in ANY donut of the call (the global slots, ruling R17); otherwise
+ * it takes the next free slot by the normal rule, in its turn. Unused
+ * images is App images' slot, hatched. No free slot: cat-more. A slot is free when
  * no app slice of the donut holds it, nor a slice painted cat-N itself (a
  * drill donut's containers).
  */
@@ -135,7 +137,7 @@ function categorySlots(d: Donut, apps: ReadonlyMap<string, number>, global: Read
   };
   const out = new Map<string, string>();
   let images: string | undefined;
-  if (cats.some((s) => s.cls === 'disk-images' || s.cls === HATCHED_CLS) && !used.has(IMAGES_SLOT)) {
+  if (cats.some((s) => s.cls === 'disk-images' || s.cls === HATCHED_CLS) && !used.has(IMAGES_SLOT) && !global.has(IMAGES_SLOT)) {
     images = 'cat-' + IMAGES_SLOT;
     used.add(IMAGES_SLOT);
   }

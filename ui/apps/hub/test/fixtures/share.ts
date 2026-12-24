@@ -116,6 +116,38 @@ export function ext(st: StorageView): StorageView {
   return st;
 }
 
+/** The nine apps of the colour tests (Review Focus 3). */
+export const NINE = ['a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a7', 'a8', 'a9'];
+
+/**
+ * A poll with nine apps on the primary, memory largest first in `order`
+ * (so only the first seven are named in the memory donut); CPU in NINE's
+ * order. Each app has a volume on the engine disk (dev 7).
+ */
+export function nineApps(order: string[]): { v: UsageView; st: StorageView } {
+  const v = view();
+  const base = v.apps[1]!;
+  v.apps = NINE.map((id) => {
+    const rank = order.indexOf(id);
+    return {
+      ...base,
+      instance: id,
+      name: id.toUpperCase(),
+      totals: { ...base.totals, mem_bytes: (100 - rank) * 1_000_000, cpu_cores: 0.01 * (NINE.indexOf(id) + 1) },
+    };
+  });
+  const st = storage();
+  st.apps = NINE.map((id, i) => ({
+    instance: id,
+    name: id.toUpperCase(),
+    server: 'primary',
+    partial: false,
+    total_alloc_bytes: null,
+    items: [{ kind: 'volume', target: id + '_data', dev: 7, alloc_bytes: 10 + i, in_total: true } as never],
+  }));
+  return { v, st };
+}
+
 /** "key=value …", the node tests' keys(). */
 export const keys = (d: { slices: { key: string; value: number }[] }) => d.slices.map((s) => s.key + '=' + s.value).join(' ');
 

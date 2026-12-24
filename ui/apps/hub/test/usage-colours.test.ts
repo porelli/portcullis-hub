@@ -5,40 +5,12 @@
  * named, and core is always cat-core.
  */
 import { describe, it, expect } from 'vitest';
-import type { StorageView, UsageView } from '@portcullis/api';
 import { assignSlots, isHatched, slotClass } from '../lib/usage/colours';
 import { diskDonut, disks, slices, type Donut, type Slice } from '../lib/usage/share';
-import { ext, storage, view } from './fixtures/share';
-
-const IDS = ['a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a7', 'a8', 'a9'];
-
-/** Nine apps on the primary, memory largest first in `order`; CPU in another order. */
-function poll(order: string[]): { v: UsageView; st: StorageView } {
-  const v = view();
-  const base = v.apps[1]!;
-  v.apps = IDS.map((id) => {
-    const rank = order.indexOf(id);
-    return {
-      ...base,
-      instance: id,
-      name: id.toUpperCase(),
-      totals: { ...base.totals, mem_bytes: (100 - rank) * 1_000_000, cpu_cores: 0.01 * (IDS.indexOf(id) + 1) },
-    };
-  });
-  const st = storage();
-  st.apps = IDS.map((id, i) => ({
-    instance: id,
-    name: id.toUpperCase(),
-    server: 'primary',
-    partial: false,
-    total_alloc_bytes: null,
-    items: [{ kind: 'volume', target: id + '_data', dev: 7, alloc_bytes: 10 + i, in_total: true } as never],
-  }));
-  return { v, st };
-}
+import { NINE as IDS, ext, nineApps, storage, view } from './fixtures/share';
 
 function donuts(order: string[]): Donut[] {
-  const { v, st } = poll(order);
+  const { v, st } = nineApps(order);
   const d7 = disks(st, 'primary').find((k) => k.dev === 7)!;
   return [slices(v, 'cpu', 'primary'), slices(v, 'mem', 'primary'), slices(v, 'io', 'primary'), diskDonut(v, st, d7)];
 }
@@ -220,6 +192,26 @@ describe('lib/usage/colours: disk categories (ruling R15)', () => {
     expect(c['app:F']).toBe('cat-6');
     // Apps A–D: 1–4. Free: 5, 7. Backups 5, shared 7, then nothing is left.
     expect(c).toMatchObject({ backups: 'cat-5', shared: 'cat-7', folders: 'cat-more', images: 'cat-more', 'unused-images': 'cat-more' });
+    noRepeat(d, slots);
+  });
+
+  it('ruling R17: App images prefers cat-6 only when no named app holds it in any donut', () => {
+    // F holds slot 6 in the CPU donut only; the disk has A (slot 1).
+    const cpu: Donut = {
+      slices: ['A', 'B', 'C', 'D', 'E', 'F'].map((id, i) => app(id, 6 - i)),
+      total: 21,
+      unit: 'cores',
+      metric: 'cpu',
+      caption: '',
+      missing: [],
+    };
+    const d = disk([app('A')], [cat('backups', 'disk-backups'), cat('images', 'disk-images'), cat('unused-images', 'disk-unused-images')]);
+    const slots = assignSlots([cpu, d], new Map());
+    expect(slots.get('F')).toBe(6);
+    const c = classesOf(d, slots);
+    // The normal rule: backups the lowest slot no app holds anywhere (7);
+    // App images then the lowest free in this donut (2), not F's cat-6.
+    expect([c['app:A'], c.backups, c.images, c['unused-images']]).toEqual(['cat-1', 'cat-7', 'cat-2', 'cat-2']);
     noRepeat(d, slots);
   });
 

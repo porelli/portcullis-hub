@@ -9,8 +9,8 @@ import { describe, it, expect, afterEach, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { axe } from 'vitest-axe';
-import type { StorageView, UsageView } from '@portcullis/api';
-import { GiB, ext, storage, view } from '../../test/fixtures/share';
+import type { StorageView } from '@portcullis/api';
+import { NINE, ext, nineApps, storage, view } from '../../test/fixtures/share';
 import { AXE_RULES } from '../../test/test-render';
 import { ShareView, type ShareViewProps } from './share-view';
 
@@ -195,31 +195,79 @@ describe('<ShareView>', () => {
   });
 
   it('selection survives a poll', () => {
-    const p = props();
+    // Nine apps (the colour tests' poll); their memory order swaps on the second poll.
+    const first = nineApps(NINE);
+    const p = props({ view: first.v, storage: { ...ext(first.st), measured_at: '2026-12-22T09:00:00Z' } });
     const sticky = new Map<string, number>();
     const { container, rerender } = render(<ShareView {...p} sticky={sticky} />);
     const mem = () => cardOf(container, 'Memory');
-    fireEvent.click(rowOf(mem(), 'app:b').querySelector('td')!);
-    const before = sliceOf(mem(), 'app:b').getAttribute('class');
-    expect(before).toBe('share-slice cat-2 share-sel');
+    /** Every card's app → colour class, checking no colour repeats within a card's donut. */
+    const colours = () => {
+      const out = new Map<string, string>();
+      for (const card of container.querySelectorAll<HTMLElement>('[data-share-card]')) {
+        const seen = new Set<string>();
+        for (const path of card.querySelectorAll('path[data-share-key^="app:"]')) {
+          const c = cls(path).find((x) => /^cat-[1-7]$/.test(x));
+          if (!c) continue;
+          expect(seen.has(c), 'repeat of ' + c + ' in ' + card.getAttribute('data-share-card')).toBe(false);
+          seen.add(c);
+          const app = path.getAttribute('data-share-key')!.slice(4);
+          if (out.has(app)) expect(c, app + ' across donuts').toBe(out.get(app));
+          out.set(app, c);
+        }
+      }
+      return out;
+    };
+    const before = colours();
+    fireEvent.click(rowOf(mem(), 'app:a4').querySelector('td')!);
+    expect(cls(sliceOf(mem(), 'app:a4'))).toContain('share-sel');
 
-    // The next poll: Beta now uses the most memory, so it is first in the donut.
-    const next: UsageView = view();
-    next.apps[1]!.name = 'Be<ta> "q"';
-    next.apps[1]!.totals.mem_bytes = 3 * GiB;
-    next.hosts.primary!.mem_used_bytes = 9 * GiB;
-    rerender(<ShareView {...p} sticky={sticky} view={next} />);
-    const keys = [...mem().querySelectorAll('path[data-share-key]')].map((n) => n.getAttribute('data-share-key'));
-    expect(keys[0]).toBe('app:b');
-    // Still selected, by key; and still its colour.
-    expect(sliceOf(mem(), 'app:b').getAttribute('class')).toBe('share-slice cat-2 share-sel');
-    expect(cls(rowOf(mem(), 'app:b'))).toContain('share-sel');
+    // The next poll: the memory order is reversed (a9 has the most; a1 and a2 fold).
+    const second = nineApps([...NINE].reverse());
+    rerender(<ShareView {...p} sticky={sticky} view={second.v} storage={{ ...ext(second.st), measured_at: '2026-12-22T09:00:00Z' }} />);
+    const keys = [...mem().querySelectorAll('path[data-share-key^="app:"]')].map((n) => n.getAttribute('data-share-key'));
+    expect(keys.slice(0, 2)).toEqual(['app:a9', 'app:a8']);
+    const after = colours();
+    // Each app named in both polls keeps its slot (a4, the selected one, too).
+    for (const id of ['a3', 'a4', 'a5', 'a6', 'a7']) expect(after.get(id), id).toBe(before.get(id));
+    // Still selected, by key: its slice and its row, and nothing else.
+    expect(cls(sliceOf(mem(), 'app:a4'))).toContain('share-sel');
+    expect(cls(rowOf(mem(), 'app:a4'))).toContain('share-sel');
     expect(mem().querySelectorAll('.share-sel')).toHaveLength(2);
-    expect(sliceOf(mem(), 'app:a').getAttribute('class')).toBe('share-slice cat-1');
-    // Its tooltip too, with the new figure.
+    // Its tooltip too, with the new figure (rank 5: 95,000,000 B).
     const box = boxOf(mem());
     expect(box.hidden).toBe(false);
-    expect([box.querySelector('strong')!.textContent, box.querySelector('.share-tip-sub')!.textContent]).toEqual(['Be<ta> "q"', '3.0 GiB · 19 %']);
+    expect(box.querySelector('strong')!.textContent).toBe('A4');
+    expect(box.querySelector('.share-tip-sub')!.textContent).toMatch(/^90\.6 MiB · /);
     expect(box.textContent).toContain('Click again: its containers');
+  });
+
+  it('← All apps: an app with no legend name any more puts focus on the first card, never on body', async () => {
+    const user = userEvent.setup();
+    const p = props();
+    const { container, rerender } = render(<ShareView {...p} />);
+    await user.click(within(cardOf(container, 'Memory')).getByRole('button', { name: 'Alpha <b>' }));
+    // The next poll: Alpha is gone.
+    const next = view();
+    next.apps = next.apps.filter((g) => g.instance !== 'a');
+    rerender(<ShareView {...p} view={next} />);
+    expect(screen.getByText('This app has no figures any more.')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: '← All apps' }));
+    const at = document.activeElement as HTMLElement;
+    expect(at).not.toBe(document.body);
+    expect(at.textContent).toBe('CPU');
+    expect(at.closest('[data-share-card]')!.getAttribute('data-share-card')).toBe('CPU');
+
+    // No card at all (a host without figures): the share root itself.
+    cleanup();
+    const again = render(<ShareView {...p} />);
+    await user.click(within(cardOf(again.container, 'Memory')).getByRole('button', { name: 'Alpha <b>' }));
+    const none = view();
+    none.apps = none.apps.filter((g) => g.instance !== 'a');
+    delete (none.hosts as Record<string, unknown>).primary;
+    again.rerender(<ShareView {...p} view={none} />);
+    await user.click(screen.getByRole('button', { name: '← All apps' }));
+    expect(document.activeElement).toBe(again.container.querySelector('[data-share]'));
+    expect(document.activeElement!.getAttribute('tabindex')).toBe('-1');
   });
 });
