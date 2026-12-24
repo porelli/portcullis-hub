@@ -32,7 +32,7 @@ import { useDirectoryUsernames, useSignInHistory } from '../../lib/access/querie
 import { useHubTime, type HubTime } from '../../lib/time/hub-time';
 import type { SlotProps } from './slots';
 
-export const BAD_USERNAME = 'A username is 1 to 64 characters: a-z, 0-9, "." "_" or "-".';
+export const BAD_USERNAME = 'A username is 1 to 64 characters: a-z, 0-9, ".", "_" or "-".';
 
 const TONE: Record<string, string> = { danger: 'text-danger-text', warn: 'text-warn-text', secondary: 'text-text-muted' };
 

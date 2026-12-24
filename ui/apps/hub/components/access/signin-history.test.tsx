@@ -90,7 +90,7 @@ describe('<SignInHistory>', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Show' }));
     const bad = await screen.findByRole('alert');
     expect(bad.textContent).toBe(BAD_USERNAME);
-    expect(BAD_USERNAME).toBe('A username is 1 to 64 characters: a-z, 0-9, "." "_" or "-".');
+    expect(BAD_USERNAME).toBe('A username is 1 to 64 characters: a-z, 0-9, ".", "_" or "-".');
     expect(histReads(sent)).toEqual([]);
     expect(go).not.toHaveBeenCalled();
     expect(document.querySelector('[data-hist-out]')!.contains(bad)).toBe(true);
