@@ -162,7 +162,9 @@ export async function openSettings(page: Page, query = '') {
  * 7.0 placeholders have no card to edit: it finds the mounted
  * LeaveGuardProvider through React's fiber of the tablist (its context
  * value: the guard) and registers {dirty, name} under key (name null:
- * removes it). No production hook: the page's code is untouched. A
+ * removes it), then snaps the URL as a real source's useLeaveGuard does on
+ * each render (what Stay restores after a Back: call it after the tab
+ * switch). No production hook: the page's code is untouched. A
  * sub-plan with real cards edits a field instead.
  */
 export async function markDirty(page: Page, name: string | null, key = 'e2e') {
@@ -178,6 +180,9 @@ export async function markDirty(page: Page, name: string | null, key = 'e2e') {
         if (v && ['set', 'remove', 'ask', 'snap', 'clearOf'].every((m) => typeof v[m] === 'function')) {
           if (name === null) (v.remove as (k: string) => void)(key);
           else (v.set as (k: string, s: { dirty: boolean; name: string }) => void)(key, { dirty: true, name });
+          // As useLeaveGuard does on each render of a real source: the URL
+          // now is what Stay restores after a Back.
+          (v.snap as () => void)();
           return true;
         }
       }
