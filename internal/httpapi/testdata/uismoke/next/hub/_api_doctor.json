@@ -1,1 +1,25 @@
-{"findings": [], "counts": {}, "muted": 0, "scans": []}
+{
+  "findings": [
+    {
+      "fp": "fp-backup-stale",
+      "kind": "backup_stale",
+      "severity": "warning",
+      "title": "No core backup to the backup destination in the last 26 hours.",
+      "why": "",
+      "fix_class": "explain",
+      "token": "t-backup-stale"
+    },
+    {
+      "fp": "fp-server-no-backup",
+      "kind": "server_no_recent_backup",
+      "severity": "warning",
+      "title": "nas-2 has no recent scheduled backup.",
+      "why": "",
+      "fix_class": "explain",
+      "token": "t-server-no-backup"
+    }
+  ],
+  "counts": { "warning": 2 },
+  "muted": 0,
+  "scans": []
+}

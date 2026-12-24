@@ -1,0 +1,12 @@
+{
+  "source": "textfile",
+  "local": { "last_success": "2026-12-22T01:30:00Z", "duration_s": 360, "size": 19756849561, "stale": false },
+  "offsite": { "last_success": "2026-12-20T01:41:00Z", "duration_s": 840, "size": null, "stale": true },
+  "destination": true,
+  "config_reported": true,
+  "next_run": "2026-12-23T01:30:00Z",
+  "config_at": "2026-12-22T01:36:00Z",
+  "error": "",
+  "stale": true,
+  "overdue": false
+}

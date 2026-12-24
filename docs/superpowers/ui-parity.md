@@ -14,13 +14,13 @@ Columns: area | item | old source file:line | old test files | new test.
 | Shell, fresh-auth, old links (Plan 1) | 7 / 32 |
 | Updates (Plan 2) | 65 / 65 |
 | Apps, Marketplace, instance pages (Plan 3) | 511 / 511 |
-| Backups (Plan 4) | 44 / 46 |
+| Backups (Plan 4) | 46 / 46 |
 | Doctor + Usage + Live (Plan 5) | 1 / 135 |
 | Access (Plan 6) | 0 / 49 |
 | Settings (Plan 7) | 22 / 482 |
 | Audit + confirm page (Plan 8) | 0 / 27 |
 | people.<domain> (Plan 9) | 0 / 459 |
-| Total | 650 / 1806 |
+| Total | 652 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -685,8 +685,8 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Backups (Plan 4) | hook `data-bk-list` | web/backups.js:222 | webui_backups_test.go | new test: ui/apps/hub/components/backups/archives-section.test.tsx::empty list and no-match states
 - [x] Backups (Plan 4) | id `#tab-backups` | web/index.html:952 | webui_backups_test.go | new test: ui/apps/hub/test/layout.test.tsx::nav: #backups-tab [data-badge=backups] is amber with its label
 - [x] Backups (Plan 4) | id `#backups-root` | web/index.html:957 | webui_backups_test.go | new test: ui/apps/hub/components/backups/backups-page.test.tsx::renders in #backups-root with three sections
-- [ ] Backups (Plan 4) | route `/^backups(?:\?instance=([a-z0-9-]{1,63}))?$/` | web/index.html:1336 | webui_backups_test.go, webui_doctorlink_test.go, webui_marketplace_test.go, webui_nav_test.go, webui_settingsnav_test.go | new test: —
-- [ ] Backups (Plan 4) | route `/^backups\/core$/` | web/index.html:1337 | webui_backups_test.go, webui_doctorlink_test.go, webui_marketplace_test.go, webui_nav_test.go, webui_settingsnav_test.go | new test: —
+- [x] Backups (Plan 4) | route `/^backups(?:\?instance=([a-z0-9-]{1,63}))?$/` | web/index.html:1336 | webui_backups_test.go, webui_doctorlink_test.go, webui_marketplace_test.go, webui_nav_test.go, webui_settingsnav_test.go | new test: ui/e2e/backups.spec.ts::old hashes land
+- [x] Backups (Plan 4) | route `/^backups\/core$/` | web/index.html:1337 | webui_backups_test.go, webui_doctorlink_test.go, webui_marketplace_test.go, webui_nav_test.go, webui_settingsnav_test.go | new test: ui/e2e/backups.spec.ts::old hashes land
 
 ## Doctor + Usage + Live (Plan 5)
 

@@ -1,0 +1,16 @@
+[
+  { "archive": "nextcloud-family/2026-12-22T0312.tar.zst", "instance": "nextcloud-family", "template": "nextcloud", "created_at": "2026-12-22T02:12:00Z", "reason": "scheduled", "size": 2576980378, "instance_exists": true, "in_core": "not_yet" },
+  { "archive": "immich/2026-12-22T0304.tar.zst", "instance": "immich", "template": "immich", "created_at": "2026-12-22T02:04:00Z", "reason": "scheduled", "size": 10522669875, "instance_exists": true, "in_core": "not_yet" },
+  { "archive": "nextcloud-family/2026-12-21T1802.tar.zst", "instance": "nextcloud-family", "template": "nextcloud", "created_at": "2026-12-21T17:02:00Z", "reason": "update", "size": 2576980378, "instance_exists": true, "in_core": "local" },
+  { "archive": "nextcloud-family/2026-12-21T0310.tar.zst", "instance": "nextcloud-family", "template": "nextcloud", "created_at": "2026-12-21T02:10:00Z", "reason": "scheduled", "size": 2469606195, "instance_exists": true, "in_core": "local" },
+  { "archive": "vaultwarden/2026-12-19T2014.tar.zst", "instance": "vaultwarden", "template": "vaultwarden", "created_at": "2026-12-19T19:14:00Z", "reason": "manual", "size": 50331648, "instance_exists": true, "in_core": "offsite" },
+  { "archive": "gitea/2026-12-18T0951.tar.zst", "instance": "gitea", "template": "gitea", "created_at": "2026-12-18T08:51:00Z", "reason": "delete", "size": 1181116006, "instance_exists": false, "in_core": "offsite" },
+  { "archive": "paperless/2026-12-17T2205.tar.zst", "instance": "paperless", "template": "paperless", "created_at": "2026-12-17T21:05:00Z", "reason": "db_upgrade", "size": 3435973837, "instance_exists": true, "in_core": "offsite" },
+  { "archive": "jellyfin/2026-12-16T0302.tar.zst", "instance": "jellyfin", "template": "jellyfin", "created_at": "2026-12-16T02:02:00Z", "reason": "scheduled", "size": 671088640, "instance_exists": true, "in_core": "offsite" },
+  { "archive": "nextcloud-family/2026-12-15T0310.tar.zst", "instance": "nextcloud-family", "template": "nextcloud", "created_at": "2026-12-15T02:10:00Z", "reason": "scheduled", "size": 2469606195, "instance_exists": true, "in_core": "offsite" },
+  { "archive": "immich/2026-12-15T0304.tar.zst", "instance": "immich", "template": "immich", "created_at": "2026-12-15T02:04:00Z", "reason": "scheduled", "size": 10307921510, "instance_exists": true, "in_core": "offsite" },
+  { "archive": "paperless/2026-12-14T1200.tar.zst", "instance": "paperless", "template": "paperless", "created_at": "2026-12-14T11:00:00Z", "reason": "restore", "size": 3328599654, "instance_exists": true, "in_core": "offsite" },
+  { "archive": "jellyfin/2026-12-13T0302.tar.zst", "instance": "jellyfin", "template": "jellyfin", "created_at": "2026-12-13T02:02:00Z", "reason": "scheduled", "size": 660602880, "instance_exists": true, "in_core": "unknown" },
+  { "archive": "vaultwarden/2026-12-12T0900.tar.zst", "instance": "vaultwarden", "template": "vaultwarden", "created_at": "2026-12-12T08:00:00Z", "reason": "move", "size": 49283072, "instance_exists": true, "in_core": "offsite" },
+  { "archive": "gitea/2026-12-11T0300.tar.zst", "instance": "gitea", "template": "gitea", "created_at": "2026-12-11T02:00:00Z", "reason": "scheduled", "size": 1073741824, "instance_exists": false, "in_core": "offsite" }
+]

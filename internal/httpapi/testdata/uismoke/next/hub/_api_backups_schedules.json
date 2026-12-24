@@ -1,0 +1,5 @@
+[
+  { "server": "primary", "name": "This server", "state": "ready", "schedule": { "mode": "daily", "hour": 3, "weekday": 0 }, "next_run": "2026-12-23T02:00:00Z", "instances": 9, "skipped": false },
+  { "server": "nas-2", "name": "nas-2", "state": "unreachable", "schedule": { "mode": "weekly", "hour": 4, "weekday": 0 }, "next_run": "2026-12-27T03:00:00Z", "instances": 3, "skipped": true },
+  { "server": "pi-garage", "name": "pi-garage", "state": "ready", "schedule": { "mode": "off", "hour": 0, "weekday": 0 }, "next_run": null, "instances": 2, "skipped": false }
+]
