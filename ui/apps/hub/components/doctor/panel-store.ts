@@ -11,8 +11,9 @@
  *   closed or replaced, as the old openFix/Cancel refused it);
  * - update() names the fix it is for: a reply for a fix no longer open (an
  *   overtaken preview) changes nothing;
- * - keptFindings(): a fix with an op (running, or ended and not closed yet)
- *   whose finding left the report keeps rendering its last finding.
+ * - keptFindings(): a fix that is applying or has an op (running, or ended
+ *   and not closed yet) whose finding left the report keeps rendering its
+ *   last finding; prune() drops every other panel whose finding left.
  */
 import * as React from 'react';
 import type { DoctorFinding, FixPlan } from '@portcullis/api';
@@ -62,6 +63,8 @@ export interface DoctorPanels {
   open(p: DoctorPanel, f: DoctorFinding): void;
   /** Closes fp's panel; never a busy one. */
   close(fp: string): void;
+  /** Drops the panels whose finding left the report (fps: the report's), but a kept fix's. */
+  prune(fps: ReadonlySet<string>): void;
   /** Patches fp's panel when it is still that fix's. */
   update(fp: string, fix: string, patch: Patch | ((s: FixPanelState) => Patch)): void;
 }
@@ -103,6 +106,11 @@ class PanelStore {
     this.commit((m) => m.delete(fp));
   };
 
+  prune = (fps: ReadonlySet<string>) => {
+    const drop = [...this.snapshot].filter(([fp, s]) => !fps.has(fp) && !isKept(s)).map(([fp]) => fp);
+    if (drop.length) this.commit((m) => drop.forEach((fp) => m.delete(fp)));
+  };
+
   update = (fp: string, fix: string, patch: Patch | ((s: FixPanelState) => Patch)) => {
     const s = this.get(fp);
     if (!s || s.kind !== 'fix' || s.fix !== fix) return;
@@ -115,7 +123,7 @@ export function useDoctorPanels(): DoctorPanels {
   const [store] = React.useState(() => new PanelStore());
   const all = React.useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot);
   return React.useMemo(
-    () => ({ all, get: store.get, open: store.open, close: store.close, update: store.update }),
+    () => ({ all, get: store.get, open: store.open, close: store.close, prune: store.prune, update: store.update }),
     [all, store]
   );
 }
@@ -124,8 +132,13 @@ export function useDoctorPanels(): DoctorPanels {
 export function keptFindings(all: ReadonlyMap<string, PanelState>, findings: DoctorFinding[]): DoctorFinding[] {
   const have = new Set(findings.map((f) => f.fp));
   const out: DoctorFinding[] = [];
-  for (const [fp, s] of all) if (s.kind === 'fix' && s.op && !have.has(fp)) out.push(s.finding);
+  for (const [fp, s] of all) if (isKept(s) && !have.has(fp)) out.push(s.finding);
   return out;
+}
+
+/** A fix that is applying (before its 202 too) or has an op: its card outlives its finding. */
+function isKept(s: PanelState): s is FixPanelState {
+  return s.kind === 'fix' && (s.busy || !!s.op);
 }
 
 /** The card's view of its panel: which one is open. */

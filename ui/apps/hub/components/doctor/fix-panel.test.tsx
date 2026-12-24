@@ -98,11 +98,15 @@ const apply = () => panelOf('fp-hostnet').querySelector<HTMLButtonElement>('[dat
 
 describe('<FixPanel>', () => {
   it('params, preview lines and downtime; Apply off until previewed and after an edit', async () => {
-    let release: () => void = () => {};
+    // Previews 0 and 2 are held until released.
+    const held: (() => void)[] = [];
     const s = serve({
       preview: (_b, n) =>
-        n === 0 ? new Promise<Response>((res) => (release = () => res(json(REBIND_PLAN)))) : json(REBIND_PLAN),
+        n === 0 || n === 2
+          ? new Promise<Response>((res) => held.push(() => res(json(REBIND_PLAN))))
+          : json(REBIND_PLAN),
     });
+    const release = () => held.shift()!();
     const { container } = renderPage(<DoctorRoute />);
     await loaded();
     await userEvent.click(card('fp-hostnet').querySelector<HTMLElement>('[data-dr-fix="rebind_port"]')!);
@@ -145,7 +149,12 @@ describe('<FixPanel>', () => {
       'Record the change in the audit log; the finding goes away on the next run.',
     ]);
     expect(lines[0]!.querySelectorAll('code')).toHaveLength(2);
-    expect(fx.querySelector('[data-dr-plan]')).toHaveTextContent('Other apps on this server keep host networking.');
+    // The plan's warnings go through mdNodes too.
+    const warning = [...fx.querySelectorAll<HTMLElement>('[data-dr-plan] li')].find((l) =>
+      l.textContent!.startsWith('Other apps')
+    )!;
+    expect(warning).toHaveTextContent('Other apps on this server keep network_mode: host.');
+    expect(warning.querySelector('code')).toHaveTextContent('network_mode: host');
     const down = fx.querySelector<HTMLElement>('[data-dr-downtime]')!;
     expect(down).toHaveTextContent('Downtime: immich stopped for about 15 s, then started.');
     expect(down.querySelector('code')).toHaveTextContent('immich');
@@ -160,6 +169,19 @@ describe('<FixPanel>', () => {
     await userEvent.type(input, '{Backspace}{Enter}');
     await waitFor(() => expect(apply()).toBeEnabled());
     expect(s.sent).toHaveLength(2);
+    // An edit while a preview is in flight: its reply (of the old address) lands, and is dropped.
+    await userEvent.click(fx.querySelector<HTMLElement>('[data-dr-preview]')!);
+    await waitFor(() => expect(fx.querySelector('[data-dr-plan]')).toHaveTextContent('Loading the preview…'));
+    await userEvent.type(input, '0');
+    expect(fx.querySelector('[data-dr-plan]')).not.toHaveTextContent('Loading the preview…');
+    expect(s.sent).toHaveLength(3);
+    // The reply has landed once its settle has read the report again.
+    const r = s.reads();
+    await act(async () => release());
+    await waitFor(() => expect(s.reads()).toBeGreaterThan(r));
+    expect(fx.querySelector('[data-dr-lines]')).toBeNull();
+    expect(apply()).toBeDisabled();
+    await userEvent.type(input, '{Backspace}');
     // Cancel closes it.
     await userEvent.click(fx.querySelector<HTMLElement>('[data-dr-cancel]')!);
     expect(panelOf('fp-hostnet').hasAttribute('data-dr-open')).toBe(false);
@@ -288,19 +310,40 @@ describe('<FixPanel>', () => {
     // The report as the Hub reads it now: hostNet, then hostNet risen to a problem, then gone.
     let findings: DoctorFinding[] = ALL;
     let done = false;
-    serve({
+    let accept: () => void = () => {};
+    const s = serve({
       findings: () => findings,
       preview: () => json(REBIND_PLAN),
       apply: () => json(REBIND_ACCEPTED, 202),
       record: () => (done ? rebindDone : rebindRunning),
     });
+    // The 202 is held: a refetch can land between the click and it.
+    const realFetch = globalThis.fetch as unknown as (req: Request) => Promise<Response>;
+    vi.stubGlobal('fetch', (req: Request) =>
+      new URL(req.url).pathname.endsWith('/apply')
+        ? new Promise<Response>((res) => (accept = () => res(realFetch(req))))
+        : realFetch(req)
+    );
     const { client } = renderPage(<DoctorRoute />);
     await loaded();
     await previewRebind('192.168.1.10');
     await userEvent.click(apply());
+    await waitFor(() => expect(panelOf('fp-hostnet').querySelector('[data-dr-progress]')).toHaveTextContent('Applying…'));
+
+    // Before the 202, a refetch without the finding: the card stays, without its action row.
+    findings = [diskFull, folderDrift];
+    await act(() => client.invalidateQueries({ queryKey: ['doctor'] }));
+    await waitFor(() => expect(root().querySelector('[data-dr-fp="fp-backup"]')).toBeNull());
+    expect(card('fp-hostnet')).toBeTruthy();
+    expect(card('fp-hostnet').querySelector('[data-dr-actions]')).toBeNull();
+    expect(panelOf('fp-hostnet').dataset.drOpen).toBe('rebind_port');
+    findings = ALL;
+    await act(async () => accept());
     await waitFor(() =>
       expect(panelOf('fp-hostnet').querySelector('[data-dr-progress]')).toHaveTextContent('step 2 of 3')
     );
+    expect(s.sent.some((x) => x.key.endsWith('/apply'))).toBe(true);
+    await waitFor(() => expect(card('fp-hostnet').querySelector('[data-dr-actions]')).toBeTruthy());
 
     // A refetch moves the card (its severity rose): the panel keeps its state.
     findings = ALL.map((f) => (f.fp === 'fp-hostnet' ? { ...f, severity: 'problem' as const } : f));
@@ -322,11 +365,15 @@ describe('<FixPanel>', () => {
       '192.168.1.10'
     );
     expect(panelOf('fp-hostnet')).not.toHaveTextContent('That finding is gone');
+    // A kept card shows only its panel: no fixes, Mute…, Dismiss or link.
+    expect(card('fp-hostnet').querySelector('[data-dr-actions]')).toBeNull();
+    expect(card('fp-hostnet').querySelector('[data-dr-fix], [data-dr-mute], [data-dr-link]')).toBeNull();
 
     // The op ends: the result, then the gone note; Close drops the card.
     done = true;
     await waitFor(() => expect(panelOf('fp-hostnet')).toHaveTextContent('Done in 14 s.'), POLL);
     expect(panelOf('fp-hostnet')).toHaveTextContent('That finding is gone: what produced it changed since.');
+    expect(panelOf('fp-hostnet').querySelector('[data-dr-cancel]')).toHaveTextContent('Close');
     await userEvent.click(panelOf('fp-hostnet').querySelector<HTMLElement>('[data-dr-cancel]')!);
     expect(root().querySelector('[data-dr-fp="fp-hostnet"]')).toBeNull();
     expect(hostNet.fp).toBe('fp-hostnet');

@@ -28,17 +28,23 @@ describe('useDoctorPanels', () => {
     expect(result.current.get('fp-hostnet')).toBeUndefined();
   });
 
-  it('keptFindings: a fix with an op whose finding left the report', () => {
+  it('keptFindings: a fix applying or with an op whose finding left the report; prune drops the rest', () => {
     const { result } = renderHook(() => useDoctorPanels());
     act(() => result.current.open({ fp: 'fp-hostnet', kind: 'fix', fix: 'rebind_port' }, hostNet));
     act(() => result.current.open({ fp: 'fp-drift', kind: 'fix', fix: 'reapply_folder' }, folderDrift));
-    act(() => result.current.update('fp-drift', 'reapply_folder', { busy: true }));
-    // No op yet on either: an open panel alone keeps nothing.
+    act(() => result.current.open({ fp: 'fp-disk', kind: 'mute' }, diskFull));
+    // An open panel alone keeps nothing; one applying (before its 202) is kept.
     expect(keptFindings(result.current.all, [diskFull])).toEqual([]);
+    act(() => result.current.update('fp-drift', 'reapply_folder', { busy: true }));
+    expect(keptFindings(result.current.all, [diskFull]).map((f) => f.fp)).toEqual(['fp-drift']);
     act(() =>
       result.current.update('fp-hostnet', 'rebind_port', { busy: true, op: { poll: '/api/x/op', opId: '1' } })
     );
-    expect(keptFindings(result.current.all, [diskFull]).map((f) => f.fp)).toEqual(['fp-hostnet']);
+    expect(keptFindings(result.current.all, [diskFull]).map((f) => f.fp)).toEqual(['fp-hostnet', 'fp-drift']);
+    act(() => result.current.update('fp-drift', 'reapply_folder', { busy: false }));
+    // prune: the report has neither drift nor disk; drift (not busy, no op) and disk's mute go, hostnet stays.
+    act(() => result.current.prune(new Set(['fp-backup'])));
+    expect([...result.current.all.keys()]).toEqual(['fp-hostnet']);
     // Still in the report: nothing kept (the report's own card shows).
     expect(keptFindings(result.current.all, [diskFull, hostNet])).toEqual([]);
     // Ended, not closed yet: still kept (its result shows); closed: gone.

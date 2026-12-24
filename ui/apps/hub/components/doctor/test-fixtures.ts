@@ -197,7 +197,7 @@ export const REBIND_PLAN: FixPlan = {
     'Switch `immich-server` from host networking to the bridge network with that one port.',
     'Record the change in the audit log; the finding goes away on the next run.',
   ],
-  warnings: ['Other apps on this server keep host networking.'],
+  warnings: ['Other apps on this server keep `network_mode: host`.'],
   assign: {
     folder: '',
     gid: 0,

@@ -17,7 +17,9 @@
  * data-dr-panel holds the open fix or mute panel: the page owns which one
  * is open (panel, onPanel) and passes its content as children;
  * data-dr-open names it (the fix kind, or "mute"), and the fix buttons and
- * Mute… point aria-controls at it. error is a refused Unmute. Every server string goes
+ * Mute… point aria-controls at it. error is a refused Unmute; unmuting
+ * turns Unmute off while its DELETE runs. A gone card (kept for its fix's
+ * op) has no action row and no steps. Every server string goes
  * through mdNodes or is a text node.
  */
 import * as React from 'react';
@@ -59,6 +61,10 @@ export interface FindingCardProps {
   onDismiss?: (f: DoctorFinding, d: DoctorDismiss) => void;
   /** A refused Unmute (shown under the action row, role=alert). */
   error?: string;
+  /** Its Unmute's DELETE runs: Unmute is off (a second one would 404 and audit a failure). */
+  unmuting?: boolean;
+  /** A kept card (its finding left the report): no action row, only its panel. */
+  gone?: boolean;
   /** The open panel's content, in data-dr-panel. */
   children?: React.ReactNode;
 }
@@ -72,6 +78,8 @@ export function FindingCard({
   onUnmute,
   onDismiss,
   error,
+  unmuting,
+  gone,
   children,
 }: FindingCardProps) {
   const time = useHubTime();
@@ -115,93 +123,96 @@ export function FindingCard({
           Muted by {f.muted.actor} on {time.dateTime(f.muted.at)}: “{f.muted.reason}”
         </p>
       )}
-      <div data-dr-actions="" className="flex flex-wrap items-center gap-2 pt-1">
-        {!f.muted &&
-          (f.fixes || []).map((x, i) => (
+      {!gone && (
+        <div data-dr-actions="" className="flex flex-wrap items-center gap-2 pt-1">
+          {!f.muted &&
+            (f.fixes || []).map((x, i) => (
+              <Button
+                key={x.kind}
+                write
+                type="button"
+                size="sm"
+                // Ruling R12: the first fix is teal, every further one an outline, as drawn.
+                variant={i === 0 ? 'default' : 'outline'}
+                data-dr-fix={x.kind}
+                aria-expanded={openFix === x.kind}
+                aria-controls={panelId}
+                className={ACT}
+                onClick={() => toggle({ fp: f.fp, kind: 'fix', fix: x.kind })}
+              >
+                {x.label}
+              </Button>
+            ))}
+          {steps.length > 0 && (
             <Button
-              key={x.kind}
+              type="button"
+              size="sm"
+              variant="outline"
+              data-dr-explain=""
+              aria-expanded={explain}
+              aria-controls={stepsId}
+              className={ACT}
+              onClick={() => setExplain((v) => !v)}
+            >
+              Explain
+            </Button>
+          )}
+          {(f.dismiss || []).map((d) => (
+            <Button
+              key={`${d.instance}/${d.companion}/${d.user}`}
               write
               type="button"
               size="sm"
-              // Ruling R12: the first fix is teal, every further one an outline, as drawn.
-              variant={i === 0 ? 'default' : 'outline'}
-              data-dr-fix={x.kind}
-              aria-expanded={openFix === x.kind}
-              aria-controls={panelId}
-              className={ACT}
-              onClick={() => toggle({ fp: f.fp, kind: 'fix', fix: x.kind })}
+              variant="outline"
+              data-dr-dismiss=""
+              data-dr-dis-inst={d.instance}
+              data-dr-dis-comp={d.companion}
+              data-dr-dis-user={d.user}
+              className={cn(ACT, 'border-danger/50 text-danger-text')}
+              onClick={() => onDismiss?.(f, d)}
             >
-              {x.label}
+              Dismiss {d.user}…
             </Button>
           ))}
-        {steps.length > 0 && (
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            data-dr-explain=""
-            aria-expanded={explain}
-            aria-controls={stepsId}
-            className={ACT}
-            onClick={() => setExplain((v) => !v)}
-          >
-            Explain
-          </Button>
-        )}
-        {(f.dismiss || []).map((d) => (
-          <Button
-            key={`${d.instance}/${d.companion}/${d.user}`}
-            write
-            type="button"
-            size="sm"
-            variant="outline"
-            data-dr-dismiss=""
-            data-dr-dis-inst={d.instance}
-            data-dr-dis-comp={d.companion}
-            data-dr-dis-user={d.user}
-            className={cn(ACT, 'border-danger/50 text-danger-text')}
-            onClick={() => onDismiss?.(f, d)}
-          >
-            Dismiss {d.user}…
-          </Button>
-        ))}
-        {link && (
-          <Button asChild size="sm" variant="outline" className={ACT}>
-            <Link data-dr-link="" href={link.href}>
-              {link.label}
-            </Link>
-          </Button>
-        )}
-        <span aria-hidden="true" className="hidden flex-1 sm:block" />
-        {f.muted ? (
-          <Button
-            write
-            type="button"
-            size="sm"
-            variant="ghost"
-            data-dr-unmute=""
-            className={ACT}
-            onClick={() => onUnmute?.(f)}
-          >
-            Unmute
-          </Button>
-        ) : (
-          <Button
-            write
-            type="button"
-            size="sm"
-            variant="ghost"
-            data-dr-mute=""
-            aria-expanded={open?.kind === 'mute'}
-            aria-controls={panelId}
-            className={ACT}
-            onClick={() => toggle({ fp: f.fp, kind: 'mute' })}
-          >
-            Mute…
-          </Button>
-        )}
-      </div>
-      {steps.length > 0 && (
+          {link && (
+            <Button asChild size="sm" variant="outline" className={ACT}>
+              <Link data-dr-link="" href={link.href}>
+                {link.label}
+              </Link>
+            </Button>
+          )}
+          <span aria-hidden="true" className="hidden flex-1 sm:block" />
+          {f.muted ? (
+            <Button
+              write
+              type="button"
+              size="sm"
+              variant="ghost"
+              data-dr-unmute=""
+              disabled={unmuting}
+              className={ACT}
+              onClick={() => onUnmute?.(f)}
+            >
+              Unmute
+            </Button>
+          ) : (
+            <Button
+              write
+              type="button"
+              size="sm"
+              variant="ghost"
+              data-dr-mute=""
+              aria-expanded={open?.kind === 'mute'}
+              aria-controls={panelId}
+              className={ACT}
+              onClick={() => toggle({ fp: f.fp, kind: 'mute' })}
+            >
+              Mute…
+            </Button>
+          )}
+        </div>
+      )}
+      {!gone && steps.length > 0 && (
         <ol id={stepsId} data-dr-steps="" hidden={!explain} className="list-decimal space-y-1 pl-6 text-sm">
           {steps.map((s, i) => (
             <li key={i}>{mdNodes(s)}</li>

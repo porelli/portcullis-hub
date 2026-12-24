@@ -160,6 +160,9 @@ export function DoctorPage() {
   const unmute = useUnmute();
   /** A refused Unmute, by fp. */
   const [unmuteErrors, setUnmuteErrors] = React.useState<Record<string, string>>({});
+  /** The fps whose Unmute DELETE runs (the ref: a second click in the same tick). */
+  const [unmuting, setUnmuting] = React.useState<Record<string, boolean>>({});
+  const unmutingRef = React.useRef(new Set<string>());
 
   const appNames = React.useMemo(
     () => Object.fromEntries((instances.data || []).map((i) => [i.id, instName(i)])),
@@ -195,7 +198,12 @@ export function DoctorPage() {
   }, [q.data, panels, app, filter, clearApp]);
   useDoctorFocus(q.data, act);
 
-  // A fix with an op keeps its card once the report drops the finding (Review Focus 1).
+  // Every other panel whose finding left the report goes with it.
+  React.useEffect(() => {
+    if (q.data) panels.prune(new Set((q.data.findings || []).map((f) => f.fp)));
+  }, [q.data, panels]);
+
+  // A fix applying or with an op keeps its card once the report drops the finding (Review Focus 1).
   const kept = q.data ? keptFindings(panels.all, q.data.findings || []) : [];
   const keptFps = new Set(kept.map((f) => f.fp));
   const withKept = q.data && kept.length ? { ...q.data, findings: [...(q.data.findings || []), ...kept] } : q.data;
@@ -211,10 +219,18 @@ export function DoctorPage() {
     scan.start();
   };
 
+  // One DELETE per fp at a time: a second would 404 and audit a failed doctor.unmute.
   const onUnmute = (f: DoctorFinding) => {
+    if (unmutingRef.current.has(f.fp)) return;
+    unmutingRef.current.add(f.fp);
+    setUnmuting((u) => ({ ...u, [f.fp]: true }));
     setUnmuteErrors(({ [f.fp]: _, ...rest }) => rest);
     unmute.mutate(f.fp, {
       onError: (err) => setUnmuteErrors((e) => ({ ...e, [f.fp]: (err as Error).message || 'Failed' })),
+      onSettled: () => {
+        unmutingRef.current.delete(f.fp);
+        setUnmuting(({ [f.fp]: _, ...rest }) => rest);
+      },
     });
   };
 
@@ -239,6 +255,8 @@ export function DoctorPage() {
         onUnmute={onUnmute}
         onDismiss={(_, d) => void dismiss(d, appNames[d.instance] || d.instance)}
         error={unmuteErrors[f.fp]}
+        unmuting={!!unmuting[f.fp]}
+        gone={keptFps.has(f.fp)}
       >
         {panelBody(f, s)}
       </FindingCard>

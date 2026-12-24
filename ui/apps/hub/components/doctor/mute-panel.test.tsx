@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
-import { cleanup, waitFor, within } from '@testing-library/react';
+import { act, cleanup, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { axe } from 'vitest-axe';
 import DoctorRoute from '../../app/doctor/page';
@@ -121,12 +121,29 @@ describe('<MutePanel>', () => {
   it('unmute deletes', async () => {
     let status = 204;
     const s = serve(() => status);
+    // The first DELETE is held: Unmute is off meanwhile, a double click sends one.
+    let release: () => void = () => {};
+    const realFetch = globalThis.fetch as unknown as (req: Request) => Promise<Response>;
+    let held = true;
+    vi.stubGlobal('fetch', (req: Request) =>
+      req.method === 'DELETE' && held
+        ? new Promise<Response>((res) => {
+            held = false;
+            release = () => res(realFetch(req));
+          })
+        : realFetch(req)
+    );
     const { container } = renderPage(<DoctorRoute />);
     await loaded();
     const n = s.reads();
-    await userEvent.click(card('fp-ha').querySelector<HTMLElement>('[data-dr-unmute]')!);
+    const unmute = card('fp-ha').querySelector<HTMLButtonElement>('[data-dr-unmute]')!;
+    await waitFor(() => expect(unmute).toBeEnabled());
+    await userEvent.dblClick(unmute);
+    await waitFor(() => expect(card('fp-ha').querySelector('[data-dr-unmute]')).toBeDisabled());
+    await act(async () => release());
     await waitFor(() => expect(s.sent).toEqual([{ key: 'DELETE /api/doctor/findings/fp-ha/mute', body: undefined }]));
     await waitFor(() => expect(s.reads()).toBeGreaterThan(n));
+    await waitFor(() => expect(card('fp-ha').querySelector('[data-dr-unmute]')).toBeEnabled());
     // A refusal shows in the card.
     status = 500;
     await userEvent.click(card('fp-ha').querySelector<HTMLElement>('[data-dr-unmute]')!);

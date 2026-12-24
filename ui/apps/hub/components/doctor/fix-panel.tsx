@@ -150,7 +150,13 @@ export function FixPanel({ fp, fix, finding, state, panels, gone }: FixPanelProp
   };
 
   const edit = (name: string, value: string) =>
-    panels.update(fp, kind, (s) => ({ params: { ...s.params, [name]: value }, plan: undefined }));
+    // A new seq: a preview still in flight (of the old params) is dropped when it lands.
+    panels.update(fp, kind, (s) => ({
+      params: { ...s.params, [name]: value },
+      plan: undefined,
+      loading: false,
+      seq: s.seq + 1,
+    }));
 
   const reload = () => {
     panels.close(fp);
@@ -312,7 +318,7 @@ function Plan({ plan }: { plan: FixPlan }) {
         <ul className="space-y-1">
           {plan.warnings!.map((w, i) => (
             <li key={i} className={WARN_NOTE}>
-              {w}
+              {mdNodes(w)}
             </li>
           ))}
         </ul>
