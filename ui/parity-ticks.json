@@ -823,6 +823,6 @@
   "Audit + confirm page (Plan 8) | hook `data-pc-method`": "ui/packages/ui/src/confirm/confirm-page.test.tsx::renders the request with every id and data attribute",
   "Audit + confirm page (Plan 8) | hook `data-redirect-uri`": "ui/packages/ui/src/confirm/confirm-page.test.tsx::renders the request with every id and data attribute",
   "Audit + confirm page (Plan 8) | hook `data-refusal`": "ui/packages/ui/src/confirm/confirm-page.test.tsx::renders the request with every id and data attribute",
-  "Audit + confirm page (Plan 8) | id `#cf-args`": "ui/packages/ui/src/confirm/pretty-json.test.ts::escapes stay text; whitespace only",
-  "Audit + confirm page (Plan 8) | id `#cf-state-text`": "ui/packages/ui/src/confirm/confirm-model.test.ts::final words per state"
+  "Audit + confirm page (Plan 8) | id `#cf-args`": "ui/packages/ui/src/confirm/confirm-page.test.tsx::renders the request with every id and data attribute",
+  "Audit + confirm page (Plan 8) | id `#cf-state-text`": "ui/packages/ui/src/confirm/confirm-page.test.tsx::a decided confirmation shows its final state and no decide controls"
 }

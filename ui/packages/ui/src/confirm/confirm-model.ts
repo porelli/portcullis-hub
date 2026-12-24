@@ -48,8 +48,8 @@ export const FINAL: Record<Exclude<ConfirmationState, 'pending'>, (v: Times, zon
   consumed: (v, zone) => ({
     main: 'This approval was already used.',
     sub: v.decided_at
-      ? `The AI client ran the action at ${formatHubHHMM(v.decided_at, zone)}. There's nothing to do here.`
-      : "There's nothing to do here.",
+      ? `The AI client ran the action at ${formatHubHHMM(v.decided_at, zone)}. There’s nothing to do here.`
+      : 'There’s nothing to do here.',
   }),
 };
 

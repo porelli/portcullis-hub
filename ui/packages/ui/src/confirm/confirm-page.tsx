@@ -77,7 +77,7 @@ export function ConfirmPage() {
 
 function Loading() {
   return (
-    <div className={page} aria-busy="true" aria-label="Loading">
+    <div className={page} role="status" aria-busy="true" aria-label="Loading">
       <Skeleton className="h-8 w-2/3" />
       <Skeleton className="h-40 w-full" />
     </div>
@@ -107,7 +107,7 @@ function ConfirmRead({ id }: { id: string }) {
       <div className={page}>
         <div role="alert" className={cn(card, 'flex flex-col items-start gap-3')}>
           <p>
-            Couldn&apos;t load this confirmation
+            Couldn’t load this confirmation
             {query.error instanceof Error && query.error.message ? `: ${query.error.message.slice(0, 300)}` : ''}.
             Check your connection and try again.
           </p>
@@ -131,7 +131,7 @@ function NoSuchConfirmation() {
         <SearchX className="h-8 w-8 text-text-muted" aria-hidden="true" />
         <h1 className="text-xl font-semibold">No such confirmation</h1>
         <p className="max-w-prose text-text-muted">
-          {`It doesn't exist, it's someone else's, or it was made on the other address (${people} and ${hub} each show only their own).`}
+          {`It doesn’t exist, it’s someone else’s, or it was made on the other address (${people} and ${hub} each show only their own).`}
         </p>
       </div>
     </div>

@@ -154,7 +154,7 @@ describe('ConfirmPage', () => {
 
   it('not found for 404, a bad id and the other listener', async () => {
     const sentence =
-      "It doesn't exist, it's someone else's, or it was made on the other address (people.example.test and hub.example.test each show only their own).";
+      "It doesn’t exist, it’s someone else’s, or it was made on the other address (people.example.test and hub.example.test each show only their own).";
 
     // A 404 (unknown, someone else's): the same page, no detail.
     search = `?id=${ID}`;
@@ -207,7 +207,7 @@ describe('ConfirmPage', () => {
       ],
       [
         'consumed',
-        "This approval was already used.The AI client ran the action at 11:44. There's nothing to do here.",
+        "This approval was already used.The AI client ran the action at 11:44. There’s nothing to do here.",
         { decided_at: '2026-12-22T10:44:02Z' },
       ],
     ];

@@ -58,11 +58,11 @@ describe('confirm model', () => {
     });
     expect(FINAL.consumed(view, zone)).toEqual({
       main: 'This approval was already used.',
-      sub: "The AI client ran the action at 11:44. There's nothing to do here.",
+      sub: 'The AI client ran the action at 11:44. There’s nothing to do here.',
     });
     expect(FINAL.consumed({ expires: view.expires }, zone)).toEqual({
       main: 'This approval was already used.',
-      sub: "There's nothing to do here.",
+      sub: 'There’s nothing to do here.',
     });
     expect(finalWords('declined', view, zone).main).toBe('Declined. Nothing was done.');
     // Any other state: the old text.
