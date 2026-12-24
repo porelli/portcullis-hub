@@ -17,10 +17,10 @@ Columns: area | item | old source file:line | old test files | new test.
 | Backups (Plan 4) | 46 / 46 |
 | Doctor + Usage + Live (Plan 5) | 135 / 135 |
 | Access (Plan 6) | 49 / 49 |
-| Settings (Plan 7) | 22 / 482 |
+| Settings (Plan 7) | 64 / 482 |
 | Audit + confirm page (Plan 8) | 0 / 27 |
 | people.<domain> (Plan 9) | 0 / 459 |
-| Total | 835 / 1806 |
+| Total | 877 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -900,11 +900,11 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Settings (Plan 7) | test `TestOrphanedForget` | internal/httpapi/webui_servers_test.go:219 | webui_servers_test.go | new test: —
 - [ ] Settings (Plan 7) | test `TestClusterNodeAddDialog` | internal/httpapi/webui_servers_test.go:264 | webui_servers_test.go | new test: —
 - [ ] Settings (Plan 7) | test `TestRevokeOutcomePolls` | internal/httpapi/webui_servers_test.go:351 | webui_servers_test.go | new test: —
-- [ ] Settings (Plan 7) | test `TestSettingsSectionsOrder` | internal/httpapi/webui_settingsnav_test.go:22 | webui_settingsnav_test.go | new test: —
-- [ ] Settings (Plan 7) | test `TestSettingsNetworkHolds` | internal/httpapi/webui_settingsnav_test.go:60 | webui_settingsnav_test.go | new test: —
-- [ ] Settings (Plan 7) | test `TestSettingsLazyLoadNode` | internal/httpapi/webui_settingsnav_test.go:126 | webui_settingsnav_test.go | new test: —
-- [ ] Settings (Plan 7) | test `TestSettingsKeyboardNode` | internal/httpapi/webui_settingsnav_test.go:171 | webui_settingsnav_test.go | new test: —
-- [ ] Settings (Plan 7) | test `TestSettingsDeepLinksNode` | internal/httpapi/webui_settingsnav_test.go:189 | webui_settingsnav_test.go | new test: —
+- [x] Settings (Plan 7) | test `TestSettingsSectionsOrder` | internal/httpapi/webui_settingsnav_test.go:22 | webui_settingsnav_test.go | new test: ui/apps/hub/components/hub-settings/settings-tabs.test.tsx::eight tabs in order with ids and aria
+- [x] Settings (Plan 7) | test `TestSettingsNetworkHolds` | internal/httpapi/webui_settingsnav_test.go:60 | webui_settingsnav_test.go | new test: ui/apps/hub/components/hub-settings/settings-page.test.tsx::frames hold the old roots in order
+- [x] Settings (Plan 7) | test `TestSettingsLazyLoadNode` | internal/httpapi/webui_settingsnav_test.go:126 | webui_settingsnav_test.go | new test: ui/apps/hub/components/hub-settings/settings-page.test.tsx::only the shown section mounts, and each visit mounts it fresh
+- [x] Settings (Plan 7) | test `TestSettingsKeyboardNode` | internal/httpapi/webui_settingsnav_test.go:171 | webui_settingsnav_test.go | new test: ui/apps/hub/components/hub-settings/settings-tabs.test.tsx::arrow keys wrap, Home and End jump, other keys pass
+- [x] Settings (Plan 7) | test `TestSettingsDeepLinksNode` | internal/httpapi/webui_settingsnav_test.go:189 | webui_settingsnav_test.go | new test: ui/apps/hub/components/hub-settings/settings-page.test.tsx::deep links reach the section once
 - [ ] Settings (Plan 7) | test `TestSourcesFormsStillWork` | internal/httpapi/webui_settingsnav_test.go:247 | webui_settingsnav_test.go | new test: —
 - [ ] Settings (Plan 7) | test `TestSignInRenderEscapes` | internal/httpapi/webui_signin_test.go:80 | webui_signin_test.go | new test: —
 - [ ] Settings (Plan 7) | test `TestSignInSwitchWhy` | internal/httpapi/webui_signin_test.go:113 | webui_signin_test.go | new test: —
@@ -1012,52 +1012,52 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Settings (Plan 7) | confirm `'Maintenance on ' + name + ' leaves fewer than 3 servers working: one more fail…` | web/ha.js:174 | webui_ha_test.go | new test: —
 - [ ] Settings (Plan 7) | fresh-auth `PortcullisFreshAuth.start` | web/ha.js:180 | webui_ha_test.go | new test: —
 - [ ] Settings (Plan 7) | fresh-auth `maint('on')` (calls PortcullisFreshAuth.start) | web/ha.js:207 | webui_ha_test.go | new test: —
-- [ ] Settings (Plan 7) | id `#tab-settings` | web/index.html:1009 | — | new test: —
-- [ ] Settings (Plan 7) | hook `data-settings-tab` | web/index.html:1011 | webui_settingsnav_test.go | new test: —
-- [ ] Settings (Plan 7) | id `#settings-tab-signin` | web/index.html:1011 | — | new test: —
-- [ ] Settings (Plan 7) | value `data-settings-tab="signin"` | web/index.html:1011 | webui_mysignin_test.go, webui_settingsnav_test.go | new test: —
-- [ ] Settings (Plan 7) | id `#settings-tab-network` | web/index.html:1012 | — | new test: —
-- [ ] Settings (Plan 7) | value `data-settings-tab="network"` | web/index.html:1012 | webui_mysignin_test.go, webui_settingsnav_test.go | new test: —
-- [ ] Settings (Plan 7) | id `#settings-tab-storage` | web/index.html:1013 | — | new test: —
-- [ ] Settings (Plan 7) | value `data-settings-tab="storage"` | web/index.html:1013 | webui_marketplace_test.go, webui_settingsnav_test.go, webui_share_disk_test.go, webui_share_test.go | new test: —
-- [ ] Settings (Plan 7) | id `#settings-tab-mail` | web/index.html:1014 | — | new test: —
-- [ ] Settings (Plan 7) | value `data-settings-tab="mail"` | web/index.html:1014 | webui_mail_test.go, webui_marketplace_test.go, webui_settingsnav_test.go | new test: —
-- [ ] Settings (Plan 7) | id `#settings-tab-ai` | web/index.html:1015 | — | new test: —
-- [ ] Settings (Plan 7) | value `data-settings-tab="ai"` | web/index.html:1015 | webui_marketplace_test.go, webui_settingsnav_test.go | new test: —
-- [ ] Settings (Plan 7) | id `#settings-tab-servers` | web/index.html:1016 | — | new test: —
-- [ ] Settings (Plan 7) | value `data-settings-tab="servers"` | web/index.html:1016 | webui_settingsnav_test.go | new test: —
-- [ ] Settings (Plan 7) | id `#settings-tab-ssh` | web/index.html:1017 | — | new test: —
-- [ ] Settings (Plan 7) | value `data-settings-tab="ssh"` | web/index.html:1017 | webui_settingsnav_test.go | new test: —
-- [ ] Settings (Plan 7) | id `#settings-tab-sources` | web/index.html:1018 | — | new test: —
-- [ ] Settings (Plan 7) | value `data-settings-tab="sources"` | web/index.html:1018 | webui_settingsnav_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-settings-section` | web/index.html:1021 | webui_settingsnav_test.go | new test: —
-- [ ] Settings (Plan 7) | id `#settings-signin` | web/index.html:1021 | — | new test: —
-- [ ] Settings (Plan 7) | value `data-settings-section="signin"` | web/index.html:1021 | webui_mysignin_test.go, webui_settingsnav_test.go | new test: —
+- [x] Settings (Plan 7) | id `#tab-settings` | web/index.html:1009 | — | new test: ui/apps/hub/components/hub-settings/settings-page.test.tsx::frames hold the old roots in order
+- [x] Settings (Plan 7) | hook `data-settings-tab` | web/index.html:1011 | webui_settingsnav_test.go | new test: ui/apps/hub/components/hub-settings/settings-tabs.test.tsx::eight tabs in order with ids and aria
+- [x] Settings (Plan 7) | id `#settings-tab-signin` | web/index.html:1011 | — | new test: ui/apps/hub/components/hub-settings/settings-tabs.test.tsx::eight tabs in order with ids and aria
+- [x] Settings (Plan 7) | value `data-settings-tab="signin"` | web/index.html:1011 | webui_mysignin_test.go, webui_settingsnav_test.go | new test: ui/apps/hub/components/hub-settings/settings-tabs.test.tsx::eight tabs in order with ids and aria
+- [x] Settings (Plan 7) | id `#settings-tab-network` | web/index.html:1012 | — | new test: ui/apps/hub/components/hub-settings/settings-tabs.test.tsx::eight tabs in order with ids and aria
+- [x] Settings (Plan 7) | value `data-settings-tab="network"` | web/index.html:1012 | webui_mysignin_test.go, webui_settingsnav_test.go | new test: ui/apps/hub/components/hub-settings/settings-tabs.test.tsx::eight tabs in order with ids and aria
+- [x] Settings (Plan 7) | id `#settings-tab-storage` | web/index.html:1013 | — | new test: ui/apps/hub/components/hub-settings/settings-tabs.test.tsx::eight tabs in order with ids and aria
+- [x] Settings (Plan 7) | value `data-settings-tab="storage"` | web/index.html:1013 | webui_marketplace_test.go, webui_settingsnav_test.go, webui_share_disk_test.go, webui_share_test.go | new test: ui/apps/hub/components/hub-settings/settings-tabs.test.tsx::eight tabs in order with ids and aria
+- [x] Settings (Plan 7) | id `#settings-tab-mail` | web/index.html:1014 | — | new test: ui/apps/hub/components/hub-settings/settings-tabs.test.tsx::eight tabs in order with ids and aria
+- [x] Settings (Plan 7) | value `data-settings-tab="mail"` | web/index.html:1014 | webui_mail_test.go, webui_marketplace_test.go, webui_settingsnav_test.go | new test: ui/apps/hub/components/hub-settings/settings-tabs.test.tsx::eight tabs in order with ids and aria
+- [x] Settings (Plan 7) | id `#settings-tab-ai` | web/index.html:1015 | — | new test: ui/apps/hub/components/hub-settings/settings-tabs.test.tsx::eight tabs in order with ids and aria
+- [x] Settings (Plan 7) | value `data-settings-tab="ai"` | web/index.html:1015 | webui_marketplace_test.go, webui_settingsnav_test.go | new test: ui/apps/hub/components/hub-settings/settings-tabs.test.tsx::eight tabs in order with ids and aria
+- [x] Settings (Plan 7) | id `#settings-tab-servers` | web/index.html:1016 | — | new test: ui/apps/hub/components/hub-settings/settings-tabs.test.tsx::eight tabs in order with ids and aria
+- [x] Settings (Plan 7) | value `data-settings-tab="servers"` | web/index.html:1016 | webui_settingsnav_test.go | new test: ui/apps/hub/components/hub-settings/settings-tabs.test.tsx::eight tabs in order with ids and aria
+- [x] Settings (Plan 7) | id `#settings-tab-ssh` | web/index.html:1017 | — | new test: ui/apps/hub/components/hub-settings/settings-tabs.test.tsx::eight tabs in order with ids and aria
+- [x] Settings (Plan 7) | value `data-settings-tab="ssh"` | web/index.html:1017 | webui_settingsnav_test.go | new test: ui/apps/hub/components/hub-settings/settings-tabs.test.tsx::eight tabs in order with ids and aria
+- [x] Settings (Plan 7) | id `#settings-tab-sources` | web/index.html:1018 | — | new test: ui/apps/hub/components/hub-settings/settings-tabs.test.tsx::eight tabs in order with ids and aria
+- [x] Settings (Plan 7) | value `data-settings-tab="sources"` | web/index.html:1018 | webui_settingsnav_test.go | new test: ui/apps/hub/components/hub-settings/settings-tabs.test.tsx::eight tabs in order with ids and aria
+- [x] Settings (Plan 7) | hook `data-settings-section` | web/index.html:1021 | webui_settingsnav_test.go | new test: ui/apps/hub/components/hub-settings/settings-page.test.tsx::frames hold the old roots in order
+- [x] Settings (Plan 7) | id `#settings-signin` | web/index.html:1021 | — | new test: ui/apps/hub/components/hub-settings/settings-page.test.tsx::frames hold the old roots in order
+- [x] Settings (Plan 7) | value `data-settings-section="signin"` | web/index.html:1021 | webui_mysignin_test.go, webui_settingsnav_test.go | new test: ui/apps/hub/components/hub-settings/settings-page.test.tsx::frames hold the old roots in order
 - [ ] Settings (Plan 7) | id `#signin-root` | web/index.html:1028 | webui_settingsnav_test.go | new test: —
-- [ ] Settings (Plan 7) | id `#settings-network` | web/index.html:1031 | — | new test: —
-- [ ] Settings (Plan 7) | value `data-settings-section="network"` | web/index.html:1031 | webui_mysignin_test.go, webui_settingsnav_test.go | new test: —
+- [x] Settings (Plan 7) | id `#settings-network` | web/index.html:1031 | — | new test: ui/apps/hub/components/hub-settings/settings-page.test.tsx::frames hold the old roots in order
+- [x] Settings (Plan 7) | value `data-settings-section="network"` | web/index.html:1031 | webui_mysignin_test.go, webui_settingsnav_test.go | new test: ui/apps/hub/components/hub-settings/settings-page.test.tsx::frames hold the old roots in order
 - [ ] Settings (Plan 7) | id `#domains-root` | web/index.html:1040 | webui_settingsnav_test.go | new test: —
 - [ ] Settings (Plan 7) | id `#localnets-root` | web/index.html:1045 | webui_settingsnav_test.go | new test: —
 - [ ] Settings (Plan 7) | id `#vpn-settings-root` | web/index.html:1050 | webui_settingsnav_test.go | new test: —
-- [ ] Settings (Plan 7) | id `#settings-storage` | web/index.html:1053 | — | new test: —
-- [ ] Settings (Plan 7) | value `data-settings-section="storage"` | web/index.html:1053 | webui_marketplace_test.go, webui_settingsnav_test.go, webui_share_disk_test.go, webui_share_test.go | new test: —
+- [x] Settings (Plan 7) | id `#settings-storage` | web/index.html:1053 | — | new test: ui/apps/hub/components/hub-settings/settings-page.test.tsx::frames hold the old roots in order
+- [x] Settings (Plan 7) | value `data-settings-section="storage"` | web/index.html:1053 | webui_marketplace_test.go, webui_settingsnav_test.go, webui_share_disk_test.go, webui_share_test.go | new test: ui/apps/hub/components/hub-settings/settings-page.test.tsx::frames hold the old roots in order
 - [ ] Settings (Plan 7) | id `#folders-root` | web/index.html:1060 | webui_settingsnav_test.go | new test: —
-- [ ] Settings (Plan 7) | id `#settings-mail` | web/index.html:1063 | — | new test: —
-- [ ] Settings (Plan 7) | value `data-settings-section="mail"` | web/index.html:1063 | webui_mail_test.go, webui_marketplace_test.go, webui_settingsnav_test.go | new test: —
+- [x] Settings (Plan 7) | id `#settings-mail` | web/index.html:1063 | — | new test: ui/apps/hub/components/hub-settings/settings-page.test.tsx::frames hold the old roots in order
+- [x] Settings (Plan 7) | value `data-settings-section="mail"` | web/index.html:1063 | webui_mail_test.go, webui_marketplace_test.go, webui_settingsnav_test.go | new test: ui/apps/hub/components/hub-settings/settings-page.test.tsx::frames hold the old roots in order
 - [ ] Settings (Plan 7) | id `#mail-settings-root` | web/index.html:1069 | webui_settingsnav_test.go | new test: —
-- [ ] Settings (Plan 7) | id `#settings-ai` | web/index.html:1072 | — | new test: —
-- [ ] Settings (Plan 7) | value `data-settings-section="ai"` | web/index.html:1072 | webui_marketplace_test.go, webui_settingsnav_test.go | new test: —
+- [x] Settings (Plan 7) | id `#settings-ai` | web/index.html:1072 | — | new test: ui/apps/hub/components/hub-settings/settings-page.test.tsx::frames hold the old roots in order
+- [x] Settings (Plan 7) | value `data-settings-section="ai"` | web/index.html:1072 | webui_marketplace_test.go, webui_settingsnav_test.go | new test: ui/apps/hub/components/hub-settings/settings-page.test.tsx::frames hold the old roots in order
 - [ ] Settings (Plan 7) | id `#ai-root` | web/index.html:1079 | webui_settingsnav_test.go | new test: —
-- [ ] Settings (Plan 7) | id `#settings-servers` | web/index.html:1082 | webui_ha_test.go | new test: —
-- [ ] Settings (Plan 7) | value `data-settings-section="servers"` | web/index.html:1082 | webui_settingsnav_test.go | new test: —
+- [x] Settings (Plan 7) | id `#settings-servers` | web/index.html:1082 | webui_ha_test.go | new test: ui/apps/hub/components/hub-settings/settings-page.test.tsx::frames hold the old roots in order
+- [x] Settings (Plan 7) | value `data-settings-section="servers"` | web/index.html:1082 | webui_settingsnav_test.go | new test: ui/apps/hub/components/hub-settings/settings-page.test.tsx::frames hold the old roots in order
 - [ ] Settings (Plan 7) | id `#servers-root` | web/index.html:1088 | webui_settingsnav_test.go | new test: —
 - [ ] Settings (Plan 7) | id `#ha-section` | web/index.html:1091 | webui_ha_test.go | new test: —
 - [ ] Settings (Plan 7) | id `#ha-root` | web/index.html:1097 | webui_ha_test.go | new test: —
-- [ ] Settings (Plan 7) | id `#settings-ssh` | web/index.html:1101 | — | new test: —
-- [ ] Settings (Plan 7) | value `data-settings-section="ssh"` | web/index.html:1101 | webui_settingsnav_test.go | new test: —
+- [x] Settings (Plan 7) | id `#settings-ssh` | web/index.html:1101 | — | new test: ui/apps/hub/components/hub-settings/settings-page.test.tsx::frames hold the old roots in order
+- [x] Settings (Plan 7) | value `data-settings-section="ssh"` | web/index.html:1101 | webui_settingsnav_test.go | new test: ui/apps/hub/components/hub-settings/settings-page.test.tsx::frames hold the old roots in order
 - [ ] Settings (Plan 7) | id `#ssh-settings-root` | web/index.html:1106 | webui_settingsnav_test.go | new test: —
-- [ ] Settings (Plan 7) | id `#settings-sources` | web/index.html:1110 | — | new test: —
-- [ ] Settings (Plan 7) | value `data-settings-section="sources"` | web/index.html:1110 | webui_settingsnav_test.go | new test: —
+- [x] Settings (Plan 7) | id `#settings-sources` | web/index.html:1110 | — | new test: ui/apps/hub/components/hub-settings/settings-page.test.tsx::frames hold the old roots in order
+- [x] Settings (Plan 7) | value `data-settings-section="sources"` | web/index.html:1110 | webui_settingsnav_test.go | new test: ui/apps/hub/components/hub-settings/settings-page.test.tsx::frames hold the old roots in order
 - [ ] Settings (Plan 7) | id `#sources-list` | web/index.html:1115 | webui_apps_test.go, webui_settingsnav_test.go | new test: —
 - [ ] Settings (Plan 7) | id `#source-name` | web/index.html:1123 | webui_settingsnav_test.go | new test: —
 - [ ] Settings (Plan 7) | id `#source-url` | web/index.html:1124 | webui_settingsnav_test.go | new test: —
@@ -1284,8 +1284,8 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Settings (Plan 7) | showConfirm `b, 'leftover', id, 'Remove the old copy of ' + id + ' (its volumes on the old s…` | web/servers.js:660 | webui_servers_test.go | new test: ui/apps/hub/components/instance/overview/server-card.test.tsx::undo and leftover start freshAuth inside the approve click
 - [x] Settings (Plan 7) | showConfirm `b, 'forget', id, 'Forget ' + id + '? Its state, Keycloak clients and groups are…` | web/servers.js:663 | webui_servers_test.go | new test: ui/apps/hub/components/instance/overview/server-card.test.tsx::forget sends ?forget=1 with confirm and no fresh sign-in
 - [x] Settings (Plan 7) | showConfirm `b, 'lift', '', 'Lift the quarantine of ' + id + ' on ' + serverName(inst.server…` | web/servers.js:666 | webui_servers_test.go | new test: ui/apps/hub/components/instance/overview/server-card.test.tsx::lift posts the proof
-- [ ] Settings (Plan 7) | hook `data-settings-tab` | web/settingsnav.js:11 | webui_settingsnav_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-settings-section` | web/settingsnav.js:12 | webui_settingsnav_test.go | new test: —
+- [x] Settings (Plan 7) | hook `data-settings-tab` | web/settingsnav.js:11 | webui_settingsnav_test.go | new test: ui/apps/hub/components/hub-settings/settings-tabs.test.tsx::eight tabs in order with ids and aria
+- [x] Settings (Plan 7) | hook `data-settings-section` | web/settingsnav.js:12 | webui_settingsnav_test.go | new test: ui/apps/hub/components/hub-settings/settings-page.test.tsx::frames hold the old roots in order
 - [ ] Settings (Plan 7) | hook `data-signin-action` | web/signin.js:34 | webui_impersonation_test.go, webui_mysignin_test.go, webui_signin_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-signin-confirm` | web/signin.js:114 | webui_signin_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-signin-err` | web/signin.js:114 | webui_signin_test.go | new test: —

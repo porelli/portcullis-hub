@@ -3,7 +3,7 @@ import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ConfirmProvider } from '@portcullis/ui';
-import { LeaveGuardProvider, useClearLeaveGuards, useGuardedNavigate, useLeaveGuard } from './leave-guard';
+import { LeaveGuardProvider, useClearLeaveGuards, useGuardedNavigate, useLeaveAsk, useLeaveGuard } from './leave-guard';
 
 const push = vi.fn();
 vi.mock('next/navigation', () => ({
@@ -360,5 +360,45 @@ describe('<LeaveGuardProvider>', () => {
     const quiet = new Event('beforeunload', { cancelable: true });
     window.dispatchEvent(quiet);
     expect(quiet.defaultPrevented).toBe(false);
+  });
+
+  it('useLeaveAsk asks while dirty, resolves the answer, and is true outside a provider', async () => {
+    const answers: boolean[] = [];
+    function Switch() {
+      const ask = useLeaveAsk();
+      return (
+        <button type="button" onClick={() => void ask().then((ok) => answers.push(ok))}>
+          Switch
+        </button>
+      );
+    }
+    renderGuard(
+      <>
+        <Page />
+        <Switch />
+      </>
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Switch' }));
+    let dlg = await screen.findByRole('dialog');
+    expect(within(dlg).getByRole('heading', { name: 'Leave Nextcloud · Family?' })).toBeTruthy();
+    await userEvent.click(within(dlg).getByRole('button', { name: 'Stay' }));
+    await waitFor(() => expect(answers).toEqual([false]));
+    expect(here()).toBe(START);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Switch' }));
+    dlg = await screen.findByRole('dialog');
+    await userEvent.click(within(dlg).getByRole('button', { name: 'Leave' }));
+    await waitFor(() => expect(answers).toEqual([false, true]));
+
+    // Clean: no dialog.
+    await userEvent.click(screen.getByRole('button', { name: 'Clean' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Switch' }));
+    await waitFor(() => expect(answers).toEqual([false, true, true]));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    cleanup();
+
+    render(<Switch />);
+    await userEvent.click(screen.getByRole('button', { name: 'Switch' }));
+    await waitFor(() => expect(answers).toEqual([false, true, true, true]));
   });
 });
