@@ -20,7 +20,7 @@ describe('<SectionError>', () => {
       <SectionError what="SSH settings" error={new ApiError('ssh: store down.', 500)} onRetry={onRetry} />
     );
     const alert = screen.getByRole('alert');
-    expect(alert.textContent).toContain('The SSH settings couldn’t be loaded: 500 ssh: store down.');
+    expect(alert.textContent).toContain("The SSH settings couldn't be loaded: 500 ssh: store down.");
     expect(alert.textContent).not.toContain('down..');
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(onRetry).toHaveBeenCalledTimes(1);
@@ -29,6 +29,6 @@ describe('<SectionError>', () => {
 
   it('an error without a status shows its message only', () => {
     render(<SectionError what="hosts" error={new Error('Failed to fetch')} onRetry={() => {}} />);
-    expect(screen.getByRole('alert').textContent).toContain('The hosts couldn’t be loaded: Failed to fetch.');
+    expect(screen.getByRole('alert').textContent).toContain("The hosts couldn't be loaded: Failed to fetch.");
   });
 });

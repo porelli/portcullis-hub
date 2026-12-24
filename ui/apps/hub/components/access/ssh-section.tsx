@@ -133,7 +133,7 @@ export function SSHSection({ sub, onSub, params, go, bodies = ACCESS_SLOTS.ssh }
           <div data-ssh-off="" className="flex flex-col items-center gap-2 p-6 text-center">
             <h2 className="text-base font-semibold">SSH access is off</h2>
             <p className="max-w-prose text-sm text-text-muted">
-              Switch it on in Settings → SSH to sign short-lived SSH certificates for people’s host groups. A fresh
+              Switch it on in Settings → SSH to sign short-lived SSH certificates for people&apos;s host groups. A fresh
               sign-in is asked.
             </p>
             <Button asChild variant="outline" size="sm" className="mt-2">

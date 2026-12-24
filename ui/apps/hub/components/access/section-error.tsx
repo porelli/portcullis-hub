@@ -2,7 +2,7 @@
 
 /**
  * <SectionError error onRetry what>: one Access read failed (the Access
- * mockups' error state): "The <what> couldn’t be loaded: <status>
+ * mockups' error state): "The <what> couldn't be loaded: <status>
  * <message>." with Try again, which refetches only that read. The status
  * is an ApiError's HTTP status; a network failure has none.
  */
@@ -27,7 +27,7 @@ export function SectionError({ error, onRetry, what }: SectionErrorProps) {
       className="flex flex-wrap items-center gap-2 rounded-lg border border-danger/40 bg-danger/10 px-3 py-2 text-sm"
     >
       <span className="min-w-0 break-words">
-        The {what} couldn’t be loaded: {status}
+        The {what} couldn&apos;t be loaded: {status}
         {message}.
       </span>
       <Button type="button" variant="outline" size="sm" onClick={onRetry}>

@@ -90,7 +90,7 @@ describe('<SSHSection>', () => {
     for (const id of ['hosts', 'hostgroups', 'grants', 'access', 'certs']) expect(pill(id).disabled).toBe(true);
     expect(within(body).getByRole('heading', { name: 'SSH access is off' })).toBeTruthy();
     expect(body.textContent).toContain(
-      'Switch it on in Settings → SSH to sign short-lived SSH certificates for people’s host groups. A fresh sign-in is asked.'
+      "Switch it on in Settings → SSH to sign short-lived SSH certificates for people's host groups. A fresh sign-in is asked."
     );
     expect(linkHref(within(body).getByRole('link', { name: 'Open Settings → SSH' }))).toBe('/settings/?section=ssh');
     expect(q('[data-ssh-body]')!.contains(body)).toBe(true);
@@ -126,7 +126,7 @@ describe('<SSHSection>', () => {
     });
     const { container } = renderWithSession(<SSHSection sub="hosts" onSub={() => {}} params={EMPTY_PARAMS} go={() => {}} />);
     const alert = await waitFor(() => within(container).getByRole('alert'));
-    expect(alert.textContent).toContain('The SSH settings couldn’t be loaded: 500 ssh: store down.');
+    expect(alert.textContent).toContain("The SSH settings couldn't be loaded: 500 ssh: store down.");
     expect(q('[data-ssh-section]')).toBeNull();
     expect((await axe(container, AXE_RULES)).violations).toEqual([]);
     await userEvent.click(within(alert).getByRole('button', { name: 'Try again' }));
