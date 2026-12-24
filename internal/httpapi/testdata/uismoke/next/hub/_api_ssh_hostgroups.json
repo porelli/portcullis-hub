@@ -1,0 +1,69 @@
+{
+  "host_groups": [
+    {
+      "id": "all",
+      "label": "Every host",
+      "host_certs": true,
+      "hosts": ["web-1", "web-2", "db-1", "build-runner-of-the-very-long-named-lab-for-overflow-checks-001", "nas", "old-pi"],
+      "names": [],
+      "grants": 1,
+      "hints": [],
+      "trust_command": "curl -fsS https://hub.example.org/ssh/trust/all | sudo sh -s -- --host-group all",
+      "builtin": true,
+      "editable": { "label": "Every host", "host_certs": true },
+      "grant_ids": ["admins-root"]
+    },
+    {
+      "id": "db",
+      "label": "Databases",
+      "source_cidrs": ["10.0.0.0/8"],
+      "vpn_only": true,
+      "host_certs": true,
+      "hosts": ["db-1"],
+      "names": ["db-1.lan"],
+      "grants": 0,
+      "hints": [],
+      "trust_command": "curl -fsS https://hub.example.org/ssh/trust/db | sudo sh -s -- --host-group db",
+      "builtin": false,
+      "editable": { "label": "Databases", "source_cidrs": ["10.0.0.0/8"], "vpn_only": true, "host_certs": true },
+      "grant_ids": []
+    },
+    {
+      "id": "lab",
+      "label": "Lab machines",
+      "patterns": ["*.lab.example.org"],
+      "source_cidrs": ["192.0.2.0/24"],
+      "no_host_certs": true,
+      "create_shared": true,
+      "host_certs": false,
+      "hosts": ["build-runner-of-the-very-long-named-lab-for-overflow-checks-001", "nas", "old-pi"],
+      "names": ["nas.lan", "old-pi.lan"],
+      "grants": 1,
+      "hints": ["anna", "bob", "builder"],
+      "trust_command": "curl -fsS https://hub.example.org/ssh/trust/lab | sudo sh -s -- --host-group lab\"; rm -rf /",
+      "builtin": false,
+      "editable": {
+        "label": "Lab machines",
+        "patterns": ["*.lab.example.org"],
+        "source_cidrs": ["192.0.2.0/24"],
+        "create_shared": true,
+        "host_certs": false
+      },
+      "grant_ids": ["lab-users"]
+    },
+    {
+      "id": "web",
+      "label": "Web servers",
+      "delegable": true,
+      "host_certs": true,
+      "hosts": ["web-1", "web-2"],
+      "names": ["web-1.example.org", "web-2.example.org"],
+      "grants": 3,
+      "hints": [],
+      "trust_command": "curl -fsS https://hub.example.org/ssh/trust/web | sudo sh -s -- --host-group web",
+      "builtin": false,
+      "editable": { "label": "Web servers", "delegable": true, "host_certs": true },
+      "grant_ids": ["deployers", "family-ssh", "web-admins"]
+    }
+  ]
+}

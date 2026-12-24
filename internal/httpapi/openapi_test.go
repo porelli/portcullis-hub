@@ -15,6 +15,7 @@ import (
 
 	"gopkg.in/yaml.v3"
 
+	"github.com/portcullis/hub/internal/cliapi"
 	"github.com/portcullis/hub/internal/directory"
 	"github.com/portcullis/hub/internal/doctor"
 	"github.com/portcullis/hub/internal/domains"
@@ -22,6 +23,7 @@ import (
 	"github.com/portcullis/hub/internal/nminus1"
 	"github.com/portcullis/hub/internal/runtime"
 	"github.com/portcullis/hub/internal/settings"
+	"github.com/portcullis/hub/internal/signinhistory"
 	"github.com/portcullis/hub/internal/state"
 	"github.com/portcullis/hub/internal/templates"
 )
@@ -759,6 +761,17 @@ func TestOpenAPISettingsExpertSchemas(t *testing.T) {
 
 func asList(v any) []any { l, _ := v.([]any); return l }
 
+// toFloat is a YAML number (int or float) as a float; -1 for anything else.
+func toFloat(v any) float64 {
+	switch n := v.(type) {
+	case int:
+		return float64(n)
+	case float64:
+		return n
+	}
+	return -1
+}
+
 // (rawMessageType is mcp.go's.)
 var (
 	timeType  = reflect.TypeFor[time.Time]()
@@ -815,7 +828,14 @@ func embeddedJSONFields(typ reflect.Type, depth int) []jsonField {
 				et = et.Elem()
 			}
 			if et.Kind() == reflect.Struct {
-				out = append(out, embeddedJSONFields(et, depth+1)...)
+				inner := embeddedJSONFields(et, depth+1)
+				if nilEmbeds[typ.String()+"."+f.Name] {
+					// A nil embedded pointer writes none of its keys.
+					for i := range inner {
+						inner[i].omissible = true
+					}
+				}
+				out = append(out, inner...)
 				continue
 			}
 		}
@@ -851,6 +871,22 @@ var nullCollections = map[string]bool{
 	"hub.UsePlan.env":                      true, // an undo plan's uses (folderassign.go)
 	"httpapi.dbHoldReleased.databases":     true, // an instance that declares no database
 	"state.Reach.via":                      true, // a stored reach read back from YAML
+}
+
+// nilEmbeds are the embedded struct pointers that may be nil (owner type
+// "." Go field name): their keys are all absent together, so each is
+// optional in the schema.
+var nilEmbeds = map[string]bool{
+	"httpapi.grantPreview.GrantCheck": true, // the draft can't be checked
+}
+
+// neverWritten are the keys a type declares only to shadow an embedded
+// struct's key of that name out of its JSON (always nil, omitempty;
+// owner type "." JSON key): the schema leaves them out.
+var neverWritten = map[string]bool{
+	"hub.SSHHostGroupEditable.no_host_certs":    true, // host_certs is the one fact
+	"httpapi.hostGroupUpdateWire.no_host_certs": true, // the same in PUT's and POST's bodies
+	"httpapi.grantDraftWire.privileged_save":    true, // the Hub sets it (RR-H1)
 }
 
 // nullableCollection: an always-written slice or map field that may be
@@ -972,6 +1008,12 @@ func checkSchemaIn(t *testing.T, spec oaSpec, at string, s map[string]any, typ r
 		var want []string
 		seen := map[string]bool{}
 		for _, f := range jsonFields(typ) {
+			if neverWritten[f.owner.String()+"."+f.name] {
+				if _, ok := props[f.name]; ok {
+					t.Errorf("%s: property %q is never written (%s.%s): leave it out", at, f.name, f.owner, f.name)
+				}
+				continue
+			}
 			if seen[f.name] {
 				t.Errorf("%s: Go type %s has the key %q twice", at, typ, f.name)
 			}
@@ -1020,6 +1062,19 @@ func checkSchemaIn(t *testing.T, spec oaSpec, at string, s map[string]any, typ r
 	case reflect.Slice:
 		if s["type"] != "array" {
 			t.Errorf("%s: type = %v, want array", at, s["type"])
+			return
+		}
+		items, _ := s["items"].(map[string]any)
+		if items == nil {
+			t.Errorf("%s: no items", at)
+			return
+		}
+		checkSchema(t, spec, at+"[]", items, typ.Elem())
+	case reflect.Array:
+		// A fixed-length array: minItems = maxItems = its length.
+		n := float64(typ.Len())
+		if s["type"] != "array" || toFloat(s["minItems"]) != n || toFloat(s["maxItems"]) != n {
+			t.Errorf("%s: want an array of exactly %d items, got %v", at, typ.Len(), s)
 			return
 		}
 		items, _ := s["items"].(map[string]any)
@@ -1550,6 +1605,204 @@ func TestOpenAPIDoctorUsageLiveSchemas(t *testing.T) {
 		{"Reclaim", "what", false, []string{hub.ReclaimUnusedImages, hub.ReclaimBuildCache}},
 	} {
 		if got := enum(e.schema, e.name, e.items); !slices.Equal(got, e.want) {
+			t.Errorf("%s.%s enum = %q, want %q", e.schema, e.name, got, e.want)
+		}
+	}
+}
+
+// The Access request bodies on the wire, where the handler's type says
+// less than it accepts: a proof that may be left out (proofOrNil), and
+// the keys the handler sets itself (a grant's id comes from the path,
+// group_id from the directory) optional. Each has its handler type's
+// keys (TestOpenAPIAccessSchemas); the privileged_save and no_host_certs
+// keys are left out (neverWritten).
+type (
+	proofWire struct {
+		Code         string `json:"code,omitempty"`
+		CodeVerifier string `json:"code_verifier,omitempty"`
+		Nonce        string `json:"nonce,omitempty"`
+	}
+	sshSettingsWire struct {
+		Enabled         bool `json:"enabled"`
+		DefaultTTLHours int  `json:"default_ttl_hours"`
+		proofWire
+	}
+	hostUpdateWire struct {
+		hub.HostInput
+		proofWire
+	}
+	// hostGroupUpdateWire is the PUT body (the id is the path's).
+	hostGroupUpdateWire struct {
+		state.SSHHostGroup
+		NoHostCerts *bool `json:"no_host_certs,omitempty"`
+		HostCerts   *bool `json:"host_certs,omitempty"`
+		proofWire
+	}
+	hostGroupCreateWire struct {
+		ID string `json:"id"`
+		hostGroupUpdateWire
+	}
+	grantDraftWire struct {
+		state.SSHGrant
+		ID             string `json:"id,omitempty"`
+		GroupID        int    `json:"group_id,omitempty"`
+		PrivilegedSave *bool  `json:"privileged_save,omitempty"`
+	}
+	grantWire struct {
+		grantDraftWire
+		Confirm string `json:"confirm,omitempty"`
+		proofWire
+	}
+	certRevokeWire struct {
+		User         string   `json:"user,omitempty"`
+		Fingerprints []string `json:"fingerprints,omitempty"`
+	}
+)
+
+// wireKeys are typ's JSON keys, sorted, the neverWritten ones aside.
+func wireKeys(typ reflect.Type) []string {
+	var out []string
+	for _, f := range jsonFields(typ) {
+		if !neverWritten[f.owner.String()+"."+f.name] {
+			out = append(out, f.name)
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
+// TestOpenAPIAccessSchemas (Plan 6): the Access page's operations (SSH
+// access, VPN devices, a person's sign-in history) and the people SSH
+// card's have their schemas, each answer and request body compared with
+// the Go type the handler writes or decodes, and the enums the UI
+// switches on equal to the Go constants.
+func TestOpenAPIAccessSchemas(t *testing.T) {
+	spec := loadOpenAPI(t)
+	ty := func(v any) reflect.Type { return reflect.TypeOf(v) }
+	// Each wire type has its handler type's keys (less the left-out ones).
+	for _, w := range []struct {
+		wire, body reflect.Type
+		minus      []string
+	}{
+		{ty(sshSettingsWire{}), ty(sshSettingsBody{}), nil},
+		{ty(hostUpdateWire{}), ty(sshHostBody{}), nil},
+		{ty(hostGroupUpdateWire{}), ty(hostGroupBody{}), []string{"id", "no_host_certs"}},
+		{ty(hostGroupCreateWire{}), ty(hostGroupBody{}), []string{"no_host_certs"}},
+		{ty(grantDraftWire{}), ty(state.SSHGrant{}), []string{"privileged_save"}},
+		{ty(grantWire{}), ty(grantBody{}), []string{"privileged_save"}},
+		{ty(certRevokeWire{}), ty(certRevokeBody{}), nil},
+	} {
+		want := slices.DeleteFunc(wireKeys(w.body), func(k string) bool { return slices.Contains(w.minus, k) })
+		if got := wireKeys(w.wire); !slices.Equal(got, want) {
+			t.Errorf("%s keys %v, want %s's %v", w.wire, got, w.body, want)
+		}
+	}
+	for _, c := range []struct {
+		method, path, status string
+		resp, req            reflect.Type // nil: no body
+		ignored              bool         // the handler reads no body (an optional empty object)
+	}{
+		{"get", "/api/ssh/settings", "200", ty(sshSettingsPage{}), nil, false},
+		{"put", "/api/ssh/settings", "200", ty(sshSettingsPage{}), ty(sshSettingsWire{}), false},
+		{"get", "/api/ssh/hosts", "200", ty(sshHostsAnswer{}), nil, false},
+		{"post", "/api/ssh/hosts", "200", ty(sshHostCode{}), ty(sshHostBody{}), false},
+		{"put", "/api/ssh/hosts/{id}", "204", nil, ty(hostUpdateWire{}), false},
+		{"delete", "/api/ssh/hosts/{id}", "204", nil, ty(proofBody{}), false},
+		{"post", "/api/ssh/hosts/{id}/code", "200", ty(sshHostCode{}), ty(proofBody{}), false},
+		{"post", "/api/ssh/hosts/{id}/accounts/{name}/remove", "204", nil, nil, true},
+		{"get", "/api/ssh/hosts/{id}/access", "200", ty(sshRowsAnswer{}), nil, false},
+		{"get", "/api/ssh/hostgroups", "200", ty(sshHostGroupsAnswer{}), nil, false},
+		{"post", "/api/ssh/hostgroups", "204", nil, ty(hostGroupCreateWire{}), false},
+		{"put", "/api/ssh/hostgroups/{id}", "204", nil, ty(hostGroupUpdateWire{}), false},
+		{"delete", "/api/ssh/hostgroups/{id}", "204", nil, nil, false},
+		{"get", "/api/ssh/hostgroups/{id}/access", "200", ty(sshRowsAnswer{}), nil, false},
+		{"get", "/api/ssh/people/{u}/access", "200", ty(sshRowsAnswer{}), nil, false},
+		{"get", "/api/ssh/grants", "200", ty(sshGrantsAnswer{}), nil, false},
+		{"post", "/api/ssh/grants", "200", ty(state.SSHGrant{}), ty(grantWire{}), false},
+		{"put", "/api/ssh/grants/{id}", "200", ty(state.SSHGrant{}), ty(grantWire{}), false},
+		{"delete", "/api/ssh/grants/{id}", "204", nil, nil, false},
+		{"post", "/api/ssh/grants/check", "200", ty(hub.GrantCheck{}), ty(grantDraftWire{}), false},
+		{"post", "/api/ssh/grants/preview", "200", ty(grantPreview{}), ty(grantDraftWire{}), false},
+		{"get", "/api/ssh/certificates", "200", ty(hub.SSHCertificatesView{}), nil, false},
+		{"post", "/api/ssh/certificates/revoke", "200", ty(sshRevokedAnswer{}), ty(certRevokeWire{}), false},
+		{"post", "/api/ssh/certificates/unrevoke", "200", ty(sshUnrevokedAnswer{}), ty(certUnrevokeBody{}), false},
+		{"post", "/api/ssh/host-certificates", "200", ty(cliapi.HostCertAnswer{}), ty(hostKeyBody{}), false},
+		{"get", "/api/vpn/devices", "200", ty([]hub.HostDeviceView{}), nil, false},
+		{"delete", "/api/vpn/devices/{id}", "204", nil, nil, false},
+		{"get", "/api/directory/users/{username}/signin/history", "200", ty(hub.HistoryPage{}), nil, false},
+		{"get", "/api/me/ssh", "200", ty(hub.PersonSSH{}), nil, false},
+		{"post", "/api/me/ssh/revoke-all", "200", ty(sshRevokedAnswer{}), nil, true},
+		{"get", "/api/directory/users/{u}/ssh", "200", ty(hub.PersonSSH{}), nil, false},
+		{"post", "/api/directory/users/{u}/ssh/revoke-all", "200", ty(sshRevokedAnswer{}), nil, true},
+	} {
+		k := strings.ToUpper(c.method) + " " + c.path
+		op, ok := spec.Paths[c.path][c.method]
+		if !ok {
+			t.Errorf("spec lacks %s", k)
+			continue
+		}
+		if op.Schema == "todo" {
+			t.Errorf("%s is still x-portcullis-schema: todo", k)
+		}
+		resp, ok := op.Responses[c.status]
+		switch {
+		case !ok:
+			t.Errorf("%s: no %s answer", k, c.status)
+		case c.resp == nil:
+			if len(resp.Content) != 0 {
+				t.Errorf("%s %s: a body, the handler writes none", k, c.status)
+			}
+		case resp.Content["application/json"].Schema == nil:
+			t.Errorf("%s: no %s application/json answer", k, c.status)
+		default:
+			checkSchema(t, spec, k+" "+c.status, resp.Content["application/json"].Schema, c.resp)
+		}
+		rs := op.RequestBody.Content["application/json"].Schema
+		switch {
+		case c.ignored:
+			props, _ := rs["properties"].(map[string]any)
+			if op.RequestBody.Required || rs == nil || rs["type"] != "object" || rs["additionalProperties"] != false || len(props) != 0 {
+				t.Errorf("%s: the handler reads no body: want an optional empty object, got required=%v %v", k, op.RequestBody.Required, rs)
+			}
+		case c.req == nil:
+			if len(op.RequestBody.Content) != 0 {
+				t.Errorf("%s: a request body, the handler reads none", k)
+			}
+		case !op.RequestBody.Required || rs == nil:
+			t.Errorf("%s: want a required application/json request body", k)
+		default:
+			checkSchema(t, spec, k+" request", rs, c.req)
+		}
+	}
+
+	// The enums, from the Go constants (items: an array property's).
+	enum := func(schema, name string) []string {
+		props, _ := spec.Components.Schemas[schema]["properties"].(map[string]any)
+		p, _ := props[name].(map[string]any)
+		var got []string
+		for _, v := range asList(p["enum"]) {
+			got = append(got, fmt.Sprint(v))
+		}
+		return got
+	}
+	kinds := func(ks ...signinhistory.Kind) []string {
+		var out []string
+		for _, k := range ks {
+			out = append(out, string(k))
+		}
+		return out
+	}
+	for _, e := range []struct {
+		schema, name string
+		want         []string
+	}{
+		{"SSHHostView", "state", []string{hub.HostStateReady, hub.HostStateProblem, hub.HostStateStale, hub.HostStateWaiting, hub.HostStateRemoved, hub.HostStateUnmanaged}},
+		{"SSHHostNote", "code", []string{hub.HostNoteStale, hub.HostNoteBehind, hub.HostNoteNotEnrolled, hub.HostNoteRemovalPending}},
+		{"HistoryEntry", "kind", kinds(signinhistory.KindSignIn, signinhistory.KindStepUp, signinhistory.KindFailed, signinhistory.KindConfirmed,
+			signinhistory.KindOpened, signinhistory.KindHelp, signinhistory.KindMethod, signinhistory.KindCertificate,
+			signinhistory.KindSSHCertificate, signinhistory.KindImpersonation)},
+	} {
+		if got := enum(e.schema, e.name); !slices.Equal(got, e.want) {
 			t.Errorf("%s.%s enum = %q, want %q", e.schema, e.name, got, e.want)
 		}
 	}

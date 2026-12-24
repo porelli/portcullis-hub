@@ -273,7 +273,7 @@ func TestPeopleVPNDevicesAdminOnly(t *testing.T) {
 	if err := v.h.RemovePersonVPNDevice(ctx, other, "alice", "x"); statusCode(err) != 403 {
 		t.Fatalf("another person removes: %v", err)
 	}
-	if err := v.h.RemovePersonVPNDevice(ctx, holder, "alice", "mesh:7"); statusCode(err) != 409 || !strings.Contains(err.Error(), "managed in Mesh tailnet") {
+	if err := v.h.RemovePersonVPNDevice(ctx, holder, "alice", "mesh:7"); statusCode(err) != 409 || err.Error() != "managed in Mesh" {
 		t.Fatalf("marketplace device: %v", err)
 	}
 	id := v.h.VPNDevices(ctx, "alice")[0].ID

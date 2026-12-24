@@ -1,0 +1,79 @@
+{
+  "issued": [
+    {
+      "time": "2026-12-22T11:40:00Z",
+      "user": "anna",
+      "host_group": "web",
+      "serial": "41",
+      "key_fp": "SHA256:q8XbN3vR1mT6yW0aLs4Hd9JkP2cE5uGf7iOz8x7fK2",
+      "principals": ["anna", "deploy"],
+      "valid_before": "2026-12-22T19:40:00Z",
+      "flow": "pkce",
+      "addr": "198.51.100.23",
+      "own": true
+    },
+    {
+      "time": "2026-12-22T11:02:00Z",
+      "user": "anna",
+      "host_group": "web",
+      "serial": "40",
+      "key_fp": "SHA256:Ld0cV7bQ2nM5xZ8wRt1Ys4Ug6Ih3Jk9Pl0OepQ1z",
+      "principals": ["anna"],
+      "valid_before": "2026-12-22T19:02:00Z",
+      "flow": "device",
+      "addr": "10.8.0.4"
+    },
+    {
+      "time": "2026-12-22T10:30:00Z",
+      "user": "anna",
+      "host_group": "db",
+      "serial": "39",
+      "key_fp": "SHA256:q8XbN3vR1mT6yW0aLs4Hd9JkP2cE5uGf7iOz8x7fK2",
+      "principals": ["anna"],
+      "valid_before": "2026-12-22T18:30:00Z",
+      "flow": "pkce",
+      "addr": "198.51.100.23",
+      "own": true
+    },
+    {
+      "time": "2026-12-22T09:12:00Z",
+      "user": "bob",
+      "host_group": "web",
+      "serial": "38",
+      "key_fp": "SHA256:m3TtA9sD2fG5hJ8kL1zX4cV7bN0mQ3wE6rT9y9wAa",
+      "principals": ["bob"],
+      "valid_before": "2026-12-22T17:12:00Z",
+      "flow": "pkce",
+      "addr": "192.0.2.44"
+    },
+    {
+      "time": "2026-12-22T05:02:00Z",
+      "user": "admin",
+      "host_group": "all",
+      "serial": "37",
+      "key_fp": "SHA256:Hn2eR5tY8uI1oP4aS7dF0gH3jK6lZ9xC2vB5nMcC0d",
+      "principals": ["root"],
+      "valid_before": "2026-12-22T06:02:00Z",
+      "flow": "pkce",
+      "addr": "10.8.0.2"
+    }
+  ],
+  "revoked": [
+    {
+      "fp": "SHA256:Zz91kT0qWb4mE7sLx2Ncr8YvJ5hDf3Ug6Pa0Pq",
+      "reason": "lost laptop",
+      "actor": "anna",
+      "added": "2026-12-18T10:20:00Z",
+      "until": "2026-12-25T10:20:00Z"
+    },
+    {
+      "fp": "SHA256:Ke77pL3mN6bV9cX2zA5sD8fG1hJ4kQ7wE0rTyu3Ld",
+      "reason": "grant deleted",
+      "actor": "admin@example.org",
+      "added": "2026-12-20T14:05:00Z",
+      "no_key": true
+    }
+  ],
+  "incomplete": ["SHA256:Ke77pL3mN6bV9cX2zA5sD8fG1hJ4kQ7wE0rTyu3Ld"],
+  "host_keys": []
+}

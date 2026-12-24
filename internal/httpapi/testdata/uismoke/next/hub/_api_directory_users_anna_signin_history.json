@@ -1,0 +1,66 @@
+{
+  "entries": [
+    {
+      "time": "2026-12-22T11:40:00Z",
+      "kind": "ssh_certificate",
+      "methods": ["security_key"],
+      "score": null,
+      "app": "",
+      "ip": "198.51.100.23",
+      "browser": "",
+      "by": "",
+      "reason": "",
+      "detail": "host group web"
+    },
+    {
+      "time": "2026-12-22T11:02:00Z",
+      "kind": "opened",
+      "methods": [],
+      "score": null,
+      "app": "nextcloud-family",
+      "ip": "10.8.0.4",
+      "browser": "Firefox <i>",
+      "by": "",
+      "reason": "",
+      "detail": ""
+    },
+    {
+      "time": "2026-12-22T10:58:00Z",
+      "kind": "sign_in",
+      "methods": ["security_key"],
+      "score": { "tenths": 48, "reason": "a security key" },
+      "app": "",
+      "ip": "10.8.0.4",
+      "browser": "Firefox <i>",
+      "by": "",
+      "reason": "",
+      "detail": ""
+    },
+    {
+      "time": "2026-12-22T10:41:00Z",
+      "kind": "failed",
+      "methods": ["totp"],
+      "score": null,
+      "app": "",
+      "ip": "203.0.113.48",
+      "browser": "Safari",
+      "by": "",
+      "reason": "invalid code",
+      "detail": ""
+    },
+    {
+      "time": "2026-12-22T09:12:00Z",
+      "kind": "impersonation",
+      "methods": [],
+      "score": null,
+      "app": "",
+      "ip": "",
+      "browser": "",
+      "by": "admin@example.org",
+      "reason": "",
+      "detail": ""
+    }
+  ],
+  "next": "2026-12-22T09:12:00Z",
+  "unknown": []
+}

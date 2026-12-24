@@ -313,7 +313,7 @@ type freshProof struct {
 
 // errFreshAuth is the one answer to every fresh-auth failure (contract
 // §5.1: 403 "a fresh sign-in is required").
-var errFreshAuth = &StatusError{Status: 403, Err: errors.New(freshauth.Message)}
+var errFreshAuth = &StatusError{Status: 403, Err: freshauth.ErrRequired}
 
 // errFreshAuthUnavailable is the answer when fresh sign-in can't be
 // checked for a reason on the Hub's side (the Keycloak client not in

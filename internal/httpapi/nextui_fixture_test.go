@@ -18,20 +18,36 @@ import (
 	"github.com/portcullis/hub/internal/hub"
 )
 
-// TestUIFixtureHubShapes: the fixture Hub's Doctor, Usage and Live mocks
-// (Plan 5's suites, and the ones they extend) decode into the real
-// handlers' answers with no unknown field, so the suites never test a
-// shape the Hub doesn't send.
+// TestUIFixtureHubShapes: the fixture Hub's Doctor, Usage, Live and
+// Access mocks (Plans 5 and 6's suites, and the ones they extend) decode
+// into the real handlers' answers with no unknown field, so the suites
+// never test a shape the Hub doesn't send. The Access mocks also carry
+// every field Plan 6 added (a host's behind, accounts and notes, a host
+// group's editable and grant_ids, a device's manage link).
 func TestUIFixtureHubShapes(t *testing.T) {
 	for name, v := range map[string]any{
-		"_api_doctor.json":        &doctor.Report{},
-		"_api_nav-counts.json":    &navCounts{},
-		"_api_usage.json":         &hub.UsageView{},
-		"_api_usage_storage.json": &hub.StorageView{},
-		"_api_live.json":          &hub.LiveView{},
-		"_api_folders.json":       &foldersView{},
+		"hub/_api_doctor.json":        &doctor.Report{},
+		"hub/_api_nav-counts.json":    &navCounts{},
+		"hub/_api_usage.json":         &hub.UsageView{},
+		"hub/_api_usage_storage.json": &hub.StorageView{},
+		"hub/_api_live.json":          &hub.LiveView{},
+		"hub/_api_folders.json":       &foldersView{},
+		"hub/_api_ssh_settings.json":  &hub.SSHSettingsView{},
+		"hub/_api_ssh_hosts.json": &struct {
+			Hosts []hub.SSHHostView `json:"hosts"`
+		}{},
+		"hub/_api_ssh_hostgroups.json": &struct {
+			HostGroups []hub.SSHHostGroupView `json:"host_groups"`
+		}{},
+		"hub/_api_ssh_grants.json": &struct {
+			Grants []hub.SSHGrantView `json:"grants"`
+		}{},
+		"hub/_api_ssh_certificates.json":                    &hub.SSHCertificatesView{},
+		"hub/_api_vpn_devices.json":                         &[]hub.HostDeviceView{},
+		"hub/_api_directory_users_anna_signin_history.json": &hub.HistoryPage{},
+		"people/_api_me_ssh.json":                           &hub.PersonSSH{},
 	} {
-		b, err := os.ReadFile(filepath.Join(nextFixtureDir, "hub", name))
+		b, err := os.ReadFile(filepath.Join(nextFixtureDir, name))
 		if err != nil {
 			t.Fatal(err)
 		}

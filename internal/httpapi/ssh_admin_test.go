@@ -304,3 +304,142 @@ func TestHostSSHStatus(t *testing.T) {
 		t.Errorf("enabled %v", v["enabled"])
 	}
 }
+
+// TestSSHHostGroupEditable: a host group's editable is exactly the body
+// PUT takes (the strict decode accepts it, and it changes nothing), never
+// the view-only fields; grant_ids are the grants on it.
+func TestSSHHostGroupEditable(t *testing.T) {
+	e := sshPeopleEnv(t)
+	e.s.Hub.SetPeople(e.s.Directory)
+	e.s.Hub.SetSSHDirectory(e.s.Directory)
+	e.ll.AddGroup("lab-users")
+	mustDo(t, e.hub, "root", "POST", "/api/ssh/hostgroups", `{"id":"web","label":"W","vpn_via":["netbird"],"host_certs":false,"patterns":["*.web.example.org"]}`, 204)
+	mustDo(t, e.hub, "root", "POST", "/api/ssh/hostgroups", `{"id":"lab","label":"Lab"}`, 204)
+	var g struct {
+		ID string `json:"id"`
+	}
+	mustDecode(t, mustDo(t, e.hub, "root", "POST", "/api/ssh/grants", `{"group":"lab-users","host_group":"lab","accounts":["{username}"],"sudo":"none"}`, 200), &g)
+	type view struct {
+		ID       string          `json:"id"`
+		Editable json.RawMessage `json:"editable"`
+		GrantIDs []string        `json:"grant_ids"`
+	}
+	read := func() map[string]view {
+		var v struct {
+			HostGroups []view `json:"host_groups"`
+		}
+		mustDecode(t, mustDo(t, e.hub, "root", "GET", "/api/ssh/hostgroups", "", 200), &v)
+		out := map[string]view{}
+		for _, x := range v.HostGroups {
+			out[x.ID] = x
+		}
+		return out
+	}
+	before := read()
+	web := before["web"]
+	var ed map[string]any
+	if err := json.Unmarshal(web.Editable, &ed); err != nil {
+		t.Fatalf("editable %s: %v", web.Editable, err)
+	}
+	for _, k := range []string{"id", "hosts", "grants", "grant_ids", "trust_command", "builtin", "names", "hints"} {
+		if _, ok := ed[k]; ok {
+			t.Errorf("editable holds %s: %s", k, web.Editable)
+		}
+	}
+	if ed["label"] != "W" || ed["host_certs"] != false {
+		t.Errorf("editable %s", web.Editable)
+	}
+	// No proof: an unchanged body needs none (anything else would be 403).
+	mustDo(t, e.hub, "root", "PUT", "/api/ssh/hostgroups/web", string(web.Editable), 204)
+	if after := read(); !reflect.DeepEqual(after, before) {
+		t.Errorf("PUT editable changed the group:\n%+v\n%+v", before, after)
+	}
+	if lab := before["lab"]; !reflect.DeepEqual(lab.GrantIDs, []string{g.ID}) || g.ID == "" {
+		t.Errorf("lab grant_ids %v, want [%s]", lab.GrantIDs, g.ID)
+	}
+	if web.GrantIDs == nil || len(web.GrantIDs) != 0 {
+		t.Errorf("web grant_ids %v, want []", web.GrantIDs)
+	}
+}
+
+// TestGrantPreviewCarriesCheck: /preview answers rows as before plus the
+// server's check; /check answers the check alone (admins, Hub listener).
+func TestGrantPreviewCarriesCheck(t *testing.T) {
+	e := sshPeopleEnv(t)
+	e.s.Hub.SetPeople(e.s.Directory)
+	e.s.Hub.SetSSHDirectory(e.s.Directory)
+	e.ll.AddGroup("lab-users")
+	mustDo(t, e.hub, "root", "POST", "/api/ssh/hostgroups", `{"id":"lab","label":"Lab"}`, 204)
+	body := `{"group":"lab-users","host_group":"lab","accounts":["{username}"],"sudo":"full"}`
+	var pv map[string]json.RawMessage
+	mustDecode(t, mustDo(t, e.hub, "root", "POST", "/api/ssh/grants/preview", body, 200), &pv)
+	for _, k := range []string{"rows", "privileged", "why", "confirm_required", "fresh_required"} {
+		if _, ok := pv[k]; !ok {
+			t.Errorf("preview has no %s: %v", k, pv)
+		}
+	}
+	if string(pv["privileged"]) != "true" || string(pv["confirm_required"]) != "true" || string(pv["fresh_required"]) != "true" || !strings.Contains(string(pv["why"]), "sudo") {
+		t.Errorf("preview check %v", pv)
+	}
+	var chk map[string]any
+	mustDecode(t, mustDo(t, e.hub, "root", "POST", "/api/ssh/grants/check", body, 200), &chk)
+	if chk["privileged"] != true || chk["confirm_required"] != true || chk["fresh_required"] != true {
+		t.Errorf("check %v", chk)
+	}
+	if _, ok := chk["rows"]; ok {
+		t.Errorf("check carries rows: %v", chk)
+	}
+	plain := mustDo(t, e.hub, "root", "POST", "/api/ssh/grants/check", `{"group":"lab-users","host_group":"lab","accounts":["{username}"],"sudo":"none"}`, 200)
+	if strings.Contains(plain, `"why"`) || !strings.Contains(plain, `"privileged":false`) {
+		t.Errorf("plain check %s", plain)
+	}
+	// Strict decode; never on the people listener; never for bob.
+	if r, _ := doAs(t, e.hub, "root", "POST", "/api/ssh/grants/check", `{"group":"lab-users","confirm":"x"}`); r.StatusCode != 400 {
+		t.Errorf("unknown field = %d", r.StatusCode)
+	}
+	if r, _ := doAs(t, e.people, "root", "POST", "/api/ssh/grants/check", body); r.StatusCode != 404 && r.StatusCode != 405 {
+		t.Errorf("people listener answers /check: %d", r.StatusCode)
+	}
+	if r, _ := doAs(t, e.hub, "bob", "POST", "/api/ssh/grants/check", body); r.StatusCode != 403 {
+		t.Errorf("bob /check = %d", r.StatusCode)
+	}
+	// The delegate's preview stays rows only (host names in why are the
+	// administrators').
+	mustDo(t, e.hub, "root", "POST", "/api/ssh/hostgroups", `{"id":"web","label":"Web","delegable":true}`, 204)
+	if b := mustDo(t, e.people, "sam", "POST", "/api/ssh/delegated/grants/preview", `{"group":"lab-users","host_group":"web","accounts":["{username}"],"sudo":"none"}`, 200); !strings.Contains(b, `"rows"`) || strings.Contains(b, "privileged") {
+		t.Errorf("delegate preview %s", b)
+	}
+}
+
+// mustDecode unmarshals body into v (a malformed answer fails the test).
+func mustDecode(t *testing.T, body string, v any) {
+	t.Helper()
+	if err := json.Unmarshal([]byte(body), v); err != nil {
+		t.Fatalf("decode %q: %v", body, err)
+	}
+}
+
+// TestGrantPreviewWithoutCheck: a draft the check can't judge (a group
+// the directory doesn't know, e.g. one not created yet) still previews:
+// rows, without the check's fields. An unknown host group is the
+// preview's own 400, as before.
+func TestGrantPreviewWithoutCheck(t *testing.T) {
+	e := sshPeopleEnv(t)
+	e.s.Hub.SetPeople(e.s.Directory)
+	e.s.Hub.SetSSHDirectory(e.s.Directory)
+	mustDo(t, e.hub, "root", "POST", "/api/ssh/hostgroups", `{"id":"lab","label":"Lab"}`, 204)
+	b := mustDo(t, e.hub, "root", "POST", "/api/ssh/grants/preview", `{"group":"no-such-group","host_group":"lab","accounts":["{username}"],"sudo":"full"}`, 200)
+	var pv map[string]json.RawMessage
+	mustDecode(t, b, &pv)
+	if _, ok := pv["rows"]; !ok {
+		t.Errorf("no rows: %s", b)
+	}
+	for _, k := range []string{"privileged", "why", "confirm_required", "fresh_required"} {
+		if _, ok := pv[k]; ok {
+			t.Errorf("preview carries %s though the draft can't be checked: %s", k, b)
+		}
+	}
+	if r, b := doAs(t, e.hub, "root", "POST", "/api/ssh/grants/preview", `{"group":"ssh_mgrs","host_group":"nope","accounts":["{username}"],"sudo":"none"}`); r.StatusCode != 400 || !strings.Contains(b, `no host group "nope"`) {
+		t.Errorf("unknown host group preview = %d %s", r.StatusCode, b)
+	}
+}

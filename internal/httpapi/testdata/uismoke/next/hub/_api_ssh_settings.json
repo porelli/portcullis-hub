@@ -1,0 +1,10 @@
+{
+  "enabled": true,
+  "default_ttl_hours": 8,
+  "user_cas": ["ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGq3m1Vb7c2Xr0pN4tYh8sK5dJ6fW9eL2aQ1zR3uT7oE portcullis-user-ca"],
+  "host_cas": ["ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIB4nT8cV2xK7mQ1pR9wL3sF6hJ0dY5gZ2aE8uN4iO1vC portcullis-host-ca"],
+  "user_ca_fp": "SHA256:u5Ca7Kp2Xm9Qr4Vt1Bn8Lw3Zs6Hd0Jf5Gy2Ec7Pa1Mk",
+  "host_ca_fp": "SHA256:h0Ca3Tq8Wn5Rv1Ys7Ku4Lp9Zm2Bx6Jd0Gf3Ec8Na5Ht",
+  "problems": ["The CLI sign-in client isn't ready: portcullis login fails until core runs ./portcullis configure."],
+  "cli_client_ready": false
+}

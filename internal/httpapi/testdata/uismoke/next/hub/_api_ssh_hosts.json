@@ -1,0 +1,129 @@
+{
+  "hosts": [
+    {
+      "id": "web-1",
+      "names": ["web-1.example.org"],
+      "addrs": [],
+      "host_groups": ["web"],
+      "managed": true,
+      "enrolled": true,
+      "removed": false,
+      "state": "ready",
+      "key_fp": "SHA256:w1Hk4Rt8Yp2Lm6Nq0Vs3Xc7Bz9Df5Gj1Ka8Ue4Io2Pw",
+      "last_sync": "2026-12-22T11:38:00Z",
+      "serial": 14,
+      "applied": 14,
+      "host_cert_until": "2026-12-29T10:00:00Z",
+      "sshd_version": "OpenSSH_9.6",
+      "findings": [],
+      "enrol_open": false,
+      "behind": false,
+      "accounts": ["anna"],
+      "notes": []
+    },
+    {
+      "id": "web-2",
+      "names": ["web-2.example.org"],
+      "addrs": [],
+      "host_groups": ["web"],
+      "managed": true,
+      "enrolled": true,
+      "removed": false,
+      "state": "stale",
+      "key_fp": "SHA256:w2Jm7Sv1Zq4Np8Lr2Wt6Yc0Bx3Df9Gh5Ka1Ue7Io4Ps",
+      "last_sync": "2026-12-22T08:29:00Z",
+      "serial": 14,
+      "applied": 12,
+      "host_cert_until": "2026-12-29T10:00:00Z",
+      "sshd_version": "OpenSSH_9.2",
+      "findings": [
+        { "kind": "sshd", "severity": "warn", "subject": "sshd_config", "detail": "<img src=x onerror=alert(1)>" },
+        { "kind": "account", "severity": "warn", "subject": "deploy", "detail": "has a password" }
+      ],
+      "enrol_open": false,
+      "behind": true,
+      "accounts": ["anna", "bob", "deploy"],
+      "notes": [
+        { "code": "stale", "text": "No sync for 3 h 12 min: the host's timer may be stopped (systemctl status portcullis-host.timer)." },
+        { "code": "behind", "text": "Bundle 12 of 14 applied: the latest changes aren't on this host yet." }
+      ]
+    },
+    {
+      "id": "db-1",
+      "names": ["db-1.lan"],
+      "addrs": [],
+      "host_groups": ["db"],
+      "managed": true,
+      "enrolled": true,
+      "removed": false,
+      "state": "ready",
+      "key_fp": "SHA256:d1Kn2Tw5Xr8Mq1Ps4Vu7Zb0Cy3Ef6Gi9Ja2Lh5Oo8Rk",
+      "last_sync": "2026-12-22T11:36:00Z",
+      "serial": 14,
+      "applied": 14,
+      "host_cert_until": "2026-12-28T10:00:00Z",
+      "findings": [],
+      "enrol_open": false,
+      "behind": false,
+      "accounts": [],
+      "notes": []
+    },
+    {
+      "id": "build-runner-of-the-very-long-named-lab-for-overflow-checks-001",
+      "names": ["build-runner-of-the-very-long-named-lab-for-overflow-checks-001.lab.example.org"],
+      "addrs": [],
+      "host_groups": ["lab"],
+      "managed": true,
+      "enrolled": false,
+      "removed": false,
+      "state": "waiting for enrolment",
+      "serial": 14,
+      "applied": 0,
+      "findings": [],
+      "enrol_open": true,
+      "behind": false,
+      "accounts": [],
+      "notes": [
+        { "code": "not_enrolled", "text": "Waiting for enrolment: run the enrolment code on the host. Get a new code from the ⋯ menu if it expired." }
+      ]
+    },
+    {
+      "id": "nas",
+      "names": ["nas.lan"],
+      "addrs": ["192.0.2.20"],
+      "host_groups": ["lab"],
+      "managed": false,
+      "enrolled": false,
+      "removed": false,
+      "state": "unmanaged",
+      "serial": 14,
+      "applied": 0,
+      "host_cert_until": "2026-12-30T10:00:00Z",
+      "findings": [],
+      "enrol_open": false,
+      "behind": false,
+      "accounts": [],
+      "notes": []
+    },
+    {
+      "id": "old-pi",
+      "names": ["old-pi.lan"],
+      "addrs": [],
+      "host_groups": ["lab"],
+      "managed": true,
+      "enrolled": true,
+      "removed": true,
+      "state": "removed",
+      "last_sync": "2026-12-19T22:10:00Z",
+      "serial": 14,
+      "applied": 11,
+      "findings": [],
+      "enrol_open": false,
+      "behind": true,
+      "accounts": [],
+      "notes": [
+        { "code": "removal_pending", "text": "Removal pending: the host removes its Portcullis accounts and files at its next sync." }
+      ]
+    }
+  ]
+}

@@ -38,10 +38,14 @@ export type TypedConfirmOptions = {
   expected: string;
   title: string;
   body: React.ReactNode;
-  confirmLabel?: string;
+  /** The approve button's words (a node: e.g. a lock icon before them). */
+  confirmLabel?: React.ReactNode;
   cancelLabel?: string;
   danger?: boolean;
-  note?: React.ReactNode;
+  /** Under the field; a function gets the typed value (e.g. "It doesn't match yet."). */
+  note?: React.ReactNode | ((typed: string) => React.ReactNode);
+  /** Extra classes on the dialog's content (e.g. a bottom sheet below md). */
+  className?: string;
   option?: TypedConfirmOption;
   onApprove?: (r: { option: boolean }) => Promise<void>;
   /**
@@ -203,6 +207,7 @@ export function TypedConfirmProvider({ children }: { children: React.ReactNode }
   const option = options?.option;
   const ticked = !!option && optionOn;
   const confirmLabel = ticked ? option.whenOn.confirmLabel : options?.confirmLabel || 'Confirm';
+  const note = typeof options?.note === 'function' ? options.note(inputValue) : options?.note;
 
   return (
     <>
@@ -210,6 +215,7 @@ export function TypedConfirmProvider({ children }: { children: React.ReactNode }
       <Dialog open={isOpen} onOpenChange={(open) => !open && handleCancel()}>
         <DialogContent
           {...dialogProps}
+          className={options?.className}
           closeProps={{ disabled: holding }}
           onEscapeKeyDown={(e) => busyRef.current && e.preventDefault()}
           onInteractOutside={(e) => busyRef.current && e.preventDefault()}
@@ -223,9 +229,12 @@ export function TypedConfirmProvider({ children }: { children: React.ReactNode }
           </DialogHeader>
           <div className="grid gap-4 py-4">
             <div className="grid gap-2">
-              <Label htmlFor="cf-typed">
+              {/* A long phrase (a full fingerprint) wraps instead of overflowing a phone. */}
+              <Label htmlFor="cf-typed" className="leading-normal">
                 Type{' '}
-                <Mono {...phraseProps}>{options?.expected}</Mono>{' '}
+                <Mono className="break-all" {...phraseProps}>
+                  {options?.expected}
+                </Mono>{' '}
                 to confirm
               </Label>
               <Input
@@ -240,7 +249,7 @@ export function TypedConfirmProvider({ children }: { children: React.ReactNode }
                 className="font-mono"
                 {...inputProps}
               />
-              {options?.note && <div className="text-sm text-text-muted">{options.note}</div>}
+              {note ? <div className="text-sm text-text-muted">{note}</div> : null}
             </div>
             {option && (
               <div

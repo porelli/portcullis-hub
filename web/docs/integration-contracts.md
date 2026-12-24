@@ -1285,6 +1285,14 @@ Next to the policy file, in the same `hub_data` directory, the Hub writes **`mcp
 
     - **Exposure drift** compares the live IngressRoutes and Middlewares with the ones the Hub would render now, field for field as on Docker (entrypoints, middlewares, the allowlist and its position, `tls.options`).
 
+- **Error kinds (NEW, UI plan 6).** Where the UI branches on a refusal, the answer names its kind: a JSON body in `"error_kind"`, a `text/plain` answer in the **`X-Portcullis-Error-Kind`** header (on both listeners). The body, status and `Content-Type` stay as they are, so the CLI, the MCP tools and the old pages see the same text. The Hub derives the kind from the error itself, never from its text; the UI takes the header only when it matches `^[a-z_]{1,40}$` and branches on the kind, never on the message. The kinds:
+
+    - **`fresh_auth_required`**: `403` "a fresh sign-in is required" (every fresh sign-in refusal, §8); the UI opens the fresh sign-in popup.
+    - **`in_use`**: `409` from deleting an SSH host group a grant or a host still uses ("grant &lt;id&gt; uses host group &lt;id&gt;: delete it first", "host &lt;id&gt; is in host group &lt;id&gt;: move it first").
+    - **`impersonating`**: `403` "not while you are signed in as someone else: Stop first" (always, from `RefuseWhileImpersonated`, §5.1 "Signing in as someone else").
+
+    Every other answer has no header.
+
 ### 5.1 People subdomain (NEW)
 
 - **`people.<domain>`** is a new core subdomain that routes to the Hub's directory UI/API. It is accessible to **any signed-in user** (not just administrators).
@@ -1441,6 +1449,8 @@ Next to the policy file, in the same `hub_data` directory, the Hub writes **`mcp
             ```
 
             `managed` is true for built-in devices, the only ones that can be renamed, removed or renewed; the others are managed in their app. `last_seen` and `expires` are RFC 3339 UTC or `null`. The Sign-in page's "VPN devices" card reads the same route.
+
+            `provider_label` is always set: the provider instance's name (§10 name: `NetBird`, `NetBird · Family`) or `Built-in (WireGuard)`. **NEW (Next.js UI, Access):** a marketplace provider's device (managed `false`, hook or static) also carries `manage`, a new-UI link (`uiroute.Link`, as the doctor's `open`) to its instance's VPN tab: `{"route": "/apps/instance/", "params": {"id": "<provider instance>", "tab": "vpn"}, "label": "Manage in <provider_label>"}`. A built-in device has no `manage` key.
 
         - `POST /vpn/api/devices` `{"name", "public_key", "code", "code_verifier", "nonce"}` → `201` `VPNDeviceConfig`:
 
@@ -2841,8 +2851,8 @@ No holder action ever sets a password or issues a certificate. Every one of them
 
 People → person → *VPN devices*, for administrators and holders of the delegated `sign_in_help` permission ("may target u", above):
 
-- **`GET /api/people/{user}/vpn-devices`** → the person's VPN devices from every provider, as `VPNDeviceView` (§5.1). No key material.
-- **`DELETE /api/people/{user}/vpn-devices/{id}`** → removes a built-in device; its address is quarantined for 7 days (§16). A marketplace device answers `409` "managed in <label>". Audited `vpn.device_removed`.
+- **`GET /api/people/{user}/vpn-devices`** → the person's VPN devices from every provider, as `VPNDeviceView` (§5.1), a provider app's device with its `manage` link. No key material.
+- **`DELETE /api/people/{user}/vpn-devices/{id}`** → removes a built-in device; its address is quarantined for 7 days (§16). A marketplace device answers `409` "managed in <provider_label>". Audited `vpn.device_removed`.
 
 Another person (neither an administrator nor allowed to target u) gets `403`. Nobody can create a VPN config for someone else in the UI; only the host operator can (`./portcullis vpn add-device`, §16).
 
@@ -3207,8 +3217,8 @@ Instance and domain operations live on the Hub listener only (never on the peopl
 | `PUT /api/instances/{id}/vpn-static/{ip}` | `{"user": "alice", "name": "workstation"}` | **NEW (VPN)** Assigns an address of a `source: static` provider to a person and a device name; static assignments are published as that provider's devices (§4). Refusals: `400` for an address outside the provider's ranges or a disabled person. Audited `vpn.static_assigned`. Twin of `assign_vpn_address` |
 | `DELETE /api/instances/{id}/vpn-static/{ip}` | — | **NEW (VPN)** Removes a static assignment. Audited `vpn.static_unassigned`. Twin of `assign_vpn_address` with `remove: true` |
 | `POST /api/instances/{id}/vpn-dns/ack` | — | **NEW (VPN)** Acknowledges the A records of a `dns: manual` provider, as shown on its VPN tab; doctor `vpn_dns_manual` clears. `404` for an unknown instance. Audited `vpn.dns_acknowledged`. No tool (admin UI only) |
-| `GET /api/vpn/devices[?user=<username>]` | — | **NEW (VPN)** Every VPN device of every provider (or one person's), static assignments included, as `VPNDeviceView` (§5.1) with the owner. No key material: no private or public key and no config text. Twin of `list_vpn_devices` |
-| `DELETE /api/vpn/devices/{id}` | — | **NEW (VPN)** Removes a built-in device; its address is quarantined for 7 days (§16). A marketplace device answers `409` "managed in <label>". Audited `vpn.device_removed`. Twin of `remove_vpn_device` |
+| `GET /api/vpn/devices[?user=<username>]` | — | **NEW (VPN)** Every VPN device of every provider (or one person's), static assignments included, as `VPNDeviceView` (§5.1) with the owner (`user`); a provider app's device carries `manage`, the link to its instance's VPN tab (**NEW, Next.js UI**). No key material: no private or public key and no config text. Twin of `list_vpn_devices` |
+| `DELETE /api/vpn/devices/{id}` | — | **NEW (VPN)** Removes a built-in device; its address is quarantined for 7 days (§16). A marketplace device answers `409` "managed in <provider_label>". Audited `vpn.device_removed`. Twin of `remove_vpn_device` |
 | `GET /api/instances/{id}/mail-provider` | — | **NEW (mail provider)** The instance's Mail tab (§19.9): wired or not, its mode, the provider's `GET /v1/provider`, the void and hold state, why wiring is refused, and the warning. `404` for an instance whose template has no `mail:` block. No tool |
 | `PUT /api/instances/{id}/mail-provider` | `{"wired": true, "confirm": "<id>", "code", "code_verifier", "nonce"}` or `{"wired": false, "drain": true}` | **NEW (mail provider)** *Use as this server's mail*: wire, re-confirm or unwire the mail provider (§19.9), in the background: `202` with the op (`mail_wire` or `mail_unwire`) and the warning. Full administrators only, a fresh sign-in and the typed id to wire or re-confirm; `403` with an AI or MCP token. Audited `mail.provider_wired` / `mail.provider_unwired`. No tool, ever |
 | `POST /api/mail/provider/switch` | `{"to", "confirm", "confirm_empty", "code", "code_verifier", "nonce"}` | **NEW (mail provider)** Switch the mail provider to `to` (§19.9), in the background: `202` with the op `mail_switch` on `to`'s record. Audited `mail.provider_switched`. No tool, ever |
@@ -7260,9 +7270,18 @@ Match Group portcullis-users
 | `GET /api/ssh/hostgroups/{id}/access`, `GET /api/ssh/hosts/{id}/access?root=1`, `GET /api/ssh/people/{u}/access` | the previews (§9.8 of the design) |
 | `GET` / `POST /api/ssh/hosts`, `PUT` / `DELETE /api/ssh/hosts/{id}`, `POST /api/ssh/hosts/{id}/code` | `POST` and `/code` answer `{id, code}` once (fresh sign-in); `DELETE` takes the proof |
 | `POST /api/ssh/hosts/{id}/accounts/{name}/remove` | the bundle's `remove` |
-| `GET` / `POST /api/ssh/grants`, `PUT` / `DELETE /api/ssh/grants/{id}`, `POST /api/ssh/grants/preview` | `{…grant, confirm, code, code_verifier, nonce}`; `confirm` is the group's name typed again |
+| `GET` / `POST /api/ssh/grants`, `PUT` / `DELETE /api/ssh/grants/{id}`, `POST /api/ssh/grants/preview` | `{…grant, confirm, code, code_verifier, nonce}`; `confirm` is the group's name typed again; `/preview` takes the grant alone and answers `{rows, privileged, why, confirm_required, fresh_required}` (`rows` the host group's access as it would be, the rest the check below — the four are absent when the draft can't be checked, e.g. a group the directory doesn't know yet) |
+| `POST /api/ssh/grants/check` | the server's check of a draft grant: takes the grant alone (strict decode; an `id` names the stored grant it replaces) and answers `{privileged, why, confirm_required, fresh_required}`, by the same decisions the save makes — `privileged` includes a managed host reporting the account sudo-capable or not having reported yet (RR-H1), `why` (omitted when not privileged) is the Hub's reason, `confirm_required` = the save needs `confirm`, `fresh_required` = it needs the proof (an unchanged privileged grant already saved through the privileged path needs neither; an edit sent without the stored grant's `group_id` counts as another group, a widening edit, as the save judges it). No MCP tool. |
 | `GET /api/ssh/certificates[?user=]`, `POST /api/ssh/certificates/revoke` | `{user, fingerprints}` (none listed: all of the person's unexpired) |
 | `POST /api/ssh/host-certificates` | *Sign a host key*: `{host_group, public_key, names, code, code_verifier, nonce}`, `pc_fresh` `security_key` or `yubikey_cert` |
+
+**Host and host-group facts.** So the UI never re-derives them:
+
+- each host of `GET /api/ssh/hosts` has `state` — one of `ready`, `problem`, `stale` (no sync for over 15 min), `waiting for enrolment`, `removed`, `unmanaged` (the MCP tool `ssh_hosts` reads the same string) — plus:
+    - `behind`: managed, enrolled and the last applied bundle (`applied`) older than `serial`;
+    - `accounts`: the last report's present accounts, sorted (the host's own words, untrusted text); `[]` when none;
+    - `notes`: `[{code, text}]`, the Hub's own words about the host, `[]` when none. `code` is `removal_pending` (a removed host: its only note), `not_enrolled` (managed, not enrolled: its only note), `stale` ("No sync for 3 h 12 min: the host's timer may be stopped (systemctl status portcullis-host.timer).") or `behind` ("Bundle 12 of 14 applied: the latest changes aren't on this host yet."). Unmanaged hosts have none.
+- each host group of `GET /api/ssh/hostgroups` has `editable` — exactly the body `PUT /api/ssh/hostgroups/{id}` takes, with `host_certs` as its one host-certificate field (never `no_host_certs`, `hosts`, `grants`, `trust_command`, `builtin` or another view field), so sending it back unchanged changes nothing — and `grant_ids`, the ids of the grants on it, sorted (`[]` when none).
 
 **People listener:** `GET /api/me/ssh` (the card), `POST /api/me/ssh/revoke-all`; `GET /api/directory/users/{u}/ssh` and `POST …/ssh/revoke-all` (administrators; `sign_in_help` holders who may target the person — administrators' certificates by administrators only); `GET|POST /api/ssh/delegated/grants`, `PUT|DELETE /api/ssh/delegated/grants/{id}`, `POST /api/ssh/delegated/grants/preview`, `GET /api/ssh/delegated/hostgroups/{id}/access` (`ssh_access` holders; delegable host groups only).
 

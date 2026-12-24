@@ -8,7 +8,14 @@ process.env.TZ = 'Pacific/Auckland';
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import * as React from 'react';
 import { screen } from '@testing-library/react';
-import { formatHubDateTime, formatHubHHMM, agoWords, useHubTime } from '../lib/time/hub-time';
+import {
+  formatHubDateTime,
+  formatHubHHMM,
+  agoWords,
+  hubDate,
+  shortHubDateTime,
+  useHubTime,
+} from '../lib/time/hub-time';
 import { json, makeSession, mockApi, renderWithSession } from '../../../packages/ui/test/session-fixture';
 
 const ISO = '2026-12-22T01:30:00Z';
@@ -65,6 +72,27 @@ describe('hub time', () => {
     expect(formatHubHHMM('2026-12-21T23:00:00Z', 'Europe/Rome')).toBe('00:00');
   });
 
+  it('short times drop the current year', () => {
+    const now = Date.parse('2026-12-24T09:00:00Z');
+    // The Hub's zone (Rome), never the browser's (Auckland: 23 Dec 00:40 would be 23 Dec 13:40).
+    expect(shortHubDateTime('2026-12-22T10:40:00Z', 'Europe/Rome', now)).toBe('22 Dec, 11:40');
+    expect(shortHubDateTime('2025-12-22T10:40:00Z', 'Europe/Rome', now)).toBe('22 Dec 2025, 11:40');
+    // The year is the zone's: 31 Dec 23:30 UTC is already 2027 in Rome.
+    expect(shortHubDateTime('2026-12-31T23:30:00Z', 'Europe/Rome', now)).toBe('1 Jan 2027, 00:30');
+    expect(shortHubDateTime('2026-12-31T23:30:00Z', 'Europe/Rome', Date.parse('2027-01-01T00:00:00Z'))).toBe(
+      '1 Jan, 00:30'
+    );
+    expect(hubDate('2026-12-29T10:00:00Z', 'Europe/Rome')).toBe('29 Dec 2026');
+    expect(hubDate('2026-12-28T23:30:00Z', 'Europe/Rome')).toBe('29 Dec 2026');
+    // None, unreadable or before 2000 (a zero time) reads "—", as the old when() did.
+    for (const bad of ['', 'not a time', '0001-01-01T00:00:00Z', '1999-12-31T12:00:00Z']) {
+      expect(shortHubDateTime(bad, 'Europe/Rome', now)).toBe('—');
+      expect(hubDate(bad, 'Europe/Rome')).toBe('—');
+    }
+    expect(shortHubDateTime(undefined as unknown as string, 'Europe/Rome', now)).toBe('—');
+    expect(hubDate(null as unknown as string, 'Europe/Rome')).toBe('—');
+  });
+
   it('an unreadable time reads as given', () => {
     expect(formatHubDateTime('not a time', 'Europe/Rome')).toBe('not a time');
   });
@@ -87,12 +115,19 @@ describe('hub time', () => {
       return React.createElement(
         'p',
         { 'data-testid': 'probe' },
-        [t.zone, t.dateTime(ISO), t.hhmm(ISO), t.ago(ISO, Date.parse(ISO) + 2 * 86400000)].join(' | ')
+        [
+          t.zone,
+          t.dateTime(ISO),
+          t.hhmm(ISO),
+          t.ago(ISO, Date.parse(ISO) + 2 * 86400000),
+          t.short('2020-03-04T05:06:00Z'),
+          t.date(ISO),
+        ].join(' | ')
       );
     }
     renderWithSession(React.createElement(Probe));
     expect(await screen.findByTestId('probe')).toHaveTextContent(
-      'Europe/Rome | 22 Dec 2026, 02:30 | 02:30 | 2 days ago'
+      'Europe/Rome | 22 Dec 2026, 02:30 | 02:30 | 2 days ago | 4 Mar 2020, 06:06 | 22 Dec 2026'
     );
   });
 });

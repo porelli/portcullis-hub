@@ -45,6 +45,10 @@ const clockSkew = 60 * time.Second
 // Message is the one text every refusal answers (403).
 const Message = "a fresh sign-in is required"
 
+// ErrRequired is the one refusal sentinel (Plan 6 Task 1). Every fresh-sign-in
+// refusal wraps it, so the UI can branch on the kind without matching text.
+var ErrRequired = errors.New(Message)
+
 // FreshMethods are the values pc_fresh may carry: the seven sign-in method
 // ids (contract §8.1 "Methods"), each only while Config.Accepted lists it
 // (switched on). Anything else (a setup link's inv, an amr value, a

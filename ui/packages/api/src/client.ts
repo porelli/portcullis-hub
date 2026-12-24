@@ -281,6 +281,32 @@ export type LiveSignIns = components['schemas']['LiveSignIns'];
 export type LiveSignIn = components['schemas']['LiveSignIn'];
 export type LiveIP = components['schemas']['LiveIP'];
 export type LiveExtras = components['schemas']['LiveExtras'];
+/** Access (Plan 6): GET|PUT /api/ssh/settings. */
+export type SSHSettingsView = components['schemas']['SSHSettingsView'];
+/** GET /api/ssh/hosts' hosts. */
+export type SSHHostView = components['schemas']['SSHHostView'];
+export type SSHHostNote = components['schemas']['SSHHostNote'];
+/** GET /api/ssh/hostgroups' host groups. */
+export type SSHHostGroupView = components['schemas']['SSHHostGroupView'];
+/** A host group's stored fields as PUT takes them (its `editable`: host_certs, never no_host_certs). */
+export type SSHHostGroup = components['schemas']['SSHHostGroupEditable'];
+/** GET /api/ssh/grants' grants. */
+export type SSHGrantView = components['schemas']['SSHGrantView'];
+/** A grant as stored (the save's answer). */
+export type SSHGrant = components['schemas']['SSHGrant'];
+/** POST /api/ssh/grants/check; /preview's four fields too (all absent when the draft can't be checked). */
+export type GrantCheck = components['schemas']['GrantCheck'];
+export type AccessRow = components['schemas']['AccessRow'];
+export type SSHCertificatesView = components['schemas']['SSHCertificatesView'];
+export type IssuedRecord = components['schemas']['IssuedRecord'];
+export type SSHRevokedView = components['schemas']['SSHRevokedView'];
+/** GET /api/vpn/devices' devices (`manage` on a provider app's device). */
+export type HostDeviceView = components['schemas']['HostDeviceView'];
+/** GET /api/directory/users/{username}/signin/history. */
+export type HistoryPage = components['schemas']['HistoryPage'];
+export type HistoryEntry = components['schemas']['HistoryEntry'];
+/** GET /api/me/ssh and /api/directory/users/{u}/ssh: the people SSH card. */
+export type MySSHView = components['schemas']['MySSHView'];
 
 /**
  * Session loss detection.
@@ -614,9 +640,13 @@ export async function unwrap<T>(response: FetchResult): Promise<T> {
   }
   // The body may have been consumed by openapi-fetch (typed as the JSON
   // Error schema, but a text body arrives as a string).
+  // A text refusal's kind is its X-Portcullis-Error-Kind header (contract
+  // §5.1), only when it is a well-formed kind; JSON answers keep error_kind.
+  const kindHeader = httpResponse.headers.get(ERROR_KIND_HEADER);
+  const kind = kindHeader !== null && ERROR_KIND.test(kindHeader) ? kindHeader : undefined;
   const rawError: unknown = response.error;
   if (typeof rawError === 'string') {
-    throw new ApiError(rawError.trim().substring(0, MAX_MESSAGE) || generic, status);
+    throw new ApiError(rawError.trim().substring(0, MAX_MESSAGE) || generic, status, kind);
   }
   let text: string;
   try {
@@ -624,8 +654,14 @@ export async function unwrap<T>(response: FetchResult): Promise<T> {
   } catch {
     throw new ApiError('Could not read error response', status);
   }
-  throw new ApiError(text.trim().substring(0, MAX_MESSAGE) || generic, status);
+  throw new ApiError(text.trim().substring(0, MAX_MESSAGE) || generic, status, kind);
 }
+
+/** The header naming a text/plain refusal's kind (contract §5.1). */
+const ERROR_KIND_HEADER = 'X-Portcullis-Error-Kind';
+
+/** A well-formed error kind. */
+const ERROR_KIND = /^[a-z_]{1,40}$/;
 
 /** The longest text/plain error body shown as a message. */
 const MAX_MESSAGE = 200;

@@ -284,3 +284,124 @@ func TestBreakglassKeyRevocable(t *testing.T) {
 		t.Error("the break-glass key isn't recorded")
 	}
 }
+
+// writeReportForTest stores host id's last report as HostReport would.
+func writeReportForTest(t *testing.T, h *Hub, id string, r cliapi.Report) {
+	t.Helper()
+	raw, _ := json.Marshal(StoredReport{Received: sshNow, Report: r})
+	if err := os.MkdirAll(filepath.Dir(h.reportPath(id)), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(h.reportPath(id), raw, 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// TestSSHHostFacts: behind, the reported accounts and the Hub's notes,
+// so the UI doesn't derive them.
+func TestSSHHostFacts(t *testing.T) {
+	f := newSSHFixture(t)
+	key := hostKey(t)
+	f.h.mu.Lock()
+	f.h.st.SSH.Hosts = map[string]state.SSHHost{
+		"web-1":  {HostGroups: []string{"web"}, Managed: true, HostKey: key, Serial: 14, LastSync: sshNow.Add(-(3*time.Hour + 12*time.Minute))},
+		"web-2":  {HostGroups: []string{"web"}, Managed: true, HostKey: hostKey(t), Serial: 14, LastSync: sshNow.Add(-time.Minute)},
+		"new-1":  {HostGroups: []string{"web"}, Managed: true},
+		"gone-1": {HostGroups: []string{"web"}, Managed: true, HostKey: hostKey(t), Removed: true, LastSync: sshNow},
+		"lab-1":  {Names: []string{"lab-1.example.com"}, HostGroups: []string{"web"}},
+	}
+	f.h.mu.Unlock()
+	writeReportForTest(t, f.h, "web-1", cliapi.Report{HostID: "web-1", Serial: 12, Accounts: cliapi.ReportAccounts{Present: []string{"bob", "anna"}}})
+	writeReportForTest(t, f.h, "web-2", cliapi.Report{HostID: "web-2", Serial: 14})
+	got := map[string]SSHHostView{}
+	for _, v := range f.h.SSHHosts() {
+		got[v.ID] = v
+	}
+	codes := func(v SSHHostView) []string {
+		out := []string{}
+		for _, n := range v.Notes {
+			out = append(out, n.Code)
+		}
+		return out
+	}
+	text := func(v SSHHostView, code string) string {
+		for _, n := range v.Notes {
+			if n.Code == code {
+				return n.Text
+			}
+		}
+		return ""
+	}
+	w1 := got["web-1"]
+	if !w1.Behind || !slices.Equal(codes(w1), []string{"stale", "behind"}) {
+		t.Errorf("web-1 behind=%v notes=%v", w1.Behind, w1.Notes)
+	}
+	if s := text(w1, "behind"); !strings.HasPrefix(s, "Bundle 12 of 14 applied") {
+		t.Errorf("behind note %q", s)
+	}
+	if s := text(w1, "stale"); s != "No sync for 3 h 12 min: the host's timer may be stopped (systemctl status portcullis-host.timer)." {
+		t.Errorf("stale note %q", s)
+	}
+	if !slices.Equal(w1.Accounts, []string{"anna", "bob"}) {
+		t.Errorf("accounts %v", w1.Accounts)
+	}
+	if w2 := got["web-2"]; w2.Behind || len(w2.Notes) != 0 || w2.State != "ready" {
+		t.Errorf("web-2 %+v", w2)
+	}
+	if n := got["new-1"]; !slices.Equal(codes(n), []string{"not_enrolled"}) || n.Behind {
+		t.Errorf("new-1 notes %v", n.Notes)
+	}
+	if g := got["gone-1"]; !slices.Equal(codes(g), []string{"removal_pending"}) {
+		t.Errorf("gone-1 notes %v", g.Notes)
+	}
+	if l := got["lab-1"]; l.Behind || len(l.Notes) != 0 || l.Notes == nil || l.Accounts == nil {
+		t.Errorf("unmanaged %+v", l)
+	}
+	raw, _ := json.Marshal(got["lab-1"])
+	if !strings.Contains(string(raw), `"accounts":[]`) || !strings.Contains(string(raw), `"notes":[]`) || !strings.Contains(string(raw), `"behind":false`) {
+		t.Errorf("unmanaged JSON %s", raw)
+	}
+}
+
+func TestSyncAgoWords(t *testing.T) {
+	for d, want := range map[time.Duration]string{
+		20 * time.Second:              "1 min",
+		45 * time.Minute:              "45 min",
+		3*time.Hour + 12*time.Minute:  "3 h 12 min",
+		5 * time.Hour:                 "5 h",
+		50*time.Hour + 30*time.Minute: "2 d 2 h",
+		72 * time.Hour:                "3 d",
+	} {
+		if got := syncAgoWords(d); got != want {
+			t.Errorf("syncAgoWords(%v) = %q, want %q", d, got, want)
+		}
+	}
+}
+
+// TestSSHHostGroupViewFacts: editable is exactly what PUT takes; the
+// grants on the group by id.
+func TestSSHHostGroupViewFacts(t *testing.T) {
+	f := newSSHFixture(t)
+	f.h.mu.Lock()
+	f.h.st.SSH.HostGroups["web"] = state.SSHHostGroup{Label: "Web", NoHostCerts: true, VPNVia: []string{"netbird"}}
+	f.h.st.SSH.Grants = append(f.h.st.SSH.Grants, state.SSHGrant{ID: "g-a-web", Group: "ssh_ops", HostGroup: "web", Accounts: []string{"deploy"}, Sudo: "none"})
+	f.h.mu.Unlock()
+	for _, v := range f.h.SSHHostGroups() {
+		if v.ID != "web" {
+			continue
+		}
+		if !slices.Equal(v.GrantIDs, []string{"g-a-web", "g-deploy", "g-web"}) {
+			t.Errorf("grant ids %v", v.GrantIDs)
+		}
+		if v.Editable.Label != "Web" || v.Editable.HostCerts || !slices.Equal(v.Editable.VPNVia, []string{"netbird"}) {
+			t.Errorf("editable %+v", v.Editable)
+		}
+		// One fact: host_certs, never the stored no_host_certs.
+		raw, _ := json.Marshal(v.Editable)
+		if strings.Contains(string(raw), "no_host_certs") || !strings.Contains(string(raw), `"host_certs":false`) {
+			t.Errorf("editable JSON %s", raw)
+		}
+		return
+	}
+	t.Fatal("no web host group")
+}
