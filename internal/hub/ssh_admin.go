@@ -350,7 +350,7 @@ func hostNotes(v SSHHostView, now time.Time) []SSHHostNote {
 	case !v.Enrolled:
 		return append(out, SSHHostNote{HostNoteNotEnrolled, "Waiting for enrolment: run the enrolment code on the host. Get a new code from the ⋯ menu if it expired."})
 	}
-	if v.State == "stale" {
+	if v.State == HostStateStale {
 		when := "No sync yet"
 		if v.LastSync != nil {
 			when = "No sync for " + syncAgoWords(now.Sub(*v.LastSync))
@@ -424,21 +424,31 @@ func nonNilFindings(f []cliapi.Finding) []cliapi.Finding {
 func hostState(v SSHHostView, now time.Time) string {
 	switch {
 	case v.Removed:
-		return "removed"
+		return HostStateRemoved
 	case !v.Managed:
-		return "unmanaged"
+		return HostStateUnmanaged
 	case !v.Enrolled:
-		return "waiting for enrolment"
+		return HostStateWaiting
 	case v.LastSync == nil || now.Sub(*v.LastSync) > hostStaleAfter:
-		return "stale"
+		return HostStateStale
 	}
 	for _, f := range v.Findings {
 		if f.Severity == cliapi.SeverityProblem {
-			return "problem"
+			return HostStateProblem
 		}
 	}
-	return "ready"
+	return HostStateReady
 }
+
+// The host states (SSHHostView.State; MCP's ssh_hosts reads them too).
+const (
+	HostStateReady     = "ready"
+	HostStateProblem   = "problem"
+	HostStateStale     = "stale"
+	HostStateWaiting   = "waiting for enrolment"
+	HostStateRemoved   = "removed"
+	HostStateUnmanaged = "unmanaged"
+)
 
 // UpdateHost changes a host's names, addresses and host groups (Managed
 // stays as it was). Any change of them changes access (who reaches the

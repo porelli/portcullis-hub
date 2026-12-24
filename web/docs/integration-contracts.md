@@ -1450,6 +1450,8 @@ Next to the policy file, in the same `hub_data` directory, the Hub writes **`mcp
 
             `managed` is true for built-in devices, the only ones that can be renamed, removed or renewed; the others are managed in their app. `last_seen` and `expires` are RFC 3339 UTC or `null`. The Sign-in page's "VPN devices" card reads the same route.
 
+            `provider_label` is always set: the provider instance's name (§10 name: `NetBird`, `NetBird · Family`) or `Built-in (WireGuard)`. **NEW (Next.js UI, Access):** a marketplace provider's device (managed `false`, hook or static) also carries `manage`, a new-UI link (`uiroute.Link`, as the doctor's `open`) to its instance's VPN tab: `{"route": "/apps/instance/", "params": {"id": "<provider instance>", "tab": "vpn"}, "label": "Manage in <provider_label>"}`. A built-in device has no `manage` key.
+
         - `POST /vpn/api/devices` `{"name", "public_key", "code", "code_verifier", "nonce"}` → `201` `VPNDeviceConfig`:
 
             ```json
@@ -2849,8 +2851,8 @@ No holder action ever sets a password or issues a certificate. Every one of them
 
 People → person → *VPN devices*, for administrators and holders of the delegated `sign_in_help` permission ("may target u", above):
 
-- **`GET /api/people/{user}/vpn-devices`** → the person's VPN devices from every provider, as `VPNDeviceView` (§5.1). No key material.
-- **`DELETE /api/people/{user}/vpn-devices/{id}`** → removes a built-in device; its address is quarantined for 7 days (§16). A marketplace device answers `409` "managed in <label>". Audited `vpn.device_removed`.
+- **`GET /api/people/{user}/vpn-devices`** → the person's VPN devices from every provider, as `VPNDeviceView` (§5.1), a provider app's device with its `manage` link. No key material.
+- **`DELETE /api/people/{user}/vpn-devices/{id}`** → removes a built-in device; its address is quarantined for 7 days (§16). A marketplace device answers `409` "managed in <provider_label>". Audited `vpn.device_removed`.
 
 Another person (neither an administrator nor allowed to target u) gets `403`. Nobody can create a VPN config for someone else in the UI; only the host operator can (`./portcullis vpn add-device`, §16).
 
@@ -3215,8 +3217,8 @@ Instance and domain operations live on the Hub listener only (never on the peopl
 | `PUT /api/instances/{id}/vpn-static/{ip}` | `{"user": "alice", "name": "workstation"}` | **NEW (VPN)** Assigns an address of a `source: static` provider to a person and a device name; static assignments are published as that provider's devices (§4). Refusals: `400` for an address outside the provider's ranges or a disabled person. Audited `vpn.static_assigned`. Twin of `assign_vpn_address` |
 | `DELETE /api/instances/{id}/vpn-static/{ip}` | — | **NEW (VPN)** Removes a static assignment. Audited `vpn.static_unassigned`. Twin of `assign_vpn_address` with `remove: true` |
 | `POST /api/instances/{id}/vpn-dns/ack` | — | **NEW (VPN)** Acknowledges the A records of a `dns: manual` provider, as shown on its VPN tab; doctor `vpn_dns_manual` clears. `404` for an unknown instance. Audited `vpn.dns_acknowledged`. No tool (admin UI only) |
-| `GET /api/vpn/devices[?user=<username>]` | — | **NEW (VPN)** Every VPN device of every provider (or one person's), static assignments included, as `VPNDeviceView` (§5.1) with the owner. No key material: no private or public key and no config text. Twin of `list_vpn_devices` |
-| `DELETE /api/vpn/devices/{id}` | — | **NEW (VPN)** Removes a built-in device; its address is quarantined for 7 days (§16). A marketplace device answers `409` "managed in <label>". Audited `vpn.device_removed`. Twin of `remove_vpn_device` |
+| `GET /api/vpn/devices[?user=<username>]` | — | **NEW (VPN)** Every VPN device of every provider (or one person's), static assignments included, as `VPNDeviceView` (§5.1) with the owner (`user`); a provider app's device carries `manage`, the link to its instance's VPN tab (**NEW, Next.js UI**). No key material: no private or public key and no config text. Twin of `list_vpn_devices` |
+| `DELETE /api/vpn/devices/{id}` | — | **NEW (VPN)** Removes a built-in device; its address is quarantined for 7 days (§16). A marketplace device answers `409` "managed in <provider_label>". Audited `vpn.device_removed`. Twin of `remove_vpn_device` |
 | `GET /api/instances/{id}/mail-provider` | — | **NEW (mail provider)** The instance's Mail tab (§19.9): wired or not, its mode, the provider's `GET /v1/provider`, the void and hold state, why wiring is refused, and the warning. `404` for an instance whose template has no `mail:` block. No tool |
 | `PUT /api/instances/{id}/mail-provider` | `{"wired": true, "confirm": "<id>", "code", "code_verifier", "nonce"}` or `{"wired": false, "drain": true}` | **NEW (mail provider)** *Use as this server's mail*: wire, re-confirm or unwire the mail provider (§19.9), in the background: `202` with the op (`mail_wire` or `mail_unwire`) and the warning. Full administrators only, a fresh sign-in and the typed id to wire or re-confirm; `403` with an AI or MCP token. Audited `mail.provider_wired` / `mail.provider_unwired`. No tool, ever |
 | `POST /api/mail/provider/switch` | `{"to", "confirm", "confirm_empty", "code", "code_verifier", "nonce"}` | **NEW (mail provider)** Switch the mail provider to `to` (§19.9), in the background: `202` with the op `mail_switch` on `to`'s record. Audited `mail.provider_switched`. No tool, ever |

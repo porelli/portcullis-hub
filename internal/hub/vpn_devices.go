@@ -20,6 +20,7 @@ import (
 	"github.com/portcullis/hub/internal/lldap"
 	"github.com/portcullis/hub/internal/state"
 	"github.com/portcullis/hub/internal/templates"
+	"github.com/portcullis/hub/internal/uiroute"
 	"github.com/portcullis/hub/internal/vpn"
 )
 
@@ -72,6 +73,20 @@ type VPNDeviceView struct {
 	// Managed: a built-in device (rename and remove here); else the
 	// provider's app manages it.
 	Managed bool `json:"managed"`
+	// Manage links a provider app's device to its instance's VPN tab
+	// ("Manage in <provider_label>"); absent on built-in devices.
+	Manage *uiroute.Link `json:"manage,omitempty"`
+}
+
+// BuiltinProviderLabel is the built-in provider's provider_label.
+const BuiltinProviderLabel = "Built-in (WireGuard)"
+
+// providerDevice is a marketplace provider's device view: labelled with
+// the instance's name and linked to its VPN tab.
+func providerDevice(t *templates.Template, v VPNDeviceView) VPNDeviceView {
+	v.Provider, v.ProviderLabel, v.Managed = t.ID, instanceName(t), false
+	v.Manage = &uiroute.Link{Route: "/apps/instance/", Params: map[string]string{"id": t.ID, "tab": "vpn"}, Label: "Manage in " + v.ProviderLabel}
+	return v
 }
 
 // HostInfo is what the host CLI's lock-out guard and overlap checks read
@@ -437,7 +452,7 @@ func (h *Hub) VPNDevices(ctx context.Context, user string) []VPNDeviceView {
 		if d.User != user {
 			continue
 		}
-		v := VPNDeviceView{ID: d.ID, Provider: vpn.BuiltinID, ProviderLabel: "Portcullis VPN", Name: d.Name, Address: d.IP, Expires: d.Expires, Managed: true}
+		v := VPNDeviceView{ID: d.ID, Provider: vpn.BuiltinID, ProviderLabel: BuiltinProviderLabel, Name: d.Name, Address: d.IP, Expires: d.Expires, Managed: true}
 		if at, ok := hs[d.PublicKey]; ok {
 			at := at
 			v.LastSeen, v.Online = &at, now.Sub(at) < vpnOnlineWindow
@@ -449,11 +464,10 @@ func (h *Hub) VPNDevices(ctx context.Context, user string) []VPNDeviceView {
 		if t == nil || t.Manifest.VPN == nil {
 			continue
 		}
-		label := t.Manifest.VPN.Label
 		if t.Manifest.VPN.Identity.Source == templates.VPNSourceStatic {
 			for _, s := range h.st.VPN.Static[id] {
 				if s.User == user {
-					out = append(out, VPNDeviceView{ID: id + ":" + s.IP, Provider: id, ProviderLabel: label, Name: s.Name, Address: s.IP})
+					out = append(out, providerDevice(t, VPNDeviceView{ID: id + ":" + s.IP, Name: s.Name, Address: s.IP}))
 				}
 			}
 			continue
@@ -467,7 +481,7 @@ func (h *Hub) VPNDevices(ctx context.Context, user string) []VPNDeviceView {
 				continue
 			}
 			m := pm.meta[d.IP]
-			out = append(out, VPNDeviceView{ID: d.DeviceID, Provider: id, ProviderLabel: label, Name: d.Name, Address: d.IP, Expires: d.Expires, LastSeen: m.LastSeen, Online: m.Online})
+			out = append(out, providerDevice(t, VPNDeviceView{ID: d.DeviceID, Name: d.Name, Address: d.IP, Expires: d.Expires, LastSeen: m.LastSeen, Online: m.Online}))
 		}
 	}
 	sort.SliceStable(out, func(i, j int) bool {

@@ -509,7 +509,9 @@ func TestInstanceNameEverywhere(t *testing.T) {
 		// The Sign-in page's apps (sign-in part 2 Task 6).
 		"mysignin.go": 1,
 		// The Live page's app and operation names (Live phase 1).
-		"live.go": 1}
+		"live.go": 1,
+		// A VPN device's provider_label and manage link (Plan 6 Access).
+		"vpn_devices.go": 1}
 	files, _ := filepath.Glob("*.go")
 	got := map[string]int{}
 	for _, p := range files {
@@ -533,8 +535,8 @@ func TestInstanceNameEverywhere(t *testing.T) {
 			t.Errorf("%s calls instanceName: add it here", p)
 		}
 	}
-	if total != 19 {
-		t.Errorf("%d call sites, want the 10 of §11.9 plus the instance views, the sign-in uses, signin-keycloak.json, the sign-in warnings, the MCP's sign-in classes, the Sign-in page and the Live page", total)
+	if total != 20 {
+		t.Errorf("%d call sites, want the 10 of §11.9 plus the instance views, the sign-in uses, signin-keycloak.json, the sign-in warnings, the MCP's sign-in classes, the Sign-in page, the Live page and the VPN devices", total)
 	}
 
 	f := newInstanceFixture(t, nil)

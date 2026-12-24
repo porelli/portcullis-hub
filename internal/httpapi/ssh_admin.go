@@ -89,12 +89,68 @@ func (s *Server) handleSSHSettings(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, s.sshSettingsPage(r))
 }
 
-func (s *Server) handleSSHSetSettings(w http.ResponseWriter, r *http.Request) {
-	var b struct {
-		Enabled         bool `json:"enabled"`
-		DefaultTTLHours int  `json:"default_ttl_hours"`
-		proofBody
+// sshSettingsBody is PUT /api/ssh/settings.
+type sshSettingsBody struct {
+	Enabled         bool `json:"enabled"`
+	DefaultTTLHours int  `json:"default_ttl_hours"`
+	proofBody
+}
+
+// The SSH lists' answers.
+type (
+	sshHostGroupsAnswer struct {
+		HostGroups []hub.SSHHostGroupView `json:"host_groups"`
 	}
+	sshHostsAnswer struct {
+		Hosts []hub.SSHHostView `json:"hosts"`
+	}
+	sshGrantsAnswer struct {
+		Grants []hub.SSHGrantView `json:"grants"`
+	}
+	sshRowsAnswer struct {
+		Rows []sshaccess.PreviewRow `json:"rows"`
+	}
+	// sshHostCode is Add host's and New enrolment code's answer: the code
+	// is shown once ("" for an unmanaged host).
+	sshHostCode struct {
+		ID   string `json:"id"`
+		Code string `json:"code"`
+	}
+	sshRevokedAnswer struct {
+		Revoked int `json:"revoked"`
+	}
+	sshUnrevokedAnswer struct {
+		Unrevoked bool `json:"unrevoked"`
+	}
+)
+
+// sshHostBody is POST /api/ssh/hosts and PUT /api/ssh/hosts/{id}.
+type sshHostBody struct {
+	hub.HostInput
+	proofBody
+}
+
+// certRevokeBody is POST /api/ssh/certificates/revoke.
+type certRevokeBody struct {
+	User         string   `json:"user"`
+	Fingerprints []string `json:"fingerprints"`
+}
+
+// certUnrevokeBody is POST /api/ssh/certificates/unrevoke.
+type certUnrevokeBody struct {
+	Fingerprint string `json:"fingerprint"`
+	Confirm     string `json:"confirm"`
+	proofBody
+}
+
+// hostKeyBody is POST /api/ssh/host-certificates.
+type hostKeyBody struct {
+	hub.HostKeyRequest
+	proofBody
+}
+
+func (s *Server) handleSSHSetSettings(w http.ResponseWriter, r *http.Request) {
+	var b sshSettingsBody
 	if !decodeStrictJSON(w, r, &b) {
 		return
 	}
@@ -106,7 +162,7 @@ func (s *Server) handleSSHSetSettings(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleSSHHostGroups(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, map[string]any{"host_groups": s.Hub.SSHHostGroups()})
+	writeJSON(w, sshHostGroupsAnswer{HostGroups: s.Hub.SSHHostGroups()})
 }
 
 type hostGroupBody struct {
@@ -157,19 +213,16 @@ func (s *Server) handleSSHAccess(kind string) http.HandlerFunc {
 			writeErr(w, err, http.StatusInternalServerError)
 			return
 		}
-		writeJSON(w, map[string]any{"rows": rows})
+		writeJSON(w, sshRowsAnswer{Rows: rows})
 	}
 }
 
 func (s *Server) handleSSHHosts(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, map[string]any{"hosts": s.Hub.SSHHosts()})
+	writeJSON(w, sshHostsAnswer{Hosts: s.Hub.SSHHosts()})
 }
 
 func (s *Server) handleSSHCreateHost(w http.ResponseWriter, r *http.Request) {
-	var b struct {
-		hub.HostInput
-		proofBody
-	}
+	var b sshHostBody
 	if !decodeStrictJSON(w, r, &b) {
 		return
 	}
@@ -179,14 +232,11 @@ func (s *Server) handleSSHCreateHost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// The code is shown once: never logged, never stored, never in a URL.
-	writeJSON(w, map[string]any{"id": b.ID, "code": code})
+	writeJSON(w, sshHostCode{ID: b.ID, Code: code})
 }
 
 func (s *Server) handleSSHUpdateHost(w http.ResponseWriter, r *http.Request) {
-	var b struct {
-		hub.HostInput
-		proofBody
-	}
+	var b sshHostBody
 	if !decodeStrictJSON(w, r, &b) {
 		return
 	}
@@ -219,7 +269,7 @@ func (s *Server) handleSSHNewCode(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, err, http.StatusInternalServerError)
 		return
 	}
-	writeJSON(w, map[string]any{"id": r.PathValue("id"), "code": code})
+	writeJSON(w, sshHostCode{ID: r.PathValue("id"), Code: code})
 }
 
 func (s *Server) handleSSHRemoveAccount(w http.ResponseWriter, r *http.Request) {
@@ -242,7 +292,7 @@ type sshDelegableGroup struct {
 func (s *Server) handleSSHGrants(delegated bool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if !delegated {
-			writeJSON(w, map[string]any{"grants": s.Hub.SSHGrants(false)})
+			writeJSON(w, sshGrantsAnswer{Grants: s.Hub.SSHGrants(false)})
 			return
 		}
 		hgs := []sshDelegableGroup{}
@@ -368,10 +418,7 @@ func (s *Server) handleSSHCertificates(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleSSHRevoke(w http.ResponseWriter, r *http.Request) {
-	var b struct {
-		User         string   `json:"user"`
-		Fingerprints []string `json:"fingerprints"`
-	}
+	var b certRevokeBody
 	if !decodeStrictJSON(w, r, &b) {
 		return
 	}
@@ -380,17 +427,13 @@ func (s *Server) handleSSHRevoke(w http.ResponseWriter, r *http.Request) {
 		writeAnyErr(w, err)
 		return
 	}
-	writeJSON(w, map[string]any{"revoked": n})
+	writeJSON(w, sshRevokedAnswer{Revoked: n})
 }
 
 // handleSSHUnrevoke is POST /api/ssh/certificates/unrevoke (RR-M5): no
 // MCP twin.
 func (s *Server) handleSSHUnrevoke(w http.ResponseWriter, r *http.Request) {
-	var b struct {
-		Fingerprint string `json:"fingerprint"`
-		Confirm     string `json:"confirm"`
-		proofBody
-	}
+	var b certUnrevokeBody
 	if !decodeStrictJSON(w, r, &b) {
 		return
 	}
@@ -398,14 +441,11 @@ func (s *Server) handleSSHUnrevoke(w http.ResponseWriter, r *http.Request) {
 		writeAnyErr(w, err)
 		return
 	}
-	writeJSON(w, map[string]any{"unrevoked": true})
+	writeJSON(w, sshUnrevokedAnswer{Unrevoked: true})
 }
 
 func (s *Server) handleSSHSignHostKey(w http.ResponseWriter, r *http.Request) {
-	var b struct {
-		hub.HostKeyRequest
-		proofBody
-	}
+	var b hostKeyBody
 	if !decodeStrictJSON(w, r, &b) {
 		return
 	}

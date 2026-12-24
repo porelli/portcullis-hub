@@ -281,6 +281,32 @@ export type LiveSignIns = components['schemas']['LiveSignIns'];
 export type LiveSignIn = components['schemas']['LiveSignIn'];
 export type LiveIP = components['schemas']['LiveIP'];
 export type LiveExtras = components['schemas']['LiveExtras'];
+/** Access (Plan 6): GET|PUT /api/ssh/settings. */
+export type SSHSettingsView = components['schemas']['SSHSettingsView'];
+/** GET /api/ssh/hosts' hosts. */
+export type SSHHostView = components['schemas']['SSHHostView'];
+export type SSHHostNote = components['schemas']['SSHHostNote'];
+/** GET /api/ssh/hostgroups' host groups. */
+export type SSHHostGroupView = components['schemas']['SSHHostGroupView'];
+/** A host group's stored fields as PUT takes them (its `editable`: host_certs, never no_host_certs). */
+export type SSHHostGroup = components['schemas']['SSHHostGroupEditable'];
+/** GET /api/ssh/grants' grants. */
+export type SSHGrantView = components['schemas']['SSHGrantView'];
+/** A grant as stored (the save's answer). */
+export type SSHGrant = components['schemas']['SSHGrant'];
+/** POST /api/ssh/grants/check; /preview's four fields too (all absent when the draft can't be checked). */
+export type GrantCheck = components['schemas']['GrantCheck'];
+export type AccessRow = components['schemas']['AccessRow'];
+export type SSHCertificatesView = components['schemas']['SSHCertificatesView'];
+export type IssuedRecord = components['schemas']['IssuedRecord'];
+export type SSHRevokedView = components['schemas']['SSHRevokedView'];
+/** GET /api/vpn/devices' devices (`manage` on a provider app's device). */
+export type HostDeviceView = components['schemas']['HostDeviceView'];
+/** GET /api/directory/users/{username}/signin/history. */
+export type HistoryPage = components['schemas']['HistoryPage'];
+export type HistoryEntry = components['schemas']['HistoryEntry'];
+/** GET /api/me/ssh and /api/directory/users/{u}/ssh: the people SSH card. */
+export type MySSHView = components['schemas']['MySSHView'];
 
 /**
  * Session loss detection.

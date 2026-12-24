@@ -899,6 +899,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * A person's sign-in history
+         * @description Newest first, ?limit= (1–100, default 50) per page, ?before= the previous page's next. Administrators and sign_in_help holders who may target the person.
+         */
         get: operations["getDirectoryUsersByUsernameSigninHistory"];
         put?: never;
         post?: never;
@@ -915,6 +919,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * A person's SSH access card
+         * @description Administrators and sign_in_help holders who may target the person.
+         */
         get: operations["getDirectoryUsersByUSsh"];
         put?: never;
         post?: never;
@@ -933,6 +941,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Revoke all of a person's SSH certificates
+         * @description The same rule as the card. The body is ignored.
+         */
         post: operations["postDirectoryUsersByUSshRevokeAll"];
         delete?: never;
         options?: never;
@@ -2856,6 +2868,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** The caller's SSH access card */
         get: operations["getMeSsh"];
         put?: never;
         post?: never;
@@ -2874,6 +2887,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Revoke all of the caller's SSH certificates
+         * @description Reason "I lost a device". The body is ignored.
+         */
         post: operations["postMeSshRevokeAll"];
         delete?: never;
         options?: never;
@@ -3394,6 +3411,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * Issued and revoked SSH certificates
+         * @description ?user= narrows the issued index to one person. Administrators only.
+         */
         get: operations["getSshCertificates"];
         put?: never;
         post?: never;
@@ -3412,6 +3433,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Revoke SSH certificates
+         * @description 400 "name a person or fingerprints" with neither. Administrators only.
+         */
         post: operations["postSshCertificatesRevoke"];
         delete?: never;
         options?: never;
@@ -3428,6 +3453,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Un-revoke a key
+         * @description Always a fresh sign-in. Administrators only; no MCP twin.
+         */
         post: operations["postSshCertificatesUnrevoke"];
         delete?: never;
         options?: never;
@@ -3506,8 +3535,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** The SSH grants */
         get: operations["getSshGrants"];
         put?: never;
+        /** Create a grant */
         post: operations["postSshGrants"];
         delete?: never;
         options?: never;
@@ -3524,7 +3555,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description The server's check of a draft grant (a state.SSHGrant, strict decode): {privileged, why, confirm_required, fresh_required}, by the same decisions as the save. Administrators only; no MCP tool. */
+        /**
+         * Check a draft grant
+         * @description The server's check of a draft grant (a state.SSHGrant, strict decode): {privileged, why, confirm_required, fresh_required}, by the same decisions as the save. Administrators only; no MCP tool.
+         */
         post: operations["postSshGrantsCheck"];
         delete?: never;
         options?: never;
@@ -3541,7 +3575,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description {rows, privileged, why, confirm_required, fresh_required}: the host group's access as it would be, plus the check of POST /api/ssh/grants/check. The four check fields are absent when the draft can't be checked (e.g. a group the directory doesn't know). */
+        /**
+         * Preview a draft grant
+         * @description {rows, privileged, why, confirm_required, fresh_required}: the host group's access as it would be, plus the check of POST /api/ssh/grants/check. The four check fields are absent when the draft can't be checked (e.g. a group the directory doesn't know).
+         */
         post: operations["postSshGrantsPreview"];
         delete?: never;
         options?: never;
@@ -3557,8 +3594,10 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
+        /** Change a grant */
         put: operations["putSshGrantsById"];
         post?: never;
+        /** Delete a grant */
         delete: operations["deleteSshGrantsById"];
         options?: never;
         head?: never;
@@ -3574,6 +3613,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** Sign an unmanaged host's key */
         post: operations["postSshHostCertificates"];
         delete?: never;
         options?: never;
@@ -3588,9 +3628,13 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description {host_groups: [...]}. Each carries editable (exactly the body PUT /api/ssh/hostgroups/{id} takes, with host_certs as its one host-certificate field, never no_host_certs) and grant_ids (the grants on it, sorted). */
+        /**
+         * The SSH host groups
+         * @description {host_groups: [...]}. Each carries editable (exactly the body PUT /api/ssh/hostgroups/{id} takes, with host_certs as its one host-certificate field, never no_host_certs) and grant_ids (the grants on it, sorted).
+         */
         get: operations["getSshHostgroups"];
         put?: never;
+        /** Create a host group */
         post: operations["postSshHostgroups"];
         delete?: never;
         options?: never;
@@ -3606,8 +3650,13 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
+        /** Change a host group */
         put: operations["putSshHostgroupsById"];
         post?: never;
+        /**
+         * Delete a host group
+         * @description 409 with the in_use error kind while a grant or a host uses it.
+         */
         delete: operations["deleteSshHostgroupsById"];
         options?: never;
         head?: never;
@@ -3621,6 +3670,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** Who can reach a host group */
         get: operations["getSshHostgroupsByIdAccess"];
         put?: never;
         post?: never;
@@ -3637,9 +3687,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description {hosts: [...]}. Each host's state is one of ready, problem, stale, "waiting for enrolment", removed, unmanaged; behind (managed, enrolled, applied < serial), accounts (the last report's present accounts, sorted, [] when none) and notes ([{code, text}], code one of stale, behind, not_enrolled, removal_pending; [] when none). */
+        /**
+         * The SSH hosts
+         * @description {hosts: [...]}. Each host's state is one of ready, problem, stale, "waiting for enrolment", removed, unmanaged; behind (managed, enrolled, applied < serial), accounts (the last report's present accounts, sorted, [] when none) and notes ([{code, text}], code one of stale, behind, not_enrolled, removal_pending; [] when none).
+         */
         get: operations["getSshHosts"];
         put?: never;
+        /**
+         * Add a host
+         * @description Always a fresh sign-in. A managed host's answer carries its enrolment code, shown once.
+         */
         post: operations["postSshHosts"];
         delete?: never;
         options?: never;
@@ -3655,8 +3712,13 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
+        /** Change a host */
         put: operations["putSshHostsById"];
         post?: never;
+        /**
+         * Remove a host
+         * @description Always a fresh sign-in (the proof is the body).
+         */
         delete: operations["deleteSshHostsById"];
         options?: never;
         head?: never;
@@ -3670,6 +3732,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** Who can reach a host */
         get: operations["getSshHostsByIdAccess"];
         put?: never;
         post?: never;
@@ -3688,6 +3751,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Remove an account from a host
+         * @description The host removes it at its next sync. The body is ignored.
+         */
         post: operations["postSshHostsByIdAccountsByNameRemove"];
         delete?: never;
         options?: never;
@@ -3704,6 +3771,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * A new enrolment code
+         * @description Always a fresh sign-in (the proof is the body). The code is shown once.
+         */
         post: operations["postSshHostsByIdCode"];
         delete?: never;
         options?: never;
@@ -3718,6 +3789,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** What a person can reach */
         get: operations["getSshPeopleByUAccess"];
         put?: never;
         post?: never;
@@ -3734,7 +3806,9 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** Settings → SSH */
         get: operations["getSshSettings"];
+        /** Change Settings → SSH */
         put: operations["putSshSettings"];
         post?: never;
         delete?: never;
@@ -4198,6 +4272,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * Every person's VPN devices
+         * @description Every provider's devices (or one person's, ?user=), static assignments included. No key material. Administrators only.
+         */
         get: operations["getVpnDevices"];
         put?: never;
         post?: never;
@@ -4217,6 +4295,10 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
+        /**
+         * Remove a built-in VPN device
+         * @description Its address is quarantined for 7 days. A marketplace device is 409 "managed in <provider_label>"; an unknown id 404.
+         */
         delete: operations["deleteVpnDevicesById"];
         options?: never;
         head?: never;
@@ -6844,6 +6926,394 @@ export interface components {
             };
             label: string;
         };
+        /** @description Settings → SSH (hub.SSHSettingsView) plus the listener's fresh sign-in client. */
+        SSHSettingsView: {
+            enabled: boolean;
+            default_ttl_hours: number;
+            user_cas: string[];
+            host_cas: string[];
+            user_ca_fp: string;
+            host_ca_fp: string;
+            problems: string[];
+            cli_client_ready: boolean;
+            fresh_auth?: components["schemas"]["FreshAuthInfo"];
+        };
+        /** @description PUT /api/ssh/settings. Switching on or raising the lifetime needs a fresh sign-in: without the proof the answer is 403 with the fresh_auth_required error kind. */
+        SSHSettingsBody: {
+            enabled: boolean;
+            default_ttl_hours: number;
+            code?: string;
+            code_verifier?: string;
+            nonce?: string;
+        };
+        /** @description One SSH host (hub.SSHHostView). */
+        SSHHostView: {
+            id: string;
+            names: string[];
+            addrs: string[];
+            host_groups: string[];
+            managed: boolean;
+            enrolled: boolean;
+            removed: boolean;
+            /** @enum {string} */
+            state: "ready" | "problem" | "stale" | "waiting for enrolment" | "removed" | "unmanaged";
+            key_fp?: string;
+            /** Format: date-time */
+            last_sync?: string;
+            serial: number;
+            applied: number;
+            /** Format: date-time */
+            host_cert_until?: string;
+            sshd_version?: string;
+            findings: components["schemas"]["SSHHostFinding"][];
+            ceiling?: components["schemas"]["SSHHostCeiling"];
+            enrol_open: boolean;
+            /** @description Managed, enrolled and the last applied bundle older than the host's serial. */
+            behind: boolean;
+            /** @description The last report's present accounts (the host's own words), sorted; [] when none. */
+            accounts: string[];
+            /** @description The Hub's own words about the host; [] when none. */
+            notes: components["schemas"]["SSHHostNote"][];
+        };
+        SSHHostNote: {
+            /** @enum {string} */
+            code: "stale" | "behind" | "not_enrolled" | "removal_pending";
+            text: string;
+        };
+        /** @description One host-side finding (cliapi.Finding); every string is the host's, opaque. */
+        SSHHostFinding: {
+            kind: string;
+            severity: string;
+            subject: string;
+            detail: string;
+        };
+        /** @description The host's local ceiling as it reported at enrolment (cliapi.Ceiling). */
+        SSHHostCeiling: {
+            allow_sudo: boolean;
+            allow_root_login: boolean;
+            uid_range: number[];
+            protected_accounts: string[];
+            breakglass_account: string;
+            max_accounts: number;
+        };
+        /** @description Add host (hub.HostInput plus a required fresh sign-in proof). */
+        SSHHostCreateBody: {
+            id: string;
+            names: string[];
+            addrs: string[];
+            host_groups: string[];
+            managed: boolean;
+            code: string;
+            code_verifier: string;
+            nonce: string;
+        };
+        /** @description Edit host (hub.HostInput; managed stays as it was). A change of names, addresses or host groups needs the proof (403 with the fresh_auth_required error kind without it). */
+        SSHHostUpdateBody: {
+            id: string;
+            names: string[];
+            addrs: string[];
+            host_groups: string[];
+            managed: boolean;
+            code?: string;
+            code_verifier?: string;
+            nonce?: string;
+        };
+        /** @description A host's enrolment code, shown once (never logged, stored or put in a URL); "" for an unmanaged host. */
+        SSHHostCode: {
+            id: string;
+            code: string;
+        };
+        /** @description One host group (hub.SSHHostGroupView). */
+        SSHHostGroupView: {
+            id: string;
+            label?: string;
+            description?: string;
+            template?: string;
+            patterns?: string[];
+            source_cidrs?: string[];
+            vpn_only?: boolean;
+            vpn_via?: string[];
+            no_host_certs?: boolean;
+            delegable?: boolean;
+            create_shared?: boolean;
+            host_certs: boolean;
+            hosts: string[];
+            names: string[];
+            grants: number;
+            hints: string[];
+            trust_command: string;
+            builtin: boolean;
+            editable: components["schemas"]["SSHHostGroupEditable"];
+            /** @description The grants on the host group, sorted. */
+            grant_ids: string[];
+        };
+        /** @description Exactly the fields PUT /api/ssh/hostgroups/{id} takes, with host_certs as the one host-certificate field (never no_host_certs): the UI sends it back with its edits. */
+        SSHHostGroupEditable: {
+            label?: string;
+            description?: string;
+            template?: string;
+            patterns?: string[];
+            source_cidrs?: string[];
+            vpn_only?: boolean;
+            vpn_via?: string[];
+            delegable?: boolean;
+            create_shared?: boolean;
+            host_certs: boolean;
+        };
+        /** @description PUT /api/ssh/hostgroups/{id}: the editable fields (host_certs left out keeps host certificates on). A widening change needs the proof (403 with the fresh_auth_required error kind without it). */
+        SSHHostGroupUpdateBody: {
+            label?: string;
+            description?: string;
+            template?: string;
+            patterns?: string[];
+            source_cidrs?: string[];
+            vpn_only?: boolean;
+            vpn_via?: string[];
+            delegable?: boolean;
+            create_shared?: boolean;
+            host_certs?: boolean;
+            code?: string;
+            code_verifier?: string;
+            nonce?: string;
+        };
+        /** @description POST /api/ssh/hostgroups — SSHHostGroupUpdateBody plus the new id. */
+        SSHHostGroupCreateBody: {
+            id: string;
+            label?: string;
+            description?: string;
+            template?: string;
+            patterns?: string[];
+            source_cidrs?: string[];
+            vpn_only?: boolean;
+            vpn_via?: string[];
+            delegable?: boolean;
+            create_shared?: boolean;
+            host_certs?: boolean;
+            code?: string;
+            code_verifier?: string;
+            nonce?: string;
+        };
+        /** @description One grant as stored (state.SSHGrant, contract §18.12). */
+        SSHGrant: {
+            id: string;
+            group: string;
+            group_id: number;
+            host_group: string;
+            accounts: string[];
+            /** @enum {string} */
+            sudo: "none" | "full";
+            ttl_hours?: number;
+            port_forwarding?: boolean;
+            agent_forwarding?: boolean;
+            privileged_save?: boolean;
+        };
+        /** @description One grant (hub.SSHGrantView) with the server's privileged check and its lifetime. */
+        SSHGrantView: {
+            id: string;
+            group: string;
+            group_id: number;
+            host_group: string;
+            accounts: string[];
+            /** @enum {string} */
+            sudo: "none" | "full";
+            ttl_hours?: number;
+            port_forwarding?: boolean;
+            agent_forwarding?: boolean;
+            privileged_save?: boolean;
+            privileged: boolean;
+            why?: string;
+            effective_ttl_hours: number;
+        };
+        /** @description A draft grant (state.SSHGrant, strict decode) for the check and the preview: the id and group_id are the Hub's (optional), and privileged_save is set by the Hub only. */
+        SSHGrantDraft: {
+            id?: string;
+            group: string;
+            group_id?: number;
+            host_group: string;
+            accounts: string[];
+            /** @enum {string} */
+            sudo: "none" | "full";
+            ttl_hours?: number;
+            port_forwarding?: boolean;
+            agent_forwarding?: boolean;
+        };
+        /** @description POST /api/ssh/grants and PUT /api/ssh/grants/{id} (the id is the path's): an SSHGrantDraft plus the typed group name (confirm) and the proof, which a privileged or widening save needs (POST /api/ssh/grants/check says which; 403 with the fresh_auth_required error kind without the proof). */
+        SSHGrantBody: {
+            id?: string;
+            group: string;
+            group_id?: number;
+            host_group: string;
+            accounts: string[];
+            /** @enum {string} */
+            sudo: "none" | "full";
+            ttl_hours?: number;
+            port_forwarding?: boolean;
+            agent_forwarding?: boolean;
+            confirm?: string;
+            code?: string;
+            code_verifier?: string;
+            nonce?: string;
+        };
+        /** @description The server's check of a draft grant (hub.GrantCheck): whether it is privileged (why: the reason, which can name a host's report) and what its save will ask for. */
+        GrantCheck: {
+            privileged: boolean;
+            why?: string;
+            confirm_required: boolean;
+            fresh_required: boolean;
+        };
+        /** @description The host group's access as it would be, plus the GrantCheck fields; those four are all absent when the draft can't be checked (for example a group the directory doesn't know): never read their absence as "not privileged". */
+        GrantPreview: {
+            rows: components["schemas"]["AccessRow"][];
+            privileged?: boolean;
+            why?: string;
+            confirm_required?: boolean;
+            fresh_required?: boolean;
+        };
+        /** @description One line of an access preview (sshaccess.PreviewRow, spec §9.8). */
+        AccessRow: {
+            person: string;
+            account: string;
+            host?: string;
+            root: boolean;
+            sudo: boolean;
+            via: string[];
+            /** Format: date-time */
+            until?: string;
+            /** @description "ok", "accounts and sudo unknown (unmanaged)", "the username can't be a local account", or "skipped: <reason>". */
+            status: string;
+        };
+        SSHAccessRows: {
+            rows: components["schemas"]["AccessRow"][];
+        };
+        /** @description Certificates (hub.SSHCertificatesView) — the issued index newest first, the revoked keys by fingerprint. */
+        SSHCertificatesView: {
+            issued: components["schemas"]["IssuedRecord"][];
+            revoked: components["schemas"]["SSHRevokedView"][];
+            incomplete: string[];
+            host_keys: components["schemas"]["SSHHostKeyView"][];
+        };
+        /** @description One issued certificate. */
+        IssuedRecord: {
+            /** Format: date-time */
+            time: string;
+            user: string;
+            host_group: string;
+            serial: string;
+            key_fp: string;
+            principals: string[];
+            /** Format: date-time */
+            valid_before: string;
+            flow: string;
+            addr: string;
+            own?: boolean;
+        };
+        /** @description One revoked key, by fingerprint. */
+        SSHRevokedView: {
+            fp: string;
+            reason: string;
+            actor: string;
+            /** Format: date-time */
+            added: string;
+            /** Format: date-time */
+            until?: string;
+            no_key?: boolean;
+        };
+        /** @description One signed unmanaged host key. */
+        SSHHostKeyView: {
+            fp: string;
+            host_group: string;
+            names: string[];
+            /** Format: date-time */
+            until: string;
+            revoked: boolean;
+        };
+        /** @description The listed fingerprints (of user, when named), or, none listed, every unexpired certificate of user. */
+        SSHRevokeBody: {
+            user?: string;
+            fingerprints?: string[];
+        };
+        SSHRevokedCount: {
+            revoked: number;
+        };
+        /** @description Un-revoke a key (the fingerprint typed as confirm, and a fresh sign-in). */
+        SSHUnrevokeBody: {
+            fingerprint: string;
+            confirm: string;
+            code: string;
+            code_verifier: string;
+            nonce: string;
+        };
+        SSHUnrevoked: {
+            unrevoked: boolean;
+        };
+        /** @description Sign an unmanaged host's key (a fresh security_key or yubikey_cert sign-in). */
+        SSHHostKeyBody: {
+            host_group: string;
+            public_key: string;
+            names: string[];
+            code: string;
+            code_verifier: string;
+            nonce: string;
+        };
+        SSHHostCertificate: {
+            certificate: string;
+            /** Format: date-time */
+            valid_before: string;
+        };
+        /** @description A VPN device with its owner (hub.HostDeviceView: user plus VPNDeviceView, §5.1). No key material. managed: a built-in device (removable here); otherwise manage links to the provider instance's VPN tab. */
+        HostDeviceView: {
+            user: string;
+            id: string;
+            provider: string;
+            /** @description The provider instance's name, or "Built-in (WireGuard)". */
+            provider_label: string;
+            name: string;
+            address: string;
+            last_seen: string | null;
+            expires: string | null;
+            online: boolean;
+            managed: boolean;
+            manage?: components["schemas"]["RouteLink"];
+        };
+        /** @description One page of a person's sign-in history (hub.HistoryPage): entries newest first; next the cursor to pass as before ("" at the end); unknown the sources that couldn't be read. */
+        HistoryPage: {
+            entries: components["schemas"]["HistoryEntry"][];
+            next: string;
+            unknown: string[];
+        };
+        /** @description One history entry (signinhistory.Entry); browser, app, reason and detail are text. */
+        HistoryEntry: {
+            /** Format: date-time */
+            time: string;
+            /** @enum {string} */
+            kind: "sign_in" | "step_up" | "failed" | "confirmed" | "opened" | "help" | "method" | "certificate" | "ssh_certificate" | "impersonation";
+            methods: string[];
+            score: components["schemas"]["SignInScore"] | null;
+            app: string;
+            ip: string;
+            browser: string;
+            by: string;
+            reason: string;
+            detail: string;
+        };
+        /** @description A person's SSH access card (hub.PersonSSH, spec §9.11). */
+        MySSHView: {
+            enabled: boolean;
+            user: string;
+            host_groups: components["schemas"]["MySSHHostGroup"][];
+            certificates: components["schemas"]["IssuedRecord"][];
+            commands: string[];
+            download: string;
+        };
+        MySSHHostGroup: {
+            id: string;
+            label: string;
+            accounts: string[];
+            sudo: boolean;
+            hosts: string[];
+            /** Format: date-time */
+            until: string;
+        };
         /** @description One of a one-click finding's fixes (doctor.FixSpec); params.fix = kind picks it. */
         FixSpec: {
             kind: string;
@@ -9456,7 +9926,10 @@ export interface operations {
     };
     getDirectoryUsersByUsernameSigninHistory: {
         parameters: {
-            query?: never;
+            query?: {
+                limit?: number;
+                before?: string;
+            };
             header?: never;
             path: {
                 username: string;
@@ -9465,13 +9938,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
+            /** @description One page. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["HistoryPage"];
                 };
             };
             /** @description An error */
@@ -9496,13 +9969,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The card. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["MySSHView"];
                 };
             };
             /** @description An error */
@@ -9527,17 +10000,17 @@ export interface operations {
         };
         requestBody?: {
             content: {
-                "application/json": unknown;
+                "application/json": Record<string, never>;
             };
         };
         responses: {
-            /** @description OK (schema todo) */
+            /** @description How many were revoked. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["SSHRevokedCount"];
                 };
             };
             /** @description An error */
@@ -13657,13 +14130,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The card. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["MySSHView"];
                 };
             };
             /** @description An error */
@@ -13686,17 +14159,17 @@ export interface operations {
         };
         requestBody?: {
             content: {
-                "application/json": unknown;
+                "application/json": Record<string, never>;
             };
         };
         responses: {
-            /** @description OK (schema todo) */
+            /** @description How many were revoked. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["SSHRevokedCount"];
                 };
             };
             /** @description An error */
@@ -14874,20 +15347,22 @@ export interface operations {
     };
     getSshCertificates: {
         parameters: {
-            query?: never;
+            query?: {
+                user?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The certificates. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["SSHCertificatesView"];
                 };
             };
             /** @description An error */
@@ -14908,19 +15383,19 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": components["schemas"]["SSHRevokeBody"];
             };
         };
         responses: {
-            /** @description OK (schema todo) */
+            /** @description How many were revoked. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["SSHRevokedCount"];
                 };
             };
             /** @description An error */
@@ -14941,19 +15416,19 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": components["schemas"]["SSHUnrevokeBody"];
             };
         };
         responses: {
-            /** @description OK (schema todo) */
+            /** @description Un-revoked. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["SSHUnrevoked"];
                 };
             };
             /** @description An error */
@@ -15168,13 +15643,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The grants, by id. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": {
+                        grants: components["schemas"]["SSHGrantView"][];
+                    };
                 };
             };
             /** @description An error */
@@ -15195,19 +15672,19 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": components["schemas"]["SSHGrantBody"];
             };
         };
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The saved grant. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["SSHGrant"];
                 };
             };
             /** @description An error */
@@ -15228,19 +15705,19 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": components["schemas"]["SSHGrantDraft"];
             };
         };
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The check. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["GrantCheck"];
                 };
             };
             /** @description An error */
@@ -15261,19 +15738,19 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": components["schemas"]["SSHGrantDraft"];
             };
         };
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The preview. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["GrantPreview"];
                 };
             };
             /** @description An error */
@@ -15296,19 +15773,19 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": components["schemas"]["SSHGrantBody"];
             };
         };
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The saved grant. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["SSHGrant"];
                 };
             };
             /** @description An error */
@@ -15333,14 +15810,12 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
-            200: {
+            /** @description Deleted. */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": unknown;
-                };
+                content?: never;
             };
             /** @description An error */
             default: {
@@ -15360,19 +15835,19 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": components["schemas"]["SSHHostKeyBody"];
             };
         };
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The host certificate. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["SSHHostCertificate"];
                 };
             };
             /** @description An error */
@@ -15395,13 +15870,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The host groups. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": {
+                        host_groups: components["schemas"]["SSHHostGroupView"][];
+                    };
                 };
             };
             /** @description An error */
@@ -15422,20 +15899,18 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": components["schemas"]["SSHHostGroupCreateBody"];
             };
         };
         responses: {
-            /** @description OK (schema todo) */
-            200: {
+            /** @description Created. */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": unknown;
-                };
+                content?: never;
             };
             /** @description An error */
             default: {
@@ -15457,20 +15932,18 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": components["schemas"]["SSHHostGroupUpdateBody"];
             };
         };
         responses: {
-            /** @description OK (schema todo) */
-            200: {
+            /** @description Saved. */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": unknown;
-                };
+                content?: never;
             };
             /** @description An error */
             default: {
@@ -15494,14 +15967,12 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
-            200: {
+            /** @description Deleted. */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": unknown;
-                };
+                content?: never;
             };
             /** @description An error */
             default: {
@@ -15516,7 +15987,10 @@ export interface operations {
     };
     getSshHostgroupsByIdAccess: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description 1: root-capable rows only. */
+                root?: "1";
+            };
             header?: never;
             path: {
                 id: string;
@@ -15525,13 +15999,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The access rows. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["SSHAccessRows"];
                 };
             };
             /** @description An error */
@@ -15554,13 +16028,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The hosts. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": {
+                        hosts: components["schemas"]["SSHHostView"][];
+                    };
                 };
             };
             /** @description An error */
@@ -15581,19 +16057,19 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": components["schemas"]["SSHHostCreateBody"];
             };
         };
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The host's id and enrolment code. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["SSHHostCode"];
                 };
             };
             /** @description An error */
@@ -15616,20 +16092,18 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": components["schemas"]["SSHHostUpdateBody"];
             };
         };
         responses: {
-            /** @description OK (schema todo) */
-            200: {
+            /** @description Saved. */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": unknown;
-                };
+                content?: never;
             };
             /** @description An error */
             default: {
@@ -15651,16 +16125,18 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FreshProof"];
+            };
+        };
         responses: {
-            /** @description OK (schema todo) */
-            200: {
+            /** @description Removed (the host cleans up at its next sync). */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": unknown;
-                };
+                content?: never;
             };
             /** @description An error */
             default: {
@@ -15675,7 +16151,10 @@ export interface operations {
     };
     getSshHostsByIdAccess: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description 1: root-capable rows only. */
+                root?: "1";
+            };
             header?: never;
             path: {
                 id: string;
@@ -15684,13 +16163,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The access rows. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["SSHAccessRows"];
                 };
             };
             /** @description An error */
@@ -15716,18 +16195,16 @@ export interface operations {
         };
         requestBody?: {
             content: {
-                "application/json": unknown;
+                "application/json": Record<string, never>;
             };
         };
         responses: {
-            /** @description OK (schema todo) */
-            200: {
+            /** @description Asked for. */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": unknown;
-                };
+                content?: never;
             };
             /** @description An error */
             default: {
@@ -15749,19 +16226,19 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": components["schemas"]["FreshProof"];
             };
         };
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The host's id and new enrolment code. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["SSHHostCode"];
                 };
             };
             /** @description An error */
@@ -15777,7 +16254,10 @@ export interface operations {
     };
     getSshPeopleByUAccess: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description 1: root-capable rows only. */
+                root?: "1";
+            };
             header?: never;
             path: {
                 u: string;
@@ -15786,13 +16266,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The access rows. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["SSHAccessRows"];
                 };
             };
             /** @description An error */
@@ -15815,13 +16295,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The SSH settings. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["SSHSettingsView"];
                 };
             };
             /** @description An error */
@@ -15842,19 +16322,19 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": components["schemas"]["SSHSettingsBody"];
             };
         };
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The SSH settings. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["SSHSettingsView"];
                 };
             };
             /** @description An error */
@@ -16664,20 +17144,22 @@ export interface operations {
     };
     getVpnDevices: {
         parameters: {
-            query?: never;
+            query?: {
+                user?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The devices. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["HostDeviceView"][];
                 };
             };
             /** @description An error */
@@ -16702,14 +17184,12 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
-            200: {
+            /** @description Removed. */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": unknown;
-                };
+                content?: never;
             };
             /** @description An error */
             default: {

@@ -1358,15 +1358,21 @@ paths:
       operationId: getDirectoryUsersByUsernameSigninHistory
       tags: [people]
       x-portcullis-listener: both
-      x-portcullis-schema: todo
+      summary: A person's sign-in history
+      description: >-
+        Newest first, ?limit= (1–100, default 50) per page, ?before= the
+        previous page's next. Administrators and sign_in_help holders who
+        may target the person.
       parameters:
         - {name: username, in: path, required: true, schema: {type: string}}
+        - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 100}}
+        - {name: before, in: query, required: false, schema: {type: string}}
       responses:
         "200":
-          description: OK (schema todo)
+          description: One page.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/HistoryPage"}
         default:
           description: An error
           content:
@@ -1377,15 +1383,16 @@ paths:
       operationId: getDirectoryUsersByUSsh
       tags: [people]
       x-portcullis-listener: people
-      x-portcullis-schema: todo
+      summary: A person's SSH access card
+      description: Administrators and sign_in_help holders who may target the person.
       parameters:
         - {name: u, in: path, required: true, schema: {type: string}}
       responses:
         "200":
-          description: OK (schema todo)
+          description: The card.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/MySSHView"}
         default:
           description: An error
           content:
@@ -1396,20 +1403,21 @@ paths:
       operationId: postDirectoryUsersByUSshRevokeAll
       tags: [people]
       x-portcullis-listener: people
-      x-portcullis-schema: todo
+      summary: Revoke all of a person's SSH certificates
+      description: The same rule as the card. The body is ignored.
       parameters:
         - {name: u, in: path, required: true, schema: {type: string}}
       requestBody:
         required: false
         content:
           application/json:
-            schema: {}
+            schema: {type: object, additionalProperties: false, properties: {}}
       responses:
         "200":
-          description: OK (schema todo)
+          description: How many were revoked.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/SSHRevokedCount"}
         default:
           description: An error
           content:
@@ -4413,13 +4421,13 @@ paths:
       operationId: getMeSsh
       tags: [ssh]
       x-portcullis-listener: people
-      x-portcullis-schema: todo
+      summary: The caller's SSH access card
       responses:
         "200":
-          description: OK (schema todo)
+          description: The card.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/MySSHView"}
         default:
           description: An error
           content:
@@ -4430,18 +4438,19 @@ paths:
       operationId: postMeSshRevokeAll
       tags: [ssh]
       x-portcullis-listener: people
-      x-portcullis-schema: todo
+      summary: Revoke all of the caller's SSH certificates
+      description: Reason "I lost a device". The body is ignored.
       requestBody:
         required: false
         content:
           application/json:
-            schema: {}
+            schema: {type: object, additionalProperties: false, properties: {}}
       responses:
         "200":
-          description: OK (schema todo)
+          description: How many were revoked.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/SSHRevokedCount"}
         default:
           description: An error
           content:
@@ -5240,13 +5249,16 @@ paths:
       operationId: getSshCertificates
       tags: [ssh]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Issued and revoked SSH certificates
+      description: ?user= narrows the issued index to one person. Administrators only.
+      parameters:
+        - {name: user, in: query, required: false, schema: {type: string}}
       responses:
         "200":
-          description: OK (schema todo)
+          description: The certificates.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/SSHCertificatesView"}
         default:
           description: An error
           content:
@@ -5257,18 +5269,19 @@ paths:
       operationId: postSshCertificatesRevoke
       tags: [ssh]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Revoke SSH certificates
+      description: 400 "name a person or fingerprints" with neither. Administrators only.
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
-            schema: {}
+            schema: {$ref: "#/components/schemas/SSHRevokeBody"}
       responses:
         "200":
-          description: OK (schema todo)
+          description: How many were revoked.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/SSHRevokedCount"}
         default:
           description: An error
           content:
@@ -5279,18 +5292,19 @@ paths:
       operationId: postSshCertificatesUnrevoke
       tags: [ssh]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Un-revoke a key
+      description: Always a fresh sign-in. Administrators only; no MCP twin.
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
-            schema: {}
+            schema: {$ref: "#/components/schemas/SSHUnrevokeBody"}
       responses:
         "200":
-          description: OK (schema todo)
+          description: Un-revoked.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/SSHUnrevoked"}
         default:
           description: An error
           content:
@@ -5422,13 +5436,18 @@ paths:
       operationId: getSshGrants
       tags: [ssh]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: The SSH grants
       responses:
         "200":
-          description: OK (schema todo)
+          description: The grants, by id.
           content:
             application/json:
-              schema: {}
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  grants: {type: array, items: {$ref: "#/components/schemas/SSHGrantView"}}
+                required: [grants]
         default:
           description: An error
           content:
@@ -5438,18 +5457,18 @@ paths:
       operationId: postSshGrants
       tags: [ssh]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Create a grant
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
-            schema: {}
+            schema: {$ref: "#/components/schemas/SSHGrantBody"}
       responses:
         "200":
-          description: OK (schema todo)
+          description: The saved grant.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/SSHGrant"}
         default:
           description: An error
           content:
@@ -5460,22 +5479,22 @@ paths:
       operationId: postSshGrantsCheck
       tags: [ssh]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Check a draft grant
       description: >-
         The server's check of a draft grant (a state.SSHGrant, strict decode):
         {privileged, why, confirm_required, fresh_required}, by the same
         decisions as the save. Administrators only; no MCP tool.
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
-            schema: {}
+            schema: {$ref: "#/components/schemas/SSHGrantDraft"}
       responses:
         "200":
-          description: OK (schema todo)
+          description: The check.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/GrantCheck"}
         default:
           description: An error
           content:
@@ -5486,23 +5505,23 @@ paths:
       operationId: postSshGrantsPreview
       tags: [ssh]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Preview a draft grant
       description: >-
         {rows, privileged, why, confirm_required, fresh_required}: the host
         group's access as it would be, plus the check of POST
         /api/ssh/grants/check. The four check fields are absent when the
         draft can't be checked (e.g. a group the directory doesn't know).
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
-            schema: {}
+            schema: {$ref: "#/components/schemas/SSHGrantDraft"}
       responses:
         "200":
-          description: OK (schema todo)
+          description: The preview.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/GrantPreview"}
         default:
           description: An error
           content:
@@ -5513,20 +5532,20 @@ paths:
       operationId: putSshGrantsById
       tags: [ssh]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Change a grant
       parameters:
         - {name: id, in: path, required: true, schema: {type: string}}
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
-            schema: {}
+            schema: {$ref: "#/components/schemas/SSHGrantBody"}
       responses:
         "200":
-          description: OK (schema todo)
+          description: The saved grant.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/SSHGrant"}
         default:
           description: An error
           content:
@@ -5536,15 +5555,12 @@ paths:
       operationId: deleteSshGrantsById
       tags: [ssh]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Delete a grant
       parameters:
         - {name: id, in: path, required: true, schema: {type: string}}
       responses:
-        "200":
-          description: OK (schema todo)
-          content:
-            application/json:
-              schema: {}
+        "204":
+          description: Deleted.
         default:
           description: An error
           content:
@@ -5555,18 +5571,18 @@ paths:
       operationId: postSshHostCertificates
       tags: [ssh]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Sign an unmanaged host's key
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
-            schema: {}
+            schema: {$ref: "#/components/schemas/SSHHostKeyBody"}
       responses:
         "200":
-          description: OK (schema todo)
+          description: The host certificate.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/SSHHostCertificate"}
         default:
           description: An error
           content:
@@ -5577,7 +5593,7 @@ paths:
       operationId: getSshHostgroups
       tags: [ssh]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: The SSH host groups
       description: >-
         {host_groups: [...]}. Each carries editable (exactly the body PUT
         /api/ssh/hostgroups/{id} takes, with host_certs as its one
@@ -5585,10 +5601,15 @@ paths:
         grants on it, sorted).
       responses:
         "200":
-          description: OK (schema todo)
+          description: The host groups.
           content:
             application/json:
-              schema: {}
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  host_groups: {type: array, items: {$ref: "#/components/schemas/SSHHostGroupView"}}
+                required: [host_groups]
         default:
           description: An error
           content:
@@ -5598,18 +5619,15 @@ paths:
       operationId: postSshHostgroups
       tags: [ssh]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Create a host group
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
-            schema: {}
+            schema: {$ref: "#/components/schemas/SSHHostGroupCreateBody"}
       responses:
-        "200":
-          description: OK (schema todo)
-          content:
-            application/json:
-              schema: {}
+        "204":
+          description: Created.
         default:
           description: An error
           content:
@@ -5620,20 +5638,17 @@ paths:
       operationId: putSshHostgroupsById
       tags: [ssh]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Change a host group
       parameters:
         - {name: id, in: path, required: true, schema: {type: string}}
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
-            schema: {}
+            schema: {$ref: "#/components/schemas/SSHHostGroupUpdateBody"}
       responses:
-        "200":
-          description: OK (schema todo)
-          content:
-            application/json:
-              schema: {}
+        "204":
+          description: Saved.
         default:
           description: An error
           content:
@@ -5643,15 +5658,13 @@ paths:
       operationId: deleteSshHostgroupsById
       tags: [ssh]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Delete a host group
+      description: 409 with the in_use error kind while a grant or a host uses it.
       parameters:
         - {name: id, in: path, required: true, schema: {type: string}}
       responses:
-        "200":
-          description: OK (schema todo)
-          content:
-            application/json:
-              schema: {}
+        "204":
+          description: Deleted.
         default:
           description: An error
           content:
@@ -5662,15 +5675,16 @@ paths:
       operationId: getSshHostgroupsByIdAccess
       tags: [ssh]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Who can reach a host group
       parameters:
         - {name: id, in: path, required: true, schema: {type: string}}
+        - {name: root, in: query, required: false, schema: {type: string, enum: ["1"]}, description: "1: root-capable rows only."}
       responses:
         "200":
-          description: OK (schema todo)
+          description: The access rows.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/SSHAccessRows"}
         default:
           description: An error
           content:
@@ -5681,7 +5695,7 @@ paths:
       operationId: getSshHosts
       tags: [ssh]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: The SSH hosts
       description: >-
         {hosts: [...]}. Each host's state is one of ready, problem, stale,
         "waiting for enrolment", removed, unmanaged; behind (managed, enrolled,
@@ -5690,10 +5704,15 @@ paths:
         behind, not_enrolled, removal_pending; [] when none).
       responses:
         "200":
-          description: OK (schema todo)
+          description: The hosts.
           content:
             application/json:
-              schema: {}
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  hosts: {type: array, items: {$ref: "#/components/schemas/SSHHostView"}}
+                required: [hosts]
         default:
           description: An error
           content:
@@ -5703,18 +5722,19 @@ paths:
       operationId: postSshHosts
       tags: [ssh]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Add a host
+      description: Always a fresh sign-in. A managed host's answer carries its enrolment code, shown once.
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
-            schema: {}
+            schema: {$ref: "#/components/schemas/SSHHostCreateBody"}
       responses:
         "200":
-          description: OK (schema todo)
+          description: The host's id and enrolment code.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/SSHHostCode"}
         default:
           description: An error
           content:
@@ -5725,20 +5745,17 @@ paths:
       operationId: putSshHostsById
       tags: [ssh]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Change a host
       parameters:
         - {name: id, in: path, required: true, schema: {type: string}}
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
-            schema: {}
+            schema: {$ref: "#/components/schemas/SSHHostUpdateBody"}
       responses:
-        "200":
-          description: OK (schema todo)
-          content:
-            application/json:
-              schema: {}
+        "204":
+          description: Saved.
         default:
           description: An error
           content:
@@ -5748,15 +5765,18 @@ paths:
       operationId: deleteSshHostsById
       tags: [ssh]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Remove a host
+      description: Always a fresh sign-in (the proof is the body).
       parameters:
         - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/FreshProof"}
       responses:
-        "200":
-          description: OK (schema todo)
-          content:
-            application/json:
-              schema: {}
+        "204":
+          description: Removed (the host cleans up at its next sync).
         default:
           description: An error
           content:
@@ -5767,15 +5787,16 @@ paths:
       operationId: getSshHostsByIdAccess
       tags: [ssh]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Who can reach a host
       parameters:
         - {name: id, in: path, required: true, schema: {type: string}}
+        - {name: root, in: query, required: false, schema: {type: string, enum: ["1"]}, description: "1: root-capable rows only."}
       responses:
         "200":
-          description: OK (schema todo)
+          description: The access rows.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/SSHAccessRows"}
         default:
           description: An error
           content:
@@ -5786,7 +5807,8 @@ paths:
       operationId: postSshHostsByIdAccountsByNameRemove
       tags: [ssh]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Remove an account from a host
+      description: The host removes it at its next sync. The body is ignored.
       parameters:
         - {name: id, in: path, required: true, schema: {type: string}}
         - {name: name, in: path, required: true, schema: {type: string}}
@@ -5794,13 +5816,10 @@ paths:
         required: false
         content:
           application/json:
-            schema: {}
+            schema: {type: object, additionalProperties: false, properties: {}}
       responses:
-        "200":
-          description: OK (schema todo)
-          content:
-            application/json:
-              schema: {}
+        "204":
+          description: Asked for.
         default:
           description: An error
           content:
@@ -5811,20 +5830,21 @@ paths:
       operationId: postSshHostsByIdCode
       tags: [ssh]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: A new enrolment code
+      description: Always a fresh sign-in (the proof is the body). The code is shown once.
       parameters:
         - {name: id, in: path, required: true, schema: {type: string}}
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
-            schema: {}
+            schema: {$ref: "#/components/schemas/FreshProof"}
       responses:
         "200":
-          description: OK (schema todo)
+          description: The host's id and new enrolment code.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/SSHHostCode"}
         default:
           description: An error
           content:
@@ -5835,15 +5855,16 @@ paths:
       operationId: getSshPeopleByUAccess
       tags: [ssh]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: What a person can reach
       parameters:
         - {name: u, in: path, required: true, schema: {type: string}}
+        - {name: root, in: query, required: false, schema: {type: string, enum: ["1"]}, description: "1: root-capable rows only."}
       responses:
         "200":
-          description: OK (schema todo)
+          description: The access rows.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/SSHAccessRows"}
         default:
           description: An error
           content:
@@ -5854,13 +5875,13 @@ paths:
       operationId: getSshSettings
       tags: [ssh]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Settings → SSH
       responses:
         "200":
-          description: OK (schema todo)
+          description: The SSH settings.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/SSHSettingsView"}
         default:
           description: An error
           content:
@@ -5870,18 +5891,18 @@ paths:
       operationId: putSshSettings
       tags: [ssh]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Change Settings → SSH
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
-            schema: {}
+            schema: {$ref: "#/components/schemas/SSHSettingsBody"}
       responses:
         "200":
-          description: OK (schema todo)
+          description: The SSH settings.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/SSHSettingsView"}
         default:
           description: An error
           content:
@@ -6537,13 +6558,18 @@ paths:
       operationId: getVpnDevices
       tags: [vpn]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Every person's VPN devices
+      description: >-
+        Every provider's devices (or one person's, ?user=), static
+        assignments included. No key material. Administrators only.
+      parameters:
+        - {name: user, in: query, required: false, schema: {type: string}}
       responses:
         "200":
-          description: OK (schema todo)
+          description: The devices.
           content:
             application/json:
-              schema: {}
+              schema: {type: array, items: {$ref: "#/components/schemas/HostDeviceView"}}
         default:
           description: An error
           content:
@@ -6554,15 +6580,15 @@ paths:
       operationId: deleteVpnDevicesById
       tags: [vpn]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Remove a built-in VPN device
+      description: >-
+        Its address is quarantined for 7 days. A marketplace device is 409
+        "managed in <provider_label>"; an unknown id 404.
       parameters:
         - {name: id, in: path, required: true, schema: {type: string}}
       responses:
-        "200":
-          description: OK (schema todo)
-          content:
-            application/json:
-              schema: {}
+        "204":
+          description: Removed.
         default:
           description: An error
           content:
@@ -10225,6 +10251,533 @@ components:
         params: {type: object, additionalProperties: {type: string}}
         label: {type: string}
       required: [route, label]
+    SSHSettingsView:
+      type: object
+      description: Settings → SSH (hub.SSHSettingsView) plus the listener's fresh sign-in client.
+      additionalProperties: false
+      properties:
+        enabled: {type: boolean}
+        default_ttl_hours: {type: integer, minimum: 1, maximum: 12}
+        user_cas: {type: array, items: {type: string}}
+        host_cas: {type: array, items: {type: string}}
+        user_ca_fp: {type: string}
+        host_ca_fp: {type: string}
+        problems: {type: array, items: {type: string}}
+        cli_client_ready: {type: boolean}
+        fresh_auth: {$ref: "#/components/schemas/FreshAuthInfo"}
+      required: [enabled, default_ttl_hours, user_cas, host_cas, user_ca_fp, host_ca_fp, problems, cli_client_ready]
+    SSHSettingsBody:
+      type: object
+      description: >-
+        PUT /api/ssh/settings. Switching on or raising the lifetime needs a
+        fresh sign-in: without the proof the answer is 403 with the
+        fresh_auth_required error kind.
+      additionalProperties: false
+      properties:
+        enabled: {type: boolean}
+        default_ttl_hours: {type: integer, minimum: 1, maximum: 12}
+        code: {type: string}
+        code_verifier: {type: string}
+        nonce: {type: string}
+      required: [enabled, default_ttl_hours]
+    SSHHostView:
+      type: object
+      description: One SSH host (hub.SSHHostView).
+      additionalProperties: false
+      properties:
+        id: {type: string}
+        names: {type: array, items: {type: string}}
+        addrs: {type: array, items: {type: string}}
+        host_groups: {type: array, items: {type: string}}
+        managed: {type: boolean}
+        enrolled: {type: boolean}
+        removed: {type: boolean}
+        state:
+          type: string
+          enum: [ready, problem, stale, "waiting for enrolment", removed, unmanaged]
+        key_fp: {type: string}
+        last_sync: {type: string, format: date-time}
+        serial: {type: integer}
+        applied: {type: integer}
+        host_cert_until: {type: string, format: date-time}
+        sshd_version: {type: string}
+        findings: {type: array, items: {$ref: "#/components/schemas/SSHHostFinding"}}
+        ceiling: {$ref: "#/components/schemas/SSHHostCeiling"}
+        enrol_open: {type: boolean}
+        behind:
+          type: boolean
+          description: Managed, enrolled and the last applied bundle older than the host's serial.
+        accounts:
+          type: array
+          description: The last report's present accounts (the host's own words), sorted; [] when none.
+          items: {type: string}
+        notes:
+          type: array
+          description: The Hub's own words about the host; [] when none.
+          items: {$ref: "#/components/schemas/SSHHostNote"}
+      required: [id, names, addrs, host_groups, managed, enrolled, removed, state, serial, applied, findings, enrol_open, behind, accounts, notes]
+    SSHHostNote:
+      type: object
+      additionalProperties: false
+      properties:
+        code: {type: string, enum: [stale, behind, not_enrolled, removal_pending]}
+        text: {type: string}
+      required: [code, text]
+    SSHHostFinding:
+      type: object
+      description: One host-side finding (cliapi.Finding); every string is the host's, opaque.
+      additionalProperties: false
+      properties:
+        kind: {type: string}
+        severity: {type: string}
+        subject: {type: string}
+        detail: {type: string}
+      required: [kind, severity, subject, detail]
+    SSHHostCeiling:
+      type: object
+      description: The host's local ceiling as it reported at enrolment (cliapi.Ceiling).
+      additionalProperties: false
+      properties:
+        allow_sudo: {type: boolean}
+        allow_root_login: {type: boolean}
+        uid_range: {type: array, minItems: 2, maxItems: 2, items: {type: integer}}
+        protected_accounts: {type: array, items: {type: string}}
+        breakglass_account: {type: string}
+        max_accounts: {type: integer}
+      required: [allow_sudo, allow_root_login, uid_range, protected_accounts, breakglass_account, max_accounts]
+    SSHHostCreateBody:
+      type: object
+      description: Add host (hub.HostInput plus a required fresh sign-in proof).
+      additionalProperties: false
+      properties:
+        id: {type: string}
+        names: {type: array, items: {type: string}}
+        addrs: {type: array, items: {type: string}}
+        host_groups: {type: array, items: {type: string}}
+        managed: {type: boolean}
+        code: {type: string}
+        code_verifier: {type: string}
+        nonce: {type: string}
+      required: [id, names, addrs, host_groups, managed, code, code_verifier, nonce]
+    SSHHostUpdateBody:
+      type: object
+      description: >-
+        Edit host (hub.HostInput; managed stays as it was). A change of
+        names, addresses or host groups needs the proof (403 with the
+        fresh_auth_required error kind without it).
+      additionalProperties: false
+      properties:
+        id: {type: string}
+        names: {type: array, items: {type: string}}
+        addrs: {type: array, items: {type: string}}
+        host_groups: {type: array, items: {type: string}}
+        managed: {type: boolean}
+        code: {type: string}
+        code_verifier: {type: string}
+        nonce: {type: string}
+      required: [id, names, addrs, host_groups, managed]
+    SSHHostCode:
+      type: object
+      description: >-
+        A host's enrolment code, shown once (never logged, stored or put in
+        a URL); "" for an unmanaged host.
+      additionalProperties: false
+      properties:
+        id: {type: string}
+        code: {type: string}
+      required: [id, code]
+    SSHHostGroupView:
+      type: object
+      description: One host group (hub.SSHHostGroupView).
+      additionalProperties: false
+      properties:
+        id: {type: string}
+        label: {type: string}
+        description: {type: string}
+        template: {type: string}
+        patterns: {type: array, items: {type: string}}
+        source_cidrs: {type: array, items: {type: string}}
+        vpn_only: {type: boolean}
+        vpn_via: {type: array, items: {type: string}}
+        no_host_certs: {type: boolean}
+        delegable: {type: boolean}
+        create_shared: {type: boolean}
+        host_certs: {type: boolean}
+        hosts: {type: array, items: {type: string}}
+        names: {type: array, items: {type: string}}
+        grants: {type: integer}
+        hints: {type: array, items: {type: string}}
+        trust_command: {type: string}
+        builtin: {type: boolean}
+        editable: {$ref: "#/components/schemas/SSHHostGroupEditable"}
+        grant_ids:
+          type: array
+          description: The grants on the host group, sorted.
+          items: {type: string}
+      required: [id, host_certs, hosts, names, grants, hints, trust_command, builtin, editable, grant_ids]
+    SSHHostGroupEditable:
+      type: object
+      description: >-
+        Exactly the fields PUT /api/ssh/hostgroups/{id} takes, with
+        host_certs as the one host-certificate field (never no_host_certs):
+        the UI sends it back with its edits.
+      additionalProperties: false
+      properties:
+        label: {type: string}
+        description: {type: string}
+        template: {type: string}
+        patterns: {type: array, items: {type: string}}
+        source_cidrs: {type: array, items: {type: string}}
+        vpn_only: {type: boolean}
+        vpn_via: {type: array, items: {type: string}}
+        delegable: {type: boolean}
+        create_shared: {type: boolean}
+        host_certs: {type: boolean}
+      required: [host_certs]
+    SSHHostGroupUpdateBody:
+      type: object
+      description: >-
+        PUT /api/ssh/hostgroups/{id}: the editable fields (host_certs left
+        out keeps host certificates on). A widening change needs the proof
+        (403 with the fresh_auth_required error kind without it).
+      additionalProperties: false
+      properties:
+        label: {type: string}
+        description: {type: string}
+        template: {type: string}
+        patterns: {type: array, items: {type: string}}
+        source_cidrs: {type: array, items: {type: string}}
+        vpn_only: {type: boolean}
+        vpn_via: {type: array, items: {type: string}}
+        delegable: {type: boolean}
+        create_shared: {type: boolean}
+        host_certs: {type: boolean}
+        code: {type: string}
+        code_verifier: {type: string}
+        nonce: {type: string}
+    SSHHostGroupCreateBody:
+      type: object
+      description: POST /api/ssh/hostgroups — SSHHostGroupUpdateBody plus the new id.
+      additionalProperties: false
+      properties:
+        id: {type: string}
+        label: {type: string}
+        description: {type: string}
+        template: {type: string}
+        patterns: {type: array, items: {type: string}}
+        source_cidrs: {type: array, items: {type: string}}
+        vpn_only: {type: boolean}
+        vpn_via: {type: array, items: {type: string}}
+        delegable: {type: boolean}
+        create_shared: {type: boolean}
+        host_certs: {type: boolean}
+        code: {type: string}
+        code_verifier: {type: string}
+        nonce: {type: string}
+      required: [id]
+    SSHGrant:
+      type: object
+      description: One grant as stored (state.SSHGrant, contract §18.12).
+      additionalProperties: false
+      properties:
+        id: {type: string}
+        group: {type: string}
+        group_id: {type: integer}
+        host_group: {type: string}
+        accounts: {type: array, items: {type: string}}
+        sudo: {type: string, enum: [none, full]}
+        ttl_hours: {type: integer}
+        port_forwarding: {type: boolean}
+        agent_forwarding: {type: boolean}
+        privileged_save: {type: boolean}
+      required: [id, group, group_id, host_group, accounts, sudo]
+    SSHGrantView:
+      type: object
+      description: One grant (hub.SSHGrantView) with the server's privileged check and its lifetime.
+      additionalProperties: false
+      properties:
+        id: {type: string}
+        group: {type: string}
+        group_id: {type: integer}
+        host_group: {type: string}
+        accounts: {type: array, items: {type: string}}
+        sudo: {type: string, enum: [none, full]}
+        ttl_hours: {type: integer}
+        port_forwarding: {type: boolean}
+        agent_forwarding: {type: boolean}
+        privileged_save: {type: boolean}
+        privileged: {type: boolean}
+        why: {type: string}
+        effective_ttl_hours: {type: integer}
+      required: [id, group, group_id, host_group, accounts, sudo, privileged, effective_ttl_hours]
+    SSHGrantDraft:
+      type: object
+      description: >-
+        A draft grant (state.SSHGrant, strict decode) for the check and the
+        preview: the id and group_id are the Hub's (optional), and
+        privileged_save is set by the Hub only.
+      additionalProperties: false
+      properties:
+        id: {type: string}
+        group: {type: string}
+        group_id: {type: integer}
+        host_group: {type: string}
+        accounts: {type: array, items: {type: string}}
+        sudo: {type: string, enum: [none, full]}
+        ttl_hours: {type: integer}
+        port_forwarding: {type: boolean}
+        agent_forwarding: {type: boolean}
+      required: [group, host_group, accounts, sudo]
+    SSHGrantBody:
+      type: object
+      description: >-
+        POST /api/ssh/grants and PUT /api/ssh/grants/{id} (the id is the
+        path's): an SSHGrantDraft plus the typed group name (confirm) and
+        the proof, which a privileged or widening save needs (POST
+        /api/ssh/grants/check says which; 403 with the fresh_auth_required
+        error kind without the proof).
+      additionalProperties: false
+      properties:
+        id: {type: string}
+        group: {type: string}
+        group_id: {type: integer}
+        host_group: {type: string}
+        accounts: {type: array, items: {type: string}}
+        sudo: {type: string, enum: [none, full]}
+        ttl_hours: {type: integer}
+        port_forwarding: {type: boolean}
+        agent_forwarding: {type: boolean}
+        confirm: {type: string}
+        code: {type: string}
+        code_verifier: {type: string}
+        nonce: {type: string}
+      required: [group, host_group, accounts, sudo]
+    GrantCheck:
+      type: object
+      description: >-
+        The server's check of a draft grant (hub.GrantCheck): whether it is
+        privileged (why: the reason, which can name a host's report) and
+        what its save will ask for.
+      additionalProperties: false
+      properties:
+        privileged: {type: boolean}
+        why: {type: string}
+        confirm_required: {type: boolean}
+        fresh_required: {type: boolean}
+      required: [privileged, confirm_required, fresh_required]
+    GrantPreview:
+      type: object
+      description: >-
+        The host group's access as it would be, plus the GrantCheck fields;
+        those four are all absent when the draft can't be checked (for
+        example a group the directory doesn't know): never read their
+        absence as "not privileged".
+      additionalProperties: false
+      properties:
+        rows: {type: array, items: {$ref: "#/components/schemas/AccessRow"}}
+        privileged: {type: boolean}
+        why: {type: string}
+        confirm_required: {type: boolean}
+        fresh_required: {type: boolean}
+      required: [rows]
+    AccessRow:
+      type: object
+      description: One line of an access preview (sshaccess.PreviewRow, spec §9.8).
+      additionalProperties: false
+      properties:
+        person: {type: string}
+        account: {type: string}
+        host: {type: string}
+        root: {type: boolean}
+        sudo: {type: boolean}
+        via: {type: array, items: {type: string}}
+        until: {type: string, format: date-time}
+        status:
+          type: string
+          description: >-
+            "ok", "accounts and sudo unknown (unmanaged)", "the username
+            can't be a local account", or "skipped: <reason>".
+      required: [person, account, root, sudo, via, status]
+    SSHAccessRows:
+      type: object
+      additionalProperties: false
+      properties:
+        rows: {type: array, items: {$ref: "#/components/schemas/AccessRow"}}
+      required: [rows]
+    SSHCertificatesView:
+      type: object
+      description: Certificates (hub.SSHCertificatesView) — the issued index newest first, the revoked keys by fingerprint.
+      additionalProperties: false
+      properties:
+        issued: {type: array, items: {$ref: "#/components/schemas/IssuedRecord"}}
+        revoked: {type: array, items: {$ref: "#/components/schemas/SSHRevokedView"}}
+        incomplete: {type: array, items: {type: string}}
+        host_keys: {type: array, items: {$ref: "#/components/schemas/SSHHostKeyView"}}
+      required: [issued, revoked, incomplete, host_keys]
+    IssuedRecord:
+      type: object
+      description: One issued certificate.
+      additionalProperties: false
+      properties:
+        time: {type: string, format: date-time}
+        user: {type: string}
+        host_group: {type: string}
+        serial: {type: string}
+        key_fp: {type: string}
+        principals: {type: array, items: {type: string}}
+        valid_before: {type: string, format: date-time}
+        flow: {type: string}
+        addr: {type: string}
+        own: {type: boolean}
+      required: [time, user, host_group, serial, key_fp, principals, valid_before, flow, addr]
+    SSHRevokedView:
+      type: object
+      description: One revoked key, by fingerprint.
+      additionalProperties: false
+      properties:
+        fp: {type: string}
+        reason: {type: string}
+        actor: {type: string}
+        added: {type: string, format: date-time}
+        until: {type: string, format: date-time}
+        no_key: {type: boolean}
+      required: [fp, reason, actor, added]
+    SSHHostKeyView:
+      type: object
+      description: One signed unmanaged host key.
+      additionalProperties: false
+      properties:
+        fp: {type: string}
+        host_group: {type: string}
+        names: {type: array, items: {type: string}}
+        until: {type: string, format: date-time}
+        revoked: {type: boolean}
+      required: [fp, host_group, names, until, revoked]
+    SSHRevokeBody:
+      type: object
+      description: The listed fingerprints (of user, when named), or, none listed, every unexpired certificate of user.
+      additionalProperties: false
+      properties:
+        user: {type: string}
+        fingerprints: {type: array, items: {type: string}}
+    SSHRevokedCount:
+      type: object
+      additionalProperties: false
+      properties:
+        revoked: {type: integer}
+      required: [revoked]
+    SSHUnrevokeBody:
+      type: object
+      description: Un-revoke a key (the fingerprint typed as confirm, and a fresh sign-in).
+      additionalProperties: false
+      properties:
+        fingerprint: {type: string}
+        confirm: {type: string}
+        code: {type: string}
+        code_verifier: {type: string}
+        nonce: {type: string}
+      required: [fingerprint, confirm, code, code_verifier, nonce]
+    SSHUnrevoked:
+      type: object
+      additionalProperties: false
+      properties:
+        unrevoked: {type: boolean}
+      required: [unrevoked]
+    SSHHostKeyBody:
+      type: object
+      description: Sign an unmanaged host's key (a fresh security_key or yubikey_cert sign-in).
+      additionalProperties: false
+      properties:
+        host_group: {type: string}
+        public_key: {type: string}
+        names: {type: array, items: {type: string}}
+        code: {type: string}
+        code_verifier: {type: string}
+        nonce: {type: string}
+      required: [host_group, public_key, names, code, code_verifier, nonce]
+    SSHHostCertificate:
+      type: object
+      additionalProperties: false
+      properties:
+        certificate: {type: string}
+        valid_before: {type: string, format: date-time}
+      required: [certificate, valid_before]
+    HostDeviceView:
+      type: object
+      description: >-
+        A VPN device with its owner (hub.HostDeviceView: user plus
+        VPNDeviceView, §5.1). No key material. managed: a built-in device
+        (removable here); otherwise manage links to the provider
+        instance's VPN tab.
+      additionalProperties: false
+      properties:
+        user: {type: string}
+        id: {type: string}
+        provider: {type: string}
+        provider_label:
+          type: string
+          description: The provider instance's name, or "Built-in (WireGuard)".
+        name: {type: string}
+        address: {type: string}
+        last_seen: {oneOf: [{type: string, format: date-time}, {type: "null"}]}
+        expires: {oneOf: [{type: string, format: date-time}, {type: "null"}]}
+        online: {type: boolean}
+        managed: {type: boolean}
+        manage: {$ref: "#/components/schemas/RouteLink"}
+      required: [user, id, provider, provider_label, name, address, last_seen, expires, online, managed]
+    HistoryPage:
+      type: object
+      description: >-
+        One page of a person's sign-in history (hub.HistoryPage): entries
+        newest first; next the cursor to pass as before ("" at the end);
+        unknown the sources that couldn't be read.
+      additionalProperties: false
+      properties:
+        entries: {type: array, items: {$ref: "#/components/schemas/HistoryEntry"}}
+        next: {type: string}
+        unknown: {type: array, items: {type: string}}
+      required: [entries, next, unknown]
+    HistoryEntry:
+      type: object
+      description: One history entry (signinhistory.Entry); browser, app, reason and detail are text.
+      additionalProperties: false
+      properties:
+        time: {type: string, format: date-time}
+        kind:
+          type: string
+          enum: [sign_in, step_up, failed, confirmed, opened, help, method, certificate, ssh_certificate, impersonation]
+        methods: {type: array, items: {type: string}}
+        score: {oneOf: [{$ref: "#/components/schemas/SignInScore"}, {type: "null"}]}
+        app: {type: string}
+        ip: {type: string}
+        browser: {type: string}
+        by: {type: string}
+        reason: {type: string}
+        detail: {type: string}
+      required: [time, kind, methods, score, app, ip, browser, by, reason, detail]
+    MySSHView:
+      type: object
+      description: A person's SSH access card (hub.PersonSSH, spec §9.11).
+      additionalProperties: false
+      properties:
+        enabled: {type: boolean}
+        user: {type: string}
+        host_groups: {type: array, items: {$ref: "#/components/schemas/MySSHHostGroup"}}
+        certificates: {type: array, items: {$ref: "#/components/schemas/IssuedRecord"}}
+        commands: {type: array, items: {type: string}}
+        download: {type: string}
+      required: [enabled, user, host_groups, certificates, commands, download]
+    MySSHHostGroup:
+      type: object
+      additionalProperties: false
+      properties:
+        id: {type: string}
+        label: {type: string}
+        accounts: {type: array, items: {type: string}}
+        sudo: {type: boolean}
+        hosts: {type: array, items: {type: string}}
+        until: {type: string, format: date-time}
+      required: [id, label, accounts, sudo, hosts, until]
     FixSpec:
       type: object
       description: One of a one-click finding's fixes (doctor.FixSpec); params.fix = kind picks it.

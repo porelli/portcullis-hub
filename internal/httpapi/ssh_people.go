@@ -64,7 +64,7 @@ func (s *Server) handleMySSHRevokeAll(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	noStore(w)
-	writeJSON(w, map[string]any{"revoked": n})
+	writeJSON(w, sshRevokedAnswer{Revoked: n})
 }
 
 // sshHelper: an administrator, or a sign_in_help holder who may target u
@@ -113,7 +113,7 @@ func (s *Server) handlePersonSSHRevokeAll(w http.ResponseWriter, r *http.Request
 		return
 	}
 	noStore(w)
-	writeJSON(w, map[string]any{"revoked": n})
+	writeJSON(w, sshRevokedAnswer{Revoked: n})
 }
 
 // sshDelegate: an ssh_access holder (or an administrator).
