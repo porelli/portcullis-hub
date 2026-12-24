@@ -156,6 +156,10 @@ func (dnsApplyFixer) Kind() string { return doctor.FixDNSApply }
 // TouchesData: DNS records at the provider, no data on disk, no access.
 func (dnsApplyFixer) TouchesData() bool { return false }
 
+func (dnsApplyFixer) Steps(f doctor.Finding, params map[string]string) []Step {
+	return []Step{{Key: "apply", Label: "Apply DNS changes", State: StepWaiting}}
+}
+
 func (dnsApplyFixer) fixTarget(_ *Hub, f doctor.Finding, _ map[string]string) string {
 	return strings.Join(f.Domains, ",") + " sets=" + strings.Join(doctor.DNSFixSets(f.Kind), ",")
 }
@@ -259,6 +263,10 @@ func (dnssecSignFixer) TouchesData() bool { return false }
 // AlwaysConfirm: doctor_apply_fix is D for it (security ruling, like
 // enable_domain_dnssec).
 func (dnssecSignFixer) AlwaysConfirm() bool { return true }
+
+func (dnssecSignFixer) Steps(f doctor.Finding, params map[string]string) []Step {
+	return []Step{{Key: "sign", Label: "Enable DNSSEC signing", State: StepWaiting}}
+}
 
 func (dnssecSignFixer) fixTarget(_ *Hub, f doctor.Finding, _ map[string]string) string {
 	return strings.Join(f.Domains, ",")

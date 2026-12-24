@@ -56,12 +56,13 @@ type FixPlan struct {
 // semantics (an AsyncOp) or a synchronous refusal. TouchesData declares
 // whether its apply changes files, ownership, ACLs or credentials
 // (G45; every fixer answers it — a new one is audited in
-// TestFixersDeclareTouchesData).
+// TestFixersDeclareTouchesData). Steps returns the operation's planned steps.
 type Fixer interface {
 	Kind() string
 	TouchesData() bool
 	Preview(ctx context.Context, h *Hub, f doctor.Finding, params map[string]string) (*FixPlan, error)
 	Apply(h *Hub, f doctor.Finding, params map[string]string, planHash string, actor directory.Actor) (*AsyncOp, error)
+	Steps(f doctor.Finding, params map[string]string) []Step
 }
 
 // fixTargeter is an optional Fixer part: the ids doctor.fix's detail
@@ -309,6 +310,11 @@ func (reapplyFolderFixer) Kind() string { return doctor.FixReapplyFolder }
 // TouchesData (G45): the fix changes group, mode and ACLs on disk.
 func (reapplyFolderFixer) TouchesData() bool { return true }
 
+func (reapplyFolderFixer) Steps(f doctor.Finding, params map[string]string) []Step {
+	// Folder assignment reports its own steps.
+	return nil
+}
+
 func (reapplyFolderFixer) fixTarget(_ *Hub, f doctor.Finding, _ map[string]string) string {
 	return strings.Join(f.Folders, ",")
 }
@@ -386,6 +392,11 @@ func (undoFolderFixer) Kind() string { return doctor.FixUndoFolder }
 // TouchesData (G45): the fix changes group, mode and ACLs on disk.
 func (undoFolderFixer) TouchesData() bool { return true }
 
+func (undoFolderFixer) Steps(f doctor.Finding, params map[string]string) []Step {
+	// Folder undo reports its own steps.
+	return nil
+}
+
 func (undoFolderFixer) fixTarget(_ *Hub, f doctor.Finding, _ map[string]string) string {
 	return strings.Join(f.Folders, ",")
 }
@@ -424,6 +435,11 @@ func (manageAsFolderFixer) Kind() string { return doctor.FixManageAsFolder }
 
 // TouchesData (G45): the fix changes group, mode and ACLs on disk.
 func (manageAsFolderFixer) TouchesData() bool { return true }
+
+func (manageAsFolderFixer) Steps(f doctor.Finding, params map[string]string) []Step {
+	// Folder assignment reports its own steps.
+	return nil
+}
 
 func (manageAsFolderFixer) fixTarget(_ *Hub, f doctor.Finding, params map[string]string) string {
 	if in, err := manageInput(f, params); err == nil {
@@ -648,6 +664,14 @@ func (rebindPortFixer) Kind() string { return doctor.FixRebindPort }
 // TouchesData (G45): a port bind and a restart: no data, ownership or credential.
 func (rebindPortFixer) TouchesData() bool { return false }
 
+func (rebindPortFixer) Steps(f doctor.Finding, params map[string]string) []Step {
+	return []Step{
+		{Key: "override", Label: "Bind the port in the compose override", State: StepWaiting},
+		{Key: "restart", Label: "Restart the instance", State: StepWaiting},
+		{Key: "audit", Label: "Record the change", State: StepWaiting},
+	}
+}
+
 func (rebindPortFixer) fixTarget(h *Hub, f doctor.Finding, _ map[string]string) string {
 	h.mu.RLock()
 	defer h.mu.RUnlock()
@@ -824,13 +848,17 @@ func (rebindPortFixer) Apply(h *Hub, f doctor.Finding, params map[string]string,
 		return nil, err
 	}
 	inst := c0.port.Instance
-	return h.startAsync(inst, OpRebind, actor, nil, func(_ context.Context, ready func()) (map[string]string, []string, error) {
+	steps := (rebindPortFixer{}).Steps(f, params)
+	return h.startAsync(inst, OpRebind, actor, steps, func(ctx context.Context, ready func()) (map[string]string, []string, error) {
+		p := progressFrom(ctx)
 		var changes []settingChange
 		var auditErr error
 		defer func() {
+			p.Start("audit")
 			for _, ch := range changes {
 				h.auditOp(actor, "settings.change", inst+"/"+ch.key, "scope="+ch.scope+": "+ch.before+" -> "+ch.after, auditErr)
 			}
+			p.Done("audit")
 		}()
 		unlock, err := h.lockApp(inst)
 		if err != nil {
@@ -892,28 +920,34 @@ func (rebindPortFixer) Apply(h *Hub, f doctor.Finding, params map[string]string,
 			h.mu.Unlock()
 			return nil, nil, err
 		}
+		p.Start("override")
 		if err := write(next); err != nil {
 			// Nothing restarted: the previous configuration back.
 			if werr := write(prev); werr != nil {
 				log.Printf("rebind %s: putting the previous configuration back failed: %v", inst, werr)
 			}
 			h.mu.Unlock()
+			p.Fail("override", err)
 			return nil, nil, err
 		}
+		p.Done("override")
 		h.mu.Unlock()
 		changes = ch
 		ready()
 
+		p.Start("restart")
 		stopped, downErr, rerr := h.restartSteps(context.Background(), t)
 		if rerr == nil {
 			// The up with the new bind worked: a failed down before it
 			// is no failed rebind (M2).
+			p.Done("restart")
 			warns := slices.Clone(c.warns)
 			if downErr != nil {
 				warns = append(warns, fmt.Sprintf("compose down failed before the restart (%v): the up with the new bind worked, but some containers may not have been recreated", downErr))
 			}
 			return map[string]string{"bind": c.addr, "key": c.port.Key}, warns, nil
 		}
+		p.Fail("restart", rerr)
 		// Roll back only <KEY>_BIND, and only while it is still this
 		// rebind's address (I2: a save committed during the restart is
 		// kept), then regenerate from the current state; start the

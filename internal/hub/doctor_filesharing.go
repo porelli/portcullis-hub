@@ -185,6 +185,10 @@ func (revokeLeaverFixer) Kind() string { return doctor.FixRevokeLeaver }
 // TouchesData (G45): it revokes a credential.
 func (revokeLeaverFixer) TouchesData() bool { return true }
 
+func (revokeLeaverFixer) Steps(f doctor.Finding, params map[string]string) []Step {
+	return []Step{{Key: "revoke", Label: "Revoke credential", State: StepWaiting}}
+}
+
 func (revokeLeaverFixer) fixTarget(_ *Hub, f doctor.Finding, _ map[string]string) string {
 	if len(f.Instances) == 1 {
 		return f.Instances[0]
@@ -286,6 +290,10 @@ func (personTreeOwnerFixer) Kind() string { return doctor.FixPersonTreeOwner }
 
 // TouchesData (G45): chown + chmod of a person\'s folder.
 func (personTreeOwnerFixer) TouchesData() bool { return true }
+
+func (personTreeOwnerFixer) Steps(f doctor.Finding, params map[string]string) []Step {
+	return []Step{{Key: "fix", Label: "Fix folder ownership", State: StepWaiting}}
+}
 
 func (personTreeOwnerFixer) fixTarget(_ *Hub, f doctor.Finding, _ map[string]string) string {
 	if len(f.Instances) == 1 && len(f.Paths) == 1 {

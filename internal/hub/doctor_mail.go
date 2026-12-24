@@ -195,6 +195,10 @@ func (mailActionFixer) TouchesData() bool { return false }
 // fails it (contract §14.6: doctor_apply_fix is D for both).
 func (mailActionFixer) AlwaysConfirm() bool { return true }
 
+func (mailActionFixer) Steps(f doctor.Finding, params map[string]string) []Step {
+	return []Step{{Key: "configure", Label: "Configure mail policy", State: StepWaiting}}
+}
+
 func (mailActionFixer) fixTarget(_ *Hub, f doctor.Finding, _ map[string]string) string {
 	return strings.Join(f.Domains, ",")
 }
@@ -286,6 +290,10 @@ func (mailConfirmRemovalFixer) Kind() string { return doctor.FixMailConfirmRemov
 func (mailConfirmRemovalFixer) TouchesData() bool { return true }
 
 func (mailConfirmRemovalFixer) AlwaysConfirm() bool { return true }
+
+func (mailConfirmRemovalFixer) Steps(f doctor.Finding, params map[string]string) []Step {
+	return []Step{{Key: "confirm", Label: "Confirm mailbox removal", State: StepWaiting}}
+}
 
 // confirmRemovalPlan is the preview's one line and the hash over the
 // pending uuids.

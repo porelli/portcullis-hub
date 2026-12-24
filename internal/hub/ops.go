@@ -49,6 +49,21 @@ type OpWarning struct {
 	Volume  string `json:"volume,omitempty"`
 }
 
+// SkippedPath is one target path skipped during a doctor scan (ScanResult.SkippedPaths).
+type SkippedPath struct {
+	Path string `json:"path"` // the target path that was skipped
+	Why  string `json:"why"`  // the reason it was skipped, e.g. "isn't mounted"
+}
+
+// ScanResult is the numeric outcome of a doctor scan (OpRecord.Scan).
+type ScanResult struct {
+	Targets      int           `json:"targets"`       // total number of scan targets
+	Scanned      int           `json:"scanned"`       // number successfully scanned
+	Failed       int           `json:"failed"`        // number that failed to scan
+	Skipped      int           `json:"skipped"`       // number skipped
+	SkippedPaths []SkippedPath `json:"skipped_paths"` // paths that were skipped and why
+}
+
 // OpRecord is an app's last lifecycle operation, kept in
 // <data>/ops/<id>.json so a failure stays explainable after a reload —
 // also for an app that is not enabled (a failed enable).
@@ -100,6 +115,9 @@ type OpRecord struct {
 	// from it: a restart's "running" (true / false), an AI switch's
 	// "companion:<name>" ("on <mode>" / "off <mode>").
 	Before map[string]string `json:"before,omitempty"`
+	// Scan: the numeric result of a doctor scan only (OpDoctorScan);
+	// Result's string map stays unchanged.
+	Scan *ScanResult `json:"scan,omitempty"`
 }
 
 // Stopped: the operation ended because a Stop was accepted and its undo

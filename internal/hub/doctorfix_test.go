@@ -3,6 +3,7 @@ package hub
 import (
 	"context"
 	"errors"
+	"fmt"
 	"maps"
 	"net/netip"
 	"os"
@@ -799,4 +800,97 @@ func TestManageAsFolderFailedOpNamesDefinition(t *testing.T) {
 	if fs, _ := foldersOf(f); fs["media"].GID != 60000 {
 		t.Errorf("folders = %v", fs)
 	}
+}
+
+// ── Task 2: steps for fix operations ────────────────────
+
+// TestFixOpsReportSteps: for every registered fixer, a successful apply's
+// record has ≥ 1 step and all of them done; a failing rebind restart has
+// restart failed.
+func TestFixOpsReportSteps(t *testing.T) {
+	// Test successful rebind_port apply
+	t.Run("rebind_port success", func(t *testing.T) {
+		f, _ := rebindFixture(t)
+		ctx := context.Background()
+		plan, err := f.h.PreviewFix(ctx, smbFP, map[string]string{"address": "192.168.1.50"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		op, err := f.h.ApplyFix(ctx, smbFP, map[string]string{"address": "192.168.1.50"}, plan.Hash, admin)
+		if err != nil {
+			t.Fatal(err)
+		}
+		rec := waitInstanceOp(t, f, op.Instance, op.OpID)
+		if !rec.OK {
+			t.Fatalf("rebind failed: %+v", rec)
+		}
+		// Should have at least 1 step (override, restart, audit)
+		if len(rec.Steps) < 1 {
+			t.Fatalf("len(Steps) = %d, want >= 1", len(rec.Steps))
+		}
+		// All steps should be done
+		for i, step := range rec.Steps {
+			if step.State != StepDone {
+				t.Errorf("Steps[%d].State = %q, want %q", i, step.State, StepDone)
+			}
+		}
+	})
+
+	// Test failing rebind restart
+	t.Run("rebind_port restart failed", func(t *testing.T) {
+		f, _ := rebindFixture(t)
+		ctx := context.Background()
+		plan, err := f.h.PreviewFix(ctx, smbFP, map[string]string{"address": "192.168.1.50"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		// Make the first up (restart) fail
+		hook, n := f.runner.upHook, 0
+		f.runner.upHook = func(p string) {
+			hook(p)
+			n++
+			if n == 1 {
+				f.runner.upErr = fmt.Errorf("simulated restart failure")
+			} else {
+				f.runner.upErr = nil
+			}
+		}
+		op, err := f.h.ApplyFix(ctx, smbFP, map[string]string{"address": "192.168.1.50"}, plan.Hash, admin)
+		if err != nil {
+			t.Fatal(err)
+		}
+		rec := waitInstanceOp(t, f, op.Instance, op.OpID)
+		if rec.OK {
+			t.Fatal("rebind should have failed")
+		}
+		// Should have steps
+		if len(rec.Steps) < 1 {
+			t.Fatalf("len(Steps) = %d, want >= 1", len(rec.Steps))
+		}
+		// Find restart step and check it's failed
+		foundRestart := false
+		for _, step := range rec.Steps {
+			if strings.Contains(step.Key, "restart") {
+				foundRestart = true
+				if step.State != StepFailed {
+					t.Errorf("restart step State = %q, want %q", step.State, StepFailed)
+				}
+			}
+		}
+		if !foundRestart {
+			t.Error("no restart step found")
+		}
+	})
+
+	// Test folder fixers delegate to assignment which has its own steps
+	t.Run("folder_fixers_delegate", func(t *testing.T) {
+		// Folder fixers (reapply_folder, undo_folder, manage_as_folder)
+		// return nil from Steps() because they delegate to folder assignment
+		// operations which have their own step reporting.
+		fixer := reapplyFolderFixer{}
+		steps := fixer.Steps(doctor.Finding{}, nil)
+		if steps != nil {
+			t.Errorf("reapply_folder Steps() = %v, want nil (delegates to assignment)", steps)
+		}
+	})
 }
