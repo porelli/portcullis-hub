@@ -233,10 +233,8 @@ func (h *Hub) signInViewLocked() *SignInView {
 	v := &SignInView{Default: si.Default, Core: maps.Clone(si.Core), AddStronger: si.AddStronger, MDS: h.mdsStatus(), PeopleTotal: total, LimitsView: h.limitsViewLocked()}
 	v.MDSWarning = h.mdsWarning(v.MDS)
 	v.CoreWarnings = map[string]string{}
-	for _, k := range []string{"hub", "people"} {
-		if _, rule, why := h.governingLocked(govCore(k)); why == "" && phishableOnly(rule) {
-			v.CoreWarnings[k] = coreCodeWarning
-		}
+	for _, k := range h.weakCoreKeysLocked() {
+		v.CoreWarnings[k] = coreCodeWarning
 	}
 	for _, m := range signin.Methods {
 		info, _ := signin.InfoOf(m)
@@ -249,6 +247,23 @@ func (h *Hub) signInViewLocked() *SignInView {
 			Enabled: t.Enabled, BuiltIn: t.BuiltIn, UsedBy: h.usesLocked(si, id)})
 	}
 	return v
+}
+
+// coreWarnedKeys are the core pages CoreWarnings checks (the ones an
+// admin opens: the Hub and People).
+var coreWarnedKeys = []string{"hub", "people"}
+
+// weakCoreKeysLocked lists the core pages whose pick has a way in made
+// only of password and totp (CoreWarnings' keys; Settings attention
+// counts them). Caller holds mu (read).
+func (h *Hub) weakCoreKeysLocked() []string {
+	var out []string
+	for _, k := range coreWarnedKeys {
+		if _, rule, why := h.governingLocked(govCore(k)); why == "" && phishableOnly(rule) {
+			out = append(out, k)
+		}
+	}
+	return out
 }
 
 // coreCodeWarning is CoreWarnings' text (contract §8.1).

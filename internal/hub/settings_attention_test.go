@@ -95,7 +95,7 @@ func TestSettingsAttention(t *testing.T) {
 	h.mds.mu.Unlock()
 	h.mu.Lock()
 	h.st.Domains = []state.KnownDomain{{Name: "a.example.net", State: "dns_pending"}, {Name: "b.example.net", State: "cert_failed"}}
-	h.st.Folders = map[string]state.Folder{"media": {Name: "Media"}, "docs": {Name: "Docs"}, "photos": {Name: "Photos"}}
+	h.st.Folders = map[string]state.Folder{"media": {Name: "Media"}, "docs": {Name: "Docs"}, "photos": {Name: "Photos"}, "music": {Name: "Music"}, "books": {Name: "Books"}}
 	h.st.Mail.VoidOwed = &state.MailVoid{Reason: state.MailVoidWire, Since: time.Now()}
 	h.st.Mail.PendingRemoval = &state.MailPendingRemoval{Since: time.Now(), Accounts: []state.MailPendingAccount{{Username: "bob"}}}
 	h.st.Mail.Held = &state.MailHold{Reason: "the template changed", Since: time.Now()}
@@ -106,6 +106,11 @@ func TestSettingsAttention(t *testing.T) {
 	h.ops[opKeyFolder("media")] = OpRecord{Op: "apply", OK: false, Error: "chown failed"}
 	h.ops[opKeyFolder("docs")] = OpRecord{Op: "apply", OK: false, Error: "setfacl failed"}
 	h.ops[opKeyFolder("photos")] = OpRecord{Op: "apply", OK: true}
+	// A stopped apply (Stop accepted, undo finished: ok false, no error)
+	// is no failure (contract §11.7); a running one hasn't ended.
+	stoppedAt := time.Now()
+	h.ops[opKeyFolder("music")] = OpRecord{Op: "apply", OK: false, StoppedAt: &stoppedAt}
+	h.ops[opKeyFolder("books")] = OpRecord{Op: "apply", Running: true}
 	h.ops[opKeyFolder("gone")] = OpRecord{Op: "apply", OK: false, Error: "a folder no longer there"}
 	h.opsMu.Unlock()
 	h.sshrt.mu.Lock()

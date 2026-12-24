@@ -160,14 +160,11 @@ func (h *Hub) settingsTabRows(tab string) (rows []settingsRow, err error) {
 // settingsSignIn: the core pages with a weak sign-in (SignInView's
 // core_warnings) and a stale or unavailable FIDO list (its mds_warning).
 func (h *Hub) settingsSignIn() []settingsRow {
-	h.mu.RLock()
-	weak := 0
-	for _, k := range []string{"hub", "people"} {
-		if _, rule, why := h.governingLocked(govCore(k)); why == "" && phishableOnly(rule) {
-			weak++
-		}
-	}
-	h.mu.RUnlock()
+	weak := func() int {
+		h.mu.RLock()
+		defer h.mu.RUnlock()
+		return len(h.weakCoreKeysLocked())
+	}()
 	return []settingsRow{
 		warnRow(weak, countReason(weak, "core page opens with a weak sign-in", "core pages open with a weak sign-in")),
 		warnRow(boolCount(h.mdsWarning(h.mdsStatus()) != ""), "the FIDO list is stale"),
@@ -187,22 +184,29 @@ func (h *Hub) settingsNetwork() []settingsRow {
 }
 
 // settingsStorage: the shared folders whose last op record ended in an
-// error (a running one hasn't ended).
+// error (OpRecord.Failed: a running one hasn't ended, a stopped one is no
+// failure, contract §11.7). mu and opsMu are never held together.
 func (h *Hub) settingsStorage() []settingsRow {
-	h.mu.RLock()
-	ids := make([]string, 0, len(h.st.Folders))
-	for id := range h.st.Folders {
-		ids = append(ids, id)
-	}
-	h.mu.RUnlock()
-	n := 0
-	h.opsMu.Lock()
-	for _, id := range ids {
-		if r, ok := h.ops[opKeyFolder(id)]; ok && !r.Running && !r.OK {
-			n++
+	ids := func() []string {
+		h.mu.RLock()
+		defer h.mu.RUnlock()
+		ids := make([]string, 0, len(h.st.Folders))
+		for id := range h.st.Folders {
+			ids = append(ids, id)
 		}
-	}
-	h.opsMu.Unlock()
+		return ids
+	}()
+	n := func() int {
+		h.opsMu.Lock()
+		defer h.opsMu.Unlock()
+		n := 0
+		for _, id := range ids {
+			if r, ok := h.ops[opKeyFolder(id)]; ok && r.Failed() {
+				n++
+			}
+		}
+		return n
+	}()
 	return []settingsRow{warnRow(n, countReason(n, "shared folder with a failed apply", "shared folders with a failed apply"))}
 }
 
@@ -223,31 +227,38 @@ func (h *Hub) settingsMail() []settingsRow {
 // settingsAI: AI support switched on while core's mcp-gate can't work
 // (AISettings' enabled && !gate_present).
 func (h *Hub) settingsAI() []settingsRow {
-	h.mu.RLock()
-	on := h.st.AI.Enabled
-	h.mu.RUnlock()
+	on := func() bool {
+		h.mu.RLock()
+		defer h.mu.RUnlock()
+		return h.st.AI.Enabled
+	}()
 	return []settingsRow{warnRow(boolCount(on && !h.gatePresent()), "AI support is on, but core's mcp-gate isn't installed")}
 }
 
 // settingsServers: the servers last known offline (state.yaml servers).
 func (h *Hub) settingsServers() []settingsRow {
-	h.mu.RLock()
-	n := 0
-	for _, s := range h.st.Servers {
-		if s.State == ServerOffline {
-			n++
+	n := func() int {
+		h.mu.RLock()
+		defer h.mu.RUnlock()
+		n := 0
+		for _, s := range h.st.Servers {
+			if s.State == ServerOffline {
+				n++
+			}
 		}
-	}
-	h.mu.RUnlock()
+		return n
+	}()
 	return []settingsRow{dangerRow(n, countReason(n, "server offline", "servers offline"))}
 }
 
 // settingsSSH: SSHSettings' problems (the CA problems the last compile
 // found).
 func (h *Hub) settingsSSH() []settingsRow {
-	h.sshrt.mu.Lock()
-	n := len(h.sshrt.caProblems)
-	h.sshrt.mu.Unlock()
+	n := func() int {
+		h.sshrt.mu.Lock()
+		defer h.sshrt.mu.Unlock()
+		return len(h.sshrt.caProblems)
+	}()
 	return []settingsRow{warnRow(n, countReason(n, "SSH problem", "SSH problems"))}
 }
 
@@ -258,6 +269,9 @@ func (h *Hub) settingsSources() []settingsRow {
 	if st == nil {
 		return nil
 	}
+	// A running sync publishes a fresh status with no MissingTemplates
+	// (syncSources fills them at its end), so this counts the finished
+	// sync's only.
 	n := len(slices.Compact(slices.Sorted(slices.Values(st.MissingTemplates))))
 	return []settingsRow{
 		warnRow(boolCount(!st.Running && !st.OK), "the last template source sync failed"),
