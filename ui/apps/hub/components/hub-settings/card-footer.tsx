@@ -15,10 +15,11 @@
  *     inside the click). A cancelled sign-in is the card's to ignore: it
  *     keeps its draft and shows nothing;
  *   - error (a Refusal) inline under the footer, role="alert", never a
- *     toast: in_use → <InUseNote>, fresh_auth_required → Plan 6's
- *     <FreshNote> (its retry: `retry`, else onSave), anything else its text;
- *   - stale: the amber "Changed elsewhere since you started: Discard to
- *     load the new values."
+ *     toast: in_use → <InUseNote>, anything else its text;
+ *     fresh_auth_required adds Plan 6's <FreshNote> under it when there is
+ *     a retry (`retry`, or onSave on a fresh card);
+ *   - stale: Save is off and the amber "Changed elsewhere since you
+ *     started: Discard to load the new values." shows (role="status").
  */
 import * as React from 'react';
 import { Circle, Lock } from 'lucide-react';
@@ -42,9 +43,14 @@ export interface CardFooterProps {
   fresh?: boolean;
   /** The last save's refusal, shown inline. */
   error?: Refusal | null;
-  /** A fresh_auth_required refusal's retry (useFreshRetry's); default: onSave. */
+  /**
+   * A fresh_auth_required refusal's retry (useFreshRetry's), behind
+   * <FreshNote>'s "Confirm with a fresh sign-in". Without it, a fresh card
+   * retries with onSave (which asks for a proof); any other card shows the
+   * refusal's text only: nothing is ever re-sent without a proof.
+   */
   retry?: (opts?: FreshOptions) => Promise<unknown>;
-  /** The server's value changed while the card was dirty (useCardDraft().stale). */
+  /** A key the admin changed also changed elsewhere (useCardDraft().stale): Save is off, Discard loads the new values. */
   stale?: boolean;
   saveLabel?: string;
   /** Shown between the words and Discard. */
@@ -53,20 +59,19 @@ export interface CardFooterProps {
   words?: string;
 }
 
-/** A refusal inline: in use, fresh needed, or its text. */
-function RefusalNote({ error, retry }: { error: Refusal; retry: (opts?: FreshOptions) => Promise<unknown> }) {
+/**
+ * A refusal inline: in use, or its text (role="alert" on this line only);
+ * a fresh-needed one with a retry adds Plan 6's <FreshNote> under it.
+ */
+function RefusalNote({ error, retry }: { error: Refusal; retry?: (opts?: FreshOptions) => Promise<unknown> }) {
   if (isInUse(error)) return <InUseNote refusal={error} />;
-  if (isFreshNeeded(error)) {
-    return (
-      <div role="alert">
-        <FreshNote retry={retry} />
-      </div>
-    );
-  }
   return (
-    <p role="alert" className="text-sm text-danger-text">
-      {error.text}
-    </p>
+    <div className="space-y-2">
+      <p role="alert" className="text-sm text-danger-text">
+        {error.text}
+      </p>
+      {isFreshNeeded(error) && retry ? <FreshNote retry={retry} /> : null}
+    </div>
   );
 }
 
@@ -85,7 +90,8 @@ export function CardFooter({
 }: CardFooterProps) {
   const dirty = changes > 0;
   const off = !dirty || saving;
-  const retryOr = retry ?? (() => Promise.resolve(onSave()));
+  // Only a fresh card's onSave asks for a proof: anything else would re-send without one.
+  const retryOr = retry ?? (fresh ? () => Promise.resolve(onSave()) : undefined);
   return (
     <div className="space-y-2">
       <div className="cf flex flex-wrap items-center justify-end gap-2 border-t border-border pt-3">
@@ -97,7 +103,7 @@ export function CardFooter({
         <Button write type="button" variant="outline" size="sm" disabled={off} onClick={onDiscard}>
           Discard
         </Button>
-        <Button write type="button" size="sm" disabled={off} onClick={() => onSave()}>
+        <Button write type="button" size="sm" disabled={off || stale} onClick={() => onSave()}>
           {fresh ? <Lock className="h-4 w-4" aria-hidden="true" /> : null}
           {saveLabel}
           {fresh ? ' ' : null}
@@ -105,7 +111,11 @@ export function CardFooter({
         </Button>
       </div>
       {error ? <RefusalNote error={error} retry={retryOr} /> : null}
-      {stale ? <p className="text-sm text-warn-text">{STALE_TEXT}</p> : null}
+      {stale ? (
+        <p role="status" className="text-sm text-warn-text">
+          {STALE_TEXT}
+        </p>
+      ) : null}
     </div>
   );
 }

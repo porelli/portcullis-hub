@@ -130,11 +130,13 @@ describe('<CardFooter>', () => {
     expect(discard()).toBeDisabled();
     expect(words().textContent).toBe('SSH access switched on');
 
-    // Stale: the amber note.
+    // Stale: the amber note as a status; Save off, Discard on.
     rerender(<CardFooter changes={2} onSave={onSave} onDiscard={onDiscard} stale />);
-    expect(screen.getByText('Changed elsewhere since you started: Discard to load the new values.').className).toContain(
-      'text-warn-text'
-    );
+    const note = screen.getByRole('status');
+    expect(note.textContent).toBe('Changed elsewhere since you started: Discard to load the new values.');
+    expect(note.className).toContain('text-warn-text');
+    expect(save()).toBeDisabled();
+    expect(discard()).not.toBeDisabled();
   });
 
   it('a fresh Save opens the sign-in window inside the click', async () => {
@@ -170,19 +172,28 @@ describe('<CardFooter>', () => {
     expect(screen.getByRole('link', { name: /nextcloud/ }).getAttribute('href')).toBe('/apps/instance/?id=nextcloud');
     expect((await axe(container, AXE_RULES)).violations).toEqual([]);
 
+    const fresh = refusalOf(new ApiError('A fresh sign-in is required.', 403, 'fresh_auth_required'));
     const retry = vi.fn(() => Promise.resolve());
-    rerender(
-      <CardFooter
-        {...props}
-        error={refusalOf(new ApiError('A fresh sign-in is required.', 403, 'fresh_auth_required'))}
-        retry={retry}
-      />
-    );
+    rerender(<CardFooter {...props} error={fresh} retry={retry} />);
+    // One alert (the line), FreshNote beside it, not inside it.
     alert = screen.getByRole('alert');
-    expect(alert.querySelector('[data-ssh-fresh]')).not.toBeNull();
+    expect(alert.textContent).toBe('A fresh sign-in is required.');
+    expect(alert.querySelector('[data-ssh-fresh]')).toBeNull();
+    expect(document.querySelector('[data-ssh-fresh]')).not.toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Confirm with a fresh sign-in' }));
     expect(retry).toHaveBeenCalledTimes(1);
     expect((await axe(container, AXE_RULES)).violations).toEqual([]);
+
+    // A fresh card without a retry: its onSave (which asks for a proof).
+    const onSave = vi.fn();
+    rerender(<CardFooter {...props} onSave={onSave} fresh error={fresh} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm with a fresh sign-in' }));
+    expect(onSave).toHaveBeenCalledTimes(1);
+
+    // Any other card without a retry: the text only, nothing re-sent without a proof.
+    rerender(<CardFooter {...props} error={fresh} />);
+    expect(screen.getByRole('alert').textContent).toBe('A fresh sign-in is required.');
+    expect(document.querySelector('[data-ssh-fresh]')).toBeNull();
 
     rerender(<CardFooter {...props} error={refusalOf(new ApiError('Lifetime must be at least 1 hour.', 400))} />);
     alert = screen.getByRole('alert');

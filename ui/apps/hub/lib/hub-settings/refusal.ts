@@ -4,6 +4,7 @@
  * into a link to what uses the resource; an unknown kind gets none.
  */
 import { ApiError, type InUseRef } from '@portcullis/api';
+import { FreshAuthError } from '@portcullis/ui';
 
 export type Refusal = {
   kind?: string;
@@ -14,27 +15,25 @@ export type Refusal = {
   status: number;
 };
 
-/** An ApiError → its parts; anything else → its text, status 0. */
+/** An ApiError → its parts; any other Error → its message; anything else → its text; status 0. */
 export function refusalOf(err: unknown): Refusal {
   if (err instanceof ApiError) {
     return { kind: err.kind, code: err.code, field: err.field, by: err.by ?? [], text: err.message, status: err.status };
   }
-  return { by: [], text: String(err), status: 0 };
+  return { by: [], text: err instanceof Error ? err.message : String(err), status: 0 };
 }
 
 /**
- * What a failed write shows inline: null for a failure without text (a
- * cancelled fresh sign-in: Plan 1's FreshAuthError has the message ''),
- * else its parts, a plain Error by its message alone.
+ * What a failed write shows inline: null for a cancelled fresh sign-in
+ * (Plan 1's FreshAuthError, reason 'cancelled': the admin closed it, so
+ * nothing shows and the draft stays), else refusalOf(err).
  */
 export function shownRefusal(err: unknown): Refusal | null {
-  if (err instanceof ApiError) return refusalOf(err);
-  if (err instanceof Error) return err.message ? { by: [], text: err.message, status: 0 } : null;
-  const r = refusalOf(err);
-  return r.text ? r : null;
+  if (err instanceof FreshAuthError && err.reason === 'cancelled') return null;
+  return refusalOf(err);
 }
 
-export const isFreshNeeded =(r: Refusal): boolean => r.kind === 'fresh_auth_required';
+export const isFreshNeeded = (r: Refusal): boolean => r.kind === 'fresh_auth_required';
 
 export const isInUse = (r: Refusal): boolean => r.kind === 'in_use' || r.code === 'in_use';
 

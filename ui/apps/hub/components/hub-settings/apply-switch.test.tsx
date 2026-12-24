@@ -9,7 +9,7 @@ import { describe, it, expect, afterEach, vi } from 'vitest';
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { axe } from 'vitest-axe';
 import { ApiError } from '@portcullis/api';
-import { READ_ONLY_REASON, Toaster } from '@portcullis/ui';
+import { FreshAuthError, READ_ONLY_REASON, Toaster } from '@portcullis/ui';
 import { ApplySwitch } from './apply-switch';
 import { AXE_RULES } from '../../test/test-render';
 import { IMPERSONATING, json, makeSession, mockApi, renderWithSession } from '../../../../packages/ui/test/session-fixture';
@@ -40,11 +40,32 @@ function deferred<T>() {
   return { promise, resolve, reject };
 }
 
+/** The caller: its checked follows a "refetch" of what was applied. */
+function Harness({ onApply }: { onApply: (next: boolean) => Promise<string | void> }) {
+  const [checked, setChecked] = React.useState(false);
+  const applied = React.useRef<boolean | null>(null);
+  return (
+    <>
+      <ApplySwitch
+        checked={checked}
+        label="Password"
+        onApply={(next) => {
+          applied.current = next;
+          return onApply(next);
+        }}
+      />
+      <button type="button" onClick={() => applied.current !== null && setChecked(applied.current)}>
+        Refetch
+      </button>
+    </>
+  );
+}
+
 describe('<ApplySwitch>', () => {
   it('applies at once with a toast; a refusal stays inline and the switch is unchanged', async () => {
     let d = deferred<string | void>();
     const onApply = vi.fn((_next: boolean) => d.promise);
-    const { container } = mount(<ApplySwitch checked={false} label="Password" onApply={onApply} />);
+    const { container } = mount(<Harness onApply={onApply} />);
     const sw = await screen.findByRole('switch', { name: 'Password' });
     expect(sw.getAttribute('aria-checked')).toBe('false');
     expect(sw.textContent).toContain('off');
@@ -60,27 +81,34 @@ describe('<ApplySwitch>', () => {
     const region = document.getElementById('toast')!;
     expect(region).not.toBeNull();
     await waitFor(() => expect(region.textContent).toContain('Password is switched on.'));
+    // Still busy until the caller's checked shows the new value: no second send.
+    expect(sw).toBeDisabled();
+    fireEvent.click(sw);
+    expect(onApply).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Refetch' }));
     await waitFor(() => expect(sw).not.toBeDisabled());
+    expect(sw.getAttribute('aria-checked')).toBe('true');
     expect(sw.hasAttribute('aria-busy')).toBe(false);
     expect(screen.queryByRole('alert')).toBeNull();
 
     // A refusal: inline under the switch, no toast, the switch as it was.
     d = deferred<string | void>();
     fireEvent.click(sw);
-    d.reject(new ApiError("Password can't be switched on while Strong is the default.", 409));
+    expect(onApply).toHaveBeenLastCalledWith(false);
+    d.reject(new ApiError("Password can't be switched off: the last administrators sign in with it.", 409));
     const alert = await screen.findByRole('alert');
-    expect(alert.textContent).toBe("Password can't be switched on while Strong is the default.");
+    expect(alert.textContent).toBe("Password can't be switched off: the last administrators sign in with it.");
     expect(sw.compareDocumentPosition(alert) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(region.textContent).not.toContain("can't be switched on");
-    expect(sw.getAttribute('aria-checked')).toBe('false');
+    expect(region.textContent).not.toContain("can't be switched off");
+    expect(sw.getAttribute('aria-checked')).toBe('true');
     expect(sw).not.toBeDisabled();
     expect((await axe(container, AXE_RULES)).violations).toEqual([]);
 
-    // The next try clears it; a cancelled sign-in (no text) shows nothing.
+    // The next try clears it; a cancelled sign-in shows nothing.
     d = deferred<string | void>();
     fireEvent.click(sw);
     expect(screen.queryByRole('alert')).toBeNull();
-    d.reject(new Error(''));
+    d.reject(new FreshAuthError('cancelled', ''));
     await waitFor(() => expect(sw).not.toBeDisabled());
     expect(screen.queryByRole('alert')).toBeNull();
   });

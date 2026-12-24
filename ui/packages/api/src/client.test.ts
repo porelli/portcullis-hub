@@ -918,5 +918,16 @@ describe('API client', () => {
       err = await answer('a b:c,instance:');
       expect(err.by).toBeUndefined();
     });
+
+    it('isValidRef: the same pattern for refs built elsewhere', async () => {
+      const { isValidRef } = await import('./client');
+      expect(isValidRef({ kind: 'instance', id: 'nextcloud' })).toBe(true);
+      expect(isValidRef({ kind: 'core_page', id: 'hub.v2_x-1' })).toBe(true);
+      expect(isValidRef({ kind: 'instance', id: 'x"><img src=x>' })).toBe(false);
+      expect(isValidRef({ kind: 'a b', id: 'c' })).toBe(false);
+      expect(isValidRef({ kind: 'instance', id: '' })).toBe(false);
+      expect(isValidRef({ kind: 'instance', id: 'a'.repeat(65) })).toBe(false);
+      expect(isValidRef({ kind: 'instance', id: 7 })).toBe(false);
+    });
   });
 });

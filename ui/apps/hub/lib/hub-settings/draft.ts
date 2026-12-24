@@ -5,13 +5,19 @@
  * useCardDraft(server, {guardKey, guardName, count?}) holds what the admin
  * edits, starting from the server's value:
  *
- *   - changes counts the top-level keys whose values differ (deep-equal on
- *     JSON-shaped values), or count(base, draft) when given;
- *   - a clean card adopts each refetched server value; a dirty one keeps
- *     its draft, and stale says the server's value changed meanwhile
- *     (Discard then loads it);
- *   - saved(fresh) makes fresh the new base and draft (the refetch that
- *     follows is adopted, the card being clean);
+ *   - changes counts the top-level keys whose values differ, or
+ *     count(base, draft) when given. The deep-equal is jsonEq (a
+ *     JSON.stringify compare): it depends on key order, which is stable for
+ *     the Hub's Go-encoded answers and for drafts built by set();
+ *   - a clean card adopts each refetched server value;
+ *   - a dirty card rebases on it: base becomes the new value, and the draft
+ *     is the new value with the admin's own value kept for each touched key
+ *     (one that differed from the old base). A key the admin never touched
+ *     follows the server silently. stale is true only when a touched key
+ *     also changed on the server (until Discard or a save): CardFooter then
+ *     disables Save, and Discard loads the new values;
+ *   - discard() loads the latest value (the last server value or saved());
+ *   - saved(fresh) makes fresh the base, the draft and the latest value;
  *   - while changes > 0 the leave guard asks "Leave <guardName>?".
  *
  * Until the first server value arrives, draft is undefined and changes 0:
@@ -25,7 +31,7 @@ export type CardDraft<T> = {
   draft: T;
   set: (patch: Partial<T>) => void;
   changes: number;
-  /** true when the server's value changed while the card was dirty. */
+  /** true when a key the admin changed also changed on the server meanwhile. */
   stale: boolean;
   discard: () => void;
   saved: (fresh: T) => void;
@@ -43,45 +49,63 @@ export function changesWords(n: number): string {
   return n === 1 ? '1 change' : `${n} changes`;
 }
 
+type Rec = Record<string, unknown>;
+
 /** The top-level keys of a and b whose values differ (deep-equal). */
-function countKeys<T extends object>(a: T, b: T): number {
-  const ra = a as Record<string, unknown>;
-  const rb = b as Record<string, unknown>;
-  const keys = new Set([...Object.keys(ra), ...Object.keys(rb)]);
-  let n = 0;
-  for (const k of keys) if (!jsonEq(ra[k], rb[k])) n++;
-  return n;
+function diffKeys(a: object, b: object): string[] {
+  const ra = a as Rec;
+  const rb = b as Rec;
+  return [...new Set([...Object.keys(ra), ...Object.keys(rb)])].filter((k) => !jsonEq(ra[k], rb[k]));
 }
 
 type State<T> = {
   /** The server value last seen (by identity). */
   seen: T | undefined;
-  /** The value the draft started from. */
+  /** What Discard loads: the last server value, or the last saved() one. */
+  latest: T | undefined;
+  /** The value the draft is compared with. */
   base: T | undefined;
   draft: T | undefined;
   stale: boolean;
 };
 
+function clean<T>(seen: T | undefined, v: T | undefined): State<T> {
+  return { seen, latest: v, base: v, draft: v, stale: false };
+}
+
+/** A dirty draft on a new server value: rebased, touched keys kept. */
+function rebase<T extends object>(st: State<T>, server: T): State<T> {
+  const base = st.base!;
+  const draft = st.draft!;
+  const touched = diffKeys(base, draft);
+  const next = { ...server } as Rec;
+  let conflict = false;
+  for (const k of touched) {
+    if (!jsonEq((server as Rec)[k], (base as Rec)[k])) conflict = true;
+    if (Object.prototype.hasOwnProperty.call(draft, k)) next[k] = (draft as Rec)[k];
+    else delete next[k];
+  }
+  return { seen: server, latest: server, base: server, draft: next as T, stale: st.stale || conflict };
+}
+
 export function useCardDraft<T extends object>(server: T | undefined, opts: CardDraftOptions<T>): CardDraft<T> {
   const { guardKey, guardName, count } = opts;
-  const countOf = React.useCallback(
-    (a: T | undefined, b: T | undefined) => (a === undefined || b === undefined ? 0 : count ? count(a, b) : countKeys(a, b)),
-    [count]
-  );
-  const [st, setSt] = React.useState<State<T>>(() => ({ seen: server, base: server, draft: server, stale: false }));
+  const countOf = (a: T | undefined, b: T | undefined) =>
+    a === undefined || b === undefined ? 0 : count ? count(a, b) : diffKeys(a, b).length;
+  const [st, setSt] = React.useState<State<T>>(() => clean(server, server));
 
   // A new server value (adjusting state while rendering, not in an effect:
   // the card never paints the old value first).
   let cur = st;
   if (server !== st.seen) {
     const dirty = countOf(st.base, st.draft) > 0;
-    cur = dirty
-      ? { ...st, seen: server, stale: server !== undefined && st.base !== undefined && !jsonEq(server, st.base) }
-      : { seen: server, base: server, draft: server, stale: false };
+    if (!dirty) cur = clean(server, server);
+    else if (server === undefined) cur = { ...st, seen: server };
+    else cur = rebase(st, server);
   }
   const changes = countOf(cur.base, cur.draft);
-  // A stale card made clean again by hand adopts the server's value.
-  if (changes === 0 && cur.stale) cur = { seen: cur.seen, base: cur.seen, draft: cur.seen, stale: false };
+  // A stale card made clean again by hand adopts the latest value.
+  if (changes === 0 && cur.stale) cur = clean(cur.seen, cur.latest);
   if (cur !== st) setSt(cur);
 
   useLeaveGuard(guardKey, changes > 0, guardName);
@@ -90,10 +114,10 @@ export function useCardDraft<T extends object>(server: T | undefined, opts: Card
     setSt((s) => (s.draft === undefined ? s : { ...s, draft: { ...s.draft, ...patch } }));
   }, []);
   const discard = React.useCallback(() => {
-    setSt((s) => ({ seen: s.seen, base: s.seen, draft: s.seen, stale: false }));
+    setSt((s) => clean(s.seen, s.latest));
   }, []);
   const saved = React.useCallback((fresh: T) => {
-    setSt((s) => ({ ...s, base: fresh, draft: fresh, stale: false }));
+    setSt((s) => clean(s.seen, fresh));
   }, []);
 
   return { draft: cur.draft as T, set, changes, stale: cur.stale, discard, saved };

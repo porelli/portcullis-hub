@@ -528,8 +528,13 @@ export interface InUseRef {
 /** The header naming an in_use refusal's users: "kind:id,kind:id" (contract §5.1). */
 const ERROR_BY_HEADER = 'X-Portcullis-Error-By';
 /** A ref's kind and id, as the Hub writes them. */
-const BY_KIND = /^[a-z_]{1,20}$/;
-const BY_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
+export const BY_KIND = /^[a-z_]{1,20}$/;
+export const BY_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
+
+/** True when ref's kind and id are strings the Hub could have written (BY_KIND, BY_ID). */
+export function isValidRef(ref: { kind?: unknown; id?: unknown }): boolean {
+  return typeof ref.kind === 'string' && typeof ref.id === 'string' && BY_KIND.test(ref.kind) && BY_ID.test(ref.id);
+}
 /** At most this many refs are kept; a longer header is dropped whole. */
 const MAX_BY_REFS = 20;
 const MAX_BY_HEADER = 1600;
@@ -543,7 +548,7 @@ function parseBy(header: string | null): InUseRef[] | undefined {
     if (i < 0) continue;
     const kind = part.slice(0, i);
     const id = part.slice(i + 1);
-    if (!BY_KIND.test(kind) || !BY_ID.test(id)) continue;
+    if (!isValidRef({ kind, id })) continue;
     out.push({ kind, id });
     if (out.length === MAX_BY_REFS) break;
   }

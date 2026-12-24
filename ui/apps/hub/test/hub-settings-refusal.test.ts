@@ -34,8 +34,8 @@ describe('hub settings refusal', () => {
     expect(isLastAdminMethod(l)).toBe(true);
     expect(isInUse(l)).toBe(false);
 
-    // Anything else: its text, no parts.
-    expect(refusalOf(new Error('boom'))).toEqual({ by: [], text: 'Error: boom', status: 0 });
+    // Anything else: its text (an Error's message), no parts.
+    expect(refusalOf(new Error('boom'))).toEqual({ by: [], text: 'boom', status: 0 });
     expect(refusalOf('x')).toEqual({ by: [], text: 'x', status: 0 });
     const o = refusalOf(undefined);
     expect(isFreshNeeded(o) || isInUse(o) || isLastAdminMethod(o)).toBe(false);
@@ -62,9 +62,10 @@ describe('hub settings refusal', () => {
 
   it('shownRefusal: a cancelled sign-in shows nothing', () => {
     expect(shownRefusal(new FreshAuthError('cancelled', ''))).toBeNull();
-    expect(shownRefusal(new Error(''))).toBeNull();
-    expect(shownRefusal('')).toBeNull();
+    // Only the cancelled reason, never an empty text, means "show nothing".
+    expect(shownRefusal(new Error(''))).toEqual({ by: [], text: '', status: 0 });
     expect(shownRefusal(new FreshAuthError('blocked', 'Allow pop-ups.'))).toEqual({ by: [], text: 'Allow pop-ups.', status: 0 });
+    expect(shownRefusal(new Error('boom'))).toEqual({ by: [], text: 'boom', status: 0 });
     expect(shownRefusal(apiErr('in use', 409, 'in_use'))!.kind).toBe('in_use');
   });
 });

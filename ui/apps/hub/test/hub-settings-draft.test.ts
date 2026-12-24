@@ -4,10 +4,10 @@
  */
 import * as React from 'react';
 import { describe, it, expect, afterEach } from 'vitest';
-import { act, cleanup, renderHook, screen } from '@testing-library/react';
+import { act, cleanup, render, renderHook, screen } from '@testing-library/react';
 import { ConfirmProvider } from '@portcullis/ui';
 import { LeaveGuardProvider, useLeaveAsk } from '../components/instance/leave-guard';
-import { changesWords, useCardDraft } from '../lib/hub-settings/draft';
+import { changesWords, useCardDraft, type CardDraft } from '../lib/hub-settings/draft';
 
 afterEach(cleanup);
 
@@ -68,15 +68,45 @@ describe('useCardDraft', () => {
     act(() => result.current.set({ lifetime: 6 }));
     rerender({ server: { ...next } });
     expect(result.current.stale).toBe(false);
-    rerender({ server: { ...next, idle: 60 } });
+    // The key the admin changed also changed elsewhere: stale.
+    rerender({ server: { ...next, lifetime: 24 } });
     expect(result.current.draft).toEqual({ ...next, lifetime: 6 });
     expect(result.current.changes).toBe(1);
     expect(result.current.stale).toBe(true);
 
     // Discard loads the new values.
     act(() => result.current.discard());
-    expect(result.current.draft).toEqual({ ...next, idle: 60 });
+    expect(result.current.draft).toEqual({ ...next, lifetime: 24 });
     expect(result.current.stale).toBe(false);
+    expect(result.current.changes).toBe(0);
+  });
+
+  it('an untouched key changed elsewhere is adopted silently', () => {
+    const { result, rerender } = renderHook(({ server }) => useCardDraft(server, OPTS), {
+      initialProps: { server: SERVER },
+    });
+    act(() => result.current.set({ lifetime: 6 }));
+    rerender({ server: { ...SERVER, idle: 60, groups: ['admins', 'ops'] } });
+    // The admin's lifetime stays; idle and groups follow the server.
+    expect(result.current.draft).toEqual({ lifetime: 6, idle: 60, groups: ['admins', 'ops'] });
+    expect(result.current.changes).toBe(1);
+    expect(result.current.stale).toBe(false);
+    // Discard: the newest server values.
+    act(() => result.current.discard());
+    expect(result.current.draft).toEqual({ lifetime: 12, idle: 60, groups: ['admins', 'ops'] });
+  });
+
+  it('discard after a save loads the saved values', () => {
+    const { result } = renderHook(({ server }) => useCardDraft(server, OPTS), {
+      initialProps: { server: SERVER },
+    });
+    act(() => result.current.set({ lifetime: 6 }));
+    act(() => result.current.saved({ ...SERVER, lifetime: 6 }));
+    // Before the refetch: another edit, then Discard.
+    act(() => result.current.set({ idle: 1 }));
+    expect(result.current.changes).toBe(1);
+    act(() => result.current.discard());
+    expect(result.current.draft).toEqual({ ...SERVER, lifetime: 6 });
     expect(result.current.changes).toBe(0);
   });
 
@@ -125,5 +155,46 @@ describe('useCardDraft', () => {
       ok = await result.current.ask();
     });
     expect(ok).toBe(true);
+  });
+
+  it('the guard unregisters after a save and on unmount', async () => {
+    let card!: CardDraft<Limits>;
+    let ask!: () => Promise<boolean>;
+    function Card() {
+      card = useCardDraft(SERVER, OPTS);
+      return null;
+    }
+    function Probe() {
+      ask = useLeaveAsk();
+      return null;
+    }
+    const page = (shown: boolean) =>
+      React.createElement(
+        ConfirmProvider,
+        null,
+        React.createElement(LeaveGuardProvider, null, shown ? React.createElement(Card) : null, React.createElement(Probe))
+      );
+    const { rerender } = render(page(true));
+    const leaveFine = async () => {
+      let ok: boolean | undefined;
+      await act(async () => {
+        ok = await ask();
+      });
+      return ok;
+    };
+
+    // saved(): clean, so no question.
+    act(() => card.set({ idle: 5 }));
+    act(() => card.saved({ ...SERVER, idle: 5 }));
+    expect(card.changes).toBe(0);
+    expect(await leaveFine()).toBe(true);
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+
+    // Dirty, then the card goes away: its source goes with it.
+    act(() => card.set({ idle: 9 }));
+    expect(card.changes).toBe(1);
+    rerender(page(false));
+    expect(await leaveFine()).toBe(true);
+    expect(screen.queryByText('Leave Sign-in limits?')).toBeNull();
   });
 });

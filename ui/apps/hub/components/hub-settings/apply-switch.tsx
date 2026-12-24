@@ -9,12 +9,15 @@
  *     with READ_ONLY_REASON while impersonating); label is its name, and
  *     "on" / "off" is shown beside the track (never colour alone);
  *   - a click calls onApply(!checked) at once (a fresh sign-in may start
- *     inside it); while it runs the switch is busy and keeps its old
- *     state; it resolves the toast's words ("Password is switched on."),
- *     or nothing for no toast;
+ *     inside it); it resolves the toast's words ("Password is switched
+ *     on."), or nothing for no toast. The switch is busy and keeps its old
+ *     state until the caller's `checked` shows the applied value (its
+ *     refetch) or the apply fails;
  *   - a refusal shows inline under it (role="alert", never a toast) and
- *     the switch stays as it was; a failure without text (a cancelled
- *     sign-in) shows nothing;
+ *     the switch stays as it was; a cancelled sign-in shows nothing
+ *     (shownRefusal). A fresh_auth_required refusal shows as its text: a
+ *     switch whose write needs a proof starts useFreshThen() in onApply;
+ *     no FreshNote retry here (ledgered);
  *   - locked: disabled, with <LockedReason> under it (aria-describedby).
  */
 import * as React from 'react';
@@ -38,7 +41,12 @@ export interface ApplySwitchProps {
 }
 
 export function ApplySwitch({ checked, label, onApply, locked, lockedCode, describedBy }: ApplySwitchProps) {
-  const [busy, setBusy] = React.useState(false);
+  // The value being applied; settled once onApply resolved. The switch
+  // stays busy until the caller's checked shows it (or the apply fails),
+  // so a second click can't send it again.
+  const [pending, setPending] = React.useState<{ next: boolean; settled: boolean } | null>(null);
+  if (pending && pending.settled && checked === pending.next) setPending(null);
+  const busy = pending !== null;
   const [error, setError] = React.useState<Refusal | null>(null);
   const lockId = React.useId();
   const live = React.useRef(true);
@@ -51,24 +59,25 @@ export function ApplySwitch({ checked, label, onApply, locked, lockedCode, descr
 
   const onClick = () => {
     if (busy || locked) return;
+    const next = !checked;
     setError(null);
-    setBusy(true);
+    setPending({ next, settled: false });
     // No await before onApply: a fresh sign-in inside it opens in the click.
     let p: Promise<string | void | undefined>;
     try {
-      p = Promise.resolve(onApply(!checked));
+      p = Promise.resolve(onApply(next));
     } catch (err) {
       p = Promise.reject(err);
     }
     p.then(
       (words) => {
         if (!live.current) return;
-        setBusy(false);
+        setPending((s) => (s ? { ...s, settled: true } : s));
         if (words) toast.success(words);
       },
       (err: unknown) => {
         if (!live.current) return;
-        setBusy(false);
+        setPending(null);
         setError(shownRefusal(err));
       }
     );

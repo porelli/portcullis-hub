@@ -3,19 +3,16 @@
 /**
  * <InUseNote refusal>: an in_use refusal inline (role="alert"): its text,
  * then "Used by:" and one item per ref in refusal.by. A ref is a link
- * (refHref) only when its kind and id pass the API's own ref pattern and
+ * (refHref) only when its kind and id pass the API's own ref pattern
+ * (isValidRef, the one parseBy uses) and
  * the link's path is a Hub route (ROUTE_PATHS.hub); anything else is its
  * id as <Mono> text (Review Focus 3: a hostile id is only ever text). No
  * refs (by empty or missing): just the text.
  */
-import type { InUseRef } from '@portcullis/api';
+import { isValidRef, type InUseRef } from '@portcullis/api';
 import { Mono } from '@portcullis/ui';
 import { ROUTE_PATHS } from '@portcullis/routes';
 import { refHref, type Refusal } from '../../lib/hub-settings/refusal';
-
-/** The ref pattern packages/api's parseBy keeps (contract §5.1). */
-const REF_KIND = /^[a-z_]{1,20}$/;
-const REF_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 
 /** What each kind of user is called ("App nextcloud"). */
 const KIND_WORDS: Readonly<Record<string, string>> = {
@@ -35,8 +32,7 @@ const kindWord = (kind: string): string =>
 
 /** The ref's link, or undefined: a valid ref on a known Hub route only. */
 function linkOf(ref: InUseRef): string | undefined {
-  if (typeof ref.kind !== 'string' || typeof ref.id !== 'string') return undefined;
-  if (!REF_KIND.test(ref.kind) || !REF_ID.test(ref.id)) return undefined;
+  if (!isValidRef(ref)) return undefined;
   const href = refHref(ref);
   if (!href) return undefined;
   const path = href.split(/[?#]/, 1)[0]!;
