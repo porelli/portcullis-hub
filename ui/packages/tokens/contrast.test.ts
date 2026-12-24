@@ -220,6 +220,26 @@ describe('the *-text colours read on bg and surface', () => {
   }
 });
 
+// The donuts' categorical slots (Usage → Share, WCAG 1.4.11 non-text: 3:1
+// on the card's surface). cat-1…7 and cat-core; more / other / free are
+// neutral and exempt (Free is meant to recede), ruling R13.
+describe('categorical slots', () => {
+  for (const name of ['dark', 'light'] as const) {
+    const cat = tokens.cat[name];
+    const surface = tokens.colors[name].surface;
+    it(`categorical slots reach 3:1 on surface in both themes (${name})`, () => {
+      for (const slot of ['c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'c7', 'core'] as const) {
+        expect(contrastRatio(cat[slot], surface), `${name} cat-${slot}`).toBeGreaterThanOrEqual(3);
+      }
+    });
+    it(`${name}: the slots are all different, the neutral ones defined`, () => {
+      const slots = ['c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'c7', 'core'] as const;
+      expect(new Set(slots.map((s) => cat[s].toLowerCase())).size).toBe(slots.length);
+      for (const s of ['more', 'other', 'free'] as const) expect(cat[s]).toMatch(/^#[0-9a-f]{6}$/);
+    });
+  }
+});
+
 // Logo mark colors (WCAG 1.4.11 non-text: 3:1)
 describe('logo mark arch color', () => {
   describe('dark theme', () => {

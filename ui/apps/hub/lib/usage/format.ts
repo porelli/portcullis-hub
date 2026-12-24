@@ -93,11 +93,15 @@ export const KIND_WORDS: Record<string, string> = {
   hub_files: 'Hub-managed files',
 };
 
-/** What "Other used" holds (the old OTHER_WORDS, the other_includes keys). */
+/**
+ * What "Other used" holds, keyed by DiskView.other_includes (the server's
+ * enum: system | container_logs | writable_layers | build_cache |
+ * core_backups). core_backups is followed by " (<path>)" (DiskView.core_backups).
+ */
 export const OTHER_WORDS: Record<string, string> = {
   system: 'the system and files outside Portcullis',
-  logs: 'container logs',
-  layers: "the writable layers of containers Portcullis doesn't list",
+  container_logs: 'container logs',
+  writable_layers: "the writable layers of containers Portcullis doesn't list",
   build_cache: "the engine's build cache",
   core_backups: 'Portcullis core\'s own backups',
 };

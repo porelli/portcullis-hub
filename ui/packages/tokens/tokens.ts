@@ -80,6 +80,40 @@ export const tokens = {
     sans: 'Inter Variable, system-ui, sans-serif',
     mono: 'JetBrains Mono Variable, ui-monospace, monospace',
   },
+  // The donuts' categorical slots (Usage → Share): --pc-cat-* in theme.css
+  // (Next-only; not in the shared portcullis-tokens.css). The dataviz
+  // reference palette (ruling R13); c1…c7 and core reach 3:1 on surface
+  // (contrast.test.ts); more / other / free are neutral and may recede.
+  // Light c2…c5 are darkened minimally (same hue) to reach 3:1 on #fafafa:
+  // c2 #f47230, c3 #00b894, c4 #f2a600, c5 #ee7fac in the reference.
+  cat: {
+    dark: {
+      c1: '#338ced',
+      c2: '#e76624',
+      c3: '#00a888',
+      c4: '#d28e05',
+      c5: '#e24d8b',
+      c6: '#0aac23', // also the images slot "Unused images" hatches
+      c7: '#9887ef',
+      core: '#eb6263',
+      more: '#737373',
+      other: '#737373',
+      free: '#262626',
+    },
+    light: {
+      c1: '#257de0',
+      c2: '#f3651e',
+      c3: '#00a484',
+      c4: '#c38500',
+      c5: '#ea6299',
+      c6: '#008a17', // also the images slot "Unused images" hatches
+      c7: '#6a4ce2',
+      core: '#ec4647',
+      more: '#a3a3a3',
+      other: '#a3a3a3',
+      free: '#e5e5e5',
+    },
+  },
   art: {
     dark: {
       arch: '#e8edf5',

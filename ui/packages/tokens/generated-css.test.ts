@@ -438,4 +438,36 @@ describe('Generated CSS structure', () => {
       expect(uncovered(themeCSS)).toEqual([]);
     });
   });
+
+  // The donuts' categorical slots (Plan 5 Task 10): Next-only, in theme.css
+  // (never in the pinned shared portcullis-tokens.css), both themes, the
+  // same four selectors as the tokens; the committed theme.css is the build's.
+  describe('categorical slots in theme.css', () => {
+    const SLOTS = [
+      ['1', 'c1'], ['2', 'c2'], ['3', 'c3'], ['4', 'c4'], ['5', 'c5'], ['6', 'c6'], ['7', 'c7'],
+      ['core', 'core'], ['more', 'more'], ['other', 'other'], ['free', 'free'],
+    ] as const;
+
+    it('the committed theme.css is the generated one', () => {
+      const built = readFileSync(join(distDir, 'theme.css'), 'utf-8');
+      expect(readFileSync(join(__dirname, 'theme.css'), 'utf-8')).toBe(built);
+    });
+
+    it('--pc-cat-* in both themes, mapped to --color-cat-*', () => {
+      const themeCSS = readFileSync(join(distDir, 'theme.css'), 'utf-8');
+      const blocks: [RegExp, 'dark' | 'light'][] = [
+        [/(?:^|\n):root\s*\{([^}]+)\}/, 'dark'],
+        [/:root:not\(\[data-theme\]\)\s*\{([^}]+)\}/, 'light'],
+        [/:root\[data-theme=dark\]\s*\{([^}]+)\}/, 'dark'],
+        [/:root\[data-theme=light\]\s*\{([^}]+)\}/, 'light'],
+      ];
+      for (const [re, theme] of blocks) {
+        const m = themeCSS.match(re);
+        expect(m, String(re)).toBeTruthy();
+        for (const [css, key] of SLOTS) expect(m![1]).toContain(`--pc-cat-${css}: ${tokens.cat[theme][key]};`);
+      }
+      for (const [css] of SLOTS) expect(themeCSS).toContain(`--color-cat-${css}: var(--pc-cat-${css});`);
+      expect(tokensCSS).not.toContain('--pc-cat-');
+    });
+  });
 });

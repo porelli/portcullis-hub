@@ -89,10 +89,11 @@ describe('lib/usage/format', () => {
   it('other words', () => {
     expect(OTHER_WORDS).toHaveProperty('system');
     expect(OTHER_WORDS.system).toContain('the system and files outside Portcullis');
-    expect(OTHER_WORDS).toHaveProperty('logs');
-    expect(OTHER_WORDS.logs).toContain('container logs');
-    expect(OTHER_WORDS).toHaveProperty('layers');
-    expect(OTHER_WORDS.layers).toContain('the writable layers of containers Portcullis doesn');
+    // The keys are DiskView.other_includes' enum (the server's words).
+    expect(OTHER_WORDS).toHaveProperty('container_logs');
+    expect(OTHER_WORDS.container_logs).toContain('container logs');
+    expect(OTHER_WORDS).toHaveProperty('writable_layers');
+    expect(OTHER_WORDS.writable_layers).toContain('the writable layers of containers Portcullis doesn');
     expect(OTHER_WORDS).toHaveProperty('build_cache');
     expect(OTHER_WORDS.build_cache).toContain('the engine');
     expect(OTHER_WORDS).toHaveProperty('core_backups');
