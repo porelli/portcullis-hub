@@ -71,44 +71,45 @@ describe('useOpRecordAt', () => {
     const wrapper = ({ children }: { children: React.ReactNode }) =>
       React.createElement(QueryClientProvider, { client: queryClient }, children);
 
-    // Test absolute URL with different origin
     const fetchSpy = vi.spyOn(global, 'fetch');
 
-    const { result: result1 } = renderHook(() => useOpRecordAt('https://x/api/op', 'op123'), { wrapper });
-    await waitFor(() => expect(result1.current.isError).toBe(true));
-    expect(result1.current.error).toBeInstanceOf(Error);
-    expect((result1.current.error as Error).message).toContain('Invalid poll URL');
-    expect(fetchSpy).not.toHaveBeenCalled();
+    // Test all bypass attempts - each must error with no fetch
+    const maliciousUrls = [
+      '/api/%2e%2e/x',           // URL-encoded .. (lowercase)
+      '/api/%2E%2E/x',           // URL-encoded .. (uppercase)
+      '/api/.%2e/x',             // Mixed encoding
+      '/api\\..\\x',             // Backslash path traversal
+      '/api/ x',                 // Space in path
+      '//evil/api/x',            // Protocol-relative URL
+      'https://x/api/y',         // Absolute URL with different origin
+    ];
 
-    cleanup();
-    fetchSpy.mockClear();
+    for (const url of maliciousUrls) {
+      const { result } = renderHook(() => useOpRecordAt(url, 'op123'), { wrapper });
+      await waitFor(() => expect(result.current.isError).toBe(true));
+      expect(result.current.error).toBeInstanceOf(Error);
+      expect((result.current.error as Error).message).toContain('Invalid poll URL');
+      expect(fetchSpy).not.toHaveBeenCalled();
+      cleanup();
+      fetchSpy.mockClear();
+    }
 
-    // Test path traversal with ..
-    const { result: result2 } = renderHook(() => useOpRecordAt('/api/../x', 'op123'), { wrapper });
-    await waitFor(() => expect(result2.current.isError).toBe(true));
-    expect(result2.current.error).toBeInstanceOf(Error);
-    expect((result2.current.error as Error).message).toContain('Invalid poll URL');
-    expect(fetchSpy).not.toHaveBeenCalled();
+    // Test legitimate URL with encoded space is accepted
+    mockApi({
+      'GET /api/session': () => json(makeSession()),
+      'GET /api/folders/a%20b/op': () =>
+        json({
+          op: 'folder_op',
+          op_id: 'op1',
+          at: new Date().toISOString(),
+          running: false,
+        }),
+    });
 
-    cleanup();
-    fetchSpy.mockClear();
-
-    // Test // path
-    const { result: result3 } = renderHook(() => useOpRecordAt('//evil/api/x', 'op123'), { wrapper });
-    await waitFor(() => expect(result3.current.isError).toBe(true));
-    expect(result3.current.error).toBeInstanceOf(Error);
-    expect((result3.current.error as Error).message).toContain('Invalid poll URL');
-    expect(fetchSpy).not.toHaveBeenCalled();
-
-    cleanup();
-    fetchSpy.mockClear();
-
-    // Test .. in query string
-    const { result: result4 } = renderHook(() => useOpRecordAt('/api/x?y=..', 'op123'), { wrapper });
-    await waitFor(() => expect(result4.current.isError).toBe(true));
-    expect(result4.current.error).toBeInstanceOf(Error);
-    expect((result4.current.error as Error).message).toContain('Invalid poll URL');
-    expect(fetchSpy).not.toHaveBeenCalled();
+    const { result: goodResult } = renderHook(() => useOpRecordAt('/api/folders/a%20b/op?op_id=1', 'op1'), {
+      wrapper,
+    });
+    await waitFor(() => expect(goodResult.current.isSuccess).toBe(true));
 
     fetchSpy.mockRestore();
   });

@@ -10,6 +10,46 @@ export interface OpEndpoints {
 }
 
 /**
+ * isSafePollUrl validates that a poll URL is safe to fetch:
+ * - Starts with /api/
+ * - Contains no path traversal sequences (raw or encoded)
+ * - Contains no backslashes or control characters
+ * - After URL parsing, still points to same origin and /api/* path
+ */
+export function isSafePollUrl(poll: string): boolean {
+  // Basic string checks before parsing
+  if (!poll.startsWith('/api/')) return false;
+  if (poll.includes('..')) return false;
+  if (poll.includes('%2e') || poll.includes('%2E')) return false;
+  if (poll.includes('\\')) return false;
+
+  // Check for ASCII control characters (0-31) or whitespace
+  for (let i = 0; i < poll.length; i++) {
+    const code = poll.charCodeAt(i);
+    if ((code >= 0 && code <= 31) || code === 32) return false;
+  }
+
+  // Parse and validate the normalized URL
+  try {
+    const base = typeof window !== 'undefined' ? window.location.origin : 'http://localhost';
+    const url = new URL(poll, base);
+
+    // Must be same origin
+    if (url.origin !== base) return false;
+
+    // Normalized pathname must still start with /api/
+    if (!url.pathname.startsWith('/api/')) return false;
+
+    // Check for .. segments in the path
+    if (url.pathname.includes('/..')) return false;
+
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
  * opEndpoints returns the record and optional stop endpoints for an operation key.
  * Each path segment is passed through encodeURIComponent.
  */

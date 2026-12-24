@@ -14,7 +14,7 @@ import {
   type DBBatchPreview,
 } from '@portcullis/api';
 import { usePoll } from '@portcullis/ui';
-import { opEndpoints } from '../../components/op/op-endpoints';
+import { opEndpoints, isSafePollUrl } from '../../components/op/op-endpoints';
 
 /**
  * useUpdatesList: polls the updates list at 3000ms while batch is running
@@ -128,7 +128,7 @@ export function useOpRecord(
 
 /**
  * useOpRecordAt: fetches an operation record at a poll URL, with polling at 1000ms while running.
- * Only accepts poll URLs starting with /api/ and containing no .. (refuses external or traversal URLs).
+ * Only accepts poll URLs that pass isSafePollUrl validation.
  */
 export function useOpRecordAt(poll: string | undefined, opId: string | undefined) {
   return usePoll(
@@ -136,9 +136,9 @@ export function useOpRecordAt(poll: string | undefined, opId: string | undefined
     async () => {
       if (!poll || !opId) throw new Error('No poll URL or operation ID');
 
-      // Security: refuse any poll URL that doesn't start with /api/ or contains ..
-      if (!poll.startsWith('/api/') || poll.includes('..')) {
-        throw new Error('Invalid poll URL: must start with /api/ and contain no ..');
+      // Security: validate the poll URL
+      if (!isSafePollUrl(poll)) {
+        throw new Error('Invalid poll URL: failed security validation');
       }
 
       // Build absolute URL for fetch (required in Node.js test environment)
