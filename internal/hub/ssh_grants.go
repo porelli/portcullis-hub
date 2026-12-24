@@ -256,7 +256,7 @@ func (h *Hub) SaveGrant(ctx context.Context, c *directory.Caller, g state.SSHGra
 		}
 		if (priv && (before == nil || len(widen) > 0 || !approvedBefore)) || len(widen) > 0 {
 			if p == nil {
-				return nil, statusErr(http.StatusForbidden, freshauth.Message)
+				return nil, &StatusError{Status: 403, Err: freshauth.ErrRequired}
 			}
 			if err := h.checkAdminFresh(ctx, actor, *p); err != nil {
 				return nil, err

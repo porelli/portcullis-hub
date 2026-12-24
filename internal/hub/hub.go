@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/portcullis/hub/internal/freshauth"
 	"log"
 	"maps"
 	"net/http"
@@ -1262,6 +1263,33 @@ func (e *wrappedErr) Unwrap() error { return e.err }
 
 // ErrNotFound is returned for unknown template IDs.
 var ErrNotFound = &StatusError{Status: http.StatusNotFound, Err: errors.New("not found")}
+
+// Error kind constants for the X-Portcullis-Error-Kind header (Plan 6 Task 1).
+const (
+	KindFreshAuthRequired = "fresh_auth_required" // freshauth.ErrRequired
+	KindInUse             = "in_use"              // ErrInUse: a host group, grants or hosts use
+	KindImpersonating     = "impersonating"       // set by RefuseWhileImpersonated only
+)
+
+// ErrInUse is returned when a resource can't be deleted because it's in use
+// (Plan 6 Task 1). SSH host-group deletion wraps it when grants or hosts use the group.
+var ErrInUse = errors.New("in use")
+
+// KindOf returns the error kind for the UI ("" = none, no header). It checks
+// errors.Is against the sentinels, never the text (Plan 6 Task 1).
+func KindOf(err error) string {
+	if err == nil {
+		return ""
+	}
+	switch {
+	case errors.Is(err, freshauth.ErrRequired):
+		return KindFreshAuthRequired
+	case errors.Is(err, ErrInUse):
+		return KindInUse
+	default:
+		return ""
+	}
+}
 
 // ── catalog ──────────────────────────────────────────────
 

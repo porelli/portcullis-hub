@@ -616,7 +616,12 @@ export async function unwrap<T>(response: FetchResult): Promise<T> {
   // Error schema, but a text body arrives as a string).
   const rawError: unknown = response.error;
   if (typeof rawError === 'string') {
-    throw new ApiError(rawError.trim().substring(0, MAX_MESSAGE) || generic, status);
+    const message = rawError.trim().substring(0, MAX_MESSAGE) || generic;
+    // Read X-Portcullis-Error-Kind header for text/plain errors (Plan 6 Task 1).
+    // Only valid kinds (lowercase letters and underscore, 1-40 chars) are set.
+    const kindHeader = httpResponse.headers.get('X-Portcullis-Error-Kind');
+    const kind = kindHeader && /^[a-z_]{1,40}$/.test(kindHeader) ? kindHeader : undefined;
+    throw new ApiError(message, status, kind);
   }
   let text: string;
   try {
@@ -624,7 +629,11 @@ export async function unwrap<T>(response: FetchResult): Promise<T> {
   } catch {
     throw new ApiError('Could not read error response', status);
   }
-  throw new ApiError(text.trim().substring(0, MAX_MESSAGE) || generic, status);
+  const message = text.trim().substring(0, MAX_MESSAGE) || generic;
+  // Read X-Portcullis-Error-Kind header for text/plain errors (Plan 6 Task 1).
+  const kindHeader = httpResponse.headers.get('X-Portcullis-Error-Kind');
+  const kind = kindHeader && /^[a-z_]{1,40}$/.test(kindHeader) ? kindHeader : undefined;
+  throw new ApiError(message, status, kind);
 }
 
 /** The longest text/plain error body shown as a message. */

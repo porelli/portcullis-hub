@@ -8,6 +8,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"github.com/portcullis/hub/internal/hub"
 	"mime"
 	"net/http"
 	"strings"
@@ -123,6 +124,7 @@ func RefuseWhileImpersonated(next http.Handler) http.Handler {
 			case r.Method == http.MethodGet || r.Method == http.MethodHead:
 			case r.Method == http.MethodPost && r.URL.Path == stopOwnImpersonationPath && r.URL.RawPath == "":
 			default:
+				w.Header().Set("X-Portcullis-Error-Kind", hub.KindImpersonating)
 				http.Error(w, errWhileImpersonated, http.StatusForbidden)
 				return
 			}

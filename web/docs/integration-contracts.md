@@ -1285,6 +1285,20 @@ Next to the policy file, in the same `hub_data` directory, the Hub writes **`mcp
 
     - **Exposure drift** compares the live IngressRoutes and Middlewares with the ones the Hub would render now, field for field as on Docker (entrypoints, middlewares, the allowlist and its position, `tls.options`).
 
+
+### 5.1. Error responses and the X-Portcullis-Error-Kind header
+
+**Error bodies.** Most Hub HTTP errors (non-2xx) return `{"error": "<message>"}` as JSON, or `text/plain` for simple refusals. Where the UI needs to branch on the kind of error without matching text, the response adds `"error_kind"` in JSON bodies or sets the `X-Portcullis-Error-Kind` header on `text/plain` responses.
+
+**X-Portcullis-Error-Kind header (NEW, Plan 6 Task 1).** The Hub sets this header on `text/plain` error responses when the error has a machine-readable kind. The UI client reads it to branch on error types without string matching. Valid kinds are lowercase ASCII letters and underscores, 1–40 characters, matching `^[a-z_]{1,40}$`. The status code, `Content-Type` and error message text are unchanged.
+
+**Current kinds:**
+- **`fresh_auth_required`**: The request needs a fresh sign-in (`403` "a fresh sign-in is required"). The UI opens the fresh-auth popup to retry.
+- **`in_use`**: A resource can't be deleted because other resources depend on it (`409`). For example, an SSH host group that grants or hosts still reference.
+- **`impersonating`**: The request was refused because the administrator is signed in as someone else (`403` "not while you are signed in as someone else: Stop first"). Writes are blocked; reads work.
+
+**UI usage.** The UI client checks `ApiError.kind` (from the header on `text/plain`, from `error_kind` on JSON), never the message text. Unknown kinds are ignored. The header is set only on errors that need UI branching; most errors have no kind and show their message as-is.
+
 ### 5.1 People subdomain (NEW)
 
 - **`people.<domain>`** is a new core subdomain that routes to the Hub's directory UI/API. It is accessible to **any signed-in user** (not just administrators).

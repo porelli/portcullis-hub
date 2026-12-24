@@ -793,3 +793,66 @@ describe('API client', () => {
     });
   });
 });
+
+  describe('X-Portcullis-Error-Kind header', () => {
+    it('text/plain error with a kind header', async () => {
+      server.use(
+        http.post('/api/test', () =>
+          new HttpResponse('a fresh sign-in is required', {
+            status: 403,
+            headers: {
+              'Content-Type': 'text/plain',
+              'X-Portcullis-Error-Kind': 'fresh_auth_required'
+            }
+          })
+        )
+      );
+      const response = await api.POST('/api/test', { body: {} });
+      const err = await unwrap(response).catch((e: unknown) => e);
+      expect(err).toBeInstanceOf(ApiError);
+      expect((err as Client.ApiError).kind).toBe('fresh_auth_required');
+      expect((err as Client.ApiError).message).toBe('a fresh sign-in is required');
+      expect((err as Client.ApiError).status).toBe(403);
+    });
+
+    it('ignores invalid kind header value', async () => {
+      server.use(
+        http.post('/api/test', () =>
+          new HttpResponse('error', {
+            status: 403,
+            headers: {
+              'Content-Type': 'text/plain',
+              'X-Portcullis-Error-Kind': 'a b<c'
+            }
+          })
+        )
+      );
+      const response = await api.POST('/api/test', { body: {} });
+      const err = await unwrap(response).catch((e: unknown) => e);
+      expect(err).toBeInstanceOf(ApiError);
+      expect((err as Client.ApiError).kind).toBeUndefined();
+      expect((err as Client.ApiError).message).toBe('error');
+    });
+
+    it('JSON error preserves error_kind from body', async () => {
+      server.use(
+        http.post('/api/test', () =>
+          HttpResponse.json(
+            { error: 'something went wrong', error_kind: 'json_kind' },
+            {
+              status: 400,
+              headers: {
+                'X-Portcullis-Error-Kind': 'header_kind'
+              }
+            }
+          )
+        )
+      );
+      const response = await api.POST('/api/test', { body: {} });
+      const err = await unwrap(response).catch((e: unknown) => e);
+      expect(err).toBeInstanceOf(ApiError);
+      // JSON answers use error_kind from the body, not the header
+      expect((err as Client.ApiError).kind).toBe('json_kind');
+    });
+  });
+});

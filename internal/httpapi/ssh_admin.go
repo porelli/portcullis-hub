@@ -381,6 +381,10 @@ func writeAnyErr(w http.ResponseWriter, err error) {
 	if code >= 500 {
 		text = "SSH access can't do that right now"
 	}
+	// Set X-Portcullis-Error-Kind header when the error has a kind (Plan 6 Task 1).
+	if kind := hub.KindOf(err); kind != "" {
+		w.Header().Set("X-Portcullis-Error-Kind", kind)
+	}
 	http.Error(w, text, code)
 }
 

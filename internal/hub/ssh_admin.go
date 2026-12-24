@@ -197,7 +197,7 @@ func hostGroupAccessChanged(before, after state.SSHHostGroup) bool {
 // needFresh: a fresh sign-in under the hub template (p nil = none given).
 func (h *Hub) needFresh(ctx context.Context, actor directory.Actor, p *freshauth.Proof) error {
 	if p == nil {
-		return statusErr(http.StatusForbidden, freshauth.Message)
+		return &StatusError{Status: 403, Err: freshauth.ErrRequired}
 	}
 	return h.checkAdminFresh(ctx, actor, *p)
 }
@@ -261,12 +261,12 @@ func (h *Hub) DeleteHostGroup(actor directory.Actor, id string) (err error) {
 	}
 	for _, g := range h.st.SSH.Grants {
 		if g.HostGroup == id {
-			return statusErr(http.StatusConflict, "grant %s uses host group %s: delete it first", g.ID, id)
+			return &StatusError{Status: http.StatusConflict, Err: fmt.Errorf("grant %s uses host group %s: delete it first: %w", g.ID, id, ErrInUse)}
 		}
 	}
 	for hid, hst := range h.st.SSH.Hosts {
 		if slices.Contains(hst.HostGroups, id) && !hst.Removed {
-			return statusErr(http.StatusConflict, "host %s is in host group %s: move it first", hid, id)
+			return &StatusError{Status: http.StatusConflict, Err: fmt.Errorf("host %s is in host group %s: move it first: %w", hid, id, ErrInUse)}
 		}
 	}
 	delete(h.st.SSH.HostGroups, id)
