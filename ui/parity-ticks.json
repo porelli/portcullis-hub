@@ -787,5 +787,10 @@
   "Access (Plan 6) | confirm `'Delete this grant? Its certificates stop working when they expire; revoke them…`": "ui/apps/hub/components/ssh/grants.test.tsx::delete with three buttons; Delete and open Certificates routes there",
   "Access (Plan 6) | hook `data-ssh-confirm`": "ui/apps/hub/components/ssh/grant-sheet.test.tsx::typed name gates Save; fresh in the click",
   "Access (Plan 6) | fresh-auth `fresh('grant')` (calls PortcullisFreshAuth.start)": "ui/apps/hub/components/ssh/grant-sheet.test.tsx::typed name gates Save; fresh in the click",
-  "Access (Plan 6) | hook `data-ssh-preview`": "ui/apps/hub/components/ssh/grant-sheet.test.tsx::preview shown and cleared on change"
+  "Access (Plan 6) | hook `data-ssh-preview`": "ui/apps/hub/components/ssh/grant-sheet.test.tsx::preview shown and cleared on change",
+  "Access (Plan 6) | confirm `'Revoke every unexpired SSH certificate of ' + u + '?'`": "ui/apps/hub/components/ssh/certificates.test.tsx::revoke all of a person's",
+  "Access (Plan 6) | hook `data-ssh-incomplete`": "ui/apps/hub/components/ssh/certificates.test.tsx::incomplete note",
+  "Access (Plan 6) | confirm `'Revoke ' + fps.length + ' key(s)? Hosts refuse them from their next sync.'`": "ui/apps/hub/components/ssh/certificates.test.tsx::selection bar dedupes and revokes",
+  "Access (Plan 6) | fresh-auth `fresh('unrevoke')` (calls PortcullisFreshAuth.start)": "ui/apps/hub/components/ssh/unrevoke.test.tsx::typed full fingerprint, then the popup in the click",
+  "Access (Plan 6) | fresh-auth `fresh('host-key')` (calls PortcullisFreshAuth.start)": "ui/apps/hub/components/ssh/sign-host-key-sheet.test.tsx::fresh in the click; the certificate with Copy"
 }

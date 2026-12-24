@@ -16,11 +16,11 @@ Columns: area | item | old source file:line | old test files | new test.
 | Apps, Marketplace, instance pages (Plan 3) | 511 / 511 |
 | Backups (Plan 4) | 46 / 46 |
 | Doctor + Usage + Live (Plan 5) | 135 / 135 |
-| Access (Plan 6) | 30 / 49 |
+| Access (Plan 6) | 35 / 49 |
 | Settings (Plan 7) | 22 / 482 |
 | Audit + confirm page (Plan 8) | 0 / 27 |
 | people.<domain> (Plan 9) | 0 / 459 |
-| Total | 816 / 1806 |
+| Total | 821 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -868,11 +868,11 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Access (Plan 6) | hook `data-ssh-preview` | web/ssh.js:332 | webui_access_test.go, webui_ssh_test.go | new test: ui/apps/hub/components/ssh/grant-sheet.test.tsx::preview shown and cleared on change
 - [x] Access (Plan 6) | fresh-auth `fresh('grant')` (calls PortcullisFreshAuth.start) | web/ssh.js:363 | webui_access_test.go, webui_ssh_test.go | new test: ui/apps/hub/components/ssh/grant-sheet.test.tsx::typed name gates Save; fresh in the click
 - [x] Access (Plan 6) | hook `data-ssh-access` | web/ssh.js:388 | webui_access_test.go, webui_ssh_test.go | new test: ui/apps/hub/components/ssh/who-can-reach.test.tsx::sheet with the table and Open in Access preview
-- [ ] Access (Plan 6) | confirm `'Revoke every unexpired SSH certificate of ' + u + '?'` | web/ssh.js:424 | webui_access_test.go, webui_ssh_test.go | new test: —
-- [ ] Access (Plan 6) | hook `data-ssh-incomplete` | web/ssh.js:428 | webui_access_test.go, webui_ssh_test.go | new test: —
-- [ ] Access (Plan 6) | confirm `'Revoke ' + fps.length + ' key(s)? Hosts refuse them from their next sync.'` | web/ssh.js:442 | webui_access_test.go, webui_ssh_test.go | new test: —
-- [ ] Access (Plan 6) | fresh-auth `fresh('unrevoke')` (calls PortcullisFreshAuth.start) | web/ssh.js:453 | webui_access_test.go, webui_ssh_test.go | new test: —
-- [ ] Access (Plan 6) | fresh-auth `fresh('host-key')` (calls PortcullisFreshAuth.start) | web/ssh.js:467 | webui_access_test.go, webui_ssh_test.go | new test: —
+- [x] Access (Plan 6) | confirm `'Revoke every unexpired SSH certificate of ' + u + '?'` | web/ssh.js:424 | webui_access_test.go, webui_ssh_test.go | new test: ui/apps/hub/components/ssh/certificates.test.tsx::revoke all of a person's
+- [x] Access (Plan 6) | hook `data-ssh-incomplete` | web/ssh.js:428 | webui_access_test.go, webui_ssh_test.go | new test: ui/apps/hub/components/ssh/certificates.test.tsx::incomplete note
+- [x] Access (Plan 6) | confirm `'Revoke ' + fps.length + ' key(s)? Hosts refuse them from their next sync.'` | web/ssh.js:442 | webui_access_test.go, webui_ssh_test.go | new test: ui/apps/hub/components/ssh/certificates.test.tsx::selection bar dedupes and revokes
+- [x] Access (Plan 6) | fresh-auth `fresh('unrevoke')` (calls PortcullisFreshAuth.start) | web/ssh.js:453 | webui_access_test.go, webui_ssh_test.go | new test: ui/apps/hub/components/ssh/unrevoke.test.tsx::typed full fingerprint, then the popup in the click
+- [x] Access (Plan 6) | fresh-auth `fresh('host-key')` (calls PortcullisFreshAuth.start) | web/ssh.js:467 | webui_access_test.go, webui_ssh_test.go | new test: ui/apps/hub/components/ssh/sign-host-key-sheet.test.tsx::fresh in the click; the certificate with Copy
 - [ ] Access (Plan 6) | hook `data-ssh-enabled` | web/ssh.js:494 | webui_access_test.go, webui_ssh_test.go | new test: —
 - [x] Access (Plan 6) | hook `data-ssh-section` | web/ssh.js:526 | webui_access_test.go, webui_ssh_test.go | new test: ui/apps/hub/components/access/ssh-section.test.tsx::pills with counts and the settings link
 - [x] Access (Plan 6) | hook `data-ssh-settings-link` | web/ssh.js:528 | webui_access_test.go, webui_ssh_test.go | new test: ui/apps/hub/components/access/ssh-section.test.tsx::pills with counts and the settings link

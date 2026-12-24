@@ -38,7 +38,8 @@ export type TypedConfirmOptions = {
   expected: string;
   title: string;
   body: React.ReactNode;
-  confirmLabel?: string;
+  /** The approve button's words (a node: e.g. a lock icon before them). */
+  confirmLabel?: React.ReactNode;
   cancelLabel?: string;
   danger?: boolean;
   note?: React.ReactNode;
