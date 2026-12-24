@@ -51,6 +51,7 @@ function expectStrict(res: Response, formAction: 'none' | 'not-self') {
   const h = res.headers();
   expect(h['cache-control']).toBe('no-store');
   expect(h['x-frame-options']).toBe('DENY');
+  expect(h['referrer-policy']).toBe('no-referrer');
   const csp = h['content-security-policy'] || '';
   expect(csp).toContain("frame-ancestors 'none'");
   const fa = /(?:^|;)\s*form-action ([^;]*)/.exec(csp)?.[1]?.trim() ?? '';
@@ -93,6 +94,7 @@ for (const theme of ['dark', 'light'] as const) {
         expect(r.status()).toBe(303);
         expect(r.headers()['location']).toBe(`/confirm/?id=${id}`);
         expect(r.headers()['cache-control']).toBe('no-store');
+        expect(r.headers()['referrer-policy']).toBe('no-referrer');
       }
 
       const res = await openConfirm(page, PENDING);

@@ -11,7 +11,7 @@
  */
 import type { Page } from '@playwright/test';
 import { HUB_URL, LONG_PORTAL_NAME, PEOPLE_URL } from './fixtures-hub';
-import { expect, test } from './helpers';
+import { expect, expectNoA11yViolations, expectNoHorizontalScroll, test } from './helpers';
 import { COMPANION, COMPANION_TYPED, PENDING, PENDING_TYPED, routeAuditConfirm } from './audit-confirm-fixtures';
 
 async function expectOnce(page: Page, selector: string) {
@@ -35,12 +35,16 @@ for (const theme of ['dark', 'light'] as const) {
         await expect(page.locator('header').getByText(LONG_PORTAL_NAME)).toBeVisible();
         await expectOnce(page, '#confirm[data-state="pending"]');
         for (const sel of ['#cf-typed', '#cf-approve', '#confirm[data-state]']) await expectOnce(page, sel);
+        await expectNoHorizontalScroll(page);
+        await expectNoA11yViolations(page);
 
         await page.locator('#cf-typed').fill(typed);
         const [popup] = await Promise.all([page.waitForEvent('popup'), page.locator('#cf-approve').click()]);
         await expect.poll(() => popup.isClosed()).toBe(true);
         await expectOnce(page, '[data-state="approved"]');
         await expectOnce(page, '#confirm[data-state="approved"]');
+        await expectNoHorizontalScroll(page);
+        await expectNoA11yViolations(page);
       }
       expect(routes.sent.map((s) => `${s.method} ${s.path}`)).toEqual([
         `POST /api/me/confirmations/${PENDING}`,
