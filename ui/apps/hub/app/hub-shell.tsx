@@ -11,7 +11,8 @@ import {
   Settings,
   Stethoscope,
 } from 'lucide-react';
-import { AppProviders, AppShell, ImpersonationBanner, type NavItem } from '@portcullis/ui';
+import { usePathname } from 'next/navigation';
+import { AppProviders, AppShell, ImpersonationBanner, isFocusedPath, type NavItem } from '@portcullis/ui';
 import { badgeCounts, updatesNavBadges } from '../lib/updates/badges';
 import { useUpdatesList } from '../lib/updates/queries';
 import { appsNavBadges, attentionIds } from '../lib/apps/attention';
@@ -74,6 +75,20 @@ function useHubNav(): NavItem[] {
 }
 
 function HubShellInner({ children }: { children: React.ReactNode }) {
+  // A focused page (the confirm page) has no nav: none of its count reads either.
+  const focused = isFocusedPath(usePathname() ?? '/');
+  if (focused) {
+    return (
+      <>
+        <ImpersonationBanner />
+        <AppShell nav={[]}>{children}</AppShell>
+      </>
+    );
+  }
+  return <HubNavShell>{children}</HubNavShell>;
+}
+
+function HubNavShell({ children }: { children: React.ReactNode }) {
   const nav = useHubNav();
   return (
     <>

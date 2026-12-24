@@ -813,5 +813,16 @@
   "Audit + confirm page (Plan 8) | id `#pd-audit-h`": "ui/apps/hub/components/audit/audit-page.test.tsx::mounts in #tab-audit #audit-root with the heading in #pd-audit-h",
   "Audit + confirm page (Plan 8) | id `#tab-audit`": "ui/apps/hub/components/audit/audit-page.test.tsx::mounts in #tab-audit #audit-root with the heading in #pd-audit-h",
   "Audit + confirm page (Plan 8) | id `#audit-root`": "ui/apps/hub/components/audit/audit-page.test.tsx::mounts in #tab-audit #audit-root with the heading in #pd-audit-h",
-  "Audit + confirm page (Plan 8) | hook `data-audit-incomplete`": "ui/apps/hub/components/audit/audit-page.test.tsx::incomplete and unavailable notes"
+  "Audit + confirm page (Plan 8) | hook `data-audit-incomplete`": "ui/apps/hub/components/audit/audit-page.test.tsx::incomplete and unavailable notes",
+  "Audit + confirm page (Plan 8) | id `#confirm`": "ui/packages/ui/src/confirm/confirm-page.test.tsx::renders the request with every id and data attribute",
+  "Audit + confirm page (Plan 8) | hook `data-id`": "ui/packages/ui/src/confirm/confirm-page.test.tsx::renders the request with every id and data attribute",
+  "Audit + confirm page (Plan 8) | hook `data-state`": "ui/packages/ui/src/confirm/confirm-page.test.tsx::renders the request with every id and data attribute",
+  "Audit + confirm page (Plan 8) | hook `data-typed`": "ui/packages/ui/src/confirm/confirm-page.test.tsx::renders the request with every id and data attribute",
+  "Audit + confirm page (Plan 8) | hook `data-authorize-url`": "ui/packages/ui/src/confirm/confirm-page.test.tsx::renders the request with every id and data attribute",
+  "Audit + confirm page (Plan 8) | hook `data-client-id`": "ui/packages/ui/src/confirm/confirm-page.test.tsx::renders the request with every id and data attribute",
+  "Audit + confirm page (Plan 8) | hook `data-pc-method`": "ui/packages/ui/src/confirm/confirm-page.test.tsx::renders the request with every id and data attribute",
+  "Audit + confirm page (Plan 8) | hook `data-redirect-uri`": "ui/packages/ui/src/confirm/confirm-page.test.tsx::renders the request with every id and data attribute",
+  "Audit + confirm page (Plan 8) | hook `data-refusal`": "ui/packages/ui/src/confirm/confirm-page.test.tsx::renders the request with every id and data attribute",
+  "Audit + confirm page (Plan 8) | id `#cf-args`": "ui/packages/ui/src/confirm/pretty-json.test.ts::escapes stay text; whitespace only",
+  "Audit + confirm page (Plan 8) | id `#cf-state-text`": "ui/packages/ui/src/confirm/confirm-model.test.ts::final words per state"
 }
