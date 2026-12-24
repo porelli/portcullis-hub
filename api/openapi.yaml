@@ -217,6 +217,26 @@ paths:
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
+  /api/audit:
+    get:
+      operationId: getAudit
+      tags: [people]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      parameters:
+        - {name: filter, in: query, required: true, schema: {type: string, enum: [all, ai, access]}}
+        - {name: before, in: query, required: false, schema: {type: string}, description: 'The cursor of the older page (a page''s next).'}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
   /api/backups:
     get:
       operationId: getBackups

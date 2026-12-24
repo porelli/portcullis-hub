@@ -3,11 +3,13 @@ package httpapi
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"errors"
 	"io"
 	"log"
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -234,6 +236,13 @@ func (s *Server) handleAudit(w http.ResponseWriter, r *http.Request) {
 		// replica's access log couldn't be read, some lines may be missing).
 		w.Header().Set("X-Portcullis-Incomplete", "access")
 	}
+	noStore(w)
+	writeJSON(w, mergeAuditItems(entries, lines))
+}
+
+// mergeAuditItems are entries and lines (each newest first) as
+// auditItems, merged newest first.
+func mergeAuditItems(entries []directory.AuditEntry, lines []hub.AccessLine) []auditItem {
 	items := make([]auditItem, 0, len(entries)+len(lines))
 	for i := range entries {
 		items = append(items, auditItem{Source: "audit", Time: entries[i].Time, Entry: &entries[i]})
@@ -244,8 +253,177 @@ func (s *Server) handleAudit(w http.ResponseWriter, r *http.Request) {
 	// Both lists are newest first; a stable sort keeps each one's order
 	// among equal times.
 	slices.SortStableFunc(items, func(a, b auditItem) int { return b.Time.Compare(a.Time) })
+	return items
+}
+
+// auditPage is GET /api/audit's answer (contract §15.11): one page of
+// the Audit page.
+type auditPage struct {
+	Items      []auditItem  `json:"items"`            // as today's merged items; for all/ai every item is source "audit"
+	Next       string       `json:"next,omitempty"`   // the older page's cursor; absent = nothing older
+	Incomplete bool         `json:"incomplete"`       // access lines may be missing (a gate replica unread, §20.10)
+	Access     *auditAccess `json:"access,omitempty"` // filter=access only
+}
+
+// auditAccess is the access log's state on an access page.
+type auditAccess struct {
+	State string `json:"state"`         // ok | unavailable
+	Why   string `json:"why,omitempty"` // the reason, e.g. "no gate data directory" (≤ 200 characters)
+}
+
+// auditWhyMax bounds auditAccess.Why.
+const auditWhyMax = 200
+
+// auditCursor encodes a page's cursor: base64url (no padding) of
+// "<audit offset>.<access unix-nano>".
+func auditCursor(offset int64, before time.Time) string {
+	var nano int64 // 0: no bound
+	if !before.IsZero() {
+		nano = max(before.UnixNano(), 1) // a bound stays one (an epoch-dated line)
+	}
+	return base64.RawURLEncoding.EncodeToString([]byte(strconv.FormatInt(offset, 10) + "." + strconv.FormatInt(nano, 10)))
+}
+
+// parseAuditCursor is auditCursor's inverse: the audit offset the page
+// ends at and the time its access lines are strictly older than (0: no
+// bound). Anything else is an error (400): two canonical non-negative
+// decimal integers.
+func parseAuditCursor(c string) (offset int64, before time.Time, err error) {
+	bad := errors.New("before is not a valid cursor")
+	b, err := base64.RawURLEncoding.DecodeString(c)
+	if err != nil || c == "" {
+		return 0, time.Time{}, bad
+	}
+	a, n, ok := strings.Cut(string(b), ".")
+	if !ok {
+		return 0, time.Time{}, bad
+	}
+	var v [2]int64
+	for i, p := range []string{a, n} {
+		x, err := strconv.ParseInt(p, 10, 64)
+		if err != nil || x < 0 || strconv.FormatInt(x, 10) != p {
+			return 0, time.Time{}, bad
+		}
+		v[i] = x
+	}
+	if v[1] != 0 {
+		before = time.Unix(0, v[1]).UTC()
+	}
+	return v[0], before, nil
+}
+
+// auditExhausted is the access part of a cursor whose access lines are
+// all shown: nothing is strictly older than it.
+var auditExhausted = time.Unix(0, 1).UTC()
+
+// handleAuditPage: GET /api/audit?filter=all|ai|access[&before=<cursor>]
+// (contract §15.11; Hub listener only, administrators; no MCP tool). One
+// page: at most 100 audit entries (ai and access: only via AI) and, with
+// access, at most 100 access-log lines, merged newest first. A page with
+// both ends where both lists are still whole (the older items wait for
+// the next page), so following next lists every item once, in order.
+// The cursor is opaque (auditCursor); access lines at exactly its
+// boundary nanosecond can be skipped. An unreadable access log answers
+// 200 with the via-AI entries and access {state: unavailable, why}.
+func (s *Server) handleAuditPage(w http.ResponseWriter, r *http.Request) {
+	if !s.dirReady(w) {
+		return
+	}
+	c, ok := s.caller(w, r)
+	if !ok {
+		return
+	}
+	if !c.Admin {
+		http.Error(w, "not allowed: admins only", http.StatusForbidden)
+		return
+	}
+	q := r.URL.Query()
+	filter := q.Get("filter")
+	if filter != "all" && filter != "ai" && filter != "access" {
+		http.Error(w, `filter must be "all", "ai" or "access"`, http.StatusBadRequest)
+		return
+	}
+	end, before := int64(-1), time.Time{}
+	if q.Has("before") {
+		var err error
+		if end, before, err = parseAuditCursor(q.Get("before")); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+	}
+	var keep func(directory.AuditEntry) bool
+	if filter != "all" {
+		keep = func(e directory.AuditEntry) bool { return e.Via == directory.ViaAI }
+	}
+	auditErr := func(err error) { http.Error(w, "read audit log: "+err.Error(), http.StatusInternalServerError) }
+	// Pin the page's end (-1: the file's size now), so a shorter re-read
+	// below sees the same entries.
+	_, end, err := s.Directory.RecentMatchingBefore(0, directory.AuditScan, end, keep)
+	if err != nil {
+		auditErr(err)
+		return
+	}
+	var entries []directory.AuditEntry
+	next := int64(-1)
+	if end >= 0 {
+		if entries, next, err = s.Directory.RecentMatchingBefore(auditShown, directory.AuditScan, end, keep); err != nil {
+			auditErr(err)
+			return
+		}
+	}
+	page := auditPage{}
+	var lines []hub.AccessLine
+	accessNext := time.Time{}
+	accessMore := false
+	if filter == "access" {
+		var inc bool
+		lines, inc, err = s.Hub.AccessLogBefore(nil, auditShown, before)
+		if why, unavailable := s.Hub.AccessLogUnavailable(err); unavailable {
+			page.Access = &auditAccess{State: "unavailable", Why: clipMessage(why, auditWhyMax-len("…"))}
+			lines, accessNext = nil, before
+		} else if err != nil {
+			writeAPIErr(w, err)
+			return
+		} else {
+			page.Access = &auditAccess{State: "ok"}
+			page.Incomplete = inc
+			accessMore = len(lines) >= auditShown
+			accessNext = auditExhausted
+			if len(lines) > 0 && accessMore {
+				accessNext = lines[len(lines)-1].Time
+			}
+			// End where both lists are still whole: the later of the
+			// two oldest items of a list that has more.
+			var cut time.Time
+			if next >= 0 && len(entries) > 0 {
+				cut = entries[len(entries)-1].Time
+			}
+			if accessMore && len(lines) > 0 && lines[len(lines)-1].Time.After(cut) {
+				cut = lines[len(lines)-1].Time
+			}
+			if k := slices.IndexFunc(entries, func(e directory.AuditEntry) bool { return e.Time.Before(cut) }); k >= 0 {
+				// The older entries wait: the page's audit part ends after the first k.
+				if entries, next, err = s.Directory.RecentMatchingBefore(k, directory.AuditScan, end, keep); err != nil {
+					auditErr(err)
+					return
+				}
+			}
+			older := func(l hub.AccessLine) bool { return l.Time.Before(cut) }
+			if slices.ContainsFunc(lines, older) {
+				lines = slices.DeleteFunc(lines, older)
+				accessNext, accessMore = cut, true
+				if len(lines) > 0 {
+					accessNext = lines[len(lines)-1].Time
+				}
+			}
+		}
+	}
+	page.Items = mergeAuditItems(entries, lines)
+	if next >= 0 || accessMore {
+		page.Next = auditCursor(max(next, 0), accessNext)
+	}
 	noStore(w)
-	writeJSON(w, items)
+	writeJSON(w, page)
 }
 
 // auditFilter is the entries an audit view keeps (nil: all): via (""

@@ -904,6 +904,15 @@ func (s *Service) RecentMatchingScan(n int, maxScan int64, keep func(AuditEntry)
 	return s.Audit.RecentMatchingScan(n, maxScan, keep)
 }
 
+// RecentMatchingBefore is AuditLog.RecentMatchingBefore (no log: none,
+// next -1).
+func (s *Service) RecentMatchingBefore(n int, maxScan, end int64, keep func(AuditEntry) bool) ([]AuditEntry, int64, error) {
+	if s.Audit == nil {
+		return []AuditEntry{}, -1, nil
+	}
+	return s.Audit.RecentMatchingBefore(n, maxScan, end, keep)
+}
+
 // ── mutation plumbing ─────────────────────────────────────
 
 // snapshot is the directory state guardrails are checked against.

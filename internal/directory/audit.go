@@ -74,66 +74,100 @@ func (l *AuditLog) RecentMatching(n int, maxScan int64, keep func(AuditEntry) bo
 
 // RecentMatchingScan is RecentMatching that also reports whether the
 // whole file was read (whole false: the scan stopped at maxScan bytes
-// or at n entries, so older matching entries may exist).
+// or at n entries before the file's first line, so older matching
+// entries may exist). It is RecentMatchingBefore from the file's end.
 func (l *AuditLog) RecentMatchingScan(n int, maxScan int64, keep func(AuditEntry) bool) (out []AuditEntry, whole bool, err error) {
+	out, next, err := l.RecentMatchingBefore(n, maxScan, -1, keep)
+	return out, next == -1, err
+}
+
+// RecentMatchingBefore returns up to n entries for which keep says true
+// (nil: every entry) that end before byte offset end (-1, or past the
+// file: its end), newest first, reading at most maxScan bytes back from
+// end — backwards, a chunk at a time, stopping as soon as it has n. next
+// is the byte offset of the oldest line read (where the next page ends:
+// no gap, no duplicate), or -1 when the scan reached the file's start
+// (a missing or empty file: -1). n 0 reads nothing: next is end (the
+// file's size for -1), which pins a page's end. A line the scan limit
+// cuts is the next page's; one longer than maxScan is skipped (next is
+// then the scan's start), as is a line that doesn't parse. The log is
+// append-only, so offsets stay valid (GET /api/audit's cursor).
+func (l *AuditLog) RecentMatchingBefore(n int, maxScan, end int64, keep func(AuditEntry) bool) (out []AuditEntry, next int64, err error) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	out = []AuditEntry{}
 	f, err := os.Open(l.Path)
 	if os.IsNotExist(err) {
-		return out, true, nil
+		return out, -1, nil
 	}
 	if err != nil {
-		return nil, false, err
+		return nil, 0, err
 	}
 	defer f.Close()
 	st, err := f.Stat()
 	if err != nil {
-		return nil, false, err
+		return nil, 0, err
 	}
-	start := max(st.Size()-maxScan, 0)
-	end := st.Size()
+	if end < 0 || end > st.Size() {
+		end = st.Size()
+	}
+	start := max(end-maxScan, 0)
+	next = end // nothing read yet
+	pos := end
 	var carry []byte // the start of the line the last chunk began inside
-	for end > start && len(out) < n {
-		off := max(end-auditChunk, start)
-		buf := make([]byte, end-off, end-off+int64(len(carry)))
+	for pos > start && len(out) < n {
+		off := max(pos-auditChunk, start)
+		buf := make([]byte, pos-off, pos-off+int64(len(carry)))
 		if _, err := f.ReadAt(buf, off); err != nil && err != io.EOF {
-			return nil, false, err
+			return nil, 0, err
 		}
 		data := append(buf, carry...)
 		carry = nil
+		base := off // data's offset in the file
 		if off > 0 {
 			nl := bytes.IndexByte(data, '\n')
 			if nl < 0 {
 				carry = data // one line longer than the chunk
-				end = off
+				pos = off
 				continue
 			}
 			if off > start {
 				carry = data[:nl]
-			} // else: cut by the scan limit (partial first line)
+			} // else: cut by the scan limit (partial first line, the next page's)
 			data = data[nl+1:]
+			base = off + int64(nl) + 1
 		}
-		out = appendEntries(out, data, n, keep)
-		end = off
+		out, next = appendEntries(out, data, base, next, n, keep)
+		pos = off
 	}
-	return out, end <= 0, nil
+	if n > 0 && next == end && end > 0 && pos <= start {
+		// Not one whole line within maxScan: skip past it.
+		next = start
+	}
+	if next <= 0 {
+		next = -1
+	}
+	return out, next, nil
 }
 
 // appendEntries appends data's lines, last first, to out while it holds
-// fewer than n (keep nil: every entry).
-func appendEntries(out []AuditEntry, data []byte, n int, keep func(AuditEntry) bool) []AuditEntry {
+// fewer than n (keep nil: every entry); base is data's offset in the
+// file, next the oldest line read so far, returned updated.
+func appendEntries(out []AuditEntry, data []byte, base, next int64, n int, keep func(AuditEntry) bool) ([]AuditEntry, int64) {
 	lines := bytes.Split(data, []byte("\n"))
+	at := base + int64(len(data)) + 1 // just past the last piece
 	for i := len(lines) - 1; i >= 0 && len(out) < n; i-- {
+		at -= int64(len(lines[i])) + 1
 		if len(bytes.TrimSpace(lines[i])) == 0 {
 			continue
 		}
+		next = at
 		var e AuditEntry
 		if json.Unmarshal(lines[i], &e) == nil && (keep == nil || keep(e)) {
 			out = append(out, e)
 		}
 	}
-	return out
+	return out, next
 }
 
 // ForGroup keeps the entries for group g (contract §9.7 ?group=): target

@@ -153,6 +153,8 @@ func (s *Server) hubMux() *recordingMux {
 	// The container engine (contract §11; Hub listener only).
 	mux.HandleFunc("GET /api/runtime", s.handleRuntime)
 	s.registerDirectory(mux)
+	// The Audit page's read (contract §15.11; Hub listener only).
+	mux.HandleFunc("GET /api/audit", s.handleAuditPage)
 	// Hub listener only (never people, contract §11.7).
 	s.registerDomains(mux)
 	s.registerInstances(mux)
