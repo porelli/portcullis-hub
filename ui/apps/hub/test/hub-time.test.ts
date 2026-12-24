@@ -8,7 +8,7 @@ process.env.TZ = 'Pacific/Auckland';
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import * as React from 'react';
 import { screen } from '@testing-library/react';
-import { formatHubDateTime, agoWords, useHubTime } from '../lib/time/hub-time';
+import { formatHubDateTime, formatHubHHMM, agoWords, useHubTime } from '../lib/time/hub-time';
 import { json, makeSession, mockApi, renderWithSession } from '../../../packages/ui/test/session-fixture';
 
 const ISO = '2026-12-22T01:30:00Z';
@@ -28,6 +28,34 @@ describe('hub time', () => {
     // The Hub's zone wins.
     expect(formatHubDateTime(ISO, 'Europe/Rome')).toBe('22 Dec 2026, 02:30');
     expect(formatHubDateTime(ISO, 'UTC')).toBe('22 Dec 2026, 01:30');
+  });
+
+  it("the join is ours, whatever the engine's literals", () => {
+    // WebKit-style parts: " at " between the date and the time, and an
+    // engine that writes midnight as 24.
+    const spy = vi.spyOn(Intl.DateTimeFormat.prototype, 'formatToParts').mockReturnValue([
+      { type: 'day', value: '22' },
+      { type: 'literal', value: '/' },
+      { type: 'month', value: '12' },
+      { type: 'literal', value: '/' },
+      { type: 'year', value: '2026' },
+      { type: 'literal', value: ' at ' },
+      { type: 'hour', value: '24' },
+      { type: 'literal', value: '.' },
+      { type: 'minute', value: '05' },
+    ]);
+    try {
+      expect(formatHubDateTime(ISO, 'Europe/Rome')).toBe('22 Dec 2026, 00:05');
+      expect(formatHubHHMM(ISO, 'Europe/Rome')).toBe('00:05');
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('short months are fixed English, never "Sept"', () => {
+    expect(formatHubDateTime('2026-09-05T08:07:00Z', 'UTC')).toBe('5 Sep 2026, 08:07');
+    expect(formatHubDateTime('2026-12-31T23:30:00Z', 'Europe/Rome')).toBe('1 Jan 2027, 00:30');
+    expect(formatHubHHMM('2026-12-21T23:00:00Z', 'Europe/Rome')).toBe('00:00');
   });
 
   it('an unreadable time reads as given', () => {

@@ -8,37 +8,61 @@
 import * as React from 'react';
 import { useSession } from '@portcullis/ui';
 
-const dateTimeFormats = new Map<string, Intl.DateTimeFormat>();
-const hhmmFormats = new Map<string, Intl.DateTimeFormat>();
+// Engines differ in en-GB's literals (WebKit: "22 Dec 2026 at 02:30") and
+// short months (newer ICU: "Sept"), so Intl only supplies the numeric
+// fields in the zone, and the string is joined here: the same everywhere.
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const formats = new Map<string, Intl.DateTimeFormat>();
 
-function cached(cache: Map<string, Intl.DateTimeFormat>, zone: string, opts: Intl.DateTimeFormatOptions) {
-  let f = cache.get(zone);
-  if (!f) {
-    f = new Intl.DateTimeFormat('en-GB', { ...opts, hourCycle: 'h23', timeZone: zone });
-    cache.set(zone, f);
-  }
-  return f;
+interface Fields {
+  day: number;
+  month: number;
+  year: number;
+  hour: number;
+  minute: number;
 }
 
-function format(cache: Map<string, Intl.DateTimeFormat>, iso: string, zone: string, opts: Intl.DateTimeFormatOptions) {
+function fields(d: Date, zone: string): Fields {
+  let f = formats.get(zone);
+  if (!f) {
+    f = new Intl.DateTimeFormat('en-GB', {
+      day: 'numeric',
+      month: 'numeric',
+      year: 'numeric',
+      hour: 'numeric',
+      minute: 'numeric',
+      hourCycle: 'h23',
+      timeZone: zone,
+    });
+    formats.set(zone, f);
+  }
+  const out: Fields = { day: 0, month: 0, year: 0, hour: 0, minute: 0 };
+  for (const p of f.formatToParts(d)) {
+    if (p.type in out) out[p.type as keyof Fields] = parseInt(p.value, 10);
+  }
+  out.hour %= 24; // an engine that still writes midnight as 24
+  return out;
+}
+
+const pad = (n: number) => String(n).padStart(2, '0');
+
+function withFields(iso: string, zone: string, join: (f: Fields) => string): string {
   const d = new Date(iso);
-  return isNaN(d.getTime()) ? String(iso || '') : cached(cache, zone, opts).format(d);
+  return isNaN(d.getTime()) ? String(iso || '') : join(fields(d, zone));
 }
 
 /** "22 Dec 2026, 02:30" in zone; an unreadable time reads as given. */
 export function formatHubDateTime(iso: string, zone: string): string {
-  return format(dateTimeFormats, iso, zone, {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
+  return withFields(
+    iso,
+    zone,
+    (f) => `${f.day} ${MONTHS[f.month - 1] ?? '?'} ${f.year}, ${pad(f.hour)}:${pad(f.minute)}`
+  );
 }
 
-/** "02:30" in zone. */
+/** "02:30" in zone: always HH:MM, 24 h. */
 export function formatHubHHMM(iso: string, zone: string): string {
-  return format(hhmmFormats, iso, zone, { hour: '2-digit', minute: '2-digit' });
+  return withFields(iso, zone, (f) => `${pad(f.hour)}:${pad(f.minute)}`);
 }
 
 /** The old ago(): "9 days ago", "in 3 hours", "just now". */
