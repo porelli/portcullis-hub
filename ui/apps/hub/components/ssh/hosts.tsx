@@ -58,7 +58,8 @@ function State({ h }: { h: SSHHostView }) {
   );
 }
 
-function CopyTrust({ group, command }: { group: string; command: string }) {
+/** A trust command (data-ssh-trust="<group>", exact text) with Copy; also used by Host groups. */
+export function CopyTrust({ group, command }: { group: string; command: string }) {
   const [note, setNote] = React.useState('');
   const copy = () => {
     const failed = () => setNote('Select the command and copy it.');

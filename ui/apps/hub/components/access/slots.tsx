@@ -23,6 +23,10 @@
 import type * as React from 'react';
 import type { Section, SSHSub } from '../../lib/access/model';
 import { AddHostSheet } from '../ssh/add-host-sheet';
+import { GrantSheet } from '../ssh/grant-sheet';
+import { Grants } from '../ssh/grants';
+import { HostGroupSheet } from '../ssh/host-group-sheet';
+import { HostGroups } from '../ssh/host-groups';
 import { Hosts } from '../ssh/hosts';
 
 export interface AccessParams {
@@ -74,7 +78,7 @@ export const SSH_ACTION_LABELS: Readonly<Partial<Record<SSHSub, string>>> = {
 
 /** Filled by Tasks 7–10. */
 export const ACCESS_SLOTS: AccessSlots = {
-  actions: { hosts: AddHostSheet },
-  ssh: { hosts: Hosts },
+  actions: { hosts: AddHostSheet, hostgroups: HostGroupSheet, grants: GrantSheet },
+  ssh: { hosts: Hosts, hostgroups: HostGroups, grants: Grants },
   sections: {},
 };

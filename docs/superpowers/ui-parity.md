@@ -16,11 +16,11 @@ Columns: area | item | old source file:line | old test files | new test.
 | Apps, Marketplace, instance pages (Plan 3) | 511 / 511 |
 | Backups (Plan 4) | 46 / 46 |
 | Doctor + Usage + Live (Plan 5) | 135 / 135 |
-| Access (Plan 6) | 20 / 49 |
+| Access (Plan 6) | 30 / 49 |
 | Settings (Plan 7) | 22 / 482 |
 | Audit + confirm page (Plan 8) | 0 / 27 |
 | people.<domain> (Plan 9) | 0 / 459 |
-| Total | 806 / 1806 |
+| Total | 816 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -832,7 +832,7 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Access (Plan 6) | test `TestAccessVPNRemoveConfirms` | internal/httpapi/webui_access_test.go:58 | webui_access_test.go | new test: —
 - [ ] Access (Plan 6) | test `TestAccessSignInHistoryNode` | internal/httpapi/webui_access_test.go:123 | webui_access_test.go | new test: —
 - [ ] Access (Plan 6) | test `TestMySSHCard` | internal/httpapi/webui_ssh_test.go:37 | webui_ssh_test.go | new test: —
-- [ ] Access (Plan 6) | test `TestSSHTabPrivilegedCheck` | internal/httpapi/webui_ssh_test.go:73 | webui_ssh_test.go | new test: —
+- [x] Access (Plan 6) | test `TestSSHTabPrivilegedCheck` | internal/httpapi/webui_ssh_test.go:73 | webui_ssh_test.go | new test: ui/apps/hub/components/ssh/host-group-sheet.test.tsx::save sends only editable fields
 - [ ] Access (Plan 6) | test `TestPagesLoadEachScriptOnce` | internal/httpapi/webui_ssh_test.go:101 | webui_ssh_test.go | new test: —
 - [ ] Access (Plan 6) | hook `data-vpn-remove` | web/access.js:100 | webui_access_test.go | new test: —
 - [ ] Access (Plan 6) | confirm `'Remove ' + d.user + '’s VPN device “' + d.name + '”? It can’t connect any more…` | web/access.js:111 | webui_access_test.go, webui_nav_test.go | new test: —
@@ -858,15 +858,15 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Access (Plan 6) | hook `data-ssh-host` | web/ssh.js:201 | webui_access_test.go, webui_ssh_test.go | new test: ui/apps/hub/components/ssh/hosts.test.tsx::rows, words and detail rows
 - [x] Access (Plan 6) | hook `data-ssh-new-host` | web/ssh.js:210 | webui_access_test.go, webui_ssh_test.go | new test: ui/apps/hub/components/ssh/add-host-sheet.test.tsx::add host opens the popup in the click, then shows the code
 - [x] Access (Plan 6) | fresh-auth `fresh('host')` (calls PortcullisFreshAuth.start) | web/ssh.js:221 | webui_access_test.go, webui_ssh_test.go | new test: ui/apps/hub/components/ssh/add-host-sheet.test.tsx::add host opens the popup in the click, then shows the code
-- [ ] Access (Plan 6) | hook `data-ssh-hg-form` | web/ssh.js:243 | webui_access_test.go, webui_ssh_test.go | new test: —
-- [ ] Access (Plan 6) | hook `data-ssh-hg` | web/ssh.js:244 | webui_access_test.go, webui_ssh_test.go | new test: —
-- [ ] Access (Plan 6) | confirm `'Delete host group ' + g.id + '? Refused while grants or hosts use it.'` | web/ssh.js:256 | webui_access_test.go, webui_ssh_test.go | new test: —
-- [ ] Access (Plan 6) | hook `data-ssh-grant-form` | web/ssh.js:299 | webui_access_test.go, webui_ssh_test.go | new test: —
-- [ ] Access (Plan 6) | hook `data-ssh-grant` | web/ssh.js:300 | webui_access_test.go, webui_ssh_test.go | new test: —
-- [ ] Access (Plan 6) | confirm `'Delete this grant? Its certificates stop working when they expire; revoke them…` | web/ssh.js:309 | webui_access_test.go, webui_ssh_test.go | new test: —
-- [ ] Access (Plan 6) | hook `data-ssh-confirm` | web/ssh.js:330 | webui_access_test.go, webui_ssh_test.go | new test: —
-- [ ] Access (Plan 6) | hook `data-ssh-preview` | web/ssh.js:332 | webui_access_test.go, webui_ssh_test.go | new test: —
-- [ ] Access (Plan 6) | fresh-auth `fresh('grant')` (calls PortcullisFreshAuth.start) | web/ssh.js:363 | webui_access_test.go, webui_ssh_test.go | new test: —
+- [x] Access (Plan 6) | hook `data-ssh-hg-form` | web/ssh.js:243 | webui_access_test.go, webui_ssh_test.go | new test: ui/apps/hub/components/ssh/host-group-sheet.test.tsx::fresh needed on save offers the note with its reason
+- [x] Access (Plan 6) | hook `data-ssh-hg` | web/ssh.js:244 | webui_access_test.go, webui_ssh_test.go | new test: ui/apps/hub/components/ssh/host-groups.test.tsx::rows, option words, built-in all and detail row
+- [x] Access (Plan 6) | confirm `'Delete host group ' + g.id + '? Refused while grants or hosts use it.'` | web/ssh.js:256 | webui_access_test.go, webui_ssh_test.go | new test: ui/apps/hub/components/ssh/host-groups.test.tsx::delete of a group in use is refused in the dialog
+- [x] Access (Plan 6) | hook `data-ssh-grant-form` | web/ssh.js:299 | webui_access_test.go, webui_ssh_test.go | new test: ui/apps/hub/components/ssh/grant-sheet.test.tsx::privileged from the server's check, not from local rules
+- [x] Access (Plan 6) | hook `data-ssh-grant` | web/ssh.js:300 | webui_access_test.go, webui_ssh_test.go | new test: ui/apps/hub/components/ssh/grants.test.tsx::rows with privileged badge and why
+- [x] Access (Plan 6) | confirm `'Delete this grant? Its certificates stop working when they expire; revoke them…` | web/ssh.js:309 | webui_access_test.go, webui_ssh_test.go | new test: ui/apps/hub/components/ssh/grants.test.tsx::delete with three buttons; Delete and open Certificates routes there
+- [x] Access (Plan 6) | hook `data-ssh-confirm` | web/ssh.js:330 | webui_access_test.go, webui_ssh_test.go | new test: ui/apps/hub/components/ssh/grant-sheet.test.tsx::typed name gates Save; fresh in the click
+- [x] Access (Plan 6) | hook `data-ssh-preview` | web/ssh.js:332 | webui_access_test.go, webui_ssh_test.go | new test: ui/apps/hub/components/ssh/grant-sheet.test.tsx::preview shown and cleared on change
+- [x] Access (Plan 6) | fresh-auth `fresh('grant')` (calls PortcullisFreshAuth.start) | web/ssh.js:363 | webui_access_test.go, webui_ssh_test.go | new test: ui/apps/hub/components/ssh/grant-sheet.test.tsx::typed name gates Save; fresh in the click
 - [x] Access (Plan 6) | hook `data-ssh-access` | web/ssh.js:388 | webui_access_test.go, webui_ssh_test.go | new test: ui/apps/hub/components/ssh/who-can-reach.test.tsx::sheet with the table and Open in Access preview
 - [ ] Access (Plan 6) | confirm `'Revoke every unexpired SSH certificate of ' + u + '?'` | web/ssh.js:424 | webui_access_test.go, webui_ssh_test.go | new test: —
 - [ ] Access (Plan 6) | hook `data-ssh-incomplete` | web/ssh.js:428 | webui_access_test.go, webui_ssh_test.go | new test: —
