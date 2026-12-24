@@ -81,6 +81,42 @@ describe('useCardDraft', () => {
     expect(result.current.changes).toBe(0);
   });
 
+  it('an inline server object (a new identity each render) settles, clean and dirty', () => {
+    // useCardDraft(data && {text: data.text}, …): equal values are the same server value.
+    let renders = 0;
+    const { result, rerender } = renderHook(
+      ({ idle }) => {
+        renders++;
+        return useCardDraft({ lifetime: 12, idle, groups: ['admins'] }, OPTS);
+      },
+      { initialProps: { idle: 30 } }
+    );
+    expect(result.current.draft).toEqual(SERVER);
+    expect(result.current.changes).toBe(0);
+    rerender({ idle: 30 });
+    expect(result.current.changes).toBe(0);
+
+    // Dirty: re-renders with an equal inline value keep the draft, not stale.
+    act(() => result.current.set({ lifetime: 6 }));
+    rerender({ idle: 30 });
+    rerender({ idle: 30 });
+    expect(result.current.draft).toEqual({ ...SERVER, lifetime: 6 });
+    expect(result.current.changes).toBe(1);
+    expect(result.current.stale).toBe(false);
+
+    // A real change still rebases: the untouched key follows.
+    rerender({ idle: 45 });
+    expect(result.current.draft).toEqual({ ...SERVER, lifetime: 6, idle: 45 });
+    expect(result.current.changes).toBe(1);
+    act(() => result.current.discard());
+    expect(result.current.draft).toEqual({ ...SERVER, idle: 45 });
+    expect(result.current.changes).toBe(0);
+    rerender({ idle: 45 });
+    expect(result.current.changes).toBe(0);
+    // A handful of renders, never a re-render loop.
+    expect(renders).toBeLessThan(30);
+  });
+
   it('an untouched key changed elsewhere is adopted silently', () => {
     const { result, rerender } = renderHook(({ server }) => useCardDraft(server, OPTS), {
       initialProps: { server: SERVER },

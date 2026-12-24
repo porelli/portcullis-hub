@@ -9,6 +9,8 @@
  *     count(base, draft) when given. The deep-equal is jsonEq (a
  *     JSON.stringify compare): it depends on key order, which is stable for
  *     the Hub's Go-encoded answers and for drafts built by set();
+ *   - a server value is new only when it differs (jsonEq) from the last
+ *     one seen, so `server` may be an inline object built each render;
  *   - a clean card adopts each refetched server value;
  *   - a dirty card rebases on it: base becomes the new value, and the draft
  *     is the new value with the admin's own value kept for each touched key
@@ -59,7 +61,7 @@ function diffKeys(a: object, b: object): string[] {
 }
 
 type State<T> = {
-  /** The server value last seen (by identity). */
+  /** The server value last seen (compared by value: jsonEq, identity as the fast path). */
   seen: T | undefined;
   /** What Discard loads: the last server value, or the last saved() one. */
   latest: T | undefined;
@@ -95,9 +97,11 @@ export function useCardDraft<T extends object>(server: T | undefined, opts: Card
   const [st, setSt] = React.useState<State<T>>(() => clean(server, server));
 
   // A new server value (adjusting state while rendering, not in an effect:
-  // the card never paints the old value first).
+  // the card never paints the old value first). New means a different
+  // value, not a different object: identity is only the fast path, so an
+  // inline `useCardDraft(data && {text: data.text}, …)` never loops.
   let cur = st;
-  if (server !== st.seen) {
+  if (server !== st.seen && !jsonEq(server, st.seen)) {
     const dirty = countOf(st.base, st.draft) > 0;
     if (!dirty) cur = clean(server, server);
     else if (server === undefined) cur = { ...st, seen: server };
