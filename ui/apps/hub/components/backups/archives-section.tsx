@@ -18,11 +18,14 @@ import { useBackups } from '../../lib/backups/queries';
 import { ArchiveFilters, writeInstanceParam } from './archive-filters';
 import { ArchivesTable } from './archives-table';
 import { SectionError } from './section-error';
+import { useRefreshOnOpEnd } from './use-refresh-on-op-end';
 
 const none = (instance = ''): Filters => ({ instance, reasons: new Set(), deleted: false });
 
 export function ArchivesSection({ instance = '', onBackUp }: { instance?: string; onBackUp?: () => void }) {
   const query = useBackups();
+  // Here, not in the table: it lives through the loading, empty and no-match states.
+  useRefreshOnOpEnd();
   const canWrite = useCanWrite();
   const reasonId = React.useId();
   const [f, setF] = React.useState<Filters>(() => none(instance));

@@ -1,13 +1,14 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
-import { cleanup, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { axe } from 'vitest-axe';
 import { READ_ONLY_REASON } from '@portcullis/ui';
 import { AXE_RULES, linkHref, stubWide } from '../../test/test-render';
 import { renderPage } from '../../test/instance-render';
-import { IMPERSONATING, makeSession } from '../../../../packages/ui/test/session-fixture';
+import { IMPERSONATING, json, makeSession, newQueryClient } from '../../../../packages/ui/test/session-fixture';
+import { ended } from '../backups-tab/test-helpers';
 import { ArchivesSection } from './archives-section';
-import { ARCHIVES, NOW, serveArchives } from './test-fixtures';
+import { ARCHIVES, NOW, arch, runningOp, serveArchives } from './test-fixtures';
 
 vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(''),
@@ -67,6 +68,38 @@ describe('<ArchivesSection>', () => {
     await waitFor(() => expect(list.querySelectorAll('[data-bk-row]')).toHaveLength(8));
     expect(within(s).getByRole('button', { name: 'before restore' })).toHaveAttribute('aria-pressed', 'false');
     expect(within(s).getByRole('checkbox', { name: 'Deleted instances only' })).not.toBeChecked();
+  });
+
+  it('from the empty state, a running backup that ends reads the list again', async () => {
+    let over = false;
+    const fresh = arch('immich', '2026-12-18T1100', { reason: 'manual' });
+    const sent = serveArchives({
+      list: () => (over ? [fresh] : []),
+      routes: {
+        'GET /api/instances/ops': () =>
+          json(over ? { immich: { ...runningOp('backup', 'op-bk'), running: false, ok: true } } : { immich: runningOp('backup', 'op-bk') }),
+      },
+    });
+    const client = newQueryClient();
+    renderPage(<ArchivesSection />, {}, client);
+    const s = await section();
+    await waitFor(() => expect(s.querySelector('[data-bk-empty]')).toBeTruthy());
+    await waitFor(() => expect(sent.some((r) => r.path === '/api/instances/ops')).toBe(true));
+    const reads = () => sent.filter((r) => r.path === '/api/backups').length;
+    expect(reads()).toBe(1);
+
+    over = true;
+    await act(() => client.invalidateQueries({ queryKey: ['instance-ops'] }));
+    await waitFor(() => expect(s.querySelector(`[data-bk-row="${CSS.escape(fresh.archive)}"]`)).toBeTruthy());
+    expect(s.querySelector('[data-bk-empty]')).toBeNull();
+    expect(reads()).toBe(2);
+
+    // Only ops that can change the archive list: an enable's end reads nothing; an update's does.
+    act(() => client.setQueryData(['op-record', 'jellyfin', 'op-en'], ended('op-en', 'enable')));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(reads()).toBe(2);
+    act(() => client.setQueryData(['op-record', 'nextcloud', 'op-up'], ended('op-up', 'update')));
+    await waitFor(() => expect(reads()).toBe(3));
   });
 
   it('writes are read-only while impersonating; the filters still work', async () => {

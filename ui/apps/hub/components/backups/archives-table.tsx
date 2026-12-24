@@ -13,15 +13,16 @@
  *   progress (data-op-show), which opens the op sheet.
  * - Restore here, Restore as new and Delete open the Backups tab's panels
  *   (data-bk-panel) under their row, one at a time; the same button again
- *   closes it. A delete, and the end of any operation the page watches,
- *   reads the archives and the sidebar's counts again (invalidateBackups).
+ *   closes it. A delete reads the archives and the sidebar's counts again
+ *   (invalidateBackups); an operation's end does through ArchivesSection's
+ *   useRefreshOnOpEnd.
  * - The first PAGE_SIZE rows, then "Showing 8 of 14" and Show all; an open
  *   panel's row is always kept.
  */
 import * as React from 'react';
-import { useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { Trash2 } from 'lucide-react';
-import type { BackupEntry, OpRecord, OpSummary } from '@portcullis/api';
+import type { BackupEntry, OpSummary } from '@portcullis/api';
 import {
   Badge,
   Button,
@@ -55,42 +56,6 @@ const FOOT_PHONE = 'In core backup: in a core backup at least once (offsite = re
 
 const LINK =
   'inline-flex items-center text-sm text-accent underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus';
-
-/**
- * Reads the archives again when an operation ends: an op record the page
- * reads (a panel's or the sheet's) turning not running, or an instance's
- * backup / restore / delete leaving the instances' op summaries' running
- * state. Each op_id once.
- */
-function useRefreshOnOpEnd(qc: QueryClient) {
-  React.useEffect(() => {
-    const done = new Set<string>();
-    const running = new Map<string, string>();
-    const end = (opId: string) => {
-      if (done.has(opId)) return;
-      done.add(opId);
-      void invalidateBackups(qc);
-    };
-    return qc.getQueryCache().subscribe((e) => {
-      if (e.type !== 'updated' || e.action.type !== 'success') return;
-      const key = e.query.queryKey;
-      if (key[0] === 'op-record') {
-        const r = e.query.state.data as OpRecord | undefined;
-        if (r && r.op_id && !r.running) end(r.op_id);
-      } else if (key[0] === 'instance-ops') {
-        const ops = (e.query.state.data || {}) as Record<string, OpSummary>;
-        for (const [id, opId] of running) {
-          const o = ops[id];
-          if (!o || o.op_id !== opId || !o.running) {
-            running.delete(id);
-            end(opId);
-          }
-        }
-        for (const [id, o] of Object.entries(ops)) if (o.running && OP_SHORT[o.op]) running.set(id, o.op_id);
-      }
-    });
-  }, [qc]);
-}
 
 function InCoreBadge({ b }: { b: BackupEntry }) {
   const ic = IN_CORE[b.in_core] ?? IN_CORE.unknown;
@@ -207,7 +172,6 @@ export function ArchivesTable({ rows }: { rows: BackupEntry[] }) {
   const wide = useMediaQuery('(min-width: 768px)');
   const [open, setOpen] = React.useState<Open>(null);
   const [all, setAll] = React.useState(false);
-  useRefreshOnOpEnd(qc);
 
   const toggle = (archive: string, mode: Mode) =>
     setOpen((o) => (o && o.archive === archive && o.mode === mode ? null : { archive, mode }));
