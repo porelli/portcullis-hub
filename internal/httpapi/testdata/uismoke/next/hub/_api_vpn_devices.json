@@ -1,0 +1,39 @@
+[
+  {
+    "user": "anna",
+    "id": "wg-anna-laptop",
+    "provider": "builtin",
+    "provider_label": "Built-in (WireGuard)",
+    "name": "Laptop <b>",
+    "address": "10.8.0.4",
+    "last_seen": "2026-12-22T11:31:00Z",
+    "expires": null,
+    "online": true,
+    "managed": true
+  },
+  {
+    "user": "anna",
+    "id": "wg-anna-phone",
+    "provider": "builtin",
+    "provider_label": "Built-in (WireGuard)",
+    "name": "Phone",
+    "address": "10.8.0.5",
+    "last_seen": "2026-12-21T19:02:00Z",
+    "expires": "2027-06-30T00:00:00Z",
+    "online": false,
+    "managed": true
+  },
+  {
+    "user": "bob",
+    "id": "nb-bob-nas",
+    "provider": "netbird",
+    "provider_label": "NetBird",
+    "name": "NAS",
+    "address": "100.64.0.3",
+    "last_seen": "2026-12-22T11:40:00Z",
+    "expires": null,
+    "online": true,
+    "managed": false,
+    "manage": { "route": "/apps/instance/", "params": { "id": "netbird", "tab": "vpn" }, "label": "Manage in NetBird" }
+  }
+]

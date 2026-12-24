@@ -803,5 +803,8 @@
   "Access (Plan 6) | hook `data-ssh-enabled`": "ui/apps/hub/components/ssh/ssh-settings.test.tsx::switch, lifetime and fresh retry on save",
   "Access (Plan 6) | test `TestMySSHCard`": "ui/apps/people/components/ssh/ssh-card.test.tsx::card lists as text with commands and https download",
   "Access (Plan 6) | test `TestAccessJSSafe`": "ui/apps/hub/test/access-safety.test.ts::no markup or storage in the Access code",
-  "Access (Plan 6) | test `TestPagesLoadEachScriptOnce`": "ui/scripts/csp-manifest.test.mjs::a page loading a script twice fails the build"
+  "Access (Plan 6) | test `TestPagesLoadEachScriptOnce`": "ui/scripts/csp-manifest.test.mjs::a page loading a script twice fails the build",
+  "Access (Plan 6) | route `/^access(?:\\/ssh(?:\\/([a-z]+))?)?$/`": "ui/e2e/access.spec.ts::old hashes land",
+  "Access (Plan 6) | route `/^access\\/vpn$/`": "ui/e2e/access.spec.ts::old hashes land",
+  "Access (Plan 6) | route `/^access\\/signins(?:\\?user=([a-z0-9._-]{1,64}))?$/`": "ui/e2e/access.spec.ts::old hashes land"
 }

@@ -1,0 +1,64 @@
+{
+  "grants": [
+    {
+      "id": "admins-root",
+      "group": "admins-root",
+      "group_id": 5,
+      "host_group": "all",
+      "accounts": ["root"],
+      "sudo": "none",
+      "ttl_hours": 1,
+      "agent_forwarding": true,
+      "privileged_save": true,
+      "privileged": true,
+      "why": "root account, agent forwarding",
+      "effective_ttl_hours": 1
+    },
+    {
+      "id": "deployers",
+      "group": "deployers",
+      "group_id": 2,
+      "host_group": "web",
+      "accounts": ["deploy"],
+      "sudo": "none",
+      "ttl_hours": 4,
+      "privileged": false,
+      "effective_ttl_hours": 4
+    },
+    {
+      "id": "family-ssh",
+      "group": "family-ssh",
+      "group_id": 1,
+      "host_group": "web",
+      "accounts": ["{username}"],
+      "sudo": "none",
+      "ttl_hours": 8,
+      "privileged": false,
+      "effective_ttl_hours": 8
+    },
+    {
+      "id": "lab-users",
+      "group": "lab-users",
+      "group_id": 4,
+      "host_group": "lab",
+      "accounts": ["{username}", "builder"],
+      "sudo": "none",
+      "port_forwarding": true,
+      "privileged": false,
+      "effective_ttl_hours": 8
+    },
+    {
+      "id": "web-admins",
+      "group": "web-admins",
+      "group_id": 3,
+      "host_group": "web",
+      "accounts": ["{username}"],
+      "sudo": "full",
+      "ttl_hours": 2,
+      "privileged_save": true,
+      "privileged": true,
+      "why": "full sudo",
+      "effective_ttl_hours": 2
+    }
+  ]
+}

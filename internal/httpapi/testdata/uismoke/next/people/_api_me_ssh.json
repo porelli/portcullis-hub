@@ -1,0 +1,38 @@
+{
+  "enabled": true,
+  "user": "anna",
+  "host_groups": [
+    {
+      "id": "web",
+      "label": "Web servers",
+      "accounts": ["anna", "deploy"],
+      "sudo": true,
+      "hosts": ["web-1", "web-2"],
+      "until": "2026-12-22T19:40:00Z"
+    },
+    {
+      "id": "lab",
+      "label": "Lab machines",
+      "accounts": ["anna", "builder"],
+      "sudo": false,
+      "hosts": ["build-runner-of-the-very-long-named-lab-for-overflow-checks-001", "nas"],
+      "until": "2026-12-22T19:40:00Z"
+    }
+  ],
+  "certificates": [
+    {
+      "time": "2026-12-22T11:40:00Z",
+      "user": "anna",
+      "host_group": "web",
+      "serial": "41",
+      "key_fp": "SHA256:q8XbN3vR1mT6yW0aLs4Hd9JkP2cE5uGf7iOz8x7fK2",
+      "principals": ["anna", "deploy"],
+      "valid_before": "2026-12-22T19:40:00Z",
+      "flow": "pkce",
+      "addr": "198.51.100.23",
+      "own": true
+    }
+  ],
+  "commands": ["portcullis login example.org", "portcullis ssh-config --install"],
+  "download": "https://github.com/porelli/portcullis-hub/releases"
+}

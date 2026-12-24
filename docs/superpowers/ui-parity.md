@@ -16,11 +16,11 @@ Columns: area | item | old source file:line | old test files | new test.
 | Apps, Marketplace, instance pages (Plan 3) | 511 / 511 |
 | Backups (Plan 4) | 46 / 46 |
 | Doctor + Usage + Live (Plan 5) | 135 / 135 |
-| Access (Plan 6) | 46 / 49 |
+| Access (Plan 6) | 49 / 49 |
 | Settings (Plan 7) | 22 / 482 |
 | Audit + confirm page (Plan 8) | 0 / 27 |
 | people.<domain> (Plan 9) | 0 / 459 |
-| Total | 832 / 1806 |
+| Total | 835 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -843,9 +843,9 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Access (Plan 6) | hook `data-access-section` | web/access.js:229 | webui_access_test.go, webui_nav_test.go | new test: ui/apps/hub/components/access/access-page.test.tsx::three tabs, ssh first; picking one replaces the URL
 - [x] Access (Plan 6) | id `#tab-access` | web/index.html:972 | webui_nav_test.go | new test: ui/apps/hub/components/access/access-page.test.tsx::three tabs, ssh first; picking one replaces the URL
 - [x] Access (Plan 6) | id `#access-root` | web/index.html:974 | webui_nav_test.go | new test: ui/apps/hub/components/access/access-page.test.tsx::three tabs, ssh first; picking one replaces the URL
-- [ ] Access (Plan 6) | route `/^access(?:\/ssh(?:\/([a-z]+))?)?$/` | web/index.html:1341 | webui_backups_test.go, webui_doctorlink_test.go, webui_marketplace_test.go, webui_nav_test.go, webui_settingsnav_test.go | new test: —
-- [ ] Access (Plan 6) | route `/^access\/vpn$/` | web/index.html:1342 | webui_backups_test.go, webui_doctorlink_test.go, webui_marketplace_test.go, webui_nav_test.go, webui_settingsnav_test.go | new test: —
-- [ ] Access (Plan 6) | route `/^access\/signins(?:\?user=([a-z0-9._-]{1,64}))?$/` | web/index.html:1343 | webui_backups_test.go, webui_doctorlink_test.go, webui_marketplace_test.go, webui_nav_test.go, webui_settingsnav_test.go | new test: —
+- [x] Access (Plan 6) | route `/^access(?:\/ssh(?:\/([a-z]+))?)?$/` | web/index.html:1341 | webui_backups_test.go, webui_doctorlink_test.go, webui_marketplace_test.go, webui_nav_test.go, webui_settingsnav_test.go | new test: ui/e2e/access.spec.ts::old hashes land
+- [x] Access (Plan 6) | route `/^access\/vpn$/` | web/index.html:1342 | webui_backups_test.go, webui_doctorlink_test.go, webui_marketplace_test.go, webui_nav_test.go, webui_settingsnav_test.go | new test: ui/e2e/access.spec.ts::old hashes land
+- [x] Access (Plan 6) | route `/^access\/signins(?:\?user=([a-z0-9._-]{1,64}))?$/` | web/index.html:1343 | webui_backups_test.go, webui_doctorlink_test.go, webui_marketplace_test.go, webui_nav_test.go, webui_settingsnav_test.go | new test: ui/e2e/access.spec.ts::old hashes land
 - [x] Access (Plan 6) | fresh-auth `PortcullisFreshAuth.start` | web/ssh.js:113 | webui_access_test.go, webui_ssh_test.go | new test: ui/apps/hub/test/fresh.test.ts::on demand: sent without a proof first; fresh_auth_required offers retry
 - [x] Access (Plan 6) | fresh-auth `fresh(what, …)` (calls PortcullisFreshAuth.start) | web/ssh.js:135 | webui_access_test.go, webui_ssh_test.go | new test: ui/apps/hub/test/fresh.test.ts::on demand: sent without a proof first; fresh_auth_required offers retry
 - [x] Access (Plan 6) | hook `data-ssh-fresh` | web/ssh.js:143 | webui_access_test.go, webui_ssh_test.go | new test: ui/apps/hub/components/ssh/fresh-note.test.tsx::note, button and inline failure
