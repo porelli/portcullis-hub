@@ -2,6 +2,7 @@ package hub
 
 import (
 	"context"
+	"net/netip"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -13,6 +14,7 @@ import (
 	"github.com/portcullis/hub/internal/doctor"
 	"github.com/portcullis/hub/internal/state"
 	"github.com/portcullis/hub/internal/templates"
+	"github.com/portcullis/hub/internal/uiroute"
 )
 
 // Task 9: the doctor's inputs, mutes and the folder_changed record
@@ -303,5 +305,66 @@ func TestDoctorNeedsDirectory(t *testing.T) {
 	f.h.SetPeople(nil)
 	if _, err := f.h.Doctor(context.Background()); statusOf(err) != 503 {
 		t.Errorf("doctor without users & groups = %v", err)
+	}
+}
+
+// TestFindingFixSpecs: the report's rebind_port fix names the port's
+// server's Local networks in its address hint (no choices: the Hub knows
+// the networks, not the host's addresses).
+func TestFindingFixSpecs(t *testing.T) {
+	f, _ := rebindFixture(t)
+	nets := []string{"192.168.1.0/24"}
+	f.h.mu.Lock()
+	f.h.st.LocalNetworks = &nets
+	f.h.mu.Unlock()
+	r, err := f.h.Doctor(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got *doctor.Finding
+	for i := range r.Findings {
+		if r.Findings[i].FP == smbFP {
+			got = &r.Findings[i]
+		}
+	}
+	if got == nil {
+		t.Fatalf("no rebind_port finding in %+v", r.Findings)
+	}
+	want := []doctor.FixSpec{{Kind: doctor.FixRebindPort, Label: "Rebind…", Params: []doctor.FixParam{{
+		Name: "address", Label: "LAN address to bind to", Placeholder: "192.168.1.10",
+		Hint: "An address in this server's Local networks: 192.168.1.0/24",
+	}}}}
+	if !reflect.DeepEqual(got.Fixes, want) {
+		t.Errorf("fixes = %+v", got.Fixes)
+	}
+	// Two networks, a worker's port: the worker's name and its list.
+	if h := rebindHint("nas", state.Server{Name: "NAS"}, nil); h != "" {
+		t.Errorf("no networks: hint %q", h)
+	}
+	two := []netip.Prefix{netip.MustParsePrefix("10.0.0.0/8"), netip.MustParsePrefix("192.168.1.0/24")}
+	if h := rebindHint("nas", state.Server{Name: "NAS"}, two); h != "An address in NAS's Local networks: 10.0.0.0/8, 192.168.1.0/24" {
+		t.Errorf("worker hint %q", h)
+	}
+	if h := rebindHint("nas", state.Server{}, two[:1]); h != "An address in server nas's Local networks: 10.0.0.0/8" {
+		t.Errorf("unnamed worker hint %q", h)
+	}
+}
+
+// TestLiveOpLinksMapToRoutes: every hash liveOpLink hands out has a
+// new-UI route (uiroute.FromHash).
+func TestLiveOpLinksMapToRoutes(t *testing.T) {
+	n := 0
+	for _, k := range []string{"grafana", opKeyUpdates, opKeyDoctor, opKeyMail, opKeyUsage, "_folder.media", serverOpPrefix + "nas", "_domain.example.org"} {
+		h := liveOpLink(k)
+		if h == "" {
+			continue
+		}
+		n++
+		if _, _, ok := uiroute.FromHash(h); !ok {
+			t.Errorf("%s: %s has no new-UI route", k, h)
+		}
+	}
+	if n != 7 {
+		t.Errorf("%d links checked", n)
 	}
 }

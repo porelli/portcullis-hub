@@ -1,9 +1,12 @@
 package doctor
 
 import (
+	"cmp"
 	"regexp"
 	"slices"
 	"strings"
+
+	"github.com/portcullis/hub/internal/uiroute"
 )
 
 // Links (contract §14.5 "Links"): where a finding's fix lives on the Hub.
@@ -11,7 +14,7 @@ import (
 // page. Run then builds Link.Hash, the route, from validated parts only
 // (the instance id, the option key, and the fixed tab and page names of
 // this file), never from a finding's text, and drops a link whose parts
-// don't validate.
+// don't validate; Link.Open is that hash as a new-UI route (uiroute).
 
 // The instance page's tabs a link may open (web/index.html PAGE_TABS).
 var linkTabs = map[string]bool{
@@ -96,7 +99,48 @@ func finishLink(f *Finding) {
 		f.Link = nil
 		return
 	}
+	l.Open = openOf(l.Hash)
 	f.Link = &l
+}
+
+// The words of a link (web/doctor.js TAB_LABEL / PAGE_LABEL, verbatim).
+var (
+	tabLabel = map[string]string{
+		"settings": "Settings", "groups": "Groups", "filesharing": "File sharing", "logs": "Logs", "usage": "Usage",
+		"backups": "Backups", "ai": "AI", "vpn": "VPN", "mail": "Mail", "expert": "Expert",
+	}
+	pageLabel = map[string]string{
+		PageSettingsSignIn: "Settings → Sign-in", PageSettingsNetwork: "Settings → Network", PageSettingsStorage: "Settings → Storage",
+		PageSettingsMail: "Settings → Mail", PageSettingsAI: "Settings → AI", PageSettingsServers: "Settings → Servers", PageSettingsSSH: "Settings → SSH",
+		PageSettingsSources: "Settings → Template sources", PageAccessSSH: "Access → SSH access", PageAccessSSHHosts: "Access → SSH hosts",
+		PageAccessSSHGroups: "Access → SSH host groups", PageAccessSSHGrants: "Access → SSH grants", PageAccessSSHCerts: "Access → SSH certificates",
+		PageAccessVPN: "Access → VPN devices", PageUsage: "Usage", PageUsageStorage: "Usage → Storage",
+		PageBackups: "Backups", PageBackupsCore: "Backups → Core backups",
+	}
+)
+
+// openOf is hash (one Route built) as a new-UI route, labelled as the old
+// page's linkOf did: "Open <page>", "Open setting" for an option, "Open
+// <Tab> tab", else "Open app". nil: no route (TestEveryLinkHasARoute).
+func openOf(hash string) *uiroute.Link {
+	route, params, ok := uiroute.FromHash(hash)
+	if !ok {
+		return nil
+	}
+	h := strings.TrimPrefix(hash, "#")
+	p := strings.Split(h, "/")
+	var label string
+	switch {
+	case p[0] != "apps":
+		label = "Open " + cmp.Or(pageLabel[h], "page")
+	case len(p) == 4:
+		label = "Open setting"
+	case len(p) == 3 && p[2] != "overview":
+		label = "Open " + cmp.Or(tabLabel[p[2]], "app") + " tab"
+	default:
+		label = "Open app"
+	}
+	return &uiroute.Link{Route: route, Params: params, Label: label}
 }
 
 // oneInstance is f's instance when it names exactly one.

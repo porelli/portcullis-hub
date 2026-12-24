@@ -10057,6 +10057,10 @@ components:
         fix_class: {type: string, enum: [one_click, explain, link]}
         fix_kind: {type: string}
         more_fix_kinds: {type: array, items: {type: string}}
+        fixes:
+          type: array
+          description: One per fix_kind then more_fix_kinds, in that order (one_click only).
+          items: {$ref: "#/components/schemas/DoctorFixSpec"}
         steps: {type: array, items: {type: string}}
         link: {$ref: "#/components/schemas/DoctorLink"}
         partial: {type: boolean}
@@ -10073,7 +10077,36 @@ components:
         tab: {type: string}
         page: {type: string}
         hash: {type: string}
+        open: {$ref: "#/components/schemas/UIRouteLink"}
       required: [instance, option, hash]
+    UIRouteLink:
+      type: object
+      description: A new-UI page (a fixed export path plus query parameters) and its label.
+      additionalProperties: false
+      properties:
+        route: {type: string}
+        params: {type: object, additionalProperties: {type: string}}
+        label: {type: string}
+      required: [route, label]
+    DoctorFixSpec:
+      type: object
+      additionalProperties: false
+      properties:
+        kind: {type: string}
+        label: {type: string}
+        params: {type: array, items: {$ref: "#/components/schemas/DoctorFixParam"}}
+      required: [kind, label]
+    DoctorFixParam:
+      type: object
+      additionalProperties: false
+      properties:
+        name: {type: string}
+        label: {type: string}
+        placeholder: {type: string}
+        hint: {type: string}
+        choices: {type: array, items: {type: string}}
+        optional: {type: boolean}
+      required: [name, label]
     DoctorDismiss:
       type: object
       additionalProperties: false

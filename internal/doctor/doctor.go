@@ -18,6 +18,7 @@ import (
 	"github.com/portcullis/hub/internal/domains"
 	"github.com/portcullis/hub/internal/folderfix"
 	"github.com/portcullis/hub/internal/templates"
+	"github.com/portcullis/hub/internal/uiroute"
 )
 
 // Severity of a finding (contract §14.5).
@@ -63,6 +64,9 @@ type Link struct {
 	Page string `json:"page,omitempty"`
 	// Hash: the route, built by Run from the validated parts (Route).
 	Hash string `json:"hash"`
+	// Open: Hash as a new-UI route and its label, set by Run beside it
+	// (links.go openOf).
+	Open *uiroute.Link `json:"open,omitempty"`
 }
 
 // Finding is one thing the doctor found.
@@ -86,9 +90,12 @@ type Finding struct {
 	// (folder_owner: undo_folder while the folder has a last apply); the
 	// Hub's PreviewFix / ApplyFix pick one with the param "fix".
 	MoreFixes []string `json:"more_fix_kinds,omitempty"`
-	Steps     []string `json:"steps,omitempty"` // explain-only instructions
-	Link      *Link    `json:"link,omitempty"`
-	Partial   bool     `json:"partial,omitempty"`
+	// Fixes describe FixKind then MoreFixes (one_click only): label and
+	// parameters (fixes.go), set by Run.
+	Fixes   []FixSpec `json:"fixes,omitempty"`
+	Steps   []string  `json:"steps,omitempty"` // explain-only instructions
+	Link    *Link     `json:"link,omitempty"`
+	Partial bool      `json:"partial,omitempty"`
 	// Dismiss: people the finding lists who an administrator dismisses
 	// once handled (POST /api/instances/{id}/ai/dismiss; T27).
 	Dismiss []Dismiss `json:"dismiss,omitempty"`
@@ -441,6 +448,7 @@ func Run(in *Inputs, mutes map[string]Mute) Report {
 		DNSUnavailable: in.DNS == nil || dnsPartial(in), MailUnavailable: in.Mail != nil && in.Mail.Unavailable}
 	for _, f := range byFP {
 		finishLink(&f)
+		finishFixes(&f)
 		f.Token = f.Inputs
 		if m, ok := mutes[f.FP]; ok && m.Inputs == f.Inputs {
 			m := m

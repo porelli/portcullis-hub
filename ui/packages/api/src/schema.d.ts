@@ -6718,6 +6718,8 @@ export interface components {
             fix_class?: "one_click" | "explain" | "link";
             fix_kind?: string;
             more_fix_kinds?: string[];
+            /** @description One per fix_kind then more_fix_kinds, in that order (one_click only). */
+            fixes?: components["schemas"]["DoctorFixSpec"][];
             steps?: string[];
             link?: components["schemas"]["DoctorLink"];
             partial?: boolean;
@@ -6731,6 +6733,28 @@ export interface components {
             tab?: string;
             page?: string;
             hash: string;
+            open?: components["schemas"]["UIRouteLink"];
+        };
+        /** @description A new-UI page (a fixed export path plus query parameters) and its label. */
+        UIRouteLink: {
+            route: string;
+            params?: {
+                [key: string]: string;
+            };
+            label: string;
+        };
+        DoctorFixSpec: {
+            kind: string;
+            label: string;
+            params?: components["schemas"]["DoctorFixParam"][];
+        };
+        DoctorFixParam: {
+            name: string;
+            label: string;
+            placeholder?: string;
+            hint?: string;
+            choices?: string[];
+            optional?: boolean;
         };
         DoctorDismiss: {
             instance: string;
