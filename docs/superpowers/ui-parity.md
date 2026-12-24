@@ -16,11 +16,11 @@ Columns: area | item | old source file:line | old test files | new test.
 | Apps, Marketplace, instance pages (Plan 3) | 511 / 511 |
 | Backups (Plan 4) | 46 / 46 |
 | Doctor + Usage + Live (Plan 5) | 135 / 135 |
-| Access (Plan 6) | 5 / 49 |
+| Access (Plan 6) | 12 / 49 |
 | Settings (Plan 7) | 22 / 482 |
 | Audit + confirm page (Plan 8) | 0 / 27 |
 | people.<domain> (Plan 9) | 0 / 459 |
-| Total | 791 / 1806 |
+| Total | 798 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -839,10 +839,10 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Access (Plan 6) | hook `data-hist-kind` | web/access.js:181 | webui_access_test.go, webui_nav_test.go | new test: —
 - [ ] Access (Plan 6) | hook `data-hist-older` | web/access.js:190 | webui_access_test.go | new test: —
 - [ ] Access (Plan 6) | hook `data-hist-out` | web/access.js:198 | webui_access_test.go, webui_nav_test.go | new test: —
-- [ ] Access (Plan 6) | hook `data-access-body` | web/access.js:227 | webui_access_test.go, webui_nav_test.go | new test: —
-- [ ] Access (Plan 6) | hook `data-access-section` | web/access.js:229 | webui_access_test.go, webui_nav_test.go | new test: —
-- [ ] Access (Plan 6) | id `#tab-access` | web/index.html:972 | webui_nav_test.go | new test: —
-- [ ] Access (Plan 6) | id `#access-root` | web/index.html:974 | webui_nav_test.go | new test: —
+- [x] Access (Plan 6) | hook `data-access-body` | web/access.js:227 | webui_access_test.go, webui_nav_test.go | new test: ui/apps/hub/components/access/access-page.test.tsx::three tabs, ssh first; picking one replaces the URL
+- [x] Access (Plan 6) | hook `data-access-section` | web/access.js:229 | webui_access_test.go, webui_nav_test.go | new test: ui/apps/hub/components/access/access-page.test.tsx::three tabs, ssh first; picking one replaces the URL
+- [x] Access (Plan 6) | id `#tab-access` | web/index.html:972 | webui_nav_test.go | new test: ui/apps/hub/components/access/access-page.test.tsx::three tabs, ssh first; picking one replaces the URL
+- [x] Access (Plan 6) | id `#access-root` | web/index.html:974 | webui_nav_test.go | new test: ui/apps/hub/components/access/access-page.test.tsx::three tabs, ssh first; picking one replaces the URL
 - [ ] Access (Plan 6) | route `/^access(?:\/ssh(?:\/([a-z]+))?)?$/` | web/index.html:1341 | webui_backups_test.go, webui_doctorlink_test.go, webui_marketplace_test.go, webui_nav_test.go, webui_settingsnav_test.go | new test: —
 - [ ] Access (Plan 6) | route `/^access\/vpn$/` | web/index.html:1342 | webui_backups_test.go, webui_doctorlink_test.go, webui_marketplace_test.go, webui_nav_test.go, webui_settingsnav_test.go | new test: —
 - [ ] Access (Plan 6) | route `/^access\/signins(?:\?user=([a-z0-9._-]{1,64}))?$/` | web/index.html:1343 | webui_backups_test.go, webui_doctorlink_test.go, webui_marketplace_test.go, webui_nav_test.go, webui_settingsnav_test.go | new test: —
@@ -874,9 +874,9 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Access (Plan 6) | fresh-auth `fresh('unrevoke')` (calls PortcullisFreshAuth.start) | web/ssh.js:453 | webui_access_test.go, webui_ssh_test.go | new test: —
 - [ ] Access (Plan 6) | fresh-auth `fresh('host-key')` (calls PortcullisFreshAuth.start) | web/ssh.js:467 | webui_access_test.go, webui_ssh_test.go | new test: —
 - [ ] Access (Plan 6) | hook `data-ssh-enabled` | web/ssh.js:494 | webui_access_test.go, webui_ssh_test.go | new test: —
-- [ ] Access (Plan 6) | hook `data-ssh-section` | web/ssh.js:526 | webui_access_test.go, webui_ssh_test.go | new test: —
-- [ ] Access (Plan 6) | hook `data-ssh-settings-link` | web/ssh.js:528 | webui_access_test.go, webui_ssh_test.go | new test: —
-- [ ] Access (Plan 6) | hook `data-ssh-body` | web/ssh.js:530 | webui_access_test.go, webui_ssh_test.go | new test: —
+- [x] Access (Plan 6) | hook `data-ssh-section` | web/ssh.js:526 | webui_access_test.go, webui_ssh_test.go | new test: ui/apps/hub/components/access/ssh-section.test.tsx::pills with counts and the settings link
+- [x] Access (Plan 6) | hook `data-ssh-settings-link` | web/ssh.js:528 | webui_access_test.go, webui_ssh_test.go | new test: ui/apps/hub/components/access/ssh-section.test.tsx::pills with counts and the settings link
+- [x] Access (Plan 6) | hook `data-ssh-body` | web/ssh.js:530 | webui_access_test.go, webui_ssh_test.go | new test: ui/apps/hub/components/access/ssh-section.test.tsx::pills with counts and the settings link
 
 ## Settings (Plan 7)
 

@@ -30,9 +30,15 @@ export function useSSHSettings() {
   });
 }
 
+/** A read that waits (enabled: false), e.g. the SSH lists until the settings say SSH is on. */
+export interface ReadOptions {
+  enabled?: boolean;
+}
+
 /** GET /api/ssh/hosts' hosts. */
-export function useSSHHosts() {
+export function useSSHHosts(opts: ReadOptions = {}) {
   return useQuery({
+    enabled: opts.enabled ?? true,
     queryKey: ['ssh', 'hosts'],
     queryFn: async (): Promise<SSHHostView[]> =>
       (await unwrap<{ hosts: SSHHostView[] }>(await api.GET('/api/ssh/hosts', {}))).hosts || [],
@@ -40,8 +46,9 @@ export function useSSHHosts() {
 }
 
 /** GET /api/ssh/hostgroups' host groups. */
-export function useHostGroups() {
+export function useHostGroups(opts: ReadOptions = {}) {
   return useQuery({
+    enabled: opts.enabled ?? true,
     queryKey: ['ssh', 'hostgroups'],
     queryFn: async (): Promise<SSHHostGroupView[]> =>
       (await unwrap<{ host_groups: SSHHostGroupView[] }>(await api.GET('/api/ssh/hostgroups', {}))).host_groups ||
@@ -50,8 +57,9 @@ export function useHostGroups() {
 }
 
 /** GET /api/ssh/grants' grants. */
-export function useGrants() {
+export function useGrants(opts: ReadOptions = {}) {
   return useQuery({
+    enabled: opts.enabled ?? true,
     queryKey: ['ssh', 'grants'],
     queryFn: async (): Promise<SSHGrantView[]> =>
       (await unwrap<{ grants: SSHGrantView[] }>(await api.GET('/api/ssh/grants', {}))).grants || [],
@@ -70,8 +78,9 @@ export function useCertificates(user: string) {
 }
 
 /** GET /api/vpn/devices: every person's devices on every provider. */
-export function useVPNDevices() {
+export function useVPNDevices(opts: ReadOptions = {}) {
   return useQuery({
+    enabled: opts.enabled ?? true,
     queryKey: ['vpn', 'devices'],
     queryFn: async (): Promise<HostDeviceView[]> =>
       (await unwrap<HostDeviceView[]>(await api.GET('/api/vpn/devices', {}))) || [],

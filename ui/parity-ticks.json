@@ -762,5 +762,12 @@
   "Access (Plan 6) | fresh-auth `fresh(what, …)` (calls PortcullisFreshAuth.start)": "ui/apps/hub/test/fresh.test.ts::on demand: sent without a proof first; fresh_auth_required offers retry",
   "Access (Plan 6) | hook `data-ssh-fresh`": "ui/apps/hub/components/ssh/fresh-note.test.tsx::note, button and inline failure",
   "Access (Plan 6) | hook `data-ssh-code`": "ui/apps/hub/components/ssh/code-dialog.test.tsx::shown once and dropped",
-  "Access (Plan 6) | hook `data-ssh-code-box`": "ui/apps/hub/components/ssh/code-dialog.test.tsx::shown once and dropped"
+  "Access (Plan 6) | hook `data-ssh-code-box`": "ui/apps/hub/components/ssh/code-dialog.test.tsx::shown once and dropped",
+  "Access (Plan 6) | hook `data-access-body`": "ui/apps/hub/components/access/access-page.test.tsx::three tabs, ssh first; picking one replaces the URL",
+  "Access (Plan 6) | hook `data-access-section`": "ui/apps/hub/components/access/access-page.test.tsx::three tabs, ssh first; picking one replaces the URL",
+  "Access (Plan 6) | id `#tab-access`": "ui/apps/hub/components/access/access-page.test.tsx::three tabs, ssh first; picking one replaces the URL",
+  "Access (Plan 6) | id `#access-root`": "ui/apps/hub/components/access/access-page.test.tsx::three tabs, ssh first; picking one replaces the URL",
+  "Access (Plan 6) | hook `data-ssh-section`": "ui/apps/hub/components/access/ssh-section.test.tsx::pills with counts and the settings link",
+  "Access (Plan 6) | hook `data-ssh-settings-link`": "ui/apps/hub/components/access/ssh-section.test.tsx::pills with counts and the settings link",
+  "Access (Plan 6) | hook `data-ssh-body`": "ui/apps/hub/components/access/ssh-section.test.tsx::pills with counts and the settings link"
 }
