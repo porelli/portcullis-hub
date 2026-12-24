@@ -902,17 +902,27 @@ func TestDoctorScanResultNumbers(t *testing.T) {
 	f, d, _ := assignFixture(t)
 	f.h.SetPeople(newFakePeople())
 
-	// Create 12 targets
+	// Create 12 shared folders (they always become scan targets)
+	// assignFixture creates media and docs, so we need 10 more
 	enableQuiet(f, "immich", "nas", "arr", "samba", "nextcloud", "paperless")
-	for i := 1; i <= 6; i++ {
-		p := fmt.Sprintf("/srv/test%d", i)
-		setStored(f, "nas", fmt.Sprintf("test%d", i), p)
-		d.add(p, "ext4")
-	}
-	// /mnt/usb will be skipped (busy folder)
-	setStored(f, "arr", "extra", "/mnt/usb")
-	d.add("/mnt/usb", "ext4")
 
+	// Create 10 more shared folders to get to 12 total
+	for i := 1; i <= 10; i++ {
+		id := fmt.Sprintf("test%d", i)
+		p := fmt.Sprintf("/srv/test%d", i)
+		e := d.add(p, "ext4")
+		f.h.mu.Lock()
+		f.h.st.Folders[id] = state.Folder{
+			Name: "Test " + fmt.Sprint(i), Path: p,
+			GID: 60000 + i, Dev: e.dev, Ino: e.ino, MountRoot: p,
+			CreatedAt: time.Now().UTC(),
+		}
+		// Update folderGIDs
+		f.h.st.FolderGIDs = append(f.h.st.FolderGIDs, 60000+i)
+		f.h.mu.Unlock()
+	}
+
+	// Make folder test1 busy so it's skipped
 	f.h.mu.Lock()
 	err := f.h.saveStateLocked()
 	f.h.mu.Unlock()
@@ -920,8 +930,8 @@ func TestDoctorScanResultNumbers(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Lock /mnt/usb so it's skipped as busy
-	unlock, err := f.h.folderLock("_path_mnt_usb")
+	// Lock test1 folder so it's skipped as busy
+	unlock, err := f.h.folderLock("test1")
 	if err == nil {
 		defer unlock()
 	}
@@ -957,8 +967,8 @@ func TestDoctorScanResultNumbers(t *testing.T) {
 		t.Errorf("len(Scan.SkippedPaths) = %d, want 1", len(r.Scan.SkippedPaths))
 	} else {
 		sp := r.Scan.SkippedPaths[0]
-		if sp.Path != "/mnt/usb" {
-			t.Errorf("SkippedPaths[0].Path = %q, want %q", sp.Path, "/mnt/usb")
+		if !strings.Contains(sp.Path, "/srv/test1") {
+			t.Errorf("SkippedPaths[0].Path = %q, want to contain '/srv/test1'", sp.Path)
 		}
 		if !strings.Contains(sp.Why, "busy") {
 			t.Errorf("SkippedPaths[0].Why = %q, want to contain 'busy'", sp.Why)
@@ -970,17 +980,24 @@ func TestDoctorScanResultNumbers(t *testing.T) {
 	}
 }
 
-// TestDoctorScanSteps: mid-scan, 12 steps with 5 done while running.
+// TestDoctorScanSteps: mid-scan, 12 steps with exactly 5 done while running.
 func TestDoctorScanSteps(t *testing.T) {
 	f, d, _ := assignFixture(t)
 	f.h.SetPeople(newFakePeople())
 
-	// Create 12 targets
-	enableQuiet(f, "immich", "nas", "arr", "samba", "nextcloud", "paperless")
-	for i := 1; i <= 6; i++ {
+	// Create 12 shared folders
+	for i := 1; i <= 10; i++ {
+		id := fmt.Sprintf("scan%d", i)
 		p := fmt.Sprintf("/srv/scan%d", i)
-		setStored(f, "nas", fmt.Sprintf("scan%d", i), p)
-		d.add(p, "ext4")
+		e := d.add(p, "ext4")
+		f.h.mu.Lock()
+		f.h.st.Folders[id] = state.Folder{
+			Name: "Scan " + fmt.Sprint(i), Path: p,
+			GID: 61000 + i, Dev: e.dev, Ino: e.ino, MountRoot: p,
+			CreatedAt: time.Now().UTC(),
+		}
+		f.h.st.FolderGIDs = append(f.h.st.FolderGIDs, 61000+i)
+		f.h.mu.Unlock()
 	}
 
 	f.h.mu.Lock()
@@ -990,52 +1007,72 @@ func TestDoctorScanSteps(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	// Use a channel to block after exactly 5 targets have been scanned
+	blockChan := make(chan struct{})
+	var scanCount int
+	var mu sync.Mutex
+	var blocked bool
+
+	// Hook to block after target 5
+	testScanHook = func() {
+		mu.Lock()
+		scanCount++
+		count := scanCount
+		if count == 5 && !blocked {
+			blocked = true
+			mu.Unlock()
+			// After 5th scan completes, block before 6th
+			<-blockChan
+			return
+		}
+		mu.Unlock()
+	}
+	defer func() { testScanHook = nil }()
+
 	op, err := f.h.StartDoctorScan(admin)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	// Poll until we see mid-scan state (at least 3 done, not all done yet)
-	var r *OpRecord
+	// Wait for exactly 5 scans to complete
 	deadline := time.Now().Add(10 * time.Second)
-	sawMidScan := false
 	for time.Now().Before(deadline) {
-		r = f.h.LastOp(opKeyDoctor)
-		if r != nil && r.OpID == op.OpID {
-			doneCount := 0
-			for _, step := range r.Steps {
-				if step.State == StepDone {
-					doneCount++
-				}
-			}
-			// If we see 3-10 done (not 0, not all 12), we caught mid-scan
-			if doneCount >= 3 && doneCount < 12 {
-				sawMidScan = true
-				if len(r.Steps) != 12 {
-					t.Errorf("mid-scan: len(Steps) = %d, want 12", len(r.Steps))
-				}
-				if doneCount < 3 {
-					t.Errorf("mid-scan: done steps = %d, want >= 3", doneCount)
-				}
-				break
-			}
+		mu.Lock()
+		count := scanCount
+		mu.Unlock()
+		if count >= 5 {
+			time.Sleep(50 * time.Millisecond) // Let the step state update
+			break
 		}
 		time.Sleep(5 * time.Millisecond)
 	}
 
-	if !sawMidScan {
-		t.Log("did not observe mid-scan state (scan may have been too fast)")
-	}
-
-	// Wait for completion
-	r = waitDoctorOp(t, f.h)
+	// Check mid-scan state: exactly 5 done, 7 waiting
+	r := f.h.LastOp(opKeyDoctor)
 	if r == nil || r.OpID != op.OpID {
+		close(blockChan)
 		t.Fatal("op record not found or mismatched")
 	}
 
 	if len(r.Steps) != 12 {
-		t.Errorf("len(Steps) = %d, want 12", len(r.Steps))
+		close(blockChan)
+		t.Fatalf("len(Steps) = %d, want 12", len(r.Steps))
 	}
+
+	doneCount := 0
+	for _, step := range r.Steps {
+		if step.State == StepDone {
+			doneCount++
+		}
+	}
+	if doneCount != 5 {
+		close(blockChan)
+		t.Fatalf("mid-scan: done steps = %d, want exactly 5", doneCount)
+	}
+
+	// Unblock and wait for completion
+	close(blockChan)
+	r = waitDoctorOp(t, f.h)
 
 	// All steps should now be done
 	for i, step := range r.Steps {

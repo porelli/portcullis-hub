@@ -70,6 +70,9 @@ const (
 	scanCacheVersion      = 1
 )
 
+// testScanHook, if set, is called after each target scan completes (tests only).
+var testScanHook func()
+
 // ScanTarget is one disk scan: a shared folder (Folder) or a hand-typed
 // host path (Folder ""); Principals are the identities judged there
 // (folderfix names them "<instance>" or "<instance>.<n>"), Target the
@@ -523,6 +526,9 @@ func (h *Hub) runDoctorScan(ctx context.Context, opCtx context.Context) (map[str
 			p.Done(stepKey)
 		}
 		h.putScan(e)
+		if testScanHook != nil {
+			testScanHook()
+		}
 	}
 	if ctx.Err() != nil {
 		warns = append(warns, "stopped: the Hub is shutting down")

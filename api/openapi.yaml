@@ -7151,7 +7151,42 @@ components:
           type: object
           description: What a Stop puts back.
           additionalProperties: {type: string}
+        scan: {$ref: "#/components/schemas/ScanResult"}
       required: [op, at, ok]
+    ScanResult:
+      type: object
+      description: The numeric outcome of a doctor scan (OpRecord.Scan).
+      additionalProperties: false
+      properties:
+        targets:
+          type: integer
+          description: Total number of scan targets.
+        scanned:
+          type: integer
+          description: Number successfully scanned.
+        failed:
+          type: integer
+          description: Number that failed to scan.
+        skipped:
+          type: integer
+          description: Number skipped.
+        skipped_paths:
+          type: array
+          description: Paths that were skipped and why.
+          items: {$ref: "#/components/schemas/SkippedPath"}
+      required: [targets, scanned, failed, skipped, skipped_paths]
+    SkippedPath:
+      type: object
+      description: One target path skipped during a doctor scan.
+      additionalProperties: false
+      properties:
+        path:
+          type: string
+          description: The target path that was skipped.
+        why:
+          type: string
+          description: The reason it was skipped.
+      required: [path, why]
     Created:
       type: object
       description: What an operation made (a Stop undoes exactly these); the three lists are always present.

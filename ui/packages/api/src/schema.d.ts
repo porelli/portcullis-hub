@@ -4577,6 +4577,27 @@ export interface components {
             before?: {
                 [key: string]: string;
             };
+            scan?: components["schemas"]["ScanResult"];
+        };
+        /** @description The numeric outcome of a doctor scan (OpRecord.Scan). */
+        ScanResult: {
+            /** @description Total number of scan targets. */
+            targets: number;
+            /** @description Number successfully scanned. */
+            scanned: number;
+            /** @description Number that failed to scan. */
+            failed: number;
+            /** @description Number skipped. */
+            skipped: number;
+            /** @description Paths that were skipped and why. */
+            skipped_paths: components["schemas"]["SkippedPath"][];
+        };
+        /** @description One target path skipped during a doctor scan. */
+        SkippedPath: {
+            /** @description The target path that was skipped. */
+            path: string;
+            /** @description The reason it was skipped. */
+            why: string;
         };
         /** @description What an operation made (a Stop undoes exactly these); the three lists are always present. */
         Created: {
