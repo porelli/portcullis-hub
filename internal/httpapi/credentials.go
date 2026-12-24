@@ -61,10 +61,7 @@ func readCredentialBody(w http.ResponseWriter, r *http.Request) (credentialBody,
 func credentialErr(w http.ResponseWriter, who string, err error) {
 	var se *hub.StatusError
 	if errors.As(err, &se) && se.Status < 500 {
-		// Set X-Portcullis-Error-Kind header when the error has a kind (Plan 6 Task 1).
-		if kind := hub.KindOf(err); kind != "" {
-			w.Header().Set("X-Portcullis-Error-Kind", kind)
-		}
+		setErrorKind(w, err)
 		http.Error(w, se.Error(), se.Status)
 		return
 	}

@@ -137,6 +137,7 @@ func (s *Server) handleDisconnectAI(w http.ResponseWriter, r *http.Request) {
 func myAIErr(w http.ResponseWriter, what string, err error) {
 	var se *hub.StatusError
 	if errors.As(err, &se) && se.Status >= 400 && se.Status < 500 {
+		setErrorKind(w, err)
 		http.Error(w, se.Error(), se.Status)
 		return
 	}
@@ -177,6 +178,7 @@ func readEntryBody(w http.ResponseWriter, r *http.Request) (json.RawMessage, boo
 func entryErr(w http.ResponseWriter, who string, err error) {
 	var se *hub.StatusError
 	if errors.As(err, &se) && se.Status < 500 {
+		setErrorKind(w, err)
 		http.Error(w, se.Error(), se.Status)
 		return
 	}

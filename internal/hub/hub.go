@@ -8,7 +8,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/portcullis/hub/internal/freshauth"
 	"log"
 	"maps"
 	"net/http"
@@ -35,6 +34,7 @@ import (
 	"github.com/portcullis/hub/internal/confirm"
 	"github.com/portcullis/hub/internal/directory"
 	"github.com/portcullis/hub/internal/docker"
+	"github.com/portcullis/hub/internal/freshauth"
 	"github.com/portcullis/hub/internal/idmap"
 	"github.com/portcullis/hub/internal/keycloak"
 	"github.com/portcullis/hub/internal/lldap"
@@ -1274,6 +1274,12 @@ const (
 // ErrInUse is returned when a resource can't be deleted because it's in use
 // (Plan 6 Task 1). SSH host-group deletion wraps it when grants or hosts use the group.
 var ErrInUse = errors.New("in use")
+
+// inUseErr is a 409 with the formatted text that unwraps to ErrInUse
+// (the text stays exactly the format's, without ErrInUse's own).
+func inUseErr(format string, args ...any) error {
+	return &StatusError{Status: http.StatusConflict, Err: &wrappedErr{msg: fmt.Sprintf(format, args...), err: ErrInUse}}
+}
 
 // KindOf returns the error kind for the UI ("" = none, no header). It checks
 // errors.Is against the sentinels, never the text (Plan 6 Task 1).

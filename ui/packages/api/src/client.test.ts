@@ -792,7 +792,6 @@ describe('API client', () => {
       Object.values(consoleSpies).forEach(spy => spy.mockRestore());
     });
   });
-});
 
   describe('X-Portcullis-Error-Kind header', () => {
     it('text/plain error with a kind header', async () => {

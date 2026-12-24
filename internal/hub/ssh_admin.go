@@ -261,12 +261,12 @@ func (h *Hub) DeleteHostGroup(actor directory.Actor, id string) (err error) {
 	}
 	for _, g := range h.st.SSH.Grants {
 		if g.HostGroup == id {
-			return &StatusError{Status: http.StatusConflict, Err: fmt.Errorf("grant %s uses host group %s: delete it first: %w", g.ID, id, ErrInUse)}
+			return inUseErr("grant %s uses host group %s: delete it first", g.ID, id)
 		}
 	}
 	for hid, hst := range h.st.SSH.Hosts {
 		if slices.Contains(hst.HostGroups, id) && !hst.Removed {
-			return &StatusError{Status: http.StatusConflict, Err: fmt.Errorf("host %s is in host group %s: move it first: %w", hid, id, ErrInUse)}
+			return inUseErr("host %s is in host group %s: move it first", hid, id)
 		}
 	}
 	delete(h.st.SSH.HostGroups, id)

@@ -614,14 +614,13 @@ export async function unwrap<T>(response: FetchResult): Promise<T> {
   }
   // The body may have been consumed by openapi-fetch (typed as the JSON
   // Error schema, but a text body arrives as a string).
+  // A text refusal's kind is its X-Portcullis-Error-Kind header (contract
+  // §5.1), only when it is a well-formed kind; JSON answers keep error_kind.
+  const kindHeader = httpResponse.headers.get(ERROR_KIND_HEADER);
+  const kind = kindHeader !== null && ERROR_KIND.test(kindHeader) ? kindHeader : undefined;
   const rawError: unknown = response.error;
   if (typeof rawError === 'string') {
-    const message = rawError.trim().substring(0, MAX_MESSAGE) || generic;
-    // Read X-Portcullis-Error-Kind header for text/plain errors (Plan 6 Task 1).
-    // Only valid kinds (lowercase letters and underscore, 1-40 chars) are set.
-    const kindHeader = httpResponse.headers.get('X-Portcullis-Error-Kind');
-    const kind = kindHeader && /^[a-z_]{1,40}$/.test(kindHeader) ? kindHeader : undefined;
-    throw new ApiError(message, status, kind);
+    throw new ApiError(rawError.trim().substring(0, MAX_MESSAGE) || generic, status, kind);
   }
   let text: string;
   try {
@@ -629,12 +628,14 @@ export async function unwrap<T>(response: FetchResult): Promise<T> {
   } catch {
     throw new ApiError('Could not read error response', status);
   }
-  const message = text.trim().substring(0, MAX_MESSAGE) || generic;
-  // Read X-Portcullis-Error-Kind header for text/plain errors (Plan 6 Task 1).
-  const kindHeader = httpResponse.headers.get('X-Portcullis-Error-Kind');
-  const kind = kindHeader && /^[a-z_]{1,40}$/.test(kindHeader) ? kindHeader : undefined;
-  throw new ApiError(message, status, kind);
+  throw new ApiError(text.trim().substring(0, MAX_MESSAGE) || generic, status, kind);
 }
+
+/** The header naming a text/plain refusal's kind (contract §5.1). */
+const ERROR_KIND_HEADER = 'X-Portcullis-Error-Kind';
+
+/** A well-formed error kind. */
+const ERROR_KIND = /^[a-z_]{1,40}$/;
 
 /** The longest text/plain error body shown as a message. */
 const MAX_MESSAGE = 200;
