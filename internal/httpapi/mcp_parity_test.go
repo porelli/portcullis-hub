@@ -177,6 +177,7 @@ var sshNoToolRoutes = map[string]string{
 	"PUT /api/ssh/grants/{id}":                        "set_ssh_grant takes an id (it mirrors POST /api/ssh/grants)",
 	"DELETE /api/ssh/grants/{id}":                     "admin UI only",
 	"POST /api/ssh/grants/preview":                    "admin UI only (the grant editor)",
+	"POST /api/ssh/grants/check":                      "admin UI only (the grant editor's privileged note and what its Save asks for)",
 	"POST /api/ssh/host-certificates":                 "signing a host key: never through MCP",
 	"POST /api/ssh/certificates/unrevoke":             "taking a key off the revoked list: a fresh sign-in, never through MCP (RR-M5)",
 }

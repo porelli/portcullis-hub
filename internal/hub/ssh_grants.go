@@ -162,14 +162,6 @@ func (h *Hub) SaveGrant(ctx context.Context, c *directory.Caller, g state.SSHGra
 		return nil, statusErr(http.StatusNotFound, "no grant %s", g.ID)
 	}
 	priv, why := sshaccess.PrivilegedIn(st, g)
-	// M5: a new grant for a group and host group that already have grants
-	// is judged against their merged access, so a second grant can't widen
-	// what an edit of the first one couldn't.
-	compare := before
-	if before == nil {
-		compare = mergedGrants(st.Grants, g.Group, g.HostGroup)
-	}
-	widen := sshaccess.WideningReasons(compare, g, st.Settings)
 	defer func() {
 		d := grantDetail(before) + " → " + grantDetail(&g)
 		if priv {
@@ -203,23 +195,7 @@ func (h *Hub) SaveGrant(ctx context.Context, c *directory.Caller, g state.SSHGra
 		}
 	}
 	g.GroupID = gid
-	if before != nil && before.GroupID != gid {
-		widen = sshaccess.WideningReasons(before, g, st.Settings)
-	} else if before == nil {
-		// N-L6: only grants of the group as it is now (a stale grant, of
-		// a deleted and re-created group, grants nothing to compare with).
-		var live []state.SSHGrant
-		for _, x := range st.Grants {
-			if x.GroupID == gid {
-				live = append(live, x)
-			}
-		}
-		if compare = mergedGrants(live, g.Group, g.HostGroup); compare != nil {
-			widen = sshaccess.WideningReasons(compare, g, st.Settings)
-		} else {
-			widen = sshaccess.WideningReasons(nil, g, st.Settings)
-		}
-	}
+	widen := grantWidening(st, before, g)
 	hg, ok := st.HostGroups[g.HostGroup]
 	if !ok {
 		return nil, statusErr(http.StatusBadRequest, "no host group %s", g.HostGroup)
@@ -246,15 +222,11 @@ func (h *Hub) SaveGrant(ctx context.Context, c *directory.Caller, g state.SSHGra
 			return nil, statusErr(http.StatusForbidden, TextOnlyAdminsWiden)
 		}
 	default: // an administrator
-		// A grant newly privileged (from a host's report, RR-H1) needs the
-		// whole privileged path once, even unchanged.
-		approvedBefore := before != nil && before.PrivilegedSave
-		if priv && (before == nil || len(widen) > 0 || !privSame(st, before, g) || !approvedBefore) {
-			if typedGroup != g.Group {
-				return nil, statusErr(http.StatusBadRequest, "type the group's name (%s) to confirm a privileged grant", g.Group)
-			}
+		_, _, typed, fresh := grantSaveNeeds(st, before, g)
+		if typed && typedGroup != g.Group {
+			return nil, statusErr(http.StatusBadRequest, "type the group's name (%s) to confirm a privileged grant", g.Group)
 		}
-		if (priv && (before == nil || len(widen) > 0 || !approvedBefore)) || len(widen) > 0 {
+		if fresh {
 			if p == nil {
 				return nil, &StatusError{Status: 403, Err: freshauth.ErrRequired}
 			}
@@ -296,6 +268,93 @@ func (h *Hub) SaveGrant(ctx context.Context, c *directory.Caller, g state.SSHGra
 	h.TriggerSSHCompile()
 	out = &g
 	return out, nil
+}
+
+// grantWidening is how g (its GroupID the group's id now) widens what
+// it replaces: before, or (a new grant, M5) the merged access of the
+// group's live grants on that host group, so a second grant can't widen
+// what an edit of the first one couldn't. N-L6: only grants of the group
+// as it is now (a stale grant, of a deleted and re-created group, grants
+// nothing to compare with).
+func grantWidening(st state.SSHState, before *state.SSHGrant, g state.SSHGrant) []string {
+	if before != nil {
+		return sshaccess.WideningReasons(before, g, st.Settings)
+	}
+	var live []state.SSHGrant
+	for _, x := range st.Grants {
+		if x.GroupID == g.GroupID {
+			live = append(live, x)
+		}
+	}
+	return sshaccess.WideningReasons(mergedGrants(live, g.Group, g.HostGroup), g, st.Settings)
+}
+
+// grantSaveNeeds is what an administrator's save of g (before: the stored
+// grant it replaces, nil for a new one; g.GroupID set) needs: whether it's
+// privileged (and why, RR-H1 included), the group's name typed again, a
+// fresh sign-in. SaveGrant and CheckGrant both decide with it.
+func grantSaveNeeds(st state.SSHState, before *state.SSHGrant, g state.SSHGrant) (priv bool, why string, typed, fresh bool) {
+	priv, why = sshaccess.PrivilegedIn(st, g)
+	widen := len(grantWidening(st, before, g)) > 0
+	// A grant newly privileged (from a host's report, RR-H1) needs the
+	// whole privileged path once, even unchanged.
+	approvedBefore := before != nil && before.PrivilegedSave
+	typed = priv && (before == nil || widen || !privSame(st, before, g) || !approvedBefore)
+	fresh = (priv && (before == nil || !approvedBefore)) || widen
+	return priv, why, typed, fresh
+}
+
+// GrantCheck is the server's check of a draft grant (the editor's
+// privileged note and what its Save will ask for).
+type GrantCheck struct {
+	Privileged      bool   `json:"privileged"`
+	Why             string `json:"why,omitempty"`    // sshaccess.PrivilegedIn's reason
+	ConfirmRequired bool   `json:"confirm_required"` // the typed group name is needed for this save
+	FreshRequired   bool   `json:"fresh_required"`   // a fresh sign-in is needed for this save
+}
+
+// CheckGrant is what an administrator's SaveGrant of g would need, by the
+// same decisions (grantSaveNeeds). Administrators only (the delegate's
+// editor never needs either; why can name hosts).
+func (h *Hub) CheckGrant(ctx context.Context, c *directory.Caller, g state.SSHGrant) (GrantCheck, error) {
+	if c == nil || !c.Admin {
+		return GrantCheck{}, statusErr(http.StatusForbidden, "not allowed: admins only")
+	}
+	g.Group, g.HostGroup = strings.TrimSpace(g.Group), strings.TrimSpace(g.HostGroup)
+	if g.Sudo == "" {
+		g.Sudo = state.SudoNone
+	}
+	h.mu.RLock()
+	st := h.st.SSH.Clone()
+	h.mu.RUnlock()
+	var before *state.SSHGrant
+	if g.ID != "" {
+		for _, x := range st.Grants {
+			if x.ID == g.ID {
+				x := x
+				before = &x
+			}
+		}
+		if before == nil {
+			return GrantCheck{}, statusErr(http.StatusNotFound, "no grant %s", g.ID)
+		}
+	}
+	h.sshrt.mu.Lock()
+	dir := h.sshrt.dir
+	h.sshrt.mu.Unlock()
+	if dir == nil {
+		return GrantCheck{}, statusErr(http.StatusServiceUnavailable, "the directory isn't connected")
+	}
+	gid, err := dir.CheckSSHGrantGroup(ctx, c, g.Group)
+	if err != nil {
+		return GrantCheck{}, err
+	}
+	g.GroupID = gid
+	if _, ok := st.HostGroups[g.HostGroup]; !ok {
+		return GrantCheck{}, statusErr(http.StatusBadRequest, "no host group %s", g.HostGroup)
+	}
+	priv, why, typed, fresh := grantSaveNeeds(st, before, g)
+	return GrantCheck{Privileged: priv, Why: why, ConfirmRequired: typed, FreshRequired: fresh}, nil
 }
 
 // privSame: an edit of a privileged grant that keeps its privilege

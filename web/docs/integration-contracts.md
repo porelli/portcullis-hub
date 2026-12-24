@@ -7268,9 +7268,18 @@ Match Group portcullis-users
 | `GET /api/ssh/hostgroups/{id}/access`, `GET /api/ssh/hosts/{id}/access?root=1`, `GET /api/ssh/people/{u}/access` | the previews (§9.8 of the design) |
 | `GET` / `POST /api/ssh/hosts`, `PUT` / `DELETE /api/ssh/hosts/{id}`, `POST /api/ssh/hosts/{id}/code` | `POST` and `/code` answer `{id, code}` once (fresh sign-in); `DELETE` takes the proof |
 | `POST /api/ssh/hosts/{id}/accounts/{name}/remove` | the bundle's `remove` |
-| `GET` / `POST /api/ssh/grants`, `PUT` / `DELETE /api/ssh/grants/{id}`, `POST /api/ssh/grants/preview` | `{…grant, confirm, code, code_verifier, nonce}`; `confirm` is the group's name typed again |
+| `GET` / `POST /api/ssh/grants`, `PUT` / `DELETE /api/ssh/grants/{id}`, `POST /api/ssh/grants/preview` | `{…grant, confirm, code, code_verifier, nonce}`; `confirm` is the group's name typed again; `/preview` takes the grant alone and answers `{rows, privileged, why, confirm_required, fresh_required}` (`rows` the host group's access as it would be, the rest the check below) |
+| `POST /api/ssh/grants/check` | the server's check of a draft grant: takes the grant alone (strict decode; an `id` names the stored grant it replaces) and answers `{privileged, why, confirm_required, fresh_required}`, by the same decisions the save makes — `privileged` includes a managed host reporting the account sudo-capable or not having reported yet (RR-H1), `why` (omitted when not privileged) is the Hub's reason, `confirm_required` = the save needs `confirm`, `fresh_required` = it needs the proof (an unchanged privileged grant already saved through the privileged path needs neither). No MCP tool. |
 | `GET /api/ssh/certificates[?user=]`, `POST /api/ssh/certificates/revoke` | `{user, fingerprints}` (none listed: all of the person's unexpired) |
 | `POST /api/ssh/host-certificates` | *Sign a host key*: `{host_group, public_key, names, code, code_verifier, nonce}`, `pc_fresh` `security_key` or `yubikey_cert` |
+
+**Host and host-group facts.** So the UI never re-derives them:
+
+- each host of `GET /api/ssh/hosts` has `state` — one of `ready`, `problem`, `stale` (no sync for over 15 min), `waiting for enrolment`, `removed`, `unmanaged` (the MCP tool `ssh_hosts` reads the same string) — plus:
+    - `behind`: managed, enrolled and the last applied bundle (`applied`) older than `serial`;
+    - `accounts`: the last report's present accounts, sorted (the host's own words, untrusted text); `[]` when none;
+    - `notes`: `[{code, text}]`, the Hub's own words about the host, `[]` when none. `code` is `removal_pending` (a removed host: its only note), `not_enrolled` (managed, not enrolled: its only note), `stale` ("No sync for 3 h 12 min: the host's timer may be stopped (`systemctl status portcullis-host.timer`).") or `behind` ("Bundle 12 of 14 applied: the latest changes aren't on this host yet."). Unmanaged hosts have none.
+- each host group of `GET /api/ssh/hostgroups` has `editable` — exactly the body `PUT /api/ssh/hostgroups/{id}` takes, with `host_certs` (never `hosts`, `grants`, `trust_command`, `builtin` or another view field), so sending it back unchanged changes nothing — and `grant_ids`, the ids of the grants on it, sorted (`[]` when none).
 
 **People listener:** `GET /api/me/ssh` (the card), `POST /api/me/ssh/revoke-all`; `GET /api/directory/users/{u}/ssh` and `POST …/ssh/revoke-all` (administrators; `sign_in_help` holders who may target the person — administrators' certificates by administrators only); `GET|POST /api/ssh/delegated/grants`, `PUT|DELETE /api/ssh/delegated/grants/{id}`, `POST /api/ssh/delegated/grants/preview`, `GET /api/ssh/delegated/hostgroups/{id}/access` (`ssh_access` holders; delegable host groups only).
 

@@ -3515,6 +3515,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/ssh/grants/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description The server's check of a draft grant (a state.SSHGrant, strict decode): {privileged, why, confirm_required, fresh_required}, by the same decisions as the save. Administrators only; no MCP tool. */
+        post: operations["postSshGrantsCheck"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/ssh/grants/preview": {
         parameters: {
             query?: never;
@@ -3570,6 +3587,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** @description {host_groups: [...]}. Each carries editable (exactly the body PUT /api/ssh/hostgroups/{id} takes, with host_certs) and grant_ids (the grants on it, sorted). */
         get: operations["getSshHostgroups"];
         put?: never;
         post: operations["postSshHostgroups"];
@@ -3618,6 +3636,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** @description {hosts: [...]}. Each host's state is one of ready, problem, stale, "waiting for enrolment", removed, unmanaged; behind (managed, enrolled, applied < serial), accounts (the last report's present accounts, sorted, [] when none) and notes ([{code, text}], code one of stale, behind, not_enrolled, removal_pending; [] when none). */
         get: operations["getSshHosts"];
         put?: never;
         post: operations["postSshHosts"];
@@ -15169,6 +15188,39 @@ export interface operations {
         };
     };
     postSshGrants: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": unknown;
+            };
+        };
+        responses: {
+            /** @description OK (schema todo) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description An error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    postSshGrantsCheck: {
         parameters: {
             query?: never;
             header?: never;

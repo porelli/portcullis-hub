@@ -2,6 +2,7 @@ package hub
 
 import (
 	"context"
+	"errors"
 	"os"
 	"slices"
 	"strings"
@@ -622,5 +623,102 @@ func TestApprovalPerPrincipal(t *testing.T) {
 	// The plain grant's role principal is s:, never sp:.
 	if r := f.h.sshCompiled().Roles["web"]; !slices.Contains(r.Principals, "s:ansible@web") || !slices.Contains(r.Principals, "sp:ansible@web") {
 		t.Errorf("role %+v", r)
+	}
+}
+
+// TestCheckGrantMatchesSave: the server's check of a draft grant (the
+// old UI's looksPrivileged, case for case, plus a host's report, RR-H1)
+// says exactly what SaveGrant then asks for.
+func TestCheckGrantMatchesSave(t *testing.T) {
+	p := &freshauth.Proof{Code: "c"}
+	own := []string{"{username}"}
+	type want struct{ priv, typed, fresh bool }
+	cases := []struct {
+		name  string
+		g     state.SSHGrant
+		saved bool // saved first through the privileged path, then checked unchanged
+		why   string
+		want  want
+	}{
+		{"own account", state.SSHGrant{Group: "ssh_ops", HostGroup: "web", Accounts: own, Sudo: "none"}, false, "", want{}},
+		{"sudo full", state.SSHGrant{Group: "ssh_ops", HostGroup: "web", Accounts: own, Sudo: "full"}, false, "sudo", want{true, true, true}},
+		{"root", state.SSHGrant{Group: "ssh_ops", HostGroup: "web", Accounts: []string{"root"}, Sudo: "none"}, false, "root", want{true, true, true}},
+		// The old UI's looksPrivileged also counted port forwarding; the
+		// Hub never has (sshaccess.Privileged): only the AI is refused it.
+		// The check says what the save does.
+		{"port forwarding", state.SSHGrant{Group: "ssh_ops", HostGroup: "web", Accounts: own, Sudo: "none", PortForwarding: true}, false, "", want{}},
+		{"agent forwarding", state.SSHGrant{Group: "ssh_ops", HostGroup: "web", Accounts: own, Sudo: "none", AgentForwarding: true}, false, "forwarding", want{true, true, true}},
+		{"host report (RR-H1)", state.SSHGrant{Group: "ssh_ops", HostGroup: "web", Accounts: []string{"deploy"}, Sudo: "none"}, false, "the account deploy (it has sudo on host web-2)", want{true, true, true}},
+		{"unchanged privileged", state.SSHGrant{Group: "ssh_ops", HostGroup: "web", Accounts: own, Sudo: "full"}, true, "sudo", want{true, false, false}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			// setup is a fresh fixture (host web-2 reports deploy with
+			// sudo) and the grant to check: c.g, or as saved first.
+			setup := func() (*signFixture, state.SSHGrant) {
+				f := newGrantFixture(t)
+				f.h.mu.Lock()
+				f.h.st.SSH.Hosts["web-2"] = state.SSHHost{Names: []string{"web-2.example.com"}, HostGroups: []string{"web"}, Managed: true, HostKey: hostKey(t), SudoChecked: true, SudoCapable: []string{"deploy"}}
+				f.h.mu.Unlock()
+				if !c.saved {
+					return f, c.g
+				}
+				s, err := f.h.SaveGrant(context.Background(), asAdmin, c.g, c.g.Group, p)
+				if err != nil {
+					t.Fatal(err)
+				}
+				return f, *s
+			}
+			f, g := setup()
+			chk, err := f.h.CheckGrant(context.Background(), asAdmin, g)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if (want{chk.Privileged, chk.ConfirmRequired, chk.FreshRequired}) != c.want {
+				t.Errorf("check = %+v, want %+v", chk, c.want)
+			}
+			if c.why != "" && !strings.Contains(chk.Why, c.why) {
+				t.Errorf("why = %q, want it to say %q", chk.Why, c.why)
+			}
+			if c.want.priv == (chk.Why == "") {
+				t.Errorf("why = %q for privileged=%v", chk.Why, c.want.priv)
+			}
+			// SaveGrant refuses exactly when the check says the typed name
+			// or the proof is needed: one missing at a time, each on a
+			// fresh fixture.
+			_, errTyped := f.h.SaveGrant(context.Background(), asAdmin, g, "", p)
+			if (errTyped != nil) != chk.ConfirmRequired {
+				t.Errorf("save without the typed name = %v, check says confirm_required=%v", errTyped, chk.ConfirmRequired)
+			}
+			f, g = setup()
+			_, errFresh := f.h.SaveGrant(context.Background(), asAdmin, g, g.Group, nil)
+			if (errFresh != nil) != chk.FreshRequired {
+				t.Errorf("save without the proof = %v, check says fresh_required=%v", errFresh, chk.FreshRequired)
+			}
+			if errFresh != nil && !errors.Is(errFresh, freshauth.ErrRequired) {
+				t.Errorf("fresh refusal %v isn't freshauth.ErrRequired", errFresh)
+			}
+		})
+	}
+}
+
+// TestCheckGrantRules: administrators only; an id names a stored grant.
+func TestCheckGrantRules(t *testing.T) {
+	f := newGrantFixture(t)
+	g := state.SSHGrant{Group: "ssh_ops", HostGroup: "web", Accounts: []string{"{username}"}}
+	if _, err := f.h.CheckGrant(context.Background(), asDelegate, g); sshStatusOf(err) != 403 {
+		t.Errorf("delegate check = %v", err)
+	}
+	if _, err := f.h.CheckGrant(context.Background(), nil, g); sshStatusOf(err) != 403 {
+		t.Errorf("nil caller check = %v", err)
+	}
+	g.ID = "g-nope"
+	if _, err := f.h.CheckGrant(context.Background(), asAdmin, g); sshStatusOf(err) != 404 {
+		t.Errorf("unknown id = %v", err)
+	}
+	// A widening edit of a plain grant: fresh, no typed name.
+	w, _ := f.h.CheckGrant(context.Background(), asAdmin, state.SSHGrant{ID: "g-web", Group: "ssh_web", HostGroup: "web", Accounts: []string{"{username}", "backup"}})
+	if w.Privileged || w.ConfirmRequired || !w.FreshRequired {
+		t.Errorf("widening edit check %+v", w)
 	}
 }

@@ -5455,6 +5455,32 @@ paths:
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
+  /api/ssh/grants/check:
+    post:
+      operationId: postSshGrantsCheck
+      tags: [ssh]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      description: >-
+        The server's check of a draft grant (a state.SSHGrant, strict decode):
+        {privileged, why, confirm_required, fresh_required}, by the same
+        decisions as the save. Administrators only; no MCP tool.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
   /api/ssh/grants/preview:
     post:
       operationId: postSshGrantsPreview
@@ -5547,6 +5573,10 @@ paths:
       tags: [ssh]
       x-portcullis-listener: hub
       x-portcullis-schema: todo
+      description: >-
+        {host_groups: [...]}. Each carries editable (exactly the body PUT
+        /api/ssh/hostgroups/{id} takes, with host_certs) and grant_ids (the
+        grants on it, sorted).
       responses:
         "200":
           description: OK (schema todo)
@@ -5646,6 +5676,12 @@ paths:
       tags: [ssh]
       x-portcullis-listener: hub
       x-portcullis-schema: todo
+      description: >-
+        {hosts: [...]}. Each host's state is one of ready, problem, stale,
+        "waiting for enrolment", removed, unmanaged; behind (managed, enrolled,
+        applied < serial), accounts (the last report's present accounts,
+        sorted, [] when none) and notes ([{code, text}], code one of stale,
+        behind, not_enrolled, removal_pending; [] when none).
       responses:
         "200":
           description: OK (schema todo)

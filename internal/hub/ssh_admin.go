@@ -102,6 +102,18 @@ type SSHHostGroupView struct {
 	Hints        []string `json:"hints"`
 	TrustCommand string   `json:"trust_command"`
 	Builtin      bool     `json:"builtin"`
+	// Editable is exactly the body PUT /api/ssh/hostgroups/{id} takes
+	// (with host_certs): the UI sends it back with its edits.
+	Editable SSHHostGroupEditable `json:"editable"`
+	// GrantIDs are the grants on the host group, sorted.
+	GrantIDs []string `json:"grant_ids"`
+}
+
+// SSHHostGroupEditable is a host group's stored fields plus host_certs:
+// the fields PUT takes, none of the view's.
+type SSHHostGroupEditable struct {
+	state.SSHHostGroup
+	HostCerts bool `json:"host_certs"`
 }
 
 // SSHHostGroups lists the host groups.
@@ -114,7 +126,8 @@ func (h *Hub) SSHHostGroups() []SSHHostGroupView {
 	out := []SSHHostGroupView{}
 	for _, id := range sshKeys(st.HostGroups) {
 		g := st.HostGroups[id]
-		v := SSHHostGroupView{ID: id, SSHHostGroup: g, HostCerts: g.HostCerts(), Hosts: []string{}, Names: []string{}, Hints: []string{}, Builtin: id == cliapi.BuiltinAllHostGroup}
+		v := SSHHostGroupView{ID: id, SSHHostGroup: g, HostCerts: g.HostCerts(), Hosts: []string{}, Names: []string{}, Hints: []string{}, Builtin: id == cliapi.BuiltinAllHostGroup,
+			Editable: SSHHostGroupEditable{SSHHostGroup: g, HostCerts: g.HostCerts()}, GrantIDs: []string{}}
 		for _, hid := range sshKeys(st.Hosts) {
 			if hst := st.Hosts[hid]; !hst.Removed && (slices.Contains(hst.HostGroups, id) || (id == cliapi.BuiltinAllHostGroup && hst.Managed)) {
 				v.Hosts = append(v.Hosts, hid)
@@ -123,8 +136,10 @@ func (h *Hub) SSHHostGroups() []SSHHostGroupView {
 		for _, gr := range st.Grants {
 			if gr.HostGroup == id {
 				v.Grants++
+				v.GrantIDs = append(v.GrantIDs, gr.ID)
 			}
 		}
+		sort.Strings(v.GrantIDs)
 		if c != nil {
 			v.Names = nonNilStrings(slices.Clone(c.Hosts[id]))
 			v.Hints = nonNilStrings(slices.Clone(c.Hints[id]))
@@ -294,6 +309,73 @@ type SSHHostView struct {
 	Findings      []cliapi.Finding `json:"findings"`
 	Ceiling       *cliapi.Ceiling  `json:"ceiling,omitempty"`
 	EnrolOpen     bool             `json:"enrol_open"`
+	// Behind: managed, enrolled and the last applied bundle older than
+	// the host's serial.
+	Behind bool `json:"behind"`
+	// Accounts is the last report's present accounts (the host's own
+	// words, untrusted text), sorted; [] when none.
+	Accounts []string `json:"accounts"`
+	// Notes are the Hub's own words about the host; [] when none.
+	Notes []SSHHostNote `json:"notes"`
+}
+
+// SSHHostNote is one of the Hub's notes about a host.
+type SSHHostNote struct {
+	Code string `json:"code"` // stale | behind | not_enrolled | removal_pending
+	Text string `json:"text"`
+}
+
+// The host note codes.
+const (
+	HostNoteStale          = "stale"
+	HostNoteBehind         = "behind"
+	HostNoteNotEnrolled    = "not_enrolled"
+	HostNoteRemovalPending = "removal_pending"
+)
+
+// hostStaleAfter: no sync for longer than this is the stale state.
+const hostStaleAfter = 15 * time.Minute
+
+// hostNotes is the Hub's notes about v (its State already set).
+func hostNotes(v SSHHostView, now time.Time) []SSHHostNote {
+	out := []SSHHostNote{}
+	switch {
+	case v.Removed:
+		return append(out, SSHHostNote{HostNoteRemovalPending, "Removal pending: the host removes its Portcullis accounts and files at its next sync."})
+	case !v.Managed:
+		return out
+	case !v.Enrolled:
+		return append(out, SSHHostNote{HostNoteNotEnrolled, "Waiting for enrolment: run the enrolment code on the host. Get a new code from the ⋯ menu if it expired."})
+	}
+	if v.State == "stale" {
+		when := "No sync yet"
+		if v.LastSync != nil {
+			when = "No sync for " + syncAgoWords(now.Sub(*v.LastSync))
+		}
+		out = append(out, SSHHostNote{HostNoteStale, when + ": the host's timer may be stopped (`systemctl status portcullis-host.timer`)."})
+	}
+	if v.Behind {
+		out = append(out, SSHHostNote{HostNoteBehind, fmt.Sprintf("Bundle %d of %d applied: the latest changes aren't on this host yet.", v.Applied, v.Serial)})
+	}
+	return out
+}
+
+// syncAgoWords is a duration in the notes' words: "45 min", "3 h 12 min",
+// "2 d 3 h" (at least 1 min).
+func syncAgoWords(d time.Duration) string {
+	m := max(int(d/time.Minute), 1)
+	days, hours, mins := m/(24*60), m/60%24, m%60
+	switch {
+	case days > 0 && hours > 0:
+		return fmt.Sprintf("%d d %d h", days, hours)
+	case days > 0:
+		return fmt.Sprintf("%d d", days)
+	case hours > 0 && mins > 0:
+		return fmt.Sprintf("%d h %d min", hours, mins)
+	case hours > 0:
+		return fmt.Sprintf("%d h", hours)
+	}
+	return fmt.Sprintf("%d min", mins)
 }
 
 // SSHHosts lists the hosts with their last report's findings.
@@ -307,7 +389,7 @@ func (h *Hub) SSHHosts() []SSHHostView {
 		hst := st.Hosts[id]
 		v := SSHHostView{ID: id, Names: nonNilStrings(hst.Names), Addrs: nonNilStrings(hst.Addrs), HostGroups: nonNilStrings(hst.HostGroups), Managed: hst.Managed,
 			Enrolled: hst.HostKey != "", Removed: hst.Removed, KeyFP: hst.KeyFP, Serial: hst.Serial, Findings: []cliapi.Finding{}, Ceiling: hst.Ceiling,
-			EnrolOpen: hst.EnrolHash != "" && now.Before(hst.EnrolExpires)}
+			EnrolOpen: hst.EnrolHash != "" && now.Before(hst.EnrolExpires), Accounts: []string{}}
 		if t := h.HostLastSync(id); !t.IsZero() {
 			v.LastSync = &t
 		}
@@ -318,8 +400,12 @@ func (h *Hub) SSHHosts() []SSHHostView {
 		if rep, err := h.LastHostReport(id); err == nil {
 			v.Findings = nonNilFindings(rep.Report.Findings)
 			v.Applied, v.SSHDVersion = rep.Report.Serial, rep.Report.SSHDVersion
+			v.Accounts = nonNilStrings(slices.Clone(rep.Report.Accounts.Present))
+			sort.Strings(v.Accounts)
 		}
 		v.State = hostState(v, now)
+		v.Behind = v.Managed && v.Enrolled && v.Applied < v.Serial
+		v.Notes = hostNotes(v, now)
 		out = append(out, v)
 	}
 	return out
@@ -340,7 +426,7 @@ func hostState(v SSHHostView, now time.Time) string {
 		return "unmanaged"
 	case !v.Enrolled:
 		return "waiting for enrolment"
-	case v.LastSync == nil || now.Sub(*v.LastSync) > 15*time.Minute:
+	case v.LastSync == nil || now.Sub(*v.LastSync) > hostStaleAfter:
 		return "stale"
 	}
 	for _, f := range v.Findings {

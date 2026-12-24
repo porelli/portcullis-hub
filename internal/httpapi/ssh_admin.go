@@ -11,6 +11,7 @@ import (
 	"github.com/portcullis/hub/internal/directory"
 	"github.com/portcullis/hub/internal/freshauth"
 	"github.com/portcullis/hub/internal/hub"
+	"github.com/portcullis/hub/internal/sshaccess"
 	"github.com/portcullis/hub/internal/state"
 )
 
@@ -34,7 +35,8 @@ func (s *Server) registerSSHAdmin(mux *recordingMux) {
 	mux.HandleFunc("POST /api/ssh/grants", s.sshAdmin(s.handleSSHSaveGrant))
 	mux.HandleFunc("PUT /api/ssh/grants/{id}", s.sshAdmin(s.handleSSHSaveGrant))
 	mux.HandleFunc("DELETE /api/ssh/grants/{id}", s.sshAdmin(s.handleSSHDeleteGrant))
-	mux.HandleFunc("POST /api/ssh/grants/preview", s.sshAdmin(s.handleSSHPreviewGrant))
+	mux.HandleFunc("POST /api/ssh/grants/preview", s.sshAdmin(s.handleSSHAdminPreviewGrant))
+	mux.HandleFunc("POST /api/ssh/grants/check", s.sshAdmin(s.handleSSHCheckGrant))
 	mux.HandleFunc("GET /api/ssh/certificates", s.sshAdmin(s.handleSSHCertificates))
 	mux.HandleFunc("POST /api/ssh/certificates/revoke", s.sshAdmin(s.handleSSHRevoke))
 	mux.HandleFunc("POST /api/ssh/certificates/unrevoke", s.sshAdmin(s.handleSSHUnrevoke))
@@ -293,6 +295,8 @@ func (s *Server) handleSSHDeleteGrant(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// handleSSHPreviewGrant is the delegate's POST
+// /api/ssh/delegated/grants/preview: the rows only.
 func (s *Server) handleSSHPreviewGrant(w http.ResponseWriter, r *http.Request) {
 	c, ok := s.caller(w, r)
 	if !ok {
@@ -308,6 +312,55 @@ func (s *Server) handleSSHPreviewGrant(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, map[string]any{"rows": rows})
+}
+
+// grantPreview is the administrators' preview: the rows plus the
+// server's check of the draft.
+type grantPreview struct {
+	Rows []sshaccess.PreviewRow `json:"rows"`
+	hub.GrantCheck
+}
+
+// handleSSHAdminPreviewGrant is POST /api/ssh/grants/preview.
+func (s *Server) handleSSHAdminPreviewGrant(w http.ResponseWriter, r *http.Request) {
+	c, ok := s.caller(w, r)
+	if !ok {
+		return
+	}
+	var g state.SSHGrant
+	if !decodeStrictJSON(w, r, &g) {
+		return
+	}
+	rows, err := s.Hub.PreviewGrant(r.Context(), c, g)
+	if err != nil {
+		writeAnyErr(w, err)
+		return
+	}
+	chk, err := s.Hub.CheckGrant(r.Context(), c, g)
+	if err != nil {
+		writeAnyErr(w, err)
+		return
+	}
+	writeJSON(w, grantPreview{Rows: rows, GrantCheck: chk})
+}
+
+// handleSSHCheckGrant is POST /api/ssh/grants/check (no MCP tool): what
+// saving the draft grant needs.
+func (s *Server) handleSSHCheckGrant(w http.ResponseWriter, r *http.Request) {
+	c, ok := s.caller(w, r)
+	if !ok {
+		return
+	}
+	var g state.SSHGrant
+	if !decodeStrictJSON(w, r, &g) {
+		return
+	}
+	chk, err := s.Hub.CheckGrant(r.Context(), c, g)
+	if err != nil {
+		writeAnyErr(w, err)
+		return
+	}
+	writeJSON(w, chk)
 }
 
 func (s *Server) handleSSHCertificates(w http.ResponseWriter, r *http.Request) {
