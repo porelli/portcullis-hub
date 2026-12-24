@@ -474,6 +474,7 @@ func (h *Hub) doctorContext() context.Context {
 // result. opCtx is the operation context (for Progress); ctx is the cancellation
 // context (from doctorContext).
 func (h *Hub) runDoctorScan(ctx context.Context, opCtx context.Context) (map[string]string, []string) {
+	defer h.invalidateNavDoctor() // the scan's findings change the navigation's counts
 	p := progressFrom(opCtx)
 	start := time.Now().UTC()
 	h.mu.RLock()

@@ -1,9 +1,11 @@
 package httpapi
 
 import (
+	"errors"
+	"log"
 	"net/http"
 
-	"github.com/portcullis/hub/internal/doctor"
+	"github.com/portcullis/hub/internal/hub"
 )
 
 // The Backups tab's reads (contract §11.7; design 2026-12-18): Hub
@@ -84,15 +86,24 @@ func (s *Server) handleNavCounts(w http.ResponseWriter, r *http.Request) {
 
 	// Doctor: folderAdmin or higher (like handleDoctor), which is admins only.
 	// Since the route itself is admins only, everyone who reaches here can read the doctor.
-	rep, err := s.Hub.Doctor(r.Context())
+	// A run of the last 10 s (Hub.DoctorCounts; GET /api/doctor itself is
+	// never cached).
+	problems, warnings, err := s.Hub.DoctorCounts(r.Context())
 	if err != nil {
-		v.DoctorError = err.Error()
+		v.DoctorError = navDoctorError(err)
 	} else {
-		v.Doctor = &navDoctor{
-			Problems: rep.Counts[doctor.Problem],
-			Warnings: rep.Counts[doctor.Warning],
-		}
+		v.Doctor = &navDoctor{Problems: problems, Warnings: warnings}
 	}
 
 	writeJSON(w, v)
+}
+
+// navDoctorError is doctor_error's fixed sentence for err: the error's own
+// text (paths, hosts) never reaches the page; it is logged instead.
+func navDoctorError(err error) string {
+	if errors.Is(err, hub.ErrDoctorNoPeople) {
+		return "Users & Groups is not available."
+	}
+	log.Printf("nav-counts: the doctor couldn't run: %v", err)
+	return "The doctor couldn't run right now."
 }

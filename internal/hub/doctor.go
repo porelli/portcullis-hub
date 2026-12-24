@@ -34,7 +34,7 @@ func (h *Hub) Doctor(ctx context.Context) (*doctor.Report, error) {
 	noPeople := h.people == nil
 	h.mu.RUnlock()
 	if noPeople {
-		return nil, statusErr(http.StatusServiceUnavailable, "users & groups is not available")
+		return nil, ErrDoctorNoPeople
 	}
 	in, err := h.doctorInputs(ctx)
 	if err != nil {
@@ -301,6 +301,7 @@ func (h *Hub) personInputsLocked(t *templates.Template, m *directory.Membership)
 // reason).
 func (h *Hub) MuteFinding(ctx context.Context, fp, reason string, actor directory.Actor, token string) error {
 	err := h.muteFinding(ctx, fp, reason, actor, token)
+	h.invalidateNavDoctor()
 	h.auditDoctor(actor, "doctor.mute", fp, firstRunes(strings.TrimSpace(reason), muteReasonMax), err)
 	return err
 }
@@ -362,6 +363,7 @@ func (h *Hub) UnmuteFinding(fp string, actor directory.Actor) error {
 	} else {
 		err = h.unmuteFinding(fp)
 	}
+	h.invalidateNavDoctor()
 	h.auditDoctor(actor, "doctor.unmute", fp, "", err)
 	return err
 }

@@ -313,6 +313,9 @@ func (h *Hub) Kinds() *settings.Registry { return h.kinds }
 // concurrent use.
 type Hub struct {
 	cfg Config
+	// navDoctor: GET /api/nav-counts's doctor run, reused 10 s
+	// (doctor_nav.go; its own lock).
+	navDoctor navDoctorCache
 	// kinds is the settings type registry (immutable after New).
 	kinds *settings.Registry
 	// folders resolves shared-folder path values (project 2; SetFolderSource;

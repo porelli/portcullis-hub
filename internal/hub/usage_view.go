@@ -618,7 +618,24 @@ type StorageItem struct {
 	MeasuredAt *time.Time `json:"measured_at"`
 	DurationMS int64      `json:"duration_ms"`
 	Error      string     `json:"error,omitempty"`
+	// Why: Error without its "not measured" prefix(es) (storageWhy): the
+	// page says "not measured" once itself.
+	Why string `json:"why,omitempty"`
 }
+
+// storageWhy is err without its leading "not measured: " prefixes (any
+// case), so "not measured: not measured on Kubernetes" reads "not
+// measured on Kubernetes"; any other text stays as it is.
+func storageWhy(err string) string {
+	for {
+		if len(err) < len(notMeasuredPrefix) || !strings.EqualFold(err[:len(notMeasuredPrefix)], notMeasuredPrefix) {
+			return err
+		}
+		err = strings.TrimLeft(err[len(notMeasuredPrefix):], " ")
+	}
+}
+
+const notMeasuredPrefix = "not measured:"
 
 // cachedDiskFreeBytes is the docker_data disk's free bytes from the
 // cached storage, for server ("" = the primary). It returns -1 when no

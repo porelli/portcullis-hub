@@ -4316,6 +4316,8 @@ export interface components {
             fresh_auth: components["schemas"]["SessionFreshAuth"] | null;
             /** @description The Hub's time zone: its TZ value when the Hub knows that zone, otherwise "UTC" (both listeners). */
             time_zone: string;
+            /** @description Grafana's usage dashboard, https://metrics.<domain>/d/portcullis-usage, on the Hub listener; "" on the people listener (and without a domain). */
+            metrics_url: string;
         };
         /** @description The running impersonation of this browser (never its id). */
         SessionImpersonation: {
@@ -6495,6 +6497,8 @@ export interface components {
             measured_at: string | null;
             duration_ms: number;
             error?: string;
+            /** @description error without its "not measured" prefix(es); the page says "not measured" once itself. */
+            why?: string;
         };
         RuleExpr: {
             op: string;

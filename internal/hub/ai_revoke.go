@@ -1512,6 +1512,7 @@ func (h *Hub) AIRevokeDismiss(instance, companion, user string, actor directory.
 	if err == nil && !found {
 		err = &StatusError{Status: http.StatusNotFound, Err: fmt.Errorf("%s is not listed as unmatched on %s", user, instance)}
 	}
+	h.invalidateNavDoctor()
 	h.auditAI(actor, "ai.credential.revoke", target, "dismissed: an administrator handled the remaining app-side tokens", err)
 	return err
 }

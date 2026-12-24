@@ -6749,7 +6749,13 @@ components:
           description: >-
             The Hub's time zone: its TZ value when the Hub knows that zone,
             otherwise "UTC" (both listeners).
-      required: [listener, domain, hub_url, people_url, portal_name, user, email, is_admin, bootstrap_admin, impersonation, fresh_auth, time_zone]
+        metrics_url:
+          type: string
+          description: >-
+            Grafana's usage dashboard, https://metrics.<domain>/d/portcullis-usage,
+            on the Hub listener; "" on the people listener (and without a
+            domain).
+      required: [listener, domain, hub_url, people_url, portal_name, user, email, is_admin, bootstrap_admin, impersonation, fresh_auth, time_zone, metrics_url]
     SessionImpersonation:
       type: object
       description: The running impersonation of this browser (never its id).
@@ -9756,6 +9762,9 @@ components:
         measured_at: {oneOf: [{type: string, format: date-time}, {type: "null"}]}
         duration_ms: {type: integer}
         error: {type: string}
+        why:
+          type: string
+          description: error without its "not measured" prefix(es); the page says "not measured" once itself.
       required: [target, kind, owner, alloc_bytes, apparent_bytes, partial, partial_reason, in_total, measured_at, duration_ms]
     RuleExpr:
       type: object

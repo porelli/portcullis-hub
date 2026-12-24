@@ -436,6 +436,8 @@ func (h *Hub) measureStorage(ctx context.Context, instance string) (map[string]s
 	s := h.usage
 	start := s.now()
 	p := progressFrom(ctx)
+	s.measureDone.Store(0)
+	s.measureTotal.Store(0)
 	// The listing finishes on a Stop too (a Stop then skips every target):
 	// a Stop is never a failure of the run.
 	listCtx := context.WithoutCancel(ctx)
@@ -451,6 +453,7 @@ func (h *Hub) measureStorage(ctx context.Context, instance string) (map[string]s
 		return nil, nil, statusErr(http.StatusServiceUnavailable, "storage targets: %s", usageErrText(err))
 	}
 	total := len(disk) + len(sizes)
+	s.measureTotal.Store(int64(total))
 	measured, failed, skipped, gone := 0, 0, 0, 0
 	budgetSpent, stopped := false, false
 	got := map[string]storageEntry{}
@@ -460,6 +463,8 @@ func (h *Hub) measureStorage(ctx context.Context, instance string) (map[string]s
 	}
 	n := 0
 	next := func(t storageTarget) bool {
+		// The targets before this one ended (measured, failed, skipped or gone).
+		s.measureDone.Store(int64(n))
 		n++
 		if ctx.Err() != nil {
 			stopped = true
@@ -562,6 +567,7 @@ func (h *Hub) measureStorage(ctx context.Context, instance string) (map[string]s
 		}
 		got[t.Key] = e
 	}
+	s.measureDone.Store(int64(total))
 	// A full run also lists the primary engine's images and walks the
 	// Hub's backups (§11.11 "Images", "App backups"): never on an
 	// instance's run, after a Stop or past the budget (the previous
@@ -793,17 +799,26 @@ func (h *Hub) RunUsageStorage(ctx context.Context, every time.Duration) {
 
 // StorageView is GET /api/usage/storage (contract §11.11).
 type StorageView struct {
-	MeasuredAt     *time.Time      `json:"measured_at"`
-	RunningOp      *AsyncOp        `json:"running_op"`
-	MetricsScraped bool            `json:"metrics_scraped"`
-	Disks          []DiskView      `json:"disks"`
-	Apps           []StorageGroup  `json:"apps"`
-	Folders        []FolderStorage `json:"folders"`
-	Core           []StorageItem   `json:"core"`
+	MeasuredAt     *time.Time        `json:"measured_at"`
+	RunningOp      *StorageRunningOp `json:"running_op"`
+	MetricsScraped bool              `json:"metrics_scraped"`
+	Disks          []DiskView        `json:"disks"`
+	Apps           []StorageGroup    `json:"apps"`
+	Folders        []FolderStorage   `json:"folders"`
+	Core           []StorageItem     `json:"core"`
 	// Images: each measured server's image list, grouped (the primary's
 	// only); Backups: the Hub's instance backups (nil: never measured).
 	Images  []ImagesView    `json:"images"`
 	Backups *BackupsStorage `json:"backups"`
+}
+
+// StorageRunningOp is the running measurement: its op (as the 202 named
+// it) and how many of its planned targets ended (0 of 0 while it lists
+// them).
+type StorageRunningOp struct {
+	AsyncOp
+	Done  int `json:"done"`
+	Total int `json:"total"`
 }
 
 // serverIDOf is a server's id in the views: "" (the primary's internal
@@ -848,8 +863,66 @@ type DiskView struct {
 	// Hub never sees inside it (masked, contract §6): named so the page
 	// can say where part of the unmeasured use is.
 	CoreBackups string `json:"core_backups,omitempty"`
+	// OtherIncludes: what its "Other used" holds that the Hub can't
+	// measure (Other*); Reclaim: the host commands that free space on it
+	// (the Hub runs none). diskBreakdown sets both.
+	OtherIncludes []string  `json:"other_includes"`
+	Reclaim       []Reclaim `json:"reclaim"`
 	// fsPath: a path on it (the doctor's fingerprint).
 	fsPath string
+}
+
+// What a disk's "Other used" holds (DiskView.OtherIncludes).
+const (
+	OtherSystem         = "system"          // the system and files outside Portcullis
+	OtherContainerLogs  = "container_logs"  // container logs
+	OtherWritableLayers = "writable_layers" // the writable layers of containers Portcullis doesn't list
+	OtherBuildCache     = "build_cache"     // the engine's build cache
+	OtherCoreBackups    = "core_backups"    // Portcullis core's own backups (DiskView.CoreBackups)
+)
+
+// Reclaim is one host command that frees space on a disk; What is what
+// it removes: ReclaimUnusedImages or ReclaimBuildCache.
+type Reclaim struct {
+	Cmd  string `json:"cmd"`
+	What string `json:"what"`
+}
+
+const (
+	ReclaimUnusedImages = "unused_images" // an app turned on again pulls its own back
+	ReclaimBuildCache   = "build_cache"
+)
+
+// diskBreakdown sets d's OtherIncludes and Reclaim (web/donut.js's
+// rules): the system always; on an engine data disk its logs, writable
+// layers and build cache; core's backups when they are on it. Commands
+// only on the primary's engine data disk outside Kubernetes: "<rt> image
+// prune -a" unless rt's image list (images) says none is unused, and
+// "docker builder prune" on Docker.
+func diskBreakdown(d *DiskView, rt string, images []ImagesView) {
+	d.OtherIncludes = []string{OtherSystem}
+	if d.Role == DiskDockerData {
+		d.OtherIncludes = append(d.OtherIncludes, OtherContainerLogs, OtherWritableLayers, OtherBuildCache)
+	}
+	if d.CoreBackups != "" {
+		d.OtherIncludes = append(d.OtherIncludes, OtherCoreBackups)
+	}
+	d.Reclaim = []Reclaim{}
+	if d.Role != DiskDockerData || d.Server != servers.PrimaryID || rt == string(runtime.KindKubernetes) {
+		return
+	}
+	noneUnused := false
+	for _, im := range images {
+		if im.Server == d.Server {
+			noneUnused = im.Error == "" && im.Unused.Count == 0
+		}
+	}
+	if !noneUnused {
+		d.Reclaim = append(d.Reclaim, Reclaim{Cmd: rt + " image prune -a", What: ReclaimUnusedImages})
+	}
+	if rt == string(runtime.KindDocker) {
+		d.Reclaim = append(d.Reclaim, Reclaim{Cmd: "docker builder prune", What: ReclaimBuildCache})
+	}
 }
 
 // The disk roles (contract §11.11 "Disk roles"), in precedence order.
@@ -879,7 +952,8 @@ func (h *Hub) storageModel() StorageView {
 	sf := h.storageSnapshot()
 	v.MeasuredAt = sf.LastRun
 	if r := h.LastOp(opKeyUsage); r != nil && r.Running {
-		v.RunningOp = &AsyncOp{OpID: r.OpID, Op: r.Op, Instance: opKeyUsage}
+		v.RunningOp = &StorageRunningOp{AsyncOp: AsyncOp{OpID: r.OpID, Op: r.Op, Instance: opKeyUsage},
+			Done: int(h.usage.measureDone.Load()), Total: int(h.usage.measureTotal.Load())}
 	}
 	insts := h.usageInstances()
 	// The sampler's mounts: which instance binds into which folder.
@@ -1012,7 +1086,7 @@ func (h *Hub) storageModel() StorageView {
 	itemOf := func(e storageEntry, owner string) StorageItem {
 		t := e.MeasuredAt
 		it := StorageItem{Target: e.Target, Kind: e.Kind, Owner: owner, AllocBytes: e.AllocBytes, ApparentBytes: e.ApparentBytes,
-			Partial: e.Partial, PartialReason: e.PartialReason, MeasuredAt: &t, DurationMS: e.DurationMS, Error: e.Error}
+			Partial: e.Partial, PartialReason: e.PartialReason, MeasuredAt: &t, DurationMS: e.DurationMS, Error: e.Error, Why: storageWhy(e.Error)}
 		if e.Kind == "volume" || e.Kind == "bind" {
 			// A report's dev: only a measured volume or bind has one.
 			if e.Error == "" && e.AllocBytes != nil && e.Total > 0 {
@@ -1137,6 +1211,13 @@ func (h *Hub) storageModel() StorageView {
 			FreeBytes: d.free, TotalBytes: d.total, UsedPercent: used, Owners: owners, fsPath: d.path})
 	}
 	h.storageExtras(&v, sf, dataVolume)
+	rt := string(runtime.KindDocker)
+	if h.rt != nil {
+		rt = string(h.rt.Kind())
+	}
+	for i := range v.Disks {
+		diskBreakdown(&v.Disks[i], rt, v.Images)
+	}
 	return v
 }
 
