@@ -474,7 +474,7 @@ func writeAnyErr(w http.ResponseWriter, err error) {
 	if code >= 500 {
 		text = "SSH access can't do that right now"
 	}
-	setErrorKind(w, err)
+	setErrorHeaders(w, err)
 	http.Error(w, text, code)
 }
 

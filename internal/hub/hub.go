@@ -1267,18 +1267,76 @@ var ErrNotFound = &StatusError{Status: http.StatusNotFound, Err: errors.New("not
 // Error kind constants for the X-Portcullis-Error-Kind header (Plan 6 Task 1).
 const (
 	KindFreshAuthRequired = "fresh_auth_required" // freshauth.ErrRequired
-	KindInUse             = "in_use"              // ErrInUse: a host group, grants or hosts use
+	KindInUse             = "in_use"              // ErrInUse: something uses what the change concerns (InUse)
 	KindImpersonating     = "impersonating"       // set by RefuseWhileImpersonated only
+	KindLastAdminMethod   = "last_admin_method"   // ErrLastAdminMethod: no administrator could sign in to the Hub afterwards
 )
 
-// ErrInUse is returned when a resource can't be deleted because it's in use
-// (Plan 6 Task 1). SSH host-group deletion wraps it when grants or hosts use the group.
+// ErrInUse is returned when a resource can't be deleted or changed
+// because it's in use (Plan 6 Task 1; Plan 7.0 Task 1: every in-use
+// refusal, built by InUse, naming its users).
 var ErrInUse = errors.New("in use")
 
-// inUseErr is a 409 with the formatted text that unwraps to ErrInUse
-// (the text stays exactly the format's, without ErrInUse's own).
-func inUseErr(format string, args ...any) error {
-	return &StatusError{Status: http.StatusConflict, Err: &wrappedErr{msg: fmt.Sprintf(format, args...), err: ErrInUse}}
+// ErrLastAdminMethod is wrapped by a refusal whose reason is that no
+// administrator could sign in to the Hub afterwards (the lockout guard,
+// contract §8.1; Plan 7.0 Task 1).
+var ErrLastAdminMethod = errors.New("last administrator method")
+
+// InUseRef is one user an in-use refusal names (contract §5.1
+// X-Portcullis-Error-By).
+type InUseRef struct {
+	Kind string `json:"kind"` // instance | core_page | template | grant | host | folder | domain | provider | server
+	ID   string `json:"id"`
+}
+
+// InUseError is an in-use refusal: Msg (the refusal's text, unchanged)
+// and its users. It is ErrInUse (errors.Is).
+type InUseError struct {
+	Msg string
+	By  []InUseRef
+}
+
+func (e *InUseError) Error() string   { return e.Msg }
+func (e *InUseError) Is(t error) bool { return t == ErrInUse }
+
+// InUse is a refusal of status with the formatted text (exactly the
+// format's, without ErrInUse's own) naming by as its users.
+func InUse(status int, by []InUseRef, format string, a ...any) error {
+	return &StatusError{Status: status, Err: &InUseError{Msg: fmt.Sprintf(format, a...), By: by}}
+}
+
+// InUseBy is the users err's in-use refusal names (errors.As; nil when
+// none, or it names none).
+func InUseBy(err error) []InUseRef {
+	var e *InUseError
+	if !errors.As(err, &e) || len(e.By) == 0 {
+		return nil
+	}
+	return e.By
+}
+
+// instanceRefs is ids as instance users, in their order, each once.
+func instanceRefs(ids []string) []InUseRef {
+	return refsOf("instance", ids)
+}
+
+// refsOf is ids as users of kind, in their order, each once.
+func refsOf(kind string, ids []string) []InUseRef {
+	out := make([]InUseRef, 0, len(ids))
+	seen := map[string]bool{}
+	for _, id := range ids {
+		if !seen[id] {
+			seen[id] = true
+			out = append(out, InUseRef{Kind: kind, ID: id})
+		}
+	}
+	return out
+}
+
+// lastAdminErr is a 409 with the formatted text that unwraps to
+// ErrLastAdminMethod (the text stays exactly the format's).
+func lastAdminErr(format string, a ...any) error {
+	return &StatusError{Status: http.StatusConflict, Err: &wrappedErr{msg: fmt.Sprintf(format, a...), err: ErrLastAdminMethod}}
 }
 
 // KindOf returns the error kind for the UI ("" = none, no header). It checks
@@ -1292,6 +1350,8 @@ func KindOf(err error) string {
 		return KindFreshAuthRequired
 	case errors.Is(err, ErrInUse):
 		return KindInUse
+	case errors.Is(err, ErrLastAdminMethod):
+		return KindLastAdminMethod
 	default:
 		return ""
 	}

@@ -102,7 +102,7 @@ func writeAPIErr(w http.ResponseWriter, err error) {
 	if errors.Is(err, hub.ErrNotFound) && msg == hub.ErrNotFound.Error() {
 		msg = "no such shared folder, finding or snapshot"
 	}
-	setErrorKind(w, err)
+	setErrorHeaders(w, err)
 	writeJSONError(w, code, clipMessage(msg, 2000))
 }
 

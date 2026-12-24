@@ -109,7 +109,7 @@ func mySignInUser(w http.ResponseWriter, r *http.Request) (string, bool) {
 func mySignInErr(w http.ResponseWriter, what string, err error) {
 	var se *hub.StatusError
 	if errors.As(err, &se) && se.Status >= 400 && se.Status < 500 {
-		setErrorKind(w, err)
+		setErrorHeaders(w, err)
 		http.Error(w, se.Error(), se.Status)
 		return
 	}

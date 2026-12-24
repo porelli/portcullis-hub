@@ -68,6 +68,9 @@ paths:
               schema: {$ref: "#/components/schemas/AIActivityResponse"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -88,6 +91,9 @@ paths:
               schema: {$ref: "#/components/schemas/AIProvidersResponse"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -109,6 +115,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -133,6 +142,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -151,6 +163,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -176,6 +191,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -193,6 +211,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -214,6 +235,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -235,6 +259,9 @@ paths:
               schema: {type: array, items: {$ref: "#/components/schemas/BackupEntry"}}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -255,6 +282,9 @@ paths:
               schema: {$ref: "#/components/schemas/CoreBackupStatus"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -275,6 +305,9 @@ paths:
               schema: {type: array, items: {$ref: "#/components/schemas/BackupScheduleView"}}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -295,6 +328,9 @@ paths:
               schema: {$ref: "#/components/schemas/NavCounts"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -328,6 +364,9 @@ paths:
           description: Deleted.
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -350,6 +389,9 @@ paths:
               schema: {type: string}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -377,6 +419,9 @@ paths:
               schema: {type: string, contentEncoding: binary}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -402,6 +447,9 @@ paths:
                   - $ref: "#/components/schemas/DirectoryPeopleView"
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -419,6 +467,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -441,6 +492,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -465,6 +519,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -483,6 +540,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -505,6 +565,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -524,6 +587,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -548,6 +614,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -572,6 +641,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -596,6 +668,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -620,6 +695,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -640,6 +718,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -664,6 +745,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -688,6 +772,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -708,6 +795,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -733,6 +823,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -757,6 +850,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -776,6 +872,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -798,6 +897,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -820,6 +922,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -839,6 +944,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -856,6 +964,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -880,6 +991,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -902,6 +1016,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -924,6 +1041,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -948,6 +1068,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -966,6 +1089,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -985,6 +1111,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -1009,6 +1138,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -1029,6 +1161,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -1053,6 +1188,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -1077,6 +1215,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -1101,6 +1242,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -1125,6 +1269,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -1149,6 +1296,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -1173,6 +1323,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -1192,6 +1345,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -1215,6 +1371,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -1235,6 +1394,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -1259,6 +1421,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -1283,6 +1448,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -1307,6 +1475,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -1331,6 +1502,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -1350,6 +1524,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -1375,6 +1552,9 @@ paths:
               schema: {$ref: "#/components/schemas/HistoryPage"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -1395,6 +1575,9 @@ paths:
               schema: {$ref: "#/components/schemas/MySSHView"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -1420,6 +1603,9 @@ paths:
               schema: {$ref: "#/components/schemas/SSHRevokedCount"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -1437,6 +1623,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -1458,6 +1647,9 @@ paths:
               schema: {$ref: "#/components/schemas/DoctorReport"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -1488,6 +1680,9 @@ paths:
               schema: {$ref: "#/components/schemas/OpAccepted"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -1514,6 +1709,9 @@ paths:
           description: Muted.
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -1530,6 +1728,9 @@ paths:
           description: Unmuted.
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -1560,6 +1761,9 @@ paths:
               schema: {$ref: "#/components/schemas/FixPlan"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -1580,6 +1784,9 @@ paths:
               schema: {$ref: "#/components/schemas/OpRecord"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -1605,6 +1812,9 @@ paths:
               schema: {$ref: "#/components/schemas/OpAccepted"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -1633,6 +1843,9 @@ paths:
               schema: {$ref: "#/components/schemas/DomainsUnavailable"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -1654,6 +1867,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -1673,6 +1889,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -1692,6 +1911,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -1716,6 +1938,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -1740,6 +1965,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -1762,6 +1990,9 @@ paths:
               schema: {$ref: "#/components/schemas/OpRecord"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -1786,6 +2017,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -1804,6 +2038,9 @@ paths:
               schema: {$ref: "#/components/schemas/DriftReport"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -1830,6 +2067,9 @@ paths:
               schema: {$ref: "#/components/schemas/DriftReport"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -1862,6 +2102,9 @@ paths:
               schema: {$ref: "#/components/schemas/DriftResolved"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -1880,6 +2123,9 @@ paths:
               schema: {$ref: "#/components/schemas/FoldersList"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -1901,6 +2147,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -1923,6 +2172,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -1947,6 +2199,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -1965,6 +2220,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -1989,6 +2247,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -2013,6 +2274,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -2035,6 +2299,9 @@ paths:
               schema: {$ref: "#/components/schemas/OpRecord"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -2059,6 +2326,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -2083,6 +2353,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -2107,6 +2380,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -2131,6 +2407,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -2148,6 +2427,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -2170,6 +2452,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -2187,6 +2472,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -2210,6 +2498,9 @@ paths:
                 items: {$ref: "#/components/schemas/InstanceView"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -2237,6 +2528,9 @@ paths:
               schema: {$ref: "#/components/schemas/AsyncOp"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -2262,6 +2556,9 @@ paths:
               schema: {$ref: "#/components/schemas/InstanceDefaults"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -2279,6 +2576,9 @@ paths:
               schema: {$ref: "#/components/schemas/MissingGroups"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -2308,6 +2608,9 @@ paths:
               schema: {$ref: "#/components/schemas/MissingGroupsCreated"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -2328,6 +2631,9 @@ paths:
                 additionalProperties: {$ref: "#/components/schemas/OpSummary"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -2357,6 +2663,9 @@ paths:
             (Error field "id"; code "invalid" for a 400 id that doesn't
             match the id rule or has a reserved shape, "taken" for a 409
             id another instance already has).
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -2395,6 +2704,9 @@ paths:
               schema: {$ref: "#/components/schemas/AsyncOp"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -2417,6 +2729,9 @@ paths:
               schema: {$ref: "#/components/schemas/InstanceAIView"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -2450,6 +2765,9 @@ paths:
               schema: {$ref: "#/components/schemas/AsyncOp"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -2478,6 +2796,9 @@ paths:
               schema: {$ref: "#/components/schemas/AIDismissResponse"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -2505,6 +2826,9 @@ paths:
               schema: {$ref: "#/components/schemas/AIRevokeResponse"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -2528,6 +2852,9 @@ paths:
               schema: {$ref: "#/components/schemas/AvailabilityView"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -2568,6 +2895,9 @@ paths:
                   - $ref: "#/components/schemas/Error"
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -2592,6 +2922,9 @@ paths:
                 items: {$ref: "#/components/schemas/BackupEntry"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -2621,6 +2954,9 @@ paths:
               schema: {$ref: "#/components/schemas/AsyncOp"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -2646,6 +2982,9 @@ paths:
                 items: {$ref: "#/components/schemas/CredentialsView"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -2667,6 +3006,9 @@ paths:
           description: Revoked.
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -2702,6 +3044,9 @@ paths:
               schema: {$ref: "#/components/schemas/DBHoldReleased"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -2727,6 +3072,9 @@ paths:
               schema: {$ref: "#/components/schemas/DBUpgradePreview"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -2756,6 +3104,9 @@ paths:
               schema: {$ref: "#/components/schemas/AsyncOp"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -2779,6 +3130,9 @@ paths:
               schema: {$ref: "#/components/schemas/EnvView"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -2816,6 +3170,9 @@ paths:
               schema: {$ref: "#/components/schemas/EnvChange"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -2838,6 +3195,9 @@ paths:
               schema: {$ref: "#/components/schemas/EnvChange"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -2875,6 +3235,9 @@ paths:
               schema: {$ref: "#/components/schemas/InstanceView"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -2907,6 +3270,9 @@ paths:
               schema: {$ref: "#/components/schemas/InstanceView"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -2929,6 +3295,9 @@ paths:
               schema: {$ref: "#/components/schemas/MailProviderGetView"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -2956,6 +3325,9 @@ paths:
               schema: {$ref: "#/components/schemas/MailWireAccepted"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -2991,6 +3363,9 @@ paths:
               schema: {$ref: "#/components/schemas/AsyncOp"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -3020,6 +3395,9 @@ paths:
               schema: {$ref: "#/components/schemas/InstanceView"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -3048,6 +3426,9 @@ paths:
               schema: {$ref: "#/components/schemas/AsyncOp"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -3076,6 +3457,9 @@ paths:
               schema: {$ref: "#/components/schemas/OpRecord"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -3109,6 +3493,9 @@ paths:
               schema: {$ref: "#/components/schemas/OpRecord"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -3143,6 +3530,9 @@ paths:
                 required: [instance, status]
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -3168,6 +3558,9 @@ paths:
           description: Set.
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -3203,6 +3596,9 @@ paths:
               schema: {$ref: "#/components/schemas/AsyncOp"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -3225,6 +3621,9 @@ paths:
               schema: {$ref: "#/components/schemas/SettingsPanel"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -3253,6 +3652,9 @@ paths:
               schema: {$ref: "#/components/schemas/SaveResult"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -3288,6 +3690,9 @@ paths:
               schema: {$ref: "#/components/schemas/EntryRow"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -3306,6 +3711,9 @@ paths:
           description: Cleared.
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -3333,6 +3741,9 @@ paths:
               schema: {$ref: "#/components/schemas/Preview"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -3368,6 +3779,9 @@ paths:
               schema: {$ref: "#/components/schemas/RecordAdded"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -3398,6 +3812,9 @@ paths:
               schema: {$ref: "#/components/schemas/DeliveryReport"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -3420,6 +3837,9 @@ paths:
               schema: {$ref: "#/components/schemas/InstanceSignIn"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -3443,6 +3863,9 @@ paths:
               schema: {$ref: "#/components/schemas/UpdatePreview"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -3477,6 +3900,9 @@ paths:
               schema: {$ref: "#/components/schemas/AsyncOp"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -3508,6 +3934,9 @@ paths:
               schema: {$ref: "#/components/schemas/UpdateView"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -3535,6 +3964,9 @@ paths:
               schema: {$ref: "#/components/schemas/UpdateView"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -3560,6 +3992,9 @@ paths:
           description: Acknowledged.
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -3587,6 +4022,9 @@ paths:
               schema: {$ref: "#/components/schemas/VPNProviderResponse"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -3612,6 +4050,9 @@ paths:
           description: Assigned.
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -3631,6 +4072,9 @@ paths:
           description: Removed.
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -3648,6 +4092,9 @@ paths:
               schema: {$ref: "#/components/schemas/UserSweepStatus"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -3678,6 +4125,9 @@ paths:
               schema: {$ref: "#/components/schemas/UserSweepStatus"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -3701,6 +4151,9 @@ paths:
               schema: {$ref: "#/components/schemas/LiveView"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -3725,6 +4178,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -3751,6 +4207,9 @@ paths:
               schema: {$ref: "#/components/schemas/MailAdminViewResponse"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -3768,6 +4227,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -3790,6 +4252,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -3814,6 +4279,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -3840,6 +4308,9 @@ paths:
               schema: {$ref: "#/components/schemas/AsyncOp"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -3866,6 +4337,9 @@ paths:
               schema: {$ref: "#/components/schemas/MailWireAccepted"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -3883,6 +4357,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -3904,6 +4381,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -3924,6 +4404,9 @@ paths:
               schema: {$ref: "#/components/schemas/MailStatusView"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -3941,6 +4424,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -3960,6 +4446,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -3977,6 +4466,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -4002,6 +4494,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -4021,6 +4516,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -4046,6 +4544,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -4065,6 +4566,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -4089,6 +4593,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -4111,6 +4618,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -4133,6 +4643,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -4150,6 +4663,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -4172,6 +4688,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -4189,6 +4708,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -4211,6 +4733,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -4230,6 +4755,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -4247,6 +4775,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -4271,6 +4802,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -4293,6 +4827,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -4312,6 +4849,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -4329,6 +4869,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -4353,6 +4896,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -4375,6 +4921,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -4391,6 +4940,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -4413,6 +4965,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -4430,6 +4985,9 @@ paths:
               schema: {$ref: "#/components/schemas/MySSHView"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -4453,6 +5011,9 @@ paths:
               schema: {$ref: "#/components/schemas/SSHRevokedCount"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -4472,6 +5033,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -4492,6 +5056,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -4509,6 +5076,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -4529,6 +5099,9 @@ paths:
               schema: {$ref: "#/components/schemas/RuntimeInfo"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -4551,6 +5124,9 @@ paths:
               schema: {$ref: "#/components/schemas/ServersPage"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -4572,6 +5148,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -4594,6 +5173,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -4613,6 +5195,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -4631,6 +5216,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -4650,6 +5238,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -4674,6 +5265,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -4698,6 +5292,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -4722,6 +5319,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -4746,6 +5346,9 @@ paths:
               schema: {$ref: "#/components/schemas/Session"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -4763,6 +5366,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -4784,6 +5390,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -4802,6 +5411,9 @@ paths:
               schema: {$ref: "#/components/schemas/UpdateSettings"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -4823,6 +5435,9 @@ paths:
               schema: {$ref: "#/components/schemas/UpdateSettings"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -4840,6 +5455,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -4862,6 +5480,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -4886,6 +5507,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -4908,6 +5532,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -4930,6 +5557,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -4952,6 +5582,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -4974,6 +5607,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -4998,6 +5634,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -5020,6 +5659,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -5042,6 +5684,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -5066,6 +5711,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -5084,6 +5732,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -5108,6 +5759,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -5131,6 +5785,9 @@ paths:
                 items: {$ref: "#/components/schemas/SourceView"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -5154,6 +5811,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -5177,6 +5837,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -5203,6 +5866,9 @@ paths:
                 required: [last]
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -5241,6 +5907,9 @@ paths:
                 required: [last, status]
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -5261,6 +5930,9 @@ paths:
               schema: {$ref: "#/components/schemas/SSHCertificatesView"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -5284,6 +5956,9 @@ paths:
               schema: {$ref: "#/components/schemas/SSHRevokedCount"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -5307,6 +5982,9 @@ paths:
               schema: {$ref: "#/components/schemas/SSHUnrevoked"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -5324,6 +6002,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -5345,6 +6026,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -5367,6 +6051,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -5391,6 +6078,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -5409,6 +6099,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -5428,6 +6121,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -5450,6 +6146,9 @@ paths:
                 required: [grants]
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -5471,6 +6170,9 @@ paths:
               schema: {$ref: "#/components/schemas/SSHGrant"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -5497,6 +6199,9 @@ paths:
               schema: {$ref: "#/components/schemas/GrantCheck"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -5524,6 +6229,9 @@ paths:
               schema: {$ref: "#/components/schemas/GrantPreview"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -5548,6 +6256,9 @@ paths:
               schema: {$ref: "#/components/schemas/SSHGrant"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -5563,6 +6274,9 @@ paths:
           description: Deleted.
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -5585,6 +6299,9 @@ paths:
               schema: {$ref: "#/components/schemas/SSHHostCertificate"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -5612,6 +6329,9 @@ paths:
                 required: [host_groups]
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -5630,6 +6350,9 @@ paths:
           description: Created.
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -5651,6 +6374,9 @@ paths:
           description: Saved.
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -5667,6 +6393,9 @@ paths:
           description: Deleted.
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -5687,6 +6416,9 @@ paths:
               schema: {$ref: "#/components/schemas/SSHAccessRows"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -5715,6 +6447,9 @@ paths:
                 required: [hosts]
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -5737,6 +6472,9 @@ paths:
               schema: {$ref: "#/components/schemas/SSHHostCode"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -5758,6 +6496,9 @@ paths:
           description: Saved.
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -5779,6 +6520,9 @@ paths:
           description: Removed (the host cleans up at its next sync).
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -5799,6 +6543,9 @@ paths:
               schema: {$ref: "#/components/schemas/SSHAccessRows"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -5822,6 +6569,9 @@ paths:
           description: Asked for.
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -5847,6 +6597,9 @@ paths:
               schema: {$ref: "#/components/schemas/SSHHostCode"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -5867,6 +6620,9 @@ paths:
               schema: {$ref: "#/components/schemas/SSHAccessRows"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -5884,6 +6640,9 @@ paths:
               schema: {$ref: "#/components/schemas/SSHSettingsView"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -5905,6 +6664,9 @@ paths:
               schema: {$ref: "#/components/schemas/SSHSettingsView"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -5924,6 +6686,9 @@ paths:
               schema: {$ref: "#/components/schemas/HubStatus"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -5947,6 +6712,9 @@ paths:
                 items: {$ref: "#/components/schemas/CatalogEntry"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -5971,6 +6739,9 @@ paths:
               schema: {$ref: "#/components/schemas/ComposeView"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -6006,6 +6777,9 @@ paths:
               schema: {$ref: "#/components/schemas/OverrideSaved"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -6035,6 +6809,9 @@ paths:
               schema: {$ref: "#/components/schemas/AsyncOp"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -6066,6 +6843,9 @@ paths:
               schema: {$ref: "#/components/schemas/AsyncOp"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -6100,6 +6880,9 @@ paths:
               schema: {$ref: "#/components/schemas/ExecResult"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -6132,6 +6915,9 @@ paths:
               schema: {type: string}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -6161,6 +6947,9 @@ paths:
               schema: {$ref: "#/components/schemas/LogsView"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -6192,6 +6981,9 @@ paths:
               schema: {$ref: "#/components/schemas/AsyncOp"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -6217,6 +7009,9 @@ paths:
                 items: {$ref: "#/components/schemas/ContainerStatus"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -6238,6 +7033,9 @@ paths:
               schema: {$ref: "#/components/schemas/UpdatesList"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -6272,6 +7070,9 @@ paths:
               schema: {$ref: "#/components/schemas/AsyncOp"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -6293,6 +7094,9 @@ paths:
               schema: {$ref: "#/components/schemas/DBBatchPreview"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -6335,6 +7139,9 @@ paths:
               schema: {$ref: "#/components/schemas/AsyncOp"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -6367,6 +7174,9 @@ paths:
               schema: {$ref: "#/components/schemas/OpRecord"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -6389,6 +7199,9 @@ paths:
               schema: {$ref: "#/components/schemas/UsageView"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -6413,6 +7226,9 @@ paths:
               schema: {type: string}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -6436,6 +7252,9 @@ paths:
               schema: {$ref: "#/components/schemas/UsageGroup"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -6458,6 +7277,9 @@ paths:
               schema: {$ref: "#/components/schemas/StorageView"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -6484,6 +7306,9 @@ paths:
               schema: {$ref: "#/components/schemas/OpAccepted"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -6502,6 +7327,9 @@ paths:
               schema: {$ref: "#/components/schemas/OpRecord"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -6528,6 +7356,9 @@ paths:
               schema: {$ref: "#/components/schemas/OpRecord"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -6550,6 +7381,9 @@ paths:
               schema: {$ref: "#/components/schemas/VPNView"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -6572,6 +7406,9 @@ paths:
               schema: {type: array, items: {$ref: "#/components/schemas/HostDeviceView"}}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -6591,6 +7428,9 @@ paths:
           description: Removed.
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -6616,6 +7456,9 @@ paths:
               schema: {$ref: "#/components/schemas/VPNSettingsView"}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -6633,6 +7476,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -6654,6 +7500,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -6678,6 +7527,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -6696,6 +7548,9 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -6720,11 +7575,47 @@ paths:
               schema: {}
         default:
           description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
 components:
+  headers:
+    ErrorKind:
+      description: >-
+        The refusal's kind (contract §5.1), on text and JSON error answers
+        alike: fresh_auth_required, in_use, impersonating,
+        last_admin_method. Absent when the refusal has none.
+      schema: {type: string, pattern: "^[a-z_]{1,40}$"}
+    ErrorBy:
+      description: >-
+        An in_use refusal's users (contract §5.1): "kind:id,kind:id", kind
+        one of instance, core_page, template, grant, host, folder, domain,
+        provider, server. Only refs whose kind matches ^[a-z_]{1,20}$ and
+        id ^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$, at most 20; absent when
+        there are none.
+      schema: {type: string}
   schemas:
+    SignInMethodView:
+      type: object
+      additionalProperties: false
+      description: >-
+        One method row of Settings → Sign-in (GET /api/signin's methods).
+        off_blocked says why switching it off would be refused (a hint;
+        the switch runs the full checks), off_blocked_code its reason,
+        set with it.
+      required: [id, label, tenths, on, available, people]
+      properties:
+        id: {type: string}
+        label: {type: string}
+        tenths: {type: integer}
+        "on": {type: boolean}
+        available: {type: boolean}
+        people: {type: integer, description: People who have it set up; -1 while unknown.}
+        off_blocked: {type: string}
+        off_blocked_code: {type: string, enum: [last_admin_method, needed_by_template]}
     Error:
       type: object
       description: >-

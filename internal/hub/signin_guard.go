@@ -85,7 +85,7 @@ func (h *Hub) lockoutCheck(ctx context.Context, before, after state.SignIn) (war
 	for i, b := range blocked {
 		who[i] = b.User + " (" + b.Why + ")"
 	}
-	return "", statusErr(http.StatusConflict, "this change would leave no administrator able to sign in to the Hub: none of them can meet %q afterwards — %s; set up a method it accepts first (recovery: ./portcullis signin reset-core)", name, strings.Join(who, ", "))
+	return "", lastAdminErr("this change would leave no administrator able to sign in to the Hub: none of them can meet %q afterwards — %s; set up a method it accepts first (recovery: ./portcullis signin reset-core)", name, strings.Join(who, ", "))
 }
 
 // ableAdmins counts the distinct admins (lowercased) whose known,

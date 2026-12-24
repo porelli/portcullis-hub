@@ -90,6 +90,7 @@ func writeDomainsErr(w http.ResponseWriter, err error) {
 	if errors.As(err, &se) {
 		code = se.Status
 	}
+	setErrorHeaders(w, err)
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.WriteHeader(code)

@@ -63,6 +63,9 @@ type SignInMethodView struct {
 	// OffBlocked: why switching it off would be refused ("" = it can
 	// be): a hint for the page; the switch runs the full checks.
 	OffBlocked string `json:"off_blocked,omitempty"`
+	// OffBlockedCode: OffBlocked's reason, set with it: last_admin_method
+	// | needed_by_template.
+	OffBlockedCode string `json:"off_blocked_code,omitempty"`
 }
 
 // SignInTemplateView is one template of Settings → Sign-in. Sentence and
@@ -474,15 +477,17 @@ func onOff(b bool) string {
 
 // methodNeedersLocked is why switched-on method m can't be switched off
 // under cur because enabled templates need it ("" = none does): "no way
-// in would be left for <templates>; change them first". Caller holds mu.
-func (h *Hub) methodNeedersLocked(cur state.SignIn, m signin.Method) string {
+// in would be left for <templates>; change them first", and the
+// templates' ids. Caller holds mu.
+func (h *Hub) methodNeedersLocked(cur state.SignIn, m signin.Method) (string, []string) {
 	methods := cur.MethodsOn()
-	var needers []string
+	var needers, ids []string
 	for _, id := range templateOrder(cur) {
 		t := cur.Templates[id]
 		if !t.Enabled || !slices.Contains(signin.Needs(t.Rule, methods), m) {
 			continue
 		}
+		ids = append(ids, id)
 		uses := h.usesLocked(cur, id)
 		if len(uses) == 0 {
 			needers = append(needers, fmt.Sprintf("%q (not in use: disable it)", t.Name))
@@ -491,9 +496,31 @@ func (h *Hub) methodNeedersLocked(cur state.SignIn, m signin.Method) string {
 		}
 	}
 	if len(needers) == 0 {
-		return ""
+		return "", nil
 	}
-	return "no way in would be left for " + strings.Join(needers, ", ") + "; change them first"
+	return "no way in would be left for " + strings.Join(needers, ", ") + "; change them first", ids
+}
+
+// The off_blocked_code values (SignInMethodView.OffBlockedCode).
+const (
+	OffBlockedLastAdmin = KindLastAdminMethod  // no administrator could sign in to the Hub without it
+	OffBlockedTemplate  = "needed_by_template" // an enabled template needs it (methodNeedersLocked)
+)
+
+// templateUseRefs is uses as an in-use refusal's users: core pages as
+// core_page, instances as instance. The default isn't a user the
+// contract's kinds name: it stays in the text only.
+func templateUseRefs(uses []UseRef) []InUseRef {
+	var out []InUseRef
+	for _, u := range uses {
+		switch u.Kind {
+		case UseCore:
+			out = append(out, InUseRef{Kind: "core_page", ID: u.ID})
+		case UseInstance:
+			out = append(out, InUseRef{Kind: "instance", ID: u.ID})
+		}
+	}
+	return out
 }
 
 // addOffHints fills each switched-on method's OffBlocked in v: the
@@ -509,7 +536,9 @@ func (h *Hub) addOffHints(ctx context.Context, v *SignInView) {
 	cur := h.st.SignIn.Clone()
 	for i := range v.Methods {
 		if mv := &v.Methods[i]; mv.On {
-			mv.OffBlocked = h.methodNeedersLocked(cur, mv.ID)
+			if why, _ := h.methodNeedersLocked(cur, mv.ID); why != "" {
+				mv.OffBlocked, mv.OffBlockedCode = why, OffBlockedTemplate
+			}
 		}
 	}
 	h.mu.RUnlock()
@@ -536,6 +565,7 @@ func (h *Hub) addOffHints(ctx context.Context, v *SignInView) {
 		aRule, aOK := compiledIn(after, hubTemplateIn(after))
 		if ableAdmins(inv, admins, aRule, aOK, after.MethodsOn()) == 0 {
 			mv.OffBlocked = "the administrators sign in to the Hub with it: without it none could; set up another method the Hub's template accepts first"
+			mv.OffBlockedCode = OffBlockedLastAdmin
 		}
 	}
 }
@@ -560,8 +590,8 @@ func (h *Hub) SetMethod(ctx context.Context, m signin.Method, on bool, actor dir
 			return signInPlan{}, nil
 		}
 		if !on {
-			if why := h.methodNeedersLocked(cur, m); why != "" {
-				return signInPlan{}, statusErr(http.StatusConflict, "%s can't be switched off: %s", info.Label, why)
+			if why, ids := h.methodNeedersLocked(cur, m); why != "" {
+				return signInPlan{}, InUse(http.StatusConflict, refsOf("template", ids), "%s can't be switched off: %s", info.Label, why)
 			}
 		}
 		next := cur.Clone()
@@ -670,7 +700,7 @@ func (h *Hub) SetTemplateEnabled(ctx context.Context, id string, on bool, actor 
 		}
 		if !on {
 			if uses := h.usesLocked(cur, id); len(uses) > 0 {
-				return signInPlan{}, statusErr(http.StatusConflict, "%q is in use by %s: pick another template there first", t.Name, useNames(uses))
+				return signInPlan{}, InUse(http.StatusConflict, templateUseRefs(uses), "%q is in use by %s: pick another template there first", t.Name, useNames(uses))
 			}
 		} else if _, err := signin.Compile(t.Rule, cur.MethodsOn()); err != nil {
 			return signInPlan{}, statusErr(http.StatusConflict, "%q can't be met with the sign-in methods that are switched on (%v): switch on a method it names or change the rule", t.Name, err)
@@ -695,7 +725,7 @@ func (h *Hub) DeleteTemplate(ctx context.Context, id string, actor directory.Act
 			return signInPlan{}, statusErr(http.StatusConflict, "%q is a built-in template: it can be disabled, not deleted", t.Name)
 		}
 		if uses := h.usesLocked(cur, id); len(uses) > 0 {
-			return signInPlan{}, statusErr(http.StatusConflict, "%q is in use by %s: pick another template there first", t.Name, useNames(uses))
+			return signInPlan{}, InUse(http.StatusConflict, templateUseRefs(uses), "%q is in use by %s: pick another template there first", t.Name, useNames(uses))
 		}
 		next := cur.Clone()
 		delete(next.Templates, id)

@@ -450,7 +450,7 @@ func (h *Hub) deleteProvider(name string, actor directory.Actor) error {
 		return statusErr(http.StatusNotFound, "no model provider %s", clipQuoted(name))
 	}
 	if users := h.selectingLocked(name); len(users) > 0 {
-		return statusErr(http.StatusConflict, "model provider %s is selected by %s: deselect it on their AI tab first", name, strings.Join(users, ", "))
+		return InUse(http.StatusConflict, instanceRefs(users), "model provider %s is selected by %s: deselect it on their AI tab first", name, strings.Join(users, ", "))
 	}
 	before, err := h.providerSecrets()
 	if err != nil {
