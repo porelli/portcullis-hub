@@ -2,13 +2,16 @@
 
 /**
  * <CardFooter changes onSave onDiscard saving? fresh? error? retry? stale?
- * saveLabel? extra? words?>: a Settings card's save bar (mockup notes,
- * choice 3; the mockups' `cfoot`):
+ * saveLabel? discardLabel? saveProps? discardProps? extra? words?>: a
+ * Settings card's save bar (mockup notes, choice 3; the mockups' `cfoot`):
  *
  *   - the words (`words ?? changesWords(changes)`, data-card-changes, with
- *     the dot icon while dirty), then `extra`, Discard (outline) and Save
- *     (saveLabel, default "Save"): both <Button write>, both off at 0
- *     changes or while saving;
+ *     the dot icon while dirty), then `extra`, Discard (outline,
+ *     discardLabel, default "Discard") and Save (saveLabel, default
+ *     "Save"): both <Button write>, both disabled at 0 changes; while
+ *     saving both are aria-disabled with their clicks ignored (not
+ *     disabled: the focus stays on the clicked one). saveProps /
+ *     discardProps carry a sub-plan's hooks (data-* and id only);
  *   - fresh: Save carries the lock icon and an sr-only "(needs a fresh
  *     sign-in)"; its click runs onSave synchronously, and onSave starts
  *     useFreshThen() itself (Review Focus 4: the sign-in window opens
@@ -26,9 +29,12 @@ import { Circle, Lock } from 'lucide-react';
 import { Button } from '@portcullis/ui';
 import { FreshNote } from '../ssh/fresh-note';
 import { InUseNote } from './in-use-note';
+import { hookProps, type HookProps } from './hook-props';
 import { changesWords } from '../../lib/hub-settings/draft';
 import { isFreshNeeded, isInUse, type Refusal } from '../../lib/hub-settings/refusal';
 import type { FreshOptions } from '../../lib/access/fresh';
+
+const BUSY_CLASS = 'aria-disabled:cursor-wait aria-disabled:opacity-50';
 
 export const STALE_TEXT = 'Changed elsewhere since you started: Discard to load the new values.';
 
@@ -53,6 +59,12 @@ export interface CardFooterProps {
   /** A key the admin changed also changed elsewhere (useCardDraft().stale): Save is off, Discard loads the new values. */
   stale?: boolean;
   saveLabel?: string;
+  /** Discard's words (default "Discard"). */
+  discardLabel?: string;
+  /** Hooks on Save: data-* attributes and an id only. */
+  saveProps?: HookProps;
+  /** Hooks on Discard: data-* attributes and an id only. */
+  discardProps?: HookProps;
   /** Shown between the words and Discard. */
   extra?: React.ReactNode;
   /** The card's own words instead of the count (e.g. "SSH access switched on"). */
@@ -85,11 +97,18 @@ export function CardFooter({
   retry,
   stale = false,
   saveLabel = 'Save',
+  discardLabel = 'Discard',
+  saveProps,
+  discardProps,
   extra,
   words,
 }: CardFooterProps) {
   const dirty = changes > 0;
-  const off = !dirty || saving;
+  // No changes (or a stale Save): natively disabled. Saving: aria-disabled
+  // with the clicks ignored, so the focus stays on the clicked button.
+  const busy = dirty && saving;
+  const saveOff = !dirty || (stale && !saving);
+  const busyProps = busy ? { 'aria-disabled': true as const } : {};
   // Only a fresh card's onSave asks for a proof: anything else would re-send without one.
   const retryOr = retry ?? (fresh ? () => Promise.resolve(onSave()) : undefined);
   return (
@@ -100,10 +119,33 @@ export function CardFooter({
           {words ?? changesWords(changes)}
         </span>
         {extra}
-        <Button write type="button" variant="outline" size="sm" disabled={off} onClick={onDiscard}>
-          Discard
+        <Button
+          {...(discardProps ? hookProps(discardProps) : {})}
+          write
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={!dirty}
+          {...busyProps}
+          onClick={() => {
+            if (!busy) onDiscard();
+          }}
+          className={BUSY_CLASS}
+        >
+          {discardLabel}
         </Button>
-        <Button write type="button" size="sm" disabled={off || stale} onClick={() => onSave()}>
+        <Button
+          {...(saveProps ? hookProps(saveProps) : {})}
+          write
+          type="button"
+          size="sm"
+          disabled={saveOff}
+          {...busyProps}
+          onClick={() => {
+            if (!busy) onSave();
+          }}
+          className={BUSY_CLASS}
+        >
           {fresh ? <Lock className="h-4 w-4" aria-hidden="true" /> : null}
           {saveLabel}
           {fresh ? ' ' : null}

@@ -40,8 +40,12 @@ function deferred<T>() {
   return { promise, resolve, reject };
 }
 
+/** Busy: aria-disabled, never natively disabled (the focus stays on the switch). */
+const inert = (el: HTMLElement) => el.getAttribute('aria-disabled') === 'true' && !el.hasAttribute('disabled');
+const ready = (el: HTMLElement) => !el.hasAttribute('aria-disabled') && !el.hasAttribute('disabled');
+
 /** The caller: its checked follows a "refetch" of what was applied. */
-function Harness({ onApply }: { onApply: (next: boolean) => Promise<string | void> }) {
+function Harness({ onApply }: { onApply: (next: boolean) => Promise<string | false | void> }) {
   const [checked, setChecked] = React.useState(false);
   const applied = React.useRef<boolean | null>(null);
   return (
@@ -75,18 +79,18 @@ describe('<ApplySwitch>', () => {
     fireEvent.click(sw);
     expect(onApply).toHaveBeenCalledWith(true);
     expect(sw.getAttribute('aria-busy')).toBe('true');
-    expect(sw).toBeDisabled();
+    expect(inert(sw)).toBe(true);
     expect(sw.getAttribute('aria-checked')).toBe('false');
     d.resolve('Password is switched on.');
     const region = document.getElementById('toast')!;
     expect(region).not.toBeNull();
     await waitFor(() => expect(region.textContent).toContain('Password is switched on.'));
     // Still busy until the caller's checked shows the new value: no second send.
-    expect(sw).toBeDisabled();
+    expect(inert(sw)).toBe(true);
     fireEvent.click(sw);
     expect(onApply).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByRole('button', { name: 'Refetch' }));
-    await waitFor(() => expect(sw).not.toBeDisabled());
+    await waitFor(() => expect(ready(sw)).toBe(true));
     expect(sw.getAttribute('aria-checked')).toBe('true');
     expect(sw.hasAttribute('aria-busy')).toBe(false);
     expect(screen.queryByRole('alert')).toBeNull();
@@ -101,7 +105,7 @@ describe('<ApplySwitch>', () => {
     expect(sw.compareDocumentPosition(alert) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(region.textContent).not.toContain("can't be switched off");
     expect(sw.getAttribute('aria-checked')).toBe('true');
-    expect(sw).not.toBeDisabled();
+    expect(ready(sw)).toBe(true);
     expect((await axe(container, AXE_RULES)).violations).toEqual([]);
 
     // The next try clears it; a cancelled sign-in shows nothing.
@@ -109,7 +113,7 @@ describe('<ApplySwitch>', () => {
     fireEvent.click(sw);
     expect(screen.queryByRole('alert')).toBeNull();
     d.reject(new FreshAuthError('cancelled', ''));
-    await waitFor(() => expect(sw).not.toBeDisabled());
+    await waitFor(() => expect(ready(sw)).toBe(true));
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
@@ -127,16 +131,82 @@ describe('<ApplySwitch>', () => {
       });
       // Resolved, but no refetch: still busy just before the fallback.
       act(() => vi.advanceTimersByTime(APPLY_FALLBACK_MS - 1));
-      expect(sw).toBeDisabled();
+      expect(inert(sw)).toBe(true);
       expect(sw.getAttribute('aria-busy')).toBe('true');
       act(() => vi.advanceTimersByTime(1));
-      expect(sw).not.toBeDisabled();
+      expect(ready(sw)).toBe(true);
       expect(sw.hasAttribute('aria-busy')).toBe(false);
       expect(sw.getAttribute('aria-checked')).toBe('false');
       expect(APPLY_FALLBACK_MS).toBe(5000);
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('a resolved false (a cancelled confirm) is ready at once: no toast, aria-checked unchanged', async () => {
+    const d = deferred<string | false | void>();
+    const onApply = vi.fn((_next: boolean) => d.promise);
+    mount(<Harness onApply={onApply} />);
+    const sw = await screen.findByRole('switch', { name: 'Password' });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      fireEvent.click(sw);
+      expect(inert(sw)).toBe(true);
+      await act(async () => {
+        d.resolve(false);
+        await d.promise;
+      });
+      // No 5 s wait: ready straight away.
+      expect(ready(sw)).toBe(true);
+      expect(sw.hasAttribute('aria-busy')).toBe(false);
+      expect(sw.getAttribute('aria-checked')).toBe('false');
+      expect(document.getElementById('toast')!.textContent).toBe('');
+      expect(screen.queryByRole('alert')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+    // And it can be clicked again.
+    fireEvent.click(sw);
+    expect(onApply).toHaveBeenCalledTimes(2);
+  });
+
+  it('the focus stays on the switch through a busy apply', async () => {
+    const d = deferred<string | void>();
+    mount(<Harness onApply={() => d.promise} />);
+    const sw = await screen.findByRole('switch', { name: 'Password' });
+    sw.focus();
+    fireEvent.click(sw);
+    expect(inert(sw)).toBe(true);
+    expect(document.activeElement).toBe(sw);
+    await act(async () => {
+      d.resolve(undefined);
+      await d.promise;
+    });
+    expect(document.activeElement).toBe(sw);
+    fireEvent.click(screen.getByRole('button', { name: 'Refetch' }));
+    await waitFor(() => expect(ready(sw)).toBe(true));
+    sw.focus();
+    expect(document.activeElement).toBe(sw);
+  });
+
+  it('carries data-* hooks and an id on the switch element; a lock lead', async () => {
+    mount(
+      <ApplySwitch
+        checked
+        label="Password"
+        onApply={async () => undefined}
+        id="m-password"
+        data-method="password"
+        data-testhook="x"
+        locked="can't be disabled"
+        lockedLead="In use"
+      />
+    );
+    const sw = await screen.findByRole('switch', { name: 'Password' });
+    expect(sw.id).toBe('m-password');
+    expect(sw.getAttribute('data-method')).toBe('password');
+    expect(sw.getAttribute('data-testhook')).toBe('x');
+    expect(document.querySelector('p.lockt')!.textContent).toBe("In use: can't be disabled.");
   });
 
   it('on reads on and asks for off', async () => {

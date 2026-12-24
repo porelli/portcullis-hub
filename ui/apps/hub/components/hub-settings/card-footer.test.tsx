@@ -124,10 +124,19 @@ describe('<CardFooter>', () => {
     expect(onSave).toHaveBeenCalledTimes(1);
     expect((await axe(container, AXE_RULES)).violations).toEqual([]);
 
-    // While saving both are off; a card's own words replace the count.
+    // While saving both are off (aria-disabled, clicks ignored, focus kept);
+    // a card's own words replace the count.
+    save().focus();
     rerender(<CardFooter changes={2} onSave={onSave} onDiscard={onDiscard} saving words="SSH access switched on" />);
-    expect(save()).toBeDisabled();
-    expect(discard()).toBeDisabled();
+    for (const b of [save(), discard()]) {
+      expect(b.getAttribute('aria-disabled')).toBe('true');
+      expect(b).not.toBeDisabled();
+    }
+    expect(document.activeElement).toBe(save());
+    fireEvent.click(save());
+    fireEvent.click(discard());
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(onDiscard).toHaveBeenCalledTimes(1);
     expect(words().textContent).toBe('SSH access switched on');
 
     // Stale: the amber note as a status; Save off, Discard on.
@@ -151,11 +160,12 @@ describe('<CardFooter>', () => {
     // The popup opens before the click handler returns: no await first.
     fireEvent.click(btn);
     expect(open).toHaveBeenCalledTimes(1);
-    expect(btn).toBeDisabled();
+    expect(btn.getAttribute('aria-disabled')).toBe('true');
 
     // A cancelled sign-in: the draft and "2 changes" stay, nothing shows.
     cancelFreshAuth();
-    await waitFor(() => expect(btn).not.toBeDisabled());
+    await waitFor(() => expect(btn.hasAttribute('aria-disabled')).toBe(false));
+    expect(btn).not.toBeDisabled();
     expect(words().textContent).toBe('2 changes');
     expect(screen.queryByRole('alert')).toBeNull();
     expect(send).not.toHaveBeenCalled();
@@ -200,6 +210,31 @@ describe('<CardFooter>', () => {
     expect(alert.textContent).toBe('Lifetime must be at least 1 hour.');
     // Never a toast.
     expect(document.querySelector('[data-sonner-toast]')).toBeNull();
+  });
+
+  it('carries hooks on Save and Discard, and a Discard label', async () => {
+    const onDiscard = vi.fn();
+    await mount(
+      <CardFooter
+        changes={1}
+        onSave={noop}
+        onDiscard={onDiscard}
+        discardLabel="Revert"
+        saveProps={{ id: 'save-limits', 'data-save': 'limits' }}
+        discardProps={{ id: 'revert-limits', 'data-discard': 'limits' }}
+      />
+    );
+    const s = save();
+    const r = screen.getByRole('button', { name: 'Revert' });
+    expect(screen.queryByRole('button', { name: 'Discard' })).toBeNull();
+    expect(s.id).toBe('save-limits');
+    expect(s.getAttribute('data-save')).toBe('limits');
+    expect(r.id).toBe('revert-limits');
+    expect(r.getAttribute('data-discard')).toBe('limits');
+    // Hooks never override the footer's own wiring.
+    expect(s.getAttribute('type')).toBe('button');
+    fireEvent.click(r);
+    expect(onDiscard).toHaveBeenCalledTimes(1);
   });
 
   it('is read-only while impersonating', async () => {

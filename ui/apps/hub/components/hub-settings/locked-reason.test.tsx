@@ -37,6 +37,17 @@ describe('<LockedReason>', () => {
     expect((await axe(container, AXE_RULES)).violations).toEqual([]);
   });
 
+  it('a lead replaces "Can\'t be switched off"', () => {
+    const { container } = render(
+      <LockedReason id="r" code="in_use" lead="In use">
+        can&apos;t be disabled.
+      </LockedReason>
+    );
+    const line = container.querySelector('p')!;
+    expect(line.textContent).toBe("In use: can't be disabled.");
+    expect(line.getAttribute('data-locked')).toBe('in_use');
+  });
+
   it('a reason ending in a full stop gets no second one', () => {
     const { container } = render(<LockedReason id="r">it is the default.</LockedReason>);
     expect(container.querySelector('p')!.textContent).toBe("Can't be switched off: it is the default.");
