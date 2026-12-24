@@ -399,7 +399,9 @@ func (h *Hub) startDoctorScan(actor directory.Actor) (*AsyncOp, error) {
 		ready()
 		res, warns := func() (map[string]string, []string) {
 			defer h.scanMu.Unlock()
-			return h.runDoctorScan(h.doctorContext(), ctx)
+			// The targets the steps were planned from (step target:i is
+			// targets[i]): a folder added meanwhile waits for the next run.
+			return h.runDoctorScanTargets(h.doctorContext(), ctx, targets)
 		}()
 		h.auditScan(actor, fmt.Sprintf("targets=%s scanned=%s failed=%s skipped=%s containers=%s",
 			res["targets"], res["scanned"], res["failed"], res["skipped"], res["containers"]), nil)
@@ -477,11 +479,23 @@ func (h *Hub) doctorContext() context.Context {
 // result. opCtx is the operation context (for Progress); ctx is the cancellation
 // context (from doctorContext).
 func (h *Hub) runDoctorScan(ctx context.Context, opCtx context.Context) (map[string]string, []string) {
+	h.mu.RLock()
+	targets := h.scanTargetsLocked()
+	h.mu.RUnlock()
+	return h.runDoctorScanTargets(ctx, opCtx, targets)
+}
+
+// runDoctorScanTargets is runDoctorScan over targets, read by the caller
+// (an on-demand scan planned its steps from them: step target:i is
+// targets[i]). Every target's step ends: done when scanned, failed when
+// its scan failed, and done with a "skipped: <why>" detail when it was
+// not scanned (busy, the time budget, a Hub shutdown): a finished record
+// never leaves a step waiting.
+func (h *Hub) runDoctorScanTargets(ctx context.Context, opCtx context.Context, targets []ScanTarget) (map[string]string, []string) {
 	defer h.invalidateNavDoctor() // the scan's findings change the navigation's counts
 	p := progressFrom(opCtx)
 	start := time.Now().UTC()
 	h.mu.RLock()
-	targets := h.scanTargetsLocked()
 	var enabled []string
 	for i := range h.instances {
 		if h.st.IsEnabled(h.instances[i].ID) {
@@ -497,25 +511,27 @@ func (h *Hub) runDoctorScan(ctx context.Context, opCtx context.Context) (map[str
 	for i, t := range targets {
 		stepKey := fmt.Sprintf("target:%d", i)
 		keep[t.Path] = true
-		if ctx.Err() != nil {
+		skip := func(why string) {
 			skipped++
-			skippedPaths = append(skippedPaths, SkippedPath{Path: t.Path, Why: "the Hub is shutting down"})
+			skippedPaths = append(skippedPaths, SkippedPath{Path: t.Path, Why: why})
+			p.Done(stepKey)
+			p.Detail(stepKey, "skipped: "+why)
+		}
+		if ctx.Err() != nil {
+			skip("the Hub is shutting down")
 			continue
 		}
 		if time.Since(start) > doctorScanBudget {
-			skipped++
 			why := fmt.Sprintf("not checked, the run's time budget (%s) is spent; its previous check is kept", doctorScanBudget)
 			warns = append(warns, fmt.Sprintf("%s: %s", t.Path, why))
-			skippedPaths = append(skippedPaths, SkippedPath{Path: t.Path, Why: why})
+			skip(why)
 			continue
 		}
 		p.Start(stepKey)
 		e, why := h.scanOne(ctx, t)
 		if why != "" {
-			skipped++
 			warns = append(warns, why)
-			skippedPaths = append(skippedPaths, SkippedPath{Path: t.Path, Why: why})
-			p.Done(stepKey)
+			skip(why)
 			continue
 		}
 		if e.Err != "" {

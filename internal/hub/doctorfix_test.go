@@ -129,6 +129,10 @@ func TestRebindApply(t *testing.T) {
 	if !rec.OK || rec.RolledBack {
 		t.Fatalf("rebind = %+v", rec)
 	}
+	// The restart step names the app as lines do (its display name).
+	if want, got := "Restart "+appName(f.h.Template("samba")), stepOf(*rec, "restart").Label; got != want {
+		t.Errorf("restart label = %q, want %q", got, want)
+	}
 	if p := storedPorts(f, "samba"); p["SAMBA_SMB_BIND"] != "192.168.1.10" {
 		t.Errorf("ports = %v", p)
 	}
@@ -838,9 +842,9 @@ func TestFixOpsReportSteps(t *testing.T) {
 				t.Errorf("Steps[%d].State = %q, want %q", i, step.State, StepDone)
 			}
 		}
-		// Check restart label includes instance name
-		if !strings.Contains(rec.Steps[1].Label, "samba") {
-			t.Errorf("restart label %q should contain instance name", rec.Steps[1].Label)
+		// The restart label names the app by its display name (appName), not its id.
+		if want := "Restart " + appName(f.h.Template("samba")); rec.Steps[1].Label != want {
+			t.Errorf("restart label = %q, want %q", rec.Steps[1].Label, want)
 		}
 	})
 

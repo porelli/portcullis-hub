@@ -4,7 +4,7 @@
  * link, and the scan and fix lines from their structured op records.
  */
 import type { DoctorFinding, DoctorReport, OpRecord, OpStep } from '@portcullis/api';
-import { ROUTE_PATHS } from '@portcullis/routes';
+import { routeHref } from '../route-href';
 
 export type Severity = DoctorFinding['severity'];
 
@@ -156,7 +156,6 @@ export function doctorFindingHref(fp: string, fix?: string): string {
  */
 export function linkOf(f: DoctorFinding): { href: string; label: string } | null {
   const open = f.link?.open;
-  if (!open || typeof open.route !== 'string' || !ROUTE_PATHS.hub.includes(open.route)) return null;
-  const q = new URLSearchParams(open.params || {}).toString();
-  return { href: q ? `${open.route}?${q}` : open.route, label: open.label };
+  const href = routeHref(open);
+  return href && open ? { href, label: open.label } : null;
 }

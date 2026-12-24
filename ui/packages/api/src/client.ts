@@ -629,3 +629,74 @@ export async function unwrap<T>(response: FetchResult): Promise<T> {
 
 /** The longest text/plain error body shown as a message. */
 const MAX_MESSAGE = 200;
+
+/** A requestResult call: GET without a body, or a JSON write. */
+export interface RequestJSONInit {
+  method?: 'GET' | 'POST' | 'PUT' | 'DELETE';
+  /** Sent as JSON (Content-Type: application/json). */
+  body?: unknown;
+}
+
+/**
+ * requestResult calls an /api/ path that is not in the typed client (a
+ * computed op-record or Stop path) through the same session detection as
+ * `api`: redirect: 'manual', a lost session rejects with SessionLostError,
+ * an HTML 5xx with the "isn't answering" ApiError. Its result is the one
+ * openapi-fetch gives, for unwrap: `data` on a 2xx (a malformed JSON body
+ * is an ApiError), `error` on any other status: the parsed body when it is
+ * application/json and parses, else its text. A caller that treats a
+ * particular answer itself (Stop's 409 with the op record) reads `error`
+ * first, then hands the result to unwrap.
+ */
+export async function requestResult(path: string, init: RequestJSONInit = {}): Promise<FetchResult> {
+  const method = init.method ?? 'GET';
+  const headers = new Headers();
+  const hasBody = init.body !== undefined;
+  if (hasBody) headers.set('Content-Type', 'application/json');
+  const request = new Request(new URL(path, location.href).href, {
+    method,
+    headers,
+    credentials: 'same-origin',
+    redirect: 'manual',
+    body: hasBody ? JSON.stringify(init.body) : undefined,
+  });
+  const response = await fetchWithSessionDetection(request);
+  const status = response.status;
+
+  if (status === 204) {
+    void response.body?.cancel().catch(() => {});
+    return { response };
+  }
+  if (response.ok) {
+    try {
+      return { data: await response.json(), response };
+    } catch {
+      throw new ApiError('Invalid JSON response', status);
+    }
+  }
+
+  let text: string;
+  try {
+    text = await response.text();
+  } catch {
+    throw new ApiError('Could not read error response', status);
+  }
+  const contentType = response.headers.get('content-type') || '';
+  if (contentType.includes('application/json')) {
+    try {
+      return { error: JSON.parse(text) as unknown, response };
+    } catch {
+      return { error: new SyntaxError('Invalid JSON response'), response };
+    }
+  }
+  return { error: text, response };
+}
+
+/**
+ * requestJSON: requestResult, unwrapped. The answer's data, or the
+ * ApiError unwrap maps (the same messages as the typed client: never a
+ * raw HTML or JSON body), or SessionLostError.
+ */
+export async function requestJSON<T>(path: string, init: RequestJSONInit = {}): Promise<T> {
+  return unwrap<T>(await requestResult(path, init));
+}

@@ -8,8 +8,8 @@
  * administrator signed in as someone else always reads "<admin> as
  * <person>".
  */
-import type { LiveOp, LiveSignIn, LiveView, RouteLink } from '@portcullis/api';
-import { ROUTE_PATHS } from '@portcullis/routes';
+import type { LiveOp, LiveSignIn, LiveView } from '@portcullis/api';
+import { routeHref } from '../route-href';
 import { opWords } from '../../components/op/op-words';
 
 /** GET /api/live every 10 s (only while the tab is visible). */
@@ -130,11 +130,7 @@ export const appHref = (id: string) => `/apps/instance/?id=${encodeURIComponent(
 export const SIGNIN_STOP_HREF = '/settings/?section=signin';
 
 /** A server route's href (its params as the query), only for a route the Hub UI has; else null. */
-export function routeHref(open: RouteLink | undefined | null): string | null {
-  if (!open || typeof open.route !== 'string' || !ROUTE_PATHS.hub.includes(open.route)) return null;
-  const q = new URLSearchParams(open.params || {}).toString();
-  return q ? `${open.route}?${q}` : open.route;
-}
+export { routeHref };
 
 export type OpAction = { kind: 'progress'; key: string } | { kind: 'open'; href: string } | null;
 

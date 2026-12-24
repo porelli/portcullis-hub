@@ -117,6 +117,11 @@ export const STOP_QUESTIONS: Record<string, { q: string; yes: string }> = {
   },
 };
 
+/** op's own Stop question (STOP_QUESTIONS' own keys only: never a prototype name), else undefined. */
+export function stopQuestion(op: string): { q: string; yes: string } | undefined {
+  return Object.hasOwn(STOP_QUESTIONS, op) ? STOP_QUESTIONS[op] : undefined;
+}
+
 /** A setup: a create whose record runs the enable too (steps keyed `enable:…`). */
 const SETUP: Base = { ing: 'Setting up', ed: 'set up', short: 'Setting up', stopped: 'the new instance was removed' };
 

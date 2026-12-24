@@ -369,9 +369,15 @@ function ItemRows({ rows, wide, label }: { rows: StorageRow[]; wide: boolean; la
 function folderFig(f: Folder, now: Date): { size: React.ReactNode; note: string; dim: boolean } {
   if (!isNum(f.alloc_bytes)) return { size: <NotMeasured />, note: f.note || '', dim: false };
   const dim = isStale(f.measured_at, now);
+  // Always its age, a lower bound's too (the old sizeHtml).
   const age = f.measured_at ? 'measured ' + ageText(f.measured_at, now) : '';
-  const note = f.partial ? ['the figure is a lower bound', dim ? age : ''].filter(Boolean).join(' · ') : age;
+  const note = f.partial ? ['the figure is a lower bound', age].filter(Boolean).join(' · ') : age;
   return { size: ge(f.partial, fmtBytes(f.alloc_bytes)).text, note, dim };
+}
+
+/** A reason without its "not measured" prefix, for beside the "not measured" figure (the old sizeHtml's strip). */
+function afterNotMeasured(why: string): string {
+  return why.replace(/^(not measured:? ?)+/i, '');
 }
 
 function Folders({ folders, now, wide }: { folders: Folder[]; now: Date; wide: boolean }) {
@@ -415,6 +421,8 @@ function Folders({ folders, now, wide }: { folders: Folder[]; now: Date; wide: b
         <tbody>
           {folders.map((f) => {
             const x = folderFig(f, now);
+            // Beside "not measured" in the same cell: the reason without that prefix again.
+            const note = isNum(f.alloc_bytes) ? x.note : afterNotMeasured(x.note);
             return (
               <tr key={f.server + ':' + f.id} data-usage-dim={x.dim ? '' : undefined} className="border-t border-border align-top">
                 <td className="py-1 pr-2 [overflow-wrap:anywhere]">
@@ -422,7 +430,7 @@ function Folders({ folders, now, wide }: { folders: Folder[]; now: Date; wide: b
                 </td>
                 <td className="py-1 pr-2 tabular-nums">
                   {x.size}
-                  {x.note ? <span className={SUB}>{' ' + x.note}</span> : null}
+                  {note ? <span className={SUB}>{' ' + note}</span> : null}
                 </td>
                 <td className="py-1 [overflow-wrap:anywhere]">{(f.used_by || []).join(', ') || '—'}</td>
               </tr>

@@ -65,6 +65,10 @@ describe('updates queries', () => {
     await vi.advanceTimersByTimeAsync(ms);
   }
 
+  /** A JSON answer (the op reads go through the client's session detection, which reads its headers). */
+  const jsonResponse = (body: unknown) =>
+    new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
+
   describe('useUpdatesList', () => {
     it('polls at 3000ms while updates are running', async () => {
       const runningList: UpdatesList = {
@@ -173,10 +177,7 @@ describe('updates queries', () => {
       let callCount = 0;
       const fetchMock = vi.fn(async () => {
         callCount++;
-        return {
-          ok: true,
-          json: async () => runningOp,
-        } as Response;
+        return jsonResponse(runningOp);
       });
       vi.stubGlobal('fetch', fetchMock);
 
@@ -209,10 +210,7 @@ describe('updates queries', () => {
       let callCount = 0;
       const fetchMock = vi.fn(async () => {
         callCount++;
-        return {
-          ok: true,
-          json: async () => runningOp,
-        } as Response;
+        return jsonResponse(runningOp);
       });
       vi.stubGlobal('fetch', fetchMock);
 
@@ -245,10 +243,7 @@ describe('updates queries', () => {
       let callCount = 0;
       const fetchMock = vi.fn(async () => {
         callCount++;
-        return {
-          ok: true,
-          json: async () => runningOp,
-        } as Response;
+        return jsonResponse(runningOp);
       });
       vi.stubGlobal('fetch', fetchMock);
 
@@ -277,10 +272,7 @@ describe('updates queries', () => {
           started_at: '2024-01-15T14:00:00Z',
           finished_at: '2024-01-15T14:05:00Z',
         } as any;
-        return {
-          ok: true,
-          json: async () => endedOp,
-        } as Response;
+        return jsonResponse(endedOp);
       });
       vi.stubGlobal('fetch', fetchMock);
 
@@ -310,10 +302,7 @@ describe('updates queries', () => {
       let callCount = 0;
       const fetchMock = vi.fn(async () => {
         callCount++;
-        return {
-          ok: true,
-          json: async () => endedOp,
-        } as Response;
+        return jsonResponse(endedOp);
       });
       vi.stubGlobal('fetch', fetchMock);
 

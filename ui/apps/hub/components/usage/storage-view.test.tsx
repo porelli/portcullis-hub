@@ -246,10 +246,11 @@ describe('<StorageView>', () => {
     expect(
       [...folders.querySelectorAll<HTMLElement>('tbody tr')].map((r) => [...r.querySelectorAll('td')].map(txt).concat(r.hasAttribute('data-usage-dim') ? ['dim'] : []))
     ).toEqual([
-      ['Family photos family-photos', '≥ 1.2 TiB the figure is a lower bound', 'immich, nextcloud-family'],
+      // A lower bound keeps its age (the old sizeHtml); "not measured" is said once.
+      ['Family photos family-photos', '≥ 1.2 TiB the figure is a lower bound · measured 3 h ago', 'immich, nextcloud-family'],
       ['Family media family-media', '1.9 TiB measured 3 h ago', 'jellyfin'],
       ['Scans scans', '12.0 GiB measured 72 h ago', 'paperless', 'dim'],
-      ['Music music', 'not measured not measured yet', '—'],
+      ['Music music', 'not measured yet', '—'],
     ]);
 
     // Core.
@@ -305,7 +306,7 @@ describe('<StorageView>', () => {
     expect(lrows[4]!.hasAttribute('data-usage-dim')).toBe(true);
     const folders = [...container.querySelectorAll<HTMLElement>('[data-usage-section="folders"] [data-usage-item]')];
     expect(folders.map((r) => [txt(r.querySelector('[data-usage-l1]')), txt(r.querySelector('[data-usage-l2]'))])).toEqual([
-      ['Family photos ≥ 1.2 TiB', 'the figure is a lower bound · used by immich, nextcloud-family'],
+      ['Family photos ≥ 1.2 TiB', 'the figure is a lower bound · measured 3 h ago · used by immich, nextcloud-family'],
       ['Family media 1.9 TiB', 'measured 3 h ago · used by jellyfin'],
       ['Scans 12.0 GiB', 'measured 72 h ago · used by paperless'],
       ['Music not measured', 'not measured yet'],

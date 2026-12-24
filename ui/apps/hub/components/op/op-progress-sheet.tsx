@@ -28,7 +28,7 @@ import { useLastOpRecord, useOpRecord, useStopOp } from '../../lib/updates/queri
 import { instName, type CatalogMap } from '../../lib/apps/model';
 import { OpSteps } from './op-steps';
 import { OpThen } from './op-then';
-import { STOP_QUESTIONS, opPhase, opWords, stopRefusal, type OpPhase, type OpWords } from './op-words';
+import { stopQuestion, opPhase, opWords, stopRefusal, type OpPhase, type OpWords } from './op-words';
 import { opEndpoints } from './op-endpoints';
 
 const KEEPS_GOING = 'you can close this, it keeps going';
@@ -155,7 +155,7 @@ export function OpProgressSheet({ instance, opId, onClose, onOpen }: OpProgressS
   const stoppingShown = !!record && (!!record.running || resumable) && (!!record.stopping || sending);
   const showConfirm = confirming && canStop;
   // The op's own question when its Stop undoes nothing (a measurement keeps what it measured).
-  const stopAsk = STOP_QUESTIONS[record?.op ?? ''] ?? {
+  const stopAsk = stopQuestion(record?.op ?? '') ?? {
     q: `Stop ${lcFirst(words.ing)} ${name} and undo what it did?`,
     yes: 'Yes, stop',
   };

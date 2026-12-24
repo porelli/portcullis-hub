@@ -978,6 +978,54 @@ func TestDoctorScanResultNumbers(t *testing.T) {
 	if r.Result["scanned"] != "11" {
 		t.Errorf("Result[scanned] = %q, want %q", r.Result["scanned"], "11")
 	}
+
+	// The busy target's step (labelled with its own path) is finished as
+	// skipped, with why; every other step is done without a detail.
+	for i, s := range r.Steps {
+		if s.State != StepDone {
+			t.Errorf("Steps[%d] %q state = %q, want done", i, s.Label, s.State)
+		}
+		if s.Label == "/srv/test1" {
+			if !strings.HasPrefix(s.Detail, "skipped: ") || !strings.Contains(s.Detail, "busy") {
+				t.Errorf("busy step detail = %q, want skipped: …busy…", s.Detail)
+			}
+		} else if strings.HasPrefix(s.Detail, "skipped: ") {
+			t.Errorf("Steps[%d] %q detail = %q, want not skipped", i, s.Label, s.Detail)
+		}
+	}
+}
+
+// M2: targets left after a shutdown are finished as skipped, never left
+// waiting in the ended record.
+func TestDoctorScanShutdownSkipsSteps(t *testing.T) {
+	f, _ := scanFixture(t)
+	f.h.SetPeople(newFakePeople())
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	f.h.scanCacheMu.Lock()
+	f.h.scanCtx = ctx
+	f.h.scanCacheMu.Unlock()
+	testScanHook = cancel // the first scanned target ends the Hub's context
+	defer func() { testScanHook = nil }()
+
+	if _, err := f.h.StartDoctorScan(admin); err != nil {
+		t.Fatal(err)
+	}
+	r := waitDoctorOp(t, f.h)
+	if len(r.Steps) < 2 {
+		t.Fatalf("steps = %+v, want at least 2 targets", r.Steps)
+	}
+	if r.Steps[0].State != StepDone || r.Steps[0].Detail != "" {
+		t.Errorf("first step = %+v, want done (scanned)", r.Steps[0])
+	}
+	for i, s := range r.Steps[1:] {
+		if s.State != StepDone || s.Detail != "skipped: the Hub is shutting down" {
+			t.Errorf("Steps[%d] = %q %q, want done, skipped: the Hub is shutting down", i+1, s.State, s.Detail)
+		}
+	}
+	if r.Scan == nil || r.Scan.Skipped != len(r.Steps)-1 {
+		t.Errorf("scan = %+v, want %d skipped", r.Scan, len(r.Steps)-1)
+	}
 }
 
 // TestDoctorScanSteps: mid-scan, 12 steps with exactly 5 done while running.

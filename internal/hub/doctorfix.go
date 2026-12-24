@@ -863,6 +863,15 @@ func (rebindPortFixer) Apply(h *Hub, f doctor.Finding, params map[string]string,
 	}
 	inst := c0.port.Instance
 	steps := (rebindPortFixer{}).Steps(f, params)
+	// The restart step names the app as the preview's line does (its
+	// display name; Steps alone only has the id).
+	if c0.tmpl != nil {
+		for i := range steps {
+			if steps[i].Key == "restart" {
+				steps[i].Label = "Restart " + appName(c0.tmpl)
+			}
+		}
+	}
 	return h.startAsync(inst, OpRebind, actor, steps, func(ctx context.Context, ready func()) (map[string]string, []string, error) {
 		p := progressFrom(ctx)
 		var changes []settingChange

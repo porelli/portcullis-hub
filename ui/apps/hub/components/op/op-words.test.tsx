@@ -1,6 +1,16 @@
 import { describe, it, expect } from 'vitest';
-import { opPhase, opWords } from './op-words';
+import { opPhase, opWords, stopQuestion } from './op-words';
 import { failed, failedAfterSwitch, running, settingUp, stopped } from './test-fixtures';
+
+describe('stopQuestion', () => {
+  it("is the op's own question, never a prototype member", () => {
+    expect(stopQuestion('usage_measure')?.yes).toBe('Stop');
+    expect(stopQuestion('update')).toBeUndefined();
+    for (const op of ['toString', 'constructor', '__proto__', 'hasOwnProperty', '']) {
+      expect(stopQuestion(op)).toBeUndefined();
+    }
+  });
+});
 
 describe('opWords', () => {
   it('update: Updating, failed, was not updated', () => {

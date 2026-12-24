@@ -4,7 +4,8 @@ import { useMutation, useQueryClient, useQuery } from '@tanstack/react-query';
 import {
   api,
   unwrap,
-  ApiError,
+  requestJSON,
+  requestResult,
   type UpdatesList,
   type UpdateSettings,
   type UpdatePreview,
@@ -75,18 +76,7 @@ export function useUpdatePreview(id: string, options: { enabled?: boolean } = {}
 
 /** GET …/op?op_id=: one record, under the query key ['op-record', instance, opId]. */
 export async function fetchOpRecord(instance: string, opId: string): Promise<OpRecord> {
-  const endpoints = opEndpoints(instance);
-  const path = endpoints.record(opId);
-  // Build absolute URL for fetch (required in Node.js test environment)
-  const base = typeof window !== 'undefined' ? window.location.origin : 'http://localhost';
-  const url = path.startsWith('http') ? path : `${base}${path}`;
-  const req = new Request(url, { credentials: 'same-origin' });
-  const res = await fetch(req);
-  if (!res.ok) {
-    const text = await res.text();
-    throw new ApiError(text || `${res.status} ${res.statusText}`, res.status);
-  }
-  return res.json();
+  return requestJSON<OpRecord>(opEndpoints(instance).record(opId));
 }
 
 /** How many failed reads of an op record end a watcher that follows it (the sheet still says why). */
@@ -141,16 +131,7 @@ export function useOpRecordAt(poll: string | undefined, opId: string | undefined
         throw new Error('Invalid poll URL: failed security validation');
       }
 
-      // Build absolute URL for fetch (required in Node.js test environment)
-      const base = typeof window !== 'undefined' ? window.location.origin : 'http://localhost';
-      const url = poll.startsWith('http') ? poll : `${base}${poll}`;
-      const req = new Request(url, { credentials: 'same-origin' });
-      const res = await fetch(req);
-      if (!res.ok) {
-        const text = await res.text();
-        throw new ApiError(text || `${res.status} ${res.statusText}`, res.status);
-      }
-      return res.json();
+      return requestJSON<OpRecord>(poll);
     },
     (data) => {
       if (!data) return 1000;
@@ -172,20 +153,7 @@ export function useOpRecordAt(poll: string | undefined, opId: string | undefined
 export function useLastOpRecord(instance: string, options: { enabled?: boolean } = {}) {
   return useQuery({
     queryKey: ['op-record', instance, 'last'],
-    queryFn: async () => {
-      const endpoints = opEndpoints(instance);
-      const path = endpoints.record();
-      // Build absolute URL for fetch (required in Node.js test environment)
-      const base = typeof window !== 'undefined' ? window.location.origin : 'http://localhost';
-      const url = path.startsWith('http') ? path : `${base}${path}`;
-      const req = new Request(url, { credentials: 'same-origin' });
-      const res = await fetch(req);
-      if (!res.ok) {
-        const text = await res.text();
-        throw new ApiError(text || `${res.status} ${res.statusText}`, res.status);
-      }
-      return res.json();
-    },
+    queryFn: () => requestJSON<OpRecord>(opEndpoints(instance).record()),
     enabled: options.enabled ?? true,
     staleTime: 0,
     refetchOnMount: 'always',
@@ -209,30 +177,14 @@ export function useStopOp(instance: string) {
         throw new Error('This operation cannot be stopped');
       }
 
-      // Build absolute URL for fetch (required in Node.js test environment)
-      const base = typeof window !== 'undefined' ? window.location.origin : 'http://localhost';
-      const url = stopPath.startsWith('http') ? stopPath : `${base}${stopPath}`;
-      const req = new Request(url, {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ op_id: opId }),
-      });
-      const res = await fetch(req);
-
-      if (res.status === 409) {
-        const body = await res.json();
-        if (body && typeof body === 'object' && 'op' in body) {
-          return { refused: true, record: body as OpRecord };
-        }
+      const res = await requestResult(stopPath, { method: 'POST', body: { op_id: opId } });
+      // A 409 with the op record: it can't be stopped (refused). Any other
+      // answer is unwrapped: the record, or an ApiError (never a raw body).
+      const body: unknown = res.error;
+      if (res.response.status === 409 && body && typeof body === 'object' && 'op' in body) {
+        return { refused: true, record: body as OpRecord };
       }
-
-      if (!res.ok) {
-        const text = await res.text();
-        throw new ApiError(text || `${res.status} ${res.statusText}`, res.status);
-      }
-
-      return { refused: false, record: await res.json() };
+      return { refused: false, record: await unwrap<OpRecord>(res) };
     },
     onSuccess: ({ record }, opId) => {
       if (record.op_id === opId) queryClient.setQueryData(['op-record', instance, opId], record);
