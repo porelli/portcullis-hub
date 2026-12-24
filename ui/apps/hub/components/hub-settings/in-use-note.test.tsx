@@ -8,7 +8,7 @@ import { axe } from 'vitest-axe';
 import { ApiError } from '@portcullis/api';
 import { InUseNote } from './in-use-note';
 import { refusalOf } from '../../lib/hub-settings/refusal';
-import { AXE_RULES } from '../../test/test-render';
+import { AXE_RULES, linkHref } from '../../test/test-render';
 
 afterEach(cleanup);
 
@@ -39,8 +39,9 @@ describe('<InUseNote>', () => {
     expect(items).toHaveLength(4);
 
     // Known kinds on Hub routes: links.
-    expect(screen.getByRole('link', { name: /nextcloud/ }).getAttribute('href')).toBe('/apps/instance/?id=nextcloud');
-    expect(screen.getByRole('link', { name: /g1/ }).getAttribute('href')).toBe('/access/?section=ssh&sub=grants');
+    // next/link (in-app navigation); jsdom drops the export's trailing slash.
+    expect(linkHref(screen.getByRole('link', { name: /nextcloud/ }))).toBe('/apps/instance/?id=nextcloud');
+    expect(linkHref(screen.getByRole('link', { name: /g1/ }))).toBe('/access/?section=ssh&sub=grants');
 
     // The hostile id: its text, no element, no link.
     expect(items[2]!.textContent).toContain(HOSTILE);

@@ -6,7 +6,8 @@
  * sidebar's amber 2, every tab's placeholder, the controls styled
  * (TestSettingsControlsStyled), the old #settings hashes (the two route
  * lines; Review Focus 6), the arrow keys (and the focus after a Stay on a
- * guarded arrow pick), an offline server's red and no counts at all
+ * guarded arrow pick), the browser's Back with unsaved work (Stay keeps
+ * the tab and the URL; Review Focus 1), an offline server's red and no counts at all
  * (Review Focus 2), the phone's tab strip (Review Focus 5) and an
  * impersonating admin's switches (no write). The helpers' guard fails any
  * test on a console error or CSP violation.
@@ -241,6 +242,48 @@ for (const theme of ['dark', 'light'] as const) {
       await expect(page).toHaveURL(`${HUB_URL}settings/?section=network`);
       await markDirty(page, null);
       await expectNoHorizontalScroll(page);
+    });
+
+    test('Back with unsaved work asks', async ({ page }) => {
+      await routeSettings(page, 'base');
+      const here = () => new URL(page.url()).pathname + new URL(page.url()).search;
+      // The Hub's root, then the sidebar's Settings (a client-side push, so
+      // Back is a popstate in the same document), then the Network tab.
+      await page.goto(HUB_URL);
+      await expect(page.locator('header').getByText(LONG_PORTAL_NAME)).toBeVisible();
+      await settle(page);
+      const rootUrl = here();
+      if (isPhone(page)) await page.getByRole('button', { name: 'Open navigation' }).click();
+      await page.locator(isPhone(page) ? '#pc-nav-drawer #settings-tab' : '#pc-sidebar #settings-tab').click();
+      await page.waitForURL(`${HUB_URL}settings/`);
+      if (isPhone(page) && (await page.locator('#pc-nav-drawer').count()) > 0) await page.keyboard.press('Escape');
+      await expect(page.getByRole('tablist', { name: 'Settings sections' })).toBeVisible();
+      expect(await page.evaluate(() => performance.getEntriesByType('navigation').length)).toBe(1);
+      await tab(page, 'network').click();
+      await expectShown(page, 'network');
+      await expect(page).toHaveURL(`${HUB_URL}settings/?section=network`);
+
+      // Unsaved work on Network, then Back: the dialog, Stay focused; Stay
+      // keeps the tab and the URL.
+      await markDirty(page, 'Network');
+      const dlg = page.getByRole('alertdialog').or(page.getByRole('dialog'));
+      await page.goBack({ waitUntil: 'commit' }).catch(() => null);
+      await expect(dlg.getByRole('heading', { name: 'Leave Network?' })).toBeVisible();
+      await expect(dlg.getByText('Its unsaved changes are lost.')).toBeVisible();
+      await expect(dlg.getByRole('button', { name: 'Stay' })).toBeFocused();
+      await expectNoA11yViolations(page);
+      await dlg.getByRole('button', { name: 'Stay' }).click();
+      await expect(dlg).toHaveCount(0);
+      await expect.poll(here).toBe('/settings/?section=network');
+      await expectShown(page, 'network');
+      await expectNoHorizontalScroll(page);
+
+      // Back again, and Leave goes to the root.
+      await page.goBack({ waitUntil: 'commit' }).catch(() => null);
+      await expect(dlg.getByRole('heading', { name: 'Leave Network?' })).toBeVisible();
+      await dlg.getByRole('button', { name: 'Leave' }).click();
+      await expect.poll(here).toBe(rootUrl);
+      await expect(page.locator('[data-settings-section]')).toHaveCount(0);
     });
 
     test('danger and none: an offline server is red', async ({ page }) => {

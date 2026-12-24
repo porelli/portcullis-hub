@@ -15,7 +15,7 @@ import { SettingsCard } from './settings-card';
 import { useCardDraft } from '../../lib/hub-settings/draft';
 import { refusalOf, shownRefusal, type Refusal } from '../../lib/hub-settings/refusal';
 import { useFreshThen } from '../../lib/access/fresh';
-import { AXE_RULES } from '../../test/test-render';
+import { AXE_RULES, linkHref } from '../../test/test-render';
 import { IMPERSONATING, json, makeSession, mockApi, newQueryClient } from '../../../../packages/ui/test/session-fixture';
 
 const FA = {
@@ -179,7 +179,7 @@ describe('<CardFooter>', () => {
     let alert = await screen.findByRole('alert');
     expect(alert.textContent).toContain('This template is in use.');
     expect(alert.textContent).toContain('Used by:');
-    expect(screen.getByRole('link', { name: /nextcloud/ }).getAttribute('href')).toBe('/apps/instance/?id=nextcloud');
+    expect(linkHref(screen.getByRole('link', { name: /nextcloud/ }))).toBe('/apps/instance/?id=nextcloud');
     expect((await axe(container, AXE_RULES)).violations).toEqual([]);
 
     const fresh = refusalOf(new ApiError('A fresh sign-in is required.', 403, 'fresh_auth_required'));

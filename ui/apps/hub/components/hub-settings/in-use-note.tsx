@@ -2,13 +2,14 @@
 
 /**
  * <InUseNote refusal>: an in_use refusal inline (role="alert"): its text,
- * then "Used by:" and one item per ref in refusal.by. A ref is a link
- * (refHref) only when its kind and id pass the API's own ref pattern
+ * then "Used by:" and one item per ref in refusal.by. A ref is an in-app
+ * link (next/link, as the rest of the app; refHref) only when its kind and id pass the API's own ref pattern
  * (isValidRef, the one parseBy uses) and
  * the link's path is a Hub route (ROUTE_PATHS.hub); anything else is its
  * id as <Mono> text (Review Focus 3: a hostile id is only ever text). No
  * refs (by empty or missing): just the text.
  */
+import Link from 'next/link';
 import { isValidRef, type InUseRef } from '@portcullis/api';
 import { Mono } from '@portcullis/ui';
 import { ROUTE_PATHS } from '@portcullis/routes';
@@ -50,7 +51,17 @@ function RefItem({ r }: { r: InUseRef }) {
   ) : (
     id
   );
-  return <li>{href ? <a href={href} className="text-accent underline-offset-2 hover:underline">{label}</a> : label}</li>;
+  return (
+    <li>
+      {href ? (
+        <Link href={href} className="text-accent underline-offset-2 hover:underline">
+          {label}
+        </Link>
+      ) : (
+        label
+      )}
+    </li>
+  );
 }
 
 export function InUseNote({ refusal }: { refusal: Refusal }) {
