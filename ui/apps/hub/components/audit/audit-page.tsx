@@ -14,9 +14,12 @@
  *   from the answer's access.state: the page never asks another URL), the
  *   incomplete note (data-audit-incomplete, from the answer's incomplete),
  *   <AuditTable> (or the empty words), then Older while the last page has
- *   a next, else "That's the whole audit log.".
- * - A failed read: "Failed to load the audit log: <status> <message>."
- *   with Try again (role="alert"); a failed Older keeps the rows.
+ *   a next, else "That’s the whole audit log.".
+ * - A failed first-page read (on open, a filter change or Refresh):
+ *   "Failed to load the audit log: <status> <message>." with Try again
+ *   (role="alert", refresh()) in place of the rows; a failed Older keeps
+ *   the rows, its Try again reads that page again.
+ * - The copy is the mockup's, with its typographic quotes (ruling R13).
  */
 import * as React from 'react';
 import { AlertTriangle, Info, RefreshCw, XCircle } from 'lucide-react';
@@ -28,7 +31,7 @@ import { AuditFilter } from './audit-filter';
 import { AuditTable } from './audit-table';
 
 export const AUDIT_INTRO =
-  'Every change made on the Hub and on the people page (people, groups, app settings, AI). Pick "via AI" to see only the changes made through the Portcullis MCP, or add the AI requests from the access log.';
+  'Every change made on the Hub and on the people page (people, groups, app settings, AI). Pick \u201cvia AI\u201d to see only the changes made through the Portcullis MCP, or add the AI requests from the access log.';
 
 function errorText(err: Error): string {
   const message = (err.message || 'failed').trim().replace(/\.+$/, '');
@@ -88,8 +91,9 @@ export function AuditPage() {
       <p className="max-w-3xl text-sm text-text-muted">{AUDIT_INTRO}</p>
       <AuditFilter value={filter} onChange={setFilter} />
 
-      {query.error && !loaded ? (
-        <LoadError error={query.error} onRetry={() => void query.refetch()} />
+      {query.error && !query.isFetchNextPageError ? (
+        // The first page's read failed (on open, a filter change or Refresh): the alert, no rows, as drawn.
+        <LoadError error={query.error} onRetry={() => void refresh()} />
       ) : !loaded ? (
         <Skeleton data-audit-loading="" className="h-32 w-full" />
       ) : (
@@ -98,7 +102,7 @@ export function AuditPage() {
             <div data-audit-unavailable="" className={`${NOTE} border-info/40 bg-info/10`}>
               <Info className="mt-0.5 h-4 w-4 shrink-0 text-info-text" aria-hidden="true" />
               <span className="min-w-0">
-                The AI access log can&apos;t be read right now
+                The AI access log can{'\u2019'}t be read right now
                 {access.why ? (
                   <>
                     {' ('}
@@ -114,7 +118,7 @@ export function AuditPage() {
             <div data-audit-incomplete="" className={`${NOTE} border-warn/60 bg-warn/10`}>
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warn-text" aria-hidden="true" />
               <span className="min-w-0">
-                Some AI requests may be missing: a gate replica&apos;s access log couldn&apos;t all be read right now.
+                Some AI requests may be missing: a gate replica{'\u2019'}s access log couldn{'\u2019'}t all be read right now.
               </span>
             </div>
           )}
@@ -140,7 +144,7 @@ export function AuditPage() {
             </div>
           ) : items.length ? (
             <p data-audit-end="" className="text-sm text-text-muted">
-              That&apos;s the whole audit log.
+              That{'\u2019'}s the whole audit log.
             </p>
           ) : null}
         </>

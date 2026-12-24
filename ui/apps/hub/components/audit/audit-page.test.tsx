@@ -24,7 +24,7 @@ afterEach(() => {
 });
 
 const INTRO =
-  'Every change made on the Hub and on the people page (people, groups, app settings, AI). Pick "via AI" to see only the changes made through the Portcullis MCP, or add the AI requests from the access log.';
+  'Every change made on the Hub and on the people page (people, groups, app settings, AI). Pick \u201cvia AI\u201d to see only the changes made through the Portcullis MCP, or add the AI requests from the access log.';
 
 const rows = () => Array.from(document.querySelectorAll('tbody tr'));
 const status = () => document.querySelector('[data-audit-status]')!.textContent;
@@ -91,7 +91,7 @@ describe('<AuditPage>', () => {
       expect(n).toBeTruthy();
       return n!;
     });
-    expect(inc.textContent).toBe("Some AI requests may be missing: a gate replica's access log couldn't all be read right now.");
+    expect(inc.textContent).toBe('Some AI requests may be missing: a gate replica\u2019s access log couldn\u2019t all be read right now.');
     await waitFor(() => expect(rows()).toHaveLength(2));
     expect(rows()[0]!.getAttribute('data-audit-source')).toBe('access');
     expect(status()).toBe('Audit log via AI and AI requests (last 100 of each) · newest first · read just now');
@@ -114,7 +114,7 @@ describe('<AuditPage>', () => {
       return n!;
     });
     expect(un.textContent).toBe(
-      "The AI access log can't be read right now (503 no gate data directory): showing the changes made via AI only."
+      'The AI access log can\u2019t be read right now (503 no gate data directory): showing the changes made via AI only.'
     );
     expect(within(un).getByText('503 no gate data directory').tagName).toBe('CODE');
     expect(document.querySelector('[data-audit-incomplete]')).toBeNull();
@@ -133,12 +133,12 @@ describe('<AuditPage>', () => {
     );
     const r = renderWithSession(<AuditPage />);
     await waitFor(() => expect(rows()).toHaveLength(100));
-    expect(screen.queryByText("That's the whole audit log.")).toBeNull();
+    expect(screen.queryByText('That\u2019s the whole audit log.')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Older' }));
     await waitFor(() => expect(rows()).toHaveLength(101));
     expect(rows()[100]!.textContent).toContain('older');
     expect(screen.queryByRole('button', { name: 'Older' })).toBeNull();
-    expect(screen.getByText("That's the whole audit log.")).toBeTruthy();
+    expect(screen.getByText('That\u2019s the whole audit log.')).toBeTruthy();
     expect(document.getElementById('pd-audit-h')!.textContent).toBe('Audit log (last 101 changes)');
     expect(reads).toEqual([
       { filter: 'all', before: null },
@@ -151,7 +151,7 @@ describe('<AuditPage>', () => {
     serveAudit(() => json(page([])));
     renderWithSession(<AuditPage />);
     await screen.findByText('No changes yet.');
-    expect(screen.queryByText("That's the whole audit log.")).toBeNull();
+    expect(screen.queryByText('That\u2019s the whole audit log.')).toBeNull();
     fireEvent.click(screen.getByRole('radio', { name: 'Changes made via AI' }));
     await screen.findByText('Nothing made via AI yet');
     expect(screen.getByText('Changes made through the Portcullis MCP show here, with the AI client\u2019s name.')).toBeTruthy();
@@ -172,5 +172,34 @@ describe('<AuditPage>', () => {
     await waitFor(() => expect(rows()).toHaveLength(4));
     expect(screen.queryByRole('alert')).toBeNull();
     expect(reads).toHaveLength(2);
+    cleanup();
+
+    // A failed Refresh after a read: the alert as drawn (no rows), Try again reads the first page again.
+    fail = false;
+    const reads2 = serveAudit((_f, before) =>
+      fail
+        ? new Response('open audit.jsonl: permission denied', { status: 500 })
+        : json(before ? page([entry({ target: 'older' })]) : page(ENTRIES, { next: 'c/1' }))
+    );
+    renderWithSession(<AuditPage />);
+    await waitFor(() => expect(rows()).toHaveLength(4));
+    fireEvent.click(screen.getByRole('button', { name: 'Older' }));
+    await waitFor(() => expect(rows()).toHaveLength(5));
+    fail = true;
+    fireEvent.click(document.querySelector<HTMLButtonElement>('[data-act="audit-reload"]')!);
+    const again = await screen.findByRole('alert');
+    expect(again.textContent).toBe('Failed to load the audit log: 500 open audit.jsonl: permission denied.Try again');
+    expect(rows()).toHaveLength(0);
+    expect(screen.queryByRole('button', { name: 'Older' })).toBeNull();
+    fail = false;
+    fireEvent.click(within(again).getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(rows()).toHaveLength(4));
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(reads2).toEqual([
+      { filter: 'all', before: null },
+      { filter: 'all', before: 'c/1' },
+      { filter: 'all', before: null },
+      { filter: 'all', before: null },
+    ]);
   });
 });
