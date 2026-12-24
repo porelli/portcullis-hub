@@ -114,6 +114,9 @@ type SSHHostGroupView struct {
 type SSHHostGroupEditable struct {
 	state.SSHHostGroup
 	HostCerts bool `json:"host_certs"`
+	// NoHostCerts is always nil: it shadows the stored no_host_certs out
+	// of the JSON, so host_certs is the one fact.
+	NoHostCerts *bool `json:"no_host_certs,omitempty"`
 }
 
 // SSHHostGroups lists the host groups.

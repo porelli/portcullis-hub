@@ -3541,6 +3541,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** @description {rows, privileged, why, confirm_required, fresh_required}: the host group's access as it would be, plus the check of POST /api/ssh/grants/check. The four check fields are absent when the draft can't be checked (e.g. a group the directory doesn't know). */
         post: operations["postSshGrantsPreview"];
         delete?: never;
         options?: never;
@@ -3587,7 +3588,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description {host_groups: [...]}. Each carries editable (exactly the body PUT /api/ssh/hostgroups/{id} takes, with host_certs) and grant_ids (the grants on it, sorted). */
+        /** @description {host_groups: [...]}. Each carries editable (exactly the body PUT /api/ssh/hostgroups/{id} takes, with host_certs as its one host-certificate field, never no_host_certs) and grant_ids (the grants on it, sorted). */
         get: operations["getSshHostgroups"];
         put?: never;
         post: operations["postSshHostgroups"];

@@ -315,10 +315,11 @@ func (s *Server) handleSSHPreviewGrant(w http.ResponseWriter, r *http.Request) {
 }
 
 // grantPreview is the administrators' preview: the rows plus the
-// server's check of the draft.
+// server's check of the draft (left out when the draft can't be checked:
+// an unknown group or host group).
 type grantPreview struct {
 	Rows []sshaccess.PreviewRow `json:"rows"`
-	hub.GrantCheck
+	*hub.GrantCheck
 }
 
 // handleSSHAdminPreviewGrant is POST /api/ssh/grants/preview.
@@ -336,12 +337,11 @@ func (s *Server) handleSSHAdminPreviewGrant(w http.ResponseWriter, r *http.Reque
 		writeAnyErr(w, err)
 		return
 	}
-	chk, err := s.Hub.CheckGrant(r.Context(), c, g)
-	if err != nil {
-		writeAnyErr(w, err)
-		return
+	ans := grantPreview{Rows: rows}
+	if chk, err := s.Hub.CheckGrant(r.Context(), c, g); err == nil {
+		ans.GrantCheck = &chk
 	}
-	writeJSON(w, grantPreview{Rows: rows, GrantCheck: chk})
+	writeJSON(w, ans)
 }
 
 // handleSSHCheckGrant is POST /api/ssh/grants/check (no MCP tool): what

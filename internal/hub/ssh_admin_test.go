@@ -393,8 +393,13 @@ func TestSSHHostGroupViewFacts(t *testing.T) {
 		if !slices.Equal(v.GrantIDs, []string{"g-a-web", "g-deploy", "g-web"}) {
 			t.Errorf("grant ids %v", v.GrantIDs)
 		}
-		if v.Editable.Label != "Web" || v.Editable.HostCerts || !v.Editable.NoHostCerts || !slices.Equal(v.Editable.VPNVia, []string{"netbird"}) {
+		if v.Editable.Label != "Web" || v.Editable.HostCerts || !slices.Equal(v.Editable.VPNVia, []string{"netbird"}) {
 			t.Errorf("editable %+v", v.Editable)
+		}
+		// One fact: host_certs, never the stored no_host_certs.
+		raw, _ := json.Marshal(v.Editable)
+		if strings.Contains(string(raw), "no_host_certs") || !strings.Contains(string(raw), `"host_certs":false`) {
+			t.Errorf("editable JSON %s", raw)
 		}
 		return
 	}

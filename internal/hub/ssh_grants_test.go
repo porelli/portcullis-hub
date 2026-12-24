@@ -649,6 +649,11 @@ func TestCheckGrantMatchesSave(t *testing.T) {
 		{"port forwarding", state.SSHGrant{Group: "ssh_ops", HostGroup: "web", Accounts: own, Sudo: "none", PortForwarding: true}, false, "", want{}},
 		{"agent forwarding", state.SSHGrant{Group: "ssh_ops", HostGroup: "web", Accounts: own, Sudo: "none", AgentForwarding: true}, false, "forwarding", want{true, true, true}},
 		{"host report (RR-H1)", state.SSHGrant{Group: "ssh_ops", HostGroup: "web", Accounts: []string{"deploy"}, Sudo: "none"}, false, "the account deploy (it has sudo on host web-2)", want{true, true, true}},
+		// An edit of a stored grant: one that doesn't send its group_id
+		// counts as another group (widening: the proof); with it, a
+		// narrowing edit needs nothing.
+		{"narrowing edit without group_id", state.SSHGrant{ID: "g-web", Group: "ssh_web", HostGroup: "web", Accounts: own, Sudo: "none", TTLHours: 1}, false, "", want{fresh: true}},
+		{"narrowing edit with group_id", state.SSHGrant{ID: "g-web", Group: "ssh_web", GroupID: 11, HostGroup: "web", Accounts: own, Sudo: "none", TTLHours: 1}, false, "", want{}},
 		{"unchanged privileged", state.SSHGrant{Group: "ssh_ops", HostGroup: "web", Accounts: own, Sudo: "full"}, true, "sudo", want{true, false, false}},
 	}
 	for _, c := range cases {
@@ -720,5 +725,31 @@ func TestCheckGrantRules(t *testing.T) {
 	w, _ := f.h.CheckGrant(context.Background(), asAdmin, state.SSHGrant{ID: "g-web", Group: "ssh_web", HostGroup: "web", Accounts: []string{"{username}", "backup"}})
 	if w.Privileged || w.ConfirmRequired || !w.FreshRequired {
 		t.Errorf("widening edit check %+v", w)
+	}
+}
+
+// TestEditWithoutGroupIDWidens: an edit that doesn't send the grant's
+// group_id is judged as another group (widening), as it always was:
+// refused for a delegate and through the AI (set_ssh_grant never sends
+// one), a fresh sign-in for an administrator; with the group_id, a
+// narrowing edit passes.
+func TestEditWithoutGroupIDWidens(t *testing.T) {
+	f := newGrantFixture(t)
+	edit := state.SSHGrant{ID: "g-web", Group: "ssh_web", HostGroup: "web", Accounts: []string{"{username}"}, Sudo: "none", TTLHours: 1}
+	if _, err := f.h.SaveGrant(context.Background(), asDelegate, edit, "", nil); err == nil || err.Error() != TextOnlyAdminsWiden {
+		t.Errorf("delegate's narrowing edit without group_id = %v, want %q", err, TextOnlyAdminsWiden)
+	}
+	if _, err := f.h.SaveGrant(context.Background(), asAI, edit, "", nil); sshStatusOf(err) != 403 || !strings.Contains(err.Error(), "AI") {
+		t.Errorf("AI narrowing edit without group_id = %v", err)
+	}
+	if _, err := f.h.SaveGrant(context.Background(), asAdmin, edit, "", nil); !errors.Is(err, freshauth.ErrRequired) {
+		t.Errorf("admin narrowing edit without group_id or proof = %v, want the fresh refusal", err)
+	}
+	if chk, err := f.h.CheckGrant(context.Background(), asAdmin, edit); err != nil || !chk.FreshRequired {
+		t.Errorf("check of it = %+v %v, want fresh_required", chk, err)
+	}
+	edit.GroupID = 11
+	if _, err := f.h.SaveGrant(context.Background(), asDelegate, edit, "", nil); err != nil {
+		t.Errorf("delegate's narrowing edit with group_id = %v", err)
 	}
 }

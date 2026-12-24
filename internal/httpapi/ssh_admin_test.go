@@ -318,7 +318,7 @@ func TestSSHHostGroupEditable(t *testing.T) {
 	var g struct {
 		ID string `json:"id"`
 	}
-	json.Unmarshal([]byte(mustDo(t, e.hub, "root", "POST", "/api/ssh/grants", `{"group":"lab-users","host_group":"lab","accounts":["{username}"],"sudo":"none"}`, 200)), &g)
+	mustDecode(t, mustDo(t, e.hub, "root", "POST", "/api/ssh/grants", `{"group":"lab-users","host_group":"lab","accounts":["{username}"],"sudo":"none"}`, 200), &g)
 	type view struct {
 		ID       string          `json:"id"`
 		Editable json.RawMessage `json:"editable"`
@@ -328,7 +328,7 @@ func TestSSHHostGroupEditable(t *testing.T) {
 		var v struct {
 			HostGroups []view `json:"host_groups"`
 		}
-		json.Unmarshal([]byte(mustDo(t, e.hub, "root", "GET", "/api/ssh/hostgroups", "", 200)), &v)
+		mustDecode(t, mustDo(t, e.hub, "root", "GET", "/api/ssh/hostgroups", "", 200), &v)
 		out := map[string]view{}
 		for _, x := range v.HostGroups {
 			out[x.ID] = x
@@ -372,7 +372,7 @@ func TestGrantPreviewCarriesCheck(t *testing.T) {
 	mustDo(t, e.hub, "root", "POST", "/api/ssh/hostgroups", `{"id":"lab","label":"Lab"}`, 204)
 	body := `{"group":"lab-users","host_group":"lab","accounts":["{username}"],"sudo":"full"}`
 	var pv map[string]json.RawMessage
-	json.Unmarshal([]byte(mustDo(t, e.hub, "root", "POST", "/api/ssh/grants/preview", body, 200)), &pv)
+	mustDecode(t, mustDo(t, e.hub, "root", "POST", "/api/ssh/grants/preview", body, 200), &pv)
 	for _, k := range []string{"rows", "privileged", "why", "confirm_required", "fresh_required"} {
 		if _, ok := pv[k]; !ok {
 			t.Errorf("preview has no %s: %v", k, pv)
@@ -382,7 +382,7 @@ func TestGrantPreviewCarriesCheck(t *testing.T) {
 		t.Errorf("preview check %v", pv)
 	}
 	var chk map[string]any
-	json.Unmarshal([]byte(mustDo(t, e.hub, "root", "POST", "/api/ssh/grants/check", body, 200)), &chk)
+	mustDecode(t, mustDo(t, e.hub, "root", "POST", "/api/ssh/grants/check", body, 200), &chk)
 	if chk["privileged"] != true || chk["confirm_required"] != true || chk["fresh_required"] != true {
 		t.Errorf("check %v", chk)
 	}
@@ -408,5 +408,38 @@ func TestGrantPreviewCarriesCheck(t *testing.T) {
 	mustDo(t, e.hub, "root", "POST", "/api/ssh/hostgroups", `{"id":"web","label":"Web","delegable":true}`, 204)
 	if b := mustDo(t, e.people, "sam", "POST", "/api/ssh/delegated/grants/preview", `{"group":"lab-users","host_group":"web","accounts":["{username}"],"sudo":"none"}`, 200); !strings.Contains(b, `"rows"`) || strings.Contains(b, "privileged") {
 		t.Errorf("delegate preview %s", b)
+	}
+}
+
+// mustDecode unmarshals body into v (a malformed answer fails the test).
+func mustDecode(t *testing.T, body string, v any) {
+	t.Helper()
+	if err := json.Unmarshal([]byte(body), v); err != nil {
+		t.Fatalf("decode %q: %v", body, err)
+	}
+}
+
+// TestGrantPreviewWithoutCheck: a draft the check can't judge (a group
+// the directory doesn't know, e.g. one not created yet) still previews:
+// rows, without the check's fields. An unknown host group is the
+// preview's own 400, as before.
+func TestGrantPreviewWithoutCheck(t *testing.T) {
+	e := sshPeopleEnv(t)
+	e.s.Hub.SetPeople(e.s.Directory)
+	e.s.Hub.SetSSHDirectory(e.s.Directory)
+	mustDo(t, e.hub, "root", "POST", "/api/ssh/hostgroups", `{"id":"lab","label":"Lab"}`, 204)
+	b := mustDo(t, e.hub, "root", "POST", "/api/ssh/grants/preview", `{"group":"no-such-group","host_group":"lab","accounts":["{username}"],"sudo":"full"}`, 200)
+	var pv map[string]json.RawMessage
+	mustDecode(t, b, &pv)
+	if _, ok := pv["rows"]; !ok {
+		t.Errorf("no rows: %s", b)
+	}
+	for _, k := range []string{"privileged", "why", "confirm_required", "fresh_required"} {
+		if _, ok := pv[k]; ok {
+			t.Errorf("preview carries %s though the draft can't be checked: %s", k, b)
+		}
+	}
+	if r, b := doAs(t, e.hub, "root", "POST", "/api/ssh/grants/preview", `{"group":"ssh_mgrs","host_group":"nope","accounts":["{username}"],"sudo":"none"}`); r.StatusCode != 400 || !strings.Contains(b, `no host group "nope"`) {
+		t.Errorf("unknown host group preview = %d %s", r.StatusCode, b)
 	}
 }

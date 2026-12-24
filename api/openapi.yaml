@@ -5487,6 +5487,11 @@ paths:
       tags: [ssh]
       x-portcullis-listener: hub
       x-portcullis-schema: todo
+      description: >-
+        {rows, privileged, why, confirm_required, fresh_required}: the host
+        group's access as it would be, plus the check of POST
+        /api/ssh/grants/check. The four check fields are absent when the
+        draft can't be checked (e.g. a group the directory doesn't know).
       requestBody:
         required: false
         content:
@@ -5575,7 +5580,8 @@ paths:
       x-portcullis-schema: todo
       description: >-
         {host_groups: [...]}. Each carries editable (exactly the body PUT
-        /api/ssh/hostgroups/{id} takes, with host_certs) and grant_ids (the
+        /api/ssh/hostgroups/{id} takes, with host_certs as its one
+        host-certificate field, never no_host_certs) and grant_ids (the
         grants on it, sorted).
       responses:
         "200":
