@@ -18,9 +18,9 @@ Columns: area | item | old source file:line | old test files | new test.
 | Doctor + Usage + Live (Plan 5) | 135 / 135 |
 | Access (Plan 6) | 49 / 49 |
 | Settings (Plan 7) | 22 / 482 |
-| Audit + confirm page (Plan 8) | 18 / 27 |
+| Audit + confirm page (Plan 8) | 26 / 27 |
 | people.<domain> (Plan 9) | 0 / 459 |
-| Total | 853 / 1806 |
+| Total | 861 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -1375,15 +1375,15 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Audit + confirm page (Plan 8) | hook `data-redirect-uri` | web/confirm.html:49 | webui_impersonation_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: ui/packages/ui/src/confirm/confirm-page.test.tsx::renders the request with every id and data attribute
 - [x] Audit + confirm page (Plan 8) | hook `data-refusal` | web/confirm.html:49 | webui_totp_test.go | new test: ui/packages/ui/src/confirm/confirm-page.test.tsx::renders the request with every id and data attribute
 - [x] Audit + confirm page (Plan 8) | id `#cf-args` | web/confirm.html:72 | webui_impersonation_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: ui/packages/ui/src/confirm/confirm-page.test.tsx::renders the request with every id and data attribute
-- [ ] Audit + confirm page (Plan 8) | id `#cf-decide` | web/confirm.html:75 | webui_impersonation_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
-- [ ] Audit + confirm page (Plan 8) | id `#cf-typed` | web/confirm.html:78 | webui_impersonation_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
-- [ ] Audit + confirm page (Plan 8) | id `#cf-approve` | web/confirm.html:80 | webui_impersonation_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
-- [ ] Audit + confirm page (Plan 8) | id `#cf-decline` | web/confirm.html:81 | webui_impersonation_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
+- [x] Audit + confirm page (Plan 8) | id `#cf-decide` | web/confirm.html:75 | webui_impersonation_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: ui/packages/ui/src/confirm/decide-card.test.tsx::approve is off until the typed check matches
+- [x] Audit + confirm page (Plan 8) | id `#cf-typed` | web/confirm.html:78 | webui_impersonation_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: ui/packages/ui/src/confirm/decide-card.test.tsx::approve is off until the typed check matches
+- [x] Audit + confirm page (Plan 8) | id `#cf-approve` | web/confirm.html:80 | webui_impersonation_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: ui/packages/ui/src/confirm/decide-card.test.tsx::approve is off until the typed check matches
+- [x] Audit + confirm page (Plan 8) | id `#cf-decline` | web/confirm.html:81 | webui_impersonation_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: ui/packages/ui/src/confirm/decide-card.test.tsx::decline during the flow cancels it and never posts the proof
 - [x] Audit + confirm page (Plan 8) | id `#cf-state-text` | web/confirm.html:84 | webui_impersonation_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: ui/packages/ui/src/confirm/confirm-page.test.tsx::a decided confirmation shows its final state and no decide controls
-- [ ] Audit + confirm page (Plan 8) | id `#cf-status` | web/confirm.html:86 | webui_impersonation_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
-- [ ] Audit + confirm page (Plan 8) | fresh-auth `PortcullisFreshAuth.start` | web/confirm.js:93 | webui_mysignin_test.go, webui_totp_test.go | new test: —
-- [ ] Audit + confirm page (Plan 8) | fresh-auth `startApprove()` (calls PortcullisFreshAuth.start) | web/confirm.js:107 | webui_mysignin_test.go, webui_totp_test.go | new test: —
-- [ ] Audit + confirm page (Plan 8) | fresh-auth `PortcullisFreshAuth.cancel` | web/confirm.js:111 | webui_mysignin_test.go, webui_totp_test.go | new test: —
+- [x] Audit + confirm page (Plan 8) | id `#cf-status` | web/confirm.html:86 | webui_impersonation_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: ui/packages/ui/src/confirm/decide-card.test.tsx::a 409 with a state lands on that state; other failures keep the form
+- [x] Audit + confirm page (Plan 8) | fresh-auth `PortcullisFreshAuth.start` | web/confirm.js:93 | webui_mysignin_test.go, webui_totp_test.go | new test: ui/packages/ui/src/confirm/decide-card.test.tsx::approve opens the popup inside the click and posts the proof with the typed text
+- [x] Audit + confirm page (Plan 8) | fresh-auth `startApprove()` (calls PortcullisFreshAuth.start) | web/confirm.js:107 | webui_mysignin_test.go, webui_totp_test.go | new test: ui/packages/ui/src/confirm/decide-card.test.tsx::approve opens the popup inside the click and posts the proof with the typed text
+- [x] Audit + confirm page (Plan 8) | fresh-auth `PortcullisFreshAuth.cancel` | web/confirm.js:111 | webui_mysignin_test.go, webui_totp_test.go | new test: ui/packages/ui/src/confirm/decide-card.test.tsx::decline during the flow cancels it and never posts the proof
 - [x] Audit + confirm page (Plan 8) | value `data-on="audit-filter"` | web/directory.js:2861 | — | new test: ui/apps/hub/components/audit/audit-filter.test.tsx::three choices change the filter
 - [x] Audit + confirm page (Plan 8) | value `data-act="audit-reload"` | web/directory.js:2864 | — | new test: ui/apps/hub/components/audit/audit-page.test.tsx::Refresh refetches the first page
 - [x] Audit + confirm page (Plan 8) | id `#pd-audit-filter` | web/directory.js:2866 | — | new test: ui/apps/hub/components/audit/audit-filter.test.tsx::three choices change the filter

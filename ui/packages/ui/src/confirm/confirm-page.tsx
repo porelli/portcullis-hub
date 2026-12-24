@@ -15,7 +15,9 @@
  * data-typed, data-authorize-url, data-client-id, data-redirect-uri,
  * data-pc-method, data-refusal), #cf-args, #cf-decide, #cf-state-text and
  * #cf-status. #cf-decide is always rendered (ruling R1): the decide form
- * while pending (Task 7), else #cf-state-text; #cf-status always inside it.
+ * (DecideCard: #cf-typed, #cf-approve, #cf-decline) while pending, else
+ * #cf-state-text; #cf-status (DecideCard's messages) always inside it. The
+ * decision's answer is the page's state from then on (data-state included).
  *
  * The arguments are shown as one text node, pretty-printed without parsing
  * (prettyJSONText: every hidden character stays its \uXXXX text). Every
@@ -23,7 +25,7 @@
  */
 import * as React from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { CircleCheck, CircleX, Clock, Info, Lock, SearchX } from 'lucide-react';
+import { CircleCheck, CircleX, Clock, Info, Loader2, Lock, SearchX } from 'lucide-react';
 import { api, unwrap, ApiError, SessionLostError, type ConfirmationView, type Session } from '@portcullis/api';
 import { Button } from '../button';
 import { Mono } from '../mono';
@@ -34,6 +36,7 @@ import { useQueryParam } from '../shell/query-param';
 import { useSession } from '../shell/session';
 import { ID_RE, finalWords, relativeIn } from './confirm-model';
 import { prettyJSONText } from './pretty-json';
+import { DecideCard, type DecideTone } from './decide-card';
 
 /** The host of a listener's base URL ("hub.example.org"), or the URL as given. */
 function hostOf(url: string): string {
@@ -145,7 +148,10 @@ function ConfirmView({ view }: { view: ConfirmationView }) {
   const [loadedAt] = React.useState(() => Date.now());
   const fa = view.fresh_auth;
   const args = React.useMemo(() => prettyJSONText(view.arguments), [view.arguments]);
-  const state = view.state;
+  // The decision's answer replaces the read's state (DecideCard's onDone).
+  const [state, setState] = React.useState<string>(view.state);
+  const [status, setStatus] = React.useState<{ text: string; tone: DecideTone }>({ text: '', tone: '' });
+  const onStatus = React.useCallback((text: string, tone: DecideTone) => setStatus({ text, tone }), []);
   const rel = relativeIn(view.expires, loadedAt);
 
   return (
@@ -230,13 +236,27 @@ function ConfirmView({ view }: { view: ConfirmationView }) {
 
       <div id="cf-decide" className={card}>
         {state === 'pending' ? (
-          // PLACEHOLDER (plan 8 Task 7): the decide card (DecideCard: #cf-typed,
-          // #cf-approve, #cf-decline) replaces this empty slot.
-          <div data-cf-decide-slot="" />
+          <DecideCard view={view} onDone={setState} onStatus={onStatus} />
         ) : (
           <FinalState view={view} state={state} zone={zone} />
         )}
-        <div id="cf-status" role="status" className="mt-3 min-h-5 text-sm empty:mt-0" />
+        <div
+          id="cf-status"
+          role="status"
+          data-tone={status.tone || undefined}
+          className={cn(
+            'mt-3 flex items-start gap-2 text-sm empty:mt-0',
+            status.tone === 'warn' ? 'text-warn-text' : 'text-text-muted'
+          )}
+        >
+          {status.text && status.tone === 'busy' && (
+            <Loader2 className="mt-0.5 h-4 w-4 shrink-0 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+          )}
+          {status.text && status.tone === 'warn' && (
+            <CircleX className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          )}
+          {status.text && <span className="min-w-0 [overflow-wrap:anywhere]">{status.text}</span>}
+        </div>
       </div>
     </div>
   );

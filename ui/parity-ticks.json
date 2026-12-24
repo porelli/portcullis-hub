@@ -824,5 +824,13 @@
   "Audit + confirm page (Plan 8) | hook `data-redirect-uri`": "ui/packages/ui/src/confirm/confirm-page.test.tsx::renders the request with every id and data attribute",
   "Audit + confirm page (Plan 8) | hook `data-refusal`": "ui/packages/ui/src/confirm/confirm-page.test.tsx::renders the request with every id and data attribute",
   "Audit + confirm page (Plan 8) | id `#cf-args`": "ui/packages/ui/src/confirm/confirm-page.test.tsx::renders the request with every id and data attribute",
-  "Audit + confirm page (Plan 8) | id `#cf-state-text`": "ui/packages/ui/src/confirm/confirm-page.test.tsx::a decided confirmation shows its final state and no decide controls"
+  "Audit + confirm page (Plan 8) | id `#cf-state-text`": "ui/packages/ui/src/confirm/confirm-page.test.tsx::a decided confirmation shows its final state and no decide controls",
+  "Audit + confirm page (Plan 8) | id `#cf-decide`": "ui/packages/ui/src/confirm/decide-card.test.tsx::approve is off until the typed check matches",
+  "Audit + confirm page (Plan 8) | id `#cf-typed`": "ui/packages/ui/src/confirm/decide-card.test.tsx::approve is off until the typed check matches",
+  "Audit + confirm page (Plan 8) | id `#cf-approve`": "ui/packages/ui/src/confirm/decide-card.test.tsx::approve is off until the typed check matches",
+  "Audit + confirm page (Plan 8) | id `#cf-decline`": "ui/packages/ui/src/confirm/decide-card.test.tsx::decline during the flow cancels it and never posts the proof",
+  "Audit + confirm page (Plan 8) | fresh-auth `PortcullisFreshAuth.cancel`": "ui/packages/ui/src/confirm/decide-card.test.tsx::decline during the flow cancels it and never posts the proof",
+  "Audit + confirm page (Plan 8) | id `#cf-status`": "ui/packages/ui/src/confirm/decide-card.test.tsx::a 409 with a state lands on that state; other failures keep the form",
+  "Audit + confirm page (Plan 8) | fresh-auth `PortcullisFreshAuth.start`": "ui/packages/ui/src/confirm/decide-card.test.tsx::approve opens the popup inside the click and posts the proof with the typed text",
+  "Audit + confirm page (Plan 8) | fresh-auth `startApprove()` (calls PortcullisFreshAuth.start)": "ui/packages/ui/src/confirm/decide-card.test.tsx::approve opens the popup inside the click and posts the proof with the typed text"
 }

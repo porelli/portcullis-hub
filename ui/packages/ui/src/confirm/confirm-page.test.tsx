@@ -124,11 +124,12 @@ describe('ConfirmPage', () => {
     expect(args.textContent).toContain(`"long": "${LONG}"`);
     expect(args.textContent!.startsWith('{\n  "instance": "nextcloud-family",')).toBe(true);
 
-    // The decide card, with #cf-status inside it; Task 7's form isn't here yet.
+    // The decide card (decide-card.test.tsx), with #cf-status inside it.
     const decide = document.getElementById('cf-decide')!;
     const status = document.getElementById('cf-status')!;
     expect(status).toHaveAttribute('role', 'status');
     expect(decide.contains(status)).toBe(true);
+    expect(decide.contains(document.getElementById('cf-typed'))).toBe(true);
     expect(document.getElementById('cf-state-text')).toBeNull();
 
     // One read of the confirmation.
@@ -265,11 +266,10 @@ describe('ConfirmPage', () => {
       </AppProviders>
     );
     await waitFor(confirmEl);
-    expect(document.querySelectorAll('#cf-typed').length).toBeLessThanOrEqual(1);
-    expect(document.querySelectorAll('#cf-approve').length).toBeLessThanOrEqual(1);
+    await waitFor(() => expect(document.getElementById('cf-typed')).not.toBeNull());
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(baseElement.querySelector('[role="dialog"]')).toBeNull();
-    for (const id of ['confirm', 'cf-args', 'cf-decide', 'cf-status']) {
+    for (const id of ['confirm', 'cf-args', 'cf-decide', 'cf-typed', 'cf-approve', 'cf-decline', 'cf-status']) {
       expect(document.querySelectorAll(`#${id}`)).toHaveLength(1);
     }
   });
