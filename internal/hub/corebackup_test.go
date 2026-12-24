@@ -284,3 +284,242 @@ func TestBackupSchedules(t *testing.T) {
 		t.Errorf("schedules %v (a revoked server is left out, an unset mode is off)", ids)
 	}
 }
+
+// TestBackupInCore tests InCoreOf, the Go port of web/backups.js inCore (84–97).
+// This is case-for-case with TestBackupsInCore (webui_backups_test.go:34-72).
+func TestBackupInCore(t *testing.T) {
+	// T(s) creates 2026-12-18 03:00:s UTC.
+	T := func(s int) time.Time {
+		return time.Date(2026, 12, 18, 3, 0, s, 0, time.UTC)
+	}
+
+	// Local: ended 03:00:00 after 100 s (started 02:58:20).
+	// Offsite: ended 03:10:00 after 300 s (started 03:05:00), after that local run,
+	// so its archive's start is the local run's.
+	core := CoreBackupStatus{
+		Source: CoreBackupTextfile,
+		Local: &CoreBackupRun{
+			LastSuccess: T(0),
+			DurationS:   ptr(100.0),
+			Size:        ptr(int64(1)),
+		},
+		Offsite: &CoreBackupRun{
+			LastSuccess: T(600),
+			DurationS:   ptr(300.0),
+			Size:        ptr(int64(1)),
+		},
+	}
+
+	// A later local-only run: the offsite one stays its own start.
+	later := CoreBackupStatus{
+		Source: CoreBackupTextfile,
+		Local: &CoreBackupRun{
+			LastSuccess: T(3600), // 04:00:00
+			DurationS:   ptr(60.0),
+			Size:        ptr(int64(1)),
+		},
+		Offsite: &CoreBackupRun{
+			LastSuccess: T(600), // 03:10:00
+			DurationS:   ptr(300.0),
+			Size:        ptr(int64(1)),
+		},
+	}
+
+	// Kubernetes: no duration, the 2 h bound.
+	kube := CoreBackupStatus{
+		Source: CoreBackupKubernetes,
+		Offsite: &CoreBackupRun{
+			LastSuccess: T(7200), // 05:00:00
+			DurationS:   nil,
+			Size:        nil,
+		},
+	}
+
+	cases := []struct {
+		name string
+		at   time.Time
+		core CoreBackupStatus
+		want string
+	}{
+		{"before", T(-101), core, InCoreOffsite},         // 02:58:19
+		{"atLocalStart", T(-100), core, InCoreNotYet},    // 02:58:20
+		{"betweenRuns", T(100), core, InCoreNotYet},      // 03:01:40
+		{"laterOffsite", T(299), later, InCoreOffsite},   // 03:04:59
+		{"laterOffsiteEdge", T(300), later, InCoreLocal}, // 03:05:00
+		{"laterLocal", T(3539), later, InCoreLocal},      // 03:58:59
+		{"laterLocalEdge", T(3540), later, InCoreNotYet}, // 03:59:00
+		{"kubeIn", T(-1), kube, InCoreOffsite},           // 02:59:59
+		{"kubeEdge", T(0), kube, InCoreNotYet},           // 03:00:00
+		{"never", T(0), CoreBackupStatus{Source: CoreBackupTextfile}, InCoreNotYet},
+		{"err", T(0), CoreBackupStatus{Source: CoreBackupTextfile, Error: "bad"}, InCoreUnknown},
+		{"none", T(0), CoreBackupStatus{Source: CoreBackupNone}, InCoreUnknown},
+		{"nocore", T(0), CoreBackupStatus{}, InCoreUnknown},
+		{"zeroCreatedAt", time.Time{}, core, InCoreUnknown}, // no created_at: not "offsite"
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := InCoreOf(tc.at, tc.core)
+			if got != tc.want {
+				t.Errorf("InCoreOf(%v, %+v) = %q, want %q", tc.at, tc.core, got, tc.want)
+			}
+		})
+	}
+
+}
+
+// TestCoreBackupStaleOverdue tests the Stale and Overdue fields.
+func TestCoreBackupStaleOverdue(t *testing.T) {
+	now := time.Date(2026, 12, 18, 12, 0, 0, 0, time.UTC)
+
+	cases := []struct {
+		name        string
+		status      CoreBackupStatus
+		wantStale   bool
+		wantOverdue bool
+	}{
+		{
+			"local 9 h ago not stale",
+			CoreBackupStatus{
+				Source: CoreBackupTextfile,
+				Local: &CoreBackupRun{
+					LastSuccess: now.Add(-9 * time.Hour),
+					DurationS:   ptr(60.0),
+					Size:        ptr(int64(1)),
+				},
+			},
+			false,
+			false,
+		},
+		{
+			"offsite 2 days ago is stale",
+			CoreBackupStatus{
+				Source: CoreBackupTextfile,
+				Offsite: &CoreBackupRun{
+					LastSuccess: now.Add(-48 * time.Hour),
+					DurationS:   ptr(60.0),
+					Size:        ptr(int64(1)),
+					Stale:       true, // set by readCoreRun
+				},
+			},
+			true,
+			false,
+		},
+		{
+			"local fresh but offsite stale makes status stale",
+			CoreBackupStatus{
+				Source: CoreBackupTextfile,
+				Local: &CoreBackupRun{
+					LastSuccess: now.Add(-1 * time.Hour),
+					DurationS:   ptr(60.0),
+					Size:        ptr(int64(1)),
+					Stale:       false, // set by readCoreRun
+				},
+				Offsite: &CoreBackupRun{
+					LastSuccess: now.Add(-48 * time.Hour),
+					DurationS:   ptr(60.0),
+					Size:        ptr(int64(1)),
+					Stale:       true, // set by readCoreRun
+				},
+			},
+			true,
+			false,
+		},
+		{
+			"overdue with next_run in past",
+			CoreBackupStatus{
+				Source:         CoreBackupTextfile,
+				ConfigReported: true,
+				NextRun:        ptr(now.Add(-24 * time.Hour)),
+			},
+			false,
+			true,
+		},
+		{
+			"kubernetes never overdue",
+			CoreBackupStatus{
+				Source:         CoreBackupKubernetes,
+				ConfigReported: true,
+				NextRun:        ptr(now.Add(-24 * time.Hour)),
+			},
+			false,
+			false,
+		},
+		{
+			"not overdue when config not reported",
+			CoreBackupStatus{
+				Source:         CoreBackupTextfile,
+				ConfigReported: false,
+				NextRun:        ptr(now.Add(-24 * time.Hour)),
+			},
+			false,
+			false,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			tc.status.Stale, tc.status.Overdue = coreBackupStaleOverdue(&tc.status, now)
+			if tc.status.Stale != tc.wantStale {
+				t.Errorf("Stale = %v, want %v", tc.status.Stale, tc.wantStale)
+			}
+			if tc.status.Overdue != tc.wantOverdue {
+				t.Errorf("Overdue = %v, want %v", tc.status.Overdue, tc.wantOverdue)
+			}
+		})
+	}
+}
+
+// TestCoreBackupPerRunStale tests per-run Stale flags through CoreBackupStatus
+// with a textfile fixture.
+func TestCoreBackupPerRunStale(t *testing.T) {
+	now := time.Date(2026, 12, 18, 12, 0, 0, 0, time.UTC)
+	f, dir := coreFixture(t, now)
+
+	// Local 9 h ago (not stale), offsite 48 h ago (stale).
+	localAt := now.Add(-9 * time.Hour)
+	offsiteAt := now.Add(-48 * time.Hour)
+	writeFile(t, filepath.Join(dir, "backup_local.prom"), coreRunText("local", localAt, 60, 1024))
+	writeFile(t, filepath.Join(dir, "backup_offsite.prom"), coreRunText("offsite", offsiteAt, 300, 2048))
+
+	st := f.h.CoreBackupStatus(context.Background())
+	if st.Error != "" {
+		t.Fatalf("CoreBackupStatus error: %s", st.Error)
+	}
+	if st.Local == nil || st.Local.Stale {
+		t.Errorf("local.stale = %v, want false (9 h ago)", st.Local != nil && st.Local.Stale)
+	}
+	if st.Offsite == nil || !st.Offsite.Stale {
+		t.Errorf("offsite.stale = %v, want true (48 h ago)", st.Offsite != nil && st.Offsite.Stale)
+	}
+	if !st.Stale {
+		t.Errorf("status stale = false, want true (offsite is stale)")
+	}
+}
+
+// TestBackupSchedulesSkipped tests the Skipped field of BackupScheduleView.
+func TestBackupSchedulesSkipped(t *testing.T) {
+	now := time.Now()
+	nextRun := now.Add(1 * time.Hour)
+
+	cases := []struct {
+		name        string
+		state       string
+		nextRun     *time.Time
+		wantSkipped bool
+	}{
+		{"unreachable with next_run is skipped", "unreachable", &nextRun, true},
+		{"ready is not skipped", "ready", &nextRun, false},
+		{"off with no next_run is not skipped", "ready", nil, false},
+		{"offline with next_run is skipped", "offline", &nextRun, true},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			skipped := scheduleSkipped(tc.state, tc.nextRun)
+			if skipped != tc.wantSkipped {
+				t.Errorf("scheduleSkipped(%q, %v) = %v, want %v", tc.state, tc.nextRun, skipped, tc.wantSkipped)
+			}
+		})
+	}
+}

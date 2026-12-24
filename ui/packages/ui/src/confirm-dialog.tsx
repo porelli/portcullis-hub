@@ -7,8 +7,12 @@ import { Button } from './button';
 type ConfirmOptions = {
   title: string;
   body: React.ReactNode;
-  confirmLabel?: string | null;
+  /** The approve button's words (a node: words that follow the body's
+   * state, e.g. a picker's); null: no approve button. */
+  confirmLabel?: React.ReactNode;
   cancelLabel?: string;
+  /** Extra classes on the dialog's content (e.g. a bottom sheet below md). */
+  className?: string;
   danger?: boolean;
   onApprove?: () => Promise<void>;
   hooks?: {
@@ -150,6 +154,7 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
       <Dialog open={isOpen} onOpenChange={(open) => !open && handleCancel()}>
         <DialogContent
           {...dialogProps}
+          className={options?.className}
           // The safe choice has the initial focus, never the first tabbable
           // (the ack's checkbox comes before Cancel).
           onOpenAutoFocus={(e) => {

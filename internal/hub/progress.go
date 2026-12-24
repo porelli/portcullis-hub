@@ -42,6 +42,13 @@ const progressThrottle = 500 * time.Millisecond
 // detailMax clips a step's detail (one line, redacted first).
 const detailMax = 300
 
+// VolumeProgress is one volume of a backup or restore step (Step.Volumes).
+type VolumeProgress struct {
+	Volume     string `json:"volume"` // the engine volume name, e.g. pc-nextcloud-family_data
+	DoneBytes  int64  `json:"done_bytes"`
+	TotalBytes int64  `json:"total_bytes"` // 0 = unknown
+}
+
 // Step is one step of an operation's op record.
 type Step struct {
 	Key       string     `json:"key"`
@@ -58,6 +65,9 @@ type Step struct {
 	// Images: a pull step only (a start's images, an update's or a
 	// database upgrade's pull): one entry per image, in the detail's order.
 	Images []ImagePull `json:"images,omitempty"`
+	// Volumes: a backup or restore step (volume:<key> or volumes): one
+	// entry per volume being copied.
+	Volumes []VolumeProgress `json:"volumes,omitempty"`
 	// Outcome: a batch's per-app step only, once that app's turn ended
 	// (Outcome*); the detail says the same in words.
 	Outcome string `json:"outcome,omitempty"`
@@ -157,6 +167,11 @@ type Progress struct {
 	// (secretsOf: a restore's archive secrets), redacted from every
 	// detail together with the instance's set.
 	extra []string
+	// warns: the warnings reported while it runs (Warn, WarnCoded,
+	// AddWarnings), unredacted, each text once — the one list the
+	// record's Warnings and WarningDetails are built from (rec's stay
+	// empty).
+	warns []OpWarning
 	// prior: a default instance's settings before its first create
 	// (createEntry), for the create's undo; never written.
 	prior *priorSettings
@@ -298,16 +313,40 @@ func (p *Progress) Start(key string) {
 // one-line detail; written at most every progressThrottle (the last
 // value is flushed after it).
 func (p *Progress) Percent(key string, pct int, detail string) {
-	p.percent(key, pct, detail, nil, false)
+	p.percent(key, pct, detail, nil, nil, false, false)
 }
 
 // Images is Percent for a pull step, with its images: one entry per
 // image (Step.Images, copied), written with the percent and the detail.
 func (p *Progress) Images(key string, pct int, detail string, images []ImagePull) {
-	p.percent(key, pct, detail, images, true)
+	p.percent(key, pct, detail, images, nil, true, false)
 }
 
-func (p *Progress) percent(key string, pct int, detail string, images []ImagePull, withImages bool) {
+// Volumes sets a running step's percentage, detail, and per-volume progress
+// (Step.Volumes, copied); written at most every progressThrottle like Percent.
+func (p *Progress) Volumes(key string, pct int, detail string, vols []VolumeProgress) {
+	p.percent(key, pct, detail, nil, vols, false, true)
+}
+
+// VolumesThrottled is DetailThrottled with the step's per-volume progress
+// (Step.Volumes, copied); Percent is left as it is (a backup's volume
+// copy stays indeterminate). Written at most every progressThrottle.
+func (p *Progress) VolumesThrottled(key, detail string, vols []VolumeProgress) {
+	if p == nil {
+		return
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	s := p.stepLocked(key, false)
+	if s == nil || s.State != StepRunning {
+		return
+	}
+	s.Detail = detail
+	s.Volumes = slices.Clone(vols)
+	p.throttledLocked()
+}
+
+func (p *Progress) percent(key string, pct int, detail string, images []ImagePull, vols []VolumeProgress, withImages, withVolumes bool) {
 	if p == nil {
 		return
 	}
@@ -321,6 +360,9 @@ func (p *Progress) percent(key string, pct int, detail string, images []ImagePul
 	s.Percent, s.Detail = &pct, detail
 	if withImages {
 		s.Images = slices.Clone(images)
+	}
+	if withVolumes {
+		s.Volumes = slices.Clone(vols)
 	}
 	if s.State == StepWaiting {
 		// A change of state is written at once; only the percent and
@@ -525,20 +567,80 @@ func (p *Progress) Has(key string) bool {
 	return p.stepLocked(key, false) != nil
 }
 
-// Warn adds a warning to the operation's record, written at once and
-// kept in its final record after the operation's own warnings (once
-// each; redacted like the details).
+// Warn adds a warning (code "other") to the operation's record, written
+// at once and kept in its final record after the operation's own
+// warnings (once each; redacted like the details).
 func (p *Progress) Warn(text string) {
-	if p == nil || text == "" {
+	p.AddWarnings(OpWarning{Code: "other", Text: text})
+}
+
+// WarnCoded is Warn with a code and what the warning concerns (opt's
+// Setting, Path, Volume; its Text and Code are set from text and code).
+func (p *Progress) WarnCoded(code, text string, opt OpWarning) {
+	opt.Code, opt.Text = code, text
+	p.AddWarnings(opt)
+}
+
+// AddWarnings adds coded warnings (a result's, e.g. RestoreResult's
+// WarningDetails) in order, each text once, written at once. The final
+// record codes each of the operation's own warnings with the entry of the
+// same text (else "other"): Warnings and WarningDetails are both built
+// from these entries (recordLocked, finish).
+func (p *Progress) AddWarnings(ws ...OpWarning) {
+	if p == nil {
 		return
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	if slices.Contains(p.rec.Warnings, text) {
-		return
+	added := false
+	for _, w := range ws {
+		if w.Text == "" || slices.ContainsFunc(p.warns, func(x OpWarning) bool { return x.Text == w.Text }) {
+			continue
+		}
+		if w.Code == "" {
+			w.Code = "other"
+		}
+		p.warns = append(p.warns, w)
+		added = true
 	}
-	p.rec.Warnings = append(p.rec.Warnings, text)
-	p.writeLocked()
+	if added {
+		p.writeLocked()
+	}
+}
+
+// mergeWarnings is a final record's warning entries: own (the
+// operation's answer) in its order, each the reported entry with its text
+// (else code "other"), then the reported ones own doesn't name.
+func mergeWarnings(own []string, reported []OpWarning) []OpWarning {
+	var all []OpWarning
+	for _, w := range own {
+		d := OpWarning{Text: w, Code: "other"}
+		if i := slices.IndexFunc(reported, func(x OpWarning) bool { return x.Text == w }); i >= 0 {
+			d = reported[i]
+		}
+		all = append(all, d)
+	}
+	for _, d := range reported {
+		if !slices.Contains(own, d.Text) {
+			all = append(all, d)
+		}
+	}
+	return all
+}
+
+// redactWarnings is ws as written: each entry's text and path redacted
+// and clipped once; Warnings[i] is WarningDetails[i].Text.
+func redactWarnings(redact func(string) string, ws []OpWarning) ([]string, []OpWarning) {
+	texts := make([]string, len(ws))
+	details := make([]OpWarning, len(ws))
+	for i, w := range ws {
+		w.Text = clipRunes(redact(w.Text), 600)
+		if w.Path != "" {
+			w.Path = clipRunes(redact(w.Path), 600)
+		}
+		texts[i], details[i] = w.Text, w
+	}
+	return texts, details
 }
 
 // Created records something the operation made (kind CreatedVolumes,
@@ -696,12 +798,10 @@ func (p *Progress) recordLocked() OpRecord {
 		copy(r.Steps, p.rec.Steps)
 	}
 	var redact func(string) string
-	if p.rec.Warnings != nil {
-		r.Warnings = make([]string, len(p.rec.Warnings))
+	r.Warnings, r.WarningDetails = nil, nil
+	if len(p.warns) > 0 {
 		redact = p.h.secretRedactor(p.id, p.extra)
-		for i, w := range p.rec.Warnings {
-			r.Warnings[i] = clipRunes(redact(w), 600)
-		}
+		r.Warnings, r.WarningDetails = redactWarnings(redact, p.warns)
 	}
 	for i := range r.Steps {
 		s := &r.Steps[i]
@@ -786,20 +886,14 @@ func (p *Progress) finish(r OpRecord, err error) {
 		}
 	}
 	r.OpID, r.Steps, r.Created, r.Before = cur.OpID, cur.Steps, cur.Created, cur.Before
-	// The operation's own warnings are redacted like the record's (a
-	// restore's archive secrets: Redact, the errors' extras).
-	if len(r.Warnings) > 0 && cur.Steps != nil {
-		redact := p.h.secretRedactor(p.id, p.extra)
-		ws := make([]string, len(r.Warnings))
-		for i, w := range r.Warnings {
-			ws[i] = clipRunes(redact(w), 600)
-		}
-		r.Warnings = ws
-	}
-	for _, w := range cur.Warnings {
-		if !slices.Contains(r.Warnings, w) {
-			r.Warnings = append(r.Warnings, w)
-		}
+	// The final warnings (r.Warnings in: the operation's own answer; any
+	// r.WarningDetails in is ignored): one entry list (mergeWarnings) is
+	// redacted like the record's (a restore's archive secrets: Redact, the
+	// errors' extras) and feeds both lists, so WarningDetails[i].Text ==
+	// Warnings[i] by construction.
+	r.WarningDetails = nil
+	if all := mergeWarnings(r.Warnings, p.warns); len(all) > 0 {
+		r.Warnings, r.WarningDetails = redactWarnings(p.h.secretRedactor(p.id, p.extra), all)
 	}
 	r.StoppedBy, r.StoppedAt, r.PointOfNoReturn = cur.StoppedBy, cur.StoppedAt, cur.PointOfNoReturn
 	r.Running, r.Stopping, r.Stoppable, r.Interrupted = false, false, false, false

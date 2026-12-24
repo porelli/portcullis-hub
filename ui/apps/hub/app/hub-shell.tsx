@@ -16,6 +16,8 @@ import { badgeCounts, updatesNavBadges } from '../lib/updates/badges';
 import { useUpdatesList } from '../lib/updates/queries';
 import { appsNavBadges, attentionIds } from '../lib/apps/attention';
 import { useDrift, useInstanceOps, useInstances, useMissingGroups } from '../lib/apps/queries';
+import { backupsNavBadges } from '../lib/backups/badges';
+import { useNavCounts } from '../lib/nav/queries';
 import { OpProgressProvider } from '../components/op/op-progress-context';
 import { DeleteLauncherProvider, SetupLauncherProvider } from '../components/apps/launchers';
 import { LeaveGuardProvider } from '../components/instance/leave-guard';
@@ -31,6 +33,7 @@ function useHubNav(): NavItem[] {
   const { data: drift } = useDrift();
   const { data: missing } = useMissingGroups();
   const { data: ops } = useInstanceOps();
+  const { data: navCounts } = useNavCounts();
 
   return [
     {
@@ -47,7 +50,13 @@ function useHubNav(): NavItem[] {
       id: 'updates-tab',
       badges: () => updatesNavBadges(badgeCounts(updatesList)),
     },
-    { href: '/backups/', label: 'Backups', icon: DatabaseBackup },
+    {
+      href: '/backups/',
+      label: 'Backups',
+      icon: DatabaseBackup,
+      id: 'backups-tab',
+      badges: () => backupsNavBadges(navCounts),
+    },
     { href: '/doctor/', label: 'Doctor', icon: Stethoscope },
     { href: '/usage/', label: 'Usage', icon: BarChart3 },
     { href: '/live/', label: 'Live', icon: Activity },

@@ -8,6 +8,11 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/portcullis/hub/internal/doctor"
+	"github.com/portcullis/hub/internal/domains"
+	"github.com/portcullis/hub/internal/hub"
+	"github.com/portcullis/hub/internal/state"
 )
 
 // TestBackupsTabRoutes: GET /api/backups/core and /api/backups/schedules
@@ -106,5 +111,237 @@ func TestBackupsTabTools(t *testing.T) {
 	}
 	if txt, isErr, _ := e.tool(t, "backup_schedules", map[string]any{}); isErr || !strings.Contains(txt, `"primary"`) {
 		t.Errorf("backup_schedules: %v %s", isErr, txt)
+	}
+}
+
+// TestListBackupsInCore: GET /api/backups and GET /api/instances/{id}/backups
+// carry in_core on every entry.
+func TestListBackupsInCore(t *testing.T) {
+	root := t.TempDir()
+	e := newInstEnvAt(t, root)
+
+	// Create an instance and back it up to get a real archive
+	e.runOp(t, "POST", "/api/instances", `{"id":"test-inst","template":"grafana","label":"Test"}`)
+	e.runOp(t, "POST", "/api/instances/test-inst/backups", "")
+
+	// GET /api/backups should list the archive with in_core
+	resp, b := doAs(t, e.hub, "root", "GET", "/api/backups", "")
+	if resp.StatusCode != 200 {
+		t.Fatalf("GET /api/backups = %d %s", resp.StatusCode, b)
+	}
+	var list []map[string]any
+	if err := json.Unmarshal([]byte(b), &list); err != nil {
+		t.Fatal(err)
+	}
+	if len(list) == 0 {
+		t.Fatal("list is empty after creating backup")
+	}
+	created := list[0]["created_at"].(string)
+
+	// No textfile directory (source none): every entry is "unknown" on both routes.
+	checkInCore(t, e, "unknown")
+
+	// Core's runs (local and offsite) ended an hour before the archive was
+	// made: it isn't in core yet. (A run after the archive would need a
+	// last_success in the future, which the core status refuses; InCoreOf's
+	// offsite and local answers are TestBackupInCore's.)
+	at, err := time.Parse(time.RFC3339Nano, created)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(root, "project", "monitoring", "textfile")
+	if err := os.MkdirAll(dir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	for _, kind := range []string{"local", "offsite"} {
+		body := fmt.Sprintf("portcullis_backup_last_success_timestamp_seconds{kind=%q} %d\nportcullis_backup_duration_seconds{kind=%q} 60\nportcullis_backup_size_bytes{kind=%q} 2048\n", kind, at.Add(-time.Hour).Unix(), kind, kind)
+		if err := os.WriteFile(filepath.Join(dir, "backup_"+kind+".prom"), []byte(body), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, b := doAs(t, e.hub, "root", "GET", "/api/backups/core", ""); !strings.Contains(b, `"source":"textfile"`) || !strings.Contains(b, `"error":""`) {
+		t.Fatalf("core = %s", b)
+	}
+	checkInCore(t, e, "not_yet")
+}
+
+// checkInCore: GET /api/backups and GET /api/instances/test-inst/backups
+// list at least one entry, each with in_core == want.
+func checkInCore(t *testing.T, e *instEnv, want string) {
+	t.Helper()
+	for _, p := range []string{"/api/backups", "/api/instances/test-inst/backups"} {
+		resp, b := doAs(t, e.hub, "root", "GET", p, "")
+		if resp.StatusCode != 200 {
+			t.Fatalf("GET %s = %d %s", p, resp.StatusCode, b)
+		}
+		var list []map[string]any
+		if err := json.Unmarshal([]byte(b), &list); err != nil {
+			t.Fatal(err)
+		}
+		if len(list) == 0 {
+			t.Fatalf("GET %s: empty list", p)
+		}
+		for i, en := range list {
+			if got, ok := en["in_core"].(string); !ok || got != want {
+				t.Errorf("GET %s entry %d in_core = %v, want %q", p, i, en["in_core"], want)
+			}
+		}
+	}
+}
+
+// TestNavCounts: GET /api/nav-counts answers with backups and doctor counts.
+func TestNavCounts(t *testing.T) {
+	root := t.TempDir()
+	// One worker server that is unreachable with a daily schedule: its
+	// next run is skipped (skipped_schedules 1).
+	e := newInstEnvOpts(t, root, instEnvOpts{seed: func(st *state.AppState) {
+		if st.Servers == nil {
+			st.Servers = map[string]state.Server{}
+		}
+		st.Servers["nas"] = state.Server{Name: "NAS", State: "unreachable", Kind: "worker", BackupSchedule: state.BackupSchedule{Mode: "daily", Hour: 3}}
+	}})
+	// The doctor's DNS checks read the main domain's plan from a fake
+	// domains service: missing address records (1 problem), a missing CAA,
+	// a DS missing at the registrar and a dangling name (3 warnings).
+	secret := strings.Repeat("d", 40)
+	fake, fsrv := newFakeDomainsService(t, secret)
+	sf := filepath.Join(t.TempDir(), "api-secret")
+	if err := os.WriteFile(sf, []byte(secret+"\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	fake.plans = map[string]map[string]any{"": {"name": "example.org", "checked_at": "2026-11-13T09:12:44Z", "can_write": false,
+		"items": []map[string]any{
+			{"set": "address", "name": "example.org", "type": "A", "want": []string{"203.0.113.7"}, "live": []string{}, "status": "missing", "severity": "problem", "fix": "manual", "steps": []string{}},
+			{"set": "caa", "name": "example.org", "type": "CAA", "want": []string{`0 issue "letsencrypt.org; validationmethods=dns-01"`}, "live": []string{}, "status": "missing", "severity": "warning", "fix": "manual", "steps": []string{}},
+			{"set": "address", "name": "old.example.org", "type": "CNAME", "want": []string{}, "live": []string{"gone.example.net."}, "status": "foreign", "severity": "warning", "fix": "manual", "steps": []string{}},
+		},
+		"caa":    map[string]any{"issuer": "letsencrypt.org", "account_uri": "", "would_issue": true},
+		"dnssec": map[string]any{"state": "ds_missing", "zone": "example.org", "provider_can_sign": false, "ds": []any{}, "steps": []string{}}}}
+	e.s.Hub.SetDomainsAPI(domains.New(fsrv.URL, sf))
+
+	// Build fixture: stale core backup
+	dir := filepath.Join(root, "project", "monitoring", "textfile")
+	if err := os.MkdirAll(dir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	// Offsite 48h ago (stale)
+	offsiteAt := time.Now().Add(-48 * time.Hour).Unix()
+	offBody := fmt.Sprintf("portcullis_backup_last_success_timestamp_seconds{kind=\"offsite\"} %d\nportcullis_backup_duration_seconds{kind=\"offsite\"} 300\nportcullis_backup_size_bytes{kind=\"offsite\"} 2048\n", offsiteAt)
+	if err := os.WriteFile(filepath.Join(dir, "backup_offsite.prom"), []byte(offBody), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	// The doctor fails to read (users & groups not connected: Hub.Doctor's
+	// 503): doctor is null with doctor_error set; backups still answers.
+	resp, b := doAs(t, e.hub, "root", "GET", "/api/nav-counts", "")
+	if resp.StatusCode != 200 || resp.Header.Get("Cache-Control") != "no-store" {
+		t.Fatalf("GET /api/nav-counts = %d %s (Cache-Control %q)", resp.StatusCode, b, resp.Header.Get("Cache-Control"))
+	}
+	if want := `{"backups":{"core_stale":true,"core_overdue":false,"skipped_schedules":1},"doctor":null,"doctor_error":"users \u0026 groups is not available"}`; strings.TrimSpace(b) != want {
+		t.Errorf("doctor failing: body\n%s\nwant\n%s", b, want)
+	}
+
+	// The doctor reads: 1 unmuted problem and 3 unmuted warnings.
+	e.s.Hub.SetPeople(e.s.Directory)
+	resp, b = doAs(t, e.hub, "root", "GET", "/api/nav-counts", "")
+	if resp.StatusCode != 200 || resp.Header.Get("Cache-Control") != "no-store" {
+		t.Fatalf("GET /api/nav-counts = %d %s (Cache-Control %q)", resp.StatusCode, b, resp.Header.Get("Cache-Control"))
+	}
+	if want := `{"backups":{"core_stale":true,"core_overdue":false,"skipped_schedules":1},"doctor":{"problems":1,"warnings":3}}`; strings.TrimSpace(b) != want {
+		t.Errorf("body\n%s\nwant\n%s", b, want)
+	}
+	// The same counts as GET /api/doctor's.
+	if rep := report(t, e); rep.Counts[doctor.Problem] != 1 || rep.Counts[doctor.Warning] != 3 {
+		t.Errorf("doctor counts = %v", rep.Counts)
+	}
+
+	// A muted warning no longer counts.
+	rep := report(t, e)
+	caa := findingOf(rep, doctor.KindDNSCAAMissing)
+	if caa == nil {
+		t.Fatalf("no %s finding: %+v", doctor.KindDNSCAAMissing, rep.Findings)
+	}
+	mustDo(t, e.hub, "root", "POST", "/api/doctor/findings/"+caa.FP+"/mute", `{"reason":"known","token":"`+caa.Token+`"}`, 204)
+	_, b = doAs(t, e.hub, "root", "GET", "/api/nav-counts", "")
+	if !strings.Contains(b, `"doctor":{"problems":1,"warnings":2}`) {
+		t.Errorf("after a mute: %s", b)
+	}
+
+	// The core status fails to read (a .prom that is a directory): its
+	// flags are unknown (false), backups_error says why; the skipped
+	// schedules still count.
+	if err := os.Remove(filepath.Join(dir, "backup_offsite.prom")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(filepath.Join(dir, "backup_offsite.prom"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	_, b = doAs(t, e.hub, "root", "GET", "/api/nav-counts", "")
+	if !strings.Contains(b, `"backups":{"core_stale":false,"core_overdue":false,"skipped_schedules":1}`) || !strings.Contains(b, `"backups_error":"backup_offsite.prom isn't a regular file"`) {
+		t.Errorf("core failing: %s", b)
+	}
+
+	// People listener answers 404 (not 405)
+	resp, _ = doAs(t, e.ppl, "root", "GET", "/api/nav-counts", "")
+	if resp.StatusCode != 404 {
+		t.Errorf("people GET /api/nav-counts = %d, want 404", resp.StatusCode)
+	}
+
+	// Non-admin gets 403
+	resp, b = doAs(t, e.hub, "dana", "GET", "/api/nav-counts", "")
+	if resp.StatusCode != 403 {
+		t.Errorf("dana GET /api/nav-counts = %d %s, want 403", resp.StatusCode, b)
+	}
+}
+
+// TestSessionTimeZone: GET /api/session includes time_zone.
+func TestSessionTimeZone(t *testing.T) {
+	cases := []struct {
+		name string
+		tz   string
+		want string
+	}{
+		{"valid zone", "Europe/Rome", "Europe/Rome"},
+		{"empty", "", "UTC"},
+		{"invalid", "Not/AZone", "UTC"},
+		{"posix colon", ":Europe/Rome", "Europe/Rome"},
+		{"colon path", ":/etc/localtime", "UTC"},
+		{"Local", "Local", "UTC"},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			e := newInstEnvOpts(t, t.TempDir(), instEnvOpts{cfg: func(c *hub.Config) { c.TimeZone = tc.tz }})
+
+			// Test hub listener
+			resp, b := doAs(t, e.hub, "root", "GET", "/api/session", "")
+			if resp.StatusCode != 200 {
+				t.Fatalf("hub GET /api/session = %d %s", resp.StatusCode, b)
+			}
+			var hubV struct {
+				TimeZone string `json:"time_zone"`
+			}
+			if err := json.Unmarshal([]byte(b), &hubV); err != nil {
+				t.Fatal(err)
+			}
+			if hubV.TimeZone != tc.want {
+				t.Errorf("hub time_zone = %q, want %q", hubV.TimeZone, tc.want)
+			}
+
+			// Test people listener
+			resp, b = doAs(t, e.ppl, "root", "GET", "/api/session", "")
+			if resp.StatusCode != 200 {
+				t.Fatalf("people GET /api/session = %d %s", resp.StatusCode, b)
+			}
+			var pplV struct {
+				TimeZone string `json:"time_zone"`
+			}
+			if err := json.Unmarshal([]byte(b), &pplV); err != nil {
+				t.Fatal(err)
+			}
+			if pplV.TimeZone != tc.want {
+				t.Errorf("people time_zone = %q, want %q", pplV.TimeZone, tc.want)
+			}
+		})
 	}
 }

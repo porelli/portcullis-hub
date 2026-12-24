@@ -1,6 +1,7 @@
-import { describe, it, expect, afterEach } from 'vitest';
-import { render, screen, within, cleanup } from '@testing-library/react';
+import { describe, it, expect, afterEach, vi } from 'vitest';
+import { render, screen, within, cleanup, fireEvent } from '@testing-library/react';
 import { axe } from 'vitest-axe';
+import { linkHref } from '../../test/test-render';
 import { OpResult } from './op-result';
 import { updated } from './test-fixtures';
 
@@ -51,6 +52,54 @@ describe('<OpResult>', () => {
     );
     expect(screen.queryByText('Automatic backup')).toBeNull();
     expect(screen.getByRole('list', { name: 'Warnings' })).toHaveTextContent('kept the old network');
+  });
+
+  it('coded warnings link the setting', async () => {
+    const shared =
+      'setting data_dir mounts host path /srv/nextcloud, as instance nextcloud-family did: the two instances share that directory unless you change it';
+    const r = {
+      ...updated(),
+      op: 'restore',
+      result: { archive: 'nextcloud-family/2026-12-22T1141.tar.zst', instance: 'nextcloud-copy' },
+      warnings: [shared, 'the folder value of media was cleared: folder photos is gone', 'volume x emptied'],
+      warning_details: [
+        { text: shared, code: 'path_shared' as const, setting: 'data_dir', path: '/srv/nextcloud' },
+        { text: 'the folder value of media was cleared: folder photos is gone', code: 'folder_ref_dropped' as const },
+        { text: 'volume x emptied', code: 'volume_emptied' as const, setting: 'not_linked', volume: 'x' },
+      ],
+    };
+    const onLeave = vi.fn();
+    const { container } = render(<OpResult record={r} instance="nextcloud-family" onLeave={onLeave} />);
+    const items = within(screen.getByRole('list', { name: 'Warnings' })).getAllByRole('listitem');
+    expect(items.map((li) => li.textContent)).toEqual([shared + ' Setting data_dir', r.warnings[1], r.warnings[2]]);
+    // The restore's own instance (restore as new: the new one), the option to open.
+    const link = within(items[0]!).getByRole('link', { name: 'Setting data_dir' });
+    expect(linkHref(link)).toBe('/apps/instance/?id=nextcloud-copy&tab=settings&opt=data_dir');
+    // A folder_ref_dropped without a setting, any other code: text only.
+    expect(within(items[1]!).queryByRole('link')).toBeNull();
+    expect(within(items[2]!).queryByRole('link')).toBeNull();
+    link.addEventListener('click', (e) => e.preventDefault());
+    fireEvent.click(link);
+    expect(onLeave).toHaveBeenCalledTimes(1);
+    expect((await axe(container, { rules: { 'color-contrast': { enabled: false } } })).violations).toEqual([]);
+    cleanup();
+
+    // A restore here: the sheet's instance; a folder_ref_dropped with its setting links too.
+    render(
+      <OpResult
+        record={{
+          ...updated(),
+          op: 'restore',
+          result: { archive: 'gitea/a.tar' },
+          warnings: ['w'],
+          warning_details: [{ text: 'w', code: 'folder_ref_dropped', setting: 'repos' }],
+        }}
+        instance="gitea"
+      />
+    );
+    expect(linkHref(screen.getByRole('link', { name: 'Setting repos' }))).toBe(
+      '/apps/instance/?id=gitea&tab=settings&opt=repos'
+    );
   });
 
   it('passes axe', async () => {

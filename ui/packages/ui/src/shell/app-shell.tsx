@@ -30,7 +30,7 @@ import { BrandMark } from '../brand-mark';
 export type NavBadge = {
   key: string;
   count: number;
-  tone: 'neutral' | 'danger';
+  tone: 'neutral' | 'danger' | 'warn';
   label: string;
   /** An extra hook attribute, `data-<hook>="<key>"` (an old UI's, e.g. `upd-badge`). */
   hook?: string;
@@ -76,7 +76,12 @@ function Badges({ get }: { get: () => NavBadge[] | undefined }) {
       {badges
         .filter((b) => b.count > 0)
         .map((b) => {
-          const toneClasses = b.tone === 'danger' ? 'bg-danger text-danger-fg' : 'bg-surface-2 text-text-muted';
+          const toneClasses =
+            b.tone === 'danger'
+              ? 'bg-danger text-danger-fg'
+              : b.tone === 'warn'
+                ? 'bg-warn text-warn-fg'
+                : 'bg-surface-2 text-text-muted';
           return (
             <span
               key={b.key}

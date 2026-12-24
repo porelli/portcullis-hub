@@ -8,6 +8,7 @@
  * isn't installed and nextcloud-old an id nothing knows.
  */
 import type {
+  BackupEntry,
   CatalogEntry,
   ContainerStatus,
   DirectoryView,
@@ -163,7 +164,7 @@ export const familyEnableOk: OpRecord = {
 };
 
 /** GET /api/instances/nextcloud-family/backups (hub.BackupEntry; newest first). */
-export const familyBackups = [
+export const familyBackups: BackupEntry[] = [
   {
     archive: 'nextcloud-family/2026-12-22T0300.tar.zst',
     instance: FAMILY,
@@ -172,6 +173,7 @@ export const familyBackups = [
     reason: 'nightly',
     size: 2_400_000_000,
     instance_exists: true,
+    in_core: 'not_yet',
   },
   {
     archive: 'nextcloud-family/2026-12-21T0300.tar.zst',
@@ -181,6 +183,7 @@ export const familyBackups = [
     reason: 'nightly',
     size: 2_300_000_000,
     instance_exists: true,
+    in_core: 'offsite',
   },
 ];
 

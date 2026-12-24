@@ -24,6 +24,7 @@ var noToolRoutes = map[string]string{
 	"GET /api/portal/apps":  "core's portal page list (what list_instances / get_instance already show the admin)",
 	"GET /api/directory/me": "the people page's who-am-I: a tool's caller is the token's person",
 	importReviewPath:        "the multipart CSV upload; import_review takes the CSV as JSON instead",
+	"GET /api/nav-counts":   "the UI sidebar's badge counts: core_backup_status, backup_schedules and doctor_findings already answer the data",
 }
 
 // updatesNoToolRoutes (app updates, contract §15.10): the batch's Stop
@@ -394,7 +395,8 @@ func TestToolParity(t *testing.T) {
 		t.Errorf("pendingToolRoutes = %v, want empty", pendingToolRoutes)
 	}
 	// noToolRoutes is exactly G15's list, each with a reason.
-	g15 := []string{"/", "/static/", "/healthz", "GET /api/portal/apps", "GET /api/directory/me", importReviewPath}
+	// Plus GET /api/nav-counts (UI plan 4 Task 1: the sidebar's badges, no tool).
+	g15 := []string{"/", "/static/", "/healthz", "GET /api/portal/apps", "GET /api/directory/me", importReviewPath, "GET /api/nav-counts"}
 	if len(noToolRoutes) != len(g15) {
 		t.Errorf("noToolRoutes has %d entries, G15 lists %d", len(noToolRoutes), len(g15))
 	}

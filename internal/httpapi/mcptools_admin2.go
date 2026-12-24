@@ -259,15 +259,15 @@ func (s *Server) registerAdminTools2() {
 			}},
 		// ── Backups ──
 		admin("list_backups", "An instance's backups, newest first.",
-			ClassRead, "GET /api/instances/{id}/backups", "", func(_ context.Context, _ directory.Actor, in idArgs) (any, error) {
+			ClassRead, "GET /api/instances/{id}/backups", "", func(ctx context.Context, _ directory.Actor, in idArgs) (any, error) {
 				if err := instanceIDOK(in.ID); err != nil {
 					return nil, err
 				}
-				return s.listBackups(in.ID)
+				return s.listBackups(ctx, in.ID)
 			}),
 		admin("list_backups_all", "Every backup, deleted instances' included, newest first.",
-			ClassRead, "GET /api/backups", "", func(context.Context, directory.Actor, noArgs) (any, error) {
-				return s.listBackups("")
+			ClassRead, "GET /api/backups", "", func(ctx context.Context, _ directory.Actor, _ noArgs) (any, error) {
+				return s.listBackups(ctx, "")
 			}),
 		admin("core_backup_status", "The core backup (./portcullis backup) as far as the Hub can read it: the last local and offsite success (time, duration, size), whether offsite is configured and the backup timer's next run when core reports them. A failed run records nothing: an old time is the only sign of a failure.",
 			ClassRead, "GET /api/backups/core", "", func(ctx context.Context, _ directory.Actor, _ noArgs) (any, error) {

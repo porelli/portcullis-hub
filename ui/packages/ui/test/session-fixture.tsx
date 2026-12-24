@@ -22,6 +22,7 @@ export function makeSession(over: Partial<Session> = {}): Session {
     bootstrap_admin: false,
     impersonation: null,
     fresh_auth: null,
+    time_zone: 'UTC',
     ...over,
   };
 }

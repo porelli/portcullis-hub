@@ -983,6 +983,9 @@ type volumeEngine struct {
 	// volume's root as "/", children "/x"; an extract resolves to a
 	// volume only at its mount, at "/" it would write the rootfs).
 	podman bool
+	// copyFromRead, if set, runs before each read of a copy-out stream
+	// (the volume's name): a test observes the op record mid-copy.
+	copyFromRead func(volume string)
 }
 
 func (e *fakeEngine) vol() *volumeEngine {
@@ -1218,8 +1221,20 @@ func (e *fakeEngine) CopyFromContainer(ctx context.Context, id, path string) (io
 		tw.Write([]byte(f.Body))
 	}
 	tw.Close()
+	if hook := v.copyFromRead; hook != nil {
+		name := fv.Name
+		return io.NopCloser(readFunc(func(b []byte) (int, error) {
+			hook(name)
+			return buf.Read(b)
+		})), nil
+	}
 	return io.NopCloser(&buf), nil
 }
+
+// readFunc is a function as an io.Reader.
+type readFunc func([]byte) (int, error)
+
+func (f readFunc) Read(b []byte) (int, error) { return f(b) }
 
 func (e *fakeEngine) CopyToContainer(ctx context.Context, id, path string, content io.Reader) error {
 	data, err := io.ReadAll(content)

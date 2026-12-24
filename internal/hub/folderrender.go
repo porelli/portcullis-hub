@@ -522,7 +522,7 @@ func gidRangeSaveCheck(t *templates.Template, parsed *parsedSettings) error {
 // isn't defined (contract §11.6: restores don't refuse folder values,
 // they clear those whose folder is gone) and returns one warning per
 // cleared value. Runs before configProblem in both restore paths.
-func dropMissingFolderRefs(c *instanceConfig, folders map[string]state.Folder) []string {
+func dropMissingFolderRefs(c *instanceConfig, folders map[string]state.Folder) []droppedFolderRef {
 	if c.Settings == nil {
 		return nil
 	}
@@ -534,7 +534,7 @@ func dropMissingFolderRefs(c *instanceConfig, folders map[string]state.Folder) [
 		_, defined := folders[id]
 		return id, !defined
 	}
-	var out []string
+	var out []droppedFolderRef
 	keys := make([]string, 0, len(c.Settings.Values))
 	for k := range c.Settings.Values {
 		keys = append(keys, k)
@@ -544,10 +544,16 @@ func dropMissingFolderRefs(c *instanceConfig, folders map[string]state.Folder) [
 		if id, gone := missing(c.Settings.Values[k]); gone {
 			delete(c.Settings.Values, k)
 			delete(c.Settings.Types, k)
-			out = append(out, fmt.Sprintf("setting %s named shared folder %s, which doesn't exist; cleared", k, id))
+			out = append(out, droppedFolderRef{Setting: k, Text: fmt.Sprintf("setting %s named shared folder %s, which doesn't exist; cleared", k, id)})
 		}
 	}
 	return out
+}
+
+// droppedFolderRef is one value dropMissingFolderRefs cleared: its setting
+// key and the restore warning's text.
+type droppedFolderRef struct {
+	Setting, Text string
 }
 
 // isFolderValue: v is a folder value (folder:…).

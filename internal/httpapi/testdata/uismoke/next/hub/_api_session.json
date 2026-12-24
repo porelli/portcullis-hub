@@ -9,5 +9,6 @@
   "is_admin": true,
   "bootstrap_admin": false,
   "impersonation": null,
-  "fresh_auth": null
+  "fresh_auth": null,
+  "time_zone": "Europe/Rome"
 }

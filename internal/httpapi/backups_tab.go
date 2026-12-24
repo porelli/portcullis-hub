@@ -2,6 +2,8 @@ package httpapi
 
 import (
 	"net/http"
+
+	"github.com/portcullis/hub/internal/doctor"
 )
 
 // The Backups tab's reads (contract §11.7; design 2026-12-18): Hub
@@ -28,4 +30,69 @@ func (s *Server) handleBackupSchedules(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, s.Hub.BackupSchedules())
+}
+
+// navCounts is GET /api/nav-counts's body.
+type navCounts struct {
+	Backups      *navBackups `json:"backups"`                 // nil when the caller can't read Backups
+	Doctor       *navDoctor  `json:"doctor"`                  // nil when the caller can't read the doctor (folderAdmin)
+	BackupsError string      `json:"backups_error,omitempty"` // that source couldn't be read
+	DoctorError  string      `json:"doctor_error,omitempty"`  // that source couldn't be read
+}
+
+type navBackups struct {
+	CoreStale        bool `json:"core_stale"`
+	CoreOverdue      bool `json:"core_overdue"`
+	SkippedSchedules int  `json:"skipped_schedules"`
+}
+
+type navDoctor struct {
+	Problems int `json:"problems"`
+	Warnings int `json:"warnings"`
+}
+
+// handleNavCounts is GET /api/nav-counts: the navigation bar's badge counts
+// (Hub listener only, admins only, Cache-Control: no-store). Each source is
+// read with its own handler's authorization rules; a failing source never
+// fails the whole answer.
+func (s *Server) handleNavCounts(w http.ResponseWriter, r *http.Request) {
+	noStore(w)
+	if !s.adminOnly(w, r) {
+		return
+	}
+
+	v := navCounts{}
+
+	// Backups: admins only (like handleCoreBackups and handleBackupSchedules).
+	core := s.Hub.CoreBackupStatus(r.Context())
+	schedules := s.Hub.BackupSchedules()
+	var skipped int
+	for _, sc := range schedules {
+		if sc.Skipped {
+			skipped++
+		}
+	}
+	v.Backups = &navBackups{
+		CoreStale:        core.Stale,
+		CoreOverdue:      core.Overdue,
+		SkippedSchedules: skipped,
+	}
+	// A core status that can't be read: its flags are unknown (false),
+	// backups_error says why (contract §11.7: a failing source sets its
+	// *_error); the UI then shows no Backups badge.
+	v.BackupsError = core.Error
+
+	// Doctor: folderAdmin or higher (like handleDoctor), which is admins only.
+	// Since the route itself is admins only, everyone who reaches here can read the doctor.
+	rep, err := s.Hub.Doctor(r.Context())
+	if err != nil {
+		v.DoctorError = err.Error()
+	} else {
+		v.Doctor = &navDoctor{
+			Problems: rep.Counts[doctor.Problem],
+			Warnings: rep.Counts[doctor.Warning],
+		}
+	}
+
+	writeJSON(w, v)
 }

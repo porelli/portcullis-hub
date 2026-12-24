@@ -1036,4 +1036,30 @@ describe('ConfirmDialog', () => {
     });
     expect(results.violations).toEqual([]);
   });
+
+  it('a node approve label and the content class', async () => {
+    const user = userEvent.setup();
+    render(
+      <ConfirmProvider>
+        <button
+          onClick={() =>
+            confirm({
+              title: 'Back up',
+              body: 'Body',
+              confirmLabel: <span data-live-label="">Back up gitea</span>,
+              className: 'sheet-below-md',
+              hooks: { dialog: 'x-dialog' },
+            })
+          }
+        >
+          Trigger
+        </button>
+      </ConfirmProvider>
+    );
+    await user.click(screen.getByRole('button', { name: 'Trigger' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveAttribute('data-x-dialog');
+    expect(dialog).toHaveClass('sheet-below-md');
+    expect(screen.getByRole('button', { name: 'Back up gitea' }).querySelector('[data-live-label]')).not.toBeNull();
+  });
 });

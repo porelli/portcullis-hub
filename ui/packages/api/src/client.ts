@@ -148,6 +148,21 @@ export type DBHoldReleased = components['schemas']['DBHoldReleased'];
 export type DatabaseView = components['schemas']['DatabaseView'];
 /** GET /api/instances/{id}/backups: one archive. */
 export type BackupView = components['schemas']['BackupEntry'];
+/** GET /api/backups (and /api/instances/{id}/backups): one archive; the same schema as BackupView. */
+export type BackupEntry = components['schemas']['BackupEntry'];
+/** Whether core's backup holds an archive (`offsite` | `local` | `not_yet` | `unknown`). */
+export type InCore = BackupEntry['in_core'];
+/** GET /api/backups/core: core's last backups and its timer. */
+export type CoreBackupStatus = components['schemas']['CoreBackupStatus'];
+export type CoreBackupRun = components['schemas']['CoreBackupRun'];
+/** GET /api/backups/schedules: one server's app backup schedule. */
+export type BackupScheduleView = components['schemas']['BackupScheduleView'];
+/** GET /api/nav-counts: the navigation bar's badge counts. */
+export type NavCounts = components['schemas']['NavCounts'];
+/** One volume of a backup or restore step (OpStep.volumes). */
+export type VolumeProgress = components['schemas']['VolumeProgress'];
+/** A coded warning (OpRecord.warning_details, beside warnings). */
+export type OpWarning = components['schemas']['OpWarning'];
 /** POST /api/instances/restore's body (202 AsyncOp). */
 export type RestoreAsBody = components['schemas']['RestoreAsBody'];
 /** GET /api/usage/instances/{id}: the instance's usage group. */

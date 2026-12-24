@@ -123,4 +123,43 @@ describe('hub shell nav', () => {
     expect(badge).toHaveClass('bg-danger');
     expect(apps).toHaveTextContent('2 app instances need attention');
   });
+
+  it('nav: #backups-tab [data-badge=backups] is amber with its label', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query.includes('min-width: 768px'),
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+    mockApi({
+      'GET /api/session': () => json(makeSession()),
+      'GET /api/updates': () => json({ instances: [], batch: null }),
+      'GET /api/nav-counts': () =>
+        json({
+          backups: {
+            core_stale: true,
+            core_overdue: false,
+            skipped_schedules: 1,
+          },
+          doctor: null,
+        }),
+    });
+    render(
+      <HubShell>
+        <p>page</p>
+      </HubShell>
+    );
+    const sidebar = await screen.findByRole('navigation', { name: 'Main' });
+    const backups = within(sidebar).getByRole('link', { name: /Backups/ });
+    expect(backups).toHaveAttribute('id', 'backups-tab');
+    const badge = await waitFor(() => {
+      const b = backups.querySelector('[data-badge="backups"]');
+      if (!b) throw new Error('no backups badge');
+      return b;
+    });
+    expect(badge).toHaveTextContent('2');
+    expect(badge).toHaveClass('bg-warn');
+    expect(badge).toHaveClass('text-warn-fg');
+    expect(backups).toHaveTextContent('the core backup is stale; 1 scheduled run skipped');
+  });
 });

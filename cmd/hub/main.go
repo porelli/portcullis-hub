@@ -354,6 +354,7 @@ func main() {
 		CoreTextfileDir:     os.Getenv("HUB_CORE_TEXTFILE_DIR"),
 		Domain:              env("PORTCULLIS_DOMAIN", "portcullis.local"),
 		DefaultTemplatesURL: os.Getenv("DEFAULT_TEMPLATES_URL"),
+		TimeZone:            os.Getenv("TZ"),
 		OverrideBindRoots:   os.Getenv("HUB_OVERRIDE_BIND_ROOTS"),
 		// Settings data files (contract §13.7): default
 		// <PROJECT_DIR>/appfiles (core mounts ./appfiles there), bind-mounted

@@ -29,7 +29,7 @@ func getSession(t *testing.T, srv *httptest.Server, user string, hdr map[string]
 
 // sessionKeys are GET /api/session's keys, exactly (contract §5.1).
 var sessionKeys = []string{"listener", "domain", "hub_url", "people_url", "portal_name", "user", "email",
-	"is_admin", "bootstrap_admin", "impersonation", "fresh_auth"}
+	"is_admin", "bootstrap_admin", "impersonation", "fresh_auth", "time_zone"}
 
 func checkSessionKeys(t *testing.T, v map[string]any) {
 	t.Helper()

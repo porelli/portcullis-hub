@@ -222,13 +222,17 @@ paths:
       operationId: getBackups
       tags: [backups]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: List every backup archive
+      description: >-
+        Contract §11.5: every instance's backup archives, deleted instances
+        included, with whether core's backup holds each (in_core). Admins
+        only; Cache-Control: no-store.
       responses:
         "200":
-          description: OK (schema todo)
+          description: OK
           content:
             application/json:
-              schema: {}
+              schema: {type: array, items: {$ref: "#/components/schemas/BackupEntry"}}
         default:
           description: An error
           content:
@@ -239,13 +243,16 @@ paths:
       operationId: getBackupsCore
       tags: [backups]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Core backup status
+      description: >-
+        The last local and offsite core backups and the backup timer
+        (hub.CoreBackupStatus). Admins only.
       responses:
         "200":
-          description: OK (schema todo)
+          description: OK
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/CoreBackupStatus"}
         default:
           description: An error
           content:
@@ -256,13 +263,36 @@ paths:
       operationId: getBackupsSchedules
       tags: [backups]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Backup schedules
+      description: >-
+        The app backup schedule of each server the scheduler runs (the primary
+        and every worker not revoked; never a cluster node). Admins only.
       responses:
         "200":
-          description: OK (schema todo)
+          description: OK
           content:
             application/json:
-              schema: {}
+              schema: {type: array, items: {$ref: "#/components/schemas/BackupScheduleView"}}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/nav-counts:
+    get:
+      operationId: getNavCounts
+      tags: [backups]
+      x-portcullis-listener: hub
+      summary: Navigation badge counts
+      description: >-
+        The navigation bar's badge counts (Hub listener only, admins only,
+        Cache-Control: no-store); a failing source never fails the answer.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/NavCounts"}
         default:
           description: An error
           content:
@@ -6714,7 +6744,12 @@ components:
           oneOf:
             - $ref: "#/components/schemas/SessionFreshAuth"
             - type: "null"
-      required: [listener, domain, hub_url, people_url, portal_name, user, email, is_admin, bootstrap_admin, impersonation, fresh_auth]
+        time_zone:
+          type: string
+          description: >-
+            The Hub's time zone: its TZ value when the Hub knows that zone,
+            otherwise "UTC" (both listeners).
+      required: [listener, domain, hub_url, people_url, portal_name, user, email, is_admin, bootstrap_admin, impersonation, fresh_auth, time_zone]
     SessionImpersonation:
       type: object
       description: The running impersonation of this browser (never its id).
@@ -7028,6 +7063,10 @@ components:
           type: array
           description: A batch's per-app step only, when its outcome is updated - what changed (for the database batch one database change per upgraded service), refs redacted like the detail.
           items: {$ref: '#/components/schemas/UpdateChange'}
+        volumes:
+          type: array
+          description: A backup or restore step only - one entry per volume.
+          items: {$ref: "#/components/schemas/VolumeProgress"}
       required: [key, label, state]
     ImagePull:
       type: object
@@ -7082,6 +7121,10 @@ components:
         warnings:
           type: array
           items: {type: string}
+        warning_details:
+          type: array
+          description: The warnings again, in the same order, each with its code and what it concerns.
+          items: {$ref: "#/components/schemas/OpWarning"}
         status:
           type: integer
           description: The HTTP status a failure stands for.
@@ -7301,6 +7344,9 @@ components:
         changes:
           type: array
           items: {$ref: '#/components/schemas/UpdateChange'}
+        volumes:
+          type: array
+          items: {$ref: "#/components/schemas/VolumeProgress"}
       required: [key, label, state]
     DBUpgradeBody:
       type: object
@@ -7363,7 +7409,168 @@ components:
         instance_exists:
           type: boolean
           description: The instance still exists (false for a deleted one's archive).
-      required: [archive, instance, template, created_at, reason, size, instance_exists]
+        in_core:
+          type: string
+          enum: [offsite, local, not_yet, unknown]
+          description: >-
+            Whether core's backup holds the archive, from the core backup
+            status (hub.InCoreOf): offsite, local only, not yet, or unknown
+            when the status can't be read.
+      required: [archive, instance, template, created_at, reason, size, instance_exists, in_core]
+    CoreBackupStatus:
+      type: object
+      description: >-
+        GET /api/backups/core (hub.CoreBackupStatus): core's last
+        successful backups and its backup timer. local / offsite null =
+        never recorded. error set = nothing else is to be trusted.
+      additionalProperties: false
+      properties:
+        source:
+          type: string
+          enum: [textfile, kubernetes, none]
+          description: >-
+            Where the status was read: core's textfile metrics (Docker /
+            Podman), the Kubernetes backup jobs, or none (no textfile
+            directory).
+        local:
+          oneOf: [{$ref: "#/components/schemas/CoreBackupRun"}, {type: "null"}]
+        offsite:
+          oneOf: [{$ref: "#/components/schemas/CoreBackupRun"}, {type: "null"}]
+        destination:
+          description: Whether offsite is configured; null = not reported.
+          oneOf: [{type: boolean}, {type: "null"}]
+        config_reported:
+          type: boolean
+          description: Core wrote backup_config.prom (an older core doesn't).
+        next_run:
+          description: The backup timer's next run when config_reported (null = no timer scheduled).
+          oneOf: [{type: string, format: date-time}, {type: "null"}]
+        config_at:
+          description: When core wrote backup_config.prom.
+          oneOf: [{type: string, format: date-time}, {type: "null"}]
+        error: {type: string}
+        stale:
+          type: boolean
+          description: local.stale || offsite.stale.
+        overdue:
+          type: boolean
+          description: config_reported, next_run set and in the past (never on Kubernetes).
+      required: [source, local, offsite, destination, config_reported, next_run, config_at, error, stale, overdue]
+    CoreBackupRun:
+      type: object
+      description: One kind's last successful core backup (hub.CoreBackupRun).
+      additionalProperties: false
+      properties:
+        last_success: {type: string, format: date-time}
+        duration_s:
+          description: Seconds; null when the source doesn't record it (Kubernetes).
+          oneOf: [{type: number}, {type: "null"}]
+        size:
+          description: Bytes; null when the source doesn't record it (Kubernetes).
+          oneOf: [{type: integer}, {type: "null"}]
+        stale:
+          type: boolean
+          description: Older than the doctor's 26 hours.
+      required: [last_success, duration_s, size, stale]
+    BackupScheduleView:
+      type: object
+      description: One server's app backup schedule (hub.BackupScheduleView).
+      additionalProperties: false
+      properties:
+        server: {type: string}
+        name: {type: string}
+        state: {type: string}
+        schedule: {$ref: "#/components/schemas/BackupSchedule"}
+        next_run:
+          description: The next scheduled run; null = none (mode off).
+          oneOf: [{type: string, format: date-time}, {type: "null"}]
+        instances:
+          type: integer
+          description: The server's instances.
+        skipped:
+          type: boolean
+          description: next_run is set but the server is not ready.
+      required: [server, name, state, schedule, next_run, instances, skipped]
+    BackupSchedule:
+      type: object
+      description: A server's app backup schedule (state.BackupSchedule).
+      additionalProperties: false
+      properties:
+        mode:
+          type: string
+          enum: [off, daily, weekly]
+        hour:
+          type: integer
+          description: The local hour, 0–23.
+        weekday:
+          type: integer
+          description: weekly only - 0 = Sunday.
+      required: [mode, hour, weekday]
+    NavCounts:
+      type: object
+      description: GET /api/nav-counts's body (the navigation bar's badges).
+      additionalProperties: false
+      properties:
+        backups:
+          description: null when the caller can't read Backups.
+          oneOf: [{$ref: "#/components/schemas/NavBackups"}, {type: "null"}]
+        doctor:
+          description: null when the caller can't read the doctor, or it failed (doctor_error).
+          oneOf: [{$ref: "#/components/schemas/NavDoctor"}, {type: "null"}]
+        backups_error:
+          type: string
+          description: The Backups source couldn't be read.
+        doctor_error:
+          type: string
+          description: The doctor couldn't be read.
+      required: [backups, doctor]
+    NavBackups:
+      type: object
+      additionalProperties: false
+      properties:
+        core_stale: {type: boolean}
+        core_overdue: {type: boolean}
+        skipped_schedules: {type: integer}
+      required: [core_stale, core_overdue, skipped_schedules]
+    NavDoctor:
+      type: object
+      additionalProperties: false
+      properties:
+        problems: {type: integer}
+        warnings: {type: integer}
+      required: [problems, warnings]
+    VolumeProgress:
+      type: object
+      description: One volume of a backup or restore step (hub.VolumeProgress).
+      additionalProperties: false
+      properties:
+        volume:
+          type: string
+          description: The engine volume name, e.g. pc-nextcloud-family_data.
+        done_bytes: {type: integer}
+        total_bytes:
+          type: integer
+          description: 0 = unknown.
+      required: [volume, done_bytes, total_bytes]
+    OpWarning:
+      type: object
+      description: A warning with what it concerns (hub.OpWarning; OpRecord.warning_details).
+      additionalProperties: false
+      properties:
+        text:
+          type: string
+          description: The same text as in warnings.
+        code:
+          type: string
+          enum: [volume_emptied, database_only, folder_ref_dropped, path_shared, archived_rows, placeholder_rows, rolled_back, other]
+        setting:
+          type: string
+          description: The option key it concerns.
+        path:
+          type: string
+          description: A host path.
+        volume: {type: string}
+      required: [text, code]
     RestoreAsBody:
       type: object
       description: POST /api/instances/restore's body.

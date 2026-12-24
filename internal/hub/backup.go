@@ -117,6 +117,19 @@ type BackupEntry struct {
 	Reason         string    `json:"reason"`
 	Size           int64     `json:"size"`
 	InstanceExists bool      `json:"instance_exists"`
+	InCore         string    `json:"in_core"` // FillInCore: InCoreOf(CreatedAt, core status)
+}
+
+// FillInCore sets every entry's InCore from one core backup status read
+// (ctx bounds it: on Kubernetes it is a ConfigMap GET).
+func (h *Hub) FillInCore(ctx context.Context, list []BackupEntry) {
+	if len(list) == 0 {
+		return
+	}
+	core := h.CoreBackupStatus(ctx)
+	for i := range list {
+		list[i].InCore = InCoreOf(list[i].CreatedAt, core)
+	}
 }
 
 // secretsMember is the archive member with the instance's secret settings
@@ -697,6 +710,19 @@ func (h *Hub) startAgain(t *templates.Template) error {
 // none). commit is called right before the archive's rename: false (a
 // Stop) leaves no archive.
 func (h *Hub) writeBackup(ctx context.Context, p *Progress, id, dir, stage string, m *BackupManifest, vols map[string]docker.Volume, commit func() bool) (*BackupEntry, error) {
+	// Each volume's total_bytes (Step.Volumes): the storage cache's last
+	// alloc_bytes for it on the primary (0: not measured), read once.
+	totals := map[string]int64{}
+	h.usage.storeMu.Lock()
+	if sf := h.storageLoadLocked(); sf != nil {
+		for _, v := range vols {
+			if e, ok := sf.Entries["volume:"+v.Name]; ok && e.AllocBytes != nil {
+				totals[v.Name] = *e.AllocBytes
+			}
+		}
+	}
+	h.usage.storeMu.Unlock()
+
 	for _, k := range sortedVolumeKeys(vols) {
 		key := StepVolumePrefix + k
 		member := "volumes/" + k + ".tar"
@@ -709,7 +735,7 @@ func (h *Hub) writeBackup(ctx context.Context, p *Progress, id, dir, stage strin
 		var copied int64
 		sum, err := h.copyVolumeOut(ctx, id, vols[k].Name, dst, func(n int64) {
 			copied = n
-			p.DetailThrottled(key, mib(n)+" copied")
+			p.VolumesThrottled(key, mib(n)+" copied", []VolumeProgress{{Volume: vols[k].Name, DoneBytes: n, TotalBytes: totals[vols[k].Name]}})
 		})
 		if err != nil {
 			if ctx.Err() != nil {
@@ -953,7 +979,9 @@ func templateCommit(dir string) string {
 
 // ListBackups lists the archives under <data>/backups (instance "" =
 // every instance, deleted ones included), newest first (§11.7).
-// Unreadable archives are logged and left out.
+// Unreadable archives are logged and left out. InCore is left empty: the
+// lists that answer clients fill it with FillInCore (internal callers don't
+// pay for the core status read).
 func (h *Hub) ListBackups(instance string) ([]BackupEntry, error) {
 	if instance != "" && !templates.ValidID(instance) {
 		return nil, statusErr(400, "invalid instance id %q", instance)

@@ -17,6 +17,7 @@ import (
 	"github.com/prometheus/common/model"
 	"golang.org/x/sys/unix"
 
+	"github.com/portcullis/hub/internal/doctor"
 	"github.com/portcullis/hub/internal/fsutil"
 	"github.com/portcullis/hub/internal/servers"
 	"github.com/portcullis/hub/internal/state"
@@ -45,6 +46,18 @@ const (
 	CoreBackupNone       = "none"
 )
 
+// In core backup status (BackupEntry.InCore; from web/backups.js inCore).
+const (
+	InCoreOffsite = "offsite"
+	InCoreLocal   = "local"
+	InCoreNotYet  = "not_yet"
+	InCoreUnknown = "unknown"
+)
+
+// CoreRunMax is a run's assumed length when duration_s isn't recorded (Kubernetes):
+// the backup unit's TimeoutStartSec.
+const CoreRunMax = 2 * time.Hour
+
 // coreTextfileMax bounds one textfile read.
 const coreTextfileMax = 64 << 10
 
@@ -64,6 +77,7 @@ type CoreBackupRun struct {
 	LastSuccess time.Time `json:"last_success"`
 	DurationS   *float64  `json:"duration_s"`
 	Size        *int64    `json:"size"`
+	Stale       bool      `json:"stale"` // now − last_success > doctor.BackupStaleAfter (26 h)
 }
 
 // CoreBackupStatus is GET /api/backups/core (and core_backup_status).
@@ -82,6 +96,8 @@ type CoreBackupStatus struct {
 	NextRun        *time.Time     `json:"next_run"`
 	ConfigAt       *time.Time     `json:"config_at"`
 	Error          string         `json:"error"`
+	Stale          bool           `json:"stale"`   // Local.Stale || Offsite.Stale
+	Overdue        bool           `json:"overdue"` // config_reported && next_run != nil && next_run < now (never on Kubernetes)
 }
 
 // coreTextfileDir is where core's textfile metrics are read.
@@ -110,6 +126,7 @@ func (h *Hub) CoreBackupStatus(ctx context.Context) CoreBackupStatus {
 			}
 			st.Offsite = &CoreBackupRun{LastSuccess: t.UTC()}
 		}
+		st.Stale, st.Overdue = coreBackupStaleOverdue(&st, now)
 		return st
 	}
 	root, err := fsutil.OpenRoot(h.coreTextfileDir())
@@ -142,6 +159,7 @@ func (h *Hub) CoreBackupStatus(ctx context.Context) CoreBackupStatus {
 	if cfg != nil {
 		st.ConfigReported, st.Destination, st.NextRun, st.ConfigAt = true, &cfg.offsite, cfg.next, &cfg.at
 	}
+	st.Stale, st.Overdue = coreBackupStaleOverdue(&st, now)
 	return st
 }
 
@@ -287,7 +305,8 @@ func readCoreRun(root *fsutil.Root, kind string, now time.Time) (*CoreBackupRun,
 		return nil, fmt.Errorf("%s: the size %g isn't a byte count", file, sz)
 	}
 	size := int64(sz)
-	return &CoreBackupRun{LastSuccess: t, DurationS: &d, Size: &size}, nil
+	stale := now.Sub(t) > doctor.BackupStaleAfter
+	return &CoreBackupRun{LastSuccess: t, DurationS: &d, Size: &size, Stale: stale}, nil
 }
 
 // coreConfig is backup_config.prom's content.
@@ -352,6 +371,7 @@ type BackupScheduleView struct {
 	Schedule  state.BackupSchedule `json:"schedule"`
 	NextRun   *time.Time           `json:"next_run"`
 	Instances int                  `json:"instances"`
+	Skipped   bool                 `json:"skipped"` // next_run != nil && state != "ready"
 }
 
 // BackupSchedules lists the schedules of the servers the scheduler runs
@@ -378,6 +398,7 @@ func (h *Hub) BackupSchedules() []BackupScheduleView {
 		}
 		bv := BackupScheduleView{Server: v.ID, Name: v.Name, State: v.State, Schedule: s, Instances: len(v.Instances)}
 		bv.NextRun = nextScheduleSlot(s, now, h.st.ScheduleSlots[key])
+		bv.Skipped = scheduleSkipped(v.State, bv.NextRun)
 		out = append(out, bv)
 	}
 	return out
@@ -399,4 +420,76 @@ func nextScheduleSlot(s state.BackupSchedule, now time.Time, done string) *time.
 		t = t.Add(time.Hour)
 	}
 	return nil
+}
+
+// InCoreOf returns whether the archive created at createdAt is covered by a
+// core backup run (web/backups.js inCore, 84–97): "offsite" when the offsite
+// run covers it, "local" when only local does, "not_yet" when no run does,
+// "unknown" when core can't be read or the archive's time isn't known.
+func InCoreOf(createdAt time.Time, core CoreBackupStatus) string {
+	if createdAt.IsZero() || core.Error != "" || core.Source == CoreBackupNone || core.Source == "" {
+		return InCoreUnknown
+	}
+	c := createdAt.Unix()
+
+	// runStart is when the run started: last_success − duration_s (or CoreRunMax).
+	runStart := func(run *CoreBackupRun) int64 {
+		if run == nil {
+			return 0
+		}
+		dur := CoreRunMax
+		if run.DurationS != nil {
+			dur = time.Duration(*run.DurationS * float64(time.Second))
+		}
+		return run.LastSuccess.Add(-dur).Unix()
+	}
+
+	offStart := runStart(core.Offsite)
+	// If both local and offsite ran, and local ended before offsite succeeded,
+	// the offsite run's archive includes the local copy: its start is the
+	// earlier of the two.
+	if core.Offsite != nil && core.Local != nil {
+		locEnd := core.Local.LastSuccess.Unix()
+		if locEnd <= core.Offsite.LastSuccess.Unix() {
+			if ls := runStart(core.Local); ls < offStart {
+				offStart = ls
+			}
+		}
+	}
+
+	if c < offStart {
+		return InCoreOffsite
+	}
+	if c < runStart(core.Local) {
+		return InCoreLocal
+	}
+	return InCoreNotYet
+}
+
+// coreBackupStaleOverdue computes the Stale and Overdue fields of a
+// CoreBackupStatus and sets per-run Stale on Kubernetes runs. A run is stale
+// when now − last_success > doctor.BackupStaleAfter (26 h); the status is
+// stale when local or offsite is. Overdue: config_reported && next_run != nil
+// && next_run < now && source != kubernetes.
+func coreBackupStaleOverdue(st *CoreBackupStatus, now time.Time) (stale, overdue bool) {
+	// Set per-run Stale for Kubernetes (textfile runs set it in readCoreRun).
+	if st.Source == CoreBackupKubernetes && st.Offsite != nil {
+		st.Offsite.Stale = now.Sub(st.Offsite.LastSuccess) > doctor.BackupStaleAfter
+	}
+
+	// Derive status stale from per-run flags.
+	if st.Local != nil && st.Local.Stale {
+		stale = true
+	}
+	if st.Offsite != nil && st.Offsite.Stale {
+		stale = true
+	}
+	overdue = st.ConfigReported && st.NextRun != nil && st.NextRun.Before(now) && st.Source != CoreBackupKubernetes
+	return stale, overdue
+}
+
+// scheduleSkipped reports whether a schedule's next run is skipped: the
+// server isn't ready but has a next run scheduled.
+func scheduleSkipped(state string, nextRun *time.Time) bool {
+	return nextRun != nil && state != ServerReady
 }
