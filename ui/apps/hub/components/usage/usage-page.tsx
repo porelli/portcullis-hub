@@ -25,7 +25,7 @@
  *   waiting ("Reading the 1 h average…").
  */
 import * as React from 'react';
-import type { StorageView, UsageView } from '@portcullis/api';
+import type { UsageView } from '@portcullis/api';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -41,6 +41,7 @@ import { useUsageStorage, useUsageView } from '../../lib/usage/queries';
 import { ByApp } from './by-app';
 import { ByContainer } from './by-container';
 import { ShareView, type ShareWindow } from './share-view';
+import { StorageView } from './storage-view';
 import { UsageHead } from './usage-head';
 
 export type UsageViewKey = 'share' | 'apps' | 'containers' | 'storage';
@@ -63,18 +64,6 @@ export function parseView(v: string | null): UsageViewKey {
 }
 
 const BTN = 'inline-flex min-h-[var(--pc-touch)] items-center justify-center rounded border border-border bg-surface px-3 text-sm font-medium hover:bg-surface-2';
-
-/**
- * The Storage view's slot (ruling R2): Task 13's <StorageView> replaces
- * this, mounted at the single `view === 'storage'` seam below.
- */
-function StorageSlot({ storage }: { storage: StorageView | undefined }) {
-  return (
-    <section data-usage-storage="" aria-label="Storage" className="text-sm text-text-muted">
-      {!storage ? <p role="status">Loading…</p> : <p>The Storage view is not drawn yet.</p>}
-    </section>
-  );
-}
 
 function CsvMenu() {
   return (
@@ -150,7 +139,7 @@ export function UsagePage() {
       </div>
     );
   } else if (view === 'storage') {
-    body = <StorageSlot storage={storageQ.data} />;
+    body = <StorageView storage={storageQ.data} error={storageQ.error} runtime={shown?.engine?.runtime} now={new Date(now)} />;
   } else if (!shown) {
     body = err ? null : (
       <p role="status" className="text-sm text-text-muted">

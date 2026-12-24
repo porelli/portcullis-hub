@@ -390,21 +390,27 @@ export function diskDonut(view: UsageView, storage: StorageView, disk: DiskView)
 /** A disk's card title, by its role (contract §11.11 "Disk roles"). */
 export function diskTitle(disk: DiskView, server: string, runtime: string | null | undefined): string {
   const where = disk.path ? ' (' + disk.path + ')' : '';
-  let name: string;
+  const name = diskRoleWords(disk, server, runtime) || diskName(disk);
+  return name + where + ' · ' + fmtBytes(disk.total_bytes).text;
+}
+
+/** A disk's role in words ("Docker data", "Shared folders", "Portcullis data"); '' for another disk. */
+export function diskRoleWords(disk: DiskView, server: string, runtime: string | null | undefined): string {
   switch (disk.role) {
     case 'docker_data':
-      name = server !== 'primary' ? 'Engine data' : runtime === 'podman' ? 'Podman data' : 'Docker data';
-      break;
+      return server !== 'primary' ? 'Engine data' : runtime === 'podman' ? 'Podman data' : 'Docker data';
     case 'folder_root':
-      name = 'Shared folders';
-      break;
+      return 'Shared folders';
     case 'agent_data':
-      name = 'Portcullis data';
-      break;
+      return 'Portcullis data';
     default:
-      name = 'Disk ' + (disk.device || disk.dev);
+      return '';
   }
-  return name + where + ' · ' + fmtBytes(disk.total_bytes).text;
+}
+
+/** A disk without a role's name: "Disk 8:17". */
+export function diskName(disk: DiskView): string {
+  return 'Disk ' + (disk.device || disk.dev);
 }
 
 /** The view's servers for the picker, the primary first; a host's why (no host figures) with it. */

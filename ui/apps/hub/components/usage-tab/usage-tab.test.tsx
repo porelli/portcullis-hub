@@ -156,7 +156,8 @@ describe('<UsageTab>', () => {
     expect(reads()).toBe(1);
     // Sparklines are shown
     expect(document.querySelectorAll('[data-usage-history] svg')).not.toHaveLength(0);
-    // Unmount the tab (another tab shown)
+    // Unmount the tab (another tab shown): the old poll's data-ipane check
+    // (stop while its pane isn't the active one) is the tab leaving.
     unmount();
     await advance(60_000);
     // No new reads while the tab is hidden

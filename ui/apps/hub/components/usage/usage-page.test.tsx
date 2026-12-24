@@ -17,6 +17,7 @@ import { axe } from 'vitest-axe';
 import { redirectLegacyHash } from '@portcullis/routes';
 import type { StorageView, UsageView } from '@portcullis/api';
 import UsageRoute from '../../app/usage/page';
+import { OpProgressProvider } from '../op/op-progress-context';
 import { AXE_RULES, stubWide } from '../../test/test-render';
 import { GiB, pageView } from '../../test/fixtures/usage-page';
 import { ext, storage } from '../../test/fixtures/share';
@@ -39,6 +40,13 @@ afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
 });
+
+/** The page under the op sheet's provider (the Hub shell's, which Storage's Measure opens). */
+const page = () => (
+  <OpProgressProvider>
+    <UsageRoute />
+  </OpProgressProvider>
+);
 
 const txt = (n: Element | null | undefined) => (n?.textContent || '').replace(/\s+/g, ' ').trim();
 const root = () => document.querySelector<HTMLElement>('#usage-root')!;
@@ -88,7 +96,7 @@ function deferred() {
 describe('<UsagePage>', () => {
   it('renders in #usage-root and opens on Share', async () => {
     const reads = serve();
-    const { container } = renderWithSession(<UsageRoute />);
+    const { container } = renderWithSession(page());
     await find('[data-usage-share] [data-share] [data-share-card]');
     expect(within(root()).getByRole('heading', { level: 1, name: 'Usage' })).toBeTruthy();
     expect(txt(root().querySelector('[data-usage-status]'))).toMatch(/^sampled [89] s ago · every 15 s while this page is shown$/);
@@ -111,7 +119,7 @@ describe('<UsagePage>', () => {
     const user = userEvent.setup();
     const reads = serve();
     nav.search = '?view=apps';
-    renderWithSession(<UsageRoute />);
+    renderWithSession(page());
     await find('[data-usage-apps]');
     expect(pressed()).toEqual(['apps']);
     expect(root().querySelector('[data-usage-share]')).toBeNull();
@@ -125,9 +133,11 @@ describe('<UsagePage>', () => {
 
     await user.click(within(root()).getByRole('button', { name: 'Storage' }));
     expect(window.location.search).toBe('?view=storage');
-    const slot = await find('section[data-usage-storage]');
+    // The Storage view, drawn from GET /api/usage/storage.
+    await find('section[data-usage-storage] [data-usage-section="disks"] [data-usage-disk]');
     await waitFor(() => expect(reads.storage).toBe(1));
-    expect(slot).toBeTruthy();
+    expect(txt(root().querySelector('[data-usage-lastrun]'))).toBe('last full run 3 h ago');
+    expect(root().querySelector('button[data-usage-measure=""]')).toBeTruthy();
 
     await user.click(within(root()).getByRole('button', { name: 'Share' }));
     expect(window.location.search).toBe('?view=share');
@@ -136,7 +146,7 @@ describe('<UsagePage>', () => {
     // An unknown view: Share.
     cleanup();
     nav.search = '?view=nope';
-    renderWithSession(<UsageRoute />);
+    renderWithSession(page());
     await find('[data-usage-share]');
     expect(pressed()).toEqual(['share']);
   });
@@ -150,7 +160,7 @@ describe('<UsagePage>', () => {
     for (const v of ['share', 'apps', 'storage']) expect(to('#usage/' + v).searchParams.get('view')).toBe(v);
     serve();
     nav.search = u.search;
-    renderWithSession(<UsageRoute />);
+    renderWithSession(page());
     await find('[data-usage-containers]');
     expect(pressed()).toEqual(['containers']);
   });
@@ -158,7 +168,7 @@ describe('<UsagePage>', () => {
   it('CSV menu links', async () => {
     const user = userEvent.setup();
     serve();
-    renderWithSession(<UsageRoute />);
+    renderWithSession(page());
     await find('[data-usage-head]');
     await user.click(within(root()).getByRole('button', { name: 'CSV' }));
     const menu = await screen.findByRole('menu');
@@ -173,7 +183,7 @@ describe('<UsagePage>', () => {
 
   it('Grafana link from metrics_url only when scraped', async () => {
     serve();
-    renderWithSession(<UsageRoute />);
+    renderWithSession(page());
     await find('[data-usage-head]');
     const a = within(root()).getByRole('link', { name: 'History in Grafana ↗' });
     expect([a.getAttribute('href'), a.getAttribute('target'), a.getAttribute('rel')]).toEqual([
@@ -185,14 +195,14 @@ describe('<UsagePage>', () => {
     // Not scraped: no link.
     cleanup();
     serve({ last: () => json(fresh({ metrics_scraped: false })) });
-    renderWithSession(<UsageRoute />);
+    renderWithSession(page());
     await find('[data-usage-head]');
     expect(within(root()).queryByRole('link', { name: 'History in Grafana ↗' })).toBeNull();
 
     // Scraped, but the session has no URL (no domain): no link.
     cleanup();
     serve({ session: makeSession({ metrics_url: '' }) });
-    renderWithSession(<UsageRoute />);
+    renderWithSession(page());
     await find('[data-usage-head]');
     expect(within(root()).queryByRole('link', { name: 'History in Grafana ↗' })).toBeNull();
 
@@ -200,7 +210,7 @@ describe('<UsagePage>', () => {
     for (const bad of ['javascript:alert(1)', 'http://metrics.example.test/d/x', '//metrics.example.test/d/x']) {
       cleanup();
       serve({ session: makeSession({ metrics_url: bad }) });
-      renderWithSession(<UsageRoute />);
+      renderWithSession(page());
       await find('[data-usage-head]');
       expect(within(root()).queryByRole('link', { name: 'History in Grafana ↗' }), bad).toBeNull();
       expect(root().querySelector('a[href^="javascript"]')).toBeNull();
@@ -218,7 +228,7 @@ describe('<UsagePage>', () => {
     const hour = deferred();
     let hourRoute: Route = hour.route;
     const reads = serve({ hour: (req) => hourRoute(req) });
-    const { client } = renderWithSession(<UsageRoute />);
+    const { client } = renderWithSession(page());
     await find('[data-usage-share] [data-share-card]');
     const immichMem = () => {
       const card = [...root().querySelectorAll('[data-share-card]')].find((c) => c.getAttribute('data-share-card') === 'Memory')!;
@@ -281,7 +291,7 @@ describe('<UsagePage>', () => {
         return json(v);
       },
     });
-    const { client } = renderWithSession(<UsageRoute />);
+    const { client } = renderWithSession(page());
     await find('[data-usage-share] [data-share-card]');
     await user.click(within(root()).getByRole('button', { name: '1 h average' }));
     await waitFor(() => expect(root().textContent).toContain('7.0 GiB'));
@@ -307,7 +317,7 @@ describe('<UsagePage>', () => {
     v.apps[0]!.why = '<i>why</i>';
     serve({ last: () => json(v) });
     nav.search = '?view=containers';
-    const { container } = renderWithSession(<UsageRoute />);
+    const { container } = renderWithSession(page());
     const box = await find('[data-usage-containers]');
     expect(box.textContent).toContain('<b>x</b>');
     expect(box.textContent).toContain('<img src=x onerror=alert(1)>');
@@ -322,7 +332,7 @@ describe('<UsagePage>', () => {
     expect(container.querySelector('[style]:not(input)')).toBeNull();
 
     // No markup from strings, no style attributes, anywhere in the page's components.
-    for (const f of ['usage-page.tsx', 'usage-head.tsx', 'by-app.tsx', 'by-container.tsx', 'cells.tsx']) {
+    for (const f of ['usage-page.tsx', 'usage-head.tsx', 'by-app.tsx', 'by-container.tsx', 'cells.tsx', 'storage-view.tsx']) {
       const src = readFileSync(join(__dirname, f), 'utf8');
       expect(src, f).not.toMatch(/dangerouslySetInnerHTML|innerHTML|style=\{/);
     }
