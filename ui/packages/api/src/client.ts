@@ -226,6 +226,62 @@ export type VPNStaticBody = components['schemas']['VPNStaticBody'];
 /** PUT /api/vpn/settings's body. */
 export type VPNSettingsUpdate = components['schemas']['VPNSettingsUpdate'];
 
+// Doctor, Usage and Live (Plan 5).
+/** A finding's one-click fix and its parameters (DoctorFinding.fixes). */
+export type FixSpec = components['schemas']['FixSpec'];
+export type FixParam = components['schemas']['FixParam'];
+/** A new-UI page and its label (DoctorLink.open, LiveOp.open). */
+export type RouteLink = components['schemas']['RouteLink'];
+/** A background operation's 202: where to poll its op record. */
+export type OpAccepted = components['schemas']['OpAccepted'];
+/** A doctor scan's numeric outcome (OpRecord.scan). */
+export type ScanResult = components['schemas']['ScanResult'];
+export type SkippedPath = components['schemas']['SkippedPath'];
+/** POST /api/doctor/findings/{fp}/preview's body and answer. */
+export type FixPreviewBody = components['schemas']['FixPreviewBody'];
+export type FixPlan = components['schemas']['FixPlan'];
+export type AssignPlan = components['schemas']['AssignPlan'];
+export type UsePlan = components['schemas']['UsePlan'];
+export type DiskPlan = components['schemas']['DiskPlan'];
+export type PlanCounts = components['schemas']['PlanCounts'];
+export type PlanCount = components['schemas']['PlanCount'];
+/** POST /api/doctor/findings/{fp}/apply's body (202 OpAccepted). */
+export type FixApplyBody = components['schemas']['FixApplyBody'];
+/** POST /api/doctor/findings/{fp}/mute's body (204). */
+export type MuteBody = components['schemas']['MuteBody'];
+/** GET /api/usage/storage. */
+export type StorageView = components['schemas']['StorageView'];
+export type StorageRunningOp = components['schemas']['StorageRunningOp'];
+export type DiskView = components['schemas']['DiskView'];
+export type Reclaim = components['schemas']['Reclaim'];
+export type StorageGroup = components['schemas']['StorageGroup'];
+export type StorageItem = components['schemas']['StorageItem'];
+export type FolderStorage = components['schemas']['FolderStorage'];
+export type ImagesView = components['schemas']['ImagesView'];
+export type ImageGroup = components['schemas']['ImageGroup'];
+export type BackupsStorage = components['schemas']['BackupsStorage'];
+/** POST /api/usage/storage/measure's body (202 OpAccepted). */
+export type UsageMeasureBody = components['schemas']['UsageMeasureBody'];
+/** POST /api/usage/storage/op/stop's body (202 OpRecord). */
+export type UsageStopBody = components['schemas']['UsageStopBody'];
+/** GET /api/usage/export.csv's view (a download link, not an API call: the answer is text/csv). */
+export type UsageCSVView = NonNullable<paths['/api/usage/export.csv']['get']['parameters']['query']>['view'];
+/** GET /api/live. */
+export type LiveView = components['schemas']['LiveView'];
+export type LivePeople = components['schemas']['LivePeople'];
+export type LivePerson = components['schemas']['LivePerson'];
+export type LiveImpersonation = components['schemas']['LiveImpersonation'];
+export type LiveApps = components['schemas']['LiveApps'];
+export type LiveApp = components['schemas']['LiveApp'];
+export type LiveOpened = components['schemas']['LiveOpened'];
+export type LiveOp = components['schemas']['LiveOp'];
+/** What a Live op acts on (`instance` | `updates` | `doctor` | `mail` | `usage` | `folder` | `server` | `domain` | `other`). */
+export type LiveTargetKind = LiveOp['target_kind'];
+export type LiveSignIns = components['schemas']['LiveSignIns'];
+export type LiveSignIn = components['schemas']['LiveSignIn'];
+export type LiveIP = components['schemas']['LiveIP'];
+export type LiveExtras = components['schemas']['LiveExtras'];
+
 /**
  * Session loss detection.
  *

@@ -1458,20 +1458,26 @@ paths:
       operationId: postDoctorFindingsByFpApply
       tags: [doctor]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Apply a finding's one-click fix
+      description: >-
+        Contract §14.6: the preview's plan_hash and the same params; a
+        change since the preview is refused. Runs in the background: 202
+        with where to poll (a folder fix the folder's record, a DNS fix
+        the domain's, a rebind the instance's). An unknown fingerprint
+        is a 404. Admins only.
       parameters:
-        - {name: fp, in: path, required: true, schema: {type: string}}
+        - {name: fp, in: path, required: true, schema: {type: string, pattern: "^[0-9a-f]{16}$"}}
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
-            schema: {}
+            schema: {$ref: "#/components/schemas/FixApplyBody"}
       responses:
-        "200":
-          description: OK (schema todo)
+        "202":
+          description: Accepted.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/OpAccepted"}
         default:
           description: An error
           content:
@@ -1482,20 +1488,22 @@ paths:
       operationId: postDoctorFindingsByFpMute
       tags: [doctor]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Mute a finding
+      description: >-
+        Contract §14.5: a one-line reason (at most 200 characters) and the
+        finding's token from GET /api/doctor (a finding that changed since
+        is refused). It comes back as soon as what it judged changes. 204;
+        admins only.
       parameters:
-        - {name: fp, in: path, required: true, schema: {type: string}}
+        - {name: fp, in: path, required: true, schema: {type: string, pattern: "^[0-9a-f]{16}$"}}
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
-            schema: {}
+            schema: {$ref: "#/components/schemas/MuteBody"}
       responses:
-        "200":
-          description: OK (schema todo)
-          content:
-            application/json:
-              schema: {}
+        "204":
+          description: Muted.
         default:
           description: An error
           content:
@@ -1505,15 +1513,13 @@ paths:
       operationId: deleteDoctorFindingsByFpMute
       tags: [doctor]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Unmute a finding
+      description: 204; admins only. No body.
       parameters:
-        - {name: fp, in: path, required: true, schema: {type: string}}
+        - {name: fp, in: path, required: true, schema: {type: string, pattern: "^[0-9a-f]{16}$"}}
       responses:
-        "200":
-          description: OK (schema todo)
-          content:
-            application/json:
-              schema: {}
+        "204":
+          description: Unmuted.
         default:
           description: An error
           content:
@@ -1524,20 +1530,26 @@ paths:
       operationId: postDoctorFindingsByFpPreview
       tags: [doctor]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Preview a finding's one-click fix
+      description: >-
+        Contract §14.6: what the fix would do (nothing changes) and the
+        plan_hash the apply needs. params.fix picks one of the finding's
+        fixes (Finding.fixes); the fix's own params (FixSpec.params) go
+        beside it. Explain-only and link findings have no preview (409).
+        Admins only; no-store.
       parameters:
-        - {name: fp, in: path, required: true, schema: {type: string}}
+        - {name: fp, in: path, required: true, schema: {type: string, pattern: "^[0-9a-f]{16}$"}}
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
-            schema: {}
+            schema: {$ref: "#/components/schemas/FixPreviewBody"}
       responses:
         "200":
-          description: OK (schema todo)
+          description: The plan.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/FixPlan"}
         default:
           description: An error
           content:
@@ -1548,13 +1560,16 @@ paths:
       operationId: getDoctorOp
       tags: [doctor]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: The doctor's last disk-check operation record
+      description: >-
+        Running, then ok / error with its scan (numeric outcome) and
+        warnings. 404 when none is recorded. Admins only; no-store.
       responses:
         "200":
-          description: OK (schema todo)
+          description: The op record.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/OpRecord"}
         default:
           description: An error
           content:
@@ -1565,18 +1580,21 @@ paths:
       operationId: postDoctorScan
       tags: [doctor]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Run the doctor's disk checks now
+      description: >-
+        Runs in the background: 202, polled at /api/doctor/op. The body
+        is ignored. Admins only.
       requestBody:
         required: false
         content:
           application/json:
-            schema: {}
+            schema: {type: object, additionalProperties: false, properties: {}}
       responses:
-        "200":
-          description: OK (schema todo)
+        "202":
+          description: Accepted.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/OpAccepted"}
         default:
           description: An error
           content:
@@ -1722,15 +1740,18 @@ paths:
       operationId: getDomainsByNameOp
       tags: [domains]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: A domain's last operation record
+      description: >-
+        A doctor DNS fix's poll (OpAccepted.poll). 404 when none is
+        recorded. Admins only; no-store.
       parameters:
         - {name: name, in: path, required: true, schema: {type: string}}
       responses:
         "200":
-          description: OK (schema todo)
+          description: The op record.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/OpRecord"}
         default:
           description: An error
           content:
@@ -1992,15 +2013,18 @@ paths:
       operationId: getFoldersByIdOp
       tags: [folders]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: A shared folder's last operation record
+      description: >-
+        A folder fix's poll (OpAccepted.poll). 404 when none is recorded.
+        Admins only; no-store.
       parameters:
         - {name: id, in: path, required: true, schema: {type: string}}
       responses:
         "200":
-          description: OK (schema todo)
+          description: The op record.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/OpRecord"}
         default:
           description: An error
           content:
@@ -3654,13 +3678,19 @@ paths:
       operationId: getLive
       tags: [live]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Live activity
+      description: >-
+        Contract §11.13: gateway sessions, running impersonations, app
+        opens and network, running and recently failed operations, the
+        last hour's sign-ins and the extra counts. Each source's failure
+        is its own section's error. Administrators only (a delegate's
+        403); no-store.
       responses:
         "200":
-          description: OK (schema todo)
+          description: The live view.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/LiveView"}
         default:
           description: An error
           content:
@@ -6304,13 +6334,20 @@ paths:
       operationId: getUsageExportCsv
       tags: [usage]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Export a usage view as CSV
+      description: >-
+        Contract §11.11 (U22): an attachment
+        portcullis-usage-<view>-<UTC time>.csv. Any other view is a 400.
+        Admins only; no-store. Not a JSON answer: download it (a link),
+        not through the API client.
+      parameters:
+        - {name: view, in: query, required: true, schema: {type: string, enum: [apps, containers, storage]}}
       responses:
         "200":
-          description: OK (schema todo)
+          description: The CSV.
           content:
-            application/json:
-              schema: {}
+            text/csv:
+              schema: {type: string}
         default:
           description: An error
           content:
@@ -6344,13 +6381,18 @@ paths:
       operationId: getUsageStorage
       tags: [usage]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Storage use
+      description: >-
+        Contract §11.11: the disks, each instance's storage, the shared
+        folders, core's items, the image lists and the Hub's backups, from
+        the last measurement (never the engine); running_op while one
+        runs. Admins only; no-store.
       responses:
         "200":
-          description: OK (schema todo)
+          description: The storage view.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/StorageView"}
         default:
           description: An error
           content:
@@ -6361,18 +6403,22 @@ paths:
       operationId: postUsageStorageMeasure
       tags: [usage]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Measure storage now
+      description: >-
+        All (an empty object), or one instance. Runs in the background:
+        202, polled at /api/usage/storage/op. A body over 1 KiB is a 413.
+        Admins only.
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
-            schema: {}
+            schema: {$ref: "#/components/schemas/UsageMeasureBody"}
       responses:
-        "200":
-          description: OK (schema todo)
+        "202":
+          description: Accepted.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/OpAccepted"}
         default:
           description: An error
           content:
@@ -6383,13 +6429,14 @@ paths:
       operationId: getUsageStorageOp
       tags: [usage]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: The last storage measurement's operation record
+      description: 404 when none is recorded. Admins only; no-store.
       responses:
         "200":
-          description: OK (schema todo)
+          description: The op record.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/OpRecord"}
         default:
           description: An error
           content:
@@ -6400,18 +6447,22 @@ paths:
       operationId: postUsageStorageOpStop
       tags: [usage]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Stop the running storage measurement
+      description: >-
+        {"op_id": "<16 hex>"} stops only that measurement; {} whatever
+        runs. 202 with the record (stopping). A body over 1 KiB is a 413.
+        Admins only; no-store.
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
-            schema: {}
+            schema: {$ref: "#/components/schemas/UsageStopBody"}
       responses:
-        "200":
-          description: OK (schema todo)
+        "202":
+          description: Stopping.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/OpRecord"}
         default:
           description: An error
           content:
@@ -10104,7 +10155,7 @@ components:
         fixes:
           type: array
           description: One per fix_kind then more_fix_kinds, in that order (one_click only).
-          items: {$ref: "#/components/schemas/DoctorFixSpec"}
+          items: {$ref: "#/components/schemas/FixSpec"}
         steps: {type: array, items: {type: string}}
         link: {$ref: "#/components/schemas/DoctorLink"}
         partial: {type: boolean}
@@ -10121,26 +10172,27 @@ components:
         tab: {type: string}
         page: {type: string}
         hash: {type: string}
-        open: {$ref: "#/components/schemas/UIRouteLink"}
+        open: {$ref: "#/components/schemas/RouteLink"}
       required: [instance, option, hash]
-    UIRouteLink:
+    RouteLink:
       type: object
-      description: A new-UI page (a fixed export path plus query parameters) and its label.
+      description: A new-UI page (a fixed export path plus query parameters) and its label (uiroute.Link).
       additionalProperties: false
       properties:
         route: {type: string}
         params: {type: object, additionalProperties: {type: string}}
         label: {type: string}
       required: [route, label]
-    DoctorFixSpec:
+    FixSpec:
       type: object
+      description: One of a one-click finding's fixes (doctor.FixSpec); params.fix = kind picks it.
       additionalProperties: false
       properties:
         kind: {type: string}
         label: {type: string}
-        params: {type: array, items: {$ref: "#/components/schemas/DoctorFixParam"}}
+        params: {type: array, items: {$ref: "#/components/schemas/FixParam"}}
       required: [kind, label]
-    DoctorFixParam:
+    FixParam:
       type: object
       additionalProperties: false
       properties:
@@ -10176,6 +10228,464 @@ components:
         partial: {type: boolean}
         entries: {type: integer}
       required: [target, at, partial, entries]
+    OpAccepted:
+      type: object
+      description: >-
+        A background operation's 202 answer (contract §14.8, §11.7): poll
+        is where its record is read (/api/folders/<id>/op,
+        /api/domains/<name>/op, /api/doctor/op, /api/usage/storage/op, or
+        /api/instances/<instance>/op?op_id=<op_id>).
+      additionalProperties: false
+      properties:
+        op_id: {type: string}
+        op: {type: string}
+        instance:
+          type: string
+          description: The op key (_folder.<id>, _domain.<name>, _doctor, _usage, or an instance id).
+        poll: {type: string}
+        folder:
+          type: string
+          description: A shared folder's operation only - the folder's id.
+        domain:
+          type: string
+          description: A doctor DNS fix only - the domain.
+      required: [op_id, op, instance, poll]
+    FixPreviewBody:
+      type: object
+      description: >-
+        POST /api/doctor/findings/{fp}/preview's body: params.fix picks
+        one of the finding's fixes (FixSpec.kind), its FixParam names go
+        beside it. Unknown keys are a 400.
+      additionalProperties: false
+      properties:
+        params: {type: object, additionalProperties: {type: string}}
+    FixApplyBody:
+      type: object
+      description: POST /api/doctor/findings/{fp}/apply's body - the preview's plan_hash and the same params.
+      additionalProperties: false
+      properties:
+        plan_hash: {type: string}
+        params: {type: object, additionalProperties: {type: string}}
+      required: [plan_hash]
+    MuteBody:
+      type: object
+      description: POST /api/doctor/findings/{fp}/mute's body.
+      additionalProperties: false
+      properties:
+        reason:
+          type: string
+          description: Why, one line of at most 200 characters.
+        token:
+          type: string
+          description: The finding's token from GET /api/doctor.
+      required: [reason, token]
+    FixPlan:
+      type: object
+      description: A one-click fix's preview (hub.FixPlan).
+      additionalProperties: false
+      properties:
+        fp: {type: string}
+        fix_kind: {type: string}
+        lines: {type: array, items: {type: string}}
+        warnings: {type: array, items: {type: string}}
+        assign: {$ref: "#/components/schemas/AssignPlan"}
+        plan_hash: {type: string}
+        touches_data:
+          type: boolean
+          description: The fix changes data on disk, ownership, ACLs or credentials.
+      required: [fp, fix_kind, lines, plan_hash, touches_data]
+    AssignPlan:
+      type: object
+      description: A folder fix's assignment (or undo) plan (hub.AssignPlan).
+      additionalProperties: false
+      properties:
+        folder: {type: string}
+        gid: {type: integer}
+        path: {type: string}
+        uses: {type: array, items: {$ref: "#/components/schemas/UsePlan"}}
+        disk: {$ref: "#/components/schemas/DiskPlan"}
+        restarts:
+          type: array
+          description: Running instances stopped and started.
+          items: {type: string}
+        downtime: {type: string}
+        lines: {type: array, items: {type: string}}
+        warnings: {type: array, items: {type: string}}
+        plan_hash: {type: string}
+        snapshot:
+          type: string
+          description: An undo only - the apply snapshot it restores.
+      required: [folder, gid, path, uses, restarts, downtime, lines, plan_hash]
+    UsePlan:
+      type: object
+      description: One use of the folder as the apply would leave it (hub.UsePlan).
+      additionalProperties: false
+      properties:
+        instance: {type: string}
+        key: {type: string}
+        subpath: {type: string}
+        write: {type: boolean}
+        label: {type: string}
+        access: {type: string}
+        read_only: {type: boolean}
+        declared: {type: boolean}
+        joins_group: {type: string}
+        env:
+          description: What the apply writes per use (null in an undo plan).
+          oneOf: [{type: object, additionalProperties: {type: string}}, {type: "null"}]
+        change: {type: string, enum: [add, remove, keep]}
+      required: [instance, key, label, access, read_only, declared, joins_group, env, change]
+    DiskPlan:
+      type: object
+      description: What the fixer would do to the folder on disk (hub.DiskPlan).
+      additionalProperties: false
+      properties:
+        files: {type: string}
+        owner_uid: {type: integer}
+        mkdir: {type: array, items: {type: string}}
+        counts: {$ref: "#/components/schemas/PlanCounts"}
+        entries: {type: integer}
+        partial: {type: boolean}
+        dev: {type: integer}
+        ino: {type: integer}
+      required: [files, entries, partial, dev, ino]
+    PlanCounts:
+      type: object
+      description: The entries an apply changes, by change (folderfix.PlanCounts).
+      additionalProperties: false
+      properties:
+        changes: {type: integer}
+        digest: {type: string}
+        change_group: {$ref: "#/components/schemas/PlanCount"}
+        add_setgid: {$ref: "#/components/schemas/PlanCount"}
+        add_default_acl: {$ref: "#/components/schemas/PlanCount"}
+        change_owner: {$ref: "#/components/schemas/PlanCount"}
+        narrowed: {$ref: "#/components/schemas/PlanCount"}
+        keep_group:
+          type: object
+          description: Previous gid → entries given a named group entry for it.
+          additionalProperties: {type: integer}
+        keep_user:
+          type: object
+          description: Previous owner uid → entries given a named user entry.
+          additionalProperties: {type: integer}
+        lose_access: {$ref: "#/components/schemas/PlanCount"}
+      required: [changes, digest, change_group, add_setgid, add_default_acl, change_owner, narrowed, keep_group, keep_user, lose_access]
+    PlanCount:
+      type: object
+      description: A count of entries and a sample of their paths (folderfix.Count).
+      additionalProperties: false
+      properties:
+        n: {type: integer}
+        sample: {type: array, items: {type: string}}
+      required: [n]
+    UsageMeasureBody:
+      type: object
+      description: POST /api/usage/storage/measure's body - {} measures all.
+      additionalProperties: false
+      properties:
+        instance: {type: string}
+    UsageStopBody:
+      type: object
+      description: POST /api/usage/storage/op/stop's body - {} stops whatever runs.
+      additionalProperties: false
+      properties:
+        op_id: {type: string, pattern: "^[0-9a-f]{16}$"}
+    StorageView:
+      type: object
+      description: GET /api/usage/storage (hub.StorageView; contract §11.11).
+      additionalProperties: false
+      properties:
+        measured_at: {oneOf: [{type: string, format: date-time}, {type: "null"}]}
+        running_op: {oneOf: [{$ref: "#/components/schemas/StorageRunningOp"}, {type: "null"}]}
+        metrics_scraped: {type: boolean}
+        disks: {type: array, items: {$ref: "#/components/schemas/DiskView"}}
+        apps: {type: array, items: {$ref: "#/components/schemas/StorageGroup"}}
+        folders: {type: array, items: {$ref: "#/components/schemas/FolderStorage"}}
+        core: {type: array, items: {$ref: "#/components/schemas/StorageItem"}}
+        images:
+          type: array
+          description: Each measured server's image list, grouped.
+          items: {$ref: "#/components/schemas/ImagesView"}
+        backups:
+          description: The Hub's instance backups (null - never measured).
+          oneOf: [{$ref: "#/components/schemas/BackupsStorage"}, {type: "null"}]
+      required: [measured_at, running_op, metrics_scraped, disks, apps, folders, core, images, backups]
+    StorageRunningOp:
+      type: object
+      description: The running measurement - its op (as the 202 named it) and how many of its planned targets ended (0 of 0 while it lists them).
+      additionalProperties: false
+      properties:
+        op_id: {type: string}
+        op: {type: string}
+        instance: {type: string}
+        done: {type: integer}
+        total: {type: integer}
+      required: [op_id, op, instance, done, total]
+    DiskView:
+      type: object
+      description: One filesystem (hub.DiskView).
+      additionalProperties: false
+      properties:
+        server: {type: string}
+        dev: {type: integer}
+        device:
+          type: string
+          description: dev as <major>:<minor>.
+        role: {type: string, enum: [docker_data, folder_root, agent_data, other]}
+        path:
+          type: string
+          description: A host path on it (absent - unknown).
+        free_bytes: {type: integer}
+        total_bytes: {type: integer}
+        used_percent: {type: number}
+        owners: {type: array, items: {type: string}}
+        core_backups:
+          type: string
+          description: The host path of core's own backups directory when the core checkout is on this disk.
+        other_includes:
+          type: array
+          description: What its "Other used" holds that the Hub can't measure.
+          items: {type: string, enum: [system, container_logs, writable_layers, build_cache, core_backups]}
+        reclaim:
+          type: array
+          description: Host commands that free space on it (the Hub runs none).
+          items: {$ref: "#/components/schemas/Reclaim"}
+      required: [server, dev, device, role, free_bytes, total_bytes, used_percent, owners, other_includes, reclaim]
+    Reclaim:
+      type: object
+      description: One host command that frees space on a disk.
+      additionalProperties: false
+      properties:
+        cmd: {type: string}
+        what: {type: string, enum: [unused_images, build_cache]}
+      required: [cmd, what]
+    FolderStorage:
+      type: object
+      description: One shared folder's storage, from the doctor's scan (hub.FolderStorage).
+      additionalProperties: false
+      properties:
+        id: {type: string}
+        name: {type: string}
+        server: {type: string}
+        alloc_bytes: {oneOf: [{type: integer}, {type: "null"}]}
+        partial: {type: boolean}
+        used_by: {type: array, items: {type: string}}
+        measured_at: {oneOf: [{type: string, format: date-time}, {type: "null"}]}
+        note: {type: string}
+      required: [id, name, server, alloc_bytes, partial, used_by, measured_at]
+    ImagesView:
+      type: object
+      description: One server's image list, grouped (hub.ImagesView).
+      additionalProperties: false
+      properties:
+        server: {type: string}
+        measured_at: {oneOf: [{type: string, format: date-time}, {type: "null"}]}
+        error: {type: string}
+        total: {type: integer}
+        core: {$ref: "#/components/schemas/ImageGroup"}
+        other: {$ref: "#/components/schemas/ImageGroup"}
+        unused: {$ref: "#/components/schemas/ImageGroup"}
+      required: [server, measured_at, total, core, other, unused]
+    ImageGroup:
+      type: object
+      description: A group of images (bytes null - the shared size isn't known).
+      additionalProperties: false
+      properties:
+        count: {type: integer}
+        untagged: {type: integer}
+        bytes: {oneOf: [{type: integer}, {type: "null"}]}
+        bytes_max: {type: integer}
+      required: [count, untagged, bytes, bytes_max]
+    BackupsStorage:
+      type: object
+      description: The instance backups under the Hub's data directory (hub.BackupsStorage).
+      additionalProperties: false
+      properties:
+        alloc_bytes: {oneOf: [{type: integer}, {type: "null"}]}
+        archives: {type: integer}
+        partial: {type: boolean}
+        dev: {type: integer}
+        inside:
+          type: string
+          description: The core volume item whose figure already holds them.
+        measured_at: {oneOf: [{type: string, format: date-time}, {type: "null"}]}
+        error: {type: string}
+      required: [alloc_bytes, archives, partial, measured_at]
+    LiveView:
+      type: object
+      description: GET /api/live (hub.LiveView; contract §11.13).
+      additionalProperties: false
+      properties:
+        generated_at: {type: string, format: date-time}
+        people: {$ref: "#/components/schemas/LivePeople"}
+        impersonations: {type: array, items: {$ref: "#/components/schemas/LiveImpersonation"}}
+        apps: {$ref: "#/components/schemas/LiveApps"}
+        ops: {type: array, items: {$ref: "#/components/schemas/LiveOp"}}
+        failed_ops:
+          type: array
+          description: Failed within the hour.
+          items: {$ref: "#/components/schemas/LiveOp"}
+        signins: {$ref: "#/components/schemas/LiveSignIns"}
+        extras: {$ref: "#/components/schemas/LiveExtras"}
+      required: [generated_at, people, impersonations, apps, ops, failed_ops, signins, extras]
+    LivePeople:
+      type: object
+      description: The gateway sessions, one row per person (and one per administrator signed in as them).
+      additionalProperties: false
+      properties:
+        rows: {type: array, items: {$ref: "#/components/schemas/LivePerson"}}
+        sessions: {type: integer}
+        total:
+          type: integer
+          description: Keycloak's count of the gateway's sessions (-1 - unknown).
+        truncated: {type: boolean}
+        error: {type: string}
+        marks_error: {type: string}
+        marks_partial: {type: boolean}
+      required: [rows, sessions, total, truncated, marks_partial]
+    LivePerson:
+      type: object
+      additionalProperties: false
+      properties:
+        user: {type: string}
+        by:
+          type: string
+          description: The administrator who started these sessions signed in as the person.
+        impersonated_by:
+          type: string
+          description: An administrator is signed in as the person, no session matched.
+        sessions: {type: integer}
+        started: {type: string, format: date-time}
+        last_access: {type: string, format: date-time}
+        active: {type: boolean}
+      required: [user, by, impersonated_by, sessions, started, last_access, active]
+    LiveImpersonation:
+      type: object
+      additionalProperties: false
+      properties:
+        id: {type: string}
+        admin: {type: string}
+        person: {type: string}
+        reason: {type: string}
+        started: {type: string, format: date-time}
+        until: {type: string, format: date-time}
+      required: [id, admin, person, reason, started, until]
+    LiveApps:
+      type: object
+      description: The enabled instances; each source's failure is its own error.
+      additionalProperties: false
+      properties:
+        rows: {type: array, items: {$ref: "#/components/schemas/LiveApp"}}
+        opened_error: {type: string}
+        net_error: {type: string}
+        oidc_error: {type: string}
+        incomplete: {type: boolean}
+        partial: {type: boolean}
+      required: [rows, incomplete, partial]
+    LiveApp:
+      type: object
+      additionalProperties: false
+      properties:
+        instance: {type: string}
+        name: {type: string}
+        opened:
+          type: array
+          description: Who opened it in the last 15 minutes.
+          items: {$ref: "#/components/schemas/LiveOpened"}
+        net_rx_bps: {oneOf: [{type: number}, {type: "null"}]}
+        net_tx_bps: {oneOf: [{type: number}, {type: "null"}]}
+        net_partial: {type: boolean}
+        oidc_active: {oneOf: [{type: integer}, {type: "null"}]}
+        oidc_offline: {oneOf: [{type: integer}, {type: "null"}]}
+        quiet: {type: boolean}
+      required: [instance, name, opened, net_rx_bps, net_tx_bps, net_partial, oidc_active, oidc_offline, quiet]
+    LiveOpened:
+      type: object
+      additionalProperties: false
+      properties:
+        user: {type: string}
+        at: {type: string, format: date-time}
+        by: {type: string}
+      required: [user, at, by]
+    LiveOp:
+      type: object
+      description: A running operation, or one failed within the hour.
+      additionalProperties: false
+      properties:
+        key: {type: string}
+        instance: {type: string}
+        name: {type: string}
+        op: {type: string}
+        op_id: {type: string}
+        step: {type: string}
+        index:
+          type: integer
+          description: The current step, 1-based, of total.
+        total: {type: integer}
+        at:
+          type: string
+          format: date-time
+          description: When a running one started, when a failed one ended.
+        actor: {type: string}
+        stoppable: {type: boolean}
+        stopping: {type: boolean}
+        link:
+          type: string
+          description: The old UI's hash ("" - an instance's progress panel).
+        error: {type: string}
+        target_label: {type: string}
+        target_kind:
+          type: string
+          enum: [instance, updates, doctor, mail, usage, folder, server, domain, other]
+        actor_label: {type: string}
+        open: {$ref: "#/components/schemas/RouteLink"}
+      required: [key, op, op_id, step, index, total, at, actor, stoppable, stopping, link, target_label, target_kind, actor_label]
+    LiveSignIns:
+      type: object
+      description: The last hour's sign-ins (IPs for failures only).
+      additionalProperties: false
+      properties:
+        events: {type: array, items: {$ref: "#/components/schemas/LiveSignIn"}}
+        truncated: {type: boolean}
+        failures: {type: integer}
+        failures_incomplete: {type: boolean}
+        unknown_failures: {type: integer}
+        failed_ips: {type: array, items: {$ref: "#/components/schemas/LiveIP"}}
+        error: {type: string}
+        failures_error: {type: string}
+      required: [events, truncated, failures, failures_incomplete, unknown_failures, failed_ips]
+    LiveSignIn:
+      type: object
+      additionalProperties: false
+      properties:
+        at: {type: string, format: date-time}
+        user: {type: string}
+        removed: {type: boolean}
+        unresolved: {type: boolean}
+        kind: {type: string}
+        methods: {type: array, items: {type: string}}
+        error: {type: string}
+        by: {type: string}
+      required: [at, user, kind, methods, error, by]
+    LiveIP:
+      type: object
+      additionalProperties: false
+      properties:
+        ip: {type: string}
+        count: {type: integer}
+      required: [ip, count]
+    LiveExtras:
+      type: object
+      description: Counts shown when their source exists (null - none).
+      additionalProperties: false
+      properties:
+        vpn_online: {oneOf: [{type: integer}, {type: "null"}]}
+        vpn_error: {type: string}
+        ai_active: {oneOf: [{type: integer}, {type: "null"}]}
+        ai_incomplete: {type: boolean}
+        ai_error: {type: string}
+      required: [vpn_online, ai_active, ai_incomplete]
     FreshProof:
       type: object
       description: A † route's fresh sign-in proof (contract §17.3).

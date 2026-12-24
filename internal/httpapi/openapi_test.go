@@ -49,9 +49,10 @@ type oaOp struct {
 	Schema      string   `yaml:"x-portcullis-schema"`
 	MethodCheck string   `yaml:"x-portcullis-method-check"`
 	Parameters  []struct {
-		Name     string `yaml:"name"`
-		In       string `yaml:"in"`
-		Required bool   `yaml:"required"`
+		Name     string         `yaml:"name"`
+		In       string         `yaml:"in"`
+		Required bool           `yaml:"required"`
+		Schema   map[string]any `yaml:"schema"`
 	} `yaml:"parameters"`
 	RequestBody struct {
 		Required bool `yaml:"required"`
@@ -847,6 +848,7 @@ var nullCollections = map[string]bool{
 	"hub.PublicAccessView.published":       true,
 	"hub.RuntimeView.uid_map":              true, // docker: no id maps
 	"hub.RuntimeView.gid_map":              true,
+	"hub.UsePlan.env":                      true, // an undo plan's uses (folderassign.go)
 	"httpapi.dbHoldReleased.databases":     true, // an instance that declares no database
 	"state.Reach.via":                      true, // a stored reach read back from YAML
 }
@@ -1402,6 +1404,152 @@ func TestOpenAPIBackupsSchemas(t *testing.T) {
 		{"OpWarning", "code", []string{"volume_emptied", "database_only", "folder_ref_dropped", "path_shared", "archived_rows", "placeholder_rows", "rolled_back", "other"}},
 	} {
 		if got := enum(e.schema, e.name); !slices.Equal(got, e.want) {
+			t.Errorf("%s.%s enum = %q, want %q", e.schema, e.name, got, e.want)
+		}
+	}
+}
+
+// fixApplyWire is fixApplyBody on the wire: plan_hash a required string
+// (the handler's pointer only tells an absent plan_hash from a wrong
+// one; null is refused like absent).
+type fixApplyWire struct {
+	PlanHash string            `json:"plan_hash"`
+	Params   map[string]string `json:"params,omitempty"`
+}
+
+// TestOpenAPIDoctorUsageLiveSchemas (Plan 5): the Doctor, Usage and Live
+// pages' operations have their schemas, each answer and request body
+// compared with the Go type the handler writes or decodes (a fix's poll,
+// the folder and domain op records, included), the CSV export's view
+// and media type, and the enums the UI switches on equal to the Go
+// constants.
+func TestOpenAPIDoctorUsageLiveSchemas(t *testing.T) {
+	spec := loadOpenAPI(t)
+	ty := func(v any) reflect.Type { return reflect.TypeOf(v) }
+	for _, c := range []struct {
+		method, path, status string
+		resp, req            reflect.Type // nil: no body
+		ignored              bool         // the handler reads no body (an optional empty object)
+	}{
+		{"get", "/api/doctor", "200", ty(doctor.Report{}), nil, false},
+		{"post", "/api/doctor/scan", "202", ty(OpAccepted{}), nil, true},
+		{"get", "/api/doctor/op", "200", ty(hub.OpRecord{}), nil, false},
+		{"post", "/api/doctor/findings/{fp}/preview", "200", ty(hub.FixPlan{}), ty(fixPreviewBody{}), false},
+		{"post", "/api/doctor/findings/{fp}/apply", "202", ty(OpAccepted{}), ty(fixApplyWire{}), false},
+		{"post", "/api/doctor/findings/{fp}/mute", "204", nil, ty(muteBody{}), false},
+		{"delete", "/api/doctor/findings/{fp}/mute", "204", nil, nil, false},
+		{"get", "/api/folders/{id}/op", "200", ty(hub.OpRecord{}), nil, false},
+		{"get", "/api/domains/{name}/op", "200", ty(hub.OpRecord{}), nil, false},
+		{"get", "/api/usage/storage", "200", ty(hub.StorageView{}), nil, false},
+		{"post", "/api/usage/storage/measure", "202", ty(OpAccepted{}), ty(usageMeasureBody{}), false},
+		{"get", "/api/usage/storage/op", "200", ty(hub.OpRecord{}), nil, false},
+		{"post", "/api/usage/storage/op/stop", "202", ty(hub.OpRecord{}), ty(usageStopBody{}), false},
+		{"get", "/api/live", "200", ty(hub.LiveView{}), nil, false},
+		{"get", "/api/session", "200", ty(sessionView{}), nil, false},
+	} {
+		k := strings.ToUpper(c.method) + " " + c.path
+		op, ok := spec.Paths[c.path][c.method]
+		if !ok {
+			t.Errorf("spec lacks %s", k)
+			continue
+		}
+		if op.Schema == "todo" {
+			t.Errorf("%s is still x-portcullis-schema: todo", k)
+		}
+		resp, ok := op.Responses[c.status]
+		switch {
+		case !ok:
+			t.Errorf("%s: no %s answer", k, c.status)
+		case c.resp == nil:
+			if len(resp.Content) != 0 {
+				t.Errorf("%s %s: a body, the handler writes none", k, c.status)
+			}
+		case resp.Content["application/json"].Schema == nil:
+			t.Errorf("%s: no %s application/json answer", k, c.status)
+		default:
+			checkSchema(t, spec, k+" "+c.status, resp.Content["application/json"].Schema, c.resp)
+		}
+		rs := op.RequestBody.Content["application/json"].Schema
+		switch {
+		case c.ignored:
+			props, _ := rs["properties"].(map[string]any)
+			if op.RequestBody.Required || rs == nil || rs["type"] != "object" || rs["additionalProperties"] != false || len(props) != 0 {
+				t.Errorf("%s: the handler reads no body: want an optional empty object, got required=%v %v", k, op.RequestBody.Required, rs)
+			}
+		case c.req == nil:
+			if len(op.RequestBody.Content) != 0 {
+				t.Errorf("%s: a request body, the handler reads none", k)
+			}
+		case !op.RequestBody.Required || rs == nil:
+			t.Errorf("%s: want a required application/json request body", k)
+		default:
+			checkSchema(t, spec, k+" request", rs, c.req)
+		}
+	}
+	// fixApplyWire has fixApplyBody's keys.
+	var wire, body []string
+	for _, f := range jsonFields(ty(fixApplyWire{})) {
+		wire = append(wire, f.name)
+	}
+	for _, f := range jsonFields(ty(fixApplyBody{})) {
+		body = append(body, f.name)
+	}
+	if !slices.Equal(wire, body) {
+		t.Errorf("fixApplyWire keys %v, fixApplyBody's %v", wire, body)
+	}
+
+	// The CSV export: ?view= (required, the three views) answers text/csv.
+	k := "GET /api/usage/export.csv"
+	op := spec.Paths["/api/usage/export.csv"]["get"]
+	if op.Schema == "todo" {
+		t.Errorf("%s is still x-portcullis-schema: todo", k)
+	}
+	var view map[string]any
+	for _, p := range op.Parameters {
+		if p.In == "query" && p.Name == "view" {
+			if !p.Required {
+				t.Errorf("%s: view is not required", k)
+			}
+			view = p.Schema
+		}
+	}
+	var views []string
+	for _, v := range asList(view["enum"]) {
+		views = append(views, fmt.Sprint(v))
+	}
+	if want := []string{"apps", "containers", "storage"}; view["type"] != "string" || !slices.Equal(views, want) {
+		t.Errorf("%s: view = %v, want a string enum %q", k, view, want)
+	}
+	csv := op.Responses["200"].Content
+	if s := csv["text/csv"].Schema; len(csv) != 1 || s["type"] != "string" {
+		t.Errorf("%s 200: want only text/csv, a string, got %v", k, csv)
+	}
+
+	// The enums, from the Go constants (items: an array property's).
+	enum := func(schema, name string, items bool) []string {
+		props, _ := spec.Components.Schemas[schema]["properties"].(map[string]any)
+		p, _ := props[name].(map[string]any)
+		if items {
+			p, _ = p["items"].(map[string]any)
+		}
+		var got []string
+		for _, v := range asList(p["enum"]) {
+			got = append(got, fmt.Sprint(v))
+		}
+		return got
+	}
+	for _, e := range []struct {
+		schema, name string
+		items        bool
+		want         []string
+	}{
+		{"LiveOp", "target_kind", false, []string{hub.LiveTargetInstance, hub.LiveTargetUpdates, hub.LiveTargetDoctor, hub.LiveTargetMail,
+			hub.LiveTargetUsage, hub.LiveTargetFolder, hub.LiveTargetServer, hub.LiveTargetDomain, hub.LiveTargetOther}},
+		{"DiskView", "role", false, []string{hub.DiskDockerData, hub.DiskFolderRoot, hub.DiskAgentData, hub.DiskOther}},
+		{"DiskView", "other_includes", true, []string{hub.OtherSystem, hub.OtherContainerLogs, hub.OtherWritableLayers, hub.OtherBuildCache, hub.OtherCoreBackups}},
+		{"Reclaim", "what", false, []string{hub.ReclaimUnusedImages, hub.ReclaimBuildCache}},
+	} {
+		if got := enum(e.schema, e.name, e.items); !slices.Equal(got, e.want) {
 			t.Errorf("%s.%s enum = %q, want %q", e.schema, e.name, got, e.want)
 		}
 	}

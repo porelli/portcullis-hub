@@ -29,6 +29,24 @@ const (
 	muteUsage       = `{"reason": "<why, at most 200 characters>", "token": "<the finding's token from GET /api/doctor>"}`
 )
 
+// fixPreviewBody is POST /api/doctor/findings/{fp}/preview's body.
+type fixPreviewBody struct {
+	Params map[string]string `json:"params,omitempty"`
+}
+
+// fixApplyBody is POST /api/doctor/findings/{fp}/apply's body; PlanHash
+// is a pointer only to tell an absent plan_hash (400) from a wrong one.
+type fixApplyBody struct {
+	PlanHash *string           `json:"plan_hash"`
+	Params   map[string]string `json:"params,omitempty"`
+}
+
+// muteBody is POST /api/doctor/findings/{fp}/mute's body.
+type muteBody struct {
+	Reason string `json:"reason"`
+	Token  string `json:"token"`
+}
+
 // fpRe is a finding's fingerprint (doctor.Fingerprint: 16 hex).
 var fpRe = regexp.MustCompile(`^[0-9a-f]{16}$`)
 
@@ -84,9 +102,7 @@ func (s *Server) handleFixPreview(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	var b struct {
-		Params map[string]string `json:"params"`
-	}
+	var b fixPreviewBody
 	if !decodeAPI(w, r, &b, fixPreviewUsage) {
 		return
 	}
@@ -109,10 +125,7 @@ func (s *Server) handleFixApply(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	var b struct {
-		PlanHash *string           `json:"plan_hash"`
-		Params   map[string]string `json:"params"`
-	}
+	var b fixApplyBody
 	if !decodeAPI(w, r, &b, fixApplyUsage) {
 		return
 	}
@@ -136,10 +149,7 @@ func (s *Server) handleMute(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	var b struct {
-		Reason string `json:"reason"`
-		Token  string `json:"token"`
-	}
+	var b muteBody
 	if !decodeAPI(w, r, &b, muteUsage) {
 		return
 	}

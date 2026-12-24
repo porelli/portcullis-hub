@@ -53,6 +53,17 @@ func usageBody(w http.ResponseWriter, r *http.Request, v any, usage string) bool
 	return true
 }
 
+// usageMeasureBody is POST /api/usage/storage/measure's body ("": all).
+type usageMeasureBody struct {
+	Instance string `json:"instance,omitempty"`
+}
+
+// usageStopBody is POST /api/usage/storage/op/stop's body ("": whatever
+// runs).
+type usageStopBody struct {
+	OpID string `json:"op_id,omitempty"`
+}
+
 // usageMeasure: the route's and the tool's work.
 func (s *Server) usageMeasure(a directory.Actor, instance string) (*hub.AsyncOp, error) {
 	s.rec("StartUsageMeasure", a.User, instance)
@@ -71,9 +82,7 @@ func (s *Server) handleUsageMeasure(w http.ResponseWriter, r *http.Request) {
 	if !s.folderAdmin(w, r) {
 		return
 	}
-	var b struct {
-		Instance string `json:"instance"`
-	}
+	var b usageMeasureBody
 	if !usageBody(w, r, &b, `{} or {"instance": "<id>"}`) {
 		return
 	}
@@ -96,9 +105,7 @@ func (s *Server) handleUsageStorageStop(w http.ResponseWriter, r *http.Request) 
 	if !s.folderAdmin(w, r) {
 		return
 	}
-	var b struct {
-		OpID string `json:"op_id"`
-	}
+	var b usageStopBody
 	const usage = `{} or {"op_id": "<16 hex>"}`
 	if !usageBody(w, r, &b, usage) {
 		return
