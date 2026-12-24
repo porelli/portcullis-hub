@@ -195,6 +195,16 @@ describe('<UsagePage>', () => {
     renderWithSession(<UsageRoute />);
     await find('[data-usage-head]');
     expect(within(root()).queryByRole('link', { name: 'History in Grafana ↗' })).toBeNull();
+
+    // Scraped, but the URL isn't https: (a javascript: one): no link.
+    for (const bad of ['javascript:alert(1)', 'http://metrics.example.test/d/x', '//metrics.example.test/d/x']) {
+      cleanup();
+      serve({ session: makeSession({ metrics_url: bad }) });
+      renderWithSession(<UsageRoute />);
+      await find('[data-usage-head]');
+      expect(within(root()).queryByRole('link', { name: 'History in Grafana ↗' }), bad).toBeNull();
+      expect(root().querySelector('a[href^="javascript"]')).toBeNull();
+    }
   });
 
   it('leaving Share on 1 h shows the last sample; an overtaken reply is dropped', async () => {

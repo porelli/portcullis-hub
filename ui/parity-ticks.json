@@ -399,7 +399,7 @@
   "Doctor + Usage + Live (Plan 5) | hook `data-usage-sort`": "ui/apps/hub/components/usage/by-app.test.tsx::sort, caret, status words, bars and lower bounds",
   "Doctor + Usage + Live (Plan 5) | hook `data-usage-toggle`": "ui/apps/hub/components/usage/by-app.test.tsx::sort, caret, status words, bars and lower bounds",
   "Doctor + Usage + Live (Plan 5) | hook `data-usage-filter`": "ui/apps/hub/components/usage/by-container.test.tsx::filter keeps focus and counts; columns menu",
-  "Doctor + Usage + Live (Plan 5) | hook `data-usage-job`": "ui/apps/hub/test/usage-format.test.ts::job words (TestUsageJSJobWords)",
+  "Doctor + Usage + Live (Plan 5) | hook `data-usage-job`": "ui/apps/hub/components/usage/by-app.test.tsx::sort, caret, status words, bars and lower bounds",
   "Doctor + Usage + Live (Plan 5) | hook `data-doctor-fp`": "ui/apps/hub/components/doctor/doctor-focus.test.tsx::?fp rings the card and opens the fix; a gone finding gets the note",
   "Doctor + Usage + Live (Plan 5) | hook `data-doctor-fix`": "ui/apps/hub/components/doctor/doctor-focus.test.tsx::?fp rings the card and opens the fix; a gone finding gets the note",
   "Doctor + Usage + Live (Plan 5) | hook `data-doctor-goto`": "ui/apps/hub/components/doctor/doctor-focus.test.tsx::?fp rings the card and opens the fix; a gone finding gets the note",

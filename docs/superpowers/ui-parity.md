@@ -818,7 +818,7 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Doctor + Usage + Live (Plan 5) | hook `data-ipane` | web/usage.js:194 | webui_share_test.go, webui_usage_test.go | new test: —
 - [x] Doctor + Usage + Live (Plan 5) | hook `data-usage-age` | web/usage.js:240 | webui_share_test.go, webui_usage_test.go | new test: ui/apps/hub/test/usage-instance.test.ts::storage rows: shared not in total, not measured, stale dimmed with words
 - [x] Doctor + Usage + Live (Plan 5) | hook `data-usage-view` | web/usage.js:272 | webui_share_test.go, webui_usage_test.go | new test: ui/apps/hub/components/usage/usage-page.test.tsx::view tabs and ?view=
-- [x] Doctor + Usage + Live (Plan 5) | hook `data-usage-job` | web/usage.js:285 | webui_usage_test.go | new test: ui/apps/hub/test/usage-format.test.ts::job words (TestUsageJSJobWords)
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-usage-job` | web/usage.js:285 | webui_usage_test.go | new test: ui/apps/hub/components/usage/by-app.test.tsx::sort, caret, status words, bars and lower bounds
 - [x] Doctor + Usage + Live (Plan 5) | hook `data-usage-toggle` | web/usage.js:292 | webui_share_test.go, webui_usage_test.go | new test: ui/apps/hub/components/usage/by-app.test.tsx::sort, caret, status words, bars and lower bounds
 - [x] Doctor + Usage + Live (Plan 5) | hook `data-usage-sort` | web/usage.js:312 | webui_share_test.go, webui_usage_test.go | new test: ui/apps/hub/components/usage/by-app.test.tsx::sort, caret, status words, bars and lower bounds
 - [x] Doctor + Usage + Live (Plan 5) | hook `data-usage-filter` | web/usage.js:323 | webui_share_test.go, webui_usage_test.go | new test: ui/apps/hub/components/usage/by-container.test.tsx::filter keeps focus and counts; columns menu

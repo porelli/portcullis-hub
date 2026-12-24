@@ -128,7 +128,8 @@ export function UsagePage() {
     window.history.replaceState(window.history.state, '', u.pathname + u.search + u.hash);
   };
 
-  const metrics = shown?.metrics_scraped && session.metrics_url ? session.metrics_url : '';
+  // Only an https: URL is a link (never javascript:, http: or a scheme-relative one).
+  const metrics = shown?.metrics_scraped && /^https:\/\//.test(session.metrics_url || '') ? session.metrics_url : '';
   const age = shown ? 'sampled ' + ageText(shown.sampled_at, new Date(now)) : 'reading…';
   const err = q.error ? "Usage can't be read: " + (q.error.message || 'failed') : '';
 
