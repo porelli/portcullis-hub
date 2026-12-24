@@ -24,6 +24,11 @@ var (
 
 const maxErrorBy = 20
 
+// maxErrorByLen is the longest ErrorByHeader written: refs stop (in
+// order) before the joined value would pass it — the client drops a
+// longer header whole.
+const maxErrorByLen = 1600
+
 // setErrorHeaders is the one place the refusal headers are written:
 // ErrorKindHeader when err has a kind (hub.KindOf, never from the text),
 // ErrorByHeader when its in-use refusal names valid users
@@ -33,13 +38,23 @@ func setErrorHeaders(w http.ResponseWriter, err error) {
 		w.Header().Set(ErrorKindHeader, kind)
 	}
 	var refs []string
+	n := 0 // the joined length so far
 	for _, r := range hub.InUseBy(err) {
 		if len(refs) == maxErrorBy {
 			break
 		}
-		if errorByKind.MatchString(r.Kind) && errorByID.MatchString(r.ID) {
-			refs = append(refs, r.Kind+":"+r.ID)
+		if !errorByKind.MatchString(r.Kind) || !errorByID.MatchString(r.ID) {
+			continue
 		}
+		ref := r.Kind + ":" + r.ID
+		next := n + len(ref)
+		if len(refs) > 0 {
+			next++ // the comma
+		}
+		if next > maxErrorByLen {
+			break // the client drops a longer header whole
+		}
+		refs, n = append(refs, ref), next
 	}
 	if len(refs) > 0 {
 		w.Header().Set(ErrorByHeader, strings.Join(refs, ","))

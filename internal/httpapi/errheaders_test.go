@@ -112,6 +112,38 @@ func TestErrorHeaders(t *testing.T) {
 		}
 	})
 
+	t.Run("header capped at 1600 characters", func(t *testing.T) {
+		// 20 valid refs of the longest kind (20) and id (64): 1719
+		// characters joined.
+		const kind = "abcdefghij_klmnopqrs"
+		var refs []hub.InUseRef
+		var all []string
+		for i := range 20 {
+			id := fmt.Sprintf("%02d", i) + strings.Repeat("x", 62)
+			refs = append(refs, hub.InUseRef{Kind: kind, ID: id})
+			all = append(all, kind+":"+id)
+		}
+		rec := httptest.NewRecorder()
+		setErrorHeaders(rec, hub.InUse(409, refs, "in use"))
+		got := rec.Header().Get(ErrorByHeader)
+		if got == "" || len(got) > 1600 {
+			t.Fatalf("by is %d characters, want 1–1600", len(got))
+		}
+		kept := strings.Split(got, ",")
+		if len(kept) >= len(all) {
+			t.Errorf("kept %d refs of %d long ones (header %d characters)", len(kept), len(all), len(got))
+		}
+		for i, r := range kept {
+			if r != all[i] {
+				t.Errorf("ref %d = %q, want %q (a prefix, in order)", i, r, all[i])
+			}
+			kind, id, ok := strings.Cut(r, ":")
+			if !ok || !errorByKind.MatchString(kind) || !errorByID.MatchString(id) {
+				t.Errorf("ref %q is not valid", r)
+			}
+		}
+	})
+
 	t.Run("a 400 has neither", func(t *testing.T) {
 		e := sshPeopleEnv(t)
 		r, _ := doAs(t, e.hub, "root", "PUT", "/api/ssh/settings", `{`)

@@ -7990,7 +7990,7 @@ export interface components {
     headers: {
         /** @description The refusal's kind (contract §5.1), on text and JSON error answers alike: fresh_auth_required, in_use, impersonating, last_admin_method. Absent when the refusal has none. */
         ErrorKind: string;
-        /** @description An in_use refusal's users (contract §5.1): "kind:id,kind:id", kind one of instance, core_page, template, grant, host, folder, domain, provider, server. Only refs whose kind matches ^[a-z_]{1,20}$ and id ^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$, at most 20; absent when there are none. */
+        /** @description An in_use refusal's users (contract §5.1): "kind:id,kind:id", kind one of instance, core_page, template, grant, host, folder, domain, provider, server. Only refs whose kind matches ^[a-z_]{1,20}$ and id ^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$, at most 20, and refs stop before the value would pass 1600 characters; absent when there are none. */
         ErrorBy: string;
     };
     pathItems: never;
