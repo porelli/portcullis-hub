@@ -427,6 +427,9 @@ async function fetchWithSessionDetection(input: Request, init?: RequestInit): Pr
   if (pathname.startsWith('/api/') && response.status >= 500 && response.status <= 599) {
     const contentType = (response.headers.get('content-type') ?? '').toLowerCase();
     if (mediaType(contentType) === 'text/html') {
+      // Nobody reads the proxy's page: release its body. An unread body keeps
+      // the request open in Chromium (its loading never finishes) until GC.
+      void response.body?.cancel().catch(() => {});
       throw new ApiError(
         `The Hub isn't answering right now (HTTP ${response.status}). Try again in a moment.`,
         response.status,

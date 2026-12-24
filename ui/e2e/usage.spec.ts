@@ -73,7 +73,10 @@ for (const theme of ['dark', 'light'] as const) {
       await expect(back).toBeFocused();
       await expect(page.locator('[data-share]')).toContainText('Immich by container');
       await expect(shareCard(page, 'Memory').locator('[data-share-row]')).toHaveCount(2);
-      await expect(shareCard(page, 'Storage')).toContainText('pc-immich_library');
+      // Storage drills by container too (web/donut.js drill(): an item's one
+      // service, "shared by …", else "not mounted by a running container").
+      await expect(shareCard(page, 'Storage')).toContainText('immich-server.1');
+      await expect(shareCard(page, 'Storage')).toContainText('not mounted by a running container');
       await expectNoHorizontalScroll(page);
       await expectNoA11yViolations(page);
 

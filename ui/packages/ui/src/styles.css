@@ -96,6 +96,14 @@
 .share-swatch.share-none { background: none; border: 1px dashed var(--pc-text-muted); }
 .share-link { background: none; border: 0; padding: 0.125rem 0; color: var(--pc-accent); font-weight: 500; cursor: pointer; text-align: left; overflow-wrap: anywhere; }
 .share-hint { display: block; font-size: 0.75rem; color: var(--pc-text-muted); margin: 0.125rem 0 0 1.125rem; line-height: 1.4; }
+/* Toasts (sonner): they slide but never fade. sonner fades a toast's opacity
+   over 0.4 s on its way in and out, and its text is half transparent in
+   between: below 4.5:1 for anyone reading it then (and for axe). The
+   selectors outrank sonner's own (its <style> is injected after this sheet).
+   Its prefers-reduced-motion rule already turns every transition off. */
+[data-sonner-toaster] [data-sonner-toast] { transition-property: transform, height, box-shadow; }
+[data-sonner-toaster] [data-sonner-toast] > * { transition: none; }
+
 /* A link inside the hint's text: underlined, never told apart by colour alone (axe link-in-text-block). */
 .share-hint-link { color: var(--pc-accent); text-decoration: underline; text-underline-offset: 2px; }
 @media (pointer: coarse) {
