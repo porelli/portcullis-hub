@@ -15,12 +15,12 @@ Columns: area | item | old source file:line | old test files | new test.
 | Updates (Plan 2) | 65 / 65 |
 | Apps, Marketplace, instance pages (Plan 3) | 511 / 511 |
 | Backups (Plan 4) | 46 / 46 |
-| Doctor + Usage + Live (Plan 5) | 97 / 135 |
+| Doctor + Usage + Live (Plan 5) | 108 / 135 |
 | Access (Plan 6) | 0 / 49 |
 | Settings (Plan 7) | 22 / 482 |
 | Audit + confirm page (Plan 8) | 0 / 27 |
 | people.<domain> (Plan 9) | 0 / 459 |
-| Total | 748 / 1806 |
+| Total | 759 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -706,12 +706,12 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Doctor + Usage + Live (Plan 5) | test `TestShareCapacityNode` | internal/httpapi/webui_share_test.go:546 | webui_share_test.go | new test: —
 - [ ] Doctor + Usage + Live (Plan 5) | test `TestShareStorageMissingNode` | internal/httpapi/webui_share_test.go:594 | webui_share_test.go | new test: —
 - [ ] Doctor + Usage + Live (Plan 5) | test `TestShareLabelsNode` | internal/httpapi/webui_share_test.go:629 | webui_share_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | test `TestUsageJSEscapesAndDelegates` | internal/httpapi/webui_usage_test.go:28 | webui_usage_test.go | new test: —
+- [x] Doctor + Usage + Live (Plan 5) | test `TestUsageJSEscapesAndDelegates` | internal/httpapi/webui_usage_test.go:28 | webui_usage_test.go | new test: ui/apps/hub/components/usage/usage-page.test.tsx::values are text nodes
 - [ ] Doctor + Usage + Live (Plan 5) | test `TestUsageJSPollsOnlyWhenVisible` | internal/httpapi/webui_usage_test.go:53 | webui_usage_test.go | new test: —
 - [ ] Doctor + Usage + Live (Plan 5) | test `TestUsageJSBinaryUnits` | internal/httpapi/webui_usage_test.go:66 | webui_usage_test.go | new test: —
 - [ ] Doctor + Usage + Live (Plan 5) | test `TestUsageSparklineNumbersOnly` | internal/httpapi/webui_usage_test.go:88 | webui_usage_test.go | new test: —
 - [ ] Doctor + Usage + Live (Plan 5) | test `TestUsageTabPlacement` | internal/httpapi/webui_usage_test.go:104 | webui_usage_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | test `TestUsageCSVLinks` | internal/httpapi/webui_usage_test.go:125 | webui_usage_test.go | new test: —
+- [x] Doctor + Usage + Live (Plan 5) | test `TestUsageCSVLinks` | internal/httpapi/webui_usage_test.go:125 | webui_usage_test.go | new test: ui/apps/hub/components/usage/usage-page.test.tsx::CSV menu links
 - [ ] Doctor + Usage + Live (Plan 5) | test `TestUsageStorageView` | internal/httpapi/webui_usage_test.go:134 | webui_usage_test.go | new test: —
 - [ ] Doctor + Usage + Live (Plan 5) | test `TestOppStopUsageKey` | internal/httpapi/webui_usage_test.go:148 | webui_usage_test.go | new test: —
 - [ ] Doctor + Usage + Live (Plan 5) | test `TestUsageJSNotMeasuredOnce` | internal/httpapi/webui_usage_test.go:167 | webui_usage_test.go | new test: —
@@ -762,11 +762,11 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Doctor + Usage + Live (Plan 5) | id `#tab-doctor` | web/index.html:961 | — | new test: —
 - [x] Doctor + Usage + Live (Plan 5) | id `#doctor-root` | web/index.html:967 | — | new test: ui/apps/hub/components/doctor/doctor-page.test.tsx::renders in #doctor-root with groups, chips and muted fold
 - [ ] Doctor + Usage + Live (Plan 5) | id `#tab-usage` | web/index.html:978 | webui_usage_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | id `#usage-root` | web/index.html:984 | webui_usage_test.go | new test: —
+- [x] Doctor + Usage + Live (Plan 5) | id `#usage-root` | web/index.html:984 | webui_usage_test.go | new test: ui/apps/hub/components/usage/usage-page.test.tsx::renders in #usage-root and opens on Share
 - [ ] Doctor + Usage + Live (Plan 5) | id `#tab-live` | web/index.html:988 | webui_live_test.go | new test: —
 - [x] Doctor + Usage + Live (Plan 5) | id `#live-root` | web/index.html:990 | webui_live_test.go | new test: ui/apps/hub/components/live/live-page.test.tsx::failed refresh keeps the last answer with its time; hidden says paused
 - [ ] Doctor + Usage + Live (Plan 5) | route `/^doctor$/` | web/index.html:1338 | webui_backups_test.go, webui_doctorlink_test.go, webui_marketplace_test.go, webui_nav_test.go, webui_settingsnav_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | route `/^usage(?:\/(share\|apps\|containers\|storage))?$/` | web/index.html:1339 | webui_backups_test.go, webui_doctorlink_test.go, webui_marketplace_test.go, webui_nav_test.go, webui_settingsnav_test.go | new test: —
+- [x] Doctor + Usage + Live (Plan 5) | route `/^usage(?:\/(share\|apps\|containers\|storage))?$/` | web/index.html:1339 | webui_backups_test.go, webui_doctorlink_test.go, webui_marketplace_test.go, webui_nav_test.go, webui_settingsnav_test.go | new test: ui/apps/hub/components/usage/usage-page.test.tsx::the old hash #usage/containers lands on By container
 - [ ] Doctor + Usage + Live (Plan 5) | route `/^live$/` | web/index.html:1340 | webui_backups_test.go, webui_doctorlink_test.go, webui_marketplace_test.go, webui_nav_test.go, webui_settingsnav_test.go | new test: —
 - [x] Doctor + Usage + Live (Plan 5) | hook `data-live-cant` | web/live.js:64 | webui_live_test.go | new test: ui/apps/hub/components/live/live-sections.test.tsx::a source that can't be read says so, never nobody
 - [x] Doctor + Usage + Live (Plan 5) | hook `data-live-empty` | web/live.js:66 | webui_live_test.go | new test: ui/apps/hub/components/live/live-sections.test.tsx::a source that can't be read says so, never nobody
@@ -817,13 +817,13 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Doctor + Usage + Live (Plan 5) | hook `data-share-side` | web/share.js:223 | webui_share_test.go | new test: ui/apps/hub/components/usage/donut.test.tsx::slices carry the share hooks and names; no style attributes
 - [ ] Doctor + Usage + Live (Plan 5) | hook `data-ipane` | web/usage.js:194 | webui_share_test.go, webui_usage_test.go | new test: —
 - [x] Doctor + Usage + Live (Plan 5) | hook `data-usage-age` | web/usage.js:240 | webui_share_test.go, webui_usage_test.go | new test: ui/apps/hub/test/usage-instance.test.ts::storage rows: shared not in total, not measured, stale dimmed with words
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-usage-view` | web/usage.js:272 | webui_share_test.go, webui_usage_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-usage-job` | web/usage.js:285 | webui_usage_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-usage-toggle` | web/usage.js:292 | webui_share_test.go, webui_usage_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-usage-sort` | web/usage.js:312 | webui_share_test.go, webui_usage_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-usage-filter` | web/usage.js:323 | webui_share_test.go, webui_usage_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-usage-share` | web/usage.js:347 | webui_share_test.go, webui_usage_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-usage-head` | web/usage.js:349 | webui_share_test.go, webui_usage_test.go | new test: —
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-usage-view` | web/usage.js:272 | webui_share_test.go, webui_usage_test.go | new test: ui/apps/hub/components/usage/usage-page.test.tsx::view tabs and ?view=
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-usage-job` | web/usage.js:285 | webui_usage_test.go | new test: ui/apps/hub/test/usage-format.test.ts::job words (TestUsageJSJobWords)
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-usage-toggle` | web/usage.js:292 | webui_share_test.go, webui_usage_test.go | new test: ui/apps/hub/components/usage/by-app.test.tsx::sort, caret, status words, bars and lower bounds
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-usage-sort` | web/usage.js:312 | webui_share_test.go, webui_usage_test.go | new test: ui/apps/hub/components/usage/by-app.test.tsx::sort, caret, status words, bars and lower bounds
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-usage-filter` | web/usage.js:323 | webui_share_test.go, webui_usage_test.go | new test: ui/apps/hub/components/usage/by-container.test.tsx::filter keeps focus and counts; columns menu
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-usage-share` | web/usage.js:347 | webui_share_test.go, webui_usage_test.go | new test: ui/apps/hub/components/usage/usage-page.test.tsx::renders in #usage-root and opens on Share
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-usage-head` | web/usage.js:349 | webui_share_test.go, webui_usage_test.go | new test: ui/apps/hub/components/usage/usage-page.test.tsx::renders in #usage-root and opens on Share
 - [ ] Doctor + Usage + Live (Plan 5) | hook `data-usage-measure` | web/usage.js:410 | webui_usage_test.go | new test: —
 
 ## Access (Plan 6)

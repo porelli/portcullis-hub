@@ -7,7 +7,7 @@
  * Plan 5 Task 9 adds: useUsageView, useUsageStorage, useMeasure.
  */
 import { useMutation } from '@tanstack/react-query';
-import { api, unwrap, type InstanceUsage, type UsageView } from '@portcullis/api';
+import { api, unwrap, type InstanceUsage, type StorageView, type UsageView } from '@portcullis/api';
 import { usePoll } from '@portcullis/ui';
 import { USAGE_POLL_MS } from './instance';
 
@@ -48,7 +48,7 @@ export function useUsageStorage({ enabled = true }: { enabled?: boolean } = {}) 
     ['usage', 'storage'],
     async () => {
       const result = await api.GET('/api/usage/storage', {});
-      return unwrap(result);
+      return unwrap<StorageView>(result);
     },
     USAGE_POLL_MS,
     { enabled }

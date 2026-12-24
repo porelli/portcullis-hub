@@ -110,3 +110,17 @@
 .share-reclaim-d { font-size: 0.75rem; color: var(--pc-text-muted); margin-top: 0.125rem; }
 .share-full { margin-top: 0.625rem; font-size: 0.875rem; color: var(--pc-danger-text); }
 .share-full a { color: var(--pc-accent); text-decoration: underline; }
+
+/* The Usage page's By app and By container views (apps/hub/components/usage:
+   cells.tsx, by-app.tsx, by-container.tsx). The memory bar is an SVG whose
+   fill width is an attribute (no style attribute: CSP): amber at 80 %, red
+   at 90 % of the limit, grey without one. A dimmed row (a finished setup
+   job) uses the muted text colour, never an opacity (AA contrast). */
+.usage-bar { display: block; width: 100%; max-width: 9rem; height: 6px; margin-bottom: 0.25rem; }
+.usage-bar-track { fill: var(--pc-surface-2); }
+.usage-bar-ok .usage-bar-fill { fill: var(--pc-accent); }
+.usage-bar-warn .usage-bar-fill { fill: var(--pc-warn); }
+.usage-bar-bad .usage-bar-fill { fill: var(--pc-danger); }
+.usage-bar-none .usage-bar-fill { fill: var(--pc-text-muted); }
+.usage-nm { color: var(--pc-text-muted); font-style: italic; }
+[data-usage-dim], [data-usage-dim] td { color: var(--pc-text-muted); }

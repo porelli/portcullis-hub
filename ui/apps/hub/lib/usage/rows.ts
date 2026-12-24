@@ -47,6 +47,10 @@ export function cpuCell(sample: UsageSample, host?: UsageHost | null, partial = 
 /** A group's row in the app table. */
 export interface AppRow {
   key: string;
+  /** An app instance, a compose project Portcullis doesn't manage, or core. */
+  kind: 'app' | 'unknown' | 'core';
+  /** Finished setup jobs ("3 setup jobs done"). */
+  jobsDone: number;
   instance: string;
   name: string;
   template?: string;
@@ -88,6 +92,8 @@ export function appRows(view: UsageView, sort: string, dir: 'asc' | 'desc'): App
   });
   const rows: AppRow[] = apps.map((g) => ({
     key: 'app:' + g.instance,
+    kind: 'app',
+    jobsDone: g.jobs_done || 0,
     instance: g.instance,
     name: g.name || g.instance,
     template: g.template,
@@ -101,6 +107,8 @@ export function appRows(view: UsageView, sort: string, dir: 'asc' | 'desc'): App
   (view.unknown_projects || []).forEach((g) => {
     rows.push({
       key: 'unknown:' + g.name,
+      kind: 'unknown',
+      jobsDone: g.jobs_done || 0,
       instance: g.instance || g.name,
       name: g.name,
       status: g.status,
@@ -114,6 +122,8 @@ export function appRows(view: UsageView, sort: string, dir: 'asc' | 'desc'): App
   if (view.core) {
     rows.push({
       key: 'core',
+      kind: 'core',
+      jobsDone: view.core.jobs_done || 0,
       instance: 'core',
       name: 'Portcullis core',
       status: view.core.status,
@@ -134,19 +144,37 @@ export interface ContainerRowsResult {
 
 /** Container rows filter: "4 of 27 containers" (n of total). */
 export function containerRows(view: UsageView, filter: string): ContainerRowsResult {
+  const { rows, total } = containerList(view, filter);
+  return { n: rows.length, total };
+}
+
+/** One container of the By container view, with its group's app name and server. */
+export interface ContainerItem {
+  key: string;
+  app: string;
+  server: string;
+  c: UsageContainer;
+}
+
+/**
+ * The By container view's rows: apps, unknown projects, then core, each
+ * group's containers in order; `filter` (case-insensitive) matches the
+ * app's name, its instance id or the service. `total` counts them all.
+ */
+export function containerList(view: UsageView, filter: string): { rows: ContainerItem[]; total: number } {
   const f = filter.toLowerCase();
   const groups = (view.apps || []).concat(view.unknown_projects || [], view.core ? [view.core] : []);
-  let n = 0;
+  const rows: ContainerItem[] = [];
   let total = 0;
-  for (const g of groups) {
+  groups.forEach((g, gi) => {
     const app = g.name || g.instance || '';
-    for (const c of g.containers || []) {
+    (g.containers || []).forEach((c, ci) => {
       total++;
-      if (f && !(app.toLowerCase().includes(f) || (g.instance || '').includes(f) || (c.service || '').toLowerCase().includes(f))) continue;
-      n++;
-    }
-  }
-  return { n, total };
+      if (f && !(app.toLowerCase().includes(f) || (g.instance || '').includes(f) || (c.service || '').toLowerCase().includes(f))) return;
+      rows.push({ key: gi + ':' + (g.instance || g.name) + ':' + ci + ':' + c.service + '.' + c.number, app, server: g.server || 'primary', c });
+    });
+  });
+  return { rows, total };
 }
 
 /** A container's state word: a job's in JOB_WORDS, else its state. */
