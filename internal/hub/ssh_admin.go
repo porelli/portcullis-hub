@@ -355,7 +355,7 @@ func hostNotes(v SSHHostView, now time.Time) []SSHHostNote {
 		if v.LastSync != nil {
 			when = "No sync for " + syncAgoWords(now.Sub(*v.LastSync))
 		}
-		out = append(out, SSHHostNote{HostNoteStale, when + ": the host's timer may be stopped (`systemctl status portcullis-host.timer`)."})
+		out = append(out, SSHHostNote{HostNoteStale, when + ": the host's timer may be stopped (systemctl status portcullis-host.timer)."})
 	}
 	if v.Behind {
 		out = append(out, SSHHostNote{HostNoteBehind, fmt.Sprintf("Bundle %d of %d applied: the latest changes aren't on this host yet.", v.Applied, v.Serial)})

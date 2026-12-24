@@ -339,7 +339,7 @@ func TestSSHHostFacts(t *testing.T) {
 	if s := text(w1, "behind"); !strings.HasPrefix(s, "Bundle 12 of 14 applied") {
 		t.Errorf("behind note %q", s)
 	}
-	if s := text(w1, "stale"); !strings.HasPrefix(s, "No sync for 3 h 12 min") || !strings.Contains(s, "systemctl status portcullis-host.timer") {
+	if s := text(w1, "stale"); s != "No sync for 3 h 12 min: the host's timer may be stopped (systemctl status portcullis-host.timer)." {
 		t.Errorf("stale note %q", s)
 	}
 	if !slices.Equal(w1.Accounts, []string{"anna", "bob"}) {

@@ -50,7 +50,7 @@ export function mockHosts(): SSHHostView[] {
       notes: [
         {
           code: 'stale',
-          text: 'No sync for 3 h 12 min: the host’s timer may be stopped (systemctl status portcullis-host.timer).',
+          text: "No sync for 3 h 12 min: the host’s timer may be stopped (systemctl status portcullis-host.timer).",
         },
         { code: 'behind', text: 'Bundle 12 of 14 applied: anna’s new grant isn’t on this host yet.' },
       ],

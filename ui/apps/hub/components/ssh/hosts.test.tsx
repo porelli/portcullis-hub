@@ -107,7 +107,7 @@ describe('<Hosts>', () => {
     expect(d2.querySelector('details, summary')).toBeNull();
     expect(d2.textContent).not.toContain('About web-2');
     expect(d2.textContent).toContain(
-      'No sync for 3 h 12 min: the host’s timer may be stopped (systemctl status portcullis-host.timer).'
+      "No sync for 3 h 12 min: the host’s timer may be stopped (systemctl status portcullis-host.timer)."
     );
     expect(d2.textContent).toContain('Bundle 12 of 14 applied: anna’s new grant isn’t on this host yet.');
     expect(d2.textContent).toContain('sshd_config: ' + HOSTILE_FINDING);
