@@ -22,7 +22,19 @@ export function refusalOf(err: unknown): Refusal {
   return { by: [], text: String(err), status: 0 };
 }
 
-export const isFreshNeeded = (r: Refusal): boolean => r.kind === 'fresh_auth_required';
+/**
+ * What a failed write shows inline: null for a failure without text (a
+ * cancelled fresh sign-in: Plan 1's FreshAuthError has the message ''),
+ * else its parts, a plain Error by its message alone.
+ */
+export function shownRefusal(err: unknown): Refusal | null {
+  if (err instanceof ApiError) return refusalOf(err);
+  if (err instanceof Error) return err.message ? { by: [], text: err.message, status: 0 } : null;
+  const r = refusalOf(err);
+  return r.text ? r : null;
+}
+
+export const isFreshNeeded =(r: Refusal): boolean => r.kind === 'fresh_auth_required';
 
 export const isInUse = (r: Refusal): boolean => r.kind === 'in_use' || r.code === 'in_use';
 

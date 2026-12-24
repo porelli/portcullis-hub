@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { ApiError } from '@portcullis/api';
-import { isFreshNeeded, isInUse, isLastAdminMethod, refHref, refusalOf } from '../lib/hub-settings/refusal';
+import { FreshAuthError } from '@portcullis/ui';
+import { isFreshNeeded, isInUse, isLastAdminMethod, refHref, refusalOf, shownRefusal } from '../lib/hub-settings/refusal';
 
 function apiErr(message: string, status: number, kind?: string, field?: string, code?: string, by?: ApiError['by']) {
   const e = new ApiError(message, status, kind, field, code);
@@ -57,5 +58,13 @@ describe('hub settings refusal', () => {
     expect(refHref({ kind: 'bogus', id: 'x' })).toBeUndefined();
     expect(refHref({ kind: '__proto__', id: 'x' })).toBeUndefined();
     expect(refHref({ kind: 'toString', id: 'x' })).toBeUndefined();
+  });
+
+  it('shownRefusal: a cancelled sign-in shows nothing', () => {
+    expect(shownRefusal(new FreshAuthError('cancelled', ''))).toBeNull();
+    expect(shownRefusal(new Error(''))).toBeNull();
+    expect(shownRefusal('')).toBeNull();
+    expect(shownRefusal(new FreshAuthError('blocked', 'Allow pop-ups.'))).toEqual({ by: [], text: 'Allow pop-ups.', status: 0 });
+    expect(shownRefusal(apiErr('in use', 409, 'in_use'))!.kind).toBe('in_use');
   });
 });
