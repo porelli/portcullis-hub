@@ -28,9 +28,13 @@
  * itself makes none.
  *
  * ── Extension contract for 7a–7g ──────────────────────────────────────
- * Each sub-plan appends ONE block at the end of this file, under its own
- * "── 7x: <section> ──" banner, and touches nothing above it:
+ * This file is the shared base: a sub-plan never edits it (so 7a–7g's
+ * PRs don't conflict). Each creates its own
+ * ui/e2e/hub-settings-<section>-fixtures.ts (signin, network, storage,
+ * mail, ai, servers, ssh, sources) that imports the shared pieces from
+ * here and exports its own route<Section>:
  *
+ *   import { answer, on, routeSettings, type SettingsRoutes } from './hub-settings-fixtures';
  *   export type <Section>Scenario = 'idle' | …;          // its own names
  *   export const <SECTION>_… = …;                         // its data
  *   export async function route<Section>(page: Page, scenario: <Section>Scenario):
@@ -45,9 +49,12 @@
  * - Its recorded files go under testdata/uismoke/next/hub/ with an entry
  *   in TestUIFixtureHubShapes, and their data in its own exported
  *   RECORDED_<SECTION> map (its spec checks them as RECORDED_SETTINGS is).
- * - Use the shared pieces below (on, answer, NO_STORE, openSettings,
- *   isPhone, markDirty) rather than copies; add a new shared piece only in
- *   that same block, exported, named for the section.
+ * - Shared pieces (use them rather than copies): routeSettings,
+ *   SettingsRoutes, SettingsScenario, Sent, on, isLoopback, answer,
+ *   requestBody, NO_STORE, openSettings, isPhone, markDirty, the counts
+ *   (SETTINGS_BASE / SETTINGS_DANGER, NAV_COUNTS_BASE / _DANGER / _NONE,
+ *   the *_REASON words) and RECORDED_SETTINGS. A piece a section needs
+ *   beyond these lives in its own file.
  * - routeSettings' scenarios and the base counts don't change in a
  *   sub-plan: a section that needs other counts routes /api/nav-counts in
  *   its own helper (registered after routeSettings, so it wins).
@@ -115,8 +122,11 @@ export const RECORDED_SETTINGS: Record<string, NavCounts> = {
 
 // ── Shared pieces (7a–7g use these) ─────────────────────────────────
 
+export type { Sent };
+
 export const NO_STORE = { 'Cache-Control': 'no-store' };
-const isLoopback = (url: URL) => url.hostname === '127.0.0.1';
+/** The fixture Hub's host: anything else is aborted. */
+export const isLoopback = (url: URL) => url.hostname === '127.0.0.1';
 
 /** A route matcher: the loopback path p (exact, or a RegExp on the pathname). */
 export const on =
@@ -126,7 +136,8 @@ export const on =
 
 export const answer = (route: Route, json: unknown, status = 200) => route.fulfill({ status, json, headers: NO_STORE });
 
-function body(r: Request): unknown {
+/** A request's JSON body (its raw text if it isn't JSON; null: none). */
+export function requestBody(r: Request): unknown {
   const raw = r.postData();
   if (!raw) return null;
   try {
@@ -193,7 +204,7 @@ export async function routeSettings(page: Page, scenario: SettingsScenario): Pro
   page.on('request', (r) => {
     const url = new URL(r.url());
     if (r.method() !== 'GET' && r.method() !== 'HEAD' && isLoopback(url) && url.pathname.startsWith('/api/')) {
-      sent.push({ method: r.method(), path: url.pathname, body: body(r) });
+      sent.push({ method: r.method(), path: url.pathname, body: requestBody(r) });
     }
   });
 
@@ -219,5 +230,3 @@ export async function routeSettings(page: Page, scenario: SettingsScenario): Pro
 
   return { sent };
 }
-
-// ── Sub-plans add their blocks below (one per sub-plan, in plan order) ──

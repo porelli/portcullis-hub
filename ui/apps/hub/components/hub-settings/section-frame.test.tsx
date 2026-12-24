@@ -51,6 +51,29 @@ describe('<SectionFrame>', () => {
     expect((await axe(container, AXE_RULES)).violations).toEqual([]);
   });
 
+  it('the registry: one named export per section file, each with its old roots', async () => {
+    const files = {
+      signin: ['./sections/signin', 'SigninSection', ['#signin-root'], '7a'],
+      network: ['./sections/network', 'NetworkSection', ['#domains-root', '#localnets-root', '#vpn-settings-root'], '7b'],
+      storage: ['./sections/storage', 'StorageSection', ['#folders-root'], '7c'],
+      mail: ['./sections/mail', 'MailSection', ['#mail-settings-root'], '7d'],
+      ai: ['./sections/ai', 'AiSection', ['#ai-root'], '7e'],
+      servers: ['./sections/servers', 'ServersSection', ['#servers-root'], '7f'],
+      ssh: ['./sections/ssh', 'SshSection', ['#ssh-settings-root'], '7g'],
+      sources: ['./sections/sources', 'SourcesSection', ['[data-sources-root]'], '7g'],
+    } as const;
+    expect(Object.keys(SECTION_COMPONENTS).sort()).toEqual(Object.keys(files).sort());
+    for (const [id, [path, name, roots, plan]] of Object.entries(files)) {
+      const mod = (await import(/* @vite-ignore */ path)) as Record<string, unknown>;
+      expect(SECTION_COMPONENTS[id as SectionId]).toBe(mod[name]);
+      const { container, unmount } = render(<SectionFrame id={id as SectionId} query={new URLSearchParams()} />);
+      const shown = [...container.querySelectorAll('section > *')].map((el) => el.id || 'data-sources-root');
+      expect(shown).toEqual(roots.map((r) => r.replace(/^#/, '').replace(/^\[(.*)\]$/, '$1')));
+      expect(container.querySelector(roots[0])!.textContent).toContain(`Built in Plan ${plan}`);
+      unmount();
+    }
+  });
+
   it('useSectionQuery reads the parameters once, then replaces the URL', () => {
     seen.length = 0;
     window.history.replaceState(null, '', '/settings/?section=network&add=example.org&provider=hetzner');
