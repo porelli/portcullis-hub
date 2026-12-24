@@ -15,12 +15,12 @@ Columns: area | item | old source file:line | old test files | new test.
 | Updates (Plan 2) | 65 / 65 |
 | Apps, Marketplace, instance pages (Plan 3) | 511 / 511 |
 | Backups (Plan 4) | 46 / 46 |
-| Doctor + Usage + Live (Plan 5) | 38 / 135 |
+| Doctor + Usage + Live (Plan 5) | 74 / 135 |
 | Access (Plan 6) | 0 / 49 |
 | Settings (Plan 7) | 22 / 482 |
 | Audit + confirm page (Plan 8) | 0 / 27 |
 | people.<domain> (Plan 9) | 0 / 459 |
-| Total | 689 / 1806 |
+| Total | 725 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -692,9 +692,9 @@ Columns: area | item | old source file:line | old test files | new test.
 
 - [ ] Doctor + Usage + Live (Plan 5) | test `TestDoctorLinkPattern` | internal/httpapi/webui_doctorlink_test.go:19 | webui_doctorlink_test.go | new test: —
 - [ ] Doctor + Usage + Live (Plan 5) | test `TestDoctorLinkOfNode` | internal/httpapi/webui_doctorlink_test.go:67 | webui_doctorlink_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | test `TestLiveSectionsRender` | internal/httpapi/webui_live_test.go:59 | webui_live_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | test `TestLiveSectionsErrors` | internal/httpapi/webui_live_test.go:107 | webui_live_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | test `TestLiveTabWired` | internal/httpapi/webui_live_test.go:143 | webui_live_test.go | new test: —
+- [x] Doctor + Usage + Live (Plan 5) | test `TestLiveSectionsRender` | internal/httpapi/webui_live_test.go:59 | webui_live_test.go | new test: ui/apps/hub/components/live/live-sections.test.tsx::sections render with their hooks
+- [x] Doctor + Usage + Live (Plan 5) | test `TestLiveSectionsErrors` | internal/httpapi/webui_live_test.go:107 | webui_live_test.go | new test: ui/apps/hub/components/live/live-sections.test.tsx::a source that can't be read says so, never nobody
+- [x] Doctor + Usage + Live (Plan 5) | test `TestLiveTabWired` | internal/httpapi/webui_live_test.go:143 | webui_live_test.go | new test: ui/apps/hub/components/live/live-page.test.tsx::renders in #live-root and polls every 10 s only while visible
 - [ ] Doctor + Usage + Live (Plan 5) | test `TestShareDiskBreakdownNode` | internal/httpapi/webui_share_disk_test.go:28 | webui_share_disk_test.go | new test: —
 - [ ] Doctor + Usage + Live (Plan 5) | test `TestShareDiskHintsRenderNode` | internal/httpapi/webui_share_disk_test.go:115 | webui_share_disk_test.go | new test: —
 - [ ] Doctor + Usage + Live (Plan 5) | test `TestDonutGeometry` | internal/httpapi/webui_share_test.go:77 | webui_share_test.go | new test: —
@@ -764,42 +764,42 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Doctor + Usage + Live (Plan 5) | id `#tab-usage` | web/index.html:978 | webui_usage_test.go | new test: —
 - [ ] Doctor + Usage + Live (Plan 5) | id `#usage-root` | web/index.html:984 | webui_usage_test.go | new test: —
 - [ ] Doctor + Usage + Live (Plan 5) | id `#tab-live` | web/index.html:988 | webui_live_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | id `#live-root` | web/index.html:990 | webui_live_test.go | new test: —
+- [x] Doctor + Usage + Live (Plan 5) | id `#live-root` | web/index.html:990 | webui_live_test.go | new test: ui/apps/hub/components/live/live-page.test.tsx::failed refresh keeps the last answer with its time; hidden says paused
 - [ ] Doctor + Usage + Live (Plan 5) | route `/^doctor$/` | web/index.html:1338 | webui_backups_test.go, webui_doctorlink_test.go, webui_marketplace_test.go, webui_nav_test.go, webui_settingsnav_test.go | new test: —
 - [ ] Doctor + Usage + Live (Plan 5) | route `/^usage(?:\/(share\|apps\|containers\|storage))?$/` | web/index.html:1339 | webui_backups_test.go, webui_doctorlink_test.go, webui_marketplace_test.go, webui_nav_test.go, webui_settingsnav_test.go | new test: —
 - [ ] Doctor + Usage + Live (Plan 5) | route `/^live$/` | web/index.html:1340 | webui_backups_test.go, webui_doctorlink_test.go, webui_marketplace_test.go, webui_nav_test.go, webui_settingsnav_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-live-cant` | web/live.js:64 | webui_live_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-live-empty` | web/live.js:66 | webui_live_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-live-strip` | web/live.js:107 | webui_live_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-live-imp` | web/live.js:114 | webui_live_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-live-imp-row` | web/live.js:115 | webui_live_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-live-marks-partial` | web/live.js:127 | webui_live_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-live-truncated` | web/live.js:128 | webui_live_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-live-people` | web/live.js:129 | webui_live_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-live-by` | web/live.js:134 | webui_live_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-live-person` | web/live.js:134 | webui_live_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-live-app` | web/live.js:145 | webui_live_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-live-incomplete` | web/live.js:154 | webui_live_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-live-partial` | web/live.js:155 | webui_live_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-live-apps` | web/live.js:160 | webui_live_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-live-details` | web/live.js:164 | webui_live_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | value `data-live-details="quiet"` | web/live.js:164 | webui_live_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-live-quiet` | web/live.js:165 | webui_live_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-live-op` | web/live.js:175 | webui_live_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-live-op-row` | web/live.js:178 | webui_live_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-live-ops` | web/live.js:186 | webui_live_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-live-failed` | web/live.js:188 | webui_live_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | value `data-live-details="failed"` | web/live.js:188 | webui_access_test.go, webui_dbupgrade_test.go, webui_emailverify_test.go, webui_live_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-live-unknown` | web/live.js:211 | webui_live_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-live-ips` | web/live.js:214 | webui_live_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | value `data-live-details="ips"` | web/live.js:214 | webui_live_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-live-signins` | web/live.js:221 | webui_live_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-live-removed` | web/live.js:223 | webui_live_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-live-unresolved` | web/live.js:224 | webui_live_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-live-signin` | web/live.js:226 | webui_live_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-live-head` | web/live.js:241 | webui_live_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-live-error` | web/live.js:242 | webui_live_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-live-sec` | web/live.js:242 | webui_live_test.go | new test: —
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-live-cant` | web/live.js:64 | webui_live_test.go | new test: ui/apps/hub/components/live/live-sections.test.tsx::a source that can't be read says so, never nobody
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-live-empty` | web/live.js:66 | webui_live_test.go | new test: ui/apps/hub/components/live/live-sections.test.tsx::a source that can't be read says so, never nobody
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-live-strip` | web/live.js:107 | webui_live_test.go | new test: ui/apps/hub/components/live/live-sections.test.tsx::sections render with their hooks
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-live-imp` | web/live.js:114 | webui_live_test.go | new test: ui/apps/hub/components/live/live-sections.test.tsx::sections render with their hooks
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-live-imp-row` | web/live.js:115 | webui_live_test.go | new test: ui/apps/hub/components/live/live-sections.test.tsx::sections render with their hooks
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-live-marks-partial` | web/live.js:127 | webui_live_test.go | new test: ui/apps/hub/components/live/live-sections.test.tsx::sections render with their hooks
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-live-truncated` | web/live.js:128 | webui_live_test.go | new test: ui/apps/hub/components/live/live-sections.test.tsx::sections render with their hooks
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-live-people` | web/live.js:129 | webui_live_test.go | new test: ui/apps/hub/components/live/live-sections.test.tsx::sections render with their hooks
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-live-by` | web/live.js:134 | webui_live_test.go | new test: ui/apps/hub/components/live/live-sections.test.tsx::sections render with their hooks
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-live-person` | web/live.js:134 | webui_live_test.go | new test: ui/apps/hub/components/live/live-sections.test.tsx::sections render with their hooks
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-live-app` | web/live.js:145 | webui_live_test.go | new test: ui/apps/hub/components/live/live-sections.test.tsx::sections render with their hooks
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-live-incomplete` | web/live.js:154 | webui_live_test.go | new test: ui/apps/hub/components/live/live-sections.test.tsx::sections render with their hooks
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-live-partial` | web/live.js:155 | webui_live_test.go | new test: ui/apps/hub/components/live/live-sections.test.tsx::sections render with their hooks
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-live-apps` | web/live.js:160 | webui_live_test.go | new test: ui/apps/hub/components/live/live-sections.test.tsx::sections render with their hooks
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-live-details` | web/live.js:164 | webui_live_test.go | new test: ui/apps/hub/components/live/live-sections.test.tsx::details stay open and focus stays across a poll
+- [x] Doctor + Usage + Live (Plan 5) | value `data-live-details="quiet"` | web/live.js:164 | webui_live_test.go | new test: ui/apps/hub/components/live/live-sections.test.tsx::details stay open and focus stays across a poll
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-live-quiet` | web/live.js:165 | webui_live_test.go | new test: ui/apps/hub/components/live/live-sections.test.tsx::sections render with their hooks
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-live-op` | web/live.js:175 | webui_live_test.go | new test: ui/apps/hub/components/live/live-sections.test.tsx::sections render with their hooks
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-live-op-row` | web/live.js:178 | webui_live_test.go | new test: ui/apps/hub/components/live/live-sections.test.tsx::sections render with their hooks
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-live-ops` | web/live.js:186 | webui_live_test.go | new test: ui/apps/hub/components/live/live-sections.test.tsx::sections render with their hooks
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-live-failed` | web/live.js:188 | webui_live_test.go | new test: ui/apps/hub/components/live/live-sections.test.tsx::sections render with their hooks
+- [x] Doctor + Usage + Live (Plan 5) | value `data-live-details="failed"` | web/live.js:188 | webui_access_test.go, webui_dbupgrade_test.go, webui_emailverify_test.go, webui_live_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: ui/apps/hub/components/live/live-sections.test.tsx::details stay open and focus stays across a poll
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-live-unknown` | web/live.js:211 | webui_live_test.go | new test: ui/apps/hub/components/live/live-sections.test.tsx::sections render with their hooks
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-live-ips` | web/live.js:214 | webui_live_test.go | new test: ui/apps/hub/components/live/live-sections.test.tsx::sections render with their hooks
+- [x] Doctor + Usage + Live (Plan 5) | value `data-live-details="ips"` | web/live.js:214 | webui_live_test.go | new test: ui/apps/hub/components/live/live-sections.test.tsx::details stay open and focus stays across a poll
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-live-signins` | web/live.js:221 | webui_live_test.go | new test: ui/apps/hub/components/live/live-sections.test.tsx::sections render with their hooks
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-live-removed` | web/live.js:223 | webui_live_test.go | new test: ui/apps/hub/components/live/live-sections.test.tsx::sections render with their hooks
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-live-unresolved` | web/live.js:224 | webui_live_test.go | new test: ui/apps/hub/components/live/live-sections.test.tsx::sections render with their hooks
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-live-signin` | web/live.js:226 | webui_live_test.go | new test: ui/apps/hub/components/live/live-sections.test.tsx::sections render with their hooks
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-live-head` | web/live.js:241 | webui_live_test.go | new test: ui/apps/hub/components/live/live-page.test.tsx::failed refresh keeps the last answer with its time; hidden says paused
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-live-error` | web/live.js:242 | webui_live_test.go | new test: ui/apps/hub/components/live/live-page.test.tsx::failed refresh keeps the last answer with its time; hidden says paused
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-live-sec` | web/live.js:242 | webui_live_test.go | new test: ui/apps/hub/components/live/live-sections.test.tsx::sections render with their hooks
 - [ ] Doctor + Usage + Live (Plan 5) | hook `data-share-app` | web/share.js:34 | webui_share_test.go | new test: —
 - [ ] Doctor + Usage + Live (Plan 5) | hook `data-share-back` | web/share.js:34 | webui_share_test.go | new test: —
 - [ ] Doctor + Usage + Live (Plan 5) | hook `data-share-server` | web/share.js:34 | webui_share_test.go | new test: —
