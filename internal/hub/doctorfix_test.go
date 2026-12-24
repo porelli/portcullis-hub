@@ -809,7 +809,7 @@ func TestManageAsFolderFailedOpNamesDefinition(t *testing.T) {
 // restart failed.
 func TestFixOpsReportSteps(t *testing.T) {
 	// Test successful rebind_port apply
-	t.Run("rebind_port success", func(t *testing.T) {
+	t.Run("rebind_port_success", func(t *testing.T) {
 		f, _ := rebindFixture(t)
 		ctx := context.Background()
 		plan, err := f.h.PreviewFix(ctx, smbFP, map[string]string{"address": "192.168.1.50"})
@@ -824,20 +824,28 @@ func TestFixOpsReportSteps(t *testing.T) {
 		if !rec.OK {
 			t.Fatalf("rebind failed: %+v", rec)
 		}
-		// Should have at least 1 step (override, restart, audit)
-		if len(rec.Steps) < 1 {
-			t.Fatalf("len(Steps) = %d, want >= 1", len(rec.Steps))
+		// Should have exactly 3 steps (override, restart, audit)
+		if len(rec.Steps) != 3 {
+			t.Fatalf("len(Steps) = %d, want 3", len(rec.Steps))
 		}
-		// All steps should be done
+		// Check exact keys and all done
+		expectedKeys := []string{"override", "restart", "audit"}
 		for i, step := range rec.Steps {
+			if step.Key != expectedKeys[i] {
+				t.Errorf("Steps[%d].Key = %q, want %q", i, step.Key, expectedKeys[i])
+			}
 			if step.State != StepDone {
 				t.Errorf("Steps[%d].State = %q, want %q", i, step.State, StepDone)
 			}
 		}
+		// Check restart label includes instance name
+		if !strings.Contains(rec.Steps[1].Label, "samba") {
+			t.Errorf("restart label %q should contain instance name", rec.Steps[1].Label)
+		}
 	})
 
 	// Test failing rebind restart
-	t.Run("rebind_port restart failed", func(t *testing.T) {
+	t.Run("rebind_port_restart_failed", func(t *testing.T) {
 		f, _ := rebindFixture(t)
 		ctx := context.Background()
 		plan, err := f.h.PreviewFix(ctx, smbFP, map[string]string{"address": "192.168.1.50"})
@@ -863,34 +871,30 @@ func TestFixOpsReportSteps(t *testing.T) {
 		if rec.OK {
 			t.Fatal("rebind should have failed")
 		}
-		// Should have steps
-		if len(rec.Steps) < 1 {
-			t.Fatalf("len(Steps) = %d, want >= 1", len(rec.Steps))
+		// Should have restart step as failed
+		if len(rec.Steps) != 3 {
+			t.Fatalf("len(Steps) = %d, want 3", len(rec.Steps))
 		}
-		// Find restart step and check it's failed
-		foundRestart := false
-		for _, step := range rec.Steps {
-			if strings.Contains(step.Key, "restart") {
-				foundRestart = true
-				if step.State != StepFailed {
-					t.Errorf("restart step State = %q, want %q", step.State, StepFailed)
-				}
-			}
-		}
-		if !foundRestart {
-			t.Error("no restart step found")
+		if rec.Steps[1].Key != "restart" || rec.Steps[1].State != StepFailed {
+			t.Errorf("restart step: Key=%q State=%q, want Key=restart State=failed", rec.Steps[1].Key, rec.Steps[1].State)
 		}
 	})
 
-	// Test folder fixers delegate to assignment which has its own steps
-	t.Run("folder_fixers_delegate", func(t *testing.T) {
-		// Folder fixers (reapply_folder, undo_folder, manage_as_folder)
-		// return nil from Steps() because they delegate to folder assignment
-		// operations which have their own step reporting.
-		fixer := reapplyFolderFixer{}
-		steps := fixer.Steps(doctor.Finding{}, nil)
-		if steps != nil {
-			t.Errorf("reapply_folder Steps() = %v, want nil (delegates to assignment)", steps)
+	// Test all registered fixers have Steps() that return ≥1 step
+	t.Run("all_fixers_have_steps", func(t *testing.T) {
+		fixersMu.RLock()
+		defer fixersMu.RUnlock()
+		for kind, fixer := range fixers {
+			steps := fixer.Steps(doctor.Finding{}, nil)
+			if len(steps) < 1 {
+				t.Errorf("fixer %s Steps() returned %d steps, want >= 1", kind, len(steps))
+			}
+			// All steps should start in waiting state
+			for i, step := range steps {
+				if step.State != StepWaiting {
+					t.Errorf("fixer %s Steps()[%d].State = %q, want %q", kind, i, step.State, StepWaiting)
+				}
+			}
 		}
 	})
 }

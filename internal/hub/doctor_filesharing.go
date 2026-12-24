@@ -250,13 +250,18 @@ func (revokeLeaverFixer) Apply(h *Hub, f doctor.Finding, params map[string]strin
 	if planHash == "" || c.hash != planHash {
 		return nil, errCredentialChanged()
 	}
-	return h.startAsync(c.inst, OpRevokeLeaver, actor, nil, func(_ context.Context, ready func()) (map[string]string, []string, error) {
+	steps := (revokeLeaverFixer{}).Steps(f, params)
+	return h.startAsync(c.inst, OpRevokeLeaver, actor, steps, func(opCtx context.Context, ready func()) (map[string]string, []string, error) {
+		p := progressFrom(opCtx)
 		ready()
+		p.Start("revoke")
 		// Only the previewed credential (fix round 1): one regenerated or
 		// created since is left alone, under the same lock as the revoke.
 		if err := h.adminRevokeCredentialID(ctx, c.inst, c.key, c.user, actor, c.id); err != nil {
+			p.Fail("revoke", err)
 			return nil, nil, err
 		}
+		p.Done("revoke")
 		return map[string]string{"user": c.user, "key": c.key}, nil, nil
 	})
 }
@@ -416,7 +421,9 @@ func (personTreeOwnerFixer) Apply(h *Hub, f doctor.Finding, params map[string]st
 		return nil, err
 	}
 	inst := c0.inst
-	return h.startAsync(inst, OpPersonTreeOwner, actor, nil, func(_ context.Context, ready func()) (map[string]string, []string, error) {
+	steps := (personTreeOwnerFixer{}).Steps(f, params)
+	return h.startAsync(inst, OpPersonTreeOwner, actor, steps, func(opCtx context.Context, ready func()) (map[string]string, []string, error) {
+		p := progressFrom(opCtx)
 		unlock, err := h.lockApp(inst)
 		if err != nil {
 			return nil, nil, err
@@ -430,23 +437,32 @@ func (personTreeOwnerFixer) Apply(h *Hub, f doctor.Finding, params map[string]st
 			return nil, nil, errSetupChanged()
 		}
 		ready()
+		p.Start("fix")
 		root, rel := h.bindRootOf("", c.tree)
 		if root == "" {
-			return nil, nil, badPath("%s is not under a bind root", c.tree)
+			err := badPath("%s is not under a bind root", c.tree)
+			p.Fail("fix", err)
+			return nil, nil, err
 		}
 		rep, err := h.runFixer(ctx, fixerRun{Mode: "childfix", Source: root,
 			Opts:  folderfix.Options{ExpectDev: c.dev, ExpectIno: c.ino, ExpectMountRoot: c.mountRoot},
 			Extra: folderfix.ArgsExtra{Rel: rel, Child: folderfix.ChildFix{Name: c.user, UID: c.uid, Owner: c.owner}}})
 		if err != nil {
+			p.Fail("fix", err)
 			return nil, nil, err
 		}
 		child := path.Join(c.tree, c.user)
 		if len(rep.Children) != 1 || rep.Dev != c.dev || rep.Ino != c.ino {
-			return nil, nil, statusErr(http.StatusInternalServerError, "person_tree_owner: the fixer's report doesn't describe %s", child)
+			err := statusErr(http.StatusInternalServerError, "person_tree_owner: the fixer's report doesn't describe %s", child)
+			p.Fail("fix", err)
+			return nil, nil, err
 		}
 		if got := rep.Children[0]; got.UID != c.uid || got.GID != c.uid || got.Mode != folderfix.ChildMode || !got.Dir {
-			return nil, nil, statusErr(http.StatusInternalServerError, "person_tree_owner: %s is %d:%d %04o after the fix, want %d:%d 0700", child, got.UID, got.GID, got.Mode, c.uid, c.uid)
+			err := statusErr(http.StatusInternalServerError, "person_tree_owner: %s is %d:%d %04o after the fix, want %d:%d 0700", child, got.UID, got.GID, got.Mode, c.uid, c.uid)
+			p.Fail("fix", err)
+			return nil, nil, err
 		}
+		p.Done("fix")
 		// The tree's cached check, again (best effort: the next disk
 		// check does it otherwise).
 		var warns []string

@@ -239,6 +239,7 @@ func (h *Hub) ApplyFix(ctx context.Context, fp string, params map[string]string,
 		}
 	}
 	op, err = fx.Apply(h, f, params, planHash, actor)
+	h.invalidateNavDoctor() // a synchronous fix; an async one's end invalidates again (startAsync)
 	if op != nil {
 		detail += " op=" + op.OpID
 	}
@@ -311,8 +312,11 @@ func (reapplyFolderFixer) Kind() string { return doctor.FixReapplyFolder }
 func (reapplyFolderFixer) TouchesData() bool { return true }
 
 func (reapplyFolderFixer) Steps(f doctor.Finding, params map[string]string) []Step {
-	// Folder assignment reports its own steps.
-	return nil
+	return []Step{
+		{Key: "snapshot", Label: "Save a permissions snapshot", State: StepWaiting},
+		{Key: "apply", Label: "Apply the folder permissions", State: StepWaiting},
+		{Key: "verify", Label: "Verify the result", State: StepWaiting},
+	}
 }
 
 func (reapplyFolderFixer) fixTarget(_ *Hub, f doctor.Finding, _ map[string]string) string {
@@ -393,8 +397,10 @@ func (undoFolderFixer) Kind() string { return doctor.FixUndoFolder }
 func (undoFolderFixer) TouchesData() bool { return true }
 
 func (undoFolderFixer) Steps(f doctor.Finding, params map[string]string) []Step {
-	// Folder undo reports its own steps.
-	return nil
+	return []Step{
+		{Key: "restore", Label: "Restore permissions from snapshot", State: StepWaiting},
+		{Key: "verify", Label: "Verify the result", State: StepWaiting},
+	}
 }
 
 func (undoFolderFixer) fixTarget(_ *Hub, f doctor.Finding, _ map[string]string) string {
@@ -437,8 +443,12 @@ func (manageAsFolderFixer) Kind() string { return doctor.FixManageAsFolder }
 func (manageAsFolderFixer) TouchesData() bool { return true }
 
 func (manageAsFolderFixer) Steps(f doctor.Finding, params map[string]string) []Step {
-	// Folder assignment reports its own steps.
-	return nil
+	return []Step{
+		{Key: "define", Label: "Define the shared folder", State: StepWaiting},
+		{Key: "snapshot", Label: "Save a permissions snapshot", State: StepWaiting},
+		{Key: "apply", Label: "Apply the folder permissions", State: StepWaiting},
+		{Key: "verify", Label: "Verify the result", State: StepWaiting},
+	}
 }
 
 func (manageAsFolderFixer) fixTarget(_ *Hub, f doctor.Finding, params map[string]string) string {
@@ -665,9 +675,13 @@ func (rebindPortFixer) Kind() string { return doctor.FixRebindPort }
 func (rebindPortFixer) TouchesData() bool { return false }
 
 func (rebindPortFixer) Steps(f doctor.Finding, params map[string]string) []Step {
+	restartLabel := "Restart the instance"
+	if len(f.Instances) > 0 {
+		restartLabel = "Restart " + f.Instances[0]
+	}
 	return []Step{
 		{Key: "override", Label: "Bind the port in the compose override", State: StepWaiting},
-		{Key: "restart", Label: "Restart the instance", State: StepWaiting},
+		{Key: "restart", Label: restartLabel, State: StepWaiting},
 		{Key: "audit", Label: "Record the change", State: StepWaiting},
 	}
 }

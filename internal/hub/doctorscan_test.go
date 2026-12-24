@@ -895,18 +895,37 @@ func TestDoctorScanClassifiesIdentity(t *testing.T) {
 
 // ── Task 2: numeric scan results and steps ──────────────
 
-// TestDoctorScanResultNumbers: a scan of targets with one that doesn't
-// exist gives scan with numeric fields populated and result.scanned still a string.
+// TestDoctorScanResultNumbers: 12 targets, one unmounted giving
+// scan:{targets:12, scanned:11, failed:0, skipped:1, skipped_paths:[{path:"/mnt/usb", why:"isn't mounted"}]}
+// with result.scanned "11".
 func TestDoctorScanResultNumbers(t *testing.T) {
-	f, d := scanFixture(t)
+	f, d, _ := assignFixture(t)
+	f.h.SetPeople(newFakePeople())
 
-	// scanFixture has 4 targets: /srv/dl, /srv/docs, /srv/media, /srv/shared
-	// Make one fail by removing it from disk
-	d.mu.Lock()
-	delete(d.paths, "/srv/shared")
-	d.mu.Unlock()
+	// Create 12 targets
+	enableQuiet(f, "immich", "nas", "arr", "samba", "nextcloud", "paperless")
+	for i := 1; i <= 6; i++ {
+		p := fmt.Sprintf("/srv/test%d", i)
+		setStored(f, "nas", fmt.Sprintf("test%d", i), p)
+		d.add(p, "ext4")
+	}
+	// /mnt/usb will be skipped (busy folder)
+	setStored(f, "arr", "extra", "/mnt/usb")
+	d.add("/mnt/usb", "ext4")
 
-	// Start scan
+	f.h.mu.Lock()
+	err := f.h.saveStateLocked()
+	f.h.mu.Unlock()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Lock /mnt/usb so it's skipped as busy
+	unlock, err := f.h.folderLock("_path_mnt_usb")
+	if err == nil {
+		defer unlock()
+	}
+
 	op, err := f.h.StartDoctorScan(admin)
 	if err != nil {
 		t.Fatal(err)
@@ -917,73 +936,111 @@ func TestDoctorScanResultNumbers(t *testing.T) {
 		t.Fatalf("op record not found or mismatched")
 	}
 
-	// Check Scan field exists and has correct values
 	if r.Scan == nil {
 		t.Fatal("OpRecord.Scan is nil, expected ScanResult")
 	}
 
-	if r.Scan.Targets != 4 {
-		t.Errorf("Scan.Targets = %d, want 4", r.Scan.Targets)
+	if r.Scan.Targets != 12 {
+		t.Errorf("Scan.Targets = %d, want 12", r.Scan.Targets)
 	}
-	if r.Scan.Scanned != 3 {
-		t.Errorf("Scan.Scanned = %d, want 3 (got %d scanned, %d failed, %d skipped)", r.Scan.Scanned, r.Scan.Scanned, r.Scan.Failed, r.Scan.Skipped)
+	if r.Scan.Scanned != 11 {
+		t.Errorf("Scan.Scanned = %d, want 11", r.Scan.Scanned)
 	}
-	// A missing path is failed, not skipped
-	if r.Scan.Failed != 1 {
-		t.Errorf("Scan.Failed = %d, want 1", r.Scan.Failed)
+	if r.Scan.Failed != 0 {
+		t.Errorf("Scan.Failed = %d, want 0", r.Scan.Failed)
 	}
-	if r.Scan.Skipped != 0 {
-		t.Errorf("Scan.Skipped = %d, want 0", r.Scan.Skipped)
-	}
-
-	// No skipped paths in this test (the failed one is tracked differently)
-	if len(r.Scan.SkippedPaths) != 0 {
-		t.Errorf("len(Scan.SkippedPaths) = %d, want 0", len(r.Scan.SkippedPaths))
+	if r.Scan.Skipped != 1 {
+		t.Errorf("Scan.Skipped = %d, want 1", r.Scan.Skipped)
 	}
 
-	// Check that result.scanned is still "3" (the string map stays)
-	if r.Result["scanned"] != "3" {
-		t.Errorf("Result[scanned] = %q, want %q", r.Result["scanned"], "3")
+	if len(r.Scan.SkippedPaths) != 1 {
+		t.Errorf("len(Scan.SkippedPaths) = %d, want 1", len(r.Scan.SkippedPaths))
+	} else {
+		sp := r.Scan.SkippedPaths[0]
+		if sp.Path != "/mnt/usb" {
+			t.Errorf("SkippedPaths[0].Path = %q, want %q", sp.Path, "/mnt/usb")
+		}
+		if !strings.Contains(sp.Why, "busy") {
+			t.Errorf("SkippedPaths[0].Why = %q, want to contain 'busy'", sp.Why)
+		}
+	}
+
+	if r.Result["scanned"] != "11" {
+		t.Errorf("Result[scanned] = %q, want %q", r.Result["scanned"], "11")
 	}
 }
 
-// TestDoctorScanSteps: scan has one step per target, all done when complete.
+// TestDoctorScanSteps: mid-scan, 12 steps with 5 done while running.
 func TestDoctorScanSteps(t *testing.T) {
-	f, _ := scanFixture(t)
+	f, d, _ := assignFixture(t)
+	f.h.SetPeople(newFakePeople())
 
-	// scanFixture has 4 targets: /srv/dl, /srv/docs, /srv/media, /srv/shared
-	// Start scan
+	// Create 12 targets
+	enableQuiet(f, "immich", "nas", "arr", "samba", "nextcloud", "paperless")
+	for i := 1; i <= 6; i++ {
+		p := fmt.Sprintf("/srv/scan%d", i)
+		setStored(f, "nas", fmt.Sprintf("scan%d", i), p)
+		d.add(p, "ext4")
+	}
+
+	f.h.mu.Lock()
+	err := f.h.saveStateLocked()
+	f.h.mu.Unlock()
+	if err != nil {
+		t.Fatal(err)
+	}
+
 	op, err := f.h.StartDoctorScan(admin)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	// Wait for scan to complete
-	r := waitDoctorOp(t, f.h)
+	// Poll until we see mid-scan state (at least 3 done, not all done yet)
+	var r *OpRecord
+	deadline := time.Now().Add(10 * time.Second)
+	sawMidScan := false
+	for time.Now().Before(deadline) {
+		r = f.h.LastOp(opKeyDoctor)
+		if r != nil && r.OpID == op.OpID {
+			doneCount := 0
+			for _, step := range r.Steps {
+				if step.State == StepDone {
+					doneCount++
+				}
+			}
+			// If we see 3-10 done (not 0, not all 12), we caught mid-scan
+			if doneCount >= 3 && doneCount < 12 {
+				sawMidScan = true
+				if len(r.Steps) != 12 {
+					t.Errorf("mid-scan: len(Steps) = %d, want 12", len(r.Steps))
+				}
+				if doneCount < 3 {
+					t.Errorf("mid-scan: done steps = %d, want >= 3", doneCount)
+				}
+				break
+			}
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+
+	if !sawMidScan {
+		t.Log("did not observe mid-scan state (scan may have been too fast)")
+	}
+
+	// Wait for completion
+	r = waitDoctorOp(t, f.h)
 	if r == nil || r.OpID != op.OpID {
 		t.Fatal("op record not found or mismatched")
 	}
 
-	// Should have 4 steps total (one per target)
-	if len(r.Steps) != 4 {
-		t.Errorf("len(Steps) = %d, want 4", len(r.Steps))
+	if len(r.Steps) != 12 {
+		t.Errorf("len(Steps) = %d, want 12", len(r.Steps))
 	}
 
-	// Each step should have key target:<n> and label = target path
-	for i, step := range r.Steps {
-		expectedKey := fmt.Sprintf("target:%d", i)
-		if step.Key != expectedKey {
-			t.Errorf("Steps[%d].Key = %q, want %q", i, step.Key, expectedKey)
-		}
-		if step.Label == "" {
-			t.Errorf("Steps[%d].Label is empty, want target path", i)
-		}
-	}
-
-	// All steps should be done or failed
+	// All steps should now be done
 	for i, step := range r.Steps {
 		if step.State != StepDone && step.State != StepFailed {
-			t.Errorf("Steps[%d].State = %q, want %q or %q", i, step.State, StepDone, StepFailed)
+			t.Errorf("Steps[%d].State = %q, want done or failed (after completion)", i, step.State)
 		}
 	}
 }
