@@ -6,11 +6,11 @@
  */
 import * as React from 'react';
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { axe } from 'vitest-axe';
 import { ApiError } from '@portcullis/api';
 import { FreshAuthError, READ_ONLY_REASON, Toaster } from '@portcullis/ui';
-import { ApplySwitch } from './apply-switch';
+import { APPLY_FALLBACK_MS, ApplySwitch } from './apply-switch';
 import { AXE_RULES } from '../../test/test-render';
 import { IMPERSONATING, json, makeSession, mockApi, renderWithSession } from '../../../../packages/ui/test/session-fixture';
 
@@ -111,6 +111,32 @@ describe('<ApplySwitch>', () => {
     d.reject(new FreshAuthError('cancelled', ''));
     await waitFor(() => expect(sw).not.toBeDisabled());
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('leaves busy after 5 s without a refetch, aria-checked unchanged', async () => {
+    const d = deferred<string | void>();
+    const onApply = vi.fn((_next: boolean) => d.promise);
+    mount(<Harness onApply={onApply} />);
+    const sw = await screen.findByRole('switch', { name: 'Password' });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      fireEvent.click(sw);
+      await act(async () => {
+        d.resolve(undefined);
+        await d.promise;
+      });
+      // Resolved, but no refetch: still busy just before the fallback.
+      act(() => vi.advanceTimersByTime(APPLY_FALLBACK_MS - 1));
+      expect(sw).toBeDisabled();
+      expect(sw.getAttribute('aria-busy')).toBe('true');
+      act(() => vi.advanceTimersByTime(1));
+      expect(sw).not.toBeDisabled();
+      expect(sw.hasAttribute('aria-busy')).toBe(false);
+      expect(sw.getAttribute('aria-checked')).toBe('false');
+      expect(APPLY_FALLBACK_MS).toBe(5000);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('on reads on and asks for off', async () => {

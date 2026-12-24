@@ -11,8 +11,11 @@
  *   - a click calls onApply(!checked) at once (a fresh sign-in may start
  *     inside it); it resolves the toast's words ("Password is switched
  *     on."), or nothing for no toast. The switch is busy and keeps its old
- *     state until the caller's `checked` shows the applied value (its
- *     refetch) or the apply fails;
+ *     state until the caller's `checked` shows the applied value or the
+ *     apply fails, and at most APPLY_FALLBACK_MS (5 s) after onApply
+ *     resolved. Callers should refetch (or set checked) once onApply
+ *     resolves: the fallback only ends a stuck busy, it never changes
+ *     aria-checked;
  *   - a refusal shows inline under it (role="alert", never a toast) and
  *     the switch stays as it was; a cancelled sign-in shows nothing
  *     (shownRefusal). A fresh_auth_required refusal shows as its text: a
@@ -25,6 +28,9 @@ import { Button, cn, toast } from '@portcullis/ui';
 import { InUseNote } from './in-use-note';
 import { LockedReason } from './locked-reason';
 import { isInUse, shownRefusal, type Refusal } from '../../lib/hub-settings/refusal';
+
+/** How long after onApply resolved the switch waits for checked to follow before it leaves busy. */
+export const APPLY_FALLBACK_MS = 5000;
 
 export interface ApplySwitchProps {
   checked: boolean;
@@ -50,12 +56,24 @@ export function ApplySwitch({ checked, label, onApply, locked, lockedCode, descr
   const [error, setError] = React.useState<Refusal | null>(null);
   const lockId = React.useId();
   const live = React.useRef(true);
+  // The way out of busy when the caller's checked never shows the applied
+  // value (a failed refetch, a server that kept the old one).
+  const fallback = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  const stopFallback = () => {
+    if (fallback.current !== null) clearTimeout(fallback.current);
+    fallback.current = null;
+  };
   React.useEffect(() => {
     live.current = true;
     return () => {
       live.current = false;
+      stopFallback();
     };
   }, []);
+  // The match (or a failure) cleared pending: the fallback isn't needed.
+  React.useEffect(() => {
+    if (pending === null) stopFallback();
+  }, [pending]);
 
   const onClick = () => {
     if (busy || locked) return;
@@ -73,6 +91,11 @@ export function ApplySwitch({ checked, label, onApply, locked, lockedCode, descr
       (words) => {
         if (!live.current) return;
         setPending((s) => (s ? { ...s, settled: true } : s));
+        stopFallback();
+        fallback.current = setTimeout(() => {
+          fallback.current = null;
+          if (live.current) setPending(null);
+        }, APPLY_FALLBACK_MS);
         if (words) toast.success(words);
       },
       (err: unknown) => {
