@@ -6,9 +6,9 @@
  */
 import { describe, it, expect } from 'vitest';
 import type { StorageView, UsageView } from '@portcullis/api';
-import { assignSlots, slotClass } from '../lib/usage/colours';
+import { assignSlots, isHatched, slotClass } from '../lib/usage/colours';
 import { diskDonut, disks, slices, type Donut, type Slice } from '../lib/usage/share';
-import { storage, view } from './fixtures/share';
+import { ext, storage, view } from './fixtures/share';
 
 const IDS = ['a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a7', 'a8', 'a9'];
 
@@ -152,5 +152,117 @@ describe('lib/usage/colours', () => {
     expect([...slots.values()].every((n) => n >= 1 && n <= 7)).toBe(true);
     // A slice that isn't an app keeps its own class.
     expect(slotClass({ key: 'backups', label: 'App backups', value: 1, cls: 'disk-backups' }, slots)).toBe('disk-backups');
+  });
+});
+
+describe('lib/usage/colours: disk categories (ruling R15)', () => {
+  const app = (id: string, value = 1): Slice => ({ key: 'app:' + id, label: id, value, cls: 'cat-1', app: id });
+  const cat = (key: string, cls: string): Slice => ({ key, label: key, value: 1, cls });
+  const ALL_CATS = [
+    cat('backups', 'disk-backups'),
+    cat('shared', 'disk-shared'),
+    cat('folders', 'disk-folders'),
+    cat('images', 'disk-images'),
+    cat('core-images', 'disk-core-images'),
+    cat('other-images', 'disk-other-images'),
+    cat('unused-images', 'disk-unused-images'),
+  ];
+  const disk = (apps: Slice[], cats: Slice[] = ALL_CATS): Donut => ({
+    slices: [...apps, cat('core', 'cat-core'), ...cats, cat('other', 'cat-other'), cat('free', 'cat-free')],
+    total: 100,
+    unit: 'bytes',
+    metric: 'storage',
+    caption: '',
+    missing: [],
+  });
+  const classesOf = (d: Donut, slots: ReturnType<typeof assignSlots>) =>
+    Object.fromEntries(d.slices.map((s) => [s.key, slotClass(s, slots, d)]));
+  /** No colour repeats within the donut but the neutrals (and Unused images, hatched over App images). */
+  const noRepeat = (d: Donut, slots: ReturnType<typeof assignSlots>) => {
+    const seen = new Set<string>();
+    for (const s of d.slices) {
+      const c = slotClass(s, slots, d);
+      if (['cat-core', 'cat-more', 'cat-other', 'cat-free'].includes(c) || s.cls === 'disk-unused-images') continue;
+      expect(seen.has(c), 'repeat of ' + c).toBe(false);
+      seen.add(c);
+    }
+  };
+
+  it('categories take the free slots after the apps, in order; App images prefers cat-6; Unused images is hatched over it', () => {
+    const d = disk([app('A', 3), app('B', 2)]);
+    const slots = assignSlots([d], new Map());
+    const c = classesOf(d, slots);
+    expect([c['app:A'], c['app:B']]).toEqual(['cat-1', 'cat-2']);
+    expect(c).toMatchObject({
+      backups: 'cat-3',
+      shared: 'cat-4',
+      folders: 'cat-5',
+      images: 'cat-6',
+      'core-images': 'cat-7',
+      'other-images': 'cat-more',
+      'unused-images': 'cat-6',
+      core: 'cat-core',
+      other: 'cat-other',
+      free: 'cat-free',
+    });
+    expect(isHatched(d.slices.find((s) => s.key === 'unused-images')!)).toBe(true);
+    expect(isHatched(d.slices.find((s) => s.key === 'images')!)).toBe(false);
+    // The categories are no apps: the app map is unchanged.
+    expect(slots.size).toBe(2);
+    noRepeat(d, slots);
+  });
+
+  it('an app on cat-6 keeps it; App images then takes its turn in the fixed order; no free slot is cat-more', () => {
+    const sticky = new Map([['F', 6]]);
+    const d = disk([app('F', 5), app('A', 4), app('B', 3), app('C', 2), app('D', 1)]);
+    const slots = assignSlots([d], sticky);
+    const c = classesOf(d, slots);
+    expect(c['app:F']).toBe('cat-6');
+    // Apps A–D: 1–4. Free: 5, 7. Backups 5, shared 7, then nothing is left.
+    expect(c).toMatchObject({ backups: 'cat-5', shared: 'cat-7', folders: 'cat-more', images: 'cat-more', 'unused-images': 'cat-more' });
+    noRepeat(d, slots);
+  });
+
+  it('Unused images without App images still takes the images slot; slots held by apps elsewhere come last', () => {
+    // A (slot 1) is only in the CPU donut; B (slot 2) is on this disk.
+    const cpu: Donut = { slices: [app('A', 2), app('B', 1)], total: 3, unit: 'cores', metric: 'cpu', caption: '', missing: [] };
+    const d = disk([app('B')], [cat('backups', 'disk-backups'), cat('unused-images', 'disk-unused-images')]);
+    const slots = assignSlots([cpu, d], new Map());
+    const c = classesOf(d, slots);
+    expect(c['app:B']).toBe('cat-2');
+    // cat-1 is A's in another donut: backups takes 3 first.
+    expect(c.backups).toBe('cat-3');
+    expect(c['unused-images']).toBe('cat-6');
+    noRepeat(d, slots);
+  });
+
+  it("a drill donut's shared slice avoids its containers' slots", () => {
+    const d: Donut = {
+      slices: [cat('web.1', 'cat-1'), cat('worker.1', 'cat-2'), cat('shared:web.1,worker.1', 'disk-shared'), cat('unmounted', 'cat-other')],
+      total: 4,
+      unit: 'bytes',
+      caption: '',
+      missing: [],
+    };
+    const slots = assignSlots([d], new Map());
+    expect(classesOf(d, slots)).toEqual({ 'web.1': 'cat-1', 'worker.1': 'cat-2', 'shared:web.1,worker.1': 'cat-3', unmounted: 'cat-other' });
+  });
+
+  it('a donut with every slot taken by apps: every category is neutral', () => {
+    const d = disk(['A', 'B', 'C', 'D', 'E', 'F', 'G'].map((id) => app(id)));
+    const slots = assignSlots([d], new Map());
+    const c = classesOf(d, slots);
+    for (const k of ['backups', 'shared', 'folders', 'images', 'core-images', 'other-images', 'unused-images']) expect(c[k], k).toBe('cat-more');
+    noRepeat(d, slots);
+  });
+
+  it('the real disk donut: no repeat, no disk-* class left', () => {
+    const v = view();
+    const st = ext(storage());
+    const d7 = disks(st, 'primary').find((k) => k.dev === 7)!;
+    const d = diskDonut(v, st, d7);
+    const slots = assignSlots([slices(v, 'mem', 'primary'), d], new Map());
+    for (const s of d.slices) expect(slotClass(s, slots, d)).toMatch(/^cat-([1-7]|core|more|other|free)$/);
+    noRepeat(d, slots);
   });
 });

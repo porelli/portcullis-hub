@@ -15,12 +15,12 @@ Columns: area | item | old source file:line | old test files | new test.
 | Updates (Plan 2) | 65 / 65 |
 | Apps, Marketplace, instance pages (Plan 3) | 511 / 511 |
 | Backups (Plan 4) | 46 / 46 |
-| Doctor + Usage + Live (Plan 5) | 74 / 135 |
+| Doctor + Usage + Live (Plan 5) | 97 / 135 |
 | Access (Plan 6) | 0 / 49 |
 | Settings (Plan 7) | 22 / 482 |
 | Audit + confirm page (Plan 8) | 0 / 27 |
 | people.<domain> (Plan 9) | 0 / 459 |
-| Total | 725 / 1806 |
+| Total | 748 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -696,13 +696,13 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Doctor + Usage + Live (Plan 5) | test `TestLiveSectionsErrors` | internal/httpapi/webui_live_test.go:107 | webui_live_test.go | new test: ui/apps/hub/components/live/live-sections.test.tsx::a source that can't be read says so, never nobody
 - [x] Doctor + Usage + Live (Plan 5) | test `TestLiveTabWired` | internal/httpapi/webui_live_test.go:143 | webui_live_test.go | new test: ui/apps/hub/components/live/live-page.test.tsx::renders in #live-root and polls every 10 s only while visible
 - [ ] Doctor + Usage + Live (Plan 5) | test `TestShareDiskBreakdownNode` | internal/httpapi/webui_share_disk_test.go:28 | webui_share_disk_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | test `TestShareDiskHintsRenderNode` | internal/httpapi/webui_share_disk_test.go:115 | webui_share_disk_test.go | new test: —
+- [x] Doctor + Usage + Live (Plan 5) | test `TestShareDiskHintsRenderNode` | internal/httpapi/webui_share_disk_test.go:115 | webui_share_disk_test.go | new test: ui/apps/hub/components/usage/share-card.test.tsx::disk hints, upTo and reclaim commands render
 - [ ] Doctor + Usage + Live (Plan 5) | test `TestDonutGeometry` | internal/httpapi/webui_share_test.go:77 | webui_share_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | test `TestShareTooltipSelectNode` | internal/httpapi/webui_share_test.go:155 | webui_share_test.go | new test: —
+- [x] Doctor + Usage + Live (Plan 5) | test `TestShareTooltipSelectNode` | internal/httpapi/webui_share_test.go:155 | webui_share_test.go | new test: ui/apps/hub/components/usage/share-view.test.tsx::tooltip and selection by hover, focus and tap; second click drills
 - [ ] Doctor + Usage + Live (Plan 5) | test `TestShareSlicesNode` | internal/httpapi/webui_share_test.go:306 | webui_share_test.go | new test: —
 - [ ] Doctor + Usage + Live (Plan 5) | test `TestShareDrillNode` | internal/httpapi/webui_share_test.go:390 | webui_share_test.go | new test: —
 - [ ] Doctor + Usage + Live (Plan 5) | test `TestShareServersNode` | internal/httpapi/webui_share_test.go:438 | webui_share_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | test `TestShareCSPFriendly` | internal/httpapi/webui_share_test.go:477 | webui_share_test.go | new test: —
+- [x] Doctor + Usage + Live (Plan 5) | test `TestShareCSPFriendly` | internal/httpapi/webui_share_test.go:477 | webui_share_test.go | new test: ui/apps/hub/components/usage/donut.test.tsx::slices carry the share hooks and names; no style attributes
 - [ ] Doctor + Usage + Live (Plan 5) | test `TestShareCapacityNode` | internal/httpapi/webui_share_test.go:546 | webui_share_test.go | new test: —
 - [ ] Doctor + Usage + Live (Plan 5) | test `TestShareStorageMissingNode` | internal/httpapi/webui_share_test.go:594 | webui_share_test.go | new test: —
 - [ ] Doctor + Usage + Live (Plan 5) | test `TestShareLabelsNode` | internal/httpapi/webui_share_test.go:629 | webui_share_test.go | new test: —
@@ -754,11 +754,11 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Doctor + Usage + Live (Plan 5) | confirm `'Dismiss ' + user + '? Only do this once their account was deactivated or delet…` | web/doctor.js:395 | webui_apps_test.go, webui_doctorlink_test.go, webui_filesharing_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/doctor/use-dismiss.test.tsx::styled confirm, Cancel focused, posts user and companion
 - [ ] Doctor + Usage + Live (Plan 5) | hook `data-tab` | web/doctor.js:471 | webui_apps_test.go, webui_backups_test.go, webui_live_test.go, webui_nav_test.go, webui_usage_test.go | new test: —
 - [ ] Doctor + Usage + Live (Plan 5) | value `data-tab="doctor"` | web/doctor.js:471 | webui_usage_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-share-key` | web/donut.js:14 | webui_share_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-share-side` | web/donut.js:106 | webui_share_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-share-sub` | web/donut.js:106 | webui_share_disk_test.go, webui_share_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-share-tip` | web/donut.js:106 | webui_share_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-share-app` | web/donut.js:107 | webui_share_test.go | new test: —
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-share-key` | web/donut.js:14 | webui_share_test.go | new test: ui/apps/hub/components/usage/donut.test.tsx::slices carry the share hooks and names; no style attributes
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-share-side` | web/donut.js:106 | webui_share_test.go | new test: ui/apps/hub/components/usage/donut.test.tsx::slices carry the share hooks and names; no style attributes
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-share-sub` | web/donut.js:106 | webui_share_disk_test.go, webui_share_test.go | new test: ui/apps/hub/components/usage/donut.test.tsx::slices carry the share hooks and names; no style attributes
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-share-tip` | web/donut.js:106 | webui_share_test.go | new test: ui/apps/hub/components/usage/donut.test.tsx::slices carry the share hooks and names; no style attributes
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-share-app` | web/donut.js:107 | webui_share_test.go | new test: ui/apps/hub/components/usage/donut.test.tsx::slices carry the share hooks and names; no style attributes
 - [ ] Doctor + Usage + Live (Plan 5) | id `#tab-doctor` | web/index.html:961 | — | new test: —
 - [x] Doctor + Usage + Live (Plan 5) | id `#doctor-root` | web/index.html:967 | — | new test: ui/apps/hub/components/doctor/doctor-page.test.tsx::renders in #doctor-root with groups, chips and muted fold
 - [ ] Doctor + Usage + Live (Plan 5) | id `#tab-usage` | web/index.html:978 | webui_usage_test.go | new test: —
@@ -800,21 +800,21 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Doctor + Usage + Live (Plan 5) | hook `data-live-head` | web/live.js:241 | webui_live_test.go | new test: ui/apps/hub/components/live/live-page.test.tsx::failed refresh keeps the last answer with its time; hidden says paused
 - [x] Doctor + Usage + Live (Plan 5) | hook `data-live-error` | web/live.js:242 | webui_live_test.go | new test: ui/apps/hub/components/live/live-page.test.tsx::failed refresh keeps the last answer with its time; hidden says paused
 - [x] Doctor + Usage + Live (Plan 5) | hook `data-live-sec` | web/live.js:242 | webui_live_test.go | new test: ui/apps/hub/components/live/live-sections.test.tsx::sections render with their hooks
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-share-app` | web/share.js:34 | webui_share_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-share-back` | web/share.js:34 | webui_share_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-share-server` | web/share.js:34 | webui_share_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-share-window` | web/share.js:34 | webui_share_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-share-row` | web/share.js:80 | webui_share_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-share-tipbox` | web/share.js:105 | webui_share_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-share-reclaim` | web/share.js:109 | webui_share_disk_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-share-card` | web/share.js:110 | webui_share_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-share-why` | web/share.js:142 | webui_share_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-share-wait` | web/share.js:161 | webui_share_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-share` | web/share.js:162 | webui_share_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-share-key` | web/share.js:203 | webui_share_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-share-tip` | web/share.js:221 | webui_share_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-share-sub` | web/share.js:222 | webui_share_disk_test.go, webui_share_test.go | new test: —
-- [ ] Doctor + Usage + Live (Plan 5) | hook `data-share-side` | web/share.js:223 | webui_share_test.go | new test: —
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-share-app` | web/share.js:34 | webui_share_test.go | new test: ui/apps/hub/components/usage/donut.test.tsx::slices carry the share hooks and names; no style attributes
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-share-back` | web/share.js:34 | webui_share_test.go | new test: ui/apps/hub/components/usage/share-view.test.tsx::drill and back restores focus
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-share-server` | web/share.js:34 | webui_share_test.go | new test: ui/apps/hub/components/usage/share-view.test.tsx::window toggle and server picker
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-share-window` | web/share.js:34 | webui_share_test.go | new test: ui/apps/hub/components/usage/share-view.test.tsx::window toggle and server picker
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-share-row` | web/share.js:80 | webui_share_test.go | new test: ui/apps/hub/components/usage/share-view.test.tsx::tooltip and selection by hover, focus and tap; second click drills
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-share-tipbox` | web/share.js:105 | webui_share_test.go | new test: ui/apps/hub/components/usage/share-view.test.tsx::tooltip and selection by hover, focus and tap; second click drills
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-share-reclaim` | web/share.js:109 | webui_share_disk_test.go | new test: ui/apps/hub/components/usage/share-card.test.tsx::disk hints, upTo and reclaim commands render
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-share-card` | web/share.js:110 | webui_share_test.go | new test: ui/apps/hub/components/usage/share-view.test.tsx::tooltip and selection by hover, focus and tap; second click drills
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-share-why` | web/share.js:142 | webui_share_test.go | new test: ui/apps/hub/components/usage/share-card.test.tsx::missing rows say why
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-share-wait` | web/share.js:161 | webui_share_test.go | new test: ui/apps/hub/components/usage/share-view.test.tsx::storage: the measurement age, a card per disk, and Loading… while unread
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-share` | web/share.js:162 | webui_share_test.go | new test: ui/apps/hub/components/usage/share-view.test.tsx::tooltip and selection by hover, focus and tap; second click drills
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-share-key` | web/share.js:203 | webui_share_test.go | new test: ui/apps/hub/components/usage/donut.test.tsx::slices carry the share hooks and names; no style attributes
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-share-tip` | web/share.js:221 | webui_share_test.go | new test: ui/apps/hub/components/usage/donut.test.tsx::slices carry the share hooks and names; no style attributes
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-share-sub` | web/share.js:222 | webui_share_disk_test.go, webui_share_test.go | new test: ui/apps/hub/components/usage/donut.test.tsx::slices carry the share hooks and names; no style attributes
+- [x] Doctor + Usage + Live (Plan 5) | hook `data-share-side` | web/share.js:223 | webui_share_test.go | new test: ui/apps/hub/components/usage/donut.test.tsx::slices carry the share hooks and names; no style attributes
 - [ ] Doctor + Usage + Live (Plan 5) | hook `data-ipane` | web/usage.js:194 | webui_share_test.go, webui_usage_test.go | new test: —
 - [x] Doctor + Usage + Live (Plan 5) | hook `data-usage-age` | web/usage.js:240 | webui_share_test.go, webui_usage_test.go | new test: ui/apps/hub/test/usage-instance.test.ts::storage rows: shared not in total, not measured, stale dimmed with words
 - [ ] Doctor + Usage + Live (Plan 5) | hook `data-usage-view` | web/usage.js:272 | webui_share_test.go, webui_usage_test.go | new test: —

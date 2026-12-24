@@ -19,6 +19,10 @@
  * distinct named apps arrive (donuts of several servers in one call), the
  * extras get no slot and slotClass paints them neutral (cat-more): never a
  * repeated slot.
+ *
+ * Plan 5 Task 11 (ruling R15): the same call also gives each donut's disk
+ * categories (App backups, Shared between apps, …) that donut's free slots
+ * after its apps (categorySlots); slotClass(slice, slots, donut) reads them.
  */
 import type { Donut, Slice } from './share';
 
@@ -39,8 +43,8 @@ export const SLOTS = 7;
  * donuts (a stable sort). On a cold start the app with the most memory
  * therefore gets cat-1.
  */
-export function assignSlots(donuts: readonly Donut[], sticky: Map<string, number>): Map<string, number> {
-  const out = new Map<string, number>();
+export function assignSlots(donuts: readonly Donut[], sticky: Map<string, number>): SlotMap {
+  const out = new SlotMap();
   const taken = new Set<number>();
   // The named apps, in the order first met across the donuts.
   const apps: string[] = [];
@@ -74,16 +78,100 @@ export function assignSlots(donuts: readonly Donut[], sticky: Map<string, number
     taken.add(s);
     if (!sticky.has(app)) sticky.set(app, s);
   }
+  // Pass 3 (ruling R15): each donut's disk categories.
+  const global = new Set(out.values());
+  for (const d of donuts) {
+    const m = categorySlots(d, out, global);
+    if (m) out.cats.set(d, m);
+  }
+  return out;
+}
+
+/** The disk categories, in the order they take a donut's free slots (ruling R15). */
+export const CATEGORY_ORDER = ['disk-backups', 'disk-shared', 'disk-folders', 'disk-images', 'disk-core-images', 'disk-other-images'] as const;
+/** Unused images: App images' slot, hatched. */
+export const HATCHED_CLS = 'disk-unused-images';
+/** The slot App images prefers when it is free. */
+export const IMAGES_SLOT = 6;
+
+/**
+ * The app slots (app instance → 1…7, the Map) plus, per donut, its disk
+ * categories' classes (slice key → cat-N or cat-more).
+ */
+export class SlotMap extends Map<string, number> {
+  readonly cats = new WeakMap<Donut, Map<string, string>>();
+}
+
+/**
+ * One donut's disk categories (ruling R15): after the named apps, App
+ * backups, Shared between apps, Shared folders, App images, Core images and
+ * Other containers' images take the donut's free slots in that order (the
+ * lowest first; a slot an app holds in another donut of the call only when
+ * no other is free). App images takes cat-6 when it is free; Unused images
+ * is App images' slot, hatched. No free slot: cat-more. A slot is free when
+ * no app slice of the donut holds it, nor a slice painted cat-N itself (a
+ * drill donut's containers).
+ */
+function categorySlots(d: Donut, apps: ReadonlyMap<string, number>, global: ReadonlySet<number>): Map<string, string> | null {
+  const cats = d.slices.filter((s) => !s.app && s.cls.startsWith('disk-'));
+  if (!cats.length) return null;
+  const used = new Set<number>();
+  for (const s of d.slices) {
+    if (s.app) {
+      const n = apps.get(s.app);
+      if (n !== undefined) used.add(n);
+      continue;
+    }
+    const m = /^cat-([1-7])$/.exec(s.cls);
+    if (m) used.add(Number(m[1]));
+  }
+  const take = (): string => {
+    let pick = 0;
+    for (let n = 1; n <= SLOTS && !pick; n++) if (!used.has(n) && !global.has(n)) pick = n;
+    for (let n = 1; n <= SLOTS && !pick; n++) if (!used.has(n)) pick = n;
+    if (!pick) return 'cat-more';
+    used.add(pick);
+    return 'cat-' + pick;
+  };
+  const out = new Map<string, string>();
+  let images: string | undefined;
+  if (cats.some((s) => s.cls === 'disk-images' || s.cls === HATCHED_CLS) && !used.has(IMAGES_SLOT)) {
+    images = 'cat-' + IMAGES_SLOT;
+    used.add(IMAGES_SLOT);
+  }
+  for (const cls of CATEGORY_ORDER) {
+    const these = cats.filter((s) => s.cls === cls);
+    if (!these.length) continue;
+    let c: string;
+    if (cls === 'disk-images') c = images ??= take();
+    else c = take();
+    for (const s of these) out.set(s.key, c);
+  }
+  for (const s of cats) if (s.cls === HATCHED_CLS) out.set(s.key, (images ??= take()));
+  // A category this list doesn't know: neutral.
+  for (const s of cats) if (!out.has(s.key)) out.set(s.key, 'cat-more');
   return out;
 }
 
 /**
  * A slice's colour class: an app's slot (cat-1…cat-7); an app without one
- * (past seven named apps) is neutral, cat-more; any other slice keeps its
- * own (cat-core, cat-other, cat-free, disk-*, a container's cat-N).
+ * (past seven named apps) is neutral, cat-more. A disk category (disk-*)
+ * with its donut: that donut's slot for it (cat-N or cat-more); without
+ * the donut it keeps its own class. Any other slice keeps its own
+ * (cat-core, cat-other, cat-free, a container's cat-N).
  */
-export function slotClass(slice: Slice, slots: ReadonlyMap<string, number>): string {
-  if (!slice.app) return slice.cls;
+export function slotClass(slice: Slice, slots: ReadonlyMap<string, number>, donut?: Donut): string {
+  if (!slice.app) {
+    if (donut && slice.cls.startsWith('disk-')) {
+      return (slots instanceof SlotMap ? slots.cats.get(donut)?.get(slice.key) : undefined) ?? 'cat-more';
+    }
+    return slice.cls;
+  }
   const s = slots.get(slice.app);
   return s !== undefined ? 'cat-' + s : 'cat-more';
+}
+
+/** The slice is drawn hatched (Unused images, over App images' slot). */
+export function isHatched(slice: Slice): boolean {
+  return slice.cls === HATCHED_CLS;
 }
