@@ -848,5 +848,8 @@
   "Settings (Plan 7) | value `data-settings-section=\"sources\"`": "ui/apps/hub/components/hub-settings/settings-page.test.tsx::frames hold the old roots in order",
   "Settings (Plan 7) | test `TestSettingsDeepLinksNode`": "ui/apps/hub/components/hub-settings/settings-page.test.tsx::deep links reach the section once",
   "Settings (Plan 7) | id `#toast`": "ui/apps/hub/components/hub-settings/apply-switch.test.tsx::applies at once with a toast; a refusal stays inline and the switch is unchanged",
-  "Settings (Plan 7) | fresh-auth `PortcullisFreshAuth.start`": "ui/apps/hub/components/hub-settings/card-footer.test.tsx::a fresh Save opens the sign-in window inside the click"
+  "Settings (Plan 7) | fresh-auth `PortcullisFreshAuth.start`": "ui/apps/hub/components/hub-settings/card-footer.test.tsx::a fresh Save opens the sign-in window inside the click",
+  "Settings (Plan 7) | route `/^settings\\/(network|ai)\\?(.+)$/`": "ui/e2e/settings-shell.spec.ts::old hashes land",
+  "Settings (Plan 7) | route `/^settings(?:\\/([a-z]+))?$/`": "ui/e2e/settings-shell.spec.ts::old hashes land",
+  "Settings (Plan 7) | test `TestSettingsControlsStyled`": "ui/e2e/settings-shell.spec.ts::settings page"
 }

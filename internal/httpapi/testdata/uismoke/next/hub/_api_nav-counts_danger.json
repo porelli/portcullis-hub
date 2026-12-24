@@ -1,0 +1,18 @@
+{
+  "backups": { "core_stale": true, "core_overdue": false, "skipped_schedules": 1 },
+  "doctor": { "problems": 1, "warnings": 3 },
+  "settings": {
+    "tabs": {
+      "signin": { "count": 0, "tone": "", "reasons": [] },
+      "network": { "count": 1, "tone": "warn", "reasons": ["1 domain needs attention"] },
+      "storage": { "count": 0, "tone": "", "reasons": [] },
+      "mail": { "count": 1, "tone": "warn", "reasons": ["a void of the mail passwords is owed"] },
+      "ai": { "count": 0, "tone": "", "reasons": [] },
+      "servers": { "count": 1, "tone": "danger", "reasons": ["1 server offline"] },
+      "ssh": { "count": 0, "tone": "", "reasons": [] },
+      "sources": { "count": 0, "tone": "", "reasons": [] }
+    },
+    "count": 3,
+    "tone": "danger"
+  }
+}
