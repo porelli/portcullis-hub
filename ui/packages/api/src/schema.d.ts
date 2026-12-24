@@ -11,6 +11,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * The AI access log
+         * @description Contract §15.11: the gate's access log, newest first, filtered by instance and user. Query n (1-200, default 50) limits the results. Admins only.
+         */
         get: operations["getAiActivity"];
         put?: never;
         post?: never;
@@ -27,6 +31,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * Model providers
+         * @description Contract §15.12: every model provider (Settings → AI). Secrets shown as {set, updated_at} only. Admins only.
+         */
         get: operations["getAiProviders"];
         put?: never;
         post: operations["postAiProviders"];
@@ -1517,7 +1525,15 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * An instance's AI tab
+         * @description Contract §15.11: companions, their state, model provider selection (AI pages), refusals. Admins only.
+         */
         get: operations["getInstancesByIdAi"];
+        /**
+         * Update AI companions or provider selection
+         * @description Contract §15.11: switches companions, sets modes, or sets an AI page's model providers. A companion switch or mode change on an enabled instance runs in the background (202); anything else answers the tab (200). Admins only; audited ai.enable, ai.disable, ai.mode, ai.providers.
+         */
         put: operations["putInstancesByIdAi"];
         post?: never;
         delete?: never;
@@ -1535,6 +1551,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Dismiss an unmatched AI revoke problem
+         * @description Contract §15.11: dismisses an unmatched app_oauth leaver (someone who left before their app account could be matched). Admins only; audited ai.credential.revoke "dismissed".
+         */
         post: operations["postInstancesByIdAiDismiss"];
         delete?: never;
         options?: never;
@@ -1551,6 +1571,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Revoke AI credentials
+         * @description Contract §15.11: revokes one person's or everyone's credentials for a companion. Admins only; audited ai.credential.revoke.
+         */
         post: operations["postInstancesByIdAiRevoke"];
         delete?: never;
         options?: never;
@@ -1781,7 +1805,15 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * An instance's Mail tab
+         * @description Contract §19.9: the provider view, refusals, warning, and the Hub listener's fresh sign-in parameters. 404 without a mail block. Admins only.
+         */
         get: operations["getInstancesByIdMailProvider"];
+        /**
+         * Wire, unwire or re-confirm a mail provider
+         * @description Contract §19.9: wired true wires (or re-confirms with block_hash and proof), false unwires (drain true = drain first, the default). The operation runs in the background. Admins only; audited mail.wire, mail.unwire.
+         */
         put: operations["putInstancesByIdMailProvider"];
         post?: never;
         delete?: never;
@@ -2145,6 +2177,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Acknowledge VPN DNS configuration
+         * @description Contract §11: acknowledges the VPN DNS records were configured. Admins only; audited vpn.dns_ack.
+         */
         post: operations["postInstancesByIdVpnDnsAck"];
         delete?: never;
         options?: never;
@@ -2160,6 +2196,10 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
+        /**
+         * Wire or unwire a VPN provider
+         * @description Contract §11: wires or unwires instance id as the VPN provider. Answers the instance and wired flag. Admins only; audited vpn.wire, vpn.unwire.
+         */
         put: operations["putInstancesByIdVpnProvider"];
         post?: never;
         delete?: never;
@@ -2176,8 +2216,16 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
+        /**
+         * Assign a static VPN IP
+         * @description Contract §11: assigns ip (percent-encoded for IPv6) to user/name. Admins only; audited vpn.static_assign.
+         */
         put: operations["putInstancesByIdVpnStaticByIp"];
         post?: never;
+        /**
+         * Remove a static VPN IP
+         * @description Contract §11: removes the static assignment for ip. Admins only; audited vpn.static_remove.
+         */
         delete: operations["deleteInstancesByIdVpnStaticByIp"];
         options?: never;
         head?: never;
@@ -2262,6 +2310,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Open the mail admin view
+         * @description Contract §19.13: the wired provider's read-only admin view (URL and ticket). Admins only, browser only (AI and MCP refused); audited mail.admin_view_opened.
+         */
         post: operations["postMailAdminView"];
         delete?: never;
         options?: never;
@@ -2326,6 +2378,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Retry the owed void now
+         * @description Contract §19.9: retries the revocation owed to the former provider (409 when none owed). The operation runs in the background. Admins only.
+         */
         post: operations["postMailProviderRetryVoid"];
         delete?: never;
         options?: never;
@@ -2342,6 +2398,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Switch to another mail provider
+         * @description Contract §19.9: switches to instance 'to' († fresh sign-in: the proof; confirm and confirm_empty typed). The operation runs in the background. Admins only; audited mail.switch.
+         */
         post: operations["postMailProviderSwitch"];
         delete?: never;
         options?: never;
@@ -2372,6 +2432,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * The mail feature's state
+         * @description Contract §19.9: mail on/draining/off, the provider's status, and every domain's state. Admins only.
+         */
         get: operations["getMailStatus"];
         put?: never;
         post?: never;
@@ -4059,6 +4123,10 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
+        /**
+         * Update VPN settings
+         * @description Contract §11: sets users_group, devices_per_person or expiry (only the given fields). Answers the full settings. Admins only; audited vpn.settings.
+         */
         put: operations["putVpnSettings"];
         post?: never;
         delete?: never;
@@ -5041,6 +5109,321 @@ export interface components {
             server: string;
             /** Format: date-time */
             at: string;
+        };
+        /** @description GET /api/instances/{id}/mail-provider's answer (the view plus fresh sign-in params). */
+        MailProviderGetView: {
+            wired: boolean;
+            mode: string;
+            /** @description The provider's facts (kind-specific shape). */
+            provider: unknown;
+            void: components["schemas"]["MailVoidView"] | null;
+            held: components["schemas"]["MailHold"] | null;
+            refused_because: string[];
+            warning: string;
+            hold_warning?: string;
+            block_hash?: string;
+            admin_view: boolean;
+            label: string;
+            switch_phrase?: string;
+            fresh_auth: components["schemas"]["FreshAuthInfo"] | null;
+        };
+        /** @description An owed void (the last attempt to revoke from the former provider). */
+        MailVoidView: {
+            reason: string;
+            since: string;
+            error: string;
+        };
+        /** @description A held mail provider (paused for re-confirmation after a template update). */
+        MailHold: {
+            reason: string;
+            /** Format: date-time */
+            since: string;
+            /** Format: date-time */
+            stopped?: string;
+            down_owed?: boolean;
+            stop_error?: string;
+        };
+        /** @description PUT /api/instances/{id}/mail-provider's body. */
+        MailProviderBody: {
+            /** @description true = wire or re-confirm, false = unwire. */
+            wired: boolean | null;
+            confirm?: string;
+            code?: string;
+            code_verifier?: string;
+            nonce?: string;
+            /** @description Unwire only: drain the mail domains first (omitted = true). */
+            drain?: boolean;
+            block_hash?: string;
+        };
+        /** @description POST /api/mail/provider/switch's body. */
+        MailSwitchBody: {
+            to: string;
+            confirm: string;
+            confirm_empty: string;
+            code: string;
+            code_verifier: string;
+            nonce: string;
+        };
+        /** @description Wire/unwire/switch operation started (202 answer). */
+        MailWireAccepted: {
+            op_id: string;
+            op: string;
+            instance: string;
+            poll: string;
+            warning: string;
+        };
+        /** @description POST /api/mail/admin-view's answer (the view's URL and ticket). */
+        MailAdminViewResponse: {
+            url: string;
+            ticket: string;
+        };
+        /** @description GET /api/mail/status (the mail feature's state). */
+        MailStatusView: {
+            mail: string;
+            reachable: boolean;
+            status: components["schemas"]["MailProviderStatus"] | null;
+            domains: components["schemas"]["MailDomainStateRow"][];
+            provider: components["schemas"]["MailProviderSummary"] | null;
+        };
+        /** @description The mail provider's status (mailprovider.Status). */
+        MailProviderStatus: {
+            bootstrap: boolean;
+            provider: components["schemas"]["MailStatusProvider"];
+            cert: components["schemas"]["MailStatusCert"];
+            dkim: components["schemas"]["MailStatusDKIM"][];
+            mtasts: components["schemas"]["MailStatusMTASTS"][];
+            dmarc: components["schemas"]["MailStatusDMARC"][];
+            queue: components["schemas"]["MailStatusQueue"];
+            restored_at: string | null;
+            former: components["schemas"]["MailStatusFormer"][];
+            dns: {
+                [key: string]: string;
+            };
+        };
+        MailStatusProvider: {
+            name: string;
+            version: string;
+        };
+        MailStatusCert: {
+            not_after: string | null;
+            sans: string[];
+            spki_sha256: string;
+        };
+        MailStatusDKIM: {
+            domain: string;
+            algorithm: string;
+            selector: string;
+            stage: string;
+            /** Format: date-time */
+            since: string;
+        };
+        MailStatusMTASTS: {
+            domain: string;
+            mode: string;
+            /** Format: date-time */
+            since: string;
+            enforce_ready: boolean;
+        };
+        MailStatusDMARC: {
+            domain: string;
+            policy: string;
+            /** Format: date-time */
+            since: string;
+            proposed: string | null;
+        };
+        MailStatusQueue: {
+            messages: number;
+            deferred: number;
+        };
+        MailStatusFormer: {
+            id: string;
+            username: string;
+            /** Format: date-time */
+            since: string;
+        };
+        MailDomainStateRow: {
+            name: string;
+            state: string;
+        };
+        /** @description The wired provider's summary (never a secret). */
+        MailProviderSummary: {
+            instance: string;
+            template: string;
+            label: string;
+            version: string;
+            mode: string;
+            void: components["schemas"]["MailVoidView"] | null;
+            held: boolean;
+            admin_view: boolean;
+        };
+        /** @description GET /api/instances/{id}/ai (the instance's AI tab). */
+        InstanceAIView: {
+            unsupported: string;
+            alternative: components["schemas"]["Alternative"] | null;
+            master_off: boolean;
+            refused: string;
+            companions: components["schemas"]["CompanionView"][];
+            providers: string[];
+            provider_kinds?: {
+                [key: string]: string;
+            };
+        };
+        /** @description One AI companion on the instance's AI tab. */
+        CompanionView: {
+            name: string;
+            label: string;
+            url: string;
+            kind: string;
+            identity_mode: string;
+            upstream: string;
+            source: string;
+            modes: string[];
+            mode: string;
+            enabled: boolean;
+            status: string;
+            last_error: string;
+            population: number;
+            credentials: number;
+            revoking: number;
+            connections: number;
+            confirm: string[];
+            never: string[];
+            own_rules: boolean;
+            unmatched?: string[];
+        };
+        /** @description PUT /api/instances/{id}/ai's body. */
+        InstanceAIUpdate: {
+            companions: {
+                [key: string]: components["schemas"]["CompanionUpdate"];
+            };
+            providers: string[] | null;
+        };
+        CompanionUpdate: {
+            enabled: boolean | null;
+            mode: string | null;
+        };
+        /** @description PUT /api/instances/{id}/ai's 200 answer (the tab plus restart flag and warnings). */
+        InstanceAIResult: {
+            unsupported: string;
+            alternative: components["schemas"]["Alternative"] | null;
+            master_off: boolean;
+            refused: string;
+            companions: components["schemas"]["CompanionView"][];
+            providers: string[];
+            provider_kinds?: {
+                [key: string]: string;
+            };
+            restarts: boolean;
+            warnings: string[];
+        };
+        /** @description POST /api/instances/{id}/ai/revoke's body. */
+        AIRevokeBody: {
+            companion: string;
+            /** @description The person whose credentials to revoke (omitted = everyone). */
+            user?: string;
+        };
+        /** @description POST /api/instances/{id}/ai/revoke's answer. */
+        AIRevokeResponse: {
+            status: string;
+            instance: string;
+            companion: string;
+            user: string;
+        };
+        /** @description POST /api/instances/{id}/ai/dismiss's body. */
+        AIDismissBody: {
+            user: string;
+            /** @description The companion to dismiss (omitted = every companion). */
+            companion?: string;
+        };
+        /** @description POST /api/instances/{id}/ai/dismiss's answer. */
+        AIDismissResponse: {
+            status: string;
+            instance: string;
+            user: string;
+        };
+        /** @description GET /api/ai/activity's answer. */
+        AIActivityResponse: {
+            lines: components["schemas"]["AccessLine"][];
+            incomplete: boolean;
+            older_not_loaded: boolean;
+        };
+        /** @description One AI access log line. */
+        AccessLine: {
+            /** Format: date-time */
+            time: string;
+            user: string;
+            client: string;
+            resource: string;
+            instance: string;
+            companion: string;
+            via: string;
+            method: string;
+            tool: string;
+            args_sha256: string;
+            decision: string;
+            upstream_status: number;
+            duration_ms: number;
+            confirmation_id?: string;
+        };
+        /** @description GET /api/ai/providers's answer. */
+        AIProvidersResponse: {
+            providers: components["schemas"]["ProviderView"][];
+        };
+        /** @description One model provider (Settings → AI). */
+        ProviderView: {
+            name: string;
+            label: string;
+            kind: string;
+            instance?: string;
+            base_url?: string;
+            region?: string;
+            instance_name?: string;
+            api_version?: string;
+            deployments?: {
+                [key: string]: string;
+            };
+            models: {
+                fetch: boolean;
+                list?: string[];
+            };
+            credentials: string;
+            secrets: {
+                [key: string]: components["schemas"]["SecretView"];
+            };
+            used_by: components["schemas"]["ProviderUse"][];
+        };
+        ProviderUse: {
+            instance: string;
+            group: string;
+            people: number | null;
+            restarts: boolean;
+        };
+        /** @description An alternative template. */
+        Alternative: {
+            name: string;
+            source: string;
+            note: string;
+        };
+        /** @description PUT /api/instances/{id}/vpn-provider's body. */
+        VPNProviderBody: {
+            wired: boolean;
+            refresh?: string;
+        };
+        /** @description PUT /api/instances/{id}/vpn-provider's answer. */
+        VPNProviderResponse: {
+            instance: string;
+            wired: boolean;
+        };
+        /** @description PUT /api/instances/{id}/vpn-static/{ip}'s body. */
+        VPNStaticBody: {
+            user: string;
+            name: string;
+        };
+        /** @description PUT /api/vpn/settings's body. */
+        VPNSettingsUpdate: {
+            users_group: string | null;
+            devices_per_person: number | null;
+            expiry: string | null;
         };
         Bypass: {
             /** @enum {string} */
@@ -6518,20 +6901,25 @@ export type $defs = Record<string, never>;
 export interface operations {
     getAiActivity: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Instance id filter (empty = all). */
+                instance?: string;
+                /** @description Maximum lines (1-200, default 50). */
+                n?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The access log lines. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["AIActivityResponse"];
                 };
             };
             /** @description An error */
@@ -6554,13 +6942,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The model providers. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["AIProvidersResponse"];
                 };
             };
             /** @description An error */
@@ -9917,13 +10305,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The AI tab. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["InstanceAIView"];
                 };
             };
             /** @description An error */
@@ -9946,19 +10334,28 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": components["schemas"]["InstanceAIUpdate"];
             };
         };
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The AI tab with restart flag and warnings. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["InstanceAIResult"];
+                };
+            };
+            /** @description The operation started. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AsyncOp"];
                 };
             };
             /** @description An error */
@@ -9981,19 +10378,19 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": components["schemas"]["AIDismissBody"];
             };
         };
         responses: {
-            /** @description OK (schema todo) */
+            /** @description Dismissed. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["AIDismissResponse"];
                 };
             };
             /** @description An error */
@@ -10016,19 +10413,19 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": components["schemas"]["AIRevokeBody"];
             };
         };
         responses: {
-            /** @description OK (schema todo) */
+            /** @description Revoked. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["AIRevokeResponse"];
                 };
             };
             /** @description An error */
@@ -10539,13 +10936,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The Mail tab. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["MailProviderGetView"];
                 };
             };
             /** @description An error */
@@ -10568,19 +10965,19 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": components["schemas"]["MailProviderBody"];
             };
         };
         responses: {
-            /** @description OK (schema todo) */
-            200: {
+            /** @description The operation started. */
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["MailWireAccepted"];
                 };
             };
             /** @description An error */
@@ -11311,18 +11708,16 @@ export interface operations {
         };
         requestBody?: {
             content: {
-                "application/json": unknown;
+                "application/json": Record<string, never>;
             };
         };
         responses: {
-            /** @description OK (schema todo) */
-            200: {
+            /** @description Acknowledged. */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": unknown;
-                };
+                content?: never;
             };
             /** @description An error */
             default: {
@@ -11344,19 +11739,19 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": components["schemas"]["VPNProviderBody"];
             };
         };
         responses: {
-            /** @description OK (schema todo) */
+            /** @description Wired or unwired. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["VPNProviderResponse"];
                 };
             };
             /** @description An error */
@@ -11380,20 +11775,18 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": components["schemas"]["VPNStaticBody"];
             };
         };
         responses: {
-            /** @description OK (schema todo) */
-            200: {
+            /** @description Assigned. */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": unknown;
-                };
+                content?: never;
             };
             /** @description An error */
             default: {
@@ -11418,14 +11811,12 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
-            200: {
+            /** @description Removed. */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": unknown;
-                };
+                content?: never;
             };
             /** @description An error */
             default: {
@@ -11576,17 +11967,17 @@ export interface operations {
         };
         requestBody?: {
             content: {
-                "application/json": unknown;
+                "application/json": Record<string, never>;
             };
         };
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The admin view's URL and ticket. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["MailAdminViewResponse"];
                 };
             };
             /** @description An error */
@@ -11706,17 +12097,17 @@ export interface operations {
         };
         requestBody?: {
             content: {
-                "application/json": unknown;
+                "application/json": Record<string, never>;
             };
         };
         responses: {
-            /** @description OK (schema todo) */
-            200: {
+            /** @description The operation started. */
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["AsyncOp"];
                 };
             };
             /** @description An error */
@@ -11737,19 +12128,19 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": components["schemas"]["MailSwitchBody"];
             };
         };
         responses: {
-            /** @description OK (schema todo) */
-            200: {
+            /** @description The operation started. */
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["MailWireAccepted"];
                 };
             };
             /** @description An error */
@@ -11834,13 +12225,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The mail status. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["MailStatusView"];
                 };
             };
             /** @description An error */
@@ -15668,19 +16059,19 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": components["schemas"]["VPNSettingsUpdate"];
             };
         };
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The VPN settings. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["VPNSettingsView"];
                 };
             };
             /** @description An error */

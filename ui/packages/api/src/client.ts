@@ -168,6 +168,49 @@ export type AvailabilityRefusal = components['schemas']['AvailabilityRefusal'];
 /** What an op record's hint points at (`ports` | `settings`). */
 export type HintAction = NonNullable<OpRecord['hint_action']>;
 
+// Mail, AI and VPN instance tabs (Plan 3f).
+/** GET /api/instances/{id}/mail-provider. */
+export type MailProviderGetView = components['schemas']['MailProviderGetView'];
+/** PUT /api/instances/{id}/mail-provider's body. */
+export type MailProviderBody = components['schemas']['MailProviderBody'];
+/** POST /api/mail/provider/switch's body. */
+export type MailSwitchBody = components['schemas']['MailSwitchBody'];
+/** POST /api/mail/admin-view's answer. */
+export type MailAdminViewResponse = components['schemas']['MailAdminViewResponse'];
+/** Wire/unwire/switch 202 answer. */
+export type MailWireAccepted = components['schemas']['MailWireAccepted'];
+/** GET /api/mail/status. */
+export type MailStatusView = components['schemas']['MailStatusView'];
+export type MailVoidView = components['schemas']['MailVoidView'];
+export type MailHold = components['schemas']['MailHold'];
+export type MailProviderSummary = components['schemas']['MailProviderSummary'];
+/** GET /api/instances/{id}/ai. */
+export type InstanceAIView = components['schemas']['InstanceAIView'];
+/** PUT /api/instances/{id}/ai's body. */
+export type InstanceAIUpdate = components['schemas']['InstanceAIUpdate'];
+/** PUT /api/instances/{id}/ai's 200 answer. */
+export type InstanceAIResult = components['schemas']['InstanceAIResult'];
+export type CompanionView = components['schemas']['CompanionView'];
+export type CompanionUpdate = components['schemas']['CompanionUpdate'];
+/** POST /api/instances/{id}/ai/revoke's body. */
+export type AIRevokeBody = components['schemas']['AIRevokeBody'];
+/** POST /api/instances/{id}/ai/dismiss's body. */
+export type AIDismissBody = components['schemas']['AIDismissBody'];
+/** GET /api/ai/activity. */
+export type AIActivityResponse = components['schemas']['AIActivityResponse'];
+export type AccessLine = components['schemas']['AccessLine'];
+/** GET /api/ai/providers. */
+export type AIProvidersResponse = components['schemas']['AIProvidersResponse'];
+export type ProviderView = components['schemas']['ProviderView'];
+export type ProviderUse = components['schemas']['ProviderUse'];
+export type Alternative = components['schemas']['Alternative'];
+/** PUT /api/instances/{id}/vpn-provider's body. */
+export type VPNProviderBody = components['schemas']['VPNProviderBody'];
+/** PUT /api/instances/{id}/vpn-static/{ip}'s body. */
+export type VPNStaticBody = components['schemas']['VPNStaticBody'];
+/** PUT /api/vpn/settings's body. */
+export type VPNSettingsUpdate = components['schemas']['VPNSettingsUpdate'];
+
 /**
  * Session loss detection.
  *
@@ -289,8 +332,17 @@ function isSessionLost(request: Request, response: Response): boolean {
  * body and Content-Type (openapi-fetch sets application/json on every
  * non-FormData body), and the second argument is undefined in a browser.
  * This adds `redirect: 'manual'` so a forward-auth redirect is visible.
+ *
+ * openapi-fetch sets Content-Type only when there is a body, but the Hub's
+ * CSRF check refuses (415) every non-GET/HEAD request without
+ * application/json, a bodiless DELETE or POST included (the old UI always
+ * sent it). So every write without a Content-Type gets application/json.
  */
 async function fetchWithSessionDetection(input: Request, init?: RequestInit): Promise<Response> {
+  const method = input.method.toUpperCase();
+  if (method !== 'GET' && method !== 'HEAD' && !input.headers.has('content-type')) {
+    input.headers.set('Content-Type', 'application/json');
+  }
   const response = await fetch(input, { ...init, redirect: 'manual' });
   if (isSessionLost(input, response)) {
     if (!fireSessionLost()) {

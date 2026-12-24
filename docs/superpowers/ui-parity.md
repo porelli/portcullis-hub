@@ -13,14 +13,14 @@ Columns: area | item | old source file:line | old test files | new test.
 |---|---|
 | Shell, fresh-auth, old links (Plan 1) | 7 / 32 |
 | Updates (Plan 2) | 65 / 65 |
-| Apps, Marketplace, instance pages (Plan 3) | 418 / 511 |
+| Apps, Marketplace, instance pages (Plan 3) | 511 / 511 |
 | Backups (Plan 4) | 0 / 46 |
 | Doctor + Usage + Live (Plan 5) | 1 / 135 |
 | Access (Plan 6) | 0 / 49 |
 | Settings (Plan 7) | 22 / 482 |
 | Audit + confirm page (Plan 8) | 0 / 27 |
 | people.<domain> (Plan 9) | 0 / 459 |
-| Total | 513 / 1806 |
+| Total | 606 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -161,10 +161,10 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Apps, Marketplace, instance pages (Plan 3) | test `TestMarketplaceStaleNode` | internal/httpapi/webui_marketplace_test.go:516 | webui_marketplace_test.go | new test: ui/apps/hub/components/marketplace/mkt-drawer.test.tsx::usage still pending: a close or unmount opens nothing, ?id= stays removed, a newer open wins
 - [x] Apps, Marketplace, instance pages (Plan 3) | test `TestMarketplaceOtherCategoryNode` | internal/httpapi/webui_marketplace_test.go:557 | webui_marketplace_test.go | new test: ui/apps/hub/test/marketplace-model.test.ts::other category
 - [x] Apps, Marketplace, instance pages (Plan 3) | test `TestMarketplaceResourceWarningsNode` | internal/httpapi/webui_marketplace_test.go:588 | webui_marketplace_test.go | new test: ui/apps/hub/test/marketplace-model.test.ts::resource warnings
-- [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestRecordsBodyJS` | internal/httpapi/webui_records_test.go:75 | webui_records_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestRecordAddedJS` | internal/httpapi/webui_records_test.go:107 | webui_records_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestRecordsHtmlJS` | internal/httpapi/webui_records_test.go:135 | webui_records_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestRecordEditJS` | internal/httpapi/webui_records_test.go:184 | webui_records_test.go | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | test `TestRecordsBodyJS` | internal/httpapi/webui_records_test.go:75 | webui_records_test.go | new test: ui/apps/hub/test/settings-records.test.ts::records: add, remove, undo to the old place, move
+- [x] Apps, Marketplace, instance pages (Plan 3) | test `TestRecordAddedJS` | internal/httpapi/webui_records_test.go:107 | webui_records_test.go | new test: ui/apps/hub/test/settings-records.test.ts::a reserved record joins the draft and its base (TestRecordAddedJS)
+- [x] Apps, Marketplace, instance pages (Plan 3) | test `TestRecordsHtmlJS` | internal/httpapi/webui_records_test.go:135 | webui_records_test.go | new test: ui/apps/hub/test/settings-records.test.ts::records html words (TestRecordsHtmlJS)
+- [x] Apps, Marketplace, instance pages (Plan 3) | test `TestRecordEditJS` | internal/httpapi/webui_records_test.go:184 | webui_records_test.go | new test: ui/apps/hub/test/settings-records.test.ts::an edit lands in the values; an empty one clears the field (TestRecordEditJS)
 - [x] Apps, Marketplace, instance pages (Plan 3) | test `TestHubSetupDeriveID` | internal/httpapi/webui_setup_test.go:57 | webui_setup_test.go | new test: ui/apps/hub/test/setup-model.test.ts::deriveId
 - [x] Apps, Marketplace, instance pages (Plan 3) | test `TestHubSetupRequestBody` | internal/httpapi/webui_setup_test.go:120 | webui_setup_test.go | new test: ui/apps/hub/test/setup-model.test.ts::request body
 - [x] Apps, Marketplace, instance pages (Plan 3) | test `TestHubSetupErrorPlacement` | internal/httpapi/webui_setup_test.go:178 | webui_setup_test.go | new test: ui/apps/hub/test/setup-errors.test.ts::slots from field
@@ -254,34 +254,34 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-signin-toggle` | web/index.html:2066 | — | new test: ui/apps/hub/components/settings/signin-mode.test.tsx::sign-in mode words and the native warning
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-public-id` | web/index.html:2087 | — | new test: ui/apps/hub/components/settings/public-exceptions.test.tsx::public exceptions: token rule, remove, active line
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-pub-token-remove` | web/index.html:2121 | — | new test: ui/apps/hub/components/settings/public-exceptions.test.tsx::public exceptions: token rule, remove, active line
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-ai-tab` | web/index.html:2807 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-ai-unsupported` | web/index.html:2815 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-ai-goto-settings` | web/index.html:2826 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-ai-greyed` | web/index.html:2826 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-ai-activity` | web/index.html:2836 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-ai-older` | web/index.html:2837 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-ai-incomplete` | web/index.html:2838 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-ai-providers-sel` | web/index.html:2859 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-ai-prov-sel` | web/index.html:2867 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-ai-prov-sel-save` | web/index.html:2876 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-ai-result` | web/index.html:2877 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | confirm `'The app is running: saving its model providers restarts it. Save?'` | web/index.html:2885 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-ai-companion` | web/index.html:2910 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-ai-unmatched` | web/index.html:2926 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-ai-dismiss` | web/index.html:2928 | — | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-ai-tab` | web/index.html:2807 | — | new test: ui/apps/hub/components/ai/ai-tab.test.tsx::AI off server-wide greys the switches and links to Settings → AI
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-ai-unsupported` | web/index.html:2815 | — | new test: ui/apps/hub/components/ai/ai-tab.test.tsx::unsupported with alternative and provider kinds
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-ai-goto-settings` | web/index.html:2826 | — | new test: ui/apps/hub/components/ai/ai-tab.test.tsx::AI off server-wide greys the switches and links to Settings → AI
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-ai-greyed` | web/index.html:2826 | — | new test: ui/apps/hub/components/ai/ai-tab.test.tsx::AI off server-wide greys the switches and links to Settings → AI
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-ai-activity` | web/index.html:2836 | — | new test: ui/apps/hub/components/ai/ai-activity.test.tsx::activity: (no valid token), unknown, decision words; error inline
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-ai-older` | web/index.html:2837 | — | new test: ui/apps/hub/components/ai/ai-activity.test.tsx::older and incomplete
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-ai-incomplete` | web/index.html:2838 | — | new test: ui/apps/hub/components/ai/ai-activity.test.tsx::older and incomplete
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-ai-providers-sel` | web/index.html:2859 | — | new test: ui/apps/hub/components/ai/ai-providers-card.test.tsx::providers save asks while running, then PUT {providers}
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-ai-prov-sel` | web/index.html:2867 | — | new test: ui/apps/hub/components/ai/ai-providers-card.test.tsx::providers save asks while running, then PUT {providers}
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-ai-prov-sel-save` | web/index.html:2876 | — | new test: ui/apps/hub/components/ai/ai-providers-card.test.tsx::providers save asks while running, then PUT {providers}
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-ai-result` | web/index.html:2877 | — | new test: ui/apps/hub/components/ai/companion-card.test.tsx::switch and mode save asks while running, then PUT {companion, enabled, mode}
+- [x] Apps, Marketplace, instance pages (Plan 3) | confirm `'The app is running: saving its model providers restarts it. Save?'` | web/index.html:2885 | — | new test: ui/apps/hub/components/ai/ai-providers-card.test.tsx::providers save asks while running, then PUT {providers}
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-ai-companion` | web/index.html:2910 | — | new test: ui/apps/hub/components/ai/companion-card.test.tsx::companion facts and state
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-ai-unmatched` | web/index.html:2926 | — | new test: ui/apps/hub/components/ai/companion-card.test.tsx::dismiss dialog words and POST
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-ai-dismiss` | web/index.html:2928 | — | new test: ui/apps/hub/components/ai/companion-card.test.tsx::dismiss dialog words and POST
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-user` | web/index.html:2928 | webui_emailverify_test.go, webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: ui/apps/hub/components/settings/person-entries.test.tsx::entries sections, edit saves, clear asks with the old words
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-ai-own-rules` | web/index.html:2932 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-ai-sw` | web/index.html:2936 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-ai-mode` | web/index.html:2938 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-ai-save` | web/index.html:2943 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-ai-revoke-user` | web/index.html:2947 | — | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-ai-own-rules` | web/index.html:2932 | — | new test: ui/apps/hub/components/ai/companion-card.test.tsx::companion facts and state
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-ai-sw` | web/index.html:2936 | — | new test: ui/apps/hub/components/ai/companion-card.test.tsx::switch and mode save asks while running, then PUT {companion, enabled, mode}
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-ai-mode` | web/index.html:2938 | — | new test: ui/apps/hub/components/ai/companion-card.test.tsx::switch and mode save asks while running, then PUT {companion, enabled, mode}
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-ai-save` | web/index.html:2943 | — | new test: ui/apps/hub/components/ai/companion-card.test.tsx::switch and mode save asks while running, then PUT {companion, enabled, mode}
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-ai-revoke-user` | web/index.html:2947 | — | new test: ui/apps/hub/components/ai/companion-card.test.tsx::revoke one person vs everyone: dialog words and body
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-pick-population` | web/index.html:2947 | — | new test: ui/apps/hub/components/settings/editors/pick.test.tsx::pickers list groups and people
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-pick` | web/index.html:2947 | webui_setup_test.go | new test: ui/apps/hub/components/settings/editors/pick.test.tsx::pickers list groups and people
 - [x] Apps, Marketplace, instance pages (Plan 3) | value `data-pick="person"` | web/index.html:2947 | webui_impersonation_test.go, webui_mysignin_test.go, webui_picker_test.go, webui_totp_test.go | new test: ui/apps/hub/components/settings/editors/pick.test.tsx::pickers list groups and people
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-ai-revoke` | web/index.html:2948 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | confirm `'The app is running: saving AI support for ' + name + ' restarts it. Save?'` | web/index.html:2963 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | confirm `user ? 'Revoke ' + user + '\'s AI credentials for ' + name + ' now?' : 'Revoke …` | web/index.html:2992 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | confirm `'Dismiss ' + user + '? Only do this once their account was deactivated or delet…` | web/index.html:3007 | — | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-ai-revoke` | web/index.html:2948 | — | new test: ui/apps/hub/components/ai/companion-card.test.tsx::revoke one person vs everyone: dialog words and body
+- [x] Apps, Marketplace, instance pages (Plan 3) | confirm `'The app is running: saving AI support for ' + name + ' restarts it. Save?'` | web/index.html:2963 | — | new test: ui/apps/hub/components/ai/companion-card.test.tsx::switch and mode save asks while running, then PUT {companion, enabled, mode}
+- [x] Apps, Marketplace, instance pages (Plan 3) | confirm `user ? 'Revoke ' + user + '\'s AI credentials for ' + name + ' now?' : 'Revoke …` | web/index.html:2992 | — | new test: ui/apps/hub/components/ai/companion-card.test.tsx::revoke one person vs everyone: dialog words and body
+- [x] Apps, Marketplace, instance pages (Plan 3) | confirm `'Dismiss ' + user + '? Only do this once their account was deactivated or delet…` | web/index.html:3007 | — | new test: ui/apps/hub/components/ai/companion-card.test.tsx::dismiss dialog words and POST
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-drift-recheck` | web/index.html:3116 | — | new test: ui/apps/hub/components/apps/drift-alert.test.tsx::drift: busy words, other buttons disabled, error under the item
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-drift-item` | web/index.html:3119 | webui_drift_test.go | new test: ui/apps/hub/components/apps/drift-alert.test.tsx::drift: busy words, other buttons disabled, error under the item
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-drift-action` | web/index.html:3124 | — | new test: ui/apps/hub/components/apps/drift-alert.test.tsx::drift: busy words, other buttons disabled, error under the item
@@ -366,7 +366,7 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-action` | web/index.html:4304 | webui_records_test.go | new test: ui/apps/hub/components/settings/editors/secret.test.tsx::secret: Replace shows a password field, Cancel empties it
 - [x] Apps, Marketplace, instance pages (Plan 3) | value `data-action="discard"` | web/index.html:4304 | — | new test: ui/apps/hub/components/settings/settings-tab.test.tsx::Discard restores the panel and empties secrets
 - [x] Apps, Marketplace, instance pages (Plan 3) | value `data-ipane="expert"` | web/index.html:4306 | — | new test: ui/apps/hub/components/instance/tab-bar.test.tsx::tab bar: data-ptab / data-ipane, aria-current, phone scroll
-- [ ] Apps, Marketplace, instance pages (Plan 3) | confirm `'Leave ' + (inst ? instName(inst) : pageCtx.id) + '? Its unsaved changes are lo…` | web/index.html:4313 | — | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | confirm `'Leave ' + (inst ? instName(inst) : pageCtx.id) + '? Its unsaved changes are lo…` | web/index.html:4313 | — | new test: ui/apps/hub/components/instance/leave-guard.test.tsx::the guard confirm is the old words with Stay focused
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-opt` | web/index.html:4320 | — | new test: ui/apps/hub/components/settings/editors/option-field.test.tsx::each data-part renders and reports canonical values
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-page-tab-go` | web/index.html:4336 | — | new test: ui/apps/hub/components/instance/instance-notices.test.tsx::notices for failed, deleting, restoring and refused compat
 - [x] Apps, Marketplace, instance pages (Plan 3) | value `data-page-tab-go="delete"` | web/index.html:4336 | webui_backups_test.go, webui_servers_test.go | new test: ui/apps/hub/components/instance/instance-notices.test.tsx::notices for failed, deleting, restoring and refused compat
@@ -466,71 +466,71 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-reach-save` | web/index.html:5507 | — | new test: ui/apps/hub/components/instance/access-tab.test.tsx::the confirm words and Save and restart PUTs the body
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-reach-result` | web/index.html:5509 | — | new test: ui/apps/hub/components/instance/access-tab.test.tsx::the confirm words and Save and restart PUTs the body
 - [x] Apps, Marketplace, instance pages (Plan 3) | confirm `'Make ' + id + ' reachable ' + what + '? It restarts.'` | web/index.html:5520 | — | new test: ui/apps/hub/components/instance/access-tab.test.tsx::the confirm words and Save and restart PUTs the body
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-vpn-provider` | web/index.html:5536 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-vpn-wire` | web/index.html:5537 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-vpn-refresh` | web/index.html:5538 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-vpn-act` | web/index.html:5539 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-vpn-act="wire"` | web/index.html:5539 | webui_marketplace_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-vpn-static` | web/index.html:5551 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-vpn-ip` | web/index.html:5553 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-vpn-act="unassign"` | web/index.html:5553 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-vpn-s-ip` | web/index.html:5554 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-vpn-s-name` | web/index.html:5554 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-vpn-s-user` | web/index.html:5554 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-vpn-act="assign"` | web/index.html:5555 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-vpn-dns` | web/index.html:5557 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-vpn-act="dns-ack"` | web/index.html:5564 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-vpn-result` | web/index.html:5565 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | confirm `(dead.length ? 'These apps accept only ' + id + ' and become unreachable: ' + d…` | web/index.html:5587 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | confirm `'Use ' + id + ' for Portcullis access? Its devices become a way into VPN-only a…` | web/index.html:5588 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | confirm `'Traffic from ' + ip + ' counts as ' + user + '\'s device ' + name + '. Assign …` | web/index.html:5594 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-vpn-settings` | web/index.html:5620 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-vpn-users-group` | web/index.html:5621 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | id `#vpn-users-group` | web/index.html:5621 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-vpn-dpp` | web/index.html:5622 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | id `#vpn-dpp` | web/index.html:5622 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-vpn-expiry` | web/index.html:5623 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | id `#vpn-expiry` | web/index.html:5623 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-vpn-settings-result` | web/index.html:5625 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-vpn-settings-save` | web/index.html:5625 | — | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-admin-view-warning` | web/mailprovider.js:44 | webui_mail_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-admin-view` | web/mailprovider.js:44 | webui_mail_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-admin-view-open` | web/mailprovider.js:45 | webui_mail_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-tab` | web/mailprovider.js:137 | webui_mail_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-warning` | web/mailprovider.js:138 | webui_mail_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-mode` | web/mailprovider.js:139 | webui_mail_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-provider-info` | web/mailprovider.js:140 | webui_mail_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-void-text` | web/mailprovider.js:142 | webui_mail_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-void` | web/mailprovider.js:142 | webui_mail_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-mailp-act` | web/mailprovider.js:143 | webui_mail_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-mailp-act="retry-void"` | web/mailprovider.js:143 | webui_mail_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-held-reason` | web/mailprovider.js:146 | webui_mail_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-held` | web/mailprovider.js:146 | webui_mail_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-hold-warning` | web/mailprovider.js:146 | webui_mail_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-refused` | web/mailprovider.js:148 | webui_mail_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-wire-form` | web/mailprovider.js:151 | webui_mail_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-confirm` | web/mailprovider.js:153 | webui_mail_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | id `#mailp-confirm` | web/mailprovider.js:153 | webui_mail_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-mailp-act="wire"` | web/mailprovider.js:154 | webui_marketplace_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-drain` | web/mailprovider.js:160 | webui_mail_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | value `data-mailp-act="unwire"` | web/mailprovider.js:161 | webui_mail_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-mailp-status` | web/mailprovider.js:163 | webui_mail_test.go | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-vpn-provider` | web/index.html:5536 | — | new test: ui/apps/hub/components/vpn/vpn-tab.test.tsx::vpn tab: facts, left out reasons, static rows, DNS
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-vpn-wire` | web/index.html:5537 | — | new test: ui/apps/hub/components/vpn/vpn-tab.test.tsx::wire on asks with the access sentence; wire off lists the apps that become unreachable
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-vpn-refresh` | web/index.html:5538 | — | new test: ui/apps/hub/components/vpn/vpn-tab.test.tsx::wire on asks with the access sentence; wire off lists the apps that become unreachable
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-vpn-act` | web/index.html:5539 | — | new test: ui/apps/hub/components/vpn/vpn-tab.test.tsx::wire on asks with the access sentence; wire off lists the apps that become unreachable
+- [x] Apps, Marketplace, instance pages (Plan 3) | value `data-vpn-act="wire"` | web/index.html:5539 | webui_marketplace_test.go | new test: ui/apps/hub/components/vpn/vpn-tab.test.tsx::wire on asks with the access sentence; wire off lists the apps that become unreachable
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-vpn-static` | web/index.html:5551 | — | new test: ui/apps/hub/components/vpn/vpn-tab.test.tsx::vpn tab: facts, left out reasons, static rows, DNS
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-vpn-ip` | web/index.html:5553 | — | new test: ui/apps/hub/components/vpn/vpn-tab.test.tsx::vpn tab: facts, left out reasons, static rows, DNS
+- [x] Apps, Marketplace, instance pages (Plan 3) | value `data-vpn-act="unassign"` | web/index.html:5553 | — | new test: ui/apps/hub/components/vpn/vpn-tab.test.tsx::remove encodes the IP
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-vpn-s-ip` | web/index.html:5554 | — | new test: ui/apps/hub/components/vpn/vpn-tab.test.tsx::assign asks, then PUT; refusal kept in the row
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-vpn-s-name` | web/index.html:5554 | — | new test: ui/apps/hub/components/vpn/vpn-tab.test.tsx::assign asks, then PUT; refusal kept in the row
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-vpn-s-user` | web/index.html:5554 | — | new test: ui/apps/hub/components/vpn/vpn-tab.test.tsx::assign asks, then PUT; refusal kept in the row
+- [x] Apps, Marketplace, instance pages (Plan 3) | value `data-vpn-act="assign"` | web/index.html:5555 | — | new test: ui/apps/hub/components/vpn/vpn-tab.test.tsx::assign asks, then PUT; refusal kept in the row
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-vpn-dns` | web/index.html:5557 | — | new test: ui/apps/hub/components/vpn/vpn-tab.test.tsx::vpn tab: facts, left out reasons, static rows, DNS
+- [x] Apps, Marketplace, instance pages (Plan 3) | value `data-vpn-act="dns-ack"` | web/index.html:5564 | — | new test: ui/apps/hub/components/vpn/vpn-tab.test.tsx::dns ack posts
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-vpn-result` | web/index.html:5565 | — | new test: ui/apps/hub/components/vpn/vpn-tab.test.tsx::vpn tab: facts, left out reasons, static rows, DNS
+- [x] Apps, Marketplace, instance pages (Plan 3) | confirm `(dead.length ? 'These apps accept only ' + id + ' and become unreachable: ' + d…` | web/index.html:5587 | — | new test: ui/apps/hub/components/vpn/vpn-tab.test.tsx::wire on asks with the access sentence; wire off lists the apps that become unreachable
+- [x] Apps, Marketplace, instance pages (Plan 3) | confirm `'Use ' + id + ' for Portcullis access? Its devices become a way into VPN-only a…` | web/index.html:5588 | — | new test: ui/apps/hub/components/vpn/vpn-tab.test.tsx::wire on asks with the access sentence; wire off lists the apps that become unreachable
+- [x] Apps, Marketplace, instance pages (Plan 3) | confirm `'Traffic from ' + ip + ' counts as ' + user + '\'s device ' + name + '. Assign …` | web/index.html:5594 | — | new test: ui/apps/hub/components/vpn/vpn-tab.test.tsx::assign asks, then PUT; refusal kept in the row
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-vpn-settings` | web/index.html:5620 | — | new test: ui/apps/hub/components/vpn/vpn-settings-card.test.tsx::vpn settings card saves and shows refusals at the field
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-vpn-users-group` | web/index.html:5621 | — | new test: ui/apps/hub/components/vpn/vpn-settings-card.test.tsx::vpn settings card saves and shows refusals at the field
+- [x] Apps, Marketplace, instance pages (Plan 3) | id `#vpn-users-group` | web/index.html:5621 | — | new test: ui/apps/hub/components/vpn/vpn-settings-card.test.tsx::vpn settings card saves and shows refusals at the field
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-vpn-dpp` | web/index.html:5622 | — | new test: ui/apps/hub/components/vpn/vpn-settings-card.test.tsx::vpn settings card saves and shows refusals at the field
+- [x] Apps, Marketplace, instance pages (Plan 3) | id `#vpn-dpp` | web/index.html:5622 | — | new test: ui/apps/hub/components/vpn/vpn-settings-card.test.tsx::vpn settings card saves and shows refusals at the field
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-vpn-expiry` | web/index.html:5623 | — | new test: ui/apps/hub/components/vpn/vpn-settings-card.test.tsx::vpn settings card saves and shows refusals at the field
+- [x] Apps, Marketplace, instance pages (Plan 3) | id `#vpn-expiry` | web/index.html:5623 | — | new test: ui/apps/hub/components/vpn/vpn-settings-card.test.tsx::vpn settings card saves and shows refusals at the field
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-vpn-settings-result` | web/index.html:5625 | — | new test: ui/apps/hub/components/vpn/vpn-settings-card.test.tsx::vpn settings card saves and shows refusals at the field
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-vpn-settings-save` | web/index.html:5625 | — | new test: ui/apps/hub/components/vpn/vpn-settings-card.test.tsx::vpn settings card saves and shows refusals at the field
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-admin-view-warning` | web/mailprovider.js:44 | webui_mail_test.go | new test: ui/apps/hub/components/mail/admin-view-card.test.tsx::the warning uses the label
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-admin-view` | web/mailprovider.js:44 | webui_mail_test.go | new test: ui/apps/hub/components/mail/admin-view-card.test.tsx::the warning uses the label
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-admin-view-open` | web/mailprovider.js:45 | webui_mail_test.go | new test: ui/apps/hub/components/mail/admin-view-card.test.tsx::the warning uses the label
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-tab` | web/mailprovider.js:137 | webui_mail_test.go | new test: ui/apps/hub/components/mail/mail-tab.test.tsx::wired: status, admin view card, drain and Unwire…
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-warning` | web/mailprovider.js:138 | webui_mail_test.go | new test: ui/apps/hub/components/mail/mail-tab.test.tsx::wired: status, admin view card, drain and Unwire…
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-mode` | web/mailprovider.js:139 | webui_mail_test.go | new test: ui/apps/hub/components/mail/mail-tab.test.tsx::wired: status, admin view card, drain and Unwire…
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-provider-info` | web/mailprovider.js:140 | webui_mail_test.go | new test: ui/apps/hub/components/mail/mail-tab.test.tsx::wired: status, admin view card, drain and Unwire…
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-void-text` | web/mailprovider.js:142 | webui_mail_test.go | new test: ui/apps/hub/components/mail/mail-tab.test.tsx::void: Retry posts and opens the sheet
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-void` | web/mailprovider.js:142 | webui_mail_test.go | new test: ui/apps/hub/components/mail/mail-tab.test.tsx::void: Retry posts and opens the sheet
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-mailp-act` | web/mailprovider.js:143 | webui_mail_test.go | new test: ui/apps/hub/components/mail/mail-tab.test.tsx::wired: status, admin view card, drain and Unwire…
+- [x] Apps, Marketplace, instance pages (Plan 3) | value `data-mailp-act="retry-void"` | web/mailprovider.js:143 | webui_mail_test.go | new test: ui/apps/hub/components/mail/mail-tab.test.tsx::void: Retry posts and opens the sheet
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-held-reason` | web/mailprovider.js:146 | webui_mail_test.go | new test: ui/apps/hub/components/mail/mail-tab.test.tsx::held: reason, warning, Confirm the updated template
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-held` | web/mailprovider.js:146 | webui_mail_test.go | new test: ui/apps/hub/components/mail/mail-tab.test.tsx::held: reason, warning, Confirm the updated template
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-hold-warning` | web/mailprovider.js:146 | webui_mail_test.go | new test: ui/apps/hub/components/mail/mail-tab.test.tsx::held: reason, warning, Confirm the updated template
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-refused` | web/mailprovider.js:148 | webui_mail_test.go | new test: ui/apps/hub/components/mail/mail-tab.test.tsx::refused: list, no wire form
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-wire-form` | web/mailprovider.js:151 | webui_mail_test.go | new test: ui/apps/hub/components/mail/mail-tab.test.tsx::wire: exact id, then freshAuth in the click, then PUT with block_hash and proof
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-confirm` | web/mailprovider.js:153 | webui_mail_test.go | new test: ui/apps/hub/components/mail/mail-tab.test.tsx::wire: exact id, then freshAuth in the click, then PUT with block_hash and proof
+- [x] Apps, Marketplace, instance pages (Plan 3) | id `#mailp-confirm` | web/mailprovider.js:153 | webui_mail_test.go | new test: ui/apps/hub/components/mail/mail-tab.test.tsx::wire: exact id, then freshAuth in the click, then PUT with block_hash and proof
+- [x] Apps, Marketplace, instance pages (Plan 3) | value `data-mailp-act="wire"` | web/mailprovider.js:154 | webui_marketplace_test.go | new test: ui/apps/hub/components/mail/mail-tab.test.tsx::wire: exact id, then freshAuth in the click, then PUT with block_hash and proof
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-drain` | web/mailprovider.js:160 | webui_mail_test.go | new test: ui/apps/hub/components/mail/mail-tab.test.tsx::wired: status, admin view card, drain and Unwire…
+- [x] Apps, Marketplace, instance pages (Plan 3) | value `data-mailp-act="unwire"` | web/mailprovider.js:161 | webui_mail_test.go | new test: ui/apps/hub/components/mail/mail-tab.test.tsx::wired: status, admin view card, drain and Unwire…
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-mailp-status` | web/mailprovider.js:163 | webui_mail_test.go | new test: ui/apps/hub/components/mail/mail-tab.test.tsx::wrong id or cancelled sign-in: inline, id kept, nothing sent
 - [x] Apps, Marketplace, instance pages (Plan 3) | fresh-auth `PortcullisFreshAuth.start` | web/mailprovider.js:198 | webui_mail_test.go | new test: ui/apps/hub/components/database/upgrade-panel.test.tsx::freshAuth is called synchronously in the click, then POST carries the proof and choices
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-tab-error` | web/mailprovider.js:213 | webui_mail_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | fresh-auth `fresh('wire:')` (calls PortcullisFreshAuth.start) | web/mailprovider.js:228 | webui_mail_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | confirm `'Unwire ' + id + ' as the mail server? ' + how + ' Every mail password is voide…` | web/mailprovider.js:250 | webui_mail_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-switch` | web/mailprovider.js:265 | webui_mail_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-switch-cancel` | web/mailprovider.js:269 | webui_mail_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-switch-to` | web/mailprovider.js:278 | webui_mail_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | id `#mailsw-to` | web/mailprovider.js:278 | webui_mail_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-switch-confirm` | web/mailprovider.js:279 | webui_mail_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | id `#mailsw-confirm` | web/mailprovider.js:279 | webui_mail_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-switch-empty` | web/mailprovider.js:280 | webui_mail_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-switch-phrase` | web/mailprovider.js:280 | webui_mail_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | id `#mailsw-empty` | web/mailprovider.js:280 | webui_mail_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-switch-status` | web/mailprovider.js:281 | webui_mail_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-switch-go` | web/mailprovider.js:282 | webui_mail_test.go | new test: —
-- [ ] Apps, Marketplace, instance pages (Plan 3) | fresh-auth `fresh('switch:')` (calls PortcullisFreshAuth.start) | web/mailprovider.js:306 | webui_mail_test.go | new test: —
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-tab-error` | web/mailprovider.js:213 | webui_mail_test.go | new test: ui/apps/hub/components/mail/mail-tab.test.tsx::tab read error
+- [x] Apps, Marketplace, instance pages (Plan 3) | fresh-auth `fresh('wire:')` (calls PortcullisFreshAuth.start) | web/mailprovider.js:228 | webui_mail_test.go | new test: ui/apps/hub/components/mail/mail-tab.test.tsx::wire: exact id, then freshAuth in the click, then PUT with block_hash and proof
+- [x] Apps, Marketplace, instance pages (Plan 3) | confirm `'Unwire ' + id + ' as the mail server? ' + how + ' Every mail password is voide…` | web/mailprovider.js:250 | webui_mail_test.go | new test: ui/apps/hub/components/mail/mail-tab.test.tsx::unwire dialog words with and without drain
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-switch` | web/mailprovider.js:265 | webui_mail_test.go | new test: ui/apps/hub/components/mail/mail-switch-dialog.test.tsx::switch: no candidates; phrase loads per target; freshAuth then POST
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-switch-cancel` | web/mailprovider.js:269 | webui_mail_test.go | new test: ui/apps/hub/components/mail/mail-switch-dialog.test.tsx::switch: no candidates; phrase loads per target; freshAuth then POST
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-switch-to` | web/mailprovider.js:278 | webui_mail_test.go | new test: ui/apps/hub/components/mail/mail-switch-dialog.test.tsx::switch: no candidates; phrase loads per target; freshAuth then POST
+- [x] Apps, Marketplace, instance pages (Plan 3) | id `#mailsw-to` | web/mailprovider.js:278 | webui_mail_test.go | new test: ui/apps/hub/components/mail/mail-switch-dialog.test.tsx::switch: no candidates; phrase loads per target; freshAuth then POST
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-switch-confirm` | web/mailprovider.js:279 | webui_mail_test.go | new test: ui/apps/hub/components/mail/mail-switch-dialog.test.tsx::switch: no candidates; phrase loads per target; freshAuth then POST
+- [x] Apps, Marketplace, instance pages (Plan 3) | id `#mailsw-confirm` | web/mailprovider.js:279 | webui_mail_test.go | new test: ui/apps/hub/components/mail/mail-switch-dialog.test.tsx::switch: no candidates; phrase loads per target; freshAuth then POST
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-switch-empty` | web/mailprovider.js:280 | webui_mail_test.go | new test: ui/apps/hub/components/mail/mail-switch-dialog.test.tsx::switch: no candidates; phrase loads per target; freshAuth then POST
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-switch-phrase` | web/mailprovider.js:280 | webui_mail_test.go | new test: ui/apps/hub/components/mail/mail-switch-dialog.test.tsx::switch: no candidates; phrase loads per target; freshAuth then POST
+- [x] Apps, Marketplace, instance pages (Plan 3) | id `#mailsw-empty` | web/mailprovider.js:280 | webui_mail_test.go | new test: ui/apps/hub/components/mail/mail-switch-dialog.test.tsx::switch: no candidates; phrase loads per target; freshAuth then POST
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-switch-status` | web/mailprovider.js:281 | webui_mail_test.go | new test: ui/apps/hub/components/mail/mail-switch-dialog.test.tsx::switch: no candidates; phrase loads per target; freshAuth then POST
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-mail-switch-go` | web/mailprovider.js:282 | webui_mail_test.go | new test: ui/apps/hub/components/mail/mail-switch-dialog.test.tsx::switch: no candidates; phrase loads per target; freshAuth then POST
+- [x] Apps, Marketplace, instance pages (Plan 3) | fresh-auth `fresh('switch:')` (calls PortcullisFreshAuth.start) | web/mailprovider.js:306 | webui_mail_test.go | new test: ui/apps/hub/components/mail/mail-switch-dialog.test.tsx::switch: no candidates; phrase loads per target; freshAuth then POST
 - [x] Apps, Marketplace, instance pages (Plan 3) | id `#mkt-drawer` | web/marketplace.js:9 | webui_marketplace_test.go | new test: ui/apps/hub/components/marketplace/mkt-drawer.test.tsx::opens from Details and ?id=
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-add-instance` | web/marketplace.js:26 | webui_apps_test.go, webui_filesharing_test.go, webui_mail_test.go, webui_marketplace_test.go | new test: ui/apps/hub/components/apps/apps-table.test.tsx::Add instance opens the setup launcher with another:true
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-install` | web/marketplace.js:26 | webui_apps_test.go, webui_marketplace_test.go | new test: ui/apps/hub/components/marketplace/marketplace-page.test.tsx::Install opens the setup launcher
