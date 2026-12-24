@@ -2,7 +2,7 @@ import { describe, it, expect, afterEach, vi } from 'vitest';
 import { render, screen, within, cleanup, fireEvent } from '@testing-library/react';
 import { axe } from 'vitest-axe';
 import { OpSteps } from './op-steps';
-import { failed, failedAfterSwitch, onWorker, running, settingUp, setupPortFailed, stopped, updated } from './test-fixtures';
+import { at, failed, failedAfterSwitch, onWorker, running, settingUp, setupPortFailed, stopped, updated } from './test-fixtures';
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), prefetch: vi.fn() }),
@@ -184,6 +184,73 @@ describe('<OpSteps>', () => {
     expect(name).toHaveClass('truncate');
     expect(name).toHaveClass('min-w-0');
     expect(name).toHaveAttribute('title', long);
+  });
+
+  it('volume lines with of / done / copied', async () => {
+    const GiB = 1024 ** 3;
+    const MiB = 1024 ** 2;
+    const long = 'pc-nextcloud-family_' + 'x'.repeat(120);
+    const r = running({
+      op: 'restore',
+      steps: [
+        {
+          key: 'volumes',
+          label: 'Copy the volumes',
+          state: 'running',
+          percent: 62,
+          detail: '1.6 GiB of 2.4 GiB written',
+          volumes: [
+            { volume: 'pc-nextcloud-family_data', done_bytes: 1.4 * GiB, total_bytes: 2.2 * GiB },
+            { volume: 'pc-nextcloud-family_db', done_bytes: 180 * MiB, total_bytes: 180 * MiB },
+            { volume: 'pc-nextcloud-family_cache', done_bytes: 48 * MiB, total_bytes: 0 },
+            // A backup's tar stream can pass the allocated size: clamped.
+            { volume: long, done_bytes: 2.3 * GiB, total_bytes: 2.2 * GiB },
+          ],
+        },
+      ],
+    });
+    const { container } = render(<OpSteps record={r} />);
+    const vols = screen.getByRole('list', { name: 'Volumes of Copy the volumes' });
+    const items = within(vols).getAllByRole('listitem');
+    expect(items.map((li) => li.textContent)).toEqual([
+      'pc-nextcloud-family_data1.4 of 2.2 GiB',
+      'pc-nextcloud-family_dbdone · 180.0 MiB',
+      'pc-nextcloud-family_cache48.0 MiB copied',
+      long + '2.2 of 2.2 GiB',
+    ]);
+    // The volume is mono, truncated with its title.
+    const name = within(items[3]!).getByText(long);
+    expect(name.tagName).toBe('CODE');
+    expect(name).toHaveClass('truncate');
+    expect(name).toHaveAttribute('title', long);
+    // A bar only when the total is known and not reached; never past 100 %.
+    expect(within(items[0]!).getByRole('progressbar', { name: 'Copying pc-nextcloud-family_data' })).toHaveAttribute(
+      'aria-valuenow',
+      '64'
+    );
+    expect(within(items[1]!).queryByRole('progressbar')).toBeNull();
+    expect(within(items[2]!).queryByRole('progressbar')).toBeNull();
+    expect(within(items[3]!).getByRole('progressbar')).toHaveAttribute('aria-valuenow', '100');
+    // The volume lines stand in for the detail text.
+    expect(container).not.toHaveTextContent('1.6 GiB of 2.4 GiB written');
+    expect((await axe(container, NO_CONTRAST)).violations).toEqual([]);
+
+    // A done step shows its time, not its volumes.
+    cleanup();
+    const d = running({
+      steps: [
+        {
+          key: 'volume:data',
+          label: 'Copy data',
+          state: 'done',
+          started_at: at(14, 21),
+          ended_at: at(14, 21, 30),
+          volumes: [{ volume: 'pc-x_data', done_bytes: 5, total_bytes: 5 }],
+        },
+      ],
+    });
+    render(<OpSteps record={d} />);
+    expect(screen.queryByRole('list', { name: 'Volumes of Copy data' })).toBeNull();
   });
 
   it('an ended op folds its not-run steps after the first', () => {

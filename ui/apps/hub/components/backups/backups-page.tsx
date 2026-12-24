@@ -3,7 +3,9 @@
 /**
  * <BackupsPage>: /backups/ (the old #backups tab, web/backups.js; the
  * Plan 4 mockup's backups.html): the header (Backups, its status line from
- * the archives and the core backup), the intro, then the core backup card
+ * the archives and the core backup; its primary action Back up an
+ * instance…, useBackupNow, also the empty archives' button), the intro,
+ * then the core backup card
  * and the scheduled-backups card side by side from lg (stacked below), with
  * the instance archives under both. Each section reads its own query, so
  * one failing never blanks another.
@@ -12,11 +14,13 @@
  * once, after its read settles. ?instance= filters the archives.
  */
 import * as React from 'react';
-import { useQueryParam } from '@portcullis/ui';
+import { Archive } from 'lucide-react';
+import { Button, useQueryParam } from '@portcullis/ui';
 import { headerStatus, totals } from '../../lib/backups/model';
 import { useBackups, useCoreBackup } from '../../lib/backups/queries';
 import { useNow } from '../../lib/time/hub-time';
 import { ArchivesSection } from './archives-section';
+import { useBackupNow } from './backup-now-dialog';
 import { CoreCard } from './core-card';
 import { SchedulesCard } from './schedules-card';
 
@@ -51,6 +55,7 @@ export function BackupsPage() {
   const section = useQueryParam('section');
   const instance = useQueryParam('instance');
   useScrollToCore(section === 'core');
+  const now = useBackupNow();
 
   return (
     <section className="space-y-6 p-4 md:p-6">
@@ -59,7 +64,10 @@ export function BackupsPage() {
           <h1 className="text-xl font-semibold">Backups</h1>
           <Status />
         </div>
-        {/* The header's primary action (Back up an instance…) goes here. */}
+        <Button write type="button" size="sm" className="self-start" onClick={now.open}>
+          <Archive className="mr-2 h-4 w-4" aria-hidden="true" />
+          Back up an instance…
+        </Button>
       </header>
       <p className="max-w-3xl text-sm text-text-muted">
         Where the copies of this server&apos;s data are, as far as the Hub can see: the core backup, the scheduled
@@ -69,8 +77,7 @@ export function BackupsPage() {
         <CoreCard />
         <SchedulesCard />
       </div>
-      <ArchivesSection instance={instance ?? ''} />
-      {/* Task 8 wires ArchivesSection's onBackUp (the Back up an instance… dialog). */}
+      <ArchivesSection instance={instance ?? ''} onBackUp={now.open} backedUp={now.result} />
     </section>
   );
 }

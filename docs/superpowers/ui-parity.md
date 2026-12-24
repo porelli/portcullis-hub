@@ -14,13 +14,13 @@ Columns: area | item | old source file:line | old test files | new test.
 | Shell, fresh-auth, old links (Plan 1) | 7 / 32 |
 | Updates (Plan 2) | 65 / 65 |
 | Apps, Marketplace, instance pages (Plan 3) | 511 / 511 |
-| Backups (Plan 4) | 39 / 46 |
+| Backups (Plan 4) | 44 / 46 |
 | Doctor + Usage + Live (Plan 5) | 1 / 135 |
 | Access (Plan 6) | 0 / 49 |
 | Settings (Plan 7) | 22 / 482 |
 | Audit + confirm page (Plan 8) | 0 / 27 |
 | people.<domain> (Plan 9) | 0 / 459 |
-| Total | 645 / 1806 |
+| Total | 650 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -641,7 +641,7 @@ Columns: area | item | old source file:line | old test files | new test.
 
 ## Backups (Plan 4)
 
-- [ ] Backups (Plan 4) | test `TestBackupsInCore` | internal/httpapi/webui_backups_test.go:34 | webui_backups_test.go | new test: —
+- [x] Backups (Plan 4) | test `TestBackupsInCore` | internal/httpapi/webui_backups_test.go:34 | webui_backups_test.go | new test: internal/hub/corebackup_test.go::TestBackupInCore
 - [x] Backups (Plan 4) | test `TestBackupsFilters` | internal/httpapi/webui_backups_test.go:74 | webui_backups_test.go | new test: ui/apps/hub/test/backups-model.test.ts::filtered by instance, reasons and deleted
 - [x] Backups (Plan 4) | test `TestBackupsCoreCard` | internal/httpapi/webui_backups_test.go:95 | webui_backups_test.go | new test: ui/apps/hub/components/backups/core-card.test.tsx::core card states
 - [x] Backups (Plan 4) | test `TestBackupsRowsAndSchedules` | internal/httpapi/webui_backups_test.go:147 | webui_backups_test.go | new test: ui/apps/hub/components/backups/archives-table.test.tsx::rows carry their hooks, words and in-core badges
@@ -663,10 +663,10 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Backups (Plan 4) | hook `data-bk-f-deleted` | web/backups.js:177 | webui_backups_test.go | new test: ui/apps/hub/components/backups/archive-filters.test.tsx::deleted only
 - [x] Backups (Plan 4) | hook `data-bk-f-reason` | web/backups.js:178 | webui_backups_test.go | new test: ui/apps/hub/components/backups/archive-filters.test.tsx::chips toggle aria-pressed and send API keys
 - [x] Backups (Plan 4) | hook `data-bk-f-reasons` | web/backups.js:178 | webui_backups_test.go | new test: ui/apps/hub/components/backups/archive-filters.test.tsx::chips toggle aria-pressed and send API keys
-- [ ] Backups (Plan 4) | hook `data-bk-now-pick` | web/backups.js:184 | webui_backups_test.go | new test: —
-- [ ] Backups (Plan 4) | hook `data-bk-now-row` | web/backups.js:184 | webui_backups_test.go | new test: —
-- [ ] Backups (Plan 4) | hook `data-bk-tab-now` | web/backups.js:185 | webui_backups_test.go | new test: —
-- [ ] Backups (Plan 4) | hook `data-bk-tab-result` | web/backups.js:186 | webui_backups_test.go | new test: —
+- [x] Backups (Plan 4) | hook `data-bk-now-pick` | web/backups.js:184 | webui_backups_test.go | new test: ui/apps/hub/components/backups/backup-now-dialog.test.tsx::picker, last size and expect words; Cancel focused
+- [x] Backups (Plan 4) | hook `data-bk-now-row` | web/backups.js:184 | webui_backups_test.go | new test: ui/apps/hub/components/backups/backup-now-dialog.test.tsx::picker, last size and expect words; Cancel focused
+- [x] Backups (Plan 4) | hook `data-bk-tab-now` | web/backups.js:185 | webui_backups_test.go | new test: ui/apps/hub/components/backups/backup-now-dialog.test.tsx::approve posts and opens the sheet with the op id
+- [x] Backups (Plan 4) | hook `data-bk-tab-result` | web/backups.js:186 | webui_backups_test.go | new test: ui/apps/hub/components/backups/backup-now-dialog.test.tsx::done: written note and the new row ringed
 - [x] Backups (Plan 4) | hook `data-bk-op` | web/backups.js:194 | webui_backups_test.go | new test: ui/apps/hub/components/backups/archives-table.test.tsx::op chip with Show progress opens the sheet
 - [x] Backups (Plan 4) | hook `data-op-show` | web/backups.js:194 | webui_backups_test.go | new test: ui/apps/hub/components/backups/archives-table.test.tsx::op chip with Show progress opens the sheet
 - [x] Backups (Plan 4) | hook `data-bk-row` | web/backups.js:195 | webui_backups_test.go | new test: ui/apps/hub/components/backups/archives-table.test.tsx::rows carry their hooks, words and in-core badges

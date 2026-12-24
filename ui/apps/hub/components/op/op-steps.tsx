@@ -6,7 +6,8 @@
  * Updates tab's inline batch details: its notes, the forward steps, the
  * "Undo" group (steps keyed `undo:…`), and on failure the error as an alert
  * with the output under "Output". A pull step lists its images one per line
- * (OpStep.images, worded by imageLine). Once the operation ended, a run of
+ * (OpStep.images, worded by imageLine); a backup or restore step its
+ * volumes (OpStep.volumes, worded by volumeLine). Once the operation ended, a run of
  * not-run steps folds into "… N more steps, not run"; an operation that
  * ended ok lists its result and warnings (<OpResult>). The phase notes are
  * the op-panel mockup's; the hint is <OpHint> (Open Settings only with a
@@ -14,8 +15,9 @@
  */
 import * as React from 'react';
 import { Check, Circle, CircleHelp, Clock, Loader2, Square, Undo2, X, type LucideIcon } from 'lucide-react';
-import type { ImagePull, OpRecord, OpStep } from '@portcullis/api';
+import type { ImagePull, OpRecord, OpStep, VolumeProgress } from '@portcullis/api';
 import { cn, Mono } from '@portcullis/ui';
+import { volumeLine } from '../../lib/backups/model';
 import { elapsed } from '../../lib/updates/format';
 import { imageLine, type ImageLine } from '../../lib/updates/images';
 import { opPhase } from './op-words';
@@ -82,6 +84,34 @@ function ImageItem({ image, running }: { image: ImagePull; running: boolean }) {
   );
 }
 
+/** One volume of a backup or restore step: its name (truncated, full in
+ * `title`), "1.4 of 2.2 GiB" / "done · 180 MiB" / "48.0 MiB copied", and
+ * a thin bar while the total is known and not reached (volumeLine). */
+function VolumeItem({ volume, running }: { volume: VolumeProgress; running: boolean }) {
+  const line = volumeLine(volume);
+  const pct = running ? percentOf(line.percent) : null;
+  return (
+    <li className="flex min-w-0 items-center gap-2 py-0.5" data-opp-volume={volume.volume}>
+      <Mono className="min-w-0 flex-1 truncate text-xs" title={volume.volume}>
+        {volume.volume}
+      </Mono>
+      <span className={cn('shrink-0 tabular-nums', line.done ? 'text-success-text' : 'text-text')}>{line.text}</span>
+      {pct != null && (
+        <span
+          role="progressbar"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={pct}
+          aria-label={`Copying ${volume.volume}`}
+          className="h-1 w-12 shrink-0 overflow-hidden rounded-full bg-surface-2"
+        >
+          <span className="block h-full bg-accent" style={{ width: `${pct}%` }} />
+        </span>
+      )}
+    </li>
+  );
+}
+
 /** A state this UI doesn't know: a neutral help icon and the raw word
  * (fail closed: never "waiting" nor "not run"). */
 function unknownState(raw: unknown) {
@@ -109,8 +139,9 @@ function StepItem({ step, ended }: { step: OpStep; ended: boolean }) {
   else if (step.state === 'running' && pct != null) right = `${pct}%`;
 
   const images = SHOWS_IMAGES.has(step.state) ? (step.images ?? []) : [];
-  // The image lines stand in for the detail text (never parsed).
-  const detail = step.state === 'waiting' || images.length > 0 ? '' : (step.detail ?? '').trim();
+  const volumes = SHOWS_IMAGES.has(step.state) ? (step.volumes ?? []) : [];
+  // The image and volume lines stand in for the detail text (never parsed).
+  const detail = step.state === 'waiting' || images.length > 0 || volumes.length > 0 ? '' : (step.detail ?? '').trim();
 
   return (
     <li className="min-w-0 py-1.5" data-opp-step={step.key}>
@@ -146,6 +177,13 @@ function StepItem({ step, ended }: { step: OpStep; ended: boolean }) {
         <ul aria-label={`Images of ${label}`} className="ml-6 mt-1 text-sm">
           {images.map((i, n) => (
             <ImageItem key={`${n}:${i.ref}`} image={i} running={step.state === 'running'} />
+          ))}
+        </ul>
+      )}
+      {volumes.length > 0 && (
+        <ul aria-label={`Volumes of ${label}`} className="ml-6 mt-1 text-sm">
+          {volumes.map((v, n) => (
+            <VolumeItem key={`${n}:${v.volume}`} volume={v} running={step.state === 'running'} />
           ))}
         </ul>
       )}
@@ -306,7 +344,7 @@ export function OpSteps({ record, instance, onLeave, stopSent, gone }: OpStepsPr
         </details>
       )}
 
-      <OpResult record={record} />
+      <OpResult record={record} instance={instance} onLeave={onLeave} />
     </div>
   );
 }

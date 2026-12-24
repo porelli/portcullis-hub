@@ -621,5 +621,10 @@
   "Backups (Plan 4) | hook `data-bk-panel`": "ui/apps/hub/components/backups/archives-table.test.tsx::one panel at a time; delete of a deleted instance's archive says it may be the only copy",
   "Backups (Plan 4) | hook `data-bk-empty`": "ui/apps/hub/components/backups/archives-section.test.tsx::empty list and no-match states",
   "Backups (Plan 4) | hook `data-bk-archives`": "ui/apps/hub/components/backups/archives-section.test.tsx::empty list and no-match states",
-  "Backups (Plan 4) | hook `data-bk-list`": "ui/apps/hub/components/backups/archives-section.test.tsx::empty list and no-match states"
+  "Backups (Plan 4) | hook `data-bk-list`": "ui/apps/hub/components/backups/archives-section.test.tsx::empty list and no-match states",
+  "Backups (Plan 4) | hook `data-bk-now-row`": "ui/apps/hub/components/backups/backup-now-dialog.test.tsx::picker, last size and expect words; Cancel focused",
+  "Backups (Plan 4) | hook `data-bk-now-pick`": "ui/apps/hub/components/backups/backup-now-dialog.test.tsx::picker, last size and expect words; Cancel focused",
+  "Backups (Plan 4) | hook `data-bk-tab-now`": "ui/apps/hub/components/backups/backup-now-dialog.test.tsx::approve posts and opens the sheet with the op id",
+  "Backups (Plan 4) | hook `data-bk-tab-result`": "ui/apps/hub/components/backups/backup-now-dialog.test.tsx::done: written note and the new row ringed",
+  "Backups (Plan 4) | test `TestBackupsInCore`": "internal/hub/corebackup_test.go::TestBackupInCore"
 }

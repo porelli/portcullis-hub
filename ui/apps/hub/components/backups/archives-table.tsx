@@ -165,8 +165,16 @@ function InstanceId({ b }: { b: BackupEntry }) {
   );
 }
 
-export function ArchivesTable({ rows }: { rows: BackupEntry[] }) {
+/** The ring of the new archive's row (data-bk-new). */
+const RING = 'ring-2 ring-accent ring-inset';
+
+export function ArchivesTable({ rows, fresh = '' }: { rows: BackupEntry[]; fresh?: string }) {
   const qc = useQueryClient();
+  // The new archive's row is scrolled to once, when it is ringed.
+  React.useEffect(() => {
+    if (!fresh) return;
+    document.querySelector(`[data-bk-new="${CSS.escape(fresh)}"]`)?.scrollIntoView?.({ block: 'nearest' });
+  }, [fresh]);
   const t = useHubTime();
   const { data: ops } = useInstanceOps();
   const wide = useMediaQuery('(min-width: 768px)');
@@ -181,7 +189,10 @@ export function ArchivesTable({ rows }: { rows: BackupEntry[] }) {
     await invalidateBackups(qc);
   };
 
-  const shown = all ? rows : rows.filter((b, i) => i < PAGE_SIZE || (open && open.archive === b.archive));
+  const shown = all
+    ? rows
+    : rows.filter((b, i) => i < PAGE_SIZE || (open && open.archive === b.archive) || b.archive === fresh);
+  const freshHooks = (b: BackupEntry) => (fresh && b.archive === fresh ? { 'data-bk-new': b.archive } : {});
   const panelOf = (b: BackupEntry) =>
     open && open.archive === b.archive ? (
       <Panel key={open.mode} b={b} mode={open.mode} close={close} deleted={deleted} />
@@ -208,7 +219,7 @@ export function ArchivesTable({ rows }: { rows: BackupEntry[] }) {
             const panel = panelOf(b);
             return (
               <React.Fragment key={b.archive}>
-                <TableRow data-bk-row={b.archive}>
+                <TableRow data-bk-row={b.archive} {...freshHooks(b)} className={cn(b.archive === fresh && RING)}>
                   <TableCell className="max-w-[16rem]">
                     <div className="whitespace-nowrap">{t.dateTime(b.created_at)}</div>
                     <Mono className="block truncate text-xs text-text-muted" title={b.archive}>
@@ -248,7 +259,14 @@ export function ArchivesTable({ rows }: { rows: BackupEntry[] }) {
           const panel = panelOf(b);
           return (
             <React.Fragment key={b.archive}>
-              <li data-bk-row={b.archive} className="min-w-0 space-y-2 rounded border border-border bg-surface p-3 text-sm">
+              <li
+                data-bk-row={b.archive}
+                {...freshHooks(b)}
+                className={cn(
+                  'min-w-0 space-y-2 rounded border border-border bg-surface p-3 text-sm',
+                  b.archive === fresh && RING
+                )}
+              >
                 <div className="flex min-w-0 items-center justify-between gap-2">
                   <div className="flex min-w-0 items-center gap-2">
                     <InstanceId b={b} />

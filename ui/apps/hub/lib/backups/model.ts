@@ -203,3 +203,40 @@ export function expectWords(bytes: number): string {
   if (bytes < 10 * GiB) return 'expect a minute or two';
   return 'expect several minutes';
 }
+
+/** "1.4 of 2.2 GiB": done in the total's unit. */
+function sizeOf(done: number, total: number): string {
+  const units = ['B', 'KiB', 'MiB', 'GiB', 'TiB'];
+  let i = 0;
+  let t = total;
+  while (t >= 1024 && i < units.length - 1) {
+    t /= 1024;
+    i++;
+  }
+  const d = done / 1024 ** i;
+  return (i ? d.toFixed(1) + ' of ' + t.toFixed(1) : done + ' of ' + total) + ' ' + units[i];
+}
+
+export interface VolumeLine {
+  text: string;
+  done: boolean;
+  /** 0–100 while the total is known and not reached; undefined otherwise. */
+  percent?: number;
+}
+
+/**
+ * One volume of a backup or restore step (OpStep.volumes) in words:
+ * "1.4 of 2.2 GiB" with its bar, "done · 180 MiB" once done is the total
+ * (a restore marks a volume complete so), "48.0 MiB copied" when the total
+ * is unknown (0). A backup counts the tar stream against the volume's
+ * allocated size, so done can pass the total: the figures and the bar are
+ * clamped to it (never past 100 %, never "2.3 of 2.2 GiB").
+ */
+export function volumeLine(v: { done_bytes: number; total_bytes: number }): VolumeLine {
+  const done = Math.max(0, v.done_bytes || 0);
+  const total = Math.max(0, v.total_bytes || 0);
+  if (!total) return { text: fmtSize(done) + ' copied', done: false };
+  if (done === total) return { text: 'done · ' + fmtSize(total), done: true };
+  const shown = Math.min(done, total);
+  return { text: sizeOf(shown, total), done: false, percent: Math.round((shown / total) * 100) };
+}
