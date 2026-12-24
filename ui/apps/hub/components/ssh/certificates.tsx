@@ -6,7 +6,9 @@
  *
  * - The person filter: Person (?user=, empty means everyone; a datalist of
  *   usernames) and Show, which calls go() (replaceState). With a person
- *   shown, Revoke all of <u>'s certificates… (revokeAll).
+ *   shown who has unexpired certificates, Revoke all of <u>'s
+ *   certificates… (revokeAll). A new host-group filter drops the picks it
+ *   hides.
  * - incomplete: the warn note data-ssh-incomplete with the short
  *   fingerprints (full in a title).
  * - Issued: a checkbox ("Select <fp>"), Issued, Person (their page on
@@ -170,6 +172,14 @@ export function Certificates({ params, go }: SlotProps) {
   // The selection: the picked fingerprints still listed, in row order, each once.
   const selected = React.useMemo(() => [...new Set(issued.map((c) => c.key_fp))].filter((fp) => picked.has(fp)), [issued, picked]);
   const visibleFPs = React.useMemo(() => [...new Set(issued.map((c) => c.key_fp))], [issued]);
+  // A new host-group filter drops the picks it hides (removing the filter
+  // later doesn't bring them back).
+  const [seenFilter, setSeenFilter] = React.useState(params.host_groups);
+  if (params.host_groups !== seenFilter) {
+    setSeenFilter(params.host_groups);
+    setPicked((s) => new Set([...s].filter((fp) => visibleFPs.includes(fp))));
+  }
+  const userCerts = user ? (all || []).filter((c) => c.user === user).length : 0;
 
   const sel: Sel = React.useMemo(
     () => ({
@@ -279,13 +289,13 @@ export function Certificates({ params, go }: SlotProps) {
         <Button type="submit" variant="outline" className="max-md:w-full">
           Show
         </Button>
-        {user && q.data && (
+        {userCerts > 0 && (
           <Button
             write
             type="button"
             variant="outline"
             className="text-danger-text max-md:w-full"
-            onClick={() => revokeAll(user, (q.data?.issued || []).filter((c) => c.user === user).length)}
+            onClick={() => revokeAll(user, userCerts)}
           >
             Revoke all of {user}&apos;s certificates…
           </Button>

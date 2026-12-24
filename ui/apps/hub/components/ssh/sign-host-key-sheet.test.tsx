@@ -105,6 +105,26 @@ describe('<SignHostKeySheet>', () => {
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 
+  it('enter in Names submits: the popup opens in that event; a cancelled sign-in shows nothing', async () => {
+    const { open } = fakePopup();
+    const sent = serveSSH({ 'POST /api/ssh/host-certificates': () => json({ certificate: CERT, valid_before: '2027-03-21T10:00:00Z' }) });
+    renderSSH(<Harness />);
+    const sheet = await screen.findByRole('dialog', { name: 'Sign a host key' });
+    await waitFor(() => expect((within(sheet).getByLabelText('Host group') as HTMLSelectElement).options).toHaveLength(3));
+    await userEvent.type(within(sheet).getByLabelText('Public key'), PUB);
+    const names = within(sheet).getByLabelText('Names');
+    await userEvent.type(names, 'nas.lan');
+    expect(open).not.toHaveBeenCalled();
+    await userEvent.type(names, '{Enter}');
+    expect(open).toHaveBeenCalledTimes(1);
+    cancelFreshAuth();
+    const sign = within(sheet).getByRole('button', { name: 'Sign the key' }) as HTMLButtonElement;
+    await waitFor(() => expect(sign.disabled).toBe(false));
+    expect(within(sheet).queryByRole('alert')).toBeNull();
+    expect(writes(sent)).toEqual([]);
+    expect(within(sheet).getByLabelText('Public key')).toBeTruthy();
+  });
+
   it('a refusal stays in the sheet', async () => {
     const { answer } = fakePopup();
     serveSSH({ 'POST /api/ssh/host-certificates': () => new Response('ssh: not a public key', { status: 400 }) });

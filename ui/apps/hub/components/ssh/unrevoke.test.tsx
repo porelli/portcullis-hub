@@ -63,7 +63,10 @@ describe('useUnrevoke', () => {
     const input = document.getElementById('cf-typed') as HTMLInputElement;
     const approve = within(dlg).getByRole('button', { name: 'Un-revoke' }) as HTMLButtonElement;
     expect(approve.disabled).toBe(true);
-    expect(dlg.textContent).toContain("It doesn't match yet.");
+    // Nothing typed yet: no mismatch note.
+    expect(dlg.textContent).not.toContain("It doesn't match yet.");
+    // The phone's bottom sheet, as the revoke confirms.
+    expect(dlg.className).toContain('max-md:bottom-0');
     // The short form, or a wrong one, keeps approve off.
     fireEvent.change(input, { target: { value: 'SHA256:Zz91…a0Pq' } });
     expect(approve.disabled).toBe(true);
@@ -89,5 +92,26 @@ describe('useUnrevoke', () => {
     expect(w[0]!.body).toHaveProperty('nonce');
     // Closed: #cf-typed is gone.
     await waitFor(() => expect(document.getElementById('cf-typed')).toBeNull());
+  });
+
+  it('a cancelled sign-in shows nothing and sends nothing', async () => {
+    const { open } = fakePopup();
+    const sent = serveSSH({ 'POST /api/ssh/certificates/unrevoke': () => json({ unrevoked: true }) });
+    renderSSH(
+      <TypedConfirmProvider>
+        <Harness />
+      </TypedConfirmProvider>
+    );
+    await userEvent.click(await screen.findByRole('button', { name: 'open' }));
+    const dlg = await screen.findByRole('dialog', { name: 'Take SHA256:Zz91…a0Pq off the revoked list?' });
+    fireEvent.change(document.getElementById('cf-typed')!, { target: { value: FP_ZZ } });
+    const approve = within(dlg).getByRole('button', { name: 'Un-revoke' }) as HTMLButtonElement;
+    fireEvent.click(approve);
+    expect(open).toHaveBeenCalledTimes(1);
+    cancelFreshAuth();
+    await waitFor(() => expect(approve.disabled).toBe(false));
+    expect(within(dlg).queryByRole('alert')).toBeNull();
+    expect(screen.queryByText('Taken off the revoked list.')).toBeNull();
+    expect(writes(sent)).toEqual([]);
   });
 });

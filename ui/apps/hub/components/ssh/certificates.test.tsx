@@ -5,6 +5,7 @@
  * confirm()).
  */
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
+import * as React from 'react';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { axe } from 'vitest-axe';
@@ -146,6 +147,37 @@ describe('<Certificates>', () => {
     expect((await axe(container, AXE_RULES)).violations).toEqual([]);
     await userEvent.click(within(chips).getByRole('button', { name: 'Remove the host group filter db' }));
     expect(go).toHaveBeenLastCalledWith({ section: 'ssh', sub: 'certs', params: { user: '', host_groups: 'web' } });
+  });
+
+  it('a person without certificates: no Revoke all', async () => {
+    serveSSH({ 'GET /api/ssh/certificates': () => json(mockCerts({ issued: [], incomplete: [] })) });
+    renderSSH(<Certificates params={{ ...EMPTY_PARAMS, user: 'carla' }} go={() => {}} />);
+    await screen.findByText('Revoked keys');
+    expect(screen.getAllByText('None.')).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: /Revoke all of/ })).toBeNull();
+  });
+
+  it('a new host-group filter drops the picks it hides', async () => {
+    serveSSH({ 'GET /api/ssh/certificates': () => json(mockCerts()) });
+    function Harness() {
+      const [params, setParams] = React.useState<AccessParams>({ ...EMPTY_PARAMS, host_groups: 'web,all' });
+      return <Certificates params={params} go={(t) => setParams({ ...EMPTY_PARAMS, ...t.params })} />;
+    }
+    renderSSH(<Harness />);
+    await waitFor(() => expect(issuedRows()).toHaveLength(4));
+    tick(FP_Q8);
+    tick(FP_HN);
+    const bar = () => document.querySelector<HTMLElement>('[data-ssh-selection]')!;
+    expect(bar().textContent).toContain('2 selected');
+    const chips = () => document.querySelector<HTMLElement>('[data-ssh-hg-filter]')!;
+    await userEvent.click(within(chips()).getByRole('button', { name: 'Remove the host group filter all' }));
+    await waitFor(() => expect(issuedRows()).toHaveLength(3));
+    expect(bar().textContent).toContain('1 selected');
+    // Dropping the last filter shows admin's row again, not ticked.
+    await userEvent.click(within(chips()).getByRole('button', { name: 'Remove the host group filter web' }));
+    await waitFor(() => expect(issuedRows()).toHaveLength(5));
+    expect((screen.getByRole('checkbox', { name: `Select ${FP_HN}` }) as HTMLInputElement).checked).toBe(false);
+    expect(bar().textContent).toContain('1 selected');
   });
 
   it('phone: cards, the bar sticks to the bottom', async () => {

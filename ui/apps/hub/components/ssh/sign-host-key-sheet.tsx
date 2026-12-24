@@ -131,6 +131,7 @@ export function SignHostKeySheet({ open, onOpenChange }: ActionSlotProps) {
   const [busy, setBusy] = React.useState(false);
   const [signed, setSigned] = React.useState<Signed | null>(null);
   const group = hg || groups[0]?.id || '';
+  const canSign = !!group && !!pub.trim() && !busy;
 
   const reset = () => {
     setHg('');
@@ -192,9 +193,12 @@ export function SignHostKeySheet({ open, onOpenChange }: ActionSlotProps) {
         ) : (
           <>
             <form
+              id={`${ids}-form`}
               className="flex min-w-0 flex-col gap-4"
               onSubmit={(e) => {
                 e.preventDefault();
+                // Enter or Sign the key: still freshThen() first, inside the event.
+                if (canSign) submit();
               }}
             >
               <div className="space-y-1">
@@ -260,7 +264,7 @@ export function SignHostKeySheet({ open, onOpenChange }: ActionSlotProps) {
               <Button type="button" variant="outline" onClick={close}>
                 Cancel
               </Button>
-              <Button write type="button" disabled={!group || !pub.trim() || busy} onClick={submit}>
+              <Button write type="submit" form={`${ids}-form`} disabled={!canSign}>
                 <Lock className="h-4 w-4" aria-hidden="true" />
                 Sign the key
               </Button>

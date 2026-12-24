@@ -635,6 +635,45 @@ describe('TypedConfirmDialog', () => {
     expect(phrase.closest('label')).toBeTruthy();
   });
 
+  it('a long phrase wraps; the note can follow the typed value; className on the content', async () => {
+    const user = userEvent.setup();
+    const FP = 'SHA256:Zz91kT0qWb4mE7sLx2Ncr8YvJ5hDf3Ug6Pa0Pq';
+
+    render(
+      <TypedConfirmProvider>
+        <button
+          onClick={() =>
+            typedConfirm({
+              expected: FP,
+              title: 'Un-revoke?',
+              body: 'Sure?',
+              className: 'bottom-sheet-test',
+              hooks: { phrase: 'phr' },
+              note: (typed) => (typed && typed !== FP ? "It doesn't match yet." : ''),
+            })
+          }
+        >
+          Trigger
+        </button>
+      </TypedConfirmProvider>
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Trigger' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog.className).toContain('bottom-sheet-test');
+    const phrase = document.querySelector('[data-phr]')!;
+    expect(phrase.className).toContain('break-all');
+    expect(phrase.closest('label')!.className).toContain('leading-normal');
+    // Empty: no note; a partial value: the note; the full value: none.
+    expect(screen.queryByText("It doesn't match yet.")).toBeNull();
+    const input = document.getElementById('cf-typed') as HTMLInputElement;
+    await user.type(input, 'SHA256:Zz91');
+    expect(screen.getByText("It doesn't match yet.")).toBeInTheDocument();
+    await user.clear(input);
+    await user.type(input, FP);
+    expect(screen.queryByText("It doesn't match yet.")).toBeNull();
+  });
+
   it('onApprove rejecting with a string settles', async () => {
     const user = userEvent.setup();
 
