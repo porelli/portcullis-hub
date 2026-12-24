@@ -171,10 +171,14 @@ describe('updates queries', () => {
       } as any;
 
       let callCount = 0;
-      mockApi.GET.mockImplementation(async () => {
+      const fetchMock = vi.fn(async () => {
         callCount++;
-        return { data: runningOp, error: undefined };
+        return {
+          ok: true,
+          json: async () => runningOp,
+        } as Response;
       });
+      vi.stubGlobal('fetch', fetchMock);
 
       const { result } = renderHook(() => useOpRecord('app1', 'op123', 'sheet'), { wrapper });
 
@@ -190,6 +194,8 @@ describe('updates queries', () => {
       // After another 1000ms, should refetch again
       await advance(1000);
       expect(callCount).toBe(3);
+
+      vi.unstubAllGlobals();
     });
 
     it('detail mode polls at 2000ms while running', async () => {
@@ -201,10 +207,14 @@ describe('updates queries', () => {
       } as any;
 
       let callCount = 0;
-      mockApi.GET.mockImplementation(async () => {
+      const fetchMock = vi.fn(async () => {
         callCount++;
-        return { data: runningOp, error: undefined };
+        return {
+          ok: true,
+          json: async () => runningOp,
+        } as Response;
       });
+      vi.stubGlobal('fetch', fetchMock);
 
       const { result } = renderHook(() => useOpRecord('app1', 'op123', 'detail'), { wrapper });
 
@@ -220,6 +230,8 @@ describe('updates queries', () => {
       // After another 2000ms, should refetch again
       await advance(2000);
       expect(callCount).toBe(3);
+
+      vi.unstubAllGlobals();
     });
 
     it('once mode never polls', async () => {
@@ -231,10 +243,14 @@ describe('updates queries', () => {
       } as any;
 
       let callCount = 0;
-      mockApi.GET.mockImplementation(async () => {
+      const fetchMock = vi.fn(async () => {
         callCount++;
-        return { data: runningOp, error: undefined };
+        return {
+          ok: true,
+          json: async () => runningOp,
+        } as Response;
       });
+      vi.stubGlobal('fetch', fetchMock);
 
       const { result } = renderHook(() => useOpRecord('app1', 'op123', 'once'), { wrapper });
 
@@ -246,11 +262,13 @@ describe('updates queries', () => {
       // After 10000ms, should not refetch even though running
       await advance(10000);
       expect(callCount).toBe(1);
+
+      vi.unstubAllGlobals();
     });
 
     it('does not poll when operation is ended', async () => {
       let callCount = 0;
-      mockApi.GET.mockImplementation(async () => {
+      const fetchMock = vi.fn(async () => {
         callCount++;
         const endedOp: OpRecord = {
           op: 'update',
@@ -259,8 +277,12 @@ describe('updates queries', () => {
           started_at: '2024-01-15T14:00:00Z',
           finished_at: '2024-01-15T14:05:00Z',
         } as any;
-        return { data: endedOp, error: undefined };
+        return {
+          ok: true,
+          json: async () => endedOp,
+        } as Response;
       });
+      vi.stubGlobal('fetch', fetchMock);
 
       const { result } = renderHook(() => useOpRecord('app1', 'op123', 'detail'), { wrapper });
 
@@ -272,6 +294,8 @@ describe('updates queries', () => {
       // After 10000ms, should not refetch (operation ended)
       await advance(10000);
       expect(callCount).toBe(1);
+
+      vi.unstubAllGlobals();
     });
 
     it('refetches ended record when reopened (remount)', async () => {
@@ -284,10 +308,14 @@ describe('updates queries', () => {
       } as any;
 
       let callCount = 0;
-      mockApi.GET.mockImplementation(async () => {
+      const fetchMock = vi.fn(async () => {
         callCount++;
-        return { data: endedOp, error: undefined };
+        return {
+          ok: true,
+          json: async () => endedOp,
+        } as Response;
       });
+      vi.stubGlobal('fetch', fetchMock);
 
       const { result, unmount } = renderHook(
         () => useOpRecord('app1', 'op123', 'detail'),
@@ -310,6 +338,8 @@ describe('updates queries', () => {
       // Should fetch again on remount
       await advance(0);
       expect(callCount).toBe(2);
+
+      vi.unstubAllGlobals();
       expect(result2.current.isSuccess).toBe(true);
     });
   });

@@ -29,6 +29,7 @@ import { instName, type CatalogMap } from '../../lib/apps/model';
 import { OpSteps } from './op-steps';
 import { OpThen } from './op-then';
 import { opPhase, opWords, stopRefusal, type OpPhase, type OpWords } from './op-words';
+import { opEndpoints } from './op-endpoints';
 
 const KEEPS_GOING = 'you can close this, it keeps going';
 
@@ -142,8 +143,10 @@ export function OpProgressSheet({ instance, opId, onClose, onOpen }: OpProgressS
   // A running op, or one that ended half-undone (interrupted, its undo
   // failed): Stop undoes what is left.
   const resumable = phase === 'interrupted' || phase === 'undo_failed';
+  const hasStopEndpoint = !!opEndpoints(instance).stop;
   const canStop =
     !gone &&
+    hasStopEndpoint &&
     (!!record?.running || resumable) &&
     !!record?.stoppable &&
     !record.point_of_no_return &&
