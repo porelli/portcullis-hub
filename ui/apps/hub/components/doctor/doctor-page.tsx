@@ -3,30 +3,39 @@
 /**
  * <DoctorPage>: /doctor/ (the old #doctor tab, web/doctor.js draw(); the
  * Plan 5 mockup's doctor.html): the header (Doctor; the status line "Last
- * disk scan: <date> · read <n> s ago", data-dr-last; the primary action
- * Run disk checks, data-dr-scan, wired in Task 8), the intro, the note slot
- * (data-dr-scan-result), the DNS and mail alerts, the severity chips
- * ("Show", toggle buttons with aria-pressed), then one section per
+ * disk scan: <date> · read <n> s ago", data-dr-last, or the running
+ * scan's progress; the primary action Run disk checks, data-dr-scan), the
+ * intro, the note slot (data-dr-scan-result: the scan's result, a link's
+ * gone note), the DNS and mail alerts, the severity chips ("Show", toggle
+ * buttons with aria-pressed; a chip with none: "No <notes> to show."), then one section per
  * non-empty group (data-dr-sev) and the muted findings folded in
  * <details data-dr-sev="muted">. Nothing unmuted: "The doctor found
  * nothing", with the last scan and the muted count.
  *
  * ?instance=<id> (the app page's Doctor line) narrows the page to that
  * app's findings, shown as "Apps: <id> ×"; ?fp=&fix= is useDoctorFocus.
- * The page owns the one open fix or mute panel (openPanel, by fp); Task 8
- * renders its content into the card's data-dr-panel.
+ * The page owns the cards' fix and mute panels (useDoctorPanels, by fp),
+ * renders them into each card's data-dr-panel, and follows every busy
+ * fix's op (FixOpWatch); a fix with an op keeps its card after the report
+ * drops its finding (Review Focus 1). Unmute, Dismiss (the styled confirm)
+ * and the scan are its other writes.
  */
 import * as React from 'react';
 import { X } from 'lucide-react';
 import type { DoctorFinding, DoctorReport } from '@portcullis/api';
 import { Button, Mono, Skeleton, cn, useQueryParam } from '@portcullis/ui';
-import { chips, groups, lastScan, muted, SEVERITIES, type SevFilter } from '../../lib/doctor/model';
-import { useDoctorReport, useFolderNames } from '../../lib/doctor/queries';
+import { chips, groups, lastScan, muted, SEV_TITLE, SEVERITIES, type SevFilter } from '../../lib/doctor/model';
+import { useDoctorReport, useFolderNames, useUnmute } from '../../lib/doctor/queries';
 import { useInstances } from '../../lib/apps/queries';
 import { instName } from '../../lib/apps/model';
 import { useHubTime, useNow } from '../../lib/time/hub-time';
 import { FindingCard, WARN_NOTE, type DoctorPanel } from './finding-card';
 import { useDoctorFocus } from './doctor-focus';
+import { FixOpWatch, FixPanel } from './fix-panel';
+import { MutePanel } from './mute-panel';
+import { keptFindings, panelOf, useDoctorPanels, type FixPanelState, type PanelState } from './panel-store';
+import { ScanButton, ScanProgress, ScanResult, useDoctorScan } from './scan-button';
+import { useDismiss } from './use-dismiss';
 
 const CHIP =
   'inline-flex min-h-[var(--pc-touch)] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus';
@@ -129,6 +138,12 @@ function nothingLine(last: string | undefined, nMuted: number, dateTime: (iso: s
   return parts.join(' ');
 }
 
+/** Whether the severity filter shows f. */
+function filterShows(filter: SevFilter, f: DoctorFinding): boolean {
+  if (filter === 'all') return true;
+  return f.muted ? filter === 'muted' : filter === f.severity;
+}
+
 export function DoctorPage() {
   const q = useDoctorReport();
   const folderNames = useFolderNames();
@@ -138,61 +153,120 @@ export function DoctorPage() {
   const [app, setApp] = React.useState(param ?? '');
   const [filter, setFilter] = React.useState<SevFilter>('all');
   const [mutedOpen, setMutedOpen] = React.useState(false);
-  const [panel, setPanel] = React.useState<DoctorPanel | null>(null);
+  const panels = useDoctorPanels();
   const [note, setNote] = React.useState<React.ReactNode>(null);
+  const scan = useDoctorScan();
+  const dismiss = useDismiss();
+  const unmute = useUnmute();
+  /** A refused Unmute, by fp. */
+  const [unmuteErrors, setUnmuteErrors] = React.useState<Record<string, string>>({});
 
   const appNames = React.useMemo(
     () => Object.fromEntries((instances.data || []).map((i) => [i.id, instName(i)])),
     [instances.data]
   );
-  const act = React.useMemo(
-    () => ({
-      openPanel: (p: DoctorPanel) => setPanel(p),
+  const clearApp = React.useCallback(() => {
+    writeInstanceParam('');
+    setApp('');
+  }, []);
+  const act = React.useMemo(() => {
+    const byFp = (fp: string) => (q.data?.findings || []).find((x) => x.fp === fp);
+    return {
+      openPanel: (p: DoctorPanel) => {
+        const f = byFp(p.fp);
+        if (f) panels.open(p, f);
+      },
       gone: (text: string) => setNote(<div className={WARN_NOTE}>{text}</div>),
-    }),
-    []
-  );
+      reveal: (fp: string) => {
+        const f = byFp(fp);
+        if (!f) return false;
+        let changed = false;
+        if (app && !(f.instances || []).includes(app)) {
+          clearApp();
+          changed = true;
+        }
+        if (!filterShows(filter, f)) {
+          setFilter('all');
+          changed = true;
+        }
+        return changed;
+      },
+    };
+  }, [q.data, panels, app, filter, clearApp]);
   useDoctorFocus(q.data, act);
 
-  const report = q.data && app ? forApp(q.data, app) : q.data;
+  // A fix with an op keeps its card once the report drops the finding (Review Focus 1).
+  const kept = q.data ? keptFindings(panels.all, q.data.findings || []) : [];
+  const keptFps = new Set(kept.map((f) => f.fp));
+  const withKept = q.data && kept.length ? { ...q.data, findings: [...(q.data.findings || []), ...kept] } : q.data;
+  const report = withKept && app ? { ...forApp(withKept, app), counts: forApp(q.data!, app).counts } : withKept;
 
   const choose = (v: SevFilter) => {
     setFilter(v);
     if (v === 'muted') setMutedOpen(true);
   };
-  const clearApp = () => {
-    writeInstanceParam('');
-    setApp('');
+
+  const startScan = () => {
+    setNote(null);
+    scan.start();
   };
 
-  const card = (f: DoctorFinding) => (
-    <FindingCard
-      key={f.fp}
-      f={f}
-      folderNames={folderNames}
-      appNames={appNames}
-      panel={panel && panel.fp === f.fp ? panel : null}
-      onPanel={setPanel}
-    />
+  const onUnmute = (f: DoctorFinding) => {
+    setUnmuteErrors(({ [f.fp]: _, ...rest }) => rest);
+    unmute.mutate(f.fp, {
+      onError: (err) => setUnmuteErrors((e) => ({ ...e, [f.fp]: (err as Error).message || 'Failed' })),
+    });
+  };
+
+  const panelBody = (f: DoctorFinding, s: PanelState | undefined) => {
+    if (s?.kind === 'mute') return <MutePanel fp={f.fp} token={f.token || ''} onClose={() => panels.close(f.fp)} />;
+    if (s?.kind !== 'fix') return null;
+    const spec = (f.fixes || []).find((x) => x.kind === s.fix) ?? (s.finding.fixes || []).find((x) => x.kind === s.fix);
+    if (!spec) return null;
+    return <FixPanel fp={f.fp} fix={spec} finding={f} state={s} panels={panels} gone={keptFps.has(f.fp)} />;
+  };
+
+  const card = (f: DoctorFinding) => {
+    const s = panels.all.get(f.fp);
+    return (
+      <FindingCard
+        key={f.fp}
+        f={f}
+        folderNames={folderNames}
+        appNames={appNames}
+        panel={panelOf(f.fp, s)}
+        onPanel={(p) => (p ? panels.open(p, f) : panels.close(f.fp))}
+        onUnmute={onUnmute}
+        onDismiss={(_, d) => void dismiss(d, appNames[d.instance] || d.instance)}
+        error={unmuteErrors[f.fp]}
+      >
+        {panelBody(f, s)}
+      </FindingCard>
+    );
+  };
+
+  const watched = [...panels.all].filter(
+    (e): e is [string, FixPanelState] => e[1].kind === 'fix' && e[1].busy && !!e[1].op
   );
 
   return (
     <section className="space-y-6 p-4 md:p-6">
+      {watched.map(([fp, s]) => (
+        <FixOpWatch key={`${fp}\n${s.op!.opId}`} fp={fp} state={s} panels={panels} />
+      ))}
       <header className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
         <div className="space-y-1">
           <h1 className="text-xl font-semibold">Doctor</h1>
-          {q.data && <Status report={q.data} readAt={q.dataUpdatedAt} />}
+          {scan.busy ? <ScanProgress scan={scan} /> : q.data && <Status report={q.data} readAt={q.dataUpdatedAt} />}
         </div>
-        {/* Task 8 wires the scan (its progress in the status line, its result in data-dr-scan-result). */}
-        <Button write type="button" size="sm" className="self-start" data-dr-scan="">
-          Run disk checks
-        </Button>
+        <ScanButton scan={{ ...scan, start: startScan }} className="self-start" />
       </header>
       <p className="max-w-3xl text-sm text-text-muted">
         What the Hub finds wrong or risky in the apps&apos; folders, ports and settings. The doctor never changes
         anything by itself: every fix is previewed first, and applied only when you click Apply.
       </p>
-      <div data-dr-scan-result="" aria-live="polite">
+      <div data-dr-scan-result="" aria-live="polite" className="space-y-2 empty:hidden">
+        <ScanResult scan={scan} />
         {note}
       </div>
       {q.isPending && <Skeleton className="h-32" />}
@@ -266,6 +340,11 @@ function Body({
       <div className="flex flex-col gap-3">
         {app && <AppFilter id={app} name={appName} onClear={onClearApp} />}
         <Chips report={report} value={filter} onChange={onFilter} />
+        {filter !== 'all' && filter !== 'muted' && shown.length === 0 && (
+          <p data-dr-none="" className="text-sm text-text-muted">
+            No {SEV_TITLE[filter].toLowerCase()} to show.
+          </p>
+        )}
       </div>
       {!live && filter === 'all' && (
         <div data-dr-empty="" className="rounded-lg border border-border bg-surface p-8 text-center">

@@ -109,6 +109,31 @@ describe('useDoctorFocus', () => {
     ]);
   });
 
+  it('a finding hidden by the app filter: the filter goes, then the card rings', async () => {
+    // fp-hostnet is immich's; ?instance=gitea hides it.
+    search = 'instance=gitea&fp=fp-hostnet&fix=rebind_port';
+    const replace = vi.spyOn(window.history, 'replaceState');
+    serveDoctor(report());
+    renderPage(<DoctorRoute />);
+    await loaded();
+    await waitFor(() => expect(card('fp-hostnet').hasAttribute('data-flash')).toBe(true));
+    expect(root().querySelector('[data-dr-app-filter]')).toBeNull();
+    expect(replace).toHaveBeenCalled();
+    expect(new URL(replace.mock.lastCall![2] as string, 'http://x').searchParams.has('instance')).toBe(false);
+    expect(scroll.mock.contexts[0]).toBe(card('fp-hostnet'));
+    expect(card('fp-hostnet').querySelector<HTMLElement>('[data-dr-panel]')!.dataset.drOpen).toBe('rebind_port');
+    expect(root().querySelector('[data-dr-scan-result]')).toBeEmptyDOMElement();
+    replace.mockRestore();
+    cleanup();
+    // A finding of that app: the filter stays.
+    search = 'instance=immich&fp=fp-hostnet';
+    serveDoctor(report());
+    renderPage(<DoctorRoute />);
+    await loaded();
+    await waitFor(() => expect(card('fp-hostnet').hasAttribute('data-flash')).toBe(true));
+    expect(root().querySelector('[data-dr-app-filter]')).toHaveTextContent('Apps: immich');
+  });
+
   it('fix=1 opens the first fix', async () => {
     search = 'fp=fp-drift&fix=1';
     serveDoctor(report());

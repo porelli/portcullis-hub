@@ -6,7 +6,8 @@
  * (data-dr-title), the why and the fix text, the facts line (Apps as links
  * to their pages, Folders by name, Paths in mono), the partial-scan note,
  * who muted it, when (Hub time) and why, then the action row as drawn:
- * - one teal button per fixes entry (data-dr-fix, its label), unless muted;
+ * - one button per fixes entry (data-dr-fix, its label), unless muted: the
+ *   first teal, the others outlined (ruling R12);
  * - Explain (data-dr-explain, aria-expanded), toggling <ol data-dr-steps>;
  * - "Dismiss <user>…" per dismiss entry (data-dr-dismiss, data-dr-dis-*);
  * - the finding's link (data-dr-link, linkOf);
@@ -14,8 +15,9 @@
  * On the phone every button wraps to full width.
  *
  * data-dr-panel holds the open fix or mute panel: the page owns which one
- * is open (panel, onPanel) and passes its content as children (Task 8);
- * data-dr-open names it (the fix kind, or "mute"). Every server string goes
+ * is open (panel, onPanel) and passes its content as children;
+ * data-dr-open names it (the fix kind, or "mute"), and the fix buttons and
+ * Mute… point aria-controls at it. error is a refused Unmute. Every server string goes
  * through mdNodes or is a text node.
  */
 import * as React from 'react';
@@ -55,6 +57,8 @@ export interface FindingCardProps {
   /** Unmute and Dismiss (Task 8). */
   onUnmute?: (f: DoctorFinding) => void;
   onDismiss?: (f: DoctorFinding, d: DoctorDismiss) => void;
+  /** A refused Unmute (shown under the action row, role=alert). */
+  error?: string;
   /** The open panel's content, in data-dr-panel. */
   children?: React.ReactNode;
 }
@@ -67,12 +71,14 @@ export function FindingCard({
   onPanel,
   onUnmute,
   onDismiss,
+  error,
   children,
 }: FindingCardProps) {
   const time = useHubTime();
   const [explain, setExplain] = React.useState(false);
   const stepsId = React.useId();
   const titleId = React.useId();
+  const panelId = React.useId();
   const steps = f.steps || [];
   const link = linkOf(f);
   const open = panel && panel.fp === f.fp ? panel : null;
@@ -111,14 +117,17 @@ export function FindingCard({
       )}
       <div data-dr-actions="" className="flex flex-wrap items-center gap-2 pt-1">
         {!f.muted &&
-          (f.fixes || []).map((x) => (
+          (f.fixes || []).map((x, i) => (
             <Button
               key={x.kind}
               write
               type="button"
               size="sm"
+              // Ruling R12: the first fix is teal, every further one an outline, as drawn.
+              variant={i === 0 ? 'default' : 'outline'}
               data-dr-fix={x.kind}
               aria-expanded={openFix === x.kind}
+              aria-controls={panelId}
               className={ACT}
               onClick={() => toggle({ fp: f.fp, kind: 'fix', fix: x.kind })}
             >
@@ -184,6 +193,7 @@ export function FindingCard({
             variant="ghost"
             data-dr-mute=""
             aria-expanded={open?.kind === 'mute'}
+            aria-controls={panelId}
             className={ACT}
             onClick={() => toggle({ fp: f.fp, kind: 'mute' })}
           >
@@ -198,7 +208,12 @@ export function FindingCard({
           ))}
         </ol>
       )}
-      <div data-dr-panel="" data-dr-open={open ? (open.kind === 'fix' ? open.fix : 'mute') : undefined}>
+      {error && (
+        <div role="alert" className="rounded-md border border-danger/40 bg-danger/10 px-3 py-2 text-sm">
+          {error}
+        </div>
+      )}
+      <div id={panelId} data-dr-panel="" data-dr-open={open ? (open.kind === 'fix' ? open.fix : 'mute') : undefined}>
         {open ? children : null}
       </div>
     </article>

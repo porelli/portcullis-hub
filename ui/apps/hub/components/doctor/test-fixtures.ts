@@ -3,7 +3,7 @@
  * and the Plan 5 mockup's findings (doctor.html): one problem, three
  * warnings, two notes and one muted warning, with the report around them.
  */
-import type { DoctorFinding, DoctorReport } from '@portcullis/api';
+import type { DoctorFinding, DoctorReport, FixPlan, OpAccepted, OpRecord } from '@portcullis/api';
 import { json, makeSession, mockApi, type Route } from '../../../../packages/ui/test/session-fixture';
 
 export const NOW = Date.UTC(2026, 11, 22, 12, 0, 0);
@@ -55,7 +55,20 @@ export const hostNet = finding({
   instances: ['immich'],
   fix_class: 'one_click',
   fix_kind: 'rebind_port',
-  fixes: [{ kind: 'rebind_port', label: 'Rebind…', params: [{ name: 'address', label: 'LAN address to bind to' }] }],
+  fixes: [
+    {
+      kind: 'rebind_port',
+      label: 'Rebind…',
+      params: [
+        {
+          name: 'address',
+          label: 'LAN address to bind to',
+          placeholder: '192.168.1.10',
+          hint: "An address in this server's Local networks: 192.168.1.0/24",
+        },
+      ],
+    },
+  ],
   steps: ['Bind the port to one LAN address.'],
   link: {
     instance: 'immich',
@@ -173,6 +186,114 @@ export const FOLDERS = {
     { id: 'family-photos', name: 'Family photos' },
     { id: 'family-media', name: 'Family media' },
   ],
+};
+
+/** The Rebind preview (doctor.html's fix panel): three lines, a warning, immich's downtime. */
+export const REBIND_PLAN: FixPlan = {
+  fp: 'fp-hostnet',
+  fix_kind: 'rebind_port',
+  lines: [
+    "Bind Immich's port `2283` to `192.168.1.10` only (in its compose override).",
+    'Switch `immich-server` from host networking to the bridge network with that one port.',
+    'Record the change in the audit log; the finding goes away on the next run.',
+  ],
+  warnings: ['Other apps on this server keep host networking.'],
+  assign: {
+    folder: '',
+    gid: 0,
+    path: '',
+    uses: [],
+    restarts: ['immich'],
+    downtime: 'about 15 s',
+    lines: [],
+    plan_hash: 'h-rebind',
+  },
+  plan_hash: 'h-rebind',
+  touches_data: false,
+};
+
+/** The Apply again preview: one line, a partial disk scan, no restarts. */
+export const REAPPLY_PLAN: FixPlan = {
+  fp: 'fp-drift',
+  fix_kind: 'reapply_folder',
+  lines: ['Set the owner and permissions of *Family media* again (214 entries).'],
+  assign: {
+    folder: 'family-media',
+    gid: 2001,
+    path: '/srv/family-media',
+    uses: [],
+    disk: { files: '/srv/family-media', entries: 214, partial: true, dev: 1, ino: 2 },
+    restarts: [],
+    downtime: '',
+    lines: [],
+    plan_hash: 'h-reapply',
+  },
+  plan_hash: 'h-reapply',
+  touches_data: true,
+};
+
+/** The rebind's 202 (polled at immich's record of op1). */
+export const REBIND_ACCEPTED: OpAccepted = {
+  op_id: 'op1',
+  op: 'rebind',
+  instance: 'immich',
+  poll: '/api/instances/immich/op?op_id=op1',
+};
+
+const iso = (ms: number) => new Date(ms).toISOString();
+
+/** The rebind running: started 9 s before NOW, at step 2 of 3. */
+export const rebindRunning: OpRecord = {
+  op: 'rebind',
+  op_id: 'op1',
+  at: iso(NOW - 9_000),
+  ok: false,
+  running: true,
+  steps: [
+    { key: 'override', label: 'writing the compose override', state: 'done', started_at: iso(NOW - 9_000) },
+    { key: 'restart', label: 'restarting immich', state: 'running' },
+    { key: 'audit', label: 'recording the change', state: 'waiting' },
+  ],
+};
+
+/** The rebind done: 14 s from its first step's start to its end. */
+export const rebindDone: OpRecord = {
+  op: 'rebind',
+  op_id: 'op1',
+  at: iso(NOW + 5_000),
+  ok: true,
+  running: false,
+  result: { instance: 'immich' },
+  warnings: ['immich took 12 s to answer again.'],
+  steps: rebindRunning.steps!.map((s) => ({ ...s, state: 'done' as const })),
+};
+
+/** The disk scan's 202 (polled at /api/doctor/op). */
+export const SCAN_ACCEPTED: OpAccepted = { op_id: 's1', op: 'scan', instance: '_doctor', poll: '/api/doctor/op' };
+
+/** The disk scan running: 14 s in, 5 of 12 targets done. */
+export const scanRunning: OpRecord = {
+  op: 'scan',
+  op_id: 's1',
+  at: iso(NOW - 14_000),
+  ok: false,
+  running: true,
+  steps: Array.from({ length: 12 }, (_, i) => ({
+    key: 't' + i,
+    label: '/srv/t' + i,
+    state: i < 5 ? ('done' as const) : i === 5 ? ('running' as const) : ('waiting' as const),
+  })),
+};
+
+/** The disk scan done: 11 of 12, /mnt/usb skipped, one warning. */
+export const scanDone: OpRecord = {
+  op: 'scan',
+  op_id: 's1',
+  at: iso(NOW),
+  ok: true,
+  running: false,
+  warnings: ['/srv/big was read in part (the time limit).'],
+  scan: { targets: 12, scanned: 11, failed: 0, skipped: 1, skipped_paths: [{ path: '/mnt/usb', why: "isn't mounted" }] },
 };
 
 /** The Doctor page's API: the session, the report r, the folders' names, no instances. */

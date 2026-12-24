@@ -107,6 +107,14 @@ describe('<DoctorPage>', () => {
       '1 warning',
       '0 notes',
     ]);
+    // A chip with no findings says so, in one line under the chips.
+    expect(root().querySelector('[data-dr-none]')).toBeNull();
+    await userEvent.click(chip(/^0 notes$/));
+    expect(sections()).toEqual([]);
+    expect(root().querySelector('[data-dr-none]')).toHaveTextContent(/^No notes to show\.$/);
+    expect(root().querySelector('[data-dr-chips]')!.nextElementSibling).toBe(root().querySelector('[data-dr-none]'));
+    await userEvent.click(chip(/^All/));
+    expect(root().querySelector('[data-dr-none]')).toBeNull();
     await userEvent.click(within(f).getByRole('button', { name: 'Show every app' }));
     expect(root().querySelector('[data-dr-app-filter]')).toBeNull();
     expect(root().querySelectorAll('[data-dr-fp]')).toHaveLength(ALL.length);

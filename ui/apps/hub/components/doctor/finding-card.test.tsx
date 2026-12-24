@@ -92,7 +92,15 @@ describe('<FindingCard>', () => {
       ['reapply_folder', 'Apply again…'],
       ['undo_folder', 'Undo last fix…'],
     ]);
-    for (const b of fixes) expect(b.className).toContain('bg-accent');
+    // Ruling R12: the first fix is teal, every further one an outline, as drawn.
+    expect(fixes[0]!.className).toContain('bg-accent');
+    expect(fixes[1]!.className).not.toContain('bg-accent');
+    expect(fixes[1]!.className).toContain('border-border');
+    // The fixes and Mute… control the panel slot, as Explain controls its steps.
+    const slotId = d.querySelector('[data-dr-panel]')!.id;
+    expect(slotId).toBeTruthy();
+    for (const b of fixes) expect(b.getAttribute('aria-controls')).toBe(slotId);
+    expect(d.querySelector('[data-dr-mute]')!.getAttribute('aria-controls')).toBe(slotId);
     expect(d).toHaveTextContent('Based on a partial disk scan: the real counts can be higher.');
     expect(d.querySelector('[data-dr-facts]')).toHaveTextContent('Folders: Family media');
     await userEvent.click(fixes[1]!);
