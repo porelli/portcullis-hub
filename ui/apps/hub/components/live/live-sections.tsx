@@ -63,7 +63,11 @@ type Open = Record<string, boolean>;
 const LINK =
   'text-accent underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus';
 const MUTED = 'text-xs text-text-muted';
-const WARN = 'rounded-md border border-warn/60 bg-warn/10 px-3 py-2 text-sm text-warn-text';
+// Text on a warn tint is the body colour: warn-text (amber-700) on bg-warn/10
+// is 4.2:1 in the light theme; the border and the icons carry the amber.
+const WARN = 'rounded-md border border-warn/60 bg-warn/10 px-3 py-2 text-sm text-text';
+const TAG =
+  'inline-flex items-center gap-1 rounded-full border border-warn/60 bg-warn/15 px-2 py-0.5 text-xs font-medium text-text';
 const ROW = 'border-b border-border py-2 last:border-0';
 const SUMMARY =
   'flex min-h-[var(--pc-touch)] cursor-pointer list-none items-center gap-1 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus [&::-webkit-details-marker]:hidden';
@@ -90,9 +94,9 @@ function AsTag({ as, user }: { as: string; user: string }) {
   return (
     <span
       title={`${as} signed in as ${user}`}
-      className="inline-flex max-w-full items-center gap-1 rounded-full border border-warn/60 bg-warn/15 px-2 py-0.5 text-xs font-medium text-warn-text"
+      className={cn(TAG, 'max-w-full')}
     >
-      <Eye className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+      <Eye className="h-3.5 w-3.5 shrink-0 text-warn-text" aria-hidden="true" />
       <span className="min-w-0 break-all">
         {as} as {user}
       </span>
@@ -185,7 +189,7 @@ function Impersonations({ v }: { v: LiveView }) {
       {run.length > 0 && (
         <div data-live-imp="" role="status" className={cn(WARN, 'space-y-2')}>
           <div className="flex flex-wrap items-center gap-2 font-semibold">
-            <Eye className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <Eye className="h-4 w-4 shrink-0 text-warn-text" aria-hidden="true" />
             <span>Signed in as someone else</span>
             <span className="flex-1" />
             <Link
@@ -229,10 +233,10 @@ function PersonWho({ r }: { r: LivePerson }) {
       {r.impersonated_by && (
         <span
           title="no session could be matched to it"
-          className="inline-flex items-center gap-1 rounded-full border border-warn/60 bg-warn/15 px-2 py-0.5 text-xs font-medium text-warn-text"
+          className={cn(TAG, 'max-w-full')}
         >
-          <Eye className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          being impersonated by {r.impersonated_by}
+          <Eye className="h-3.5 w-3.5 shrink-0 text-warn-text" aria-hidden="true" />
+          <span className="min-w-0 break-all">being impersonated by {r.impersonated_by}</span>
         </span>
       )}
     </span>
@@ -433,7 +437,8 @@ function Native({ a }: { a: LiveApp }) {
 
 function AppLink({ a }: { a: LiveApp }) {
   return (
-    <Link href={appHref(a.instance)} className={cn(LINK, 'break-words')}>
+    // At least 24 px tall (WCAG 2.5.8 target size): the phone list's names sit one per row.
+    <Link href={appHref(a.instance)} className={cn(LINK, 'inline-flex min-h-6 max-w-full items-center break-words')}>
       {a.name || a.instance}
     </Link>
   );

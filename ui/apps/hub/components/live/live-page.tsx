@@ -88,7 +88,7 @@ export function LivePage() {
       </header>
       <div data-live-error="" aria-live="polite" className="empty:hidden">
         {err && (
-          <p className="rounded-md border border-warn/60 bg-warn/10 px-3 py-2 text-sm text-warn-text">
+          <p className="rounded-md border border-warn/60 bg-warn/10 px-3 py-2 text-sm text-text">
             {q.data ? 'The page couldn’t be refreshed: ' : 'The page couldn’t be read: '}
             <Mono>{err.message}</Mono>
             {q.data ? ` (showing the last answer, from ${from()}). ` : '. '}

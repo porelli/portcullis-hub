@@ -96,7 +96,8 @@
 .share-swatch.share-none { background: none; border: 1px dashed var(--pc-text-muted); }
 .share-link { background: none; border: 0; padding: 0.125rem 0; color: var(--pc-accent); font-weight: 500; cursor: pointer; text-align: left; overflow-wrap: anywhere; }
 .share-hint { display: block; font-size: 0.75rem; color: var(--pc-text-muted); margin: 0.125rem 0 0 1.125rem; line-height: 1.4; }
-.share-hint-link { color: var(--pc-accent); }
+/* A link inside the hint's text: underlined, never told apart by colour alone (axe link-in-text-block). */
+.share-hint-link { color: var(--pc-accent); text-decoration: underline; text-underline-offset: 2px; }
 @media (pointer: coarse) {
   .share-link, .share-copy { min-height: 2.75rem; }
 }

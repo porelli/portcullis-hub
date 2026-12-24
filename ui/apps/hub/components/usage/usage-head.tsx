@@ -67,7 +67,7 @@ export function UsageHead({ view, server = 'primary' }: { view: UsageView; serve
         ) : null}
       </p>
       {view.engine && view.engine.verified === false ? (
-        <p data-usage-engine="" role="alert" className="rounded-md border border-warn/60 bg-warn/10 px-3 py-2 text-sm text-warn-text">
+        <p data-usage-engine="" role="alert" className="rounded-md border border-warn/60 bg-warn/10 px-3 py-2 text-sm text-text">
           {'The container engine is not verified: ' + (view.engine.why || '') + '. The figures below are the last ones measured.'}
         </p>
       ) : null}

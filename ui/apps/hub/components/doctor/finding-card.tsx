@@ -45,7 +45,8 @@ const EDGE: Record<Severity, string> = {
 /** Every action: full width on the phone, as drawn. */
 const ACT = 'max-sm:w-full';
 
-export const WARN_NOTE = 'rounded-md border border-warn/60 bg-warn/10 px-3 py-2 text-sm text-warn-text';
+/** Body text on the warn tint: warn-text (amber-700) on bg-warn/10 is only 4.2:1 in the light theme. */
+export const WARN_NOTE = 'rounded-md border border-warn/60 bg-warn/10 px-3 py-2 text-sm text-text';
 
 export interface FindingCardProps {
   f: DoctorFinding;

@@ -308,6 +308,8 @@ function sizeOf(r: StorageRow): { size: React.ReactNode; note: string } {
 }
 
 function ItemRows({ rows, wide, label }: { rows: StorageRow[]; wide: boolean; label: string }) {
+  // The phone rows' size can be its "not measured (why) · shared…" words:
+  // capped and wrapping, else a long one widens the page past 390 px.
   if (!wide) {
     return (
       <ul className="divide-y divide-border">
@@ -317,7 +319,7 @@ function ItemRows({ rows, wide, label }: { rows: StorageRow[]; wide: boolean; la
             <li key={i} data-usage-item="" data-usage-dim={r.dim ? '' : undefined} className="py-2">
               <div data-usage-l1="" className="flex items-start gap-2">
                 <span className="min-w-0 flex-1 break-all">{r.mono ? <Mono>{r.what}</Mono> : r.what}</span>{' '}
-                <span className="shrink-0 text-sm font-semibold">{s.size}</span>
+                <span className="max-w-[60%] shrink-0 text-right text-sm font-semibold [overflow-wrap:anywhere]">{s.size}</span>
               </div>
               <div data-usage-l2="" className={SUB}>
                 {[r.kind, s.note].filter(Boolean).join(' · ')}
@@ -383,7 +385,7 @@ function Folders({ folders, now, wide }: { folders: Folder[]; now: Date; wide: b
             <li key={f.server + ':' + f.id} data-usage-item="" data-usage-dim={x.dim ? '' : undefined} className="py-2">
               <div data-usage-l1="" className="flex items-start gap-2">
                 <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{f.name || f.id}</span>{' '}
-                <span className="shrink-0 text-sm font-semibold">{x.size}</span>
+                <span className="max-w-[60%] shrink-0 text-right text-sm font-semibold [overflow-wrap:anywhere]">{x.size}</span>
               </div>
               <div data-usage-l2="" className={SUB}>
                 {[x.note, used].filter(Boolean).join(' · ')}

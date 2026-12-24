@@ -170,7 +170,11 @@ export function ByContainer({ view }: { view: UsageView }) {
       )}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-text-muted">
         {!xl ? <span data-usage-colnote="">{COLUMN_NOTE}</span> : null}
-        <DropdownMenu>
+        {/* Not modal: a modal Radix menu aria-hides the page behind it while
+            its links and buttons stay focusable (axe aria-hidden-focus), and
+            the table should show each column as it is ticked. Escape and an
+            outside click still close it. */}
+        <DropdownMenu modal={false}>
           <DropdownMenuTrigger asChild>
             <button type="button" data-usage-columns="" className="min-h-[var(--pc-touch)] rounded px-1 text-accent underline-offset-2 hover:underline">
               Columns…
