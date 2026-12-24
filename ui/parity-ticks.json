@@ -757,5 +757,10 @@
   "Backups (Plan 4) | hook `data-bk-tab-result`": "ui/apps/hub/components/backups/backup-now-dialog.test.tsx::done: written note and the new row ringed",
   "Backups (Plan 4) | test `TestBackupsInCore`": "internal/hub/corebackup_test.go::TestBackupInCore",
   "Backups (Plan 4) | route `/^backups(?:\\?instance=([a-z0-9-]{1,63}))?$/`": "ui/e2e/backups.spec.ts::old hashes land",
-  "Backups (Plan 4) | route `/^backups\\/core$/`": "ui/e2e/backups.spec.ts::old hashes land"
+  "Backups (Plan 4) | route `/^backups\\/core$/`": "ui/e2e/backups.spec.ts::old hashes land",
+  "Access (Plan 6) | fresh-auth `PortcullisFreshAuth.start`": "ui/apps/hub/test/fresh.test.ts::on demand: sent without a proof first; fresh_auth_required offers retry",
+  "Access (Plan 6) | fresh-auth `fresh(what, …)` (calls PortcullisFreshAuth.start)": "ui/apps/hub/test/fresh.test.ts::on demand: sent without a proof first; fresh_auth_required offers retry",
+  "Access (Plan 6) | hook `data-ssh-fresh`": "ui/apps/hub/components/ssh/fresh-note.test.tsx::note, button and inline failure",
+  "Access (Plan 6) | hook `data-ssh-code`": "ui/apps/hub/components/ssh/code-dialog.test.tsx::shown once and dropped",
+  "Access (Plan 6) | hook `data-ssh-code-box`": "ui/apps/hub/components/ssh/code-dialog.test.tsx::shown once and dropped"
 }
