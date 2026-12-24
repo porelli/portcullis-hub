@@ -189,15 +189,48 @@ describe('<GrantSheet>', () => {
     expect(saveBtn(sheet).disabled).toBe(true);
   });
 
-  it('a failed check keeps Save off; a malformed preview check too', async () => {
+  it('a refused check keeps Save off and says why', async () => {
     serveSSH({
       'GET /api/ssh/settings': () => json(sshSettings()),
       'GET /api/ssh/hostgroups': () => json({ host_groups: mockGroups4() }),
       'POST /api/ssh/grants/check': () => new Response('ssh: no group', { status: 400, headers: { 'Content-Type': 'text/plain' } }),
     });
     const { sheet } = await openSheet(mockGrants()[0]!);
-    expect((await within(sheet).findByRole('alert')).textContent).toContain('ssh: no group');
+    expect((await within(sheet).findByRole('alert')).textContent).toBe("The Hub couldn't check this grant: ssh: no group");
     expect(saveBtn(sheet).disabled).toBe(true);
+  });
+
+  it('an incomplete check answer keeps Save off, said once', async () => {
+    serve(() => ({ privileged: false }) as GrantCheck);
+    const { sheet } = await openSheet(mockGrants()[0]!);
+    expect((await within(sheet).findByRole('alert')).textContent).toBe(
+      "The Hub couldn't check this grant: its answer was incomplete"
+    );
+    expect(saveBtn(sheet).disabled).toBe(true);
+  });
+
+  it('the privileged note follows what the save asks for', async () => {
+    let answer: GrantCheck = { privileged: true, why: 'full sudo', confirm_required: true, fresh_required: true };
+    const sent = serve(() => answer);
+    const { sheet } = await openSheet(mockGrants()[2]!);
+    const note = () => sheet.querySelector<HTMLElement>('[data-ssh-privileged] p')?.textContent;
+    await waitFor(() =>
+      expect(note()).toBe("Privileged grant: full sudo. Type the group's name again to confirm; a fresh sign-in follows.")
+    );
+    expect(sheet.querySelector('[data-ssh-confirm]')).toBeTruthy();
+
+    answer = { privileged: true, why: 'full sudo', confirm_required: false, fresh_required: true };
+    await userEvent.type(within(sheet).getByLabelText('Certificate lifetime'), '1');
+    await waitFor(() => expect(note()).toBe('Privileged grant: full sudo. A fresh sign-in follows.'));
+    expect(checks(sent).at(-1)!.body).toMatchObject({ ttl_hours: 21 });
+    expect(sheet.querySelector('[data-ssh-confirm]')).toBeNull();
+    expect(saveBtn(sheet).disabled).toBe(false);
+
+    answer = { privileged: true, why: 'full sudo', confirm_required: false, fresh_required: false };
+    await userEvent.type(within(sheet).getByLabelText('Certificate lifetime'), '{Backspace}3');
+    await waitFor(() => expect(note()).toBe('Privileged grant: full sudo.'));
+    expect(checks(sent).at(-1)!.body).toMatchObject({ ttl_hours: 23 });
+    expect(sheet.querySelector('[data-ssh-confirm]')).toBeNull();
   });
 
   it('preview shown and cleared on change', async () => {

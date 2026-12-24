@@ -103,7 +103,9 @@ describe('<Hosts>', () => {
     const d2 = detail('web-2')!;
     expect(d2.tagName).toBe('TR');
     expect(row('web-2').nextElementSibling).toBe(d2);
-    expect(d2.querySelector('details')!.open).toBe(true);
+    // Drawn directly in the row: no disclosure to open.
+    expect(d2.querySelector('details, summary')).toBeNull();
+    expect(d2.textContent).not.toContain('About web-2');
     expect(d2.textContent).toContain(
       'No sync for 3 h 12 min: the host’s timer may be stopped (systemctl status portcullis-host.timer).'
     );

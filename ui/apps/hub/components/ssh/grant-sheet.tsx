@@ -13,7 +13,8 @@
  *   Port forwarding and Agent forwarding.
  * - Privileged only by the server's check (useGrantCheck, never a local
  *   rule: a host's report can make a harmless-looking grant privileged).
- *   When it says privileged, the amber note "Privileged grant: <why>. …";
+ *   When it says privileged, the amber note "Privileged grant: <why>." plus
+ *   what the save asks for (privilegedNote);
  *   when confirm_required, the field "Type <group> to confirm"
  *   (data-ssh-confirm) with "It doesn't match the group's name." until the
  *   trimmed input equals the group exactly.
@@ -31,7 +32,7 @@
 import * as React from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Lock } from 'lucide-react';
-import { api, unwrap, type AccessRow, type SSHGrantView } from '@portcullis/api';
+import { api, unwrap, type AccessRow, type GrantCheck, type SSHGrantView } from '@portcullis/api';
 import {
   Button,
   Input,
@@ -63,6 +64,18 @@ export interface GrantSheetProps {
 }
 
 const OWN = '{username}';
+
+/**
+ * "Privileged grant: <why>." plus what the save asks for: the typed name
+ * (and the fresh sign-in) when confirm_required, else " A fresh sign-in
+ * follows." when only fresh_required, else nothing.
+ */
+export function privilegedNote(c: Pick<GrantCheck, 'why' | 'confirm_required' | 'fresh_required'>): string {
+  const head = `Privileged grant: ${c.why || 'the Hub calls it privileged'}.`;
+  if (c.confirm_required) return `${head} Type the group's name again to confirm; a fresh sign-in follows.`;
+  if (c.fresh_required) return `${head} A fresh sign-in follows.`;
+  return head;
+}
 
 const SELECT =
   'h-10 w-full rounded border border-border bg-surface px-2 text-sm text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-50';
@@ -280,7 +293,7 @@ function Form({ grant, onDone, onCancel }: { grant?: SSHGrantView; onDone: () =>
         {!check.pending && check.privileged && (
           <div data-ssh-privileged="" className="space-y-2 rounded border border-warn/60 bg-warn/10 p-3 text-sm">
             <p className="break-words">
-              {`Privileged grant: ${check.why || 'the Hub calls it privileged'}. Type the group's name again to confirm; a fresh sign-in follows.`}
+              {privilegedNote(check)}
             </p>
             {check.confirm_required && (
               <div className="space-y-1">

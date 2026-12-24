@@ -57,7 +57,8 @@ export function asCheck(v: unknown): GrantCheck | null {
 const keyOf = (d: GrantDraft | null) => (d && d.group && d.host_group ? JSON.stringify(d) : '');
 
 const PENDING: GrantCheckState = { pending: true };
-const MALFORMED = "The Hub couldn't check this grant.";
+/** The reason of an answer without the three booleans (the sheet says "The Hub couldn't check this grant: <reason>"). */
+export const MALFORMED = 'its answer was incomplete';
 
 export function useGrantCheck(draft: GrantDraft | null) {
   const key = keyOf(draft);

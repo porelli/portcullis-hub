@@ -11,7 +11,7 @@
  *   Last sync, Bundle applied / current ("12 / 14 behind"), Host
  *   certificate until, then Who can reach… and the ⋯ menu. Each row is
  *   data-ssh-host="<id>". A host with notes, findings, or unmanaged gets a
- *   detail row under it (a <details>, open): the notes, each finding as
+ *   detail row under it (drawn directly, no disclosure): the notes, each finding as
  *   "subject: detail", and for an unmanaged host each of its groups'
  *   trust command in <Mono> (data-ssh-trust="<group>") with Copy. The
  *   table is drawn by hand (DataTable has no detail rows); below md it is
@@ -20,7 +20,6 @@
  */
 import * as React from 'react';
 import type { ColumnDef } from '@tanstack/react-table';
-import { ChevronRight } from 'lucide-react';
 import type { SSHHostGroupView, SSHHostView } from '@portcullis/api';
 import { Badge, Button, DataTable, EmptyState, Mono, Skeleton, useMediaQuery } from '@portcullis/ui';
 import { bundleText, hostState } from '../../lib/access/model';
@@ -214,13 +213,9 @@ function Table({ hosts, ctx }: { hosts: SSHHostView[]; ctx: RowCtx }) {
               {hasDetail(h, ctx.groups) && (
                 <tr data-ssh-detail={h.id} className="border-b border-border">
                   <td colSpan={7} className="px-2 pb-3">
-                    <details open className="group rounded border border-border bg-surface-2/50 p-2">
-                      <summary className="flex min-h-[var(--pc-touch)] cursor-pointer list-none items-center gap-1 text-sm font-medium [&::-webkit-details-marker]:hidden">
-                        <ChevronRight className="h-4 w-4 shrink-0 transition-transform group-open:rotate-90" aria-hidden="true" />
-                        About {h.id}
-                      </summary>
+                    <div className="rounded border border-border bg-surface-2/50 p-2">
                       <Detail h={h} groups={ctx.groups} />
-                    </details>
+                    </div>
                   </td>
                 </tr>
               )}

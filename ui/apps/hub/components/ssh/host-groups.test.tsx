@@ -69,14 +69,40 @@ describe('<HostGroups>', () => {
     expect(within(row('all')).queryByRole('button', { name: 'More actions for all' })).toBeNull();
     expect(within(row('lab')).getByRole('button', { name: 'More actions for lab' })).toBeTruthy();
 
-    // Only lab has a detail row: its trust command, as text, and the hints.
+    // Only lab has a detail row (patterns and hints; web's and db's trust
+    // commands alone don't count): its trust command, as text, and the hints.
     expect(document.querySelectorAll('[data-ssh-hg-detail]')).toHaveLength(1);
     const d = document.querySelector<HTMLElement>('[data-ssh-hg-detail="lab"]')!;
+    expect(d.querySelector('details, summary')).toBeNull();
+    expect(d.textContent).not.toContain('About lab');
     expect(d.textContent).toContain('Unmanaged hosts in lab: run once on each');
     expect(d.querySelector('[data-ssh-trust="lab"]')!.textContent).toBe(LAB_TRUST);
     expect(d.textContent).toContain('Account names to create by hand on them: anna, bob, builder');
     expect(within(d).getByRole('button', { name: 'Copy the trust command for lab' })).toBeTruthy();
     expect((await axe(container, AXE_RULES)).violations).toEqual([]);
+  });
+
+  it('detail row: hints alone or patterns alone count, a trust command alone does not', async () => {
+    const base = mockGroups4()[1]!;
+    serveSSH({
+      'GET /api/ssh/hostgroups': () =>
+        json({
+          host_groups: [
+            { ...base, id: 'h-only', hints: ['anna'] },
+            { ...base, id: 'p-only', patterns: ['*.lan'] },
+            { ...base, id: 't-only' },
+            { ...base, id: 'none', trust_command: '' },
+          ],
+        }),
+    });
+    await mount();
+    expect(Array.from(document.querySelectorAll('[data-ssh-hg-detail]')).map((d) => d.getAttribute('data-ssh-hg-detail'))).toEqual([
+      'h-only',
+      'p-only',
+    ]);
+    expect(document.querySelector('[data-ssh-hg-detail="h-only"]')!.textContent).toContain(
+      'Account names to create by hand on them: anna'
+    );
   });
 
   it('phone: cards as drawn', async () => {

@@ -10,10 +10,11 @@
  *   built-in all), From (source-address; "anywhere" when empty, "· VPN
  *   only"), Options (badges in words), Grants, then Who can reach…,
  *   Edit… and a ⋯ menu with Delete… (never on the built-in all). Each row
- *   is data-ssh-hg="<id>". A group with a trust command or hints gets a
- *   detail row (data-ssh-hg-detail): "Unmanaged hosts in <id>: run once on
- *   each", the command with Copy, and the account names to create by
- *   hand. Drawn by hand (DataTable has no detail rows); below md
+ *   is data-ssh-hg="<id>". A group with unmanaged host name patterns or
+ *   hints (ruling 11; a trust command alone doesn't count) gets a detail
+ *   row (data-ssh-hg-detail), drawn directly in it: "Unmanaged hosts in
+ *   <id>: run once on each", the command with Copy, and the account names
+ *   to create by hand. Drawn by hand (DataTable has no detail rows); below md
  *   DataTable's cards, as drawn.
  * - deleteHostGroup(g): <DeleteHostGroupDialog>, "Delete host group
  *   <id>?" with "It can't be deleted while grants or hosts use it.". A
@@ -26,7 +27,7 @@
 import * as React from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import type { ColumnDef } from '@tanstack/react-table';
-import { ChevronRight, MoreHorizontal } from 'lucide-react';
+import { MoreHorizontal } from 'lucide-react';
 import { ApiError, api, unwrap, type SSHHostGroupView } from '@portcullis/api';
 import {
   Badge,
@@ -88,7 +89,12 @@ export function inUseSentence(g: Pick<SSHHostGroupView, 'id' | 'grant_ids' | 'ho
   return parts.length ? `Refused: ${g.id} is used by ${parts.join(' and ')}. Move or remove them first.` : '';
 }
 
-const hasDetail = (g: SSHHostGroupView) => !!g.trust_command || (g.hints || []).length > 0;
+/**
+ * Ruling 11: a detail row only for a group with unmanaged host name
+ * patterns or hints. The server gives every group a trust command
+ * whenever user CAs exist, so that alone says nothing.
+ */
+const hasDetail = (g: SSHHostGroupView) => (g.patterns || []).length > 0 || (g.hints || []).length > 0;
 
 function Options({ g }: { g: SSHHostGroupView }) {
   return (
@@ -245,13 +251,9 @@ function Table({ groups, ctx }: { groups: SSHHostGroupView[]; ctx: RowCtx }) {
               {hasDetail(g) && (
                 <tr data-ssh-hg-detail={g.id} className="border-b border-border">
                   <td colSpan={6} className="px-2 pb-3">
-                    <details open className="group rounded border border-border bg-surface-2/50 p-2">
-                      <summary className="flex min-h-[var(--pc-touch)] cursor-pointer list-none items-center gap-1 text-sm font-medium [&::-webkit-details-marker]:hidden">
-                        <ChevronRight className="h-4 w-4 shrink-0 transition-transform group-open:rotate-90" aria-hidden="true" />
-                        About {g.id}
-                      </summary>
+                    <div className="rounded border border-border bg-surface-2/50 p-2">
                       <Detail g={g} />
-                    </details>
+                    </div>
                   </td>
                 </tr>
               )}

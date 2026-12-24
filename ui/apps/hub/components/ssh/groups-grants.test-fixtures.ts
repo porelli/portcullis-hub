@@ -14,6 +14,8 @@ export function mockGroups4(): SSHHostGroupView[] {
       id: 'web',
       label: 'Web servers',
       hosts: ['web-1', 'web-2'],
+      // The server gives every group a trust command once user CAs exist.
+      trust_command: 'curl -fsS https://hub.example.org/ssh/trust/web | sudo sh -s -- --host-group web',
       delegable: true,
       grants: 3,
       grant_ids: ['deployers', 'family-ssh', 'web-admins'],
@@ -23,6 +25,7 @@ export function mockGroups4(): SSHHostGroupView[] {
       id: 'db',
       label: 'Databases',
       hosts: ['db-1'],
+      trust_command: 'curl -fsS https://hub.example.org/ssh/trust/db | sudo sh -s -- --host-group db',
       source_cidrs: ['10.0.0.0/8'],
       vpn_only: true,
       grants: 1,
