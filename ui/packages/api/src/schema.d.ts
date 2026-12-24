@@ -4994,6 +4994,44 @@ export interface components {
             backups_error?: string;
             /** @description The doctor couldn't be read. */
             doctor_error?: string;
+            /** @description The Settings tabs' attention (cached state only); null when it can't be read (settings_error). */
+            settings: components["schemas"]["SettingsAttention"] | null;
+            /** @description The Settings counts couldn't be read (a fixed sentence). */
+            settings_error?: string;
+        };
+        /** @description Every Settings tab's attention (hub.SettingsAttention, contract §11.7). */
+        SettingsAttention: {
+            /** @description Every Settings tab, always. */
+            tabs: {
+                signin: components["schemas"]["SettingsTabAttention"];
+                network: components["schemas"]["SettingsTabAttention"];
+                storage: components["schemas"]["SettingsTabAttention"];
+                mail: components["schemas"]["SettingsTabAttention"];
+                ai: components["schemas"]["SettingsTabAttention"];
+                servers: components["schemas"]["SettingsTabAttention"];
+                ssh: components["schemas"]["SettingsTabAttention"];
+                sources: components["schemas"]["SettingsTabAttention"];
+            } & {
+                [key: string]: components["schemas"]["SettingsTabAttention"];
+            };
+            /** @description The sum of the tabs' counts. */
+            count: number;
+            /**
+             * @description danger when any tab is danger, else warn when count > 0, else "".
+             * @enum {string}
+             */
+            tone: "" | "warn" | "danger";
+        };
+        /** @description One Settings tab's attention (hub.SettingsTabAttention). */
+        SettingsTabAttention: {
+            count: number;
+            /**
+             * @description "" when count is 0; danger when any of its reasons is.
+             * @enum {string}
+             */
+            tone: "" | "warn" | "danger";
+            /** @description Plain text in the Hub's own words, one per rule that counts; [] when count is 0. */
+            reasons: string[];
         };
         NavBackups: {
             core_stale: boolean;

@@ -11,6 +11,7 @@ describe('backupsNavBadges', () => {
         skipped_schedules: 1,
       },
       doctor: null,
+      settings: null,
     };
 
     const badges = backupsNavBadges(navCounts);
@@ -31,6 +32,7 @@ describe('backupsNavBadges', () => {
         skipped_schedules: 0,
       },
       doctor: null,
+      settings: null,
     };
 
     const badges = backupsNavBadges(navCounts);
@@ -47,6 +49,7 @@ describe('backupsNavBadges', () => {
     const navCounts: NavCounts = {
       backups: null,
       doctor: null,
+      settings: null,
     };
 
     const badges = backupsNavBadges(navCounts);
@@ -61,6 +64,7 @@ describe('backupsNavBadges', () => {
         skipped_schedules: 1,
       },
       doctor: null,
+      settings: null,
       backups_error: "backup_offsite.prom isn't a regular file",
     };
 
@@ -75,6 +79,7 @@ describe('backupsNavBadges', () => {
         skipped_schedules: 0,
       },
       doctor: null,
+      settings: null,
     };
 
     const badges = backupsNavBadges(navCounts);
@@ -94,6 +99,7 @@ describe('backupsNavBadges', () => {
         skipped_schedules: 3,
       },
       doctor: null,
+      settings: null,
     };
 
     const badges = backupsNavBadges(navCounts);
@@ -113,6 +119,7 @@ describe('backupsNavBadges', () => {
         skipped_schedules: 5,
       },
       doctor: null,
+      settings: null,
     };
 
     const badges = backupsNavBadges(navCounts);

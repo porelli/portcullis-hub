@@ -263,6 +263,7 @@ export const e2eDoctor: DoctorReport = {
 export const e2eNavCounts: NavCounts = {
   backups: { core_stale: true, core_overdue: false, skipped_schedules: 1 },
   doctor: { problems: 1, warnings: 3 },
+  settings: null,
 };
 
 /** The Rebind preview (doctor.html's fix panel): three lines, a warning, Immich's downtime. */

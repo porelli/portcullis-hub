@@ -160,6 +160,10 @@ export type CoreBackupRun = components['schemas']['CoreBackupRun'];
 export type BackupScheduleView = components['schemas']['BackupScheduleView'];
 /** GET /api/nav-counts: the navigation bar's badge counts. */
 export type NavCounts = components['schemas']['NavCounts'];
+/** NavCounts.settings: every Settings tab's attention (null when unreadable). */
+export type SettingsAttention = components['schemas']['SettingsAttention'];
+/** One Settings tab's attention: its count, tone and reasons. */
+export type SettingsTabAttention = components['schemas']['SettingsTabAttention'];
 /** One volume of a backup or restore step (OpStep.volumes). */
 export type VolumeProgress = components['schemas']['VolumeProgress'];
 /** A coded warning (OpRecord.warning_details, beside warnings). */

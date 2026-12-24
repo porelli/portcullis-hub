@@ -40,6 +40,10 @@ type navCounts struct {
 	Doctor       *navDoctor  `json:"doctor"`                  // nil when the caller can't read the doctor (folderAdmin)
 	BackupsError string      `json:"backups_error,omitempty"` // that source couldn't be read
 	DoctorError  string      `json:"doctor_error,omitempty"`  // that source couldn't be read
+	// Settings: the Settings tabs' attention (hub.SettingsAttention);
+	// nil when it can't be read (settings_error says so).
+	Settings      *hub.SettingsAttention `json:"settings"`
+	SettingsError string                 `json:"settings_error,omitempty"`
 }
 
 type navBackups struct {
@@ -95,7 +99,30 @@ func (s *Server) handleNavCounts(w http.ResponseWriter, r *http.Request) {
 		v.Doctor = &navDoctor{Problems: problems, Warnings: warnings}
 	}
 
+	// Settings: admins only (like the Settings reads), so everyone who
+	// reaches here. Cached state only; a tab whose read fails is 0 (the
+	// Hub logs why), and a read that fails as a whole is null with
+	// settings_error's fixed sentence.
+	v.Settings, v.SettingsError = s.navSettings(r)
+
 	writeJSON(w, v)
+}
+
+// navSettingsError is settings_error's fixed sentence (the error itself
+// is logged, never sent).
+const navSettingsError = "The Settings counts couldn't be read right now."
+
+// navSettings is nav-counts' settings: nil and navSettingsError when the
+// read fails as a whole (a panic past the per-tab recovery).
+func (s *Server) navSettings(r *http.Request) (a *hub.SettingsAttention, why string) {
+	defer func() {
+		if p := recover(); p != nil {
+			log.Printf("nav-counts: the Settings counts couldn't be read: %v", p)
+			a, why = nil, navSettingsError
+		}
+	}()
+	v := s.Hub.SettingsAttention(r.Context())
+	return &v, ""
 }
 
 // navDoctorError is doctor_error's fixed sentence for err: the error's own

@@ -8575,7 +8575,55 @@ components:
         doctor_error:
           type: string
           description: The doctor couldn't be read.
-      required: [backups, doctor]
+        settings:
+          description: The Settings tabs' attention (cached state only); null when it can't be read (settings_error).
+          oneOf: [{$ref: "#/components/schemas/SettingsAttention"}, {type: "null"}]
+        settings_error:
+          type: string
+          description: The Settings counts couldn't be read (a fixed sentence).
+      required: [backups, doctor, settings]
+    SettingsAttention:
+      type: object
+      description: Every Settings tab's attention (hub.SettingsAttention, contract §11.7).
+      additionalProperties: false
+      properties:
+        tabs:
+          type: object
+          description: Every Settings tab, always.
+          properties:
+            signin: {$ref: "#/components/schemas/SettingsTabAttention"}
+            network: {$ref: "#/components/schemas/SettingsTabAttention"}
+            storage: {$ref: "#/components/schemas/SettingsTabAttention"}
+            mail: {$ref: "#/components/schemas/SettingsTabAttention"}
+            ai: {$ref: "#/components/schemas/SettingsTabAttention"}
+            servers: {$ref: "#/components/schemas/SettingsTabAttention"}
+            ssh: {$ref: "#/components/schemas/SettingsTabAttention"}
+            sources: {$ref: "#/components/schemas/SettingsTabAttention"}
+          required: [signin, network, storage, mail, ai, servers, ssh, sources]
+          additionalProperties: {$ref: "#/components/schemas/SettingsTabAttention"}
+        count:
+          type: integer
+          description: The sum of the tabs' counts.
+        tone:
+          type: string
+          enum: ["", warn, danger]
+          description: danger when any tab is danger, else warn when count > 0, else "".
+      required: [tabs, count, tone]
+    SettingsTabAttention:
+      type: object
+      description: One Settings tab's attention (hub.SettingsTabAttention).
+      additionalProperties: false
+      properties:
+        count: {type: integer}
+        tone:
+          type: string
+          enum: ["", warn, danger]
+          description: '"" when count is 0; danger when any of its reasons is.'
+        reasons:
+          type: array
+          description: Plain text in the Hub's own words, one per rule that counts; [] when count is 0.
+          items: {type: string}
+      required: [count, tone, reasons]
     NavBackups:
       type: object
       additionalProperties: false

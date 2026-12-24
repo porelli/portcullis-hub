@@ -605,6 +605,9 @@ type Hub struct {
 	sourceSyncMu   sync.Mutex
 	sourceSyncStMu sync.Mutex
 	sourceSyncSt   *SourceSyncStatus
+	// settingsFail: a Settings tab whose attention read fails (tests only,
+	// FailSettingsTabForTest; settings_attention.go).
+	settingsFail atomic.Pointer[string]
 	// sweep: the guarded Keycloak stale-record sweep (usersweep.go).
 	sweep *userSweep
 	// syncMu: per template id, a *sync.Mutex around its support-file sync
