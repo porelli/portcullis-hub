@@ -145,6 +145,70 @@ describe('csp-manifest', () => {
     });
   });
 
+  // Replaces TestPagesLoadEachScriptOnce: a page loading a script twice
+  // runs its listeners twice.
+  describe('each script once', () => {
+    it('a page loading a script twice fails the build', () => {
+      const tmpDir = join(__dirname, '.test-tmp-twice');
+      rmSync(tmpDir, { recursive: true, force: true });
+      mkdirSync(join(tmpDir, 'access'), { recursive: true });
+
+      writeFileSync(join(tmpDir, 'access', 'index.html'), `<!DOCTYPE html>
+<html>
+<head>
+  <script src="/_next/static/x.js"></script>
+  <script src="/_next/static/y.js"></script>
+</head>
+<body><script src="/_next/static/x.js"></script></body>
+</html>`);
+
+      const result = runManifest(tmpDir);
+      expect(result.success).toBe(false);
+      expect(result.exitCode).toBe(1);
+      expect(result.stderr).toContain(join('access', 'index.html'));
+      expect(result.stderr).toContain('loads /_next/static/x.js twice');
+
+      rmSync(tmpDir, { recursive: true, force: true });
+    });
+
+    it('two identical inline scripts fail the build', () => {
+      const tmpDir = join(__dirname, '.test-tmp-twice-inline');
+      rmSync(tmpDir, { recursive: true, force: true });
+      mkdirSync(tmpDir, { recursive: true });
+
+      const s = 'self.__next_f.push([0]);';
+      writeFileSync(join(tmpDir, 'dup.html'), `<!DOCTYPE html>
+<html><head><script>${s}</script></head><body><script>${s}</script></body></html>`);
+
+      const result = runManifest(tmpDir);
+      expect(result.success).toBe(false);
+      expect(result.exitCode).toBe(1);
+      expect(result.stderr).toContain('dup.html');
+      expect(result.stderr).toContain('the same inline script twice');
+
+      rmSync(tmpDir, { recursive: true, force: true });
+    });
+
+    it('different scripts on one page and the same script on two pages pass', () => {
+      const tmpDir = join(__dirname, '.test-tmp-once');
+      rmSync(tmpDir, { recursive: true, force: true });
+      mkdirSync(tmpDir, { recursive: true });
+
+      const page = `<!DOCTYPE html>
+<html><head><script src="/_next/static/x.js"></script><script src="/_next/static/y.js"></script>
+<script>a()</script><script>b()</script></head><body></body></html>`;
+      writeFileSync(join(tmpDir, 'one.html'), page);
+      writeFileSync(join(tmpDir, 'two.html'), page);
+
+      const result = runManifest(tmpDir);
+      expect(result.success).toBe(true);
+      const manifest = JSON.parse(readFileSync(join(tmpDir, 'csp.json'), 'utf8'));
+      expect(manifest['one.html'].length).toBe(2);
+
+      rmSync(tmpDir, { recursive: true, force: true });
+    });
+  });
+
   describe('javascript: URL detection', () => {
     it('rejects javascript: URLs in href', () => {
       const tmpDir = join(__dirname, '.test-tmp-jsurl');

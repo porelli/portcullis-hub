@@ -43,6 +43,10 @@ function hasInlineEventHandler(node) {
 function extractHashes(htmlPath, htmlContent) {
   const doc = parse(htmlContent);
   const hashes = [];
+  // Each script once (replaces TestPagesLoadEachScriptOnce): a page
+  // loading a script twice runs its listeners twice.
+  const srcs = new Set();
+  const inline = new Set();
 
   function walk(node) {
     // Check for inline event handlers on any element
@@ -61,6 +65,11 @@ function extractHashes(htmlPath, htmlContent) {
         for (const attr of node.attrs) {
           if (attr.name === 'src') {
             hasSrc = true;
+            if (srcs.has(attr.value)) {
+              console.error(`${htmlPath} loads ${attr.value} twice`);
+              process.exit(1);
+            }
+            srcs.add(attr.value);
           }
           if (attr.name === 'type') {
             scriptType = attr.value;
@@ -74,6 +83,11 @@ function extractHashes(htmlPath, htmlContent) {
         if (node.childNodes && node.childNodes.length > 0) {
           for (const child of node.childNodes) {
             if (child.nodeName === '#text' && child.value) {
+              if (inline.has(child.value)) {
+                console.error(`${htmlPath} has the same inline script twice`);
+                process.exit(1);
+              }
+              inline.add(child.value);
               hashes.push(hashScript(child.value));
             }
           }
