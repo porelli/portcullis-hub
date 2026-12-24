@@ -74,6 +74,34 @@ export function formatHubHHMM(iso: string, zone: string): string {
   return withFields(iso, zone, (f) => `${pad(f.hour)}:${pad(f.minute)}`);
 }
 
+// The old when(): none, an unreadable time or one before 2000 (Go's zero
+// time) is "—".
+function when(iso: string): Date | null {
+  if (!iso) return null;
+  const d = new Date(iso);
+  return isNaN(d.getTime()) || d.getUTCFullYear() < 2000 ? null : d;
+}
+
+/**
+ * "22 Dec, 11:40" in zone, or "22 Dec 2025, 11:40" when its year (in
+ * zone) isn't nowMs's; "—" for none, an unreadable time or one before 2000.
+ */
+export function shortHubDateTime(iso: string, zone: string, nowMs: number): string {
+  const d = when(iso);
+  if (!d) return '—';
+  const f = fields(d, zone);
+  const year = f.year === fields(new Date(nowMs), zone).year ? '' : ` ${f.year}`;
+  return `${f.day} ${MONTHS[f.month - 1] ?? '?'}${year}, ${pad(f.hour)}:${pad(f.minute)}`;
+}
+
+/** "29 Dec 2026" in zone (a date without a time); "—" as shortHubDateTime. */
+export function hubDate(iso: string, zone: string): string {
+  const d = when(iso);
+  if (!d) return '—';
+  const f = fields(d, zone);
+  return `${f.day} ${MONTHS[f.month - 1] ?? '?'} ${f.year}`;
+}
+
 /** The old ago(): "9 days ago", "in 3 hours", "just now". */
 export function agoWords(iso: string, nowMs: number): string {
   const s = Math.round((nowMs - new Date(iso).getTime()) / 1000);
@@ -92,6 +120,10 @@ export interface HubTime {
   dateTime(iso: string): string;
   hhmm(iso: string): string;
   ago(iso: string, now?: number): string;
+  /** shortHubDateTime against now (default: this moment). */
+  short(iso: string, now?: number): string;
+  /** hubDate. */
+  date(iso: string): string;
 }
 
 /** The current time (ms), read at mount and again every intervalMs: the ago() words' "now". */
@@ -113,6 +145,8 @@ export function useHubTime(): HubTime {
       dateTime: (iso: string) => formatHubDateTime(iso, zone),
       hhmm: (iso: string) => formatHubHHMM(iso, zone),
       ago: (iso: string, now: number = Date.now()) => agoWords(iso, now),
+      short: (iso: string, now: number = Date.now()) => shortHubDateTime(iso, zone, now),
+      date: (iso: string) => hubDate(iso, zone),
     }),
     [zone]
   );
