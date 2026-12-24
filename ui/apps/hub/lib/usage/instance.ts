@@ -209,7 +209,8 @@ export function storageRows(g: InstanceUsage, now: Date = new Date()): StorageRo
     }
     const base = { kind, what: it.target, mono: true, inTotal: inTotal(it) };
     if (!isNum(it.alloc_bytes)) {
-      const why = (it.error || '').replace(/^(not measured:? ?)+/, '');
+      // Plan 5 Task 9: read why directly (the server already stripped the prefix).
+      const why = it.why || it.error || '';
       return { ...base, size: '', note: join([why ? NOT_MEASURED + ' (' + why + ')' : NOT_MEASURED, shared]), dim: false };
     }
     const stale = isStale(it.measured_at, now);

@@ -9,6 +9,7 @@
  * Every figure's reason is in words: "not measured (…)", "shared, not in
  * total", and a figure older than 48 h is dimmed with its age. On the
  * phone the rows stack.
+ * Plan 5 Task 9 adds: "Last hour" section with sparklines.
  */
 import * as React from 'react';
 import { Mono, Skeleton, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, cn, useMediaQuery } from '@portcullis/ui';
@@ -22,6 +23,7 @@ import {
   type UsageCard,
 } from '../../lib/usage/instance';
 import { useInstanceUsage, useUsageOverview } from '../../lib/usage/queries';
+import { Sparkline } from '../usage/sparkline';
 
 /**
  * A dimmed figure: the muted text colour, never an opacity (60 % opacity
@@ -149,6 +151,7 @@ export function UsageTab({ id }: { id: string }) {
   const overview = useUsageOverview();
   const wide = useMediaQuery('(min-width: 768px)');
   const ctrId = React.useId();
+  const histId = React.useId();
   const stId = React.useId();
 
   const g = usage.data;
@@ -166,6 +169,7 @@ export function UsageTab({ id }: { id: string }) {
   const host = overview.data && overview.data.hosts ? overview.data.hosts[g.server || 'primary'] : undefined;
   const status = statusText(g);
   const rows = storageRows(g, now);
+  const hist = g.history;
 
   return (
     <div className="space-y-4" data-usage-instance={id}>
@@ -186,6 +190,39 @@ export function UsageTab({ id }: { id: string }) {
         </h2>
         <Containers rows={containerRows(g, host)} wide={wide} headingId={ctrId} />
       </section>
+      {hist && Object.keys(hist.mem_bytes || {}).length > 0 && (
+        <section className={SECTION} aria-labelledby={histId} data-usage-history="">
+          <h2 id={histId} className="text-base font-semibold">
+            Last hour
+          </h2>
+          <Table aria-labelledby={histId}>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Container</TableHead>
+                <TableHead>CPU</TableHead>
+                <TableHead>Memory</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {Object.keys(hist.mem_bytes)
+                .sort()
+                .map((k) => (
+                  <TableRow key={k}>
+                    <TableCell>
+                      <Mono className="text-xs">{k}</Mono>
+                    </TableCell>
+                    <TableCell>
+                      <Sparkline values={hist.cpu_cores[k] || []} w={160} h={28} />
+                    </TableCell>
+                    <TableCell>
+                      <Sparkline values={hist.mem_bytes[k] || []} w={160} h={28} />
+                    </TableCell>
+                  </TableRow>
+                ))}
+            </TableBody>
+          </Table>
+        </section>
+      )}
       <section className={SECTION} aria-labelledby={stId}>
         <h2 id={stId} className="text-base font-semibold">
           Storage
