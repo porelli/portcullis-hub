@@ -1,6 +1,8 @@
 {
   "folders": [
     {"id": "photos", "name": "Photos", "path": "/srv/photos", "server": "", "description": "", "gid": 10100, "adopted": false, "uses": []},
-    {"id": "docs", "name": "Paperwork", "path": "/srv/docs", "server": "", "description": "", "gid": 10100, "adopted": false, "uses": []}
+    {"id": "docs", "name": "Paperwork", "path": "/srv/docs", "server": "", "description": "", "gid": 10100, "adopted": false, "uses": []},
+    {"id": "family-photos", "name": "Family photos", "path": "/srv/family-photos", "server": "", "description": "", "gid": 10100, "adopted": false, "uses": []},
+    {"id": "family-media", "name": "Family media", "path": "/srv/family-media", "server": "", "description": "", "gid": 10100, "adopted": false, "uses": []}
   ]
 }

@@ -1,0 +1,123 @@
+{
+  "generated_at": "2026-12-23T10:40:00Z",
+  "people": {
+    "rows": [
+      { "user": "anna", "by": "", "impersonated_by": "", "sessions": 2, "started": "2026-12-23T08:14:00Z", "last_access": "2026-12-23T10:39:20.000Z", "active": true },
+      { "user": "anna", "by": "admin@example.org", "impersonated_by": "", "sessions": 1, "started": "2026-12-23T10:22:00Z", "last_access": "2026-12-23T10:38:50.000Z", "active": true },
+      { "user": "bob", "by": "", "impersonated_by": "", "sessions": 1, "started": "2026-12-23T07:40:00Z", "last_access": "2026-12-23T10:28:00.000Z", "active": false },
+      { "user": "carla", "by": "", "impersonated_by": "", "sessions": 3, "started": "2026-12-23T06:55:00Z", "last_access": "2026-12-23T10:39:40.000Z", "active": true },
+      { "user": "dad", "by": "", "impersonated_by": "", "sessions": 1, "started": "2026-12-23T05:30:00Z", "last_access": "2026-12-23T08:40:00.000Z", "active": false },
+      { "user": "ema", "by": "", "impersonated_by": "admin@example.org", "sessions": 1, "started": "2026-12-23T09:20:00Z", "last_access": "2026-12-23T10:00:00.000Z", "active": false }
+    ],
+    "sessions": 9,
+    "total": 11,
+    "truncated": true,
+    "marks_partial": false
+  },
+  "impersonations": [
+    {
+      "id": "5f0c1d2e3a4b5c6d7e8f90a1b2c3d4e5",
+      "admin": "admin@example.org",
+      "person": "anna",
+      "reason": "checking her calendar sync",
+      "started": "2026-12-23T10:22:00Z",
+      "until": "2026-12-23T10:52:00Z"
+    }
+  ],
+  "apps": {
+    "rows": [
+      { "instance": "nextcloud-family", "name": "Nextcloud · Family", "opened": [{ "user": "anna", "at": "2026-12-23T10:31:00.000Z", "by": "" }, { "user": "carla", "at": "2026-12-23T10:28:00.000Z", "by": "" }], "net_rx_bps": 1258291.2, "net_tx_bps": 624640, "net_partial": false, "oidc_active": 4, "oidc_offline": 2, "quiet": false },
+      { "instance": "immich", "name": "Immich", "opened": [{ "user": "anna", "at": "2026-12-23T10:05:00.000Z", "by": "admin@example.org" }], "net_rx_bps": 419840, "net_tx_bps": 225280, "net_partial": false, "oidc_active": 1, "oidc_offline": 0, "quiet": false },
+      { "instance": "jellyfin", "name": "Jellyfin", "opened": [], "net_rx_bps": 30720, "net_tx_bps": 4404019.2, "net_partial": false, "oidc_active": null, "oidc_offline": null, "quiet": false },
+      { "instance": "homeassistant", "name": "Home Assistant", "opened": [{ "user": "dad", "at": "2026-12-23T09:58:00.000Z", "by": "" }], "net_rx_bps": 12288, "net_tx_bps": 9216, "net_partial": true, "oidc_active": null, "oidc_offline": null, "quiet": false },
+      { "instance": "vaultwarden", "name": "Vaultwarden", "opened": [], "net_rx_bps": 120, "net_tx_bps": 80, "net_partial": false, "oidc_active": null, "oidc_offline": null, "quiet": true },
+      { "instance": "paperless", "name": "Paperless", "opened": [], "net_rx_bps": 120, "net_tx_bps": 80, "net_partial": false, "oidc_active": null, "oidc_offline": null, "quiet": true },
+      { "instance": "gitea", "name": "Gitea", "opened": [], "net_rx_bps": 120, "net_tx_bps": 80, "net_partial": false, "oidc_active": null, "oidc_offline": null, "quiet": true },
+      { "instance": "wiki", "name": "Wiki", "opened": [], "net_rx_bps": 120, "net_tx_bps": 80, "net_partial": false, "oidc_active": null, "oidc_offline": null, "quiet": true },
+      { "instance": "navidrome", "name": "Navidrome", "opened": [], "net_rx_bps": 120, "net_tx_bps": 80, "net_partial": false, "oidc_active": null, "oidc_offline": null, "quiet": true },
+      { "instance": "firefly-iii", "name": "Firefly III", "opened": [], "net_rx_bps": 120, "net_tx_bps": 80, "net_partial": false, "oidc_active": null, "oidc_offline": null, "quiet": true },
+      { "instance": "wikijs", "name": "Wiki.js", "opened": [], "net_rx_bps": 120, "net_tx_bps": 80, "net_partial": false, "oidc_active": null, "oidc_offline": null, "quiet": true },
+      { "instance": "stalwart", "name": "Stalwart", "opened": [], "net_rx_bps": 120, "net_tx_bps": 80, "net_partial": false, "oidc_active": null, "oidc_offline": null, "quiet": true },
+      { "instance": "homebox", "name": "Homebox", "opened": [], "net_rx_bps": 120, "net_tx_bps": 80, "net_partial": false, "oidc_active": null, "oidc_offline": null, "quiet": true }
+    ],
+    "incomplete": false,
+    "partial": true
+  },
+  "ops": [
+    {
+      "key": "nextcloud-family",
+      "instance": "nextcloud-family",
+      "name": "Nextcloud · Family",
+      "op": "update",
+      "op_id": "op-nc-update",
+      "step": "Pulling images",
+      "index": 3,
+      "total": 7,
+      "at": "2026-12-23T10:37:55.000Z",
+      "actor": "admin@example.org",
+      "stoppable": true,
+      "stopping": false,
+      "link": "",
+      "target_label": "Nextcloud · Family",
+      "target_kind": "instance",
+      "actor_label": "admin@example.org"
+    },
+    {
+      "key": "_usage",
+      "op": "usage_measure",
+      "op_id": "op-usage-scheduled",
+      "step": "paperless",
+      "index": 4,
+      "total": 11,
+      "at": "2026-12-23T10:38:55.000Z",
+      "actor": "",
+      "stoppable": true,
+      "stopping": false,
+      "link": "#usage/storage",
+      "target_label": "storage",
+      "target_kind": "usage",
+      "actor_label": "schedule",
+      "open": { "route": "/usage/", "params": { "view": "storage" }, "label": "Open" }
+    }
+  ],
+  "failed_ops": [
+    {
+      "key": "gitea",
+      "instance": "gitea",
+      "name": "Gitea",
+      "op": "restore",
+      "op_id": "op-gitea-restore",
+      "step": "Restoring the volumes",
+      "index": 2,
+      "total": 4,
+      "at": "2026-12-23T09:51:00Z",
+      "actor": "admin@example.org",
+      "stoppable": false,
+      "stopping": false,
+      "link": "",
+      "error": "volume pc-gitea_data: no space left on device",
+      "target_label": "Gitea",
+      "target_kind": "instance",
+      "actor_label": "admin@example.org"
+    }
+  ],
+  "signins": {
+    "events": [
+      { "at": "2026-12-23T10:38:00.000Z", "user": "carla", "kind": "sign_in", "methods": ["security_key"], "error": "", "by": "" },
+      { "at": "2026-12-23T10:31:00.000Z", "user": "anna", "kind": "failed", "methods": ["totp"], "error": "invalid code", "by": "" },
+      { "at": "2026-12-23T10:22:00.000Z", "user": "anna", "kind": "impersonation", "methods": [], "error": "", "by": "admin@example.org" },
+      { "at": "2026-12-23T10:07:00.000Z", "user": "bob", "kind": "step_up", "methods": ["yubikey_cert"], "error": "", "by": "" },
+      { "at": "2026-12-23T10:04:00.000Z", "user": "", "removed": true, "kind": "failed", "methods": ["password"], "error": "", "by": "" },
+      { "at": "2026-12-23T10:01:00.000Z", "user": "", "unresolved": true, "kind": "confirmed", "methods": ["passkey_synced"], "error": "", "by": "" }
+    ],
+    "truncated": false,
+    "failures": 4,
+    "failures_incomplete": false,
+    "unknown_failures": 2,
+    "failed_ips": [
+      { "ip": "203.0.113.48", "count": 3 },
+      { "ip": "198.51.100.7", "count": 1 }
+    ]
+  },
+  "extras": { "vpn_online": 5, "ai_active": 1, "ai_incomplete": true }
+}

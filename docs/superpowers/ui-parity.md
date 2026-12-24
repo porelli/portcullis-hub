@@ -15,12 +15,12 @@ Columns: area | item | old source file:line | old test files | new test.
 | Updates (Plan 2) | 65 / 65 |
 | Apps, Marketplace, instance pages (Plan 3) | 511 / 511 |
 | Backups (Plan 4) | 46 / 46 |
-| Doctor + Usage + Live (Plan 5) | 133 / 135 |
+| Doctor + Usage + Live (Plan 5) | 135 / 135 |
 | Access (Plan 6) | 0 / 49 |
 | Settings (Plan 7) | 22 / 482 |
 | Audit + confirm page (Plan 8) | 0 / 27 |
 | people.<domain> (Plan 9) | 0 / 459 |
-| Total | 784 / 1806 |
+| Total | 786 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -765,9 +765,9 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Doctor + Usage + Live (Plan 5) | id `#usage-root` | web/index.html:984 | webui_usage_test.go | new test: ui/apps/hub/components/usage/usage-page.test.tsx::renders in #usage-root and opens on Share
 - [x] Doctor + Usage + Live (Plan 5) | id `#tab-live` | web/index.html:988 | webui_live_test.go | new test: ui/apps/hub/test/layout.test.tsx::nav: Doctor shows grey warnings and red problems; Doctor, Usage and Live link to their pages
 - [x] Doctor + Usage + Live (Plan 5) | id `#live-root` | web/index.html:990 | webui_live_test.go | new test: ui/apps/hub/components/live/live-page.test.tsx::failed refresh keeps the last answer with its time; hidden says paused
-- [ ] Doctor + Usage + Live (Plan 5) | route `/^doctor$/` | web/index.html:1338 | webui_backups_test.go, webui_doctorlink_test.go, webui_marketplace_test.go, webui_nav_test.go, webui_settingsnav_test.go | new test: —
+- [x] Doctor + Usage + Live (Plan 5) | route `/^doctor$/` | web/index.html:1338 | webui_backups_test.go, webui_doctorlink_test.go, webui_marketplace_test.go, webui_nav_test.go, webui_settingsnav_test.go | new test: ui/e2e/doctor.spec.ts::doctor link
 - [x] Doctor + Usage + Live (Plan 5) | route `/^usage(?:\/(share\|apps\|containers\|storage))?$/` | web/index.html:1339 | webui_backups_test.go, webui_doctorlink_test.go, webui_marketplace_test.go, webui_nav_test.go, webui_settingsnav_test.go | new test: ui/apps/hub/components/usage/usage-page.test.tsx::the old hash #usage/containers lands on By container
-- [ ] Doctor + Usage + Live (Plan 5) | route `/^live$/` | web/index.html:1340 | webui_backups_test.go, webui_doctorlink_test.go, webui_marketplace_test.go, webui_nav_test.go, webui_settingsnav_test.go | new test: —
+- [x] Doctor + Usage + Live (Plan 5) | route `/^live$/` | web/index.html:1340 | webui_backups_test.go, webui_doctorlink_test.go, webui_marketplace_test.go, webui_nav_test.go, webui_settingsnav_test.go | new test: ui/e2e/live.spec.ts::live page
 - [x] Doctor + Usage + Live (Plan 5) | hook `data-live-cant` | web/live.js:64 | webui_live_test.go | new test: ui/apps/hub/components/live/live-sections.test.tsx::a source that can't be read says so, never nobody
 - [x] Doctor + Usage + Live (Plan 5) | hook `data-live-empty` | web/live.js:66 | webui_live_test.go | new test: ui/apps/hub/components/live/live-sections.test.tsx::a source that can't be read says so, never nobody
 - [x] Doctor + Usage + Live (Plan 5) | hook `data-live-strip` | web/live.js:107 | webui_live_test.go | new test: ui/apps/hub/components/live/live-sections.test.tsx::sections render with their hooks

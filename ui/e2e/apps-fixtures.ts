@@ -39,6 +39,7 @@ import {
 } from '../apps/hub/test/fixtures/apps';
 import { mktCatalogList, mktRuntime, mktStatus } from '../apps/hub/test/fixtures/marketplace';
 import { REPO_ROOT } from './fixtures-hub';
+import { e2eUsageView } from './plan5-fixtures';
 
 export type Scenario = 'idle' | 'empty' | 'sweep-paused' | 'drift-error' | 'impersonating' | 'catalog-error';
 
@@ -51,62 +52,18 @@ export const DRIFT_REFUSAL = 'gitea has no drift any more';
 export const LONG_LABEL = 'Nextcloud of the Very Long Named Family Archive for Overflow';
 export const LONG_HOST = 'very-long-subdomain-name-for-the-overflow-checks.example.org';
 
-const GiB = 1 << 30;
-
 /** GET /api/templates: the Marketplace mockup's cards, nextcloud with its logo, then the Apps list's other templates. */
 export const e2eCatalog: CatalogEntry[] = [
   ...mktCatalogList.map((t) => (t.id === 'nextcloud' ? { ...t, logo_url: '/api/catalog/nextcloud/logo.svg' } : t)),
   ...appsCatalogList.filter((t) => !mktCatalogList.some((m) => m.id === t.id)),
 ];
 
-/** GET /api/usage: the drawer's host (3 GiB of RAM, 50 GiB free). */
-export const e2eUsage: UsageView = {
-  sampled_at: null,
-  interval_s: 0,
-  stale: false,
-  engine: { runtime: 'podman', verified: true },
-  hosts: {
-    primary: {
-      name: 'primary',
-      cpus: 4,
-      memory_bytes: 3 * GiB,
-      disk_free_bytes: 50 * GiB,
-      cpu_used_cores: null,
-      mem_used_bytes: null,
-      blk_read_bps: null,
-      blk_write_bps: null,
-    },
-  },
-  apps: [],
-  core: {
-    instance: 'core',
-    template: 'core',
-    name: 'core',
-    status: 'running',
-    server: 'primary',
-    jobs_done: 0,
-    jobs_failed: 0,
-    totals: {
-      cpu_cores: null,
-      mem_bytes: null,
-      mem_limit_bytes: null,
-      cpu_limit_cores: null,
-      pids: null,
-      pids_limit: null,
-      net_rx_bps: null,
-      net_tx_bps: null,
-      blk_read_bps: null,
-      blk_write_bps: null,
-    },
-    partial: false,
-    containers: [],
-  },
-  unknown_projects: [],
-  not_shown: 0,
-  over_limit: 0,
-  metrics_scraped: false,
-  window: '',
-} as UsageView;
+/**
+ * GET /api/usage: the drawer's host (3 GiB of RAM, 50 GiB free), with the
+ * Usage page's apps, containers and core around it (Plan 5 extends it:
+ * plan5-fixtures.ts e2eUsageView).
+ */
+export const e2eUsage: UsageView = e2eUsageView;
 
 /** Each recorded answer (the file under FIXTURES) and the shared fixture it must equal. */
 export const RECORDED: Record<string, unknown> = {

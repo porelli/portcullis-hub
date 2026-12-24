@@ -1,0 +1,142 @@
+{
+  "measured_at": "2026-12-23T07:40:00.000Z",
+  "running_op": null,
+  "metrics_scraped": true,
+  "disks": [
+    {
+      "server": "primary",
+      "dev": 2049,
+      "device": "8:1",
+      "role": "docker_data",
+      "path": "/var/lib/docker",
+      "free_bytes": 396210733056,
+      "total_bytes": 982473768960,
+      "used_percent": 59.7,
+      "owners": ["immich", "nextcloud-family", "paperless", "gitea", "jellyfin", "wiki", "vaultwarden"],
+      "core_backups": "/var/backups/portcullis",
+      "other_includes": ["system", "container_logs", "writable_layers", "build_cache", "core_backups"],
+      "reclaim": [
+        { "cmd": "docker image prune -a", "what": "unused_images" },
+        { "cmd": "docker builder prune", "what": "build_cache" }
+      ]
+    },
+    {
+      "server": "primary",
+      "dev": 2065,
+      "device": "8:17",
+      "role": "folder_root",
+      "path": "/srv",
+      "free_bytes": 107374182400,
+      "total_bytes": 3958241859994,
+      "used_percent": 97.3,
+      "owners": ["nextcloud-family", "immich", "jellyfin", "paperless"],
+      "other_includes": ["system"],
+      "reclaim": []
+    }
+  ],
+  "apps": [
+    {
+      "instance": "immich",
+      "name": "Immich",
+      "server": "primary",
+      "items": [
+        { "target": "pc-immich_library", "kind": "volume", "owner": "immich", "alloc_bytes": 212600881152, "apparent_bytes": 212600881152, "partial": false, "partial_reason": "", "in_total": true, "dev": 2049, "measured_at": "2026-12-23T07:40:00.000Z", "duration_ms": 1200, "services": ["immich-server.1"] },
+        { "target": "pc-immich_pgdata", "kind": "volume", "owner": "immich", "alloc_bytes": 10093173146, "apparent_bytes": 10093173146, "partial": false, "partial_reason": "", "in_total": true, "dev": 2049, "measured_at": "2026-12-23T07:40:00.000Z", "duration_ms": 1200, "services": [] },
+        { "target": "pc-immich_model-cache", "kind": "volume", "owner": "immich", "alloc_bytes": 4939212390, "apparent_bytes": 4939212390, "partial": false, "partial_reason": "", "in_total": true, "dev": 2049, "measured_at": "2026-12-23T07:40:00.000Z", "duration_ms": 1200, "services": ["immich-machine-learning.1"] },
+        { "target": "ghcr.io/immich-app/immich-server:v2.4.1", "kind": "image", "owner": "immich", "alloc_bytes": 2040109466, "apparent_bytes": 2040109466, "partial": false, "partial_reason": "", "in_total": false, "measured_at": "2026-12-23T07:40:00.000Z", "duration_ms": 1200 },
+        { "target": "family-photos", "kind": "folder", "owner": "immich", "alloc_bytes": 2089072092774, "apparent_bytes": 2089072092774, "partial": false, "partial_reason": "", "in_total": false, "dev": 2065, "measured_at": "2026-12-23T07:40:00.000Z", "duration_ms": 1200 }
+      ],
+      "total_alloc_bytes": 227633266688,
+      "partial": false
+    },
+    {
+      "instance": "nextcloud-family",
+      "name": "Nextcloud · Family",
+      "server": "primary",
+      "items": [
+        { "target": "pc-nextcloud-family_data", "kind": "volume", "owner": "nextcloud-family", "alloc_bytes": 90409061581, "apparent_bytes": 90409061581, "partial": false, "partial_reason": "", "in_total": true, "dev": 2049, "measured_at": "2026-12-23T07:40:00.000Z", "duration_ms": 1200, "services": ["app.1"] },
+        { "target": "pc-nextcloud-family_db", "kind": "volume", "owner": "nextcloud-family", "alloc_bytes": 12670153523, "apparent_bytes": 12670153523, "partial": false, "partial_reason": "", "in_total": true, "dev": 2049, "measured_at": "2026-12-23T07:40:00.000Z", "duration_ms": 1200, "services": ["db.1"] },
+        { "target": "nextcloud:30-apache", "kind": "image", "owner": "nextcloud-family", "alloc_bytes": 1395864371, "apparent_bytes": 1395864371, "partial": false, "partial_reason": "", "in_total": false, "measured_at": "2026-12-23T07:40:00.000Z", "duration_ms": 1200 },
+        { "target": "family-photos", "kind": "folder", "owner": "nextcloud-family", "alloc_bytes": 2089072092774, "apparent_bytes": 2089072092774, "partial": false, "partial_reason": "", "in_total": false, "dev": 2065, "measured_at": "2026-12-23T07:40:00.000Z", "duration_ms": 1200 }
+      ],
+      "total_alloc_bytes": 103079215104,
+      "partial": false
+    },
+    {
+      "instance": "paperless",
+      "name": "Paperless",
+      "server": "primary",
+      "items": [
+        { "target": "pc-paperless_data", "kind": "volume", "owner": "paperless", "alloc_bytes": 33285996544, "apparent_bytes": 33285996544, "partial": false, "partial_reason": "", "in_total": true, "dev": 2049, "measured_at": "2026-12-23T07:40:00.000Z", "duration_ms": 1200 },
+        { "target": "ghcr.io/paperless-ngx/paperless-ngx:2.14", "kind": "image", "owner": "paperless", "alloc_bytes": 1503238554, "apparent_bytes": 1503238554, "partial": false, "partial_reason": "", "in_total": false, "measured_at": "2026-12-23T07:40:00.000Z", "duration_ms": 1200 },
+        { "target": "scans", "kind": "folder", "owner": "paperless", "alloc_bytes": 340848604611, "apparent_bytes": 340848604611, "partial": false, "partial_reason": "", "in_total": false, "dev": 2065, "measured_at": "2026-12-23T07:40:00.000Z", "duration_ms": 1200 }
+      ],
+      "total_alloc_bytes": 33285996544,
+      "partial": false
+    },
+    {
+      "instance": "gitea",
+      "name": "Gitea",
+      "server": "primary",
+      "items": [
+        { "target": "pc-gitea_data", "kind": "volume", "owner": "gitea", "alloc_bytes": 14602888806, "apparent_bytes": 14602888806, "partial": false, "partial_reason": "", "in_total": true, "dev": 2049, "measured_at": "2026-12-23T07:40:00.000Z", "duration_ms": 1200 }
+      ],
+      "total_alloc_bytes": 14602888806,
+      "partial": false
+    },
+    {
+      "instance": "jellyfin",
+      "name": "Jellyfin",
+      "server": "primary",
+      "items": [
+        { "target": "pc-jellyfin_config", "kind": "volume", "owner": "jellyfin", "alloc_bytes": 6227702579, "apparent_bytes": 6227702579, "partial": false, "partial_reason": "", "in_total": true, "dev": 2049, "measured_at": "2026-12-23T07:40:00.000Z", "duration_ms": 1200, "services": ["jellyfin.1"] },
+        { "target": "jellyfin/jellyfin:10.10", "kind": "image", "owner": "jellyfin", "alloc_bytes": 1181116006, "apparent_bytes": 1181116006, "partial": false, "partial_reason": "", "in_total": false, "measured_at": "2026-12-23T07:40:00.000Z", "duration_ms": 1200 },
+        { "target": "family-media", "kind": "folder", "owner": "jellyfin", "alloc_bytes": 1319413953331, "apparent_bytes": 1319413953331, "partial": false, "partial_reason": "", "in_total": false, "dev": 2065, "measured_at": "2026-12-23T07:40:00.000Z", "duration_ms": 1200 },
+        { "target": "music", "kind": "folder", "owner": "jellyfin", "alloc_bytes": null, "apparent_bytes": null, "partial": false, "partial_reason": "", "in_total": false, "dev": 2065, "measured_at": null, "duration_ms": 1200, "why": "not measured yet" }
+      ],
+      "total_alloc_bytes": 6227702579,
+      "partial": false
+    },
+    {
+      "instance": "wiki",
+      "name": "Wiki",
+      "server": "primary",
+      "items": [
+        { "target": "pc-wiki_data", "kind": "volume", "owner": "wiki", "alloc_bytes": 2254857830, "apparent_bytes": 2254857830, "partial": false, "partial_reason": "", "in_total": true, "dev": 2049, "measured_at": "2026-12-23T07:40:00.000Z", "duration_ms": 1200 }
+      ],
+      "total_alloc_bytes": 2254857830,
+      "partial": false
+    },
+    {
+      "instance": "vaultwarden",
+      "name": "Vaultwarden",
+      "server": "primary",
+      "items": [
+        { "target": "pc-vaultwarden_data", "kind": "volume", "owner": "vaultwarden", "alloc_bytes": 536870912, "apparent_bytes": 536870912, "partial": false, "partial_reason": "", "in_total": true, "dev": 2049, "measured_at": "2026-12-23T07:40:00.000Z", "duration_ms": 1200, "services": ["vaultwarden.1"] }
+      ],
+      "total_alloc_bytes": 536870912,
+      "partial": false
+    }
+  ],
+  "folders": [
+    { "id": "family-photos", "name": "Family photos", "server": "primary", "alloc_bytes": 2089072092774, "partial": false, "used_by": ["immich", "nextcloud-family"], "measured_at": "2026-12-23T04:40:00.000Z" },
+    { "id": "family-media", "name": "Family media", "server": "primary", "alloc_bytes": 1319413953331, "partial": false, "used_by": ["jellyfin"], "measured_at": "2026-12-23T04:40:00.000Z" },
+    { "id": "scans", "name": "Scans", "server": "primary", "alloc_bytes": 340848604611, "partial": false, "used_by": ["paperless"], "measured_at": "2026-12-23T04:40:00.000Z" },
+    { "id": "music", "name": "Music", "server": "primary", "alloc_bytes": null, "partial": false, "used_by": ["jellyfin"], "measured_at": null, "note": "not measured yet" }
+  ],
+  "core": [
+    { "target": "hub_data", "kind": "volume", "owner": "", "alloc_bytes": 60773787238, "apparent_bytes": 60773787238, "partial": false, "partial_reason": "", "in_total": true, "dev": 2049, "measured_at": "2026-12-23T07:40:00.000Z", "duration_ms": 1200 },
+    { "target": "ghcr.io/portcullis/hub:2026.12", "kind": "image", "owner": "", "alloc_bytes": 644245094, "apparent_bytes": 644245094, "partial": false, "partial_reason": "", "in_total": false, "measured_at": "2026-12-23T07:40:00.000Z", "duration_ms": 1200 }
+  ],
+  "images": [
+    {
+      "server": "primary",
+      "measured_at": "2026-12-23T07:40:00.000Z",
+      "total": 55,
+      "core": { "count": 0, "untagged": 0, "bytes": null, "bytes_max": 0 },
+      "other": { "count": 0, "untagged": 0, "bytes": null, "bytes_max": 0 },
+      "unused": { "count": 23, "untagged": 4, "bytes": 44560285696, "bytes_max": 55834574848 }
+    }
+  ],
+  "backups": { "alloc_bytes": 41016937677, "archives": 14, "partial": false, "dev": 2049, "inside": "hub_data", "measured_at": "2026-12-23T07:40:00.000Z" }
+}
