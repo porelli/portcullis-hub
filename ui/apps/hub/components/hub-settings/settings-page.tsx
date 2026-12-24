@@ -16,8 +16,9 @@
  * - The section gets the URL's parameters when it is mounted (`query`) and
  *   reads its deep links from them once (useSectionQuery). A link to
  *   /settings/?… while the page is open (next/link keeps it mounted)
- *   shows its section, fresh, when it names another section or carries
- *   parameters; the section's own replace to ?section=<id> moves nothing.
+ *   shows its section fresh (the sidebar's /settings/ after a guarded
+ *   Leave too: the draft left is gone); the shown section's own URL
+ *   (?section=<id>: its replace, a pick) moves nothing.
  * - The leave guard: hub-shell mounts 3b's LeaveGuardProvider around every
  *   page, so the page mounts none (a second one would double the click and
  *   popstate guards). The tabs ask it before a switch; the sidebar, links
@@ -41,23 +42,31 @@ interface Visit {
   replace: boolean;
 }
 
-function visitOf(sp: URLSearchParams, n: number): Visit {
-  const { section, replace } = sectionOf(sp.get('section'), lastSection());
+/** last: the section shown last in this page load (none: Sign-in). */
+function visitOf(sp: URLSearchParams, n: number, last: SectionId | null): Visit {
+  const { section, replace } = sectionOf(sp.get('section'), last);
   return { section, query: new URLSearchParams(sp), n, replace };
 }
 
-const hasDeepLink = (sp: URLSearchParams) => [...sp.keys()].some((k) => k !== 'section');
+/** The URL a shown section leaves behind (its own replace, a pick, the page's ?section=signin). */
+const ownSearch = (s: SectionId) => new URLSearchParams({ section: s }).toString();
 
 export function SettingsPage({ sections = SECTION_COMPONENTS }: { sections?: SectionComponents }) {
   const sp = useSearchParams();
   const search = sp.toString();
-  const [visit, setVisit] = React.useState<Visit>(() => visitOf(sp, 0));
-  // The URL wins when it moves under the page (React's derived-state pattern).
+  // lastSection() is read once, for the first visit; later visits fall
+  // back to the shown section (the last one shown, by definition), so
+  // render never reads the module's state again.
+  const [visit, setVisit] = React.useState<Visit>(() => visitOf(sp, 0, lastSection()));
+  // The URL wins when it moves under the page (React's derived-state
+  // pattern). The shown section's own URL (?section=<id>, left by its
+  // replace, a pick or the page's) moves nothing; any other URL is a
+  // navigation (a link, the sidebar's /settings/ after a guarded Leave,
+  // Back) and is a fresh visit, so a draft the admin chose to leave is gone.
   const [seen, setSeen] = React.useState(search);
   if (search !== seen) {
     setSeen(search);
-    const next = visitOf(sp, visit.n + 1);
-    if (next.section !== visit.section || next.replace || hasDeepLink(sp)) setVisit(next);
+    if (search !== ownSearch(visit.section)) setVisit(visitOf(sp, visit.n + 1, visit.section));
   }
 
   React.useEffect(() => {

@@ -280,6 +280,59 @@ describe('<SettingsPage>', () => {
     expect(within(document.body).queryByRole('dialog')).toBeNull();
   });
 
+  it("a Leave through the sidebar's /settings/ visits the section fresh: its draft is gone", async () => {
+    // The sidebar's Settings link (next/link: a push to /settings/, the page
+    // kept mounted and re-rendered with the new search).
+    let mounts = 0;
+    function DirtyNetwork() {
+      const [n] = React.useState(() => ++mounts);
+      useLeaveGuard('domains', true, 'Network');
+      return <p data-stub="network">{`visit ${n}: 2 changes`}</p>;
+    }
+    const reg = { ...spyRegistry().reg, network: DirtyNetwork } as SectionComponents;
+    function Harness() {
+      const [, rerender] = React.useState(0);
+      return (
+        <>
+          <a
+            href="/settings/"
+            onClick={(e) => {
+              e.preventDefault();
+              window.history.pushState(null, '', '/settings/');
+              rerender((x) => x + 1);
+            }}
+          >
+            Settings
+          </a>
+          <SettingsPage sections={reg} />
+        </>
+      );
+    }
+    at('/settings/?section=network');
+    await show(<Harness />);
+    const link = within(document.body).getByRole('link', { name: 'Settings' });
+    const text = () => document.querySelector('[data-stub="network"]')!.textContent;
+    expect(text()).toBe('visit 1: 2 changes');
+
+    // Stay: nothing moves.
+    await userEvent.click(link);
+    let dlg = await waitFor(() => within(document.body).getByRole('dialog'));
+    expect(within(dlg).getByRole('heading', { name: 'Leave Network?' })).toBeTruthy();
+    await userEvent.click(within(dlg).getByRole('button', { name: 'Stay' }));
+    await waitFor(() => expect(within(document.body).queryByRole('dialog')).toBeNull());
+    expect(here()).toBe('/settings/?section=network');
+    expect(text()).toBe('visit 1: 2 changes');
+
+    // Leave: /settings/ shows Network (the last one shown), mounted fresh.
+    await userEvent.click(link);
+    dlg = await waitFor(() => within(document.body).getByRole('dialog'));
+    await userEvent.click(within(dlg).getByRole('button', { name: 'Leave' }));
+    await waitFor(() => expect(text()).toBe('visit 2: 2 changes'));
+    expect(here()).toBe('/settings/');
+    expect(frames()).toEqual(['network']);
+    expect(tab('network').getAttribute('aria-selected')).toBe('true');
+  });
+
   it('the header: Settings, then the section status line', async () => {
     const STATUS = 'SSH access is on · certificates last 8 h by default';
     function SSH() {

@@ -85,7 +85,10 @@ export function SettingsTabs({ current, onPick }: { current: SectionId; onPick: 
         role="tablist"
         aria-label="Settings sections"
         onKeyDown={onKeyDown}
-        className="flex snap-x overflow-x-auto [scrollbar-width:none]"
+        // relative: the counts' sr-only words (position: absolute) stay
+        // inside the scrolling strip; against the outer wrapper a far
+        // tab's words would widen the page at 390 px (Task 6's e2e).
+        className="relative flex snap-x overflow-x-auto [scrollbar-width:none]"
       >
         {SECTIONS.map(([id, label, Icon]) => {
           const on = id === current;
