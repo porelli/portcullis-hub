@@ -251,8 +251,10 @@ func (s *Server) peopleMux() *recordingMux {
 
 // nextUIPages are the old UI's page routes (html/template pages and
 // their assets) that NextUI drops: the Next export at "/" replaces them.
+// GET /confirm/{id} is not one: with NextUI it is the redirect to the
+// export's /confirm/?id=<id> (registerConfirm).
 var nextUIPages = map[string]bool{
-	"/": true, "/static/": true, "GET /confirm/{id}": true, "GET /signin": true,
+	"/": true, "/static/": true, "GET /signin": true,
 	"GET /impersonation/stop": true, "GET /vpn/{$}": true, "GET /vpn/assets/{file}": true,
 }
 

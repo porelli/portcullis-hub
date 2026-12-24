@@ -342,6 +342,73 @@ func TestSignOutOrigins(t *testing.T) {
 	}
 }
 
+// TestStrictConfirmPage (Plan 8 Task 1): the confirm page and its
+// payloads are no-store and X-Frame-Options: DENY; its HTML's form-action
+// is 'none' on the Hub app and exactly the sign-out origins on the people
+// app (never 'self'), with the hash-only script-src; every other page is
+// unchanged.
+func TestStrictConfirmPage(t *testing.T) {
+	const h1 = "sha256-2SmKENGwc1g33EvYXaxkGw887yekfl1TpU8vP1svz/o="
+	opts := Options{SignOutOrigins: func() []string {
+		return []string{"https://auth.example.org", "https://example.org", "http://evil.example"}
+	}}
+	fsys := testDist()
+	f := func(s string) *fstest.MapFile { return &fstest.MapFile{Data: []byte(s)} }
+	for _, app := range []string{"hub", "people"} {
+		fsys["dist/"+app+"/confirm/index.html"] = f("<html>confirm</html>")
+		fsys["dist/"+app+"/confirm/index.txt"] = f("payload")
+		fsys["dist/"+app+"/confirm/__next._tree.txt"] = f("tree")
+		fsys["dist/"+app+"/confirm/__next.confirm.__PAGE__.txt"] = f("page")
+	}
+	fsys["dist/hub/csp.json"] = f(`{"index.html":["` + hubHash + `"],"404.html":[],"apps/instance/index.html":[],"confirm/index.html":["` + h1 + `"]}`)
+	fsys["dist/people/csp.json"] = f(`{"index.html":[],"404.html":[],"confirm/index.html":["` + h1 + `"]}`)
+	strictPolicy := func(fa string) string {
+		return strings.Replace(strings.Replace(wantPolicy, "script-src 'self'", "script-src 'self' '"+h1+"'", 1), "form-action 'self'", "form-action "+fa, 1)
+	}
+	for app, wantCSP := range map[App]string{Hub: strictPolicy("'none'"), People: strictPolicy("https://auth.example.org https://example.org")} {
+		h, err := HandlerFS(fsys, app, opts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		get := func(target string) *httptest.ResponseRecorder {
+			rr := httptest.NewRecorder()
+			h.ServeHTTP(rr, httptest.NewRequest("GET", target, nil))
+			return rr
+		}
+		for _, target := range []string{"/confirm/", "/confirm/?id=7Q2M-KDWX", "/confirm/index.txt", "/confirm/__next._tree.txt", "/confirm/__next.confirm.__PAGE__.txt"} {
+			rr := get(target)
+			checkCommon(t, target, rr)
+			if rr.Code != 200 || rr.Header().Get("Cache-Control") != "no-store" || rr.Header().Get("X-Frame-Options") != "DENY" {
+				t.Errorf("%s %s = %d %v", app, target, rr.Code, rr.Header())
+			}
+			want := ""
+			if strings.HasPrefix(target, "/confirm/?") || target == "/confirm/" {
+				want = wantCSP
+			}
+			if v := rr.Header().Get("Content-Security-Policy"); v != want {
+				t.Errorf("%s %s: CSP = %q, want %q", app, target, v, want)
+			}
+		}
+		// Other pages: unchanged.
+		rr := get("/")
+		if rr.Header().Get("Cache-Control") != "no-cache" || rr.Header().Get("X-Frame-Options") != "" ||
+			!strings.Contains(rr.Header().Get("Content-Security-Policy"), "form-action 'self'") {
+			t.Errorf("%s /: %v", app, rr.Header())
+		}
+	}
+	// No valid sign-out origin: the people page's form-action is 'none',
+	// never an empty source list.
+	h, err := HandlerFS(fsys, People, Options{SignOutOrigins: func() []string { return []string{"http://evil.example"} }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rr := httptest.NewRecorder()
+	h.ServeHTTP(rr, httptest.NewRequest("GET", "/confirm/", nil))
+	if v := rr.Header().Get("Content-Security-Policy"); v != strictPolicy("'none'") {
+		t.Errorf("people without origins: CSP = %q", v)
+	}
+}
+
 // The real embed compiles with only README.md present (a fresh checkout).
 func TestEmbedCompiles(t *testing.T) {
 	if _, err := fs.Stat(dist, "dist/README.md"); err != nil {

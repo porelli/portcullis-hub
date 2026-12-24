@@ -56,6 +56,7 @@ var backupNoToolRoutes = map[string]string{
 // tool for them). Deviation of T17a, reported.
 var confirmationRoutes = map[string]string{
 	"GET /confirm/{id}":               "the confirmation page itself: only the person, in a browser",
+	"GET /api/me/confirmations/{id}":  "the confirmation page's data: only the person, in a browser",
 	"POST /api/me/confirmations/{id}": "approving or declining a confirmation: never through the AI",
 }
 

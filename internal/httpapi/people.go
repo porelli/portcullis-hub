@@ -65,7 +65,7 @@ func decodeLarge(w http.ResponseWriter, r *http.Request, limit int64, v interfac
 // registerPeopleApps registers the caller-only app routes of the people
 // listener (never the Hub listener): the caller is X-Forwarded-User,
 // lowercased; nothing about anyone else is answered. Contract §5.1 /
-// G12: exactly twenty-seven routes (peopleAppRoutes in people_test.go).
+// G12: exactly twenty-eight routes (peopleAppRoutes in people_test.go).
 func (s *Server) registerPeopleApps(mux routeMux) {
 	mux.HandleFunc("GET /api/me/apps", s.handleMyApps)
 	// The caller's own person-entered values (Task 15A, spec call 32).

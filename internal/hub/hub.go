@@ -1269,7 +1269,18 @@ const (
 	KindFreshAuthRequired = "fresh_auth_required" // freshauth.ErrRequired
 	KindInUse             = "in_use"              // ErrInUse: a host group, grants or hosts use
 	KindImpersonating     = "impersonating"       // set by RefuseWhileImpersonated only
+	KindTypedMismatch     = "typed_mismatch"      // ErrTypedMismatch: "type <check> to confirm" (409)
 )
+
+// ErrTypedMismatch is a confirmation approval whose typed check doesn't
+// match (Plan 8 Task 1).
+var ErrTypedMismatch = errors.New("typed check didn't match")
+
+// typedMismatchErr is the 409 "type <check> to confirm" that unwraps to
+// ErrTypedMismatch (the text stays exactly that).
+func typedMismatchErr(check string) error {
+	return &StatusError{Status: http.StatusConflict, Err: &wrappedErr{msg: fmt.Sprintf("type %s to confirm", check), err: ErrTypedMismatch}}
+}
 
 // ErrInUse is returned when a resource can't be deleted because it's in use
 // (Plan 6 Task 1). SSH host-group deletion wraps it when grants or hosts use the group.
@@ -1292,6 +1303,8 @@ func KindOf(err error) string {
 		return KindFreshAuthRequired
 	case errors.Is(err, ErrInUse):
 		return KindInUse
+	case errors.Is(err, ErrTypedMismatch):
+		return KindTypedMismatch
 	default:
 		return ""
 	}

@@ -4069,6 +4069,24 @@ paths:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
   /api/me/confirmations/{id}:
+    get:
+      operationId: getMeConfirmationsById
+      tags: [confirm]
+      x-portcullis-listener: both
+      x-portcullis-schema: todo
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
     post:
       operationId: postMeConfirmationsById
       tags: [confirm]
