@@ -18,9 +18,9 @@ Columns: area | item | old source file:line | old test files | new test.
 | Doctor + Usage + Live (Plan 5) | 135 / 135 |
 | Access (Plan 6) | 49 / 49 |
 | Settings (Plan 7) | 22 / 482 |
-| Audit + confirm page (Plan 8) | 26 / 27 |
+| Audit + confirm page (Plan 8) | 27 / 27 |
 | people.<domain> (Plan 9) | 0 / 459 |
-| Total | 861 / 1806 |
+| Total | 862 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -1391,7 +1391,7 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Audit + confirm page (Plan 8) | hook `data-audit-incomplete` | web/directory.js:2905 | — | new test: ui/apps/hub/components/audit/audit-page.test.tsx::incomplete and unavailable notes
 - [x] Audit + confirm page (Plan 8) | id `#tab-audit` | web/index.html:994 | — | new test: ui/apps/hub/components/audit/audit-page.test.tsx::mounts in #tab-audit #audit-root with the heading in #pd-audit-h
 - [x] Audit + confirm page (Plan 8) | id `#audit-root` | web/index.html:999 | — | new test: ui/apps/hub/components/audit/audit-page.test.tsx::mounts in #tab-audit #audit-root with the heading in #pd-audit-h
-- [ ] Audit + confirm page (Plan 8) | route `/^audit$/` | web/index.html:1346 | webui_backups_test.go, webui_doctorlink_test.go, webui_marketplace_test.go, webui_nav_test.go, webui_settingsnav_test.go | new test: —
+- [x] Audit + confirm page (Plan 8) | route `/^audit$/` | web/index.html:1346 | webui_backups_test.go, webui_doctorlink_test.go, webui_marketplace_test.go, webui_nav_test.go, webui_settingsnav_test.go | new test: ui/e2e/audit.spec.ts::audit page
 
 ## people.<domain> (Plan 9)
 

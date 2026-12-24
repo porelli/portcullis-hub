@@ -1,0 +1,23 @@
+{
+  "id": "3XQP-EXPD",
+  "state": "expired",
+  "tool": "portcullis__instance_delete",
+  "target": "Nextcloud · Family (nextcloud-family)",
+  "resource": "https://hub.example.org/mcp",
+  "client": "claude-desktop",
+  "consequences": [
+    "A backup of nextcloud-family is taken first.",
+    "The instance, its containers and its volumes are removed.",
+    "Its hostnames stop answering.",
+    "Its groups users_nextcloud-family and admin_nextcloud-family are kept."
+  ],
+  "arguments": "{\"backup_first\":true,\"instance\":\"nextcloud-family\",\"keep_volumes\":false}",
+  "typed": "delete nextcloud-family",
+  "created": "2026-12-22T10:43:10Z",
+  "expires": "2026-12-22T10:53:10Z",
+  "fresh_auth": {
+    "authorize_url": "https://auth.example.org/realms/portcullis/protocol/openid-connect/auth",
+    "client_id": "hub-fresh-auth",
+    "redirect_uri": "{{HUB_URL}}"
+  }
+}

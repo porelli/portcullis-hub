@@ -18,8 +18,9 @@ import (
 	"github.com/portcullis/hub/internal/hub"
 )
 
-// TestUIFixtureHubShapes: the fixture Hub's Doctor, Usage, Live and
-// Access mocks (Plans 5 and 6's suites, and the ones they extend) decode
+// TestUIFixtureHubShapes: the fixture Hub's Doctor, Usage, Live, Access,
+// Audit and confirm page mocks (Plans 5, 6 and 8's suites, and the ones
+// they extend) decode
 // into the real handlers' answers with no unknown field, so the suites
 // never test a shape the Hub doesn't send. The Access mocks also carry
 // every field Plan 6 added (a host's behind, accounts and notes, a host
@@ -46,6 +47,18 @@ func TestUIFixtureHubShapes(t *testing.T) {
 		"hub/_api_vpn_devices.json":                         &[]hub.HostDeviceView{},
 		"hub/_api_directory_users_anna_signin_history.json": &hub.HistoryPage{},
 		"people/_api_me_ssh.json":                           &hub.PersonSSH{},
+		// Plan 8: the Audit pages (read per filter by audit-confirm-fixtures.ts),
+		// the confirmations and the impersonating people session.
+		"hub/_api_audit_all.json":                     &auditPage{},
+		"hub/_api_audit_ai.json":                      &auditPage{},
+		"hub/_api_audit_access.json":                  &auditPage{},
+		"hub/_api_audit_access_unavailable.json":      &auditPage{},
+		"hub/_api_me_confirmations_7Q2M-KDWX.json":    &confirmationJSON{},
+		"hub/_api_me_confirmations_3XQP-APRV.json":    &confirmationJSON{},
+		"hub/_api_me_confirmations_3XQP-USED.json":    &confirmationJSON{},
+		"hub/_api_me_confirmations_3XQP-EXPD.json":    &confirmationJSON{},
+		"people/_api_me_confirmations_K4NB-PPLE.json": &confirmationJSON{},
+		"people/_api_session_impersonating.json":      &sessionView{},
 	} {
 		b, err := os.ReadFile(filepath.Join(nextFixtureDir, name))
 		if err != nil {

@@ -813,6 +813,7 @@
   "Audit + confirm page (Plan 8) | id `#pd-audit-h`": "ui/apps/hub/components/audit/audit-page.test.tsx::mounts in #tab-audit #audit-root with the heading in #pd-audit-h",
   "Audit + confirm page (Plan 8) | id `#tab-audit`": "ui/apps/hub/components/audit/audit-page.test.tsx::mounts in #tab-audit #audit-root with the heading in #pd-audit-h",
   "Audit + confirm page (Plan 8) | id `#audit-root`": "ui/apps/hub/components/audit/audit-page.test.tsx::mounts in #tab-audit #audit-root with the heading in #pd-audit-h",
+  "Audit + confirm page (Plan 8) | route `/^audit$/`": "ui/e2e/audit.spec.ts::audit page",
   "Audit + confirm page (Plan 8) | hook `data-audit-incomplete`": "ui/apps/hub/components/audit/audit-page.test.tsx::incomplete and unavailable notes",
   "Audit + confirm page (Plan 8) | id `#confirm`": "ui/packages/ui/src/confirm/confirm-page.test.tsx::renders the request with every id and data attribute",
   "Audit + confirm page (Plan 8) | hook `data-id`": "ui/packages/ui/src/confirm/confirm-page.test.tsx::renders the request with every id and data attribute",
