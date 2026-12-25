@@ -13,7 +13,7 @@ import (
 // TestPickRefusalMatchesHub's Go half): saving an instance's
 // sign_in_template as "Bad Id!", "nope" and a disabled "parked" each
 // refuses with field: "sign_in_template" (3c's FieldError), while a port
-// error has another field and the stale create error has none.
+// error has another field.
 func TestPickRefusalsCarryField(t *testing.T) {
 	f := newInstanceFixture(t, func(st *state.AppState) {
 		// Add a disabled "parked" template for testing
@@ -42,24 +42,28 @@ func TestPickRefusalsCarryField(t *testing.T) {
 		value *string
 		field string
 		code  string
+		msg   string
 	}{
 		{
 			name:  "bad id",
 			value: strPtr("Bad Id!"),
 			field: "sign_in_template",
 			code:  CodeInvalid,
+			msg:   `sign-in template "Bad Id!": not a template id`,
 		},
 		{
 			name:  "unknown template",
 			value: strPtr("nope"),
 			field: "sign_in_template",
 			code:  CodeUnknown,
+			msg:   "no sign-in template nope",
 		},
 		{
 			name:  "disabled template",
 			value: strPtr("parked"),
 			field: "sign_in_template",
 			code:  CodeNotAllowed,
+			msg:   `"Parked" is disabled: enable it first`,
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -81,8 +85,9 @@ func TestPickRefusalsCarryField(t *testing.T) {
 			if fe.Code != tc.code {
 				t.Errorf("%s: code = %q, want %q (msg=%q)", tc.name, fe.Code, tc.code, err.Error())
 			}
-			// Don't check the exact message - the brief says "keeping its text"
-			// means we preserve the existing error messages
+			if err.Error() != tc.msg {
+				t.Errorf("%s: message = %q, want %q", tc.name, err.Error(), tc.msg)
+			}
 		})
 	}
 
@@ -110,34 +115,11 @@ func TestPickRefusalsCarryField(t *testing.T) {
 		// Field is different from sign_in_template, as required
 	})
 
-	// Test that stale errors (like "the template changed while creating") have no field
-	t.Run("stale error no field", func(t *testing.T) {
-		// The stale create error from instances.go:640:
-		// fieldErr(409, "", CodeSyncing, "the template changed while creating: try again")
-		// This is hard to trigger in a unit test (requires catalog gen to change
-		// between check and commit), so we test the error construction directly.
-		staleErr := fieldErr(409, "", CodeSyncing, "the template changed while creating: try again")
+	// "the template changed while creating: try again" (instances.go,
+	// fieldErr(409, "", CodeSyncing, …)) carries no field by construction;
+	// reaching it needs a catalog generation change between the create's
+	// check and its commit, which this fixture can't stage (ledger ruling).
 
-		// Check it has the right status
-		if statusOf(staleErr) != 409 {
-			t.Errorf("stale error status = %d, want 409", statusOf(staleErr))
-		}
-
-		// Check it has NO field (field is empty string)
-		var fe *FieldError
-		if errors.As(staleErr, &fe) {
-			if fe.Field != "" {
-				t.Errorf("stale error has field %q, want empty field", fe.Field)
-			}
-		} else {
-			t.Error("stale error should have FieldError with empty field")
-		}
-
-		// Check the message is preserved
-		if staleErr.Error() != "the template changed while creating: try again" {
-			t.Errorf("stale error message = %q, want %q", staleErr.Error(), "the template changed while creating: try again")
-		}
-	})
 }
 
 func strPtr(s string) *string {
