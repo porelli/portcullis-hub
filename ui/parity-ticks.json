@@ -1016,5 +1016,17 @@
   "Settings (Plan 7) | hook `data-signin-blocked-none`": "ui/apps/hub/components/settings/signin-template.test.tsx::a new pick shows who it newly blocks, debounced, the latest wins; back shows the saved list",
   "Settings (Plan 7) | test `TestPickRefusalMatchesHub`": "ui/apps/hub/components/settings/signin-template.test.tsx::pick refusals by field only",
   "Settings (Plan 7) | hook `data-signin-pick-err`": "ui/apps/hub/components/settings/signin-template.test.tsx::pick refusals by field only",
-  "Settings (Plan 7) | test `TestRevokeOutcomePolls`": "ui/apps/hub/test/servers-revoke-outcome.test.ts::outcomes, case for case"
+  "Settings (Plan 7) | test `TestRevokeOutcomePolls`": "ui/apps/hub/test/servers-revoke-outcome.test.ts::outcomes, case for case",
+  "Settings (Plan 7) | test `TestServersPanel`": "ui/apps/hub/components/hub-settings/servers/servers-card.test.tsx::rows, words and actions",
+  "Settings (Plan 7) | hook `data-servers`": "ui/apps/hub/components/hub-settings/servers/servers-card.test.tsx::rows, words and actions",
+  "Settings (Plan 7) | hook `data-server`": "ui/apps/hub/components/hub-settings/servers/servers-card.test.tsx::rows, words and actions",
+  "Settings (Plan 7) | hook `data-srv-act`": "ui/apps/hub/components/hub-settings/servers/servers-card.test.tsx::rows, words and actions",
+  "Settings (Plan 7) | hook `data-server-detail`": "ui/apps/hub/components/hub-settings/servers/servers-card.test.tsx::rows, words and actions",
+  "Settings (Plan 7) | value `data-srv-act=\"details\"`": "ui/apps/hub/components/hub-settings/servers/servers-card.test.tsx::rows, words and actions",
+  "Settings (Plan 7) | value `data-srv-act=\"stop-enrol\"`": "ui/apps/hub/components/hub-settings/servers/servers-card.test.tsx::rows, words and actions",
+  "Settings (Plan 7) | value `data-srv-act=\"revoke\"`": "ui/apps/hub/components/hub-settings/servers/servers-card.test.tsx::rows, words and actions",
+  "Settings (Plan 7) | value `data-srv-act=\"remove\"`": "ui/apps/hub/components/hub-settings/servers/servers-card.test.tsx::rows, words and actions",
+  "Settings (Plan 7) | id `#servers-root`": "ui/apps/hub/components/hub-settings/sections/servers.test.tsx::mounts in #servers-root; HA in #ha-section #ha-root on kubernetes only",
+  "Settings (Plan 7) | id `#ha-section`": "ui/apps/hub/components/hub-settings/sections/servers.test.tsx::mounts in #servers-root; HA in #ha-section #ha-root on kubernetes only",
+  "Settings (Plan 7) | id `#ha-root`": "ui/apps/hub/components/hub-settings/sections/servers.test.tsx::mounts in #servers-root; HA in #ha-section #ha-root on kubernetes only"
 }

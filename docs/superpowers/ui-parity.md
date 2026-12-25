@@ -17,10 +17,10 @@ Columns: area | item | old source file:line | old test files | new test.
 | Backups (Plan 4) | 46 / 46 |
 | Doctor + Usage + Live (Plan 5) | 135 / 135 |
 | Access (Plan 6) | 49 / 49 |
-| Settings (Plan 7) | 210 / 481 |
+| Settings (Plan 7) | 222 / 481 |
 | Audit + confirm page (Plan 8) | 27 / 27 |
 | people.<domain> (Plan 9) | 0 / 460 |
-| Total | 1050 / 1806 |
+| Total | 1062 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -892,7 +892,7 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Settings (Plan 7) | test `TestWebMailStates` | internal/httpapi/webui_mail_test.go:186 | webui_mail_test.go | new test: —
 - [ ] Settings (Plan 7) | test `TestWebMailSensitiveAndFormer` | internal/httpapi/webui_mail_test.go:270 | webui_mail_test.go | new test: —
 - [ ] Settings (Plan 7) | test `TestWebMailAdminView` | internal/httpapi/webui_mail_test.go:303 | webui_mail_test.go | new test: —
-- [ ] Settings (Plan 7) | test `TestServersPanel` | internal/httpapi/webui_servers_test.go:18 | webui_servers_test.go | new test: —
+- [x] Settings (Plan 7) | test `TestServersPanel` | internal/httpapi/webui_servers_test.go:18 | webui_servers_test.go | new test: ui/apps/hub/components/hub-settings/servers/servers-card.test.tsx::rows, words and actions
 - [ ] Settings (Plan 7) | test `TestJoinCodeDialogForgets` | internal/httpapi/webui_servers_test.go:39 | webui_servers_test.go | new test: —
 - [ ] Settings (Plan 7) | test `TestInstanceServerSection` | internal/httpapi/webui_servers_test.go:90 | webui_servers_test.go | new test: —
 - [ ] Settings (Plan 7) | test `TestInstanceServerSectionOnlyWhenUseful` | internal/httpapi/webui_servers_test.go:119 | webui_servers_test.go | new test: —
@@ -1049,9 +1049,9 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Settings (Plan 7) | id `#ai-root` | web/index.html:1079 | webui_settingsnav_test.go | new test: —
 - [x] Settings (Plan 7) | id `#settings-servers` | web/index.html:1082 | webui_ha_test.go | new test: ui/apps/hub/components/hub-settings/settings-page.test.tsx::frames hold the old roots in order
 - [x] Settings (Plan 7) | value `data-settings-section="servers"` | web/index.html:1082 | webui_settingsnav_test.go | new test: ui/apps/hub/components/hub-settings/settings-page.test.tsx::frames hold the old roots in order
-- [ ] Settings (Plan 7) | id `#servers-root` | web/index.html:1088 | webui_settingsnav_test.go | new test: —
-- [ ] Settings (Plan 7) | id `#ha-section` | web/index.html:1091 | webui_ha_test.go | new test: —
-- [ ] Settings (Plan 7) | id `#ha-root` | web/index.html:1097 | webui_ha_test.go | new test: —
+- [x] Settings (Plan 7) | id `#servers-root` | web/index.html:1088 | webui_settingsnav_test.go | new test: ui/apps/hub/components/hub-settings/sections/servers.test.tsx::mounts in #servers-root; HA in #ha-section #ha-root on kubernetes only
+- [x] Settings (Plan 7) | id `#ha-section` | web/index.html:1091 | webui_ha_test.go | new test: ui/apps/hub/components/hub-settings/sections/servers.test.tsx::mounts in #servers-root; HA in #ha-section #ha-root on kubernetes only
+- [x] Settings (Plan 7) | id `#ha-root` | web/index.html:1097 | webui_ha_test.go | new test: ui/apps/hub/components/hub-settings/sections/servers.test.tsx::mounts in #servers-root; HA in #ha-section #ha-root on kubernetes only
 - [x] Settings (Plan 7) | id `#settings-ssh` | web/index.html:1101 | — | new test: ui/apps/hub/components/hub-settings/settings-page.test.tsx::frames hold the old roots in order
 - [x] Settings (Plan 7) | value `data-settings-section="ssh"` | web/index.html:1101 | webui_settingsnav_test.go | new test: ui/apps/hub/components/hub-settings/settings-page.test.tsx::frames hold the old roots in order
 - [ ] Settings (Plan 7) | id `#ssh-settings-root` | web/index.html:1106 | webui_settingsnav_test.go | new test: —
@@ -1208,14 +1208,14 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Settings (Plan 7) | confirm `'Turn mail off for ' + row.dataset.mailDomain + '? ' + DRAIN_WARNING` | web/mail.js:243 | webui_mail_test.go, webui_nav_test.go | new test: —
 - [x] Settings (Plan 7) | fresh-auth `PortcullisFreshAuth.start` | web/mail.js:257 | webui_mail_test.go, webui_nav_test.go | new test: ui/apps/hub/components/hub-settings/card-footer.test.tsx::a fresh Save opens the sign-in window inside the click
 - [x] Settings (Plan 7) | fresh-auth `PortcullisFreshAuth.start` | web/mail.js:290 | webui_mail_test.go, webui_nav_test.go | new test: ui/apps/hub/components/hub-settings/card-footer.test.tsx::a fresh Save opens the sign-in window inside the click
-- [ ] Settings (Plan 7) | hook `data-servers` | web/servers.js:93 | webui_servers_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-server` | web/servers.js:97 | webui_servers_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-srv-act` | web/servers.js:110 | webui_servers_test.go | new test: —
-- [ ] Settings (Plan 7) | value `data-srv-act="details"` | web/servers.js:110 | webui_servers_test.go | new test: —
-- [ ] Settings (Plan 7) | value `data-srv-act="stop-enrol"` | web/servers.js:111 | webui_servers_test.go | new test: —
-- [ ] Settings (Plan 7) | value `data-srv-act="revoke"` | web/servers.js:112 | webui_servers_test.go | new test: —
-- [ ] Settings (Plan 7) | value `data-srv-act="remove"` | web/servers.js:113 | webui_servers_test.go, webui_totp_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-server-detail` | web/servers.js:114 | webui_servers_test.go | new test: —
+- [x] Settings (Plan 7) | hook `data-servers` | web/servers.js:93 | webui_servers_test.go | new test: ui/apps/hub/components/hub-settings/servers/servers-card.test.tsx::rows, words and actions
+- [x] Settings (Plan 7) | hook `data-server` | web/servers.js:97 | webui_servers_test.go | new test: ui/apps/hub/components/hub-settings/servers/servers-card.test.tsx::rows, words and actions
+- [x] Settings (Plan 7) | hook `data-srv-act` | web/servers.js:110 | webui_servers_test.go | new test: ui/apps/hub/components/hub-settings/servers/servers-card.test.tsx::rows, words and actions
+- [x] Settings (Plan 7) | value `data-srv-act="details"` | web/servers.js:110 | webui_servers_test.go | new test: ui/apps/hub/components/hub-settings/servers/servers-card.test.tsx::rows, words and actions
+- [x] Settings (Plan 7) | value `data-srv-act="stop-enrol"` | web/servers.js:111 | webui_servers_test.go | new test: ui/apps/hub/components/hub-settings/servers/servers-card.test.tsx::rows, words and actions
+- [x] Settings (Plan 7) | value `data-srv-act="revoke"` | web/servers.js:112 | webui_servers_test.go | new test: ui/apps/hub/components/hub-settings/servers/servers-card.test.tsx::rows, words and actions
+- [x] Settings (Plan 7) | value `data-srv-act="remove"` | web/servers.js:113 | webui_servers_test.go, webui_totp_test.go | new test: ui/apps/hub/components/hub-settings/servers/servers-card.test.tsx::rows, words and actions
+- [x] Settings (Plan 7) | hook `data-server-detail` | web/servers.js:114 | webui_servers_test.go | new test: ui/apps/hub/components/hub-settings/servers/servers-card.test.tsx::rows, words and actions
 - [ ] Settings (Plan 7) | hook `data-srv-add` | web/servers.js:118 | webui_servers_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-srv-add-id` | web/servers.js:119 | webui_servers_test.go | new test: —
 - [ ] Settings (Plan 7) | id `#srv-add-id` | web/servers.js:119 | webui_servers_test.go | new test: —
