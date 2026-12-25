@@ -8,7 +8,8 @@ import * as React from 'react';
 import type { AISettingsView, ProviderKindView, ProviderView } from '@portcullis/api';
 import { ConfirmProvider, Toaster } from '@portcullis/ui';
 import { AISupportCard } from './ai-support-card';
-import { useAISettings } from '../../../lib/hub-settings/ai/queries';
+import { ProviderSheet } from './provider-sheet';
+import { useAIProviders, useAISettings } from '../../../lib/hub-settings/ai/queries';
 import { NAV_COUNTS_KEY } from '../../../lib/nav/queries';
 import { IMPERSONATING, json, makeSession, mockApi, renderWithSession, type Route } from '../../../../../packages/ui/test/session-fixture';
 import type { QueryClient } from '@tanstack/react-query';
@@ -109,6 +110,54 @@ export const KINDS: ProviderKindView[] = [
   },
 ];
 
+/** The API's azure_openai kind (its fields as internal/hub/ai_providers.go draws them). */
+export const AZURE_KIND: ProviderKindView = {
+  kind: 'azure_openai',
+  label: 'Azure OpenAI',
+  egress: 'external',
+  fetch: false,
+  offered: true,
+  fields: [
+    { name: 'instance_name', label: 'Azure resource name (or a base URL)', secret: false, required: true, input: 'text' },
+    { name: 'api_version', label: 'API version', secret: false, required: true, input: 'text' },
+    {
+      name: 'deployments',
+      label: 'Deployments (one per line: deployment = model)',
+      secret: false,
+      required: true,
+      input: 'deployments',
+    },
+    { name: 'key', label: 'API key', secret: true, required: true, input: 'password' },
+  ],
+};
+
+/** The API's litellm kind: the instance picker, the Hub's base URL, a virtual key. */
+export const LITELLM_KIND: ProviderKindView = {
+  kind: 'litellm',
+  label: 'LiteLLM (installed here)',
+  egress: 'self_hosted',
+  fetch: true,
+  offered: true,
+  fields: [
+    { name: 'instance', label: 'LiteLLM instance', secret: false, required: true, input: 'instance', options: ['litellm'] },
+    { name: 'key', label: 'Virtual key', secret: true, required: true, input: 'password' },
+  ],
+};
+
+/** The API's bedrock kind: two secrets. */
+export const BEDROCK_KIND: ProviderKindView = {
+  kind: 'bedrock',
+  label: 'Amazon Bedrock',
+  egress: 'external',
+  fetch: false,
+  offered: true,
+  fields: [
+    { name: 'region', label: 'AWS region', secret: false, required: true, input: 'region' },
+    { name: 'access_key_id', label: 'Access key ID', secret: true, required: true, input: 'password' },
+    { name: 'secret_access_key', label: 'Secret access key', secret: true, required: true, input: 'password' },
+  ],
+};
+
 export interface Sent {
   method: string;
   path: string;
@@ -165,6 +214,49 @@ function CardHarness() {
 export function renderCard() {
   return renderAI(<CardHarness />);
 }
+
+/**
+ * The provider sheet from the ['ai','providers'] read, as the section
+ * draws it: an opener button (data-test-opener) opens it again; open: shown
+ * at first.
+ */
+export function SheetHarness({
+  name,
+  focusField,
+  open: initiallyOpen = true,
+  onClose,
+}: {
+  name?: string;
+  focusField?: string;
+  open?: boolean;
+  onClose?: () => void;
+}) {
+  const q = useAIProviders();
+  const [open, setOpen] = React.useState(initiallyOpen);
+  if (!q.data) return null;
+  const p = name ? q.data.providers.find((x) => x.name === name) : undefined;
+  return (
+    <>
+      <button type="button" data-test-opener="" onClick={() => setOpen(true)}>
+        Open the sheet
+      </button>
+      {open ? (
+        <ProviderSheet
+          provider={p}
+          kinds={q.data.kinds}
+          focusField={focusField}
+          onClose={() => {
+            setOpen(false);
+            onClose?.();
+          }}
+        />
+      ) : null}
+    </>
+  );
+}
+
+/** The sheet's form, once it is drawn. */
+export const sheetForm = () => document.getElementById('ai-prov-form') as HTMLFormElement | null;
 
 /** Marks the Settings counts as read and fresh: countsInvalidated tells whether a write read them again. */
 export function seedCounts(client: QueryClient): void {

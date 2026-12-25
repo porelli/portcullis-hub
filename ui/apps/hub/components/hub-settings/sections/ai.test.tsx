@@ -104,4 +104,27 @@ describe('<AiSection>', () => {
     await waitFor(() => expect(status()).toBe('AI support is on · 2 of 3 clients offered · 2 model providers'));
     expect(b.sent.filter((s) => s.path === '/api/ai/providers')).toHaveLength(1);
   });
+
+  it('Add and Edit… open the provider sheet; closing gives the focus back', async () => {
+    const { container } = mount();
+    await waitFor(() => expect(container.querySelectorAll('[data-ai-provider]')).toHaveLength(2));
+    const add = container.querySelector<HTMLButtonElement>('[data-ai-prov-add]')!;
+    await waitFor(() => expect(add.disabled).toBe(false));
+    add.focus();
+    fireEvent.click(add);
+    await waitFor(() => expect(document.getElementById('ai-modal-title')?.textContent).toBe('Add a model provider'));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(document.getElementById('ai-modal')).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(add));
+
+    const edit = container.querySelector<HTMLButtonElement>('[data-ai-prov-edit="anthropic"]')!;
+    edit.focus();
+    fireEvent.click(edit);
+    await waitFor(() => expect(document.getElementById('ai-modal-title')?.textContent).toBe('Edit anthropic'));
+    expect(document.getElementById('ai-prov-form')!.getAttribute('data-name')).toBe('anthropic');
+    fireEvent.keyDown(document.activeElement || document.body, { key: 'Escape' });
+    await waitFor(() => expect(document.getElementById('ai-modal')).toBeNull());
+    // The table may have drawn its row again meanwhile: the focus is on that row's Edit….
+    await waitFor(() => expect(document.activeElement?.getAttribute('data-ai-prov-edit')).toBe('anthropic'));
+  });
 });

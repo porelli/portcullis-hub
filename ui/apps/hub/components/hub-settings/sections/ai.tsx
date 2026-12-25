@@ -7,8 +7,8 @@
  * Inside #ai-root, in order: the sr-only h2 "AI" (the frame has none),
  * <JumpLinks> to the cards and the AI support card's blocks (AI_JUMPS),
  * <AISupportCard> (id="ai-support"), then <ProvidersCard>
- * (id="ai-providers"), whose Add and Edit… set the
- * section's provider sheet target (the sheet itself is Task 6's).
+ * (id="ai-providers"), whose Add and Edit… open <ProviderSheet> (was
+ * #ai-modal) for an add or that provider.
  *
  * The two reads load and fail on their own: a failed GET /api/ai/settings
  * shows "The AI settings couldn't be loaded: <status> <message>." with
@@ -18,12 +18,17 @@
  * loaded); with the settings failed it says so, with the providers'
  * count once they have loaded.
  *
- * The deep link (?provider=&field=, Task 6) is read once by
- * useSectionQuery, which also replaces the URL with sectionHref('ai').
+ * The deep link (?provider=&field=) is read once by useSectionQuery, which
+ * also replaces the URL with sectionHref('ai'). Once both reads have
+ * answered, providerDeepLink decides: that provider's sheet with that
+ * secret focused and flashed, or its note in #ai-providers-result (Review
+ * Focus 3).
  */
 import * as React from 'react';
 import type { ProviderView } from '@portcullis/api';
 import { Skeleton } from '@portcullis/ui';
+import { providerDeepLink } from '../ai/deep-link';
+import { AINote, ProviderSheet } from '../ai/provider-sheet';
 import type { SectionProps } from '../sections';
 import { JumpLinks, type JumpItem } from '../jump-links';
 import { useSectionStatus } from '../section-status';
@@ -50,16 +55,38 @@ export const SETTINGS_LOAD_FAILED = "The AI settings couldn't be loaded";
 export type ProviderSheetTarget = { mode: 'add' } | { mode: 'edit'; name: string } | null;
 
 export function AiSection({ query }: SectionProps) {
-  // Task 6 acts on the deep link (?provider=&field=); read once here.
-  const _link = useSectionQuery('ai', query);
+  // The deep link (?provider=&field=), read once; the URL is already sectionHref('ai').
+  const link = useSectionQuery('ai', query);
   const settings = useAISettings();
   const providers = useAIProviders();
   const list = providers.data?.providers;
-  // The provider sheet's target: Task 6 renders the sheet from it (and the
-  // deep link's note into the card's note slot).
-  const [_sheet, setSheet] = React.useState<ProviderSheetTarget>(null);
+  const kinds = providers.data?.kinds;
+  // The provider sheet's target, and the deep link's field to focus in it.
+  const [sheet, setSheet] = React.useState<ProviderSheetTarget>(null);
+  const [focusField, setFocusField] = React.useState<string | undefined>();
+  const [linkNote, setLinkNote] = React.useState<string | undefined>();
   const openAdd = React.useCallback(() => setSheet({ mode: 'add' }), []);
   const openEdit = React.useCallback((p: ProviderView) => setSheet({ mode: 'edit', name: p.name }), []);
+  const closeSheet = React.useCallback(() => {
+    setSheet(null);
+    setFocusField(undefined);
+  }, []);
+
+  // The deep link acts once, when both reads have answered (Review Focus 3):
+  // state set while rendering, guarded by linked (React's "adjust state
+  // when a prop changes" pattern, no effect).
+  const [linked, setLinked] = React.useState(false);
+  if (!linked && list && !settings.isPending) {
+    setLinked(true);
+    const r = providerDeepLink(link, list);
+    if (r.note) setLinkNote(r.note);
+    else if (r.open) {
+      setFocusField(r.open.field);
+      setSheet({ mode: 'edit', name: r.open.provider });
+    }
+  }
+
+  const edited = sheet?.mode === 'edit' ? list?.find((p) => p.name === sheet.name) : undefined;
 
   useSectionStatus(
     settings.data
@@ -92,7 +119,15 @@ export function AiSection({ query }: SectionProps) {
         onRetry={() => void providers.refetch()}
         onAdd={openAdd}
         onEdit={openEdit}
+        note={
+          linkNote ? (
+            <AINote data-ai-link-note="">{linkNote}</AINote>
+          ) : null
+        }
       />
+      {kinds && (sheet?.mode === 'add' || edited) ? (
+        <ProviderSheet provider={edited} kinds={kinds} focusField={focusField} onClose={closeSheet} />
+      ) : null}
     </div>
   );
 }
