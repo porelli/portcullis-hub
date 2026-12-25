@@ -90,6 +90,8 @@ function serve(o: Serve = {}) {
       [`POST /api/instances/${id}/settings/records/shares`]: () => json({ id: 'nnnnnnnn', rev: 'r2' }),
       'GET /api/folders': () => json({ folders: editorFolders }),
       'GET /api/usage': () => json({}),
+      // The template pick asks who a new pick blocks (information only).
+      'POST /api/signin/impact': () => json({ affected: [], unknown: '' }),
     },
   });
   const count = (method: string, suffix: string) => sent.filter((s) => s.method === method && s.path === `/api/instances/${id}${suffix}`).length;
@@ -389,7 +391,7 @@ describe('<SettingsTab>', () => {
     expect(sectionHeads(q('form[data-ps-form]')!)).toEqual(['Deliveries', 'Sign-in', 'Public exceptions']);
     expect(q('[data-opt="max_upload"]')).toBeTruthy();
     const pick = q('[data-signin-pick]') as HTMLSelectElement;
-    expect(Array.from(pick.options).map((o) => o.textContent)).toContain('Strict');
+    expect(Array.from(pick.options).map((o) => o.textContent)).toContain('Strict · 10.0 / 5');
     await userEvent.selectOptions(pick, 'strict');
     await waitFor(() => expect(previews.length).toBe(2), { timeout: 2000 });
     await userEvent.click(saveBtn());

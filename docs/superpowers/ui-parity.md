@@ -17,10 +17,10 @@ Columns: area | item | old source file:line | old test files | new test.
 | Backups (Plan 4) | 46 / 46 |
 | Doctor + Usage + Live (Plan 5) | 135 / 135 |
 | Access (Plan 6) | 49 / 49 |
-| Settings (Plan 7) | 146 / 482 |
+| Settings (Plan 7) | 160 / 481 |
 | Audit + confirm page (Plan 8) | 0 / 27 |
-| people.<domain> (Plan 9) | 0 / 459 |
-| Total | 959 / 1806 |
+| people.<domain> (Plan 9) | 0 / 460 |
+| Total | 973 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -912,14 +912,13 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Settings (Plan 7) | test `TestSignInEditorDepthLimit` | internal/httpapi/webui_signin_test.go:163 | webui_signin_test.go | new test: ui/apps/hub/test/hub-settings-signin-rule.test.ts::groups nest up to 3 levels
 - [x] Settings (Plan 7) | test `TestSignInGreyedOut` | internal/httpapi/webui_signin_test.go:191 | webui_signin_test.go | new test: ui/apps/hub/components/hub-settings/signin/rule-tree.test.tsx::greyed-out parts carry their reason; parts inside go with them; every group shows its score
 - [ ] Settings (Plan 7) | test `TestSignInNoInlineHandlers` | internal/httpapi/webui_signin_test.go:221 | webui_signin_test.go | new test: —
-- [ ] Settings (Plan 7) | test `TestInstanceSignInBody` | internal/httpapi/webui_signin_test.go:241 | webui_signin_test.go | new test: —
-- [ ] Settings (Plan 7) | test `TestPasswordActionCopy` | internal/httpapi/webui_signin_test.go:283 | webui_signin_test.go | new test: —
+- [x] Settings (Plan 7) | test `TestInstanceSignInBody` | internal/httpapi/webui_signin_test.go:241 | webui_signin_test.go | new test: ui/apps/hub/components/settings/signin-template.test.tsx::default first with value "", the saved pick sends nothing, mtls has no select
 - [x] Settings (Plan 7) | test `TestSignInPreviewParts` | internal/httpapi/webui_signin_test.go:332 | webui_signin_test.go | new test: ui/apps/hub/test/hub-settings-signin-rule.test.ts::marks from the preview's unusable, groups and code_only
 - [x] Settings (Plan 7) | test `TestSignInEditorItemLimit` | internal/httpapi/webui_signin_test.go:377 | webui_signin_test.go | new test: ui/apps/hub/test/hub-settings-signin-rule.test.ts::8 items a group; no leaf twice in a group, but in another
 - [x] Settings (Plan 7) | test `TestSignInTreeEditing` | internal/httpapi/webui_signin_test.go:432 | webui_signin_test.go | new test: ui/apps/hub/test/hub-settings-signin-rule.test.ts::add, remove and toggle, each a new rule
 - [x] Settings (Plan 7) | test `TestSignInConfirmThenApply` | internal/httpapi/webui_signin_test.go:516 | webui_signin_test.go | new test: ui/apps/hub/test/hub-settings-signin-guarded.test.ts::nobody blocked applies at once; blocked or unknown asks; Cancel changes nothing; a refused draft is shown at the control
-- [ ] Settings (Plan 7) | test `TestInstancePickImpact` | internal/httpapi/webui_signin_test.go:597 | webui_signin_test.go | new test: —
-- [ ] Settings (Plan 7) | test `TestPickRefusalMatchesHub` | internal/httpapi/webui_signin_test.go:673 | webui_signin_test.go | new test: —
+- [x] Settings (Plan 7) | test `TestInstancePickImpact` | internal/httpapi/webui_signin_test.go:597 | webui_signin_test.go | new test: ui/apps/hub/components/settings/signin-template.test.tsx::a new pick shows who it newly blocks, debounced, the latest wins; back shows the saved list
+- [x] Settings (Plan 7) | test `TestPickRefusalMatchesHub` | internal/httpapi/webui_signin_test.go:673 | webui_signin_test.go | new test: ui/apps/hub/components/settings/signin-template.test.tsx::pick refusals by field only
 - [x] Settings (Plan 7) | test `TestSignInImpactListClipped` | internal/httpapi/webui_signin_test.go:707 | webui_signin_test.go | new test: ui/apps/hub/test/hub-settings-signin-model.test.ts::blocked lists clip at 12 with the full count
 - [x] Settings (Plan 7) | test `TestSettingsControlsStyled` | internal/httpapi/webui_uismoke_test.go:34 | webui_uismoke_test.go | new test: ui/e2e/settings-shell.spec.ts::settings page
 - [ ] Settings (Plan 7) | hook `data-dns-fix` | web/dns.js:48 | webui_dns_test.go | new test: —
@@ -1350,18 +1349,18 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Settings (Plan 7) | confirm `q` | web/signin.js:567 | webui_impersonation_test.go, webui_mysignin_test.go, webui_signin_test.go, webui_totp_test.go | new test: ui/apps/hub/components/hub-settings/signin/impersonation-card.test.tsx::switching off names the running ones
 - [x] Settings (Plan 7) | confirm `'Stop ' + admin + ' signing in as ' + user + '? Their session as ' + user + ' e…` | web/signin.js:583 | webui_impersonation_test.go, webui_mysignin_test.go, webui_signin_test.go, webui_totp_test.go | new test: ui/apps/hub/components/hub-settings/signin/impersonation-card.test.tsx::Stop asks, a 404 counts as done
 - [x] Settings (Plan 7) | confirm `'Delete the template ' + (t ? t.name : ed.dataset.id) + '? This cannot be undon…` | web/signin.js:774 | webui_impersonation_test.go, webui_mysignin_test.go, webui_signin_test.go, webui_totp_test.go | new test: ui/apps/hub/components/hub-settings/signin/template-editor-sheet.test.tsx::cancel closes; delete asks with Cancel focused
-- [ ] Settings (Plan 7) | hook `data-signin-pick-section` | web/signin.js:917 | webui_impersonation_test.go, webui_mysignin_test.go, webui_signin_test.go, webui_totp_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-sentence` | web/signin.js:932 | webui_signin_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-instance` | web/signin.js:939 | webui_signin_test.go | new test: —
+- [x] Settings (Plan 7) | hook `data-signin-pick-section` | web/signin.js:917 | webui_impersonation_test.go, webui_mysignin_test.go, webui_signin_test.go, webui_totp_test.go | new test: ui/apps/hub/components/settings/signin-template.test.tsx::default first with value "", the saved pick sends nothing, mtls has no select
+- [x] Settings (Plan 7) | hook `data-sentence` | web/signin.js:932 | webui_signin_test.go | new test: ui/apps/hub/components/settings/signin-template.test.tsx::default first with value "", the saved pick sends nothing, mtls has no select
+- [x] Settings (Plan 7) | hook `data-instance` | web/signin.js:939 | webui_signin_test.go | new test: ui/apps/hub/components/settings/signin-template.test.tsx::default first with value "", the saved pick sends nothing, mtls has no select
 - [ ] Settings (Plan 7) | hook `data-name` | web/signin.js:939 | webui_signin_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-saved` | web/signin.js:939 | webui_impersonation_test.go, webui_mysignin_test.go, webui_signin_test.go, webui_totp_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-signin-pick` | web/signin.js:939 | webui_impersonation_test.go, webui_mysignin_test.go, webui_signin_test.go, webui_totp_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-signin-pick-sentence` | web/signin.js:940 | webui_signin_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-signin-pick-err` | web/signin.js:941 | webui_impersonation_test.go, webui_mysignin_test.go, webui_signin_test.go, webui_totp_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-signin-pick-saved` | web/signin.js:944 | webui_signin_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-signin-pick-impact` | web/signin.js:945 | webui_signin_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-signin-blocked-none` | web/signin.js:955 | webui_impersonation_test.go, webui_mysignin_test.go, webui_signin_test.go, webui_totp_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-signin-blocked` | web/signin.js:956 | webui_signin_test.go | new test: —
+- [x] Settings (Plan 7) | hook `data-saved` | web/signin.js:939 | webui_impersonation_test.go, webui_mysignin_test.go, webui_signin_test.go, webui_totp_test.go | new test: ui/apps/hub/components/settings/signin-template.test.tsx::default first with value "", the saved pick sends nothing, mtls has no select
+- [x] Settings (Plan 7) | hook `data-signin-pick` | web/signin.js:939 | webui_impersonation_test.go, webui_mysignin_test.go, webui_signin_test.go, webui_totp_test.go | new test: ui/apps/hub/components/settings/signin-template.test.tsx::default first with value "", the saved pick sends nothing, mtls has no select
+- [x] Settings (Plan 7) | hook `data-signin-pick-sentence` | web/signin.js:940 | webui_signin_test.go | new test: ui/apps/hub/components/settings/signin-template.test.tsx::default first with value "", the saved pick sends nothing, mtls has no select
+- [x] Settings (Plan 7) | hook `data-signin-pick-err` | web/signin.js:941 | webui_impersonation_test.go, webui_mysignin_test.go, webui_signin_test.go, webui_totp_test.go | new test: ui/apps/hub/components/settings/signin-template.test.tsx::pick refusals by field only
+- [x] Settings (Plan 7) | hook `data-signin-pick-saved` | web/signin.js:944 | webui_signin_test.go | new test: ui/apps/hub/components/settings/signin-template.test.tsx::a new pick shows who it newly blocks, debounced, the latest wins; back shows the saved list
+- [x] Settings (Plan 7) | hook `data-signin-pick-impact` | web/signin.js:945 | webui_signin_test.go | new test: ui/apps/hub/components/settings/signin-template.test.tsx::a new pick shows who it newly blocks, debounced, the latest wins; back shows the saved list
+- [x] Settings (Plan 7) | hook `data-signin-blocked-none` | web/signin.js:955 | webui_impersonation_test.go, webui_mysignin_test.go, webui_signin_test.go, webui_totp_test.go | new test: ui/apps/hub/components/settings/signin-template.test.tsx::a new pick shows who it newly blocks, debounced, the latest wins; back shows the saved list
+- [x] Settings (Plan 7) | hook `data-signin-blocked` | web/signin.js:956 | webui_signin_test.go | new test: ui/apps/hub/components/settings/signin-template.test.tsx::a new pick shows who it newly blocks, debounced, the latest wins; back shows the saved list
 
 ## Audit + confirm page (Plan 8)
 
@@ -1442,6 +1441,7 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] people.<domain> (Plan 9) | test `TestAddToGroupPickJS` | internal/httpapi/webui_picker_test.go:168 | webui_picker_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | test `TestOnHashPersonJS` | internal/httpapi/webui_picker_test.go:185 | webui_picker_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | test `TestVerifiedEmailPanelJS` | internal/httpapi/webui_picker_test.go:216 | webui_picker_test.go | new test: —
+- [ ] people.<domain> (Plan 9) | test `TestPasswordActionCopy` | internal/httpapi/webui_signin_test.go:283 | webui_signin_test.go | moved from Settings (Plan 7): the person page's password hint (directory.js) | new test: —
 - [ ] people.<domain> (Plan 9) | test `TestWebUIMySignInTOTPActions` | internal/httpapi/webui_totp_test.go:30 | webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | test `TestMySignInTOTPFlows` | internal/httpapi/webui_totp_test.go:112 | webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | test `TestFreshAuthKcActionAllowlist` | internal/httpapi/webui_totp_test.go:218 | webui_totp_test.go | new test: —

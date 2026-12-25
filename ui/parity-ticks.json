@@ -925,5 +925,19 @@
   "Settings (Plan 7) | value `data-signin-action=\"imp-stop\"`": "ui/apps/hub/components/hub-settings/signin/impersonation-card.test.tsx::running rows in Hub time with Stop",
   "Settings (Plan 7) | confirm `q`": "ui/apps/hub/components/hub-settings/signin/impersonation-card.test.tsx::switching off names the running ones",
   "Settings (Plan 7) | confirm `'Stop ' + admin + ' signing in as ' + user + '? Their session as ' + user + ' e…`": "ui/apps/hub/components/hub-settings/signin/impersonation-card.test.tsx::Stop asks, a 404 counts as done",
-  "Settings (Plan 7) | hook `data-signin-imp-none`": "ui/apps/hub/components/hub-settings/signin/impersonation-card.test.tsx::nobody running, and a load error in place"
+  "Settings (Plan 7) | hook `data-signin-imp-none`": "ui/apps/hub/components/hub-settings/signin/impersonation-card.test.tsx::nobody running, and a load error in place",
+  "Settings (Plan 7) | test `TestInstanceSignInBody`": "ui/apps/hub/components/settings/signin-template.test.tsx::default first with value \"\", the saved pick sends nothing, mtls has no select",
+  "Settings (Plan 7) | hook `data-signin-pick-section`": "ui/apps/hub/components/settings/signin-template.test.tsx::default first with value \"\", the saved pick sends nothing, mtls has no select",
+  "Settings (Plan 7) | hook `data-sentence`": "ui/apps/hub/components/settings/signin-template.test.tsx::default first with value \"\", the saved pick sends nothing, mtls has no select",
+  "Settings (Plan 7) | hook `data-instance`": "ui/apps/hub/components/settings/signin-template.test.tsx::default first with value \"\", the saved pick sends nothing, mtls has no select",
+  "Settings (Plan 7) | hook `data-saved`": "ui/apps/hub/components/settings/signin-template.test.tsx::default first with value \"\", the saved pick sends nothing, mtls has no select",
+  "Settings (Plan 7) | hook `data-signin-pick`": "ui/apps/hub/components/settings/signin-template.test.tsx::default first with value \"\", the saved pick sends nothing, mtls has no select",
+  "Settings (Plan 7) | hook `data-signin-pick-sentence`": "ui/apps/hub/components/settings/signin-template.test.tsx::default first with value \"\", the saved pick sends nothing, mtls has no select",
+  "Settings (Plan 7) | test `TestInstancePickImpact`": "ui/apps/hub/components/settings/signin-template.test.tsx::a new pick shows who it newly blocks, debounced, the latest wins; back shows the saved list",
+  "Settings (Plan 7) | hook `data-signin-pick-saved`": "ui/apps/hub/components/settings/signin-template.test.tsx::a new pick shows who it newly blocks, debounced, the latest wins; back shows the saved list",
+  "Settings (Plan 7) | hook `data-signin-pick-impact`": "ui/apps/hub/components/settings/signin-template.test.tsx::a new pick shows who it newly blocks, debounced, the latest wins; back shows the saved list",
+  "Settings (Plan 7) | hook `data-signin-blocked`": "ui/apps/hub/components/settings/signin-template.test.tsx::a new pick shows who it newly blocks, debounced, the latest wins; back shows the saved list",
+  "Settings (Plan 7) | hook `data-signin-blocked-none`": "ui/apps/hub/components/settings/signin-template.test.tsx::a new pick shows who it newly blocks, debounced, the latest wins; back shows the saved list",
+  "Settings (Plan 7) | test `TestPickRefusalMatchesHub`": "ui/apps/hub/components/settings/signin-template.test.tsx::pick refusals by field only",
+  "Settings (Plan 7) | hook `data-signin-pick-err`": "ui/apps/hub/components/settings/signin-template.test.tsx::pick refusals by field only"
 }
