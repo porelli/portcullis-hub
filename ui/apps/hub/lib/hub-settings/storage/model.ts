@@ -49,16 +49,14 @@ export interface UseWords {
 
 /**
  * One use in words: "<instance> → <label or key> [<subpath>] (read-only |
- * read/write)". Not a React hook despite the name the plan gives it: call
- * folderUseWords inside loops and callbacks (the hooks lint goes by name).
+ * read/write)". A plain function (the plan's `useWords`, renamed so the
+ * hooks lint, which goes by name, doesn't take it for a hook).
  */
 export function folderUseWords(u: FolderUseView): UseWords {
   const w: UseWords = { instance: u.instance, setting: u.label || u.key, access: u.read_only ? 'read-only' : 'read/write' };
   if (u.subpath) w.subpath = u.subpath;
   return w;
 }
-/** The plan's name for folderUseWords. */
-export const useWords = folderUseWords;
 
 /** The folder's server: "primary" for "", else that server's name, else its id. */
 export function serverName(f: Pick<FolderView, 'server'>, servers: readonly Pick<ServerView, 'id' | 'name'>[] | undefined): string {

@@ -878,5 +878,14 @@
   "Settings (Plan 7) | fresh-auth `PortcullisFreshAuth.start`": "ui/apps/hub/components/hub-settings/card-footer.test.tsx::a fresh Save opens the sign-in window inside the click",
   "Settings (Plan 7) | route `/^settings\\/(network|ai)\\?(.+)$/`": "ui/e2e/settings-shell.spec.ts::old hashes land",
   "Settings (Plan 7) | route `/^settings(?:\\/([a-z]+))?$/`": "ui/e2e/settings-shell.spec.ts::old hashes land",
-  "Settings (Plan 7) | test `TestSettingsControlsStyled`": "ui/e2e/settings-shell.spec.ts::settings page"
+  "Settings (Plan 7) | test `TestSettingsControlsStyled`": "ui/e2e/settings-shell.spec.ts::settings page",
+  "Settings (Plan 7) | id `#folders-root`": "ui/apps/hub/components/hub-settings/sections/storage.test.tsx::mounts in #folders-root with its status line",
+  "Settings (Plan 7) | hook `data-fd-add`": "ui/apps/hub/components/hub-settings/storage/folders-card.test.tsx::rows, words and hooks",
+  "Settings (Plan 7) | hook `data-fd-row`": "ui/apps/hub/components/hub-settings/storage/folders-card.test.tsx::rows, words and hooks",
+  "Settings (Plan 7) | hook `data-fd-server`": "ui/apps/hub/components/hub-settings/storage/folders-card.test.tsx::rows, words and hooks",
+  "Settings (Plan 7) | hook `data-fd-edit`": "ui/apps/hub/components/hub-settings/storage/folders-card.test.tsx::rows, words and hooks",
+  "Settings (Plan 7) | hook `data-fd-panel`": "ui/apps/hub/components/hub-settings/storage/folders-card.test.tsx::rows, words and hooks",
+  "Settings (Plan 7) | hook `data-fd-recheck`": "ui/apps/hub/components/hub-settings/storage/folder-menu.test.tsx::menu items, Undo only with a snapshot",
+  "Settings (Plan 7) | hook `data-fd-undo`": "ui/apps/hub/components/hub-settings/storage/folder-menu.test.tsx::menu items, Undo only with a snapshot",
+  "Settings (Plan 7) | hook `data-fd-remove`": "ui/apps/hub/components/hub-settings/storage/folder-menu.test.tsx::menu items, Undo only with a snapshot"
 }

@@ -17,10 +17,10 @@ Columns: area | item | old source file:line | old test files | new test.
 | Backups (Plan 4) | 46 / 46 |
 | Doctor + Usage + Live (Plan 5) | 135 / 135 |
 | Access (Plan 6) | 49 / 49 |
-| Settings (Plan 7) | 72 / 482 |
+| Settings (Plan 7) | 81 / 482 |
 | Audit + confirm page (Plan 8) | 27 / 27 |
 | people.<domain> (Plan 9) | 0 / 459 |
-| Total | 912 / 1806 |
+| Total | 921 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -933,14 +933,14 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Settings (Plan 7) | id `#folder-modal-box` | web/folders.js:65 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-fd-close` | web/folders.js:96 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-fd-result` | web/folders.js:163 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-fd-add` | web/folders.js:196 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-fd-row` | web/folders.js:204 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-fd-server` | web/folders.js:206 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-fd-edit` | web/folders.js:213 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-fd-recheck` | web/folders.js:214 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-fd-undo` | web/folders.js:215 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-fd-remove` | web/folders.js:216 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-fd-panel` | web/folders.js:217 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: —
+- [x] Settings (Plan 7) | hook `data-fd-add` | web/folders.js:196 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/hub-settings/storage/folders-card.test.tsx::rows, words and hooks
+- [x] Settings (Plan 7) | hook `data-fd-row` | web/folders.js:204 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/hub-settings/storage/folders-card.test.tsx::rows, words and hooks
+- [x] Settings (Plan 7) | hook `data-fd-server` | web/folders.js:206 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/hub-settings/storage/folders-card.test.tsx::rows, words and hooks
+- [x] Settings (Plan 7) | hook `data-fd-edit` | web/folders.js:213 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/hub-settings/storage/folders-card.test.tsx::rows, words and hooks
+- [x] Settings (Plan 7) | hook `data-fd-recheck` | web/folders.js:214 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/hub-settings/storage/folder-menu.test.tsx::menu items, Undo only with a snapshot
+- [x] Settings (Plan 7) | hook `data-fd-undo` | web/folders.js:215 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/hub-settings/storage/folder-menu.test.tsx::menu items, Undo only with a snapshot
+- [x] Settings (Plan 7) | hook `data-fd-remove` | web/folders.js:216 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/hub-settings/storage/folder-menu.test.tsx::menu items, Undo only with a snapshot
+- [x] Settings (Plan 7) | hook `data-fd-panel` | web/folders.js:217 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/hub-settings/storage/folders-card.test.tsx::rows, words and hooks
 - [ ] Settings (Plan 7) | hook `data-fd-del-input` | web/folders.js:233 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: —
 - [ ] Settings (Plan 7) | id `#fd-del-` | web/folders.js:233 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-fd-del-go` | web/folders.js:234 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: —
@@ -1041,7 +1041,7 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Settings (Plan 7) | id `#vpn-settings-root` | web/index.html:1050 | webui_settingsnav_test.go | new test: —
 - [x] Settings (Plan 7) | id `#settings-storage` | web/index.html:1053 | — | new test: ui/apps/hub/components/hub-settings/settings-page.test.tsx::frames hold the old roots in order
 - [x] Settings (Plan 7) | value `data-settings-section="storage"` | web/index.html:1053 | webui_marketplace_test.go, webui_settingsnav_test.go, webui_share_disk_test.go, webui_share_test.go | new test: ui/apps/hub/components/hub-settings/settings-page.test.tsx::frames hold the old roots in order
-- [ ] Settings (Plan 7) | id `#folders-root` | web/index.html:1060 | webui_settingsnav_test.go | new test: —
+- [x] Settings (Plan 7) | id `#folders-root` | web/index.html:1060 | webui_settingsnav_test.go | new test: ui/apps/hub/components/hub-settings/sections/storage.test.tsx::mounts in #folders-root with its status line
 - [x] Settings (Plan 7) | id `#settings-mail` | web/index.html:1063 | — | new test: ui/apps/hub/components/hub-settings/settings-page.test.tsx::frames hold the old roots in order
 - [x] Settings (Plan 7) | value `data-settings-section="mail"` | web/index.html:1063 | webui_mail_test.go, webui_marketplace_test.go, webui_settingsnav_test.go | new test: ui/apps/hub/components/hub-settings/settings-page.test.tsx::frames hold the old roots in order
 - [ ] Settings (Plan 7) | id `#mail-settings-root` | web/index.html:1069 | webui_settingsnav_test.go | new test: —

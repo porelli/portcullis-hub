@@ -20,7 +20,7 @@ import {
   planText,
   serverName,
   slug,
-  useWords,
+  folderUseWords,
 } from '../lib/hub-settings/storage/model';
 
 const NOW = Date.parse('2026-12-24T12:00:00Z');
@@ -73,9 +73,9 @@ describe('storage model', () => {
 
   it('use words, server names and subfolders', () => {
     expect(
-      useWords({ instance: 'nextcloud-family', key: 'ext', label: 'External storage', subpath: 'phones', access: 'write', declared: true, read_only: false })
+      folderUseWords({ instance: 'nextcloud-family', key: 'ext', label: 'External storage', subpath: 'phones', access: 'write', declared: true, read_only: false })
     ).toEqual({ instance: 'nextcloud-family', setting: 'External storage', subpath: 'phones', access: 'read/write' });
-    expect(useWords({ instance: 'immich', key: 'library', label: '', subpath: '', access: 'read', declared: true, read_only: true })).toEqual({
+    expect(folderUseWords({ instance: 'immich', key: 'library', label: '', subpath: '', access: 'read', declared: true, read_only: true })).toEqual({
       instance: 'immich',
       setting: 'library',
       access: 'read-only',

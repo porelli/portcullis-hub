@@ -1,26 +1,73 @@
 /**
- * 7.0's Storage placeholder (Plan 7c replaces this file with its own tests):
- * the old root, the sr-only section heading and "Built in Plan 7c"; it sets
- * no status line.
+ * Plan 7c Task 3: <StorageSection> (the plan's storage-section.test.tsx,
+ * ruling R1): it mounts in #folders-root with the Shared folders card and
+ * sets the header's status line; one card, so no jump links. Without a
+ * QueryClientProvider (the shell's registry test) it draws the bare root.
  */
-import { describe, it, expect, afterEach } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { axe } from 'vitest-axe';
+import type { FolderView } from '@portcullis/api';
+import { AXE_RULES, stubWide } from '../../../test/test-render';
 import { SectionStatusLine, SectionStatusProvider } from '../section-status';
-import { StorageSection } from './storage';
+import { folder, mockFolders, renderStorage, serveStorage } from '../storage/test-helpers';
+import { StorageSection, storageStatus } from './storage';
 
-afterEach(cleanup);
+beforeEach(() => stubWide(true));
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
 
-describe('<StorageSection> (placeholder)', () => {
-  it('the old root and its placeholder', () => {
-    const { container } = render(
-      <SectionStatusProvider>
-        <SectionStatusLine />
+const status = () => document.querySelector('[data-settings-status]')?.textContent;
+
+function renderSection() {
+  return renderStorage(
+    <SectionStatusProvider>
+      <SectionStatusLine />
+      <main>
         <StorageSection query={new URLSearchParams()} />
-      </SectionStatusProvider>
-    );
+      </main>
+    </SectionStatusProvider>
+  );
+}
+
+const u = (instance: string) => ({ instance, key: 'k', label: '', subpath: '', access: 'read', declared: true, read_only: true });
+
+describe('<StorageSection>', () => {
+  it('mounts in #folders-root with its status line', async () => {
+    serveStorage();
+    const { container } = renderSection();
+    await screen.findByText('Family photos');
     expect([...container.querySelectorAll('[id$="-root"]')].map((e) => e.id)).toEqual(['folders-root']);
-    expect(screen.getByRole('heading', { level: 2, name: 'Storage' })).toBeTruthy();
-    expect(container.querySelector('#folders-root h3')?.textContent).toBe('Built in Plan 7c');
-    expect(container.querySelector('[data-settings-status]')?.textContent).toBe('Loading…');
+    expect(container.querySelector('#folders-root section#folders [data-fd-row="family-photos"]')).not.toBeNull();
+    expect(container.querySelector('#folders-root nav')).toBeNull(); // no jump links
+    // The mockup's three folders: 2 servers, 4 apps.
+    await waitFor(() => expect(status()).toBe('3 shared folders on 2 servers · 4 apps use them'));
+    expect((await axe(container, AXE_RULES)).violations).toEqual([]);
+    cleanup();
+
+    serveStorage({}, { folders: [] });
+    renderSection();
+    await screen.findByRole('heading', { name: 'No shared folders yet' });
+    await waitFor(() => expect(status()).toBe('No shared folders'));
+  });
+
+  it('the status words', () => {
+    const five: FolderView[] = [
+      ...mockFolders().slice(0, 2),
+      folder({ id: 'scans', uses: [u('paperless'), u('immich')] }),
+      folder({ id: 'x', uses: [] }),
+    ];
+    expect(storageStatus(five.slice(0, 3))).toBe('3 shared folders on 2 servers · 5 apps use them');
+    expect(storageStatus([])).toBe('No shared folders');
+    expect(storageStatus([folder({ uses: [u('immich')] })])).toBe('1 shared folder on 1 server · 1 app uses it');
+    expect(storageStatus([folder(), folder({ id: 'b' })])).toBe('2 shared folders on 1 server · no apps use them');
+  });
+
+  it('without a query client: the bare root', () => {
+    const { container } = render(<StorageSection query={new URLSearchParams()} />);
+    expect(container.innerHTML).toBe('<div id="folders-root"></div>');
   });
 });
