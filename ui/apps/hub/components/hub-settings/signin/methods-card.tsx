@@ -27,7 +27,8 @@ import { cn, useMediaQuery } from '@portcullis/ui';
 import { ApplySwitch, type ApplyResult } from '../apply-switch';
 import { SettingsCard } from '../settings-card';
 import { Score } from './score';
-import { SignInErr } from './impact-dialog';
+import { askImpact } from './impact-dialog';
+import { SignInErr } from './signin-err';
 import { peopleText } from '../../../lib/hub-settings/signin/model';
 import { useGuarded, useSignInApply, useSignInErr } from '../../../lib/hub-settings/signin/guarded';
 
@@ -45,7 +46,7 @@ const errKey = (m: SignInMethodView) => 'method:' + m.id;
 /** The switch's onApply for m: on at once, off through the Hub's impact check. */
 function useMethodApply(m: SignInMethodView): (next: boolean) => Promise<ApplyResult> {
   const apply = useSignInApply();
-  const guarded = useGuarded();
+  const guarded = useGuarded(askImpact);
   return async (next: boolean) => {
     const put = async () =>
       unwrap<SignInChange>(

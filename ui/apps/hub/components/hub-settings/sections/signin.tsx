@@ -17,13 +17,16 @@
  * place), and the impersonation card reads GET /api/impersonations on its
  * own, outside that gate. The status line is signinStatus(view, imp, now),
  * now ticking once a minute (the minutes left of a running
- * impersonation); the card gets the same now, so its badges agree. The err slots start empty on each visit.
+ * impersonation); the card gets the same now, so its badges agree. The
+ * err slots and the notes start empty on each visit (a section mounts
+ * fresh on each one). The edited template is kept here as last seen: a
+ * view read again without it (deleted elsewhere) keeps the sheet open on
+ * it, the draft kept.
  */
 import * as React from 'react';
 import Link from 'next/link';
 import { QueryClientContext, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle } from 'lucide-react';
-import { ApiError, type SignInTemplateView } from '@portcullis/api';
+import type { SignInTemplateView } from '@portcullis/api';
 import { Button, Skeleton } from '@portcullis/ui';
 import type { SectionProps } from '../sections';
 import { JumpLinks, type JumpItem } from '../jump-links';
@@ -34,9 +37,10 @@ import { TemplatesCard } from '../signin/templates-card';
 import { CorePagesCard } from '../signin/core-pages-card';
 import { TemplateEditorSheet } from '../signin/template-editor-sheet';
 import { ImpersonationCard } from '../signin/impersonation-card';
-import { signinStatus, templateById } from '../../../lib/hub-settings/signin/model';
-import { useImpersonations, useSignIn, useSignInNotes } from '../../../lib/hub-settings/signin/queries';
-import { clearSignInErrs } from '../../../lib/hub-settings/signin/guarded';
+import { WarnNote } from '../signin/warn-note';
+import { loadErrorWords, signinStatus, templateById } from '../../../lib/hub-settings/signin/model';
+import { setSignInNotes, useImpersonations, useSignIn, useSignInNotes } from '../../../lib/hub-settings/signin/queries';
+import { clearSignInErrs } from '../../../lib/hub-settings/signin/errs';
 
 export const SIGNIN_JUMPS: readonly JumpItem[] = [
   { id: 'methods', label: 'Methods' },
@@ -48,22 +52,10 @@ export const SIGNIN_JUMPS: readonly JumpItem[] = [
 
 export const DOCTOR_HREF = '/doctor/';
 
-/** What the template editor opens on (Task 5): a saved template, or a new one. */
+/** What the template editor opens on: a saved template, or a new one. */
 export type EditorTarget = { id: string; isNew?: undefined } | { id?: undefined; isNew: true };
 
-/** An amber note (the mockups' note warn). */
-function WarnNote({ children, ...rest }: { children: React.ReactNode } & Record<`data-${string}`, string>) {
-  return (
-    <div {...rest} className="flex gap-2 rounded-md border border-warn/60 bg-warn/10 px-3 py-2 text-sm text-text">
-      <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warn" aria-hidden="true" />
-      <div className="min-w-0 break-words">{children}</div>
-    </div>
-  );
-}
-
 function LoadError({ error, onRetry }: { error: Error; onRetry: () => void }) {
-  const message = (error.message || 'failed').trim().replace(/\.+$/, '');
-  const status = error instanceof ApiError && error.status ? `${error.status} ` : '';
   return (
     <div
       role="alert"
@@ -71,8 +63,7 @@ function LoadError({ error, onRetry }: { error: Error; onRetry: () => void }) {
       className="flex flex-wrap items-center gap-2 rounded-lg border border-danger/40 bg-danger/10 px-3 py-2 text-sm"
     >
       <span className="min-w-0 break-words">
-        Settings → Sign-in couldn&apos;t be loaded: {status}
-        {message}.
+        Settings → Sign-in couldn&apos;t be loaded: {loadErrorWords(error)}.
       </span>
       <Button type="button" variant="outline" size="sm" onClick={onRetry}>
         Try again
@@ -116,15 +107,19 @@ function SigninBody(_props: SectionProps) {
   const onEdit = React.useCallback((id: string) => setEditor({ id }), []);
   const onNew = React.useCallback(() => setEditor({ isNew: true }), []);
   const onCloseEditor = React.useCallback(() => setEditor(null), []);
-  // The edited template as last seen: a view read again without it
-  // (deleted elsewhere) keeps the sheet open on it, the draft kept.
+  // The edited template as last seen (the one place it is kept): a view
+  // read again without it (deleted elsewhere) keeps the sheet open on it,
+  // the draft kept.
   const found = view && editor && !editor.isNew ? templateById(view, editor.id) : undefined;
   const [seen, setSeen] = React.useState<SignInTemplateView | undefined>(undefined);
   if (found && found !== seen) setSeen(found);
   const editing = found ?? (editor && !editor.isNew && seen && seen.id === editor.id ? seen : undefined);
 
-  // A fresh visit: no refusal from the last one.
-  React.useEffect(() => clearSignInErrs(qc), [qc]);
+  // A fresh visit: no refusal and no note from the last one.
+  React.useEffect(() => {
+    clearSignInErrs(qc);
+    setSignInNotes(qc, []);
+  }, [qc]);
 
   useSectionStatus(view ? signinStatus(view, imp.data, now) : undefined);
 

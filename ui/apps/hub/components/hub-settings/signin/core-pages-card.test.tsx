@@ -43,7 +43,7 @@ describe('<CorePagesCard>', () => {
     const card = await screen.findByRole('region', { name: 'Core pages' });
     expect(card.id).toBe('core-pages');
     expect(card.textContent).toContain(
-      'Portcullis’s own pages. The Hub and the people page control everything else: keep them on a strong template.'
+      "Portcullis's own pages. The Hub and the people page control everything else: keep them on a strong template."
     );
     expect([...card.querySelectorAll('thead th')].map((th) => th.textContent)).toEqual(['Page', 'Sign-in template']);
     await waitFor(() => expect(sel('hub')).not.toBeDisabled());

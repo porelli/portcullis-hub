@@ -8,8 +8,11 @@
  * - The sub line, then the Hub's view.warning as an amber note
  *   (data-signin-limits-warning).
  * - One number field per LIMIT_FIELDS entry (data-signin-limit="<key>",
- *   aria-describedby="si-lim-<key>"), its hint with its bounds in
- *   <small id="si-lim-<key>">: "days: … (1–30)".
+ *   aria-describedby="si-lim-<key>"), its unit beside it ("days", "valid
+ *   at once") and, under its label, its hint with its bounds in
+ *   <small id="si-lim-<key>">: "The most a person can pick when creating
+ *   one (1–30).", "1–20", "Also how long Keycloak keeps its sign-in
+ *   events (30–3650)." (the mockup's Limits).
  * - A useCardDraft over the three values (as typed: strings) and
  *   <CardFooter saveLabel="Save limits"> (data-signin-action="limits-save").
  *   While limitsProblem isn't empty its words show under the field they
@@ -23,12 +26,12 @@
  */
 import * as React from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle } from 'lucide-react';
 import { api, unwrap, type LimitsView, type SignInView } from '@portcullis/api';
 import { Input, toast, useCanWrite } from '@portcullis/ui';
 import { CardFooter } from '../card-footer';
 import { SettingsCard } from '../settings-card';
-import { SignInErr } from './impact-dialog';
+import { SignInErr } from './signin-err';
+import { WarnNote } from './warn-note';
 import { useCardDraft } from '../../../lib/hub-settings/draft';
 import { invalidateSettingsCounts } from '../../../lib/hub-settings/attention';
 import { shownRefusal } from '../../../lib/hub-settings/refusal';
@@ -79,29 +82,34 @@ function LimitRow({
   const errId = `si-lim-${f.key}-err`;
   return (
     <div data-signin-limit-row={f.key} className="grid gap-1 py-2 md:grid-cols-[minmax(0,16rem)_minmax(0,1fr)] md:gap-4">
-      <label htmlFor={inputId} className="text-sm font-medium">
-        {f.label}
-      </label>
-      <div className="min-w-0 space-y-1">
-        <Input
-          id={inputId}
-          type="number"
-          step="1"
-          inputMode="numeric"
-          min={lo}
-          max={hi}
-          value={value}
-          disabled={disabled}
-          data-signin-limit={f.key}
-          aria-describedby={hintId}
-          aria-invalid={problem ? true : undefined}
-          aria-errormessage={problem ? errId : undefined}
-          onChange={(e) => onChange(e.target.value)}
-          className="w-32"
-        />
+      <div className="min-w-0">
+        <label htmlFor={inputId} className="text-sm font-medium">
+          {f.label}
+        </label>
         <small id={hintId} className="block text-xs text-text-muted">
-          {f.hint} ({lo}–{hi})
+          {f.hint(lo, hi)}
         </small>
+      </div>
+      <div className="min-w-0 space-y-1">
+        <div className="flex items-center gap-2">
+          <Input
+            id={inputId}
+            type="number"
+            step="1"
+            inputMode="numeric"
+            min={lo}
+            max={hi}
+            value={value}
+            disabled={disabled}
+            data-signin-limit={f.key}
+            aria-describedby={hintId}
+            aria-invalid={problem ? true : undefined}
+            aria-errormessage={problem ? errId : undefined}
+            onChange={(e) => onChange(e.target.value)}
+            className="w-32"
+          />
+          <span className="text-sm text-text-muted">{f.unit}</span>
+        </div>
         {/*
           Always mounted (empty when there's no problem), so the words are
           announced when they come. The bounds problem shows only after an
@@ -182,13 +190,7 @@ export function LimitsCard({ view }: { view: SignInView }) {
     >
       <div className="space-y-2">
         {view.warning ? (
-          <div
-            data-signin-limits-warning=""
-            className="flex gap-2 rounded-md border border-warn/60 bg-warn/10 px-3 py-2 text-sm text-text"
-          >
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warn" aria-hidden="true" />
-            <span className="min-w-0 break-words">{view.warning}</span>
-          </div>
+          <WarnNote data-signin-limits-warning="">{view.warning}</WarnNote>
         ) : null}
         <div className="divide-y divide-border">
           {LIMIT_FIELDS.map((f) => (

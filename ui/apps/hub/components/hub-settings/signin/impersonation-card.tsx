@@ -41,11 +41,11 @@ import { ApiError, api, unwrap, type ImpersonationView, type ImpersonationsView 
 import { Badge, Button, Skeleton, confirm, toast, useSession } from '@portcullis/ui';
 import { ApplySwitch, type ApplyResult } from '../apply-switch';
 import { SettingsCard } from '../settings-card';
-import { SignInErr } from './impact-dialog';
+import { SignInErr } from './signin-err';
 import { invalidateSettingsCounts } from '../../../lib/hub-settings/attention';
 import { shownRefusal } from '../../../lib/hub-settings/refusal';
 import { setSignInErr } from '../../../lib/hub-settings/signin/errs';
-import { minLeft, plural } from '../../../lib/hub-settings/signin/model';
+import { loadErrorWords, minLeft, plural } from '../../../lib/hub-settings/signin/model';
 import { IMPERSONATIONS_KEY, useImpersonations } from '../../../lib/hub-settings/signin/queries';
 import { useHubTime } from '../../../lib/time/hub-time';
 
@@ -67,12 +67,6 @@ function peopleHost(peopleURL: string): string {
   } catch {
     return '';
   }
-}
-
-function loadWords(error: Error): string {
-  const message = (error.message || 'failed').trim().replace(/\.+$/, '');
-  const status = error instanceof ApiError && error.status ? `${error.status} ` : '';
-  return status + message;
 }
 
 function Row({ r, now, onStop, stopping }: { r: ImpersonationView; now: number; onStop: () => void; stopping: boolean }) {
@@ -219,7 +213,7 @@ export function ImpersonationCard({ now }: { now: number }) {
             className="flex flex-wrap items-center gap-2 rounded-lg border border-danger/40 bg-danger/10 px-3 py-2 text-sm"
           >
             <span className="min-w-0 break-words">
-              {"Couldn't load it: " + loadWords(q.error) + '. The switch stays as it was.'}
+              {"Couldn't load it: " + loadErrorWords(q.error) + '. The switch stays as it was.'}
             </span>
             <Button type="button" variant="outline" size="sm" onClick={() => void q.refetch()}>
               Try again

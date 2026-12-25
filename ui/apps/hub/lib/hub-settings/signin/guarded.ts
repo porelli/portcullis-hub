@@ -4,10 +4,11 @@
  * Settings → Sign-in's ask-the-Hub-first flow (the old guarded / act /
  * resolvePending, web/signin.js).
  *
- * - useGuarded()(c): a change that can block people (a method switched
+ * - useGuarded(ask)(c): a change that can block people (a method switched
  *   off, a default pick, a core-page pick). The draft goes to POST
  *   /api/signin/impact first: nobody blocked → c.apply() at once; someone
- *   blocked or people unknown → askImpact's dialog, and nothing is sent
+ *   blocked or people unknown → ask(…) (the cards pass askImpact, the
+ *   who-it-blocks dialog in components/), and nothing is sent
  *   until it is approved ('cancelled' when it isn't). A draft the Hub
  *   refuses shows at c.key's err slot and opens no dialog ('refused'):
  *   ['signin'] and the Settings counts are read again, as after a refused
@@ -26,7 +27,6 @@
 import * as React from 'react';
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { api, unwrap, type SignInChange, type SignInDraft, type SignInImpact } from '@portcullis/api';
-import { askImpact } from '../../../components/hub-settings/signin/impact-dialog';
 import { invalidateSettingsCounts } from '../attention';
 import { refusalOf, shownRefusal } from '../refusal';
 import { blocksAnyone } from './model';
@@ -37,6 +37,18 @@ export { blocksAnyone };
 export { ERRS_KEY, clearSignInErrs, setSignInErr, useSignInErr } from './errs';
 
 export type GuardResult = 'applied' | 'cancelled' | 'refused';
+
+/** What the who-it-blocks dialog is asked with. */
+export interface AskImpact {
+  imp: SignInImpact;
+  /** The control's err slot key (data-signin-confirm). */
+  key: string;
+  title: string;
+  applyLabel: string;
+}
+
+/** Opens the who-it-blocks dialog; true once approved (nothing is applied by it). */
+export type AskImpactFn = (a: AskImpact) => Promise<boolean>;
 
 export interface GuardedChange {
   /** The err slot: method:<id> | default | core:<key>. */
@@ -80,8 +92,8 @@ export function useSignInApply(): (key: string, apply: () => Promise<SignInChang
   return React.useCallback((key, apply) => runApply(qc, key, apply), [qc]);
 }
 
-/** Asks the Hub who the draft newly blocks; nobody → apply() at once; else the dialog. */
-export function useGuarded(): (c: GuardedChange) => Promise<GuardResult> {
+/** Asks the Hub who the draft newly blocks; nobody → apply() at once; else ask(…). */
+export function useGuarded(ask: AskImpactFn): (c: GuardedChange) => Promise<GuardResult> {
   const qc = useQueryClient();
   return React.useCallback(
     async (c: GuardedChange) => {
@@ -99,11 +111,11 @@ export function useGuarded(): (c: GuardedChange) => Promise<GuardResult> {
         return 'refused';
       }
       if (blocksAnyone(imp)) {
-        const ok = await askImpact({ imp, key: c.key, title: c.dialog.title, applyLabel: c.dialog.applyLabel });
+        const ok = await ask({ imp, key: c.key, title: c.dialog.title, applyLabel: c.dialog.applyLabel });
         if (!ok) return 'cancelled';
       }
       return runApply(qc, c.key, c.apply);
     },
-    [qc]
+    [qc, ask]
   );
 }

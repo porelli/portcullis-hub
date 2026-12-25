@@ -47,7 +47,7 @@ describe('<TemplatesCard>', () => {
     const card = await screen.findByRole('region', { name: /Templates/ });
     expect(card.id).toBe('templates');
     expect(card.textContent).toContain(
-      'Named rules over the methods, each with a score out of 5. Only enabled ones appear in the drop-downs; one in use can’t be disabled. Each app picks one in its Settings tab.'
+      "Named rules over the methods, each with a score out of 5. Only enabled ones appear in the drop-downs; one in use can't be disabled. Each app picks one in its Settings tab."
     );
     expect([...card.querySelectorAll('thead th')].map((th) => th.textContent)).toEqual([
       'Template',
@@ -188,7 +188,7 @@ describe('<TemplatesCard>', () => {
     });
     expect(screen.getByRole('combobox', { name: 'Default for everything' })).toBe(sel);
     expect(document.getElementById(sel.getAttribute('aria-describedby')!)!.textContent).toBe(
-      'Apps and pages that don’t pick one.'
+      "Apps and pages that don't pick one."
     );
     // The usable templates (and the default), each "<name> · <score>".
     expect([...sel.options].map((o) => [o.value, o.textContent])).toEqual([
@@ -269,7 +269,7 @@ describe('<TemplatesCard>', () => {
     expect(add.getAttribute('data-signin-action')).toBe('add-stronger');
     expect(add.getAttribute('aria-checked')).toBe('false');
     expect(document.getElementById(add.getAttribute('aria-describedby')!)!.textContent).toBe(
-      'Off: someone signed in with a password can only add methods as strong as that; anything stronger needs an administrator’s setup link.'
+      "Off: someone signed in with a password can only add methods as strong as that; anything stronger needs an administrator's setup link."
     );
     // The visible words are its <label>: clicking them switches it.
     const label = screen.getByText('Let people add a stronger method than the one they signed in with');

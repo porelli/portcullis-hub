@@ -35,20 +35,21 @@ import { Badge, Button, useMediaQuery } from '@portcullis/ui';
 import { ApplySwitch, type ApplyResult } from '../apply-switch';
 import { SettingsCard } from '../settings-card';
 import { Score } from './score';
-import { SignInErr } from './impact-dialog';
+import { askImpact } from './impact-dialog';
+import { SignInErr } from './signin-err';
 import { PickSelect, templateChoice } from './pick-select';
 import { inUseWhy, templateById, usable, usedByText } from '../../../lib/hub-settings/signin/model';
 import { useGuarded, useSignInApply } from '../../../lib/hub-settings/signin/guarded';
 
 export const TEMPLATES_SUB =
-  'Named rules over the methods, each with a score out of 5. Only enabled ones appear in the drop-downs; one in use can’t be disabled. Each app picks one in its Settings tab.';
+  "Named rules over the methods, each with a score out of 5. Only enabled ones appear in the drop-downs; one in use can't be disabled. Each app picks one in its Settings tab.";
 
-export const DEFAULT_HINT = 'Apps and pages that don’t pick one.';
+export const DEFAULT_HINT = "Apps and pages that don't pick one.";
 
 export const STRONGER_LABEL = 'Let people add a stronger method than the one they signed in with';
 
 export const STRONGER_HINT =
-  'Off: someone signed in with a password can only add methods as strong as that; anything stronger needs an administrator’s setup link.';
+  "Off: someone signed in with a password can only add methods as strong as that; anything stronger needs an administrator's setup link.";
 
 /** Below md, this many templates show before "Show <n> more templates". */
 export const SHOWN_PHONE = 4;
@@ -179,7 +180,7 @@ function CardRow({ t, view, onEdit }: { t: SignInTemplateView; view: SignInView;
 }
 
 function DefaultPick({ view }: { view: SignInView }) {
-  const guarded = useGuarded();
+  const guarded = useGuarded(askImpact);
   const hintId = React.useId();
   const selId = React.useId();
   const options = (view.templates || [])

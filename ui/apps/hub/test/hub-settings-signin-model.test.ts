@@ -168,11 +168,11 @@ describe('the sign-in model', () => {
     expect(usedByText(used)).toBe('Nextcloud · Family, Immich');
     expect(inUseWhy(used)).toBe("Can't be disabled: used by Nextcloud · Family, Immich. Pick another template there first.");
 
-    // Limits: labels, hints, bounds.
-    expect(LIMIT_FIELDS.map((f) => [f.key, f.label, f.hint, f.bounds(VIEW)])).toEqual([
-      ['browser_cert_days', 'Browser certificate lifetime', 'days: the most a person can pick when creating one', [1, 365]],
-      ['browser_cert_max_active', 'Browser certificates per person', 'at most this many valid at once', [1, 20]],
-      ['history_days', 'Sign-in history kept', 'days (also how long Keycloak keeps its sign-in events)', [30, 3650]],
+    // Limits: labels, units, hints (the mockup's words, with the bounds), bounds.
+    expect(LIMIT_FIELDS.map((f) => [f.key, f.label, f.unit, f.hint(...f.bounds(VIEW)), f.bounds(VIEW)])).toEqual([
+      ['browser_cert_days', 'Browser certificate lifetime', 'days', 'The most a person can pick when creating one (1–365).', [1, 365]],
+      ['browser_cert_max_active', 'Browser certificates per person', 'valid at once', '1–20', [1, 20]],
+      ['history_days', 'Sign-in history kept', 'days', 'Also how long Keycloak keeps its sign-in events (30–3650).', [30, 3650]],
     ]);
     expect(LIMIT_FIELDS[0]!.bounds({ ceiling_days: 0 })).toEqual([1, 1]);
     const ok = { browser_cert_days: '90', browser_cert_max_active: '3', history_days: ' 90 ' };

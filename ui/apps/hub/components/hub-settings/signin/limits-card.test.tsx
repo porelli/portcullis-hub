@@ -45,17 +45,19 @@ describe('<LimitsCard>', () => {
     const warn = card.querySelector('[data-signin-limits-warning]')!;
     expect(warn.textContent).toBe(WARNING);
 
-    // Three fields, each described by its hint with its bounds.
+    // Three fields, each described by its hint with its bounds, its unit beside it (the mockup's words).
     expect([...card.querySelectorAll('[data-signin-limit]')].map((i) => i.getAttribute('data-signin-limit'))).toEqual([
       'browser_cert_days',
       'browser_cert_max_active',
       'history_days',
     ]);
     const hints: Record<string, string> = {
-      browser_cert_days: 'days: the most a person can pick when creating one (1–30)',
-      browser_cert_max_active: 'at most this many valid at once (1–20)',
-      history_days: 'days (also how long Keycloak keeps its sign-in events) (30–3650)',
+      browser_cert_days: 'The most a person can pick when creating one (1–30).',
+      browser_cert_max_active: '1–20',
+      history_days: 'Also how long Keycloak keeps its sign-in events (30–3650).',
     };
+    const units: Record<string, string> = { browser_cert_days: 'days', browser_cert_max_active: 'valid at once', history_days: 'days' };
+    for (const [key, unit] of Object.entries(units)) expect(field(key).nextElementSibling!.textContent).toBe(unit);
     for (const [key, hint] of Object.entries(hints)) {
       const i = field(key);
       expect(i.getAttribute('aria-describedby')).toBe(`si-lim-${key}`);

@@ -1,8 +1,8 @@
 'use client';
 
 /**
- * Settings → Sign-in's ask-the-Hub-first dialog and the controls' err
- * slots (the old impactHtml and errSlot, web/signin.js).
+ * Settings → Sign-in's ask-the-Hub-first dialog (the old impactHtml,
+ * web/signin.js). The controls' err slots are <SignInErr> (signin-err.tsx).
  *
  * - askImpact({imp, key, title, applyLabel}): opens Plan 2's confirm()
  *   (danger: the red apply button; Cancel has the focus) with
@@ -18,19 +18,17 @@
  *   clipped at LIST_MAX with "· and N more"; with unknown, "Who this
  *   change blocks isn't known: <unknown>" and "Applying it anyway is
  *   allowed."; then "Nothing changes until you apply.".
- * - <SignInErr errKey>: the refusal shown at a control
- *   (data-signin-err="<key>"), nothing when there is none; an in_use one
- *   is <InUseNote> (what needs it), anything else its text (role="alert").
+ *
+ * The cards hand askImpact to useGuarded(askImpact) (lib/ never reaches
+ * into components/).
  *
  * Every name, reason and app name is a text node.
  */
 import * as React from 'react';
 import type { AffectedApp, SignInImpact } from '@portcullis/api';
 import { confirm } from '@portcullis/ui';
-import { InUseNote } from '../in-use-note';
 import { LIST_MAX, blockedParts, plural } from '../../../lib/hub-settings/signin/model';
-import { useSignInErr } from '../../../lib/hub-settings/signin/errs';
-import { isInUse } from '../../../lib/hub-settings/refusal';
+import type { AskImpact } from '../../../lib/hub-settings/signin/guarded';
 
 /**
  * Below md the dialog is a bottom sheet (the same classes as Plan 6's
@@ -89,13 +87,7 @@ export function ImpactDialog({ imp, confirmKey }: { imp: SignInImpact; confirmKe
   );
 }
 
-export interface AskImpact {
-  imp: SignInImpact;
-  /** The control's err slot key (data-signin-confirm). */
-  key: string;
-  title: string;
-  applyLabel: string;
-}
+export type { AskImpact };
 
 /** The who-it-blocks dialog; true once approved (nothing is applied here). */
 export function askImpact({ imp, key, title, applyLabel }: AskImpact): Promise<boolean> {
@@ -108,22 +100,4 @@ export function askImpact({ imp, key, title, applyLabel }: AskImpact): Promise<b
     className: `max-h-[90dvh] overflow-y-auto ${PHONE_SHEET}`,
     hooks: { dialog: 'signin-impact', approve: 'signin-action=impact-apply', cancel: 'signin-action=impact-cancel' },
   });
-}
-
-/** The refusal at the control errKey (see the top of this file). */
-export function SignInErr({ errKey }: { errKey: string }) {
-  const r = useSignInErr(errKey);
-  if (!r) return null;
-  if (isInUse(r)) {
-    return (
-      <div data-signin-err={errKey} className="mt-1">
-        <InUseNote refusal={r} />
-      </div>
-    );
-  }
-  return (
-    <p data-signin-err={errKey} role="alert" className="mt-1 break-words text-sm text-danger-text">
-      {r.text}
-    </p>
-  );
 }

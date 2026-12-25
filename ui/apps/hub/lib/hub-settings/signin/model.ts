@@ -8,6 +8,7 @@
  * Everything here is plain text: the components render it as text nodes,
  * never as markup.
  */
+import { ApiError } from '@portcullis/api';
 import type {
   Blocked,
   ImpersonationsView,
@@ -132,7 +133,10 @@ export type LimitKey = 'browser_cert_days' | 'browser_cert_max_active' | 'histor
 export interface LimitField {
   key: LimitKey;
   label: string;
-  hint: string;
+  /** The unit beside the input ("days", "valid at once"). */
+  unit: string;
+  /** The hint under the label, its bounds in it (the mockup's words). */
+  hint: (lo: number, hi: number) => string;
   /** [lo, hi], inclusive. */
   bounds: (view: Pick<SignInView, 'ceiling_days'>) => [number, number];
 }
@@ -146,19 +150,22 @@ export const LIMIT_FIELDS: readonly LimitField[] = [
   {
     key: 'browser_cert_days',
     label: 'Browser certificate lifetime',
-    hint: 'days: the most a person can pick when creating one',
+    unit: 'days',
+    hint: (lo, hi) => 'The most a person can pick when creating one (' + lo + '–' + hi + ').',
     bounds: (v) => [1, Math.max(1, v.ceiling_days | 0)],
   },
   {
     key: 'browser_cert_max_active',
     label: 'Browser certificates per person',
-    hint: 'at most this many valid at once',
+    unit: 'valid at once',
+    hint: (lo, hi) => lo + '–' + hi,
     bounds: () => [1, 20],
   },
   {
     key: 'history_days',
     label: 'Sign-in history kept',
-    hint: 'days (also how long Keycloak keeps its sign-in events)',
+    unit: 'days',
+    hint: (lo, hi) => 'Also how long Keycloak keeps its sign-in events (' + lo + '–' + hi + ').',
     bounds: () => [30, 3650],
   },
 ];
@@ -177,6 +184,13 @@ export function limitsProblem(
     }
   }
   return '';
+}
+
+/** A failed read's words: "<status> <message>" (no trailing full stop; "failed" without a message). */
+export function loadErrorWords(error: Error): string {
+  const message = (error.message || 'failed').trim().replace(/\.+$/, '');
+  const status = error instanceof ApiError && error.status ? `${error.status} ` : '';
+  return status + message;
 }
 
 /** The id a new template gets from its name (the admin may type another). */

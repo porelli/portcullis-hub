@@ -8,13 +8,15 @@
  */
 import * as React from 'react';
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { axe } from 'vitest-axe';
-import type { ImpersonationsView } from '@portcullis/api';
+import { ApiError, type ImpersonationsView } from '@portcullis/api';
 import { ConfirmProvider, Toaster } from '@portcullis/ui';
 import { SectionStatusLine, SectionStatusProvider } from '../section-status';
 import { SigninSection } from './signin';
-import { setSignInNotes } from '../../../lib/hub-settings/signin/queries';
+import { NOTES_KEY, setSignInNotes } from '../../../lib/hub-settings/signin/queries';
+import { setSignInErr } from '../../../lib/hub-settings/signin/errs';
+import { refusalOf } from '../../../lib/hub-settings/refusal';
 import { AXE_RULES, linkHref, stubWide } from '../../../test/test-render';
 import { signinView } from '../../../test/fixtures/signin';
 import { json, makeSession, mockApi, newQueryClient, renderWithSession, type Route } from '../../../../../packages/ui/test/session-fixture';
@@ -29,6 +31,7 @@ const IMP: ImpersonationsView = { allowed: true, max_minutes: 30, running: [], r
 const MDS =
   'The passkey models list (FIDO MDS) is 9 days old: new device-bound passkey models sign in as synced until it refreshes.';
 
+/** The section; notes are written once it has mounted (as a change during the visit would). */
 function mount(signin: Route, notes: string[] = [], routes: Record<string, Route> = {}) {
   stubWide(true);
   mockApi({
@@ -39,8 +42,7 @@ function mount(signin: Route, notes: string[] = [], routes: Record<string, Route
     ...routes,
   });
   const client = newQueryClient();
-  setSignInNotes(client, notes);
-  return renderWithSession(
+  const out = renderWithSession(
     <ConfirmProvider>
       <SectionStatusProvider>
         <SectionStatusLine />
@@ -50,6 +52,12 @@ function mount(signin: Route, notes: string[] = [], routes: Record<string, Route
     </ConfirmProvider>,
     client
   );
+  if (!notes.length) return out;
+  // Once the section is there (it clears the notes when it mounts).
+  void waitFor(() => expect(out.container.querySelector('[data-signin-notes]')).not.toBeNull()).then(() =>
+    act(() => setSignInNotes(client, notes))
+  );
+  return out;
 }
 
 const JUMPS = [
@@ -75,7 +83,7 @@ describe('<SigninSection>', () => {
 
     // The notes: each its own amber note, as text.
     const box = root.querySelector('[data-signin-notes]')!;
-    expect([...box.children].map((n) => n.textContent)).toEqual(notes);
+    await waitFor(() => expect([...box.children].map((n) => n.textContent)).toEqual(notes));
 
     // The FIDO warning, ending in the Doctor link.
     const mds = await waitFor(() => {
@@ -117,7 +125,7 @@ describe('<SigninSection>', () => {
     const alert = await within(root2).findByRole('alert');
     expect(alert.textContent).toBe("Settings → Sign-in couldn't be loaded: 500 boom.Try again");
     expect(within(root2).getByRole('navigation', { name: 'On this page' })).toBeTruthy();
-    expect(root2.querySelector('[data-signin-notes]')!.textContent).toBe('Limits saved.');
+    await waitFor(() => expect(root2.querySelector('[data-signin-notes]')!.textContent).toBe('Limits saved.'));
     expect(root2.querySelector('[data-signin-mds]')).toBeNull();
     // The impersonation card still loads on its own.
     const imp2 = await within(root2).findByRole('region', { name: 'Signing in as someone else' });
@@ -152,6 +160,26 @@ describe('<SigninSection>', () => {
         '7 methods, 6 on · 1 template, the default is Strong (4.0 / 5)'
       )
     );
+  });
+
+  it("a fresh visit starts without the last visit's notes and refusals", async () => {
+    stubWide(true);
+    mockApi({
+      'GET /api/session': () => json(makeSession()),
+      'GET /api/signin': () => json(signinView()),
+      'GET /api/impersonations': () => json(IMP),
+      'GET /api/nav-counts': () => json({}),
+    });
+    const client = newQueryClient();
+    // Left by an earlier visit (the cache outlives the section).
+    setSignInNotes(client, ['Restarting to apply the change: jellyfin']);
+    setSignInErr(client, 'default', refusalOf(new ApiError('no sign-in template nope', 404)));
+    const { container } = renderWithSession(<SigninSection query={new URLSearchParams()} />, client);
+    await screen.findByRole('region', { name: 'Sign-in methods' });
+    expect(container.querySelector('[data-signin-notes]')!.children).toHaveLength(0);
+    expect(container.textContent).not.toContain('Restarting to apply the change');
+    expect(container.querySelector('[data-signin-err]')).toBeNull();
+    expect(client.getQueryData(NOTES_KEY)).toEqual([]);
   });
 
   it('no notes and no FIDO warning: neither shows', async () => {

@@ -15,6 +15,7 @@ import { api, unwrap, type SignInChange, type SignInDraft, type SignInImpact } f
 import { ConfirmProvider } from '@portcullis/ui';
 import { blocksAnyone, useGuarded, useSignInErr, type GuardResult } from '../lib/hub-settings/signin/guarded';
 import { SIGNIN_KEY, useSignIn } from '../lib/hub-settings/signin/queries';
+import { askImpact } from '../components/hub-settings/signin/impact-dialog';
 import { json, mockApi } from '../../../packages/ui/test/session-fixture';
 import { signinView } from './fixtures/signin';
 
@@ -58,7 +59,11 @@ function setup() {
   const wrapper = ({ children }: { children: React.ReactNode }) =>
     React.createElement(QueryClientProvider, { client }, React.createElement(ConfirmProvider, null, children));
   const hook = renderHook(
-    () => ({ guarded: useGuarded(), view: useSignIn(), err: { def: useSignInErr('default'), hub: useSignInErr('core:hub') } }),
+    () => ({
+      guarded: useGuarded(askImpact),
+      view: useSignIn(),
+      err: { def: useSignInErr('default'), hub: useSignInErr('core:hub') },
+    }),
     { wrapper }
   );
   return { client, hook };

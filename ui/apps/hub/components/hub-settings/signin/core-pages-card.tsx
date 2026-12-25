@@ -23,13 +23,14 @@ import { AlertTriangle } from 'lucide-react';
 import { api, unwrap, type SignInChange, type SignInView } from '@portcullis/api';
 import { useMediaQuery } from '@portcullis/ui';
 import { SettingsCard } from '../settings-card';
-import { SignInErr } from './impact-dialog';
+import { askImpact } from './impact-dialog';
+import { SignInErr } from './signin-err';
 import { PickSelect, templateChoice } from './pick-select';
 import { CORE_PAGES, defaultLabel, templateById, usable } from '../../../lib/hub-settings/signin/model';
 import { useGuarded } from '../../../lib/hub-settings/signin/guarded';
 
 export const CORE_SUB =
-  'Portcullis’s own pages. The Hub and the people page control everything else: keep them on a strong template.';
+  "Portcullis's own pages. The Hub and the people page control everything else: keep them on a strong template.";
 
 /** A page's choices: the default first, then the usable templates and its own pick. */
 function optionsOf(view: SignInView, pick: string): (readonly [string, string])[] {
@@ -43,7 +44,7 @@ function optionsOf(view: SignInView, pick: string): (readonly [string, string])[
 }
 
 function CorePick({ view, pageKey, page }: { view: SignInView; pageKey: string; page: string }) {
-  const guarded = useGuarded();
+  const guarded = useGuarded(askImpact);
   const pick = (view.core || {})[pageKey] || '';
   const warn = (view.core_warnings || {})[pageKey];
   const errKey = 'core:' + pageKey;
