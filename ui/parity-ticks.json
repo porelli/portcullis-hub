@@ -1015,5 +1015,6 @@
   "Settings (Plan 7) | hook `data-signin-blocked`": "ui/apps/hub/components/settings/signin-template.test.tsx::a new pick shows who it newly blocks, debounced, the latest wins; back shows the saved list",
   "Settings (Plan 7) | hook `data-signin-blocked-none`": "ui/apps/hub/components/settings/signin-template.test.tsx::a new pick shows who it newly blocks, debounced, the latest wins; back shows the saved list",
   "Settings (Plan 7) | test `TestPickRefusalMatchesHub`": "ui/apps/hub/components/settings/signin-template.test.tsx::pick refusals by field only",
-  "Settings (Plan 7) | hook `data-signin-pick-err`": "ui/apps/hub/components/settings/signin-template.test.tsx::pick refusals by field only"
+  "Settings (Plan 7) | hook `data-signin-pick-err`": "ui/apps/hub/components/settings/signin-template.test.tsx::pick refusals by field only",
+  "Settings (Plan 7) | test `TestRevokeOutcomePolls`": "ui/apps/hub/test/servers-revoke-outcome.test.ts::outcomes, case for case"
 }

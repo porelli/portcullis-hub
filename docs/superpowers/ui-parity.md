@@ -17,10 +17,10 @@ Columns: area | item | old source file:line | old test files | new test.
 | Backups (Plan 4) | 46 / 46 |
 | Doctor + Usage + Live (Plan 5) | 135 / 135 |
 | Access (Plan 6) | 49 / 49 |
-| Settings (Plan 7) | 209 / 481 |
+| Settings (Plan 7) | 210 / 481 |
 | Audit + confirm page (Plan 8) | 27 / 27 |
 | people.<domain> (Plan 9) | 0 / 460 |
-| Total | 1049 / 1806 |
+| Total | 1050 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -899,7 +899,7 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Settings (Plan 7) | test `TestServersConfirmOpensPopupFromClick` | internal/httpapi/webui_servers_test.go:155 | webui_servers_test.go | new test: —
 - [ ] Settings (Plan 7) | test `TestOrphanedForget` | internal/httpapi/webui_servers_test.go:219 | webui_servers_test.go | new test: —
 - [ ] Settings (Plan 7) | test `TestClusterNodeAddDialog` | internal/httpapi/webui_servers_test.go:264 | webui_servers_test.go | new test: —
-- [ ] Settings (Plan 7) | test `TestRevokeOutcomePolls` | internal/httpapi/webui_servers_test.go:351 | webui_servers_test.go | new test: —
+- [x] Settings (Plan 7) | test `TestRevokeOutcomePolls` | internal/httpapi/webui_servers_test.go:351 | webui_servers_test.go | new test: ui/apps/hub/test/servers-revoke-outcome.test.ts::outcomes, case for case
 - [x] Settings (Plan 7) | test `TestSettingsSectionsOrder` | internal/httpapi/webui_settingsnav_test.go:22 | webui_settingsnav_test.go | new test: ui/apps/hub/components/hub-settings/settings-tabs.test.tsx::eight tabs in order with ids and aria
 - [x] Settings (Plan 7) | test `TestSettingsNetworkHolds` | internal/httpapi/webui_settingsnav_test.go:60 | webui_settingsnav_test.go | new test: ui/apps/hub/components/hub-settings/settings-page.test.tsx::frames hold the old roots in order
 - [x] Settings (Plan 7) | test `TestSettingsLazyLoadNode` | internal/httpapi/webui_settingsnav_test.go:126 | webui_settingsnav_test.go | new test: ui/apps/hub/components/hub-settings/settings-page.test.tsx::only the shown section mounts, and each visit mounts it fresh
