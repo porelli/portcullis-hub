@@ -24,6 +24,7 @@ import { useNavCounts } from '../lib/nav/queries';
 import { OpProgressProvider } from '../components/op/op-progress-context';
 import { DeleteLauncherProvider, SetupLauncherProvider } from '../components/apps/launchers';
 import { LeaveGuardProvider } from '../components/instance/leave-guard';
+import { FolderDialogsProvider } from '../components/hub-settings/storage/folder-dialogs';
 import { PageFlashProvider } from '../components/instance/page-flash';
 import { DeletedResultsProvider } from '../components/delete/deleted-result';
 
@@ -110,18 +111,21 @@ export function HubShell({ children }: { children: React.ReactNode }) {
     <AppProviders>
       {/* Inside AppProviders: its ConfirmProvider draws the leave dialog. */}
       <LeaveGuardProvider>
-        <PageFlashProvider>
-          <OpProgressProvider>
-            {/* Results outside the setup launcher: a new create forgets its id's old delete result. */}
-            <DeletedResultsProvider>
-              <SetupLauncherProvider>
-                <DeleteLauncherProvider>
-                  <HubShellInner>{children}</HubShellInner>
-                </DeleteLauncherProvider>
-              </SetupLauncherProvider>
-            </DeletedResultsProvider>
-          </OpProgressProvider>
-        </PageFlashProvider>
+        {/* The shared-folder dialogs: the Storage card's and the instance folder setting's assignment preview. */}
+        <FolderDialogsProvider>
+          <PageFlashProvider>
+            <OpProgressProvider>
+              {/* Results outside the setup launcher: a new create forgets its id's old delete result. */}
+              <DeletedResultsProvider>
+                <SetupLauncherProvider>
+                  <DeleteLauncherProvider>
+                    <HubShellInner>{children}</HubShellInner>
+                  </DeleteLauncherProvider>
+                </SetupLauncherProvider>
+              </DeletedResultsProvider>
+            </OpProgressProvider>
+          </PageFlashProvider>
+        </FolderDialogsProvider>
       </LeaveGuardProvider>
     </AppProviders>
   );

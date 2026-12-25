@@ -1,0 +1,7 @@
+{
+  "op_id": "op-fd-family-photos-e2e",
+  "op": "folder_assign",
+  "instance": "_folder.family-photos",
+  "poll": "/api/folders/family-photos/op",
+  "folder": "family-photos"
+}
