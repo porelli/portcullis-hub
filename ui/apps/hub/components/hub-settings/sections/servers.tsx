@@ -16,11 +16,16 @@
  *   Kubernetes once the HA view is read), or haStatus() on the HA pill.
  * - ?server=<id> (refHref's target): once the list is read, that row is
  *   scrolled to and flashed (data-opt-flash, 2.5 s).
- * - The card's Settings…, Add, Revoke… and Remove… open the sheets and
- *   dialogs of Tasks 5–7, held here (open).
+ * - The card's Settings… and Add open the sheets of Tasks 5–6, held here
+ *   (open). Revoke… and Remove… open Task 7's typed confirms straight from
+ *   the menu's callbacks (typedConfirm is imperative; the sign-in window
+ *   opens in the dialog's approve click). A revoke whose answer was lost
+ *   starts <RevokeWatch> above the card, in #servers-root (a new one
+ *   replaces it); its outcome reads the list again.
  */
 import * as React from 'react';
-import type { ServerView, ServersPage } from '@portcullis/api';
+import { useQueryClient } from '@tanstack/react-query';
+import type { ServersPage } from '@portcullis/api';
 import type { SectionProps } from '../sections';
 import { useSectionQuery } from '../section-query';
 import { useSectionStatus } from '../section-status';
@@ -28,22 +33,23 @@ import { sectionHref } from '../../../lib/hub-settings/sections';
 import { useRuntime } from '../../../lib/apps/queries';
 import { clusterMode, isClusterNode, serversStatus, siteNames } from '../../../lib/hub-settings/servers/model';
 import { haStatus } from '../../../lib/hub-settings/servers/ha';
-import { useHA, useServers } from '../../../lib/hub-settings/servers/queries';
+import { invalidateServers, useHA, useServers } from '../../../lib/hub-settings/servers/queries';
+import { useFreshThen } from '../../../lib/access/fresh';
 import { ServersCard } from '../servers/servers-card';
 import { SubNav, type ServersSub } from '../servers/sub-nav';
 import { HAPage } from '../servers/ha-page';
 import { ServerSettingsSheet } from '../servers/server-settings-sheet';
 import { AddServerSheet, type Added } from '../servers/add-server-sheet';
 import { JoinCodeDialog } from '../servers/join-code-dialog';
+import { removeServer, revokeServer, type LostRevoke } from '../servers/revoke-remove';
+import { RevokeWatch } from '../servers/revoke-watch';
 
-/** What the card opened (Tasks 5–7 draw it). */
+/** What the card opened (Tasks 5–6 draw it). */
 type Open =
   | { kind: 'settings'; id: string }
   | { kind: 'add' }
   // The add's answer, held only until the join dialog closes (the code is shown once).
-  | ({ kind: 'join' } & Added)
-  | { kind: 'revoke'; server: ServerView }
-  | { kind: 'remove'; server: ServerView };
+  | ({ kind: 'join' } & Added);
 
 const FLASH_MS = 2500;
 
@@ -91,6 +97,11 @@ export function ServersSection({ query }: SectionProps) {
   }, [target, page, showHA]);
 
   const [open, setOpen] = React.useState<Open | null>(null);
+  const qc = useQueryClient();
+  const freshThen = useFreshThen();
+  // The lost revoke being watched; n keys a new watch (a second lost revoke restarts it).
+  const [lost, setLost] = React.useState<(LostRevoke & { n: number }) | null>(null);
+  const onLost = React.useCallback((l: LostRevoke) => setLost((o) => ({ ...l, n: (o ? o.n : 0) + 1 })), []);
 
   const nodes = page ? page.servers.filter(isClusterNode).length : undefined;
   const pending = sub === 'ha' && !known;
@@ -107,7 +118,10 @@ export function ServersSection({ query }: SectionProps) {
           </div>
         </div>
       ) : (
-        <div id="servers-root" className="min-w-0">
+        <div id="servers-root" className="min-w-0 space-y-3">
+          {lost ? (
+            <RevokeWatch key={lost.n} id={lost.id} name={lost.name} listed={lost.listed} onEnd={() => void invalidateServers(qc)} />
+          ) : null}
           <ServersCard
             page={page}
             error={servers.error}
@@ -115,8 +129,8 @@ export function ServersSection({ query }: SectionProps) {
             kube={kube}
             onSettings={(id) => setOpen({ kind: 'settings', id })}
             onAdd={() => setOpen({ kind: 'add' })}
-            onRevoke={(s) => setOpen({ kind: 'revoke', server: s })}
-            onRemove={(s) => setOpen({ kind: 'remove', server: s })}
+            onRevoke={(s) => void revokeServer(s, page, freshThen, { qc, onLost })}
+            onRemove={(s) => void removeServer(s, page, freshThen, { qc })}
           />
           <Opened open={open} page={page} onOpen={setOpen} onClose={() => setOpen(null)} />
         </div>
@@ -125,7 +139,7 @@ export function ServersSection({ query }: SectionProps) {
   );
 }
 
-/** The seam for Tasks 5–7: each draws its sheet or dialog for `open` and calls onClose. */
+/** The seam for Tasks 5–6: each draws its sheet or dialog for `open` and calls onClose. */
 function Opened({
   open,
   page,
@@ -151,8 +165,6 @@ function Opened({
       );
     case 'join':
       return <JoinCodeDialog id={open.id} answer={open.answer} node={open.node} onClose={onClose} />;
-    case 'revoke': // TODO(Task 7): the typed revoke confirm for open.server
-    case 'remove': // TODO(Task 7): the typed remove confirm for open.server
     default:
       return null;
   }

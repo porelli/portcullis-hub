@@ -1068,5 +1068,12 @@
   "Settings (Plan 7) | hook `data-srv-warnings`": "ui/apps/hub/components/hub-settings/servers/join-code-dialog.test.tsx::node: notice, warnings, one-liner without the code, progress polled while open",
   "Settings (Plan 7) | hook `data-srv-progress`": "ui/apps/hub/components/hub-settings/servers/join-code-dialog.test.tsx::node: notice, warnings, one-liner without the code, progress polled while open",
   "Settings (Plan 7) | hook `data-state`": "ui/apps/hub/components/hub-settings/servers/enrol-progress.test.tsx::steps with state and words",
-  "Settings (Plan 7) | hook `data-step`": "ui/apps/hub/components/hub-settings/servers/enrol-progress.test.tsx::steps with state and words"
+  "Settings (Plan 7) | hook `data-step`": "ui/apps/hub/components/hub-settings/servers/enrol-progress.test.tsx::steps with state and words",
+  "Settings (Plan 7) | showConfirm `b, b.dataset.srvAct, id, text + ' Type its id to confirm:', verb`": "ui/apps/hub/components/hub-settings/servers/revoke-remove.test.tsx::typed id, then the sign-in window in the approve click, then the request",
+  "Settings (Plan 7) | hook `data-srv-confirm`": "ui/apps/hub/components/hub-settings/servers/revoke-remove.test.tsx::typed id, then the sign-in window in the approve click, then the request",
+  "Settings (Plan 7) | hook `data-srv-expect`": "ui/apps/hub/components/hub-settings/servers/revoke-remove.test.tsx::typed id, then the sign-in window in the approve click, then the request",
+  "Settings (Plan 7) | hook `data-srv-typed`": "ui/apps/hub/components/hub-settings/servers/revoke-remove.test.tsx::typed id, then the sign-in window in the approve click, then the request",
+  "Settings (Plan 7) | hook `data-srv-go`": "ui/apps/hub/components/hub-settings/servers/revoke-remove.test.tsx::typed id, then the sign-in window in the approve click, then the request",
+  "Settings (Plan 7) | hook `data-srv-cancel`": "ui/apps/hub/components/hub-settings/servers/revoke-remove.test.tsx::typed id, then the sign-in window in the approve click, then the request",
+  "Settings (Plan 7) | test `TestServersConfirmOpensPopupFromClick`": "ui/apps/hub/components/hub-settings/servers/revoke-remove.test.tsx::typed id, then the sign-in window in the approve click, then the request"
 }

@@ -17,10 +17,10 @@ Columns: area | item | old source file:line | old test files | new test.
 | Backups (Plan 4) | 46 / 46 |
 | Doctor + Usage + Live (Plan 5) | 135 / 135 |
 | Access (Plan 6) | 49 / 49 |
-| Settings (Plan 7) | 262 / 481 |
+| Settings (Plan 7) | 269 / 481 |
 | Audit + confirm page (Plan 8) | 27 / 27 |
 | people.<domain> (Plan 9) | 0 / 460 |
-| Total | 1102 / 1806 |
+| Total | 1109 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -896,7 +896,7 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Settings (Plan 7) | test `TestJoinCodeDialogForgets` | internal/httpapi/webui_servers_test.go:39 | webui_servers_test.go | new test: ui/apps/hub/components/hub-settings/servers/join-code-dialog.test.tsx::shown once and forgotten
 - [ ] Settings (Plan 7) | test `TestInstanceServerSection` | internal/httpapi/webui_servers_test.go:90 | webui_servers_test.go | new test: —
 - [ ] Settings (Plan 7) | test `TestInstanceServerSectionOnlyWhenUseful` | internal/httpapi/webui_servers_test.go:119 | webui_servers_test.go | new test: —
-- [ ] Settings (Plan 7) | test `TestServersConfirmOpensPopupFromClick` | internal/httpapi/webui_servers_test.go:155 | webui_servers_test.go | new test: —
+- [x] Settings (Plan 7) | test `TestServersConfirmOpensPopupFromClick` | internal/httpapi/webui_servers_test.go:155 | webui_servers_test.go | new test: ui/apps/hub/components/hub-settings/servers/revoke-remove.test.tsx::typed id, then the sign-in window in the approve click, then the request
 - [ ] Settings (Plan 7) | test `TestOrphanedForget` | internal/httpapi/webui_servers_test.go:219 | webui_servers_test.go | new test: —
 - [x] Settings (Plan 7) | test `TestClusterNodeAddDialog` | internal/httpapi/webui_servers_test.go:264 | webui_servers_test.go | new test: ui/apps/hub/components/hub-settings/servers/add-server-sheet.test.tsx::node: placement fields, sites list, notice
 - [x] Settings (Plan 7) | test `TestRevokeOutcomePolls` | internal/httpapi/webui_servers_test.go:351 | webui_servers_test.go | new test: ui/apps/hub/test/servers-revoke-outcome.test.ts::outcomes, case for case
@@ -1254,13 +1254,13 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Settings (Plan 7) | value `data-srv-code-act="close"` | web/servers.js:239 | webui_mail_test.go, webui_mysignin_test.go, webui_servers_test.go | new test: ui/apps/hub/components/hub-settings/servers/join-code-dialog.test.tsx::shown once and forgotten
 - [x] Settings (Plan 7) | hook `data-srv-code-dialog` | web/servers.js:258 | webui_servers_test.go | new test: ui/apps/hub/components/hub-settings/servers/join-code-dialog.test.tsx::shown once and forgotten
 - [x] Settings (Plan 7) | fresh-auth `PortcullisFreshAuth.start` | web/servers.js:305 | webui_servers_test.go | new test: ui/apps/hub/components/hub-settings/card-footer.test.tsx::a fresh Save opens the sign-in window inside the click
-- [ ] Settings (Plan 7) | hook `data-srv-go` | web/servers.js:328 | webui_servers_test.go | new test: —
+- [x] Settings (Plan 7) | hook `data-srv-go` | web/servers.js:328 | webui_servers_test.go | new test: ui/apps/hub/components/hub-settings/servers/revoke-remove.test.tsx::typed id, then the sign-in window in the approve click, then the request
 - [x] Settings (Plan 7) | fresh-auth `fresh('add')` (calls PortcullisFreshAuth.start) | web/servers.js:345 | webui_servers_test.go | new test: ui/apps/hub/components/hub-settings/servers/add-server-sheet.test.tsx::worker: fields, the fresh line, Add opens the sign-in window in the click
-- [ ] Settings (Plan 7) | showConfirm `b, b.dataset.srvAct, id, text + ' Type its id to confirm:', verb` | web/servers.js:388 | webui_servers_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-srv-confirm` | web/servers.js:400 | webui_servers_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-srv-expect` | web/servers.js:400 | webui_servers_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-srv-typed` | web/servers.js:402 | webui_servers_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-srv-cancel` | web/servers.js:404 | webui_servers_test.go | new test: —
+- [x] Settings (Plan 7) | showConfirm `b, b.dataset.srvAct, id, text + ' Type its id to confirm:', verb` | web/servers.js:388 | webui_servers_test.go | new test: ui/apps/hub/components/hub-settings/servers/revoke-remove.test.tsx::typed id, then the sign-in window in the approve click, then the request
+- [x] Settings (Plan 7) | hook `data-srv-confirm` | web/servers.js:400 | webui_servers_test.go | new test: ui/apps/hub/components/hub-settings/servers/revoke-remove.test.tsx::typed id, then the sign-in window in the approve click, then the request
+- [x] Settings (Plan 7) | hook `data-srv-expect` | web/servers.js:400 | webui_servers_test.go | new test: ui/apps/hub/components/hub-settings/servers/revoke-remove.test.tsx::typed id, then the sign-in window in the approve click, then the request
+- [x] Settings (Plan 7) | hook `data-srv-typed` | web/servers.js:402 | webui_servers_test.go | new test: ui/apps/hub/components/hub-settings/servers/revoke-remove.test.tsx::typed id, then the sign-in window in the approve click, then the request
+- [x] Settings (Plan 7) | hook `data-srv-cancel` | web/servers.js:404 | webui_servers_test.go | new test: ui/apps/hub/components/hub-settings/servers/revoke-remove.test.tsx::typed id, then the sign-in window in the approve click, then the request
 - [x] Settings (Plan 7) | hook `data-srv-inst` | web/servers.js:409 | webui_servers_test.go | new test: ui/apps/hub/components/instance/overview/server-card.test.tsx::move confirms with the typed id and opens the sheet
 - [x] Settings (Plan 7) | fresh-auth `fresh(action, …)` (calls PortcullisFreshAuth.start) | web/servers.js:461 | webui_servers_test.go | new test: ui/apps/hub/components/instance/overview/server-card.test.tsx::undo and leftover start freshAuth inside the approve click
 - [x] Settings (Plan 7) | hook `data-runs-on` | web/servers.js:552 | webui_servers_test.go | new test: ui/apps/hub/components/instance/overview/instance-card.test.tsx::facts list
