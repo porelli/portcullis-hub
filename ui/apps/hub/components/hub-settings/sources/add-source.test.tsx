@@ -7,7 +7,7 @@
  * TanStack caches, toasts, the console), and pagehide empties it.
  */
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { json } from '../../../../../packages/ui/test/session-fixture';
 import { useSourceSync, useSources } from '../../../lib/hub-settings/sources/queries';
 import { AddSource } from './add-source';
@@ -157,5 +157,26 @@ describe('<AddSource>', () => {
     fireEvent.submit(nameEl().form!);
     await new Promise((r) => setTimeout(r, 20));
     expect(writes(sent)).toEqual([]);
+  });
+
+  it('two submits in one tick send one POST', async () => {
+    const answer = deferred<Response>();
+    const sent = serveSources({ routes: { 'POST /api/sources/add': () => answer.promise } });
+    renderSources(<AddSource />);
+    await found('#source-name');
+    type(nameEl(), 'team');
+    type(urlEl(), 'https://git.example.org/team/templates.git');
+    const form = nameEl().form!;
+    // One act: both submits run before React re-renders (the same closure).
+    act(() => {
+      form.requestSubmit();
+      form.requestSubmit();
+    });
+    await waitFor(() => expect(addEl().textContent).toBe('Adding…'));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(writes(sent)).toHaveLength(1);
+    answer.resolve(json({ status: 'added' }));
+    await screen.findByText('Source "team" added');
+    expect(writes(sent)).toHaveLength(1);
   });
 });

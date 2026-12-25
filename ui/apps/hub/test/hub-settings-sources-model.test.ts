@@ -17,8 +17,10 @@ import {
   URL_RE,
   missingText,
   rowSync,
+  sourcesCount,
   sourcesStatus,
   syncSummary,
+  syncSummaryParts,
 } from '../lib/hub-settings/sources/model';
 
 const NOW = Date.parse('2026-12-22T12:00:00Z');
@@ -169,6 +171,31 @@ describe('sources model', () => {
     );
     expect(sourcesStatus(two, null, short)).toBe('2 template sources · no sync since the Hub started');
     expect(sourcesStatus([], null, short)).toBe('0 template sources · no sync since the Hub started');
+    // The count alone (the last sync can't be read).
+    expect(sourcesCount(two)).toBe('2 template sources');
+    expect(sourcesCount([src('portcullis')])).toBe('1 template source');
+    expect(sourcesCount([])).toBe('0 template sources');
+  });
+
+  it('summary parts join to the summary text', () => {
+    const running = { ...LAST, running: true, finished_at: '0001-01-01T00:00:00Z', sources: [] };
+    expect(syncSummaryParts(LAST, short)).toEqual({
+      state: 'incomplete',
+      prefix: 'Last sync (start-up): ',
+      word: 'incomplete',
+      rest: ' · 22 Dec, 06:00 · portcullis updated to 3f4edb3e1a2c; my-templates kept the previous version.',
+    });
+    expect(syncSummaryParts(running, short)).toEqual({
+      state: 'running',
+      prefix: 'Last sync (start-up): ',
+      word: 'running…',
+      rest: ' · 22 Dec, 05:59.',
+    });
+    expect(syncSummaryParts(null, short)).toEqual({ state: 'none', prefix: 'No sync since the Hub started.', word: '', rest: '' });
+    for (const l of [LAST, UP_TO_DATE, running, null]) {
+      const p = syncSummaryParts(l, short);
+      expect(p.prefix + p.word + p.rest).toBe(syncSummary(l, short).text);
+    }
   });
 
   it('name and URL hints mirror the Hub', () => {

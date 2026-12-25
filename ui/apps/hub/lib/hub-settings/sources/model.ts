@@ -72,15 +72,30 @@ export function rowSync(name: string, last: Last): RowSync {
  * the Hub started.".
  */
 export function syncSummary(last: Last, short: (iso: string) => string): { state: 'none' | SyncState; text: string } {
-  if (!last) return { state: 'none', text: 'No sync since the Hub started.' };
+  const p = syncSummaryParts(last, short);
+  return { state: p.state, text: p.prefix + p.word + p.rest };
+}
+
+/** syncSummary's text in parts (prefix + word + rest), so the state word can be drawn as a badge; no sync: all in prefix, word ''. */
+export interface SyncSummaryParts {
+  state: 'none' | SyncState;
+  prefix: string;
+  word: string;
+  rest: string;
+}
+
+export function syncSummaryParts(last: Last, short: (iso: string) => string): SyncSummaryParts {
+  if (!last) return { state: 'none', prefix: 'No sync since the Hub started.', word: '', rest: '' };
   const state = stateOf(last);
   const parts = (last.sources || []).map((r) =>
     !r.ok ? `${r.name} kept the previous version` : r.updated ? `${r.name} updated to ${commit(r.after)}` : `${r.name} up to date`
   );
-  const head = `Last sync (${triggerWords(last.trigger)}): ${STATE_WORDS[state]} · ${short(syncTime(last))}`;
+  const when = ` · ${short(syncTime(last))}`;
   return {
     state,
-    text: parts.length ? `${head} · ${parts.join('; ')}.` : `${head}.`,
+    prefix: `Last sync (${triggerWords(last.trigger)}): `,
+    word: STATE_WORDS[state],
+    rest: parts.length ? `${when} · ${parts.join('; ')}.` : `${when}.`,
   };
 }
 
@@ -90,10 +105,15 @@ export function missingText(last: Last): string {
   return ids.length ? `Enabled apps without a valid template (denied until fixed): ${ids.join(', ')}.` : '';
 }
 
+/** "2 template sources": the header status's count, alone while the last sync can't be read. */
+export function sourcesCount(list: readonly SourceView[]): string {
+  const n = list.length;
+  return `${n} template source${n === 1 ? '' : 's'}`;
+}
+
 /** The header status: "2 template sources · last sync 22 Dec, 06:00: ok". */
 export function sourcesStatus(list: readonly SourceView[], last: Last, short: (iso: string) => string): string {
-  const n = list.length;
-  const count = `${n} template source${n === 1 ? '' : 's'}`;
+  const count = sourcesCount(list);
   if (!last) return `${count} · no sync since the Hub started`;
   return `${count} · last sync ${short(syncTime(last))}: ${STATE_WORDS[stateOf(last)]}`;
 }

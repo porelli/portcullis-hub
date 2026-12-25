@@ -41,6 +41,7 @@ export function AddSource() {
   const [error, setError] = React.useState<string | null>(null);
   const [hints, setHints] = React.useState<{ name?: boolean; url?: boolean }>({});
   const mounted = React.useRef(true);
+  const inFlight = React.useRef(false);
 
   // The URL never outlives the page or the form.
   React.useEffect(() => {
@@ -56,7 +57,8 @@ export function AddSource() {
 
   async function add(e: React.FormEvent) {
     e.preventDefault();
-    if (busy || !canWrite) return;
+    // A ref, not the busy state: two submits in one tick see the same closure and would start two clones.
+    if (inFlight.current || !canWrite) return;
     const n = name.trim();
     const u = url.trim();
     if (!n || !u) {
@@ -72,6 +74,7 @@ export function AddSource() {
     }
     setHints({});
     setError(null);
+    inFlight.current = true;
     setBusy(true);
     try {
       await unwrap(await api.POST('/api/sources/add', { body: { name: n, url: u } }));
@@ -83,6 +86,7 @@ export function AddSource() {
     } catch (err) {
       if (mounted.current) setError(refusalOf(err).text);
     } finally {
+      inFlight.current = false;
       if (mounted.current) setBusy(false);
       void sourcesChanged(qc);
     }

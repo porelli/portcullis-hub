@@ -28,7 +28,7 @@ import { api, unwrap, type SourceSyncStatus } from '@portcullis/api';
 import { Button, Mono, Skeleton, toast, useCanWrite } from '@portcullis/ui';
 import { SettingsCard } from '../settings-card';
 import { useSectionStatus } from '../section-status';
-import { sourcesStatus } from '../../../lib/hub-settings/sources/model';
+import { sourcesCount, sourcesStatus } from '../../../lib/hub-settings/sources/model';
 import { sourcesChanged, useSourceSync, useSources } from '../../../lib/hub-settings/sources/queries';
 import { refusalOf } from '../../../lib/hub-settings/refusal';
 import { loadErrorWords } from '../../../lib/hub-settings/signin/model';
@@ -82,7 +82,7 @@ export function SourcesSection() {
 
   let status: string | undefined;
   if (list.data && sync.isSuccess) status = sourcesStatus(list.data, sync.data, short);
-  else if (list.data && sync.isError) status = sourcesStatus(list.data, null, short).split(' · ')[0];
+  else if (list.data && sync.isError) status = sourcesCount(list.data);
   useSectionStatus(status);
 
   async function syncAll() {
