@@ -17,10 +17,10 @@ Columns: area | item | old source file:line | old test files | new test.
 | Backups (Plan 4) | 46 / 46 |
 | Doctor + Usage + Live (Plan 5) | 135 / 135 |
 | Access (Plan 6) | 49 / 49 |
-| Settings (Plan 7) | 389 / 481 |
+| Settings (Plan 7) | 390 / 481 |
 | Audit + confirm page (Plan 8) | 27 / 27 |
 | people.<domain> (Plan 9) | 0 / 460 |
-| Total | 1229 / 1806 |
+| Total | 1230 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -1054,7 +1054,7 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Settings (Plan 7) | id `#ha-root` | web/index.html:1097 | webui_ha_test.go | new test: ui/apps/hub/components/hub-settings/sections/servers.test.tsx::mounts in #servers-root; HA in #ha-section #ha-root on kubernetes only
 - [x] Settings (Plan 7) | id `#settings-ssh` | web/index.html:1101 | — | new test: ui/apps/hub/components/hub-settings/settings-page.test.tsx::frames hold the old roots in order
 - [x] Settings (Plan 7) | value `data-settings-section="ssh"` | web/index.html:1101 | webui_settingsnav_test.go | new test: ui/apps/hub/components/hub-settings/settings-page.test.tsx::frames hold the old roots in order
-- [ ] Settings (Plan 7) | id `#ssh-settings-root` | web/index.html:1106 | webui_settingsnav_test.go | new test: —
+- [x] Settings (Plan 7) | id `#ssh-settings-root` | web/index.html:1106 | webui_settingsnav_test.go | new test: ui/apps/hub/components/hub-settings/ssh/ssh-section.test.tsx::renders the SSH card in #ssh-settings-root
 - [x] Settings (Plan 7) | id `#settings-sources` | web/index.html:1110 | — | new test: ui/apps/hub/components/hub-settings/settings-page.test.tsx::frames hold the old roots in order
 - [x] Settings (Plan 7) | value `data-settings-section="sources"` | web/index.html:1110 | webui_settingsnav_test.go | new test: ui/apps/hub/components/hub-settings/settings-page.test.tsx::frames hold the old roots in order
 - [ ] Settings (Plan 7) | id `#sources-list` | web/index.html:1115 | webui_apps_test.go, webui_settingsnav_test.go | new test: —

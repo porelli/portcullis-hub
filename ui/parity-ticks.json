@@ -924,6 +924,7 @@
   "Settings (Plan 7) | hook `data-ln-result`": "ui/apps/hub/components/hub-settings/network/localnets-card.test.tsx::save and reset send the right bodies and say so",
   "Settings (Plan 7) | id `#vpn-settings-root`": "ui/apps/hub/components/hub-settings/network/vpn-card.test.tsx::facts, form and providers in #vpn-settings-root",
   "Settings (Plan 7) | id `#folders-root`": "ui/apps/hub/components/hub-settings/sections/storage.test.tsx::mounts in #folders-root with its status line",
+  "Settings (Plan 7) | id `#ssh-settings-root`": "ui/apps/hub/components/hub-settings/ssh/ssh-section.test.tsx::renders the SSH card in #ssh-settings-root",
   "Settings (Plan 7) | hook `data-fd-add`": "ui/apps/hub/components/hub-settings/storage/folders-card.test.tsx::rows, words and hooks",
   "Settings (Plan 7) | hook `data-fd-row`": "ui/apps/hub/components/hub-settings/storage/folders-card.test.tsx::rows, words and hooks",
   "Settings (Plan 7) | hook `data-fd-server`": "ui/apps/hub/components/hub-settings/storage/folders-card.test.tsx::rows, words and hooks",
