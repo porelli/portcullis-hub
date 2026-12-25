@@ -12,7 +12,7 @@ import userEvent from '@testing-library/user-event';
 import { axe } from 'vitest-axe';
 import type { MailSettingsView } from '@portcullis/api';
 import { READ_ONLY_REASON, cancelFreshAuth } from '@portcullis/ui';
-import { SensitiveCard, FOOTER_WORDS, PW_CLEARED } from './sensitive-card';
+import { SensitiveCard, FOOTER_WORDS, PW_AGAIN, PW_CLEARED } from './sensitive-card';
 import { everydayBody } from '../../../lib/hub-settings/mail/body';
 import { AXE_RULES, stubWide, type Sent } from '../../../test/test-render';
 import { renderPage, servePage } from '../../../test/instance-render';
@@ -44,6 +44,16 @@ function serve(routes: Record<string, Route> = {}, impersonating = false): Sent[
       ...routes,
     },
   });
+}
+
+/** <SensitiveCard> whose view a test changes in place (setView: a refetch), below the page's providers. */
+let setView: (v: MailSettingsView) => void = () => undefined;
+function Harness({ v: initial }: { v: MailSettingsView }) {
+  const [v, set] = React.useState(initial);
+  React.useEffect(() => {
+    setView = set;
+  }, []);
+  return <SensitiveCard v={v} />;
 }
 
 function mount(v: MailSettingsView = view()) {
@@ -207,9 +217,9 @@ describe('<SensitiveCard>', () => {
     const sent = serve({ [PUT]: () => answerPut() });
     mount();
     const c = await card();
-    const host = within(c).getByRole('textbox', { name: 'Relay host' });
+    // The SPF include (not where mail goes): a dropped password doesn't block the save.
+    const host = within(c).getByRole('textbox', { name: 'SPF include (optional)' });
     const dkim = within(c).getByRole('textbox', { name: 'DKIM keys rotate every' });
-    await userEvent.clear(host);
     await userEvent.type(host, 'relay.example.com');
     await userEvent.clear(dkim);
     await userEvent.type(dkim, '2160h');
@@ -287,6 +297,93 @@ describe('<SensitiveCard>', () => {
       window.dispatchEvent(new Event('pagehide'));
     });
     expect(pw(c)).toHaveValue('');
+    noPassword();
+  });
+
+  it('a new relay host waits for its password again after it was dropped', async () => {
+    const { open, answer } = fakePopup();
+    let answerPut: () => Response = () => refusal(403, 'A fresh sign-in is required.', 'fresh_auth_required');
+    const sent = serve({ [PUT]: () => answerPut() });
+    mount();
+    const c = await card();
+    const host = within(c).getByRole('textbox', { name: 'Relay host' });
+    await userEvent.clear(host);
+    await userEvent.type(host, 'relay.example.com');
+    await userEvent.type(pw(c), PW);
+    expect(words(c).textContent).toBe('2 changes');
+
+    // An expired proof drops the password: the new host now waits for it.
+    fireEvent.click(save(c));
+    await act(() => answer('old-code'));
+    await waitFor(() => expect(pw(c)).toHaveAttribute('aria-invalid', 'true'));
+    expect(pw(c)).toHaveValue('');
+    expect(document.getElementById(pw(c).getAttribute('aria-errormessage')!)).toHaveTextContent(PW_AGAIN);
+    expect(PW_AGAIN).toBe('Type the relay password again, tick Clear it, or Discard.');
+    expect(save(c)).toBeDisabled();
+    // No FreshNote retry to fire, and a Save click sends nothing.
+    expect(within(c).queryByRole('button', { name: 'Confirm with a fresh sign-in' })).toBeNull();
+    fireEvent.click(save(c));
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(writes(sent)).toHaveLength(1);
+    noPassword();
+
+    // Typing and then emptying it again: still waiting.
+    await userEvent.type(pw(c), 'x');
+    expect(save(c)).not.toBeDisabled();
+    await userEvent.clear(pw(c));
+    expect(save(c)).toBeDisabled();
+
+    // Retyped: the save goes out with the new host and its password.
+    answerPut = () => json(view());
+    await userEvent.type(pw(c), PW);
+    fireEvent.click(save(c));
+    expect(open).toHaveBeenCalledTimes(2);
+    await act(() => answer('new-code'));
+    await waitFor(() => expect(writes(sent)).toHaveLength(2));
+    const relays = writes(sent).map((w) => (w.body as { relay: Record<string, unknown> }).relay);
+    for (const r of relays) {
+      expect(r.host).toBe('relay.example.com');
+      expect(r.password).toBe(PW);
+    }
+    expect(await screen.findAllByText('Mail settings saved.')).not.toHaveLength(0);
+  });
+
+  it('a refetch drops the password of a new host; Clear it or Discard lift the wait', async () => {
+    serve();
+    renderPage(<Harness v={view()} />);
+    const c = await card();
+    await userEvent.clear(within(c).getByRole('textbox', { name: 'Relay user' }));
+    await userEvent.type(within(c).getByRole('textbox', { name: 'Relay user' }), 'other');
+    await userEvent.type(pw(c), PW);
+    // A refetch with a changed view (the everyday card saved).
+    act(() => setView(view({ limits: { recipients_per_hour: 5, recipients_per_day: 50 } })));
+    await waitFor(() => expect(pw(c)).toHaveValue(''));
+    expect(save(c)).toBeDisabled();
+    expect(c).toHaveTextContent(PW_AGAIN);
+    // Clear it: nothing is sent to the new relay, so Save is on.
+    await userEvent.click(within(c).getByRole('checkbox', { name: 'Clear it' }));
+    expect(save(c)).not.toBeDisabled();
+    expect(c).not.toHaveTextContent(PW_AGAIN);
+    await userEvent.click(within(c).getByRole('checkbox', { name: 'Clear it' }));
+    expect(save(c)).not.toBeDisabled();
+    // Discard ends it too.
+    await userEvent.click(within(c).getByRole('button', { name: 'Discard' }));
+    expect(words(c).textContent).toBe(FOOTER_WORDS);
+    expect(c).not.toHaveTextContent(PW_AGAIN);
+  });
+
+  it('an expired proof on a password-only change leaves no dead retry', async () => {
+    const { answer } = fakePopup();
+    serve({ [PUT]: () => refusal(403, 'A fresh sign-in is required.', 'fresh_auth_required') });
+    mount();
+    const c = await card();
+    await userEvent.type(pw(c), PW);
+    fireEvent.click(save(c));
+    await act(() => answer());
+    await waitFor(() => expect(within(c).getByRole('alert')).toHaveTextContent('A fresh sign-in is required.'));
+    expect(words(c).textContent).toBe(FOOTER_WORDS);
+    expect(within(c).queryByRole('button', { name: 'Confirm with a fresh sign-in' })).toBeNull();
+    expect(c).toHaveTextContent(PW_CLEARED);
     noPassword();
   });
 

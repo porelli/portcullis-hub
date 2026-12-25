@@ -18,8 +18,11 @@
  *     change. It is dropped on Discard, a save, any failure but a
  *     cancelled sign-in, a changed server view (a refetch), pagehide, No
  *     relay, Clear it and unmount; when it was dropped without the admin
- *     asking, a note says to type it again (nothing is re-sent with a
- *     stale or missing secret: absent keeps the saved one). A refusal's
+ *     asking, a note says to type it again. If the relay host, port or
+ *     user then differs from the saved one (or No relay went off), Save
+ *     waits (PW_AGAIN under the field, no footer retry): the old saved
+ *     password is never sent to a new relay. Typing it, Clear it or
+ *     Discard lift the wait. A refusal's
  *     text is shown with any echo of the typed password masked.
  *   - Save (data-mail-act="sensitive-save", <CardFooter fresh>) runs
  *     useFreshThen() synchronously inside the click, then PUTs
@@ -55,6 +58,7 @@ export const FOOTER_WORDS = 'Saving asks for a fresh sign-in with your security 
 export const SENSITIVE_SAVED = 'Mail settings saved.';
 export const PW_PLACEHOLDER = 'leave empty to keep it';
 export const PW_CLEARED = "The password you typed wasn't kept: type it again to change it.";
+export const PW_AGAIN = 'Type the relay password again, tick Clear it, or Discard.';
 export const NO_FRESH = "A fresh sign-in isn't available right now. Try again later.";
 const MASK = '•••';
 
@@ -201,8 +205,31 @@ export function SensitiveCard({ v, freshAuth }: SensitiveCardProps) {
   const changes = card.changes + (pwCounts ? 1 : 0);
   useLeaveGuard('mail-sensitive-password', pwCounts && card.changes === 0, SENSITIVE_TITLE);
 
-  const checks = React.useMemo(() => validateSensitive({ ...d, password: '' }, b), [d, b]);
+  // A dropped password (pwCleared) with a changed relay destination: saving
+  // now would send the old saved password to the new relay. Wait for the
+  // password again (or Clear it, or Discard).
+  const saved = fieldsOf(v);
+  const relayMoved =
+    !d.relay_none &&
+    (saved.relay_none ||
+      d.host.trim() !== saved.host ||
+      d.port.trim() !== saved.port ||
+      d.username.trim() !== saved.username);
+  const pwLost = pwCleared && !hasPw && !d.clear_password && relayMoved;
+  const checks = React.useMemo(() => {
+    const e = validateSensitive({ ...d, password: '' }, b);
+    if (pwLost) e['relay.password'] = PW_AGAIN;
+    return e;
+  }, [d, b, pwLost]);
   const invalid = Object.keys(checks).length > 0;
+  // The footer's refusal: none while the password is awaited (no FreshNote
+  // retry can fire); at no changes a fresh-needed one keeps its text only
+  // (its retry would have nothing to save).
+  const footerError = pwLost
+    ? null
+    : error && changes === 0 && isFreshNeeded(error)
+      ? { ...error, kind: undefined }
+      : error;
   const shown: Record<string, string> = changes > 0 ? { ...checks } : {};
   if (atField && !shown[atField.key]) shown[atField.key] = atField.text;
 
@@ -211,6 +238,8 @@ export function SensitiveCard({ v, freshAuth }: SensitiveCardProps) {
     setError(null);
     // No relay or Clear it: a typed password would be ignored; don't keep it.
     if (patch.relay_none || patch.clear_password) setPassword('');
+    // Clear it answers the "type it again" (the saved password goes, none is sent anywhere).
+    if (patch.clear_password) setPwCleared(false);
     card.set(patch);
   };
   const discard = () => {
@@ -234,7 +263,6 @@ export function SensitiveCard({ v, freshAuth }: SensitiveCardProps) {
     setSaving(true);
     setError(null);
     setAtField(null);
-    setPwCleared(false);
     flowing.current = true;
     // No await before then(): the sign-in window opens inside the click.
     then((p) => {
@@ -296,7 +324,7 @@ export function SensitiveCard({ v, freshAuth }: SensitiveCardProps) {
           onDiscard={discard}
           saving={saving}
           fresh
-          error={error}
+          error={footerError}
           stale={card.stale}
           invalid={invalid}
           words={changes === 0 ? FOOTER_WORDS : undefined}
@@ -390,7 +418,6 @@ export function SensitiveCard({ v, freshAuth }: SensitiveCardProps) {
             onChange={(e) => {
               setAtField(null);
               setError(null);
-              setPwCleared(false);
               setPassword(e.target.value);
             }}
             className="font-mono md:max-w-md"
@@ -418,7 +445,7 @@ export function SensitiveCard({ v, freshAuth }: SensitiveCardProps) {
               </label>
             ) : null}
           </div>
-          {pwCleared ? (
+          {pwCleared && !hasPw && !pwLost && !d.clear_password ? (
             <p role="status" className="text-sm text-warn-text" data-mail-relay-pw-cleared="">
               {PW_CLEARED}
             </p>
