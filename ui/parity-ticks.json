@@ -882,5 +882,6 @@
   "Settings (Plan 7) | id `#ln-text`": "ui/apps/hub/components/hub-settings/network/localnets-card.test.tsx::notes from the server, broad ones marked",
   "Settings (Plan 7) | hook `data-ln-save`": "ui/apps/hub/components/hub-settings/network/localnets-card.test.tsx::save and reset send the right bodies and say so",
   "Settings (Plan 7) | hook `data-ln-reset`": "ui/apps/hub/components/hub-settings/network/localnets-card.test.tsx::save and reset send the right bodies and say so",
-  "Settings (Plan 7) | hook `data-ln-result`": "ui/apps/hub/components/hub-settings/network/localnets-card.test.tsx::save and reset send the right bodies and say so"
+  "Settings (Plan 7) | hook `data-ln-result`": "ui/apps/hub/components/hub-settings/network/localnets-card.test.tsx::save and reset send the right bodies and say so",
+  "Settings (Plan 7) | id `#vpn-settings-root`": "ui/apps/hub/components/hub-settings/network/vpn-card.test.tsx::facts, form and providers in #vpn-settings-root"
 }

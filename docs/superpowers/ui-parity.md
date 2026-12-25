@@ -17,10 +17,10 @@ Columns: area | item | old source file:line | old test files | new test.
 | Backups (Plan 4) | 46 / 46 |
 | Doctor + Usage + Live (Plan 5) | 135 / 135 |
 | Access (Plan 6) | 49 / 49 |
-| Settings (Plan 7) | 103 / 482 |
+| Settings (Plan 7) | 104 / 482 |
 | Audit + confirm page (Plan 8) | 0 / 27 |
 | people.<domain> (Plan 9) | 0 / 459 |
-| Total | 916 / 1806 |
+| Total | 917 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -1038,7 +1038,7 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Settings (Plan 7) | value `data-settings-section="network"` | web/index.html:1031 | webui_mysignin_test.go, webui_settingsnav_test.go | new test: ui/apps/hub/components/hub-settings/settings-page.test.tsx::frames hold the old roots in order
 - [x] Settings (Plan 7) | id `#domains-root` | web/index.html:1040 | webui_settingsnav_test.go | new test: ui/apps/hub/components/hub-settings/sections/network.test.tsx::roots in order and the jump links
 - [x] Settings (Plan 7) | id `#localnets-root` | web/index.html:1045 | webui_settingsnav_test.go | new test: ui/apps/hub/components/hub-settings/sections/network.test.tsx::roots in order and the jump links
-- [ ] Settings (Plan 7) | id `#vpn-settings-root` | web/index.html:1050 | webui_settingsnav_test.go | new test: —
+- [x] Settings (Plan 7) | id `#vpn-settings-root` | web/index.html:1050 | webui_settingsnav_test.go | new test: ui/apps/hub/components/hub-settings/network/vpn-card.test.tsx::facts, form and providers in #vpn-settings-root
 - [x] Settings (Plan 7) | id `#settings-storage` | web/index.html:1053 | — | new test: ui/apps/hub/components/hub-settings/settings-page.test.tsx::frames hold the old roots in order
 - [x] Settings (Plan 7) | value `data-settings-section="storage"` | web/index.html:1053 | webui_marketplace_test.go, webui_settingsnav_test.go, webui_share_disk_test.go, webui_share_test.go | new test: ui/apps/hub/components/hub-settings/settings-page.test.tsx::frames hold the old roots in order
 - [ ] Settings (Plan 7) | id `#folders-root` | web/index.html:1060 | webui_settingsnav_test.go | new test: —
