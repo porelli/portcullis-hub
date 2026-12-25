@@ -36,6 +36,7 @@ const ENTRY: BackupEntry = {
 const NAV: NavCounts = {
   backups: { core_stale: true, core_overdue: false, skipped_schedules: 0 },
   doctor: { problems: 1, warnings: 3 },
+  settings: null,
 };
 
 function finding(over: Partial<DoctorFinding>): DoctorFinding {

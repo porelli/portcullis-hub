@@ -271,6 +271,17 @@ export function useGuardedNavigate(): (href: string) => Promise<boolean> {
 }
 
 /**
+ * The guard's question on its own, for an in-page switch that isn't a link
+ * (the Settings tabs: buttons that replace the URL): resolves true when
+ * leaving is fine (nothing dirty, or Leave chosen), false on Stay or while
+ * a dialog is already open. Outside a LeaveGuardProvider it resolves true.
+ */
+export function useLeaveAsk(): () => Promise<boolean> {
+  const guard = React.useContext(GuardContext);
+  return React.useCallback(async () => (guard ? guard.ask() : true), [guard]);
+}
+
+/**
  * A function that forgets every registered source (the missing-instance
  * page: a deleted instance's draft never traps the admin there).
  */

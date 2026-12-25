@@ -341,6 +341,8 @@ func writeJSON(w http.ResponseWriter, v interface{}) {
 // code}; every other refusal is plain text.
 func writeErr(w http.ResponseWriter, err error, def int) {
 	code := errStatus(err, def)
+	// The refusal headers on every answer below, JSON or text.
+	setErrorHeaders(w, err)
 	if rec := opRecordOf(err); rec != nil {
 		writeRecordErr(w, code, rec)
 		return
@@ -385,7 +387,6 @@ func writeErr(w http.ResponseWriter, err error, def int) {
 	// Errors that went through an op record were redacted, then clipped
 	// (finishOp); anything else is clipped here for display (nothing in it
 	// is redacted, so clipping can't let a redaction slip).
-	setErrorKind(w, err)
 	http.Error(w, clipMessage(err.Error(), 2000), code)
 }
 

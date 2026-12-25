@@ -821,6 +821,16 @@ func usesText(uses []FolderUseView) string {
 	return strings.Join(s, ", ")
 }
 
+// folderUseRefs is the instances uses name, each once (an in-use
+// refusal's users).
+func folderUseRefs(uses []FolderUseView) []InUseRef {
+	ids := make([]string, len(uses))
+	for i, u := range uses {
+		ids[i] = u.Instance
+	}
+	return instanceRefs(ids)
+}
+
 // UpdateFolder changes a folder's name and description at any time and
 // its path while no instance uses it (409 otherwise; the probe and check
 // run again and the root's device, inode and mount root are stored again,
@@ -864,7 +874,7 @@ func (h *Hub) UpdateFolder(ctx context.Context, id string, in FolderInput, actor
 			return f, false, nil
 		}
 		if uses := h.folderUsesLocked(id); len(uses) > 0 {
-			return f, true, statusErr(http.StatusConflict, "shared folder %s is used by %s: its path can't change while it is used", id, usesText(uses))
+			return f, true, InUse(http.StatusConflict, folderUseRefs(uses), "shared folder %s is used by %s: its path can't change while it is used", id, usesText(uses))
 		}
 		return f, true, h.checkFolderPathLocked(f.Server, p, id)
 	}
@@ -958,7 +968,7 @@ func (h *Hub) deleteFolderHeld(id string) (detail string, err error) {
 		return "", ErrNotFound
 	}
 	if uses := h.folderUsesLocked(id); len(uses) > 0 {
-		return "", statusErr(http.StatusConflict, "shared folder %s is used by %s: change those settings first", id, usesText(uses))
+		return "", InUse(http.StatusConflict, folderUseRefs(uses), "shared folder %s is used by %s: change those settings first", id, usesText(uses))
 	}
 	delete(h.st.Folders, id)
 	if err := h.saveStateLocked(); err != nil {

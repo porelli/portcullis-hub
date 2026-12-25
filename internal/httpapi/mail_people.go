@@ -28,7 +28,7 @@ func (s *Server) registerMyMail(mux routeMux) {
 func mailErr(w http.ResponseWriter, what string, err error) {
 	var se *hub.StatusError
 	if errors.As(err, &se) && (se.Status >= 400 && se.Status < 500 || se.Status == http.StatusServiceUnavailable && hub.IsMailUnavailable(err)) {
-		setErrorKind(w, err)
+		setErrorHeaders(w, err)
 		http.Error(w, se.Error(), se.Status)
 		return
 	}

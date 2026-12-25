@@ -674,7 +674,7 @@ func (h *Hub) DeleteDomain(ctx context.Context, actor directory.Actor, name stri
 		return "", statusErr(404, "%s is not an added domain", name)
 	}
 	if len(users) > 0 {
-		return "", statusErr(409, "%s is used by instance(s) %s: move their hostnames or delete them first", name, strings.Join(users, ", "))
+		return "", InUse(409, instanceRefs(users), "%s is used by instance(s) %s: move their hostnames or delete them first", name, strings.Join(users, ", "))
 	}
 	if mailState != "off" {
 		return "", statusErr(409, "turn mail off for %s and wait for it to finish draining first", name)

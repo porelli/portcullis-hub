@@ -242,7 +242,7 @@ func (h *Hub) RemoveSource(name string) error {
 		return statusErr(400, "source not found: %s", name)
 	}
 	if wiredHere != "" {
-		return statusErr(409, "%s is this server's mail provider: unwire it first (Settings → Mail)", wiredHere)
+		return InUse(409, instanceRefs([]string{wiredHere}), "%s is this server's mail provider: unwire it first (Settings → Mail)", wiredHere)
 	}
 	// Stop apps while their compose files still exist — deleting the repo
 	// first would orphan the containers.

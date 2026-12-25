@@ -8,6 +8,8 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -240,7 +242,7 @@ func TestNavCounts(t *testing.T) {
 	if resp.StatusCode != 200 || resp.Header.Get("Cache-Control") != "no-store" {
 		t.Fatalf("GET /api/nav-counts = %d %s (Cache-Control %q)", resp.StatusCode, b, resp.Header.Get("Cache-Control"))
 	}
-	if want := `{"backups":{"core_stale":true,"core_overdue":false,"skipped_schedules":1},"doctor":null,"doctor_error":"Users \u0026 Groups is not available."}`; strings.TrimSpace(b) != want {
+	if want := `{"backups":{"core_stale":true,"core_overdue":false,"skipped_schedules":1},"doctor":null,"doctor_error":"Users \u0026 Groups is not available.",` + navSettingsNone + `}`; strings.TrimSpace(b) != want {
 		t.Errorf("doctor failing: body\n%s\nwant\n%s", b, want)
 	}
 
@@ -250,7 +252,7 @@ func TestNavCounts(t *testing.T) {
 	if resp.StatusCode != 200 || resp.Header.Get("Cache-Control") != "no-store" {
 		t.Fatalf("GET /api/nav-counts = %d %s (Cache-Control %q)", resp.StatusCode, b, resp.Header.Get("Cache-Control"))
 	}
-	if want := `{"backups":{"core_stale":true,"core_overdue":false,"skipped_schedules":1},"doctor":{"problems":1,"warnings":3}}`; strings.TrimSpace(b) != want {
+	if want := `{"backups":{"core_stale":true,"core_overdue":false,"skipped_schedules":1},"doctor":{"problems":1,"warnings":3},` + navSettingsNone + `}`; strings.TrimSpace(b) != want {
 		t.Errorf("body\n%s\nwant\n%s", b, want)
 	}
 	// The same counts as GET /api/doctor's.
@@ -294,6 +296,83 @@ func TestNavCounts(t *testing.T) {
 	resp, b = doAs(t, e.hub, "dana", "GET", "/api/nav-counts", "")
 	if resp.StatusCode != 403 {
 		t.Errorf("dana GET /api/nav-counts = %d %s, want 403", resp.StatusCode, b)
+	}
+}
+
+// navSettingsNone is nav-counts' settings with nothing to show: all 8
+// tabs, each {0, "", []}.
+const navSettingsNone = `"settings":{"tabs":{"ai":{"count":0,"tone":"","reasons":[]},"mail":{"count":0,"tone":"","reasons":[]},"network":{"count":0,"tone":"","reasons":[]},"servers":{"count":0,"tone":"","reasons":[]},"signin":{"count":0,"tone":"","reasons":[]},"sources":{"count":0,"tone":"","reasons":[]},"ssh":{"count":0,"tone":"","reasons":[]},"storage":{"count":0,"tone":"","reasons":[]}},"count":0,"tone":""}`
+
+// TestNavCountsSettings (Plan 7.0, part of TestNavCounts' contract):
+// settings carries all 8 tabs from the Hub's last known state (a domain
+// not ready, a void owed); a failing source of one tab gives that tab 0
+// with nothing else in the answer changed.
+func TestNavCountsSettings(t *testing.T) {
+	root := t.TempDir()
+	e := newInstEnvOpts(t, root, instEnvOpts{seed: func(st *state.AppState) {
+		st.Domains = []state.KnownDomain{{Name: "team-b.example.org", Provider: "porkbun", State: "dns_pending"}}
+		st.Mail.VoidOwed = &state.MailVoid{Reason: state.MailVoidWire, Since: time.Now()}
+	}})
+	get := func() (map[string]json.RawMessage, hub.SettingsAttention) {
+		t.Helper()
+		resp, b := doAs(t, e.hub, "root", "GET", "/api/nav-counts", "")
+		if resp.StatusCode != 200 {
+			t.Fatalf("GET /api/nav-counts = %d %s", resp.StatusCode, b)
+		}
+		var body map[string]json.RawMessage
+		if err := json.Unmarshal([]byte(b), &body); err != nil {
+			t.Fatal(err)
+		}
+		if _, ok := body["settings_error"]; ok {
+			t.Errorf("settings_error = %s", body["settings_error"])
+		}
+		var a hub.SettingsAttention
+		if err := json.Unmarshal(body["settings"], &a); err != nil {
+			t.Fatalf("settings = %s: %v", body["settings"], err)
+		}
+		if len(a.Tabs) != 8 {
+			t.Errorf("settings has %d tabs, want 8: %s", len(a.Tabs), body["settings"])
+		}
+		for _, k := range hub.SettingsSections {
+			if _, ok := a.Tabs[k]; !ok {
+				t.Errorf("settings lacks %q", k)
+			}
+		}
+		return body, a
+	}
+	before, a := get()
+	if g := a.Tabs["network"]; g.Count != 1 || g.Tone != "warn" || !slices.Equal(g.Reasons, []string{"1 domain needs attention"}) {
+		t.Errorf("network = %+v", g)
+	}
+	if g := a.Tabs["mail"]; g.Count != 1 || g.Tone != "warn" || !slices.Equal(g.Reasons, []string{"a void of the mail passwords is owed"}) {
+		t.Errorf("mail = %+v", g)
+	}
+	if a.Count != 2 || a.Tone != "warn" {
+		t.Errorf("settings: count %d tone %q, want 2 warn", a.Count, a.Tone)
+	}
+
+	// The network tab's source fails: that tab is 0, the rest unchanged.
+	e.s.Hub.FailSettingsTabForTest("network")
+	t.Cleanup(func() { e.s.Hub.FailSettingsTabForTest("") })
+	after, a2 := get()
+	if g := a2.Tabs["network"]; g.Count != 0 || g.Tone != "" || g.Reasons == nil || len(g.Reasons) != 0 {
+		t.Errorf("failing network = %+v", g)
+	}
+	for _, k := range hub.SettingsSections {
+		if k != "network" && !reflect.DeepEqual(a2.Tabs[k], a.Tabs[k]) {
+			t.Errorf("failing network changed %s: %+v, was %+v", k, a2.Tabs[k], a.Tabs[k])
+		}
+	}
+	if a2.Count != 1 || a2.Tone != "warn" {
+		t.Errorf("failing network: count %d tone %q, want 1 warn", a2.Count, a2.Tone)
+	}
+	for k, v := range before {
+		if k != "settings" && string(after[k]) != string(v) {
+			t.Errorf("failing network changed %s: %s, was %s", k, after[k], v)
+		}
+	}
+	if len(after) != len(before) {
+		t.Errorf("keys %d, were %d", len(after), len(before))
 	}
 }
 

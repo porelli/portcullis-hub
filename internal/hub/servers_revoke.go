@@ -95,7 +95,7 @@ func (h *Hub) RemoveServer(ctx context.Context, actor directory.Actor, id string
 		return statusErr(404, "server %s not found", id)
 	}
 	if len(placed) > 0 {
-		return statusErr(409, "server %s still has %d instance(s): move, restore or forget them first", s.Name, len(placed))
+		return InUse(409, instanceRefs(placed), "server %s still has %d instance(s): move, restore or forget them first", s.Name, len(placed))
 	}
 	defer func() {
 		h.mu.Lock()
@@ -114,7 +114,7 @@ func (h *Hub) RemoveServer(ctx context.Context, actor directory.Actor, id string
 	h.mu.Lock()
 	if placed := h.placedLocked(id); len(placed) > 0 {
 		h.mu.Unlock()
-		return statusErr(409, "server %s still has %d instance(s): move, restore or forget them first", s.Name, len(placed))
+		return InUse(409, instanceRefs(placed), "server %s still has %d instance(s): move, restore or forget them first", s.Name, len(placed))
 	}
 	if err := h.movingOnLocked(id, s.Name); err != nil {
 		h.mu.Unlock()
