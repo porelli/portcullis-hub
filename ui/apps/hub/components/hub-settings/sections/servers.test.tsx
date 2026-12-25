@@ -6,17 +6,20 @@
  * line; ?server=<id> scrolls to that row and flashes it.
  */
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
-import { cleanup, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { axe } from 'vitest-axe';
+import { cancelFreshAuth } from '@portcullis/ui';
 import { AXE_RULES, stubWide } from '../../../test/test-render';
 import { SectionStatusLine, SectionStatusProvider } from '../section-status';
 import { json } from '../../../../../packages/ui/test/session-fixture';
+import { fakePopup } from '../../ssh/test-helpers';
 import { haView, renderServers, server, serveServers } from '../servers/test-helpers';
 import { ServersSection } from './servers';
 
 beforeEach(() => stubWide(true));
 afterEach(() => {
+  cancelFreshAuth();
   cleanup();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
@@ -116,6 +119,63 @@ describe('<ServersSection>', () => {
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(document.querySelector('[data-srv-settings]')).toBeNull());
     expect(container.querySelector('[data-server="nas-garage"]')).not.toBeNull();
+  });
+
+  it('Add a cluster node… opens the sheet; its answer opens the join dialog once, then the list is read again', async () => {
+    const CODE = 'pcj2.SECRET-JOIN-CODE';
+    const { open: popup, answer } = fakePopup();
+    const sent = serveServers(
+      {
+        'POST /api/servers': () =>
+          json(
+            {
+              code: CODE,
+              expires_at: '2026-11-16T10:15:00Z',
+              op_id: 'abc',
+              op: 'node_join',
+              poll: '/api/servers/n5/op?op_id=abc',
+              role: 'agent',
+              warnings: [],
+              command: 'curl -fsSL https://example.org/node/join.sh | sudo sh',
+            },
+            201
+          ),
+        'GET /api/servers/n5/op': () => json({ op_id: 'abc', op: 'node_join', ok: false, running: true, steps: [] }),
+      },
+      { runtime: 'kubernetes', fresh: true }
+    );
+    const { container, client } = open();
+    await screen.findByText('NUC 1');
+    await userEvent.click(container.querySelector<HTMLButtonElement>('[data-servers] [data-srv-act="add"]')!);
+    const sheet = await screen.findByRole('dialog', { name: 'Add a cluster node' });
+    // The sites listed (siteNames): main first.
+    expect([...sheet.querySelectorAll('#srv-add-sites option')].map((o) => o.getAttribute('value'))).toEqual(['main', 'fsn']);
+    await userEvent.type(sheet.querySelector<HTMLInputElement>('#srv-add-id')!, 'n5');
+    const reads = sent.filter((s) => s.method === 'GET' && s.path === '/api/servers').length;
+    fireEvent.click(sheet.querySelector('[data-srv-act="add"]')!);
+    expect(popup).toHaveBeenCalledTimes(1);
+    await answer('proof');
+    const dialog = await screen.findByRole('dialog', { name: 'Join code for an agent node' });
+    expect(screen.queryByRole('dialog', { name: 'Add a cluster node' })).toBeNull();
+    expect(dialog.querySelector('[data-srv-code]')?.textContent).toBe(CODE);
+    expect(sent.find((s) => s.method === 'POST')!.body).toMatchObject({ id: 'n5', kind: 'cluster-node' });
+    await waitFor(() => expect(sent.filter((s) => s.method === 'GET' && s.path === '/api/servers').length).toBeGreaterThan(reads));
+    await userEvent.click(screen.getByRole('button', { name: 'Done' }));
+    await waitFor(() => expect(document.querySelector('[data-srv-code-dialog]')).toBeNull());
+    expect(document.documentElement.outerHTML).not.toContain(CODE);
+    expect(
+      JSON.stringify([
+        client
+          .getQueryCache()
+          .getAll()
+          .map((x) => [x.queryKey, x.state.data]),
+        client
+          .getMutationCache()
+          .getAll()
+          .map((m) => [m.state.data, m.state.variables]),
+      ])
+    ).not.toContain(CODE);
+    expect(location.href).not.toContain(CODE);
   });
 
   it('a failed servers read: the status line says so', async () => {

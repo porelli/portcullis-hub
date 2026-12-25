@@ -144,12 +144,25 @@ export interface ServeOpts {
   runtime?: string;
   page?: ServersPage;
   ha?: HAView;
+  /** The session's fresh sign-in parameters (Plan 6's FA), for the † actions. */
+  fresh?: boolean;
 }
+
+/** The fresh sign-in parameters of the session (as Plan 6's ssh test-helpers FA). */
+export const FRESH_AUTH = {
+  authorize_url: 'https://sso.example.test/realms/portcullis/protocol/openid-connect/auth',
+  client_id: 'hub-fresh-auth',
+  redirect_uri: 'https://hub.example.test/',
+};
 
 /** The Servers reads plus routes; every request is logged. */
 export function serveServers(routes: Record<string, Route> = {}, opts: ServeOpts = {}) {
   const sent: Sent[] = [];
-  const session = makeSession({ time_zone: 'Europe/Rome', ...(opts.impersonating ? { impersonation: IMPERSONATING } : {}) });
+  const session = makeSession({
+    time_zone: 'Europe/Rome',
+    ...(opts.impersonating ? { impersonation: IMPERSONATING } : {}),
+    ...(opts.fresh ? { fresh_auth: FRESH_AUTH } : {}),
+  });
   const kube = opts.runtime === 'kubernetes';
   const all: Record<string, Route> = {
     'GET /api/session': () => json(session),

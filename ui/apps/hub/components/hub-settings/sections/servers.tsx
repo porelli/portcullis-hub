@@ -20,23 +20,30 @@
  *   dialogs of Tasks 5–7, held here (open).
  */
 import * as React from 'react';
-import type { ServerView } from '@portcullis/api';
+import type { ServerView, ServersPage } from '@portcullis/api';
 import type { SectionProps } from '../sections';
 import { useSectionQuery } from '../section-query';
 import { useSectionStatus } from '../section-status';
 import { sectionHref } from '../../../lib/hub-settings/sections';
 import { useRuntime } from '../../../lib/apps/queries';
-import { isClusterNode, serversStatus } from '../../../lib/hub-settings/servers/model';
+import { clusterMode, isClusterNode, serversStatus, siteNames } from '../../../lib/hub-settings/servers/model';
 import { haStatus } from '../../../lib/hub-settings/servers/ha';
 import { useHA, useServers } from '../../../lib/hub-settings/servers/queries';
 import { ServersCard } from '../servers/servers-card';
 import { SubNav, type ServersSub } from '../servers/sub-nav';
 import { HAPage } from '../servers/ha-page';
 import { ServerSettingsSheet } from '../servers/server-settings-sheet';
+import { AddServerSheet, type Added } from '../servers/add-server-sheet';
+import { JoinCodeDialog } from '../servers/join-code-dialog';
 
 /** What the card opened (Tasks 5–7 draw it). */
 type Open =
-  { kind: 'settings'; id: string } | { kind: 'add' } | { kind: 'revoke'; server: ServerView } | { kind: 'remove'; server: ServerView };
+  | { kind: 'settings'; id: string }
+  | { kind: 'add' }
+  // The add's answer, held only until the join dialog closes (the code is shown once).
+  | ({ kind: 'join' } & Added)
+  | { kind: 'revoke'; server: ServerView }
+  | { kind: 'remove'; server: ServerView };
 
 const FLASH_MS = 2500;
 
@@ -111,7 +118,7 @@ export function ServersSection({ query }: SectionProps) {
             onRevoke={(s) => setOpen({ kind: 'revoke', server: s })}
             onRemove={(s) => setOpen({ kind: 'remove', server: s })}
           />
-          <Opened open={open} onClose={() => setOpen(null)} />
+          <Opened open={open} page={page} onOpen={setOpen} onClose={() => setOpen(null)} />
         </div>
       )}
     </div>
@@ -119,11 +126,31 @@ export function ServersSection({ query }: SectionProps) {
 }
 
 /** The seam for Tasks 5–7: each draws its sheet or dialog for `open` and calls onClose. */
-function Opened({ open, onClose }: { open: Open | null; onClose: () => void }) {
+function Opened({
+  open,
+  page,
+  onOpen,
+  onClose,
+}: {
+  open: Open | null;
+  page: ServersPage | undefined;
+  onOpen: (o: Open) => void;
+  onClose: () => void;
+}) {
   switch (open?.kind) {
     case 'settings':
       return <ServerSettingsSheet id={open.id} onClose={onClose} />;
-    case 'add': // TODO(Task 6): <AddServerSheet onClose={onClose} />
+    case 'add':
+      return (
+        <AddServerSheet
+          kind={clusterMode(page) ? 'cluster-node' : 'worker'}
+          sites={siteNames(page)}
+          onAdded={(a) => onOpen({ kind: 'join', ...a })}
+          onClose={onClose}
+        />
+      );
+    case 'join':
+      return <JoinCodeDialog id={open.id} answer={open.answer} node={open.node} onClose={onClose} />;
     case 'revoke': // TODO(Task 7): the typed revoke confirm for open.server
     case 'remove': // TODO(Task 7): the typed remove confirm for open.server
     default:
