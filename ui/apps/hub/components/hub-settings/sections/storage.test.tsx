@@ -6,6 +6,7 @@
  */
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { axe } from 'vitest-axe';
 import type { FolderView } from '@portcullis/api';
 import { AXE_RULES, stubWide } from '../../../test/test-render';
@@ -52,6 +53,21 @@ describe('<StorageSection>', () => {
     renderSection();
     await screen.findByRole('heading', { name: 'No shared folders yet' });
     await waitFor(() => expect(status()).toBe('No shared folders'));
+  });
+
+  it('Add and Edit open the folder sheet', async () => {
+    serveStorage();
+    const { container } = renderSection();
+    await screen.findByText('Family photos');
+    await userEvent.click(container.querySelector<HTMLButtonElement>('button[data-fd-add]')!);
+    const add = await screen.findByRole('dialog', { name: 'Add a shared folder' });
+    await userEvent.click(add.querySelector<HTMLButtonElement>('button[data-fd-close]')!);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    await userEvent.click(container.querySelector<HTMLButtonElement>('[data-fd-row="media"] button[data-fd-edit="media"]')!);
+    const edit = await screen.findByRole('dialog', { name: 'Edit shared folder' });
+    expect(edit.querySelector('code')?.textContent).toBe('media');
+    await waitFor(() => expect(edit.querySelector<HTMLInputElement>('#fd-name')?.value).toBe('Media'));
   });
 
   it('the status words', () => {
