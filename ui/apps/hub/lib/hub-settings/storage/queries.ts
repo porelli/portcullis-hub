@@ -1,0 +1,148 @@
+'use client';
+
+/**
+ * Settings → Storage, the data hooks (contract §14). The folders list is
+ * read on open and after each write (invalidateFolders), never on an
+ * interval; an accepted op's record is read every 1000 ms only while it
+ * runs (useFolderOp, paused while the tab is hidden). Nothing else polls.
+ */
+import * as React from 'react';
+import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import {
+  ApiError,
+  api,
+  requestJSON,
+  unwrap,
+  type FolderView,
+  type FoldersList,
+  type OpAccepted,
+  type OpRecord,
+  type ServerView,
+  type ServersPage,
+} from '@portcullis/api';
+import { useDocumentVisible, usePoll } from '@portcullis/ui';
+import { isSafePollUrl } from '../../../components/op/op-endpoints';
+import { invalidateSettingsCounts } from '../attention';
+
+export const FOLDERS_KEY = ['folders'] as const;
+/** The old POLL_MS: an op record's pace while it runs. */
+export const POLL_MS = 1000;
+
+/** GET /api/folders: the shared folders, read on mount (the one copy: the folder pick re-exports it). */
+export function useFolders() {
+  return useQuery({
+    queryKey: FOLDERS_KEY,
+    queryFn: async (): Promise<FolderView[]> => (await unwrap<FoldersList>(await api.GET('/api/folders', {}))).folders || [],
+  });
+}
+
+export interface FolderServers {
+  /** Every server, the primary first. */
+  servers: ServerView[];
+  /** The workers a new folder may be on: not the primary, state "ready". */
+  workers: ServerView[];
+  /** Each server's bind roots (none = []). */
+  bindRoots: Record<string, string[]>;
+}
+
+/** The old serverField's list and each server's roots, from 3b's ['servers'] read (once). */
+export function foldersServers(p: ServersPage): FolderServers {
+  const servers = p.servers || [];
+  const bindRoots: Record<string, string[]> = {};
+  for (const s of servers) bindRoots[s.id] = s.bind_roots || [];
+  return { servers, workers: servers.filter((s) => s.id !== 'primary' && s.state === 'ready'), bindRoots };
+}
+
+/** GET /api/servers (the same key and read as the instance page's useServers), as FolderServers. */
+export function useServersForFolders(enabled = true) {
+  return useQuery({
+    queryKey: ['servers'],
+    queryFn: async () => unwrap<ServersPage>(await api.GET('/api/servers', {})),
+    select: foldersServers,
+    enabled,
+  });
+}
+
+/** After every folder write: the folders, the instances (their folder settings), the doctor (its badge) and the Settings counts. */
+export async function invalidateFolders(qc: QueryClient): Promise<void> {
+  await Promise.all([
+    qc.invalidateQueries({ queryKey: FOLDERS_KEY }),
+    qc.invalidateQueries({ queryKey: ['instances'] }),
+    qc.invalidateQueries({ queryKey: ['doctor'] }),
+    invalidateSettingsCounts(qc),
+  ]);
+}
+
+export interface FolderOp {
+  /** The op's record while it runs, once read. */
+  running?: OpRecord;
+  /** Its first record with running false. */
+  record?: OpRecord;
+  done: boolean;
+  /** Seconds since the op was accepted; it stops when the op ends. */
+  elapsed: number;
+  /** A read error (the last one; the poll keeps trying), or an unsafe poll URL. */
+  error?: unknown;
+}
+
+/**
+ * The old runOp: follows an accepted op (202 {op_id, poll}) at acc.poll
+ * every POLL_MS while it runs and the tab is visible. A 404 (the record is
+ * not written yet) and a record of another op_id are ignored; the first
+ * record of this op_id with running false ends it (and the folder lists
+ * are read again). No acc: nothing polls.
+ */
+export function useFolderOp(folder: string, acc?: Pick<OpAccepted, 'op_id' | 'poll'> | null): FolderOp {
+  const qc = useQueryClient();
+  const opId = acc?.op_id;
+  const poll = acc?.poll;
+  const safe = !!poll && isSafePollUrl(poll);
+  const q = usePoll<OpRecord | null>(
+    ['folder-op', folder, opId, poll],
+    async () => {
+      let rec: OpRecord;
+      try {
+        rec = await requestJSON<OpRecord>(poll!);
+      } catch (e) {
+        if (e instanceof ApiError && e.status === 404) return null;
+        throw e;
+      }
+      return rec && rec.op_id === opId ? rec : null;
+    },
+    (rec) => (rec && !rec.running ? false : POLL_MS),
+    { enabled: !!opId && safe, staleTime: (rec) => (rec && !rec.running ? Infinity : 0) }
+  );
+  const rec = opId && safe ? q.data : undefined;
+  const ended = rec && !rec.running ? rec : undefined;
+
+  // The elapsed count: from the op's start (its op_id first seen) to its
+  // end, counted while the tab is visible (a hidden tab catches up when it
+  // comes back) and once more when the op ends.
+  const visible = useDocumentVisible();
+  const start = React.useRef<{ opId: string; t0: number } | null>(null);
+  const [count, setCount] = React.useState<{ opId?: string; s: number }>({ s: 0 });
+  React.useEffect(() => {
+    if (!opId) return;
+    if (start.current?.opId !== opId) start.current = { opId, t0: Date.now() };
+    const t0 = start.current.t0;
+    const tick = () => setCount({ opId, s: Math.max(0, Math.round((Date.now() - t0) / 1000)) });
+    if (ended) {
+      const t = setTimeout(tick, 0);
+      return () => clearTimeout(t);
+    }
+    if (!visible) return;
+    const t = setInterval(tick, POLL_MS);
+    return () => clearInterval(t);
+  }, [opId, ended, visible]);
+
+  React.useEffect(() => {
+    if (ended) void invalidateFolders(qc);
+  }, [ended, qc]);
+
+  const out: FolderOp = { done: !!ended, elapsed: opId && count.opId === opId ? count.s : 0 };
+  if (rec && rec.running) out.running = rec;
+  if (ended) out.record = ended;
+  if (opId && poll && !safe) out.error = new Error('Invalid poll URL: failed security validation');
+  else if (q.error) out.error = q.error;
+  return out;
+}
