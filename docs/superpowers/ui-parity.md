@@ -17,10 +17,10 @@ Columns: area | item | old source file:line | old test files | new test.
 | Backups (Plan 4) | 46 / 46 |
 | Doctor + Usage + Live (Plan 5) | 135 / 135 |
 | Access (Plan 6) | 49 / 49 |
-| Settings (Plan 7) | 72 / 482 |
+| Settings (Plan 7) | 78 / 482 |
 | Audit + confirm page (Plan 8) | 0 / 27 |
 | people.<domain> (Plan 9) | 0 / 459 |
-| Total | 885 / 1806 |
+| Total | 891 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -908,19 +908,19 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Settings (Plan 7) | test `TestSourcesFormsStillWork` | internal/httpapi/webui_settingsnav_test.go:247 | webui_settingsnav_test.go | new test: —
 - [ ] Settings (Plan 7) | test `TestSignInRenderEscapes` | internal/httpapi/webui_signin_test.go:80 | webui_signin_test.go | new test: —
 - [ ] Settings (Plan 7) | test `TestSignInSwitchWhy` | internal/httpapi/webui_signin_test.go:113 | webui_signin_test.go | new test: —
-- [ ] Settings (Plan 7) | test `TestSignInEditorRoundTrip` | internal/httpapi/webui_signin_test.go:146 | webui_signin_test.go | new test: —
-- [ ] Settings (Plan 7) | test `TestSignInEditorDepthLimit` | internal/httpapi/webui_signin_test.go:163 | webui_signin_test.go | new test: —
+- [x] Settings (Plan 7) | test `TestSignInEditorRoundTrip` | internal/httpapi/webui_signin_test.go:146 | webui_signin_test.go | new test: ui/apps/hub/test/hub-settings-signin-rule.test.ts::round trip of every built-in shape and the nested example
+- [x] Settings (Plan 7) | test `TestSignInEditorDepthLimit` | internal/httpapi/webui_signin_test.go:163 | webui_signin_test.go | new test: ui/apps/hub/test/hub-settings-signin-rule.test.ts::groups nest up to 3 levels
 - [ ] Settings (Plan 7) | test `TestSignInGreyedOut` | internal/httpapi/webui_signin_test.go:191 | webui_signin_test.go | new test: —
 - [ ] Settings (Plan 7) | test `TestSignInNoInlineHandlers` | internal/httpapi/webui_signin_test.go:221 | webui_signin_test.go | new test: —
 - [ ] Settings (Plan 7) | test `TestInstanceSignInBody` | internal/httpapi/webui_signin_test.go:241 | webui_signin_test.go | new test: —
 - [ ] Settings (Plan 7) | test `TestPasswordActionCopy` | internal/httpapi/webui_signin_test.go:283 | webui_signin_test.go | new test: —
-- [ ] Settings (Plan 7) | test `TestSignInPreviewParts` | internal/httpapi/webui_signin_test.go:332 | webui_signin_test.go | new test: —
-- [ ] Settings (Plan 7) | test `TestSignInEditorItemLimit` | internal/httpapi/webui_signin_test.go:377 | webui_signin_test.go | new test: —
-- [ ] Settings (Plan 7) | test `TestSignInTreeEditing` | internal/httpapi/webui_signin_test.go:432 | webui_signin_test.go | new test: —
+- [x] Settings (Plan 7) | test `TestSignInPreviewParts` | internal/httpapi/webui_signin_test.go:332 | webui_signin_test.go | new test: ui/apps/hub/test/hub-settings-signin-rule.test.ts::marks from the preview's unusable, groups and code_only
+- [x] Settings (Plan 7) | test `TestSignInEditorItemLimit` | internal/httpapi/webui_signin_test.go:377 | webui_signin_test.go | new test: ui/apps/hub/test/hub-settings-signin-rule.test.ts::8 items a group; no leaf twice in a group, but in another
+- [x] Settings (Plan 7) | test `TestSignInTreeEditing` | internal/httpapi/webui_signin_test.go:432 | webui_signin_test.go | new test: ui/apps/hub/test/hub-settings-signin-rule.test.ts::add, remove and toggle, each a new rule
 - [ ] Settings (Plan 7) | test `TestSignInConfirmThenApply` | internal/httpapi/webui_signin_test.go:516 | webui_signin_test.go | new test: —
 - [ ] Settings (Plan 7) | test `TestInstancePickImpact` | internal/httpapi/webui_signin_test.go:597 | webui_signin_test.go | new test: —
 - [ ] Settings (Plan 7) | test `TestPickRefusalMatchesHub` | internal/httpapi/webui_signin_test.go:673 | webui_signin_test.go | new test: —
-- [ ] Settings (Plan 7) | test `TestSignInImpactListClipped` | internal/httpapi/webui_signin_test.go:707 | webui_signin_test.go | new test: —
+- [x] Settings (Plan 7) | test `TestSignInImpactListClipped` | internal/httpapi/webui_signin_test.go:707 | webui_signin_test.go | new test: ui/apps/hub/test/hub-settings-signin-model.test.ts::blocked lists clip at 12 with the full count
 - [x] Settings (Plan 7) | test `TestSettingsControlsStyled` | internal/httpapi/webui_uismoke_test.go:34 | webui_uismoke_test.go | new test: ui/e2e/settings-shell.spec.ts::settings page
 - [ ] Settings (Plan 7) | hook `data-dns-fix` | web/dns.js:48 | webui_dns_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-dns-item` | web/dns.js:54 | webui_dns_test.go | new test: —
