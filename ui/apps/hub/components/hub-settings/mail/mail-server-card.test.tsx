@@ -248,6 +248,28 @@ describe('<MailServerCard>', () => {
     expect((await axe(container, AXE_RULES)).violations).toEqual([]);
   });
 
+  it('the mass-removal guard shows only while a removal waits', async () => {
+    serve();
+    const pr = {
+      since: '2026-11-15T09:00:00Z',
+      confirmed: false,
+      confirm_phrase: 'remove 2 mailboxes',
+      accounts: [
+        { username: 'alice', uuid: 'u-1', revoked: true },
+        { username: 'bob<x>', uuid: 'u-2', revoked: false },
+      ],
+    };
+    const { container } = mount(mailView({ pending_removal: pr }), mailStatus(mailProvider()));
+    const c = await card();
+    const box = c.querySelector('[data-mail-pending]')!;
+    expect(box).toHaveTextContent('bob<x> (revoking failed: retrying)');
+    expect(box.querySelector('[data-mail-act="confirm-removal"]')).toHaveAttribute('data-mail-uuids', 'u-1,u-2');
+    expect((await axe(container, AXE_RULES)).violations).toEqual([]);
+    cleanup();
+    mount(mailView(), mailStatus(mailProvider()));
+    expect((await card()).querySelector('[data-mail-pending]')).toBeNull();
+  });
+
   it('void: the words and Retry opens the op sheet', async () => {
     const sent = serve({
       'POST /api/mail/provider/retry-void': () =>

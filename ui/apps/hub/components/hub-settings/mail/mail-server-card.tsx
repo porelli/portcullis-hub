@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * <MailServerCard v status servers massRemoval?>: Settings → Mail's
+ * <MailServerCard v status servers freshAuth?>: Settings → Mail's
  * "Mail server" card (the old stateHtml, fillState and settingsHtml's
  * problem note; the mockup's provider_card and state_frames). Its body is
  * the slot's state (slotState), by data-mail-state:
@@ -17,8 +17,8 @@
  *     it is routed.
  *
  * Then, but on Kubernetes, the Hub's problem with Retry, <MailFacts> and
- * the mass removal (massRemoval, Task 6's <MassRemoval>, while
- * v.pending_removal is set).
+ * the mass removal (<MassRemoval pr freshAuth>, while v.pending_removal
+ * is set).
  *
  * Retry POSTs /api/mail/provider/retry-void and opens the op sheet on the
  * answer's op (as 3f's Mail tab); a refusal is said in its note. Every
@@ -30,7 +30,7 @@ import * as React from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle } from 'lucide-react';
 import type { MailProviderSummary, MailSettingsView, MailStatusView } from '@portcullis/api';
-import { Badge, Button, EmptyState, Mono, toast } from '@portcullis/ui';
+import { Badge, Button, EmptyState, Mono, toast, type FreshAuthInfo } from '@portcullis/ui';
 import { SettingsCard } from '../settings-card';
 import { useOpProgress } from '../../op/op-progress-context';
 import { AdminViewCard } from '../../mail/admin-view-card';
@@ -38,6 +38,7 @@ import { MailSwitchDialog } from '../../mail/mail-switch-dialog';
 import { AppLogo } from '../../apps/app-logo';
 import { MailFacts, Reachability } from './mail-facts';
 import { UnwireDialog } from './unwire-dialog';
+import { MassRemoval } from './mass-removal';
 import { failureText, retryMailVoid } from '../../../lib/mail/provider';
 import { modeWord, slotState, voidText } from '../../../lib/hub-settings/mail/model';
 import { invalidateMail, type MailServer } from '../../../lib/hub-settings/mail/queries';
@@ -61,8 +62,8 @@ export interface MailServerCardProps {
   status: MailStatusView | null | undefined;
   /** The installed mail servers (useMailServers). */
   servers: readonly MailServer[];
-  /** Task 6's <MassRemoval>, shown while v.pending_removal is set. */
-  massRemoval?: React.ReactNode;
+  /** GET /api/mail/settings' fresh_auth, for <MassRemoval> (null: no fresh sign-in, fail closed). */
+  freshAuth?: FreshAuthInfo | null;
 }
 
 /** Retry the owed void: POST, then the op sheet; a refusal comes back as text. */
@@ -208,12 +209,7 @@ function WiredState({
       )}
       {p.admin_view && <AdminViewCard label={label} />}
       {open === 'switch' && (
-        <MailSwitchDialog
-          from={p.instance}
-          fromLabel={label}
-          candidates={candidates}
-          onClose={() => setOpen(null)}
-        />
+        <MailSwitchDialog from={p.instance} fromLabel={label} candidates={candidates} onClose={() => setOpen(null)} />
       )}
       {open === 'unwire' && <UnwireDialog from={p.instance} label={label} onClose={() => setOpen(null)} />}
     </div>
@@ -236,7 +232,7 @@ function ProblemNote({ problem, instance }: { problem: string; instance: string 
   );
 }
 
-export function MailServerCard({ v, status, servers, massRemoval }: MailServerCardProps) {
+export function MailServerCard({ v, status, servers, freshAuth }: MailServerCardProps) {
   const state = slotState(v, status);
   if (state === 'kube') {
     return (
@@ -267,8 +263,7 @@ export function MailServerCard({ v, status, servers, massRemoval }: MailServerCa
         {state === 'wired' && p && <WiredState p={p} status={status} servers={servers} />}
         {v.problem && <ProblemNote problem={v.problem} instance={p?.instance} />}
         <MailFacts v={v} status={status} />
-        {/* Task 6: <MassRemoval> goes here while a mass removal waits. */}
-        {v.pending_removal && massRemoval}
+        {v.pending_removal ? <MassRemoval pr={v.pending_removal} freshAuth={freshAuth} /> : null}
       </div>
     </SettingsCard>
   );
