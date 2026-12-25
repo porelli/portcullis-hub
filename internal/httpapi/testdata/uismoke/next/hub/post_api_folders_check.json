@@ -1,0 +1,13 @@
+{
+  "path": "/srv/recipes",
+  "exists": false,
+  "created": false,
+  "fs_type": "",
+  "acl": false,
+  "xattr": false,
+  "files": 0,
+  "dirs": 0,
+  "partial": false,
+  "owners": [],
+  "summary": "missing"
+}

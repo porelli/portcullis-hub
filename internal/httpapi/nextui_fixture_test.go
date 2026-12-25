@@ -63,6 +63,16 @@ func TestUIFixtureHubShapes(t *testing.T) {
 		// an offline server; settings null.
 		"hub/_api_nav-counts_danger.json": &navCounts{},
 		"hub/_api_nav-counts_none.json":   &navCounts{},
+		// Plan 7c's Settings → Storage (ui/e2e/hub-settings-storage-fixtures.ts):
+		// _api_folders.json (above) is 3c's list with the mockup's folders;
+		// its op record is served by the fixture Hub, the post_* answers
+		// (no leading "_": never served for a GET) are routed by the suite.
+		"hub/_api_folders_family-photos_op.json":                 &hub.OpRecord{},
+		"hub/post_api_folders_check.json":                        &hub.PathCheck{},
+		"hub/post_api_folders_family-photos_assign_preview.json": &hub.AssignPlan{},
+		"hub/post_api_folders_family-photos_assign_apply.json":   &OpAccepted{},
+		"hub/post_api_folders_family-photos_undo_preview.json":   &hub.AssignPlan{},
+		"hub/post_api_folders_media_recheck_preview.json":        &hub.IdentityCheck{},
 	} {
 		b, err := os.ReadFile(filepath.Join(nextFixtureDir, name))
 		if err != nil {
