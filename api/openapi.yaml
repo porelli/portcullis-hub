@@ -241,6 +241,38 @@ paths:
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
+  /api/audit:
+    get:
+      operationId: getAudit
+      tags: [people]
+      x-portcullis-listener: hub
+      summary: One page of the Audit page
+      description: >-
+        Administrators only, Hub listener (contract §15.11). One page,
+        newest first: at most 100 audit entries (filter=all; ai: only
+        what was done through the Portcullis MCP) and, with
+        filter=access, the via-AI entries merged with at most 100 AI
+        access-log lines. before is the older page's cursor (a page's
+        next, opaque). An unreadable access log is still 200, with
+        access {state: unavailable, why}. A malformed filter or cursor
+        is 400 (text), a non-administrator 403 (text).
+      parameters:
+        - {name: filter, in: query, required: true, schema: {type: string, enum: [all, ai, access]}}
+        - {name: before, in: query, required: false, schema: {type: string}, description: 'The cursor of the older page (a page''s next).'}
+      responses:
+        "200":
+          description: The page.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/AuditPage"}
+        default:
+          description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
   /api/backups:
     get:
       operationId: getBackups
@@ -4575,24 +4607,69 @@ paths:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
   /api/me/confirmations/{id}:
+    get:
+      operationId: getMeConfirmationsById
+      tags: [confirm]
+      x-portcullis-listener: both
+      summary: The confirm page's confirmation
+      description: >-
+        The caller's own confirmation created for this listener (contract
+        §15.6 "The page", §5.1), every text already visible text;
+        no-store. Another person's, another listener's or an unknown id is
+        404 (JSON); no caller 401 (text).
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: The confirmation.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ConfirmationView"}
+        default:
+          description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
     post:
       operationId: postMeConfirmationsById
       tags: [confirm]
       x-portcullis-listener: both
-      x-portcullis-schema: todo
+      summary: Approve or decline a confirmation
+      description: >-
+        The caller decides their own pending confirmation (contract §5.1,
+        §15.6): approve needs the fresh sign-in's proof (code,
+        code_verifier, nonce) and the typed check (the view's typed; an
+        empty check can't be approved).
+        409 is the state JSON when it is no longer pending, or the text
+        "type <check> to confirm" (X-Portcullis-Error-Kind:
+        typed_mismatch). 403 (text) a refused fresh sign-in, 404 (text) not
+        the caller's, 400 (text) a malformed body (unknown keys, trailing data,
+        another decision), 413 over 8 KiB, 429, 503; no caller 401.
       parameters:
         - {name: id, in: path, required: true, schema: {type: string}}
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
-            schema: {}
+            schema: {$ref: "#/components/schemas/ConfirmationDecision"}
       responses:
         "200":
-          description: OK (schema todo)
+          description: Decided; the new state.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/ConfirmationDecided"}
+        "409":
+          description: >-
+            No longer pending (JSON, its state), or the typed check did not
+            match (text, X-Portcullis-Error-Kind: typed_mismatch).
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ConfirmationDecided"}
+            text/plain:
+              schema: {type: string}
         default:
           description: An error
           headers:
@@ -9877,6 +9954,114 @@ components:
         duration_ms: {type: integer}
         confirmation_id: {type: string}
       required: [time, user, client, resource, instance, companion, via, method, tool, args_sha256, decision, upstream_status, duration_ms]
+    AuditPage:
+      type: object
+      description: >-
+        GET /api/audit's answer (contract §15.11): one page of the Audit
+        page, newest first. next is the older page's cursor (absent:
+        nothing older); incomplete: access lines may be missing (a gate
+        replica's log was unread, §20.10); access only with filter=access.
+      additionalProperties: false
+      properties:
+        items: {type: array, items: {$ref: "#/components/schemas/AuditItem"}}
+        next: {type: string}
+        incomplete: {type: boolean}
+        access: {$ref: "#/components/schemas/AuditAccess"}
+      required: [items, incomplete]
+    AuditItem:
+      type: object
+      description: >-
+        One item: an audit entry (source audit, entry set) or an AI
+        access-log line (source access, line set). With filter all or ai
+        every item is source audit.
+      additionalProperties: false
+      properties:
+        source: {type: string, enum: [audit, access]}
+        time: {type: string, format: date-time}
+        entry: {$ref: "#/components/schemas/AuditEntry"}
+        line: {$ref: "#/components/schemas/AccessLine"}
+      required: [source, time]
+    AuditEntry:
+      type: object
+      description: >-
+        One audit log entry (directory.AuditEntry). via is "ai" on what was
+        done through the Portcullis MCP, client then the AI client.
+      additionalProperties: false
+      properties:
+        time: {type: string, format: date-time}
+        actor: {type: string}
+        action: {type: string}
+        target: {type: string}
+        detail: {type: string}
+        result: {type: string, description: 'ok, refused or error.'}
+        error: {type: string}
+        via: {type: string}
+        client: {type: string}
+      required: [time, actor, action, target, result]
+    AuditAccess:
+      type: object
+      description: >-
+        The AI access log's state on a filter=access page: unavailable
+        (why the reason, at most 200 characters) still answers the via-AI
+        entries.
+      additionalProperties: false
+      properties:
+        state: {type: string, enum: [ok, unavailable]}
+        why: {type: string}
+      required: [state]
+    ConfirmationState:
+      type: string
+      description: A confirmation's state (contract §5.1).
+      enum: [pending, approved, declined, consumed, expired]
+    ConfirmationView:
+      type: object
+      description: >-
+        GET /api/me/confirmations/{id}'s answer: the confirm page's view.
+        Every text is already visible text; arguments is the canonical
+        JSON, never clipped; typed the check to type (every approval
+        types it; an empty check can't be approved, typed_mismatch);
+        decided_at absent while undecided; fresh_auth the fresh sign-in's
+        client (null when the listener has none configured).
+      additionalProperties: false
+      properties:
+        id: {type: string}
+        state: {$ref: "#/components/schemas/ConfirmationState"}
+        tool: {type: string}
+        target: {type: string}
+        resource: {type: string}
+        client: {type: string}
+        consequences: {type: array, items: {type: string}}
+        arguments: {type: string}
+        typed: {type: string}
+        created: {type: string, format: date-time}
+        expires: {type: string, format: date-time}
+        decided_at: {type: string, format: date-time}
+        fresh_auth:
+          oneOf:
+            - {$ref: "#/components/schemas/FreshAuthInfo"}
+            - {type: "null"}
+      required: [id, state, tool, target, resource, client, consequences, arguments, typed, created, expires, fresh_auth]
+    ConfirmationDecision:
+      type: object
+      description: >-
+        POST /api/me/confirmations/{id}'s body (§5.1): approve needs the
+        fresh sign-in's code, code_verifier and nonce, and typed: the
+        view's check (an empty check can't be approved).
+      additionalProperties: false
+      properties:
+        decision: {type: string, enum: [approve, decline]}
+        typed: {type: string}
+        code: {type: string}
+        code_verifier: {type: string}
+        nonce: {type: string}
+      required: [decision]
+    ConfirmationDecided:
+      type: object
+      description: The decision's answer (200) or a not-pending refusal (409).
+      additionalProperties: false
+      properties:
+        state: {$ref: "#/components/schemas/ConfirmationState"}
+      required: [state]
     AIProvidersResponse:
       type: object
       description: GET /api/ai/providers's answer.

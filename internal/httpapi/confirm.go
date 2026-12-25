@@ -7,12 +7,14 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"regexp"
 	"strings"
 	"time"
 
 	"github.com/portcullis/hub/internal/directory"
 	"github.com/portcullis/hub/internal/freshauth"
 	"github.com/portcullis/hub/internal/hub"
+	"github.com/portcullis/hub/ui"
 )
 
 // Confirmations (contract §15.6, §5.1, §15.7; plan 4 Task 14). Both
@@ -21,11 +23,92 @@ import (
 // or an unknown id). The internal API (MCP listener) creates and
 // consumes companion confirmations for the gate.
 
-// registerConfirm adds the page and the decision route (Hub and people
-// listeners; the listener is the request's, isPeople).
+// registerConfirm adds the page, the JSON read and the decision route
+// (Hub and people listeners; the listener is the request's, isPeople).
+// With NextUI, GET /confirm/{id} is the redirect to the export's
+// /confirm/?id=<id> instead of the old page.
 func (s *Server) registerConfirm(mux routeMux) {
-	mux.HandleFunc("GET /confirm/{id}", s.handleConfirmPage)
+	if s.NextUI {
+		mux.HandleFunc("GET /confirm/{id}", s.handleConfirmRedirect)
+	} else {
+		mux.HandleFunc("GET /confirm/{id}", s.handleConfirmPage)
+	}
+	mux.HandleFunc("GET /api/me/confirmations/{id}", s.handleConfirmJSON)
 	mux.HandleFunc("POST /api/me/confirmations/{id}", s.handleConfirmDecision)
+}
+
+// confirmIDRe is what the redirect accepts as a confirmation id (any
+// spelling: the store decides whether it is one).
+var confirmIDRe = regexp.MustCompile(`^[A-Za-z2-7-]{1,64}$`)
+
+// handleConfirmRedirect (NextUI): GET /confirm/{id} → 303 to
+// /confirm/?id=<id> (no-store; no user needed: the page asks). The
+// export's own confirm page files under /confirm/ (ui.IsStrictPage: its
+// RSC payloads) are the export's; anything else is the JSON 404.
+func (s *Server) handleConfirmRedirect(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	if !confirmIDRe.MatchString(id) {
+		app := s.uiHub
+		if isPeople(r) {
+			app = s.uiPeople
+		}
+		if app != nil && ui.IsStrictPage("confirm/"+id) {
+			app.ServeHTTP(w, r)
+			return
+		}
+		w.Header().Set("Cache-Control", "no-store")
+		writeJSONError(w, http.StatusNotFound, "not found")
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	http.Redirect(w, r, "/confirm/?id="+id, http.StatusSeeOther)
+}
+
+// confirmationJSON is GET /api/me/confirmations/{id}'s answer: the page's
+// view (every text already VisibleText).
+type confirmationJSON struct {
+	ID           string                   `json:"id"`
+	State        string                   `json:"state"` // pending | approved | declined | consumed | expired
+	Tool         string                   `json:"tool"`
+	Target       string                   `json:"target"`
+	Resource     string                   `json:"resource"`
+	Client       string                   `json:"client"`
+	Consequences []string                 `json:"consequences"`
+	Arguments    string                   `json:"arguments"` // canonical JSON as VisibleText, never clipped
+	Typed        string                   `json:"typed"`
+	Created      time.Time                `json:"created"`
+	Expires      time.Time                `json:"expires"`
+	DecidedAt    *time.Time               `json:"decided_at,omitempty"`
+	FreshAuth    *freshauth.AuthorizeInfo `json:"fresh_auth"` // with pc_method and refusal, as the page had
+}
+
+// handleConfirmJSON: GET /api/me/confirmations/{id} → 200 the caller's
+// own confirmation of this listener as JSON (no-store); anything else
+// 404 (as the page); no caller 401.
+func (s *Server) handleConfirmJSON(w http.ResponseWriter, r *http.Request) {
+	noStoreHeaders(w)
+	user := strings.ToLower(actor(r))
+	if user == "" {
+		http.Error(w, "no signed-in user (X-Forwarded-User)", http.StatusUnauthorized)
+		return
+	}
+	v, err := s.Hub.ConfirmationPage(r.Context(), listenerOf(r), r.PathValue("id"), user)
+	if err != nil {
+		writeJSONError(w, http.StatusNotFound, "not found")
+		return
+	}
+	out := confirmationJSON{ID: v.ID, State: v.State, Tool: v.Tool, Target: v.Target, Resource: v.Resource, Client: v.Client,
+		Consequences: v.Consequences, Arguments: v.Arguments, Typed: v.Typed,
+		Created: v.Created.UTC(), Expires: v.Expires.UTC(), FreshAuth: v.FreshAuth}
+	if out.Consequences == nil {
+		out.Consequences = []string{}
+	}
+	if !v.Decided.IsZero() {
+		d := v.Decided.UTC()
+		out.DecidedAt = &d
+	}
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	writeJSONStatus(w, http.StatusOK, out)
 }
 
 // listenerOf is the listener r came in on.

@@ -1,0 +1,46 @@
+{
+  "items": [
+    {
+      "source": "audit",
+      "time": "2026-12-22T10:44:00Z",
+      "entry": { "time": "2026-12-22T10:44:00Z", "actor": "admin", "action": "instance.enable", "target": "immich", "detail": "immich enabled", "result": "ok" }
+    },
+    {
+      "source": "audit",
+      "time": "2026-12-22T10:41:00Z",
+      "entry": { "time": "2026-12-22T10:41:00Z", "actor": "anna", "action": "group.add_member", "target": "family", "detail": "added bob", "result": "ok", "via": "ai", "client": "claude-desktop" }
+    },
+    {
+      "source": "audit",
+      "time": "2026-12-22T10:40:00Z",
+      "entry": { "time": "2026-12-22T10:40:00Z", "actor": "admin", "action": "ssh.certificate.revoke", "target": "anna", "detail": "2 keys", "result": "ok" }
+    },
+    {
+      "source": "audit",
+      "time": "2026-12-22T10:22:00Z",
+      "entry": { "time": "2026-12-22T10:22:00Z", "actor": "carla", "action": "user.password", "target": "carla", "result": "refused", "error": "not while you are signed in as someone else: Stop first" }
+    },
+    {
+      "source": "audit",
+      "time": "2026-12-22T10:05:00Z",
+      "entry": { "time": "2026-12-22T10:05:00Z", "actor": "admin", "action": "signin.impersonation", "target": "anna", "detail": "as anna · “checking her calendar sync” · 30 min", "result": "ok" }
+    },
+    {
+      "source": "audit",
+      "time": "2026-12-22T09:58:00Z",
+      "entry": { "time": "2026-12-22T09:58:00Z", "actor": "admin", "action": "settings.ai", "target": "paperless", "detail": "AI tools for paperless: read only", "result": "ok", "via": "ai", "client": "claude-code" }
+    },
+    {
+      "source": "audit",
+      "time": "2026-12-22T09:31:00Z",
+      "entry": { "time": "2026-12-22T09:31:00Z", "actor": "admin", "action": "group.sync", "target": "lldap", "result": "error", "error": "lldap: connection refused" }
+    },
+    {
+      "source": "audit",
+      "time": "2026-12-22T08:12:00Z",
+      "entry": { "time": "2026-12-22T08:12:00Z", "actor": "admin", "action": "user.invite", "target": "dad", "detail": "setup link for dad", "result": "ok" }
+    }
+  ],
+  "next": "ODgxMi4w",
+  "incomplete": false
+}

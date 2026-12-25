@@ -329,6 +329,20 @@ export type HistoryEntry = components['schemas']['HistoryEntry'];
 /** GET /api/me/ssh and /api/directory/users/{u}/ssh: the people SSH card. */
 export type MySSHView = components['schemas']['MySSHView'];
 
+// The confirm page and the Audit page (Plan 8; contract §5.1, §15.6, §15.11).
+/** GET /api/me/confirmations/{id}: the confirm page's view. */
+export type ConfirmationView = components['schemas']['ConfirmationView'];
+/** pending | approved | declined | consumed | expired (the view's and the decision's state). */
+export type ConfirmationState = components['schemas']['ConfirmationState'];
+/** POST /api/me/confirmations/{id}'s body, and its 200 / 409 {state}. */
+export type ConfirmationDecision = components['schemas']['ConfirmationDecision'];
+export type ConfirmationDecided = components['schemas']['ConfirmationDecided'];
+/** GET /api/audit: one page; AccessLine (above) is an access item's line. */
+export type AuditPage = components['schemas']['AuditPage'];
+export type AuditItem = components['schemas']['AuditItem'];
+export type AuditEntry = components['schemas']['AuditEntry'];
+export type AuditAccess = components['schemas']['AuditAccess'];
+
 /**
  * Session loss detection.
  *

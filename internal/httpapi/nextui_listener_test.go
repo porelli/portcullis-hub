@@ -27,9 +27,10 @@ func nextUIDist() fstest.MapFS {
 }
 
 // nextUIPagePatterns are the old UI's page routes HUB_UI=next replaces
-// with the Next export at "/" (every other route stays).
+// with the Next export at "/" (every other route stays; GET /confirm/{id}
+// stays as the redirect, TestNextUIConfirmRedirect).
 var nextUIPagePatterns = map[string]bool{
-	"/": true, "/static/": true, "GET /confirm/{id}": true, "GET /signin": true,
+	"/": true, "/static/": true, "GET /signin": true,
 	"GET /impersonation/stop": true, "GET /vpn/{$}": true, "GET /vpn/assets/{file}": true,
 }
 

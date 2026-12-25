@@ -153,6 +153,8 @@ func (s *Server) hubMux() *recordingMux {
 	// The container engine (contract §11; Hub listener only).
 	mux.HandleFunc("GET /api/runtime", s.handleRuntime)
 	s.registerDirectory(mux)
+	// The Audit page's read (contract §15.11; Hub listener only).
+	mux.HandleFunc("GET /api/audit", s.handleAuditPage)
 	// Hub listener only (never people, contract §11.7).
 	s.registerDomains(mux)
 	s.registerInstances(mux)
@@ -251,8 +253,10 @@ func (s *Server) peopleMux() *recordingMux {
 
 // nextUIPages are the old UI's page routes (html/template pages and
 // their assets) that NextUI drops: the Next export at "/" replaces them.
+// GET /confirm/{id} is not one: with NextUI it is the redirect to the
+// export's /confirm/?id=<id> (registerConfirm).
 var nextUIPages = map[string]bool{
-	"/": true, "/static/": true, "GET /confirm/{id}": true, "GET /signin": true,
+	"/": true, "/static/": true, "GET /signin": true,
 	"GET /impersonation/stop": true, "GET /vpn/{$}": true, "GET /vpn/assets/{file}": true,
 }
 

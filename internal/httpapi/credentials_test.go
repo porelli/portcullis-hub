@@ -471,13 +471,13 @@ func TestCredentialRoutesOnCorrectListener(t *testing.T) {
 		}
 	}
 
-	// The allowlist is exactly twenty-seven routes (contract §5.1, G12;
+	// The allowlist is exactly twenty-eight routes (contract §5.1, G12;
 	// sign-in part 3 added the impersonating browser's three, polish 1 the
 	// passkey rename, authenticator codes the authenticator rename, mail
 	// the three mail-password routes, verified emails the two code
-	// routes), all registered.
-	if len(peopleAppRoutes) != 27 {
-		t.Errorf("peopleAppRoutes has %d entries, want exactly 27 per contract §5.1", len(peopleAppRoutes))
+	// routes, Plan 8 the confirmation's JSON read), all registered.
+	if len(peopleAppRoutes) != 28 {
+		t.Errorf("peopleAppRoutes has %d entries, want exactly 28 per contract §5.1", len(peopleAppRoutes))
 	}
 	registered := map[string]bool{}
 	for _, p := range e.s.peopleMux().patterns {
@@ -491,8 +491,8 @@ func TestCredentialRoutesOnCorrectListener(t *testing.T) {
 			t.Errorf("people listener lacks app route %q", p)
 		}
 	}
-	if n != 27 {
-		t.Errorf("%d of the 27 app routes registered, want all twenty-seven", n)
+	if n != 28 {
+		t.Errorf("%d of the 28 app routes registered, want all twenty-eight", n)
 	}
 
 	// Verify the credential routes are in the list
