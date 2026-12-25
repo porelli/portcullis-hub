@@ -15,7 +15,7 @@ import type { DNSPlanDNSSEC } from '@portcullis/api';
 import { READ_ONLY_REASON } from '@portcullis/ui';
 import { AXE_RULES, stubWide } from '../../../test/test-render';
 import { json } from '../../../../../packages/ui/test/session-fixture';
-import { DNSDNSSEC } from './dns-dnssec';
+import { DNSDNSSEC, ZONE_CHANGED_TEXT } from './dns-dnssec';
 import { renderNetwork, serveNetwork, writes } from './test-helpers';
 
 beforeEach(() => stubWide(true));
@@ -142,6 +142,87 @@ describe('a plan’s DNSSEC', () => {
     const src = readFileSync(join(__dirname, 'dns-dnssec.tsx'), 'utf8');
     expect(src).not.toContain('enable: false');
     expect(src).not.toMatch(/disable/i);
+  });
+
+  it('would_sign_zone: a note, a ticked checkbox, then the zone in confirm_zone_signing', async () => {
+    const raws: string[] = [];
+    const { root, sent, onSigned, container } = await show(
+      { ...UNSIGNED, would_sign_zone: 'example.org' },
+      {
+        routes: {
+          [`POST /api/domains/${NAME}/dnssec`]: async (req) => {
+            raws.push(await req.clone().text());
+            return json({}, 202);
+          },
+        },
+      }
+    );
+    // The note before any click (the main domain's zone: example.org).
+    const note = root.querySelector<HTMLElement>('[data-dnssec-would-sign]')!;
+    expect(note.textContent).toBe(
+      `Turning on signing for ${NAME} signs the whole zone example.org, not only ${NAME}. That is your main domain's zone: example.org is signed too.`
+    );
+    expect((await axe(container, AXE_RULES)).violations).toEqual([]);
+    await userEvent.click(root.querySelector<HTMLButtonElement>('[data-dnssec-sign]')!);
+    const dlg = await screen.findByRole('dialog', { name: 'Turn on DNSSEC signing for example.org?' });
+    expect(dlg.querySelector('[data-dnssec-would-sign-dialog]')!.textContent).toContain("That is your main domain's zone");
+    const approve = within(dlg).getByRole('button', { name: 'Turn on signing' });
+    expect(approve).toBeDisabled();
+    // A click without the tick sends nothing (the button is disabled).
+    await userEvent.click(approve);
+    expect(writes(sent)).toEqual([]);
+    const ack = dlg.querySelector<HTMLInputElement>('[data-dnssec-zone-ack]')!;
+    expect(within(dlg).getByLabelText('I confirm turning on DNSSEC signing for the whole zone example.org.')).toBe(ack);
+    await userEvent.click(ack);
+    expect(approve).not.toBeDisabled();
+    await userEvent.click(approve);
+    await screen.findByText('Turning on DNSSEC signing for example.org: add the DS it shows at your registrar.');
+    expect(raws).toEqual(['{"enable":true,"confirm_zone_signing":"example.org"}']);
+    await waitFor(() => expect(onSigned).toHaveBeenCalledTimes(1));
+    cleanup();
+
+    // A parent zone that isn't the main domain's: no main-domain words.
+    const r2 = await show({ ...UNSIGNED, zone: 'family.net', would_sign_zone: 'family.net' });
+    expect(r2.root.querySelector('[data-dnssec-would-sign]')!.textContent).toBe(
+      `Turning on signing for ${NAME} signs the whole zone family.net, not only ${NAME}.`
+    );
+    cleanup();
+    // No would_sign_zone: no note, no checkbox.
+    const r3 = await show(UNSIGNED);
+    expect(r3.root.querySelector('[data-dnssec-would-sign]')).toBeNull();
+    await userEvent.click(r3.root.querySelector<HTMLButtonElement>('[data-dnssec-sign]')!);
+    const d3 = await screen.findByRole('dialog');
+    expect(d3.querySelector('[data-dnssec-zone-ack]')).toBeNull();
+  });
+
+  it('the server’s zone_signing_needs_confirm stays in the dialog', async () => {
+    const { root } = await show(
+      { ...UNSIGNED, would_sign_zone: 'example.org' },
+      {
+        routes: {
+          [`POST /api/domains/${NAME}/dnssec`]: () =>
+            new Response(JSON.stringify({ error: 'confirm_zone_signing names "x", but signing turns on the zone example.org', zone: 'example.org' }), {
+              status: 409,
+              headers: { 'Content-Type': 'application/json', 'X-Portcullis-Error-Kind': 'zone_signing_needs_confirm' },
+            }),
+        },
+      }
+    );
+    await userEvent.click(root.querySelector<HTMLButtonElement>('[data-dnssec-sign]')!);
+    const dlg = await screen.findByRole('dialog');
+    await userEvent.click(dlg.querySelector<HTMLInputElement>('[data-dnssec-zone-ack]')!);
+    await userEvent.click(within(dlg).getByRole('button', { name: 'Turn on signing' }));
+    expect((await within(dlg).findByRole('alert')).textContent).toBe(ZONE_CHANGED_TEXT(NAME));
+  });
+
+  it('impersonation: the note shows, signing stays off', async () => {
+    const { root, sent } = await show({ ...UNSIGNED, would_sign_zone: 'example.org' }, { impersonating: true });
+    expect(root.querySelector('[data-dnssec-would-sign]')).not.toBeNull();
+    const sign = root.querySelector<HTMLButtonElement>('[data-dnssec-sign]')!;
+    expect(sign).toBeDisabled();
+    await userEvent.click(sign);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(writes(sent)).toEqual([]);
   });
 
   it('a refused signing stays in the dialog', async () => {

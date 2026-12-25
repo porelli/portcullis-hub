@@ -15,6 +15,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"regexp"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -39,7 +40,29 @@ var ErrUnreachable = errors.New("domains service unreachable")
 type APIError struct {
 	Status  int
 	Message string // the service's {"error"}, truncated; never a credential
+	// Kind is the service's error_kind when it matches kindRe (e.g.
+	// zone_signing_needs_confirm); Zone its zone (a hostname, else "").
+	Kind string
+	Zone string
 }
+
+// KindZoneSigningNeedsConfirm: POST /domains/{name}/dnssec would turn
+// signing on for a zone other than the domain itself that isn't signed
+// yet, and the request didn't name it (contract §12.2).
+const KindZoneSigningNeedsConfirm = "zone_signing_needs_confirm"
+
+var (
+	kindRe = regexp.MustCompile(`^[a-z_]{1,40}$`)
+	zoneRe = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$`)
+)
+
+// NormZone is a zone as compared: lowercase, trimmed, no trailing dot.
+func NormZone(z string) string {
+	return strings.TrimSuffix(strings.ToLower(strings.TrimSpace(z)), ".")
+}
+
+// ValidZone: z (normalised) is a hostname of at most 253 bytes.
+func ValidZone(z string) bool { return len(z) <= 253 && zoneRe.MatchString(z) }
 
 func (e *APIError) Error() string {
 	if e.Message != "" {
@@ -251,6 +274,10 @@ type PlanDNSSEC struct {
 	// CanSign is the Hub's (never the service's): can_write,
 	// provider_can_sign and state unsigned (FillDerived).
 	CanSign bool `json:"can_sign"`
+	// WouldSignZone: the service's would_sign_zone (signing turns on a
+	// zone other than the name itself: the sign request must name it),
+	// kept only while CanSign (FillDerived); "" otherwise.
+	WouldSignZone string `json:"would_sign_zone,omitempty"`
 }
 
 // FillDerived sets the plan's Hub-derived facts: caa.account, every
@@ -264,6 +291,11 @@ func (p *Plan) FillDerived(canWrite bool) {
 		it.CanFix = canWrite && it.Fix == "auto" && it.Status != "ok"
 	}
 	p.DNSSEC.CanSign = canWrite && p.DNSSEC.ProviderCanSign && p.DNSSEC.State == "unsigned"
+	if z := NormZone(p.DNSSEC.WouldSignZone); p.DNSSEC.CanSign && ValidZone(z) {
+		p.DNSSEC.WouldSignZone = z
+	} else {
+		p.DNSSEC.WouldSignZone = ""
+	}
 }
 
 // Plan is a name's DNS plan (contract §12.2): the same shape for an added
@@ -371,11 +403,20 @@ func (c *Client) do(ctx context.Context, method, path string, body any, creds ma
 	if resp.StatusCode/100 != 2 {
 		var e struct {
 			Error string `json:"error"`
+			Kind  string `json:"error_kind"`
+			Zone  string `json:"zone"`
 		}
 		_ = json.Unmarshal(raw, &e)
 		// Redact first, then clip (on a rune boundary): clipping first could
 		// cut a credential so that its remaining prefix escapes redaction.
-		return resp.StatusCode, &APIError{Status: resp.StatusCode, Message: clip(redact(e.Error, creds), 500)}
+		ae := &APIError{Status: resp.StatusCode, Message: clip(redact(e.Error, creds), 500)}
+		if kindRe.MatchString(e.Kind) {
+			ae.Kind = e.Kind
+		}
+		if z := NormZone(e.Zone); ValidZone(z) {
+			ae.Zone = z
+		}
+		return resp.StatusCode, ae
 	}
 	if out != nil && len(raw) > 0 {
 		if err := json.Unmarshal(raw, out); err != nil {
@@ -475,13 +516,16 @@ func (c *Client) ApplySets(ctx context.Context, name string, sets []string) (Dom
 }
 
 // EnableDNSSEC asks the service to turn signing on for name's zone (a 409
-// when the provider can't sign through its API). There is no way to turn
-// it off.
-func (c *Client) EnableDNSSEC(ctx context.Context, name string) (Domain, error) {
+// when the provider can't sign through its API; a 409
+// zone_signing_needs_confirm when the zone isn't name itself, isn't
+// signed yet and confirmZone doesn't name it). There is no way to turn it
+// off. confirmZone "" sends no confirmation.
+func (c *Client) EnableDNSSEC(ctx context.Context, name, confirmZone string) (Domain, error) {
 	var d Domain
 	_, err := c.do(ctx, http.MethodPost, path(name)+"/dnssec", struct {
-		Enable bool `json:"enable"`
-	}{true}, nil, &d)
+		Enable             bool   `json:"enable"`
+		ConfirmZoneSigning string `json:"confirm_zone_signing,omitempty"`
+	}{true, confirmZone}, nil, &d)
 	return d, err
 }
 

@@ -1259,7 +1259,7 @@ export interface paths {
         put?: never;
         /**
          * Turn DNSSEC signing on
-         * @description Turns on signing for the whole zone (contract §12.2). Signing is never turned off: the body is exactly {"enable": true}, anything else is a 400. Admins only; no-store; audited domain.dnssec_enable.
+         * @description Turns on signing for the whole zone (contract §12.2). Signing is never turned off: the body is {"enable": true}, optionally with confirm_zone_signing; anything else is a 400. When the zone isn't the domain itself (an added subdomain: the main domain's zone, or another parent) and isn't signed yet, the request must name that zone in confirm_zone_signing (the plan's dnssec.would_sign_zone): otherwise 409 with X-Portcullis-Error-Kind zone_signing_needs_confirm and the zone in the body's zone. Admins only; no-store; audited domain.dnssec_enable (zone=<zone> when confirmed).
          */
         post: operations["postDomainsByNameDnssec"];
         delete?: never;
@@ -4823,6 +4823,8 @@ export interface components {
             hint_action?: "ports" | "settings";
             /** @description OpError: the previous state was put back. */
             rolled_back?: boolean;
+            /** @description zone_signing_needs_confirm: the zone to name in confirm_zone_signing. */
+            zone?: string;
         };
         /** @description POST /api/instances' body (contract §11.9 "Create body"). */
         InstanceCreateBody: {
@@ -7838,6 +7840,8 @@ export interface components {
             ds: components["schemas"]["DNSDS"][] | null;
             steps: string[] | null;
             can_sign: boolean;
+            /** @description The zone turning signing on would sign when that is not the name itself (an added subdomain: the main domain's zone, or another parent); only while can_sign. The sign request must name it in confirm_zone_signing. Absent otherwise. */
+            would_sign_zone?: string;
         };
         /** @description One DS record value for the registrar (domains.DS). */
         DNSDS: {
@@ -9081,7 +9085,7 @@ export interface components {
     parameters: never;
     requestBodies: never;
     headers: {
-        /** @description The refusal's kind (contract §5.1), on text and JSON error answers alike: fresh_auth_required, in_use, impersonating, last_admin_method. Absent when the refusal has none. */
+        /** @description The refusal's kind (contract §5.1), on text and JSON error answers alike: fresh_auth_required, in_use, impersonating, last_admin_method, typed_mismatch, zone_signing_needs_confirm. Absent when the refusal has none. */
         ErrorKind: string;
         /** @description An in_use refusal's users (contract §5.1): "kind:id,kind:id", kind one of instance, core_page, template, grant, host, folder, domain, provider, server. Only refs whose kind matches ^[a-z_]{1,20}$ and id ^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$, at most 20, and refs stop before the value would pass 1600 characters; absent when there are none. */
         ErrorBy: string;
@@ -11798,6 +11802,8 @@ export interface operations {
                 "application/json": {
                     /** @enum {boolean} */
                     enable: true;
+                    /** @description The zone signing turns on (a hostname; case and a trailing dot are ignored). Needed when the plan says would_sign_zone; ignored otherwise. */
+                    confirm_zone_signing?: string;
                 };
             };
         };

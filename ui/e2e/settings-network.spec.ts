@@ -221,6 +221,76 @@ for (const theme of ['dark', 'light'] as const) {
       await expectNoHorizontalScroll(page);
     });
 
+    // M8 (user ruling 2026-12-25): a subdomain in the main domain's zone
+    // signs that zone; the note says so before the click and the dialog
+    // needs the zone confirmed, which the request then names.
+    test('signing the main domain’s zone needs its confirmation', async ({ page }) => {
+      const routes = await routeNetwork(page, 'sign-main-zone');
+      await openNetwork(page);
+      const plan = await openTeamBPlan(page);
+      await expect(plan.locator('[data-dnssec-would-sign]')).toHaveText(
+        `Turning on signing for ${TEAM_B} signs the whole zone ${MAIN}, not only ${TEAM_B}. That is your main domain's zone: ${MAIN} is signed too.`
+      );
+      await expectNoA11yViolations(page);
+
+      await plan.locator('[data-dnssec-sign]').click();
+      const ask = dialog(page, `Turn on DNSSEC signing for ${MAIN}?`);
+      await expect(ask).toBeVisible();
+      await expect(ask.getByRole('button', { name: 'Cancel' })).toBeFocused();
+      const approve = ask.getByRole('button', { name: 'Turn on signing' });
+      await expect(approve).toBeDisabled();
+      const ack = ask.getByLabel(`I confirm turning on DNSSEC signing for the whole zone ${MAIN}.`);
+      await expect(ack).not.toBeChecked();
+      await expectNoA11yViolations(page);
+      // Cancel sends nothing.
+      await ask.getByRole('button', { name: 'Cancel' }).click();
+      await expect(ask).toBeHidden();
+      expect(routes.sent.some((s) => s.path.endsWith('/dnssec'))).toBe(false);
+
+      // Ticked: the request names the zone, and the server accepts it.
+      await plan.locator('[data-dnssec-sign]').click();
+      await expect(ack).not.toBeChecked();
+      await ack.check();
+      await expect(approve).toBeEnabled();
+      await approve.click();
+      await expect(ask).toBeHidden();
+      await expect(toast(page, `Turning on DNSSEC signing for ${MAIN}`)).toBeVisible();
+      expect(routes.sent).toEqual([
+        { method: 'POST', path: `/api/domains/${TEAM_B}/dnssec`, body: { enable: true, confirm_zone_signing: MAIN } },
+      ]);
+      await expectNoHorizontalScroll(page);
+    });
+
+    test('signing the main domain’s zone: a zone moved meanwhile stays in the dialog', async ({ page, pageErrors }) => {
+      const routes = await routeNetwork(page, 'sign-zone-moved');
+      await openNetwork(page);
+      const plan = await openTeamBPlan(page);
+      await plan.locator('[data-dnssec-sign]').click();
+      const ask = dialog(page, `Turn on DNSSEC signing for ${MAIN}?`);
+      await ask.getByLabel(`I confirm turning on DNSSEC signing for the whole zone ${MAIN}.`).check();
+      await ask.getByRole('button', { name: 'Turn on signing' }).click();
+      // The service refuses the stale zone: a short sentence, the dialog stays.
+      await expect(ask.getByRole('alert')).toHaveText(
+        `Signing for ${TEAM_B} turns on a zone this dialog didn't name. Cancel and check its DNS plan again.`
+      );
+      expect(routes.sent).toEqual([
+        { method: 'POST', path: `/api/domains/${TEAM_B}/dnssec`, body: { enable: true, confirm_zone_signing: MAIN } },
+      ]);
+      await expectNoA11yViolations(page);
+      await ask.getByRole('button', { name: 'Cancel' }).click();
+      await expect(ask).toBeHidden();
+      allowFailedLoad(pageErrors, 409);
+    });
+
+    test('signing the main domain’s zone while impersonating: the note, no signing', async ({ page }) => {
+      const routes = await routeNetwork(page, 'sign-main-zone-impersonating');
+      await openNetwork(page);
+      const plan = await openTeamBPlan(page);
+      await expect(plan.locator('[data-dnssec-would-sign]')).toBeVisible();
+      await expectReadOnly(plan.locator('[data-dnssec-sign]'));
+      expect(routes.sent).toEqual([]);
+    });
+
     test('main domain', async ({ page, context, browserName }) => {
       if (browserName === 'chromium') await context.grantPermissions(['clipboard-read', 'clipboard-write']);
       const routes = await routeNetwork(page, 'base');

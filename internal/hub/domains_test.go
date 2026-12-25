@@ -43,6 +43,7 @@ type fakeDomainsAPI struct {
 	main      domains.Plan
 	applied   []string
 	signed    []string
+	confirmed []string // each EnableDNSSEC call's confirmZone
 	refreshes int
 	signErr   error
 	planErr   error
@@ -112,7 +113,7 @@ func (f *fakeDomainsAPI) ApplySets(_ context.Context, name string, sets []string
 	return d, nil
 }
 
-func (f *fakeDomainsAPI) EnableDNSSEC(_ context.Context, name string) (domains.Domain, error) {
+func (f *fakeDomainsAPI) EnableDNSSEC(_ context.Context, name, confirmZone string) (domains.Domain, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	d, ok := f.list[name]
@@ -123,6 +124,7 @@ func (f *fakeDomainsAPI) EnableDNSSEC(_ context.Context, name string) (domains.D
 		return domains.Domain{}, f.signErr
 	}
 	f.signed = append(f.signed, name)
+	f.confirmed = append(f.confirmed, confirmZone)
 	d.State = "records"
 	f.list[name] = d
 	return d, nil
@@ -751,14 +753,41 @@ func TestApplyDomainDNSAudited(t *testing.T) {
 		t.Fatalf("unknown domain: %v", err)
 	}
 	// DNSSEC.
-	if _, err := f.h.EnableDomainDNSSEC(ctx, directory.Human("alice"), "team-b.example.net"); err != nil {
+	if _, err := f.h.EnableDomainDNSSEC(ctx, directory.Human("alice"), "team-b.example.net", ""); err != nil {
 		t.Fatal(err)
 	}
 	if e := audit.last(); e.Action != "domain.dnssec_enable" || e.Target != "team-b.example.net" || e.Result != "ok" {
 		t.Fatalf("audit %+v", e)
 	}
+	// The zone confirmation is forwarded normalised and audited.
+	if _, err := f.h.EnableDomainDNSSEC(ctx, directory.Human("alice"), "team-b.example.net", "Example.NET."); err != nil {
+		t.Fatal(err)
+	}
+	if got := api.confirmed[len(api.confirmed)-1]; got != "example.net" {
+		t.Fatalf("confirm forwarded %q", got)
+	}
+	if e := audit.last(); e.Action != "domain.dnssec_enable" || e.Result != "ok" || !strings.Contains(e.Detail, "zone=example.net") {
+		t.Fatalf("audit %+v", e)
+	}
+	// A confirmation that isn't a zone name: 400, never forwarded.
+	before := len(api.signed)
+	if _, err := f.h.EnableDomainDNSSEC(ctx, directory.Human("alice"), "team-b.example.net", "not a zone"); statusOf(err) != 400 {
+		t.Fatalf("bad zone: %v", err)
+	}
+	if len(api.signed) != before {
+		t.Fatalf("bad zone forwarded: %v", api.signed)
+	}
+	// The service's zone_signing_needs_confirm: 409, its kind and zone.
+	api.signErr = &domains.APIError{Status: 409, Message: "signs the whole zone example.net", Kind: domains.KindZoneSigningNeedsConfirm, Zone: "example.net"}
+	_, err = f.h.EnableDomainDNSSEC(ctx, directory.Human("alice"), "team-b.example.net", "")
+	if statusOf(err) != 409 || KindOf(err) != KindZoneSigningNeedsConfirm || ZoneOf(err) != "example.net" || !strings.Contains(err.Error(), "signs the whole zone example.net") {
+		t.Fatalf("needs confirm: %v kind %q zone %q", err, KindOf(err), ZoneOf(err))
+	}
 	api.signErr = &domains.APIError{Status: 409, Message: "porkbun can't sign the zone through its API"}
-	_, err = f.h.EnableDomainDNSSEC(ctx, directory.Human("alice"), "team-b.example.net")
+	_, err = f.h.EnableDomainDNSSEC(ctx, directory.Human("alice"), "team-b.example.net", "")
+	if KindOf(err) != "" || ZoneOf(err) != "" {
+		t.Fatalf("plain 409 got a kind: %q %q", KindOf(err), ZoneOf(err))
+	}
 	if statusOf(err) != 409 || !strings.Contains(err.Error(), "porkbun can't sign the zone through its API") {
 		t.Fatalf("can't sign: %v", err)
 	}
@@ -769,10 +798,10 @@ func TestApplyDomainDNSAudited(t *testing.T) {
 	// enable_domain_dnssec is D).
 	ai := directory.Actor{User: "alice", Via: directory.ViaAI, Client: "portcullis-ai-claude"}
 	api.signErr = nil
-	if _, err := f.h.EnableDomainDNSSEC(ctx, ai, "team-b.example.net"); statusOf(err) != 409 || !strings.Contains(err.Error(), "confirmation") {
+	if _, err := f.h.EnableDomainDNSSEC(ctx, ai, "team-b.example.net", "example.net"); statusOf(err) != 409 || !strings.Contains(err.Error(), "confirmation") {
 		t.Fatalf("AI without confirmation: %v", err)
 	}
-	if len(api.signed) != 1 {
+	if len(api.signed) != 2 {
 		t.Fatalf("signed %v", api.signed)
 	}
 	if _, err := f.h.ApplyDomainDNS(ctx, directory.Human(""), "team-b.example.net", []string{"caa"}); statusOf(err) != 400 {
