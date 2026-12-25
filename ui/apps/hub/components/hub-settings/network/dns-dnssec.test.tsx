@@ -15,7 +15,7 @@ import type { DNSPlanDNSSEC } from '@portcullis/api';
 import { READ_ONLY_REASON } from '@portcullis/ui';
 import { AXE_RULES, stubWide } from '../../../test/test-render';
 import { json } from '../../../../../packages/ui/test/session-fixture';
-import { DNSDNSSEC } from './dns-dnssec';
+import { DNSDNSSEC, ZONE_CHANGED_TEXT } from './dns-dnssec';
 import { renderNetwork, serveNetwork, writes } from './test-helpers';
 
 beforeEach(() => stubWide(true));
@@ -168,7 +168,7 @@ describe('a plan’s DNSSEC', () => {
     expect(dlg.querySelector('[data-dnssec-would-sign-dialog]')!.textContent).toContain("That is your main domain's zone");
     const approve = within(dlg).getByRole('button', { name: 'Turn on signing' });
     expect(approve).toBeDisabled();
-    // Enter or a click without the tick sends nothing.
+    // A click without the tick sends nothing (the button is disabled).
     await userEvent.click(approve);
     expect(writes(sent)).toEqual([]);
     const ack = dlg.querySelector<HTMLInputElement>('[data-dnssec-zone-ack]')!;
@@ -212,7 +212,7 @@ describe('a plan’s DNSSEC', () => {
     const dlg = await screen.findByRole('dialog');
     await userEvent.click(dlg.querySelector<HTMLInputElement>('[data-dnssec-zone-ack]')!);
     await userEvent.click(within(dlg).getByRole('button', { name: 'Turn on signing' }));
-    expect((await within(dlg).findByRole('alert')).textContent).toContain('turns on the zone example.org');
+    expect((await within(dlg).findByRole('alert')).textContent).toBe(ZONE_CHANGED_TEXT(NAME));
   });
 
   it('impersonation: the note shows, signing stays off', async () => {

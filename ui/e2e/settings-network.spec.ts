@@ -34,7 +34,6 @@ import {
   REMOVE_WARNING,
   TEAM_B,
   WG_ERROR,
-  ZONE_SIGNING_NEEDS_CONFIRM,
   routeLongPlan,
   routeNetwork,
 } from './hub-settings-network-fixtures';
@@ -262,15 +261,24 @@ for (const theme of ['dark', 'light'] as const) {
       await expectNoHorizontalScroll(page);
     });
 
-    test('signing the main domain’s zone: the server refuses without the zone', async ({ page, pageErrors }) => {
-      await routeNetwork(page, 'sign-main-zone');
+    test('signing the main domain’s zone: a zone moved meanwhile stays in the dialog', async ({ page, pageErrors }) => {
+      const routes = await routeNetwork(page, 'sign-zone-moved');
       await openNetwork(page);
-      // A request without the zone (an old client, a script): 409, the kind and the zone.
-      const r = await page.evaluate(async (u) => {
-        const res = await fetch(u, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"enable":true}' });
-        return { status: res.status, kind: res.headers.get('X-Portcullis-Error-Kind'), body: await res.json() };
-      }, `${HUB_URL}api/domains/${TEAM_B}/dnssec`);
-      expect(r).toEqual({ status: 409, kind: 'zone_signing_needs_confirm', body: { error: ZONE_SIGNING_NEEDS_CONFIRM, zone: MAIN } });
+      const plan = await openTeamBPlan(page);
+      await plan.locator('[data-dnssec-sign]').click();
+      const ask = dialog(page, `Turn on DNSSEC signing for ${MAIN}?`);
+      await ask.getByLabel(`I confirm turning on DNSSEC signing for the whole zone ${MAIN}.`).check();
+      await ask.getByRole('button', { name: 'Turn on signing' }).click();
+      // The service refuses the stale zone: a short sentence, the dialog stays.
+      await expect(ask.getByRole('alert')).toHaveText(
+        `Signing for ${TEAM_B} turns on a zone this dialog didn't name. Cancel and check its DNS plan again.`
+      );
+      expect(routes.sent).toEqual([
+        { method: 'POST', path: `/api/domains/${TEAM_B}/dnssec`, body: { enable: true, confirm_zone_signing: MAIN } },
+      ]);
+      await expectNoA11yViolations(page);
+      await ask.getByRole('button', { name: 'Cancel' }).click();
+      await expect(ask).toBeHidden();
       allowFailedLoad(pageErrors, 409);
     });
 

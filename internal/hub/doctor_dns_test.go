@@ -144,7 +144,8 @@ func TestDNSApplyHashMismatch409(t *testing.T) {
 	}
 }
 
-// TestDNSSECSignPreviewLine: exactly one line naming the zone; the apply
+// TestDNSSECSignPreviewLine: the lines name the zone (a parent zone, so
+// the fix's confirmation says so); the apply
 // calls EnableDomainDNSSEC (audited domain.dnssec_enable); through the
 // AI without a confirmation it is refused before anything runs.
 func TestDNSSECSignPreviewLine(t *testing.T) {
@@ -155,7 +156,9 @@ func TestDNSSECSignPreviewLine(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(p.Lines, []string{"turns on signing for the whole zone example.net"}) || p.TouchesData || p.Kind != doctor.FixDNSSECSign {
+	if !slices.Equal(p.Lines, []string{"turns on signing for the whole zone example.net",
+		"Turning on signing for team-b.example.net signs the whole zone example.net, not only team-b.example.net.",
+		"Applying this fix confirms signing the zone example.net."}) || p.TouchesData || p.Kind != doctor.FixDNSSECSign {
 		t.Fatalf("plan %+v", p)
 	}
 	if need, err := f.h.FixNeedsConfirmation(ctx, nil, fp, nil, p.Hash); !need || err != nil {
@@ -250,5 +253,25 @@ func TestDNSNamesNeverReachOpPaths(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(f.h.opsDir(), "..", "x.json")); err == nil {
 		t.Error("a record was written outside the ops directory")
+	}
+}
+
+// A parent zone is said in the Settings panel's words (and the main
+// domain's, when it is), since applying the fix confirms it.
+func TestDNSSECSignLinesParentZone(t *testing.T) {
+	if got := dnssecSignLines("example.net", "example.net", "example.org"); !slices.Equal(got, []string{"turns on signing for the whole zone example.net"}) {
+		t.Fatalf("own zone %q", got)
+	}
+	got := dnssecSignLines("team-b.example.org", "example.org", "hub.example.org")
+	want := []string{
+		"turns on signing for the whole zone example.org",
+		"Turning on signing for team-b.example.org signs the whole zone example.org, not only team-b.example.org. That is your main domain's zone: hub.example.org is signed too.",
+		"Applying this fix confirms signing the zone example.org.",
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("parent zone %q", got)
+	}
+	if got := dnssecSignLines("a.other.net", "other.net", "example.org"); strings.Contains(strings.Join(got, " "), "main domain") || len(got) != 3 {
+		t.Fatalf("other parent %q", got)
 	}
 }

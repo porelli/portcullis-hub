@@ -27,7 +27,7 @@
 import * as React from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Copy, ShieldCheck } from 'lucide-react';
-import { api, unwrap, type DNSPlanDNSSEC } from '@portcullis/api';
+import { ApiError, api, unwrap, type DNSPlanDNSSEC } from '@portcullis/api';
 import { Badge, Button, Mono, cn, confirm, toast, useSession } from '@portcullis/ui';
 import { dnssecState, dsLine } from '../../../lib/hub-settings/network/model';
 import { invalidateNetwork, invalidateNetworkButPlans, useDNSProviders } from '../../../lib/hub-settings/network/queries';
@@ -61,6 +61,12 @@ function signBody(provider: string, zone: string, name: string) {
     </p>
   );
 }
+
+const ZONE_SIGNING_NEEDS_CONFIRM = 'zone_signing_needs_confirm';
+
+/** The dialog's text for the server's zone_signing_needs_confirm. */
+export const ZONE_CHANGED_TEXT = (name: string) =>
+  `Signing for ${name} turns on a zone this dialog didn't name. Cancel and check its DNS plan again.`;
 
 /**
  * Asks, then POSTs {"enable": true}; with wouldSign (the plan's
@@ -97,6 +103,11 @@ export function signZone(opts: {
         await unwrap(await api.POST('/api/domains/{name}/dnssec', { params: { path: { name } }, body }));
       } catch (err) {
         void invalidateNetwork(qc);
+        // The zone moved or the plan was stale: a short sentence (the
+        // server's text is long and API-worded; the dialog clips it).
+        if (err instanceof ApiError && err.kind === ZONE_SIGNING_NEEDS_CONFIRM) {
+          throw new ApiError(ZONE_CHANGED_TEXT(name), err.status, err.kind);
+        }
         throw err;
       }
       toast.success(`Turning on DNSSEC signing for ${zone}: add the DS it shows at your registrar.`);
