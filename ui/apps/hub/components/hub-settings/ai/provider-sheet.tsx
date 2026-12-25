@@ -396,6 +396,8 @@ function ProviderSheetBody({
           provider={p}
           errors={errors}
           readOnly={!canWrite}
+          // Locked while a save runs: nothing can be typed that the running save would drop.
+          locked={busy}
           statuses={statuses}
           flashField={flash}
         />

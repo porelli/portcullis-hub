@@ -115,14 +115,15 @@ export function useProviderSubmit() {
         const restarted = new Set<string>();
         const note = (r?: { restarts?: string[] }) => (r?.restarts || []).forEach((i) => restarted.add(i));
         // 4. The definition.
+        let saved: Awaited<ReturnType<typeof saveDefinition>>;
         try {
-          const saved = await saveDefinition({ name: opts.name, body });
-          note(saved);
-          if (opts.name === undefined) opts.onDefinition?.(saved.provider);
-        } catch (err) {
+          saved = await saveDefinition({ name: opts.name, body });        } catch (err) {
           secrets.length = 0;
           return { kind: 'refused', refusal: shownRefusal(err), hint };
         }
+        // Outside the try: only the request's own refusal means "Nothing was saved".
+        note(saved);
+        if (opts.name === undefined) opts.onDefinition?.(saved.provider);
         // 5. Each secret, then each clear.
         const failures: string[] = [];
         for (const [field, value] of secrets) {

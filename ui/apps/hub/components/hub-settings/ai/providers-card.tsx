@@ -271,9 +271,12 @@ export function ProvidersCard({ providers, kinds, error, onRetry, onEdit, onAdd,
     },
     [canWrite, mutateAsync]
   );
-  const actions: RowActions = { onEdit, onDelete, canWrite };
+  const actions: RowActions = React.useMemo(() => ({ onEdit, onDelete, canWrite }), [onEdit, onDelete, canWrite]);
 
-  const columns: ColumnDef<ProviderView>[] = [
+  // Memoised: flexRender treats each new cell function as a new component
+  // type, so columns built on every render would remount every cell (the
+  // focused Edit… lost, an open row menu closed) on any re-render.
+  const columns = React.useMemo<ColumnDef<ProviderView>[]>(() => [
     {
       id: 'provider',
       header: 'Provider',
@@ -331,7 +334,7 @@ export function ProvidersCard({ providers, kinds, error, onRetry, onEdit, onAdd,
         </span>
       ),
     },
-  ];
+  ], [kinds, date, onEdit, actions]);
 
   let body: React.ReactNode;
   if (error && !providers) {

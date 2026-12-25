@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * <KindFields kind provider? errors? readOnly? statuses? flashField?> (was
+ * <KindFields kind provider? errors? readOnly? locked? statuses? flashField?> (was
  * index.html aiKindFieldsHtml): the provider sheet's fields for one kind,
  * all from the API's kind view (an unknown-to-the-UI kind renders the same
  * way). The sheet keys it by kind, so a kind change draws it again.
@@ -174,13 +174,15 @@ export interface KindFieldsProps {
   errors?: Record<string, string>;
   /** While impersonating: the secret inputs and Clear it are off. */
   readOnly?: boolean;
+  /** While a save runs: the secret inputs and Clear it are off (no reason shown). */
+  locked?: boolean;
   /** Each secret's status as last answered (a secret saved in place), over the provider's. */
   statuses?: Record<string, SecretView>;
   /** The deep link's field: flashed. */
   flashField?: string;
 }
 
-export function KindFields({ kind, provider, errors = {}, readOnly, statuses = {}, flashField }: KindFieldsProps) {
+export function KindFields({ kind, provider, errors = {}, readOnly, locked, statuses = {}, flashField }: KindFieldsProps) {
   const p = provider && provider.kind === kind.kind ? provider : undefined;
   const form = providerFormOf(p, [kind]);
   const secrets = secretFields(kind);
@@ -228,6 +230,7 @@ export function KindFields({ kind, provider, errors = {}, readOnly, statuses = {
               optional={!s.required}
               status={statuses[s.name] ?? p?.secrets?.[s.name]}
               disabled={readOnly}
+              locked={locked}
               flash={flashField === s.name}
             />
           ))}

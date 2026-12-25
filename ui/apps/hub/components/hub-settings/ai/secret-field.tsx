@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * <SecretField field label note? optional? status disabled? flash?> (was
+ * <SecretField field label note? optional? status disabled? locked? flash?> (was
  * index.html aiKindFieldsHtml's secret rows): one write-only provider
  * secret in the provider sheet.
  *
@@ -15,7 +15,8 @@
  * - data-ai-secret-status="<f>": secretStatus ("set · updated <date>" or
  *   "not set"), never a value (the API has none to give).
  * - When it is set, the checkbox "Clear it" (data-ai-secret-clear="<f>").
- *   While impersonating it is off with READ_ONLY_REASON (disabled).
+ *   While impersonating it is off with READ_ONLY_REASON (disabled); while
+ *   a save runs both are off (locked), so nothing is typed that it drops.
  * - flash: the deep link's highlight (a ring, no motion).
  */
 import * as React from 'react';
@@ -34,6 +35,8 @@ export interface SecretFieldProps {
   status?: SecretView | null;
   /** While impersonating: the input and Clear it are off. */
   disabled?: boolean;
+  /** While a save runs: the input and Clear it are off, no reason shown. */
+  locked?: boolean;
   /** The deep link's highlight. */
   flash?: boolean;
 }
@@ -43,7 +46,8 @@ export function secretLabelTail(optional: boolean | undefined, note: string | un
   return note ? ` (${note})` : '';
 }
 
-export function SecretField({ field, label, note, optional, status, disabled, flash }: SecretFieldProps) {
+export function SecretField({ field, label, note, optional, status, disabled, locked, flash }: SecretFieldProps) {
+  const off = !!disabled || !!locked;
   const { date } = useHubTime();
   const id = `ai-sec-${field}`;
   const statusId = `${id}-status`;
@@ -66,7 +70,7 @@ export function SecretField({ field, label, note, optional, status, disabled, fl
         autoComplete="new-password"
         spellCheck={false}
         className="font-mono"
-        disabled={disabled}
+        disabled={off}
         aria-describedby={statusId}
       />
       <div className="flex flex-wrap items-center gap-x-3 text-xs text-text-muted">
@@ -79,7 +83,7 @@ export function SecretField({ field, label, note, optional, status, disabled, fl
             style={{ minHeight: 'var(--pc-touch)' }}
             title={disabled ? READ_ONLY_REASON : undefined}
           >
-            <input type="checkbox" data-ai-secret-clear={field} disabled={disabled} className="h-4 w-4" />
+            <input type="checkbox" data-ai-secret-clear={field} disabled={off} className="h-4 w-4" />
             Clear it
           </label>
         ) : null}

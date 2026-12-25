@@ -7,7 +7,7 @@
  */
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import * as React from 'react';
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { axe } from 'vitest-axe';
 import type { ProviderView } from '@portcullis/api';
 import { READ_ONLY_REASON } from '@portcullis/ui';
@@ -110,6 +110,39 @@ describe('<ProvidersCard>', () => {
     expect(q('#ai-providers-result', card)).not.toBeNull();
     expect(writes(sent)).toEqual([]);
     expect((await axe(container, AXE_RULES)).violations).toEqual([]);
+  });
+
+  it('a re-render and a refetch keep the rows: the focused Edit… stays', async () => {
+    stubWide(true);
+    const { sent } = serveAI();
+    const reads = () => sent.filter((s) => s.path === '/api/ai/providers').length;
+    const bumper = { current: () => undefined as void };
+    const bump = () => bumper.current();
+    const onEdit = vi.fn();
+    function Rerendering() {
+      const [n, setN] = React.useState(0);
+      React.useEffect(() => {
+        bumper.current = () => setN((x) => x + 1);
+      }, []);
+      return <Harness onEdit={onEdit} note={n ? <p>note {n}</p> : null} />;
+    }
+    const { client } = renderAI(<Rerendering />);
+    await waitFor(() => expect(q('[data-ai-prov-edit="anthropic"]')).not.toBeNull());
+    const edit = q<HTMLButtonElement>('[data-ai-prov-edit="anthropic"]')!;
+    edit.focus();
+    // The section re-renders (its sheet opens, a note shows).
+    act(() => bump());
+    await screen.findByText('note 1');
+    expect(q('[data-ai-prov-edit="anthropic"]')).toBe(edit);
+    // The list is read again with the same answer.
+    const before = reads();
+    await act(() => client.invalidateQueries({ queryKey: ['ai', 'providers'] }));
+    act(() => bump());
+    await screen.findByText('note 2');
+    expect(reads()).toBe(before + 1);
+    expect(edit.isConnected).toBe(true);
+    expect(q('[data-ai-prov-edit="anthropic"]')).toBe(edit);
+    expect(document.activeElement).toBe(edit);
   });
 
   it('the notes slot holds the note it is given', async () => {

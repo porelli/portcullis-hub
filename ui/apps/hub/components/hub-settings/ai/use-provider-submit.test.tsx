@@ -13,7 +13,7 @@ import { axe } from 'vitest-axe';
 import type { ProviderKindView, ProviderView } from '@portcullis/api';
 import { AXE_RULES, stubWide } from '../../../test/test-render';
 import { json, type Route } from '../../../../../packages/ui/test/session-fixture';
-import { NOTHING_SAVED, TYPE_AGAIN } from './use-provider-submit';
+import { NOTHING_SAVED, TYPE_AGAIN, useProviderSubmit } from './use-provider-submit';
 import {
   AZURE_KIND,
   BEDROCK_KIND,
@@ -284,5 +284,75 @@ describe('useProviderSubmit', () => {
       'PUT /api/ai/providers/claude',
       'PUT /api/ai/providers/claude/secrets/key',
     ]);
+  });
+
+  it('while a save runs the secret inputs and Clear it are locked', async () => {
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((r) => (release = r));
+    mount(
+      {
+        'PUT /api/ai/providers/aws': async () => {
+          await held;
+          return json({ provider: AWS, restarts: [] });
+        },
+        'PUT /api/ai/providers/aws/secrets/access_key_id': () => json({ set: true, updated_at: KEY_SET_AT, restarts: [] }),
+      },
+      { name: 'aws' }
+    );
+    await waitFor(() => expect(sheetForm()).not.toBeNull());
+    type('#ai-sec-access_key_id', 'AKIA-LOCK');
+    submit();
+    const secretsOff = () =>
+      [...document.querySelectorAll<HTMLInputElement>('[data-ai-secret], [data-ai-secret-clear]')].map((i) => i.disabled);
+    await waitFor(() => expect(secretsOff()).toEqual([true, true, true, true]));
+    // Locked, not read only: no impersonation reason on Clear it.
+    expect($('[data-ai-secret-clear="access_key_id"]')!.closest('label')!.hasAttribute('title')).toBe(false);
+    release();
+    await screen.findByText('Model provider aws saved.');
+  });
+
+  it('a throw after the definition saved is not "Nothing was saved"', async () => {
+    const boom = new Error('onDefinition broke');
+    let result: Promise<unknown> | undefined;
+    function Probe() {
+      const { submit: run } = useProviderSubmit();
+      return (
+        <form
+          aria-label="probe"
+          onSubmit={(e) => {
+            e.preventDefault();
+            result = run(e.currentTarget, {
+              kind: KINDS[1]!,
+              onDefinition: () => {
+                throw boom;
+              },
+            }).then(
+              (outcome) => ({ outcome }),
+              (err: unknown) => ({ err })
+            );
+          }}
+        >
+          <input id="ai-prov-name" defaultValue="claude" aria-label="name" />
+          <input id="ai-prov-label" defaultValue="Claude" aria-label="label" />
+          <input type="password" data-ai-secret="key" aria-label="key" />
+          <button type="submit">Go</button>
+        </form>
+      );
+    }
+    stubWide(true);
+    serveAI({
+      'POST /api/ai/providers': async (req) => {
+        const body = await req.clone().json();
+        return json({ provider: provider(body.name, body.label, body.kind) }, 201);
+      },
+    });
+    renderAI(<Probe />);
+    const go = await screen.findByRole('button', { name: 'Go' });
+    fireEvent.change(screen.getByLabelText('key'), { target: { value: 'sk-probe' } });
+    fireEvent.click(go);
+    await waitFor(() => expect(result).toBeDefined());
+    // It throws through; it never resolves "refused" (Nothing was saved).
+    expect(await result).toEqual({ err: boom });
+    expect((screen.getByLabelText('key') as HTMLInputElement).value).toBe('');
   });
 });
