@@ -76,7 +76,9 @@ func (h *Hub) SourceViews() []SourceView {
 // parts, never by cutting the raw text.
 func CleanSourceURL(raw string) string {
 	if !strings.Contains(raw, "://") {
-		if scpRe.MatchString(raw) {
+		// An scp-style path may still hold a ?query or #fragment (either
+		// may carry a token): fail closed, never echo it.
+		if scpRe.MatchString(raw) && !scpHasQuery(raw) {
 			return raw
 		}
 		return "(invalid URL)"
@@ -89,13 +91,17 @@ func CleanSourceURL(raw string) string {
 	return clean.String()
 }
 
+// scpHasQuery: an scp-style source whose path carries a ? or #.
+func scpHasQuery(raw string) bool { return strings.ContainsAny(raw, "?#") }
+
 // urlCarriesCredentials: a stored source URL with a secret in it — user
 // info with a password, any user info over http(s) (a user name alone
 // can be a token: https://<token>@host/…), or a query. An ssh:// login
-// user and an scp-style user@host:path are not secrets.
+// user and an scp-style user@host:path are not secrets, unless that path
+// carries a ? or # (treated as a query: CleanSourceURL hides it).
 func urlCarriesCredentials(raw string) bool {
 	if !strings.Contains(raw, "://") {
-		return false
+		return scpRe.MatchString(raw) && scpHasQuery(raw)
 	}
 	u, err := url.Parse(raw)
 	if err != nil || u.Scheme == "" {

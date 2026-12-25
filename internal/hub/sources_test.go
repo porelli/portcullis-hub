@@ -20,6 +20,8 @@ func TestCleanSourceURL(t *testing.T) {
 		{"https://tok@host/r.git", "https://host/r.git"},
 		{"ssh://git@host:2222/r.git", "ssh://host:2222/r.git"},
 		{"git@github.com:me/t.git", "git@github.com:me/t.git"},
+		{"tok@host:me/t.git?private_token=y", "(invalid URL)"},
+		{"git@host:me/t.git#ghp_x1", "(invalid URL)"},
 		{"-x", "(invalid URL)"},
 		{"", "(invalid URL)"},
 		{"https:///no-host", "(invalid URL)"},
@@ -44,6 +46,7 @@ func TestSourceViews(t *testing.T) {
 		{Name: "my-templates", URL: credSourceURL, Path: "/data/repos/my-templates"},
 		{Name: "private", URL: "https://git.example.org/me/p.git", Path: "/data/repos/private"},
 		{Name: "scp", URL: "git@github.com:me/t.git", Path: "/data/repos/scp"},
+		{Name: "scp-query", URL: "tok@host:me/t.git?private_token=y", Path: "/data/repos/scp-query"},
 	}
 	h.instances = []templates.Template{
 		{ID: "wiki-team", Source: "my-templates"},
@@ -60,6 +63,7 @@ func TestSourceViews(t *testing.T) {
 		{Name: "my-templates", URL: "https://git.example.org/me/t.git", Credentials: true, Apps: []string{"recipes", "wiki-team"}},
 		{Name: "private", URL: "https://git.example.org/me/p.git", Credentials: true, Apps: []string{}},
 		{Name: "scp", URL: "git@github.com:me/t.git", Apps: []string{}},
+		{Name: "scp-query", URL: "(invalid URL)", Credentials: true, Apps: []string{}},
 	}
 	if len(got) != len(want) {
 		t.Fatalf("SourceViews = %+v", got)
@@ -92,6 +96,8 @@ func TestSourceCredentialsFlag(t *testing.T) {
 		"ssh://git:pw@host/r.git":      true,
 		"ssh://git@host:2222/r.git":    false,
 		"git@github.com:me/t.git":      false,
+		"tok@host:me/t.git?t=1":        true,
+		"git@host:me/t.git#tok":        true,
 		"https://host/r.git":           false,
 		"https://host/r.git#frag":      false,
 		"-x":                           false,

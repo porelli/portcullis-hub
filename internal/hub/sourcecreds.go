@@ -104,10 +104,11 @@ func hasControl(s string) bool {
 	return false
 }
 
-// RedactSourceURL is a source URL fit for a log, an error or the API: a
-// URL as scheme://[ssh-user@]host/path (an http(s) user info, any
-// password, query and fragment dropped), an scp-style one as it is, and
-// anything else "(invalid URL)".
+// RedactSourceURL is a source URL fit for the Hub log (the first-run
+// clone's log line): a URL as scheme://[ssh-user@]host/path (an http(s)
+// user info, any password, query and fragment dropped), an scp-style one
+// as it is, and anything else "(invalid URL)". GET /api/sources uses
+// CleanSourceURL instead.
 func RedactSourceURL(raw string) string {
 	if !strings.Contains(raw, "://") {
 		if scpRe.MatchString(raw) {
