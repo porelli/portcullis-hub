@@ -39,6 +39,12 @@ export const STORED = 'The folder’s new identity is stored.';
 export const CONFIRM_LABEL = 'This is another directory, and I want the folder to be it';
 export const CONFIRM_NOTE = 'The last apply is forgotten (Undo last fix isn’t possible afterwards).';
 const WRAP = '[overflow-wrap:anywhere]';
+/**
+ * The amber note's frame: body text, an amber icon and border. warn-text
+ * on the bg-warn/10 tint is only 4.2:1 in the light theme (the doctor's
+ * WARN_NOTE has the same rule).
+ */
+export const OTHER_NOTE = 'flex items-start gap-1.5 rounded-lg border border-warn/60 bg-warn/10 px-3 py-2 text-text';
 
 /** The amber note of another directory (the mockup's words). */
 export function otherDirectoryNote(c: Pick<IdentityCheck, 'old' | 'new'>): string {
@@ -156,8 +162,8 @@ export function RecheckDialog({ folder, onBusy, onClose }: RecheckDialogProps) {
             ) : null}
             {other ? (
               <>
-                <p className={cn('flex items-start gap-1.5 rounded-lg border border-warn/40 bg-warn/10 px-3 py-2 text-warn-text', WRAP)}>
-                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                <p data-fd-other-note="" className={cn(OTHER_NOTE, WRAP)}>
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warn-text" aria-hidden="true" />
                   <span className="min-w-0">{otherDirectoryNote(check)}</span>
                 </p>
                 <div className="flex items-start gap-2">

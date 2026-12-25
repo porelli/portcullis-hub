@@ -98,6 +98,11 @@ describe('<RecheckDialog>', () => {
     cleanup();
     const other = await open({ preview: () => json(identityCheck({ other: true })) });
     expect(q('[data-fd-plan]')!.textContent).toContain('It isn’t the directory recorded: device 52 inode 3 (recorded 48 inode 3).');
+    // Body text on the amber tint (warn-text there is 4.2:1 in the light theme; the e2e suite's axe found it).
+    const note = q('[data-fd-other-note]')!;
+    expect(note.className).toContain('text-text');
+    expect(note.className).not.toContain('text-warn-text');
+    expect(note.querySelector('svg')!.getAttribute('class')).toContain('text-warn-text');
     expect(box()).not.toBeNull();
     expect(document.body.textContent).toContain('This is another directory, and I want the folder to be it');
     expect(document.body.textContent).toContain('The last apply is forgotten (Undo last fix isn’t possible afterwards).');
