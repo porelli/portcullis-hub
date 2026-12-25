@@ -28,7 +28,7 @@ export function SyncStatus({ last }: { last: Last }) {
     ) : (
       <>
         {p.prefix}
-        <Badge variant={STATE_VARIANT[p.state]} data-src-state={p.state} className="align-middle">
+        <Badge variant={STATE_VARIANT[p.state]} data-src-state={p.state} className="align-middle transition-none!">
           {p.word}
         </Badge>
         {p.rest}

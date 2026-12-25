@@ -25,11 +25,22 @@ import { Badge, Button, DataTable, EmptyState, Mono } from '@portcullis/ui';
 import { rowSync, type Last } from '../../../lib/hub-settings/sources/model';
 import { removeSource } from './remove-source';
 
+/**
+ * Our badges are status words, not controls: no colour transition (axe
+ * measured one mid-way as low contrast). Important, as Badge's own
+ * transition-colors is merged by clsx, not tailwind-merge.
+ */
+const STILL = 'transition-none!';
+
 function NameCell({ src }: { src: SourceView }) {
   return (
     <span className="inline-flex flex-wrap items-center gap-2">
       <b className="font-semibold [overflow-wrap:anywhere]">{src.name}</b>
-      {src.default ? <Badge variant="outline">default</Badge> : null}
+      {src.default ? (
+        <Badge variant="outline" className={STILL}>
+          default
+        </Badge>
+      ) : null}
     </span>
   );
 }
@@ -40,7 +51,11 @@ function UrlCell({ src, wrap }: { src: SourceView; wrap?: boolean }) {
       <Mono title={src.url} className={wrap ? 'block text-xs [overflow-wrap:anywhere]' : 'block max-w-[28rem] truncate text-xs'}>
         {src.url}
       </Mono>
-      {src.credentials ? <Badge variant="secondary">credentials stay on the Hub</Badge> : null}
+      {src.credentials ? (
+        <Badge variant="secondary" className={STILL}>
+          credentials stay on the Hub
+        </Badge>
+      ) : null}
     </div>
   );
 }
@@ -49,7 +64,9 @@ function SyncCell({ src, last }: { src: SourceView; last: Last }) {
   const s = rowSync(src.name, last);
   return (
     <div className="min-w-0 space-y-1">
-      <Badge variant={s.variant}>{s.word}</Badge>
+      <Badge variant={s.variant} className={STILL}>
+        {s.word}
+      </Badge>
       {s.detail ? <div className="text-xs text-warn-text [overflow-wrap:anywhere]">{s.detail}</div> : null}
     </div>
   );

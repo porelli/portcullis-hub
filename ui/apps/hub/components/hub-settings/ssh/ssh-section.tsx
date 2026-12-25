@@ -97,7 +97,18 @@ function Facts({ view }: { view: SSHSettingsView }) {
           <Fingerprint fp={view.host_ca_fp} />
         </dd>
         <dt className="text-text-muted">CLI sign-in client</dt>
-        <dd>{view.cli_client_ready ? <Badge variant="success">ready</Badge> : <Badge variant="warn">not ready</Badge>}</dd>
+        {/* A status word, not a control: no colour transition (axe could measure it mid-way). */}
+        <dd>
+          {view.cli_client_ready ? (
+            <Badge variant="success" className="transition-none!">
+              ready
+            </Badge>
+          ) : (
+            <Badge variant="warn" className="transition-none!">
+              not ready
+            </Badge>
+          )}
+        </dd>
       </dl>
       <Keys
         title={
