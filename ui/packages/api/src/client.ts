@@ -1,377 +1,370 @@
-import createClient from "openapi-fetch";
-import type { components, paths } from "./schema";
+import createClient from 'openapi-fetch';
+import type { components, paths } from './schema';
 
 export type { components, paths };
 
 /** GET /api/session: the signed-in caller's runtime page values (ruling R7). */
-export type Session = components["schemas"]["Session"];
-export type SessionImpersonation =
-  components["schemas"]["SessionImpersonation"];
+export type Session = components['schemas']['Session'];
+export type SessionImpersonation = components['schemas']['SessionImpersonation'];
 
 /** Settings → Sign-in types (Plan 7a Task 1; contract §8.1). */
-export type SignInView = components["schemas"]["SignInView"];
-export type SignInMethodView = components["schemas"]["SignInMethodView"];
-export type SignInTemplateView = components["schemas"]["SignInTemplateView"];
-export type UseRef = components["schemas"]["UseRef"];
-export type SignInChange = components["schemas"]["SignInChange"];
-export type RuleNode = components["schemas"]["RuleNode"];
-export type TemplatePreview = components["schemas"]["TemplatePreview"];
-export type GroupScore = components["schemas"]["GroupScore"];
-export type SignInDraft = components["schemas"]["SignInDraft"];
-export type SignInImpact = components["schemas"]["SignInImpact"];
-export type AffectedApp = components["schemas"]["AffectedApp"];
-export type Blocked = components["schemas"]["Blocked"];
-export type LimitsView = components["schemas"]["LimitsView"];
-export type ImpersonationsView = components["schemas"]["ImpersonationsView"];
-export type ImpersonationView = components["schemas"]["ImpersonationView"];
+export type SignInView = components['schemas']['SignInView'];
+export type SignInMethodView = components['schemas']['SignInMethodView'];
+export type SignInTemplateView = components['schemas']['SignInTemplateView'];
+export type UseRef = components['schemas']['UseRef'];
+export type SignInChange = components['schemas']['SignInChange'];
+export type RuleNode = components['schemas']['RuleNode'];
+export type TemplatePreview = components['schemas']['TemplatePreview'];
+export type GroupScore = components['schemas']['GroupScore'];
+export type SignInDraft = components['schemas']['SignInDraft'];
+export type SignInImpact = components['schemas']['SignInImpact'];
+export type AffectedApp = components['schemas']['AffectedApp'];
+export type Blocked = components['schemas']['Blocked'];
+export type LimitsView = components['schemas']['LimitsView'];
+export type ImpersonationsView = components['schemas']['ImpersonationsView'];
+export type ImpersonationView = components['schemas']['ImpersonationView'];
 
 /** The Updates operations (Plan 2; contract §11.7, §11.12, §13.19). */
-export type UpdatesList = components["schemas"]["UpdatesList"];
-export type UpdateWindow = components["schemas"]["UpdateWindow"];
-export type UpdateView = components["schemas"]["UpdateView"];
-export type UpdateChange = components["schemas"]["UpdateChange"];
-export type RevisionView = components["schemas"]["RevisionView"];
-export type UpdateSecurity = components["schemas"]["UpdateSecurity"];
-export type UpdateFailure = components["schemas"]["UpdateFailure"];
-export type TemplateMajorChange = components["schemas"]["TemplateMajorChange"];
-export type UpdateDatabaseChange =
-  components["schemas"]["UpdateDatabaseChange"];
-export type UpdateNow = components["schemas"]["UpdateNow"];
-export type UpdatePreview = components["schemas"]["UpdatePreview"];
-export type OpStep = components["schemas"]["OpStep"];
-export type ImagePull = components["schemas"]["ImagePull"];
-export type OpRecord = components["schemas"]["OpRecord"];
-export type Created = components["schemas"]["Created"];
-export type DatabaseUpgradeView = components["schemas"]["DatabaseUpgradeView"];
-export type DBBatchPreview = components["schemas"]["DBBatchPreview"];
-export type DBBatchItem = components["schemas"]["DBBatchItem"];
-export type ServicePlan = components["schemas"]["ServicePlan"];
-export type DBUpgradeHop = components["schemas"]["DBUpgradeHop"];
-export type DBMajor = components["schemas"]["DBMajor"];
-export type FreshAuthInfo = components["schemas"]["FreshAuthInfo"];
-export type UpdateSettings = components["schemas"]["UpdateSettings"];
-export type AsyncOp = components["schemas"]["AsyncOp"];
-export type SourceSyncStatus = components["schemas"]["SourceSyncStatus"];
-export type SourceSyncResult = components["schemas"]["SourceSyncResult"];
+export type UpdatesList = components['schemas']['UpdatesList'];
+export type UpdateWindow = components['schemas']['UpdateWindow'];
+export type UpdateView = components['schemas']['UpdateView'];
+export type UpdateChange = components['schemas']['UpdateChange'];
+export type RevisionView = components['schemas']['RevisionView'];
+export type UpdateSecurity = components['schemas']['UpdateSecurity'];
+export type UpdateFailure = components['schemas']['UpdateFailure'];
+export type TemplateMajorChange = components['schemas']['TemplateMajorChange'];
+export type UpdateDatabaseChange = components['schemas']['UpdateDatabaseChange'];
+export type UpdateNow = components['schemas']['UpdateNow'];
+export type UpdatePreview = components['schemas']['UpdatePreview'];
+export type OpStep = components['schemas']['OpStep'];
+export type ImagePull = components['schemas']['ImagePull'];
+export type OpRecord = components['schemas']['OpRecord'];
+export type Created = components['schemas']['Created'];
+export type DatabaseUpgradeView = components['schemas']['DatabaseUpgradeView'];
+export type DBBatchPreview = components['schemas']['DBBatchPreview'];
+export type DBBatchItem = components['schemas']['DBBatchItem'];
+export type ServicePlan = components['schemas']['ServicePlan'];
+export type DBUpgradeHop = components['schemas']['DBUpgradeHop'];
+export type DBMajor = components['schemas']['DBMajor'];
+export type FreshAuthInfo = components['schemas']['FreshAuthInfo'];
+export type UpdateSettings = components['schemas']['UpdateSettings'];
+export type AsyncOp = components['schemas']['AsyncOp'];
+export type SourceSyncStatus = components['schemas']['SourceSyncStatus'];
+export type SourceSyncResult = components['schemas']['SourceSyncResult'];
 
 /** The Apps list and Marketplace operations (Plan 3a; contract §3, §11, §13). */
-export type InstanceView = components["schemas"]["InstanceView"];
-export type InstanceStatus = components["schemas"]["InstanceStatus"];
-export type Bypass = components["schemas"]["Bypass"];
-export type BypassPath = components["schemas"]["BypassPath"];
-export type Compat = components["schemas"]["Compat"];
-export type CatalogEntry = components["schemas"]["CatalogEntry"];
-export type Manifest = components["schemas"]["Manifest"];
-export type HubStatus = components["schemas"]["HubStatus"];
-export type SourceView = components["schemas"]["SourceView"];
-export type RuntimeInfo = components["schemas"]["RuntimeInfo"];
-export type DriftReport = components["schemas"]["DriftReport"];
-export type DriftItem = components["schemas"]["DriftItem"];
-export type DriftResolved = components["schemas"]["DriftResolved"];
-export type MissingGroups = components["schemas"]["MissingGroups"];
-export type MissingGroupsItem = components["schemas"]["MissingGroupsItem"];
-export type MissingGroupsCreated =
-  components["schemas"]["MissingGroupsCreated"];
-export type UserSweepStatus = components["schemas"]["UserSweepStatus"];
-export type OpSummary = components["schemas"]["OpSummary"];
-export type ContainerStatus = components["schemas"]["ContainerStatus"];
-export type SettingsPanel = components["schemas"]["SettingsPanel"];
-export type PortDefinition = components["schemas"]["PortDefinition"];
-export type UsageView = components["schemas"]["UsageView"];
+export type InstanceView = components['schemas']['InstanceView'];
+export type InstanceStatus = components['schemas']['InstanceStatus'];
+export type Bypass = components['schemas']['Bypass'];
+export type BypassPath = components['schemas']['BypassPath'];
+export type Compat = components['schemas']['Compat'];
+export type CatalogEntry = components['schemas']['CatalogEntry'];
+export type Manifest = components['schemas']['Manifest'];
+export type HubStatus = components['schemas']['HubStatus'];
+export type SourceView = components['schemas']['SourceView'];
+export type RuntimeInfo = components['schemas']['RuntimeInfo'];
+export type DriftReport = components['schemas']['DriftReport'];
+export type DriftItem = components['schemas']['DriftItem'];
+export type DriftResolved = components['schemas']['DriftResolved'];
+export type MissingGroups = components['schemas']['MissingGroups'];
+export type MissingGroupsItem = components['schemas']['MissingGroupsItem'];
+export type MissingGroupsCreated = components['schemas']['MissingGroupsCreated'];
+export type UserSweepStatus = components['schemas']['UserSweepStatus'];
+export type OpSummary = components['schemas']['OpSummary'];
+export type ContainerStatus = components['schemas']['ContainerStatus'];
+export type SettingsPanel = components['schemas']['SettingsPanel'];
+export type PortDefinition = components['schemas']['PortDefinition'];
+export type UsageView = components['schemas']['UsageView'];
 /** GET /api/directory as an administrator (every Hub listener caller). */
-export type DirectoryView = components["schemas"]["DirectoryView"];
-export type DirectoryGroup = components["schemas"]["DirectoryGroup"];
-export type DirectoryUser = components["schemas"]["DirectoryUser"];
+export type DirectoryView = components['schemas']['DirectoryView'];
+export type DirectoryGroup = components['schemas']['DirectoryGroup'];
+export type DirectoryUser = components['schemas']['DirectoryUser'];
 
 // The instance page (Plan 3b).
 /** GET /api/templates/logs/{id}: structured lines, text only. */
-export type LogsView = components["schemas"]["LogsView"];
-export type LogLine = components["schemas"]["LogLine"];
+export type LogsView = components['schemas']['LogsView'];
+export type LogLine = components['schemas']['LogLine'];
 /** PUT /api/instances/{id}/reach's body; GET /api/vpn's reach values. */
-export type ReachView = components["schemas"]["ReachView"];
-export type VPNView = components["schemas"]["VPNView"];
-export type VPNProviderView = components["schemas"]["VPNProviderView"];
+export type ReachView = components['schemas']['ReachView'];
+export type VPNView = components['schemas']['VPNView'];
+export type VPNProviderView = components['schemas']['VPNProviderView'];
 /** GET /api/servers. */
-export type ServersPage = components["schemas"]["ServersPage"];
-export type ServerView = components["schemas"]["ServerView"];
-export type ServerProblem = components["schemas"]["ServerProblem"];
-export type ServerDetail = components["schemas"]["ServerDetail"];
-export type BackupSchedule = components["schemas"]["BackupSchedule"];
-export type AddServerBody = components["schemas"]["AddServerBody"];
-export type AddServerAnswer = components["schemas"]["AddServerAnswer"];
-export type ServerSettingsBody = components["schemas"]["ServerSettingsBody"];
+export type ServersPage = components['schemas']['ServersPage'];
+export type ServerView = components['schemas']['ServerView'];
+export type ServerProblem = components['schemas']['ServerProblem'];
+export type ServerDetail = components['schemas']['ServerDetail'];
+export type BackupSchedule = components['schemas']['BackupSchedule'];
+export type AddServerBody = components['schemas']['AddServerBody'];
+export type AddServerAnswer = components['schemas']['AddServerAnswer'];
+export type ServerSettingsBody = components['schemas']['ServerSettingsBody'];
 /** GET /api/ha (Plan 7f Task 2; contract §20.1). */
-export type HAView = components["schemas"]["HAView"];
-export type HANode = components["schemas"]["HANode"];
-export type HAItem = components["schemas"]["HAItem"];
-export type HASite = components["schemas"]["HASite"];
-export type HADNS = components["schemas"]["HADNS"];
-export type HAMaintenanceAnswer = components["schemas"]["HAMaintenanceAnswer"];
-export type DomainView = components["schemas"]["DomainView"];
-export type DomainsUnavailable = components["schemas"]["DomainsUnavailable"];
-export type DoctorReport = components["schemas"]["DoctorReport"];
-export type DoctorFinding = components["schemas"]["DoctorFinding"];
-export type FreshProof = components["schemas"]["FreshProof"];
-export type ConfirmFreshBody = components["schemas"]["ConfirmFreshBody"];
+export type HAView = components['schemas']['HAView'];
+export type HANode = components['schemas']['HANode'];
+export type HAItem = components['schemas']['HAItem'];
+export type HASite = components['schemas']['HASite'];
+export type HADNS = components['schemas']['HADNS'];
+export type HAMaintenanceAnswer = components['schemas']['HAMaintenanceAnswer'];
+export type DomainView = components['schemas']['DomainView'];
+export type DomainsUnavailable = components['schemas']['DomainsUnavailable'];
+export type DoctorReport = components['schemas']['DoctorReport'];
+export type DoctorFinding = components['schemas']['DoctorFinding'];
+export type FreshProof = components['schemas']['FreshProof'];
+export type ConfirmFreshBody = components['schemas']['ConfirmFreshBody'];
 
 // The instance page's Settings and Expert tabs (Plan 3c).
 /** PUT /api/instances/{id}/settings and its preview's body: only what changed. */
-export type SettingsBody = components["schemas"]["SettingsBody"];
-export type PersonChange = components["schemas"]["PersonChange"];
-export type GroupValueInput = components["schemas"]["GroupValueInput"];
+export type SettingsBody = components['schemas']['SettingsBody'];
+export type PersonChange = components['schemas']['PersonChange'];
+export type GroupValueInput = components['schemas']['GroupValueInput'];
 /** A secret change: write-only (never answered). */
-export type SecretChange = components["schemas"]["SecretChange"];
-export type RecordsChange = components["schemas"]["RecordsChange"];
-export type RecordItemInput = components["schemas"]["RecordItemInput"];
-export type SaveResult = components["schemas"]["SaveResult"];
-export type RecordsSaved = components["schemas"]["RecordsSaved"];
+export type SecretChange = components['schemas']['SecretChange'];
+export type RecordsChange = components['schemas']['RecordsChange'];
+export type RecordItemInput = components['schemas']['RecordItemInput'];
+export type SaveResult = components['schemas']['SaveResult'];
+export type RecordsSaved = components['schemas']['RecordsSaved'];
 /** POST /api/instances/{id}/settings/retry; SaveResult.deliveries. */
-export type DeliveryReport = components["schemas"]["DeliveryReport"];
-export type UnitResult = components["schemas"]["UnitResult"];
-export type Preview = components["schemas"]["Preview"];
-export type OptionPreview = components["schemas"]["OptionPreview"];
-export type PersonPreview = components["schemas"]["PersonPreview"];
+export type DeliveryReport = components['schemas']['DeliveryReport'];
+export type UnitResult = components['schemas']['UnitResult'];
+export type Preview = components['schemas']['Preview'];
+export type OptionPreview = components['schemas']['OptionPreview'];
+export type PersonPreview = components['schemas']['PersonPreview'];
 /** SettingsPanel.options[]: one option as the panel shows it. */
-export type OptionView = components["schemas"]["OptionView"];
+export type OptionView = components['schemas']['OptionView'];
 /** A records option's field (OptionView.record.fields[]). */
-export type ManifestOption = components["schemas"]["ManifestOption"];
-export type PersonSetting = components["schemas"]["PersonSetting"];
-export type GroupValue = components["schemas"]["GroupValue"];
-export type SecretView = components["schemas"]["SecretView"];
-export type PopulationView = components["schemas"]["PopulationView"];
-export type RecordsView = components["schemas"]["RecordsView"];
-export type RecordView = components["schemas"]["RecordView"];
-export type ResolveReason = components["schemas"]["ResolveReason"];
+export type ManifestOption = components['schemas']['ManifestOption'];
+export type PersonSetting = components['schemas']['PersonSetting'];
+export type GroupValue = components['schemas']['GroupValue'];
+export type SecretView = components['schemas']['SecretView'];
+export type PopulationView = components['schemas']['PopulationView'];
+export type RecordsView = components['schemas']['RecordsView'];
+export type RecordView = components['schemas']['RecordView'];
+export type ResolveReason = components['schemas']['ResolveReason'];
 /** POST /api/instances/{id}/settings/records/{key}: {id, rev}. */
-export type RecordAdded = components["schemas"]["RecordAdded"];
+export type RecordAdded = components['schemas']['RecordAdded'];
 /** PUT /api/instances/{id}/settings/entries/{key}/{user}. */
-export type EntryRow = components["schemas"]["EntryRow"];
+export type EntryRow = components['schemas']['EntryRow'];
 /** GET /api/instances/{id}/signin. */
-export type InstanceSignIn = components["schemas"]["InstanceSignIn"];
-export type TemplateChoice = components["schemas"]["TemplateChoice"];
-export type BlockedPerson = components["schemas"]["BlockedPerson"];
+export type InstanceSignIn = components['schemas']['InstanceSignIn'];
+export type TemplateChoice = components['schemas']['TemplateChoice'];
+export type BlockedPerson = components['schemas']['BlockedPerson'];
 /** GET /api/instances/{id}/env: {rows}. */
-export type EnvView = components["schemas"]["EnvView"];
+export type EnvView = components['schemas']['EnvView'];
 /** One env row as the server sends it (secret rows carry no value). */
-export type EnvRowView = components["schemas"]["EnvRow"];
+export type EnvRowView = components['schemas']['EnvRow'];
 /** PUT / DELETE /api/instances/{id}/env/{name}: {row, effect}. */
-export type EnvChange = components["schemas"]["EnvChange"];
+export type EnvChange = components['schemas']['EnvChange'];
 /** GET /api/templates/compose/{id}. */
-export type ComposeView = components["schemas"]["ComposeView"];
+export type ComposeView = components['schemas']['ComposeView'];
 /** PUT /api/templates/compose/{id}: {restart_required, status}. */
-export type OverrideSaved = components["schemas"]["OverrideSaved"];
+export type OverrideSaved = components['schemas']['OverrideSaved'];
 /** POST /api/templates/exec/{id}. */
-export type ExecResult = components["schemas"]["ExecResult"];
+export type ExecResult = components['schemas']['ExecResult'];
 /** GET /api/folders: {folders}. */
-export type FoldersList = components["schemas"]["FoldersList"];
-export type FolderView = components["schemas"]["FolderView"];
+export type FoldersList = components['schemas']['FoldersList'];
+export type FolderView = components['schemas']['FolderView'];
 /** One instance option that uses a folder (FolderView.uses). */
-export type FolderUseView = components["schemas"]["FolderUseView"];
+export type FolderUseView = components['schemas']['FolderUseView'];
 /** POST /api/folders' body (201 FolderCreated: {folder, warnings}). */
-export type FolderInput = components["schemas"]["FolderInput"];
-export type FolderCreated = components["schemas"]["FolderCreated"];
+export type FolderInput = components['schemas']['FolderInput'];
+export type FolderCreated = components['schemas']['FolderCreated'];
 /** PUT /api/folders/{id}'s body; it and recheck/apply answer {folder}. */
-export type FolderUpdateBody = components["schemas"]["FolderUpdateBody"];
-export type FolderAnswer = components["schemas"]["FolderAnswer"];
+export type FolderUpdateBody = components['schemas']['FolderUpdateBody'];
+export type FolderAnswer = components['schemas']['FolderAnswer'];
 /** POST /api/folders/check's body and answer. */
-export type FolderCheckBody = components["schemas"]["FolderCheckBody"];
-export type PathCheck = components["schemas"]["PathCheck"];
-export type OwnerCount = components["schemas"]["OwnerCount"];
+export type FolderCheckBody = components['schemas']['FolderCheckBody'];
+export type PathCheck = components['schemas']['PathCheck'];
+export type OwnerCount = components['schemas']['OwnerCount'];
 /** One use the admin wants (assign preview / apply bodies). */
-export type FolderUse = components["schemas"]["FolderUse"];
+export type FolderUse = components['schemas']['FolderUse'];
 /** POST /api/folders/{id}/assign/preview's body (200 AssignPlan). */
-export type AssignRequest = components["schemas"]["AssignRequest"];
+export type AssignRequest = components['schemas']['AssignRequest'];
 /** POST /api/folders/{id}/assign/apply's body (202 OpAccepted). */
-export type AssignApplyBody = components["schemas"]["AssignApplyBody"];
+export type AssignApplyBody = components['schemas']['AssignApplyBody'];
 /** POST /api/folders/{id}/undo/apply's body (202 OpAccepted). */
-export type PlanHashBody = components["schemas"]["PlanHashBody"];
+export type PlanHashBody = components['schemas']['PlanHashBody'];
 /** POST /api/folders/{id}/recheck/preview's answer and apply's body. */
-export type IdentityCheck = components["schemas"]["IdentityCheck"];
-export type FolderIdentity = components["schemas"]["FolderIdentity"];
-export type RecheckApplyBody = components["schemas"]["RecheckApplyBody"];
+export type IdentityCheck = components['schemas']['IdentityCheck'];
+export type FolderIdentity = components['schemas']['FolderIdentity'];
+export type RecheckApplyBody = components['schemas']['RecheckApplyBody'];
 /** POST /api/instances: the setup form's body (202 AsyncOp). */
-export type InstanceCreateBody = components["schemas"]["InstanceCreateBody"];
+export type InstanceCreateBody = components['schemas']['InstanceCreateBody'];
 /** GET /api/instances/defaults: host routers, domains, pre-filled hostnames. */
-export type InstanceDefaults = components["schemas"]["InstanceDefaults"];
-export type HostRouter = components["schemas"]["HostRouter"];
-export type InstanceDomain = components["schemas"]["InstanceDomain"];
+export type InstanceDefaults = components['schemas']['InstanceDefaults'];
+export type HostRouter = components['schemas']['HostRouter'];
+export type InstanceDomain = components['schemas']['InstanceDomain'];
 /** GET /api/instances/{id}/db-upgrade: the plan, steps, refusals and fresh_auth. */
-export type DBUpgradePreview = components["schemas"]["DBUpgradePreview"];
-export type DBUpgradeStep = components["schemas"]["DBUpgradeStep"];
+export type DBUpgradePreview = components['schemas']['DBUpgradePreview'];
+export type DBUpgradeStep = components['schemas']['DBUpgradeStep'];
 /** POST /api/instances/{id}/db-upgrade's body (202 AsyncOp). */
-export type DBUpgradeBody = components["schemas"]["DBUpgradeBody"];
+export type DBUpgradeBody = components['schemas']['DBUpgradeBody'];
 /** POST /api/instances/{id}/db-hold/release: {databases, released}. */
-export type DBHoldReleased = components["schemas"]["DBHoldReleased"];
-export type DatabaseView = components["schemas"]["DatabaseView"];
+export type DBHoldReleased = components['schemas']['DBHoldReleased'];
+export type DatabaseView = components['schemas']['DatabaseView'];
 /** GET /api/instances/{id}/backups: one archive. */
-export type BackupView = components["schemas"]["BackupEntry"];
+export type BackupView = components['schemas']['BackupEntry'];
 /** GET /api/backups (and /api/instances/{id}/backups): one archive; the same schema as BackupView. */
-export type BackupEntry = components["schemas"]["BackupEntry"];
+export type BackupEntry = components['schemas']['BackupEntry'];
 /** Whether core's backup holds an archive (`offsite` | `local` | `not_yet` | `unknown`). */
-export type InCore = BackupEntry["in_core"];
+export type InCore = BackupEntry['in_core'];
 /** GET /api/backups/core: core's last backups and its timer. */
-export type CoreBackupStatus = components["schemas"]["CoreBackupStatus"];
-export type CoreBackupRun = components["schemas"]["CoreBackupRun"];
+export type CoreBackupStatus = components['schemas']['CoreBackupStatus'];
+export type CoreBackupRun = components['schemas']['CoreBackupRun'];
 /** GET /api/backups/schedules: one server's app backup schedule. */
-export type BackupScheduleView = components["schemas"]["BackupScheduleView"];
+export type BackupScheduleView = components['schemas']['BackupScheduleView'];
 /** GET /api/nav-counts: the navigation bar's badge counts. */
-export type NavCounts = components["schemas"]["NavCounts"];
+export type NavCounts = components['schemas']['NavCounts'];
 /** NavCounts.settings: every Settings tab's attention (null when unreadable). */
-export type SettingsAttention = components["schemas"]["SettingsAttention"];
+export type SettingsAttention = components['schemas']['SettingsAttention'];
 /** One Settings tab's attention: its count, tone and reasons. */
-export type SettingsTabAttention =
-  components["schemas"]["SettingsTabAttention"];
+export type SettingsTabAttention = components['schemas']['SettingsTabAttention'];
 /** One volume of a backup or restore step (OpStep.volumes). */
-export type VolumeProgress = components["schemas"]["VolumeProgress"];
+export type VolumeProgress = components['schemas']['VolumeProgress'];
 /** A coded warning (OpRecord.warning_details, beside warnings). */
-export type OpWarning = components["schemas"]["OpWarning"];
+export type OpWarning = components['schemas']['OpWarning'];
 /** POST /api/instances/restore's body (202 AsyncOp). */
-export type RestoreAsBody = components["schemas"]["RestoreAsBody"];
+export type RestoreAsBody = components['schemas']['RestoreAsBody'];
 /** GET /api/usage/instances/{id}: the instance's usage group. */
-export type InstanceUsage = components["schemas"]["UsageGroup"];
+export type InstanceUsage = components['schemas']['UsageGroup'];
 /** GET /api/instances/{id}/credentials: one entry per person_secret option. */
-export type CredentialsView = components["schemas"]["CredentialsView"];
-export type CredentialRow = components["schemas"]["CredentialRow"];
-export type HookFolder = components["schemas"]["HookFolder"];
+export type CredentialsView = components['schemas']['CredentialsView'];
+export type CredentialRow = components['schemas']['CredentialRow'];
+export type HookFolder = components['schemas']['HookFolder'];
 /** GET / PUT /api/instances/{id}/availability. */
-export type AvailabilityView = components["schemas"]["AvailabilityView"];
-export type AvailabilityNode = components["schemas"]["AvailabilityNode"];
-export type RunsOn = components["schemas"]["RunsOn"];
-export type NMinus1Result = components["schemas"]["NMinus1Result"];
+export type AvailabilityView = components['schemas']['AvailabilityView'];
+export type AvailabilityNode = components['schemas']['AvailabilityNode'];
+export type RunsOn = components['schemas']['RunsOn'];
+export type NMinus1Result = components['schemas']['NMinus1Result'];
 /** PUT /api/instances/{id}/availability's body. */
-export type AvailabilityBody = components["schemas"]["AvailabilityBody"];
+export type AvailabilityBody = components['schemas']['AvailabilityBody'];
 /** PUT /api/instances/{id}/availability's 409 when the N−1 check refuses. */
-export type AvailabilityRefusal = components["schemas"]["AvailabilityRefusal"];
+export type AvailabilityRefusal = components['schemas']['AvailabilityRefusal'];
 /** What an op record's hint points at (`ports` | `settings`). */
-export type HintAction = NonNullable<OpRecord["hint_action"]>;
+export type HintAction = NonNullable<OpRecord['hint_action']>;
 
 // Mail, AI and VPN instance tabs (Plan 3f).
 /** GET /api/instances/{id}/mail-provider. */
-export type MailProviderGetView = components["schemas"]["MailProviderGetView"];
+export type MailProviderGetView = components['schemas']['MailProviderGetView'];
 /** PUT /api/instances/{id}/mail-provider's body. */
-export type MailProviderBody = components["schemas"]["MailProviderBody"];
+export type MailProviderBody = components['schemas']['MailProviderBody'];
 /** POST /api/mail/provider/switch's body. */
-export type MailSwitchBody = components["schemas"]["MailSwitchBody"];
+export type MailSwitchBody = components['schemas']['MailSwitchBody'];
 /** POST /api/mail/admin-view's answer. */
-export type MailAdminViewResponse =
-  components["schemas"]["MailAdminViewResponse"];
+export type MailAdminViewResponse = components['schemas']['MailAdminViewResponse'];
 /** Wire/unwire/switch 202 answer. */
-export type MailWireAccepted = components["schemas"]["MailWireAccepted"];
+export type MailWireAccepted = components['schemas']['MailWireAccepted'];
 /** GET /api/mail/status. */
-export type MailStatusView = components["schemas"]["MailStatusView"];
-export type MailVoidView = components["schemas"]["MailVoidView"];
-export type MailHold = components["schemas"]["MailHold"];
-export type MailProviderSummary = components["schemas"]["MailProviderSummary"];
+export type MailStatusView = components['schemas']['MailStatusView'];
+export type MailVoidView = components['schemas']['MailVoidView'];
+export type MailHold = components['schemas']['MailHold'];
+export type MailProviderSummary = components['schemas']['MailProviderSummary'];
 /** GET /api/instances/{id}/ai. */
-export type InstanceAIView = components["schemas"]["InstanceAIView"];
+export type InstanceAIView = components['schemas']['InstanceAIView'];
 /** PUT /api/instances/{id}/ai's body. */
-export type InstanceAIUpdate = components["schemas"]["InstanceAIUpdate"];
+export type InstanceAIUpdate = components['schemas']['InstanceAIUpdate'];
 /** PUT /api/instances/{id}/ai's 200 answer. */
-export type InstanceAIResult = components["schemas"]["InstanceAIResult"];
-export type CompanionView = components["schemas"]["CompanionView"];
-export type CompanionUpdate = components["schemas"]["CompanionUpdate"];
+export type InstanceAIResult = components['schemas']['InstanceAIResult'];
+export type CompanionView = components['schemas']['CompanionView'];
+export type CompanionUpdate = components['schemas']['CompanionUpdate'];
 /** POST /api/instances/{id}/ai/revoke's body. */
-export type AIRevokeBody = components["schemas"]["AIRevokeBody"];
+export type AIRevokeBody = components['schemas']['AIRevokeBody'];
 /** POST /api/instances/{id}/ai/dismiss's body. */
-export type AIDismissBody = components["schemas"]["AIDismissBody"];
+export type AIDismissBody = components['schemas']['AIDismissBody'];
 /** GET /api/ai/activity. */
-export type AIActivityResponse = components["schemas"]["AIActivityResponse"];
-export type AccessLine = components["schemas"]["AccessLine"];
+export type AIActivityResponse = components['schemas']['AIActivityResponse'];
+export type AccessLine = components['schemas']['AccessLine'];
 /** GET /api/ai/providers. */
-export type AIProvidersResponse = components["schemas"]["AIProvidersResponse"];
-export type ProviderView = components["schemas"]["ProviderView"];
-export type ProviderUse = components["schemas"]["ProviderUse"];
-export type Alternative = components["schemas"]["Alternative"];
+export type AIProvidersResponse = components['schemas']['AIProvidersResponse'];
+export type ProviderView = components['schemas']['ProviderView'];
+export type ProviderUse = components['schemas']['ProviderUse'];
+export type Alternative = components['schemas']['Alternative'];
 /** PUT /api/instances/{id}/vpn-provider's body. */
-export type VPNProviderBody = components["schemas"]["VPNProviderBody"];
+export type VPNProviderBody = components['schemas']['VPNProviderBody'];
 /** PUT /api/instances/{id}/vpn-static/{ip}'s body. */
-export type VPNStaticBody = components["schemas"]["VPNStaticBody"];
+export type VPNStaticBody = components['schemas']['VPNStaticBody'];
 /** PUT /api/vpn/settings's body. */
-export type VPNSettingsUpdate = components["schemas"]["VPNSettingsUpdate"];
+export type VPNSettingsUpdate = components['schemas']['VPNSettingsUpdate'];
 
 // Doctor, Usage and Live (Plan 5).
 /** A finding's one-click fix and its parameters (DoctorFinding.fixes). */
-export type FixSpec = components["schemas"]["FixSpec"];
-export type FixParam = components["schemas"]["FixParam"];
+export type FixSpec = components['schemas']['FixSpec'];
+export type FixParam = components['schemas']['FixParam'];
 /** A new-UI page and its label (DoctorLink.open, LiveOp.open). */
-export type RouteLink = components["schemas"]["RouteLink"];
+export type RouteLink = components['schemas']['RouteLink'];
 /** A background operation's 202: where to poll its op record. */
-export type OpAccepted = components["schemas"]["OpAccepted"];
+export type OpAccepted = components['schemas']['OpAccepted'];
 /** A doctor scan's numeric outcome (OpRecord.scan). */
-export type ScanResult = components["schemas"]["ScanResult"];
-export type SkippedPath = components["schemas"]["SkippedPath"];
+export type ScanResult = components['schemas']['ScanResult'];
+export type SkippedPath = components['schemas']['SkippedPath'];
 /** POST /api/doctor/findings/{fp}/preview's body and answer. */
-export type FixPreviewBody = components["schemas"]["FixPreviewBody"];
-export type FixPlan = components["schemas"]["FixPlan"];
-export type AssignPlan = components["schemas"]["AssignPlan"];
-export type UsePlan = components["schemas"]["UsePlan"];
-export type DiskPlan = components["schemas"]["DiskPlan"];
-export type PlanCounts = components["schemas"]["PlanCounts"];
-export type PlanCount = components["schemas"]["PlanCount"];
+export type FixPreviewBody = components['schemas']['FixPreviewBody'];
+export type FixPlan = components['schemas']['FixPlan'];
+export type AssignPlan = components['schemas']['AssignPlan'];
+export type UsePlan = components['schemas']['UsePlan'];
+export type DiskPlan = components['schemas']['DiskPlan'];
+export type PlanCounts = components['schemas']['PlanCounts'];
+export type PlanCount = components['schemas']['PlanCount'];
 /** POST /api/doctor/findings/{fp}/apply's body (202 OpAccepted). */
-export type FixApplyBody = components["schemas"]["FixApplyBody"];
+export type FixApplyBody = components['schemas']['FixApplyBody'];
 /** POST /api/doctor/findings/{fp}/mute's body (204). */
-export type MuteBody = components["schemas"]["MuteBody"];
+export type MuteBody = components['schemas']['MuteBody'];
 /** GET /api/usage/storage. */
-export type StorageView = components["schemas"]["StorageView"];
-export type StorageRunningOp = components["schemas"]["StorageRunningOp"];
-export type DiskView = components["schemas"]["DiskView"];
-export type Reclaim = components["schemas"]["Reclaim"];
-export type StorageGroup = components["schemas"]["StorageGroup"];
-export type StorageItem = components["schemas"]["StorageItem"];
-export type FolderStorage = components["schemas"]["FolderStorage"];
-export type ImagesView = components["schemas"]["ImagesView"];
-export type ImageGroup = components["schemas"]["ImageGroup"];
-export type BackupsStorage = components["schemas"]["BackupsStorage"];
+export type StorageView = components['schemas']['StorageView'];
+export type StorageRunningOp = components['schemas']['StorageRunningOp'];
+export type DiskView = components['schemas']['DiskView'];
+export type Reclaim = components['schemas']['Reclaim'];
+export type StorageGroup = components['schemas']['StorageGroup'];
+export type StorageItem = components['schemas']['StorageItem'];
+export type FolderStorage = components['schemas']['FolderStorage'];
+export type ImagesView = components['schemas']['ImagesView'];
+export type ImageGroup = components['schemas']['ImageGroup'];
+export type BackupsStorage = components['schemas']['BackupsStorage'];
 /** POST /api/usage/storage/measure's body (202 OpAccepted). */
-export type UsageMeasureBody = components["schemas"]["UsageMeasureBody"];
+export type UsageMeasureBody = components['schemas']['UsageMeasureBody'];
 /** POST /api/usage/storage/op/stop's body (202 OpRecord). */
-export type UsageStopBody = components["schemas"]["UsageStopBody"];
+export type UsageStopBody = components['schemas']['UsageStopBody'];
 /** GET /api/usage/export.csv's view (a download link, not an API call: the answer is text/csv). */
-export type UsageCSVView = NonNullable<
-  paths["/api/usage/export.csv"]["get"]["parameters"]["query"]
->["view"];
+export type UsageCSVView = NonNullable<paths['/api/usage/export.csv']['get']['parameters']['query']>['view'];
 /** GET /api/live. */
-export type LiveView = components["schemas"]["LiveView"];
-export type LivePeople = components["schemas"]["LivePeople"];
-export type LivePerson = components["schemas"]["LivePerson"];
-export type LiveImpersonation = components["schemas"]["LiveImpersonation"];
-export type LiveApps = components["schemas"]["LiveApps"];
-export type LiveApp = components["schemas"]["LiveApp"];
-export type LiveOpened = components["schemas"]["LiveOpened"];
-export type LiveOp = components["schemas"]["LiveOp"];
+export type LiveView = components['schemas']['LiveView'];
+export type LivePeople = components['schemas']['LivePeople'];
+export type LivePerson = components['schemas']['LivePerson'];
+export type LiveImpersonation = components['schemas']['LiveImpersonation'];
+export type LiveApps = components['schemas']['LiveApps'];
+export type LiveApp = components['schemas']['LiveApp'];
+export type LiveOpened = components['schemas']['LiveOpened'];
+export type LiveOp = components['schemas']['LiveOp'];
 /** What a Live op acts on (`instance` | `updates` | `doctor` | `mail` | `usage` | `folder` | `server` | `domain` | `other`). */
-export type LiveTargetKind = LiveOp["target_kind"];
-export type LiveSignIns = components["schemas"]["LiveSignIns"];
-export type LiveSignIn = components["schemas"]["LiveSignIn"];
-export type LiveIP = components["schemas"]["LiveIP"];
-export type LiveExtras = components["schemas"]["LiveExtras"];
+export type LiveTargetKind = LiveOp['target_kind'];
+export type LiveSignIns = components['schemas']['LiveSignIns'];
+export type LiveSignIn = components['schemas']['LiveSignIn'];
+export type LiveIP = components['schemas']['LiveIP'];
+export type LiveExtras = components['schemas']['LiveExtras'];
 /** Access (Plan 6): GET|PUT /api/ssh/settings. */
-export type SSHSettingsView = components["schemas"]["SSHSettingsView"];
+export type SSHSettingsView = components['schemas']['SSHSettingsView'];
 /** GET /api/ssh/hosts' hosts. */
-export type SSHHostView = components["schemas"]["SSHHostView"];
-export type SSHHostNote = components["schemas"]["SSHHostNote"];
+export type SSHHostView = components['schemas']['SSHHostView'];
+export type SSHHostNote = components['schemas']['SSHHostNote'];
 /** GET /api/ssh/hostgroups' host groups. */
-export type SSHHostGroupView = components["schemas"]["SSHHostGroupView"];
+export type SSHHostGroupView = components['schemas']['SSHHostGroupView'];
 /** A host group's stored fields as PUT takes them (its `editable`: host_certs, never no_host_certs). */
-export type SSHHostGroup = components["schemas"]["SSHHostGroupEditable"];
+export type SSHHostGroup = components['schemas']['SSHHostGroupEditable'];
 /** GET /api/ssh/grants' grants. */
-export type SSHGrantView = components["schemas"]["SSHGrantView"];
+export type SSHGrantView = components['schemas']['SSHGrantView'];
 /** A grant as stored (the save's answer). */
-export type SSHGrant = components["schemas"]["SSHGrant"];
+export type SSHGrant = components['schemas']['SSHGrant'];
 /** POST /api/ssh/grants/check; /preview's four fields too (all absent when the draft can't be checked). */
-export type GrantCheck = components["schemas"]["GrantCheck"];
-export type AccessRow = components["schemas"]["AccessRow"];
-export type SSHCertificatesView = components["schemas"]["SSHCertificatesView"];
-export type IssuedRecord = components["schemas"]["IssuedRecord"];
-export type SSHRevokedView = components["schemas"]["SSHRevokedView"];
+export type GrantCheck = components['schemas']['GrantCheck'];
+export type AccessRow = components['schemas']['AccessRow'];
+export type SSHCertificatesView = components['schemas']['SSHCertificatesView'];
+export type IssuedRecord = components['schemas']['IssuedRecord'];
+export type SSHRevokedView = components['schemas']['SSHRevokedView'];
 /** GET /api/vpn/devices' devices (`manage` on a provider app's device). */
-export type HostDeviceView = components["schemas"]["HostDeviceView"];
+export type HostDeviceView = components['schemas']['HostDeviceView'];
 /** GET /api/directory/users/{username}/signin/history. */
-export type HistoryPage = components["schemas"]["HistoryPage"];
-export type HistoryEntry = components["schemas"]["HistoryEntry"];
+export type HistoryPage = components['schemas']['HistoryPage'];
+export type HistoryEntry = components['schemas']['HistoryEntry'];
 /** GET /api/me/ssh and /api/directory/users/{u}/ssh: the people SSH card. */
-export type MySSHView = components["schemas"]["MySSHView"];
+export type MySSHView = components['schemas']['MySSHView'];
 
 // Settings → Network (Plan 7b). DomainsUnavailable (GET /api/domains' 503) is above.
 /** GET /api/domains/{name}/dns and /api/dns/main (read-only: no can_fix, no can_sign). */
@@ -394,18 +387,17 @@ export type LocalNetNote = components['schemas']['LocalNetNote'];
 
 // The confirm page and the Audit page (Plan 8; contract §5.1, §15.6, §15.11).
 /** GET /api/me/confirmations/{id}: the confirm page's view. */
-export type ConfirmationView = components["schemas"]["ConfirmationView"];
+export type ConfirmationView = components['schemas']['ConfirmationView'];
 /** pending | approved | declined | consumed | expired (the view's and the decision's state). */
-export type ConfirmationState = components["schemas"]["ConfirmationState"];
+export type ConfirmationState = components['schemas']['ConfirmationState'];
 /** POST /api/me/confirmations/{id}'s body, and its 200 / 409 {state}. */
-export type ConfirmationDecision =
-  components["schemas"]["ConfirmationDecision"];
-export type ConfirmationDecided = components["schemas"]["ConfirmationDecided"];
+export type ConfirmationDecision = components['schemas']['ConfirmationDecision'];
+export type ConfirmationDecided = components['schemas']['ConfirmationDecided'];
 /** GET /api/audit: one page; AccessLine (above) is an access item's line. */
-export type AuditPage = components["schemas"]["AuditPage"];
-export type AuditItem = components["schemas"]["AuditItem"];
-export type AuditEntry = components["schemas"]["AuditEntry"];
-export type AuditAccess = components["schemas"]["AuditAccess"];
+export type AuditPage = components['schemas']['AuditPage'];
+export type AuditItem = components['schemas']['AuditItem'];
+export type AuditEntry = components['schemas']['AuditEntry'];
+export type AuditAccess = components['schemas']['AuditAccess'];
 
 /**
  * Session loss detection.
@@ -430,8 +422,8 @@ export type AuditAccess = components["schemas"]["AuditAccess"];
  */
 export class SessionLostError extends Error {
   constructor() {
-    super("Session lost");
-    this.name = "SessionLostError";
+    super('Session lost');
+    this.name = 'SessionLostError';
   }
 }
 
@@ -449,7 +441,7 @@ export function onSessionLost(callback: () => void): void {
  * another reload, so a page whose API keeps answering as signed out never
  * reloads without end.
  */
-const RELOAD_KEY = "pc-session-lost-reload";
+const RELOAD_KEY = 'pc-session-lost-reload';
 const RELOAD_WINDOW = 10_000;
 
 function reloadedRecently(): boolean {
@@ -490,11 +482,11 @@ function fireSessionLost(): boolean {
 
 /** The media type of a Content-Type value (lowercase, without parameters). */
 function mediaType(contentType: string): string {
-  return (contentType.split(";", 1)[0] ?? "").trim().toLowerCase();
+  return (contentType.split(';', 1)[0] ?? '').trim().toLowerCase();
 }
 
 function isSessionLost(request: Request, response: Response): boolean {
-  if (response.type === "opaqueredirect") return true;
+  if (response.type === 'opaqueredirect') return true;
 
   if (response.url) {
     let finalOrigin: string | null = null;
@@ -507,20 +499,14 @@ function isSessionLost(request: Request, response: Response): boolean {
   }
 
   const pathname = new URL(request.url, location.href).pathname;
-  if (pathname.startsWith("/api/") && response.status !== 204) {
-    const contentType = (
-      response.headers.get("content-type") ?? ""
-    ).toLowerCase();
-    if (mediaType(contentType) === "text/html") {
+  if (pathname.startsWith('/api/') && response.status !== 204) {
+    const contentType = (response.headers.get('content-type') ?? '').toLowerCase();
+    if (mediaType(contentType) === 'text/html') {
       // HTML 5xx is not a session loss: the Hub is unavailable, not signed out.
       if (response.status >= 500 && response.status <= 599) return false;
       return true;
     }
-    if (
-      response.ok &&
-      contentType &&
-      !contentType.includes("application/json")
-    ) {
+    if (response.ok && contentType && !contentType.includes('application/json')) {
       return true;
     }
   }
@@ -540,47 +526,31 @@ function isSessionLost(request: Request, response: Response): boolean {
  * application/json, a bodiless DELETE or POST included (the old UI always
  * sent it). So every write without a Content-Type gets application/json.
  */
-async function fetchWithSessionDetection(
-  input: Request,
-  init?: RequestInit,
-): Promise<Response> {
+async function fetchWithSessionDetection(input: Request, init?: RequestInit): Promise<Response> {
   const method = input.method.toUpperCase();
-  if (
-    method !== "GET" &&
-    method !== "HEAD" &&
-    !input.headers.has("content-type")
-  ) {
-    input.headers.set("Content-Type", "application/json");
+  if (method !== 'GET' && method !== 'HEAD' && !input.headers.has('content-type')) {
+    input.headers.set('Content-Type', 'application/json');
   }
-  const response = await fetch(input, { ...init, redirect: "manual" });
+  const response = await fetch(input, { ...init, redirect: 'manual' });
   if (isSessionLost(input, response)) {
     if (!fireSessionLost()) {
-      throw new ApiError(
-        "You're signed out and reloading didn't help. Sign in again, then retry.",
-        response.status,
-      );
+      throw new ApiError("You're signed out and reloading didn't help. Sign in again, then retry.", response.status);
     }
     throw new SessionLostError();
   }
 
   // Check for HTML 5xx responses to /api/ calls (not a session loss, but unavailable)
   const pathname = new URL(input.url, location.href).pathname;
-  if (
-    pathname.startsWith("/api/") &&
-    response.status >= 500 &&
-    response.status <= 599
-  ) {
-    const contentType = (
-      response.headers.get("content-type") ?? ""
-    ).toLowerCase();
-    if (mediaType(contentType) === "text/html") {
+  if (pathname.startsWith('/api/') && response.status >= 500 && response.status <= 599) {
+    const contentType = (response.headers.get('content-type') ?? '').toLowerCase();
+    if (mediaType(contentType) === 'text/html') {
       // Nobody reads the proxy's page: release its body. An unread body keeps
       // the request open in Chromium (its loading never finishes) until GC.
       void response.body?.cancel().catch(() => {});
       throw new ApiError(
         `The Hub isn't answering right now (HTTP ${response.status}). Try again in a moment.`,
         response.status,
-        UNAVAILABLE_KIND,
+        UNAVAILABLE_KIND
       );
     }
   }
@@ -590,9 +560,9 @@ async function fetchWithSessionDetection(
 
 // Create the API client
 export const api = createClient<paths>({
-  baseUrl: "",
-  credentials: "same-origin",
-  redirect: "manual",
+  baseUrl: '',
+  credentials: 'same-origin',
+  redirect: 'manual',
   fetch: fetchWithSessionDetection,
 });
 
@@ -622,10 +592,10 @@ export class ApiError extends Error {
     public kind?: string,
     public field?: string,
     public code?: string,
-    public details?: OpErrorDetails,
+    public details?: OpErrorDetails
   ) {
     super(message);
-    this.name = "ApiError";
+    this.name = 'ApiError';
   }
 
   /** A busy answer (kind BUSY_KIND): the running operation's id, when the record named it. */
@@ -642,19 +612,14 @@ export interface InUseRef {
 }
 
 /** The header naming an in_use refusal's users: "kind:id,kind:id" (contract §5.1). */
-const ERROR_BY_HEADER = "X-Portcullis-Error-By";
+const ERROR_BY_HEADER = 'X-Portcullis-Error-By';
 /** A ref's kind and id, as the Hub writes them. */
 export const BY_KIND = /^[a-z_]{1,20}$/;
 export const BY_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 
 /** True when ref's kind and id are strings the Hub could have written (BY_KIND, BY_ID). */
 export function isValidRef(ref: { kind?: unknown; id?: unknown }): boolean {
-  return (
-    typeof ref.kind === "string" &&
-    typeof ref.id === "string" &&
-    BY_KIND.test(ref.kind) &&
-    BY_ID.test(ref.id)
-  );
+  return typeof ref.kind === 'string' && typeof ref.id === 'string' && BY_KIND.test(ref.kind) && BY_ID.test(ref.id);
 }
 /** At most this many refs are kept; a longer header is dropped whole. */
 const MAX_BY_REFS = 20;
@@ -664,8 +629,8 @@ const MAX_BY_HEADER = 1600;
 function parseBy(header: string | null): InUseRef[] | undefined {
   if (header === null || header.length > MAX_BY_HEADER) return undefined;
   const out: InUseRef[] = [];
-  for (const part of header.split(",")) {
-    const i = part.indexOf(":");
+  for (const part of header.split(',')) {
+    const i = part.indexOf(':');
     if (i < 0) continue;
     const kind = part.slice(0, i);
     const id = part.slice(i + 1);
@@ -677,40 +642,27 @@ function parseBy(header: string | null): InUseRef[] | undefined {
 }
 
 /** err with the refusal headers' facts: the header kind when it has none, and by. */
-function withHeaders(
-  err: ApiError,
-  kind: string | undefined,
-  by: InUseRef[] | undefined,
-): ApiError {
+function withHeaders(err: ApiError, kind: string | undefined, by: InUseRef[] | undefined): ApiError {
   if (err.kind === undefined && kind !== undefined) err.kind = kind;
   if (by) err.by = by;
   return err;
 }
 
-const HINT_ACTIONS: ReadonlySet<string> = new Set<HintAction>([
-  "ports",
-  "settings",
-]);
+const HINT_ACTIONS: ReadonlySet<string> = new Set<HintAction>(['ports', 'settings']);
 
 /** An OpError body's fields, each only with its own type; undefined when it has none. */
-function opErrorDetails(
-  body: Record<string, unknown>,
-): OpErrorDetails | undefined {
+function opErrorDetails(body: Record<string, unknown>): OpErrorDetails | undefined {
   const d: OpErrorDetails = {};
-  if (typeof body.op === "string" && body.op) d.op = body.op;
-  if (typeof body.output === "string" && body.output) d.output = body.output;
-  if (typeof body.hint === "string" && body.hint) d.hint = body.hint;
-  if (
-    typeof body.hint_action === "string" &&
-    HINT_ACTIONS.has(body.hint_action)
-  )
-    d.hint_action = body.hint_action as HintAction;
-  if (typeof body.rolled_back === "boolean") d.rolled_back = body.rolled_back;
+  if (typeof body.op === 'string' && body.op) d.op = body.op;
+  if (typeof body.output === 'string' && body.output) d.output = body.output;
+  if (typeof body.hint === 'string' && body.hint) d.hint = body.hint;
+  if (typeof body.hint_action === 'string' && HINT_ACTIONS.has(body.hint_action)) d.hint_action = body.hint_action as HintAction;
+  if (typeof body.rolled_back === 'boolean') d.rolled_back = body.rolled_back;
   return Object.keys(d).length ? d : undefined;
 }
 
 /** The kind of a busy answer: the instance's running operation's record, never a failure of this request's op. */
-export const BUSY_KIND = "busy";
+export const BUSY_KIND = 'busy';
 
 /**
  * An op record answered as the error body (a busy 409: another operation
@@ -718,42 +670,29 @@ export const BUSY_KIND = "busy";
  * no OpError or refusal body has.
  */
 function isRecordBody(body: Record<string, unknown>): boolean {
-  return typeof body.op === "string" && ("op_id" in body || "running" in body);
+  return typeof body.op === 'string' && ('op_id' in body || 'running' in body);
 }
 
 /** A busy answer's ApiError: what runs (its op id in details.op_id), never OpError details. */
 function busyApiError(body: Record<string, unknown>, status: number): ApiError {
-  const op = typeof body.op === "string" && body.op ? body.op : "operation";
-  const err = new ApiError(
-    `another operation is running: ${op}. Wait for it to end, or follow it in its progress.`,
-    status,
-    BUSY_KIND,
-  );
-  if (typeof body.op_id === "string" && body.op_id) err.busyOpId = body.op_id;
+  const op = typeof body.op === 'string' && body.op ? body.op : 'operation';
+  const err = new ApiError(`another operation is running: ${op}. Wait for it to end, or follow it in its progress.`, status, BUSY_KIND);
+  if (typeof body.op_id === 'string' && body.op_id) err.busyOpId = body.op_id;
   return err;
 }
 
 /** A JSON error body's ApiError: error, error_kind, field and code (strings only), and the OpError details. */
 function jsonApiError(body: Record<string, unknown>, status: number): ApiError {
   if (isRecordBody(body)) return busyApiError(body, status);
-  const str = (v: unknown): string | undefined =>
-    typeof v === "string" ? v : undefined;
-  const message = str(body.error) || "Unknown error";
+  const str = (v: unknown): string | undefined => (typeof v === 'string' ? v : undefined);
+  const message = str(body.error) || 'Unknown error';
   // Only an OpError body (an error string) has OpError details.
-  const details =
-    typeof body.error === "string" ? opErrorDetails(body) : undefined;
-  return new ApiError(
-    message,
-    status,
-    str(body.error_kind),
-    str(body.field),
-    str(body.code),
-    details,
-  );
+  const details = typeof body.error === 'string' ? opErrorDetails(body) : undefined;
+  return new ApiError(message, status, str(body.error_kind), str(body.field), str(body.code), details);
 }
 
 /** The Hub is not responding (HTML 5xx to an /api/ call). */
-export const UNAVAILABLE_KIND = "unavailable";
+export const UNAVAILABLE_KIND = 'unavailable';
 
 /**
  * What unwrap reads of an openapi-fetch result, whatever the operation
@@ -790,36 +729,31 @@ export async function unwrap<T>(response: FetchResult): Promise<T> {
   // Error case - need to determine the error type
   const httpResponse = response.response;
   if (!httpResponse) {
-    throw new ApiError("No response", 0);
+    throw new ApiError('No response', 0);
   }
 
   const status = httpResponse.status;
-  const contentType = httpResponse.headers.get("content-type") || "";
+  const contentType = httpResponse.headers.get('content-type') || '';
   // A refusal's kind is its X-Portcullis-Error-Kind header (contract
   // §5.1), only when it is a well-formed kind (a JSON body's error_kind
   // comes first); its users are X-Portcullis-Error-By's valid refs.
   const kindHeader = httpResponse.headers.get(ERROR_KIND_HEADER);
-  const kind =
-    kindHeader !== null && ERROR_KIND.test(kindHeader) ? kindHeader : undefined;
+  const kind = kindHeader !== null && ERROR_KIND.test(kindHeader) ? kindHeader : undefined;
   const by = parseBy(httpResponse.headers.get(ERROR_BY_HEADER));
 
   // For JSON responses, try to extract {error, error_kind}
-  if (contentType.includes("application/json")) {
+  if (contentType.includes('application/json')) {
     // The response body may have been consumed by openapi-fetch
     // Try to get it from response.error if it's a parse error
     if (response.error) {
       // Check if it's a JSON response that openapi-fetch successfully parsed
       const errorBody = response.error as any;
-      if (
-        errorBody &&
-        typeof errorBody === "object" &&
-        ("error" in errorBody || isRecordBody(errorBody))
-      ) {
+      if (errorBody && typeof errorBody === 'object' && ('error' in errorBody || isRecordBody(errorBody))) {
         throw withHeaders(jsonApiError(errorBody, status), kind, by);
       }
       // If it's a SyntaxError (malformed JSON), report it as such
       if (errorBody instanceof SyntaxError) {
-        throw new ApiError("Invalid JSON response", status);
+        throw new ApiError('Invalid JSON response', status);
       }
     }
 
@@ -827,11 +761,7 @@ export async function unwrap<T>(response: FetchResult): Promise<T> {
     try {
       const clone = httpResponse.clone();
       const body = await clone.json();
-      if (
-        body &&
-        typeof body === "object" &&
-        ("error" in body || isRecordBody(body))
-      ) {
+      if (body && typeof body === 'object' && ('error' in body || isRecordBody(body))) {
         throw withHeaders(jsonApiError(body, status), kind, by);
       }
     } catch (err) {
@@ -840,7 +770,7 @@ export async function unwrap<T>(response: FetchResult): Promise<T> {
         throw err;
       }
       // For malformed JSON with correct Content-Type, throw a parse error
-      throw new ApiError("Invalid JSON response", status);
+      throw new ApiError('Invalid JSON response', status);
     }
   }
 
@@ -848,42 +778,26 @@ export async function unwrap<T>(response: FetchResult): Promise<T> {
   // message, capped; anything else is never shown (no raw HTML, XML or
   // bytes), so a generic message with the status.
   const generic = `Request failed (HTTP ${status})`;
-  if (mediaType(contentType) !== "text/plain") {
+  if (mediaType(contentType) !== 'text/plain') {
     throw new ApiError(generic, status);
   }
   // The body may have been consumed by openapi-fetch (typed as the JSON
   // Error schema, but a text body arrives as a string).
   const rawError: unknown = response.error;
-  if (typeof rawError === "string") {
-    throw withHeaders(
-      new ApiError(
-        rawError.trim().substring(0, MAX_MESSAGE) || generic,
-        status,
-        kind,
-      ),
-      kind,
-      by,
-    );
+  if (typeof rawError === 'string') {
+    throw withHeaders(new ApiError(rawError.trim().substring(0, MAX_MESSAGE) || generic, status, kind), kind, by);
   }
   let text: string;
   try {
     text = await httpResponse.clone().text();
   } catch {
-    throw new ApiError("Could not read error response", status);
+    throw new ApiError('Could not read error response', status);
   }
-  throw withHeaders(
-    new ApiError(
-      text.trim().substring(0, MAX_MESSAGE) || generic,
-      status,
-      kind,
-    ),
-    kind,
-    by,
-  );
+  throw withHeaders(new ApiError(text.trim().substring(0, MAX_MESSAGE) || generic, status, kind), kind, by);
 }
 
 /** The header naming a text/plain refusal's kind (contract §5.1). */
-const ERROR_KIND_HEADER = "X-Portcullis-Error-Kind";
+const ERROR_KIND_HEADER = 'X-Portcullis-Error-Kind';
 
 /** A well-formed error kind. */
 const ERROR_KIND = /^[a-z_]{1,40}$/;
@@ -893,7 +807,7 @@ const MAX_MESSAGE = 200;
 
 /** A requestResult call: GET without a body, or a JSON write. */
 export interface RequestJSONInit {
-  method?: "GET" | "POST" | "PUT" | "DELETE";
+  method?: 'GET' | 'POST' | 'PUT' | 'DELETE';
   /** Sent as JSON (Content-Type: application/json). */
   body?: unknown;
 }
@@ -909,19 +823,16 @@ export interface RequestJSONInit {
  * particular answer itself (Stop's 409 with the op record) reads `error`
  * first, then hands the result to unwrap.
  */
-export async function requestResult(
-  path: string,
-  init: RequestJSONInit = {},
-): Promise<FetchResult> {
-  const method = init.method ?? "GET";
+export async function requestResult(path: string, init: RequestJSONInit = {}): Promise<FetchResult> {
+  const method = init.method ?? 'GET';
   const headers = new Headers();
   const hasBody = init.body !== undefined;
-  if (hasBody) headers.set("Content-Type", "application/json");
+  if (hasBody) headers.set('Content-Type', 'application/json');
   const request = new Request(new URL(path, location.href).href, {
     method,
     headers,
-    credentials: "same-origin",
-    redirect: "manual",
+    credentials: 'same-origin',
+    redirect: 'manual',
     body: hasBody ? JSON.stringify(init.body) : undefined,
   });
   const response = await fetchWithSessionDetection(request);
@@ -935,7 +846,7 @@ export async function requestResult(
     try {
       return { data: await response.json(), response };
     } catch {
-      throw new ApiError("Invalid JSON response", status);
+      throw new ApiError('Invalid JSON response', status);
     }
   }
 
@@ -943,14 +854,14 @@ export async function requestResult(
   try {
     text = await response.text();
   } catch {
-    throw new ApiError("Could not read error response", status);
+    throw new ApiError('Could not read error response', status);
   }
-  const contentType = response.headers.get("content-type") || "";
-  if (contentType.includes("application/json")) {
+  const contentType = response.headers.get('content-type') || '';
+  if (contentType.includes('application/json')) {
     try {
       return { error: JSON.parse(text) as unknown, response };
     } catch {
-      return { error: new SyntaxError("Invalid JSON response"), response };
+      return { error: new SyntaxError('Invalid JSON response'), response };
     }
   }
   return { error: text, response };
@@ -961,9 +872,6 @@ export async function requestResult(
  * ApiError unwrap maps (the same messages as the typed client: never a
  * raw HTML or JSON body), or SessionLostError.
  */
-export async function requestJSON<T>(
-  path: string,
-  init: RequestJSONInit = {},
-): Promise<T> {
+export async function requestJSON<T>(path: string, init: RequestJSONInit = {}): Promise<T> {
   return unwrap<T>(await requestResult(path, init));
 }
