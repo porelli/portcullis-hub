@@ -133,6 +133,30 @@ export type ExecResult = components['schemas']['ExecResult'];
 /** GET /api/folders: {folders}. */
 export type FoldersList = components['schemas']['FoldersList'];
 export type FolderView = components['schemas']['FolderView'];
+/** One instance option that uses a folder (FolderView.uses). */
+export type FolderUseView = components['schemas']['FolderUseView'];
+/** POST /api/folders' body (201 FolderCreated: {folder, warnings}). */
+export type FolderInput = components['schemas']['FolderInput'];
+export type FolderCreated = components['schemas']['FolderCreated'];
+/** PUT /api/folders/{id}'s body; it and recheck/apply answer {folder}. */
+export type FolderUpdateBody = components['schemas']['FolderUpdateBody'];
+export type FolderAnswer = components['schemas']['FolderAnswer'];
+/** POST /api/folders/check's body and answer. */
+export type FolderCheckBody = components['schemas']['FolderCheckBody'];
+export type PathCheck = components['schemas']['PathCheck'];
+export type OwnerCount = components['schemas']['OwnerCount'];
+/** One use the admin wants (assign preview / apply bodies). */
+export type FolderUse = components['schemas']['FolderUse'];
+/** POST /api/folders/{id}/assign/preview's body (200 AssignPlan). */
+export type AssignRequest = components['schemas']['AssignRequest'];
+/** POST /api/folders/{id}/assign/apply's body (202 OpAccepted). */
+export type AssignApplyBody = components['schemas']['AssignApplyBody'];
+/** POST /api/folders/{id}/undo/apply's body (202 OpAccepted). */
+export type PlanHashBody = components['schemas']['PlanHashBody'];
+/** POST /api/folders/{id}/recheck/preview's answer and apply's body. */
+export type IdentityCheck = components['schemas']['IdentityCheck'];
+export type FolderIdentity = components['schemas']['FolderIdentity'];
+export type RecheckApplyBody = components['schemas']['RecheckApplyBody'];
 /** POST /api/instances: the setup form's body (202 AsyncOp). */
 export type InstanceCreateBody = components['schemas']['InstanceCreateBody'];
 /** GET /api/instances/defaults: host routers, domains, pre-filled hostnames. */
