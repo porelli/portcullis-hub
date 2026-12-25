@@ -224,3 +224,48 @@ func TestConfirmListenerAndSweep(t *testing.T) {
 		t.Error("swept twice")
 	}
 }
+
+// TestConfirmDecidedAt (Plan 8 Task 1): Decided is when a confirmation
+// was approved or declined, then when it was consumed; a pending one's
+// is zero.
+func TestConfirmDecidedAt(t *testing.T) {
+	c := &clock{t: time.Date(2026, 12, 22, 10, 0, 0, 0, time.UTC)}
+	s := New(c.now)
+	a, err := s.Create(req("alice", "delete_repo", d1))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !a.Decided.IsZero() {
+		t.Errorf("pending Decided = %v", a.Decided)
+	}
+	c.add(time.Minute)
+	if err := s.Decide(a.ID, "alice", true); err != nil {
+		t.Fatal(err)
+	}
+	if g, _ := s.Get(a.ID, "alice"); g.State != Approved || !g.Decided.Equal(c.now()) {
+		t.Errorf("approved: %s at %v, want %v", g.State, g.Decided, c.now())
+	}
+	c.add(2 * time.Minute)
+	got, err := s.Consume(ListenerPeople, "alice", "https://app.example.org/mcp", "delete_repo", d1)
+	if err != nil || got.State != Consumed || !got.Decided.Equal(c.now()) {
+		t.Fatalf("consume = %+v %v, want Decided %v", got, err, c.now())
+	}
+	if g, _ := s.Get(a.ID, "alice"); !g.Decided.Equal(c.now()) {
+		t.Errorf("consumed Decided = %v", g.Decided)
+	}
+	// A decline.
+	b, err := s.Create(req("alice", "delete_branch", d1))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if g, _ := s.Get(b.ID, "alice"); !g.Decided.IsZero() {
+		t.Errorf("pending Decided = %v", g.Decided)
+	}
+	c.add(time.Minute)
+	if err := s.Decide(b.ID, "alice", false); err != nil {
+		t.Fatal(err)
+	}
+	if g, _ := s.Get(b.ID, "alice"); g.State != Declined || !g.Decided.Equal(c.now()) {
+		t.Errorf("declined: %s at %v", g.State, g.Decided)
+	}
+}

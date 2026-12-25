@@ -180,6 +180,37 @@ describe('AppShell', () => {
     expect(link.querySelector('[data-badge="major"]')).toBeInTheDocument();
   });
 
+  it('/confirm/ has no sidebar or drawer', async () => {
+    for (const wide of [true, false]) {
+      for (const p of ['/confirm/', '/confirm']) {
+        pathname = p;
+        stubViewport(wide);
+        const { unmount, container } = renderShell(makeSession({ portal_name: 'Portcullis', user: 'someone-long' }));
+        expect(await screen.findByText('page body')).toBeInTheDocument();
+        // The small header only: the logo, the portal name, the user (truncated, with a title), the theme toggle.
+        expect(screen.getByText('Portcullis')).toHaveAttribute('title', 'Portcullis');
+        const user = screen.getByText('someone-long');
+        expect(user).toHaveClass('truncate');
+        expect(user).toHaveAttribute('title', 'someone-long');
+        expect(screen.getByRole('button', { name: /Switch to (light|dark) theme/ })).toBeInTheDocument();
+        // No sidebar, no nav, no hamburger, no drawer.
+        expect(document.getElementById('pc-sidebar')).toBeNull();
+        expect(document.getElementById('pc-nav-drawer')).toBeNull();
+        expect(screen.queryByRole('navigation')).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Open navigation' })).toBeNull();
+        expect(screen.queryByRole('link', { name: /Apps/ })).toBeNull();
+        const results = await axe(container, { rules: { 'color-contrast': { enabled: false } } });
+        expect(results.violations).toEqual([]);
+        unmount();
+      }
+    }
+    // A path below another (/confirmations/) is not focused.
+    pathname = '/confirmations/';
+    stubViewport(true);
+    renderShell();
+    expect(await screen.findByRole('navigation', { name: 'Main' })).toBeInTheDocument();
+  });
+
   it('header: portal name and user, truncated with a title, plus the theme toggle', async () => {
     stubViewport(false);
     renderShell(makeSession({ portal_name: 'A very long portal name indeed', user: 'someone-with-a-long-name' }));

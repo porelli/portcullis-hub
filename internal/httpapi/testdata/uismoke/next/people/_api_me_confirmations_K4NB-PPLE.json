@@ -1,0 +1,21 @@
+{
+  "id": "K4NB-PPLE",
+  "state": "pending",
+  "tool": "files_delete",
+  "target": "Nextcloud MCP on Nextcloud · Family (cloud.example.org)",
+  "resource": "https://cloud.example.org/mcp",
+  "client": "claude-desktop",
+  "consequences": [
+    "Runs files_delete once on Nextcloud · Family (cloud.example.org) as you, with exactly the arguments below.",
+    "Nextcloud MCP marks files_delete as destructive: it may delete or overwrite data in Nextcloud · Family."
+  ],
+  "arguments": "{\"path\":\"/Photos/2026/holiday.jpg\"}",
+  "typed": "nextcloud-family",
+  "created": "2026-12-22T11:43:10Z",
+  "expires": "2026-12-22T11:53:10Z",
+  "fresh_auth": {
+    "authorize_url": "https://auth.example.org/realms/portcullis/protocol/openid-connect/auth",
+    "client_id": "people-fresh-auth",
+    "redirect_uri": "{{PEOPLE_URL}}signin"
+  }
+}

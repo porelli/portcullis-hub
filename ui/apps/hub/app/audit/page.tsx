@@ -1,5 +1,12 @@
-import { Placeholder } from '../placeholder';
+import { AuditPage } from '../../components/audit/audit-page';
 
-export default function AuditPage() {
-  return <Placeholder title="Audit" />;
+/** /audit/: the Hub's audit log (the old #audit tab), mounted where the old page had it. */
+export default function AuditRoute() {
+  return (
+    <div id="tab-audit">
+      <div id="audit-root">
+        <AuditPage />
+      </div>
+    </div>
+  );
 }

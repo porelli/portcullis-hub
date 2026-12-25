@@ -94,8 +94,9 @@ func (e *peopleEnv) setup(t *testing.T) {
 }
 
 // peopleAppRoutes are the only app routes of the people listener
-// (contract §5.1, G12): exactly twenty-seven, all caller-only — the five My
-// apps and credential routes, the two confirmation routes (Task 14), Task
+// (contract §5.1, G12): exactly twenty-eight, all caller-only — the five My
+// apps and credential routes, the three confirmation routes (Task 14; the
+// JSON read, Plan 8 Task 1), Task
 // 21's two AI routes, the Sign-in page's ten (sign-in part 2, D25; the
 // passkey rename, polish 1; the authenticator rename, authenticator codes) and
 // the impersonating browser's three (sign-in part 3, D43), the three mail
@@ -107,6 +108,7 @@ var peopleAppRoutes = []string{
 	"POST /api/me/apps/{instance}/credentials/{key}",
 	"DELETE /api/me/apps/{instance}/credentials/{key}",
 	"GET /confirm/{id}",
+	"GET /api/me/confirmations/{id}",
 	"POST /api/me/confirmations/{id}",
 	"GET /api/me/ai",
 	"DELETE /api/me/ai/connections/{client}",
@@ -148,8 +150,8 @@ var peopleVPNRoutes = []string{
 // directory API, peopleAppRoutes, /healthz, the page and its assets —
 // compared as sets of the patterns PeopleHandler registers.
 func TestPeopleListenerHasNoAppRoutes(t *testing.T) {
-	if len(peopleAppRoutes) != 27 {
-		t.Errorf("peopleAppRoutes has %d routes, the contract (§5.1) twenty-seven", len(peopleAppRoutes))
+	if len(peopleAppRoutes) != 28 {
+		t.Errorf("peopleAppRoutes has %d routes, the contract (§5.1) twenty-eight", len(peopleAppRoutes))
 	}
 	e := newPeopleEnv(t)
 	dir := &recordingMux{ServeMux: http.NewServeMux()}

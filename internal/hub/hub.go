@@ -1273,7 +1273,18 @@ const (
 	KindInUse             = "in_use"              // ErrInUse: something uses what the change concerns (InUse)
 	KindImpersonating     = "impersonating"       // set by RefuseWhileImpersonated only
 	KindLastAdminMethod   = "last_admin_method"   // ErrLastAdminMethod: no administrator could sign in to the Hub afterwards
+	KindTypedMismatch     = "typed_mismatch"      // ErrTypedMismatch: "type <check> to confirm" (409)
 )
+
+// ErrTypedMismatch is a confirmation approval whose typed check doesn't
+// match (Plan 8 Task 1).
+var ErrTypedMismatch = errors.New("typed check didn't match")
+
+// typedMismatchErr is the 409 "type <check> to confirm" that unwraps to
+// ErrTypedMismatch (the text stays exactly that).
+func typedMismatchErr(check string) error {
+	return &StatusError{Status: http.StatusConflict, Err: &wrappedErr{msg: fmt.Sprintf("type %s to confirm", check), err: ErrTypedMismatch}}
+}
 
 // ErrInUse is returned when a resource can't be deleted or changed
 // because it's in use (Plan 6 Task 1; Plan 7.0 Task 1: every in-use
@@ -1355,6 +1366,8 @@ func KindOf(err error) string {
 		return KindInUse
 	case errors.Is(err, ErrLastAdminMethod):
 		return KindLastAdminMethod
+	case errors.Is(err, ErrTypedMismatch):
+		return KindTypedMismatch
 	default:
 		return ""
 	}

@@ -15,6 +15,9 @@
  *
  * The header shows the portal name and the user (truncated, with a title
  * tooltip) and the theme toggle. The current item has aria-current="page".
+ *
+ * A path in FOCUSED_PATHS (the confirm page) gets that header only: no
+ * sidebar, hamburger, drawer or nav.
  */
 import * as React from 'react';
 import Link from 'next/link';
@@ -58,6 +61,17 @@ export function isCurrent(pathname: string, href: string): boolean {
   const h = strip(href);
   if (h === '/') return p === '/';
   return p === h || p.startsWith(h + '/');
+}
+
+/**
+ * Pages in the focused layout: the small header only (logo, portal name,
+ * user, theme toggle), no sidebar, drawer or nav. The confirm page: the
+ * person arrives from an AI client's link to decide one thing.
+ */
+export const FOCUSED_PATHS = ['/confirm/'];
+
+export function isFocusedPath(pathname: string): boolean {
+  return FOCUSED_PATHS.some((p) => isCurrent(pathname, p));
 }
 
 function Badge({ get }: { get: () => number | undefined }) {
@@ -140,6 +154,7 @@ export interface AppShellProps {
 
 export function AppShell({ nav, children }: AppShellProps) {
   const session = useSession();
+  const focused = isFocusedPath(usePathname() ?? '/');
   const isDesktop = useMediaQuery(MD);
   const [open, setOpen] = React.useState(false);
 
@@ -153,7 +168,7 @@ export function AppShell({ nav, children }: AppShellProps) {
   return (
     <div className="flex min-h-screen flex-col bg-bg text-text">
       <header className="flex items-center gap-2 border-b border-border bg-surface px-2 md:px-4">
-        {!isDesktop && (
+        {!isDesktop && !focused && (
           <button
             type="button"
             aria-label="Open navigation"
@@ -177,20 +192,22 @@ export function AppShell({ nav, children }: AppShellProps) {
       </header>
 
       <div className="flex min-h-0 flex-1">
-        <nav
-          id="pc-sidebar"
-          aria-label="Main"
-          className={cn(
-            'w-56 shrink-0 flex-col border-r border-border bg-surface p-2',
-            isDesktop ? 'flex' : 'hidden md:flex'
-          )}
-        >
-          <NavList nav={nav} />
-        </nav>
+        {!focused && (
+          <nav
+            id="pc-sidebar"
+            aria-label="Main"
+            className={cn(
+              'w-56 shrink-0 flex-col border-r border-border bg-surface p-2',
+              isDesktop ? 'flex' : 'hidden md:flex'
+            )}
+          >
+            <NavList nav={nav} />
+          </nav>
+        )}
         <main className="min-w-0 flex-1">{children}</main>
       </div>
 
-      {!isDesktop && (
+      {!isDesktop && !focused && (
         <Sheet open={open} onOpenChange={setOpen}>
           <SheetContent id="pc-nav-drawer" side="left" className="flex flex-col gap-4 p-4 pt-14">
             <SheetTitle>Navigation</SheetTitle>

@@ -45,6 +45,9 @@ type Confirmation struct {
 	Request
 	State            string
 	Created, Expires time.Time
+	// Decided is when it was approved or declined, then when it was
+	// consumed; zero otherwise.
+	Decided time.Time
 }
 
 // States (§15.6). Expired is never stored by a request path: Get shows
@@ -266,7 +269,8 @@ func (s *Store) Decide(id, user string, approve bool) error {
 	if c == nil {
 		return ErrNotFound
 	}
-	if stateAt(c, s.now()) != Pending {
+	now := s.now()
+	if stateAt(c, now) != Pending {
 		return ErrNotPending
 	}
 	if approve {
@@ -274,6 +278,7 @@ func (s *Store) Decide(id, user string, approve bool) error {
 	} else {
 		c.State = Declined
 	}
+	c.Decided = now
 	return nil
 }
 
@@ -308,6 +313,7 @@ func (s *Store) Consume(listener, user, resource, tool, digest string) (*Confirm
 	switch {
 	case first != nil:
 		first.State = Consumed
+		first.Decided = now
 		return s.copyAt(first, now), nil
 	case pending:
 		return nil, ErrPending

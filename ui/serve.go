@@ -35,7 +35,27 @@ var distFS fs.FS = dist
 // origin here: its popup is a window.open of Keycloak's auth URL (no
 // fetch, no form), and the callback page, on this origin, answers its
 // opener with postMessage.
-const policy = "default-src 'self'; script-src 'self'%s; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'%s"
+const policy = policyHead + "'self'%s"
+
+// policyHead is policy up to form-action's sources (strictPolicy shares
+// it).
+const policyHead = "default-src 'self'; script-src 'self'%s; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action "
+
+// strictPages are the confirmation page's files (contract §15.6 "The
+// page"): sent with Cache-Control: no-store and X-Frame-Options: DENY,
+// and the HTML's form-action is never 'self': 'none' on the Hub app, only
+// the impersonation sign-out origins on the people app (its banner's
+// Stop). Recheck the payload names on every Next upgrade (Plan 1's note).
+var strictPages = map[string]bool{
+	"confirm/index.html":                  true,
+	"confirm/index.txt":                   true,
+	"confirm/__next._tree.txt":            true,
+	"confirm/__next.confirm.__PAGE__.txt": true,
+}
+
+// IsStrictPage reports whether name (relative to an app's root, e.g.
+// "confirm/index.txt") is one of the confirmation page's files.
+func IsStrictPage(name string) bool { return strictPages[name] }
 
 // hashRe is one CSP manifest hash (csp-manifest.mjs: sha256, base64).
 var hashRe = regexp.MustCompile(`^sha256-[A-Za-z0-9+/]{43}=$`)
@@ -90,6 +110,20 @@ func cspFor(hashes, origins []string) string {
 		fa.WriteString(" " + o)
 	}
 	return fmt.Sprintf(policy, hs.String(), fa.String())
+}
+
+// strictCSPFor is cspFor with form-action exactly origins ('none' when
+// there are none): a strict page's policy.
+func strictCSPFor(hashes, origins []string) string {
+	var hs strings.Builder
+	for _, h := range hashes {
+		hs.WriteString(" '" + h + "'")
+	}
+	fa := "'none'"
+	if len(origins) > 0 {
+		fa = strings.Join(origins, " ")
+	}
+	return fmt.Sprintf(policyHead+"%s", hs.String(), fa)
 }
 
 // stopsImpersonation reports whether file is a page whose Stop submits
@@ -217,6 +251,9 @@ func (h *handler) csp(name string) string {
 			}
 		}
 	}
+	if strictPages[name] {
+		return strictCSPFor(h.hashes[name], origins)
+	}
 	return cspFor(h.hashes[name], origins)
 }
 
@@ -299,6 +336,9 @@ func (h *handler) serveFile(w http.ResponseWriter, r *http.Request, name string,
 	hd.Set("Content-Type", contentType(name))
 	if strings.HasPrefix(name, "_next/static/") {
 		hd.Set("Cache-Control", "public, max-age=31536000, immutable")
+	} else if strictPages[name] {
+		hd.Set("Cache-Control", "no-store")
+		hd.Set("X-Frame-Options", "DENY")
 	} else {
 		hd.Set("Cache-Control", "no-cache")
 	}

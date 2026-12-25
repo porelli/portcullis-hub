@@ -42,6 +42,12 @@ var liveNoToolRoutes = map[string]string{
 	"GET /api/live": "who is signed in and active now: the admin UI only, never an AI's context (user ruling 2026-12-18)",
 }
 
+// auditNoToolRoutes (UI Plan 8, contract §15.11): the Audit page's
+// paged read; audit_recent mirrors GET /api/directory/audit.
+var auditNoToolRoutes = map[string]string{
+	"GET /api/audit": "the Audit page's paged read: audit_recent answers the same entries (GET /api/directory/audit)",
+}
+
 // backupNoToolRoutes (user ruling 2026-11-26, contract §11.5 "Deleting a
 // backup"): backups are the undo of a delete or a restore; only an
 // administrator in the browser removes one, never the AI channel.
@@ -56,6 +62,7 @@ var backupNoToolRoutes = map[string]string{
 // tool for them). Deviation of T17a, reported.
 var confirmationRoutes = map[string]string{
 	"GET /confirm/{id}":               "the confirmation page itself: only the person, in a browser",
+	"GET /api/me/confirmations/{id}":  "the confirmation page's data: only the person, in a browser",
 	"POST /api/me/confirmations/{id}": "approving or declining a confirmation: never through the AI",
 }
 
@@ -382,7 +389,8 @@ func TestToolParity(t *testing.T) {
 		_, liveNo := liveNoToolRoutes[r]
 		_, sessionNo := sessionNoToolRoutes[r]
 		_, networkNo := networkNoToolRoutes[r]
-		conf = conf || help || imp || vpnNo || guardNo || mailNo || sshNo || usageNo || serverNo || catalogNo || emailNo || backupNo || updatesNo || liveNo || sessionNo || networkNo
+		_, auditNo := auditNoToolRoutes[r]
+		conf = conf || help || imp || vpnNo || guardNo || mailNo || sshNo || usageNo || serverNo || catalogNo || emailNo || backupNo || updatesNo || liveNo || sessionNo || networkNo || auditNo
 		task, pending := pendingToolRoutes[r]
 		n := 0
 		for _, b := range []bool{len(twins[r]) > 0, none, conf, pending} {
@@ -414,7 +422,7 @@ func TestToolParity(t *testing.T) {
 			t.Errorf("noToolRoutes %s: missing or no reason", r)
 		}
 	}
-	for _, m := range []map[string]string{noToolRoutes, confirmationRoutes, pendingToolRoutes, helpNoToolRoutes, impersonationPartialTwins, vpnNoToolRoutes, fieldGuardNoToolRoutes, mailNoToolRoutes, sshNoToolRoutes, usageNoToolRoutes, catalogNoToolRoutes, emailNoToolRoutes, sessionNoToolRoutes, networkNoToolRoutes} {
+	for _, m := range []map[string]string{noToolRoutes, confirmationRoutes, pendingToolRoutes, helpNoToolRoutes, impersonationPartialTwins, vpnNoToolRoutes, fieldGuardNoToolRoutes, mailNoToolRoutes, sshNoToolRoutes, usageNoToolRoutes, catalogNoToolRoutes, emailNoToolRoutes, sessionNoToolRoutes, networkNoToolRoutes, auditNoToolRoutes} {
 		for r := range m {
 			if !routeSet[r] {
 				t.Errorf("listed route %s isn't a Hub-listener route", r)
