@@ -41,7 +41,7 @@
  *
  * The fresh-auth popup is Plan 1's fake authorize page (as Plan 2's
  * routeFreshAuth), sent back to the redirect URI the flow asked for (the
- * Hub's root, or the people listener's /signin/), whose callback posts
+ * Hub's root, or the people listener's /signin), whose callback posts
  * the code to the opener. With holdSignIn it stays on the sign-in page
  * (a flow still running). Nothing leaves the machine: every non-loopback
  * request is aborted (or answered, for the authorize page). Every write to

@@ -112,6 +112,71 @@ describe('audit queries', () => {
     expect(urlOf(fetchMock.mock.calls[0]?.[0])).toBe('/api/audit?filter=access');
   });
 
+  it('access: the columns from any readable page, the note from the last', async () => {
+    // Page 1 unreadable, page 2 readable again, page 3 unreadable.
+    const answers: AuditPage[] = [
+      { items: [item('p1')], next: 'c/2', incomplete: false, access: { state: 'unavailable', why: 'w1' } },
+      { items: [item('p2')], next: 'c/3', incomplete: false, access: { state: 'ok' } },
+      { items: [item('p3')], incomplete: false, access: { state: 'unavailable', why: 'w3' } },
+    ];
+    let n = 0;
+    mockApi({ 'GET /api/audit': () => json(answers[n++]) });
+    const { wrapper } = setup();
+    const { result } = renderHook(() => useAudit('access'), { wrapper });
+    await waitFor(() => expect(result.current.query.isSuccess).toBe(true));
+    expect(result.current.access).toEqual({ state: 'unavailable', why: 'w1' });
+    expect(result.current.accessState).toBe('unavailable');
+    await act(async () => {
+      await result.current.query.fetchNextPage();
+    });
+    await waitFor(() => expect(result.current.pages.length).toBe(2));
+    // Readable again: the access columns, and no "can't be read" note.
+    expect(result.current.access).toEqual({ state: 'ok' });
+    expect(result.current.accessState).toBe('ok');
+    await act(async () => {
+      await result.current.query.fetchNextPage();
+    });
+    await waitFor(() => expect(result.current.pages.length).toBe(3));
+    // Unreadable again: the note says so; page 2's rows keep the access columns.
+    expect(result.current.access).toEqual({ state: 'unavailable', why: 'w3' });
+    expect(result.current.accessState).toBe('ok');
+  });
+
+  it('"read <ago>" does not tick while the tab is hidden', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const setVisibility = (v: 'visible' | 'hidden') => {
+      Object.defineProperty(document, 'visibilityState', { value: v, configurable: true, writable: true });
+      document.dispatchEvent(new Event('visibilitychange'));
+    };
+    try {
+      mockApi({ 'GET /api/audit': paged });
+      const { wrapper } = setup();
+      let renders = 0;
+      const { result } = renderHook(
+        () => {
+          renders++;
+          return useAudit('all');
+        },
+        { wrapper }
+      );
+      await waitFor(() => expect(result.current.query.isSuccess).toBe(true));
+      expect(result.current.readAgo).toBe('just now');
+      act(() => setVisibility('hidden'));
+      const hiddenAt = renders;
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(3 * 60_000);
+      });
+      // No tick while hidden: nothing re-rendered, the words unchanged.
+      expect(renders).toBe(hiddenAt);
+      expect(result.current.readAgo).toBe('just now');
+      // Visible again: worked out at once, then every 5 s.
+      act(() => setVisibility('visible'));
+      await waitFor(() => expect(result.current.readAgo).toBe('3 minutes ago'));
+    } finally {
+      Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true, writable: true });
+    }
+  });
+
   it('readAgo comes from the read time; nothing polls', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const fetchMock = mockApi({ 'GET /api/audit': paged });

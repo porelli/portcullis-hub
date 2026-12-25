@@ -10,6 +10,7 @@
 import * as React from 'react';
 import { useInfiniteQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import { api, unwrap, type AuditAccess, type AuditItem, type AuditPage } from '@portcullis/api';
+import { useDocumentVisible } from '@portcullis/ui';
 import { agoWords, useNow } from '../time/hub-time';
 import type { AuditFilter } from './model';
 
@@ -42,7 +43,10 @@ export function useAudit(filter: AuditFilter) {
   const pages = query.data?.pages ?? NO_PAGES;
   const items = React.useMemo<AuditItem[]>(() => pages.flatMap((p) => p.items || []), [pages]);
   const incomplete = pages.some((p) => p.incomplete);
-  const access: AuditAccess | undefined = pages[0]?.access;
+  // The note follows the newest read (the last page); the columns are the
+  // access set once any page read the access log (its rows are shown).
+  const access: AuditAccess | undefined = pages[pages.length - 1]?.access;
+  const accessState: AuditAccess['state'] | undefined = pages.some((p) => p.access?.state === 'ok') ? 'ok' : access?.state;
 
   const { refetch } = query;
   /** Refresh: keep only the first page, then read it again. */
@@ -53,8 +57,9 @@ export function useAudit(filter: AuditFilter) {
     await refetch();
   }, [qc, filter, refetch]);
 
-  const now = useNow(AGO_TICK_MS);
+  // Ticks only while the tab is visible.
+  const now = useNow(AGO_TICK_MS, useDocumentVisible());
   const readAgo = query.dataUpdatedAt ? agoWords(new Date(query.dataUpdatedAt).toISOString(), Math.max(now, query.dataUpdatedAt)) : '';
 
-  return { query, pages, items, incomplete, access, refresh, readAgo };
+  return { query, pages, items, incomplete, access, accessState, refresh, readAgo };
 }

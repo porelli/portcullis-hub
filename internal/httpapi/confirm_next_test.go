@@ -95,8 +95,8 @@ func TestConfirmJSON(t *testing.T) {
 	rq := httptest.NewRequest("GET", "/api/me/confirmations/"+id, nil)
 	rq.SetPathValue("id", id)
 	e.s.handleConfirmJSON(w, rq)
-	if w.Code != 401 {
-		t.Errorf("handler without X-Forwarded-User = %d", w.Code)
+	if w.Code != 401 || w.Header().Get("Cache-Control") != "no-store" {
+		t.Errorf("handler without X-Forwarded-User = %d, Cache-Control %q", w.Code, w.Header().Get("Cache-Control"))
 	}
 	for _, spelled := range []string{id, strings.ToLower(id), strings.ReplaceAll(id, "-", "")} {
 		r, b, v := getConfirmJSON(t, e.ppl, "Alice", spelled)
@@ -266,6 +266,10 @@ func noRedirect(t *testing.T, srv *httptest.Server, user, path string) (*http.Re
 	return resp, string(b)
 }
 
+// confirmPayloads are the export's RSC payload files of the confirm page
+// (what the export writes under confirm/).
+var confirmPayloads = []string{"index.txt", "__next._tree.txt", "__next.confirm.__PAGE__.txt"}
+
 // TestNextUIConfirmRedirect: with NextUI, GET /confirm/{id} on both
 // listeners is a 303 to the export's /confirm/?id=<id> (no-store; no
 // user needed); a malformed id is the JSON 404; the confirm page's own
@@ -278,7 +282,9 @@ func TestNextUIConfirmRedirect(t *testing.T) {
 	f := func(v string) *fstest.MapFile { return &fstest.MapFile{Data: []byte(v)} }
 	for _, app := range []string{"hub", "people"} {
 		fsys["dist/"+app+"/confirm/index.html"] = f("<html>confirm " + app + "</html>")
-		fsys["dist/"+app+"/confirm/index.txt"] = f("confirm payload " + app)
+		for _, payload := range confirmPayloads {
+			fsys["dist/"+app+"/confirm/"+payload] = f(payload + " " + app)
+		}
 	}
 	fsys["dist/hub/csp.json"] = f(`{"index.html":[],"404.html":[],"confirm/index.html":[]}`)
 	fsys["dist/people/csp.json"] = f(`{"index.html":[],"404.html":[],"impersonation/stop/index.html":[],"confirm/index.html":[]}`)
@@ -311,8 +317,10 @@ func TestNextUIConfirmRedirect(t *testing.T) {
 		if r, b := noRedirect(t, srv, "alice", "/confirm/?id=7Q2M-KDWX"); r.StatusCode != 200 || b != "<html>confirm "+name+"</html>" {
 			t.Errorf("%s: the export's page = %d %q", name, r.StatusCode, b)
 		}
-		if r, b := noRedirect(t, srv, "alice", "/confirm/index.txt"); r.StatusCode != 200 || b != "confirm payload "+name || r.Header.Get("Cache-Control") != "no-store" {
-			t.Errorf("%s: the export's payload = %d %q %v", name, r.StatusCode, b, r.Header)
+		for _, payload := range confirmPayloads {
+			if r, b := noRedirect(t, srv, "alice", "/confirm/"+payload); r.StatusCode != 200 || b != payload+" "+name || r.Header.Get("Cache-Control") != "no-store" {
+				t.Errorf("%s: the export's payload %s = %d %q %v", name, payload, r.StatusCode, b, r.Header)
+			}
 		}
 	}
 	// Both listeners register the redirect and the JSON read once.

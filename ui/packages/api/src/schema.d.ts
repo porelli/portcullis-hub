@@ -2640,7 +2640,7 @@ export interface paths {
         put?: never;
         /**
          * Approve or decline a confirmation
-         * @description The caller decides their own pending confirmation (contract §5.1, §15.6): approve needs the fresh sign-in's proof (code, code_verifier, nonce) and, when the view has one, the typed check. 409 is the state JSON when it is no longer pending, or the text "type <check> to confirm" (X-Portcullis-Error-Kind: typed_mismatch). 403 (text) a refused fresh sign-in, 404 (text) not the caller's, 400 (text) a malformed body (unknown keys, trailing data, another decision), 413 over 8 KiB, 429, 503; no caller 401.
+         * @description The caller decides their own pending confirmation (contract §5.1, §15.6): approve needs the fresh sign-in's proof (code, code_verifier, nonce) and the typed check (the view's typed; an empty check can't be approved). 409 is the state JSON when it is no longer pending, or the text "type <check> to confirm" (X-Portcullis-Error-Kind: typed_mismatch). 403 (text) a refused fresh sign-in, 404 (text) not the caller's, 400 (text) a malformed body (unknown keys, trailing data, another decision), 413 over 8 KiB, 429, 503; no caller 401.
          */
         post: operations["postMeConfirmationsById"];
         delete?: never;
@@ -5755,7 +5755,7 @@ export interface components {
          * @enum {string}
          */
         ConfirmationState: "pending" | "approved" | "declined" | "consumed" | "expired";
-        /** @description GET /api/me/confirmations/{id}'s answer: the confirm page's view. Every text is already visible text; arguments is the canonical JSON, never clipped; typed the check to type ("" = none); decided_at absent while undecided; fresh_auth the fresh sign-in's client (null when the listener has none configured). */
+        /** @description GET /api/me/confirmations/{id}'s answer: the confirm page's view. Every text is already visible text; arguments is the canonical JSON, never clipped; typed the check to type (every approval types it; an empty check can't be approved, typed_mismatch); decided_at absent while undecided; fresh_auth the fresh sign-in's client (null when the listener has none configured). */
         ConfirmationView: {
             id: string;
             state: components["schemas"]["ConfirmationState"];
@@ -5774,7 +5774,7 @@ export interface components {
             decided_at?: string;
             fresh_auth: components["schemas"]["FreshAuthInfo"] | null;
         };
-        /** @description POST /api/me/confirmations/{id}'s body (§5.1): approve needs the fresh sign-in's code, code_verifier and nonce, and typed when the view has a check. */
+        /** @description POST /api/me/confirmations/{id}'s body (§5.1): approve needs the fresh sign-in's code, code_verifier and nonce, and typed: the view's check (an empty check can't be approved). */
         ConfirmationDecision: {
             /** @enum {string} */
             decision: "approve" | "decline";

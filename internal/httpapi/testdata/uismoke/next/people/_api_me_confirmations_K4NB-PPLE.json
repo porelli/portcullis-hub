@@ -16,6 +16,6 @@
   "fresh_auth": {
     "authorize_url": "https://auth.example.org/realms/portcullis/protocol/openid-connect/auth",
     "client_id": "people-fresh-auth",
-    "redirect_uri": "{{PEOPLE_URL}}signin/"
+    "redirect_uri": "{{PEOPLE_URL}}signin"
   }
 }

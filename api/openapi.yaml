@@ -4129,7 +4129,8 @@ paths:
       description: >-
         The caller decides their own pending confirmation (contract §5.1,
         §15.6): approve needs the fresh sign-in's proof (code,
-        code_verifier, nonce) and, when the view has one, the typed check.
+        code_verifier, nonce) and the typed check (the view's typed; an
+        empty check can't be approved).
         409 is the state JSON when it is no longer pending, or the text
         "type <check> to confirm" (X-Portcullis-Error-Kind:
         typed_mismatch). 403 (text) a refused fresh sign-in, 404 (text) not
@@ -8777,7 +8778,8 @@ components:
       description: >-
         GET /api/me/confirmations/{id}'s answer: the confirm page's view.
         Every text is already visible text; arguments is the canonical
-        JSON, never clipped; typed the check to type ("" = none);
+        JSON, never clipped; typed the check to type (every approval
+        types it; an empty check can't be approved, typed_mismatch);
         decided_at absent while undecided; fresh_auth the fresh sign-in's
         client (null when the listener has none configured).
       additionalProperties: false
@@ -8803,8 +8805,8 @@ components:
       type: object
       description: >-
         POST /api/me/confirmations/{id}'s body (§5.1): approve needs the
-        fresh sign-in's code, code_verifier and nonce, and typed when the
-        view has a check.
+        fresh sign-in's code, code_verifier and nonce, and typed: the
+        view's check (an empty check can't be approved).
       additionalProperties: false
       properties:
         decision: {type: string, enum: [approve, decline]}

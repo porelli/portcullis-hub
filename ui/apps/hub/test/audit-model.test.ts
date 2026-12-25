@@ -105,5 +105,10 @@ describe('audit model', () => {
     };
     expect(emptyWords('ai')).toEqual(ai);
     expect(emptyWords('access')).toEqual(ai);
+    // An empty page with next (ruling R19): Older looks further back.
+    const more = { title: 'Nothing via AI in the newest part of the log.', body: 'Older looks further back.' };
+    expect(emptyWords('ai', true)).toEqual(more);
+    expect(emptyWords('access', true)).toEqual(more);
+    expect(emptyWords('all', true)).toEqual({ title: 'No changes yet.' });
   });
 });

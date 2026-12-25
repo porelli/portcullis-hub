@@ -157,6 +157,39 @@ describe('<AuditPage>', () => {
     expect(screen.getByText('Changes made through the Portcullis MCP show here, with the AI client\u2019s name.')).toBeTruthy();
   });
 
+  it('an empty page with next says the newest part had nothing; Older stays', async () => {
+    // The 8 MiB window held no via-AI entry: no items, but a next.
+    const reads = serveAudit((_f, before) =>
+      json(before ? page([entry({ target: 'older', via: 'ai', client: 'claude-desktop' })]) : page([], { next: 'c/9' }))
+    );
+    renderWithSession(<AuditPage />);
+    await waitFor(() => expect(reads).toHaveLength(1));
+    fireEvent.click(screen.getByRole('radio', { name: 'Changes made via AI' }));
+    const empty = await waitFor(() => {
+      const n = document.querySelector<HTMLElement>('[data-audit-empty]');
+      expect(n?.textContent).toBe('Nothing via AI in the newest part of the log.Older looks further back.');
+      return n!;
+    });
+    expect(screen.queryByText('Nothing made via AI yet')).toBeNull();
+    const older = screen.getByRole('button', { name: 'Older' });
+    expect(empty.compareDocumentPosition(older) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    fireEvent.click(older);
+    await waitFor(() => expect(rows()).toHaveLength(1));
+    expect(document.querySelector('[data-audit-empty]')).toBeNull();
+    cleanup();
+
+    // The same with the access filter and the log unavailable.
+    serveAudit((_f, before) =>
+      json(before ? page([]) : page([], { next: 'c/9', access: { state: 'unavailable', why: 'w' } }))
+    );
+    renderWithSession(<AuditPage />);
+    fireEvent.click(await screen.findByRole('radio', { name: 'Via AI, with the AI requests (access log)' }));
+    await screen.findByText('Nothing via AI in the newest part of the log.');
+    fireEvent.click(screen.getByRole('button', { name: 'Older' }));
+    // Nothing older either: the plain empty words.
+    await screen.findByText('Nothing made via AI yet');
+  });
+
   it('a failed load shows Try again', async () => {
     let fail = true;
     const reads = serveAudit(() =>

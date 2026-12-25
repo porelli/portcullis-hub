@@ -11,9 +11,11 @@
  *   (data-act="audit-reload": back to the first page, read again).
  * - The intro, then in order: <AuditFilter> (a change reads that filter's
  *   first page), the access log's unavailable note (data-audit-unavailable,
- *   from the answer's access.state: the page never asks another URL), the
+ *   from the last page's access.state: the page never asks another URL;
+ *   the columns are the access set once any page read the log), the
  *   incomplete note (data-audit-incomplete, from the answer's incomplete),
- *   <AuditTable> (or the empty words), then Older while the last page has
+ *   <AuditTable> (or the empty words: with ai and access an empty page with
+ *   a next says the newest part had nothing), then Older while the last page has
  *   a next, else "That’s the whole audit log.".
  * - A failed first-page read (on open, a filter change or Refresh):
  *   "Failed to load the audit log: <status> <message>." with Try again
@@ -61,10 +63,10 @@ const NOTE = 'flex items-start gap-2 break-words rounded-lg border p-3 text-sm';
 
 export function AuditPage() {
   const [filter, setFilter] = React.useState<Filter>('all');
-  const { query, pages, items, incomplete, access, refresh, readAgo } = useAudit(filter);
+  const { query, pages, items, incomplete, access, accessState, refresh, readAgo } = useAudit(filter);
   const loaded = query.data !== undefined;
   const last = pages[pages.length - 1];
-  const empty = emptyWords(filter);
+  const empty = emptyWords(filter, Boolean(last?.next));
 
   return (
     <section className="min-w-0 space-y-4 p-4 md:p-6">
@@ -123,7 +125,7 @@ export function AuditPage() {
             </div>
           )}
           {items.length ? (
-            <AuditTable items={items} filter={filter} accessState={access?.state} />
+            <AuditTable items={items} filter={filter} accessState={accessState} />
           ) : (
             <EmptyState data-audit-empty="" title={empty.title} description={empty.body} />
           )}

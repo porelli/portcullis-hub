@@ -32,13 +32,26 @@ export interface HubTime {
   date(iso: string): string;
 }
 
-/** The current time (ms), read at mount and again every intervalMs: the ago() words' "now". */
-export function useNow(intervalMs = 60000): number {
+/**
+ * The current time (ms), read at mount and again every intervalMs: the
+ * ago() words' "now". active false stops the ticks (e.g. while the tab
+ * is hidden); turning it on again reads the time at once.
+ */
+export function useNow(intervalMs = 60000, active = true): number {
   const [now, setNow] = React.useState(() => Date.now());
+  const paused = React.useRef(false);
   React.useEffect(() => {
+    if (!active) {
+      paused.current = true;
+      return;
+    }
+    if (paused.current) {
+      paused.current = false;
+      setNow(Date.now());
+    }
     const t = setInterval(() => setNow(Date.now()), intervalMs);
     return () => clearInterval(t);
-  }, [intervalMs]);
+  }, [intervalMs, active]);
   return now;
 }
 

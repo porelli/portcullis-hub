@@ -198,6 +198,9 @@ describe('DecideCard', () => {
     expect(open).not.toHaveBeenCalled();
     type('AI App');
     expect(approve()).toBeEnabled();
+    // Enter that ends an IME composition (it picks the candidate) starts nothing.
+    fireEvent.keyDown(typed(), { key: 'Enter', isComposing: true });
+    expect(open).not.toHaveBeenCalled();
     await a11y(container);
   });
 

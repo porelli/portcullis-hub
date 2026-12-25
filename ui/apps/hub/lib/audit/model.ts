@@ -91,9 +91,15 @@ export interface EmptyWords {
   body?: string;
 }
 
-/** An empty page's words: every change, or (ai and access) what was made via AI. */
-export function emptyWords(filter: AuditFilter): EmptyWords {
+/**
+ * An empty page's words: every change, or (ai and access) what was made
+ * via AI. more (the last page has a next): with ai and access the Hub's
+ * scan of the newest part of the log found nothing via AI, but Older
+ * reads further back (ruling R19's copy).
+ */
+export function emptyWords(filter: AuditFilter, more = false): EmptyWords {
   if (filter === 'all') return { title: 'No changes yet.' };
+  if (more) return { title: 'Nothing via AI in the newest part of the log.', body: 'Older looks further back.' };
   return {
     title: 'Nothing made via AI yet',
     body: 'Changes made through the Portcullis MCP show here, with the AI client\u2019s name.',

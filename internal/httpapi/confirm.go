@@ -86,12 +86,12 @@ type confirmationJSON struct {
 // own confirmation of this listener as JSON (no-store); anything else
 // 404 (as the page); no caller 401.
 func (s *Server) handleConfirmJSON(w http.ResponseWriter, r *http.Request) {
+	noStoreHeaders(w)
 	user := strings.ToLower(actor(r))
 	if user == "" {
 		http.Error(w, "no signed-in user (X-Forwarded-User)", http.StatusUnauthorized)
 		return
 	}
-	noStoreHeaders(w)
 	v, err := s.Hub.ConfirmationPage(r.Context(), listenerOf(r), r.PathValue("id"), user)
 	if err != nil {
 		writeJSONError(w, http.StatusNotFound, "not found")

@@ -190,7 +190,8 @@ export function DecideCard({ view, onDone, onStatus }: DecideCardProps) {
           disabled={!canWrite || phase !== 'idle'}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === 'Enter' && ok) {
+            // Not the Enter that ends an IME composition (it picks the candidate).
+            if (e.key === 'Enter' && !e.nativeEvent.isComposing && ok) {
               e.preventDefault();
               startApprove();
             }
