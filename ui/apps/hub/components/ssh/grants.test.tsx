@@ -45,7 +45,7 @@ async function mount(go = vi.fn()) {
 }
 
 const FOOTER =
-  'A grant gives the members of one group short-lived certificates for one host group. Privileged = full sudo, the root account or agent forwarding.';
+  'A grant gives the members of one group short-lived certificates for one host group. Privileged = full sudo, the root account, port forwarding or agent forwarding.';
 
 describe('<Grants>', () => {
   it('rows with privileged badge and why', async () => {
@@ -74,8 +74,16 @@ describe('<Grants>', () => {
       'agent',
       'privilegedroot account, agent forwarding',
     ]);
-    // Port forwarding alone isn't privileged on the server: no badge.
-    expect(cells('lab-users').slice(0, 7)).toEqual(['lab-users', 'lab', 'own account, builder', '—', '8 h (default)', 'ports', '']);
+    // Port forwarding alone is privileged on the server (ruling 2026-12-24).
+    expect(cells('lab-users').slice(0, 7)).toEqual([
+      'lab-users',
+      'lab',
+      'own account, builder',
+      '—',
+      '8 h (default)',
+      'ports',
+      'privilegedport forwarding',
+    ]);
     const badge = within(row('web-admins')).getByText('privileged');
     expect(badge.className).toContain('bg-warn');
     expect(document.querySelector('[data-ssh-grants-footer]')!.textContent).toBe(FOOTER);

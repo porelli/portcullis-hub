@@ -447,7 +447,7 @@ Core clients reach their own node's Traefik first. This is HA only.
   and `ha enable` need nothing.
 
 - **A new PostgreSQL major (core's CloudNativePG).** A core update
-  whose `images.json` names a newer PostgreSQL major never upgrades the
+  whose `kube-images.json` names a newer PostgreSQL major never upgrades the
   Cluster by itself: the release keeps the running image (the chart
   refuses any other major), and `./portcullis upgrade` asks to run
   [`./portcullis db upgrade`](cli.md#db-upgrade) at its end. On an HA

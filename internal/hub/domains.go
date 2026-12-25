@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log"
 	"reflect"
+	"regexp"
 	"sort"
 	"strings"
 	"time"
@@ -152,17 +153,104 @@ func domainNameProblem(name, main string) string {
 	return ""
 }
 
-// providers the domains service supports (§12.2); anything else is a 400
-// before it is forwarded, logged or audited.
-var knownProviders = map[string]bool{"cloudflare": true, "porkbun": true, "route53": true, "digitalocean": true, "hetzner": true, "hetzner-cloud": true}
+// DNSCredentialField is one credential a DNS provider takes (its key in
+// the credentials map and the form's label). It describes the field,
+// never a value.
+type DNSCredentialField struct {
+	Key      string `json:"key"`
+	Label    string `json:"label"`
+	Required bool   `json:"required"`
+}
 
-// errUnknownProvider is the 400 for a provider outside knownProviders.
+// DNSProvider is a DNS provider the domains service supports (§12.2,
+// §12.4) with its credential fields, as GET /api/domains/providers
+// answers it.
+type DNSProvider struct {
+	ID     string               `json:"id"`
+	Label  string               `json:"label"`
+	Fields []DNSCredentialField `json:"fields"`
+}
+
+// DNSProviders are the providers the domains service supports, in the
+// form's order, with the service's exact credential keys (the old UI's
+// DOMAIN_PROVIDERS, verbatim: TestDNSProvidersMatchOldTable). Anything
+// else is a 400 before it is forwarded, logged or audited.
+var DNSProviders = []DNSProvider{
+	{ID: "cloudflare", Label: "Cloudflare", Fields: []DNSCredentialField{
+		{Key: "api_token", Label: "API token (Zone › DNS › Edit)", Required: true}}},
+	{ID: "porkbun", Label: "Porkbun", Fields: []DNSCredentialField{
+		{Key: "api_key", Label: "API key", Required: true},
+		{Key: "secret_api_key", Label: "Secret API key", Required: true}}},
+	{ID: "route53", Label: "Amazon Route 53", Fields: []DNSCredentialField{
+		{Key: "access_key_id", Label: "Access key ID", Required: true},
+		{Key: "secret_access_key", Label: "Secret access key", Required: true},
+		{Key: "hosted_zone_id", Label: "Hosted zone ID (optional)", Required: false}}},
+	{ID: "digitalocean", Label: "DigitalOcean", Fields: []DNSCredentialField{
+		{Key: "auth_token", Label: "API token", Required: true}}},
+	{ID: "hetzner", Label: "Hetzner DNS (legacy)", Fields: []DNSCredentialField{
+		{Key: "api_token", Label: "DNS API token (legacy dns.hetzner.com)", Required: true}}},
+	{ID: "hetzner-cloud", Label: "Hetzner Cloud", Fields: []DNSCredentialField{
+		{Key: "api_token", Label: "Hetzner Cloud API token (Read & Write)", Required: true}}},
+}
+
+// dnsProvider is id's entry in DNSProviders (nil: unknown).
+func dnsProvider(id string) *DNSProvider {
+	for i := range DNSProviders {
+		if DNSProviders[i].ID == id {
+			return &DNSProviders[i]
+		}
+	}
+	return nil
+}
+
+// errUnknownProvider is the 400 for a provider outside DNSProviders.
 func errUnknownProvider() error {
 	return statusErr(400, "unknown provider (one of cloudflare, porkbun, route53, digitalocean, hetzner, hetzner-cloud)")
 }
 
+// checkProviderCreds: provider is known, every credential key is one it
+// takes (400 "unknown credential <key> for <provider>", the key clipped
+// and quoted only when it isn't a plain name) and every required one is
+// there and not empty (400 "<label> is required"). Never quotes a value.
+// It only ever refuses more than the domains service would.
+func checkProviderCreds(provider string, creds map[string]string) error {
+	p := dnsProvider(provider)
+	if p == nil {
+		return errUnknownProvider()
+	}
+	known := map[string]bool{}
+	for _, f := range p.Fields {
+		known[f.Key] = true
+	}
+	keys := make([]string, 0, len(creds))
+	for k := range creds {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	for _, k := range keys {
+		if !known[k] {
+			name := "(not a key name)"
+			if credKeyRe.MatchString(k) {
+				name = k
+			}
+			return statusErr(400, "unknown credential %s for %s", name, p.ID)
+		}
+	}
+	for _, f := range p.Fields {
+		if f.Required && strings.TrimSpace(creds[f.Key]) == "" {
+			return statusErr(400, "%s is required", f.Label)
+		}
+	}
+	return nil
+}
+
+// credKeyRe is a credential key the refusal may name (a key could be
+// anything a client sent, even a pasted secret: anything else is named
+// "(not a key name)").
+var credKeyRe = regexp.MustCompile(`^[a-z][a-z0-9_]{0,31}$`)
+
 func providerDetail(p string) string {
-	if knownProviders[p] {
+	if dnsProvider(p) != nil {
 		return "provider " + p
 	}
 	return "provider (invalid)"
@@ -518,8 +606,10 @@ func (h *Hub) EnrollDomain(ctx context.Context, actor directory.Actor, name, pro
 	if !templates.ValidHostname(name) {
 		return d, statusErr(400, "%q is not a valid hostname (lowercase labels, no scheme, port or wildcard)", name)
 	}
-	if !knownProviders[provider] {
-		return d, errUnknownProvider()
+	// Before anything is forwarded: a known provider, its own keys only,
+	// every required one given (Plan 7b).
+	if err := checkProviderCreds(provider, creds); err != nil {
+		return d, err
 	}
 	h.domainOpMu.Lock()
 	defer h.domainOpMu.Unlock()
@@ -572,8 +662,10 @@ func (h *Hub) ReplaceDomainToken(ctx context.Context, actor directory.Actor, nam
 	if strings.TrimSpace(actor.User) == "" {
 		return d, statusErr(400, "no signed-in user to audit the change as")
 	}
-	if !knownProviders[provider] {
-		return d, errUnknownProvider()
+	// Before anything is forwarded: a known provider, its own keys only,
+	// every required one given (Plan 7b).
+	if err := checkProviderCreds(provider, creds); err != nil {
+		return d, err
 	}
 	h.domainOpMu.Lock()
 	defer h.domainOpMu.Unlock()

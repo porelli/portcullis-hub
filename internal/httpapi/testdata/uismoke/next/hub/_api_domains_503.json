@@ -1,0 +1,7 @@
+{
+  "error": "domains service: dial tcp 127.0.0.1:8099: connect: connection refused",
+  "domains": [
+    {"name": "team-b.example.org", "provider": "cloudflare", "records_ok": false, "cert_not_after": null, "last_error": "The CAA record still names the old account: the website certificate can’t be issued yet.", "state": "waiting for records", "caa_ok": false, "dnssec": "unsigned"},
+    {"name": "photos.family.net", "provider": "porkbun", "records_ok": true, "cert_not_after": "2027-03-19T10:00:00Z", "last_error": "", "state": "ready", "caa_ok": true, "dnssec": ""}
+  ]
+}

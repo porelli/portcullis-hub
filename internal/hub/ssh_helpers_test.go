@@ -225,7 +225,7 @@ func newSSHFixture(t *testing.T) *sshFixture {
 	}
 	h.st.SSH.Grants = []state.SSHGrant{
 		{ID: "g-web", Group: "ssh_web", GroupID: 11, HostGroup: "web", Accounts: []string{"{username}"}, Sudo: "none"},
-		{ID: "g-admins", Group: "ssh_admins", GroupID: 12, HostGroup: "all", Accounts: []string{"{username}"}, Sudo: "full"},
+		{ID: "g-admins", Group: "ssh_admins", GroupID: 12, HostGroup: "all", Accounts: []string{"{username}"}, Sudo: "full", PrivilegedSave: true},
 		{ID: "g-deploy", Group: "ssh_deploy", GroupID: 13, HostGroup: "web", Accounts: []string{"deploy"}, Sudo: "none"},
 	}
 	h.mu.Unlock()

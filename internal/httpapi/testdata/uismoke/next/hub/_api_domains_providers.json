@@ -1,0 +1,10 @@
+{
+  "providers": [
+    {"id": "cloudflare", "label": "Cloudflare", "fields": [{"key": "api_token", "label": "API token (Zone › DNS › Edit)", "required": true}]},
+    {"id": "porkbun", "label": "Porkbun", "fields": [{"key": "api_key", "label": "API key", "required": true}, {"key": "secret_api_key", "label": "Secret API key", "required": true}]},
+    {"id": "route53", "label": "Amazon Route 53", "fields": [{"key": "access_key_id", "label": "Access key ID", "required": true}, {"key": "secret_access_key", "label": "Secret access key", "required": true}, {"key": "hosted_zone_id", "label": "Hosted zone ID (optional)", "required": false}]},
+    {"id": "digitalocean", "label": "DigitalOcean", "fields": [{"key": "auth_token", "label": "API token", "required": true}]},
+    {"id": "hetzner", "label": "Hetzner DNS (legacy)", "fields": [{"key": "api_token", "label": "DNS API token (legacy dns.hetzner.com)", "required": true}]},
+    {"id": "hetzner-cloud", "label": "Hetzner Cloud", "fields": [{"key": "api_token", "label": "Hetzner Cloud API token (Read & Write)", "required": true}]}
+  ]
+}

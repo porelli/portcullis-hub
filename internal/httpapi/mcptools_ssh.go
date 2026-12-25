@@ -76,7 +76,7 @@ func (s *Server) registerSSHTools() {
 				}
 				return map[string]any{"revoked": n}, nil
 			}},
-		{Name: "set_ssh_grant", Description: "Create or narrow a non-privileged SSH grant (needs your confirmation in the browser): no sudo, no root, no agent forwarding, not the all host group, and never widening an existing grant — those are made on the Hub page.",
+		{Name: "set_ssh_grant", Description: "Create or narrow a non-privileged SSH grant (needs your confirmation in the browser): no sudo, no root, no port or agent forwarding, not the all host group, and never widening an existing grant — those are made on the Hub page.",
 			Class: ClassDestructive, Scope: ScopeAdmin, Twin: "POST /api/ssh/grants", Audit: "ssh.grant.create", In: sshGrantArgs{},
 			Typed:        argReader("group"),
 			Consequences: sshGrantConsequences,

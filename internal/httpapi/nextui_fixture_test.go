@@ -15,6 +15,7 @@ import (
 	"testing"
 
 	"github.com/portcullis/hub/internal/doctor"
+	"github.com/portcullis/hub/internal/domains"
 	"github.com/portcullis/hub/internal/freshauth"
 	"github.com/portcullis/hub/internal/hub"
 )
@@ -64,6 +65,21 @@ func TestUIFixtureHubShapes(t *testing.T) {
 		// an offline server; settings null.
 		"hub/_api_nav-counts_danger.json": &navCounts{},
 		"hub/_api_nav-counts_none.json":   &navCounts{},
+		// Plan 7b's Settings → Network (ui/e2e/hub-settings-network-fixtures.ts);
+		// _api_domains.json and _api_vpn.json are shared with Plan 3b's suite.
+		"hub/_api_domains.json":     &[]domains.Domain{},
+		"hub/_api_domains_503.json": &domainsUnavailable{},
+		"hub/_api_domains_providers.json": &struct {
+			Providers []hub.DNSProvider `json:"providers"`
+		}{},
+		"hub/_api_domains_team-b.example.org_dns.json": &domains.Plan{},
+		"hub/_api_dns_main.json":                       &domains.Plan{},
+		"hub/_api_settings_local-networks.json": &struct {
+			Networks []string           `json:"networks"`
+			Default  bool               `json:"default"`
+			Notes    []hub.LocalNetNote `json:"notes"`
+		}{},
+		"hub/_api_vpn.json": &hub.VPNView{},
 		// Plan 7c's Settings → Storage (ui/e2e/hub-settings-storage-fixtures.ts):
 		// _api_folders.json (above) is 3c's list with the mockup's folders;
 		// its op record is served by the fixture Hub, the post_* answers
@@ -112,6 +128,45 @@ func TestUIFixtureHubShapes(t *testing.T) {
 type mailProviderGet struct {
 	hub.MailProviderView
 	FreshAuth *freshauth.AuthorizeInfo `json:"fresh_auth"`
+}
+
+// TestUIFixtureNetworkAgrees: Plan 7b's providers mock is the Hub's own
+// DNSProviders (what GET /api/domains/providers answers), and the local
+// networks mock carries the notes the Hub gives its list, so the suite
+// never draws fields or notes the Hub wouldn't.
+func TestUIFixtureNetworkAgrees(t *testing.T) {
+	read := func(name string, v any) {
+		t.Helper()
+		b, err := os.ReadFile(filepath.Join(nextFixtureDir, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := json.Unmarshal(b, v); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+	}
+	var prov struct {
+		Providers []hub.DNSProvider `json:"providers"`
+	}
+	read("hub/_api_domains_providers.json", &prov)
+	got, _ := json.Marshal(prov.Providers)
+	want, _ := json.Marshal(hub.DNSProviders)
+	if !bytes.Equal(got, want) {
+		t.Errorf("_api_domains_providers.json is not hub.DNSProviders:\n got %s\nwant %s", got, want)
+	}
+	var ln struct {
+		Networks []string           `json:"networks"`
+		Notes    []hub.LocalNetNote `json:"notes"`
+	}
+	read("hub/_api_settings_local-networks.json", &ln)
+	gotN, _ := json.Marshal(ln.Notes)
+	wantN, _ := json.Marshal(hub.LocalNetworkNotes(ln.Networks))
+	if string(wantN) == "null" {
+		wantN = []byte("[]")
+	}
+	if !bytes.Equal(gotN, wantN) {
+		t.Errorf("_api_settings_local-networks.json notes %s, the Hub gives %s", gotN, wantN)
+	}
 }
 
 // nextFixtureDir holds the Next UI suite's mocks, one folder per

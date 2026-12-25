@@ -751,24 +751,33 @@ func chartObjects(t *testing.T, core string) map[string]map[string]bool {
 		return nil
 	}
 	chart := filepath.Join(core, "charts", "portcullis")
-	ib, err := os.ReadFile(filepath.Join(chart, "images.json"))
-	if err != nil {
+	if _, err := os.Stat(filepath.Join(chart, "Chart.yaml")); err != nil {
 		return missing("core's chart isn't readable: %v", err)
 	}
 	helm := os.Getenv("HELM")
+	var err error
 	if helm == "" {
 		if helm, err = exec.LookPath("helm"); err != nil {
 			return missing("no helm to render core's chart: %v", err)
 		}
 	}
-	var imgs struct {
-		Images map[string]any `json:"images"`
+	// The chart's images map as core's CLI builds it at render time: from
+	// docker-compose.yml + charts/portcullis/kube-images.json
+	// (scripts/lib/kube_install.sh kube_image_pins).
+	pins := exec.Command("bash", "-c", `. "$PORTCULLIS_HOME/scripts/lib/kube_install.sh" && kube_image_pins`)
+	pins.Env = append(os.Environ(), "PORTCULLIS_HOME="+core)
+	var perr strings.Builder
+	pins.Stderr = &perr
+	ib, err := pins.Output()
+	if err != nil {
+		t.Fatalf("core's kube_image_pins: %v: %s", err, perr.String())
 	}
-	if err := json.Unmarshal(ib, &imgs); err != nil || len(imgs.Images) == 0 {
-		t.Fatalf("images.json: %v", err)
+	var images map[string]any
+	if err := json.Unmarshal(ib, &images); err != nil || len(images) == 0 {
+		t.Fatalf("core's kube_image_pins: %v (%d images)", err, len(images))
 	}
 	vals := map[string]map[string]string{"images": {}}
-	for svc, ref := range imgs.Images {
+	for svc, ref := range images {
 		switch r := ref.(type) {
 		case string:
 			vals["images"][svc] = r
@@ -777,11 +786,11 @@ func chartObjects(t *testing.T, core string) map[string]map[string]bool {
 			repo := tag[:strings.LastIndex(tag, ":")]
 			vals["images"][svc] = fmt.Sprintf("%s@sha256:%x", repo, sha256.Sum256([]byte(repo)))
 		default:
-			t.Fatalf("images.json: %s is %T", svc, ref)
+			t.Fatalf("core's image map: %s is %T", svc, ref)
 		}
 	}
 	vb, _ := json.Marshal(vals)
-	vf := filepath.Join(t.TempDir(), "images.json")
+	vf := filepath.Join(t.TempDir(), "images-values.json")
 	if err := os.WriteFile(vf, vb, 0o600); err != nil {
 		t.Fatal(err)
 	}

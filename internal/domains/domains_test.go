@@ -143,12 +143,18 @@ func TestPlanDecodes(t *testing.T) {
 	if !reflect.DeepEqual(p, want) {
 		t.Fatalf("plan\n got %+v\nwant %+v", p, want)
 	}
-	// Round trip: the same JSON object back.
+	// Round trip: the same JSON object back, plus the Hub-derived fields
+	// (Plan 7b; zero until FillDerived).
 	b, _ := json.Marshal(p)
-	var a, e any
+	var a any
+	var e map[string]any
 	json.Unmarshal(b, &a)
 	json.Unmarshal([]byte(planFixture), &e)
-	if !reflect.DeepEqual(a, e) {
+	e["items"].([]any)[0].(map[string]any)["can_fix"] = false
+	e["caa"].(map[string]any)["account"] = ""
+	e["caa"].(map[string]any)["relaxed"] = nil
+	e["dnssec"].(map[string]any)["can_sign"] = false
+	if !reflect.DeepEqual(a, any(e)) {
 		t.Fatalf("round trip\n got %s", b)
 	}
 	if _, err := c.Plan(context.Background(), "team-b.example.org", false); err != nil {
@@ -237,5 +243,34 @@ func TestMailSet(t *testing.T) {
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("requests\n%q\nwant\n%q", got, want)
+	}
+}
+
+// TestShortAccount: the Hub's short form of an ACME account URI is the
+// host's first label, an ellipsis and the last two path segments, at
+// most 40 characters; "" stays "".
+func TestShortAccount(t *testing.T) {
+	for in, want := range map[string]string{
+		"https://acme-v02.api.letsencrypt.org/acme/acct/2184": "acme-v02…/acct/2184",
+		"":    "",
+		"   ": "",
+		"https://acme.zerossl.com/v2/DV90/account/abc": "acme…/account/abc",
+		"https://ca.example/acct":                      "ca…/acct",
+		"https://ca.example":                           "ca…",
+	} {
+		if got := ShortAccount(in); got != want {
+			t.Errorf("ShortAccount(%q) = %q, want %q", in, got, want)
+		}
+	}
+	long := "https://" + strings.Repeat("h", 120) + ".example/" + strings.Repeat("p", 80) + "/" + strings.Repeat("q", 80)
+	if len(long) < 290 {
+		t.Fatalf("fixture %d chars", len(long))
+	}
+	long += strings.Repeat("z", 300-len(long))
+	if got := ShortAccount(long); utf8.RuneCountInString(got) > 40 || got == "" {
+		t.Fatalf("300-char URI: %q (%d chars)", got, utf8.RuneCountInString(got))
+	}
+	if got := ShortAccount(strings.Repeat("x", 300)); utf8.RuneCountInString(got) > 40 {
+		t.Fatalf("not a URL: %q", got)
 	}
 }
