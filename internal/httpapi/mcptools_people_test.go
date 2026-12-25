@@ -652,6 +652,7 @@ var peopleNoToolRoutes = func() map[string]string {
 		"GET /api/people/{user}/vpn-devices": "People → person's VPN devices: the people page (the admin MCP has list_vpn_devices)",
 		"DELETE /api/people/{user}/vpn-devices/{id}":        "removing a person's VPN device: the people page (the admin MCP has remove_vpn_device)",
 		"GET /confirm/{id}":                                 "a confirmation page: only the person, in the browser, never the AI",
+		"GET /api/me/confirmations/{id}":                    "a confirmation page's data: only the person, in the browser, never the AI",
 		"POST /api/me/confirmations/{id}":                   "a confirmation decision: only the person, in the browser, with a fresh passkey",
 		"PUT /api/me/apps/{instance}/values/{key}":          "a person-entered value: the person enters it on the page",
 		"DELETE /api/me/apps/{instance}/values/{key}":       "a person-entered value: cleared on the page",

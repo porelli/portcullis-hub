@@ -18,9 +18,9 @@ Columns: area | item | old source file:line | old test files | new test.
 | Doctor + Usage + Live (Plan 5) | 135 / 135 |
 | Access (Plan 6) | 49 / 49 |
 | Settings (Plan 7) | 72 / 482 |
-| Audit + confirm page (Plan 8) | 0 / 27 |
+| Audit + confirm page (Plan 8) | 27 / 27 |
 | people.<domain> (Plan 9) | 0 / 459 |
-| Total | 885 / 1806 |
+| Total | 912 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -1365,33 +1365,33 @@ Columns: area | item | old source file:line | old test files | new test.
 
 ## Audit + confirm page (Plan 8)
 
-- [ ] Audit + confirm page (Plan 8) | id `#confirm` | web/confirm.html:47 | webui_access_test.go, webui_availability_test.go, webui_dbupgrade_test.go, webui_delete_test.go, webui_impersonation_test.go, webui_mysignin_test.go, webui_servers_test.go, webui_signin_test.go, webui_totp_test.go | new test: —
-- [ ] Audit + confirm page (Plan 8) | hook `data-id` | web/confirm.html:48 | webui_mail_test.go, webui_records_test.go | new test: —
-- [ ] Audit + confirm page (Plan 8) | hook `data-state` | web/confirm.html:48 | webui_impersonation_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
-- [ ] Audit + confirm page (Plan 8) | hook `data-typed` | web/confirm.html:48 | webui_impersonation_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
-- [ ] Audit + confirm page (Plan 8) | hook `data-authorize-url` | web/confirm.html:49 | webui_impersonation_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
-- [ ] Audit + confirm page (Plan 8) | hook `data-client-id` | web/confirm.html:49 | webui_impersonation_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
-- [ ] Audit + confirm page (Plan 8) | hook `data-pc-method` | web/confirm.html:49 | webui_totp_test.go | new test: —
-- [ ] Audit + confirm page (Plan 8) | hook `data-redirect-uri` | web/confirm.html:49 | webui_impersonation_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
-- [ ] Audit + confirm page (Plan 8) | hook `data-refusal` | web/confirm.html:49 | webui_totp_test.go | new test: —
-- [ ] Audit + confirm page (Plan 8) | id `#cf-args` | web/confirm.html:72 | webui_impersonation_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
-- [ ] Audit + confirm page (Plan 8) | id `#cf-decide` | web/confirm.html:75 | webui_impersonation_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
-- [ ] Audit + confirm page (Plan 8) | id `#cf-typed` | web/confirm.html:78 | webui_impersonation_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
-- [ ] Audit + confirm page (Plan 8) | id `#cf-approve` | web/confirm.html:80 | webui_impersonation_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
-- [ ] Audit + confirm page (Plan 8) | id `#cf-decline` | web/confirm.html:81 | webui_impersonation_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
-- [ ] Audit + confirm page (Plan 8) | id `#cf-state-text` | web/confirm.html:84 | webui_impersonation_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
-- [ ] Audit + confirm page (Plan 8) | id `#cf-status` | web/confirm.html:86 | webui_impersonation_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
-- [ ] Audit + confirm page (Plan 8) | fresh-auth `PortcullisFreshAuth.start` | web/confirm.js:93 | webui_mysignin_test.go, webui_totp_test.go | new test: —
-- [ ] Audit + confirm page (Plan 8) | fresh-auth `startApprove()` (calls PortcullisFreshAuth.start) | web/confirm.js:107 | webui_mysignin_test.go, webui_totp_test.go | new test: —
-- [ ] Audit + confirm page (Plan 8) | fresh-auth `PortcullisFreshAuth.cancel` | web/confirm.js:111 | webui_mysignin_test.go, webui_totp_test.go | new test: —
-- [ ] Audit + confirm page (Plan 8) | value `data-on="audit-filter"` | web/directory.js:2861 | — | new test: —
-- [ ] Audit + confirm page (Plan 8) | value `data-act="audit-reload"` | web/directory.js:2864 | — | new test: —
-- [ ] Audit + confirm page (Plan 8) | id `#pd-audit-filter` | web/directory.js:2866 | — | new test: —
-- [ ] Audit + confirm page (Plan 8) | id `#pd-audit-h` | web/directory.js:2866 | — | new test: —
-- [ ] Audit + confirm page (Plan 8) | hook `data-audit-incomplete` | web/directory.js:2905 | — | new test: —
-- [ ] Audit + confirm page (Plan 8) | id `#tab-audit` | web/index.html:994 | — | new test: —
-- [ ] Audit + confirm page (Plan 8) | id `#audit-root` | web/index.html:999 | — | new test: —
-- [ ] Audit + confirm page (Plan 8) | route `/^audit$/` | web/index.html:1346 | webui_backups_test.go, webui_doctorlink_test.go, webui_marketplace_test.go, webui_nav_test.go, webui_settingsnav_test.go | new test: —
+- [x] Audit + confirm page (Plan 8) | id `#confirm` | web/confirm.html:47 | webui_access_test.go, webui_availability_test.go, webui_dbupgrade_test.go, webui_delete_test.go, webui_impersonation_test.go, webui_mysignin_test.go, webui_servers_test.go, webui_signin_test.go, webui_totp_test.go | new test: ui/packages/ui/src/confirm/confirm-page.test.tsx::renders the request with every id and data attribute
+- [x] Audit + confirm page (Plan 8) | hook `data-id` | web/confirm.html:48 | webui_mail_test.go, webui_records_test.go | new test: ui/packages/ui/src/confirm/confirm-page.test.tsx::renders the request with every id and data attribute
+- [x] Audit + confirm page (Plan 8) | hook `data-state` | web/confirm.html:48 | webui_impersonation_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: ui/packages/ui/src/confirm/confirm-page.test.tsx::renders the request with every id and data attribute
+- [x] Audit + confirm page (Plan 8) | hook `data-typed` | web/confirm.html:48 | webui_impersonation_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: ui/packages/ui/src/confirm/confirm-page.test.tsx::renders the request with every id and data attribute
+- [x] Audit + confirm page (Plan 8) | hook `data-authorize-url` | web/confirm.html:49 | webui_impersonation_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: ui/packages/ui/src/confirm/confirm-page.test.tsx::renders the request with every id and data attribute
+- [x] Audit + confirm page (Plan 8) | hook `data-client-id` | web/confirm.html:49 | webui_impersonation_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: ui/packages/ui/src/confirm/confirm-page.test.tsx::renders the request with every id and data attribute
+- [x] Audit + confirm page (Plan 8) | hook `data-pc-method` | web/confirm.html:49 | webui_totp_test.go | new test: ui/packages/ui/src/confirm/confirm-page.test.tsx::renders the request with every id and data attribute
+- [x] Audit + confirm page (Plan 8) | hook `data-redirect-uri` | web/confirm.html:49 | webui_impersonation_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: ui/packages/ui/src/confirm/confirm-page.test.tsx::renders the request with every id and data attribute
+- [x] Audit + confirm page (Plan 8) | hook `data-refusal` | web/confirm.html:49 | webui_totp_test.go | new test: ui/packages/ui/src/confirm/confirm-page.test.tsx::renders the request with every id and data attribute
+- [x] Audit + confirm page (Plan 8) | id `#cf-args` | web/confirm.html:72 | webui_impersonation_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: ui/packages/ui/src/confirm/confirm-page.test.tsx::renders the request with every id and data attribute
+- [x] Audit + confirm page (Plan 8) | id `#cf-decide` | web/confirm.html:75 | webui_impersonation_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: ui/packages/ui/src/confirm/decide-card.test.tsx::approve is off until the typed check matches
+- [x] Audit + confirm page (Plan 8) | id `#cf-typed` | web/confirm.html:78 | webui_impersonation_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: ui/packages/ui/src/confirm/decide-card.test.tsx::approve is off until the typed check matches
+- [x] Audit + confirm page (Plan 8) | id `#cf-approve` | web/confirm.html:80 | webui_impersonation_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: ui/packages/ui/src/confirm/decide-card.test.tsx::approve is off until the typed check matches
+- [x] Audit + confirm page (Plan 8) | id `#cf-decline` | web/confirm.html:81 | webui_impersonation_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: ui/packages/ui/src/confirm/decide-card.test.tsx::decline during the flow cancels it and never posts the proof
+- [x] Audit + confirm page (Plan 8) | id `#cf-state-text` | web/confirm.html:84 | webui_impersonation_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: ui/packages/ui/src/confirm/confirm-page.test.tsx::a decided confirmation shows its final state and no decide controls
+- [x] Audit + confirm page (Plan 8) | id `#cf-status` | web/confirm.html:86 | webui_impersonation_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: ui/packages/ui/src/confirm/decide-card.test.tsx::a 409 with a state lands on that state; other failures keep the form
+- [x] Audit + confirm page (Plan 8) | fresh-auth `PortcullisFreshAuth.start` | web/confirm.js:93 | webui_mysignin_test.go, webui_totp_test.go | new test: ui/packages/ui/src/confirm/decide-card.test.tsx::approve opens the popup inside the click and posts the proof with the typed text
+- [x] Audit + confirm page (Plan 8) | fresh-auth `startApprove()` (calls PortcullisFreshAuth.start) | web/confirm.js:107 | webui_mysignin_test.go, webui_totp_test.go | new test: ui/packages/ui/src/confirm/decide-card.test.tsx::approve opens the popup inside the click and posts the proof with the typed text
+- [x] Audit + confirm page (Plan 8) | fresh-auth `PortcullisFreshAuth.cancel` | web/confirm.js:111 | webui_mysignin_test.go, webui_totp_test.go | new test: ui/packages/ui/src/confirm/decide-card.test.tsx::decline during the flow cancels it and never posts the proof
+- [x] Audit + confirm page (Plan 8) | value `data-on="audit-filter"` | web/directory.js:2861 | — | new test: ui/apps/hub/components/audit/audit-filter.test.tsx::three choices change the filter
+- [x] Audit + confirm page (Plan 8) | value `data-act="audit-reload"` | web/directory.js:2864 | — | new test: ui/apps/hub/components/audit/audit-page.test.tsx::Refresh refetches the first page
+- [x] Audit + confirm page (Plan 8) | id `#pd-audit-filter` | web/directory.js:2866 | — | new test: ui/apps/hub/components/audit/audit-filter.test.tsx::three choices change the filter
+- [x] Audit + confirm page (Plan 8) | id `#pd-audit-h` | web/directory.js:2866 | — | new test: ui/apps/hub/components/audit/audit-page.test.tsx::mounts in #tab-audit #audit-root with the heading in #pd-audit-h
+- [x] Audit + confirm page (Plan 8) | hook `data-audit-incomplete` | web/directory.js:2905 | — | new test: ui/apps/hub/components/audit/audit-page.test.tsx::incomplete and unavailable notes
+- [x] Audit + confirm page (Plan 8) | id `#tab-audit` | web/index.html:994 | — | new test: ui/apps/hub/components/audit/audit-page.test.tsx::mounts in #tab-audit #audit-root with the heading in #pd-audit-h
+- [x] Audit + confirm page (Plan 8) | id `#audit-root` | web/index.html:999 | — | new test: ui/apps/hub/components/audit/audit-page.test.tsx::mounts in #tab-audit #audit-root with the heading in #pd-audit-h
+- [x] Audit + confirm page (Plan 8) | route `/^audit$/` | web/index.html:1346 | webui_backups_test.go, webui_doctorlink_test.go, webui_marketplace_test.go, webui_nav_test.go, webui_settingsnav_test.go | new test: ui/e2e/audit.spec.ts::audit page
 
 ## people.<domain> (Plan 9)
 

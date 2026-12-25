@@ -119,6 +119,32 @@ func (h *Hub) AccessLog(filter func(AccessLine) bool, n int) (lines []AccessLine
 	return lines, false, err
 }
 
+// AccessLogBefore is AccessLog of the lines strictly older than before
+// (zero: no bound) — GET /api/audit's older pages: up to n, newest first,
+// incomplete and the errors as AccessLog's (the same newest 4 MiB).
+func (h *Hub) AccessLogBefore(filter func(AccessLine) bool, n int, before time.Time) (lines []AccessLine, incomplete bool, err error) {
+	if before.IsZero() {
+		return h.AccessLog(filter, n)
+	}
+	return h.AccessLog(func(l AccessLine) bool {
+		return l.Time.Before(before) && (filter == nil || filter(l))
+	}, n)
+}
+
+// AccessLogUnavailable: err is AccessLog's "can't be read" (the 503 of
+// errAccessLog), and why, for an administrator's view: "no gate data
+// directory" when no access log is configured, else the generic answer
+// (the detail is in the Hub's log).
+func (h *Hub) AccessLogUnavailable(err error) (why string, ok bool) {
+	if !errors.Is(err, errAccessLog) {
+		return "", false
+	}
+	if h.accessTail() == nil && h.cfg.MCPGateDataDir == "" {
+		return "no gate data directory", true
+	}
+	return errAccessLog.Error(), true
+}
+
 // accessLogFile is AccessLog from HUB_MCP_GATE_DATA_DIR/access.jsonl.
 func (h *Hub) accessLogFile(filter func(AccessLine) bool, n int) ([]AccessLine, error) {
 	out := []AccessLine{}

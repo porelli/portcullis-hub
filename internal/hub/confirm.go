@@ -377,6 +377,7 @@ type ConfirmationView struct {
 	Typed        string
 	Created      time.Time
 	Expires      time.Time
+	Decided      time.Time // approved or declined, then consumed; zero otherwise
 	FreshAuth    *freshauth.AuthorizeInfo
 }
 
@@ -417,7 +418,7 @@ func (h *Hub) confirmationPage(ctx context.Context, listener, id, user string) (
 	h.mu.RUnlock()
 	return &ConfirmationView{ID: c.ID, State: c.State, Tool: VisibleText(c.Tool), Target: VisibleText(c.Label), Resource: VisibleText(c.Resource), Client: VisibleText(c.Client),
 		Consequences: cons, Arguments: VisibleText(c.ArgsPreview), Typed: VisibleText(c.Typed), Created: c.Created, Expires: c.Expires,
-		FreshAuth: withPcMethod(h.FreshAuthInfoFor(listener), pc, refusal)}, nil
+		Decided: c.Decided, FreshAuth: withPcMethod(h.FreshAuthInfoFor(listener), pc, refusal)}, nil
 }
 
 // VisibleText is s with every character that could hide or reorder text
@@ -495,7 +496,7 @@ func (h *Hub) decideConfirmation(ctx context.Context, listener, id, user string,
 	}
 	if d.Approve {
 		if strings.TrimSpace(d.Typed) != c.Typed || c.Typed == "" {
-			return refuse("typed check didn't match", statusErr(http.StatusConflict, "type %s to confirm", VisibleText(c.Typed)))
+			return refuse("typed check didn't match", typedMismatchErr(VisibleText(c.Typed)))
 		}
 		res, reason, err := h.checkFreshAuthOn(ctx, listener, h.confirmGov(c), d.Proof, user)
 		if err != nil {
