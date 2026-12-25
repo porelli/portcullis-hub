@@ -26,7 +26,9 @@ func TestKindOf(t *testing.T) {
 		{"fresh_auth_required wrapped twice", fmt.Errorf("outer: %w", fmt.Errorf("inner: %w", freshauth.ErrRequired)), KindFreshAuthRequired},
 		{"fresh_auth_required the shared refusal", errFreshAuth, KindFreshAuthRequired},
 		{"in_use direct", ErrInUse, KindInUse},
-		{"in_use host group refusal", inUseErr("grant %s uses host group %s: delete it first", "lab-users", "lab"), KindInUse},
+		{"in_use host group refusal", InUse(http.StatusConflict, []InUseRef{{Kind: "grant", ID: "lab-users"}}, "grant %s uses host group %s: delete it first", "lab-users", "lab"), KindInUse},
+		{"last_admin_method direct", ErrLastAdminMethod, KindLastAdminMethod},
+		{"last_admin_method wrapped", fmt.Errorf("x: %w", ErrLastAdminMethod), KindLastAdminMethod},
 		{"text-only fresh refusal (no sentinel)", statusErr(http.StatusForbidden, "a fresh sign-in is required"), ""},
 		{"text-only fresh refusal from Message", &StatusError{Status: 403, Err: errors.New(freshauth.Message)}, ""},
 		{"text-only in use", statusErr(http.StatusConflict, "in use"), ""},
@@ -47,7 +49,7 @@ func TestKindTextsUnchanged(t *testing.T) {
 	if got := errFreshAuth.Error(); got != "a fresh sign-in is required" {
 		t.Errorf("fresh refusal text = %q", got)
 	}
-	err := inUseErr("grant %s uses host group %s: delete it first", "lab-users", "lab")
+	err := InUse(http.StatusConflict, nil, "grant %s uses host group %s: delete it first", "lab-users", "lab")
 	if got := err.Error(); got != "grant lab-users uses host group lab: delete it first" {
 		t.Errorf("in-use text = %q", got)
 	}

@@ -18,6 +18,7 @@ import { appsNavBadges, attentionIds } from '../lib/apps/attention';
 import { useDrift, useInstanceOps, useInstances, useMissingGroups } from '../lib/apps/queries';
 import { backupsNavBadges } from '../lib/backups/badges';
 import { doctorNavBadges } from '../lib/doctor/badges';
+import { settingsNavBadges } from '../lib/hub-settings/attention';
 import { useNavCounts } from '../lib/nav/queries';
 import { OpProgressProvider } from '../components/op/op-progress-context';
 import { DeleteLauncherProvider, SetupLauncherProvider } from '../components/apps/launchers';
@@ -68,7 +69,13 @@ function useHubNav(): NavItem[] {
     { href: '/usage/', label: 'Usage', icon: BarChart3, id: 'usage-tab' },
     { href: '/live/', label: 'Live', icon: Activity, id: 'live-tab' },
     { href: '/access/', label: 'Access', icon: KeyRound },
-    { href: '/settings/', label: 'Settings', icon: Settings },
+    {
+      href: '/settings/',
+      label: 'Settings',
+      icon: Settings,
+      id: 'settings-tab',
+      badges: () => settingsNavBadges(navCounts),
+    },
     { href: '/audit/', label: 'Audit', icon: ScrollText },
   ];
 }

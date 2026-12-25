@@ -1464,6 +1464,54 @@ func TestOpenAPIBackupsSchemas(t *testing.T) {
 	}
 }
 
+// TestOpenAPINavCountsSettings (Plan 7.0): NavCounts matches navCounts
+// with its settings; SettingsAttention.tabs names every Settings tab
+// (required, in hub.SettingsSections' order) and the tones are the Go
+// values.
+func TestOpenAPINavCountsSettings(t *testing.T) {
+	spec := loadOpenAPI(t)
+	s := spec.Components.Schemas["NavCounts"]
+	if s == nil {
+		t.Fatal("spec lacks NavCounts")
+	}
+	checkSchema(t, spec, "NavCounts", s, reflect.TypeOf(navCounts{}))
+	sa := spec.Components.Schemas["SettingsAttention"]
+	if sa == nil {
+		t.Fatal("spec lacks SettingsAttention")
+	}
+	props, _ := sa["properties"].(map[string]any)
+	tabs, _ := props["tabs"].(map[string]any)
+	var req []string
+	for _, r := range asList(tabs["required"]) {
+		req = append(req, fmt.Sprint(r))
+	}
+	if !slices.Equal(req, hub.SettingsSections) {
+		t.Errorf("SettingsAttention.tabs required = %v, want %v", req, hub.SettingsSections)
+	}
+	tp, _ := tabs["properties"].(map[string]any)
+	if len(tp) != len(hub.SettingsSections) {
+		t.Errorf("SettingsAttention.tabs has %d properties, want %d", len(tp), len(hub.SettingsSections))
+	}
+	for _, k := range hub.SettingsSections {
+		p, _ := tp[k].(map[string]any)
+		if p["$ref"] != "#/components/schemas/SettingsTabAttention" {
+			t.Errorf("SettingsAttention.tabs.%s = %v, want the SettingsTabAttention $ref", k, p)
+		}
+	}
+	tones := []string{"", hub.SettingsToneWarn, hub.SettingsToneDanger}
+	for _, schema := range []string{"SettingsAttention", "SettingsTabAttention"} {
+		props, _ := spec.Components.Schemas[schema]["properties"].(map[string]any)
+		tone, _ := props["tone"].(map[string]any)
+		var got []string
+		for _, v := range asList(tone["enum"]) {
+			got = append(got, fmt.Sprint(v))
+		}
+		if !slices.Equal(got, tones) {
+			t.Errorf("%s.tone enum = %q, want %q", schema, got, tones)
+		}
+	}
+}
+
 // fixApplyWire is fixApplyBody on the wire: plan_hash a required string
 // (the handler's pointer only tells an absent plan_hash from a wrong
 // one; null is refused like absent).

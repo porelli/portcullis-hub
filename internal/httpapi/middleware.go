@@ -15,17 +15,6 @@ import (
 	"github.com/portcullis/hub/internal/hub"
 )
 
-// ErrorKindHeader names a refusal's kind for the UI (contract §5.1).
-const ErrorKindHeader = "X-Portcullis-Error-Kind"
-
-// setErrorKind sets ErrorKindHeader on an error answer when err has a kind
-// (hub.KindOf, never from the text). Call it before writing the status.
-func setErrorKind(w http.ResponseWriter, err error) {
-	if kind := hub.KindOf(err); kind != "" {
-		w.Header().Set(ErrorKindHeader, kind)
-	}
-}
-
 // ProxySecretHeader is set by Traefik on every request routed to the Hub.
 const ProxySecretHeader = "X-Portcullis-Proxy-Secret"
 

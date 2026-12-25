@@ -46,6 +46,10 @@ func TestUIFixtureHubShapes(t *testing.T) {
 		"hub/_api_vpn_devices.json":                         &[]hub.HostDeviceView{},
 		"hub/_api_directory_users_anna_signin_history.json": &hub.HistoryPage{},
 		"people/_api_me_ssh.json":                           &hub.PersonSSH{},
+		// Plan 7.0's Settings scenarios (ui/e2e/hub-settings-fixtures.ts):
+		// an offline server; settings null.
+		"hub/_api_nav-counts_danger.json": &navCounts{},
+		"hub/_api_nav-counts_none.json":   &navCounts{},
 	} {
 		b, err := os.ReadFile(filepath.Join(nextFixtureDir, name))
 		if err != nil {

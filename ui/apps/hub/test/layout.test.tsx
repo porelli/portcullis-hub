@@ -239,4 +239,84 @@ describe('hub shell nav', () => {
     const doctor = within(sidebar).getByRole('link', { name: /Doctor/ });
     expect(doctor.querySelector('[data-badge]')).toBeNull();
   });
+
+  const none = { count: 0, tone: '', reasons: [] };
+  const settingsCounts = (tabs: Record<string, { count: number; tone: string; reasons: string[] }>) => {
+    const all = { signin: none, network: none, storage: none, mail: none, ai: none, servers: none, ssh: none, sources: none, ...tabs };
+    const list = Object.values(all);
+    const count = list.reduce((s, t) => s + t.count, 0);
+    return { tabs: all, count, tone: list.some((t) => t.tone === 'danger') ? 'danger' : count ? 'warn' : '' };
+  };
+
+  async function settingsLink(settings: unknown) {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query.includes('min-width: 768px'),
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+    const fetchMock = mockApi({
+      'GET /api/session': () => json(makeSession()),
+      'GET /api/updates': () => json({ instances: [], batch: null }),
+      'GET /api/nav-counts': () => json({ backups: null, doctor: null, settings }),
+    });
+    render(
+      <HubShell>
+        <p>page</p>
+      </HubShell>
+    );
+    const sidebar = await screen.findByRole('navigation', { name: 'Main' });
+    const link = within(sidebar).getByRole('link', { name: /Settings/ });
+    expect(link).toHaveAttribute('id', 'settings-tab');
+    return { link, fetchMock };
+  }
+
+  const settingsBadge = (link: HTMLElement) =>
+    waitFor(() => {
+      const b = link.querySelector('[data-badge="settings"]');
+      if (!b) throw new Error('no settings badge');
+      return b;
+    });
+
+  it('nav: #settings-tab [data-badge=settings] is amber with its label', async () => {
+    const { link } = await settingsLink(
+      settingsCounts({
+        network: { count: 1, tone: 'warn', reasons: ['1 domain needs attention'] },
+        mail: { count: 1, tone: 'warn', reasons: ['a void of the mail passwords is owed'] },
+      })
+    );
+    const badge = await settingsBadge(link);
+    expect(badge).toHaveTextContent('2');
+    expect(badge).toHaveClass('bg-warn');
+    expect(badge).toHaveClass('text-warn-fg');
+    const label = '2 settings need attention: 1 domain needs attention, a void of the mail passwords is owed';
+    expect(badge).toHaveAttribute('title', label);
+    expect(link).toHaveTextContent(label);
+  });
+
+  it('nav: #settings-tab [data-badge=settings] is red with an offline server', async () => {
+    const { link } = await settingsLink(
+      settingsCounts({
+        network: { count: 1, tone: 'warn', reasons: ['1 domain needs attention'] },
+        servers: { count: 1, tone: 'danger', reasons: ['1 server offline'] },
+      })
+    );
+    const badge = await settingsBadge(link);
+    expect(badge).toHaveTextContent('2');
+    expect(badge).toHaveClass('bg-danger');
+    expect(link).toHaveTextContent('2 settings need attention: 1 domain needs attention, 1 server offline');
+  });
+
+  it('nav: no Settings badge when its counts are null or 0', async () => {
+    for (const s of [null, settingsCounts({})]) {
+      const { link, fetchMock } = await settingsLink(s);
+      await waitFor(() =>
+        expect(fetchMock.mock.calls.some(([r]) => new URL((r as Request).url).pathname === '/api/nav-counts')).toBe(true)
+      );
+      await act(async () => {});
+      expect(link.querySelector('[data-badge]')).toBeNull();
+      expect(link).not.toHaveTextContent(/\d/);
+      cleanup();
+    }
+  });
 });

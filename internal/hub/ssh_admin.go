@@ -277,15 +277,23 @@ func (h *Hub) DeleteHostGroup(actor directory.Actor, id string) (err error) {
 	if _, ok := h.st.SSH.HostGroups[id]; !ok {
 		return statusErr(http.StatusNotFound, "no host group %s", id)
 	}
+	var grants, hosts []string
 	for _, g := range h.st.SSH.Grants {
 		if g.HostGroup == id {
-			return inUseErr("grant %s uses host group %s: delete it first", g.ID, id)
+			grants = append(grants, g.ID)
 		}
+	}
+	if len(grants) > 0 {
+		return InUse(http.StatusConflict, refsOf("grant", grants), "grant %s uses host group %s: delete it first", grants[0], id)
 	}
 	for hid, hst := range h.st.SSH.Hosts {
 		if slices.Contains(hst.HostGroups, id) && !hst.Removed {
-			return inUseErr("host %s is in host group %s: move it first", hid, id)
+			hosts = append(hosts, hid)
 		}
+	}
+	if len(hosts) > 0 {
+		slices.Sort(hosts)
+		return InUse(http.StatusConflict, refsOf("host", hosts), "host %s is in host group %s: move it first", hosts[0], id)
 	}
 	delete(h.st.SSH.HostGroups, id)
 	h.saveLocked()

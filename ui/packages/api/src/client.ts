@@ -6,6 +6,7 @@ export type { components, paths };
 /** GET /api/session: the signed-in caller's runtime page values (ruling R7). */
 export type Session = components['schemas']['Session'];
 export type SessionImpersonation = components['schemas']['SessionImpersonation'];
+export type SignInMethodView = components['schemas']['SignInMethodView'];
 
 /** The Updates operations (Plan 2; contract §11.7, §11.12, §13.19). */
 export type UpdatesList = components['schemas']['UpdatesList'];
@@ -159,6 +160,10 @@ export type CoreBackupRun = components['schemas']['CoreBackupRun'];
 export type BackupScheduleView = components['schemas']['BackupScheduleView'];
 /** GET /api/nav-counts: the navigation bar's badge counts. */
 export type NavCounts = components['schemas']['NavCounts'];
+/** NavCounts.settings: every Settings tab's attention (null when unreadable). */
+export type SettingsAttention = components['schemas']['SettingsAttention'];
+/** One Settings tab's attention: its count, tone and reasons. */
+export type SettingsTabAttention = components['schemas']['SettingsTabAttention'];
 /** One volume of a backup or restore step (OpStep.volumes). */
 export type VolumeProgress = components['schemas']['VolumeProgress'];
 /** A coded warning (OpRecord.warning_details, beside warnings). */
@@ -509,6 +514,52 @@ export class ApiError extends Error {
 
   /** A busy answer (kind BUSY_KIND): the running operation's id, when the record named it. */
   busyOpId?: string;
+
+  /** An in_use refusal's users, from X-Portcullis-Error-By (contract §5.1); undefined when none. */
+  by?: InUseRef[];
+}
+
+/** One user of a resource an in_use refusal names (kind: instance, core_page, template, grant, host, folder, domain, provider, server). */
+export interface InUseRef {
+  kind: string;
+  id: string;
+}
+
+/** The header naming an in_use refusal's users: "kind:id,kind:id" (contract §5.1). */
+const ERROR_BY_HEADER = 'X-Portcullis-Error-By';
+/** A ref's kind and id, as the Hub writes them. */
+export const BY_KIND = /^[a-z_]{1,20}$/;
+export const BY_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
+
+/** True when ref's kind and id are strings the Hub could have written (BY_KIND, BY_ID). */
+export function isValidRef(ref: { kind?: unknown; id?: unknown }): boolean {
+  return typeof ref.kind === 'string' && typeof ref.id === 'string' && BY_KIND.test(ref.kind) && BY_ID.test(ref.id);
+}
+/** At most this many refs are kept; a longer header is dropped whole. */
+const MAX_BY_REFS = 20;
+const MAX_BY_HEADER = 1600;
+
+/** The refs of an X-Portcullis-Error-By value: invalid ones dropped, at most 20; undefined when none is left. */
+function parseBy(header: string | null): InUseRef[] | undefined {
+  if (header === null || header.length > MAX_BY_HEADER) return undefined;
+  const out: InUseRef[] = [];
+  for (const part of header.split(',')) {
+    const i = part.indexOf(':');
+    if (i < 0) continue;
+    const kind = part.slice(0, i);
+    const id = part.slice(i + 1);
+    if (!isValidRef({ kind, id })) continue;
+    out.push({ kind, id });
+    if (out.length === MAX_BY_REFS) break;
+  }
+  return out.length ? out : undefined;
+}
+
+/** err with the refusal headers' facts: the header kind when it has none, and by. */
+function withHeaders(err: ApiError, kind: string | undefined, by: InUseRef[] | undefined): ApiError {
+  if (err.kind === undefined && kind !== undefined) err.kind = kind;
+  if (by) err.by = by;
+  return err;
 }
 
 const HINT_ACTIONS: ReadonlySet<string> = new Set<HintAction>(['ports', 'settings']);
@@ -597,6 +648,12 @@ export async function unwrap<T>(response: FetchResult): Promise<T> {
 
   const status = httpResponse.status;
   const contentType = httpResponse.headers.get('content-type') || '';
+  // A refusal's kind is its X-Portcullis-Error-Kind header (contract
+  // §5.1), only when it is a well-formed kind (a JSON body's error_kind
+  // comes first); its users are X-Portcullis-Error-By's valid refs.
+  const kindHeader = httpResponse.headers.get(ERROR_KIND_HEADER);
+  const kind = kindHeader !== null && ERROR_KIND.test(kindHeader) ? kindHeader : undefined;
+  const by = parseBy(httpResponse.headers.get(ERROR_BY_HEADER));
 
   // For JSON responses, try to extract {error, error_kind}
   if (contentType.includes('application/json')) {
@@ -606,7 +663,7 @@ export async function unwrap<T>(response: FetchResult): Promise<T> {
       // Check if it's a JSON response that openapi-fetch successfully parsed
       const errorBody = response.error as any;
       if (errorBody && typeof errorBody === 'object' && ('error' in errorBody || isRecordBody(errorBody))) {
-        throw jsonApiError(errorBody, status);
+        throw withHeaders(jsonApiError(errorBody, status), kind, by);
       }
       // If it's a SyntaxError (malformed JSON), report it as such
       if (errorBody instanceof SyntaxError) {
@@ -619,7 +676,7 @@ export async function unwrap<T>(response: FetchResult): Promise<T> {
       const clone = httpResponse.clone();
       const body = await clone.json();
       if (body && typeof body === 'object' && ('error' in body || isRecordBody(body))) {
-        throw jsonApiError(body, status);
+        throw withHeaders(jsonApiError(body, status), kind, by);
       }
     } catch (err) {
       // Body was already consumed or invalid JSON
@@ -640,13 +697,9 @@ export async function unwrap<T>(response: FetchResult): Promise<T> {
   }
   // The body may have been consumed by openapi-fetch (typed as the JSON
   // Error schema, but a text body arrives as a string).
-  // A text refusal's kind is its X-Portcullis-Error-Kind header (contract
-  // §5.1), only when it is a well-formed kind; JSON answers keep error_kind.
-  const kindHeader = httpResponse.headers.get(ERROR_KIND_HEADER);
-  const kind = kindHeader !== null && ERROR_KIND.test(kindHeader) ? kindHeader : undefined;
   const rawError: unknown = response.error;
   if (typeof rawError === 'string') {
-    throw new ApiError(rawError.trim().substring(0, MAX_MESSAGE) || generic, status, kind);
+    throw withHeaders(new ApiError(rawError.trim().substring(0, MAX_MESSAGE) || generic, status, kind), kind, by);
   }
   let text: string;
   try {
@@ -654,7 +707,7 @@ export async function unwrap<T>(response: FetchResult): Promise<T> {
   } catch {
     throw new ApiError('Could not read error response', status);
   }
-  throw new ApiError(text.trim().substring(0, MAX_MESSAGE) || generic, status, kind);
+  throw withHeaders(new ApiError(text.trim().substring(0, MAX_MESSAGE) || generic, status, kind), kind, by);
 }
 
 /** The header naming a text/plain refusal's kind (contract §5.1). */

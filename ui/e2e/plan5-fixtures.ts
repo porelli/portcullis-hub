@@ -11,7 +11,7 @@
  *   the bind roots; Gitea's AI leaver mark, with Dismiss mark…) and Home
  *   Assistant's muted warning;
  * - _api_nav-counts.json: the sidebar's Doctor counts (3 warnings, 1
- *   problem) beside Backups' amber count;
+ *   problem) beside Backups' amber count (and Settings' 2, Plan 7.0's);
  * - _api_usage.json: usage.html's apps, containers, unknown project and
  *   core (the unit fixture pageView), with 3a's primary host (the
  *   Marketplace drawer's: 3 GiB of RAM, 50 GiB free; apps-fixtures.ts
@@ -69,6 +69,7 @@ import { pageView } from '../apps/hub/test/fixtures/usage-page';
 import type { Sent } from './apps-fixtures';
 import { HUB_URL, LONG_PORTAL_NAME } from './fixtures-hub';
 import { expect } from './helpers';
+import { SETTINGS_BASE } from './hub-settings-fixtures';
 
 export type Scenario = 'idle' | 'fix-rebind' | 'fix-409' | 'scanning' | 'measuring' | 'live-502' | 'impersonating';
 
@@ -259,10 +260,11 @@ export const e2eDoctor: DoctorReport = {
   ],
 };
 
-/** GET /api/nav-counts (the recorded file): Backups' amber count, the Doctor's grey 3 and red 1. */
+/** GET /api/nav-counts (the recorded file): Backups' amber count, the Doctor's grey 3 and red 1, Settings' 2 (hub-settings-fixtures.ts). */
 export const e2eNavCounts: NavCounts = {
   backups: { core_stale: true, core_overdue: false, skipped_schedules: 1 },
   doctor: { problems: 1, warnings: 3 },
+  settings: SETTINGS_BASE,
 };
 
 /** The Rebind preview (doctor.html's fix panel): three lines, a warning, Immich's downtime. */

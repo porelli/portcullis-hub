@@ -853,5 +853,81 @@ describe('API client', () => {
       // JSON answers use error_kind from the body, not the header
       expect((err as Client.ApiError).kind).toBe('json_kind');
     });
+
+    it('JSON error without error_kind takes the header kind', async () => {
+      server.use(
+        http.post('/api/test', () =>
+          HttpResponse.json(
+            { error: 'in use', field: 'server', code: 'in_use' },
+            { status: 409, headers: { 'X-Portcullis-Error-Kind': 'in_use' } }
+          )
+        )
+      );
+      const err = (await unwrap(await api.POST('/api/test', { body: {} })).catch((e: unknown) => e)) as Client.ApiError;
+      expect(err.kind).toBe('in_use');
+      expect(err.code).toBe('in_use');
+    });
+  });
+
+  describe('X-Portcullis-Error-By header', () => {
+    const answer = async (by: string, json = false): Promise<Client.ApiError> => {
+      server.use(
+        http.delete('/api/test', () =>
+          json
+            ? HttpResponse.json({ error: 'in use' }, { status: 409, headers: { 'X-Portcullis-Error-Kind': 'in_use', 'X-Portcullis-Error-By': by } })
+            : new HttpResponse('in use', {
+                status: 409,
+                headers: { 'Content-Type': 'text/plain', 'X-Portcullis-Error-Kind': 'in_use', 'X-Portcullis-Error-By': by }
+              })
+        )
+      );
+      return (await unwrap(await api.DELETE('/api/test' as never, {} as never)).catch((e: unknown) => e)) as Client.ApiError;
+    };
+
+    it('by refs from the header, filtered and capped', async () => {
+      let err = await answer('instance:a,bad ref,instance:<b>');
+      expect(err).toBeInstanceOf(ApiError);
+      expect(err.kind).toBe('in_use');
+      expect(err.by).toEqual([{ kind: 'instance', id: 'a' }]);
+
+      const many = Array.from({ length: 25 }, (_, i) => `instance:app-${i}`).join(',');
+      err = await answer(many);
+      expect(err.by).toHaveLength(20);
+      expect(err.by?.[19]).toEqual({ kind: 'instance', id: 'app-19' });
+
+      // Valid refs only: 1600 characters are read, 2000 dropped whole.
+      const long = Array.from({ length: 120 }, (_, i) => `instance:a${String(i).padStart(8, '0')}`).join(',');
+      err = await answer(long.slice(0, 1600));
+      expect(err.by).toHaveLength(20);
+      err = await answer(long.slice(0, 2000));
+      expect(err.by).toBeUndefined();
+    });
+
+    it('JSON answers carry by too', async () => {
+      const err = await answer('core_page:hub,instance:jellyfin', true);
+      expect(err.by).toEqual([
+        { kind: 'core_page', id: 'hub' },
+        { kind: 'instance', id: 'jellyfin' }
+      ]);
+    });
+
+    it('no header, or none valid: by is undefined', async () => {
+      server.use(http.delete('/api/test', () => new HttpResponse('nope', { status: 409, headers: { 'Content-Type': 'text/plain' } })));
+      let err = (await unwrap(await api.DELETE('/api/test' as never, {} as never)).catch((e: unknown) => e)) as Client.ApiError;
+      expect(err.by).toBeUndefined();
+      err = await answer('a b:c,instance:');
+      expect(err.by).toBeUndefined();
+    });
+
+    it('isValidRef: the same pattern for refs built elsewhere', async () => {
+      const { isValidRef } = await import('./client');
+      expect(isValidRef({ kind: 'instance', id: 'nextcloud' })).toBe(true);
+      expect(isValidRef({ kind: 'core_page', id: 'hub.v2_x-1' })).toBe(true);
+      expect(isValidRef({ kind: 'instance', id: 'x"><img src=x>' })).toBe(false);
+      expect(isValidRef({ kind: 'a b', id: 'c' })).toBe(false);
+      expect(isValidRef({ kind: 'instance', id: '' })).toBe(false);
+      expect(isValidRef({ kind: 'instance', id: 'a'.repeat(65) })).toBe(false);
+      expect(isValidRef({ kind: 'instance', id: 7 })).toBe(false);
+    });
   });
 });

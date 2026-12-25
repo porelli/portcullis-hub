@@ -271,3 +271,65 @@ func TestLockoutShortcutWarning(t *testing.T) {
 		t.Errorf("disabled = %+v", b)
 	}
 }
+
+// TestLastAdminMethodKind (Plan 7.0 Task 1): switching off the
+// administrators' last way into the Hub is last_admin_method (409, its
+// text unchanged), a method an enabled template needs is in_use naming
+// the template; the methods view says which (off_blocked_code).
+func TestLastAdminMethodKind(t *testing.T) {
+	f, _ := signInFixture(t)
+	ctx := context.Background()
+	p := newFakePeople("bob")
+	p.addGroup(lldap.AdminGroup, "ann")
+	src := &fakeSignInSrc{keys: map[string][]signin.Method{"ann": {signin.SecurityKey}}}
+	wireSignIn(f.h, p, src)
+	for _, k := range []string{"hub", "people"} {
+		if _, err := f.h.SetCoreTemplate(ctx, k, "standard", siAdmin); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := f.h.SetTemplateEnabled(ctx, "strong", false, siAdmin); err != nil {
+		t.Fatal(err)
+	}
+	v, err := f.h.SignInView(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r := methodRow(v, signin.SecurityKey); r.OffBlockedCode != "last_admin_method" || r.OffBlocked == "" {
+		t.Errorf("security_key row = %+v", r)
+	}
+	for _, m := range []signin.Method{signin.PasskeySynced, signin.BrowserCert} {
+		if r := methodRow(v, m); r.OffBlockedCode != "" {
+			t.Errorf("%s code %q, want none", m, r.OffBlockedCode)
+		}
+	}
+	_, err = f.h.SetMethod(ctx, signin.SecurityKey, false, siAdmin)
+	const lockout = `this change would leave no administrator able to sign in to the Hub: none of them can meet "Standard" afterwards — `
+	if statusOf(err) != 409 || !strings.HasPrefix(err.Error(), lockout) || !strings.HasSuffix(err.Error(), "; set up a method it accepts first (recovery: ./portcullis signin reset-core)") {
+		t.Errorf("security_key off = %v", err)
+	}
+	if !errors.Is(err, ErrLastAdminMethod) || KindOf(err) != KindLastAdminMethod || KindOf(err) != "last_admin_method" {
+		t.Errorf("security_key off kind = %q", KindOf(err))
+	}
+	if InUseBy(err) != nil {
+		t.Errorf("a lockout names users: %v", InUseBy(err))
+	}
+
+	// A method an enabled template needs.
+	if _, err := f.h.SetTemplateEnabled(ctx, certOnlyTemplate, true, siAdmin); err != nil {
+		t.Fatal(err)
+	}
+	v, _ = f.h.SignInView(ctx)
+	if r := methodRow(v, signin.YubiKeyCert); r.OffBlockedCode != "needed_by_template" || !strings.Contains(r.OffBlocked, "no way in would be left for") {
+		t.Errorf("yubikey_cert row = %+v", r)
+	}
+	_, err = f.h.SetMethod(ctx, signin.YubiKeyCert, false, siAdmin)
+	info, _ := signin.InfoOf(signin.YubiKeyCert)
+	want := info.Label + ` can't be switched off: no way in would be left for "YubiKey + certificate" (not in use: disable it); change them first`
+	if statusOf(err) != 409 || err.Error() != want {
+		t.Errorf("yubikey_cert off = %v, want %q", err, want)
+	}
+	if KindOf(err) != KindInUse || !slices.Equal(InUseBy(err), []InUseRef{{Kind: "template", ID: certOnlyTemplate}}) {
+		t.Errorf("yubikey_cert off kind %q by %v", KindOf(err), InUseBy(err))
+	}
+}

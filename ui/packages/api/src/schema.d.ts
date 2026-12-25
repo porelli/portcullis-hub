@@ -4377,6 +4377,19 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description One method row of Settings → Sign-in (GET /api/signin's methods). off_blocked says why switching it off would be refused (a hint; the switch runs the full checks), off_blocked_code its reason, set with it. */
+        SignInMethodView: {
+            id: string;
+            label: string;
+            tenths: number;
+            on: boolean;
+            available: boolean;
+            /** @description People who have it set up; -1 while unknown. */
+            people: number;
+            off_blocked?: string;
+            /** @enum {string} */
+            off_blocked_code?: "last_admin_method" | "needed_by_template";
+        };
         /** @description An error answer. Many routes answer errors as text/plain instead (http.Error); the generated client treats a non-JSON body as text. A refusal that names what it concerns (contract §11.9, §13.12: create and settings) adds field and code. */
         Error: {
             error: string;
@@ -4981,6 +4994,44 @@ export interface components {
             backups_error?: string;
             /** @description The doctor couldn't be read. */
             doctor_error?: string;
+            /** @description The Settings tabs' attention (cached state only); null when it can't be read (settings_error). */
+            settings: components["schemas"]["SettingsAttention"] | null;
+            /** @description The Settings counts couldn't be read (a fixed sentence). */
+            settings_error?: string;
+        };
+        /** @description Every Settings tab's attention (hub.SettingsAttention, contract §11.7). */
+        SettingsAttention: {
+            /** @description Every Settings tab, always. */
+            tabs: {
+                signin: components["schemas"]["SettingsTabAttention"];
+                network: components["schemas"]["SettingsTabAttention"];
+                storage: components["schemas"]["SettingsTabAttention"];
+                mail: components["schemas"]["SettingsTabAttention"];
+                ai: components["schemas"]["SettingsTabAttention"];
+                servers: components["schemas"]["SettingsTabAttention"];
+                ssh: components["schemas"]["SettingsTabAttention"];
+                sources: components["schemas"]["SettingsTabAttention"];
+            } & {
+                [key: string]: components["schemas"]["SettingsTabAttention"];
+            };
+            /** @description The sum of the tabs' counts. */
+            count: number;
+            /**
+             * @description danger when any tab is danger, else warn when count > 0, else "".
+             * @enum {string}
+             */
+            tone: "" | "warn" | "danger";
+        };
+        /** @description One Settings tab's attention (hub.SettingsTabAttention). */
+        SettingsTabAttention: {
+            count: number;
+            /**
+             * @description "" when count is 0; danger when any of its reasons is.
+             * @enum {string}
+             */
+            tone: "" | "warn" | "danger";
+            /** @description Plain text in the Hub's own words, one per rule that counts; [] when count is 0. */
+            reasons: string[];
         };
         NavBackups: {
             core_stale: boolean;
@@ -7974,7 +8025,12 @@ export interface components {
     responses: never;
     parameters: never;
     requestBodies: never;
-    headers: never;
+    headers: {
+        /** @description The refusal's kind (contract §5.1), on text and JSON error answers alike: fresh_auth_required, in_use, impersonating, last_admin_method. Absent when the refusal has none. */
+        ErrorKind: string;
+        /** @description An in_use refusal's users (contract §5.1): "kind:id,kind:id", kind one of instance, core_page, template, grant, host, folder, domain, provider, server. Only refs whose kind matches ^[a-z_]{1,20}$ and id ^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$, at most 20, and refs stop before the value would pass 1600 characters; absent when there are none. */
+        ErrorBy: string;
+    };
     pathItems: never;
 }
 export type $defs = Record<string, never>;
@@ -8005,6 +8061,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -8034,6 +8092,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -8067,6 +8127,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -8102,6 +8164,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -8133,6 +8197,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -8169,6 +8235,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -8198,6 +8266,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -8231,6 +8301,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -8260,6 +8332,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -8289,6 +8363,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -8318,6 +8394,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -8347,6 +8425,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -8384,6 +8464,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -8415,6 +8497,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -8449,6 +8533,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -8478,6 +8564,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -8507,6 +8595,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -8540,6 +8630,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -8575,6 +8667,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -8606,6 +8700,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -8639,6 +8735,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -8670,6 +8768,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -8705,6 +8805,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -8740,6 +8842,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -8775,6 +8879,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -8810,6 +8916,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -8842,6 +8950,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -8877,6 +8987,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -8912,6 +9024,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -8944,6 +9058,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -8980,6 +9096,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -9015,6 +9133,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -9046,6 +9166,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -9079,6 +9201,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -9112,6 +9236,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -9143,6 +9269,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -9172,6 +9300,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -9207,6 +9337,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -9240,6 +9372,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -9273,6 +9407,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -9308,6 +9444,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -9339,6 +9477,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -9370,6 +9510,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -9405,6 +9547,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -9437,6 +9581,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -9472,6 +9618,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -9507,6 +9655,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -9542,6 +9692,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -9577,6 +9729,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -9612,6 +9766,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -9647,6 +9803,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -9678,6 +9836,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -9713,6 +9873,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -9745,6 +9907,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -9780,6 +9944,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -9815,6 +9981,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -9850,6 +10018,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -9885,6 +10055,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -9916,6 +10088,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -9950,6 +10124,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -9981,6 +10157,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -10016,6 +10194,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -10045,6 +10225,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -10074,6 +10256,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -10109,6 +10293,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -10142,6 +10328,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -10171,6 +10359,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -10206,6 +10396,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -10235,6 +10427,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -10268,6 +10462,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -10306,6 +10502,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -10339,6 +10537,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -10370,6 +10570,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -10401,6 +10603,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -10436,6 +10640,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -10471,6 +10677,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -10502,6 +10710,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -10537,6 +10747,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -10566,6 +10778,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -10599,6 +10813,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -10636,6 +10852,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -10665,6 +10883,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -10698,6 +10918,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -10731,6 +10953,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -10766,6 +10990,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -10797,6 +11023,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -10832,6 +11060,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -10867,6 +11097,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -10898,6 +11130,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -10933,6 +11167,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -10968,6 +11204,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -11003,6 +11241,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -11038,6 +11278,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -11067,6 +11309,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -11100,6 +11344,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -11129,6 +11375,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -11158,6 +11406,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -11191,6 +11441,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -11224,6 +11476,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -11253,6 +11507,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -11288,6 +11544,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -11319,6 +11577,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -11352,6 +11612,8 @@ export interface operations {
             /** @description An error. A refusal of the new id names it, as create's (Error field "id"; code "invalid" for a 400 id that doesn't match the id rule or has a reserved shape, "taken" for a 409 id another instance already has). */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -11394,6 +11656,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -11425,6 +11689,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -11469,6 +11735,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -11504,6 +11772,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -11539,6 +11809,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -11570,6 +11842,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -11614,6 +11888,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -11645,6 +11921,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -11680,6 +11958,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -11711,6 +11991,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -11742,6 +12024,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -11780,6 +12064,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -11811,6 +12097,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -11846,6 +12134,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -11877,6 +12167,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -11916,6 +12208,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -11948,6 +12242,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -11988,6 +12284,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -12025,6 +12323,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -12056,6 +12356,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -12091,6 +12393,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -12129,6 +12433,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -12164,6 +12470,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -12199,6 +12507,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -12232,6 +12542,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -12269,6 +12581,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -12308,6 +12622,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -12341,6 +12657,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -12379,6 +12697,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -12410,6 +12730,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -12445,6 +12767,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -12485,6 +12809,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -12516,6 +12842,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -12551,6 +12879,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -12589,6 +12919,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -12624,6 +12956,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -12655,6 +12989,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -12686,6 +13022,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -12724,6 +13062,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -12762,6 +13102,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -12797,6 +13139,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -12830,6 +13174,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -12865,6 +13211,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -12899,6 +13247,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -12929,6 +13279,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -12958,6 +13310,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -12994,6 +13348,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -13023,6 +13379,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -13058,6 +13416,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -13091,6 +13451,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -13120,6 +13482,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -13153,6 +13517,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -13188,6 +13554,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -13221,6 +13589,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -13254,6 +13624,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -13283,6 +13655,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -13316,6 +13690,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -13345,6 +13721,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -13374,6 +13752,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -13405,6 +13785,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -13434,6 +13816,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -13470,6 +13854,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -13502,6 +13888,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -13538,6 +13926,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -13570,6 +13960,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -13605,6 +13997,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -13638,6 +14032,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -13671,6 +14067,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -13700,6 +14098,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -13733,6 +14133,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -13762,6 +14164,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -13795,6 +14199,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -13826,6 +14232,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -13855,6 +14263,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -13890,6 +14300,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -13923,6 +14335,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -13954,6 +14368,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -13983,6 +14399,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -14018,6 +14436,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -14051,6 +14471,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -14080,6 +14502,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -14113,6 +14537,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -14142,6 +14568,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -14175,6 +14603,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -14206,6 +14636,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -14238,6 +14670,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -14267,6 +14701,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -14296,6 +14732,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -14325,6 +14763,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -14358,6 +14798,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -14391,6 +14833,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -14422,6 +14866,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -14453,6 +14899,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -14484,6 +14932,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -14519,6 +14969,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -14554,6 +15006,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -14589,6 +15043,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -14619,6 +15075,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -14648,6 +15106,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -14681,6 +15141,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -14710,6 +15172,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -14743,6 +15207,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -14772,6 +15238,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -14805,6 +15273,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -14840,6 +15310,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -14873,6 +15345,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -14906,6 +15380,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -14939,6 +15415,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -14972,6 +15450,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -15007,6 +15487,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -15040,6 +15522,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -15073,6 +15557,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -15108,6 +15594,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -15139,6 +15627,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -15174,6 +15664,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -15203,6 +15695,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -15236,6 +15730,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -15269,6 +15765,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -15300,6 +15798,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -15337,6 +15837,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -15368,6 +15870,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -15401,6 +15905,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -15434,6 +15940,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -15463,6 +15971,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -15496,6 +16006,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -15529,6 +16041,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -15564,6 +16078,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -15595,6 +16111,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -15626,6 +16144,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -15657,6 +16177,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -15690,6 +16212,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -15723,6 +16247,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -15756,6 +16282,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -15791,6 +16319,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -15820,6 +16350,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -15853,6 +16385,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -15884,6 +16418,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -15915,6 +16451,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -15948,6 +16486,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -15977,6 +16517,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -16011,6 +16553,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -16042,6 +16586,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -16075,6 +16621,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -16108,6 +16656,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -16141,6 +16691,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -16175,6 +16727,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -16209,6 +16763,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -16244,6 +16800,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -16278,6 +16836,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -16307,6 +16867,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -16340,6 +16902,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -16369,6 +16933,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -16398,6 +16964,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -16429,6 +16997,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -16467,6 +17037,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -16502,6 +17074,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -16537,6 +17111,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -16575,6 +17151,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -16615,6 +17193,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -16650,6 +17230,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -16685,6 +17267,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -16716,6 +17300,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -16745,6 +17331,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -16781,6 +17369,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -16810,6 +17400,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -16853,6 +17445,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -16888,6 +17482,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -16919,6 +17515,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -16950,6 +17548,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -16981,6 +17581,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -17010,6 +17612,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -17043,6 +17647,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -17072,6 +17678,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -17105,6 +17713,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -17134,6 +17744,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -17165,6 +17777,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -17194,6 +17808,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -17227,6 +17843,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -17256,6 +17874,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -17289,6 +17909,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -17324,6 +17946,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -17355,6 +17979,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -17390,6 +18016,8 @@ export interface operations {
             /** @description An error */
             default: {
                 headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
                     [name: string]: unknown;
                 };
                 content: {
