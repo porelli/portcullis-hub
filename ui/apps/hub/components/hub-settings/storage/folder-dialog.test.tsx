@@ -72,6 +72,23 @@ function Opener({ specs, results }: { specs: AssignSpec[]; results: AssignResult
 }
 
 describe('<FolderDialog>', () => {
+  it('the scrolling body is keyboard-reachable, after Close in the focus order', async () => {
+    serveStorage();
+    renderStorage(<Frame onClose={vi.fn()} />);
+    await screen.findByRole('dialog', { name: 'Assign shared folder Family photos' });
+    // A long plan or a result with every input disabled still scrolls from the keyboard
+    // (axe scrollable-region-focusable on a phone, the e2e suite's undo and assign dialogs).
+    const body = box()!.querySelector<HTMLElement>('[data-fd-body]')!;
+    expect(body.tabIndex).toBe(0);
+    expect(body.getAttribute('role')).toBe('region');
+    expect(body.getAttribute('aria-label')).toBe('Details');
+    expect(body.textContent).toBe('Body');
+    // Close keeps the initial focus (the safe choice); the body comes before the footer.
+    const [cancel] = closers();
+    await waitFor(() => expect(document.activeElement).toBe(cancel));
+    expect(body.compareDocumentPosition(cancel!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it('one dialog at a time; close buttons', async () => {
     serveStorage();
     const onClose = vi.fn();

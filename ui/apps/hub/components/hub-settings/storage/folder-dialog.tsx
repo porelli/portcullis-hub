@@ -8,6 +8,8 @@
  *
  * - the content is #folder-modal-box (role="dialog", aria-modal), titled
  *   title with the sub-line sub;
+ * - the body (data-fd-body) scrolls and is focusable (tabIndex 0), so
+ *   the keyboard can scroll it when nothing in it takes the focus;
  * - the ✕ and the footer's Close (closeLabel: "Cancel" before anything
  *   ran) carry data-fd-close; the footer (data-fd-actions) holds the
  *   note, Close, then actions; Close has the initial focus (the safe
@@ -65,7 +67,17 @@ export function FolderDialog({ title, sub, busy, onClose, closeLabel = 'Close', 
           <DialogTitle className="leading-snug [overflow-wrap:anywhere]">{title}</DialogTitle>
           {sub ? <DialogDescription className="mt-1 [overflow-wrap:anywhere]">{sub}</DialogDescription> : null}
         </div>
-        <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">{children}</div>
+        <div
+          data-fd-body=""
+          // Focusable: the keyboard can scroll a long plan or result whose
+          // inputs are disabled (axe scrollable-region-focusable on a phone).
+          tabIndex={0}
+          role="region"
+          aria-label="Details"
+          className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus"
+        >
+          {children}
+        </div>
         <div
           data-fd-actions=""
           className="flex flex-col-reverse gap-2 border-t border-border p-4 md:flex-row md:items-center md:justify-end"
