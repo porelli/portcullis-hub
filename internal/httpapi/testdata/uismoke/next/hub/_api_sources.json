@@ -1,0 +1,16 @@
+[
+  {
+    "name": "portcullis",
+    "url": "https://github.com/porelli/portcullis-templates.git",
+    "credentials": false,
+    "default": true,
+    "apps": ["jellyfin"]
+  },
+  {
+    "name": "my-templates",
+    "url": "https://git.example.org/me/templates.git",
+    "credentials": true,
+    "default": false,
+    "apps": ["recipes", "wiki-team"]
+  }
+]
