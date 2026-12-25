@@ -203,6 +203,49 @@ describe('<SSHSection>', () => {
     await waitFor(() => expect(status()).toBe('SSH access is on · certificates last 8 h by default'));
   });
 
+  it('a draft edited while the sign-in window is open stays after the retry saves the refused body', async () => {
+    let view = settings({ enabled: false, default_ttl_hours: 8 });
+    const { container, sent } = mount({
+      'GET /api/ssh/settings': () => json(view),
+      'PUT /api/ssh/settings': async (req) => {
+        const b = await req.clone().json();
+        // Switching on or raising the lifetime needs the proof (as the Hub).
+        if (!b.code && ((b.enabled && !view.enabled) || b.default_ttl_hours > view.default_ttl_hours!)) return FRESH();
+        view = settings({ enabled: b.enabled, default_ttl_hours: b.default_ttl_hours });
+        return json(view);
+      },
+    });
+    await userEvent.click(await screen.findByRole('switch', { name: 'SSH access is off' }));
+    fakePopup();
+    fireEvent.click(saveBtn());
+    const note = await waitFor(() => {
+      const n = container.querySelector<HTMLElement>('[data-ssh-fresh]');
+      if (!n) throw new Error('no note');
+      return n;
+    });
+
+    // The window opens; meanwhile the admin lowers the lifetime.
+    const popup = fakePopup();
+    fireEvent.click(within(note).getByRole('button', { name: 'Confirm with a fresh sign-in' }));
+    const ttl = screen.getByRole('combobox', { name: 'Default certificate lifetime' }) as HTMLSelectElement;
+    await userEvent.selectOptions(ttl, '4');
+    await popup.answer('proof-ssh');
+    expect(await screen.findByText(SSH_SAVED)).toBeTruthy();
+    // The retry sent the refused body, with the proof.
+    expect(writes(sent)[1]!.body).toMatchObject({ enabled: true, default_ttl_hours: 8, code: 'proof-ssh' });
+
+    // The newer draft stays, on top of what the Hub holds now: only the lifetime differs, and it can be saved.
+    await waitFor(() => expect(status()).toBe('SSH access is on · certificates last 8 h by default'));
+    expect(ttl.value).toBe('4');
+    expect((screen.getByRole('switch', { name: 'SSH access is on' }) as HTMLInputElement).checked).toBe(true);
+    expect(words()).toBe('1 change');
+    expect(saveBtn()).not.toBeDisabled();
+    await userEvent.click(saveBtn());
+    await waitFor(() => expect(writes(sent)).toHaveLength(3));
+    expect(writes(sent)[2]!.body).toEqual({ enabled: true, default_ttl_hours: 4 });
+    await waitFor(() => expect(words()).toBe('No changes'));
+  });
+
   it('lowering the lifetime saves without a proof and toasts', async () => {
     let view = settings({ default_ttl_hours: 8 });
     const { sent, client } = mount({

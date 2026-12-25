@@ -14,7 +14,9 @@
  *     (for <FreshNote>, whose click opens the popup and sends the same body
  *     again with the proof). Nothing is ever re-sent without a proof. Done:
  *     saved(view), the toast "SSH settings saved.", every ['ssh'] read
- *     again. Every write ends with invalidateSettingsCounts. While
+ *     again (a retry that ends after the admin edited the draft keeps that
+ *     draft on top of the Hub's answer). Every write ends
+ *     with invalidateSettingsCounts. While
  *     impersonating (useCanWrite() false) save() sends nothing. The kept
  *     refusal shows only while the draft is the one it was for.
  *   - <SSHSettingsFields>: "SSH access is on" (a switch, data-ssh-enabled)
@@ -71,11 +73,26 @@ export function useSSHSettingsDraft(opts: SSHSettingsDraftOptions = {}) {
   const { saved } = card;
   const { onSaved } = opts;
 
-  const done = (v: SSHSettingsView) => {
+  // The draft now, for a retry that ends after the admin edited it (the sign-in window was open meanwhile).
+  const draftNow = React.useRef<SSHDraft | undefined>(undefined);
+  React.useEffect(() => {
+    draftNow.current = card.draft;
+  });
+  const { set } = card;
+
+  /**
+   * newer: the draft the admin made while the retry ran (it sent the
+   * refused body). The Hub's answer becomes the base and that draft goes
+   * back on top, so it is kept and counts only what still differs (a bare
+   * rebase would mark the switch stale: the admin touched it and the Hub
+   * changed it).
+   */
+  const done = (v: SSHSettingsView, newer?: SSHDraft) => {
     setFailed(null);
     // The answer is what the Hub holds now: the read first, then the draft (as limits-card does).
     qc.setQueryData(['ssh', 'settings'], v);
     saved(draftOf(v));
+    if (newer) set(newer);
     toast.success(SSH_SAVED);
     onSaved?.();
     void invalidateSSH(qc);
@@ -117,7 +134,9 @@ export function useSSHSettingsDraft(opts: SSHSettingsDraftOptions = {}) {
             return r.retry(o).then(
               (v) => {
                 setSaving(false);
-                done(v);
+                // It sent the refused body; a newer draft is the admin's, so it stays.
+                const now = draftNow.current;
+                done(v, now && keyOf(now) !== key ? now : undefined);
               },
               (err: unknown) => {
                 setSaving(false);
