@@ -158,5 +158,36 @@ describe('removing a shared folder', () => {
     expect(linkHref(slot.querySelector('a')!)).toBe('/apps/instance/?id=jellyfin');
     expect(screen.getByRole('dialog', { name: 'Remove the shared folder Scans?' })).toBeInTheDocument();
     expect(await axeReal(stale.baseElement)).toEqual([]);
+    // M2: the user's link closes the dialog before it navigates (as UsedBy's sheet does).
+    fireEvent.click(slot.querySelector('a')!);
+    await advance();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('while the DELETE is in flight nothing closes the dialog; its refusal shows', async () => {
+    let answer!: (r: Response) => void;
+    const pending = new Promise<Response>((r) => (answer = r));
+    const { sent } = await open('scans', () => pending as unknown as Response, mockFolders());
+    await type('scans');
+    fireEvent.click(q('[data-fd-del-go]')!);
+    await advance();
+    expect(deletes(sent)).toHaveLength(1);
+    const dlg = screen.getByRole('dialog', { name: 'Remove the shared folder Scans?' });
+    // Esc, Cancel and ✕ do nothing while it runs (holdWhileBusy).
+    fireEvent.keyDown(dlg, { key: 'Escape' });
+    await advance();
+    expect(q<HTMLButtonElement>('[data-fd-del-cancel]')).toBeDisabled();
+    fireEvent.click(q('[data-fd-del-cancel]')!);
+    await advance();
+    expect(screen.getByRole('dialog', { name: 'Remove the shared folder Scans?' })).toBe(dlg);
+    answer(
+      new Response(JSON.stringify({ error: IN_USE }), {
+        status: 409,
+        headers: { 'Content-Type': 'application/json', 'X-Portcullis-Error-Kind': 'in_use', 'X-Portcullis-Error-By': 'instance:jellyfin' },
+      })
+    );
+    await advance();
+    expect(q('[data-fd-del-result]')!.textContent).toContain(IN_USE);
+    expect(q<HTMLButtonElement>('[data-fd-del-cancel]')).toBeEnabled();
   });
 });

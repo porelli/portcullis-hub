@@ -60,9 +60,10 @@ export type TypedConfirmOptions = {
   /**
    * How onApprove's rejection shows (e.g. an in_use refusal with its users
    * linked); the node carries its own role="alert". Without it: the
-   * message as text.
+   * message as text. ctx.cancel closes the dialog as Cancel does (a link
+   * in the refusal calls it before it navigates).
    */
-  refusal?: (err: unknown) => React.ReactNode;
+  refusal?: (err: unknown, ctx: { cancel: () => void }) => React.ReactNode;
   hooks?: {
     dialog?: string;
     input?: string;
@@ -139,6 +140,21 @@ export function TypedConfirmProvider({ children }: { children: React.ReactNode }
     }
   }, [isOpen]);
 
+  const handleCancel = React.useCallback(() => {
+    // Busy: the approve's request is in flight; the dialog ends with its answer.
+    if (busyRef.current) return;
+    if (resolveRef.current) {
+      resolveRef.current(false);
+      resolveRef.current = null;
+    }
+    setIsOpen(false);
+    setOptions(null);
+    setInputValue('');
+    setIsBusy(false);
+    setError(null);
+    setOptionOn(false);
+  }, [setIsBusy]);
+
   const handleConfirm = React.useCallback(() => {
     const { onApprove } = options || {};
 
@@ -191,25 +207,10 @@ export function TypedConfirmProvider({ children }: { children: React.ReactNode }
           const message = err instanceof Error ? err.message : 'An error occurred';
           const truncated = message.length > 200 ? message.slice(0, 200) : message;
           setError(truncated);
-          setRefused(options?.refusal ? { node: options.refusal(err) } : null);
+          setRefused(options?.refusal ? { node: options.refusal(err, { cancel: handleCancel }) } : null);
         }
       });
-  }, [options, optionOn, setIsBusy]);
-
-  const handleCancel = React.useCallback(() => {
-    // Busy: the approve's request is in flight; the dialog ends with its answer.
-    if (busyRef.current) return;
-    if (resolveRef.current) {
-      resolveRef.current(false);
-      resolveRef.current = null;
-    }
-    setIsOpen(false);
-    setOptions(null);
-    setInputValue('');
-    setIsBusy(false);
-    setError(null);
-    setOptionOn(false);
-  }, [setIsBusy]);
+  }, [options, optionOn, setIsBusy, handleCancel]);
 
   const isMatch = options?.expected === (options?.trim ? inputValue.trim() : inputValue);
   const inputId = options?.hooks?.id || 'cf-typed';

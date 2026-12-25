@@ -12,8 +12,10 @@
  *   (data-fd-del-cancel). Remove sends DELETE /api/folders/{id}: success
  *   toasts "Shared folder <id> removed." and reads the lists again; a
  *   refusal stays in the dialog's result slot (data-fd-del-result): an
- *   in_use one as <InUseNote> (its users linked: the list was stale),
- *   anything else its text.
+ *   in_use one as <InUseNote> (its users linked: the list was stale; a
+ *   link's click closes the dialog before it navigates), anything else
+ *   its text. While the DELETE is in flight nothing closes the dialog
+ *   (holdWhileBusy).
  * - <RemoveRefusedDialog folder>, a folder in use: the same title and
  *   words, "Refused while apps use it: <instances>. Remove the uses in
  *   their Settings first." (role="alert") and only Close. Nothing is sent.
@@ -35,9 +37,10 @@ export const removeTitle = (f: Pick<FolderView, 'name'>) => `Remove the shared f
 const usersOf = (f: Pick<FolderView, 'uses'>) => [...new Set((f.uses || []).map((u) => u.instance))];
 
 /** A refusal in the result slot: in_use with its users linked, else its text. */
-function RemoveRefusal({ err }: { err: unknown }) {
+function RemoveRefusal({ err, onGo }: { err: unknown; onGo: () => void }) {
   const r = refusalOf(err);
-  if (isInUse(r)) return <InUseNote refusal={r} />;
+  // Its links close the dialog first (it lives in the shell: it would stay open over the app's page).
+  if (isInUse(r)) return <InUseNote refusal={r} onGo={onGo} />;
   return (
     <p role="alert" className="text-sm text-danger-text [overflow-wrap:anywhere]">
       {r.text}
@@ -63,7 +66,9 @@ export function removeFolder(f: FolderView, qc: QueryClient): Promise<boolean> {
       cancel: `fd-del-cancel=${id}`,
       result: 'fd-del-result',
     },
-    refusal: (err) => <RemoveRefusal err={err} />,
+    // Esc, ✕, Cancel and outside clicks wait for the DELETE: a refusal is never dropped.
+    holdWhileBusy: true,
+    refusal: (err, { cancel }) => <RemoveRefusal err={err} onGo={cancel} />,
     onApprove: async () => {
       try {
         await unwrap(await api.DELETE('/api/folders/{id}', { params: { path: { id } } }));
