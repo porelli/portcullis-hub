@@ -7470,7 +7470,7 @@ export interface components {
         HAVolume: {
             name: string;
             /** @enum {string} */
-            robustness: "healthy" | "degraded" | "unhealthy";
+            robustness: "healthy" | "degraded" | "faulted" | "unknown";
             degraded_since: string | null;
         };
         /** @description POST /api/ha/maintenance body (haMaintenanceBody). */

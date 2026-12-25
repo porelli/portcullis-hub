@@ -11933,7 +11933,7 @@ components:
       additionalProperties: false
       properties:
         name: {type: string}
-        robustness: {type: string, enum: [healthy, degraded, unhealthy]}
+        robustness: {type: string, enum: [healthy, degraded, faulted, unknown]}
         degraded_since:
           oneOf: [{type: string, format: date-time}, {type: "null"}]
       required: [name, robustness, degraded_since]
