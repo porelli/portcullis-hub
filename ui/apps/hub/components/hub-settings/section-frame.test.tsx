@@ -47,29 +47,31 @@ describe('<SectionFrame>', () => {
     expect(f.getAttribute('data-settings-section')).toBe('mail');
     expect(f.getAttribute('role')).toBe('tabpanel');
     expect(f.getAttribute('aria-labelledby')).toBe('settings-tab-mail');
-    expect(f.querySelector('#mail-settings-root h3')?.textContent).toBe('Built in Plan 7d');
+    // The registry's mail entry, mounted inside (its own content is 7d's to test).
+    expect(f.querySelector('#mail-settings-root')).not.toBeNull();
     expect((await axe(container, AXE_RULES)).violations).toEqual([]);
   });
 
   it('the registry: one named export per section file, each with its old roots', async () => {
+    // Only the wiring and the roots: what a section draws is its own test's
+    // (sections/<id>.test.tsx), so a sub-plan never edits this file.
     const files = {
-      signin: ['./sections/signin', 'SigninSection', ['#signin-root'], '7a'],
-      network: ['./sections/network', 'NetworkSection', ['#domains-root', '#localnets-root', '#vpn-settings-root'], '7b'],
-      storage: ['./sections/storage', 'StorageSection', ['#folders-root'], '7c'],
-      mail: ['./sections/mail', 'MailSection', ['#mail-settings-root'], '7d'],
-      ai: ['./sections/ai', 'AiSection', ['#ai-root'], '7e'],
-      servers: ['./sections/servers', 'ServersSection', ['#servers-root'], '7f'],
-      ssh: ['./sections/ssh', 'SshSection', ['#ssh-settings-root'], '7g'],
-      sources: ['./sections/sources', 'SourcesSection', ['[data-sources-root]'], '7g'],
+      signin: ['./sections/signin', 'SigninSection', ['signin-root']],
+      network: ['./sections/network', 'NetworkSection', ['domains-root', 'localnets-root', 'vpn-settings-root']],
+      storage: ['./sections/storage', 'StorageSection', ['folders-root']],
+      mail: ['./sections/mail', 'MailSection', ['mail-settings-root']],
+      ai: ['./sections/ai', 'AiSection', ['ai-root']],
+      servers: ['./sections/servers', 'ServersSection', ['servers-root']],
+      ssh: ['./sections/ssh', 'SshSection', ['ssh-settings-root']],
+      sources: ['./sections/sources', 'SourcesSection', []],
     } as const;
     expect(Object.keys(SECTION_COMPONENTS).sort()).toEqual(Object.keys(files).sort());
-    for (const [id, [path, name, roots, plan]] of Object.entries(files)) {
+    for (const [id, [path, name, roots]] of Object.entries(files)) {
       const mod = (await import(/* @vite-ignore */ path)) as Record<string, unknown>;
       expect(SECTION_COMPONENTS[id as SectionId]).toBe(mod[name]);
       const { container, unmount } = render(<SectionFrame id={id as SectionId} query={new URLSearchParams()} />);
-      const shown = [...container.querySelectorAll('section > *')].map((el) => el.id || 'data-sources-root');
-      expect(shown).toEqual(roots.map((r) => r.replace(/^#/, '').replace(/^\[(.*)\]$/, '$1')));
-      expect(container.querySelector(roots[0])!.textContent).toContain(`Built in Plan ${plan}`);
+      expect([...container.querySelectorAll('section [id$="-root"]')].map((el) => el.id)).toEqual([...roots]);
+      if (id === 'sources') expect(container.querySelectorAll('section [data-sources-root]')).toHaveLength(1);
       unmount();
     }
   });

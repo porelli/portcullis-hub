@@ -16,6 +16,15 @@
  * export, of type ComponentType<SectionProps>) and puts its own pieces
  * beside it. It never edits this file, the page or another section's file.
  *
+ * Tests follow the same split. What a section draws is tested only in
+ * sections/<id>.test.tsx (7.0's pins its placeholder), which the owning
+ * sub-plan replaces. The shell's tests (section-frame, settings-page,
+ * e2e/settings-shell.spec.ts) assert only the frames, the old roots, ids
+ * and order, that each SECTION_COMPONENTS entry is its file's export, and
+ * mounting. They never assert a placeholder or a section's status line
+ * (a shell test that needs one uses a stub section calling
+ * useSectionStatus).
+ *
  * The contract of a section component:
  * - it is mounted only while its tab is shown, fresh on each visit (its
  *   queries refetch), inside <SectionFrame> (the tabpanel);

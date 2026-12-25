@@ -19,7 +19,7 @@ import { SECTIONS, type SectionId } from '../../lib/hub-settings/sections';
 import { LeaveGuardProvider, useLeaveGuard } from '../instance/leave-guard';
 import { useSectionQuery } from './section-query';
 import { useSectionStatus } from './section-status';
-import { SECTION_COMPONENTS, type SectionComponents, type SectionProps } from './sections';
+import type { SectionComponents, SectionProps } from './sections';
 import { SettingsPage } from './settings-page';
 
 vi.mock('next/navigation', () => ({
@@ -152,16 +152,7 @@ describe('<SettingsPage>', () => {
       ssh: ['ssh-settings-root'],
       sources: [],
     };
-    const plans: Record<SectionId, string> = {
-      signin: '7a',
-      network: '7b',
-      storage: '7c',
-      mail: '7d',
-      ai: '7e',
-      servers: '7f',
-      ssh: '7g',
-      sources: '7g',
-    };
+    // The roots only: what each section draws is its own test's (sections/<id>.test.tsx).
     for (const id of IDS) {
       at(`/settings/?section=${id}`);
       const { container, unmount } = renderWithSession(
@@ -183,7 +174,6 @@ describe('<SettingsPage>', () => {
       // The old roots, in the old order, inside their frame.
       expect([...frame.querySelectorAll('[id$="-root"]')].map((e) => e.id)).toEqual(expected[id]);
       if (id === 'sources') expect(frame.querySelector('[data-sources-root]')).toBeTruthy();
-      expect(within(frame).getByRole('heading', { name: `Built in Plan ${plans[id]}` })).toBeTruthy();
       // Only that frame.
       expect(frames()).toEqual([id]);
       expect((await axe(container, AXE_RULES)).violations).toEqual([]);
@@ -339,7 +329,9 @@ describe('<SettingsPage>', () => {
       useSectionStatus(STATUS);
       return <p data-stub="ssh">ssh</p>;
     }
-    const reg = { ...SECTION_COMPONENTS, ssh: SSH } as SectionComponents;
+    // Stubs only (not the real sections): ssh sets the line, the others
+    // never do, so "Loading…" is the shell's own text here.
+    const reg = { ...spyRegistry().reg, ssh: SSH } as SectionComponents;
     at('/settings/?section=signin');
     const { container } = await show(<SettingsPage sections={reg} />);
     const status = () => container.querySelector('[data-settings-status]')!.textContent;

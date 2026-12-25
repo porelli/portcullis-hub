@@ -29,10 +29,13 @@
  *
  * ── Extension contract for 7a–7g ──────────────────────────────────────
  * This file is the shared base: a sub-plan never edits it (so 7a–7g's
- * PRs don't conflict). Each creates its own
- * ui/e2e/hub-settings-<section>-fixtures.ts (signin, network, storage,
- * mail, ai, servers, ssh, sources) that imports the shared pieces from
- * here and exports its own route<Section>:
+ * PRs don't conflict), and nor is settings-shell.spec.ts. Each creates its
+ * own ui/e2e/hub-settings-<section>-fixtures.ts (signin, network, storage,
+ * mail, ai, servers; 7g may keep ssh and sources in one
+ * hub-settings-ssh-sources-fixtures.ts) that imports the shared pieces
+ * from here and exports its own route<Section>, and its own spec asserts
+ * what its section draws (settings-shell.spec.ts checks only frames and
+ * roots):
  *
  *   import { answer, on, routeSettings, type SettingsRoutes } from './hub-settings-fixtures';
  *   export type <Section>Scenario = 'idle' | …;          // its own names

@@ -3,7 +3,7 @@
  * firefox} × {phone 390×844, desktop 1440×900}) and both themes, against
  * the fixture Hub with hub-settings-fixtures.ts' scenarios: the 8 tabs in
  * order on Sign-in, the network and mail counts with their words, the
- * sidebar's amber 2, every tab's placeholder, the controls styled
+ * sidebar's amber 2, every tab's frame and old roots, the controls styled
  * (TestSettingsControlsStyled), the old #settings hashes (the two route
  * lines; Review Focus 6), the arrow keys (and the focus after a Stay on a
  * guarded arrow pick), the browser's Back with unsaved work (Stay keeps
@@ -12,8 +12,8 @@
  * impersonating admin's switches (no write). The helpers' guard fails any
  * test on a console error or CSP violation.
  *
- * The 7.0 placeholders never set the header's status line: it reads
- * "Loading…" on every tab.
+ * Nothing here asserts what a section draws (its placeholder, its status
+ * line): each sub-plan's own spec does, so 7a–7g never edit this file.
  */
 import type { Page } from '@playwright/test';
 import { readRecorded } from './apps-fixtures';
@@ -32,28 +32,32 @@ import {
 
 const IDS = ['signin', 'network', 'storage', 'mail', 'ai', 'servers', 'ssh', 'sources'];
 const LABELS = ['Sign-in', 'Network', 'Storage', 'Mail', 'AI', 'Servers', 'SSH', 'Template sources'];
-const PLANS: Record<string, string> = {
-  signin: '7a',
-  network: '7b',
-  storage: '7c',
-  mail: '7d',
-  ai: '7e',
-  servers: '7f',
-  ssh: '7g',
-  sources: '7g',
+/** Each section's old mount roots (a CSS selector list). */
+const ROOTS: Record<string, string> = {
+  signin: '#signin-root',
+  network: '#domains-root, #localnets-root, #vpn-settings-root',
+  storage: '#folders-root',
+  mail: '#mail-settings-root',
+  ai: '#ai-root',
+  servers: '#servers-root',
+  ssh: '#ssh-settings-root',
+  sources: '[data-sources-root]',
 };
 
 const tab = (page: Page, id: string) => page.locator(`#settings-tab-${id}`);
 const frame = (page: Page, id: string) => page.locator(`#settings-${id}[data-settings-section="${id}"]`);
 const tabCount = (page: Page, id: string) => page.locator(`[data-settings-count="${id}"]`);
 
-/** The tab is the shown one: selected, its frame (and only it) drawn with its placeholder. */
+/**
+ * The tab is the shown one: selected, its frame (and only it) drawn with
+ * its old roots. Never what the section draws inside them (placeholder or
+ * status line): that is the section's own spec, so 7a–7g don't edit this one.
+ */
 async function expectShown(page: Page, id: string) {
   await expect(tab(page, id)).toHaveAttribute('aria-selected', 'true');
   await expect(frame(page, id)).toBeVisible();
   await expect(page.locator('[data-settings-section]')).toHaveCount(1);
-  await expect(frame(page, id).getByRole('heading', { name: `Built in Plan ${PLANS[id]}` })).toBeVisible();
-  await expect(page.locator('[data-settings-status]')).toHaveText('Loading…');
+  await expect(frame(page, id).locator(ROOTS[id]!)).toHaveCount(ROOTS[id]!.split(',').length);
 }
 
 /** The sidebar's Settings item (the drawer's below md): run check with it, then close the drawer. */
@@ -158,7 +162,7 @@ for (const theme of ['dark', 'light'] as const) {
       await expectNoHorizontalScroll(page);
       await expectNoA11yViolations(page);
 
-      // Every tab: its placeholder, styled, accessible.
+      // Every tab: its frame, styled, accessible.
       for (const id of IDS.slice(1)) {
         await tab(page, id).click();
         await expectShown(page, id);
