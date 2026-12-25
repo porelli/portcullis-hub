@@ -88,6 +88,8 @@ function server(id: string, name: string, o: Partial<ServerView> = {}): ServerVi
     data_total: 0,
     data_free: 0,
     instances: [],
+    problem: null,
+    backup_schedule: { mode: 'off', hour: 0, weekday: 0 },
     ...o,
   };
 }

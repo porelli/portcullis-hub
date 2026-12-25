@@ -649,6 +649,7 @@ func TestOpenAPIInstanceShellSchemas(t *testing.T) {
 		{"LogLine", "level", []string{"error", "warn", "info", "debug", ""}},
 		{"ReachView", "mode", []string{state.ReachInternet, state.ReachVPN}},
 		{"ServersPage", "add_kind", []string{state.KindWorker, state.KindClusterNode}},
+		{"ServerProblem", "code", []string{hub.ProblemJoinVoided, hub.ProblemRevokeParked, hub.ProblemRevoking, hub.ProblemOffline, hub.ProblemAgentError}},
 		{"DoctorFinding", "severity", []string{string(doctor.Problem), string(doctor.Warning), string(doctor.Info)}},
 		{"DoctorFinding", "fix_class", []string{string(doctor.FixOneClick), string(doctor.FixExplain), string(doctor.FixLink)}},
 	} {

@@ -7249,6 +7249,23 @@ export interface components {
             ingress?: boolean;
             storage?: boolean;
             revoke_confirmed?: boolean;
+            /** @description Why the server needs attention (contract §17.3); null when none. */
+            problem: components["schemas"]["ServerProblem"] | null;
+            /** @description The primary's and each worker's schedule (an unset mode is off); null for a cluster node. */
+            backup_schedule: components["schemas"]["BackupSchedule"] | null;
+        };
+        /** @description A server's problem (hub.ServerProblem, contract §17.3). The detail is the view's error text. */
+        ServerProblem: {
+            /**
+             * @description From a closed list, the first that matches in this order. The UI words it; an unknown code is still shown.
+             * @enum {string}
+             */
+            code: "join_voided" | "revoke_parked" | "revoking" | "offline" | "agent_error";
+            /**
+             * Format: date-time
+             * @description When it started; the zero time 0001-01-01T00:00:00Z when unknown.
+             */
+            since: string;
         };
         /** @description One added domain (domains.Domain; contract §12.2). */
         DomainView: {

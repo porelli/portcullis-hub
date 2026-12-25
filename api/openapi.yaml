@@ -11610,7 +11610,27 @@ components:
         ingress: {type: boolean}
         storage: {type: boolean}
         revoke_confirmed: {type: boolean}
-      required: [id, name, state, runtime, rootless, arch, cpus, mem_bytes, disk_total, disk_free, data_total, data_free, instances]
+        problem:
+          description: Why the server needs attention (contract §17.3); null when none.
+          oneOf: [{$ref: "#/components/schemas/ServerProblem"}, {type: "null"}]
+        backup_schedule:
+          description: The primary's and each worker's schedule (an unset mode is off); null for a cluster node.
+          oneOf: [{$ref: "#/components/schemas/BackupSchedule"}, {type: "null"}]
+      required: [id, name, state, runtime, rootless, arch, cpus, mem_bytes, disk_total, disk_free, data_total, data_free, instances, problem, backup_schedule]
+    ServerProblem:
+      type: object
+      description: A server's problem (hub.ServerProblem, contract §17.3). The detail is the view's error text.
+      additionalProperties: false
+      properties:
+        code:
+          type: string
+          description: From a closed list, the first that matches in this order. The UI words it; an unknown code is still shown.
+          enum: [join_voided, revoke_parked, revoking, offline, agent_error]
+        since:
+          type: string
+          format: date-time
+          description: When it started; the zero time 0001-01-01T00:00:00Z when unknown.
+      required: [code, since]
     DomainView:
       type: object
       description: One added domain (domains.Domain; contract §12.2).

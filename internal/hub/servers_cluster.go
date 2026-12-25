@@ -1561,11 +1561,18 @@ func clusterViewFields(v *ServerView, s state.Server) {
 	}
 	v.Runtime = "kubernetes"
 	v.RevokeConfirmed = s.State == ServerRevoked && s.RevokeConfirmed
+	// The problem (contract §17.3), first match: join_voided,
+	// revoke_parked, revoking; since when the Hub recorded the revoke
+	// (RevokeAt, zero when not recorded).
 	switch {
 	case s.State == ServerRevoked && s.RevokeVoidOnly:
 		v.Error = VoidedText
+		v.Problem = &ServerProblem{Code: ProblemJoinVoided, Since: s.RevokeAt}
 	case s.State == ServerRevoked && s.RevokeParked != "":
 		v.Error = ParkedLine(s.RevokeParked)
+		v.Problem = &ServerProblem{Code: ProblemRevokeParked, Since: s.RevokeAt}
+	case s.State == ServerRevoked && !s.RevokeConfirmed:
+		v.Problem = &ServerProblem{Code: ProblemRevoking, Since: s.RevokeAt}
 	}
 }
 

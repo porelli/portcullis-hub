@@ -64,6 +64,9 @@ type pollState struct {
 	misses int
 	reason string         // why it is offline ("" = none known)
 	info   *agentapi.Info // the last /v1/info
+	// since: the first failed poll since the last good one (zero: none;
+	// the list's problem.since, contract §17.3).
+	since time.Time
 	// renewing: a renewal is switching the worker's certificate (an
 	// identity mismatch meanwhile isn't one).
 	renewing bool
@@ -94,6 +97,19 @@ func (h *Hub) notePoll(id string, info *agentapi.Info, reason string) {
 		ps.info, ps.misses = &i, 0
 	}
 	ps.reason = untrusted(reason, 300) // the agent's words may be in it (L4)
+	if ps.reason == "" {
+		ps.since = time.Time{}
+	} else {
+		ps.failedAt(h.now())
+	}
+}
+
+// failedAt notes a failed poll at now: the first one since the last good
+// poll is kept. Caller holds srvMu.
+func (ps *pollState) failedAt(now time.Time) {
+	if ps.since.IsZero() {
+		ps.since = now.UTC()
+	}
 }
 
 // RunServers runs the servers loop every `every` (30 s) until ctx ends.
@@ -344,6 +360,7 @@ func (h *Hub) pollMiss(id, why string) {
 	h.srvMu.Lock()
 	ps := h.pollOf(id)
 	ps.misses++
+	ps.failedAt(h.now())
 	n := ps.misses
 	h.srvMu.Unlock()
 	if n >= pollMisses {
@@ -354,7 +371,9 @@ func (h *Hub) pollMiss(id, why string) {
 // setOffline marks a ready server offline (why kept for the view).
 func (h *Hub) setOffline(id, why string) {
 	h.srvMu.Lock()
-	h.pollOf(id).reason = why
+	ps := h.pollOf(id)
+	ps.reason = why
+	ps.failedAt(h.now())
 	h.srvMu.Unlock()
 	h.mu.Lock()
 	s, ok := h.st.Servers[id]
