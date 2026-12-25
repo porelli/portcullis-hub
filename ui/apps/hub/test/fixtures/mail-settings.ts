@@ -64,3 +64,31 @@ export const HOSTILE_VOID = { reason: 'restore', since: '2026-11-17T00:00:00Z', 
 export function mailStatus(p: MailProviderSummary | null, over: Partial<MailStatusView> = {}): MailStatusView {
   return { mail: 'on', reachable: true, status: null, domains: [], provider: p, ...over };
 }
+
+/**
+ * TestSettingsMailPanel's view (Plan 7d Task 5): the main domain on with
+ * no groups, team-b draining with the hostile group "team_b<x>", spamcop
+ * off, "a.example" always accepted, and the "team_b = 20" quota as a
+ * saved row (q-1) plus a second one (q-2) for the per-row refusal.
+ */
+export function mailPanelView(over: Partial<MailSettingsView> = {}): MailSettingsView {
+  return mailView({
+    domains: [
+      { name: 'example.org', enabled: true, state: 'on', groups: [], main: true },
+      { name: 'team-b.example.net', enabled: false, state: 'draining', groups: ['team_b<x>'], main: false },
+    ],
+    spam: {
+      reject_score: 15,
+      junk_score: 5,
+      dnsbl: { spamhaus: true, spamcop: false, barracuda: true },
+      allow: ['a.example'],
+      block: [],
+    },
+    limits: { recipients_per_hour: 300, recipients_per_day: 1000 },
+    quotas: [
+      { id: 'q-1', group: 'team_b', bytes: 21474836480 },
+      { id: 'q-2', group: 'family', bytes: 5 * 1024 ** 3 },
+    ],
+    ...over,
+  });
+}
