@@ -50,7 +50,7 @@ func Compile(in Input) (*Compiled, error) {
 		a.p[u.principal()] = true
 		a.g[u.grant] = true
 		g := c.grant(u.grant)
-		for _, x := range cliapi.ExtensionList(g.PortForwarding, g.AgentForwarding) {
+		for _, x := range cliapi.ExtensionList(approvedForwarding(g)) {
 			a.e[x] = true
 		}
 		if u.until.Before(a.until) {
@@ -80,7 +80,8 @@ func Compile(in Input) (*Compiled, error) {
 			if g.HostGroup != hg {
 				continue
 			}
-			pf, af = pf || g.PortForwarding, af || g.AgentForwarding
+			gpf, gaf := approvedForwarding(g)
+			pf, af = pf || gpf, af || gaf
 			maxH = max(maxH, GrantTTLHours(g, st.Settings))
 		}
 		if len(ps) > cliapi.MaxRolePrincipals {
@@ -126,6 +127,15 @@ func Compile(in Input) (*Compiled, error) {
 	}
 	c.NeedUIDs = sortedKeys(need)
 	return c, nil
+}
+
+// approvedForwarding is the grant's port and agent forwarding, each only
+// once the grant was saved through the privileged path (both are
+// privileged): a grant stored before a rule change (port forwarding,
+// 2026-12-24) gets neither until an administrator saves it again (fail
+// closed).
+func approvedForwarding(g state.SSHGrant) (pf, af bool) {
+	return g.PortForwarding && g.PrivilegedSave, g.AgentForwarding && g.PrivilegedSave
 }
 
 // uses lists every (grant, person, account) that applies now, sorted by

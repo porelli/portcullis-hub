@@ -121,7 +121,7 @@ func TestMergeTTLEarliestBound(t *testing.T) {
 	in := example()
 	// Two grants on web for alice: 2 h and 6 h; the setting is 8 h.
 	in.State.Grants[0].TTLHours = 6
-	in.State.Grants = append(in.State.Grants, state.SSHGrant{ID: "g-web2", Group: "ssh_admins", GroupID: 12, HostGroup: "web", Accounts: []string{"{username}"}, Sudo: "none", TTLHours: 2, PortForwarding: true})
+	in.State.Grants = append(in.State.Grants, state.SSHGrant{ID: "g-web2", Group: "ssh_admins", GroupID: 12, HostGroup: "web", Accounts: []string{"{username}"}, Sudo: "none", TTLHours: 2, PortForwarding: true, PrivilegedSave: true})
 	c := mustCompile(t, in)
 	p := c.People["alice"].HostGroups["web"]
 	if !p.Until.Equal(now.Add(2 * time.Hour)) {
@@ -240,6 +240,19 @@ func TestRuleChangeNotApproved(t *testing.T) {
 	}
 	if n == 0 {
 		t.Fatal("no use of g-pf (bob is in ssh_deploy)")
+	}
+	// Nor its forwarding: neither bob's certificate nor the role allows it.
+	if x := c.People["bob"].HostGroups["web"].Extensions; slices.Contains(x, cliapi.ExtPortForwarding) {
+		t.Errorf("bob's extensions %v", x)
+	}
+	if r := c.Roles["web"]; strings.Contains(r.Extensions, cliapi.ExtPortForwarding) {
+		t.Errorf("role %+v", r)
+	}
+	// Saved through the privileged path, it forwards.
+	in.State.Grants[len(in.State.Grants)-1].PrivilegedSave = true
+	c = mustCompile(t, in)
+	if x := c.People["bob"].HostGroups["web"].Extensions; !slices.Contains(x, cliapi.ExtPortForwarding) {
+		t.Errorf("approved: bob's extensions %v", x)
 	}
 }
 
