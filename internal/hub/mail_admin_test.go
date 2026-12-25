@@ -2,6 +2,9 @@ package hub
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -307,5 +310,201 @@ func TestMailLANOnlyRefusalPodman(t *testing.T) {
 	f.h.cfg.Runtime = runtime.KindPodman
 	if v := f.h.MailSettingsView(); v.SubmissionLANOnlyRefusal != "LAN-only needs the real client address; rootless Podman rewrites it" {
 		t.Fatalf("podman: %q", v.SubmissionLANOnlyRefusal)
+	}
+}
+
+// wantFieldErr: err is a FieldError of status, field and code with
+// exactly text.
+func wantFieldErr(t *testing.T, name string, err error, status int, field, code, text string) {
+	t.Helper()
+	var fe *FieldError
+	if !errors.As(err, &fe) {
+		t.Errorf("%s: %v is no field refusal", name, err)
+		return
+	}
+	if statusOf(err) != status || fe.Field != field || fe.Code != code || err.Error() != text {
+		t.Errorf("%s: %d %q %q %q, want %d %q %q %q", name, statusOf(err), fe.Field, fe.Code, err.Error(), status, field, code, text)
+	}
+}
+
+// TestMailSettingsViewAdditions (Plan 7d): the main domain is main, an
+// added one isn't; bounds are the checks' constants; the default size
+// is 10 GiB until set, then what was set, kept when absent.
+func TestMailSettingsViewAdditions(t *testing.T) {
+	f := newMailFixture(t)
+	withTeamB(t, f)
+	v := f.h.MailSettingsView()
+	mains := map[string]bool{}
+	for _, d := range v.Domains {
+		mains[d.Name] = d.Main
+	}
+	if len(mains) != 2 || !mains["example.org"] || mains["team-b.example.net"] {
+		t.Fatalf("main %v", mains)
+	}
+	want := MailBounds{
+		JunkScore: MailBound{1, 99}, RejectScore: MailBound{2, 100},
+		RecipientsPerHour: MailBound{1, 100000}, RecipientsPerDay: MailBound{1, 100000},
+		QuotaBytes: MailBound{1, 1 << 40}, QuotaRows: MailBound{0, 100}, ListEntries: MailBound{0, 1000},
+		RelayPort: MailBound{1, 65535}, DurationHours: MailBound{24, 8760},
+	}
+	if v.Bounds != want {
+		t.Fatalf("bounds %+v, want %+v", v.Bounds, want)
+	}
+	if v.QuotaDefaultBytes != 10<<30 {
+		t.Fatalf("default %d", v.QuotaDefaultBytes)
+	}
+	ctx := context.Background()
+	in := goodMailSettings()
+	two := int64(2) << 30
+	in.QuotaDefaultBytes = &two
+	if err := f.h.SetMailSettings(ctx, in, mailAdmin); err != nil {
+		t.Fatal(err)
+	}
+	if v := f.h.MailSettingsView(); v.QuotaDefaultBytes != two {
+		t.Fatalf("default set %d", v.QuotaDefaultBytes)
+	}
+	if err := f.h.SetMailSettings(ctx, goodMailSettings(), mailAdmin); err != nil {
+		t.Fatal(err)
+	}
+	if v := f.h.MailSettingsView(); v.QuotaDefaultBytes != two {
+		t.Fatalf("default absent: %d, want it kept", v.QuotaDefaultBytes)
+	}
+}
+
+// TestMailQuotaRecords (Plan 7d): rows without ids get the next q-<n>
+// in order; kept ids stay; an id is never handed out twice in the list;
+// an unknown id and a group listed twice are refused; the old UI's body
+// (no ids) still saves.
+func TestMailQuotaRecords(t *testing.T) {
+	f := newMailFixture(t)
+	ctx := context.Background()
+	save := func(rows ...state.MailQuotaRow) error {
+		in := goodMailSettings()
+		in.Quotas = rows
+		return f.h.SetMailSettings(ctx, in, mailAdmin)
+	}
+	ids := func() string {
+		var out []string
+		for _, q := range f.h.MailSettingsView().Quotas {
+			out = append(out, fmt.Sprintf("%s:%s:%d", q.ID, q.Group, q.Bytes>>30))
+		}
+		return strings.Join(out, ",")
+	}
+	if err := save(state.MailQuotaRow{Group: "team_b", Bytes: 20 << 30}, state.MailQuotaRow{Group: "mail_users", Bytes: 5 << 30}); err != nil {
+		t.Fatal(err)
+	}
+	if got := ids(); got != "q-1:team_b:20,q-2:mail_users:5" {
+		t.Fatalf("first save %s", got)
+	}
+	if err := save(state.MailQuotaRow{ID: "q-2", Group: "mail_users", Bytes: 6 << 30}, state.MailQuotaRow{Group: "lldap_admin", Bytes: 7 << 30}); err != nil {
+		t.Fatal(err)
+	}
+	if got := ids(); got != "q-2:mail_users:6,q-3:lldap_admin:7" {
+		t.Fatalf("kept and added %s", got)
+	}
+	// q-3 dropped, then a new row: never q-3 again.
+	if err := save(state.MailQuotaRow{ID: "q-2", Group: "mail_users", Bytes: 6 << 30}); err != nil {
+		t.Fatal(err)
+	}
+	if err := save(state.MailQuotaRow{ID: "q-2", Group: "mail_users", Bytes: 6 << 30}, state.MailQuotaRow{Group: "team_b", Bytes: 1 << 30}); err != nil {
+		t.Fatal(err)
+	}
+	if got := ids(); got != "q-2:mail_users:6,q-4:team_b:1" {
+		t.Fatalf("no id reused %s", got)
+	}
+	err := save(state.MailQuotaRow{ID: "q-9", Group: "team_b", Bytes: 1 << 30})
+	wantFieldErr(t, "unknown id", err, 400, "quotas.record.q-9", CodeUnknown, "quota row q-9 isn't one of the saved rows: reload and try again")
+	err = save(state.MailQuotaRow{ID: "q-3", Group: "team_b", Bytes: 1 << 30})
+	wantFieldErr(t, "a dropped id", err, 400, "quotas.record.q-3", CodeUnknown, "quota row q-3 isn't one of the saved rows: reload and try again")
+	err = save(state.MailQuotaRow{ID: "q-2", Group: "team_b", Bytes: 1 << 30}, state.MailQuotaRow{Group: "team_b", Bytes: 2 << 30})
+	wantFieldErr(t, "group twice", err, 400, "quotas.record.q-5.group", CodeTaken, "quota rows: group team_b is listed twice")
+	err = save(state.MailQuotaRow{ID: "q-2", Group: "team_b", Bytes: 1 << 30}, state.MailQuotaRow{ID: "q-2", Group: "mail_users", Bytes: 2 << 30})
+	wantFieldErr(t, "id twice", err, 400, "quotas.record.q-2", CodeTaken, "quota rows: row q-2 is listed twice")
+	if got := ids(); got != "q-2:mail_users:6,q-4:team_b:1" {
+		t.Fatalf("a refused save changed the rows: %s", got)
+	}
+	// The old UI: rows without ids, in the textarea's order.
+	if err := save(state.MailQuotaRow{Group: "mail_users", Bytes: 3 << 30}, state.MailQuotaRow{Group: "team_b", Bytes: 20 << 30}); err != nil {
+		t.Fatal(err)
+	}
+	if got := ids(); got != "q-5:mail_users:3,q-6:team_b:20" {
+		t.Fatalf("old body %s", got)
+	}
+}
+
+// TestMailSettingsFieldRefusals (Plan 7d): every refusal names its field
+// and code, its text unchanged.
+func TestMailSettingsFieldRefusals(t *testing.T) {
+	f := newMailFixture(t)
+	withTeamB(t, f)
+	ctx := context.Background()
+	const spam = "spam scores must satisfy 1 ≤ junk < reject ≤ 100"
+	const durations = "dkim_rotate and former_retention must be durations from 24h to 8760h"
+	relay := func(host string, port int, user, inc string) json.RawMessage {
+		b, _ := json.Marshal(map[string]any{"host": host, "port": port, "username": user, "spf_include": inc})
+		return b
+	}
+	i64 := func(n int64) *int64 { return &n }
+	str := func(s string) *string { return &s }
+	many := make([]state.MailQuotaRow, 101)
+	for i := range many {
+		many[i] = state.MailQuotaRow{Group: "team_b", Bytes: 1}
+	}
+	for _, c := range []struct {
+		name               string
+		mod                func(*MailSettingsInput)
+		field, code, error string
+	}{
+		{"junk 0", func(in *MailSettingsInput) { in.Spam.JunkScore = 0 }, "spam.junk_score", CodeInvalid, spam},
+		{"junk 100", func(in *MailSettingsInput) { in.Spam.JunkScore, in.Spam.RejectScore = 100, 100 }, "spam.junk_score", CodeInvalid, spam},
+		{"junk = reject", func(in *MailSettingsInput) { in.Spam.JunkScore = 15 }, "spam.reject_score", CodeInvalid, spam},
+		{"reject 4 junk 5", func(in *MailSettingsInput) { in.Spam.RejectScore = 4 }, "spam.reject_score", CodeInvalid, spam},
+		{"reject 101", func(in *MailSettingsInput) { in.Spam.RejectScore = 101 }, "spam.reject_score", CodeInvalid, spam},
+		{"limit hour 0", func(in *MailSettingsInput) { in.Limits.RecipientsPerHour = 0 }, "limits.recipients_per_hour", CodeInvalid, "limits must be 1 to 100000"},
+		{"limit day 100001", func(in *MailSettingsInput) { in.Limits.RecipientsPerDay = 100001 }, "limits.recipients_per_day", CodeInvalid, "limits must be 1 to 100000"},
+		{"allow", func(in *MailSettingsInput) { in.Spam.Allow = []string{"not a domain"} }, "spam.allow", CodeInvalid, `allow entry "not a domain" isn't a domain or an address`},
+		{"block", func(in *MailSettingsInput) { in.Spam.Block = []string{"@example.net"} }, "spam.block", CodeInvalid, `block entry "@example.net" isn't a domain or an address`},
+		{"101 rows", func(in *MailSettingsInput) { in.Quotas = many }, "quotas", CodeTooMany, "at most 100 quota rows"},
+		{"no group", func(in *MailSettingsInput) { in.Quotas = []state.MailQuotaRow{{Group: "nope", Bytes: 1}} }, "quotas.record.q-1.group", CodeUnknown, `quota row: no group "nope"`},
+		{"size 0", func(in *MailSettingsInput) { in.Quotas = []state.MailQuotaRow{{Group: "team_b", Bytes: 0}} }, "quotas.record.q-1.bytes", CodeInvalid, "quota row team_b: the size must be more than 0 and at most 1 TiB"},
+		{"size over 1 TiB", func(in *MailSettingsInput) {
+			in.Quotas = []state.MailQuotaRow{{Group: "team_b", Bytes: state.MaxMailQuotaBytes + 1}}
+		}, "quotas.record.q-1.bytes", CodeInvalid, "quota row team_b: the size must be more than 0 and at most 1 TiB"},
+		{"default 0", func(in *MailSettingsInput) { in.QuotaDefaultBytes = i64(0) }, "quota_default_bytes", CodeInvalid, "the default mailbox size must be more than 0 and at most 1 TiB"},
+		{"default over 1 TiB", func(in *MailSettingsInput) { in.QuotaDefaultBytes = i64(state.MaxMailQuotaBytes + 1) }, "quota_default_bytes", CodeInvalid, "the default mailbox size must be more than 0 and at most 1 TiB"},
+		{"relay host", func(in *MailSettingsInput) { in.Relay = relay("bad host", 587, "", "") }, "relay.host", CodeInvalid, `relay host "bad host" isn't a host name`},
+		{"relay port", func(in *MailSettingsInput) { in.Relay = relay("smtp.example.net", 0, "", "") }, "relay.port", CodeInvalid, "relay port must be 1 to 65535"},
+		{"relay username", func(in *MailSettingsInput) { in.Relay = relay("smtp.example.net", 587, "a\nb", "") }, "relay.username", CodeInvalid, "the relay username must be one line of at most 255 characters"},
+		{"relay spf_include", func(in *MailSettingsInput) { in.Relay = relay("smtp.example.net", 587, "", "-bad-") }, "relay.spf_include", CodeInvalid, `relay spf_include "-bad-" isn't a host name`},
+		{"dkim_rotate", func(in *MailSettingsInput) { in.DKIMRotate = str("1h") }, "dkim_rotate", CodeInvalid, durations},
+		{"former_retention", func(in *MailSettingsInput) { in.FormerRetention = str("9000h") }, "former_retention", CodeInvalid, durations},
+		{"primary unknown", func(in *MailSettingsInput) { in.PrimaryDomain = "other.example" }, "primary_domain", CodeInvalid, "the primary domain must be the main domain or an assignable added domain"},
+		{"primary mail off", func(in *MailSettingsInput) { in.PrimaryDomain = "team-b.example.net" }, "primary_domain", CodeInvalid, "turn mail on for team-b.example.net first"},
+	} {
+		in := goodMailSettings()
+		c.mod(&in)
+		wantFieldErr(t, c.name, f.h.SetMailSettings(ctx, in, mailAdmin), 400, c.field, c.code, c.error)
+	}
+	// A save that needs the fresh sign-in, without one: Plan 6's kind,
+	// the text unchanged.
+	in := goodMailSettings()
+	in.DKIMRotate = str("2160h")
+	err := f.h.SetMailSettings(ctx, in, mailAdmin)
+	if statusOf(err) != 403 || KindOf(err) != KindFreshAuthRequired || err.Error() != "changing the relay, DKIM rotation or former retention needs a fresh sign-in" {
+		t.Errorf("no proof: %d %q %q", statusOf(err), KindOf(err), err)
+	}
+
+	// SetMailDomain.
+	err = f.h.SetMailDomain(ctx, "example.org", false, nil, mailAdmin)
+	wantFieldErr(t, "primary off", err, 409, "domains.example.org", CodeInUse, "example.org is the primary mail domain: pick another one first")
+	err = f.h.SetMailDomain(ctx, "team-b.example.net", true, []string{"no-such-group"}, mailAdmin)
+	wantFieldErr(t, "domain group", err, 400, "domains.team-b.example.net.groups", CodeUnknown, `no group "no-such-group"`)
+	f.h.mu.Lock()
+	f.h.st.Instances["grafana-b"] = state.Instance{Template: "grafana", Hosts: map[string]string{"grafana": "autoconfig.team-b.example.net"}}
+	f.h.mu.Unlock()
+	err = f.h.SetMailDomain(ctx, "team-b.example.net", true, nil, mailAdmin)
+	wantFieldErr(t, "reserved host", err, 409, "domains.team-b.example.net", CodeInUse, "instance grafana-b uses autoconfig.team-b.example.net, which mail reserves on team-b.example.net: move it first")
+	if by := InUseBy(err); len(by) != 1 || by[0] != (InUseRef{Kind: "instance", ID: "grafana-b"}) {
+		t.Errorf("reserved host by %v", by)
 	}
 }

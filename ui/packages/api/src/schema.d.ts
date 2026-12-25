@@ -2454,6 +2454,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Confirm the pending mass removal
+         * @description Contract §19.9: accounts exactly the pending set's uuids (409 when it changed), confirm the pending removal's confirm_phrase (400 before the proof is spent), and the fresh sign-in proof (403). Full administrators only, browser only (AI and MCP refused); audited mail.confirm_removal.
+         */
         post: operations["postMailConfirmRemoval"];
         delete?: never;
         options?: never;
@@ -2469,6 +2473,10 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
+        /**
+         * Turn mail on or off for a domain and set its groups
+         * @description Contract §19.9: the main domain or an added domain (404 otherwise). Refusals name their field: domains.<name>.groups (400 unknown, a group that doesn't exist), domains.<name> (409 in_use: the primary mail domain, or an instance using a hostname mail reserves there, named in X-Portcullis-Error-By). Admins only; audited mail.domain.
+         */
         put: operations["putMailDomainsByName"];
         post?: never;
         delete?: never;
@@ -2524,7 +2532,15 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * Settings → Mail
+         * @description Contract §19.9: the Hub's own mail settings (also with mail off), the bounds the save checks, and the Hub listener's fresh sign-in parameters. The relay password is never returned (password_set). Admins only; Cache-Control no-store.
+         */
         get: operations["getMailSettings"];
+        /**
+         * Save Settings → Mail
+         * @description Contract §19.9: values outside bounds are 400 {error, field, code}, the field one of spam.junk_score, spam.reject_score, spam.allow, spam.block, limits.recipients_per_hour, limits.recipients_per_day, quotas, quotas.record.<id>, quotas.record.<id>.group, quotas.record.<id>.bytes, quota_default_bytes, relay, relay.host, relay.port, relay.username, relay.spf_include, relay.password, dkim_rotate, former_retention, primary_domain. A change of the relay, dkim_rotate or former_retention needs the fresh sign-in proof (403 fresh_auth_required) and is never an AI's or MCP's (403). Never echoes the relay password. Admins only; audited mail.settings.
+         */
         put: operations["putMailSettings"];
         post?: never;
         delete?: never;
@@ -5713,6 +5729,179 @@ export interface components {
             server: string;
             /** Format: date-time */
             at: string;
+        };
+        /** @description One value's inclusive range. */
+        MailBound: {
+            min: number;
+            max: number;
+        };
+        /** @description Settings → Mail's ranges (hub.MailBounds), from the constants the save checks: junk_score 1–99, reject_score 2–100 and above junk_score, recipients_per_hour and recipients_per_day 1–100000, quota_bytes 1 B–1 TiB (a row's and the default), quota_rows 0–100, list_entries 0–1000 (allow, block), relay_port 1–65535, duration_hours 24–8760 (dkim_rotate, former_retention). */
+        MailBounds: {
+            junk_score: components["schemas"]["MailBound"];
+            reject_score: components["schemas"]["MailBound"];
+            recipients_per_hour: components["schemas"]["MailBound"];
+            recipients_per_day: components["schemas"]["MailBound"];
+            quota_bytes: components["schemas"]["MailBound"];
+            quota_rows: components["schemas"]["MailBound"];
+            list_entries: components["schemas"]["MailBound"];
+            relay_port: components["schemas"]["MailBound"];
+            duration_hours: components["schemas"]["MailBound"];
+        };
+        /** @description One domain of Settings → Mail. */
+        MailDomainView: {
+            name: string;
+            enabled: boolean;
+            /** @enum {string} */
+            state: "on" | "draining" | "off";
+            groups: string[];
+            /** @description The main domain (empty groups = every mailbox; on an added domain empty groups = nobody). */
+            main: boolean;
+        };
+        MailDNSBL: {
+            spamhaus: boolean;
+            spamcop: boolean;
+            barracuda: boolean;
+        };
+        /** @description The spam filter's settings. */
+        MailSpamView: {
+            reject_score: number;
+            junk_score: number;
+            dnsbl: components["schemas"]["MailDNSBL"];
+            allow: string[];
+            block: string[];
+        };
+        /** @description The per-account outbound limits. */
+        MailLimits: {
+            recipients_per_hour: number;
+            recipients_per_day: number;
+        };
+        /** @description A quota row: the members of group get bytes. id is q-<n>, Hub-assigned, unique in the list and never reused within it ("" on a row saved before ids, until the next save). The rows are unordered: a person gets the largest of the rows they match. */
+        MailQuotaRow: {
+            id: string;
+            group: string;
+            bytes: number;
+        };
+        /** @description A quota row in a save; without id it is a new row (it gets the next q-<n>). */
+        MailQuotaRowInput: {
+            id?: string;
+            group: string;
+            bytes: number;
+        };
+        /** @description A group made a list. */
+        MailListView: {
+            group: string;
+            address: string;
+            domain: string;
+            /** @enum {string} */
+            posting: "members" | "anyone";
+        };
+        /** @description The outbound relay (never its password). */
+        MailRelayView: {
+            host: string;
+            port: number;
+            username: string;
+            spf_include: string;
+            password_set: boolean;
+        };
+        /** @description The relay in a save; password write-only (absent keeps it, "" clears it). */
+        MailRelayInput: {
+            host: string;
+            port: number;
+            username: string;
+            spf_include: string;
+            password?: string;
+        };
+        MailPendingAccount: {
+            username: string;
+            uuid: string;
+            /** @description Their mail passwords are revoked (false while that is retried). */
+            revoked: boolean;
+        };
+        /** @description A mass removal the provider refused, waiting for an administrator's confirmation. */
+        MailPendingView: {
+            /** Format: date-time */
+            since: string;
+            accounts: components["schemas"]["MailPendingAccount"][];
+            confirmed: boolean;
+            confirm_phrase: string;
+        };
+        /** @description Settings → Mail (hub.MailSettingsView); the PUT answers it. */
+        MailSettingsView: {
+            /** @enum {string} */
+            mail: "on" | "off";
+            kubernetes: boolean;
+            hostname: string;
+            primary_domain: string;
+            domains: components["schemas"]["MailDomainView"][];
+            spam: components["schemas"]["MailSpamView"];
+            limits: components["schemas"]["MailLimits"];
+            quotas: components["schemas"]["MailQuotaRow"][];
+            /** @description The size of a person in no row (10 GiB unless set). */
+            quota_default_bytes: number;
+            bounds: components["schemas"]["MailBounds"];
+            lists: components["schemas"]["MailListView"][];
+            relay: components["schemas"]["MailRelayView"] | null;
+            submission_lan_only: boolean;
+            dkim_rotate: string;
+            former_retention: string;
+            /** @description Rootless Podman only. */
+            submission_lan_only_refusal?: string;
+            pending_removal: components["schemas"]["MailPendingView"] | null;
+            /** @description Mail is on but can't be managed. */
+            problem?: string;
+        };
+        /** @description GET /api/mail/settings' answer, MailSettingsView's keys and the Hub listener's fresh sign-in parameters. */
+        MailSettingsGetView: {
+            /** @enum {string} */
+            mail: "on" | "off";
+            kubernetes: boolean;
+            hostname: string;
+            primary_domain: string;
+            domains: components["schemas"]["MailDomainView"][];
+            spam: components["schemas"]["MailSpamView"];
+            limits: components["schemas"]["MailLimits"];
+            quotas: components["schemas"]["MailQuotaRow"][];
+            /** @description The size of a person in no row (10 GiB unless set). */
+            quota_default_bytes: number;
+            bounds: components["schemas"]["MailBounds"];
+            lists: components["schemas"]["MailListView"][];
+            relay: components["schemas"]["MailRelayView"] | null;
+            submission_lan_only: boolean;
+            dkim_rotate: string;
+            former_retention: string;
+            /** @description Rootless Podman only. */
+            submission_lan_only_refusal?: string;
+            pending_removal: components["schemas"]["MailPendingView"] | null;
+            /** @description Mail is on but can't be managed. */
+            problem?: string;
+            fresh_auth: components["schemas"]["FreshAuthInfo"] | null;
+        };
+        /** @description PUT /api/mail/settings' body. quota_default_bytes, relay, dkim_rotate and former_retention absent keep what is saved; relay null clears it. The proof (code, code_verifier, nonce) is needed for a change of the relay, dkim_rotate or former_retention. */
+        MailSettingsInput: {
+            primary_domain: string;
+            spam: components["schemas"]["MailSpamView"];
+            limits: components["schemas"]["MailLimits"];
+            quotas: components["schemas"]["MailQuotaRowInput"][];
+            quota_default_bytes?: number;
+            relay?: components["schemas"]["MailRelayInput"] | null;
+            dkim_rotate?: string;
+            former_retention?: string;
+            code?: string;
+            code_verifier?: string;
+            nonce?: string;
+        };
+        /** @description PUT /api/mail/domains/{name}'s body. */
+        MailDomainBody: {
+            enabled: boolean;
+            groups: string[];
+        };
+        /** @description POST /api/mail/confirm-removal's body (the pending set's uuids, the phrase, the proof). */
+        MailConfirmRemovalBody: {
+            accounts: string[];
+            confirm: string;
+            code: string;
+            code_verifier: string;
+            nonce: string;
         };
         /** @description GET /api/instances/{id}/mail-provider's answer (the view plus fresh sign-in params). */
         MailProviderGetView: {
@@ -13837,20 +14026,18 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": components["schemas"]["MailConfirmRemovalBody"];
             };
         };
         responses: {
-            /** @description OK (schema todo) */
-            200: {
+            /** @description Confirmed; the next document carries confirm_mass_removal. */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": unknown;
-                };
+                content?: never;
             };
             /** @description An error */
             default: {
@@ -13874,19 +14061,19 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": components["schemas"]["MailDomainBody"];
             };
         };
         responses: {
-            /** @description OK (schema todo) */
+            /** @description Saved; the settings as they are now. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["MailSettingsView"];
                 };
             };
             /** @description An error */
@@ -13981,13 +14168,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The mail settings. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["MailSettingsGetView"];
                 };
             };
             /** @description An error */
@@ -14010,19 +14197,19 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": components["schemas"]["MailSettingsInput"];
             };
         };
         responses: {
-            /** @description OK (schema todo) */
+            /** @description Saved; the settings as they are now (rows with their ids). */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["MailSettingsView"];
                 };
             };
             /** @description An error */

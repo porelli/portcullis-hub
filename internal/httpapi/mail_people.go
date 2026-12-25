@@ -27,6 +27,13 @@ func (s *Server) registerMyMail(mux routeMux) {
 // with their fixed text, anything else 503 generic (the cause logged).
 func mailErr(w http.ResponseWriter, what string, err error) {
 	var se *hub.StatusError
+	var fe *hub.FieldError
+	if errors.As(err, &fe) && fe.Status >= 400 && fe.Status < 500 {
+		// A refusal naming its field (Plan 7d): {error, field, code},
+		// the error the same text.
+		writeErr(w, err, fe.Status)
+		return
+	}
 	if errors.As(err, &se) && (se.Status >= 400 && se.Status < 500 || se.Status == http.StatusServiceUnavailable && hub.IsMailUnavailable(err)) {
 		setErrorHeaders(w, err)
 		http.Error(w, se.Error(), se.Status)

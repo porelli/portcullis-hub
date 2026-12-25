@@ -302,8 +302,9 @@ func BuildMailState(in MailBuildInput) (*mailprovider.MailState, []string) {
 	return doc, notes
 }
 
-// mailQuota is u's quota: the largest of the rows of groups u is in, else
-// the default (10 GiB).
+// mailQuota is u's quota: the largest of the rows of groups u is in
+// (their order means nothing), else the default size (10 GiB unless
+// quota_default_bytes is set).
 func mailQuota(st state.MailSettings, m *directory.Membership, u string) int64 {
 	var q int64
 	for _, r := range st.Quotas {
@@ -312,9 +313,17 @@ func mailQuota(st state.MailSettings, m *directory.Membership, u string) int64 {
 		}
 	}
 	if q == 0 {
-		q = state.DefaultMailQuotaBytes
+		q = mailQuotaDefault(st)
 	}
 	return q
+}
+
+// mailQuotaDefault is the size of a person in no quota row.
+func mailQuotaDefault(st state.MailSettings) int64 {
+	if st.QuotaDefaultBytes > 0 {
+		return st.QuotaDefaultBytes
+	}
+	return state.DefaultMailQuotaBytes
 }
 
 // mailDiff classifies the change from one document to the next.

@@ -225,3 +225,33 @@ func TestMailDiff(t *testing.T) {
 		t.Errorf("first: %+v", d)
 	}
 }
+
+// TestMailQuotaLargestStillWins (Plan 7d): the largest matching row wins
+// whatever the rows' order; a person in no row gets the default, 10 GiB
+// unless quota_default_bytes says otherwise.
+func TestMailQuotaLargestStillWins(t *testing.T) {
+	m := &directory.Membership{
+		Users:   map[string]map[string]int{"ann": {"family": 1, "kids": 2}, "ben": {}},
+		Groups:  map[string]directory.MemberGroup{"family": {ID: 1, Members: []string{"ann"}}, "kids": {ID: 2, Members: []string{"ann"}}},
+		Expired: map[string]map[string]bool{},
+	}
+	family := state.MailQuotaRow{ID: "q-1", Group: "family", Bytes: 25 << 30}
+	kids := state.MailQuotaRow{ID: "q-2", Group: "kids", Bytes: 5 << 30}
+	st := state.DefaultMailSettings()
+	for _, rows := range [][]state.MailQuotaRow{{family, kids}, {kids, family}} {
+		st.Quotas = rows
+		if q := mailQuota(st, m, "ann"); q != 25<<30 {
+			t.Errorf("rows %v: ann %d, want 25 GiB", rows, q)
+		}
+	}
+	if q := mailQuota(st, m, "ben"); q != 10<<30 {
+		t.Errorf("ben %d, want 10 GiB", q)
+	}
+	st.QuotaDefaultBytes = 2 << 30
+	if q := mailQuota(st, m, "ben"); q != 2<<30 {
+		t.Errorf("ben with a default %d, want 2 GiB", q)
+	}
+	if q := mailQuota(st, m, "ann"); q != 25<<30 {
+		t.Errorf("ann with a default %d, want 25 GiB", q)
+	}
+}

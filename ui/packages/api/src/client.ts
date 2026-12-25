@@ -220,6 +220,32 @@ export type MailStatusView = components['schemas']['MailStatusView'];
 export type MailVoidView = components['schemas']['MailVoidView'];
 export type MailHold = components['schemas']['MailHold'];
 export type MailProviderSummary = components['schemas']['MailProviderSummary'];
+
+// Settings → Mail (Plan 7d; contract §19.9).
+/** Settings → Mail: the PUTs' 200 answer. */
+export type MailSettingsView = components['schemas']['MailSettingsView'];
+/** GET /api/mail/settings: MailSettingsView and fresh_auth. */
+export type MailSettingsGetView = components['schemas']['MailSettingsGetView'];
+export type MailDomainView = components['schemas']['MailDomainView'];
+/** A quota row as the view has it (id q-<n>; "" on a row saved before ids). */
+export type MailQuotaRow = components['schemas']['MailQuotaRow'];
+/** A quota row in a save (no id: a new row). */
+export type MailQuotaRowInput = components['schemas']['MailQuotaRowInput'];
+export type MailBounds = components['schemas']['MailBounds'];
+export type MailBound = components['schemas']['MailBound'];
+export type MailRelayView = components['schemas']['MailRelayView'];
+/** The relay in a save (password write-only: absent keeps it, "" clears it). */
+export type MailRelayInput = components['schemas']['MailRelayInput'];
+export type MailPendingView = components['schemas']['MailPendingView'];
+export type MailSpamView = components['schemas']['MailSpamView'];
+export type MailLimits = components['schemas']['MailLimits'];
+export type MailListView = components['schemas']['MailListView'];
+/** PUT /api/mail/settings's body. */
+export type MailSettingsInput = components['schemas']['MailSettingsInput'];
+/** PUT /api/mail/domains/{name}'s body. */
+export type MailDomainBody = components['schemas']['MailDomainBody'];
+/** POST /api/mail/confirm-removal's body. */
+export type MailConfirmRemovalBody = components['schemas']['MailConfirmRemovalBody'];
 /** GET /api/instances/{id}/ai. */
 export type InstanceAIView = components['schemas']['InstanceAIView'];
 /** PUT /api/instances/{id}/ai's body. */

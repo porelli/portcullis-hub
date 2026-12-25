@@ -212,6 +212,92 @@ func TestNoMailCredentialTool(t *testing.T) {
 }
 
 // TestMainDomainMailFixOpPoll: a DMARC promote on the main domain runs
+// mailSettingsBody is a PUT /api/mail/settings body: the saved everyday
+// settings and the given extra keys (raw JSON members, "" = none).
+func mailSettingsBody(extra string) string {
+	b := `{"primary_domain":"example.org","spam":{"reject_score":15,"junk_score":5,"dnsbl":{"spamhaus":true,"spamcop":true,"barracuda":true},"allow":[],"block":[]},` +
+		`"limits":{"recipients_per_hour":300,"recipients_per_day":1000},"quotas":[]`
+	if extra != "" {
+		b += "," + extra
+	}
+	return b + "}"
+}
+
+// TestMailRefusalsNeverCarryThePassword (Plan 7d Review Focus 2): a
+// relay save with a password, refused for each relay field and for the
+// missing fresh sign-in, carries the password in no body, header or
+// audit line; each relay refusal names its field.
+func TestMailRefusalsNeverCarryThePassword(t *testing.T) {
+	e, _, _ := mailHelpEnv(t)
+	const pw = "s3cr3t-pw"
+	for _, c := range []struct {
+		name, relay, field string
+		status             int
+	}{
+		{"host", `{"host":"bad host","port":587,"username":"u","spf_include":"","password":"` + pw + `"}`, "relay.host", 400},
+		{"port", `{"host":"smtp.example.net","port":0,"username":"u","spf_include":"","password":"` + pw + `"}`, "relay.port", 400},
+		{"username", `{"host":"smtp.example.net","port":587,"username":"a\nb","spf_include":"","password":"` + pw + `"}`, "relay.username", 400},
+		{"spf_include", `{"host":"smtp.example.net","port":587,"username":"u","spf_include":"-bad-","password":"` + pw + `"}`, "relay.spf_include", 400},
+		{"password", `{"host":"smtp.example.net","port":587,"username":"u","spf_include":"","password":"` + pw + `\n"}`, "relay.password", 400},
+		{"no proof", `{"host":"smtp.example.net","port":587,"username":"u","spf_include":"","password":"` + pw + `"}`, "", 403},
+	} {
+		r, b := doAs(t, e.hub, "ann", "PUT", "/api/mail/settings", mailSettingsBody(`"relay":`+c.relay))
+		if r.StatusCode != c.status {
+			t.Errorf("%s: %d %s", c.name, r.StatusCode, b)
+			continue
+		}
+		if strings.Contains(b, pw) {
+			t.Errorf("%s: the body carries the password: %s", c.name, b)
+		}
+		for k, vs := range r.Header {
+			for _, v := range vs {
+				if strings.Contains(v, pw) {
+					t.Errorf("%s: header %s carries the password", c.name, k)
+				}
+			}
+		}
+		if c.field != "" {
+			var fe struct{ Error, Field, Code string }
+			if json.Unmarshal([]byte(b), &fe) != nil || fe.Field != c.field || fe.Code != "invalid" {
+				t.Errorf("%s: %s, want field %s code invalid", c.name, b, c.field)
+			}
+		} else if k := r.Header.Get(ErrorKindHeader); k != hub.KindFreshAuthRequired {
+			t.Errorf("%s: kind %q", c.name, k)
+		}
+	}
+	raw, err := os.ReadFile(e.audit)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(raw), pw) {
+		t.Fatal("the audit log carries the password")
+	}
+	if n := strings.Count(string(raw), `"mail.settings"`); n < 6 {
+		t.Fatalf("%d mail.settings audit lines, want the 6 refusals", n)
+	}
+}
+
+// TestMailSettingsQuotaRecordsHTTP (Plan 7d): the view carries the rows'
+// ids, main, bounds and the default size; a row's refusal is {error,
+// field, code}.
+func TestMailSettingsQuotaRecordsHTTP(t *testing.T) {
+	e, _, _ := mailHelpEnv(t)
+	e.ll.AddGroup("family")
+	r, b := doAs(t, e.hub, "ann", "PUT", "/api/mail/settings",
+		strings.Replace(mailSettingsBody(`"quota_default_bytes":2147483648`), `"quotas":[]`, `"quotas":[{"group":"family","bytes":1073741824}]`, 1))
+	if r.StatusCode != 200 || !strings.Contains(b, `"quotas":[{"id":"q-1","group":"family","bytes":1073741824}]`) || !strings.Contains(b, `"quota_default_bytes":2147483648`) {
+		t.Fatalf("save %d %s", r.StatusCode, b)
+	}
+	r, b = doAs(t, e.hub, "ann", "GET", "/api/mail/settings", "")
+	if r.StatusCode != 200 || !strings.Contains(b, `"main":true`) || !strings.Contains(b, `"duration_hours":{"min":24,"max":8760}`) {
+		t.Fatalf("view %d %s", r.StatusCode, b)
+	}
+	r, b = doAs(t, e.hub, "ann", "PUT", "/api/mail/settings", strings.Replace(mailSettingsBody(""), `"quotas":[]`, `"quotas":[{"id":"q-9","group":"family","bytes":1}]`, 1))
+	if r.StatusCode != 400 || b != `{"code":"unknown","error":"quota row q-9 isn't one of the saved rows: reload and try again","field":"quotas.record.q-9"}`+"\n" {
+		t.Fatalf("unknown id %d %q", r.StatusCode, b)
+	}
+}
+
 // under _domain.<main> and GET /api/domains/{main}/op answers its record
 // (contract §14.6: the main domain's mail fixes poll there too).
 func TestMainDomainMailFixOpPoll(t *testing.T) {
