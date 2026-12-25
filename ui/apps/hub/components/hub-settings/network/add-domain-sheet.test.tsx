@@ -55,6 +55,12 @@ describe('<AddDomainSheet>', () => {
     expect(sheet.textContent).toContain('Settings → Network → Domains');
     const form = sheet.querySelector('form#domain-add-form')!;
     expect(form).not.toBeNull();
+    // Final review I1: the form opts out of the password store too.
+    expect(form.getAttribute('autocomplete')).toBe('off');
+    expect(form.hasAttribute('data-1p-ignore')).toBe(true);
+    expect(form.getAttribute('data-lpignore')).toBe('true');
+    expect(form.hasAttribute('data-bwignore')).toBe(true);
+    expect(form.getAttribute('data-form-type')).toBe('other');
     const name = form.querySelector<HTMLInputElement>('input#domain-name')!;
     expect(within(sheet).getByLabelText('Domain or subdomain')).toBe(name);
     expect(sheet.textContent).toContain('For example team-b.example.org or team-a.example.org.');
@@ -76,7 +82,8 @@ describe('<AddDomainSheet>', () => {
     expect(inputs.map((i) => i.dataset.cred)).toEqual(['api_key', 'secret_api_key']);
     for (const i of inputs) {
       expect(i.type).toBe('password');
-      expect(i.autocomplete).toBe('new-password');
+      expect(i.autocomplete).toBe('off');
+      expect(i.getAttribute('data-lpignore')).toBe('true');
       expect(i.getAttribute('spellcheck')).toBe('false');
       expect(i.required).toBe(true);
       expect(i.placeholder).toBe('required');

@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * <DNSDNSSEC d main name onSigned> (was web/dns.js dnssecBlock and its
+ * <DNSDNSSEC d main name provider? onSigned> (was web/dns.js dnssecBlock and its
  * Copy / sign clicks; Network mockup, the plan's DNSSEC line and the sign
  * dialog; data-dns-dnssec).
  *
@@ -25,7 +25,7 @@ import { Copy, ShieldCheck } from 'lucide-react';
 import { api, unwrap, type DNSPlanDNSSEC } from '@portcullis/api';
 import { Badge, Button, Mono, cn, confirm, toast } from '@portcullis/ui';
 import { dnssecState, dsLine } from '../../../lib/hub-settings/network/model';
-import { invalidateNetwork, invalidateNetworkButPlans, useDNSProviders, useDomains } from '../../../lib/hub-settings/network/queries';
+import { invalidateNetwork, invalidateNetworkButPlans, useDNSProviders } from '../../../lib/hub-settings/network/queries';
 import { ServerCommand, WRAP, waitProps } from './dns-records';
 
 const list = <T,>(v: T[] | null | undefined): T[] => (Array.isArray(v) ? v : []);
@@ -37,7 +37,8 @@ export const CAN_SIGN = 'The provider can sign this zone.';
 function signBody(provider: string, zone: string, name: string) {
   return (
     <p>
-      {provider} signs the <b>whole zone</b> <code className={cn('font-mono', WRAP)}>{zone}</code>, not only {name}. Then
+      {provider} signs the <b>whole zone</b> <code className={cn('font-mono', WRAP)}>{zone}</code>
+      {zone !== name ? `, not only ${name}` : ''}. Then
       add the DS record it shows at your registrar; until you do, the zone stays unsigned for resolvers.
     </p>
   );
@@ -66,11 +67,24 @@ export function signZone(opts: { name: string; zone: string; provider: string; o
 }
 
 /** Turn on DNSSEC signing…: mounted only where the server says can_sign. */
-function SignButton({ name, zone, onSigned, stale }: { name: string; zone: string; onSigned: () => void; stale: boolean }) {
+function SignButton({
+  name,
+  zone,
+  providerId,
+  onSigned,
+  stale,
+}: {
+  name: string;
+  zone: string;
+  providerId: string;
+  onSigned: () => void;
+  stale: boolean;
+}) {
   const qc = useQueryClient();
-  const domains = useDomains().data?.list;
+  // The id comes from the domains row (no extra GET /api/domains); the
+  // label from the providers list (cached for 5 minutes).
   const providers = useDNSProviders().data;
-  const id = domains?.find((d) => d.name === name)?.provider ?? '';
+  const id = providerId;
   const provider = providers?.find((p) => p.id === id)?.label || id || 'The DNS provider';
   return (
     <div className="flex flex-wrap items-center gap-2">
@@ -99,13 +113,15 @@ export interface DNSDNSSECProps {
   main: boolean;
   /** The plan's domain (signing's route). */
   name: string;
+  /** The added domain's DNS provider id (its domains row); the main plan has none. */
+  provider?: string;
   /** After signing was accepted: read the plan again with refresh. */
   onSigned: () => void;
   /** The plan shown is the one read before (a refresh is loading): signing waits for it. */
   stale?: boolean;
 }
 
-export function DNSDNSSEC({ d, main, name, onSigned, stale = false }: DNSDNSSECProps) {
+export function DNSDNSSEC({ d, main, name, provider = '', onSigned, stale = false }: DNSDNSSECProps) {
   const x = (d ?? {}) as Partial<DNSPlanDNSSEC>;
   const zone = typeof x.zone === 'string' && x.zone ? x.zone : name;
   const state = dnssecState((x.state ?? '') as DNSPlanDNSSEC['state']);
@@ -172,7 +188,7 @@ export function DNSDNSSEC({ d, main, name, onSigned, stale = false }: DNSDNSSECP
           ))}
         </ul>
       ) : null}
-      {!main && x.can_sign === true ? <SignButton name={name} zone={zone} onSigned={onSigned} stale={stale} /> : null}
+      {!main && x.can_sign === true ? <SignButton name={name} zone={zone} providerId={provider} onSigned={onSigned} stale={stale} /> : null}
       {main && x.state && x.state !== 'secure' ? <ServerCommand set="dnssec" /> : null}
     </div>
   );

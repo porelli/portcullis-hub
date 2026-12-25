@@ -9,7 +9,9 @@
  *   - clean: the view's own notes; edited: the newest
  *     POST /api/settings/local-networks/check answer (useLocalNetsCheck
  *     drops an older answer that arrives late). While impersonating no
- *     check is sent (it would answer 403): the stored notes stay;
+ *     check is sent (it would answer 403): the stored notes stay. A failed
+ *     check (400, 5xx) shows no notes but its error (data-ln-check-error),
+ *     and Save stays on: the server judges the list on Save (R22);
  *   - Save (7.0's CardFooter) is off while the newest check is pending or
  *     has a bad note ("Fix the line marked in red first"), Review Focus 4;
  *   - Save PUTs {networks: lines} (trimmed, empty lines dropped, as the old
@@ -45,6 +47,12 @@ export function netLines(text: string): string[] {
     .split('\n')
     .map((s) => s.trim())
     .filter(Boolean);
+}
+
+/** What a failed /check says near the notes (the error's own words, then that Save checks). */
+export function checkFailedText(err: unknown): string {
+  const why = refusalOf(err).text.trim().replace(/\.+$/, '');
+  return `The lines couldn't be checked: ${why}. Save checks them.`;
 }
 
 const textOf = (v: LocalNetworksView) => (v.networks ?? []).join('\n');
@@ -110,16 +118,18 @@ function LocalNetsForm({ view }: { view: LocalNetworksView }) {
   const checking = dirty && canWrite;
   const check = useLocalNetsCheck(lines, checking);
   const fromCheck = checking && !check.error;
-  const notes = fromCheck ? check.notes : view.notes ?? [];
+  // Final review M3: a failed check (400: too many or too long lines; 5xx)
+  // shows its error and no notes: the stored list's notes belong to the old
+  // text. Save stays on (R22: the server judges the list on Save).
+  const checkError = checking && check.error ? checkFailedText(check.error) : null;
+  const notes = fromCheck ? check.notes : checking ? [] : view.notes ?? [];
   const bad = fromCheck && check.notes.some((n) => noteSeverity(n) === 'bad');
   const blocked = checking && (check.pending || bad);
 
   const write = async (networks: string[] | null) => {
     setSaving(true);
     try {
-      const v = await unwrap<LocalNetworksView>(
-        await api.PUT('/api/settings/local-networks', { body: { networks } as never })
-      );
+      const v = await unwrap<LocalNetworksView>(await api.PUT('/api/settings/local-networks', { body: { networks } }));
       qc.setQueryData(LOCAL_NETWORKS_KEY, v);
       d.saved({ text: textOf(v) });
       setResult({ ok: true, text: networks === null ? RESET_TEXT : SAVED_TEXT });
@@ -191,6 +201,12 @@ function LocalNetsForm({ view }: { view: LocalNetworksView }) {
         </p>
         <div id={notesId} data-ln-notes="" aria-live="polite">
           <NoteList notes={notes} />
+          {checkError && !check.pending ? (
+            <p data-ln-check-error="" className="mt-2 flex items-start gap-1.5 text-sm text-warn-text">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              <span className="min-w-0 [overflow-wrap:anywhere]">{checkError}</span>
+            </p>
+          ) : null}
         </div>
       </div>
       <div data-ln-result="" className="mt-2 text-sm">

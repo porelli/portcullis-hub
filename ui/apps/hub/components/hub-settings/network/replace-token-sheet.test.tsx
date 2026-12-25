@@ -51,6 +51,10 @@ describe('<ReplaceTokenSheet>', () => {
     expect(sheet.textContent).toContain('For photos.family.net. The old token keeps working until the new one is saved.');
     const form = sheet.querySelector('form[data-token-row="photos.family.net"]')!;
     expect(form).not.toBeNull();
+    // Final review I1: the form opts out of the password store too.
+    expect(form.getAttribute('autocomplete')).toBe('off');
+    expect(form.getAttribute('data-lpignore')).toBe('true');
+    expect(form.getAttribute('data-form-type')).toBe('other');
     const sel = within(sheet).getByLabelText('DNS provider') as HTMLSelectElement;
     // The domain's provider first, and chosen.
     expect(sel.options[0]!.value).toBe('porkbun');

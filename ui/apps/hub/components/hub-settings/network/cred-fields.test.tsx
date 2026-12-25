@@ -25,10 +25,19 @@ describe('<CredFields>', () => {
     );
     const inputs = [...container.querySelectorAll<HTMLInputElement>('input[data-cred]')];
     expect(inputs.map((i) => [i.dataset.cred, i.type, i.autocomplete, i.required, i.placeholder])).toEqual([
-      ['access_key_id', 'password', 'new-password', true, 'required'],
-      ['secret_access_key', 'password', 'new-password', true, 'required'],
-      ['hosted_zone_id', 'password', 'new-password', false, 'optional'],
+      ['access_key_id', 'password', 'off', true, 'required'],
+      ['secret_access_key', 'password', 'off', true, 'required'],
+      ['hosted_zone_id', 'password', 'off', false, 'optional'],
     ]);
+    // Final review I1: never offered to, generated or saved by the browser's
+    // password store or a password manager.
+    for (const i of inputs) {
+      expect(i.getAttribute('autocomplete')).toBe('off');
+      expect(i.hasAttribute('data-1p-ignore')).toBe(true);
+      expect(i.getAttribute('data-lpignore')).toBe('true');
+      expect(i.hasAttribute('data-bwignore')).toBe(true);
+      expect(i.getAttribute('data-form-type')).toBe('other');
+    }
     expect(screen.getByLabelText('Hosted zone ID (optional)')).toBe(inputs[2]);
     expect(inputs[0]!.value).toBe('AKIA');
     expect(inputs[1]!.value).toBe('');

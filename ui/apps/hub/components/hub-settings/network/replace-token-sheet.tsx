@@ -33,7 +33,7 @@ import {
 import { invalidateNetwork, useDNSProviders } from '../../../lib/hub-settings/network/queries';
 import { missingRequired } from '../../../lib/hub-settings/network/creds';
 import { refusalOf } from '../../../lib/hub-settings/refusal';
-import { CredFields } from './cred-fields';
+import { CredFields, NO_PASSWORD_STORE } from './cred-fields';
 import { ProviderSelect, requiredWords, sheetClass, useCredDraft } from './cred-form';
 
 export function ReplaceTokenSheet({ name, current, onClose }: { name: string; current: string; onClose: () => void }) {
@@ -126,6 +126,7 @@ export function ReplaceTokenSheet({ name, current, onClose }: { name: string; cu
         <form
           data-token-row={name}
           noValidate
+          {...NO_PASSWORD_STORE}
           className="flex min-w-0 flex-col gap-4"
           onSubmit={(e) => {
             e.preventDefault();

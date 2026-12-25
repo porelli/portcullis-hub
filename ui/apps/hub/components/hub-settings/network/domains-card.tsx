@@ -130,7 +130,7 @@ function StateBadge({ state }: { state: string }) {
 }
 
 /** A domain's DNS plan as a sheet (below md). */
-function DNSPlanSheet({ name, onClose }: { name: string; onClose: () => void }) {
+function DNSPlanSheet({ name, provider, onClose }: { name: string; provider: string; onClose: () => void }) {
   const wide = useMediaQuery('(min-width: 768px)');
   return (
     <Sheet
@@ -145,7 +145,7 @@ function DNSPlanSheet({ name, onClose }: { name: string; onClose: () => void }) 
           <SheetDescription>Settings → Network</SheetDescription>
         </SheetHeader>
         <div className="min-w-0">
-          <DNSPlan target={{ name }} compact />
+          <DNSPlan target={{ name, provider }} compact />
         </div>
         <div className="mt-auto flex justify-end">
           <Button type="button" variant="outline" onClick={onClose}>
@@ -167,7 +167,7 @@ export function DomainsCard({ link }: { link?: DomainsLink | null }) {
   const [remove, setRemove] = React.useState<string | null>(null);
   const [open, setOpen] = React.useState<ReadonlySet<string>>(() => new Set());
   const [mainOpen, setMainOpen] = React.useState(false);
-  const [phonePlan, setPhonePlan] = React.useState<string | null>(null);
+  const [phonePlan, setPhonePlan] = React.useState<{ name: string; provider: string } | null>(null);
   const [flash, setFlash] = React.useState<string | null>(null);
   const [note, setNote] = React.useState('');
   const [warning, setWarning] = React.useState('');
@@ -327,7 +327,7 @@ export function DomainsCard({ link }: { link?: DomainsLink | null }) {
                 {isOpen ? (
                   <TableRow data-dns-row={d.name} className="hover:bg-transparent">
                     <TableCell colSpan={6} className="min-w-0">
-                      <DNSPlan target={{ name: d.name }} />
+                      <DNSPlan target={{ name: d.name, provider: d.provider }} />
                     </TableCell>
                   </TableRow>
                 ) : null}
@@ -370,7 +370,7 @@ export function DomainsCard({ link }: { link?: DomainsLink | null }) {
             {d.last_error ? <ErrorLine text={d.last_error} /> : null}
             {acts ? (
               <div className="flex flex-wrap items-center gap-2">
-                <Button type="button" variant="outline" aria-haspopup="dialog" onClick={() => setPhonePlan(d.name)}>
+                <Button type="button" variant="outline" aria-haspopup="dialog" onClick={() => setPhonePlan({ name: d.name, provider: d.provider })}>
                   DNS…
                 </Button>
                 <DomainMenu name={d.name} onReplace={() => setReplace(d)} onRemove={() => setRemove(d.name)} />
@@ -407,7 +407,7 @@ export function DomainsCard({ link }: { link?: DomainsLink | null }) {
       {add ? <AddDomainSheet key={add.key} init={add.init} onClose={() => setAdd(null)} /> : null}
       {replace ? <ReplaceTokenSheet name={replace.name} current={replace.provider} onClose={() => setReplace(null)} /> : null}
       {remove ? <RemoveDomainDialog name={remove} onClose={() => setRemove(null)} onWarning={setWarning} /> : null}
-      {phonePlan ? <DNSPlanSheet name={phonePlan} onClose={() => setPhonePlan(null)} /> : null}
+      {phonePlan ? <DNSPlanSheet name={phonePlan.name} provider={phonePlan.provider} onClose={() => setPhonePlan(null)} /> : null}
       <MainDNSSheet open={mainOpen} onOpenChange={setMainOpen} />
     </SettingsCard>
   );

@@ -8,8 +8,13 @@
  *
  * Controlled: the values live only in the calling sheet's state while
  * typed (lib/hub-settings/network/creds.ts), never here, in a cache or in
- * storage. autoComplete="new-password" keeps the browser from offering or
- * saving them.
+ * storage. NO_PASSWORD_STORE (on the inputs and on the sheets' forms) keeps
+ * the browser and the common password managers from offering, generating
+ * or saving them: autoComplete="off" (never "new-password", which invites
+ * "Suggest strong password"), plus the 1Password, LastPass, Bitwarden and
+ * Dashlane opt-outs. The inputs stay type="password": masking that every
+ * engine and screen reader knows (-webkit-text-security is not in Firefox
+ * and leaves the field announced as plain text).
  */
 import * as React from 'react';
 import { Lock } from 'lucide-react';
@@ -19,6 +24,15 @@ import type { CredDraft } from '../../../lib/hub-settings/network/creds';
 
 export const WRITE_ONLY =
   "Write-only: it goes to core's domains service (encrypted at rest), is cleared from this form at once and never shown again.";
+
+/** Spread on every credential input and on the form that holds them. */
+export const NO_PASSWORD_STORE = {
+  autoComplete: 'off',
+  'data-1p-ignore': '',
+  'data-lpignore': 'true',
+  'data-bwignore': '',
+  'data-form-type': 'other',
+} as const;
 
 export interface CredFieldsProps {
   /** The provider id (the inputs' ids follow it, so a new provider gets new inputs). */
@@ -46,7 +60,7 @@ export function CredFields({ provider, fields, draft, onChange, firstRef }: Cred
               id={id}
               ref={i === 0 ? firstRef : undefined}
               type="password"
-              autoComplete="new-password"
+              {...NO_PASSWORD_STORE}
               spellCheck={false}
               data-cred={f.key}
               required={f.required}

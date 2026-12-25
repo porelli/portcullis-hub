@@ -20,6 +20,8 @@ import { isPhone, openSettings } from './hub-settings-fixtures';
 import {
   ADD_REFUSED,
   CAA_ERROR,
+  DEFAULT_LOCAL_NETWORKS,
+  DISABLED_ERROR,
   DS_DIGEST,
   HOSTILE_ERROR,
   HOSTILE_STEP,
@@ -197,9 +199,10 @@ for (const theme of ['dark', 'light'] as const) {
 
       // Turn on DNSSEC signing… asks with Cancel focused; Cancel sends nothing.
       await plan.locator('[data-dnssec-sign]').click();
-      const ask = dialog(page, `Turn on DNSSEC signing for ${MAIN}?`);
+      // team-b is its own delegated zone (the main zone is signed already).
+      const ask = dialog(page, `Turn on DNSSEC signing for ${TEAM_B}?`);
       await expect(ask).toBeVisible();
-      await expect(ask).toContainText(`Cloudflare signs the whole zone ${MAIN}, not only ${TEAM_B}.`);
+      await expect(ask).toContainText(`Cloudflare signs the whole zone ${TEAM_B}. Then add the DS record`);
       await expect(ask.getByRole('button', { name: 'Cancel' })).toBeFocused();
       await expectNoA11yViolations(page);
       await ask.getByRole('button', { name: 'Cancel' }).click();
@@ -210,7 +213,7 @@ for (const theme of ['dark', 'light'] as const) {
       await plan.locator('[data-dnssec-sign]').click();
       await ask.getByRole('button', { name: 'Turn on signing' }).click();
       await expect(ask).toBeHidden();
-      await expect(toast(page, `Turning on DNSSEC signing for ${MAIN}`)).toBeVisible();
+      await expect(toast(page, `Turning on DNSSEC signing for ${TEAM_B}`)).toBeVisible();
       expect(routes.sent).toEqual([
         { method: 'POST', path: `/api/domains/${TEAM_B}/dns/apply`, body: { sets: ['caa'] } },
         { method: 'POST', path: `/api/domains/${TEAM_B}/dnssec`, body: { enable: true } },
@@ -306,6 +309,34 @@ for (const theme of ['dark', 'light'] as const) {
       allowFailedLoad(pageErrors, 400);
     });
 
+    test('replace a token', async ({ page }) => {
+      const routes = await routeNetwork(page, 'base');
+      await openNetwork(page);
+      await row(page, TEAM_B).getByRole('button', { name: `More actions for ${TEAM_B}` }).click();
+      await page.getByRole('menuitem', { name: /Replace token…/ }).or(page.getByRole('button', { name: 'Replace token…' })).click();
+      const sheet = dialog(page, 'Replace the DNS provider token');
+      await expect(sheet).toBeVisible();
+      await expect(sheet.getByLabel('DNS provider')).toHaveValue('cloudflare');
+      // Final review I1: never offered to or saved by a password store.
+      await expect(sheet.locator('form')).toHaveAttribute('autocomplete', 'off');
+      await expect(sheet.locator('[data-cred="api_token"]')).toHaveAttribute('autocomplete', 'off');
+      await sheet.locator('[data-cred="api_token"]').fill('cf_E2E_REPLACE_7b');
+      await sheet.getByRole('button', { name: 'Replace token' }).click();
+      await expect(toast(page, `Token replaced for ${TEAM_B}.`)).toBeVisible();
+      await expect(sheet).toBeHidden();
+
+      // The request carried it; the input was empty before it was answered.
+      expect(routes.sent).toEqual([
+        {
+          method: 'POST',
+          path: `/api/domains/${TEAM_B}/token`,
+          body: { provider: 'cloudflare', credentials: { api_token: 'cf_E2E_REPLACE_7b' } },
+        },
+      ]);
+      expect(routes.credsAtSend).toEqual([['']]);
+      await expectNoSecret(page, 'cf_E2E_REPLACE_7b');
+    });
+
     test('deep links', async ({ page }) => {
       const routes = await routeNetwork(page, 'base');
 
@@ -333,6 +364,23 @@ for (const theme of ['dark', 'light'] as const) {
       await replace.getByRole('button', { name: 'Cancel' }).click();
       await expect(replace).toBeHidden();
       await expect(row(page, TEAM_B)).not.toHaveAttribute('data-flash', '');
+
+      // An unknown provider: the note, the first provider selected, the URL clean.
+      await oldLink(page, `settings/network?add=team-c.example.org&provider=bogus`);
+      const bogus = dialog(page, 'Add a domain');
+      await expect(bogus).toBeVisible();
+      await expect(bogus.locator('#domain-name')).toHaveValue('team-c.example.org');
+      await expect(bogus.getByLabel('DNS provider')).toHaveValue('cloudflare');
+      await expect(bogus).toContainText('No DNS provider bogus: pick one.');
+      await expect(page).toHaveURL(CLEAN_URL);
+      await bogus.getByRole('button', { name: 'Cancel' }).click();
+      await expect(bogus).toBeHidden();
+
+      // An unknown domain: the card says so, nothing opens, the URL clean.
+      await oldLink(page, 'settings/network?token=nope.example.org');
+      await expect(page.locator('#domains')).toContainText('No added domain nope.example.org.');
+      await expect(page).toHaveURL(CLEAN_URL);
+      await expect(page.getByRole('dialog')).toHaveCount(0);
       expect(routes.sent).toEqual([]);
     });
 
@@ -398,6 +446,15 @@ for (const theme of ['dark', 'light'] as const) {
           body: { networks: ['192.168.1.0/24', '10.8.0.0/24', '8.0.0.0/6', '192.168.2.0/24'] },
         },
       ]);
+
+      // Reset to defaults asks nothing, PUTs null and answers the Hub's five defaults.
+      const resetAnswer = page.waitForResponse(
+        (r) => r.request().method() === 'PUT' && new URL(r.url()).pathname === '/api/settings/local-networks'
+      );
+      await page.locator('[data-ln-reset]').click();
+      expect(((await (await resetAnswer).json()) as { networks: string[] }).networks).toEqual(DEFAULT_LOCAL_NETWORKS);
+      await expect(page.locator('[data-ln-result]')).toHaveText('Back to the defaults. The doctor uses these from its next run.');
+      expect(routes.sent.filter((s) => s.method === 'PUT').map((s) => s.body)[1]).toEqual({ networks: null });
       await expectNoHorizontalScroll(page);
     });
 
@@ -423,6 +480,20 @@ for (const theme of ['dark', 'light'] as const) {
         { method: 'PUT', path: '/api/settings/local-networks', body: { networks: ['192.168.1.0/24', '10.8.0.0/24'] } },
       ]);
       await expect(page.locator('[data-vpn-provider]')).toHaveCount(3);
+      allowFailedLoad(pageErrors, 503);
+    });
+
+    test('service disabled', async ({ page, pageErrors }) => {
+      await routeNetwork(page, 'service-disabled');
+      await openNetwork(page);
+      // R18: the error alone; the last known rows without actions; no main-domain DNS.
+      await expect(page.locator('#domains-root').getByRole('alert')).toHaveText(DISABLED_ERROR);
+      await expect(row(page, PHOTOS)).toBeVisible();
+      await expect(page.locator('[data-domain-dns-main]')).toHaveCount(0);
+      await expect(page.locator('[data-domain-dns]')).toHaveCount(0);
+      await expect(page.locator('#domains-root').getByRole('button', { name: /More actions/ })).toHaveCount(0);
+      await expect(page.locator('#domains').getByRole('button', { name: 'Add a domain…' })).toHaveCount(0);
+      await expectNoA11yViolations(page);
       allowFailedLoad(pageErrors, 503);
     });
 

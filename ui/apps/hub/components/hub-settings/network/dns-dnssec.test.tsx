@@ -42,7 +42,9 @@ const SECURE: DNSPlanDNSSEC = {
 async function show(d: DNSPlanDNSSEC, o: { main?: boolean; impersonating?: boolean; routes?: Parameters<typeof serveNetwork>[0] } = {}) {
   const sent = serveNetwork(o.routes ?? {}, { impersonating: o.impersonating });
   const onSigned = vi.fn();
-  const r = renderNetwork(<DNSDNSSEC d={d} main={!!o.main} name={NAME} onSigned={onSigned} />);
+  const r = renderNetwork(
+    <DNSDNSSEC d={d} main={!!o.main} name={NAME} provider={o.main ? undefined : 'cloudflare'} onSigned={onSigned} />
+  );
   await waitFor(() => expect(r.container.querySelector('[data-dns-dnssec]')).not.toBeNull());
   return { ...r, sent, onSigned, root: r.container.querySelector<HTMLElement>('[data-dns-dnssec]')! };
 }
@@ -74,6 +76,15 @@ describe('a plan’s DNSSEC', () => {
     writeText.mockRejectedValueOnce(new Error('denied'));
     await userEvent.click(root.querySelector<HTMLButtonElement>('[data-dns-copy="1"]')!);
     expect(await within(root).findByText('Select the DS and copy it.')).toBeTruthy();
+  });
+
+  it('a domain that is its own zone: no "not only"', async () => {
+    const { root } = await show({ ...UNSIGNED, zone: NAME });
+    await userEvent.click(root.querySelector<HTMLButtonElement>('[data-dnssec-sign]')!);
+    const dlg = await screen.findByRole('dialog', { name: `Turn on DNSSEC signing for ${NAME}?` });
+    expect(dlg.textContent).toContain(`Cloudflare signs the whole zone ${NAME}. Then add the DS record`);
+    expect(dlg.textContent).not.toContain('not only');
+    await userEvent.click(within(dlg).getByRole('button', { name: 'Cancel' }));
   });
 
   it('signing asks for the whole zone, then posts enable true', async () => {
@@ -110,6 +121,8 @@ describe('a plan’s DNSSEC', () => {
     await userEvent.click(within(dlg).getByRole('button', { name: 'Turn on signing' }));
     await screen.findByText('Turning on DNSSEC signing for example.org: add the DS it shows at your registrar.');
     expect(raws).toEqual(['{"enable":true}']);
+    // Final review M2: the provider comes from the row; the domains list is never read again here.
+    expect(sent.filter((s) => s.method === 'GET' && s.path === '/api/domains')).toEqual([]);
     expect(writes(sent).map((w) => [w.method, w.path])).toEqual([['POST', `/api/domains/${NAME}/dnssec`]]);
     await waitFor(() => expect(onSigned).toHaveBeenCalledTimes(1));
     cleanup();

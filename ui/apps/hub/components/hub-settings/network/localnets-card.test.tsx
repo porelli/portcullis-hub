@@ -247,6 +247,41 @@ describe('LocalNetsCard', () => {
     expect(document.body.textContent).toContain('One CIDR per line, at most 64. These are the defaults.');
   });
 
+  it('a failed check shows its error, not the stored notes; Save stays on (R22)', async () => {
+    let status = 400;
+    const sent = serveNetwork({
+      'GET /api/settings/local-networks': () => json(view({ networks: [...OWN, '127.0.0.0/8'], notes: [LOOPBACK] })),
+      'POST /api/settings/local-networks/check': () =>
+        status === 200 ? json({ notes: [BROAD] }) : json({ error: 'local networks: at most 256 lines.' }, status),
+    });
+    renderNetwork(<LocalNetsCard />);
+    const ta = await textarea();
+    expect(noteItems()).toHaveLength(1);
+    const errLine = () => notesBox().querySelector('[data-ln-check-error]');
+
+    fireEvent.change(ta, { target: { value: EDITED.join('\n') } });
+    await waitFor(() => expect(errLine()).not.toBeNull());
+    expect(errLine()!.textContent).toBe(
+      "The lines couldn't be checked: local networks: at most 256 lines. Save checks them."
+    );
+    expect(noteItems()).toHaveLength(0);
+    expect(save()).toBeEnabled();
+
+    // A 5xx says so too.
+    status = 502;
+    fireEvent.change(ta, { target: { value: EDITED.slice(0, 2).join('\n') } });
+    await waitFor(() => expect(checks(sent)).toHaveLength(2));
+    await waitFor(() => expect(errLine()).not.toBeNull());
+    expect(noteItems()).toHaveLength(0);
+    expect(save()).toBeEnabled();
+
+    // A good answer replaces the error line with its notes.
+    status = 200;
+    fireEvent.change(ta, { target: { value: EDITED.slice(0, 3).join('\n') } });
+    await waitFor(() => expect(noteItems().map((li) => li.textContent)).toEqual([`${BROAD.line}: ${BROAD.text}`]));
+    expect(errLine()).toBeNull();
+  });
+
   it('while impersonating: the stored notes, no check, Save and Reset off', async () => {
     const sent = serveNetwork(
       {

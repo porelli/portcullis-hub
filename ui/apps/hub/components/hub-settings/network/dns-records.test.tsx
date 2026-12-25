@@ -137,7 +137,8 @@ describe('a plan’s records', () => {
         return json({}, 202);
       },
     });
-    const { container } = renderNetwork(<DNSPlan target={{ name: NAME }} />);
+    const { container, client } = renderNetwork(<DNSPlan target={{ name: NAME }} />);
+    const inv = vi.spyOn(client, 'invalidateQueries');
     const fix = await waitFor(() => {
       const b = container.querySelector<HTMLButtonElement>('[data-dns-fix="caa"]');
       expect(b).not.toBeNull();
@@ -152,8 +153,11 @@ describe('a plan’s records', () => {
     await waitFor(() =>
       expect(sent.some((s) => s.method === 'GET' && s.path === `/api/domains/${NAME}/dns` && s.query === '?refresh=1')).toBe(true)
     );
-    // The rest of the Network reads are invalidated: the domains list is read again too.
-    await waitFor(() => expect(sent.filter((s) => s.method === 'GET' && s.path === '/api/domains').length).toBeGreaterThan(0));
+    // The rest of the Network reads are invalidated: the domains list too (no
+    // component here observes it since final review M2, so it isn't read again).
+    await waitFor(() =>
+      expect(inv.mock.calls.some((c) => JSON.stringify(c[0]?.queryKey ?? []).startsWith('["domains"'))).toBe(true)
+    );
     // The plan is read once more, with refresh: no extra GET of the old key.
     await new Promise((r) => setTimeout(r, 30));
     expect(sent.filter((s) => s.method === 'GET' && s.path === `/api/domains/${NAME}/dns`).map((s) => s.query)).toEqual(['', '?refresh=1']);

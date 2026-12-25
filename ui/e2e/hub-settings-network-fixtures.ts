@@ -17,7 +17,8 @@
  *   hub.DNSProviders exactly (TestUIFixtureNetworkAgrees);
  * - _api_domains_team-b.example.org_dns.json: team-b's plan, the mockup's
  *   four records (Fix on caa and nomail), CAA pinned to acct/2184 and not
- *   issuing, the zone example.org unsigned and signable here;
+ *   issuing, its own delegated zone team-b.example.org unsigned and
+ *   signable here (the main zone example.org is signed);
  * - _api_dns_main.json (GET /api/dns/main): the main domain read-only, CAA
  *   relaxed for the account switch until 22 Dec, 12:40 (R8: the main plan
  *   only), signed with one DS;
@@ -35,6 +36,8 @@
  * Scenarios:
  * - base: every write accepted;
  * - service-down: GET /api/domains answers 503 with _api_domains_503.json;
+ * - service-disabled: GET /api/domains answers 503 with `disabled` (the
+ *   Hub's domainsView words when the service isn't configured);
  * - add-refused: adding a domain answers 400 "token rejected by cloudflare";
  * - remove-in-use: removing team-b is refused (409 in_use, an instance
  *   named by X-Portcullis-Error-By);
@@ -51,6 +54,7 @@ import { e2eDomains, e2eVPN } from './instance-fixtures';
 export type NetworkScenario =
   | 'base'
   | 'service-down'
+  | 'service-disabled'
   | 'add-refused'
   | 'remove-in-use'
   | 'remove-warning'
@@ -62,8 +66,13 @@ export const TEAM_B = 'team-b.example.org';
 export const PHOTOS = 'photos.family.net';
 export const CAA_ERROR = 'The CAA record still names the old account: the website certificate can’t be issued yet.';
 export const SERVICE_ERROR = 'domains service: dial tcp 127.0.0.1:8099: connect: connection refused';
+/** internal/httpapi/domains.go domainsView: "domains disabled: " + domains.ErrNotConfigured. */
+export const DISABLED_ERROR = 'domains disabled: domains service not configured';
 export const ADD_REFUSED = 'token rejected by cloudflare';
-export const IN_USE = 'Refused: instance nextcloud-team-b uses cloud.team-b.example.org. Move it to another domain first.';
+/** The Hub's own words (internal/hub/domains.go, RemoveDomain's in_use refusal). */
+export const IN_USE = 'team-b.example.org is used by instance(s) nextcloud-team-b: move their hostnames or delete them first';
+/** hub.DefaultLocalNetworks (internal/hub/localnet.go): what Reset to defaults stores. */
+export const DEFAULT_LOCAL_NETWORKS = ['10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16', 'fc00::/7', '100.64.0.0/10'];
 export const REMOVE_WARNING = "its certificate couldn't be revoked: acme: 429 rate limited";
 export const WG_ERROR = 'wg0: no such device';
 /** The plans' checked_at: "22 Dec, 11:52" in the Hub's Europe/Rome. */
@@ -141,7 +150,9 @@ export const TEAM_B_PLAN: DNSPlan = {
     item({ set: 'nomail', type: 'TXT', want: ['v=spf1 -all'], live: [], status: 'missing', severity: 'warning', fix: 'auto', can_fix: true }),
   ],
   caa: { issuer: 'letsencrypt.org', account_uri: ACCOUNT_URI, would_issue: false, account: 'acme-v02…/acct/2184', relaxed: null },
-  dnssec: { state: 'unsigned', zone: MAIN, provider_can_sign: true, ds: [], steps: [], can_sign: true },
+  // Its own delegated zone (final review M4c): the main zone example.org is
+  // signed (MAIN_PLAN), so team-b's plan can't call it unsigned.
+  dnssec: { state: 'unsigned', zone: TEAM_B, provider_can_sign: true, ds: [], steps: [], can_sign: true },
 };
 
 /** The main domain's plan: read-only, CAA relaxed for the account switch, signed. */
@@ -253,6 +264,13 @@ export async function routeNetwork(page: Page, scenario: NetworkScenario): Promi
       route.request().method() === 'GET' ? answer(route, readRecorded('_api_domains_503.json'), 503) : route.fallback()
     );
   }
+  if (scenario === 'service-disabled') {
+    await page.route(on('/api/domains'), (route) =>
+      route.request().method() === 'GET'
+        ? answer(route, { error: DISABLED_ERROR, disabled: true, domains: NETWORK_DOMAINS }, 503)
+        : route.fallback()
+    );
+  }
   if (scenario === 'vpn-down') {
     await page.route(on('/api/vpn'), (route) => (route.request().method() === 'GET' ? answer(route, VPN_DOWN) : route.fallback()));
   }
@@ -298,7 +316,7 @@ export async function routeNetwork(page: Page, scenario: NetworkScenario): Promi
     const n = bodyOf(route.request()).networks;
     const v: LocalNetworksView = Array.isArray(n)
       ? { networks: n as string[], default: false, notes: [] }
-      : { networks: ['10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16'], default: true, notes: [] };
+      : { networks: DEFAULT_LOCAL_NETWORKS, default: true, notes: [] };
     return answer(route, v);
   });
 

@@ -27,7 +27,8 @@ import { DNSDNSSEC } from './dns-dnssec';
 import { DNSRecords, WRAP } from './dns-records';
 
 export interface DNSPlanProps {
-  target: { name: string } | 'main';
+  /** An added domain (its name and DNS provider id, from its domains row) or the main domain. */
+  target: { name: string; provider?: string } | 'main';
   /** The phone layout (record cards). */
   compact?: boolean;
 }
@@ -52,7 +53,12 @@ export function DNSPlan({ target, compact }: DNSPlanProps) {
       <>
         <DNSRecords name={name} items={plan.items} main={main} compact={compact} onWritten={again} stale={stale} />
         <DNSCAA caa={plan.caa} />
-        <DNSDNSSEC d={plan.dnssec} main={main} name={name} onSigned={again} stale={stale} />
+        <DNSDNSSEC
+          d={plan.dnssec}
+          main={main}
+          name={name}
+          provider={main ? undefined : target.provider}
+          onSigned={again} stale={stale} />
       </>
     );
   } else if (q.isError) {

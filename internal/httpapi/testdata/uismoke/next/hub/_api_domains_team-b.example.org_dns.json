@@ -9,5 +9,5 @@
     {"set": "nomail", "name": "team-b.example.org", "type": "TXT", "want": ["v=spf1 -all"], "live": [], "status": "missing", "severity": "warning", "fix": "auto", "steps": [], "can_fix": true}
   ],
   "caa": {"issuer": "letsencrypt.org", "account_uri": "https://acme-v02.api.letsencrypt.org/acme/acct/2184", "would_issue": false, "account": "acme-v02…/acct/2184", "relaxed": null},
-  "dnssec": {"state": "unsigned", "zone": "example.org", "provider_can_sign": true, "ds": [], "steps": [], "can_sign": true}
+  "dnssec": {"state": "unsigned", "zone": "team-b.example.org", "provider_can_sign": true, "ds": [], "steps": [], "can_sign": true}
 }

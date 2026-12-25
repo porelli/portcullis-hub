@@ -39,7 +39,7 @@ import {
 import { invalidateNetwork, useDNSProviders } from '../../../lib/hub-settings/network/queries';
 import { missingRequired } from '../../../lib/hub-settings/network/creds';
 import { refusalOf } from '../../../lib/hub-settings/refusal';
-import { CredFields } from './cred-fields';
+import { CredFields, NO_PASSWORD_STORE } from './cred-fields';
 import { ProviderSelect, requiredWords, sheetClass, useCredDraft } from './cred-form';
 
 export const FROM_LINK =
@@ -148,6 +148,7 @@ export function AddDomainSheet({ init, onClose }: { init?: AddInit; onClose: () 
         <form
           id="domain-add-form"
           noValidate
+          {...NO_PASSWORD_STORE}
           className="flex min-w-0 flex-col gap-4"
           onSubmit={(e) => {
             e.preventDefault();
