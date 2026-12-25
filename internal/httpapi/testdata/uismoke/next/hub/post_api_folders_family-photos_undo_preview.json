@@ -1,0 +1,22 @@
+{
+  "folder": "family-photos",
+  "gid": 60001,
+  "path": "/srv/family-photos",
+  "uses": [
+    {"instance": "immich", "key": "library", "label": "Library", "access": "write", "read_only": false, "declared": true, "joins_group": "group_add", "env": null, "change": "keep"},
+    {"instance": "nextcloud-family", "key": "external", "subpath": "phones", "label": "External storage", "access": "read", "read_only": true, "declared": true, "joins_group": "group_add", "env": null, "change": "keep"}
+  ],
+  "disk": {"files": "rw", "entries": 1284, "partial": false, "dev": 2049, "ino": 131074},
+  "restarts": [],
+  "downtime": "none",
+  "lines": [
+    "Undo the permissions fix of 2026-12-22 11:04 UTC: snapshot 20261222T110400Z recorded 1,284 entries.",
+    "1,284 entries go back to the owner, group, mode and ACLs they had before the fix; 3 changed since the fix and are left alone.",
+    "An undo snapshot of the entries it rewrites is saved first, as a safety copy: an undo can't be undone.",
+    "The setting values don't change.",
+    "Immich (\"Library\") may lose access to the restored entries: they go back to their previous group.",
+    "Nextcloud · Family (\"External storage\") may lose access to the restored entries: they go back to their previous group."
+  ],
+  "plan_hash": "sha256:0d7e3b1c94a2f58e6c0b1a9d4e7f2c38",
+  "snapshot": "family-photos/20261222T110400Z.ndjson.gz"
+}

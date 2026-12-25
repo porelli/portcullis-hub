@@ -79,6 +79,16 @@ func TestUIFixtureHubShapes(t *testing.T) {
 			Notes    []hub.LocalNetNote `json:"notes"`
 		}{},
 		"hub/_api_vpn.json": &hub.VPNView{},
+		// Plan 7c's Settings → Storage (ui/e2e/hub-settings-storage-fixtures.ts):
+		// _api_folders.json (above) is 3c's list with the mockup's folders;
+		// its op record is served by the fixture Hub, the post_* answers
+		// (no leading "_": never served for a GET) are routed by the suite.
+		"hub/_api_folders_family-photos_op.json":                 &hub.OpRecord{},
+		"hub/post_api_folders_check.json":                        &hub.PathCheck{},
+		"hub/post_api_folders_family-photos_assign_preview.json": &hub.AssignPlan{},
+		"hub/post_api_folders_family-photos_assign_apply.json":   &OpAccepted{},
+		"hub/post_api_folders_family-photos_undo_preview.json":   &hub.AssignPlan{},
+		"hub/post_api_folders_media_recheck_preview.json":        &hub.IdentityCheck{},
 		// Plan 7a's Sign-in section (ui/e2e/hub-settings-signin-fixtures.ts):
 		// the view, the running impersonation, a new template's preview and
 		// two who-it-blocks answers (Password off; 40 people on one app).

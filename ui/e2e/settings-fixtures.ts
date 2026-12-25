@@ -49,6 +49,7 @@ import type {
 import { familyCompose, familyEnv } from '../apps/hub/test/fixtures/expert';
 import { FAMILY_SETTINGS, familyPanel, familySignIn, previewOf, sambaPanel } from '../apps/hub/test/fixtures/settings';
 import type { Sent } from './apps-fixtures';
+import { FAMILY_PHOTOS, MEDIA, SCANS } from './hub-settings-storage-fixtures';
 import { routeInstance } from './instance-fixtures';
 
 export type Scenario = 'samba' | 'nextcloud' | 'conflict' | 'impersonating';
@@ -99,14 +100,18 @@ const folder = (id: string, name: string, path: string): FolderView => ({
 /**
  * GET /api/folders: the shares' folders (photos, docs), as the editors'
  * unit tests have them, then the Doctor's facts line's (Plan 5:
- * family-photos, family-media; plan5-fixtures.ts).
+ * family-photos, family-media; plan5-fixtures.ts), then Plan 7c's
+ * Storage folders (hub-settings-storage-fixtures.ts: family-photos with
+ * its uses and last apply, media, scans).
  */
 export const e2eFolders = {
   folders: [
     folder('photos', 'Photos', '/srv/photos'),
     folder('docs', 'Paperwork', '/srv/docs'),
-    folder('family-photos', 'Family photos', '/srv/family-photos'),
+    { ...folder('family-photos', 'Family photos', '/srv/family-photos'), ...FAMILY_PHOTOS },
     folder('family-media', 'Family media', '/srv/family-media'),
+    MEDIA,
+    SCANS,
   ],
 };
 

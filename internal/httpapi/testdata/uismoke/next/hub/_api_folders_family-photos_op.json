@@ -1,0 +1,8 @@
+{
+  "op": "folder_assign",
+  "at": "2026-12-22T11:59:42Z",
+  "ok": true,
+  "op_id": "op-fd-family-photos-e2e",
+  "result": {"add": "1", "remove": "0", "entries": "1284", "snapshot": "family-photos/20261222T115942Z.ndjson.gz"},
+  "actor": "root"
+}

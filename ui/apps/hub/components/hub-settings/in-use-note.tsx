@@ -7,7 +7,9 @@
  * (isValidRef, the one parseBy uses) and
  * the link's path is a Hub route (ROUTE_PATHS.hub); anything else is its
  * id as <Mono> text (Review Focus 3: a hostile id is only ever text). No
- * refs (by empty or missing): just the text.
+ * refs (by empty or missing): just the text. onGo runs on a link's click
+ * before it navigates (a dialog the note is in closes first, as UsedBy's
+ * sheet does).
  */
 import Link from 'next/link';
 import { isValidRef, type InUseRef } from '@portcullis/api';
@@ -40,7 +42,7 @@ function linkOf(ref: InUseRef): string | undefined {
   return ROUTE_PATHS.hub.includes(path) ? href : undefined;
 }
 
-function RefItem({ r }: { r: InUseRef }) {
+function RefItem({ r, onGo }: { r: InUseRef; onGo?: () => void }) {
   const word = kindWord(String(r.kind));
   const id = <Mono>{String(r.id)}</Mono>;
   const href = linkOf(r);
@@ -54,7 +56,7 @@ function RefItem({ r }: { r: InUseRef }) {
   return (
     <li>
       {href ? (
-        <Link href={href} className="text-accent underline-offset-2 hover:underline">
+        <Link href={href} onClick={onGo ? () => onGo() : undefined} className="text-accent underline-offset-2 hover:underline">
           {label}
         </Link>
       ) : (
@@ -64,7 +66,7 @@ function RefItem({ r }: { r: InUseRef }) {
   );
 }
 
-export function InUseNote({ refusal }: { refusal: Refusal }) {
+export function InUseNote({ refusal, onGo }: { refusal: Refusal; onGo?: () => void }) {
   const by = refusal.by ?? [];
   return (
     <div role="alert" data-in-use="" className="space-y-1 text-sm text-danger-text">
@@ -74,7 +76,7 @@ export function InUseNote({ refusal }: { refusal: Refusal }) {
           <p>Used by:</p>
           <ul className="list-disc space-y-1 pl-5">
             {by.map((r, i) => (
-              <RefItem key={`${i}:${String(r.kind)}:${String(r.id)}`} r={r} />
+              <RefItem key={`${i}:${String(r.kind)}:${String(r.id)}`} r={r} onGo={onGo} />
             ))}
           </ul>
         </>

@@ -2241,18 +2241,22 @@ paths:
       operationId: postFolders
       tags: [folders]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Add a shared folder
+      description: >-
+        Probes the path (create: true makes a missing one), adopts gid when
+        given, and stores the folder. 400 bad input, 409 refused (an
+        overlap, a taken id or path). Admins only.
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
-            schema: {}
+            schema: {$ref: "#/components/schemas/FolderInput"}
       responses:
-        "200":
-          description: OK (schema todo)
+        "201":
+          description: Created, with any warnings in plain words.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/FolderCreated"}
         default:
           description: An error
           headers:
@@ -2266,18 +2270,22 @@ paths:
       operationId: postFoldersCheck
       tags: [folders]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Check a host path for a shared folder
+      description: >-
+        Probes and scans the path on the server's host (contract §14.1);
+        create: true makes a missing one. Refusals are problems in the
+        answer. Admins only; no-store.
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
-            schema: {}
+            schema: {$ref: "#/components/schemas/FolderCheckBody"}
       responses:
         "200":
-          description: OK (schema todo)
+          description: The path's check.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/PathCheck"}
         default:
           description: An error
           headers:
@@ -2291,20 +2299,21 @@ paths:
       operationId: putFoldersById
       tags: [folders]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Edit a shared folder
+      description: The name, path and description. 404 unknown folder, 409 refused. Admins only.
       parameters:
         - {name: id, in: path, required: true, schema: {type: string}}
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
-            schema: {}
+            schema: {$ref: "#/components/schemas/FolderUpdateBody"}
       responses:
         "200":
-          description: OK (schema todo)
+          description: The folder as stored.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/FolderAnswer"}
         default:
           description: An error
           headers:
@@ -2317,15 +2326,15 @@ paths:
       operationId: deleteFoldersById
       tags: [folders]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Remove a shared folder
+      description: >-
+        Forgets the folder; nothing on disk changes. 404 unknown folder,
+        409 refused (still used, or busy). Admins only.
       parameters:
         - {name: id, in: path, required: true, schema: {type: string}}
       responses:
-        "200":
-          description: OK (schema todo)
-          content:
-            application/json:
-              schema: {}
+        "204":
+          description: Removed.
         default:
           description: An error
           headers:
@@ -2339,20 +2348,24 @@ paths:
       operationId: postFoldersByIdAssignApply
       tags: [folders]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Apply a folder assignment
+      description: >-
+        Runs the previewed assignment in the background (poll
+        /api/folders/{id}/op). 409 busy, or "the setup changed since the
+        preview" (another plan_hash). Admins only.
       parameters:
         - {name: id, in: path, required: true, schema: {type: string}}
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
-            schema: {}
+            schema: {$ref: "#/components/schemas/AssignApplyBody"}
       responses:
-        "200":
-          description: OK (schema todo)
+        "202":
+          description: Accepted.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/OpAccepted"}
         default:
           description: An error
           headers:
@@ -2366,20 +2379,23 @@ paths:
       operationId: postFoldersByIdAssignPreview
       tags: [folders]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Preview a folder assignment
+      description: >-
+        The plan for the full desired set of the folder's uses ([] removes
+        every use); nothing changes. Admins only; no-store.
       parameters:
         - {name: id, in: path, required: true, schema: {type: string}}
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
-            schema: {}
+            schema: {$ref: "#/components/schemas/AssignRequest"}
       responses:
         "200":
-          description: OK (schema todo)
+          description: The plan.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/AssignPlan"}
         default:
           description: An error
           headers:
@@ -2418,20 +2434,24 @@ paths:
       operationId: postFoldersByIdRecheckApply
       tags: [folders]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Store a folder's re-checked identity
+      description: >-
+        Stores the identity the re-check preview showed (its plan_hash;
+        another is a 409). A different directory needs
+        confirm_different_directory. Nothing on disk changes. Admins only.
       parameters:
         - {name: id, in: path, required: true, schema: {type: string}}
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
-            schema: {}
+            schema: {$ref: "#/components/schemas/RecheckApplyBody"}
       responses:
         "200":
-          description: OK (schema todo)
+          description: The folder as stored.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/FolderAnswer"}
         default:
           description: An error
           headers:
@@ -2445,20 +2465,23 @@ paths:
       operationId: postFoldersByIdRecheckPreview
       tags: [folders]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Preview a folder's identity re-check
+      description: >-
+        The stored and the current device, inode and mount root; nothing
+        changes. The handler reads no body. Admins only; no-store.
       parameters:
         - {name: id, in: path, required: true, schema: {type: string}}
       requestBody:
         required: false
         content:
           application/json:
-            schema: {}
+            schema: {type: object, additionalProperties: false, properties: {}}
       responses:
         "200":
-          description: OK (schema todo)
+          description: The re-check.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/IdentityCheck"}
         default:
           description: An error
           headers:
@@ -2472,20 +2495,24 @@ paths:
       operationId: postFoldersByIdUndoApply
       tags: [folders]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Undo a folder's last fix
+      description: >-
+        Runs the previewed undo in the background (poll
+        /api/folders/{id}/op). 404 no apply snapshot, 409 busy or "the
+        setup changed since the preview". Admins only.
       parameters:
         - {name: id, in: path, required: true, schema: {type: string}}
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
-            schema: {}
+            schema: {$ref: "#/components/schemas/PlanHashBody"}
       responses:
-        "200":
-          description: OK (schema todo)
+        "202":
+          description: Accepted.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/OpAccepted"}
         default:
           description: An error
           headers:
@@ -2499,20 +2526,24 @@ paths:
       operationId: postFoldersByIdUndoPreview
       tags: [folders]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Preview the undo of a folder's last fix
+      description: >-
+        The plan that restores the last apply's snapshot (404 without
+        one); nothing changes. The handler reads no body. Admins only;
+        no-store.
       parameters:
         - {name: id, in: path, required: true, schema: {type: string}}
       requestBody:
         required: false
         content:
           application/json:
-            schema: {}
+            schema: {type: object, additionalProperties: false, properties: {}}
       responses:
         "200":
-          description: OK (schema todo)
+          description: The undo plan.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/AssignPlan"}
         default:
           description: An error
           headers:
@@ -13347,14 +13378,14 @@ components:
         description: {type: string}
         gid: {type: integer}
         adopted: {type: boolean}
-        uses: {type: array, items: {$ref: "#/components/schemas/FolderUse"}}
+        uses: {type: array, items: {$ref: "#/components/schemas/FolderUseView"}}
         last_op: {$ref: "#/components/schemas/OpRecord"}
         last_check: {$ref: "#/components/schemas/FolderScanSummary"}
         last_apply: {$ref: "#/components/schemas/FolderApply"}
       required: [id, name, path, server, description, gid, adopted, uses]
-    FolderUse:
+    FolderUseView:
       type: object
-      description: An option of an instance that uses the folder.
+      description: An option of an instance that uses the folder (hub.FolderUseView).
       additionalProperties: false
       properties:
         instance: {type: string}
@@ -13388,3 +13419,170 @@ components:
         root_ino: {type: integer}
         root_mount_root: {type: string}
       required: [at, files]
+    FolderInput:
+      type: object
+      description: >-
+        POST /api/folders' body (hub.FolderInput). Unknown keys are a 400.
+      additionalProperties: false
+      properties:
+        id: {type: string, description: The folder id (settings.FolderIDRe).}
+        name: {type: string}
+        path: {type: string, description: The host path.}
+        description: {type: string}
+        gid:
+          type: integer
+          description: Adopt this existing host group (left out = the Hub allocates one).
+        create:
+          type: boolean
+          description: Make a missing path through the probe.
+        server:
+          type: string
+          description: The server whose host the path is on (left out or "" = the primary).
+      required: [id, name, path, description, create]
+    FolderCreated:
+      type: object
+      description: POST /api/folders' answer.
+      additionalProperties: false
+      properties:
+        folder: {$ref: "#/components/schemas/FolderView"}
+        warnings:
+          type: array
+          description: Plain words ([] when none).
+          items: {type: string}
+      required: [folder, warnings]
+    FolderUpdateBody:
+      type: object
+      description: PUT /api/folders/{id}'s body. Unknown keys are a 400.
+      additionalProperties: false
+      properties:
+        name: {type: string}
+        path: {type: string}
+        description: {type: string}
+      required: [name, path, description]
+    FolderAnswer:
+      type: object
+      description: PUT /api/folders/{id}'s and POST /api/folders/{id}/recheck/apply's answer.
+      additionalProperties: false
+      properties:
+        folder: {$ref: "#/components/schemas/FolderView"}
+      required: [folder]
+    FolderCheckBody:
+      type: object
+      description: POST /api/folders/check's body. Unknown keys are a 400.
+      additionalProperties: false
+      properties:
+        path: {type: string}
+        create: {type: boolean}
+        server:
+          type: string
+          description: Left out or "" = the primary.
+      required: [path, create]
+    PathCheck:
+      type: object
+      description: A host path's check (hub.PathCheck, contract §14.1).
+      additionalProperties: false
+      properties:
+        path: {type: string, description: The path checked (cleaned).}
+        exists: {type: boolean}
+        created: {type: boolean}
+        fs_type: {type: string}
+        acl: {type: boolean}
+        xattr: {type: boolean}
+        files: {type: integer}
+        dirs: {type: integer}
+        partial: {type: boolean}
+        owners: {type: array, items: {$ref: "#/components/schemas/OwnerCount"}}
+        problems:
+          type: array
+          description: Refusals in plain words (a refused filesystem, an overlap with another folder).
+          items: {type: string}
+        summary: {type: string}
+      required: [path, exists, created, fs_type, acl, xattr, files, dirs, partial, owners, summary]
+    OwnerCount:
+      type: object
+      description: How many entries one uid:gid pair owns (folderfix.OwnerCount).
+      additionalProperties: false
+      properties:
+        uid: {type: integer}
+        gid: {type: integer}
+        n: {type: integer}
+        host_uid:
+          type: integer
+          description: The host id through the fixer's maps (rootless Podman; left out under the identity).
+        host_gid: {type: integer}
+      required: [uid, gid, n]
+    FolderUse:
+      type: object
+      description: One use the admin wants (hub.FolderUse) - an instance's path option set to the folder or a subpath.
+      additionalProperties: false
+      properties:
+        instance: {type: string}
+        key: {type: string}
+        subpath: {type: string, description: Relative to the folder (left out = the folder itself).}
+        write:
+          type: boolean
+          description: The admin's write confirmation for an option without a folder block.
+      required: [instance, key]
+    AssignRequest:
+      type: object
+      description: >-
+        POST /api/folders/{id}/assign/preview's body - the full desired
+        set of the folder's uses ([] removes every use; left out is a 400).
+      additionalProperties: false
+      properties:
+        uses: {type: array, items: {$ref: "#/components/schemas/FolderUse"}}
+      required: [uses]
+    AssignApplyBody:
+      type: object
+      description: POST /api/folders/{id}/assign/apply's body - the preview's plan_hash and the same uses.
+      additionalProperties: false
+      properties:
+        plan_hash: {type: string}
+        uses: {type: array, items: {$ref: "#/components/schemas/FolderUse"}}
+      required: [plan_hash, uses]
+    PlanHashBody:
+      type: object
+      description: POST /api/folders/{id}/undo/apply's body - the undo preview's plan_hash.
+      additionalProperties: false
+      properties:
+        plan_hash: {type: string}
+      required: [plan_hash]
+    RecheckApplyBody:
+      type: object
+      description: POST /api/folders/{id}/recheck/apply's body.
+      additionalProperties: false
+      properties:
+        plan_hash: {type: string, description: The re-check preview's.}
+        confirm_different_directory:
+          type: boolean
+          description: Required true when the preview's different_directory is.
+      required: [plan_hash]
+    FolderIdentity:
+      type: object
+      description: What identifies a folder's root on the host (hub.FolderIdentity).
+      additionalProperties: false
+      properties:
+        dev: {type: integer}
+        ino: {type: integer}
+        mount_root: {type: string}
+      required: [dev, ino, mount_root]
+    IdentityCheck:
+      type: object
+      description: A folder's identity re-check preview (hub.IdentityCheck).
+      additionalProperties: false
+      properties:
+        folder: {type: string}
+        path: {type: string}
+        old: {$ref: "#/components/schemas/FolderIdentity"}
+        new: {$ref: "#/components/schemas/FolderIdentity"}
+        changed: {type: boolean}
+        different_directory:
+          type: boolean
+          description: The inode changed - another directory, not a reboot; storing it needs confirm_different_directory and clears the last apply.
+        fs_type: {type: string}
+        files: {type: integer}
+        dirs: {type: integer}
+        partial: {type: boolean}
+        lines: {type: array, items: {type: string}}
+        plan_hash: {type: string}
+      required: [folder, path, old, new, changed, different_directory, fs_type, files, dirs, partial, lines, plan_hash]

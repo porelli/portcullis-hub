@@ -2,7 +2,44 @@
   "folders": [
     {"id": "photos", "name": "Photos", "path": "/srv/photos", "server": "", "description": "", "gid": 10100, "adopted": false, "uses": []},
     {"id": "docs", "name": "Paperwork", "path": "/srv/docs", "server": "", "description": "", "gid": 10100, "adopted": false, "uses": []},
-    {"id": "family-photos", "name": "Family photos", "path": "/srv/family-photos", "server": "", "description": "", "gid": 10100, "adopted": false, "uses": []},
-    {"id": "family-media", "name": "Family media", "path": "/srv/family-media", "server": "", "description": "", "gid": 10100, "adopted": false, "uses": []}
+    {
+      "id": "family-photos",
+      "name": "Family photos",
+      "path": "/srv/family-photos",
+      "server": "",
+      "description": "Everything from the phones, sorted by Immich.",
+      "gid": 60001,
+      "adopted": false,
+      "uses": [
+        {"instance": "immich", "key": "library", "label": "Library", "subpath": "", "access": "write", "declared": true, "read_only": false},
+        {"instance": "nextcloud-family", "key": "external", "label": "External storage", "subpath": "phones", "access": "read", "declared": true, "read_only": true}
+      ],
+      "last_op": {
+        "op": "folder_assign",
+        "at": "2026-12-22T11:04:00Z",
+        "ok": true,
+        "op_id": "op-fd-family-photos-1204",
+        "result": {"add": "1", "remove": "0", "entries": "1284", "snapshot": "family-photos/20261222T110400Z.ndjson.gz"},
+        "actor": "root"
+      },
+      "last_check": {"target": "/srv/family-photos", "at": "2026-12-22T03:10:00Z", "partial": false, "entries": 1284},
+      "last_apply": {"at": "2026-12-22T11:04:00Z", "files": "rw", "snapshot": "family-photos/20261222T110400Z.ndjson.gz"}
+    },
+    {"id": "family-media", "name": "Family media", "path": "/srv/family-media", "server": "", "description": "", "gid": 10100, "adopted": false, "uses": []},
+    {
+      "id": "media",
+      "name": "Media",
+      "path": "/tank/media",
+      "server": "nas-garage",
+      "description": "",
+      "gid": 1500,
+      "adopted": true,
+      "uses": [
+        {"instance": "jellyfin", "key": "media", "label": "Media folders", "subpath": "", "access": "read", "declared": true, "read_only": true},
+        {"instance": "qbittorrent", "key": "downloads", "label": "Downloads", "subpath": "incoming", "access": "write", "declared": false, "read_only": false}
+      ],
+      "last_check": {"target": "/tank/media", "at": "2026-12-21T22:02:00Z", "partial": true, "entries": 48210}
+    },
+    {"id": "scans", "name": "Scans", "path": "/srv/scans", "server": "", "description": "Paperless inbox.", "gid": 60002, "adopted": false, "uses": []}
   ]
 }

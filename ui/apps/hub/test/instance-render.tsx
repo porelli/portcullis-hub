@@ -15,6 +15,7 @@ import {
   type SetupLauncher,
 } from '../components/apps/launchers';
 import { LeaveGuardProvider } from '../components/instance/leave-guard';
+import { FolderDialogsProvider } from '../components/hub-settings/storage/folder-dialogs';
 import { PageFlashProvider } from '../components/instance/page-flash';
 import { DeletedResultsProvider } from '../components/delete/deleted-result';
 import {
@@ -113,15 +114,17 @@ export function PageProviders({
     <ConfirmProvider>
       <TypedConfirmProvider>
         <LeaveGuardProvider>
-          <PageFlashProvider>
-            <OpProgressProvider>
-              <DeletedResultsProvider>
-                <SetupLauncherProvider launcher={spies.setup}>
-                  <DeleteLauncherProvider launcher={spies.del}>{children}</DeleteLauncherProvider>
-                </SetupLauncherProvider>
-              </DeletedResultsProvider>
-            </OpProgressProvider>
-          </PageFlashProvider>
+          <FolderDialogsProvider>
+            <PageFlashProvider>
+              <OpProgressProvider>
+                <DeletedResultsProvider>
+                  <SetupLauncherProvider launcher={spies.setup}>
+                    <DeleteLauncherProvider launcher={spies.del}>{children}</DeleteLauncherProvider>
+                  </SetupLauncherProvider>
+                </DeletedResultsProvider>
+              </OpProgressProvider>
+            </PageFlashProvider>
+          </FolderDialogsProvider>
         </LeaveGuardProvider>
       </TypedConfirmProvider>
       <Toaster />
