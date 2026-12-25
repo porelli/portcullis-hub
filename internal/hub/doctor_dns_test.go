@@ -171,8 +171,9 @@ func TestDNSSECSignPreviewLine(t *testing.T) {
 	if rec := waitDomainOp(t, f, dnsD); !rec.OK || rec.Op != OpDNSSECSign || rec.Result["zone"] != "example.net" {
 		t.Fatalf("record %+v", rec)
 	}
-	if !slices.Equal(api.signed, []string{dnsD}) {
-		t.Fatalf("signed %v", api.signed)
+	// The previewed zone is sent as the zone confirmation.
+	if !slices.Equal(api.signed, []string{dnsD}) || !slices.Equal(api.confirmed, []string{"example.net"}) {
+		t.Fatalf("signed %v confirmed %v", api.signed, api.confirmed)
 	}
 	// dns_apply is W (no confirmation).
 	ap, err := f.h.PreviewFix(ctx, doctor.Fingerprint(doctor.KindDNSCAAMissing, dnsD), nil)

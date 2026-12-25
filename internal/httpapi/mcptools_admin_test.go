@@ -516,6 +516,8 @@ func TestAdminToolsSameAsHTTP(t *testing.T) {
 			method: "POST", path: "/api/domains/team-b.example.net/dns/apply", body: `{"sets":["caa"]}`},
 		{tool: "enable_domain_dnssec", args: map[string]any{"name": "team-b.example.net"},
 			method: "POST", path: "/api/domains/team-b.example.net/dnssec", body: `{"enable":true}`},
+		{tool: "enable_domain_dnssec", args: map[string]any{"name": "team-b.example.net", "confirm_zone_signing": "example.net"},
+			method: "POST", path: "/api/domains/team-b.example.net/dnssec", body: `{"enable":true,"confirm_zone_signing":"example.net"}`},
 		{tool: "domain_op", args: map[string]any{"name": "team-b.example.net"},
 			method: "GET", path: "/api/domains/team-b.example.net/op", body: ``},
 		// Rootless Podman (P3): the runtime view.

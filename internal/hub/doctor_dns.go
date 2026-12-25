@@ -327,7 +327,8 @@ func (dnssecSignFixer) Apply(h *Hub, f doctor.Finding, params map[string]string,
 		}
 		ready()
 		p.Start("sign")
-		d, err := h.EnableDomainDNSSEC(ctx, actor, name)
+		// The previewed zone (bound by the plan hash) is the confirmation.
+		d, err := h.EnableDomainDNSSEC(ctx, actor, name, zone)
 		if err != nil {
 			p.Fail("sign", err)
 			return nil, nil, err

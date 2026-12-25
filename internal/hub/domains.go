@@ -53,7 +53,7 @@ type DomainsAPI interface {
 	Plan(ctx context.Context, name string, refresh bool) (domains.Plan, error)
 	MainPlan(ctx context.Context, refresh bool) (domains.Plan, error)
 	ApplySets(ctx context.Context, name string, sets []string) (domains.Domain, error)
-	EnableDNSSEC(ctx context.Context, name string) (domains.Domain, error)
+	EnableDNSSEC(ctx context.Context, name, confirmZone string) (domains.Domain, error)
 	// Mail (§12.2 sets/mail): an added domain's wanted mail records.
 	SetMailSet(ctx context.Context, name string, set domains.MailSet) (domains.Domain, error)
 	DeleteMailSet(ctx context.Context, name string) (domains.Domain, error)
@@ -279,6 +279,8 @@ func knownNames(list []state.KnownDomain) []string {
 func domainsErr(err error) error {
 	var ae *domains.APIError
 	switch {
+	case errors.As(err, &ae) && ae.Status == 409 && ae.Kind == domains.KindZoneSigningNeedsConfirm && ae.Zone != "":
+		return &StatusError{Status: 409, Err: &zoneSigningErr{msg: err.Error(), zone: ae.Zone}}
 	case errors.As(err, &ae):
 		status := ae.Status
 		if status >= 500 || status == 401 {

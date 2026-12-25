@@ -31,7 +31,8 @@ type (
 		Sets []string `json:"sets"`
 	}
 	dnssecWire struct {
-		Enable bool `json:"enable"`
+		Enable             bool   `json:"enable"`
+		ConfirmZoneSigning string `json:"confirm_zone_signing,omitempty"`
 	}
 	localNetworksAnswer struct {
 		Networks []string           `json:"networks"`

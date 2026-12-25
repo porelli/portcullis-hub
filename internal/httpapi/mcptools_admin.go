@@ -140,6 +140,8 @@ func argReader(key string) func(json.RawMessage) string {
 var (
 	idOf   = argReader("id")
 	nameOf = argReader("name")
+	// dnssecConfirmOf is enable_domain_dnssec's confirm_zone_signing.
+	dnssecConfirmOf = argReader("confirm_zone_signing")
 )
 
 func badArg(msg string) error {

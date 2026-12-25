@@ -2046,8 +2046,15 @@ paths:
       summary: Turn DNSSEC signing on
       description: >-
         Turns on signing for the whole zone (contract §12.2). Signing is
-        never turned off: the body is exactly {"enable": true}, anything
-        else is a 400. Admins only; no-store; audited domain.dnssec_enable.
+        never turned off: the body is {"enable": true}, optionally with
+        confirm_zone_signing; anything else is a 400. When the zone isn't
+        the domain itself (an added subdomain: the main domain's zone, or
+        another parent) and isn't signed yet, the request must name that
+        zone in confirm_zone_signing (the plan's dnssec.would_sign_zone):
+        otherwise 409 with X-Portcullis-Error-Kind
+        zone_signing_needs_confirm and the zone in the body's zone.
+        Admins only; no-store; audited domain.dnssec_enable (zone=<zone>
+        when confirmed).
       parameters:
         - {name: name, in: path, required: true, schema: {type: string}}
       requestBody:
@@ -2059,6 +2066,12 @@ paths:
               additionalProperties: false
               properties:
                 enable: {type: boolean, enum: [true]}
+                confirm_zone_signing:
+                  type: string
+                  description: >-
+                    The zone signing turns on (a hostname; case and a
+                    trailing dot are ignored). Needed when the plan says
+                    would_sign_zone; ignored otherwise.
               required: [enable]
       responses:
         "202":
@@ -7890,7 +7903,8 @@ components:
       description: >-
         The refusal's kind (contract §5.1), on text and JSON error answers
         alike: fresh_auth_required, in_use, impersonating,
-        last_admin_method. Absent when the refusal has none.
+        last_admin_method, typed_mismatch, zone_signing_needs_confirm.
+        Absent when the refusal has none.
       schema: {type: string, pattern: "^[a-z_]{1,40}$"}
     ErrorBy:
       description: >-
@@ -8179,6 +8193,7 @@ components:
         hint: {type: string, description: "OpError: an actionable hint (may be empty)."}
         hint_action: {type: string, enum: [ports, settings], description: "OpError: what hint points at (OpRecord.hint_action)."}
         rolled_back: {type: boolean, description: "OpError: the previous state was put back."}
+        zone: {type: string, description: "zone_signing_needs_confirm: the zone to name in confirm_zone_signing."}
       required: [error]
     InstanceCreateBody:
       type: object
@@ -11897,6 +11912,13 @@ components:
             - {type: "null"}
         steps: {oneOf: [{type: array, items: {type: string}}, {type: "null"}]}
         can_sign: {type: boolean}
+        would_sign_zone:
+          type: string
+          description: >-
+            The zone turning signing on would sign when that is not the
+            name itself (an added subdomain: the main domain's zone, or
+            another parent); only while can_sign. The sign request must
+            name it in confirm_zone_signing. Absent otherwise.
       required: [state, zone, provider_can_sign, ds, steps, can_sign]
     DNSDS:
       type: object

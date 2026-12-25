@@ -67,6 +67,10 @@ type (
 	domainArgs struct {
 		Name string `json:"name" jsonschema:"the added domain"`
 	}
+	dnssecArgs struct {
+		Name               string `json:"name" jsonschema:"the added domain"`
+		ConfirmZoneSigning string `json:"confirm_zone_signing,omitempty" jsonschema:"the zone signing turns on, when it is not the domain itself (get_domain_dns: dnssec.would_sign_zone; an added subdomain of the main domain signs the main domain's zone); without it such a request is refused with zone_signing_needs_confirm naming the zone. Your user approves it in the browser"`
+	}
 	domainDNSArgs struct {
 		Name    string `json:"name" jsonschema:"the added domain"`
 		Refresh bool   `json:"refresh,omitempty" jsonschema:"build the plan again from live lookups (at most once per 30 s per name; default: the cached plan)"`
@@ -387,7 +391,7 @@ func (s *Server) registerAdminTools2() {
 				return s.opRecordOf(hub.OpKeyDomain(name), "domain "+name)
 			}),
 		{Name: "enable_domain_dnssec", Description: "Turn on DNSSEC signing for an added domain's zone at its DNS provider (only providers that sign through their API). Zone-wide, and it can't be undone from Portcullis: no tool turns signing off. Needs your confirmation in the browser.",
-			Class: ClassDestructive, Scope: ScopeAdmin, Twin: "POST /api/domains/{name}/dnssec", Audit: "domain.dnssec_enable", In: domainArgs{},
+			Class: ClassDestructive, Scope: ScopeAdmin, Twin: "POST /api/domains/{name}/dnssec", Audit: "domain.dnssec_enable", In: dnssecArgs{},
 			Typed: func(args json.RawMessage) string { return hub.NormalizeHost(nameOf(args)) },
 			Consequences: func(ctx context.Context, args json.RawMessage) []string {
 				name := hub.NormalizeHost(nameOf(args))
@@ -395,11 +399,16 @@ func (s *Server) registerAdminTools2() {
 				if p, err := s.Hub.DomainPlan(ctx, name, false); err == nil && p.DNSSEC.Zone != "" {
 					zone = "the whole zone " + q(p.DNSSEC.Zone)
 				}
-				return []string{"Turns on DNSSEC signing for " + zone + " at its DNS provider: every name in that zone is signed, not only " + q(name) + ".",
-					"It can't be undone from Portcullis (signing is never turned off here). Then add the DS it shows at your registrar."}
+				out := []string{"Turns on DNSSEC signing for " + zone + " at its DNS provider: every name in that zone is signed, not only " + q(name) + "."}
+				// The zone this approval confirms (bound: it is in the
+				// canonical arguments).
+				if z := domains.NormZone(dnssecConfirmOf(args)); z != "" {
+					out = append(out, "You confirm signing the zone "+q(z)+".")
+				}
+				return append(out, "It can't be undone from Portcullis (signing is never turned off here). Then add the DS it shows at your registrar.")
 			},
 			Run: func(ctx context.Context, c *directory.Caller, args json.RawMessage) (any, error) {
-				return s.enableDomainDNSSEC(ctx, toolActor(ctx, c), nameOf(args))
+				return s.enableDomainDNSSEC(ctx, toolActor(ctx, c), nameOf(args), dnssecConfirmOf(args))
 			}},
 		// ── AI ──
 		admin("ai_status", "An instance's AI support: whether it is supported or refused (and why), the master switch, and each companion (mode, status, population, credentials, last error).",

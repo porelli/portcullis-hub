@@ -31,6 +31,9 @@ type fakeDomainsService struct {
 	// <body>"); cantSign makes POST …/dnssec answer 409.
 	dnsCalls []string
 	cantSign bool
+	// needZone: POST …/dnssec answers 409 zone_signing_needs_confirm
+	// naming it unless confirm_zone_signing is exactly it ("" = never).
+	needZone string
 	// plans: a plan to answer per name ("" the main domain), instead of
 	// the default one (the harness).
 	plans map[string]map[string]any
@@ -146,14 +149,26 @@ func newFakeDomainsService(t *testing.T, secret string) (*fakeDomainsService, *h
 		}
 	})
 	mux.HandleFunc("POST /domains/{name}/dnssec", func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		r.Body = io.NopCloser(strings.NewReader(string(b)))
 		dnsCall(r)
 		d, ok := known(w, r.PathValue("name"))
 		if !ok {
 			return
 		}
 		f.mu.Lock()
-		cant := f.cantSign
+		cant, need := f.cantSign, f.needZone
 		f.mu.Unlock()
+		var body struct {
+			Confirm string `json:"confirm_zone_signing"`
+		}
+		json.Unmarshal(b, &body)
+		if need != "" && body.Confirm != need {
+			w.WriteHeader(409)
+			json.NewEncoder(w).Encode(map[string]string{"error": "turning on DNSSEC signing for " + r.PathValue("name") + " signs the whole zone " + need,
+				"error_kind": "zone_signing_needs_confirm", "zone": need})
+			return
+		}
 		if cant {
 			w.WriteHeader(409)
 			json.NewEncoder(w).Encode(map[string]string{"error": "porkbun can't sign the zone through its API"})
@@ -478,6 +493,43 @@ func TestDNSSECConflictPassesThrough(t *testing.T) {
 	a := readAudit(t, e.audit)
 	if l := a[len(a)-1]; l.Action != "domain.dnssec_enable" || l.Result != "refused" {
 		t.Fatalf("audit %+v", l)
+	}
+}
+
+// TestDNSSECZoneConfirmRoute: the service's 409 zone_signing_needs_confirm
+// is the route's 409 with X-Portcullis-Error-Kind and the zone in the
+// body; confirm_zone_signing is forwarded and audited (zone=<z>).
+func TestDNSSECZoneConfirmRoute(t *testing.T) {
+	e := newDomainsEnv(t)
+	e.enrolled(t)
+	e.fake.mu.Lock()
+	e.fake.needZone = "example.net"
+	e.fake.mu.Unlock()
+	for _, body := range []string{`{"enable":true}`, `{"enable":true,"confirm_zone_signing":"other.example"}`} {
+		r, b := doAs(t, e.hub, "root", "POST", "/api/domains/team-b.example.net/dnssec", body)
+		var got map[string]string
+		json.Unmarshal([]byte(b), &got)
+		if r.StatusCode != 409 || r.Header.Get(ErrorKindHeader) != "zone_signing_needs_confirm" || got["zone"] != "example.net" || !strings.Contains(got["error"], "whole zone example.net") {
+			t.Fatalf("%s = %d %v %s", body, r.StatusCode, r.Header, b)
+		}
+	}
+	if code, b := e.do(t, e.hub, "root", "POST", "/api/domains/team-b.example.net/dnssec", `{"enable":true,"confirm_zone_signing":"Example.net"}`); code != 202 {
+		t.Fatalf("confirmed = %d %s", code, b)
+	}
+	c := e.takeDNSCalls()
+	if last := c[len(c)-1]; last != `POST /domains/team-b.example.net/dnssec {"enable":true,"confirm_zone_signing":"example.net"}` {
+		t.Fatalf("forwarded %q", last)
+	}
+	a := readAudit(t, e.audit)
+	if l := a[len(a)-1]; l.Action != "domain.dnssec_enable" || l.Result != "ok" || l.Detail != "zone=example.net" {
+		t.Fatalf("audit %+v", l)
+	}
+	// Not a zone name: 400 before the service.
+	if code, _ := e.do(t, e.hub, "root", "POST", "/api/domains/team-b.example.net/dnssec", `{"enable":true,"confirm_zone_signing":"a b"}`); code != 400 {
+		t.Fatalf("bad zone = %d", code)
+	}
+	if c := e.takeDNSCalls(); len(c) != 0 {
+		t.Fatalf("bad zone reached the service: %v", c)
 	}
 }
 

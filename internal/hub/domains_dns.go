@@ -125,19 +125,33 @@ func (h *Hub) ApplyDomainDNS(ctx context.Context, actor directory.Actor, name st
 // EnableDomainDNSSEC asks the service to turn DNSSEC signing on for an
 // added domain's zone (zone-wide; never turned off from Portcullis). The
 // service's 409 "<provider> can't sign the zone through its API" passes
-// through. Audited domain.dnssec_enable. Through the AI it needs the
-// consumed confirmation (defence in depth: enable_domain_dnssec is D).
-func (h *Hub) EnableDomainDNSSEC(ctx context.Context, actor directory.Actor, name string) (d domains.Domain, err error) {
+// through; so does its 409 zone_signing_needs_confirm (kind and zone,
+// ZoneOf) when the zone isn't name itself, isn't signed yet and
+// confirmZone doesn't name it — an added subdomain of the main domain
+// would sign the main domain's zone. Audited domain.dnssec_enable (with
+// zone=<confirmZone> when one is sent). Through the AI it needs the
+// consumed confirmation (defence in depth: enable_domain_dnssec is D),
+// whose canonical arguments carry confirmZone.
+func (h *Hub) EnableDomainDNSSEC(ctx context.Context, actor directory.Actor, name, confirmZone string) (d domains.Domain, err error) {
 	name = NormalizeHost(name)
-	defer func() { h.auditOp(actor, "domain.dnssec_enable", name, "", err) }()
+	confirmZone = domains.NormZone(confirmZone)
+	detail := ""
+	if confirmZone != "" {
+		detail = "zone=" + confirmZone
+	}
+	defer func() { h.auditOp(actor, "domain.dnssec_enable", name, detail, err) }()
 	if strings.TrimSpace(actor.User) == "" {
 		return d, statusErr(400, "no signed-in user to audit the change as")
+	}
+	if confirmZone != "" && !domains.ValidZone(confirmZone) {
+		detail = ""
+		return d, statusErr(400, "confirm_zone_signing must be a zone name (a hostname)")
 	}
 	if err := aiUnconfirmed(actor, "turning on DNSSEC signing signs the whole zone"); err != nil {
 		return d, err
 	}
 	return h.domainCall(ctx, name, func(ctx context.Context, api DomainsAPI) (domains.Domain, error) {
-		return api.EnableDNSSEC(ctx, name)
+		return api.EnableDNSSEC(ctx, name, confirmZone)
 	})
 }
 
