@@ -46,7 +46,8 @@ import { useUsage } from '../../lib/apps/queries';
 import { useLeaveGuard } from '../instance/leave-guard';
 import { type Draft, body, bodyKey, changesText, effectText, initDraft, isDirty } from '../../lib/settings/draft';
 import { PICK_KEY, PUBLIC_KEY, SIGNIN_KEY, barError, errorLabel, fieldKey, refusalText } from '../../lib/settings/errors';
-import { changedLabel, recordLines } from '../../lib/settings/records';
+import { changedLabel, fieldLabel, folderRefOf, recordLines } from '../../lib/settings/records';
+import { type AssignSpec, useFolderAssign } from '../hub-settings/storage/folder-dialogs';
 import { DEBOUNCE_MS } from '../../lib/settings/values';
 import { DeliveriesStrip } from './deliveries-strip';
 import { HostPorts } from './host-ports';
@@ -57,8 +58,18 @@ import { type SectionLink, SectionNav } from './section-nav';
 import { SignInMode } from './signin-mode';
 import { SignInTemplate } from './signin-template';
 
-/** The old folderPickHtml's words: a folder changes through a previewed assignment, never the save. */
-export const FOLDER_NOTE = 'Changes go through Settings → Storage (a previewed assignment).';
+/** A folder setting's note when its assignment couldn't open: the folder is gone. */
+export const noFolderText = (id: string) => 'No shared folder ' + id + '.';
+/** …or the folders couldn't be read (then the reason). */
+export const FOLDERS_UNREAD = 'The shared folders couldn’t be loaded: ';
+
+/** The stored value at address: an instance option's, or a record field's by its address (the old storedValue). */
+function storedValue(d: Draft, address: string): unknown {
+  const m = ADDRESS.exec(address);
+  if (!m) return (d.panel.instance || {})[address];
+  const v = d.records[m[1]!]?.views[m[2]!];
+  return v && v.values ? v.values[m[3]!] : undefined;
+}
 
 type Loaded = { panel: SettingsPanel; signin?: InstanceSignIn; signinError: string };
 
@@ -419,9 +430,41 @@ export function SettingsTab({ id, opt }: { id: string; opt?: string | null }) {
     }
   }, [id]);
 
-  const onFolder = React.useCallback((address: string, _folder: string | null) => {
-    setFolderNotes((m) => ({ ...m, [address]: FOLDER_NOTE }));
-  }, []);
+  // A folder choice is never a draft value (the Hub refuses folder values
+  // through the save): it runs the assignment preview (the old
+  // openFolderAssign) — chosen: add [{instance, key, subpath}] (the stored
+  // subfolder kept for the same folder: Change… on it changes the
+  // subfolder); left: remove [{instance, key}] of the stored folder. After
+  // an apply the panel is read again; else the option stays as stored.
+  const assign = useFolderAssign();
+  const onFolder = React.useCallback(
+    async (address: string, folder: string | null) => {
+      const d = draftRef.current;
+      if (!d) return;
+      const ref = folderRefOf(storedValue(d, address));
+      const from = d.panel.name || d.id;
+      const setting = fieldLabel(d, address);
+      let spec: AssignSpec;
+      if (folder) spec = { folder, add: [{ instance: id, key: address, subpath: ref && ref.id === folder ? ref.sub : '' }], from, setting };
+      else if (ref) spec = { folder: ref.id, remove: [{ instance: id, key: address }], from, setting };
+      else return;
+      setFolderNotes((m) => {
+        if (!(address in m)) return m;
+        const n = { ...m };
+        delete n[address];
+        return n;
+      });
+      const res = await assign(spec);
+      if (!alive.current) return;
+      if (res.applied) {
+        await load();
+        return;
+      }
+      const note = res.missing ? noFolderText(spec.folder) : res.error ? FOLDERS_UNREAD + res.error : '';
+      if (note) setFolderNotes((m) => ({ ...m, [address]: note }));
+    },
+    [assign, id, load],
+  );
 
   // ?opt=<key>: once the panel is shown, scroll to the option and flash it.
   const optDone = React.useRef('');

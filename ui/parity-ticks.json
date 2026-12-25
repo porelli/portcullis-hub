@@ -907,5 +907,17 @@
   "Settings (Plan 7) | hook `data-fd-create-ask`": "ui/apps/hub/components/hub-settings/storage/path-check.test.tsx::missing path offers Create it, with an ask; Cancel checks again",
   "Settings (Plan 7) | hook `data-fd-create`": "ui/apps/hub/components/hub-settings/storage/path-check.test.tsx::missing path offers Create it, with an ask; Cancel checks again",
   "Settings (Plan 7) | hook `data-fd-create-cancel`": "ui/apps/hub/components/hub-settings/storage/path-check.test.tsx::missing path offers Create it, with an ask; Cancel checks again",
-  "Settings (Plan 7) | hook `data-fd-create-go`": "ui/apps/hub/components/hub-settings/storage/path-check.test.tsx::missing path offers Create it, with an ask; Cancel checks again"
+  "Settings (Plan 7) | hook `data-fd-create-go`": "ui/apps/hub/components/hub-settings/storage/path-check.test.tsx::missing path offers Create it, with an ask; Cancel checks again",
+  "Settings (Plan 7) | id `#folder-modal-box`": "ui/apps/hub/components/hub-settings/storage/folder-dialog.test.tsx::one dialog at a time; close buttons",
+  "Settings (Plan 7) | hook `data-fd-close`": "ui/apps/hub/components/hub-settings/storage/folder-dialog.test.tsx::one dialog at a time; close buttons",
+  "Settings (Plan 7) | hook `data-fd-auses`": "ui/apps/hub/components/hub-settings/storage/assign-dialog.test.tsx::preview on open, uses and plan",
+  "Settings (Plan 7) | hook `data-fd-plan`": "ui/apps/hub/components/hub-settings/storage/assign-dialog.test.tsx::preview on open, uses and plan",
+  "Settings (Plan 7) | hook `data-fd-actions`": "ui/apps/hub/components/hub-settings/storage/assign-dialog.test.tsx::preview on open, uses and plan",
+  "Settings (Plan 7) | hook `data-fd-apply`": "ui/apps/hub/components/hub-settings/storage/assign-dialog.test.tsx::preview on open, uses and plan",
+  "Settings (Plan 7) | hook `data-fd-asub`": "ui/apps/hub/components/hub-settings/storage/assign-dialog.test.tsx::an edit drops the plan; a stale preview is ignored",
+  "Settings (Plan 7) | hook `data-fd-awrite`": "ui/apps/hub/components/hub-settings/storage/assign-dialog.test.tsx::an edit drops the plan; a stale preview is ignored",
+  "Settings (Plan 7) | hook `data-fd-op`": "ui/apps/hub/components/hub-settings/storage/assign-dialog.test.tsx::apply runs in the dialog; it can’t close until the op ends",
+  "Settings (Plan 7) | hook `data-fd-progress`": "ui/apps/hub/components/hub-settings/storage/assign-dialog.test.tsx::apply runs in the dialog; it can’t close until the op ends",
+  "Settings (Plan 7) | hook `data-fd-repreview`": "ui/apps/hub/components/hub-settings/storage/assign-dialog.test.tsx::refused apply offers Preview again; failed op keeps the snapshot and the output",
+  "Settings (Plan 7) | hook `data-fd-result`": "ui/apps/hub/components/hub-settings/storage/assign-dialog.test.tsx::refused apply offers Preview again; failed op keeps the snapshot and the output"
 }

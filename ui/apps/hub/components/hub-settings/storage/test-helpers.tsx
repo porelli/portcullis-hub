@@ -5,7 +5,7 @@
  * the toaster.
  */
 import * as React from 'react';
-import type { FolderView, ServerView } from '@portcullis/api';
+import type { AssignPlan, FolderView, OpRecord, ServerView, UsePlan } from '@portcullis/api';
 import { ConfirmProvider, Toaster, TypedConfirmProvider } from '@portcullis/ui';
 import {
   IMPERSONATING,
@@ -128,4 +128,72 @@ export function renderStorage(ui: React.ReactElement) {
       </TypedConfirmProvider>
     </ConfirmProvider>
   );
+}
+
+// ── the assignment preview (Task 5): the mockup's plan_body ──────────
+
+/** family-photos as the assignment opens it: immich (read/write) and nextcloud-family (phones, read-only). */
+export function assignFolder(): FolderView {
+  return folder({
+    uses: [
+      { ...aUse('immich', 'Library', '', false), access: 'write' },
+      aUse('nextcloud-family', 'External storage', 'phones', true),
+    ],
+  });
+}
+
+/** Mealie's Images on recipes, as 3c opens it. */
+export const MEALIE_SPEC = {
+  folder: 'family-photos',
+  add: [{ instance: 'mealie', key: 'images', subpath: 'recipes' }],
+  from: 'Mealie',
+  setting: 'Images',
+};
+
+const planUse = (o: Partial<UsePlan> & Pick<UsePlan, 'instance' | 'key' | 'label'>): UsePlan => ({
+  access: 'read',
+  read_only: true,
+  declared: true,
+  joins_group: '',
+  env: null,
+  change: 'keep',
+  ...o,
+});
+
+/** The mockup's plan: 1,284 entries, Mealie added read-only (undeclared) on recipes, about 40 s downtime. */
+export function assignPlan(o: Partial<AssignPlan> = {}): AssignPlan {
+  return {
+    folder: 'family-photos',
+    gid: 60001,
+    path: '/srv/photos',
+    uses: [
+      planUse({ instance: 'immich', key: 'library', label: 'Library', access: 'write', read_only: false }),
+      planUse({ instance: 'nextcloud-family', key: 'external_storage', label: 'External storage', subpath: 'phones' }),
+      planUse({ instance: 'mealie', key: 'images', label: 'Images', subpath: 'recipes', declared: false, env: {}, change: 'add' }),
+    ],
+    disk: { files: 'shared', entries: 1284, partial: false, dev: 64, ino: 2 },
+    restarts: ['immich', 'mealie'],
+    downtime: 'about 40 s',
+    lines: [
+      '1,284 entries under `/srv/photos` get group 60001, setgid on folders and a default ACL.',
+      'Mealie is added read-only on subfolder `recipes`.',
+    ],
+    plan_hash: 'hash-1',
+    ...o,
+  };
+}
+
+export const ACCEPTED = {
+  op_id: 'op-1',
+  op: 'folder_assign',
+  instance: '_folder.family-photos',
+  poll: '/api/folders/family-photos/op',
+  folder: 'family-photos',
+};
+
+export const SNAPSHOT = 'fd-family-photos-20261222T1204';
+
+/** The assignment's op record: running, or ended (ok or failed). */
+export function assignRecord(o: Partial<OpRecord> = {}): OpRecord {
+  return { op: 'folder_assign', op_id: 'op-1', at: '2026-12-22T12:04:00Z', ok: false, running: true, ...o };
 }

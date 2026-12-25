@@ -28,12 +28,19 @@ export const FOLDERS_KEY = ['folders'] as const;
 /** The old POLL_MS: an op record's pace while it runs. */
 export const POLL_MS = 1000;
 
+/** GET /api/folders: the folders list. */
+export async function readFolders(): Promise<FolderView[]> {
+  return (await unwrap<FoldersList>(await api.GET('/api/folders', {}))).folders || [];
+}
+
 /** GET /api/folders: the shared folders, read on mount (the one copy: the folder pick re-exports it). */
 export function useFolders() {
-  return useQuery({
-    queryKey: FOLDERS_KEY,
-    queryFn: async (): Promise<FolderView[]> => (await unwrap<FoldersList>(await api.GET('/api/folders', {}))).folders || [],
-  });
+  return useQuery({ queryKey: FOLDERS_KEY, queryFn: readFolders });
+}
+
+/** The folders read again now (an assignment starts from the folder's current uses, never a cached copy). */
+export function fetchFoldersNow(qc: QueryClient): Promise<FolderView[]> {
+  return qc.fetchQuery({ queryKey: FOLDERS_KEY, queryFn: readFolders, staleTime: 0 });
 }
 
 export interface FolderServers {
