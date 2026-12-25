@@ -83,9 +83,11 @@ export interface JoinCodeDialogProps {
   /** A cluster node's answer: the one-liner, the notice, the warnings and the progress. */
   node?: boolean;
   onClose: () => void;
+  /** The enrolment op ended well (R20): the page drops its own copy of the code (the dialog stays). */
+  onUsed?: () => void;
 }
 
-export function JoinCodeDialog({ id, answer, node = false, onClose }: JoinCodeDialogProps) {
+export function JoinCodeDialog({ id, answer, node = false, onClose, onUsed }: JoinCodeDialogProps) {
   const { short } = useHubTime();
   const [open, setOpen] = React.useState(true);
   const [held, setHeld] = React.useState(answer.code || '');
@@ -97,6 +99,10 @@ export function JoinCodeDialog({ id, answer, node = false, onClose }: JoinCodeDi
   React.useEffect(() => {
     closeRef.current = onClose;
   }, [onClose]);
+  const usedRef = React.useRef(onUsed);
+  React.useEffect(() => {
+    usedRef.current = onUsed;
+  }, [onUsed]);
   // onClose is told once: by close(), or by the unmount below.
   const told = React.useRef(false);
   const tell = React.useCallback(() => {
@@ -138,13 +144,15 @@ export function JoinCodeDialog({ id, answer, node = false, onClose }: JoinCodeDi
   }, [tell]);
 
   // The enrolment op ended well (ruling R20): the code was used. It is
-  // dropped from the state and the DOM; the dialog stays for the progress.
+  // dropped from the state and the DOM, and the page is told to drop its
+  // copy (onUsed); the dialog stays for the progress.
   const onEnd = React.useCallback((ok: boolean) => {
     if (!ok) return;
     setHeld('');
     setUsed(true);
     setNote('');
     window.getSelection()?.removeAllRanges();
+    usedRef.current?.();
   }, []);
 
   const copyCode = () => {

@@ -49,7 +49,17 @@ afterEach(() => {
 });
 
 /** The section side: the answer in state until the dialog says it closed. */
-function Page({ answer, node = false, onClosed }: { answer: JoinAnswer; node?: boolean; onClosed?: () => void }) {
+function Page({
+  answer,
+  node = false,
+  onClosed,
+  onUsed,
+}: {
+  answer: JoinAnswer;
+  node?: boolean;
+  onClosed?: () => void;
+  onUsed?: () => void;
+}) {
   const [held, setHeld] = React.useState<JoinAnswer | null>(answer);
   return (
     <div>
@@ -63,6 +73,7 @@ function Page({ answer, node = false, onClosed }: { answer: JoinAnswer; node?: b
             setHeld(null);
             onClosed?.();
           }}
+          onUsed={onUsed}
         />
       )}
     </div>
@@ -230,7 +241,8 @@ describe('<JoinCodeDialog>', () => {
     let running = true;
     const sent = serveServers({ 'GET /api/servers/n4/op': () => json(rec(running)) });
     const polls = () => sent.filter((s) => s.path === POLL).length;
-    const { baseElement, client } = renderServers(<Page answer={NODE} node />);
+    const onUsed = vi.fn();
+    const { baseElement, client } = renderServers(<Page answer={NODE} node onUsed={onUsed} />);
     const dialog = await screen.findByRole('dialog', { name: 'Join code for a server node' });
     expect(dialog.querySelector('[data-srv-notice]')?.textContent).toContain('cluster-admin');
     const warnings = dialog.querySelector('[data-srv-warnings]')!;
@@ -261,6 +273,7 @@ describe('<JoinCodeDialog>', () => {
     });
     await waitFor(() => expect(polls()).toBe(2));
     expect((await axe(baseElement, AXE_RULES)).violations).toEqual([]);
+    expect(onUsed).not.toHaveBeenCalled();
 
     // The op ends well while it shows (R20): polling stops; the code and
     // Copy code are gone, "The code has been used." in their place, and the
@@ -276,6 +289,8 @@ describe('<JoinCodeDialog>', () => {
     expect(within(box()!).queryByRole('button', { name: 'Copy the code' })).toBeNull();
     expect(box()!.querySelector('[data-srv-code-used]')?.textContent).toBe(CODE_USED);
     expect(CODE_USED).toBe('The code has been used.');
+    // The page is told, so it drops its own copy of the code (finding 5).
+    expect(onUsed).toHaveBeenCalledTimes(1);
     expect(box()!.querySelector('[data-srv-progress] [data-step="enrolled"]')?.getAttribute('data-state')).toBe('done');
     expect(domHoldsCode()).toBe(false);
     expect(cacheHoldsCode(client)).toBe(false);
@@ -319,9 +334,11 @@ describe('<JoinCodeDialog>', () => {
   it('node: an op error keeps the code until the close', async () => {
     const failed = { ...rec(false), ok: false, error: 'the node never joined' } as OpRecord;
     serveServers({ 'GET /api/servers/n4/op': () => json(failed) });
-    renderServers(<Page answer={NODE} node />);
+    const onUsed = vi.fn();
+    renderServers(<Page answer={NODE} node onUsed={onUsed} />);
     const dialog = await screen.findByRole('dialog', { name: 'Join code for a server node' });
     await waitFor(() => expect(dialog.querySelector('[data-srv-progress-end]')?.textContent).toBe('the node never joined'));
+    expect(onUsed).not.toHaveBeenCalled();
     expect(dialog.querySelector('[data-srv-code]')?.textContent).toBe(CODE);
     expect(dialog.querySelector('[data-srv-code-act="copy"]')).not.toBeNull();
     expect(dialog.querySelector('[data-srv-code-used]')).toBeNull();

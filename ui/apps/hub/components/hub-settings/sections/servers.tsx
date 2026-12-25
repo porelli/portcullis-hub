@@ -48,7 +48,8 @@ import { RevokeWatch } from '../servers/revoke-watch';
 type Open =
   | { kind: 'settings'; id: string }
   | { kind: 'add' }
-  // The add's answer, held only until the join dialog closes (the code is shown once).
+  // The add's answer, held only until the join dialog closes (the code is
+  // shown once); its code is dropped as soon as the node has joined (R20).
   | ({ kind: 'join' } & Added);
 
 const FLASH_MS = 2500;
@@ -97,6 +98,11 @@ export function ServersSection({ query }: SectionProps) {
   }, [target, page, showHA]);
 
   const [open, setOpen] = React.useState<Open | null>(null);
+  // The node has joined (R20): the join answer stays for the progress, without its code.
+  const dropCode = React.useCallback(
+    () => setOpen((o) => (o?.kind === 'join' ? { ...o, answer: { ...o.answer, code: '' } } : o)),
+    []
+  );
   const qc = useQueryClient();
   const freshThen = useFreshThen();
   // The lost revoke being watched; n keys a new watch (a second lost revoke restarts it).
@@ -132,7 +138,7 @@ export function ServersSection({ query }: SectionProps) {
             onRevoke={(s) => void revokeServer(s, page, freshThen, { qc, onLost })}
             onRemove={(s) => void removeServer(s, page, freshThen, { qc })}
           />
-          <Opened open={open} page={page} onOpen={setOpen} onClose={() => setOpen(null)} />
+          <Opened open={open} page={page} onOpen={setOpen} onClose={() => setOpen(null)} onUsed={dropCode} />
         </div>
       )}
     </div>
@@ -145,11 +151,13 @@ function Opened({
   page,
   onOpen,
   onClose,
+  onUsed,
 }: {
   open: Open | null;
   page: ServersPage | undefined;
   onOpen: (o: Open) => void;
   onClose: () => void;
+  onUsed: () => void;
 }) {
   switch (open?.kind) {
     case 'settings':
@@ -164,7 +172,15 @@ function Opened({
         />
       );
     case 'join':
-      return <JoinCodeDialog id={open.id} answer={open.answer} node={open.node} onClose={onClose} />;
+      return (
+        <JoinCodeDialog
+          id={open.id}
+          answer={open.answer}
+          node={open.node}
+          onClose={onClose}
+          onUsed={onUsed}
+        />
+      );
     default:
       return null;
   }

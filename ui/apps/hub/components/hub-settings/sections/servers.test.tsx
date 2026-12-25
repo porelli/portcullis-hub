@@ -15,9 +15,26 @@ import { SectionStatusLine, SectionStatusProvider } from '../section-status';
 import { json } from '../../../../../packages/ui/test/session-fixture';
 import { fakePopup } from '../../ssh/test-helpers';
 import { haView, renderServers, server, serveServers } from '../servers/test-helpers';
+import type { JoinCodeDialogProps } from '../servers/join-code-dialog';
 import { ServersSection } from './servers';
 
-beforeEach(() => stubWide(true));
+// The join answers the section hands the dialog (a pass-through: the real dialog renders).
+const joinAnswers = vi.hoisted(() => [] as JoinCodeDialogProps['answer'][]);
+vi.mock('../servers/join-code-dialog', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../servers/join-code-dialog')>();
+  return {
+    ...real,
+    JoinCodeDialog: (p: JoinCodeDialogProps) => {
+      joinAnswers.push(p.answer);
+      return <real.JoinCodeDialog {...p} />;
+    },
+  };
+});
+
+beforeEach(() => {
+  stubWide(true);
+  joinAnswers.length = 0;
+});
 afterEach(() => {
   cancelFreshAuth();
   cleanup();
@@ -176,6 +193,58 @@ describe('<ServersSection>', () => {
       ])
     ).not.toContain(CODE);
     expect(location.href).not.toContain(CODE);
+  });
+
+  it('once the node has joined, the section forgets the join code too (the dialog stays)', async () => {
+    const CODE = 'pcj2.SECRET-JOIN-CODE';
+    const { answer } = fakePopup();
+    let running = true;
+    serveServers(
+      {
+        'POST /api/servers': () =>
+          json(
+            {
+              code: CODE,
+              expires_at: '2026-11-16T10:15:00Z',
+              op_id: 'abc',
+              op: 'node_join',
+              poll: '/api/servers/n5/op?op_id=abc',
+              role: 'agent',
+              warnings: [],
+              command: 'curl -fsSL https://example.org/node/join.sh | sudo sh',
+            },
+            201
+          ),
+        'GET /api/servers/n5/op': () =>
+          json({
+            op_id: 'abc',
+            op: 'node_join',
+            ok: !running,
+            running,
+            steps: [{ key: 'enrolled', label: 'Waiting for the machine to join', state: running ? 'running' : 'done' }],
+          }),
+      },
+      { runtime: 'kubernetes', fresh: true }
+    );
+    const { container } = open();
+    await screen.findByText('NUC 1');
+    await userEvent.click(container.querySelector<HTMLButtonElement>('[data-servers] [data-srv-act="add"]')!);
+    const sheet = await screen.findByRole('dialog', { name: 'Add a cluster node' });
+    await userEvent.type(sheet.querySelector<HTMLInputElement>('#srv-add-id')!, 'n5');
+    fireEvent.click(sheet.querySelector('[data-srv-act="add"]')!);
+    await answer('proof');
+    const dialog = await screen.findByRole('dialog', { name: 'Join code for an agent node' });
+    expect(dialog.querySelector('[data-srv-code]')?.textContent).toBe(CODE);
+    expect(joinAnswers.at(-1)?.code).toBe(CODE);
+
+    // The op ends well (R20): the dialog shows "used", and the section's
+    // copy of the answer keeps everything but the code.
+    running = false;
+    await waitFor(() => expect(document.querySelector('[data-srv-code-used]')).not.toBeNull(), { timeout: 4000 });
+    await waitFor(() => expect(joinAnswers.at(-1)?.code).toBe(''));
+    expect(joinAnswers.at(-1)).toMatchObject({ op_id: 'abc', poll: '/api/servers/n5/op?op_id=abc', role: 'agent' });
+    expect(document.querySelector('[data-srv-code-dialog]')).not.toBeNull();
+    expect(document.documentElement.outerHTML).not.toContain(CODE);
   });
 
   it('a failed servers read: the status line says so', async () => {
