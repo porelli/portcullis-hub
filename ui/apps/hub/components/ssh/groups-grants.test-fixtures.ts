@@ -1,7 +1,7 @@
 /**
  * Plan 6 Task 8 test data: the Host groups and Grants mockup's four groups
  * and five grants (access-ssh-groups-grants.html). Port forwarding alone
- * is not privileged on the server (ruling 4), so lab-users isn't.
+ * is privileged on the server (ruling 2026-12-24), so lab-users is.
  */
 import type { SSHGrantView, SSHHostGroupView } from '@portcullis/api';
 import { hostGroup, sshGrant } from '../access/test-fixtures';
@@ -88,6 +88,8 @@ export function mockGrants(): SSHGrantView[] {
       accounts: ['{username}', 'builder'],
       effective_ttl_hours: 8,
       port_forwarding: true,
+      privileged: true,
+      why: 'port forwarding',
     }),
   ];
 }
