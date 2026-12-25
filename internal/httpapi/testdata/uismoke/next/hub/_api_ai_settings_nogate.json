@@ -1,0 +1,36 @@
+{
+  "enabled": true,
+  "gate_present": false,
+  "clients": {
+    "claude": { "offered": true, "admin": true },
+    "claude_code": { "offered": true, "admin": false },
+    "generic": { "offered": false, "admin": false }
+  },
+  "portcullis_admin": true,
+  "portcullis_people": true,
+  "offline_idle_days": 14,
+  "offline_max_days": 60,
+  "limits": {
+    "resource_rpm": 60,
+    "resource_burst": 20,
+    "person_rpm": 240,
+    "tool_calls_rpm": 30,
+    "confirmations_per_hour": 20,
+    "mints_per_minute": 5,
+    "fanout": 4
+  },
+  "allowed_origins": ["https://claude.ai"],
+  "bounds": {
+    "offline_idle_days": { "min": 1, "max": 30 },
+    "offline_max_days": { "min": 1, "max": 90 },
+    "limits": {
+      "resource_rpm": { "min": 1, "max": 1000000 },
+      "resource_burst": { "min": 1, "max": 1000000 },
+      "person_rpm": { "min": 1, "max": 1000000 },
+      "tool_calls_rpm": { "min": 1, "max": 1000000 },
+      "confirmations_per_hour": { "min": 1, "max": 1000000 },
+      "mints_per_minute": { "min": 1, "max": 1000000 },
+      "fanout": { "min": 1, "max": 4 }
+    }
+  }
+}
