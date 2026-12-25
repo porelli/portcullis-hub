@@ -870,5 +870,18 @@
   "Settings (Plan 7) | value `data-signin-action=\"impact-cancel\"`": "ui/apps/hub/components/hub-settings/signin/impact-dialog.test.tsx::lists who is blocked with Cancel focused",
   "Settings (Plan 7) | id `#signin-root`": "ui/apps/hub/components/hub-settings/sections/signin.test.tsx::renders in #signin-root with jump links, notes and the FIDO warning; each card fails on its own",
   "Settings (Plan 7) | hook `data-signin-notes`": "ui/apps/hub/components/hub-settings/sections/signin.test.tsx::renders in #signin-root with jump links, notes and the FIDO warning; each card fails on its own",
-  "Settings (Plan 7) | hook `data-signin-mds`": "ui/apps/hub/components/hub-settings/sections/signin.test.tsx::renders in #signin-root with jump links, notes and the FIDO warning; each card fails on its own"
+  "Settings (Plan 7) | hook `data-signin-mds`": "ui/apps/hub/components/hub-settings/sections/signin.test.tsx::renders in #signin-root with jump links, notes and the FIDO warning; each card fails on its own",
+  "Settings (Plan 7) | hook `data-signin-limits`": "ui/apps/hub/components/hub-settings/signin/limits-card.test.tsx::bounds, the warning and Save limits",
+  "Settings (Plan 7) | hook `data-signin-limits-warning`": "ui/apps/hub/components/hub-settings/signin/limits-card.test.tsx::bounds, the warning and Save limits",
+  "Settings (Plan 7) | hook `data-signin-limit`": "ui/apps/hub/components/hub-settings/signin/limits-card.test.tsx::bounds, the warning and Save limits",
+  "Settings (Plan 7) | id `#si-lim-`": "ui/apps/hub/components/hub-settings/signin/limits-card.test.tsx::bounds, the warning and Save limits",
+  "Settings (Plan 7) | value `data-signin-action=\"limits-save\"`": "ui/apps/hub/components/hub-settings/signin/limits-card.test.tsx::bounds, the warning and Save limits",
+  "Settings (Plan 7) | hook `data-signin-template-row`": "ui/apps/hub/components/hub-settings/signin/templates-card.test.tsx::rows, badges, in-use lock and edit",
+  "Settings (Plan 7) | hook `data-id`": "ui/apps/hub/components/hub-settings/signin/templates-card.test.tsx::rows, badges, in-use lock and edit",
+  "Settings (Plan 7) | value `data-signin-action=\"edit\"`": "ui/apps/hub/components/hub-settings/signin/templates-card.test.tsx::rows, badges, in-use lock and edit",
+  "Settings (Plan 7) | value `data-signin-action=\"new\"`": "ui/apps/hub/components/hub-settings/signin/templates-card.test.tsx::rows, badges, in-use lock and edit",
+  "Settings (Plan 7) | value `data-signin-action=\"default\"`": "ui/apps/hub/components/hub-settings/signin/templates-card.test.tsx::default pick asks the Hub first",
+  "Settings (Plan 7) | hook `data-key`": "ui/apps/hub/components/hub-settings/signin/core-pages-card.test.tsx::core picks with the weak-sign-in warning",
+  "Settings (Plan 7) | hook `data-signin-corewarn`": "ui/apps/hub/components/hub-settings/signin/core-pages-card.test.tsx::core picks with the weak-sign-in warning",
+  "Settings (Plan 7) | value `data-signin-action=\"core\"`": "ui/apps/hub/components/hub-settings/signin/core-pages-card.test.tsx::core picks with the weak-sign-in warning"
 }

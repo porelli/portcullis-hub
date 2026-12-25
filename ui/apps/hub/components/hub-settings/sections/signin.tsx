@@ -6,7 +6,7 @@
  *
  * Inside #signin-root, in order: the sr-only h2 "Sign-in" (the frame has
  * none), <JumpLinks> to the five cards (Methods #methods, Limits
- * #si-limits, Templates #templates, Core pages #core, Signing in as
+ * #si-limits, Templates #templates, Core pages #core-pages, Signing in as
  * someone else #impersonation), the last change's notes
  * (data-signin-notes, each an amber note), the FIDO list's mds_warning
  * (data-signin-mds, amber, ending "Doctor →"), then the five cards.
@@ -29,6 +29,9 @@ import type { SectionProps } from '../sections';
 import { JumpLinks, type JumpItem } from '../jump-links';
 import { useSectionStatus } from '../section-status';
 import { MethodsCard } from '../signin/methods-card';
+import { LimitsCard } from '../signin/limits-card';
+import { TemplatesCard } from '../signin/templates-card';
+import { CorePagesCard } from '../signin/core-pages-card';
 import { signinStatus } from '../../../lib/hub-settings/signin/model';
 import { useImpersonations, useSignIn, useSignInNotes } from '../../../lib/hub-settings/signin/queries';
 import { clearSignInErrs } from '../../../lib/hub-settings/signin/guarded';
@@ -37,11 +40,14 @@ export const SIGNIN_JUMPS: readonly JumpItem[] = [
   { id: 'methods', label: 'Methods' },
   { id: 'si-limits', label: 'Limits' },
   { id: 'templates', label: 'Templates' },
-  { id: 'core', label: 'Core pages' },
+  { id: 'core-pages', label: 'Core pages' },
   { id: 'impersonation', label: 'Signing in as someone else' },
 ];
 
 export const DOCTOR_HREF = '/doctor/';
+
+/** What the template editor opens on (Task 5): a saved template, or a new one. */
+export type EditorTarget = { id: string; isNew?: undefined } | { id?: undefined; isNew: true };
 
 /** An amber note (the mockups' note warn). */
 function WarnNote({ children, ...rest }: { children: React.ReactNode } & Record<`data-${string}`, string>) {
@@ -102,6 +108,14 @@ function SigninBody(_props: SectionProps) {
   const now = useMinuteNow();
   const view = signin.data;
 
+  // The template editor's target: an id (Edit…) or a new one (New
+  // template…). TODO(Task 5): read it (`const [editor, setEditor]`) and
+  // render the editor sheet below; until then Edit… / New template… only
+  // set it.
+  const [, setEditor] = React.useState<EditorTarget | null>(null);
+  const onEdit = React.useCallback((id: string) => setEditor({ id }), []);
+  const onNew = React.useCallback(() => setEditor({ isNew: true }), []);
+
   // A fresh visit: no refusal from the last one.
   React.useEffect(() => clearSignInErrs(qc), [qc]);
 
@@ -128,9 +142,10 @@ function SigninBody(_props: SectionProps) {
       {view ? (
         <>
           <MethodsCard view={view} />
-          {/* Task 4: <LimitsCard view={view} /> (id="si-limits"). */}
-          {/* Task 4: <TemplatesCard view={view} … /> (id="templates"); Task 5 wires its editor sheet. */}
-          {/* Task 4: <CorePagesCard view={view} /> (id="core"). */}
+          <LimitsCard view={view} />
+          <TemplatesCard view={view} onEdit={onEdit} onNew={onNew} />
+          {/* Task 5: the template editor sheet, open while `editor` is set. */}
+          <CorePagesCard view={view} />
         </>
       ) : signin.error ? (
         <LoadError error={signin.error} onRetry={() => void signin.refetch()} />

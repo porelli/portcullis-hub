@@ -55,7 +55,7 @@ const JUMPS = [
   ['Methods', '#methods'],
   ['Limits', '#si-limits'],
   ['Templates', '#templates'],
-  ['Core pages', '#core'],
+  ['Core pages', '#core-pages'],
   ['Signing in as someone else', '#impersonation'],
 ];
 
@@ -85,8 +85,11 @@ describe('<SigninSection>', () => {
     expect(mds.textContent).toBe(MDS + ' Doctor →');
     expect(linkHref(within(mds).getByRole('link', { name: 'Doctor →' }))).toBe('/doctor/');
 
-    // The methods card, and the status line.
+    // The cards, in order, and the status line.
     expect(await within(root).findByRole('region', { name: 'Sign-in methods' })).toBeTruthy();
+    expect([...root.querySelectorAll('section[id]')].map((s) => s.id)).toEqual(['methods', 'si-limits', 'templates', 'core-pages']);
+    // Each jump link has its card.
+    for (const [, href] of JUMPS.slice(0, 4)) expect(root.querySelector(href!)).not.toBeNull();
     await waitFor(() =>
       expect(container.querySelector('[data-settings-status]')!.textContent).toBe(
         '7 methods, 6 on · 1 template, the default is Strong (4.0 / 5)'

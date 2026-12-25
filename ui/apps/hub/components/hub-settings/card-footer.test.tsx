@@ -146,6 +146,13 @@ describe('<CardFooter>', () => {
     expect(note.className).toContain('text-warn-text');
     expect(save()).toBeDisabled();
     expect(discard()).not.toBeDisabled();
+
+    // Invalid (the card shows why next to its field): Save off, no note.
+    rerender(<CardFooter changes={1} onSave={onSave} onDiscard={onDiscard} invalid />);
+    expect(save()).toBeDisabled();
+    expect(discard()).not.toBeDisabled();
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(words().textContent).toBe('1 change');
   });
 
   it('a fresh Save opens the sign-in window inside the click', async () => {

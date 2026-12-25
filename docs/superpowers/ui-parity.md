@@ -17,10 +17,10 @@ Columns: area | item | old source file:line | old test files | new test.
 | Backups (Plan 4) | 46 / 46 |
 | Doctor + Usage + Live (Plan 5) | 135 / 135 |
 | Access (Plan 6) | 49 / 49 |
-| Settings (Plan 7) | 91 / 482 |
+| Settings (Plan 7) | 104 / 482 |
 | Audit + confirm page (Plan 8) | 0 / 27 |
 | people.<domain> (Plan 9) | 0 / 459 |
-| Total | 904 / 1806 |
+| Total | 917 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -1291,19 +1291,19 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Settings (Plan 7) | hook `data-signin-err` | web/signin.js:114 | webui_signin_test.go | new test: ui/apps/hub/components/hub-settings/signin/impact-dialog.test.tsx::lists who is blocked with Cancel focused
 - [x] Settings (Plan 7) | hook `data-signin-method-row` | web/signin.js:127 | webui_signin_test.go | new test: ui/apps/hub/components/hub-settings/signin/methods-card.test.tsx::locked switch says why under it
 - [x] Settings (Plan 7) | hook `data-method` | web/signin.js:129 | webui_impersonation_test.go, webui_mysignin_test.go, webui_signin_test.go, webui_totp_test.go | new test: ui/apps/hub/components/hub-settings/signin/methods-card.test.tsx::locked switch says why under it
-- [ ] Settings (Plan 7) | hook `data-signin-limits` | web/signin.js:159 | webui_impersonation_test.go, webui_mysignin_test.go, webui_signin_test.go, webui_totp_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-signin-limits-warning` | web/signin.js:162 | webui_impersonation_test.go, webui_mysignin_test.go, webui_signin_test.go, webui_totp_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-signin-limit` | web/signin.js:167 | webui_mysignin_test.go | new test: —
-- [ ] Settings (Plan 7) | id `#si-lim-` | web/signin.js:167 | webui_impersonation_test.go, webui_mysignin_test.go, webui_signin_test.go, webui_totp_test.go | new test: —
-- [ ] Settings (Plan 7) | value `data-signin-action="limits-save"` | web/signin.js:169 | webui_mysignin_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-signin-template-row` | web/signin.js:188 | webui_signin_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-id` | web/signin.js:193 | webui_mail_test.go, webui_records_test.go | new test: —
-- [ ] Settings (Plan 7) | value `data-signin-action="edit"` | web/signin.js:196 | webui_impersonation_test.go, webui_mysignin_test.go, webui_signin_test.go, webui_totp_test.go | new test: —
-- [ ] Settings (Plan 7) | value `data-signin-action="new"` | web/signin.js:201 | webui_delete_test.go, webui_servers_test.go | new test: —
-- [ ] Settings (Plan 7) | value `data-signin-action="default"` | web/signin.js:202 | webui_signin_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-key` | web/signin.js:223 | webui_records_test.go, webui_setup_test.go, webui_signin_test.go | new test: —
-- [ ] Settings (Plan 7) | value `data-signin-action="core"` | web/signin.js:223 | webui_share_test.go, webui_signin_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-signin-corewarn` | web/signin.js:224 | webui_totp_test.go | new test: —
+- [x] Settings (Plan 7) | hook `data-signin-limits` | web/signin.js:159 | webui_impersonation_test.go, webui_mysignin_test.go, webui_signin_test.go, webui_totp_test.go | new test: ui/apps/hub/components/hub-settings/signin/limits-card.test.tsx::bounds, the warning and Save limits
+- [x] Settings (Plan 7) | hook `data-signin-limits-warning` | web/signin.js:162 | webui_impersonation_test.go, webui_mysignin_test.go, webui_signin_test.go, webui_totp_test.go | new test: ui/apps/hub/components/hub-settings/signin/limits-card.test.tsx::bounds, the warning and Save limits
+- [x] Settings (Plan 7) | hook `data-signin-limit` | web/signin.js:167 | webui_mysignin_test.go | new test: ui/apps/hub/components/hub-settings/signin/limits-card.test.tsx::bounds, the warning and Save limits
+- [x] Settings (Plan 7) | id `#si-lim-` | web/signin.js:167 | webui_impersonation_test.go, webui_mysignin_test.go, webui_signin_test.go, webui_totp_test.go | new test: ui/apps/hub/components/hub-settings/signin/limits-card.test.tsx::bounds, the warning and Save limits
+- [x] Settings (Plan 7) | value `data-signin-action="limits-save"` | web/signin.js:169 | webui_mysignin_test.go | new test: ui/apps/hub/components/hub-settings/signin/limits-card.test.tsx::bounds, the warning and Save limits
+- [x] Settings (Plan 7) | hook `data-signin-template-row` | web/signin.js:188 | webui_signin_test.go | new test: ui/apps/hub/components/hub-settings/signin/templates-card.test.tsx::rows, badges, in-use lock and edit
+- [x] Settings (Plan 7) | hook `data-id` | web/signin.js:193 | webui_mail_test.go, webui_records_test.go | new test: ui/apps/hub/components/hub-settings/signin/templates-card.test.tsx::rows, badges, in-use lock and edit
+- [x] Settings (Plan 7) | value `data-signin-action="edit"` | web/signin.js:196 | webui_impersonation_test.go, webui_mysignin_test.go, webui_signin_test.go, webui_totp_test.go | new test: ui/apps/hub/components/hub-settings/signin/templates-card.test.tsx::rows, badges, in-use lock and edit
+- [x] Settings (Plan 7) | value `data-signin-action="new"` | web/signin.js:201 | webui_delete_test.go, webui_servers_test.go | new test: ui/apps/hub/components/hub-settings/signin/templates-card.test.tsx::rows, badges, in-use lock and edit
+- [x] Settings (Plan 7) | value `data-signin-action="default"` | web/signin.js:202 | webui_signin_test.go | new test: ui/apps/hub/components/hub-settings/signin/templates-card.test.tsx::default pick asks the Hub first
+- [x] Settings (Plan 7) | hook `data-key` | web/signin.js:223 | webui_records_test.go, webui_setup_test.go, webui_signin_test.go | new test: ui/apps/hub/components/hub-settings/signin/core-pages-card.test.tsx::core picks with the weak-sign-in warning
+- [x] Settings (Plan 7) | value `data-signin-action="core"` | web/signin.js:223 | webui_share_test.go, webui_signin_test.go | new test: ui/apps/hub/components/hub-settings/signin/core-pages-card.test.tsx::core picks with the weak-sign-in warning
+- [x] Settings (Plan 7) | hook `data-signin-corewarn` | web/signin.js:224 | webui_totp_test.go | new test: ui/apps/hub/components/hub-settings/signin/core-pages-card.test.tsx::core picks with the weak-sign-in warning
 - [ ] Settings (Plan 7) | hook `data-signin-imp` | web/signin.js:252 | webui_impersonation_test.go, webui_mysignin_test.go, webui_signin_test.go, webui_totp_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-signin-imp-none` | web/signin.js:261 | webui_impersonation_test.go, webui_mysignin_test.go, webui_signin_test.go, webui_totp_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-signin-imp-row` | web/signin.js:265 | webui_impersonation_test.go, webui_mysignin_test.go, webui_signin_test.go, webui_totp_test.go | new test: —

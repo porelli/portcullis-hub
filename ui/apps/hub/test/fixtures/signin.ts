@@ -72,3 +72,66 @@ export const PASSWORD_IMPACT: SignInImpact = {
   ],
   unknown: '',
 };
+
+type Tpl = SignInView['templates'][number];
+const tpl = (id: string, name: string, tenths: number, sentence: string, over: Partial<Tpl> = {}): Tpl => ({
+  id,
+  name,
+  rule: { op: 'any', items: ['password'] },
+  sentence,
+  score: { tenths, reason: '' },
+  enabled: true,
+  built_in: false,
+  used_by: [],
+  ...over,
+});
+
+/** The mockup's six templates (Strong is the default; Passkey and Family easy are in use). */
+export const SIGNIN_TEMPLATES: Tpl[] = [
+  tpl('strong', 'Strong', 40, 'A YubiKey (touch or certificate).', {
+    built_in: true,
+    rule: { op: 'any', items: ['family:yubikey'] },
+    used_by: [
+      { kind: 'default', id: 'default', name: 'the default' },
+      { kind: 'core', id: 'hub', name: 'Hub' },
+      { kind: 'core', id: 'people', name: 'People' },
+      { kind: 'core', id: 'portal', name: 'Portal' },
+    ],
+  }),
+  tpl('passkey', 'Passkey', 20, 'Any passkey, or a YubiKey.', {
+    built_in: true,
+    used_by: [
+      { kind: 'instance', id: 'nextcloud-family', name: 'Nextcloud · Family' },
+      { kind: 'instance', id: 'immich', name: 'Immich' },
+    ],
+  }),
+  tpl('pw-code', 'Password and code', 14, 'A password, then an authenticator code.', {
+    enabled: false,
+    problem: 'Can’t be met: Authenticator app is off.',
+  }),
+  tpl('family', 'Family easy', 10, 'A password or a synced passkey.', {
+    used_by: [
+      { kind: 'instance', id: 'jellyfin', name: 'Jellyfin' },
+      { kind: 'instance', id: 'mealie', name: 'Mealie' },
+      { kind: 'core', id: 'metrics', name: 'Metrics' },
+    ],
+  }),
+  tpl('certs', 'Certificate', 25, 'A browser certificate or a YubiKey certificate.', { built_in: true }),
+  tpl('code-only', 'Code only (draft)', 0, 'An authenticator code.', {
+    enabled: false,
+    problem: 'An authenticator code can’t be the only way in.',
+  }),
+];
+
+/** The mockup's Metrics warning (core_warnings). */
+export const METRICS_WARNING = 'A password alone opens Metrics: anyone who guesses one sees your server’s graphs.';
+
+/** The mockup's view: six templates, the core picks and the Metrics warning. */
+export function mockupView(over: Partial<SignInView> = {}): SignInView {
+  return signinView({
+    templates: SIGNIN_TEMPLATES,
+    core: { portal: 'strong', hub: 'strong', people: 'strong', metrics: 'family' },
+    core_warnings: { metrics: METRICS_WARNING },
+    ...over,
+  });
+}
