@@ -35,7 +35,10 @@
  *   uses it), the draft is kept, and the view and the counts are read
  *   again. Saved but the view couldn't be read again: it stays open
  *   saying so.
- * - Cancel and Esc close it; while dirty it registers
+ * - It opens with the focus in Name. Cancel and Esc close it, but Esc
+ *   and outside clicks wait while a save or delete is in flight; a view
+ *   read again without the template keeps it open on the last-seen one
+ *   (the draft kept). While dirty it registers
  *   useLeaveGuard('signin-editor', …, 'the template editor').
  *
  * Every name, sentence, reason and problem is a text node.
@@ -97,15 +100,26 @@ function subLine(t: SignInTemplateView | undefined): string {
 
 export function TemplateEditorSheet({ template, onClose }: TemplateEditorSheetProps) {
   const wide = useMediaQuery('(min-width: 768px)');
-  // The template as it opened: a view read again without it (deleted
-  // elsewhere) keeps the editor what it was.
-  const [first] = React.useState(template);
-  const t = template ?? first;
+  // The template as last seen: a view read again without it (deleted
+  // elsewhere) keeps the editor, and its draft, what it was.
+  const [last, setLast] = React.useState(template);
+  if (template && template !== last) setLast(template);
+  const t = template ?? last;
+  // While a save or delete is in flight, Esc and outside clicks wait.
+  const busyRef = React.useRef(false);
+  const nameRef = React.useRef<HTMLInputElement>(null);
   return (
-    <Sheet open onOpenChange={(open) => (open ? undefined : onClose())}>
+    <Sheet open onOpenChange={(open) => (open || busyRef.current ? undefined : onClose())}>
       <SheetContent
         data-signin-editor=""
         side={wide ? 'right' : 'bottom'}
+        onOpenAutoFocus={(e) => {
+          // The focus starts in Name, not on the close button.
+          e.preventDefault();
+          nameRef.current?.focus();
+        }}
+        onEscapeKeyDown={(e) => busyRef.current && e.preventDefault()}
+        onInteractOutside={(e) => busyRef.current && e.preventDefault()}
         className={cn('flex flex-col gap-4 overflow-y-auto', wide ? 'w-full! sm:max-w-[820px]!' : 'h-dvh max-h-dvh')}
       >
         <SheetHeader className="pr-10 text-left">
@@ -114,7 +128,7 @@ export function TemplateEditorSheet({ template, onClose }: TemplateEditorSheetPr
             {subLine(t)}
           </SheetDescription>
         </SheetHeader>
-        <EditorBody t={t} onClose={onClose} />
+        <EditorBody t={t} onClose={onClose} busyRef={busyRef} nameRef={nameRef} />
       </SheetContent>
     </Sheet>
   );
@@ -124,7 +138,17 @@ function Label2({ children }: { children: React.ReactNode }) {
   return <div className="text-xs font-medium uppercase tracking-wide text-text-muted">{children}</div>;
 }
 
-function EditorBody({ t, onClose }: { t?: SignInTemplateView; onClose: () => void }) {
+function EditorBody({
+  t,
+  onClose,
+  busyRef,
+  nameRef,
+}: {
+  t?: SignInTemplateView;
+  onClose: () => void;
+  busyRef: React.MutableRefObject<boolean>;
+  nameRef: React.RefObject<HTMLInputElement | null>;
+}) {
   const qc = useQueryClient();
   const canWrite = useCanWrite();
   const ids = { name: React.useId(), id: React.useId(), idHint: React.useId(), ro: React.useId() };
@@ -134,7 +158,11 @@ function EditorBody({ t, onClose }: { t?: SignInTemplateView; onClose: () => voi
   const [id, setId] = React.useState('');
   const [idTyped, setIdTyped] = React.useState(false);
   const [rule, setRule] = React.useState<RuleNode>(initRule);
-  const [busy, setBusy] = React.useState(false);
+  const [busy, setBusyState] = React.useState(false);
+  const setBusy = (b: boolean) => {
+    busyRef.current = b;
+    setBusyState(b);
+  };
   // A new template once created (a later Save updates it).
   const [savedId, setSavedId] = React.useState(t ? t.id : '');
   const isNew = !t;
@@ -244,6 +272,7 @@ function EditorBody({ t, onClose }: { t?: SignInTemplateView; onClose: () => voi
                 Name
               </label>
               <Input
+                ref={nameRef}
                 id={ids.name}
                 type="text"
                 maxLength={48}

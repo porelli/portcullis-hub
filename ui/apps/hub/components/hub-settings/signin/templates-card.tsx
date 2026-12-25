@@ -224,6 +224,7 @@ function DefaultPick({ view }: { view: SignInView }) {
 function AddStronger({ view }: { view: SignInView }) {
   const apply = useSignInApply();
   const hintId = React.useId();
+  const switchId = React.useId();
   const onApply = async (next: boolean): Promise<ApplyResult> => {
     const r = await apply('add-stronger', async () => {
       await unwrap<void>(await api.PUT('/api/signin/add-stronger', { body: { on: next } }));
@@ -242,15 +243,17 @@ function AddStronger({ view }: { view: SignInView }) {
       <div className="min-w-0">
         <div className="flex items-start gap-2">
           <ApplySwitch
+            id={switchId}
             checked={view.add_stronger}
             label={STRONGER_LABEL}
             onApply={onApply}
             describedBy={hintId}
             data-signin-action="add-stronger"
           />
-          <span aria-hidden="true" className="pt-1.5 text-sm">
+          {/* The visible words name the switch: clicking them switches it. */}
+          <label htmlFor={switchId} className="cursor-pointer pt-1.5 text-sm">
             {STRONGER_LABEL}
-          </span>
+          </label>
         </div>
         <SignInErr errKey="add-stronger" />
       </div>

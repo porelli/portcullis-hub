@@ -102,11 +102,14 @@ function LimitRow({
         <small id={hintId} className="block text-xs text-text-muted">
           {f.hint} ({lo}–{hi})
         </small>
-        {problem ? (
-          <p id={errId} aria-live="polite" className="text-sm text-danger-text">
-            {problem}
-          </p>
-        ) : null}
+        {/*
+          Always mounted (empty when there's no problem), so the words are
+          announced when they come. The bounds problem shows only after an
+          edit, as in the old UI (validated on Save).
+        */}
+        <p id={errId} aria-live="polite" className="text-sm text-danger-text">
+          {problem}
+        </p>
       </div>
     </div>
   );

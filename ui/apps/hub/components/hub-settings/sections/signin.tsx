@@ -23,7 +23,7 @@ import * as React from 'react';
 import Link from 'next/link';
 import { QueryClientContext, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle } from 'lucide-react';
-import { ApiError } from '@portcullis/api';
+import { ApiError, type SignInTemplateView } from '@portcullis/api';
 import { Button, Skeleton } from '@portcullis/ui';
 import type { SectionProps } from '../sections';
 import { JumpLinks, type JumpItem } from '../jump-links';
@@ -116,7 +116,12 @@ function SigninBody(_props: SectionProps) {
   const onEdit = React.useCallback((id: string) => setEditor({ id }), []);
   const onNew = React.useCallback(() => setEditor({ isNew: true }), []);
   const onCloseEditor = React.useCallback(() => setEditor(null), []);
-  const editing = view && editor && !editor.isNew ? templateById(view, editor.id) : undefined;
+  // The edited template as last seen: a view read again without it
+  // (deleted elsewhere) keeps the sheet open on it, the draft kept.
+  const found = view && editor && !editor.isNew ? templateById(view, editor.id) : undefined;
+  const [seen, setSeen] = React.useState<SignInTemplateView | undefined>(undefined);
+  if (found && found !== seen) setSeen(found);
+  const editing = found ?? (editor && !editor.isNew && seen && seen.id === editor.id ? seen : undefined);
 
   // A fresh visit: no refusal from the last one.
   React.useEffect(() => clearSignInErrs(qc), [qc]);

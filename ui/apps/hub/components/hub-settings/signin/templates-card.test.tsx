@@ -271,9 +271,14 @@ describe('<TemplatesCard>', () => {
     expect(document.getElementById(add.getAttribute('aria-describedby')!)!.textContent).toBe(
       'Off: someone signed in with a password can only add methods as strong as that; anything stronger needs an administrator’s setup link.'
     );
+    // The visible words are its <label>: clicking them switches it.
+    const label = screen.getByText('Let people add a stronger method than the one they signed in with');
+    expect(label.tagName).toBe('LABEL');
+    expect(label.getAttribute('for')).toBe(add.id);
+    expect(label.getAttribute('aria-hidden')).toBeNull();
     calls.length = 0;
     seedCounts(client);
-    fireEvent.click(add);
+    fireEvent.click(label);
     await screen.findByText('Adding a stronger method is switched on.');
     await waitFor(() => expect(add.getAttribute('aria-checked')).toBe('true'));
     expect(signinWrites(calls)).toEqual(['PUT /api/signin/add-stronger']);

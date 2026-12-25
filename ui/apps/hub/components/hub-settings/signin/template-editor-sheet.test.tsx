@@ -342,6 +342,36 @@ describe('<TemplateEditorSheet>', () => {
     expect(await screen.findByText('Template deleted')).toBeTruthy();
   });
 
+  it('opens on the Name field; Esc and outside clicks wait while a save is in flight', async () => {
+    stubWide(true);
+    const onClose = vi.fn();
+    let letGo: () => void = () => {};
+    const held = new Promise<void>((r) => (letGo = r));
+    mountCard((v) => <TemplateEditorSheet template={templateById(v, 'family')} onClose={onClose} />, [mockupView()], {
+      'POST /api/signin/templates/preview': () => json(preview()),
+      'PUT /api/signin/templates/family': async () => {
+        await held;
+        return json(changed(mockupView()));
+      },
+    });
+    await waitFor(() => expect(ed()).not.toBeNull());
+    // The focus starts in Name, not on the close button.
+    await waitFor(() => expect(document.activeElement).toBe(field('name')));
+
+    fireEvent.change(field('name'), { target: { value: 'Family plus' } });
+    await waitFor(() => expect(action('save').disabled).toBe(false));
+    fireEvent.click(action('save'));
+    await waitFor(() => expect(action('save').disabled).toBe(true));
+    fireEvent.keyDown(document.activeElement || document.body, { key: 'Escape' });
+    fireEvent.pointerDown(document.body);
+    fireEvent.mouseDown(document.body);
+    expect(onClose).not.toHaveBeenCalled();
+    expect(ed()).not.toBeNull();
+
+    letGo();
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+  });
+
   it('a built-in has no Delete; a used one names its uses', async () => {
     stubWide(true);
     mountCard((v) => <TemplateEditorSheet template={templateById(v, 'passkey')} onClose={() => {}} />, [mockupView()], {

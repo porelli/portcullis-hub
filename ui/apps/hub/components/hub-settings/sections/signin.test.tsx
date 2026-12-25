@@ -186,4 +186,32 @@ describe('<SigninSection>', () => {
     fireEvent.click(document.querySelector('[data-signin-action="cancel"]')!);
     await waitFor(() => expect(document.querySelector('[data-signin-editor]')).toBeNull());
   });
+
+  it('the edited template gone from a re-read: the sheet stays open on it, the draft kept', async () => {
+    const preview = {
+      sentence: 'A YubiKey (touch or certificate).',
+      score: { tenths: 40, reason: '' },
+      affected: [],
+      unusable: [],
+      groups: [],
+      code_only: [],
+    };
+    let gone = false;
+    const { client } = mount(() => json(gone ? signinView({ templates: [] }) : signinView()), [], {
+      'POST /api/signin/templates/preview': () => json(preview),
+    });
+    await screen.findByRole('region', { name: /Templates/ });
+    fireEvent.click(document.querySelector('[data-signin-action="edit"][data-id="strong"]')!);
+    expect(await screen.findByRole('heading', { name: 'Edit template: Strong' })).toBeTruthy();
+    const name = document.querySelector('[data-signin-field="name"]') as HTMLInputElement;
+    fireEvent.change(name, { target: { value: 'Strong plus' } });
+
+    // Deleted elsewhere: the next read has no such template.
+    gone = true;
+    await client.invalidateQueries({ queryKey: ['signin'], exact: true });
+    await waitFor(() => expect(document.querySelector('[data-signin-template-row="strong"]')).toBeNull());
+    expect(screen.getByRole('heading', { name: 'Edit template: Strong' })).toBeTruthy();
+    expect((document.querySelector('[data-signin-ed]') as HTMLElement).dataset.id).toBe('strong');
+    expect((document.querySelector('[data-signin-field="name"]') as HTMLInputElement).value).toBe('Strong plus');
+  });
 });

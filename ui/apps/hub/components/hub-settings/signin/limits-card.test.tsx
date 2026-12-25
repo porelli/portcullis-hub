@@ -69,6 +69,13 @@ describe('<LimitsCard>', () => {
     expect(save().textContent).toBe('Save limits');
     expect((await axe(container, AXE_RULES)).violations).toEqual([]);
 
+    // Each field's live region is there before any problem (empty), so the
+    // words are announced when they come.
+    const live = document.getElementById('si-lim-browser_cert_days-err')!;
+    expect(live.getAttribute('aria-live')).toBe('polite');
+    expect(live.textContent).toBe('');
+    expect(field('browser_cert_days').contains(live)).toBe(false);
+
     // 45 with a ceiling of 30: the words under the field, Save off.
     fireEvent.change(field('browser_cert_days'), { target: { value: '45' } });
     const problem = 'Browser certificate lifetime must be a whole number from 1 to 30.';
@@ -76,6 +83,7 @@ describe('<LimitsCard>', () => {
     expect(field('browser_cert_days').closest('[data-signin-limit-row]')!.contains(err)).toBe(true);
     expect(field('browser_cert_days').getAttribute('aria-invalid')).toBe('true');
     expect(field('browser_cert_days').getAttribute('aria-errormessage')).toBe(err.id);
+    expect(err).toBe(live);
     expect(field('history_days').hasAttribute('aria-invalid')).toBe(false);
     expect(save()).toBeDisabled();
     expect(card.querySelector('[data-card-changes]')!.textContent).toBe('1 change');
