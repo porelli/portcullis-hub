@@ -60,6 +60,8 @@ func (h *Hub) DomainPlan(ctx context.Context, name string, refresh bool) (domain
 	if err != nil {
 		return domains.Plan{}, domainsErr(err)
 	}
+	// The Hub's facts (Plan 7b): can_fix / can_sign follow can_write.
+	p.FillDerived(p.CanWrite)
 	return p, nil
 }
 
@@ -74,6 +76,9 @@ func (h *Hub) MainDNSPlan(ctx context.Context, refresh bool) (domains.Plan, erro
 	if err != nil {
 		return domains.Plan{}, domainsErr(err)
 	}
+	// Read-only here whatever the service says: nothing is fixable or
+	// signable (its fix is ./portcullis dns setup on the server).
+	p.FillDerived(false)
 	return p, nil
 }
 
