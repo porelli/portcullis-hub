@@ -6,7 +6,7 @@
  * scrolling sideways), the old #apps/<id>/<tab> and #apps/<id>/delete
  * links, the leave guard by a sidebar link and by the browser's Back
  * (Review Focus 2), the logs' long and markup-looking lines (Review Focus
- * 4), the server move's typed confirm, a refused hostname change (Review
+ * 4), the server move's plain confirm, a refused hostname change (Review
  * Focus 3), an instance deleted elsewhere while its page is open (Review
  * Focus 1) and impersonation (Review Focus 5). The helpers' guard fails
  * any test on a console error or CSP violation.
@@ -330,25 +330,23 @@ for (const theme of ['dark', 'light'] as const) {
       await expectNoA11yViolations(page);
     });
 
-    test('server move: the typed confirm', async ({ page }) => {
+    test('server move: the plain confirm, Cancel focused, Move posts', async ({ page }) => {
       const routes = await routeInstance(page, 'running');
       await openPage(page);
       const box = page.locator('[data-srv-inst-box]');
       await expect(box.locator('[data-srv-move-to]')).toHaveValue('nas-garage');
       await box.locator('[data-srv-iact=move]').click();
-      const dialog = page.getByRole('dialog', { name: `Move ${FAMILY}?` });
+      const dialog = page.getByRole('dialog', { name: `Move ${FAMILY} to nas-garage?` });
       await expect(dialog).toBeVisible();
-      await expect(dialog).toContainText(`Move ${FAMILY} to nas-garage? It is down while it moves.`);
-      // The typed confirm focuses its field (Plan 2's typedConfirm), never the approve button.
-      await expect(page.locator('#cf-typed')).toBeFocused();
+      await expect(dialog).toContainText('It stops, is backed up, restored on nas-garage and started there');
+      await expect(dialog).toContainText('Its old copy is kept, stopped, for 7 days.');
+      // Plain confirm: no typed field.
+      await expect(page.locator('#cf-typed')).toHaveCount(0);
+      // Cancel is focused.
+      await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
       const approve = page.locator('#cf-approve');
-      await expect(approve).toBeDisabled();
-      await page.locator('#cf-typed').fill(FAMILY.slice(0, -1));
-      await expect(approve).toBeDisabled();
-      await page.locator('#cf-typed').fill(FAMILY + 'x');
-      await expect(approve).toBeDisabled();
-      await page.locator('#cf-typed').fill(FAMILY);
       await expect(approve).toBeEnabled();
+      await expect(approve).toHaveText('Move');
       await expectNoHorizontalScroll(page);
       await expectNoA11yViolations(page);
       expect(routes.sent).toEqual([]);

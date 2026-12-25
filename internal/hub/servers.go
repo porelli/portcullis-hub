@@ -193,6 +193,36 @@ type ServerView struct {
 	// answered done or parked with its security steps done (false: it
 	// goes on, asked again every tick). `./portcullis node revoke` polls it.
 	RevokeConfirmed bool `json:"revoke_confirmed,omitempty"`
+	// Problem is why the server needs attention (null when none).
+	Problem *ServerProblem `json:"problem"`
+	// BackupSchedule: the primary's and each worker's (an empty mode is
+	// off, as in ServerDetail); null for a cluster node.
+	BackupSchedule *state.BackupSchedule `json:"backup_schedule"`
+}
+
+// ServerProblem is why a server needs attention (contract §17.3). Code is from a closed list;
+// the UI words it. The untrusted detail stays in ServerView.Error (clipped, as today).
+type ServerProblem struct {
+	Code  string    `json:"code"`  // offline | agent_error | revoking | revoke_parked | join_voided
+	Since time.Time `json:"since"` // when it started (zero: unknown)
+}
+
+// The problem codes, matched in this order: join_voided, revoke_parked,
+// revoking (clusterViewFields), offline, agent_error (serversLocked).
+const (
+	ProblemOffline      = "offline"       // state offline (Since = the earlier of LastContact and the first failed poll)
+	ProblemAgentError   = "agent_error"   // a poll reason while ready (Error carries the agent's words)
+	ProblemRevoking     = "revoking"      // revoked, not yet confirmed (RevokeConfirmed false)
+	ProblemRevokeParked = "revoke_parked" // RevokeParked != "" (Error = ParkedLine)
+	ProblemJoinVoided   = "join_voided"   // RevokeVoidOnly (Error = VoidedText)
+)
+
+// scheduleView is a schedule as the views show it: an empty mode is off.
+func scheduleView(s state.BackupSchedule) *state.BackupSchedule {
+	if s.Mode == "" {
+		s.Mode = "off"
+	}
+	return &s
 }
 
 // Servers lists every server, the primary first.
@@ -208,7 +238,8 @@ const primaryServerName = "Primary"
 
 // serversLocked is Servers with mu held (read); it takes srvMu.
 func (h *Hub) serversLocked() []ServerView {
-	prim := ServerView{ID: servers.PrimaryID, Name: primaryServerName, State: ServerReady, Runtime: string(h.cfg.Runtime), Rootless: h.rootlessOn(), Instances: []string{}}
+	prim := ServerView{ID: servers.PrimaryID, Name: primaryServerName, State: ServerReady, Runtime: string(h.cfg.Runtime), Rootless: h.rootlessOn(), Instances: []string{},
+		BackupSchedule: scheduleView(h.st.PrimaryBackups)}
 	ids := make([]string, 0, len(h.st.Servers))
 	byServer := map[string][]string{}
 	for iid, in := range h.st.Instances {
@@ -223,6 +254,9 @@ func (h *Hub) serversLocked() []ServerView {
 		s := h.st.Servers[id]
 		v := ServerView{ID: id, Name: s.Name, State: s.State, LastContact: s.LastContact, AgentVersion: untrusted(s.AgentVersion, 40),
 			CertNotAfter: s.CertNotAfter, TunnelIP: s.TunnelIP, Instances: []string{}}
+		if !s.ClusterNode() {
+			v.BackupSchedule = scheduleView(s.BackupSchedule)
+		}
 		clusterViewFields(&v, s)
 		out = append(out, v)
 	}
@@ -234,7 +268,8 @@ func (h *Hub) serversLocked() []ServerView {
 	for i := range out[1:] {
 		v := &out[i+1]
 		v.Instances = append(v.Instances, byServer[v.ID]...)
-		if ps := h.polls[v.ID]; ps != nil {
+		ps := h.polls[v.ID]
+		if ps != nil {
 			// Worker-supplied text is untrusted (I2): one clipped line, no
 			// control characters, in every view and tool answer.
 			v.Error = untrusted(ps.reason, 300)
@@ -246,6 +281,22 @@ func (h *Hub) serversLocked() []ServerView {
 					v.BindRoots = append(v.BindRoots, untrusted(r, 200))
 				}
 			}
+		}
+		// After clusterViewFields' codes (first match): offline, then
+		// agent_error.
+		switch {
+		case v.Problem != nil:
+		case v.State == ServerOffline:
+			// The earlier of the last contact (persisted) and the first
+			// failed poll (in memory only: after a Hub restart it is the
+			// first miss since the restart), else whichever is set.
+			since := v.LastContact
+			if ps != nil && !ps.since.IsZero() && (since.IsZero() || ps.since.Before(since)) {
+				since = ps.since
+			}
+			v.Problem = &ServerProblem{Code: ProblemOffline, Since: since}
+		case v.State == ServerReady && ps != nil && ps.reason != "":
+			v.Problem = &ServerProblem{Code: ProblemAgentError, Since: ps.since}
 		}
 	}
 	h.srvMu.Unlock()

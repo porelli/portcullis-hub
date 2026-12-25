@@ -2570,13 +2570,17 @@ paths:
       operationId: getHa
       tags: [ha]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: High availability status
+      description: >-
+        Contract §20.1: the HA page's checklist, guarantee, nodes, sites,
+        DNS and volumes. Kubernetes only (409 elsewhere). Admins only;
+        no-store.
       responses:
         "200":
-          description: OK (schema todo)
+          description: The HA view with fresh sign-in parameters.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/HAView"}
         default:
           description: An error
           headers:
@@ -2590,18 +2594,21 @@ paths:
       operationId: postHaMaintenance
       tags: [ha]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Turn a node's maintenance mode on or off
+      description: >-
+        Contract §20.1: cordons/uncordons a node. Fresh sign-in required.
+        Admins only; audited ha.maintenance; no-store.
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
-            schema: {}
+            schema: {$ref: "#/components/schemas/HAMaintenanceBody"}
       responses:
         "200":
-          description: OK (schema todo)
+          description: The maintenance answer.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/HAMaintenanceAnswer"}
         default:
           description: An error
           headers:
@@ -5332,18 +5339,22 @@ paths:
       operationId: postServers
       tags: [servers]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Add a server
+      description: >-
+        Contract §17.3: adds a worker (kind omitted or worker) or a cluster
+        node (kind cluster-node). Fresh sign-in required. Admins only;
+        audited server.add; no-store.
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
-            schema: {}
+            schema: {$ref: "#/components/schemas/AddServerBody"}
       responses:
-        "200":
-          description: OK (schema todo)
+        "201":
+          description: The join code and enrolment operation (workers) or the command (cluster nodes).
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/AddServerAnswer"}
         default:
           description: An error
           headers:
@@ -5357,18 +5368,22 @@ paths:
       operationId: putServersPrimarySettings
       tags: [servers]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Update the primary server's backup schedule
+      description: >-
+        Contract §17.3: changes the primary's backup schedule only (name and
+        local networks are set elsewhere). Admins only; audited
+        server.settings; no-store.
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
-            schema: {}
+            schema: {$ref: "#/components/schemas/ServerSettingsBody"}
       responses:
         "200":
-          description: OK (schema todo)
+          description: The server detail.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/ServerDetail"}
         default:
           description: An error
           headers:
@@ -5382,15 +5397,18 @@ paths:
       operationId: getServersById
       tags: [servers]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: One server's detail
+      description: >-
+        Contract §17.3: the view, local networks and backup schedule. Never a
+        join code, a key, a secret or a serial. Admins only; no-store.
       parameters:
         - {name: id, in: path, required: true, schema: {type: string}}
       responses:
         "200":
-          description: OK (schema todo)
+          description: The server detail.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/ServerDetail"}
         default:
           description: An error
           headers:
@@ -5403,15 +5421,43 @@ paths:
       operationId: deleteServersById
       tags: [servers]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Remove a server
+      description: >-
+        Contract §17.3: removes the server. Fresh sign-in required. Admins
+        only; audited server.removed; no-store.
       parameters:
         - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/ServerConfirmBody"}
       responses:
         "200":
-          description: OK (schema todo)
+          description: Removed (workers).
           content:
             application/json:
-              schema: {}
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  status: {type: string}
+                  server: {type: string}
+                required: [status, server]
+        "202":
+          description: Removing (cluster nodes).
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  status: {type: string}
+                  server: {type: string}
+                  op_id: {type: string}
+                  op: {type: string}
+                  poll: {type: string}
+                required: [status, server, op_id, op, poll]
         default:
           description: An error
           headers:
@@ -5425,15 +5471,17 @@ paths:
       operationId: getServersByIdOp
       tags: [servers]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: A server's enrolment operation
+      description: >-
+        Contract §17.3: the enrolment op to poll. Admins only; no-store.
       parameters:
         - {name: id, in: path, required: true, schema: {type: string}}
       responses:
         "200":
-          description: OK (schema todo)
+          description: The operation record.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/OpRecord"}
         default:
           description: An error
           headers:
@@ -5447,20 +5495,32 @@ paths:
       operationId: postServersByIdOpStop
       tags: [servers]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Stop a server's enrolment
+      description: >-
+        Contract §17.3: stops the enrolment op. Admins only; no-store.
       parameters:
         - {name: id, in: path, required: true, schema: {type: string}}
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
-            schema: {}
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                op_id: {type: string}
       responses:
         "200":
-          description: OK (schema todo)
+          description: Stopping.
           content:
             application/json:
-              schema: {}
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  status: {type: string}
+                  server: {type: string}
+                required: [status, server]
         default:
           description: An error
           headers:
@@ -5474,20 +5534,32 @@ paths:
       operationId: postServersByIdRevoke
       tags: [servers]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Revoke a server
+      description: >-
+        Contract §17.3: revokes the server's certificate. Fresh sign-in
+        required. Admins only; audited server.revoked; no-store.
       parameters:
         - {name: id, in: path, required: true, schema: {type: string}}
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
-            schema: {}
+            schema: {$ref: "#/components/schemas/ServerConfirmBody"}
       responses:
         "200":
-          description: OK (schema todo)
+          description: Revoked (may include parked warning).
           content:
             application/json:
-              schema: {}
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  status: {type: string}
+                  server: {type: string}
+                  parked: {type: boolean}
+                  warning: {type: string}
+                  detail: {type: string}
+                required: [status, server]
         default:
           description: An error
           headers:
@@ -5501,20 +5573,23 @@ paths:
       operationId: putServersByIdSettings
       tags: [servers]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Update a server's settings
+      description: >-
+        Contract §17.3: changes a server's name, local networks and backup
+        schedule. Admins only; audited server.settings; no-store.
       parameters:
         - {name: id, in: path, required: true, schema: {type: string}}
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
-            schema: {}
+            schema: {$ref: "#/components/schemas/ServerSettingsBody"}
       responses:
         "200":
-          description: OK (schema todo)
+          description: The server detail.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/ServerDetail"}
         default:
           description: An error
           headers:
@@ -11732,6 +11807,59 @@ components:
       properties:
         id: {type: string}
         name: {type: string}
+        state: {type: string, enum: [ready, offline, enrolling, removing, revoked]}
+        error: {type: string}
+        runtime: {type: string}
+        rootless: {type: boolean}
+        arch: {type: string}
+        cpus: {type: integer}
+        mem_bytes: {type: integer}
+        disk_total: {type: integer}
+        disk_free: {type: integer}
+        data_total: {type: integer}
+        data_free: {type: integer}
+        instances: {type: array, items: {type: string}}
+        last_contact: {type: string, format: date-time}
+        agent_version: {type: string}
+        cert_not_after: {type: string, format: date-time}
+        tunnel_ip: {type: string}
+        bind_roots: {type: array, items: {type: string}}
+        kind: {type: string}
+        role: {type: string}
+        class: {type: string}
+        site: {type: string}
+        mesh_ip: {type: string}
+        ingress: {type: boolean}
+        storage: {type: boolean}
+        revoke_confirmed: {type: boolean}
+        problem:
+          description: Why the server needs attention (contract §17.3); null when none.
+          oneOf: [{$ref: "#/components/schemas/ServerProblem"}, {type: "null"}]
+        backup_schedule:
+          description: The primary's and each worker's schedule (an unset mode is off); null for a cluster node.
+          oneOf: [{$ref: "#/components/schemas/BackupSchedule"}, {type: "null"}]
+      required: [id, name, state, runtime, rootless, arch, cpus, mem_bytes, disk_total, disk_free, data_total, data_free, instances, problem, backup_schedule]
+    ServerProblem:
+      type: object
+      description: A server's problem (hub.ServerProblem, contract §17.3). The detail is the view's error text.
+      additionalProperties: false
+      properties:
+        code:
+          type: string
+          description: From a closed list, the first that matches in this order. The UI words it; an unknown code is still shown.
+          enum: [join_voided, revoke_parked, revoking, offline, agent_error]
+        since:
+          type: string
+          format: date-time
+          description: When it started; the zero time 0001-01-01T00:00:00Z when unknown.
+      required: [code, since]
+    ServerDetail:
+      type: object
+      description: GET /api/servers/{id} (hub.ServerDetail) - ServerView plus local networks and backup schedule.
+      additionalProperties: false
+      properties:
+        id: {type: string}
+        name: {type: string}
         state: {type: string}
         error: {type: string}
         runtime: {type: string}
@@ -11757,7 +11885,235 @@ components:
         ingress: {type: boolean}
         storage: {type: boolean}
         revoke_confirmed: {type: boolean}
-      required: [id, name, state, runtime, rootless, arch, cpus, mem_bytes, disk_total, disk_free, data_total, data_free, instances]
+        problem:
+          oneOf: [{$ref: "#/components/schemas/ServerProblem"}, {type: "null"}]
+        backup_schedule: {$ref: "#/components/schemas/BackupSchedule"}
+        local_networks:
+          type: array
+          items: {type: string}
+        local_networks_default: {type: boolean}
+      required: [id, name, state, runtime, rootless, arch, cpus, mem_bytes, disk_total, disk_free, data_total, data_free, instances, problem, backup_schedule, local_networks, local_networks_default]
+    AddServerBody:
+      type: object
+      description: POST /api/servers body (addServerBody). id and the fresh sign-in proof (code, code_verifier, nonce) are required; name may be left out (the Hub defaults it). kind is worker (or left out) or cluster-node; role, class, site, ingress, storage and public_endpoint are a cluster node's only (a worker's body carrying any of them is refused) and are left out for the Hub's suggestion or default.
+      additionalProperties: false
+      properties:
+        id: {type: string}
+        name: {type: string}
+        code: {type: string}
+        code_verifier: {type: string}
+        nonce: {type: string}
+        kind: {type: string}
+        role: {type: string}
+        class: {type: string}
+        site: {type: string}
+        ingress: {type: boolean}
+        storage: {type: boolean}
+        public_endpoint: {type: string}
+      required: [id, code, code_verifier, nonce]
+    AddServerAnswer:
+      type: object
+      description: POST /api/servers 201 (addedServer, or addedClusterNode for a cluster node, contract §20.1). The join code (shown once) and the enrolment operation to poll; a cluster node's answer also carries its role, class, site, labels, the warnings, the server notice (omitted unless it joins as a server) and the one-line join command (which never holds the code).
+      additionalProperties: false
+      properties:
+        code: {type: string}
+        expires_at: {type: string, format: date-time}
+        op_id: {type: string}
+        op: {type: string}
+        poll: {type: string}
+        role: {type: string}
+        class: {type: string}
+        site: {type: string}
+        ingress: {type: boolean}
+        storage: {type: boolean}
+        warnings: {type: array, items: {type: string}}
+        notice: {type: string}
+        command: {type: string}
+      required: [code, expires_at, op_id, op, poll]
+    ServerSettingsBody:
+      type: object
+      description: PUT /api/servers/{id}/settings and PUT /api/servers/primary/settings body (serverSettingsBody). All fields always present on the wire; use null to leave unchanged (name, backup_schedule) or reset to defaults (local_networks).
+      additionalProperties: false
+      properties:
+        name:
+          oneOf: [{type: string}, {type: "null"}]
+        local_networks:
+          oneOf:
+            - type: array
+              items: {type: string}
+            - type: "null"
+        backup_schedule:
+          oneOf: [{$ref: "#/components/schemas/BackupSchedule"}, {type: "null"}]
+      required: [name, local_networks, backup_schedule]
+    ServerConfirmBody:
+      type: object
+      description: POST /api/servers/{id}/revoke and DELETE /api/servers/{id} body (serverConfirmBody).
+      additionalProperties: false
+      properties:
+        confirm: {type: string}
+        code: {type: string}
+        code_verifier: {type: string}
+        nonce: {type: string}
+      required: [confirm, code, code_verifier, nonce]
+    HAView:
+      type: object
+      description: GET /api/ha (hub.HAView plus fresh_auth).
+      additionalProperties: false
+      properties:
+        experimental: {type: boolean}
+        enabled: {type: boolean}
+        checklist:
+          type: array
+          items: {$ref: "#/components/schemas/HAItem"}
+        guarantee: {type: string}
+        guarantee_code: {type: string, enum: [zero_loss, degraded]}
+        nodes:
+          type: array
+          items: {$ref: "#/components/schemas/HANode"}
+        quorum: {$ref: "#/components/schemas/HAQuorum"}
+        sites:
+          type: array
+          items: {$ref: "#/components/schemas/HASite"}
+        dns:
+          type: array
+          items: {$ref: "#/components/schemas/HADNS"}
+        credentials_note: {type: string}
+        command: {type: string}
+        frontdoor: {$ref: "#/components/schemas/HAFrontdoor"}
+        volumes:
+          type: array
+          items: {$ref: "#/components/schemas/HAVolume"}
+        warnings: {type: array, items: {type: string}}
+        known_gaps: {type: array, items: {type: string}}
+        fresh_auth:
+          oneOf: [{$ref: "#/components/schemas/FreshAuthInfo"}, {type: "null"}]
+      required: [experimental, enabled, checklist, guarantee, guarantee_code, nodes, quorum, sites, dns, credentials_note, command, frontdoor, volumes, warnings, known_gaps, fresh_auth]
+    HAItem:
+      type: object
+      additionalProperties: false
+      properties:
+        id: {type: string}
+        ok: {type: boolean}
+        text: {type: string}
+      required: [id, ok, text]
+    HANode:
+      type: object
+      additionalProperties: false
+      properties:
+        name: {type: string}
+        role: {type: string}
+        class: {type: string}
+        site: {type: string}
+        ready: {type: boolean}
+        fencing: {type: boolean}
+        n_minus_1: {type: string, enum: [green, yellow, red, unknown]}
+        maintenance: {$ref: "#/components/schemas/HAMaintenance"}
+      required: [name, role, class, site, ready, fencing, n_minus_1]
+    HAMaintenance:
+      type: object
+      description: A node's maintenance window (nodeadm.Maintenance).
+      additionalProperties: false
+      properties:
+        since: {type: string, format: date-time}
+        until: {type: string, format: date-time}
+      required: [since, until]
+    HAQuorum:
+      type: object
+      description: Quorum voters (nodeadm.Quorum).
+      additionalProperties: false
+      properties:
+        etcd: {$ref: "#/components/schemas/HAVoters"}
+        vault: {$ref: "#/components/schemas/HAVoters"}
+        sentinel: {$ref: "#/components/schemas/HAVoters"}
+      required: [etcd, vault, sentinel]
+    HAVoters:
+      type: object
+      description: One service's voters (nodeadm.Voters).
+      additionalProperties: false
+      properties:
+        voters: {type: integer}
+        healthy: {type: integer}
+      required: [voters, healthy]
+    HASite:
+      type: object
+      description: One site (hub.SiteView, with custom JSON marshaling).
+      additionalProperties: false
+      properties:
+        name: {type: string}
+        primary: {type: boolean}
+        nodes: {type: array, items: {type: string}}
+        servers: {type: array, items: {type: string}}
+        gateway:
+          oneOf: [{type: string}, {type: "null"}]
+        ingress: {type: array, items: {type: string}}
+        rtt_ms:
+          oneOf: [{type: integer}, {type: "null"}]
+      required: [name, primary, nodes, servers, gateway, ingress, rtt_ms]
+    HADNS:
+      type: object
+      additionalProperties: false
+      properties:
+        name: {type: string}
+        addresses: {type: array, items: {type: string}}
+        worst_case_text: {type: string}
+        per_site:
+          type: array
+          items: {$ref: "#/components/schemas/HADNSSite"}
+      required: [name, addresses, worst_case_text, per_site]
+    HADNSSite:
+      type: object
+      additionalProperties: false
+      properties:
+        site: {type: string}
+        healthy: {type: boolean}
+        worst_case_text: {type: string}
+        ingress: {type: array, items: {type: string}}
+        addresses: {type: array, items: {type: string}}
+        blind_probers: {type: integer}
+      required: [site, healthy, worst_case_text, ingress, addresses, blind_probers]
+    HAFrontdoor:
+      type: object
+      additionalProperties: false
+      properties:
+        state: {type: string, enum: [leading, "standing by", ""]}
+        error: {type: string}
+        snapshot_stale: {type: boolean}
+        snapshot_at: {type: string}
+      required: [state, error, snapshot_stale, snapshot_at]
+    HAVolume:
+      type: object
+      description: One volume's robustness (nodeadm.Volume).
+      additionalProperties: false
+      properties:
+        name: {type: string}
+        robustness: {type: string, enum: [healthy, degraded, faulted, unknown]}
+        degraded_since:
+          oneOf: [{type: string, format: date-time}, {type: "null"}]
+      required: [name, robustness, degraded_since]
+    HAMaintenanceBody:
+      type: object
+      description: POST /api/ha/maintenance body (haMaintenanceBody).
+      additionalProperties: false
+      properties:
+        node: {type: string}
+        on: {type: boolean}
+        confirm: {type: boolean}
+        code: {type: string}
+        code_verifier: {type: string}
+        nonce: {type: string}
+      required: [node, on, confirm, code, code_verifier, nonce]
+    HAMaintenanceAnswer:
+      type: object
+      description: POST /api/ha/maintenance 200 (nodeadm.MaintenanceAnswer).
+      additionalProperties: false
+      properties:
+        node: {type: string}
+        on: {type: boolean}
+        until: {type: string}
+        postgres: {type: string}
+        storage: {type: string}
+        nodeadm_moves: {type: boolean}
+      required: [node, on]
     DomainView:
       type: object
       description: One added domain (domains.Domain; contract §12.2).

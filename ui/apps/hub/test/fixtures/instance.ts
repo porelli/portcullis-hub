@@ -211,6 +211,8 @@ export function server(id: string, name: string, o: Partial<ServerView> = {}): S
     data_free: 4.1e11,
     instances: [],
     kind: id === 'primary' ? '' : 'worker',
+    problem: null,
+    backup_schedule: { mode: 'off', hour: 0, weekday: 0 },
     ...o,
   };
 }

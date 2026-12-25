@@ -896,7 +896,7 @@ var (
 	// template defining one would collide with core's (Traefik disables
 	// both, or merges them).
 	coreTraefikNames = map[string]map[string]bool{
-		"routers": set("dashboard", "enroll", "enroll-invite", "enroll-self", "grafana-metrics", "hub", "keycloak", "keycloak-admin",
+		"routers": set("dashboard", "enroll", "enroll-invite", "enroll-invite-assets", "enroll-self", "grafana-metrics", "hub", "keycloak", "keycloak-admin",
 			"keycloak-resources", "lldap", "oauth2-callback", "oauth2-signout", "signed-out", "people", "portal", "mcp", "hub-mcp", "people-mcp", "people-vpn-enrol",
 			"core-vpn-required", "dashboard-vpn", "grafana-metrics-vpn", "hub-vpn", "keycloak-admin-vpn", "keycloak-admin-vpn-required",
 			"people-vpn", "people-vpn-enrol-vpn", "portal-vpn",
