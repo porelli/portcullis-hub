@@ -97,10 +97,23 @@ const domain = (name: string, state = 'ready'): DomainView => ({
   dnssec: '',
 });
 
-/** GET /api/domains: one more ready domain and one pending. */
-export const e2eDomains: DomainView[] = [domain('family.example.net'), domain('later.example.net', 'pending')];
+/**
+ * GET /api/domains: the Settings → Network mockup's two added domains
+ * (Plan 7b; hub-settings-network-fixtures.ts' RECORDED_NETWORK too):
+ * team-b waiting for records with its CAA error, photos ready.
+ */
+export const e2eDomains: DomainView[] = [
+  {
+    ...domain('team-b.example.org', 'waiting for records'),
+    provider: 'cloudflare',
+    last_error: 'The CAA record still names the old account: the website certificate can’t be issued yet.',
+    caa_ok: false,
+    dnssec: 'unsigned',
+  },
+  { ...domain('photos.family.net'), cert_not_after: '2027-03-19T10:00:00Z' },
+];
 
-function provider(id: string, label: string, wired: boolean): VPNProviderView {
+function provider(id: string, label: string, wired: boolean, o: Partial<VPNProviderView> = {}): VPNProviderView {
   return {
     id,
     label,
@@ -110,6 +123,7 @@ function provider(id: string, label: string, wired: boolean): VPNProviderView {
     ranges: ['100.64.0.0/10'],
     devices: 2,
     online: 1,
+    ...o,
     refreshed_at: null,
     last_error: '',
     compat: null,
@@ -129,7 +143,12 @@ export const e2eVPN: VPNView = {
   public_enrol: false,
   wg: { up: true, error: '' },
   builtin: { subnet: '10.77.0.0/24', port: 51820, devices: 3, online: 1 },
-  providers: [provider('netbird', 'NetBird · Family', true), provider('tailscale', 'Tailscale', false)],
+  providers: [
+    provider('netbird', 'NetBird · Family', true),
+    provider('tailscale', 'Tailscale', false),
+    // Plan 7b's third (Settings → Network → VPN): wired, its map stale.
+    provider('headscale', 'Headscale · Home', true, { stale: true, devices: 4, online: 2 }),
+  ],
   settings: { users_group: '', devices_per_person: 10, expiry: '1y' },
   failed_closed: [],
   reach: { [FAMILY]: { mode: 'vpn', via: ['builtin', 'netbird'], public_links: true } },
