@@ -857,5 +857,18 @@
   "Settings (Plan 7) | fresh-auth `PortcullisFreshAuth.start`": "ui/apps/hub/components/hub-settings/card-footer.test.tsx::a fresh Save opens the sign-in window inside the click",
   "Settings (Plan 7) | route `/^settings\\/(network|ai)\\?(.+)$/`": "ui/e2e/settings-shell.spec.ts::old hashes land",
   "Settings (Plan 7) | route `/^settings(?:\\/([a-z]+))?$/`": "ui/e2e/settings-shell.spec.ts::old hashes land",
-  "Settings (Plan 7) | test `TestSettingsControlsStyled`": "ui/e2e/settings-shell.spec.ts::settings page"
+  "Settings (Plan 7) | test `TestSettingsControlsStyled`": "ui/e2e/settings-shell.spec.ts::settings page",
+  "Settings (Plan 7) | test `TestSignInSwitchWhy`": "ui/apps/hub/components/hub-settings/signin/methods-card.test.tsx::locked switch says why under it",
+  "Settings (Plan 7) | hook `data-signin-method-row`": "ui/apps/hub/components/hub-settings/signin/methods-card.test.tsx::locked switch says why under it",
+  "Settings (Plan 7) | hook `data-method`": "ui/apps/hub/components/hub-settings/signin/methods-card.test.tsx::locked switch says why under it",
+  "Settings (Plan 7) | hook `data-signin-action`": "ui/apps/hub/components/hub-settings/signin/methods-card.test.tsx::locked switch says why under it",
+  "Settings (Plan 7) | test `TestSignInConfirmThenApply`": "ui/apps/hub/test/hub-settings-signin-guarded.test.ts::nobody blocked applies at once; blocked or unknown asks; Cancel changes nothing; a refused draft is shown at the control",
+  "Settings (Plan 7) | hook `data-signin-impact`": "ui/apps/hub/components/hub-settings/signin/impact-dialog.test.tsx::lists who is blocked with Cancel focused",
+  "Settings (Plan 7) | hook `data-signin-confirm`": "ui/apps/hub/components/hub-settings/signin/impact-dialog.test.tsx::lists who is blocked with Cancel focused",
+  "Settings (Plan 7) | hook `data-signin-err`": "ui/apps/hub/components/hub-settings/signin/impact-dialog.test.tsx::lists who is blocked with Cancel focused",
+  "Settings (Plan 7) | value `data-signin-action=\"impact-apply\"`": "ui/apps/hub/components/hub-settings/signin/impact-dialog.test.tsx::lists who is blocked with Cancel focused",
+  "Settings (Plan 7) | value `data-signin-action=\"impact-cancel\"`": "ui/apps/hub/components/hub-settings/signin/impact-dialog.test.tsx::lists who is blocked with Cancel focused",
+  "Settings (Plan 7) | id `#signin-root`": "ui/apps/hub/components/hub-settings/sections/signin.test.tsx::renders in #signin-root with jump links, notes and the FIDO warning; each card fails on its own",
+  "Settings (Plan 7) | hook `data-signin-notes`": "ui/apps/hub/components/hub-settings/sections/signin.test.tsx::renders in #signin-root with jump links, notes and the FIDO warning; each card fails on its own",
+  "Settings (Plan 7) | hook `data-signin-mds`": "ui/apps/hub/components/hub-settings/sections/signin.test.tsx::renders in #signin-root with jump links, notes and the FIDO warning; each card fails on its own"
 }
