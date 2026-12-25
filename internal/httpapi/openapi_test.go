@@ -2263,6 +2263,48 @@ func TestOpenAPIServersHASchemas(t *testing.T) {
 	}
 	ty := func(v any) reflect.Type { return reflect.TypeOf(v) }
 
+	// POST /api/servers answers addedServer (a worker) or addedClusterNode
+	// (contract §20.1): one schema, the keys both always send required,
+	// a node's own ones optional.
+	type addedServerOrNode struct {
+		Code      string    `json:"code"`
+		ExpiresAt time.Time `json:"expires_at"`
+		OpID      string    `json:"op_id"`
+		Op        string    `json:"op"`
+		Poll      string    `json:"poll"`
+		Role      string    `json:"role,omitempty"`
+		Class     string    `json:"class,omitempty"`
+		Site      string    `json:"site,omitempty"`
+		Ingress   bool      `json:"ingress,omitempty"`
+		Storage   bool      `json:"storage,omitempty"`
+		Warnings  []string  `json:"warnings,omitempty"`
+		Notice    string    `json:"notice,omitempty"`
+		Command   string    `json:"command,omitempty"`
+	}
+	{
+		keys := func(typ reflect.Type) map[string]bool {
+			m := map[string]bool{}
+			for _, f := range jsonFields(typ) {
+				m[f.name] = true
+			}
+			return m
+		}
+		union, worker, node := keys(ty(addedServerOrNode{})), keys(ty(addedServer{})), keys(ty(addedClusterNode{}))
+		both := map[string]bool{}
+		for k := range worker {
+			both[k] = true
+			if !node[k] {
+				t.Errorf("addedServer key %q not in addedClusterNode: the union's required keys are wrong", k)
+			}
+		}
+		for k := range node {
+			both[k] = true
+		}
+		if !reflect.DeepEqual(union, both) {
+			t.Errorf("addedServerOrNode keys %v, want addedServer ∪ addedClusterNode %v", union, both)
+		}
+	}
+
 	// Stop op body (optional)
 	type stopOpBody struct {
 		OpID string `json:"op_id,omitempty"`
@@ -2272,13 +2314,13 @@ func TestOpenAPIServersHASchemas(t *testing.T) {
 	// this test completes the remaining operations.
 	for _, c := range []check{
 		{"get", "/api/servers/{id}", "200", ty(hub.ServerDetail{}), nil},
-		{"post", "/api/servers", "201", ty(addedServer{}), ty(addServerBody{})},
+		{"post", "/api/servers", "201", ty(addedServerOrNode{}), ty(addServerBody{})},
 		{"get", "/api/servers/{id}/op", "200", ty(hub.OpRecord{}), nil},
 		{"post", "/api/servers/{id}/op/stop", "200", nil, ty(stopOpBody{})}, // map response, optional body
 		{"put", "/api/servers/{id}/settings", "200", ty(hub.ServerDetail{}), ty(serverSettingsBody{})},
 		{"put", "/api/servers/primary/settings", "200", ty(hub.ServerDetail{}), ty(serverSettingsBody{})},
 		{"post", "/api/servers/{id}/revoke", "200", nil, ty(serverConfirmBody{})}, // map response
-		{"delete", "/api/servers/{id}", "200", nil, ty(serverConfirmBody{})},       // map response
+		{"delete", "/api/servers/{id}", "200", nil, ty(serverConfirmBody{})},      // map response
 	} {
 		k := strings.ToUpper(c.method) + " " + c.path
 		op, ok := spec.Paths[c.path][c.method]

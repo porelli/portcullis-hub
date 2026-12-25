@@ -11748,7 +11748,7 @@ components:
       required: [id, name, state, runtime, rootless, arch, cpus, mem_bytes, disk_total, disk_free, data_total, data_free, instances, problem, backup_schedule, local_networks, local_networks_default]
     AddServerBody:
       type: object
-      description: POST /api/servers body (addServerBody). All fields always present on the wire; cluster-node fields may be empty string or null.
+      description: POST /api/servers body (addServerBody). id and the fresh sign-in proof (code, code_verifier, nonce) are required; name may be left out (the Hub defaults it). kind is worker (or left out) or cluster-node; role, class, site, ingress, storage and public_endpoint are a cluster node's only (a worker's body carrying any of them is refused) and are left out for the Hub's suggestion or default.
       additionalProperties: false
       properties:
         id: {type: string}
@@ -11760,15 +11760,13 @@ components:
         role: {type: string}
         class: {type: string}
         site: {type: string}
-        ingress:
-          oneOf: [{type: boolean}, {type: "null"}]
-        storage:
-          oneOf: [{type: boolean}, {type: "null"}]
+        ingress: {type: boolean}
+        storage: {type: boolean}
         public_endpoint: {type: string}
-      required: [id, name, code, code_verifier, nonce, kind, role, class, site, ingress, storage, public_endpoint]
+      required: [id, code, code_verifier, nonce]
     AddServerAnswer:
       type: object
-      description: POST /api/servers 201 (addedServer). The join code and enrolment operation for a worker server.
+      description: POST /api/servers 201 (addedServer, or addedClusterNode for a cluster node, contract §20.1). The join code (shown once) and the enrolment operation to poll; a cluster node's answer also carries its role, class, site, labels, the warnings, the server notice (omitted unless it joins as a server) and the one-line join command (which never holds the code).
       additionalProperties: false
       properties:
         code: {type: string}
@@ -11776,6 +11774,14 @@ components:
         op_id: {type: string}
         op: {type: string}
         poll: {type: string}
+        role: {type: string}
+        class: {type: string}
+        site: {type: string}
+        ingress: {type: boolean}
+        storage: {type: boolean}
+        warnings: {type: array, items: {type: string}}
+        notice: {type: string}
+        command: {type: string}
       required: [code, expires_at, op_id, op, poll]
     ServerSettingsBody:
       type: object

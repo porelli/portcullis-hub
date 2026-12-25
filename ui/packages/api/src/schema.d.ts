@@ -7344,22 +7344,22 @@ export interface components {
             local_networks: string[];
             local_networks_default: boolean;
         };
-        /** @description POST /api/servers body (addServerBody). All fields always present on the wire; cluster-node fields may be empty string or null. */
+        /** @description POST /api/servers body (addServerBody). id and the fresh sign-in proof (code, code_verifier, nonce) are required; name may be left out (the Hub defaults it). kind is worker (or left out) or cluster-node; role, class, site, ingress, storage and public_endpoint are a cluster node's only (a worker's body carrying any of them is refused) and are left out for the Hub's suggestion or default. */
         AddServerBody: {
             id: string;
-            name: string;
+            name?: string;
             code: string;
             code_verifier: string;
             nonce: string;
-            kind: string;
-            role: string;
-            class: string;
-            site: string;
-            ingress: boolean | null;
-            storage: boolean | null;
-            public_endpoint: string;
+            kind?: string;
+            role?: string;
+            class?: string;
+            site?: string;
+            ingress?: boolean;
+            storage?: boolean;
+            public_endpoint?: string;
         };
-        /** @description POST /api/servers 201 (addedServer). The join code and enrolment operation for a worker server. */
+        /** @description POST /api/servers 201 (addedServer, or addedClusterNode for a cluster node, contract §20.1). The join code (shown once) and the enrolment operation to poll; a cluster node's answer also carries its role, class, site, labels, the warnings, the server notice (omitted unless it joins as a server) and the one-line join command (which never holds the code). */
         AddServerAnswer: {
             code: string;
             /** Format: date-time */
@@ -7367,6 +7367,14 @@ export interface components {
             op_id: string;
             op: string;
             poll: string;
+            role?: string;
+            class?: string;
+            site?: string;
+            ingress?: boolean;
+            storage?: boolean;
+            warnings?: string[];
+            notice?: string;
+            command?: string;
         };
         /** @description PUT /api/servers/{id}/settings and PUT /api/servers/primary/settings body (serverSettingsBody). All fields always present on the wire; use null to leave unchanged (name, backup_schedule) or reset to defaults (local_networks). */
         ServerSettingsBody: {
