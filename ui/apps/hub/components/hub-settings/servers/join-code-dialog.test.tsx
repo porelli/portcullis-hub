@@ -15,7 +15,7 @@ import { axe } from 'vitest-axe';
 import type { OpRecord } from '@portcullis/api';
 import { AXE_RULES, stubWide } from '../../../test/test-render';
 import { json } from '../../../../../packages/ui/test/session-fixture';
-import { COPY_FAILED, JoinCodeDialog, type JoinAnswer } from './join-code-dialog';
+import { CODE_USED, COPY_FAILED, JoinCodeDialog, type JoinAnswer } from './join-code-dialog';
 import { renderServers, serveServers } from './test-helpers';
 
 const CODE = 'pcj2.SECRET-JOIN-CODE';
@@ -129,7 +129,7 @@ describe('<JoinCodeDialog>', () => {
     expect(dialog.textContent).toContain('On the new server, in its Portcullis checkout, run:');
     expect(dialog.querySelector('[data-srv-cmd]')?.textContent).toBe('./portcullis worker join');
     expect(dialog.textContent).toContain(
-      "and paste this code when it asks. It works once, until 16 Nov, 11:15. It's shown only here: closing this box forgets it."
+      'and paste this code when it asks. It works once, until 16 Nov, 11:15. It’s shown only here: closing this box forgets it.'
     );
     expect(dialog.querySelector('[data-srv-code]')?.textContent).toBe(CODE);
     expect(dialog.querySelector('[data-srv-code-act="copy"]')?.textContent).toContain('Copy code');
@@ -243,7 +243,7 @@ describe('<JoinCodeDialog>', () => {
     expect(cmd.textContent).toBe('curl -fsSL https://example.org/node/join.sh | sudo sh');
     expect(cmd.textContent).not.toContain('pcj2');
     expect(dialog.textContent).toContain(
-      "and paste this code when the script asks (never on the command line). It works once, until 16 Nov, 11:15. It's shown only here: closing this box forgets it."
+      'and paste this code when the script asks (never on the command line). It works once, until 16 Nov, 11:15. It’s shown only here: closing this box forgets it.'
     );
     expect(dialog.querySelector('[data-srv-code]')?.textContent).toBe(CODE);
     expect(dialog.textContent).toContain('Progress');
@@ -262,18 +262,29 @@ describe('<JoinCodeDialog>', () => {
     await waitFor(() => expect(polls()).toBe(2));
     expect((await axe(baseElement, AXE_RULES)).violations).toEqual([]);
 
-    // The op ends while it shows: polling stops, the code still shows until Done.
+    // The op ends well while it shows (R20): polling stops; the code and
+    // Copy code are gone, "The code has been used." in their place, and the
+    // dialog stays open with the progress.
     running = false;
     await act(async () => {
       await vi.advanceTimersByTimeAsync(2100);
     });
     await waitFor(() => expect(dialog.querySelector('[data-srv-progress-end]')?.textContent).toBe('done'));
+    await waitFor(() => expect(box()?.querySelector('[data-srv-code]')).toBeNull());
+    expect(box()).not.toBeNull();
+    expect(box()!.querySelector('[data-srv-code-act="copy"]')).toBeNull();
+    expect(within(box()!).queryByRole('button', { name: 'Copy the code' })).toBeNull();
+    expect(box()!.querySelector('[data-srv-code-used]')?.textContent).toBe(CODE_USED);
+    expect(CODE_USED).toBe('The code has been used.');
+    expect(box()!.querySelector('[data-srv-progress] [data-step="enrolled"]')?.getAttribute('data-state')).toBe('done');
+    expect(domHoldsCode()).toBe(false);
+    expect(cacheHoldsCode(client)).toBe(false);
     const ended = polls();
     await act(async () => {
       await vi.advanceTimersByTimeAsync(6000);
     });
     expect(polls()).toBe(ended);
-    expect(box()?.querySelector('[data-srv-code]')?.textContent).toBe(CODE);
+    expect((await axe(baseElement, AXE_RULES)).violations).toEqual([]);
 
     // Closed: forgotten, and the op is no longer read.
     fireEvent.click(dialog.querySelector('[data-srv-code-act="close"]')!);
@@ -291,7 +302,7 @@ describe('<JoinCodeDialog>', () => {
     vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
     const sent = serveServers({ 'GET /api/servers/n4/op': () => json(rec(true)) });
     const polls = () => sent.filter((s) => s.path === POLL).length;
-    renderServers(<Page answer={{ ...NODE, role: 'agent', warnings: null, notice: '' }} node />);
+    renderServers(<Page answer={{ ...NODE, role: 'agent', warnings: [], notice: '' }} node />);
     const dialog = await screen.findByRole('dialog', { name: 'Join code for an agent node' });
     expect(dialog.querySelector('[data-srv-notice]')).toBeNull();
     expect(dialog.querySelector('[data-srv-warnings]')).toBeNull();
@@ -303,5 +314,68 @@ describe('<JoinCodeDialog>', () => {
     });
     expect(polls()).toBe(1);
     expect(domHoldsCode()).toBe(false);
+  });
+
+  it('node: an op error keeps the code until the close', async () => {
+    const failed = { ...rec(false), ok: false, error: 'the node never joined' } as OpRecord;
+    serveServers({ 'GET /api/servers/n4/op': () => json(failed) });
+    renderServers(<Page answer={NODE} node />);
+    const dialog = await screen.findByRole('dialog', { name: 'Join code for a server node' });
+    await waitFor(() => expect(dialog.querySelector('[data-srv-progress-end]')?.textContent).toBe('the node never joined'));
+    expect(dialog.querySelector('[data-srv-code]')?.textContent).toBe(CODE);
+    expect(dialog.querySelector('[data-srv-code-act="copy"]')).not.toBeNull();
+    expect(dialog.querySelector('[data-srv-code-used]')).toBeNull();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Done' }));
+    await waitFor(() => expect(box()).toBeNull());
+    expect(domHoldsCode()).toBe(false);
+  });
+
+  it('unmounted without a close (the sub flips): the page drops the answer, a remount shows nothing', async () => {
+    serveServers();
+    const onClosed = vi.fn();
+    const ctl = { show: (_v: boolean) => {} };
+    /** The section: the answer in state; `shown` stands for the seam being drawn (the servers sub). */
+    function Section() {
+      const [held, setHeld] = React.useState<JoinAnswer | null>(WORKER);
+      const [shown, setShown] = React.useState(true);
+      React.useEffect(() => {
+        ctl.show = setShown;
+      }, []);
+      return shown && held ? (
+        <JoinCodeDialog
+          id="lab"
+          answer={held}
+          onClose={() => {
+            setHeld(null);
+            onClosed();
+          }}
+        />
+      ) : null;
+    }
+    renderServers(<Section />);
+    await screen.findByRole('dialog', { name: 'Join code for lab' });
+    act(() => ctl.show(false));
+    await waitFor(() => expect(onClosed).toHaveBeenCalledTimes(1));
+    act(() => ctl.show(true));
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    expect(box()).toBeNull();
+    expect(domHoldsCode()).toBe(false);
+    expect(onClosed).toHaveBeenCalledTimes(1);
+  });
+
+  it('a development-mode effect replay (StrictMode) does not close it', async () => {
+    serveServers();
+    const onClosed = vi.fn();
+    renderServers(
+      <React.StrictMode>
+        <Page answer={WORKER} onClosed={onClosed} />
+      </React.StrictMode>
+    );
+    await screen.findByRole('dialog', { name: 'Join code for lab' });
+    await new Promise((r) => setTimeout(r, 30));
+    expect(onClosed).not.toHaveBeenCalled();
+    expect(box()?.querySelector('[data-srv-code]')?.textContent).toBe(CODE);
   });
 });

@@ -8,7 +8,7 @@
  */
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import * as React from 'react';
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { axe } from 'vitest-axe';
 import type { QueryClient } from '@tanstack/react-query';
@@ -277,6 +277,46 @@ describe('<AddServerSheet>', () => {
     fireEvent.click(within(sheet).getByRole('button', { name: 'Add server' }));
     cancelFreshAuth();
     await waitFor(() => expect(within(sheet).queryByRole('alert')).toBeNull());
+  });
+
+  it('an answer that arrives after the sheet unmounted is dropped (R19)', async () => {
+    const { answer } = fakePopup();
+    let release: (r: Response) => void = () => {};
+    const sent = serveServers(
+      {
+        'POST /api/servers': () =>
+          new Promise<Response>((resolve) => {
+            release = resolve;
+          }),
+      },
+      { fresh: true }
+    );
+    const onAdded = vi.fn();
+    const ctl = { mount: (_v: boolean) => {} };
+    function Seam() {
+      const [on, setOn] = React.useState(true);
+      React.useEffect(() => {
+        ctl.mount = setOn;
+      }, []);
+      return on ? <AddServerSheet kind="worker" sites={['main']} onAdded={onAdded} onClose={() => {}} /> : null;
+    }
+    const { client } = renderServers(<Seam />);
+    const sheet = await screen.findByRole('dialog', { name: 'Add a server' });
+    await userEvent.type(q<HTMLInputElement>('#srv-add-id')!, 'lab');
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Add server' }));
+    await answer();
+    await waitFor(() => expect(writes(sent)).toHaveLength(1));
+    // The seam goes away mid-request (the sub flips), then the answer lands.
+    act(() => ctl.mount(false));
+    await waitFor(() => expect(q('[data-srv-add]')).toBeNull());
+    await act(async () => {
+      release(json({ code: CODE, expires_at: EXPIRES, op_id: 'abc', op: 'server_enrol', poll: '/api/servers/lab/op?op_id=abc' }, 201));
+      await new Promise((r) => setTimeout(r, 30));
+    });
+    expect(onAdded).not.toHaveBeenCalled();
+    expect(q('[data-srv-code-dialog]')).toBeNull();
+    expect(document.documentElement.outerHTML).not.toContain(CODE);
+    expect(cacheHoldsCode(client)).toBe(false);
   });
 
   it('Cancel closes it and sends nothing', async () => {

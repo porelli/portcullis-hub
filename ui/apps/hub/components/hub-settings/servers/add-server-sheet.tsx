@@ -24,12 +24,13 @@
  *   (the section closes this sheet and opens <JoinCodeDialog>), then
  *   invalidateServers. A refusal stays in the sheet (role="alert"); a
  *   cancelled sign-in shows nothing. While a request is out the sheet
- *   doesn't close.
+ *   doesn't close; an answer that arrives after it unmounted anyway is
+ *   dropped (R19).
  */
 import * as React from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, Lock } from 'lucide-react';
-import { api, unwrap, type AddServerBody } from '@portcullis/api';
+import { api, unwrap } from '@portcullis/api';
 import {
   Button,
   Input,
@@ -109,7 +110,7 @@ export function AddServerSheet({ kind, sites, onAdded, onClose }: AddServerSheet
     gcTime: 0,
     mutationFn: async (body: AddRequest & Proof) =>
       // The old addBody's keys only (absent = the Hub's default): the Hub decodes strictly.
-      unwrap<JoinAnswer>(await api.POST('/api/servers', { body: body as unknown as AddServerBody })),
+      unwrap<JoinAnswer>(await api.POST('/api/servers', { body })),
   });
   const ids = {
     name: React.useId(),
@@ -158,8 +159,11 @@ export function AddServerSheet({ kind, sites, onAdded, onClose }: AddServerSheet
       (answer) => {
         // Read once, then dropped from the mutation cache.
         add.reset();
-        onAdded({ id: body.id, answer, node });
         void invalidateServers(qc);
+        // A late answer (this sheet unmounted mid-request, ruling R19) is
+        // dropped: the code is never shown where nobody asked for it.
+        if (!live.current) return;
+        onAdded({ id: body.id, answer, node });
       },
       (err: unknown) => {
         add.reset();

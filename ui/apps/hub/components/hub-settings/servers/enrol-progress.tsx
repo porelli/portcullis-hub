@@ -11,7 +11,8 @@
  *   per state (hidden), the state in words ("done: "), the label and its
  *   detail. An unknown state shows its own text.
  * - Once the op ends: "done" (success), or its error ("stopped" without
- *   one), in data-srv-progress-end.
+ *   one), in data-srv-progress-end; onEnd(ok) is told once (the join
+ *   dialog drops the code after a done).
  *
  * Labels, details and the error are server text: text nodes only.
  */
@@ -41,9 +42,25 @@ const ICONS: Readonly<Record<string, { icon: LucideIcon; cls: string }>> = {
 
 const has = (o: object, k: string) => Object.prototype.hasOwnProperty.call(o, k);
 
-export function EnrolProgress({ poll, open = true }: { poll: string | undefined | null; open?: boolean }) {
+export function EnrolProgress({
+  poll,
+  open = true,
+  onEnd,
+}: {
+  poll: string | undefined | null;
+  open?: boolean;
+  /** Told once when the op ends: ok true for done, false for an error or a stop. */
+  onEnd?: (ok: boolean) => void;
+}) {
   const q = useEnrolmentOp(poll, open);
   const { rows, end } = stepsRows(q.data);
+  const ended = end ? end.ok : null;
+  const told = React.useRef(false);
+  React.useEffect(() => {
+    if (ended === null || told.current) return;
+    told.current = true;
+    onEnd?.(ended);
+  }, [ended, onEnd]);
 
   if (!q.data) {
     return (

@@ -24,8 +24,13 @@
  * click outside doesn't close it; Done, × (Close), Esc and pagehide do:
  * the state is emptied (so no node holds the code, even if the page keeps
  * passing it), any selection is dropped, then onClose tells the page to
- * drop its own copy. It never goes to the URL, storage, a toast, a log or
- * a query cache (the op record never holds it).
+ * drop its own copy. Unmounted without a close (the section's sub flips),
+ * it still tells the page, a tick later, so a remount never shows the code
+ * again (R19). Once a node's enrolment op ends well, the code and Copy
+ * code go and "The code has been used." takes their place, while the
+ * dialog stays for the progress (R20); after an op error the code stays
+ * until the close. It never goes to the URL, storage, a toast, a log or a
+ * query cache (the op record never holds it).
  *
  * Every server value (notice, warnings, command, role) is a text node.
  */
@@ -37,19 +42,12 @@ import { useHubTime } from '../../../lib/time/hub-time';
 import { PHONE } from '../../ssh/code-dialog';
 import { EnrolProgress } from './enrol-progress';
 
-/** POST /api/servers' answer: §17.3's, plus a cluster node's (contract §20.1). */
-export type JoinAnswer = AddServerAnswer & {
-  role?: string;
-  class?: string;
-  site?: string;
-  ingress?: boolean;
-  storage?: boolean;
-  warnings?: string[] | null;
-  notice?: string;
-  command?: string;
-};
+/** POST /api/servers' answer: §17.3's, with a cluster node's own keys (contract §20.1). */
+export type JoinAnswer = AddServerAnswer;
 
 export const WORKER_COMMAND = './portcullis worker join';
+/** In place of the code once the enrolment op ended well (ruling R20). */
+export const CODE_USED = 'The code has been used.';
 export const CODE_COPIED = 'Code copied.';
 export const COPY_FAILED = 'Select the code and copy it.';
 export const COMMAND_COPIED = 'Command copied.';
@@ -89,7 +87,9 @@ export interface JoinCodeDialogProps {
 
 export function JoinCodeDialog({ id, answer, node = false, onClose }: JoinCodeDialogProps) {
   const { short } = useHubTime();
+  const [open, setOpen] = React.useState(true);
   const [held, setHeld] = React.useState(answer.code || '');
+  const [used, setUsed] = React.useState(false);
   const [note, setNote] = React.useState('');
   const codeBox = React.useRef<HTMLDivElement>(null);
   const cmdBox = React.useRef<HTMLDivElement>(null);
@@ -97,18 +97,55 @@ export function JoinCodeDialog({ id, answer, node = false, onClose }: JoinCodeDi
   React.useEffect(() => {
     closeRef.current = onClose;
   }, [onClose]);
+  // onClose is told once: by close(), or by the unmount below.
+  const told = React.useRef(false);
+  const tell = React.useCallback(() => {
+    if (told.current) return;
+    told.current = true;
+    closeRef.current();
+  }, []);
 
   const close = React.useCallback(() => {
+    setOpen(false);
     setHeld('');
     setNote('');
     window.getSelection()?.removeAllRanges();
-    closeRef.current();
-  }, []);
+    tell();
+  }, [tell]);
 
   React.useEffect(() => {
     window.addEventListener('pagehide', close);
     return () => window.removeEventListener('pagehide', close);
   }, [close]);
+
+  // Unmounted without a close (ruling R19: the section's sub flips, the
+  // seam re-renders): the page still drops its copy, so a remount can't
+  // show the code again. Deferred a tick, so a development-mode
+  // effect replay (unmount, then mount again at once) doesn't close it.
+  const pending = React.useRef<number | null>(null);
+  React.useEffect(() => {
+    if (pending.current !== null) {
+      window.clearTimeout(pending.current);
+      pending.current = null;
+    }
+    return () => {
+      if (told.current) return;
+      pending.current = window.setTimeout(() => {
+        pending.current = null;
+        tell();
+      }, 0);
+    };
+  }, [tell]);
+
+  // The enrolment op ended well (ruling R20): the code was used. It is
+  // dropped from the state and the DOM; the dialog stays for the progress.
+  const onEnd = React.useCallback((ok: boolean) => {
+    if (!ok) return;
+    setHeld('');
+    setUsed(true);
+    setNote('');
+    window.getSelection()?.removeAllRanges();
+  }, []);
 
   const copyCode = () => {
     if (!held) return;
@@ -142,7 +179,6 @@ export function JoinCodeDialog({ id, answer, node = false, onClose }: JoinCodeDi
   const title = node ? `Join code for ${article(role)} ${role} node` : `Join code for ${id}`;
   const until = short(answer.expires_at);
   const warnings = (node && answer.warnings) || [];
-  const open = held !== '';
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && close()}>
@@ -188,26 +224,32 @@ export function JoinCodeDialog({ id, answer, node = false, onClose }: JoinCodeDi
                 <span className="sr-only">Copy the command</span>
               </Button>
             </div>
-            <p>
-              {node
-                ? `and paste this code when the script asks (never on the command line). It works once, until ${until}. It's shown only here: closing this box forgets it.`
-                : `and paste this code when it asks. It works once, until ${until}. It's shown only here: closing this box forgets it.`}
-            </p>
-            <div ref={codeBox} className="flex min-w-0 items-center gap-2 rounded border border-border bg-surface-2 p-2">
-              <Mono data-srv-code="" className="min-w-0 flex-1 break-all">
-                {held}
-              </Mono>
-              <Button type="button" variant="ghost" size="sm" onClick={copyCode}>
-                <Copy className="h-4 w-4" aria-hidden="true" />
-                <span aria-hidden="true">Copy</span>
-                <span className="sr-only">Copy the code</span>
-              </Button>
-            </div>
+            {held ? (
+              <>
+                <p>
+                  {node
+                    ? `and paste this code when the script asks (never on the command line). It works once, until ${until}. It’s shown only here: closing this box forgets it.`
+                    : `and paste this code when it asks. It works once, until ${until}. It’s shown only here: closing this box forgets it.`}
+                </p>
+                <div ref={codeBox} className="flex min-w-0 items-center gap-2 rounded border border-border bg-surface-2 p-2">
+                  <Mono data-srv-code="" className="min-w-0 flex-1 break-all">
+                    {held}
+                  </Mono>
+                  <Button type="button" variant="ghost" size="sm" onClick={copyCode}>
+                    <Copy className="h-4 w-4" aria-hidden="true" />
+                    <span aria-hidden="true">Copy</span>
+                    <span className="sr-only">Copy the code</span>
+                  </Button>
+                </div>
+              </>
+            ) : used ? (
+              <p data-srv-code-used="">{CODE_USED}</p>
+            ) : null}
             {node ? (
               <>
                 <h3 className="text-sm font-medium">Progress</h3>
                 <div data-srv-progress="">
-                  <EnrolProgress poll={answer.poll} open={open} />
+                  <EnrolProgress poll={answer.poll} open={open} onEnd={onEnd} />
                 </div>
               </>
             ) : null}
@@ -216,10 +258,12 @@ export function JoinCodeDialog({ id, answer, node = false, onClose }: JoinCodeDi
             </p>
           </div>
           <DialogFooter className="gap-2">
-            <Button type="button" variant="outline" data-srv-code-act="copy" onClick={copyCode}>
-              <Copy className="h-4 w-4" aria-hidden="true" />
-              Copy code
-            </Button>
+            {held ? (
+              <Button type="button" variant="outline" data-srv-code-act="copy" onClick={copyCode}>
+                <Copy className="h-4 w-4" aria-hidden="true" />
+                Copy code
+              </Button>
+            ) : null}
             <Button type="button" data-srv-code-act="close" onClick={close}>
               Done
             </Button>
