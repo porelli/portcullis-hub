@@ -185,7 +185,7 @@ export function ScheduleField({ value, onChange, disabled = false, error }: Sche
       </div>
       <p id={ids.note} data-srv-zone="" className="text-sm text-text-muted">
         The Hub’s time zone ({zone}). Every instance on this server is backed up; the results are on the{' '}
-        <Link href="/backups/" className="text-accent underline-offset-2 hover:underline">
+        <Link href="/backups/" className="text-accent underline underline-offset-2">
           Backups page
         </Link>
         .

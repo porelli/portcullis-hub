@@ -11,6 +11,11 @@
  *
  * Both are writes, off with READ_ONLY_REASON while impersonating, and
  * then call nothing. The callbacks are the caller's (Task 7's dialogs).
+ *
+ * A picked item's callback runs once the menu (or the sheet) has closed
+ * and handed the focus back to the ⋯ button (onCloseAutoFocus), so the
+ * dialog it opens returns the focus there when it closes (not to the
+ * menu item, which is gone by then).
  */
 import * as React from 'react';
 import { Lock, MoreHorizontal } from 'lucide-react';
@@ -51,6 +56,18 @@ export function ServerMenu({ server: s, onRevoke, onRemove }: ServerMenuProps) {
   const can = serverActions(s);
   const label = `More actions for ${s.id}`;
   const reason = !canWrite ? <span className="ml-2 text-xs text-text-muted">{READ_ONLY_REASON}</span> : null;
+  // The picked callback, run once the focus is back on the ⋯ button.
+  const picked = React.useRef<(() => void) | undefined>(undefined);
+  const opener = React.useRef<HTMLButtonElement>(null);
+  const pick = (f?: () => void) => {
+    if (canWrite) picked.current = f;
+  };
+  const runPicked = () => {
+    const f = picked.current;
+    picked.current = undefined;
+    // After the focus scope's own return to the ⋯ button.
+    if (f) window.setTimeout(f, 0);
+  };
 
   if (wide) {
     return (
@@ -60,10 +77,10 @@ export function ServerMenu({ server: s, onRevoke, onRemove }: ServerMenuProps) {
             <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
+        <DropdownMenuContent align="end" onCloseAutoFocus={runPicked}>
           {can.revoke ? (
             <>
-              <DropdownMenuItem disabled={!canWrite} className={ROW} onSelect={() => canWrite && onRevoke?.()} data-srv-act="revoke">
+              <DropdownMenuItem disabled={!canWrite} className={ROW} onSelect={() => pick(onRevoke)} data-srv-act="revoke">
                 {LOCK}
                 {REVOKE}
                 {reason}
@@ -74,7 +91,7 @@ export function ServerMenu({ server: s, onRevoke, onRemove }: ServerMenuProps) {
           <DropdownMenuItem
             disabled={!canWrite}
             className={cn(ROW, 'text-danger-text')}
-            onSelect={() => canWrite && onRemove?.()}
+            onSelect={() => pick(onRemove)}
             data-srv-act="remove"
           >
             {LOCK}
@@ -86,13 +103,14 @@ export function ServerMenu({ server: s, onRevoke, onRemove }: ServerMenuProps) {
     );
   }
 
-  const run = (f?: () => void) => () => {
+  const run = (f?: () => void) => {
+    pick(f);
     setSheetOpen(false);
-    if (canWrite) f?.();
   };
   return (
     <>
       <Button
+        ref={opener}
         variant="outline"
         size="sm"
         aria-label={label}
@@ -103,7 +121,16 @@ export function ServerMenu({ server: s, onRevoke, onRemove }: ServerMenuProps) {
         <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
       </Button>
       <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
-        <SheetContent side="bottom" className="space-y-1 pb-8 pt-6">
+        <SheetContent
+          side="bottom"
+          className="space-y-1 pb-8 pt-6"
+          // The sheet has no Radix trigger: the focus goes back to ⋯ by hand.
+          onCloseAutoFocus={(e) => {
+            e.preventDefault();
+            opener.current?.focus();
+            runPicked();
+          }}
+        >
           <div className="pr-12">
             <SheetTitle className="text-base [overflow-wrap:anywhere]">{s.name || s.id}</SheetTitle>
             <SheetDescription className="[overflow-wrap:anywhere]">
@@ -112,7 +139,7 @@ export function ServerMenu({ server: s, onRevoke, onRemove }: ServerMenuProps) {
           </div>
           {can.revoke ? (
             <>
-              <Button write variant="ghost" className={cn(ROW, 'w-full justify-start')} data-srv-act="revoke" onClick={run(onRevoke)}>
+              <Button write variant="ghost" className={cn(ROW, 'w-full justify-start')} data-srv-act="revoke" onClick={() => run(onRevoke)}>
                 {LOCK}
                 {REVOKE}
               </Button>
@@ -124,7 +151,7 @@ export function ServerMenu({ server: s, onRevoke, onRemove }: ServerMenuProps) {
             variant="ghost"
             className={cn(ROW, 'w-full justify-start text-danger-text')}
             data-srv-act="remove"
-            onClick={run(onRemove)}
+            onClick={() => run(onRemove)}
           >
             {LOCK}
             {REMOVE}

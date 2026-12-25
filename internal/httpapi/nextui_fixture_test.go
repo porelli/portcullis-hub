@@ -16,6 +16,7 @@ import (
 
 	"github.com/portcullis/hub/internal/doctor"
 	"github.com/portcullis/hub/internal/domains"
+	"github.com/portcullis/hub/internal/freshauth"
 	"github.com/portcullis/hub/internal/hub"
 )
 
@@ -97,6 +98,17 @@ func TestUIFixtureHubShapes(t *testing.T) {
 		"hub/_api_signin_templates_preview.json": &hub.TemplatePreview{},
 		"hub/_api_signin_impact.json":            &hub.SignInImpact{},
 		"hub/_api_signin_impact_40.json":         &hub.SignInImpact{},
+		// Plan 7f's Settings → Servers (ui/e2e/hub-settings-servers-fixtures.ts):
+		// _api_servers.json is Plan 3b's list (the instance page's, kept); the
+		// section's Docker list (_docker, routed by the suite) and Kubernetes
+		// list (_kube), two servers' details and the HA view, on and off.
+		"hub/_api_servers.json":            &serversPage{},
+		"hub/_api_servers_docker.json":     &serversPage{},
+		"hub/_api_servers_kube.json":       &serversPage{},
+		"hub/_api_servers_nas-garage.json": &hub.ServerDetail{},
+		"hub/_api_servers_primary.json":    &hub.ServerDetail{},
+		"hub/_api_ha.json":                 &haPageJSON{},
+		"hub/_api_ha_off.json":             &haPageJSON{},
 	} {
 		b, err := os.ReadFile(filepath.Join(nextFixtureDir, name))
 		if err != nil {
@@ -108,6 +120,23 @@ func TestUIFixtureHubShapes(t *testing.T) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
+}
+
+// haPageJSON is GET /api/ha's answer (handleHA: the view and fresh_auth),
+// with the sites in hub.SiteView's MarshalJSON shape (it has no
+// UnmarshalJSON; the outer field shadows the embedded one).
+type haPageJSON struct {
+	hub.HAView
+	Sites []struct {
+		Name    string   `json:"name"`
+		Primary bool     `json:"primary"`
+		Nodes   []string `json:"nodes"`
+		Servers []string `json:"servers"`
+		Gateway *string  `json:"gateway"`
+		Ingress []string `json:"ingress"`
+		RTTms   *int     `json:"rtt_ms"`
+	} `json:"sites"`
+	FreshAuth *freshauth.AuthorizeInfo `json:"fresh_auth"`
 }
 
 // TestUIFixtureNetworkAgrees: Plan 7b's providers mock is the Hub's own
