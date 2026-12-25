@@ -188,12 +188,13 @@ func LocalNetworkNotes(cidrs []string) []LocalNetNote {
 	}
 	seen := map[netip.Prefix]bool{}
 	for i, c := range cidrs {
-		if _, err := state.ParseLocalNetworks([]string{c}); err != nil {
+		parsed, err := state.ParseLocalNetworks([]string{c})
+		if err != nil || len(parsed) != 1 {
 			code, text := invalidNote(c)
 			add(i, c, code, NoteBad, text)
 			continue
 		}
-		p := netip.MustParsePrefix(c) // the parser accepted it
+		p := parsed[0] // the parser's own prefix, never parsed again
 		switch {
 		case seen[p]:
 			add(i, c, "duplicate", NoteBad, "listed twice")
