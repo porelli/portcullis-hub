@@ -1,0 +1,253 @@
+{
+  "methods": [
+    {
+      "id": "password",
+      "label": "Password",
+      "tenths": 10,
+      "on": true,
+      "available": true,
+      "people": 12
+    },
+    {
+      "id": "totp",
+      "label": "Authenticator app",
+      "tenths": 15,
+      "on": false,
+      "available": true,
+      "people": 0
+    },
+    {
+      "id": "passkey_synced",
+      "label": "Synced passkey",
+      "tenths": 20,
+      "on": true,
+      "available": true,
+      "people": 9
+    },
+    {
+      "id": "browser_cert",
+      "label": "Browser certificate",
+      "tenths": 25,
+      "on": true,
+      "available": true,
+      "people": 4
+    },
+    {
+      "id": "passkey_device",
+      "label": "Device-bound passkey",
+      "tenths": 30,
+      "on": true,
+      "available": true,
+      "people": 3
+    },
+    {
+      "id": "security_key",
+      "label": "YubiKey touch",
+      "tenths": 40,
+      "on": true,
+      "available": true,
+      "people": 6,
+      "off_blocked": "the last administrators sign in with it, and Strong needs it",
+      "off_blocked_code": "last_admin_method"
+    },
+    {
+      "id": "yubikey_cert",
+      "label": "YubiKey certificate",
+      "tenths": 45,
+      "on": true,
+      "available": true,
+      "people": 2
+    }
+  ],
+  "people_total": 14,
+  "templates": [
+    {
+      "id": "strong",
+      "name": "Strong",
+      "rule": {
+        "op": "any",
+        "items": [
+          "family:yubikey"
+        ]
+      },
+      "sentence": "A YubiKey (touch or certificate).",
+      "score": {
+        "tenths": 40,
+        "reason": ""
+      },
+      "enabled": true,
+      "built_in": true,
+      "used_by": [
+        {
+          "kind": "default",
+          "id": "default",
+          "name": "the default"
+        },
+        {
+          "kind": "core",
+          "id": "hub",
+          "name": "Hub"
+        },
+        {
+          "kind": "core",
+          "id": "people",
+          "name": "People"
+        },
+        {
+          "kind": "core",
+          "id": "portal",
+          "name": "Portal"
+        }
+      ]
+    },
+    {
+      "id": "passkey",
+      "name": "Passkey",
+      "rule": {
+        "op": "any",
+        "items": [
+          "password"
+        ]
+      },
+      "sentence": "Any passkey, or a YubiKey.",
+      "score": {
+        "tenths": 20,
+        "reason": ""
+      },
+      "enabled": true,
+      "built_in": true,
+      "used_by": [
+        {
+          "kind": "instance",
+          "id": "nextcloud-family",
+          "name": "Nextcloud · Family"
+        },
+        {
+          "kind": "instance",
+          "id": "immich",
+          "name": "Immich"
+        }
+      ]
+    },
+    {
+      "id": "pw-code",
+      "name": "Password and code",
+      "rule": {
+        "op": "any",
+        "items": [
+          "password"
+        ]
+      },
+      "sentence": "A password, then an authenticator code.",
+      "score": {
+        "tenths": 14,
+        "reason": ""
+      },
+      "enabled": false,
+      "built_in": false,
+      "used_by": [],
+      "problem": "Can’t be met: Authenticator app is off."
+    },
+    {
+      "id": "family",
+      "name": "Family easy",
+      "rule": {
+        "op": "any",
+        "items": [
+          "password"
+        ]
+      },
+      "sentence": "A password or a synced passkey.",
+      "score": {
+        "tenths": 10,
+        "reason": ""
+      },
+      "enabled": true,
+      "built_in": false,
+      "used_by": [
+        {
+          "kind": "instance",
+          "id": "jellyfin",
+          "name": "Jellyfin"
+        },
+        {
+          "kind": "instance",
+          "id": "mealie",
+          "name": "Mealie"
+        },
+        {
+          "kind": "core",
+          "id": "metrics",
+          "name": "Metrics"
+        }
+      ]
+    },
+    {
+      "id": "certs",
+      "name": "Certificate",
+      "rule": {
+        "op": "any",
+        "items": [
+          "password"
+        ]
+      },
+      "sentence": "A browser certificate or a YubiKey certificate.",
+      "score": {
+        "tenths": 25,
+        "reason": ""
+      },
+      "enabled": true,
+      "built_in": true,
+      "used_by": []
+    },
+    {
+      "id": "code-only",
+      "name": "Code only (draft)",
+      "rule": {
+        "op": "any",
+        "items": [
+          "password"
+        ]
+      },
+      "sentence": "An authenticator code.",
+      "score": {
+        "tenths": 0,
+        "reason": ""
+      },
+      "enabled": false,
+      "built_in": false,
+      "used_by": [],
+      "problem": "An authenticator code can’t be the only way in."
+    }
+  ],
+  "default": "strong",
+  "core": {
+    "portal": "strong",
+    "hub": "strong",
+    "people": "strong",
+    "metrics": "family"
+  },
+  "add_stronger": false,
+  "mds": {
+    "serial": 81,
+    "next_update": "2026-12-13T00:00:00Z",
+    "fetched_at": "2026-12-13T00:00:00Z",
+    "stale": true
+  },
+  "core_warnings": {
+    "metrics": "A password alone opens Metrics: anyone who guesses one sees your server’s graphs."
+  },
+  "limits": {
+    "browser_cert_days": 30,
+    "browser_cert_max_active": 3,
+    "history_days": 365
+  },
+  "ceiling_days": 30,
+  "effective": {
+    "browser_cert_days": 30,
+    "browser_cert_max_active": 3,
+    "history_days": 365
+  },
+  "mds_warning": "The passkey models list (FIDO MDS) is 9 days old: new device-bound passkey models sign in as synced until it refreshes.",
+  "warning": "Browser certificates last at most 30 days here (the core’s CLIENT_CERT_TTL). 2 people hold certificates from before the lifetime was lowered: they stay valid until they expire."
+}

@@ -14,5 +14,9 @@
   "Apps, Marketplace, instance pages (Plan 3) | hook `data-src-remove`": {
     "to": "Settings (Plan 7)",
     "why": "Settings → Sources"
+  },
+  "Settings (Plan 7) | test `TestPasswordActionCopy`": {
+    "to": "people.<domain> (Plan 9)",
+    "why": "the person page's password hint (directory.js)"
   }
 }

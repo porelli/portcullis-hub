@@ -1,0 +1,35 @@
+{
+  "affected": [
+    {
+      "kind": "instance",
+      "instance": "jellyfin",
+      "name": "Jellyfin",
+      "blocked": [
+        {
+          "user": "bob",
+          "why": "password only"
+        },
+        {
+          "user": "dave",
+          "why": "password only"
+        }
+      ]
+    },
+    {
+      "kind": "instance",
+      "instance": "mealie",
+      "name": "Mealie",
+      "blocked": [
+        {
+          "user": "bob",
+          "why": "password only"
+        },
+        {
+          "user": "erin",
+          "why": "password only"
+        }
+      ]
+    }
+  ],
+  "unknown": ""
+}

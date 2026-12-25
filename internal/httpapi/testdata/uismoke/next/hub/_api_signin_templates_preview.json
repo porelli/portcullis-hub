@@ -1,0 +1,16 @@
+{
+  "sentence": "Any passkey (synced, device-bound or a YubiKey touch).",
+  "score": {
+    "tenths": 20,
+    "reason": "any of = the weakest way in: Synced passkey, 2.0."
+  },
+  "affected": [],
+  "unusable": [],
+  "groups": [
+    {
+      "path": [],
+      "tenths": 20
+    }
+  ],
+  "code_only": []
+}

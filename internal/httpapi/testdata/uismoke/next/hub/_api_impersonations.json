@@ -1,0 +1,17 @@
+{
+  "allowed": true,
+  "max_minutes": 30,
+  "running": [
+    {
+      "id": "imp-1",
+      "admin": "root",
+      "person": "alice",
+      "reason": "checking her quota",
+      "started": "2026-12-22T13:02:00Z",
+      "until": "2026-12-22T13:32:00Z",
+      "ended": null,
+      "how": ""
+    }
+  ],
+  "recent": []
+}

@@ -15,6 +15,7 @@ type ConfirmOptions = {
   className?: string;
   danger?: boolean;
   onApprove?: () => Promise<void>;
+  /** Each `name` (data-name="") or `name=value` (data-name="value"). */
   hooks?: {
     dialog?: string;
     approve?: string;
@@ -25,6 +26,16 @@ type ConfirmOptions = {
     hook?: string;
   };
 };
+
+/**
+ * A hook: `name` (data-name="") or `name=value` (data-name="value", e.g.
+ * the old UI's data-signin-action="impact-apply"), as typedConfirm's.
+ */
+function hookAttr(hook: string | undefined): Record<string, string> {
+  if (!hook) return {};
+  const eq = hook.indexOf('=');
+  return eq < 0 ? { [`data-${hook}`]: '' } : { [`data-${hook.slice(0, eq)}`]: hook.slice(eq + 1) };
+}
 
 // Global registry for the confirm function
 let globalConfirmFn: ((options: ConfirmOptions) => Promise<boolean>) | null = null;
@@ -139,9 +150,9 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
     setIsAckTicked(false);
   }, []);
 
-  const dialogProps = options?.hooks?.dialog ? { [`data-${options.hooks.dialog}`]: '' } : {};
-  const approveProps = options?.hooks?.approve ? { [`data-${options.hooks.approve}`]: '' } : {};
-  const cancelProps = options?.hooks?.cancel ? { [`data-${options.hooks.cancel}`]: '' } : {};
+  const dialogProps = hookAttr(options?.hooks?.dialog);
+  const approveProps = hookAttr(options?.hooks?.approve);
+  const cancelProps = hookAttr(options?.hooks?.cancel);
 
   const hasApproveButton = options?.confirmLabel !== null;
   const ackCheckboxId = React.useId();

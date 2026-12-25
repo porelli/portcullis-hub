@@ -403,6 +403,38 @@ describe('ConfirmDialog', () => {
     });
   });
 
+  it('a name=value hook sets data-name="value"', async () => {
+    const user = userEvent.setup();
+
+    render(
+      <ConfirmProvider>
+        <button
+          onClick={() =>
+            confirm({
+              title: 'Test',
+              body: 'Body',
+              hooks: {
+                dialog: 'signin-impact',
+                approve: 'signin-action=impact-apply',
+                cancel: 'signin-action=impact-cancel',
+              },
+            })
+          }
+        >
+          Trigger
+        </button>
+      </ConfirmProvider>
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Trigger' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('dialog').closest('[data-signin-impact]')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Confirm' })).toHaveAttribute('data-signin-action', 'impact-apply');
+      expect(screen.getByRole('button', { name: 'Cancel' })).toHaveAttribute('data-signin-action', 'impact-cancel');
+    });
+  });
+
   it('rich body with ReactNode', async () => {
     const user = userEvent.setup();
     const errorSpy = vi.spyOn(console, 'error');
