@@ -8,7 +8,6 @@ import (
 	"io/fs"
 	"log"
 	"net/http"
-	"net/url"
 	"strconv"
 	"strings"
 	"sync"
@@ -779,39 +778,40 @@ func (s *Server) resolveDrift(a directory.Actor, id, action string) (*driftResol
 
 // ── sources ──────────────────────────────────────────────
 
-// sourceView is one GET /api/sources item.
-type sourceView struct {
-	Name string `json:"name"`
-	URL  string `json:"url"`
-	Path string `json:"path"`
-}
-
-// handleSources: name, url and path per source; the URL as
-// hub.RedactSourceURL (no credential, query or fragment, whatever
-// state.yaml holds).
+// handleSources: hub.SourceViews — per source its name, the URL as
+// hub.CleanSourceURL (no user info, query or fragment, whatever
+// state.yaml holds), a credentials flag, default and its enabled apps;
+// never the checkout path.
 func (s *Server) handleSources(w http.ResponseWriter, r *http.Request) {
 	if !methodIs(w, r, http.MethodGet) {
 		return
 	}
-	out := []sourceView{}
-	for _, src := range s.Hub.Sources() {
-		u := ""
-		if src.URL != "" {
-			u = hub.RedactSourceURL(src.URL)
-		}
-		out = append(out, sourceView{Name: src.Name, URL: u, Path: src.Path})
-	}
-	writeJSON(w, out)
+	writeJSON(w, s.Hub.SourceViews())
+}
+
+// sourceAddBody is POST /api/sources/add's body.
+type sourceAddBody struct {
+	Name string `json:"name"`
+	URL  string `json:"url"`
+}
+
+// sourceRemoveBody is POST /api/sources/remove's body.
+type sourceRemoveBody struct {
+	Name string `json:"name"`
+}
+
+// sourceChanged is an add's or a removal's answer (route and tool):
+// status "added" or "removed".
+type sourceChanged struct {
+	Name   string `json:"name"`
+	Status string `json:"status"`
 }
 
 func (s *Server) handleAddSource(w http.ResponseWriter, r *http.Request) {
 	if !methodIs(w, r, http.MethodPost) {
 		return
 	}
-	var req struct {
-		Name string `json:"name"`
-		URL  string `json:"url"`
-	}
+	var req sourceAddBody
 	if !decodeJSON(w, r, &req) {
 		return
 	}
@@ -824,7 +824,7 @@ func (s *Server) handleAddSource(w http.ResponseWriter, r *http.Request) {
 }
 
 // addSource is the add's work (route and add_source); audited source.add.
-func (s *Server) addSource(a directory.Actor, name, url string) (map[string]string, error) {
+func (s *Server) addSource(a directory.Actor, name, url string) (*sourceChanged, error) {
 	if name == "" || url == "" {
 		return nil, badArg("name and url required")
 	}
@@ -834,16 +834,14 @@ func (s *Server) addSource(a directory.Actor, name, url string) (map[string]stri
 	if err != nil {
 		return nil, defaultStatus(err, http.StatusBadRequest)
 	}
-	return map[string]string{"status": "added", "name": name}, nil
+	return &sourceChanged{Name: name, Status: "added"}, nil
 }
 
 func (s *Server) handleRemoveSource(w http.ResponseWriter, r *http.Request) {
 	if !methodIs(w, r, http.MethodPost) {
 		return
 	}
-	var req struct {
-		Name string `json:"name"`
-	}
+	var req sourceRemoveBody
 	if !decodeJSON(w, r, &req) {
 		return
 	}
@@ -857,14 +855,14 @@ func (s *Server) handleRemoveSource(w http.ResponseWriter, r *http.Request) {
 
 // removeSource is the removal's work (route and remove_source); audited
 // source.remove.
-func (s *Server) removeSource(a directory.Actor, name string) (map[string]string, error) {
+func (s *Server) removeSource(a directory.Actor, name string) (*sourceChanged, error) {
 	s.rec("RemoveSource", name)
 	err := s.Hub.RemoveSource(name)
 	s.auditOpAs(a, "", directory.AuditEntry{Action: "source.remove", Target: clipMessage(name, 64)}, err, http.StatusBadRequest)
 	if err != nil {
 		return nil, defaultStatus(err, http.StatusBadRequest)
 	}
-	return map[string]string{"status": "removed", "name": name}, nil
+	return &sourceChanged{Name: name, Status: "removed"}, nil
 }
 
 // sourceSyncView is GET /api/sources/sync: the last sync's status (null
@@ -874,10 +872,10 @@ type sourceSyncView struct {
 }
 
 // sourceSyncResult is POST /api/sources/sync's (and sync_sources'):
-// status is always "synced".
+// status is always "synced", and last the sync just run (never null).
 type sourceSyncResult struct {
-	Last   *hub.SourceSyncStatus `json:"last"`
-	Status string                `json:"status"`
+	Last   hub.SourceSyncStatus `json:"last"`
+	Status string               `json:"status"`
 }
 
 // handleSyncSources: GET = the last sync's status (start-up, SIGHUP or
@@ -907,7 +905,11 @@ func (s *Server) syncSources(a directory.Actor) (*sourceSyncResult, error) {
 	if err != nil {
 		return nil, defaultStatus(err, http.StatusInternalServerError)
 	}
-	return &sourceSyncResult{Last: s.Hub.SourceSync(), Status: "synced"}, nil
+	last := s.Hub.SourceSync()
+	if last == nil { // SyncSources always publishes one
+		return nil, &hub.StatusError{Status: http.StatusInternalServerError, Err: errors.New("the sync's status is missing")}
+	}
+	return &sourceSyncResult{Last: *last, Status: "synced"}, nil
 }
 
 // ── settings ─────────────────────────────────────────────
@@ -1165,6 +1167,7 @@ func defaultStatus(err error, def int) error {
 // names the repository; a token placed in a path segment would show — the
 // residual). Anything else gets a fixed placeholder, never text derived
 // from it: "(scp-style source)" for user@host:path, else "(invalid URL)".
+// A scheme URL is hub.CleanSourceURL's (GET /api/sources shows the same).
 func sourceURLDetail(raw string) string {
 	if !strings.Contains(raw, "://") {
 		if strings.Contains(raw, "@") && strings.Contains(raw, ":") {
@@ -1172,10 +1175,5 @@ func sourceURLDetail(raw string) string {
 		}
 		return "(invalid URL)"
 	}
-	u, err := url.Parse(raw)
-	if err != nil || u.Scheme == "" || u.Host == "" {
-		return "(invalid URL)"
-	}
-	clean := url.URL{Scheme: u.Scheme, Host: u.Host, Path: u.Path}
-	return clipMessage(clean.String(), 300)
+	return clipMessage(hub.CleanSourceURL(raw), 300)
 }

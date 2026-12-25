@@ -6191,8 +6191,11 @@ paths:
       x-portcullis-methods: [GET]
       summary: The template sources
       description: >-
-        Name, url and path per source; the url without a credential, query
-        or fragment. 405 "GET only" for any other method.
+        Per source its name, the url without user info, query or fragment
+        (an scp-style user@host:path as stored), a credentials flag,
+        whether it is the default source and its enabled apps; never a
+        credential or the checkout path (contract §11.8). 405 "GET only"
+        for any other method.
       responses:
         "200":
           description: The sources.
@@ -6215,18 +6218,35 @@ paths:
       tags: [apps]
       x-portcullis-listener: hub
       x-portcullis-methods: [POST]
-      x-portcullis-schema: todo
+      summary: Add a template source
+      description: >-
+        Clones the repository and adds its templates to the catalog. An
+        https:// credential in the url is split off and kept on the Hub
+        (contract §11.8); a refusal is fixed text that never echoes the
+        url. Audited source.add.
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
-            schema: {}
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                name: {type: string}
+                url: {type: string}
+              required: [name, url]
       responses:
         "200":
-          description: OK (schema todo)
+          description: Added.
           content:
             application/json:
-              schema: {}
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  name: {type: string}
+                  status: {type: string, const: added}
+                required: [name, status]
         default:
           description: An error
           headers:
@@ -6241,18 +6261,34 @@ paths:
       tags: [apps]
       x-portcullis-listener: hub
       x-portcullis-methods: [POST]
-      x-portcullis-schema: todo
+      summary: Remove a template source
+      description: >-
+        Disables the source's enabled apps, then removes the source, its
+        checkout and its stored credential. The default source can't be
+        removed; the wired mail provider's source is refused 409 in_use
+        (by the instance). Audited source.remove.
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
-            schema: {}
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                name: {type: string}
+              required: [name]
       responses:
         "200":
-          description: OK (schema todo)
+          description: Removed.
           content:
             application/json:
-              schema: {}
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  name: {type: string}
+                  status: {type: string, const: removed}
+                required: [name, status]
         default:
           description: An error
           headers:
@@ -6310,17 +6346,14 @@ paths:
               properties: {}
       responses:
         "200":
-          description: Synced.
+          description: Synced (last is the sync just run, never null).
           content:
             application/json:
               schema:
                 type: object
                 additionalProperties: false
                 properties:
-                  last:
-                    oneOf:
-                      - $ref: "#/components/schemas/SourceSyncStatus"
-                      - type: "null"
+                  last: {$ref: "#/components/schemas/SourceSyncStatus"}
                   status: {type: string, const: synced}
                 required: [last, status]
         default:
@@ -9534,7 +9567,7 @@ components:
       description: The outcome of the last template source sync.
       additionalProperties: false
       properties:
-        trigger: {type: string}
+        trigger: {type: string, enum: [startup, signal, api]}
         running: {type: boolean}
         started_at:
           type: string
@@ -9657,14 +9690,30 @@ components:
     SourceView:
       type: object
       description: >-
-        One GET /api/sources item: a template source; url without a
-        credential, query or fragment.
+        One GET /api/sources item (contract §11.7): a template source.
+        Never a credential or the checkout path.
       additionalProperties: false
       properties:
         name: {type: string}
-        url: {type: string}
-        path: {type: string}
-      required: [name, url, path]
+        url:
+          type: string
+          description: >-
+            scheme://host[:port]/path (user info, query and fragment
+            dropped); an scp-style user@host:path as stored; "(invalid
+            URL)" for anything else; "" when the source has no URL.
+        credentials:
+          type: boolean
+          description: >-
+            The source has a credential (stored on the Hub, or in its
+            stored URL). A flag only: the credential itself is never read.
+        default:
+          type: boolean
+          description: The default source (portcullis); it can't be removed.
+        apps:
+          type: array
+          description: The enabled instances whose template comes from it, sorted; [] when none.
+          items: {type: string}
+      required: [name, url, credentials, default, apps]
     RuntimeInfo:
       type: object
       description: >-

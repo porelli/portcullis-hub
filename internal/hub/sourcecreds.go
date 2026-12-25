@@ -13,6 +13,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/portcullis/hub/internal/fsutil"
+	"github.com/portcullis/hub/internal/templates"
 )
 
 // Credentialed template sources (private repositories). A source URL may
@@ -165,6 +166,16 @@ func (h *Hub) loadSourceCred(name string) (*sourceCredential, error) {
 		return nil, errSourceCredUnusable
 	}
 	return &c, nil
+}
+
+// hasSourceCred reports whether name has a stored credential file (a
+// file that can't be read counts: it was stored for a credential).
+func (h *Hub) hasSourceCred(name string) bool {
+	if !templates.ValidID(name) {
+		return false
+	}
+	_, err := os.Lstat(h.sourceCredPath(name))
+	return !errors.Is(err, os.ErrNotExist)
 }
 
 // removeSourceCred drops name's stored credential (none is fine).

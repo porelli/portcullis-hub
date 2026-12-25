@@ -288,6 +288,52 @@ func ollamaModel() state.ModelProvider {
 	return p
 }
 
+// TestListSourcesToolUnchanged (Plan 7g): list_sources gives the same
+// {name, url} it gave before CleanSourceURL (the URLs as sourceURLDetail
+// wrote them; its scp-style placeholder stays for the tool and the
+// audit).
+func TestListSourcesToolUnchanged(t *testing.T) {
+	before := []struct{ name, url, want string }{
+		{"cred", "https://bob:ghp_x1@git.example.org/me/t.git?private_token=y#z", "https://git.example.org/me/t.git"},
+		{"tok", "https://tok@host/r.git", "https://host/r.git"},
+		{"sshport", "ssh://git@host:2222/r.git", "ssh://host:2222/r.git"},
+		{"scp", "git@github.com:me/t.git", "(scp-style source)"},
+		{"bad", "-x", "(invalid URL)"},
+	}
+	for _, c := range before {
+		if got := sourceURLDetail(c.url); got != c.want {
+			t.Errorf("sourceURLDetail(%q) = %q, want %q", c.url, got, c.want)
+		}
+	}
+	e := newToolEnvWith(t, mcpEnvOpts{seed: func(st *state.AppState) {
+		for _, c := range before {
+			st.Sources = append(st.Sources, state.Source{Name: c.name, URL: c.url, Path: "/nowhere/" + c.name})
+		}
+	}})
+	txt, isErr, _ := e.tool(t, "list_sources", nil)
+	if isErr {
+		t.Fatalf("list_sources = %q", txt)
+	}
+	var out struct {
+		Sources []map[string]string `json:"sources"`
+	}
+	if err := json.Unmarshal([]byte(txt), &out); err != nil {
+		t.Fatalf("list_sources = %q: %v", txt, err)
+	}
+	got := map[string]map[string]string{}
+	for _, s := range out.Sources {
+		got[s["name"]] = s
+	}
+	for _, c := range before {
+		if s := got[c.name]; len(s) != 2 || s["url"] != c.want {
+			t.Errorf("list_sources %s = %v, want {name, url: %q}", c.name, s, c.want)
+		}
+	}
+	if strings.Contains(txt, "ghp_x1") || strings.Contains(txt, "/nowhere/") {
+		t.Errorf("list_sources = %s", txt)
+	}
+}
+
 // TestSourceToolsHideCredentials: add_source refuses a URL carrying
 // credentials (after its confirmation, with the URL's credentials left
 // out of the page), reaching no Hub call; list_sources shows URLs without
