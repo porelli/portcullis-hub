@@ -32,10 +32,15 @@
  * A refused apply (Review Focus 3) changed nothing: the
  * inputs are editable again, the refusal shows in the op slot and a 409
  * offers *Preview again* (data-fd-repreview), never a silent retry.
+ *
+ * Impersonating (R36: the Hub refuses every POST, a preview included):
+ * the dialog opens, sends nothing, the plan slot shows READ_ONLY_REASON
+ * (data-fd-readonly), the uses are disabled and Apply is the disabled
+ * write.
  */
 import * as React from 'react';
 import { api, unwrap, type AssignPlan, type FolderUse, type FolderView, type OpAccepted } from '@portcullis/api';
-import { Mono, cn } from '@portcullis/ui';
+import { Mono, READ_ONLY_REASON, cn, useCanWrite } from '@portcullis/ui';
 import { cleanSub } from '../../../lib/hub-settings/storage/model';
 import { shownRefusal, type Refusal } from '../../../lib/hub-settings/refusal';
 import { ApplyAction, ApplyStatus, useFolderApply } from './folder-apply';
@@ -103,9 +108,12 @@ export function AssignDialog({ folder, spec, uses: initial, onBusy, onApplied, o
   const seq = React.useRef(0);
   const timer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const alive = React.useRef(true);
+  // Impersonating, the Hub refuses every POST (R36): nothing is sent, the plan slot says why.
+  const canWrite = useCanWrite();
 
   const preview = React.useCallback(
     async (uses: FolderUse[]) => {
+      if (!canWrite) return;
       const n = ++seq.current;
       setPlan(null);
       setLoading(true);
@@ -126,7 +134,7 @@ export function AssignDialog({ folder, spec, uses: initial, onBusy, onApplied, o
         if (alive.current && n === seq.current) setLoading(false);
       }
     },
-    [id, freshPlan]
+    [id, freshPlan, canWrite]
   );
 
   React.useEffect(() => {
@@ -162,7 +170,7 @@ export function AssignDialog({ folder, spec, uses: initial, onBusy, onApplied, o
 
   const { phase, busy, applyErr } = a;
   const current = JSON.stringify(usesOf(rows));
-  const ready = !!plan && plan.key === current && plan.plan.plan_hash !== a.spent && phase === 'idle';
+  const ready = canWrite && !!plan && plan.key === current && plan.plan.plan_hash !== a.spent && phase === 'idle';
 
   const apply = () => {
     if (!plan || !ready || !a.isIdle()) return;
@@ -189,7 +197,7 @@ export function AssignDialog({ folder, spec, uses: initial, onBusy, onApplied, o
     if (a.backToPreview()) repreview();
   };
 
-  const locked = phase !== 'idle';
+  const locked = phase !== 'idle' || !canWrite;
   const adds = spec.add || [];
   const title = spec.from && adds.length === 1 ? `Assign ${spec.from} to ${folder.name}` : `Assign shared folder ${folder.name}`;
   const note = spec.from ? `Opened from ${spec.from}’s Settings: ${spec.setting || adds[0]?.key || spec.remove?.[0]?.key || ''} → Shared folder.` : null;
@@ -249,7 +257,11 @@ export function AssignDialog({ folder, spec, uses: initial, onBusy, onApplied, o
         )}
       </div>
       <div data-fd-plan="" className="min-w-0">
-        {plan ? (
+        {!canWrite ? (
+          <p data-fd-readonly="" className="text-sm text-text-muted">
+            {READ_ONLY_REASON}
+          </p>
+        ) : plan ? (
           <PlanView plan={plan.plan} />
         ) : previewErr ? (
           <p role="alert" className={cn('text-sm text-danger-text', WRAP)}>

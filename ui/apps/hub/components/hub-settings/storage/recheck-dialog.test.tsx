@@ -12,7 +12,18 @@ import { stubWide } from '../../../test/test-render';
 import { json } from '../../../../../packages/ui/test/session-fixture';
 import { useFolders } from '../../../lib/hub-settings/storage/queries';
 import { FolderDialogsProvider, useFolderDialogs } from './folder-dialogs';
-import { advance, axeReal, fakeClock, identityCheck, mockFolders, renderStorage, serveStorage, type Sent } from './test-helpers';
+import {
+  IMP_REFUSAL,
+  advance,
+  axeReal,
+  fakeClock,
+  identityCheck,
+  mockFolders,
+  refused403,
+  renderStorage,
+  serveStorage,
+  type Sent,
+} from './test-helpers';
 
 beforeEach(() => {
   stubWide(true);
@@ -139,10 +150,20 @@ describe('<RecheckDialog>', () => {
     expect(applyBtn()).toBeEnabled();
   });
 
-  it('impersonating: the check works, Apply is off with the reason', async () => {
+  it('impersonating: opened anyway, it sends nothing and says why; Apply is off', async () => {
+    // R36: the check is a POST the Hub refuses (the ⋯ menu's Re-check identity… is off too).
     const { sent } = await open({ impersonating: true });
-    expect(posts(sent, 'preview')).toHaveLength(1);
+    await advance(1000);
+    expect(posts(sent, 'preview')).toHaveLength(0);
+    expect(q('[data-fd-plan] [data-fd-readonly]')!.textContent).toBe(READ_ONLY_REASON);
     expect(applyBtn()).toBeDisabled();
     expect(q('[data-fd-actions]')!.textContent).toContain(READ_ONLY_REASON);
+    expect(sent.filter((s) => s.method !== 'GET')).toEqual([]);
+  });
+
+  it('a refused check shows inline and Apply stays off', async () => {
+    await open({ preview: () => refused403() });
+    expect(q('[data-fd-plan] [role="alert"]')!.textContent).toContain(IMP_REFUSAL);
+    expect(applyBtn()).toBeDisabled();
   });
 });

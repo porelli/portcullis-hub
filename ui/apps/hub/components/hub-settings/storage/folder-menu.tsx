@@ -8,8 +8,9 @@
  * and a red Remove… (data-fd-remove). A dropdown at md and up; below md a
  * bottom sheet with 44 px rows.
  *
- * Re-check and Undo open previews, which work while impersonating (their
- * Apply is the write); Remove is a write: off with READ_ONLY_REASON.
+ * All three are writes, off with READ_ONLY_REASON while impersonating:
+ * Remove, and (R36) Re-check and Undo too, whose previews are POSTs the
+ * Hub refuses while impersonating.
  * The callbacks are the caller's (Tasks 5–6 open the dialogs).
  */
 import * as React from 'react';
@@ -48,6 +49,7 @@ export function FolderMenu({ folder, onRecheck, onUndo, onRemove }: FolderMenuPr
   const { id, name } = folder;
   const canUndo = !!folder.last_apply?.snapshot;
   const label = `More actions for ${name}`;
+  const reason = !canWrite ? <span className="ml-2 text-xs text-text-muted">{READ_ONLY_REASON}</span> : null;
 
   if (wide) {
     return (
@@ -58,14 +60,16 @@ export function FolderMenu({ folder, onRecheck, onUndo, onRemove }: FolderMenuPr
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
-          <DropdownMenuItem className={ROW} onSelect={() => onRecheck?.()} data-fd-recheck={id}>
+          <DropdownMenuItem disabled={!canWrite} className={ROW} onSelect={() => onRecheck?.()} data-fd-recheck={id}>
             <ScanSearch className="h-4 w-4" aria-hidden="true" />
             Re-check identity…
+            {reason}
           </DropdownMenuItem>
           {canUndo ? (
-            <DropdownMenuItem className={ROW} onSelect={() => onUndo?.()} data-fd-undo={id}>
+            <DropdownMenuItem disabled={!canWrite} className={ROW} onSelect={() => onUndo?.()} data-fd-undo={id}>
               <Undo2 className="h-4 w-4" aria-hidden="true" />
               Undo last fix…
+              {reason}
             </DropdownMenuItem>
           ) : null}
           <DropdownMenuSeparator />
@@ -77,7 +81,7 @@ export function FolderMenu({ folder, onRecheck, onUndo, onRemove }: FolderMenuPr
           >
             <Trash2 className="h-4 w-4" aria-hidden="true" />
             Remove…
-            {!canWrite ? <span className="ml-2 text-xs text-text-muted">{READ_ONLY_REASON}</span> : null}
+            {reason}
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
@@ -106,12 +110,12 @@ export function FolderMenu({ folder, onRecheck, onUndo, onRemove }: FolderMenuPr
             <SheetTitle className="text-base [overflow-wrap:anywhere]">{name}</SheetTitle>
             <SheetDescription>Settings → Storage → Shared folders</SheetDescription>
           </div>
-          <Button variant="ghost" className={cn(ROW, 'w-full justify-start')} data-fd-recheck={id} onClick={run(onRecheck)}>
+          <Button write variant="ghost" className={cn(ROW, 'w-full justify-start')} data-fd-recheck={id} onClick={run(onRecheck)}>
             <ScanSearch className="h-4 w-4" aria-hidden="true" />
             Re-check identity…
           </Button>
           {canUndo ? (
-            <Button variant="ghost" className={cn(ROW, 'w-full justify-start')} data-fd-undo={id} onClick={run(onUndo)}>
+            <Button write variant="ghost" className={cn(ROW, 'w-full justify-start')} data-fd-undo={id} onClick={run(onUndo)}>
               <Undo2 className="h-4 w-4" aria-hidden="true" />
               Undo last fix…
             </Button>

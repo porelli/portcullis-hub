@@ -18,7 +18,9 @@ import {
   SNAPSHOT,
   UNDO_ACCEPTED,
   UNDO_SNAPSHOT,
+  IMP_REFUSAL,
   advance,
+  refused403,
   axeReal,
   fakeClock,
   renderStorage,
@@ -158,17 +160,25 @@ describe('<UndoDialog>', () => {
     expect(applyBtn()).toBeEnabled();
   });
 
-  it('impersonating: the preview works, Apply is off with the reason', async () => {
+  it('impersonating: opened anyway, it sends nothing and says why; Apply is off', async () => {
+    // R36: the preview is a POST the Hub refuses (the ⋯ menu's Undo last fix… is off too).
     const { sent } = await open({ impersonating: true });
-    expect(posts(sent, 'preview')).toHaveLength(1);
-    expect(q('[data-fd-plan]')!.textContent).toContain(`Snapshot: ${SNAPSHOT}`);
+    await advance(1000);
+    expect(posts(sent, 'preview')).toHaveLength(0);
+    expect(q('[data-fd-plan] [data-fd-readonly]')!.textContent).toBe(READ_ONLY_REASON);
+    expect(q('[data-fd-plan]')!.textContent).not.toContain(`Snapshot: ${SNAPSHOT}`);
     expect(applyBtn()).toBeDisabled();
-    expect(document.body.textContent).toContain(READ_ONLY_REASON);
+    expect(sent.filter((s) => s.method !== 'GET')).toEqual([]);
   });
 
   it('a refused preview shows inline and Apply stays off', async () => {
     await open({ preview: () => json({ error: 'no apply snapshot' }, 404) });
     expect(q('[data-fd-plan] [role="alert"]')!.textContent).toBe('no apply snapshot');
+    expect(applyBtn()).toBeDisabled();
+    cleanup();
+    // The Hub's impersonation refusal (403, kind impersonating) the same way.
+    await open({ preview: () => refused403() });
+    expect(q('[data-fd-plan] [role="alert"]')!.textContent).toContain(IMP_REFUSAL);
     expect(applyBtn()).toBeDisabled();
   });
 });

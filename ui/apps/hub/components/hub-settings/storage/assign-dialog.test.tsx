@@ -13,14 +13,18 @@ import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import * as React from 'react';
 import { act, cleanup, fireEvent, screen } from '@testing-library/react';
 import { axe } from 'vitest-axe';
-import type { AssignPlan, OpRecord } from '@portcullis/api';
+import { onSessionLost, type AssignPlan, type OpRecord } from '@portcullis/api';
 import { READ_ONLY_REASON } from '@portcullis/ui';
 import { AXE_RULES, stubWide } from '../../../test/test-render';
 import { json } from '../../../../../packages/ui/test/session-fixture';
-import { LOADING_PREVIEW, NOTHING_CHANGES, PREVIEW_DEBOUNCE_MS, progressText } from './assign-dialog';
+import { OP_FAILED_READS, OP_GONE_READS } from '../../../lib/hub-settings/storage/queries';
+import { LOADING_PREVIEW, NOTHING_CHANGES, PREVIEW_DEBOUNCE_MS, UNFOLLOWED, progressText } from './assign-dialog';
+import { readErrorText } from './folder-apply';
 import { FolderDialogsProvider, useFolderAssign, type AssignResult, type AssignSpec } from './folder-dialogs';
 import {
   ACCEPTED,
+  IMP_REFUSAL,
+  refused403,
   MEALIE_SPEC,
   SNAPSHOT,
   assignFolder,
@@ -182,19 +186,23 @@ describe('<AssignDialog>', () => {
     expect((await axe(baseElement, AXE_RULES)).violations).toEqual([]);
     cleanup();
 
-    // Impersonating: the preview still runs; Apply is the disabled write.
+    // Impersonating (R36: the Hub refuses every POST): the dialog opens and
+    // sends nothing; the plan slot says why; the uses and Apply are off.
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });
     const imp = await open({ impersonating: true }, { folder: 'family-photos' });
-    await advance();
+    await advance(PREVIEW_DEBOUNCE_MS * 3);
     expect(screen.getByRole('dialog', { name: 'Assign shared folder Family photos' })).toBeTruthy();
-    expect(posts(imp.sent, 'preview')).toHaveLength(1);
-    expect(q('[data-fd-plan]')!.textContent).toContain('1,284 entries');
+    expect(posts(imp.sent, 'preview')).toHaveLength(0);
+    expect(q('[data-fd-plan] [data-fd-readonly]')!.textContent).toBe(READ_ONLY_REASON);
+    expect(q('[data-fd-plan]')!.textContent).not.toContain(LOADING_PREVIEW);
+    expect(sub('immich/library').disabled).toBe(true);
     expect(applyBtn().disabled).toBe(true);
     expect(q('[data-fd-actions]')!.textContent).toContain(READ_ONLY_REASON);
     expect(q('[data-fd-actions]')!.textContent).not.toContain('Opened from');
     fireEvent.click(applyBtn());
     await advance();
     expect(posts(imp.sent, 'apply')).toHaveLength(0);
+    expect(imp.sent.filter((s) => s.method !== 'GET')).toEqual([]);
   });
 
   it('an edit drops the plan; a stale preview is ignored', async () => {
@@ -418,5 +426,81 @@ describe('<AssignDialog>', () => {
       await new Promise((r) => setTimeout(r, 0));
     });
     expect(results).toEqual([{ applied: true }]);
+  });
+
+  it('a refused preview shows inline and Apply stays off', async () => {
+    // The Hub's impersonation refusal as RefuseWhileImpersonated sends it (text, 403, the kind header).
+    const { sent } = await open({ preview: () => refused403() });
+    await advance();
+    const alert = q('[data-fd-plan] [role="alert"]')!;
+    expect(alert.textContent).toContain(IMP_REFUSAL);
+    expect(q('[data-fd-plan]')!.textContent).not.toContain(LOADING_PREVIEW);
+    expect(applyBtn().disabled).toBe(true);
+    fireEvent.click(applyBtn());
+    await advance(3000);
+    expect(posts(sent, 'preview')).toHaveLength(1);
+    expect(posts(sent, 'apply')).toHaveLength(0);
+  });
+
+  it('op reads that keep failing: the error under the progress line, then not busy with Preview again', async () => {
+    const { results, n } = await open({ op: () => json({ error: 'the Hub is restarting' }, 500) });
+    await advance();
+    fireEvent.click(applyBtn());
+    await advance();
+    await advance();
+    expect(n.op).toBe(1);
+    // The read failed: said under the progress line; still busy, the poll keeps trying.
+    expect(q('[data-fd-progress]')).not.toBeNull();
+    expect(q('[data-fd-op] [data-fd-read-err]')!.textContent).toBe(readErrorText('the Hub is restarting'));
+    for (const b of closers()) expect(b.disabled).toBe(true);
+    // OP_FAILED_READS in a row (backing off): given up.
+    for (let i = 0; i < 40 && n.op < OP_FAILED_READS; i++) await advance(1000);
+    await advance();
+    expect(n.op).toBe(OP_FAILED_READS);
+    expect(q('[data-fd-progress]')).toBeNull();
+    expect(q('[data-fd-read-err]')).toBeNull();
+    expect(q('[data-fd-op] [role="alert"]')!.textContent).toBe(UNFOLLOWED);
+    for (const b of closers()) expect(b.disabled).toBe(false);
+    expect([...q('[data-fd-actions]')!.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Close', 'Preview again']);
+    // Nothing polls any more.
+    await advance(120_000);
+    expect(n.op).toBe(OP_FAILED_READS);
+    fireEvent.click(closers().find((b) => b.textContent === 'Close')!);
+    await advance();
+    expect(results).toEqual([{ applied: true }]);
+  });
+
+  it('a lost session or an op record that stays gone: not busy with Preview again', async () => {
+    onSessionLost(() => {});
+    const lost = await open({
+      op: () => new Response('<html>sign in</html>', { status: 200, headers: { 'Content-Type': 'text/html' } }),
+    });
+    await advance();
+    fireEvent.click(applyBtn());
+    await advance();
+    await advance();
+    expect(lost.n.op).toBe(1);
+    expect(q('[data-fd-progress]')).toBeNull();
+    expect(q('[data-fd-op] [role="alert"]')!.textContent).toBe(UNFOLLOWED);
+    expect(q('[data-fd-repreview]')).not.toBeNull();
+    await advance(10_000);
+    expect(lost.n.op).toBe(1);
+    cleanup();
+
+    // A 404 for OP_GONE_READS reads in a row (a Hub restart lost the record).
+    const gone = await open({ op: () => json({ error: 'no operation' }, 404) });
+    await advance();
+    fireEvent.click(applyBtn());
+    await advance();
+    await advance(1000 * (OP_GONE_READS - 2));
+    expect(q('[data-fd-progress]')).not.toBeNull();
+    for (let i = 0; i < 5 && gone.n.op < OP_GONE_READS; i++) await advance(1000);
+    await advance();
+    expect(gone.n.op).toBe(OP_GONE_READS);
+    expect(q('[data-fd-progress]')).toBeNull();
+    expect(q('[data-fd-op] [role="alert"]')!.textContent).toBe(UNFOLLOWED);
+    expect(q('[data-fd-repreview]')).not.toBeNull();
+    await advance(10_000);
+    expect(gone.n.op).toBe(OP_GONE_READS);
   });
 });

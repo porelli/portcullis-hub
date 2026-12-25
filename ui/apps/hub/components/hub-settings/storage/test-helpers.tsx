@@ -100,6 +100,17 @@ export interface Sent {
   body: Record<string, unknown> | undefined;
 }
 
+/** The Hub's words when it refuses a write while impersonating (internal/httpapi/middleware.go errWhileImpersonated). */
+export const IMP_REFUSAL = 'not while you are signed in as someone else: Stop first';
+
+/** RefuseWhileImpersonated's answer: http.Error's text, 403, the kind header. */
+export function refused403(): Response {
+  return new Response(IMP_REFUSAL + '\n', {
+    status: 403,
+    headers: { 'Content-Type': 'text/plain; charset=utf-8', 'X-Content-Type-Options': 'nosniff', 'X-Portcullis-Error-Kind': 'impersonating' },
+  });
+}
+
 /** The Storage reads with the mockup's data plus routes; every request is logged. */
 export function serveStorage(routes: Record<string, Route> = {}, opts: { impersonating?: boolean; folders?: FolderView[] } = {}) {
   const sent: Sent[] = [];

@@ -153,18 +153,16 @@ describe('<PathCheck>', () => {
     expect(box().textContent).toBe('');
   });
 
-  it('impersonating: Check path still works, Create is the disabled write', async () => {
+  it('impersonating: Check path is the disabled write and sends nothing', async () => {
+    // R36: the Hub refuses every POST while impersonating, Check path included.
     const sent = serveStorage({ 'POST /api/folders/check': () => json(MISSING) }, { impersonating: true });
     const { container } = renderStorage(<Harness />);
     await screen.findByLabelText('Host path');
     const check = container.querySelector<HTMLButtonElement>('button[data-fd-check]')!;
-    await waitFor(() => expect(check.disabled).toBe(false));
+    await waitFor(() => expect(check.disabled).toBe(true));
+    expect(check.closest('[data-write-blocked]')!.textContent).toContain(READ_ONLY_REASON);
     await userEvent.click(check);
-    await waitFor(() => expect(box().querySelector('[data-fd-create]')).not.toBeNull());
-    await userEvent.click(box().querySelector<HTMLButtonElement>('button[data-fd-create]')!);
-    const go = box().querySelector<HTMLButtonElement>('button[data-fd-create-go]')!;
-    await waitFor(() => expect(go.disabled).toBe(true));
-    expect(box().textContent).toContain(READ_ONLY_REASON);
-    expect(sent.filter((s) => s.path === '/api/folders/check')).toHaveLength(1);
+    expect(box().textContent).toBe('');
+    expect(sent.filter((s) => s.method !== 'GET')).toEqual([]);
   });
 });

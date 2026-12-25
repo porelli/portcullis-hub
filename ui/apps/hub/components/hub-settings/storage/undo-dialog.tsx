@@ -12,11 +12,13 @@
  * Apply sends that plan's plan_hash to …/undo/apply and runs exactly as
  * the assignment's (useFolderApply): busy, the progress line, <OpOutcome>
  * ("Undone: … Safety copy: <s>."), a 409 or a failed op → Preview again.
- * Apply is a write: off while impersonating; the preview still works.
+ * Impersonating (R36: the Hub refuses every POST, the preview included)
+ * the ⋯ menu's Undo last fix… is off; should the dialog be open anyway, it
+ * sends nothing, its plan slot shows READ_ONLY_REASON and Apply is off.
  */
 import * as React from 'react';
 import { api, unwrap, type AssignPlan, type FolderView, type OpAccepted } from '@portcullis/api';
-import { Mono, cn } from '@portcullis/ui';
+import { Mono, READ_ONLY_REASON, cn, useCanWrite } from '@portcullis/ui';
 import { useFolderPreview } from '../../../lib/hub-settings/storage/queries';
 import { shownRefusal } from '../../../lib/hub-settings/refusal';
 import { useHubTime } from '../../../lib/time/hub-time';
@@ -39,8 +41,12 @@ export interface UndoDialogProps {
 export function UndoDialog({ folder, onBusy, onApplied, onClose }: UndoDialogProps) {
   const id = folder.id;
   const { short } = useHubTime();
-  const q = useFolderPreview('undo', id, async () =>
-    unwrap<AssignPlan>(await api.POST('/api/folders/{id}/undo/preview', { params: { path: { id } }, body: {} }))
+  const canWrite = useCanWrite();
+  const q = useFolderPreview(
+    'undo',
+    id,
+    async () => unwrap<AssignPlan>(await api.POST('/api/folders/{id}/undo/preview', { params: { path: { id } }, body: {} })),
+    canWrite
   );
   const plan = q.data;
   const previewErr = q.error ? shownRefusal(q.error) : null;
@@ -92,7 +98,11 @@ export function UndoDialog({ folder, onBusy, onApplied, onClose }: UndoDialogPro
         <p className="text-text-muted">{UNDO_NOTHING}</p>
       </div>
       <div data-fd-plan="" className="min-w-0">
-        {plan ? (
+        {!canWrite ? (
+          <p data-fd-readonly="" className="text-sm text-text-muted">
+            {READ_ONLY_REASON}
+          </p>
+        ) : plan ? (
           <>
             <PlanView plan={plan} />
             {plan.snapshot ? (

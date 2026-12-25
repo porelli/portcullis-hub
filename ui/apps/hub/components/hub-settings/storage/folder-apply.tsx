@@ -9,11 +9,14 @@
  *   never enables Apply again), the refusal of a refused apply and the
  *   accepted op, followed by useFolderOp. apply(hash, send) sends; a
  *   refused apply changed nothing: back to idle with the refusal. The op's
- *   end (or a poll URL it can't follow) is done: onApplied, not busy.
+ *   end (or a poll URL it can't follow, or an op useFolderOp gave up on:
+ *   the session lost, the reads failing or the record gone) is done:
+ *   onApplied, not busy, UNFOLLOWED and Preview again.
  *   backToPreview() after a failed op drops the op (no more polling) and
  *   is idle again; the caller then asks a fresh preview.
  * - <ApplyStatus> is the op slot (data-fd-op): the progress line while it
- *   runs, <OpOutcome> at its end, the refusal with *Preview again*
+ *   runs (and under it the last read's error, "Progress can’t be read:
+ *   …", while the poll keeps trying), <OpOutcome> at its end, the refusal with *Preview again*
  *   (data-fd-repreview) on a 409.
  * - <ApplyAction> is the footer's button: Apply (data-fd-apply, a write,
  *   only while ready), hidden once done, *Preview again* after a failed op.
@@ -31,7 +34,12 @@ export const progressText = (s: number) =>
   `Applying… ${s} s: stopping the apps, saving the permissions snapshot, applying and verifying.`;
 export const UNFOLLOWED = 'The apply was accepted, but its progress can’t be read here. Settings → Storage shows the folder’s last check.';
 
+/** Under the progress line while the op's record can't be read (the poll keeps trying, then gives up: UNFOLLOWED). */
+export const readErrorText = (msg: string) => `Progress can’t be read: ${msg}`;
+
 const WRAP = '[overflow-wrap:anywhere]';
+
+const errText = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
 export type ApplyPhase = 'idle' | 'sending' | 'running' | 'done';
 
@@ -44,6 +52,8 @@ export interface FolderApply {
   applyErr: Refusal | null;
   /** The op's elapsed seconds. */
   elapsed: number;
+  /** The last op read's error ('' when the last read worked). */
+  readErr: string;
   /** The op's end record. */
   ended?: OpRecord;
   /** Accepted, but its poll URL can't be followed. */
@@ -81,7 +91,9 @@ export function useFolderApply(folder: string, cb: { onBusy: (busy: boolean) => 
   };
 
   const op = useFolderOp(folder, acc);
-  const unfollowed = !!acc && !isSafePollUrl(acc.poll);
+  // A poll URL it can't follow, or one it gave up on (M1: the session went, or the reads keep failing).
+  const unsafe = !!acc && !isSafePollUrl(acc.poll);
+  const unfollowed = unsafe || (!!acc && !!op.lost);
   const ended = op.record;
   React.useEffect(() => {
     if (phaseRef.current !== 'running' || (!ended && !unfollowed)) return;
@@ -129,6 +141,7 @@ export function useFolderApply(folder: string, cb: { onBusy: (busy: boolean) => 
     spent,
     applyErr,
     elapsed: op.elapsed,
+    readErr: acc && !unsafe && op.error ? errText(op.error) : '',
     ended,
     unfollowed,
     failed: phase === 'done' && (!ended || !ended.ok),
@@ -148,6 +161,11 @@ export function ApplyStatus({ a, onRepreview, again = 'Preview again' }: { a: Fo
         <p role="status" data-fd-progress="" className="flex items-center gap-2 text-sm">
           <Loader2 className="h-4 w-4 shrink-0 animate-spin" aria-hidden="true" />
           <span>{progressText(a.elapsed)}</span>
+        </p>
+      ) : null}
+      {a.busy && a.readErr ? (
+        <p data-fd-read-err="" className={cn('text-sm text-warn-text', WRAP)}>
+          {readErrorText(a.readErr)}
         </p>
       ) : null}
       {a.phase === 'done' && a.ended ? <OpOutcome record={a.ended} /> : null}

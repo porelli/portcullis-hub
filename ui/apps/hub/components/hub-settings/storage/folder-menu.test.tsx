@@ -79,20 +79,38 @@ describe('<FolderMenu>', () => {
     expect(onRemove).toHaveBeenCalledTimes(2);
   });
 
-  it('impersonation: Remove is off with the reason, the previews still open', async () => {
+  it('impersonation: Re-check, Undo and Remove are off with the reason', async () => {
+    // R36: Re-check's and Undo's previews are POSTs the Hub refuses while impersonating.
     serveStorage({}, { impersonating: true });
     const onRecheck = vi.fn();
+    const onUndo = vi.fn();
     const onRemove = vi.fn();
-    renderStorage(<FolderMenu folder={photos} onRecheck={onRecheck} onUndo={() => {}} onRemove={onRemove} />);
+    const { unmount } = renderStorage(<FolderMenu folder={photos} onRecheck={onRecheck} onUndo={onUndo} onRemove={onRemove} />);
     await userEvent.click(await screen.findByRole('button', { name: 'More actions for Family photos' }));
     await screen.findAllByRole('menuitem');
-    const remove = document.querySelector('[data-fd-remove]')!;
-    await vi.waitFor(() => expect(remove).toHaveAttribute('aria-disabled', 'true'));
-    expect(remove.textContent).toContain(READ_ONLY_REASON);
-    const recheck = document.querySelector('[data-fd-recheck]')!;
-    expect(recheck).not.toHaveAttribute('aria-disabled');
-    await userEvent.click(recheck);
-    expect(onRecheck).toHaveBeenCalledTimes(1);
+    for (const hook of ['data-fd-recheck', 'data-fd-undo', 'data-fd-remove']) {
+      const item = document.querySelector(`[${hook}]`)!;
+      await vi.waitFor(() => expect(item).toHaveAttribute('aria-disabled', 'true'));
+      expect(item.textContent).toContain(READ_ONLY_REASON);
+      await userEvent.click(item);
+    }
+    expect(onRecheck).not.toHaveBeenCalled();
+    expect(onUndo).not.toHaveBeenCalled();
     expect(onRemove).not.toHaveBeenCalled();
+    unmount();
+
+    // The phone's sheet: the same three, each a disabled write with the reason.
+    stubWide(false);
+    serveStorage({}, { impersonating: true });
+    renderStorage(<FolderMenu folder={photos} onRecheck={onRecheck} onUndo={onUndo} onRemove={onRemove} />);
+    await userEvent.click(await screen.findByRole('button', { name: 'More actions for Family photos' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Family photos' });
+    for (const name of ['Re-check identity…', 'Undo last fix…', 'Remove…']) {
+      const b = within(sheet).getByRole('button', { name });
+      await vi.waitFor(() => expect(b).toBeDisabled());
+      expect(b.closest('[data-write-blocked]')!.textContent).toContain(READ_ONLY_REASON);
+    }
+    expect(onRecheck).not.toHaveBeenCalled();
+    expect(onUndo).not.toHaveBeenCalled();
   });
 });

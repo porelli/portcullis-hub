@@ -9,7 +9,9 @@
  *
  * - Check path POSTs /api/folders/check {path, create: false, server}; an
  *   empty path says "Enter a host path first." and sends nothing. It is a
- *   read: it works while impersonating.
+ *   POST, which the Hub refuses while impersonating (R36): Check path,
+ *   Create it, the ask's Cancel (it checks again) and Create are writes,
+ *   off with READ_ONLY_REASON, and nothing is sent.
  * - The answer: its summary (data-fd-summary) as an ok note (it exists and
  *   has no problem) or a warn one, the "created" and "partial" badges in
  *   words, then each problem as text. A missing directory offers Create it
@@ -24,7 +26,7 @@
 import * as React from 'react';
 import { AlertTriangle, CheckCircle2 } from 'lucide-react';
 import { api, unwrap, type PathCheck as PathCheckAnswer } from '@portcullis/api';
-import { Badge, Button, Input, Label, Mono, cn } from '@portcullis/ui';
+import { Badge, Button, Input, Label, Mono, cn, useCanWrite } from '@portcullis/ui';
 import { CREATE_ASK } from '../../../lib/hub-settings/storage/model';
 import { refusalOf } from '../../../lib/hub-settings/refusal';
 
@@ -134,7 +136,7 @@ function Result({
               <span className="min-w-0 flex-1 text-sm [overflow-wrap:anywhere]">
                 {CREATE_ASK(path).map((n, i) => (typeof n === 'string' ? n : 'code' in n ? <Mono key={i}>{n.code}</Mono> : <em key={i}>{n.em}</em>))}
               </span>
-              <Button type="button" variant="outline" size="sm" data-fd-create-cancel="" onClick={onCancel}>
+              <Button write type="button" variant="outline" size="sm" data-fd-create-cancel="" onClick={onCancel}>
                 Cancel
               </Button>
               <Button write type="button" size="sm" data-fd-create-go="" onClick={onCreate}>
@@ -142,7 +144,7 @@ function Result({
               </Button>
             </>
           ) : (
-            <Button type="button" variant="outline" size="sm" data-fd-create="" onClick={onAsk}>
+            <Button write type="button" variant="outline" size="sm" data-fd-create="" onClick={onAsk}>
               Create it
             </Button>
           )}
@@ -158,8 +160,11 @@ export function PathCheck({ value, onChange, server, roots, readOnly, error, inp
   const [held, setHeld] = React.useState<{ server: string; st: State }>({ server, st: { s: 'idle' } });
   const st: State = held.server === server ? held.st : { s: 'idle' };
   const seq = React.useRef(0);
+  const canWrite = useCanWrite();
 
   const check = async (create: boolean) => {
+    // Impersonating, the Hub refuses the POST (R36): nothing is sent.
+    if (!canWrite) return;
     const path = value.trim();
     const n = ++seq.current;
     const set = (s: State) => {
@@ -197,7 +202,7 @@ export function PathCheck({ value, onChange, server, roots, readOnly, error, inp
             onChange(e.target.value);
           }}
         />
-        <Button type="button" variant="outline" data-fd-check="" disabled={st.s === 'busy'} onClick={() => void check(false)}>
+        <Button write type="button" variant="outline" data-fd-check="" disabled={st.s === 'busy'} onClick={() => void check(false)}>
           Check path
         </Button>
       </div>

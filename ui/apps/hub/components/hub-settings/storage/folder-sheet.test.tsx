@@ -267,7 +267,7 @@ describe('<FolderSheet>', () => {
     expect(writes(sent)[1]!.body).toEqual({ name: 'Recipes', path: '/srv/recipes', description: '' });
   });
 
-  it('impersonating: Save is disabled with the reason; Edit is read only; Check path works', async () => {
+  it('impersonating: Save and Check path are disabled with the reason; Edit is read only; nothing is sent', async () => {
     const sent = serveStorage(
       { 'POST /api/folders/check': () => json({ path: '/srv/photos', exists: true, created: false, fs_type: 'ext4', acl: true, xattr: true, files: 1, dirs: 1, partial: false, owners: [], summary: 'ok' }) },
       { impersonating: true }
@@ -281,9 +281,12 @@ describe('<FolderSheet>', () => {
     expect(q('#fd-name').readOnly).toBe(true);
     expect(q('#fd-path').readOnly).toBe(true);
     expect(q<HTMLTextAreaElement>('#fd-desc').readOnly).toBe(true);
-    await userEvent.click(sheet.querySelector<HTMLButtonElement>('button[data-fd-check]')!);
-    await waitFor(() => expect(sheet.querySelector('[data-fd-summary]')?.textContent).toBe('ok'));
-    expect(writes(sent).map((s) => s.path)).toEqual(['/api/folders/check']);
+    // R36: Check path is a POST the Hub refuses while impersonating.
+    const check = sheet.querySelector<HTMLButtonElement>('button[data-fd-check]')!;
+    expect(check.disabled).toBe(true);
+    await userEvent.click(check);
+    expect(sheet.querySelector('[data-fd-summary]')).toBeNull();
+    expect(writes(sent)).toEqual([]);
   });
 
   it('an unknown id says so', async () => {

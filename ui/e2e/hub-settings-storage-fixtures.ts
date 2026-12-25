@@ -42,7 +42,10 @@
  * - apply-409: the assignment's apply answers 409 (the setup changed since the preview);
  * - in-use: removing Scans is refused (409 in_use: paperless started using it);
  * - long: Family photos with a 4096-character path;
- * - impersonating: routeSettings' impersonating session.
+ * - impersonating: routeSettings' impersonating session; every non-GET
+ *   folder call (Check path, the previews, the applies, Save, Remove)
+ *   answers 403 kind impersonating, as the Hub's RefuseWhileImpersonated
+ *   does (R36).
  */
 import type { Page, Request, Route } from '@playwright/test';
 import type {
@@ -86,6 +89,8 @@ export const OP_POLL = '/api/folders/family-photos/op';
 export const SETUP_CHANGED = 'the setup changed since the preview: preview it again';
 export const APPLY_ERROR = 'setfacl: /srv/family-photos/2019: Operation not supported';
 export const APPLY_OUTPUT = 'setfacl -R -m d:g:60001:rwx /srv/family-photos\nsetfacl: /srv/family-photos/2019: Operation not supported';
+/** The Hub's refusal of a write while impersonating (internal/httpapi/middleware.go errWhileImpersonated). */
+export const IMP_REFUSAL = 'not while you are signed in as someone else: Stop first';
 /** The Hub's in_use words (internal/hub/folders.go deleteFolderHeld). */
 export const SCANS_IN_USE = 'shared folder scans is used by paperless (consume): change those settings first';
 /** Review Focus 5: a 4096-character path. */
@@ -471,7 +476,7 @@ export async function routeStorage(page: Page, scenario: StorageScenario): Promi
     return answer(route, { folder: view, warnings: [] }, 201);
   });
 
-  // Check path: a read; missing-path's directory is missing until Create it.
+  // Check path (a POST: refused while impersonating); missing-path's directory is missing until Create it.
   await page.route(on('/api/folders/check'), (route) => {
     if (!post(route)) return route.fallback();
     const b = bodyOf(route.request());
@@ -555,6 +560,22 @@ export async function routeStorage(page: Page, scenario: StorageScenario): Promi
     const c = readRecorded('post_api_folders_media_recheck_preview.json') as IdentityCheck;
     return answer(route, id === 'media' ? c : { ...c, folder: id, path: rec.path });
   });
+
+  // Impersonating: the Hub refuses every request but GET and HEAD (R36;
+  // internal/httpapi/middleware.go RefuseWhileImpersonated: http.Error's
+  // text, 403, the kind header). Added last, so it wins over the routes above.
+  if (scenario === 'impersonating') {
+    await page.route(on(/^\/api\/folders(\/|$)/), (route) => {
+      const m = route.request().method();
+      if (m === 'GET' || m === 'HEAD') return route.fallback();
+      return route.fulfill({
+        status: 403,
+        contentType: 'text/plain; charset=utf-8',
+        body: IMP_REFUSAL + '\n',
+        headers: { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'X-Portcullis-Error-Kind': 'impersonating' },
+      });
+    });
+  }
 
   return {
     ...routes,

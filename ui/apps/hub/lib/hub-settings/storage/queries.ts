@@ -10,6 +10,7 @@ import * as React from 'react';
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import {
   ApiError,
+  SessionLostError,
   api,
   requestJSON,
   unwrap,
@@ -93,14 +94,16 @@ export interface FolderPreview<T> {
  * changes nothing), asked once on mount and again on again(). Each round
  * is its own query (an older answer is never shown for a newer round),
  * kept only while the dialog is open, never retried and never re-read on
- * its own (nothing polls).
+ * its own (nothing polls). Not enabled (impersonating: the Hub refuses
+ * every POST, R36): nothing is sent.
  */
-export function useFolderPreview<T>(kind: string, folder: string, ask: () => Promise<T>): FolderPreview<T> {
+export function useFolderPreview<T>(kind: string, folder: string, ask: () => Promise<T>, enabled = true): FolderPreview<T> {
   const mount = React.useId();
   const [round, setRound] = React.useState(0);
   const q = useQuery({
     queryKey: ['folder-preview', kind, folder, mount, round],
     queryFn: ask,
+    enabled,
     retry: false,
     staleTime: Infinity,
     gcTime: 0,
@@ -121,34 +124,66 @@ export interface FolderOp {
   elapsed: number;
   /** A read error (the last one; the poll keeps trying), or an unsafe poll URL. */
   error?: unknown;
+  /**
+   * The op can't be followed any more (nothing polls): the session was
+   * lost, OP_FAILED_READS reads in a row failed, or OP_GONE_READS in a row
+   * found no record of this op (a Hub restart lost it).
+   */
+  lost?: boolean;
 }
+
+/** Failed reads in a row (backing off: about 30 s) before the op is given up. */
+export const OP_FAILED_READS = 5;
+/** Reads in a row with no record of this op (one a second) before it is given up. */
+export const OP_GONE_READS = 30;
 
 /**
  * The old runOp: follows an accepted op (202 {op_id, poll}) at acc.poll
  * every POLL_MS while it runs and the tab is visible. A 404 (the record is
  * not written yet) and a record of another op_id are ignored; the first
  * record of this op_id with running false ends it (and the folder lists
- * are read again). No acc: nothing polls.
+ * are read again). No acc: nothing polls. A session loss, OP_FAILED_READS
+ * failed reads in a row or OP_GONE_READS reads in a row without this op's
+ * record end the polling: lost (M1; the old runOp threw and freed the
+ * dialog).
  */
 export function useFolderOp(folder: string, acc?: Pick<OpAccepted, 'op_id' | 'poll'> | null): FolderOp {
   const qc = useQueryClient();
   const opId = acc?.op_id;
   const poll = acc?.poll;
   const safe = !!poll && isSafePollUrl(poll);
+  // The reads in a row that failed or found nothing, for this op_id; the op_id given up.
+  const misses = React.useRef<{ opId?: string; failed: number; gone: number }>({ failed: 0, gone: 0 });
+  const [lostId, setLostId] = React.useState<string | null>(null);
+  const lost = !!opId && lostId === opId;
   const q = usePoll<OpRecord | null>(
     ['folder-op', folder, opId, poll],
     async () => {
+      const m = misses.current;
+      if (m.opId !== opId) misses.current = { opId, failed: 0, gone: 0 };
+      const cur = misses.current;
+      const gone = () => {
+        cur.failed = 0;
+        if (++cur.gone >= OP_GONE_READS && opId) setLostId(opId);
+        return null;
+      };
       let rec: OpRecord;
       try {
         rec = await requestJSON<OpRecord>(poll!);
       } catch (e) {
-        if (e instanceof ApiError && e.status === 404) return null;
+        if (e instanceof ApiError && e.status === 404) return gone();
+        if (e instanceof SessionLostError || ++cur.failed >= OP_FAILED_READS) {
+          if (opId) setLostId(opId);
+        }
         throw e;
       }
-      return rec && rec.op_id === opId ? rec : null;
+      if (!rec || rec.op_id !== opId) return gone();
+      cur.failed = 0;
+      cur.gone = 0;
+      return rec;
     },
     (rec) => (rec && !rec.running ? false : POLL_MS),
-    { enabled: !!opId && safe, staleTime: (rec) => (rec && !rec.running ? Infinity : 0) }
+    { enabled: !!opId && safe && !lost, staleTime: (rec) => (rec && !rec.running ? Infinity : 0) }
   );
   const rec = opId && safe ? q.data : undefined;
   const ended = rec && !rec.running ? rec : undefined;
@@ -180,6 +215,7 @@ export function useFolderOp(folder: string, acc?: Pick<OpAccepted, 'op_id' | 'po
   const out: FolderOp = { done: !!ended, elapsed: opId && count.opId === opId ? count.s : 0 };
   if (rec && rec.running) out.running = rec;
   if (ended) out.record = ended;
+  else if (lost) out.lost = true;
   if (opId && poll && !safe) out.error = new Error('Invalid poll URL: failed security validation');
   else if (q.error) out.error = q.error;
   return out;

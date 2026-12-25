@@ -482,47 +482,36 @@ for (const theme of ['dark', 'light'] as const) {
       const routes = await routeStorage(page, 'impersonating');
       await openStorage(page);
 
-      // Add and Remove… are off with the reason.
+      // Add is off with the reason; so are Re-check identity…, Undo last fix…
+      // and Remove… (R36: the Hub refuses their POSTs while impersonating).
       await expectReadOnly(page.locator('#folders [data-fd-add]'));
-      const remove = await menuItem(page, 'scans', 'Scans', 'Remove…');
-      if (isPhone(page)) await expectReadOnly(remove);
-      else {
-        await expect(remove).toHaveAttribute('aria-disabled', 'true');
-        await expect(remove).toContainText(READ_ONLY);
+      for (const item of ['Re-check identity…', 'Undo last fix…', 'Remove…']) {
+        const control = await menuItem(page, 'family-photos', 'Family photos', item);
+        if (isPhone(page)) await expectReadOnly(control);
+        else {
+          await expect(control).toHaveAttribute('aria-disabled', 'true');
+          await expect(control).toContainText(READ_ONLY);
+        }
+        await control.click({ force: true });
+        await expect(dialog(page, /^(Undo the last fix|Re-check the identity|Remove the shared folder)/)).toHaveCount(0);
+        await page.keyboard.press('Escape');
+        await expect(control).toBeHidden();
       }
-      await page.keyboard.press('Escape');
-      await expect(remove).toBeHidden();
 
-      // Edit opens read only; Check path still works.
+      // Edit opens read only; Check path is off with the reason too.
       await row(page, 'family-photos').locator('[data-fd-edit="family-photos"]').click();
       const sheet = dialog(page, 'Edit shared folder');
       await expect(sheet).toBeVisible();
       await expect(page.locator('#fd-name')).toHaveAttribute('readonly', '');
       await expect(page.locator('#fd-path')).toHaveAttribute('readonly', '');
       await expectReadOnly(sheet.locator('[data-fd-save]'));
-      await sheet.locator('[data-fd-check]').click();
-      await expect(sheet.locator('[data-fd-summary]')).toContainText('exists · ext4');
+      await expectReadOnly(sheet.locator('[data-fd-check]'));
+      await expect(sheet.locator('[data-fd-check-result]')).toHaveText('');
       await sheet.locator('[data-fd-close]').click();
       await expect(sheet).toBeHidden();
 
-      // Undo's and Re-check's previews still work; their Apply doesn't.
-      const undo = await openFromMenu(page, 'family-photos', 'Family photos', 'Undo last fix…', 'Undo the last fix of Family photos');
-      await expect(undo.locator('[data-fd-plan]')).toContainText(`Snapshot: ${SNAPSHOT}`);
-      await expectReadOnly(undo.locator('[data-fd-apply]'));
-      await undo.locator('[data-fd-actions] [data-fd-close]').click();
-      await expect(undo).toBeHidden();
-      const rc = await openFromMenu(page, 'media', 'Media', 'Re-check identity…', 'Re-check the identity of Media?');
-      await rc.locator('[data-fd-recheck-confirm]').check();
-      await expectReadOnly(rc.getByRole('button', { name: 'Use this directory' }));
-      await rc.locator('[data-fd-actions] [data-fd-close]').click();
-      await expect(rc).toBeHidden();
-
-      // Only reads went out (Check path and the previews are POSTs that change nothing).
-      expect(routes.sent.map((s) => s.path)).toEqual([
-        '/api/folders/check',
-        '/api/folders/family-photos/undo/preview',
-        '/api/folders/media/recheck/preview',
-      ]);
+      // No folder POST (or any other write) went out.
+      expect(routes.sent).toEqual([]);
       // The pointer off the banner (its Stop's hover tint is the shell's, not this section's).
       await page.mouse.move(5, (page.viewportSize()?.height ?? 800) - 5);
       await expectNoA11yViolations(page);

@@ -14,7 +14,9 @@
  * Cancel has the focus. The apply button is *Apply* (teal), or a red *Use
  * this directory* for another directory; it is enabled only when the
  * check says changed and, for another directory, the box is ticked; a
- * write (off while impersonating; the check still works). It POSTs
+ * write. Impersonating (R36: the Hub refuses every POST, the check
+ * included) the ⋯ menu's Re-check identity… is off; should the dialog be
+ * open anyway, it sends nothing and its plan slot shows READ_ONLY_REASON. It POSTs
  * {plan_hash, confirm_different_directory}: "The folder’s new identity is
  * stored." in the op slot and the lists are read again; a refusal shows
  * there, a 409 with *Check again* (data-fd-repreview). Nothing on disk
@@ -25,7 +27,7 @@ import * as React from 'react';
 import { CheckCircle2, AlertTriangle } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { api, unwrap, type FolderAnswer, type FolderView, type IdentityCheck } from '@portcullis/api';
-import { Button, Mono, cn } from '@portcullis/ui';
+import { Button, Mono, READ_ONLY_REASON, cn, useCanWrite } from '@portcullis/ui';
 import { planText, serverName } from '../../../lib/hub-settings/storage/model';
 import { invalidateFolders, useFolderPreview, useServersForFolders } from '../../../lib/hub-settings/storage/queries';
 import { shownRefusal, type Refusal } from '../../../lib/hub-settings/refusal';
@@ -63,8 +65,12 @@ export function RecheckDialog({ folder, onBusy, onClose }: RecheckDialogProps) {
   const id = folder.id;
   const qc = useQueryClient();
   const servers = useServersForFolders(!!folder.server);
-  const preview = useFolderPreview('recheck', id, async () =>
-    unwrap<IdentityCheck>(await api.POST('/api/folders/{id}/recheck/preview', { params: { path: { id } }, body: {} }))
+  const canWrite = useCanWrite();
+  const preview = useFolderPreview(
+    'recheck',
+    id,
+    async () => unwrap<IdentityCheck>(await api.POST('/api/folders/{id}/recheck/preview', { params: { path: { id } }, body: {} })),
+    canWrite
   );
   const check = preview.data;
   const checkErr = preview.error ? shownRefusal(preview.error) : null;
@@ -149,7 +155,11 @@ export function RecheckDialog({ folder, onBusy, onClose }: RecheckDialogProps) {
         <p className="text-text-muted">{RECHECK_NOTHING}</p>
       </div>
       <div data-fd-plan="" className="flex min-w-0 flex-col gap-3 text-sm">
-        {check ? (
+        {!canWrite ? (
+          <p data-fd-readonly="" className="text-text-muted">
+            {READ_ONLY_REASON}
+          </p>
+        ) : check ? (
           <>
             {(check.lines || []).length ? (
               <ul className="list-disc space-y-1 pl-5">
