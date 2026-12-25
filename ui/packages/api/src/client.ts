@@ -276,6 +276,24 @@ export type AccessLine = components['schemas']['AccessLine'];
 export type AIProvidersResponse = components['schemas']['AIProvidersResponse'];
 export type ProviderView = components['schemas']['ProviderView'];
 export type ProviderUse = components['schemas']['ProviderUse'];
+/** A provider kind with its words and fields (GET /api/ai/providers' kinds, Plan 7e). */
+export type ProviderKindView = components['schemas']['ProviderKindView'];
+export type ProviderFieldSpec = components['schemas']['ProviderFieldSpec'];
+/** POST and PUT /api/ai/providers…'s body: never a secret field. */
+export type ModelProviderInput = components['schemas']['ModelProviderInput'];
+/** POST /api/ai/providers (201) and PUT /api/ai/providers/{name}'s answers. */
+export type AIProviderAdded = components['schemas']['AIProviderAdded'];
+export type AIProviderSaved = components['schemas']['AIProviderSaved'];
+/** PUT /api/ai/providers/{name}/secrets/{field}: its two bodies and its answer (never the value). */
+export type ProviderSecretValue = components['schemas']['ProviderSecretValue'];
+export type ProviderSecretClear = components['schemas']['ProviderSecretClear'];
+export type ProviderSecretAnswer = components['schemas']['ProviderSecretAnswer'];
+/** GET /api/ai/settings (and PUT's answer), with the bounds a save checks. */
+export type AISettingsView = components['schemas']['AISettingsView'];
+/** PUT /api/ai/settings's body: only what changed. */
+export type AISettingsUpdate = components['schemas']['AISettingsUpdate'];
+export type AIBounds = components['schemas']['AIBounds'];
+export type AIBound = components['schemas']['AIBound'];
 export type Alternative = components['schemas']['Alternative'];
 /** PUT /api/instances/{id}/vpn-provider's body. */
 export type VPNProviderBody = components['schemas']['VPNProviderBody'];
