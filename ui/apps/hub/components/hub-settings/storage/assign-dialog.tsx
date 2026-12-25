@@ -27,7 +27,9 @@
  *
  * While the apply runs (Review Focus 2) the inputs are disabled and the
  * dialog can't close; the progress line counts. Its end shows <OpOutcome>
- * and hides Apply. A refused apply (Review Focus 3) changed nothing: the
+ * and hides Apply; a failed op offers *Preview again* in the footer (back
+ * to the editable uses and a fresh preview; Apply waits for its answer).
+ * A refused apply (Review Focus 3) changed nothing: the
  * inputs are editable again, the refusal shows in the op slot and a 409
  * offers *Preview again* (data-fd-repreview), never a silent retry.
  */
@@ -129,6 +131,8 @@ export function AssignDialog({ folder, spec, uses: initial, onBusy, onApplied, o
         );
         if (!alive.current || n !== seq.current) return;
         setPlan({ plan: p, key: JSON.stringify(uses) });
+        // A fresh plan (asked after any apply ended): it may be applied once.
+        setSpent('');
         setUndeclared(new Set((p.uses || []).filter((u) => !u.declared).map(keyOf)));
       } catch (err) {
         if (!alive.current || n !== seq.current) return;
@@ -212,6 +216,20 @@ export function AssignDialog({ folder, spec, uses: initial, onBusy, onApplied, o
     void preview(usesOf(rowsRef.current));
   };
 
+  /**
+   * After a failed op: back to the preview. The accepted op goes (no more
+   * polling), the uses are editable again, and Apply stays disabled (the
+   * spent plan is dropped) until the fresh preview answers. The dialog
+   * still resolves applied: the failed op may have changed something.
+   */
+  const previewAfterFailure = () => {
+    if (phaseRef.current !== 'done') return;
+    setAcc(null);
+    setPhaseBoth('idle');
+    repreview();
+  };
+  const failed = phase === 'done' && (!ended || !ended.ok);
+
   const busy = phase === 'sending' || phase === 'running';
   const locked = phase !== 'idle';
   const adds = spec.add || [];
@@ -231,7 +249,13 @@ export function AssignDialog({ folder, spec, uses: initial, onBusy, onApplied, o
       closeLabel={phase === 'idle' && !applyErr ? 'Cancel' : 'Close'}
       note={note}
       actions={
-        phase === 'done' ? null : (
+        phase === 'done' ? (
+          failed ? (
+            <Button type="button" data-fd-repreview="" onClick={previewAfterFailure}>
+              Preview again
+            </Button>
+          ) : null
+        ) : (
           <Button write type="button" data-fd-apply="" disabled={!ready} onClick={() => void apply()}>
             Apply
           </Button>

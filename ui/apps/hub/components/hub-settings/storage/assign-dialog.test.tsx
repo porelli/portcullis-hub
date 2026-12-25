@@ -305,6 +305,9 @@ describe('<AssignDialog>', () => {
     expect(res.textContent).toBe(`Verified: 0 entries differ. 1,284 entries changed, 1 use added, 0 removed. Snapshot ${SNAPSHOT} can undo it.`);
     expect(q('[data-fd-progress]')).toBeNull();
     expect(q('[data-fd-apply]')).toBeNull();
+    // An ok result offers Close only: no Preview again.
+    expect(q('[data-fd-repreview]')).toBeNull();
+    expect([...q('[data-fd-actions]')!.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Close']);
     for (const b of closers()) expect(b.disabled).toBe(false);
     for (const i of document.querySelectorAll<HTMLInputElement>('#folder-modal-box input')) expect(i.disabled).toBe(true);
     // No more polls once it ended.
@@ -322,8 +325,9 @@ describe('<AssignDialog>', () => {
 
   it('refused apply offers Preview again; failed op keeps the snapshot and the output', async () => {
     const plans: AssignPlan[] = [assignPlan(), assignPlan({ plan_hash: 'hash-2', lines: ['Fresh plan.'] })];
-    const { sent, results, baseElement } = await open({
-      preview: (i) => json(plans[Math.min(i, 1)]),
+    const third = deferred<Response>();
+    const { sent, results, baseElement, n } = await open({
+      preview: (i) => (i < 2 ? json(plans[i]) : third.p),
       apply: (i) => (i === 0 ? json({ error: 'The folder changed since the preview: preview again.' }, 409) : json(ACCEPTED, 202)),
       op: () =>
         assignRecord({
@@ -379,6 +383,32 @@ describe('<AssignDialog>', () => {
     expect(out.querySelector('summary')!.textContent).toBe('Output');
     expect(out.querySelector('pre')!.textContent).toContain('Operation not supported');
     expect(q('[data-fd-apply]')).toBeNull();
+    for (const i of document.querySelectorAll<HTMLInputElement>('#folder-modal-box input')) expect(i.disabled).toBe(true);
+
+    // A failed op offers Preview again in the footer, beside Close.
+    const actions = q('[data-fd-actions]')!;
+    expect([...actions.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Close', 'Preview again']);
+    const after = actions.querySelector<HTMLButtonElement>('[data-fd-repreview]')!;
+    const polls = n.op;
+    fireEvent.click(after);
+    await advance();
+    // Back to the preview: a fresh preview POST, the uses editable, the result gone, no more polling.
+    expect(posts(sent, 'preview')).toHaveLength(3);
+    expect(posts(sent, 'preview')[2]!.body).toEqual(posts(sent, 'preview')[1]!.body);
+    expect(q('[data-fd-result]')).toBeNull();
+    expect(q('[data-fd-repreview]')).toBeNull();
+    for (const i of document.querySelectorAll<HTMLInputElement>('#folder-modal-box input')) expect(i.disabled).toBe(false);
+    // The spent plan doesn't enable Apply: it waits for the fresh answer.
+    expect(q('[data-fd-plan]')!.textContent).toContain(LOADING_PREVIEW);
+    expect(applyBtn().disabled).toBe(true);
+    fireEvent.click(applyBtn());
+    await advance(3000);
+    expect(posts(sent, 'apply')).toHaveLength(2);
+    expect(n.op).toBe(polls);
+    third.resolve(json(assignPlan({ plan_hash: 'hash-3', lines: ['Third plan.'] })));
+    await advance();
+    expect(q('[data-fd-plan]')!.textContent).toContain('Third plan.');
+    expect(applyBtn().disabled).toBe(false);
     vi.useRealTimers();
     expect((await axe(baseElement, AXE_RULES)).violations).toEqual([]);
 
