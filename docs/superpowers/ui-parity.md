@@ -17,10 +17,10 @@ Columns: area | item | old source file:line | old test files | new test.
 | Backups (Plan 4) | 46 / 46 |
 | Doctor + Usage + Live (Plan 5) | 135 / 135 |
 | Access (Plan 6) | 49 / 49 |
-| Settings (Plan 7) | 87 / 482 |
+| Settings (Plan 7) | 96 / 482 |
 | Audit + confirm page (Plan 8) | 0 / 27 |
 | people.<domain> (Plan 9) | 0 / 459 |
-| Total | 900 / 1806 |
+| Total | 909 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -922,14 +922,14 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Settings (Plan 7) | test `TestPickRefusalMatchesHub` | internal/httpapi/webui_signin_test.go:673 | webui_signin_test.go | new test: —
 - [ ] Settings (Plan 7) | test `TestSignInImpactListClipped` | internal/httpapi/webui_signin_test.go:707 | webui_signin_test.go | new test: —
 - [x] Settings (Plan 7) | test `TestSettingsControlsStyled` | internal/httpapi/webui_uismoke_test.go:34 | webui_uismoke_test.go | new test: ui/e2e/settings-shell.spec.ts::settings page
-- [ ] Settings (Plan 7) | hook `data-dns-fix` | web/dns.js:48 | webui_dns_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-dns-item` | web/dns.js:54 | webui_dns_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-dns-caa` | web/dns.js:62 | webui_dns_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-dns-dnssec` | web/dns.js:71 | webui_dns_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-dns-copy` | web/dns.js:79 | webui_dns_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-dnssec-sign` | web/dns.js:85 | webui_dns_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-dns-refresh` | web/dns.js:97 | webui_dns_test.go | new test: —
-- [ ] Settings (Plan 7) | confirm `'Turns on signing for the whole zone ' + zone + '. Continue?'` | web/dns.js:141 | webui_dns_test.go | new test: —
+- [x] Settings (Plan 7) | hook `data-dns-fix` | web/dns.js:48 | webui_dns_test.go | new test: ui/apps/hub/components/hub-settings/network/dns-records.test.tsx::Fix only where the server says can_fix
+- [x] Settings (Plan 7) | hook `data-dns-item` | web/dns.js:54 | webui_dns_test.go | new test: ui/apps/hub/components/hub-settings/network/dns-records.test.tsx::Fix only where the server says can_fix
+- [x] Settings (Plan 7) | hook `data-dns-caa` | web/dns.js:62 | webui_dns_test.go | new test: ui/apps/hub/components/hub-settings/network/dns-caa.test.tsx::issuer, account and would issue as given
+- [x] Settings (Plan 7) | hook `data-dns-dnssec` | web/dns.js:71 | webui_dns_test.go | new test: ui/apps/hub/components/hub-settings/network/dns-dnssec.test.tsx::DS rows copy their line
+- [x] Settings (Plan 7) | hook `data-dns-copy` | web/dns.js:79 | webui_dns_test.go | new test: ui/apps/hub/components/hub-settings/network/dns-dnssec.test.tsx::DS rows copy their line
+- [x] Settings (Plan 7) | hook `data-dnssec-sign` | web/dns.js:85 | webui_dns_test.go | new test: ui/apps/hub/components/hub-settings/network/dns-dnssec.test.tsx::signing asks for the whole zone, then posts enable true
+- [x] Settings (Plan 7) | hook `data-dns-refresh` | web/dns.js:97 | webui_dns_test.go | new test: ui/apps/hub/components/hub-settings/network/dns-plan.test.tsx::check again sends refresh=1
+- [x] Settings (Plan 7) | confirm `'Turns on signing for the whole zone ' + zone + '. Continue?'` | web/dns.js:141 | webui_dns_test.go | new test: ui/apps/hub/components/hub-settings/network/dns-dnssec.test.tsx::signing asks for the whole zone, then posts enable true
 - [ ] Settings (Plan 7) | id `#folder-modal-box` | web/folders.js:65 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-fd-close` | web/folders.js:96 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-fd-result` | web/folders.js:163 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: —
@@ -1073,7 +1073,7 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Settings (Plan 7) | hook `data-domain-token` | web/index.html:2049 | — | moved from Apps, Marketplace, instance pages (Plan 3): Settings deep links (#settings/network?token=…) | new test: ui/apps/hub/components/hub-settings/network/replace-token-sheet.test.tsx::replace posts to the token route and clears
 - [x] Settings (Plan 7) | hook `data-token-row` | web/index.html:2052 | — | moved from Apps, Marketplace, instance pages (Plan 3): Settings deep links (#settings/network?token=…) | new test: ui/apps/hub/components/hub-settings/network/replace-token-sheet.test.tsx::replace posts to the token route and clears
 - [x] Settings (Plan 7) | hook `data-domain-dns-main` | web/index.html:2216 | — | new test: ui/apps/hub/components/hub-settings/network/domains-card.test.tsx::main row first, read-only, then added rows
-- [ ] Settings (Plan 7) | id `#dns-main-root` | web/index.html:2216 | — | new test: —
+- [x] Settings (Plan 7) | id `#dns-main-root` | web/index.html:2216 | — | new test: ui/apps/hub/components/hub-settings/network/dns-plan.test.tsx::the main plan is read-only with the server command
 - [x] Settings (Plan 7) | hook `data-domain-dns` | web/index.html:2227 | webui_dns_test.go | new test: ui/apps/hub/components/hub-settings/network/domains-card.test.tsx::DNS toggles the detail row per domain
 - [x] Settings (Plan 7) | hook `data-domain-delete` | web/index.html:2229 | — | new test: ui/apps/hub/components/hub-settings/network/remove-domain.test.tsx::dialog words; in use refuses in the dialog; a warning becomes a note
 - [x] Settings (Plan 7) | hook `data-dns-row` | web/index.html:2231 | webui_dns_test.go | new test: ui/apps/hub/components/hub-settings/network/domains-card.test.tsx::DNS toggles the detail row per domain

@@ -4,7 +4,7 @@
  * API and a render with the confirm provider and the toaster.
  */
 import * as React from 'react';
-import type { DNSProvider, DomainView } from '@portcullis/api';
+import type { DNSPlan, DNSPlanItem, DNSProvider, DomainView } from '@portcullis/api';
 import { ConfirmProvider, Toaster } from '@portcullis/ui';
 import {
   IMPERSONATING,
@@ -77,14 +77,96 @@ export interface Sent {
 
 export const MAIN = 'example.org';
 
+/** The mockup's checked time: 22 Dec, 11:52 in Europe/Rome. */
+export const CHECKED_AT = '2026-12-22T10:52:00Z';
+
+/** The mockup's four records (Task 7): two ok addresses, a wrong CAA and a missing TXT, both fixable here. */
+export function mockItems(name: string): DNSPlanItem[] {
+  const it = (o: Partial<DNSPlanItem>): DNSPlanItem => ({
+    set: 'address',
+    name,
+    type: 'A',
+    want: ['203.0.113.7'],
+    live: ['203.0.113.7'],
+    status: 'ok',
+    severity: 'ok',
+    fix: 'none',
+    steps: [],
+    can_fix: false,
+    ...o,
+  });
+  return [
+    it({}),
+    it({ name: '*.' + name }),
+    it({
+      set: 'caa',
+      type: 'CAA',
+      want: ['0 issue "letsencrypt.org; accounturi=https://acme-v02.api.letsencrypt.org/acme/acct/2184"'],
+      live: ['0 issue "letsencrypt.org; accounturi=https://acme-v02.api.letsencrypt.org/acme/acct/1977"'],
+      status: 'wrong',
+      severity: 'problem',
+      fix: 'auto',
+      steps: ['The CAA record names another ACME account.'],
+      can_fix: true,
+    }),
+    it({ set: 'nomail', type: 'TXT', want: ['v=spf1 -all'], live: [], status: 'missing', severity: 'warning', fix: 'auto', can_fix: true }),
+  ];
+}
+
+export const ACCOUNT_URI = 'https://acme-v02.api.letsencrypt.org/acme/acct/2184';
+
+/** A DNS plan as the Hub answers it (an added domain's: can_write true). */
+export function mockPlan(name: string, o: Partial<DNSPlan> = {}): DNSPlan {
+  return {
+    name,
+    checked_at: CHECKED_AT,
+    can_write: true,
+    items: mockItems(name),
+    caa: { issuer: 'letsencrypt.org', account_uri: ACCOUNT_URI, account: 'acme-v02…/acct/2184', would_issue: false, relaxed: null },
+    dnssec: {
+      state: 'unsigned',
+      zone: 'example.org',
+      provider_can_sign: true,
+      ds: [],
+      steps: [],
+      can_sign: true,
+    },
+    ...o,
+  };
+}
+
+/** The main domain's plan: read-only, nothing fixable or signable, signed with one DS. */
+export function mockMainPlan(o: Partial<DNSPlan> = {}): DNSPlan {
+  return mockPlan(MAIN, {
+    can_write: false,
+    items: mockItems(MAIN).map((i) => ({ ...i, can_fix: false })),
+    dnssec: {
+      state: 'secure',
+      zone: MAIN,
+      provider_can_sign: false,
+      ds: [{ key_tag: 2371, algorithm: 13, digest_type: 2, digest: '9F3C5D2E7A41B' }],
+      steps: [],
+      can_sign: false,
+    },
+    ...o,
+  });
+}
+
 /** The Network reads with the mockup's data plus routes; every request is logged. */
-export function serveNetwork(routes: Record<string, Route> = {}, opts: { impersonating?: boolean } = {}) {
+export function serveNetwork(routes: Record<string, Route> = {}, opts: { impersonating?: boolean; timeZone?: string } = {}) {
   const sent: Sent[] = [];
-  const session = makeSession({ domain: MAIN, ...(opts.impersonating ? { impersonation: IMPERSONATING } : {}) });
+  const session = makeSession({
+    domain: MAIN,
+    ...(opts.impersonating ? { impersonation: IMPERSONATING } : {}),
+    ...(opts.timeZone ? { time_zone: opts.timeZone } : {}),
+  });
   const all: Record<string, Route> = {
     'GET /api/session': () => json(session),
     'GET /api/domains': () => json(mockDomains()),
     'GET /api/domains/providers': () => json({ providers: PROVIDERS }),
+    'GET /api/dns/main': () => json(mockMainPlan()),
+    'GET /api/domains/team-b.example.org/dns': () => json(mockPlan('team-b.example.org')),
+    'GET /api/domains/photos.family.net/dns': () => json(mockPlan('photos.family.net')),
     ...routes,
   };
   const wrapped: Record<string, Route> = {};

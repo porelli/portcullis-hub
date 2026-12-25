@@ -866,5 +866,14 @@
   "Settings (Plan 7) | hook `data-domain-delete`": "ui/apps/hub/components/hub-settings/network/remove-domain.test.tsx::dialog words; in use refuses in the dialog; a warning becomes a note",
   "Settings (Plan 7) | confirm `'Remove ' + name + '? Its records and website certificate (HTTPS) are removed. …`": "ui/apps/hub/components/hub-settings/network/remove-domain.test.tsx::dialog words; in use refuses in the dialog; a warning becomes a note",
   "Settings (Plan 7) | hook `data-domain-token`": "ui/apps/hub/components/hub-settings/network/replace-token-sheet.test.tsx::replace posts to the token route and clears",
-  "Settings (Plan 7) | hook `data-token-row`": "ui/apps/hub/components/hub-settings/network/replace-token-sheet.test.tsx::replace posts to the token route and clears"
+  "Settings (Plan 7) | hook `data-token-row`": "ui/apps/hub/components/hub-settings/network/replace-token-sheet.test.tsx::replace posts to the token route and clears",
+  "Settings (Plan 7) | id `#dns-main-root`": "ui/apps/hub/components/hub-settings/network/dns-plan.test.tsx::the main plan is read-only with the server command",
+  "Settings (Plan 7) | hook `data-dns-refresh`": "ui/apps/hub/components/hub-settings/network/dns-plan.test.tsx::check again sends refresh=1",
+  "Settings (Plan 7) | hook `data-dns-item`": "ui/apps/hub/components/hub-settings/network/dns-records.test.tsx::Fix only where the server says can_fix",
+  "Settings (Plan 7) | hook `data-dns-fix`": "ui/apps/hub/components/hub-settings/network/dns-records.test.tsx::Fix only where the server says can_fix",
+  "Settings (Plan 7) | hook `data-dns-caa`": "ui/apps/hub/components/hub-settings/network/dns-caa.test.tsx::issuer, account and would issue as given",
+  "Settings (Plan 7) | hook `data-dns-dnssec`": "ui/apps/hub/components/hub-settings/network/dns-dnssec.test.tsx::DS rows copy their line",
+  "Settings (Plan 7) | hook `data-dns-copy`": "ui/apps/hub/components/hub-settings/network/dns-dnssec.test.tsx::DS rows copy their line",
+  "Settings (Plan 7) | hook `data-dnssec-sign`": "ui/apps/hub/components/hub-settings/network/dns-dnssec.test.tsx::signing asks for the whole zone, then posts enable true",
+  "Settings (Plan 7) | confirm `'Turns on signing for the whole zone ' + zone + '. Continue?'`": "ui/apps/hub/components/hub-settings/network/dns-dnssec.test.tsx::signing asks for the whole zone, then posts enable true"
 }
