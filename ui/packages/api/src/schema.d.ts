@@ -3134,6 +3134,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/settings/local-networks/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["postSettingsLocalNetworksCheck"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/settings/updates": {
         parameters: {
             query?: never;
@@ -15164,6 +15180,41 @@ export interface operations {
         };
     };
     putSettingsLocalNetworks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": unknown;
+            };
+        };
+        responses: {
+            /** @description OK (schema todo) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description An error */
+            default: {
+                headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    postSettingsLocalNetworksCheck: {
         parameters: {
             query?: never;
             header?: never;

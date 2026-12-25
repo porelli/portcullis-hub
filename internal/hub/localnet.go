@@ -6,6 +6,7 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
+	"regexp"
 	"slices"
 	"sort"
 	"strings"
@@ -142,6 +143,122 @@ func (h *Hub) setLocalNetworks(cidrs []string, actor directory.Actor) error {
 		h.goBackground(func() { h.Restart(t) })
 	}
 	return nil
+}
+
+// LocalNetNote is one note on a local networks list (Plan 7b): a line's
+// problem or warning, or the list's as a whole (Index -1).
+type LocalNetNote struct {
+	Index    int    `json:"index"`    // the line's index in the list as sent; -1 for the list as a whole
+	Line     string `json:"line"`     // the trimmed line (untrusted text, ≤ 64 chars)
+	Code     string `json:"code"`     // invalid | zero_prefix | host_bits | broad | loopback | duplicate | empty | too_many
+	Severity string `json:"severity"` // bad (Save is refused) | warn
+	Text     string `json:"text"`     // the Hub's words
+}
+
+// Local network note severities.
+const (
+	NoteBad  = "bad"
+	NoteWarn = "warn"
+)
+
+// cidrShapeRe is the old UI's "address/prefix" shape (cidrNote): it only
+// picks an invalid line's words, never whether it is invalid.
+var cidrShapeRe = regexp.MustCompile(`^(.+)/(\d{1,3})$`)
+
+// Ranges a line is judged against (not broad when inside a private
+// range: the defaults are never broad; loopback adds nothing).
+var (
+	ulaRange        = netip.MustParsePrefix("fc00::/7")
+	linkLocalRange6 = netip.MustParsePrefix("fe80::/10")
+	loopback4       = netip.MustParsePrefix("127.0.0.0/8")
+	loopback6       = netip.MustParsePrefix("::1/128")
+)
+
+// prefixWithin: p lies inside q.
+func prefixWithin(p, q netip.Prefix) bool { return p.Bits() >= q.Bits() && q.Contains(p.Addr()) }
+
+// LocalNetworkNotes judges a list exactly as SetLocalNetworks would
+// (state.ParseLocalNetworks is the one parser: a line is bad exactly when
+// the parser refuses it, and the list has a bad note exactly when the
+// save is refused), plus the warnings (broad, loopback, empty). Never nil.
+func LocalNetworkNotes(cidrs []string) []LocalNetNote {
+	notes := []LocalNetNote{}
+	add := func(i int, line, code, sev, text string) {
+		notes = append(notes, LocalNetNote{Index: i, Line: clipLine(strings.TrimSpace(line)), Code: code, Severity: sev, Text: text})
+	}
+	seen := map[netip.Prefix]bool{}
+	for i, c := range cidrs {
+		if _, err := state.ParseLocalNetworks([]string{c}); err != nil {
+			code, text := invalidNote(c)
+			add(i, c, code, NoteBad, text)
+			continue
+		}
+		p := netip.MustParsePrefix(c) // the parser accepted it
+		switch {
+		case seen[p]:
+			add(i, c, "duplicate", NoteBad, "listed twice")
+		case p.Addr().Is4() && p.Bits() < 8:
+			add(i, c, "broad", NoteWarn, "broader than /8: a large share of the internet counts as local")
+		case p.Addr().Is6() && p.Bits() < 64 && !prefixWithin(p, ulaRange) && !prefixWithin(p, linkLocalRange6):
+			add(i, c, "broad", NoteWarn, "broader than /64: more than one site's addresses count as local")
+		case prefixWithin(p, loopback4) || prefixWithin(p, loopback6):
+			add(i, c, "loopback", NoteWarn, "loopback always counts as local: this line adds nothing")
+		}
+		seen[p] = true
+	}
+	if len(cidrs) == 0 {
+		add(-1, "", "empty", NoteWarn, "Empty: only loopback (127.0.0.0/8, ::1) counts as local.")
+	}
+	if len(cidrs) > state.MaxLocalNetworks {
+		add(-1, "", "too_many", NoteBad, fmt.Sprintf("At most %d entries.", state.MaxLocalNetworks))
+	}
+	// Fail closed: should the parser refuse a list no note marks, say so.
+	if _, err := state.ParseLocalNetworks(cidrs); err != nil && !hasBadNote(notes) {
+		add(-1, "", "invalid", NoteBad, "the list is refused: save it to see why")
+	}
+	return notes
+}
+
+func hasBadNote(notes []LocalNetNote) bool {
+	for _, n := range notes {
+		if n.Severity == NoteBad {
+			return true
+		}
+	}
+	return false
+}
+
+// invalidNote is the code and words of a line the parser refuses, in
+// the parser's order of checks.
+func invalidNote(c string) (code, text string) {
+	p, err := netip.ParsePrefix(c)
+	switch {
+	case err != nil || p.Addr().Zone() != "":
+		m := cidrShapeRe.FindStringSubmatch(c)
+		switch {
+		case m == nil:
+			return "invalid", "not a CIDR (address/prefix)"
+		case strings.Contains(m[1], ":"):
+			return "invalid", "not an IPv6 CIDR"
+		}
+		return "invalid", "not an IPv4 CIDR"
+	case p.Bits() == 0:
+		return "zero_prefix", "a /0 prefix is refused (it is the whole internet)"
+	case p.Masked() != p:
+		return "host_bits", "host bits set: use " + p.Masked().String()
+	case p.Addr().Is4In6():
+		return "invalid", "write IPv4 networks in their IPv4 form"
+	}
+	return "invalid", "not a CIDR (address/prefix)"
+}
+
+// clipLine is a note's line: at most 64 characters.
+func clipLine(s string) string {
+	r := []rune(s)
+	if len(r) <= 64 {
+		return s
+	}
+	return string(r[:63]) + "…"
 }
 
 // domainAddrs are the main domain's A / AAAA records (unmapped), looked

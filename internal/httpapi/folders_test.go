@@ -144,6 +144,7 @@ var folderRoutes = []route{
 	{"GET", "/api/folders/media/op", ""},
 	{"GET", "/api/settings/local-networks", ""},
 	{"PUT", "/api/settings/local-networks", `{"networks":null}`},
+	{"POST", "/api/settings/local-networks/check", `{"networks":["10.0.0.0/8"]}`},
 }
 
 // checkAdminOnly: a delegate with every permission is 403 on each route,
@@ -212,6 +213,7 @@ func TestHubListenerRegistersFolderRoutes(t *testing.T) {
 		"POST /api/doctor/findings/{fp}/preview", "POST /api/doctor/findings/{fp}/apply",
 		"POST /api/doctor/findings/{fp}/mute", "DELETE /api/doctor/findings/{fp}/mute",
 		"GET /api/settings/local-networks", "PUT /api/settings/local-networks",
+		"POST /api/settings/local-networks/check",
 	}
 	n := map[string]int{}
 	for _, p := range e.s.hubMux().patterns {
@@ -501,6 +503,91 @@ func TestLocalNetworksAPI(t *testing.T) {
 	if strings.Count(got, ":ok:root:") != 3 || !strings.Contains(got, ":refused:root:") {
 		t.Errorf("audit = %s", got)
 	}
+}
+
+type localNetNote struct {
+	Index    int    `json:"index"`
+	Line     string `json:"line"`
+	Code     string `json:"code"`
+	Severity string `json:"severity"`
+	Text     string `json:"text"`
+}
+
+// TestLocalNetworksViewNotes (Plan 7b Task 3): GET and PUT answer
+// {networks, default, notes}, the notes judged on the list shown
+// (notes: [] for the defaults); a refused PUT keeps today's 400.
+func TestLocalNetworksViewNotes(t *testing.T) {
+	e := newFolderEnv(t, true)
+	resp, b := doAs(t, e.hub, "root", "GET", "/api/settings/local-networks", "")
+	if resp.StatusCode != 200 || resp.Header.Get("Cache-Control") != "no-store" || !strings.Contains(b, `"notes":[]`) {
+		t.Fatalf("defaults = %d %s", resp.StatusCode, b)
+	}
+	var v struct {
+		Networks []string       `json:"networks"`
+		Default  bool           `json:"default"`
+		Notes    []localNetNote `json:"notes"`
+	}
+	json.Unmarshal([]byte(mustDo(t, e.hub, "root", "PUT", "/api/settings/local-networks", `{"networks":["8.0.0.0/6","127.0.0.0/8"]}`, 200)), &v)
+	if v.Default || len(v.Notes) != 2 || v.Notes[0].Code != "broad" || v.Notes[0].Index != 0 || v.Notes[1].Code != "loopback" || v.Notes[1].Line != "127.0.0.0/8" {
+		t.Fatalf("saved = %+v", v)
+	}
+	json.Unmarshal([]byte(mustDo(t, e.hub, "root", "PUT", "/api/settings/local-networks", `{"networks":[]}`, 200)), &v)
+	if len(v.Notes) != 1 || v.Notes[0].Code != "empty" || v.Notes[0].Index != -1 {
+		t.Fatalf("empty = %+v", v)
+	}
+	r, b := doAs(t, e.hub, "root", "PUT", "/api/settings/local-networks", `{"networks":["10.0.0.1/8"]}`)
+	if r.StatusCode != 400 || !strings.Contains(b, `has host bits set (did you mean 10.0.0.0/8?)`) {
+		t.Fatalf("refused PUT = %d %s", r.StatusCode, b)
+	}
+}
+
+// TestLocalNetworksCheckRoute: POST …/check judges a list without
+// storing or auditing anything ({notes}); strict body, at most 256 lines
+// of at most 64 characters; folder admins on the Hub listener only.
+func TestLocalNetworksCheckRoute(t *testing.T) {
+	e := newFolderEnv(t, true)
+	before, _ := e.s.Hub.LocalNetworksView()
+	resp, b := doAs(t, e.hub, "root", "POST", "/api/settings/local-networks/check", `{"networks":["192.168.1.0/24","8.0.0.0/6","192.168.1.0/33"]}`)
+	if resp.StatusCode != 200 || resp.Header.Get("Cache-Control") != "no-store" {
+		t.Fatalf("check = %d %v %s", resp.StatusCode, resp.Header, b)
+	}
+	var v map[string][]localNetNote
+	if err := json.Unmarshal([]byte(b), &v); err != nil || len(v) != 1 {
+		t.Fatalf("check = %s", b)
+	}
+	n := v["notes"]
+	if len(n) != 2 || n[0].Index != 1 || n[0].Code != "broad" || n[0].Severity != "warn" || n[1].Index != 2 || n[1].Code != "invalid" || n[1].Severity != "bad" || n[1].Text != "not an IPv4 CIDR" {
+		t.Fatalf("notes = %+v", n)
+	}
+	if got := mustDo(t, e.hub, "root", "POST", "/api/settings/local-networks/check", `{"networks":["10.0.0.0/8"]}`, 200); !strings.Contains(got, `"notes":[]`) {
+		t.Fatalf("clean = %s", got)
+	}
+	after, isDefault := e.s.Hub.LocalNetworksView()
+	if !isDefault || strings.Join(after, ",") != strings.Join(before, ",") {
+		t.Fatalf("the check changed the list: %v %v", after, isDefault)
+	}
+	if a := e.auditActions(t, "settings.local_networks"); len(a) != 0 {
+		t.Fatalf("the check was audited: %v", a)
+	}
+	many := make([]string, 257)
+	for i := range many {
+		many[i] = `"10.0.0.0/8"`
+	}
+	long := `"` + strings.Repeat("1", 65) + `"`
+	for _, body := range []string{`{"networks":[` + strings.Join(many, ",") + `]}`, `{"networks":[` + long + `]}`,
+		``, `{}`, `{"networks":null}`, `{"networks":"10.0.0.0/8"}`, `{"networks":[],"x":1}`, `{"networks":[]} {}`} {
+		if code, b := e.do(t, "root", "POST", "/api/settings/local-networks/check", body); code != 400 {
+			t.Errorf("check %.60s = %d %s, want 400", body, code, b)
+		}
+	}
+	// 256 lines is the limit, not a refusal (too_many is a note).
+	got := mustDo(t, e.hub, "root", "POST", "/api/settings/local-networks/check", `{"networks":[`+strings.Join(many[:256], ",")+`]}`, 200)
+	if !strings.Contains(got, `"code":"too_many"`) {
+		t.Fatalf("256 lines = %.200s", got)
+	}
+	// Folder admins only, Hub listener only (checkAdminOnly covers the
+	// delegate's 403, no user's 401 and the people listener's 404).
+	checkAdminOnly(t, e, []route{{"POST", "/api/settings/local-networks/check", `{"networks":[]}`}})
 }
 
 // gateFixer blocks every later run of mode until gate closes; entered

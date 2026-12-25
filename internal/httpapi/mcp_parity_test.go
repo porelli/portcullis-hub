@@ -83,7 +83,8 @@ var sessionNoToolRoutes = map[string]string{
 // networkNoToolRoutes (Plan 7b, Settings → Network): UI-only reads that
 // describe a form, not an operation.
 var networkNoToolRoutes = map[string]string{
-	"GET /api/domains/providers": "the add-domain and token forms' credential fields; add_domain and replace_domain_token refuse wrong keys themselves",
+	"GET /api/domains/providers":              "the add-domain and token forms' credential fields; add_domain and replace_domain_token refuse wrong keys themselves",
+	"POST /api/settings/local-networks/check": "the local networks editor's per-line notes while typing (nothing stored); set_local_networks refuses a bad list itself",
 }
 
 // myEmailNoToolRoutes are the person's own code routes (people listener).
