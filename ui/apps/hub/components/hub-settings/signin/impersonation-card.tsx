@@ -19,8 +19,9 @@
  *   the eye, "<admin> is signed in as <person>", the warn badge "<n> min
  *   left" and "since 14:02 · reason “…” · until 14:32 (the Hub's time
  *   zone)", times in the Hub's zone (useHubTime), the minutes counting
- *   down from `until` once a minute (useNow); Stop… (data-signin-action=
- *   "imp-stop", data-user, data-admin).
+ *   down from `until` once a minute (the section's `now`, the same tick
+ *   as its status line); Stop… (data-signin-action="imp-stop", data-user,
+ *   data-admin), every row's off while one Stop runs.
  * - Stop…: confirm(), then POST /api/directory/users/{person}/
  *   impersonation/stop {}. A 404 (it already ended) counts as done; either
  *   way the list is read again.
@@ -46,7 +47,7 @@ import { shownRefusal } from '../../../lib/hub-settings/refusal';
 import { setSignInErr } from '../../../lib/hub-settings/signin/errs';
 import { minLeft, plural } from '../../../lib/hub-settings/signin/model';
 import { IMPERSONATIONS_KEY, useImpersonations } from '../../../lib/hub-settings/signin/queries';
-import { useHubTime, useNow } from '../../../lib/time/hub-time';
+import { useHubTime } from '../../../lib/time/hub-time';
 
 export const IMP_TITLE = 'Signing in as someone else';
 export const IMP_SWITCH = 'Let administrators sign in as another person';
@@ -107,10 +108,10 @@ function Row({ r, now, onStop, stopping }: { r: ImpersonationView; now: number; 
   );
 }
 
-export function ImpersonationCard() {
+/** now: the section's minute ticker (one for the status line and the badges, so they agree). */
+export function ImpersonationCard({ now }: { now: number }) {
   const qc = useQueryClient();
   const q = useImpersonations();
-  const now = useNow(60_000);
   const session = useSession();
   const switchId = React.useId();
   const [stopping, setStopping] = React.useState<string | null>(null);
@@ -245,7 +246,7 @@ export function ImpersonationCard() {
                 <p className="text-xs font-medium uppercase tracking-wide text-text-muted">Running now</p>
                 <ul className="space-y-2">
                   {running.map((r) => (
-                    <Row key={r.id} r={r} now={now} stopping={stopping === r.id} onStop={() => void onStop(r)} />
+                    <Row key={r.id} r={r} now={now} stopping={stopping !== null} onStop={() => void onStop(r)} />
                   ))}
                 </ul>
               </div>

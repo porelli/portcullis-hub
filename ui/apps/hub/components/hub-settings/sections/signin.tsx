@@ -17,7 +17,7 @@
  * place), and the impersonation card reads GET /api/impersonations on its
  * own, outside that gate. The status line is signinStatus(view, imp, now),
  * now ticking once a minute (the minutes left of a running
- * impersonation). The err slots start empty on each visit.
+ * impersonation); the card gets the same now, so its badges agree. The err slots start empty on each visit.
  */
 import * as React from 'react';
 import Link from 'next/link';
@@ -163,7 +163,7 @@ function SigninBody(_props: SectionProps) {
       )}
 
       {/* Outside the GET /api/signin gate: it reads useImpersonations() itself. */}
-      <ImpersonationCard />
+      <ImpersonationCard now={now} />
     </div>
   );
 }

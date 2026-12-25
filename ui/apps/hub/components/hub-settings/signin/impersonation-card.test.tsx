@@ -15,6 +15,7 @@ import { axe } from 'vitest-axe';
 import type { ImpersonationView, ImpersonationsView } from '@portcullis/api';
 import { ConfirmProvider, Toaster } from '@portcullis/ui';
 import { ImpersonationCard } from './impersonation-card';
+import { useNow } from '../../../lib/time/hub-time';
 import { AXE_RULES, stubWide } from '../../../test/test-render';
 import { countsInvalidated, refusal, seedCounts, type Call } from '../../../test/signin-cards';
 import { json, makeSession, mockApi, renderWithSession, type Route } from '../../../../../packages/ui/test/session-fixture';
@@ -56,6 +57,12 @@ const view = (over: Partial<ImpersonationsView> = {}): ImpersonationsView => ({
   ...over,
 });
 
+/** The card under one minute ticker, as the section passes its own. */
+function Ticking() {
+  const now = useNow(60_000);
+  return <ImpersonationCard now={now} />;
+}
+
 function mount(reads: Route[], routes: Record<string, Route> = {}) {
   stubWide(true);
   const calls: Call[] = [];
@@ -77,7 +84,7 @@ function mount(reads: Route[], routes: Record<string, Route> = {}) {
   mockApi(logged);
   const out = renderWithSession(
     <ConfirmProvider>
-      <ImpersonationCard />
+      <Ticking />
       <Toaster />
     </ConfirmProvider>
   );
@@ -111,6 +118,8 @@ describe('<ImpersonationCard>', () => {
     expect(within(row).getByText('root is signed in as alice')).toBeTruthy();
     expect(within(row).getByText('26 min left')).toBeTruthy();
     // The Hub's zone (Rome), not the browser's (Auckland: 02:02) nor UTC (13:02).
+    // The browser's zone really is Auckland here (so 14:02 can't be it by chance).
+    expect(new Date(ALICE.started).getHours()).toBe(2);
     expect(within(row).getByText('since 14:02 · reason “checking her quota” · until 14:32 (the Hub\'s time zone)')).toBeTruthy();
     expect(row.textContent).not.toContain('UTC');
     const stop = row.querySelector('[data-signin-action="imp-stop"]') as HTMLElement;
@@ -286,6 +295,29 @@ describe('<ImpersonationCard>', () => {
       'POST /api/directory/users/bob/impersonation/stop',
       'POST /api/directory/users/bob/impersonation/stop',
     ]);
+  });
+
+  it('every Stop is off while one runs', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(NOW);
+    let release!: () => void;
+    const held = new Promise<void>((r) => (release = r));
+    mount([() => json(view({ running: [ALICE, BOB] })), () => json(view({ running: [BOB] }))], {
+      'POST /api/directory/users/alice/impersonation/stop': async () => {
+        await held;
+        return new Response(null, { status: 204 });
+      },
+    });
+    await waitFor(() => expect(rowOf('imp-1')).not.toBeNull());
+    const stopOf = (id: string) => rowOf(id).querySelector('[data-signin-action="imp-stop"]') as HTMLButtonElement;
+    fireEvent.click(stopOf('imp-1'));
+    const dlg = await dialog();
+    fireEvent.click(within(dlg).getByRole('button', { name: 'Stop' }));
+    await waitFor(() => expect(stopOf('imp-1')).toBeDisabled());
+    expect(stopOf('imp-2')).toBeDisabled();
+    release();
+    await waitFor(() => expect(rowOf('imp-1')).toBeNull());
+    expect(stopOf('imp-2')).not.toBeDisabled();
   });
 
   it('nobody running, and a load error in place', async () => {
