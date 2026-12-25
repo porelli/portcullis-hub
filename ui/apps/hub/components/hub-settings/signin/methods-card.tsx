@@ -152,7 +152,7 @@ export function MethodsCard({ view }: { view: SignInView }) {
     <SettingsCard id="methods" title="Sign-in methods" sub={METHODS_SUB}>
       {wide ? (
         <>
-          <table className="w-full text-left text-sm">
+          <table className="w-full text-left text-sm [overflow-wrap:anywhere]">
             <thead>
               <tr className="text-xs text-text-muted">
                 <th scope="col" className="py-1 pr-3 font-medium">
@@ -178,7 +178,7 @@ export function MethodsCard({ view }: { view: SignInView }) {
           <p className="mt-2 text-xs text-text-muted">{METHODS_FOOT}</p>
         </>
       ) : (
-        <ul className="list-none">
+        <ul className="list-none [overflow-wrap:anywhere]">
           {methods.map((m) => (
             <CardRow key={m.id} m={m} total={total} />
           ))}

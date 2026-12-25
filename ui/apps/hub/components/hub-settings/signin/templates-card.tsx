@@ -81,7 +81,7 @@ function Problem({ text }: { text: string }) {
   return (
     <span data-signin-problem="" className="mt-0.5 flex items-start gap-1 text-sm text-warn-text">
       <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-      <span className="min-w-0 break-words">{text}</span>
+      <span className="min-w-0 [overflow-wrap:anywhere]">{text}</span>
     </span>
   );
 }
@@ -112,7 +112,7 @@ function TemplateSwitch({ t }: { t: SignInTemplateView }) {
         data-id={t.id}
       />
       {locked ? (
-        <p id={whyId} className="mt-0.5 max-w-xs break-words text-xs text-text-muted">
+        <p id={whyId} className="mt-0.5 max-w-xs [overflow-wrap:anywhere] text-xs text-text-muted">
           {inUseWhy(t)}
         </p>
       ) : null}
@@ -134,18 +134,18 @@ function TableRow({ t, view, onEdit }: { t: SignInTemplateView; view: SignInView
     <tr data-signin-template-row={t.id} className="border-t border-border align-top">
       <td className="py-2 pr-3">
         <div className="flex flex-wrap items-center gap-1.5">
-          <b className="break-words">{t.name}</b>
+          <b className="[overflow-wrap:anywhere]">{t.name}</b>
           <Badges t={t} isDefault={t.id === view.default} />
         </div>
       </td>
       <td className="py-2 pr-3 text-sm">
-        <span className="break-words">{t.sentence}</span>
+        <span className="[overflow-wrap:anywhere]">{t.sentence}</span>
         {t.problem ? <Problem text={t.problem} /> : null}
       </td>
       <td className="py-2 pr-3">
         <Score tenths={t.score ? t.score.tenths : 0} />
       </td>
-      <td className="py-2 pr-3 text-sm break-words">{usedByText(t)}</td>
+      <td className="py-2 pr-3 text-sm [overflow-wrap:anywhere]">{usedByText(t)}</td>
       <td className="py-1 pr-3">
         <TemplateSwitch t={t} />
       </td>
@@ -161,13 +161,13 @@ function CardRow({ t, view, onEdit }: { t: SignInTemplateView; view: SignInView;
     <li data-signin-template-row={t.id} className="space-y-1 border-t border-border py-2 first:border-t-0">
       <div className="flex items-start justify-between gap-2">
         <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-          <span className="break-words font-medium">{t.name}</span>
+          <span className="[overflow-wrap:anywhere] font-medium">{t.name}</span>
           <Badges t={t} isDefault={t.id === view.default} />
         </div>
         <TemplateSwitch t={t} />
       </div>
-      <p className="break-words text-sm">{t.sentence}</p>
-      <p className="break-words text-sm text-text-muted">
+      <p className="[overflow-wrap:anywhere] text-sm">{t.sentence}</p>
+      <p className="[overflow-wrap:anywhere] text-sm text-text-muted">
         <Score tenths={t.score ? t.score.tenths : 0} /> · used by {usedByText(t)}
       </p>
       {t.problem ? <Problem text={t.problem} /> : null}
@@ -280,7 +280,7 @@ export function TemplatesCard({ view, onEdit, onNew }: TemplatesCardProps) {
       }
     >
       {wide ? (
-        <table className="w-full text-left text-sm">
+        <table className="w-full text-left text-sm [overflow-wrap:anywhere]">
           <thead>
             <tr className="text-xs text-text-muted">
               <th scope="col" className="py-1 pr-3 font-medium">
@@ -311,7 +311,7 @@ export function TemplatesCard({ view, onEdit, onNew }: TemplatesCardProps) {
         </table>
       ) : (
         <>
-          <ul className="list-none">
+          <ul className="list-none [overflow-wrap:anywhere]">
             {shown.map((t) => (
               <CardRow key={t.id} t={t} view={view} onEdit={onEdit} />
             ))}
