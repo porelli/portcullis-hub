@@ -276,6 +276,28 @@ for (const theme of ['dark', 'light'] as const) {
       await expectNoHorizontalScroll(page);
     });
 
+    test('a credentialed URL leaves no trace', async ({ page }) => {
+      const consoleLines: string[] = [];
+      page.on('console', (m) => consoleLines.push(m.text()));
+      const routes = await routeSSHSources(page, 'base');
+      await openSources(page);
+      const secret = 'tok-7g-secret';
+      const typed = `https://bob:${secret}@git.example.org/me/t.git`;
+      await srcRoot(page).locator('#source-name').fill('my-private');
+      await srcRoot(page).locator('#source-url').fill(typed);
+      await srcRoot(page).locator('[data-src-add]').click();
+      await expect(toast(page, 'Source "my-private" added')).toBeVisible();
+      await expect(srcRoot(page).locator('#source-url')).toHaveValue('');
+      // The row shows the Hub's cleaned URL only.
+      await expect(row(page, 'my-private')).toContainText('https://git.example.org/me/t.git');
+      // The typed URL went to the Hub once, and nowhere else: the DOM, storage, the page URL, the console.
+      expect(routes.sent.filter((s) => s.path === '/api/sources/add').map((s) => s.body)).toEqual([{ name: 'my-private', url: typed }]);
+      expect(await page.content()).not.toContain(secret);
+      expect(await page.evaluate(() => JSON.stringify({ ...localStorage }) + JSON.stringify({ ...sessionStorage }))).not.toContain(secret);
+      expect(page.url()).not.toContain(secret);
+      expect(consoleLines.filter((l) => l.includes(secret))).toEqual([]);
+    });
+
     test('remove refused in use', async ({ page, pageErrors }) => {
       const routes = await routeSSHSources(page, 'remove-in-use');
       await openSources(page);

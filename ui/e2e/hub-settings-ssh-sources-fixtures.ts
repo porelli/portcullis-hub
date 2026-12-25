@@ -59,7 +59,9 @@ export { FRESH_CODE };
 export const DEFAULT_URL = 'https://github.com/porelli/portcullis-templates.git';
 /** my-templates' cleaned URL (its stored one carries a credential: never sent). */
 export const MINE_URL = 'https://git.example.org/me/templates.git';
-export const MINE_ERROR = 'fatal: could not read from remote repository (403)';
+/** The Hub's fixed words for a failed pull (internal/hub/sources.go SyncSources), never git's output. */
+export const MINE_ERROR =
+  'git pull --ff-only failed (unreachable remote, or local edits from Expert mode block the fast-forward; see the Hub log) — the previous version is kept';
 
 export const RECORDED_SOURCE_LIST: SourceView[] = [
   { name: 'portcullis', url: DEFAULT_URL, credentials: false, default: true, apps: ['jellyfin'] },
@@ -223,12 +225,15 @@ export async function routeSSHSources(page: Page, scenario: SSHSourcesScenario):
     return answer(route, { last: state.last, status: 'synced' });
   });
 
-  // Add: the Hub keeps the cleaned URL only (these e2e URLs carry no credential).
+  // Add: as the Hub, only the cleaned URL is kept (scheme://host/path), and user info becomes credentials: true.
   await page.route(on('/api/sources/add'), (route) => {
     if (method(route) !== 'POST') return route.fallback();
     const b = bodyOf(route);
     const name = String(b.name ?? '');
-    state.sources = [...state.sources, { name, url: String(b.url ?? ''), credentials: false, default: false, apps: [] }];
+    const u = new URL(String(b.url ?? ''));
+    const credentials = !!(u.username || u.password);
+    const url = `${u.protocol}//${u.host}${u.pathname}`;
+    state.sources = [...state.sources, { name, url, credentials, default: false, apps: [] }];
     own.sources = true;
     return answer(route, { name, status: 'added' });
   });
