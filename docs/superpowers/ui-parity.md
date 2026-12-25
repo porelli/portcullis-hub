@@ -17,10 +17,10 @@ Columns: area | item | old source file:line | old test files | new test.
 | Backups (Plan 4) | 46 / 46 |
 | Doctor + Usage + Live (Plan 5) | 135 / 135 |
 | Access (Plan 6) | 49 / 49 |
-| Settings (Plan 7) | 184 / 481 |
+| Settings (Plan 7) | 186 / 481 |
 | Audit + confirm page (Plan 8) | 27 / 27 |
 | people.<domain> (Plan 9) | 0 / 460 |
-| Total | 1024 / 1806 |
+| Total | 1026 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -1141,8 +1141,8 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Settings (Plan 7) | hook `data-mail-version` | web/mail.js:47 | webui_mail_test.go, webui_nav_test.go | new test: ui/apps/hub/components/hub-settings/mail/mail-server-card.test.tsx::closed, none and wired states by data-mail-state
 - [x] Settings (Plan 7) | hook `data-mail-mode` | web/mail.js:48 | webui_mail_test.go, webui_nav_test.go | new test: ui/apps/hub/components/hub-settings/mail/mail-server-card.test.tsx::closed, none and wired states by data-mail-state
 - [x] Settings (Plan 7) | hook `data-mail-act` | web/mail.js:49 | webui_mail_test.go | new test: ui/apps/hub/components/hub-settings/mail/mail-server-card.test.tsx::closed, none and wired states by data-mail-state
-- [ ] Settings (Plan 7) | hook `data-mail-from` | web/mail.js:49 | webui_mail_test.go, webui_nav_test.go | new test: —
-- [ ] Settings (Plan 7) | value `data-mail-act="switch"` | web/mail.js:49 | webui_mail_test.go | new test: —
+- [x] Settings (Plan 7) | hook `data-mail-from` | web/mail.js:49 | webui_mail_test.go, webui_nav_test.go | new test: ui/apps/hub/components/hub-settings/mail/mail-server-card.test.tsx::Switch opens the dialog from the wired provider
+- [x] Settings (Plan 7) | value `data-mail-act="switch"` | web/mail.js:49 | webui_mail_test.go | new test: ui/apps/hub/components/hub-settings/mail/mail-server-card.test.tsx::Switch opens the dialog from the wired provider
 - [x] Settings (Plan 7) | value `data-mail-act="unwire"` | web/mail.js:50 | webui_mail_test.go | new test: ui/apps/hub/components/hub-settings/mail/mail-server-card.test.tsx::closed, none and wired states by data-mail-state
 - [x] Settings (Plan 7) | hook `data-mail-void-text` | web/mail.js:51 | webui_mail_test.go, webui_nav_test.go | new test: ui/apps/hub/components/hub-settings/mail/mail-server-card.test.tsx::void: the words and Retry opens the op sheet
 - [x] Settings (Plan 7) | hook `data-mail-void` | web/mail.js:51 | webui_mail_test.go, webui_nav_test.go | new test: ui/apps/hub/components/hub-settings/mail/mail-server-card.test.tsx::void: the words and Retry opens the op sheet

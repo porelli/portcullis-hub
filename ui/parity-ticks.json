@@ -979,6 +979,8 @@
   "Settings (Plan 7) | hook `data-mail-mode`": "ui/apps/hub/components/hub-settings/mail/mail-server-card.test.tsx::closed, none and wired states by data-mail-state",
   "Settings (Plan 7) | hook `data-mail-act`": "ui/apps/hub/components/hub-settings/mail/mail-server-card.test.tsx::closed, none and wired states by data-mail-state",
   "Settings (Plan 7) | value `data-mail-act=\"unwire\"`": "ui/apps/hub/components/hub-settings/mail/mail-server-card.test.tsx::closed, none and wired states by data-mail-state",
+  "Settings (Plan 7) | value `data-mail-act=\"switch\"`": "ui/apps/hub/components/hub-settings/mail/mail-server-card.test.tsx::Switch opens the dialog from the wired provider",
+  "Settings (Plan 7) | hook `data-mail-from`": "ui/apps/hub/components/hub-settings/mail/mail-server-card.test.tsx::Switch opens the dialog from the wired provider",
   "Settings (Plan 7) | hook `data-mail-off`": "ui/apps/hub/components/hub-settings/mail/mail-server-card.test.tsx::closed, none and wired states by data-mail-state",
   "Settings (Plan 7) | hook `data-mail-kube`": "ui/apps/hub/components/hub-settings/mail/mail-server-card.test.tsx::kube shows only the Kubernetes note",
   "Settings (Plan 7) | hook `data-mail-void`": "ui/apps/hub/components/hub-settings/mail/mail-server-card.test.tsx::void: the words and Retry opens the op sheet",

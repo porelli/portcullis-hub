@@ -177,6 +177,60 @@ describe('<MailServerCard>', () => {
     expect(await screen.findByRole('dialog', { name: 'Unwire Stalwart as the mail server?' })).toBeTruthy();
   });
 
+  it('Switch opens the dialog from the wired provider', async () => {
+    const view = (label: string) =>
+      json({
+        wired: false,
+        mode: '',
+        provider: null,
+        void: null,
+        held: null,
+        refused_because: [],
+        warning: '',
+        admin_view: false,
+        label,
+        switch_phrase: '2 mailboxes start empty',
+        fresh_auth: null,
+      });
+    const servers: MailServer[] = [
+      { id: 'mailcow', label: 'mailcow · Home' },
+      { id: 'stalwart', label: 'Stalwart' },
+      { id: 'maddy', label: '' },
+    ];
+    serve({
+      'GET /api/instances/mailcow/mail-provider': () => view('mailcow'),
+      'GET /api/instances/maddy/mail-provider': () => view('maddy'),
+    });
+    mount(mailView(), mailStatus(mailProvider({ label: 'Stalwart' })), servers);
+    await card();
+    const sw = act('switch')!;
+    expect(sw).toHaveAttribute('data-mail-act', 'switch');
+    expect(sw).toHaveAttribute('data-mail-from', 'stalwart');
+    await userEvent.click(sw);
+    const dlg = await screen.findByRole('dialog', { name: 'Switch the mail server' });
+    // from (the hook's id) and fromLabel (the provider's label) in the sub line.
+    expect(dlg).toHaveAccessibleDescription('from Stalwart (stalwart)');
+    // The candidates: every installed mail server but from, in order.
+    expect(
+      within(dlg)
+        .getAllByRole('option')
+        .map((o) => (o as HTMLOptionElement).value)
+    ).toEqual(['mailcow', 'maddy']);
+    await waitFor(() => expect(q('[data-mail-switch-fresh]')).toHaveTextContent('Stalwart stays wired, read-only'));
+    await userEvent.click(within(dlg).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    cleanup();
+
+    // No label: the template's id names it.
+    serve({ 'GET /api/instances/mailcow/mail-provider': () => view('mailcow') });
+    mount(mailView(), mailStatus(mailProvider({ label: '', template: 'stalwart-mail' })), servers);
+    await card();
+    await userEvent.click(act('switch')!);
+    expect(await screen.findByRole('dialog', { name: 'Switch the mail server' })).toHaveAccessibleDescription(
+      'from stalwart-mail (stalwart)'
+    );
+  });
+
   it('kube shows only the Kubernetes note', async () => {
     serve();
     const { container } = mount(

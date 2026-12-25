@@ -208,7 +208,12 @@ function WiredState({
       )}
       {p.admin_view && <AdminViewCard label={label} />}
       {open === 'switch' && (
-        <MailSwitchDialog from={p.instance} candidates={candidates} onClose={() => setOpen(null)} />
+        <MailSwitchDialog
+          from={p.instance}
+          fromLabel={label}
+          candidates={candidates}
+          onClose={() => setOpen(null)}
+        />
       )}
       {open === 'unwire' && <UnwireDialog from={p.instance} label={label} onClose={() => setOpen(null)} />}
     </div>
