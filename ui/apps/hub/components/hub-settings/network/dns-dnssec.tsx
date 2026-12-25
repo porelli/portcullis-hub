@@ -25,8 +25,8 @@ import { Copy, ShieldCheck } from 'lucide-react';
 import { api, unwrap, type DNSPlanDNSSEC } from '@portcullis/api';
 import { Badge, Button, Mono, cn, confirm, toast } from '@portcullis/ui';
 import { dnssecState, dsLine } from '../../../lib/hub-settings/network/model';
-import { invalidateNetwork, useDNSProviders, useDomains } from '../../../lib/hub-settings/network/queries';
-import { ServerCommand, WRAP } from './dns-records';
+import { invalidateNetwork, invalidateNetworkButPlans, useDNSProviders, useDomains } from '../../../lib/hub-settings/network/queries';
+import { ServerCommand, WRAP, waitProps } from './dns-records';
 
 const list = <T,>(v: T[] | null | undefined): T[] => (Array.isArray(v) ? v : []);
 
@@ -53,17 +53,20 @@ export function signZone(opts: { name: string; zone: string; provider: string; o
     onApprove: async () => {
       try {
         await unwrap(await api.POST('/api/domains/{name}/dnssec', { params: { path: { name } }, body: { enable: true } }));
-      } finally {
+      } catch (err) {
         void invalidateNetwork(qc);
+        throw err;
       }
       toast.success(`Turning on DNSSEC signing for ${zone}: add the DS it shows at your registrar.`);
+      // The refresh bump reads this plan again: the rest is invalidated.
       onDone();
+      void invalidateNetworkButPlans(qc);
     },
   });
 }
 
 /** Turn on DNSSEC signing…: mounted only where the server says can_sign. */
-function SignButton({ name, zone, onSigned }: { name: string; zone: string; onSigned: () => void }) {
+function SignButton({ name, zone, onSigned, stale }: { name: string; zone: string; onSigned: () => void; stale: boolean }) {
   const qc = useQueryClient();
   const domains = useDomains().data?.list;
   const providers = useDNSProviders().data;
@@ -77,7 +80,10 @@ function SignButton({ name, zone, onSigned }: { name: string; zone: string; onSi
         variant="outline"
         size="sm"
         data-dnssec-sign=""
-        onClick={() => void signZone({ name, zone, provider, onDone: onSigned, qc })}
+        {...waitProps(stale)}
+        onClick={() => {
+          if (!stale) void signZone({ name, zone, provider, onDone: onSigned, qc });
+        }}
       >
         <ShieldCheck className="h-4 w-4" aria-hidden="true" />
         Turn on DNSSEC signing…
@@ -95,9 +101,11 @@ export interface DNSDNSSECProps {
   name: string;
   /** After signing was accepted: read the plan again with refresh. */
   onSigned: () => void;
+  /** The plan shown is the one read before (a refresh is loading): signing waits for it. */
+  stale?: boolean;
 }
 
-export function DNSDNSSEC({ d, main, name, onSigned }: DNSDNSSECProps) {
+export function DNSDNSSEC({ d, main, name, onSigned, stale = false }: DNSDNSSECProps) {
   const x = (d ?? {}) as Partial<DNSPlanDNSSEC>;
   const zone = typeof x.zone === 'string' && x.zone ? x.zone : name;
   const state = dnssecState((x.state ?? '') as DNSPlanDNSSEC['state']);
@@ -131,11 +139,11 @@ export function DNSDNSSEC({ d, main, name, onSigned }: DNSDNSSECProps) {
           {ds.map((r, i) => (
             <li key={i} className="flex min-w-0 items-start gap-2 rounded border border-border px-2 py-1">
               <span className="min-w-0 flex-1 text-xs">
-                <span className="text-text-muted">key tag</span> {String(r.key_tag)} ·{' '}
-                <span className="text-text-muted">algorithm</span> {String(r.algorithm)} ·{' '}
-                <span className="text-text-muted">digest type</span> {String(r.digest_type)}
+                <span className="text-text-muted">key tag</span> {r.key_tag ?? '—'} ·{' '}
+                <span className="text-text-muted">algorithm</span> {r.algorithm ?? '—'} ·{' '}
+                <span className="text-text-muted">digest type</span> {r.digest_type ?? '—'}
                 <br />
-                <Mono className={cn('text-xs', WRAP)}>{String(r.digest)}</Mono>
+                <Mono className={cn('text-xs', WRAP)}>{r.digest ?? '—'}</Mono>
               </span>
               <Button
                 type="button"
@@ -164,7 +172,7 @@ export function DNSDNSSEC({ d, main, name, onSigned }: DNSDNSSECProps) {
           ))}
         </ul>
       ) : null}
-      {!main && x.can_sign === true ? <SignButton name={name} zone={zone} onSigned={onSigned} /> : null}
+      {!main && x.can_sign === true ? <SignButton name={name} zone={zone} onSigned={onSigned} stale={stale} /> : null}
       {main && x.state && x.state !== 'secure' ? <ServerCommand set="dnssec" /> : null}
     </div>
   );

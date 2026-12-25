@@ -41,7 +41,7 @@ import {
   toast,
 } from '@portcullis/ui';
 import { mainCommand, mainFix, severityVariant } from '../../../lib/hub-settings/network/model';
-import { invalidateNetwork } from '../../../lib/hub-settings/network/queries';
+import { invalidateNetwork, invalidateNetworkButPlans } from '../../../lib/hub-settings/network/queries';
 import { refusalOf } from '../../../lib/hub-settings/refusal';
 
 /** DNSApplyBody's sets. The item's set is sent as the server named it: can_fix is the server's, and it judges the body. */
@@ -81,7 +81,7 @@ function Status({ item }: { item: DNSPlanItem }) {
   const steps = list(item.steps);
   return (
     <div className="min-w-0">
-      <Badge variant={severityVariant(item.severity)}>{String(item.status)}</Badge>
+      <Badge variant={severityVariant(item.severity)}>{item.status ?? '—'}</Badge>
       {steps.length ? (
         <ul className={cn('mt-1 list-disc pl-4 text-xs text-text-muted', WRAP)}>
           {steps.map((s, i) => (
@@ -111,9 +111,14 @@ export interface DNSRecordsProps {
   compact?: boolean;
   /** After a Fix was accepted: read the plan again with refresh. */
   onWritten: () => void;
+  /** The plan shown is the one read before (a refresh is loading): no Fix until it answers. */
+  stale?: boolean;
 }
 
-export function DNSRecords({ name, items, main, compact, onWritten }: DNSRecordsProps) {
+/** A write control's props while the plan is being read again (shared with the DNSSEC block). */
+export const waitProps = (waiting: boolean) => (waiting ? { disabled: true, 'aria-busy': true as const } : {});
+
+export function DNSRecords({ name, items, main, compact, onWritten, stale = false }: DNSRecordsProps) {
   const qc = useQueryClient();
   const rows = list(items);
   const busyRef = React.useRef(new Set<string>());
@@ -122,7 +127,7 @@ export function DNSRecords({ name, items, main, compact, onWritten }: DNSRecords
 
   const fix = async (item: DNSPlanItem) => {
     const set = item.set;
-    if (main || !item.can_fix || busyRef.current.has(set)) return;
+    if (main || stale || !item.can_fix || busyRef.current.has(set)) return;
     busyRef.current.add(set);
     setBusy(new Set(busyRef.current));
     const key = itemKey(item);
@@ -134,13 +139,15 @@ export function DNSRecords({ name, items, main, compact, onWritten }: DNSRecords
     try {
       await unwrap(await api.POST('/api/domains/{name}/dns/apply', { params: { path: { name } }, body: { sets: [set as ApplySet] } }));
       toast.success(`Writing the ${set} records of ${name}.`);
+      // The refresh bump reads this plan again: the rest is invalidated.
       onWritten();
+      void invalidateNetworkButPlans(qc);
     } catch (err) {
       setRefused((r) => ({ ...r, [key]: refusalOf(err).text }));
+      void invalidateNetwork(qc);
     } finally {
       busyRef.current.delete(set);
       setBusy(new Set(busyRef.current));
-      void invalidateNetwork(qc);
     }
   };
 
@@ -155,8 +162,7 @@ export function DNSRecords({ name, items, main, compact, onWritten }: DNSRecords
         size="sm"
         data-dns-fix={item.set}
         aria-label={`Fix the ${item.set} records`}
-        disabled={busy.has(item.set)}
-        aria-busy={busy.has(item.set) || undefined}
+        {...waitProps(stale || busy.has(item.set))}
         className={wide ? 'w-full' : undefined}
         onClick={() => void fix(item)}
       >
@@ -177,9 +183,9 @@ export function DNSRecords({ name, items, main, compact, onWritten }: DNSRecords
           return (
             <div key={`${key}#${i}`} data-dns-item={key} className="min-w-0 rounded border border-border p-3 text-sm">
               <div className="flex min-w-0 flex-wrap items-center gap-2">
-                <Mono className={cn('min-w-0 flex-1 text-xs', WRAP)}>{it.name}</Mono>
-                <span className="font-mono text-xs">{it.type}</span>
-                <Badge variant={severityVariant(it.severity)}>{String(it.status)}</Badge>
+                <Mono className={cn('min-w-0 flex-1 text-xs', WRAP)}>{it.name ?? '—'}</Mono>
+                <span className="font-mono text-xs">{it.type ?? '—'}</span>
+                <Badge variant={severityVariant(it.severity)}>{it.status ?? '—'}</Badge>
               </div>
               <dl className="mt-2 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1">
                 <dt className="text-xs text-text-muted">wanted</dt>
@@ -232,11 +238,11 @@ export function DNSRecords({ name, items, main, compact, onWritten }: DNSRecords
           return (
             <React.Fragment key={`${key}#${i}`}>
               <TableRow data-dns-item={key} className="align-top">
-                <TableCell className={cn('text-xs', WRAP)}>{it.set}</TableCell>
+                <TableCell className={cn('text-xs', WRAP)}>{it.set ?? '—'}</TableCell>
                 <TableCell>
-                  <Mono className={cn('text-xs', WRAP)}>{it.name}</Mono>
+                  <Mono className={cn('text-xs', WRAP)}>{it.name ?? '—'}</Mono>
                 </TableCell>
-                <TableCell className="font-mono text-xs">{it.type}</TableCell>
+                <TableCell className="font-mono text-xs">{it.type ?? '—'}</TableCell>
                 <TableCell>
                   <Values values={it.want} />
                 </TableCell>

@@ -152,8 +152,13 @@ describe('a plan’s records', () => {
     await waitFor(() =>
       expect(sent.some((s) => s.method === 'GET' && s.path === `/api/domains/${NAME}/dns` && s.query === '?refresh=1')).toBe(true)
     );
-    // invalidateNetwork: the domains list is read again too.
+    // The rest of the Network reads are invalidated: the domains list is read again too.
     await waitFor(() => expect(sent.filter((s) => s.method === 'GET' && s.path === '/api/domains').length).toBeGreaterThan(0));
+    // The plan is read once more, with refresh: no extra GET of the old key.
+    await new Promise((r) => setTimeout(r, 30));
+    expect(sent.filter((s) => s.method === 'GET' && s.path === `/api/domains/${NAME}/dns`).map((s) => s.query)).toEqual(['', '?refresh=1']);
+    // The Fix button stays mounted (the plan stays drawn while it reads).
+    expect(fix.isConnected).toBe(true);
     expect(writes(sent)).toHaveLength(1);
   });
 

@@ -47,6 +47,34 @@ describe('a DNS plan', () => {
     expect((await axe(container, AXE_RULES)).violations).toEqual([]);
   });
 
+  it('check again keeps the plan and the focus while it reads; writes wait', async () => {
+    let release: () => void = () => {};
+    let n = 0;
+    const sent = serveNetwork({
+      [`GET /api/domains/${NAME}/dns`]: async () => {
+        if (n++ > 0) await new Promise<void>((r) => (release = r));
+        return json(mockPlan(NAME));
+      },
+    });
+    const { container } = renderNetwork(<DNSPlan target={{ name: NAME }} />);
+    await waitFor(() => expect(container.querySelector('[data-dns-item]')).not.toBeNull());
+    const again = container.querySelector<HTMLButtonElement>('[data-dns-refresh]')!;
+    const item = container.querySelector('[data-dns-item]')!;
+    again.focus();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(sent.filter((s) => s.query === '?refresh=1')).toHaveLength(1));
+    // The plan read before stays drawn, the focus stays, Fix and signing wait.
+    expect(container.textContent).not.toContain('Loading the DNS plan…');
+    expect(container.querySelector('[data-dns-item]')).toBe(item);
+    expect(document.activeElement).toBe(again);
+    expect(container.querySelector('[data-dns-fix="caa"]')).toBeDisabled();
+    expect(container.querySelector('[data-dnssec-sign]')).toBeDisabled();
+    release();
+    await waitFor(() => expect(container.querySelector('[data-dns-fix="caa"]')).not.toBeDisabled());
+    expect(container.querySelector('[data-dnssec-sign]')).not.toBeDisabled();
+    expect(document.activeElement).toBe(again);
+  });
+
   it('a failed read says so and can be tried again', async () => {
     let n = 0;
     serveNetwork({

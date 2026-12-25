@@ -12,7 +12,7 @@
  * api.POST from their own handlers (creds.ts).
  */
 import * as React from 'react';
-import { useQuery, type QueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useQuery, type QueryClient } from '@tanstack/react-query';
 import {
   api,
   unwrap,
@@ -74,11 +74,14 @@ export function useDNSProviders() {
 /**
  * A domain's DNS plan (GET /api/domains/{name}/dns) or the main domain's
  * ('main': GET /api/dns/main). Bumping `refresh` (Check again, after a Fix)
- * reads a new key, and refresh > 0 sends ?refresh=1.
+ * reads a new key, and refresh > 0 sends ?refresh=1. The plan read before
+ * stays shown (placeholderData) while the new key loads, so the panel and
+ * focus stay put; isPlaceholderData tells writes to wait.
  */
 export function useDNSPlan(name: string | 'main', refresh: number) {
   return useQuery({
     queryKey: ['dns', name, refresh],
+    placeholderData: keepPreviousData,
     queryFn: async (): Promise<DNSPlan> => {
       const query = refresh > 0 ? { refresh: '1' as const } : undefined;
       if (name === 'main') return unwrap<DNSPlan>(await api.GET('/api/dns/main', { params: { query } }));
@@ -146,6 +149,20 @@ export function useLocalNetsCheck(lines: string[], enabled = true): LocalNetsChe
     if (answer.error) out.error = answer.error;
     return out;
   }, [enabled, answer, key]);
+}
+
+/**
+ * After a write on one DNS plan that the plan already reads again itself
+ * (its refresh bump): everything invalidateNetwork reaches but the plans,
+ * so the plan isn't read twice.
+ */
+export function invalidateNetworkButPlans(qc: QueryClient): Promise<void> {
+  return Promise.all([
+    qc.invalidateQueries({ queryKey: ['domains'] }),
+    qc.invalidateQueries({ queryKey: LOCAL_NETWORKS_KEY }),
+    qc.invalidateQueries({ queryKey: ['vpn'] }),
+    invalidateSettingsCounts(qc),
+  ]).then(() => undefined);
 }
 
 /**

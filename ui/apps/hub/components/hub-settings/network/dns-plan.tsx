@@ -11,8 +11,10 @@
  * ?refresh=1; a read, so it works while impersonating. The main plan says
  * it is read-only, and never offers Fix or signing whatever the server's
  * flags say (its fixes are the server command, as text). Then the records,
- * the CAA and the DNSSEC. "Loading the DNS plan…" while it loads; a failed
- * read says so with Try again. Nothing polls.
+ * the CAA and the DNSSEC. "Loading the DNS plan…" on the first read only:
+ * while a refresh loads, the plan read before stays drawn (focus stays
+ * put) and Fix / signing wait for the answer. A failed read says so with
+ * Try again. Nothing polls.
  */
 import * as React from 'react';
 import { RefreshCw } from 'lucide-react';
@@ -41,14 +43,16 @@ export function DNSPlan({ target, compact }: DNSPlanProps) {
   const { short } = useHubTime();
   const again = React.useCallback(() => setRefresh((r) => r + 1), []);
   const plan = q.data;
+  // The plan read before, shown while Check again / a write's refresh loads.
+  const stale = q.isPlaceholderData;
 
   let body: React.ReactNode;
   if (plan) {
     body = (
       <>
-        <DNSRecords name={name} items={plan.items} main={main} compact={compact} onWritten={again} />
+        <DNSRecords name={name} items={plan.items} main={main} compact={compact} onWritten={again} stale={stale} />
         <DNSCAA caa={plan.caa} />
-        <DNSDNSSEC d={plan.dnssec} main={main} name={name} onSigned={again} />
+        <DNSDNSSEC d={plan.dnssec} main={main} name={name} onSigned={again} stale={stale} />
       </>
     );
   } else if (q.isError) {
@@ -63,7 +67,7 @@ export function DNSPlan({ target, compact }: DNSPlanProps) {
         <b className={cn('min-w-0', WRAP)}>DNS plan of {plan?.name || name}</b>
         {plan?.checked_at ? <span className="text-xs text-text-muted">checked {short(plan.checked_at)}</span> : null}
         <span className="flex-1" />
-        <Button type="button" variant="ghost" size="sm" data-dns-refresh="" onClick={again}>
+        <Button type="button" variant="ghost" size="sm" data-dns-refresh="" aria-busy={stale || undefined} onClick={again}>
           <RefreshCw className="h-4 w-4" aria-hidden="true" />
           Check again
         </Button>
