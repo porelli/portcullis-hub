@@ -218,7 +218,7 @@ describe('network queries', () => {
     vi.useFakeTimers();
     const fetchMock = mockApi({
       'GET /api/domains': () => json([domain('a.example.org')]),
-      'GET /api/domains/providers': () => json(PROVIDERS),
+      'GET /api/domains/providers': () => json({ providers: PROVIDERS }),
       'GET /api/domains/a.example.org/dns': () => json(PLAN),
       'GET /api/settings/local-networks': () => json(NETS),
       'POST /api/settings/local-networks/check': () => json({ notes: [] }),
@@ -255,7 +255,7 @@ describe('network queries', () => {
   it('invalidateNetwork refreshes domains, plans, local networks, VPN and the counts', async () => {
     const fetchMock = mockApi({
       'GET /api/domains': () => json([domain('a.example.org')]),
-      'GET /api/domains/providers': () => json(PROVIDERS),
+      'GET /api/domains/providers': () => json({ providers: PROVIDERS }),
       'GET /api/domains/a.example.org/dns': () => json(PLAN),
       'GET /api/settings/local-networks': () => json(NETS),
       'GET /api/nav-counts': () => json(NAV),

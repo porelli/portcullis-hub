@@ -851,5 +851,20 @@
   "Settings (Plan 7) | fresh-auth `PortcullisFreshAuth.start`": "ui/apps/hub/components/hub-settings/card-footer.test.tsx::a fresh Save opens the sign-in window inside the click",
   "Settings (Plan 7) | route `/^settings\\/(network|ai)\\?(.+)$/`": "ui/e2e/settings-shell.spec.ts::old hashes land",
   "Settings (Plan 7) | route `/^settings(?:\\/([a-z]+))?$/`": "ui/e2e/settings-shell.spec.ts::old hashes land",
-  "Settings (Plan 7) | test `TestSettingsControlsStyled`": "ui/e2e/settings-shell.spec.ts::settings page"
+  "Settings (Plan 7) | test `TestSettingsControlsStyled`": "ui/e2e/settings-shell.spec.ts::settings page",
+  "Settings (Plan 7) | test `TestDNSPanelEmbedded`": "ui/apps/hub/components/hub-settings/network/domains-card.test.tsx::DNS toggles the detail row per domain",
+  "Settings (Plan 7) | hook `data-domain-dns`": "ui/apps/hub/components/hub-settings/network/domains-card.test.tsx::DNS toggles the detail row per domain",
+  "Settings (Plan 7) | hook `data-dns-row`": "ui/apps/hub/components/hub-settings/network/domains-card.test.tsx::DNS toggles the detail row per domain",
+  "Settings (Plan 7) | test `TestMainDomainRowReadOnly`": "ui/apps/hub/components/hub-settings/network/domains-card.test.tsx::main row first, read-only, then added rows",
+  "Settings (Plan 7) | hook `data-domain-dns-main`": "ui/apps/hub/components/hub-settings/network/domains-card.test.tsx::main row first, read-only, then added rows",
+  "Settings (Plan 7) | id `#domains-root`": "ui/apps/hub/components/hub-settings/sections/network.test.tsx::roots in order and the jump links",
+  "Settings (Plan 7) | id `#localnets-root`": "ui/apps/hub/components/hub-settings/sections/network.test.tsx::roots in order and the jump links",
+  "Settings (Plan 7) | id `#domain-add-form`": "ui/apps/hub/components/hub-settings/network/add-domain-sheet.test.tsx::fields follow the provider from the API",
+  "Settings (Plan 7) | id `#domain-name`": "ui/apps/hub/components/hub-settings/network/add-domain-sheet.test.tsx::fields follow the provider from the API",
+  "Settings (Plan 7) | id `#domain-creds`": "ui/apps/hub/components/hub-settings/network/add-domain-sheet.test.tsx::fields follow the provider from the API",
+  "Settings (Plan 7) | hook `data-cred`": "ui/apps/hub/components/hub-settings/network/add-domain-sheet.test.tsx::fields follow the provider from the API",
+  "Settings (Plan 7) | hook `data-domain-delete`": "ui/apps/hub/components/hub-settings/network/remove-domain.test.tsx::dialog words; in use refuses in the dialog; a warning becomes a note",
+  "Settings (Plan 7) | confirm `'Remove ' + name + '? Its records and website certificate (HTTPS) are removed. …`": "ui/apps/hub/components/hub-settings/network/remove-domain.test.tsx::dialog words; in use refuses in the dialog; a warning becomes a note",
+  "Settings (Plan 7) | hook `data-domain-token`": "ui/apps/hub/components/hub-settings/network/replace-token-sheet.test.tsx::replace posts to the token route and clears",
+  "Settings (Plan 7) | hook `data-token-row`": "ui/apps/hub/components/hub-settings/network/replace-token-sheet.test.tsx::replace posts to the token route and clears"
 }

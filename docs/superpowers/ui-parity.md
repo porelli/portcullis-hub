@@ -17,10 +17,10 @@ Columns: area | item | old source file:line | old test files | new test.
 | Backups (Plan 4) | 46 / 46 |
 | Doctor + Usage + Live (Plan 5) | 135 / 135 |
 | Access (Plan 6) | 49 / 49 |
-| Settings (Plan 7) | 72 / 482 |
+| Settings (Plan 7) | 87 / 482 |
 | Audit + confirm page (Plan 8) | 0 / 27 |
 | people.<domain> (Plan 9) | 0 / 459 |
-| Total | 885 / 1806 |
+| Total | 900 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -882,8 +882,8 @@ Columns: area | item | old source file:line | old test files | new test.
 
 - [ ] Settings (Plan 7) | test `TestAdminAIUIStatic` | internal/httpapi/webui_ai_test.go:16 | webui_ai_test.go | new test: —
 - [ ] Settings (Plan 7) | test `TestDNSPanelAsset` | internal/httpapi/webui_dns_test.go:18 | webui_dns_test.go | new test: —
-- [ ] Settings (Plan 7) | test `TestDNSPanelEmbedded` | internal/httpapi/webui_dns_test.go:52 | webui_dns_test.go | new test: —
-- [ ] Settings (Plan 7) | test `TestMainDomainRowReadOnly` | internal/httpapi/webui_dns_test.go:83 | webui_dns_test.go | new test: —
+- [x] Settings (Plan 7) | test `TestDNSPanelEmbedded` | internal/httpapi/webui_dns_test.go:52 | webui_dns_test.go | new test: ui/apps/hub/components/hub-settings/network/domains-card.test.tsx::DNS toggles the detail row per domain
+- [x] Settings (Plan 7) | test `TestMainDomainRowReadOnly` | internal/httpapi/webui_dns_test.go:83 | webui_dns_test.go | new test: ui/apps/hub/components/hub-settings/network/domains-card.test.tsx::main row first, read-only, then added rows
 - [ ] Settings (Plan 7) | test `TestFolderUsedByReadOnly` | internal/httpapi/webui_folders_test.go:20 | webui_folders_test.go | new test: —
 - [ ] Settings (Plan 7) | test `TestWebHAPage` | internal/httpapi/webui_ha_test.go:14 | webui_ha_test.go | new test: —
 - [ ] Settings (Plan 7) | test `TestMySignInMailSection` | internal/httpapi/webui_mail_test.go:39 | webui_mail_test.go | new test: —
@@ -1036,8 +1036,8 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Settings (Plan 7) | id `#signin-root` | web/index.html:1028 | webui_settingsnav_test.go | new test: —
 - [x] Settings (Plan 7) | id `#settings-network` | web/index.html:1031 | — | new test: ui/apps/hub/components/hub-settings/settings-page.test.tsx::frames hold the old roots in order
 - [x] Settings (Plan 7) | value `data-settings-section="network"` | web/index.html:1031 | webui_mysignin_test.go, webui_settingsnav_test.go | new test: ui/apps/hub/components/hub-settings/settings-page.test.tsx::frames hold the old roots in order
-- [ ] Settings (Plan 7) | id `#domains-root` | web/index.html:1040 | webui_settingsnav_test.go | new test: —
-- [ ] Settings (Plan 7) | id `#localnets-root` | web/index.html:1045 | webui_settingsnav_test.go | new test: —
+- [x] Settings (Plan 7) | id `#domains-root` | web/index.html:1040 | webui_settingsnav_test.go | new test: ui/apps/hub/components/hub-settings/sections/network.test.tsx::roots in order and the jump links
+- [x] Settings (Plan 7) | id `#localnets-root` | web/index.html:1045 | webui_settingsnav_test.go | new test: ui/apps/hub/components/hub-settings/sections/network.test.tsx::roots in order and the jump links
 - [ ] Settings (Plan 7) | id `#vpn-settings-root` | web/index.html:1050 | webui_settingsnav_test.go | new test: —
 - [x] Settings (Plan 7) | id `#settings-storage` | web/index.html:1053 | — | new test: ui/apps/hub/components/hub-settings/settings-page.test.tsx::frames hold the old roots in order
 - [x] Settings (Plan 7) | value `data-settings-section="storage"` | web/index.html:1053 | webui_marketplace_test.go, webui_settingsnav_test.go, webui_share_disk_test.go, webui_share_test.go | new test: ui/apps/hub/components/hub-settings/settings-page.test.tsx::frames hold the old roots in order
@@ -1069,18 +1069,18 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Settings (Plan 7) | id `#ai-modal-box` | web/index.html:1156 | — | new test: —
 - [x] Settings (Plan 7) | route `/^settings\/(network\|ai)\?(.+)$/` | web/index.html:1344 | webui_backups_test.go, webui_doctorlink_test.go, webui_marketplace_test.go, webui_nav_test.go, webui_settingsnav_test.go | new test: ui/e2e/settings-shell.spec.ts::old hashes land
 - [x] Settings (Plan 7) | route `/^settings(?:\/([a-z]+))?$/` | web/index.html:1345 | webui_backups_test.go, webui_doctorlink_test.go, webui_marketplace_test.go, webui_nav_test.go, webui_settingsnav_test.go | new test: ui/e2e/settings-shell.spec.ts::old hashes land
-- [ ] Settings (Plan 7) | hook `data-cred` | web/index.html:2045 | webui_mysignin_test.go, webui_totp_test.go | moved from Apps, Marketplace, instance pages (Plan 3): Settings deep links (#settings/network?token=…) | new test: —
-- [ ] Settings (Plan 7) | hook `data-domain-token` | web/index.html:2049 | — | moved from Apps, Marketplace, instance pages (Plan 3): Settings deep links (#settings/network?token=…) | new test: —
-- [ ] Settings (Plan 7) | hook `data-token-row` | web/index.html:2052 | — | moved from Apps, Marketplace, instance pages (Plan 3): Settings deep links (#settings/network?token=…) | new test: —
-- [ ] Settings (Plan 7) | hook `data-domain-dns-main` | web/index.html:2216 | — | new test: —
+- [x] Settings (Plan 7) | hook `data-cred` | web/index.html:2045 | webui_mysignin_test.go, webui_totp_test.go | moved from Apps, Marketplace, instance pages (Plan 3): Settings deep links (#settings/network?token=…) | new test: ui/apps/hub/components/hub-settings/network/add-domain-sheet.test.tsx::fields follow the provider from the API
+- [x] Settings (Plan 7) | hook `data-domain-token` | web/index.html:2049 | — | moved from Apps, Marketplace, instance pages (Plan 3): Settings deep links (#settings/network?token=…) | new test: ui/apps/hub/components/hub-settings/network/replace-token-sheet.test.tsx::replace posts to the token route and clears
+- [x] Settings (Plan 7) | hook `data-token-row` | web/index.html:2052 | — | moved from Apps, Marketplace, instance pages (Plan 3): Settings deep links (#settings/network?token=…) | new test: ui/apps/hub/components/hub-settings/network/replace-token-sheet.test.tsx::replace posts to the token route and clears
+- [x] Settings (Plan 7) | hook `data-domain-dns-main` | web/index.html:2216 | — | new test: ui/apps/hub/components/hub-settings/network/domains-card.test.tsx::main row first, read-only, then added rows
 - [ ] Settings (Plan 7) | id `#dns-main-root` | web/index.html:2216 | — | new test: —
-- [ ] Settings (Plan 7) | hook `data-domain-dns` | web/index.html:2227 | webui_dns_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-domain-delete` | web/index.html:2229 | — | new test: —
-- [ ] Settings (Plan 7) | hook `data-dns-row` | web/index.html:2231 | webui_dns_test.go | new test: —
-- [ ] Settings (Plan 7) | id `#domain-add-form` | web/index.html:2238 | webui_settingsnav_test.go | new test: —
-- [ ] Settings (Plan 7) | id `#domain-name` | web/index.html:2240 | webui_settingsnav_test.go | new test: —
-- [ ] Settings (Plan 7) | id `#domain-creds` | web/index.html:2242 | — | new test: —
-- [ ] Settings (Plan 7) | confirm `'Remove ' + name + '? Its records and website certificate (HTTPS) are removed. …` | web/index.html:2312 | — | new test: —
+- [x] Settings (Plan 7) | hook `data-domain-dns` | web/index.html:2227 | webui_dns_test.go | new test: ui/apps/hub/components/hub-settings/network/domains-card.test.tsx::DNS toggles the detail row per domain
+- [x] Settings (Plan 7) | hook `data-domain-delete` | web/index.html:2229 | — | new test: ui/apps/hub/components/hub-settings/network/remove-domain.test.tsx::dialog words; in use refuses in the dialog; a warning becomes a note
+- [x] Settings (Plan 7) | hook `data-dns-row` | web/index.html:2231 | webui_dns_test.go | new test: ui/apps/hub/components/hub-settings/network/domains-card.test.tsx::DNS toggles the detail row per domain
+- [x] Settings (Plan 7) | id `#domain-add-form` | web/index.html:2238 | webui_settingsnav_test.go | new test: ui/apps/hub/components/hub-settings/network/add-domain-sheet.test.tsx::fields follow the provider from the API
+- [x] Settings (Plan 7) | id `#domain-name` | web/index.html:2240 | webui_settingsnav_test.go | new test: ui/apps/hub/components/hub-settings/network/add-domain-sheet.test.tsx::fields follow the provider from the API
+- [x] Settings (Plan 7) | id `#domain-creds` | web/index.html:2242 | — | new test: ui/apps/hub/components/hub-settings/network/add-domain-sheet.test.tsx::fields follow the provider from the API
+- [x] Settings (Plan 7) | confirm `'Remove ' + name + '? Its records and website certificate (HTTPS) are removed. …` | web/index.html:2312 | — | new test: ui/apps/hub/components/hub-settings/network/remove-domain.test.tsx::dialog words; in use refuses in the dialog; a warning becomes a note
 - [ ] Settings (Plan 7) | id `#ai-providers` | web/index.html:2395 | — | new test: —
 - [ ] Settings (Plan 7) | hook `data-ai-no-gate` | web/index.html:2402 | — | new test: —
 - [ ] Settings (Plan 7) | id `#ai-settings-form` | web/index.html:2406 | — | new test: —

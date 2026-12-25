@@ -59,13 +59,15 @@ export function useDomains() {
   });
 }
 
-/** GET /api/domains/providers: each provider's credential fields (never values); 5 minutes fresh. */
+/** GET /api/domains/providers ({providers}): each provider's credential fields (never values); 5 minutes fresh. */
 export function useDNSProviders() {
   return useQuery({
     queryKey: DNS_PROVIDERS_KEY,
     staleTime: 5 * 60_000,
-    queryFn: async () =>
-      ((await unwrap<DNSProvider[] | null>(await api.GET('/api/domains/providers', {}))) ?? []) as DNSProvider[],
+    queryFn: async () => {
+      const r = await unwrap<{ providers: DNSProvider[] | null } | null>(await api.GET('/api/domains/providers', {}));
+      return (r && Array.isArray(r.providers) ? r.providers : []) as DNSProvider[];
+    },
   });
 }
 
