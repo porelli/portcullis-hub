@@ -28,10 +28,17 @@ import * as React from 'react';
 import type { AffectedApp, SignInImpact } from '@portcullis/api';
 import { confirm } from '@portcullis/ui';
 import { InUseNote } from '../in-use-note';
-import { PHONE } from '../../ssh/code-dialog';
 import { LIST_MAX, blockedParts, plural } from '../../../lib/hub-settings/signin/model';
 import { useSignInErr } from '../../../lib/hub-settings/signin/errs';
 import { isInUse } from '../../../lib/hub-settings/refusal';
+
+/**
+ * Below md the dialog is a bottom sheet (the same classes as Plan 6's
+ * dialogs; there is no shared constant in lib/ or packages/ui, and the
+ * Settings code doesn't reach into components/ssh for one).
+ */
+const PHONE_SHEET =
+  'max-md:top-auto! max-md:bottom-0 max-md:left-0! max-md:max-w-none! max-md:translate-x-0! max-md:translate-y-0! max-md:rounded-b-none';
 
 /** Everyone the impact blocks, each person once. */
 export function blockedCount(imp: SignInImpact): number {
@@ -98,7 +105,7 @@ export function askImpact({ imp, key, title, applyLabel }: AskImpact): Promise<b
     confirmLabel: applyLabel,
     danger: true,
     // A bottom sheet below md that scrolls inside itself (Review Focus 5).
-    className: `max-h-[90dvh] overflow-y-auto ${PHONE}`,
+    className: `max-h-[90dvh] overflow-y-auto ${PHONE_SHEET}`,
     hooks: { dialog: 'signin-impact', approve: 'signin-action=impact-apply', cancel: 'signin-action=impact-cancel' },
   });
 }

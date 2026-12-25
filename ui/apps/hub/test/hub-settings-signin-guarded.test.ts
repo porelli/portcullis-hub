@@ -165,10 +165,13 @@ describe('useGuarded', () => {
       cleanup();
     }
 
-    // A refused draft: shown at the control, no dialog, no change.
+    // A refused draft: shown at the control, no dialog, no change; the
+    // view is read again (the control goes back to what the Hub holds).
     {
       const calls = serve(json({ error: 'no sign-in template nope' }, 404));
       const { hook } = setup();
+      await waitFor(() => expect(hook.result.current.view.data).toBeTruthy());
+      const before = reads(calls);
       let r: GuardResult | undefined;
       await act(async () => {
         r = await hook.result.current.guarded(change('default', { default: 'nope' }, putDefault('nope')));
@@ -177,6 +180,7 @@ describe('useGuarded', () => {
       expect(paths(calls)).toEqual(['POST /api/signin/impact']);
       expect(screen.queryByRole('dialog')).toBeNull();
       await waitFor(() => expect(hook.result.current.err.def?.text).toBe('no sign-in template nope'));
+      await waitFor(() => expect(reads(calls)).toBe(before + 1));
       cleanup();
     }
 

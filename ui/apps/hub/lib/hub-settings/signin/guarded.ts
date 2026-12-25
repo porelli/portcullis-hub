@@ -9,7 +9,9 @@
  *   /api/signin/impact first: nobody blocked → c.apply() at once; someone
  *   blocked or people unknown → askImpact's dialog, and nothing is sent
  *   until it is approved ('cancelled' when it isn't). A draft the Hub
- *   refuses shows at c.key's err slot and opens no dialog ('refused').
+ *   refuses shows at c.key's err slot and opens no dialog ('refused'):
+ *   ['signin'] and the Settings counts are read again, as after a refused
+ *   apply.
  * - useSignInApply()(key, apply): a change that never asks (a method
  *   switched on, a template on or off…), and the end of a guarded one.
  *   Done → afterChange (the view, the notes, the counts): 'applied'. A
@@ -90,6 +92,10 @@ export function useGuarded(): (c: GuardedChange) => Promise<GuardResult> {
       } catch (err) {
         const r = shownRefusal(err);
         if (r) setSignInErr(qc, c.key, r);
+        // After any refused change the view is read again (the control
+        // goes back to what the Hub holds), and so are the counts.
+        void qc.invalidateQueries({ queryKey: SIGNIN_KEY, exact: true });
+        void invalidateSettingsCounts(qc);
         return 'refused';
       }
       if (blocksAnyone(imp)) {

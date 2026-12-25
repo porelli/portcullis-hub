@@ -15,6 +15,7 @@
 import { useQuery, type QueryClient } from '@tanstack/react-query';
 import type { Refusal } from '../refusal';
 
+// Never under a ['signin', …] prefix: invalidating ['signin'] would wipe the refusals.
 export const ERRS_KEY = ['signin-errs'] as const;
 
 export type SignInErrs = Readonly<Record<string, Refusal>>;
