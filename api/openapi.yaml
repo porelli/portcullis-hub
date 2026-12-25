@@ -1280,20 +1280,21 @@ paths:
       operationId: postDirectoryUsersByUsernameImpersonationStop
       tags: [people]
       x-portcullis-listener: both
-      x-portcullis-schema: todo
+      summary: Stop impersonating a person
+      description: End an admin's impersonation of this person.
       parameters:
         - {name: username, in: path, required: true, schema: {type: string}}
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
-            schema: {}
+            schema:
+              type: object
+              additionalProperties: false
+              properties: {}
       responses:
-        "200":
-          description: OK (schema todo)
-          content:
-            application/json:
-              schema: {}
+        "204":
+          description: Stopped
         default:
           description: An error
           headers:
@@ -2463,13 +2464,14 @@ paths:
       operationId: getImpersonations
       tags: [impersonation]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Impersonation settings
+      description: The switch, length, and running/recent impersonations.
       responses:
         "200":
-          description: OK (schema todo)
+          description: The impersonations view.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/ImpersonationsView"}
         default:
           description: An error
           headers:
@@ -5446,13 +5448,14 @@ paths:
       operationId: getSignin
       tags: [sign-in]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Settings → Sign-in
+      description: The sign-in settings view.
       responses:
         "200":
-          description: OK (schema todo)
+          description: The sign-in settings.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/SignInView"}
         default:
           description: An error
           headers:
@@ -5466,18 +5469,21 @@ paths:
       operationId: putSigninAddStronger
       tags: [sign-in]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Toggle adding a stronger method
+      description: Switch the "adding a stronger method" setting.
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
-            schema: {}
+            schema:
+              type: object
+              additionalProperties: false
+              required: [on]
+              properties:
+                "on": {type: boolean}
       responses:
-        "200":
-          description: OK (schema todo)
-          content:
-            application/json:
-              schema: {}
+        "204":
+          description: Updated
         default:
           description: An error
           headers:
@@ -5491,20 +5497,26 @@ paths:
       operationId: putSigninCoreByKey
       tags: [sign-in]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Set a core page's sign-in template
+      description: Set the template for a core page (hub, people, etc).
       parameters:
         - {name: key, in: path, required: true, schema: {type: string}}
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
-            schema: {}
+            schema:
+              type: object
+              additionalProperties: false
+              required: [template]
+              properties:
+                template: {type: string}
       responses:
         "200":
-          description: OK (schema todo)
+          description: Updated.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/SignInChange"}
         default:
           description: An error
           headers:
@@ -5518,18 +5530,24 @@ paths:
       operationId: putSigninDefault
       tags: [sign-in]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Set the default sign-in template
+      description: Set the Portcullis-wide default template.
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
-            schema: {}
+            schema:
+              type: object
+              additionalProperties: false
+              required: [template]
+              properties:
+                template: {type: string}
       responses:
         "200":
-          description: OK (schema todo)
+          description: Updated.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/SignInChange"}
         default:
           description: An error
           headers:
@@ -5543,18 +5561,19 @@ paths:
       operationId: postSigninImpact
       tags: [sign-in]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Preview a sign-in change's impact
+      description: Check who would be blocked by a draft change.
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
-            schema: {}
+            schema: {$ref: "#/components/schemas/SignInDraft"}
       responses:
         "200":
-          description: OK (schema todo)
+          description: The impact.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/SignInImpact"}
         default:
           description: An error
           headers:
@@ -5568,18 +5587,24 @@ paths:
       operationId: putSigninImpersonation
       tags: [sign-in]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Toggle impersonation
+      description: Switch the "signing in as someone else" setting.
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
-            schema: {}
+            schema:
+              type: object
+              additionalProperties: false
+              required: [allowed]
+              properties:
+                allowed: {type: boolean}
       responses:
         "200":
-          description: OK (schema todo)
+          description: Updated.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/ImpersonationsView"}
         default:
           description: An error
           headers:
@@ -5593,18 +5618,19 @@ paths:
       operationId: putSigninLimits
       tags: [sign-in]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Set sign-in limits
+      description: Set browser certificate and history limits.
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
-            schema: {}
+            schema: {$ref: "#/components/schemas/SignInLimits"}
       responses:
         "200":
-          description: OK (schema todo)
+          description: Updated.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/LimitsView"}
         default:
           description: An error
           headers:
@@ -5618,20 +5644,26 @@ paths:
       operationId: putSigninMethodsByMethod
       tags: [sign-in]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Toggle a sign-in method
+      description: Switch a sign-in method on or off.
       parameters:
         - {name: method, in: path, required: true, schema: {type: string}}
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
-            schema: {}
+            schema:
+              type: object
+              additionalProperties: false
+              required: [on]
+              properties:
+                "on": {type: boolean}
       responses:
         "200":
-          description: OK (schema todo)
+          description: Updated.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/SignInChange"}
         default:
           description: An error
           headers:
@@ -5645,18 +5677,26 @@ paths:
       operationId: postSigninTemplates
       tags: [sign-in]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Create a sign-in template
+      description: Create a new template with the given name and rule.
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
-            schema: {}
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                id: {type: string}
+                name: {type: string}
+                rule: {$ref: "#/components/schemas/RuleNode"}
+              required: [name, rule]
       responses:
         "200":
-          description: OK (schema todo)
+          description: Created.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/SignInChange"}
         default:
           description: An error
           headers:
@@ -5670,18 +5710,25 @@ paths:
       operationId: postSigninTemplatesPreview
       tags: [sign-in]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Preview a template draft
+      description: Preview the sentence, score and affected people.
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
-            schema: {}
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                id: {type: string}
+                name: {type: string}
+                rule: {$ref: "#/components/schemas/RuleNode"}
       responses:
         "200":
-          description: OK (schema todo)
+          description: The preview.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/TemplatePreview"}
         default:
           description: An error
           headers:
@@ -5695,20 +5742,27 @@ paths:
       operationId: putSigninTemplatesById
       tags: [sign-in]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Update a sign-in template
+      description: Update an existing template's name and rule.
       parameters:
         - {name: id, in: path, required: true, schema: {type: string}}
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
-            schema: {}
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name, rule]
+              properties:
+                name: {type: string}
+                rule: {$ref: "#/components/schemas/RuleNode"}
       responses:
         "200":
-          description: OK (schema todo)
+          description: Updated.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/SignInChange"}
         default:
           description: An error
           headers:
@@ -5721,15 +5775,18 @@ paths:
       operationId: deleteSigninTemplatesById
       tags: [sign-in]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Delete a sign-in template
+      description: Delete an unused template.
       parameters:
         - {name: id, in: path, required: true, schema: {type: string}}
       responses:
         "200":
-          description: OK (schema todo)
+          description: Deleted.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/SignInChange"}
+        "204":
+          description: Deleted (no instances to restart).
         default:
           description: An error
           headers:
@@ -5743,20 +5800,26 @@ paths:
       operationId: putSigninTemplatesByIdEnabled
       tags: [sign-in]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Toggle a template
+      description: Enable or disable a template.
       parameters:
         - {name: id, in: path, required: true, schema: {type: string}}
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
-            schema: {}
+            schema:
+              type: object
+              additionalProperties: false
+              required: [on]
+              properties:
+                "on": {type: boolean}
       responses:
         "200":
-          description: OK (schema todo)
+          description: Updated.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/SignInChange"}
         default:
           description: An error
           headers:
@@ -7617,6 +7680,237 @@ components:
         people: {type: integer, description: People who have it set up; -1 while unknown.}
         off_blocked: {type: string}
         off_blocked_code: {type: string, enum: [last_admin_method, needed_by_template]}
+    SignInTemplateView:
+      type: object
+      additionalProperties: false
+      description: One template of Settings → Sign-in.
+      required: [id, name, rule, sentence, score, enabled, built_in, used_by]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        rule: {$ref: "#/components/schemas/RuleNode"}
+        sentence: {type: string}
+        score: {$ref: "#/components/schemas/SignInScore"}
+        problem: {type: string}
+        enabled: {type: boolean}
+        built_in: {type: boolean}
+        used_by:
+          type: array
+          items: {$ref: "#/components/schemas/UseRef"}
+    UseRef:
+      type: object
+      additionalProperties: false
+      description: One use of a template (default, core page, or instance).
+      required: [kind, id, name]
+      properties:
+        kind: {type: string, enum: [default, core, instance]}
+        id: {type: string}
+        name: {type: string}
+    RuleNode:
+      oneOf:
+        - type: string
+          description: A leaf (method or family name)
+        - type: object
+          additionalProperties: false
+          description: A group (all or any)
+          required: [op, items]
+          properties:
+            op: {type: string, enum: [all, any]}
+            items:
+              type: array
+              items: {$ref: "#/components/schemas/RuleNode"}
+    SignInView:
+      type: object
+      additionalProperties: false
+      description: Settings → Sign-in (GET /api/signin).
+      required: [methods, people_total, templates, default, core, add_stronger, mds, core_warnings, limits, ceiling_days, effective]
+      properties:
+        methods:
+          type: array
+          items: {$ref: "#/components/schemas/SignInMethodView"}
+        people_total: {type: integer, description: 'Total people known to the inventory; -1 while unknown.'}
+        templates:
+          type: array
+          items: {$ref: "#/components/schemas/SignInTemplateView"}
+        default: {type: string}
+        core:
+          type: object
+          additionalProperties: {type: string}
+          description: Core page key → template id
+        add_stronger: {type: boolean}
+        mds: {$ref: "#/components/schemas/FIDOMDSStatus"}
+        mds_warning: {type: string}
+        core_warnings:
+          type: object
+          additionalProperties: {type: string}
+          description: Core page key → warning
+        limits: {$ref: "#/components/schemas/SignInLimits"}
+        ceiling_days: {type: integer}
+        effective: {$ref: "#/components/schemas/SignInLimits"}
+        warning: {type: string}
+    SignInLimits:
+      type: object
+      additionalProperties: false
+      description: Sign-in limits (browser cert and history).
+      required: [browser_cert_days, browser_cert_max_active, history_days]
+      properties:
+        browser_cert_days: {type: integer}
+        browser_cert_max_active: {type: integer}
+        history_days: {type: integer}
+    FIDOMDSStatus:
+      type: object
+      additionalProperties: false
+      description: FIDO MDS list status.
+      required: [serial, next_update, fetched_at, stale]
+      properties:
+        serial: {type: integer}
+        next_update: {type: string, format: date-time}
+        fetched_at: {type: string, format: date-time}
+        stale: {type: boolean}
+        error: {type: string}
+    SignInChange:
+      type: object
+      additionalProperties: false
+      description: A committed sign-in change.
+      required: [view, restarts, warnings]
+      properties:
+        view:
+          oneOf:
+            - $ref: "#/components/schemas/SignInView"
+            - type: "null"
+        restarts:
+          type: array
+          items: {type: string}
+          description: Instance IDs that restart
+        warnings:
+          type: array
+          items: {type: string}
+    TemplatePreview:
+      type: object
+      additionalProperties: false
+      description: A template draft's preview.
+      required: [sentence, score, affected, unusable, groups, code_only]
+      properties:
+        sentence: {type: string}
+        score: {$ref: "#/components/schemas/SignInScore"}
+        affected:
+          type: array
+          items: {$ref: "#/components/schemas/AffectedApp"}
+        problem: {type: string}
+        people_unknown: {type: string}
+        unusable:
+          type: array
+          items:
+            type: array
+            items: {type: integer}
+            description: Path to unusable group
+        groups:
+          type: array
+          items: {$ref: "#/components/schemas/GroupScore"}
+        code_only:
+          type: array
+          items:
+            type: array
+            items: {type: integer}
+            description: Path to code-only group
+    GroupScore:
+      type: object
+      additionalProperties: false
+      description: Score of one rule group.
+      required: [path, tenths]
+      properties:
+        path:
+          type: array
+          items: {type: integer}
+        tenths: {type: integer}
+    AffectedApp:
+      type: object
+      additionalProperties: false
+      description: An app or core page whose people can't all meet a template.
+      required: [kind, instance, name, blocked]
+      properties:
+        kind: {type: string}
+        instance: {type: string}
+        name: {type: string}
+        blocked:
+          type: array
+          items: {$ref: "#/components/schemas/Blocked"}
+    Blocked:
+      type: object
+      additionalProperties: false
+      description: A person who can't meet a template.
+      required: [user, why]
+      properties:
+        user: {type: string}
+        why: {type: string}
+    SignInDraft:
+      type: object
+      additionalProperties: false
+      description: A sign-in change draft for impact preview.
+      properties:
+        method: {type: string}
+        "on": {type: boolean}
+        template: {type: string}
+        name: {type: string}
+        rule: {$ref: "#/components/schemas/RuleNode"}
+        create: {type: boolean}
+        default: {type: string}
+        core_page: {type: string}
+        core: {type: string}
+        instance: {type: string}
+        pick: {type: string}
+    SignInImpact:
+      type: object
+      additionalProperties: false
+      description: Who a draft newly blocks.
+      required: [affected, unknown]
+      properties:
+        affected:
+          type: array
+          items: {$ref: "#/components/schemas/AffectedApp"}
+        unknown: {type: string}
+    LimitsView:
+      type: object
+      additionalProperties: false
+      description: Sign-in limits view with ceiling.
+      required: [limits, ceiling_days, effective]
+      properties:
+        limits: {$ref: "#/components/schemas/SignInLimits"}
+        ceiling_days: {type: integer}
+        effective: {$ref: "#/components/schemas/SignInLimits"}
+        warning: {type: string}
+    ImpersonationsView:
+      type: object
+      additionalProperties: false
+      description: Impersonation settings and running/recent impersonations.
+      required: [allowed, max_minutes, running, recent]
+      properties:
+        allowed: {type: boolean}
+        max_minutes: {type: integer}
+        running:
+          type: array
+          items: {$ref: "#/components/schemas/ImpersonationView"}
+        recent:
+          type: array
+          items: {$ref: "#/components/schemas/ImpersonationView"}
+    ImpersonationView:
+      type: object
+      additionalProperties: false
+      description: One impersonation.
+      required: [id, admin, person, reason, started, until, ended, how]
+      properties:
+        id: {type: string}
+        admin: {type: string}
+        person: {type: string}
+        reason: {type: string}
+        started: {type: string, format: date-time}
+        until: {type: string, format: date-time}
+        ended:
+          oneOf:
+            - type: string
+              format: date-time
+            - type: "null"
+        how: {type: string}
     Error:
       type: object
       description: >-
