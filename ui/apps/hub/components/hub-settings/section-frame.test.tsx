@@ -5,18 +5,50 @@
  * mount, then the URL is replaced with sectionHref(id).
  */
 import * as React from 'react';
-import { describe, it, expect, vi, afterEach } from 'vitest';
-import { cleanup, render } from '@testing-library/react';
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
+import { cleanup, render as rtlRender } from '@testing-library/react';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { axe } from 'vitest-axe';
+import { SESSION_QUERY_KEY, SessionProvider } from '@portcullis/ui';
 import { AXE_RULES } from '../../test/test-render';
+import { makeSession, newQueryClient } from '../../../../packages/ui/test/session-fixture';
 import type { SectionId } from '../../lib/hub-settings/sections';
 import { SectionFrame } from './section-frame';
 import { useSectionQuery } from './section-query';
 import { SECTION_COMPONENTS, type SectionComponents, type SectionProps } from './sections';
 
+/**
+ * The app's providers, as the sections read data: a fresh QueryClient per
+ * render with the session already in it, so SessionProvider renders at
+ * once. The sections' own reads never answer (fetch is stubbed below):
+ * each stays in its loading state, quiet, and only its roots are checked.
+ */
+function Providers({ children }: { children: React.ReactNode }) {
+  const [client] = React.useState(() => {
+    const c = newQueryClient();
+    c.setQueryData(SESSION_QUERY_KEY, makeSession());
+    return c;
+  });
+  return (
+    <QueryClientProvider client={client}>
+      <SessionProvider>{children}</SessionProvider>
+    </QueryClientProvider>
+  );
+}
+
+const render = (ui: React.ReactElement) => rtlRender(ui, { wrapper: Providers });
+
+beforeEach(() => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(() => new Promise<Response>(() => {}))
+  );
+});
+
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
   window.history.replaceState(null, '', '/');
 });
 
