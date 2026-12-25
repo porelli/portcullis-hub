@@ -88,9 +88,16 @@ describe('<SigninSection>', () => {
 
     // The cards, in order, and the status line.
     expect(await within(root).findByRole('region', { name: 'Sign-in methods' })).toBeTruthy();
-    expect([...root.querySelectorAll('section[id]')].map((s) => s.id)).toEqual(['methods', 'si-limits', 'templates', 'core-pages']);
+    await within(root).findByRole('region', { name: 'Signing in as someone else' });
+    expect([...root.querySelectorAll('section[id]')].map((s) => s.id)).toEqual([
+      'methods',
+      'si-limits',
+      'templates',
+      'core-pages',
+      'impersonation',
+    ]);
     // Each jump link has its card.
-    for (const [, href] of JUMPS.slice(0, 4)) expect(root.querySelector(href!)).not.toBeNull();
+    for (const [, href] of JUMPS) expect(root.querySelector(href!)).not.toBeNull();
     await waitFor(() =>
       expect(container.querySelector('[data-settings-status]')!.textContent).toBe(
         '7 methods, 6 on · 1 template, the default is Strong (4.0 / 5)'
@@ -112,6 +119,11 @@ describe('<SigninSection>', () => {
     expect(within(root2).getByRole('navigation', { name: 'On this page' })).toBeTruthy();
     expect(root2.querySelector('[data-signin-notes]')!.textContent).toBe('Limits saved.');
     expect(root2.querySelector('[data-signin-mds]')).toBeNull();
+    // The impersonation card still loads on its own.
+    const imp2 = await within(root2).findByRole('region', { name: 'Signing in as someone else' });
+    await waitFor(() => expect(imp2.querySelector('[data-signin-imp-none]')).not.toBeNull());
+    expect(within(imp2).getByRole('switch', { name: 'Let administrators sign in as another person' })).toBeTruthy();
+    expect(within(imp2).queryByRole('alert')).toBeNull();
     expect(second.container.querySelector('[data-settings-status]')!.textContent).toBe('Loading…');
     expect((await axe(second.container, AXE_RULES)).violations).toEqual([]);
 
@@ -119,6 +131,27 @@ describe('<SigninSection>', () => {
     fireEvent.click(within(alert).getByRole('button', { name: 'Try again' }));
     expect(await within(root2).findByRole('region', { name: 'Sign-in methods' })).toBeTruthy();
     expect(within(root2).queryByRole('alert')).toBeNull();
+    cleanup();
+
+    // And the other way: a failed GET /api/impersonations shows in its card
+    // only; the four other cards load.
+    const third = mount(() => json(signinView()), [], { 'GET /api/impersonations': () => json({ error: 'bad gateway' }, 502) });
+    const root3 = await waitFor(() => {
+      const el = third.container.querySelector('#signin-root');
+      expect(el).not.toBeNull();
+      return el as HTMLElement;
+    });
+    expect(await within(root3).findByRole('region', { name: 'Sign-in methods' })).toBeTruthy();
+    const imp3 = within(root3).getByRole('region', { name: 'Signing in as someone else' });
+    const impAlert = await within(imp3).findByRole('alert');
+    expect(impAlert.textContent).toBe("Couldn't load it: 502 bad gateway. The switch stays as it was.Try again");
+    expect(root3.querySelector('[data-signin-load-error]')).toBeNull();
+    expect(within(root3).getAllByRole('alert')).toEqual([impAlert]);
+    await waitFor(() =>
+      expect(third.container.querySelector('[data-settings-status]')!.textContent).toBe(
+        '7 methods, 6 on · 1 template, the default is Strong (4.0 / 5)'
+      )
+    );
   });
 
   it('no notes and no FIDO warning: neither shows', async () => {

@@ -33,6 +33,7 @@ import { LimitsCard } from '../signin/limits-card';
 import { TemplatesCard } from '../signin/templates-card';
 import { CorePagesCard } from '../signin/core-pages-card';
 import { TemplateEditorSheet } from '../signin/template-editor-sheet';
+import { ImpersonationCard } from '../signin/impersonation-card';
 import { signinStatus, templateById } from '../../../lib/hub-settings/signin/model';
 import { useImpersonations, useSignIn, useSignInNotes } from '../../../lib/hub-settings/signin/queries';
 import { clearSignInErrs } from '../../../lib/hub-settings/signin/guarded';
@@ -156,11 +157,8 @@ function SigninBody(_props: SectionProps) {
         <Skeleton data-signin-loading="" className="h-48 w-full" />
       )}
 
-      {/*
-        Task 6: <ImpersonationCard /> (id="impersonation") goes here, outside
-        the GET /api/signin gate above: it reads useImpersonations() itself, so
-        it still loads (and fails) on its own.
-      */}
+      {/* Outside the GET /api/signin gate: it reads useImpersonations() itself. */}
+      <ImpersonationCard />
     </div>
   );
 }

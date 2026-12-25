@@ -17,10 +17,10 @@ Columns: area | item | old source file:line | old test files | new test.
 | Backups (Plan 4) | 46 / 46 |
 | Doctor + Usage + Live (Plan 5) | 135 / 135 |
 | Access (Plan 6) | 49 / 49 |
-| Settings (Plan 7) | 138 / 482 |
+| Settings (Plan 7) | 146 / 482 |
 | Audit + confirm page (Plan 8) | 0 / 27 |
 | people.<domain> (Plan 9) | 0 / 459 |
-| Total | 951 / 1806 |
+| Total | 959 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -1304,12 +1304,12 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Settings (Plan 7) | hook `data-key` | web/signin.js:223 | webui_records_test.go, webui_setup_test.go, webui_signin_test.go | new test: ui/apps/hub/components/hub-settings/signin/core-pages-card.test.tsx::core picks with the weak-sign-in warning
 - [x] Settings (Plan 7) | value `data-signin-action="core"` | web/signin.js:223 | webui_share_test.go, webui_signin_test.go | new test: ui/apps/hub/components/hub-settings/signin/core-pages-card.test.tsx::core picks with the weak-sign-in warning
 - [x] Settings (Plan 7) | hook `data-signin-corewarn` | web/signin.js:224 | webui_totp_test.go | new test: ui/apps/hub/components/hub-settings/signin/core-pages-card.test.tsx::core picks with the weak-sign-in warning
-- [ ] Settings (Plan 7) | hook `data-signin-imp` | web/signin.js:252 | webui_impersonation_test.go, webui_mysignin_test.go, webui_signin_test.go, webui_totp_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-signin-imp-none` | web/signin.js:261 | webui_impersonation_test.go, webui_mysignin_test.go, webui_signin_test.go, webui_totp_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-signin-imp-row` | web/signin.js:265 | webui_impersonation_test.go, webui_mysignin_test.go, webui_signin_test.go, webui_totp_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-admin` | web/signin.js:266 | webui_impersonation_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-user` | web/signin.js:266 | webui_emailverify_test.go, webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
-- [ ] Settings (Plan 7) | value `data-signin-action="imp-stop"` | web/signin.js:266 | webui_impersonation_test.go | new test: —
+- [x] Settings (Plan 7) | hook `data-signin-imp` | web/signin.js:252 | webui_impersonation_test.go, webui_mysignin_test.go, webui_signin_test.go, webui_totp_test.go | new test: ui/apps/hub/components/hub-settings/signin/impersonation-card.test.tsx::running rows in Hub time with Stop
+- [x] Settings (Plan 7) | hook `data-signin-imp-none` | web/signin.js:261 | webui_impersonation_test.go, webui_mysignin_test.go, webui_signin_test.go, webui_totp_test.go | new test: ui/apps/hub/components/hub-settings/signin/impersonation-card.test.tsx::nobody running, and a load error in place
+- [x] Settings (Plan 7) | hook `data-signin-imp-row` | web/signin.js:265 | webui_impersonation_test.go, webui_mysignin_test.go, webui_signin_test.go, webui_totp_test.go | new test: ui/apps/hub/components/hub-settings/signin/impersonation-card.test.tsx::running rows in Hub time with Stop
+- [x] Settings (Plan 7) | hook `data-admin` | web/signin.js:266 | webui_impersonation_test.go | new test: ui/apps/hub/components/hub-settings/signin/impersonation-card.test.tsx::running rows in Hub time with Stop
+- [x] Settings (Plan 7) | hook `data-user` | web/signin.js:266 | webui_emailverify_test.go, webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: ui/apps/hub/components/hub-settings/signin/impersonation-card.test.tsx::running rows in Hub time with Stop
+- [x] Settings (Plan 7) | value `data-signin-action="imp-stop"` | web/signin.js:266 | webui_impersonation_test.go | new test: ui/apps/hub/components/hub-settings/signin/impersonation-card.test.tsx::running rows in Hub time with Stop
 - [x] Settings (Plan 7) | hook `data-signin-notes` | web/signin.js:278 | webui_impersonation_test.go, webui_mysignin_test.go, webui_signin_test.go, webui_totp_test.go | new test: ui/apps/hub/components/hub-settings/sections/signin.test.tsx::renders in #signin-root with jump links, notes and the FIDO warning; each card fails on its own
 - [x] Settings (Plan 7) | hook `data-signin-mds` | web/signin.js:279 | webui_impersonation_test.go, webui_mysignin_test.go, webui_signin_test.go, webui_totp_test.go | new test: ui/apps/hub/components/hub-settings/sections/signin.test.tsx::renders in #signin-root with jump links, notes and the FIDO warning; each card fails on its own
 - [x] Settings (Plan 7) | hook `data-signin-editor` | web/signin.js:281 | webui_impersonation_test.go, webui_mysignin_test.go, webui_signin_test.go, webui_totp_test.go | new test: ui/apps/hub/components/hub-settings/signin/template-editor-sheet.test.tsx::new: the id follows the name until typed; save posts id, name and rule
@@ -1347,8 +1347,8 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Settings (Plan 7) | value `data-signin-action="save"` | web/signin.js:466 | webui_availability_test.go | new test: ui/apps/hub/components/hub-settings/signin/template-editor-sheet.test.tsx::new: the id follows the name until typed; save posts id, name and rule
 - [x] Settings (Plan 7) | value `data-signin-action="cancel"` | web/signin.js:467 | webui_availability_test.go | new test: ui/apps/hub/components/hub-settings/signin/template-editor-sheet.test.tsx::cancel closes; delete asks with Cancel focused
 - [x] Settings (Plan 7) | value `data-signin-action="delete"` | web/signin.js:468 | webui_backups_test.go, webui_servers_test.go | new test: ui/apps/hub/components/hub-settings/signin/template-editor-sheet.test.tsx::cancel closes; delete asks with Cancel focused
-- [ ] Settings (Plan 7) | confirm `q` | web/signin.js:567 | webui_impersonation_test.go, webui_mysignin_test.go, webui_signin_test.go, webui_totp_test.go | new test: —
-- [ ] Settings (Plan 7) | confirm `'Stop ' + admin + ' signing in as ' + user + '? Their session as ' + user + ' e…` | web/signin.js:583 | webui_impersonation_test.go, webui_mysignin_test.go, webui_signin_test.go, webui_totp_test.go | new test: —
+- [x] Settings (Plan 7) | confirm `q` | web/signin.js:567 | webui_impersonation_test.go, webui_mysignin_test.go, webui_signin_test.go, webui_totp_test.go | new test: ui/apps/hub/components/hub-settings/signin/impersonation-card.test.tsx::switching off names the running ones
+- [x] Settings (Plan 7) | confirm `'Stop ' + admin + ' signing in as ' + user + '? Their session as ' + user + ' e…` | web/signin.js:583 | webui_impersonation_test.go, webui_mysignin_test.go, webui_signin_test.go, webui_totp_test.go | new test: ui/apps/hub/components/hub-settings/signin/impersonation-card.test.tsx::Stop asks, a 404 counts as done
 - [x] Settings (Plan 7) | confirm `'Delete the template ' + (t ? t.name : ed.dataset.id) + '? This cannot be undon…` | web/signin.js:774 | webui_impersonation_test.go, webui_mysignin_test.go, webui_signin_test.go, webui_totp_test.go | new test: ui/apps/hub/components/hub-settings/signin/template-editor-sheet.test.tsx::cancel closes; delete asks with Cancel focused
 - [ ] Settings (Plan 7) | hook `data-signin-pick-section` | web/signin.js:917 | webui_impersonation_test.go, webui_mysignin_test.go, webui_signin_test.go, webui_totp_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-sentence` | web/signin.js:932 | webui_signin_test.go | new test: —
