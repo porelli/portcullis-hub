@@ -1540,6 +1540,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * High availability status
+         * @description Contract §20.1: the HA page's checklist, guarantee, nodes, sites, DNS and volumes. Kubernetes only (409 elsewhere). Admins only; no-store.
+         */
         get: operations["getHa"];
         put?: never;
         post?: never;
@@ -1558,6 +1562,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Turn a node's maintenance mode on or off
+         * @description Contract §20.1: cordons/uncordons a node. Fresh sign-in required. Admins only; audited ha.maintenance; no-store.
+         */
         post: operations["postHaMaintenance"];
         delete?: never;
         options?: never;
@@ -3103,6 +3111,10 @@ export interface paths {
          */
         get: operations["getServers"];
         put?: never;
+        /**
+         * Add a server
+         * @description Contract §17.3: adds a worker (kind omitted or worker) or a cluster node (kind cluster-node). Fresh sign-in required. Admins only; audited server.add; no-store.
+         */
         post: operations["postServers"];
         delete?: never;
         options?: never;
@@ -3118,6 +3130,10 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
+        /**
+         * Update the primary server's backup schedule
+         * @description Contract §17.3: changes the primary's backup schedule only (name and local networks are set elsewhere). Admins only; audited server.settings; no-store.
+         */
         put: operations["putServersPrimarySettings"];
         post?: never;
         delete?: never;
@@ -3133,9 +3149,17 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * One server's detail
+         * @description Contract §17.3: the view, local networks and backup schedule. Never a join code, a key, a secret or a serial. Admins only; no-store.
+         */
         get: operations["getServersById"];
         put?: never;
         post?: never;
+        /**
+         * Remove a server
+         * @description Contract §17.3: removes the server. Fresh sign-in required. Admins only; audited server.removed; no-store.
+         */
         delete: operations["deleteServersById"];
         options?: never;
         head?: never;
@@ -3149,6 +3173,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * A server's enrolment operation
+         * @description Contract §17.3: the enrolment op to poll. Admins only; no-store.
+         */
         get: operations["getServersByIdOp"];
         put?: never;
         post?: never;
@@ -3167,6 +3195,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Stop a server's enrolment
+         * @description Contract §17.3: stops the enrolment op. Admins only; no-store.
+         */
         post: operations["postServersByIdOpStop"];
         delete?: never;
         options?: never;
@@ -3183,6 +3215,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Revoke a server
+         * @description Contract §17.3: revokes the server's certificate. Fresh sign-in required. Admins only; audited server.revoked; no-store.
+         */
         post: operations["postServersByIdRevoke"];
         delete?: never;
         options?: never;
@@ -3198,6 +3234,10 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
+        /**
+         * Update a server's settings
+         * @description Contract §17.3: changes a server's name, local networks and backup schedule. Admins only; audited server.settings; no-store.
+         */
         put: operations["putServersByIdSettings"];
         post?: never;
         delete?: never;
@@ -7298,6 +7338,56 @@ export interface components {
         ServerView: {
             id: string;
             name: string;
+            /** @enum {string} */
+            state: "ready" | "offline" | "enrolling" | "removing" | "revoked";
+            error?: string;
+            runtime: string;
+            rootless: boolean;
+            arch: string;
+            cpus: number;
+            mem_bytes: number;
+            disk_total: number;
+            disk_free: number;
+            data_total: number;
+            data_free: number;
+            instances: string[];
+            /** Format: date-time */
+            last_contact?: string;
+            agent_version?: string;
+            /** Format: date-time */
+            cert_not_after?: string;
+            tunnel_ip?: string;
+            bind_roots?: string[];
+            kind?: string;
+            role?: string;
+            class?: string;
+            site?: string;
+            mesh_ip?: string;
+            ingress?: boolean;
+            storage?: boolean;
+            revoke_confirmed?: boolean;
+            /** @description Why the server needs attention (contract §17.3); null when none. */
+            problem: components["schemas"]["ServerProblem"] | null;
+            /** @description The primary's and each worker's schedule (an unset mode is off); null for a cluster node. */
+            backup_schedule: components["schemas"]["BackupSchedule"] | null;
+        };
+        /** @description A server's problem (hub.ServerProblem, contract §17.3). The detail is the view's error text. */
+        ServerProblem: {
+            /**
+             * @description From a closed list, the first that matches in this order. The UI words it; an unknown code is still shown.
+             * @enum {string}
+             */
+            code: "join_voided" | "revoke_parked" | "revoking" | "offline" | "agent_error";
+            /**
+             * Format: date-time
+             * @description When it started; the zero time 0001-01-01T00:00:00Z when unknown.
+             */
+            since: string;
+        };
+        /** @description GET /api/servers/{id} (hub.ServerDetail) - ServerView plus local networks and backup schedule. */
+        ServerDetail: {
+            id: string;
+            name: string;
             state: string;
             error?: string;
             runtime: string;
@@ -7325,6 +7415,165 @@ export interface components {
             ingress?: boolean;
             storage?: boolean;
             revoke_confirmed?: boolean;
+            problem: components["schemas"]["ServerProblem"] | null;
+            backup_schedule: components["schemas"]["BackupSchedule"];
+            local_networks: string[];
+            local_networks_default: boolean;
+        };
+        /** @description POST /api/servers body (addServerBody). id and the fresh sign-in proof (code, code_verifier, nonce) are required; name may be left out (the Hub defaults it). kind is worker (or left out) or cluster-node; role, class, site, ingress, storage and public_endpoint are a cluster node's only (a worker's body carrying any of them is refused) and are left out for the Hub's suggestion or default. */
+        AddServerBody: {
+            id: string;
+            name?: string;
+            code: string;
+            code_verifier: string;
+            nonce: string;
+            kind?: string;
+            role?: string;
+            class?: string;
+            site?: string;
+            ingress?: boolean;
+            storage?: boolean;
+            public_endpoint?: string;
+        };
+        /** @description POST /api/servers 201 (addedServer, or addedClusterNode for a cluster node, contract §20.1). The join code (shown once) and the enrolment operation to poll; a cluster node's answer also carries its role, class, site, labels, the warnings, the server notice (omitted unless it joins as a server) and the one-line join command (which never holds the code). */
+        AddServerAnswer: {
+            code: string;
+            /** Format: date-time */
+            expires_at: string;
+            op_id: string;
+            op: string;
+            poll: string;
+            role?: string;
+            class?: string;
+            site?: string;
+            ingress?: boolean;
+            storage?: boolean;
+            warnings?: string[];
+            notice?: string;
+            command?: string;
+        };
+        /** @description PUT /api/servers/{id}/settings and PUT /api/servers/primary/settings body (serverSettingsBody). All fields always present on the wire; use null to leave unchanged (name, backup_schedule) or reset to defaults (local_networks). */
+        ServerSettingsBody: {
+            name: string | null;
+            local_networks: string[] | null;
+            backup_schedule: components["schemas"]["BackupSchedule"] | null;
+        };
+        /** @description POST /api/servers/{id}/revoke and DELETE /api/servers/{id} body (serverConfirmBody). */
+        ServerConfirmBody: {
+            confirm: string;
+            code: string;
+            code_verifier: string;
+            nonce: string;
+        };
+        /** @description GET /api/ha (hub.HAView plus fresh_auth). */
+        HAView: {
+            experimental: boolean;
+            enabled: boolean;
+            checklist: components["schemas"]["HAItem"][];
+            guarantee: string;
+            /** @enum {string} */
+            guarantee_code: "zero_loss" | "degraded";
+            nodes: components["schemas"]["HANode"][];
+            quorum: components["schemas"]["HAQuorum"];
+            sites: components["schemas"]["HASite"][];
+            dns: components["schemas"]["HADNS"][];
+            credentials_note: string;
+            command: string;
+            frontdoor: components["schemas"]["HAFrontdoor"];
+            volumes: components["schemas"]["HAVolume"][];
+            warnings: string[];
+            known_gaps: string[];
+            fresh_auth: components["schemas"]["FreshAuthInfo"] | null;
+        };
+        HAItem: {
+            id: string;
+            ok: boolean;
+            text: string;
+        };
+        HANode: {
+            name: string;
+            role: string;
+            class: string;
+            site: string;
+            ready: boolean;
+            fencing: boolean;
+            /** @enum {string} */
+            n_minus_1: "green" | "yellow" | "red" | "unknown";
+            maintenance?: components["schemas"]["HAMaintenance"];
+        };
+        /** @description A node's maintenance window (nodeadm.Maintenance). */
+        HAMaintenance: {
+            /** Format: date-time */
+            since: string;
+            /** Format: date-time */
+            until: string;
+        };
+        /** @description Quorum voters (nodeadm.Quorum). */
+        HAQuorum: {
+            etcd: components["schemas"]["HAVoters"];
+            vault: components["schemas"]["HAVoters"];
+            sentinel: components["schemas"]["HAVoters"];
+        };
+        /** @description One service's voters (nodeadm.Voters). */
+        HAVoters: {
+            voters: number;
+            healthy: number;
+        };
+        /** @description One site (hub.SiteView, with custom JSON marshaling). */
+        HASite: {
+            name: string;
+            primary: boolean;
+            nodes: string[];
+            servers: string[];
+            gateway: string | null;
+            ingress: string[];
+            rtt_ms: number | null;
+        };
+        HADNS: {
+            name: string;
+            addresses: string[];
+            worst_case_text: string;
+            per_site: components["schemas"]["HADNSSite"][];
+        };
+        HADNSSite: {
+            site: string;
+            healthy: boolean;
+            worst_case_text: string;
+            ingress: string[];
+            addresses: string[];
+            blind_probers: number;
+        };
+        HAFrontdoor: {
+            /** @enum {string} */
+            state: "leading" | "standing by" | "";
+            error: string;
+            snapshot_stale: boolean;
+            snapshot_at: string;
+        };
+        /** @description One volume's robustness (nodeadm.Volume). */
+        HAVolume: {
+            name: string;
+            /** @enum {string} */
+            robustness: "healthy" | "degraded" | "faulted" | "unknown";
+            degraded_since: string | null;
+        };
+        /** @description POST /api/ha/maintenance body (haMaintenanceBody). */
+        HAMaintenanceBody: {
+            node: string;
+            on: boolean;
+            confirm: boolean;
+            code: string;
+            code_verifier: string;
+            nonce: string;
+        };
+        /** @description POST /api/ha/maintenance 200 (nodeadm.MaintenanceAnswer). */
+        HAMaintenanceAnswer: {
+            node: string;
+            on: boolean;
+            until?: string;
+            postgres?: string;
+            storage?: string;
+            nodeadm_moves?: boolean;
         };
         /** @description One added domain (domains.Domain; contract §12.2). */
         DomainView: {
@@ -12020,13 +12269,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The HA view with fresh sign-in parameters. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["HAView"];
                 };
             };
             /** @description An error */
@@ -12049,19 +12298,19 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": components["schemas"]["HAMaintenanceBody"];
             };
         };
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The maintenance answer. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["HAMaintenanceAnswer"];
                 };
             };
             /** @description An error */
@@ -15546,19 +15795,19 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": components["schemas"]["AddServerBody"];
             };
         };
         responses: {
-            /** @description OK (schema todo) */
-            200: {
+            /** @description The join code and enrolment operation (workers) or the command (cluster nodes). */
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["AddServerAnswer"];
                 };
             };
             /** @description An error */
@@ -15581,19 +15830,19 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": components["schemas"]["ServerSettingsBody"];
             };
         };
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The server detail. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["ServerDetail"];
                 };
             };
             /** @description An error */
@@ -15620,13 +15869,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The server detail. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["ServerDetail"];
                 };
             };
             /** @description An error */
@@ -15651,15 +15900,37 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ServerConfirmBody"];
+            };
+        };
         responses: {
-            /** @description OK (schema todo) */
+            /** @description Removed (workers). */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": {
+                        status: string;
+                        server: string;
+                    };
+                };
+            };
+            /** @description Removing (cluster nodes). */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        status: string;
+                        server: string;
+                        op_id: string;
+                        op: string;
+                        poll: string;
+                    };
                 };
             };
             /** @description An error */
@@ -15686,13 +15957,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The operation record. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["OpRecord"];
                 };
             };
             /** @description An error */
@@ -15717,19 +15988,24 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": {
+                    op_id?: string;
+                };
             };
         };
         responses: {
-            /** @description OK (schema todo) */
+            /** @description Stopping. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": {
+                        status: string;
+                        server: string;
+                    };
                 };
             };
             /** @description An error */
@@ -15754,19 +16030,25 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": components["schemas"]["ServerConfirmBody"];
             };
         };
         responses: {
-            /** @description OK (schema todo) */
+            /** @description Revoked (may include parked warning). */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": {
+                        status: string;
+                        server: string;
+                        parked?: boolean;
+                        warning?: string;
+                        detail?: string;
+                    };
                 };
             };
             /** @description An error */
@@ -15791,19 +16073,19 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": components["schemas"]["ServerSettingsBody"];
             };
         };
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The server detail. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["ServerDetail"];
                 };
             };
             /** @description An error */

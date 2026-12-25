@@ -20,8 +20,10 @@ import (
 	"github.com/portcullis/hub/internal/directory"
 	"github.com/portcullis/hub/internal/doctor"
 	"github.com/portcullis/hub/internal/domains"
+	"github.com/portcullis/hub/internal/freshauth"
 	"github.com/portcullis/hub/internal/hub"
 	"github.com/portcullis/hub/internal/nminus1"
+	"github.com/portcullis/hub/internal/nodeadm"
 	"github.com/portcullis/hub/internal/runtime"
 	"github.com/portcullis/hub/internal/settings"
 	"github.com/portcullis/hub/internal/signin"
@@ -649,6 +651,7 @@ func TestOpenAPIInstanceShellSchemas(t *testing.T) {
 		{"LogLine", "level", []string{"error", "warn", "info", "debug", ""}},
 		{"ReachView", "mode", []string{state.ReachInternet, state.ReachVPN}},
 		{"ServersPage", "add_kind", []string{state.KindWorker, state.KindClusterNode}},
+		{"ServerProblem", "code", []string{hub.ProblemJoinVoided, hub.ProblemRevokeParked, hub.ProblemRevoking, hub.ProblemOffline, hub.ProblemAgentError}},
 		{"DoctorFinding", "severity", []string{string(doctor.Problem), string(doctor.Warning), string(doctor.Info)}},
 		{"DoctorFinding", "fix_class", []string{string(doctor.FixOneClick), string(doctor.FixExplain), string(doctor.FixLink)}},
 	} {
@@ -776,8 +779,9 @@ func toFloat(v any) float64 {
 
 // (rawMessageType is mcp.go's.)
 var (
-	timeType  = reflect.TypeFor[time.Time]()
-	majorType = reflect.TypeFor[templates.Major]()
+	timeType     = reflect.TypeFor[time.Time]()
+	majorType    = reflect.TypeFor[templates.Major]()
+	siteViewType = reflect.TypeFor[hub.SiteView]()
 )
 
 // jsonField is one key encoding/json writes for a struct field.
@@ -993,6 +997,23 @@ func checkSchemaIn(t *testing.T, spec oaSpec, at string, s map[string]any, typ r
 	case typ == durationType:
 		if s["type"] != "string" {
 			t.Errorf("%s: want type string (a Go duration), got %v", at, s["type"])
+		}
+		return
+	case typ == siteViewType:
+		// hub.SiteView has custom MarshalJSON (gateway and rtt_ms are nullable)
+		if s["type"] != "object" {
+			t.Errorf("%s: want type object, got %v", at, s["type"])
+		}
+		return
+	case typ.String() == "jsonstrict.Nullable[string]":
+		// jsonstrict.Nullable[T] marshals as T or null
+		obj, ok := nullAlt(s)
+		if !ok {
+			t.Errorf("%s: Nullable[string] want oneOf [string, null], got %v", at, s)
+			return
+		}
+		if obj["type"] != "string" {
+			t.Errorf("%s: Nullable[string] want string, got %v", at, obj["type"])
 		}
 		return
 	case typ == nodeType:
@@ -2233,6 +2254,180 @@ func TestOpenAPIFolderSchemas(t *testing.T) {
 			t.Errorf("%s: want a required application/json request body", k)
 		default:
 			checkSchema(t, spec, k+" request", rs, c.req)
+		}
+	}
+}
+
+// TestOpenAPIServersHASchemas (Plan 7f Task 2): the Servers and HA
+// operations have their schemas, each answer and request body compared with
+// the Go type the handler writes or decodes, and the enums the UI switches
+// on equal to the Go constants.
+func TestOpenAPIServersHASchemas(t *testing.T) {
+	spec := loadOpenAPI(t)
+	type check struct {
+		method, path string
+		status       string       // the success answer's status
+		resp         reflect.Type // its body
+		req          reflect.Type // the request body (nil: none checked)
+	}
+	ty := func(v any) reflect.Type { return reflect.TypeOf(v) }
+
+	// POST /api/servers answers addedServer (a worker) or addedClusterNode
+	// (contract §20.1): one schema, the keys both always send required,
+	// a node's own ones optional.
+	type addedServerOrNode struct {
+		Code      string    `json:"code"`
+		ExpiresAt time.Time `json:"expires_at"`
+		OpID      string    `json:"op_id"`
+		Op        string    `json:"op"`
+		Poll      string    `json:"poll"`
+		Role      string    `json:"role,omitempty"`
+		Class     string    `json:"class,omitempty"`
+		Site      string    `json:"site,omitempty"`
+		Ingress   bool      `json:"ingress,omitempty"`
+		Storage   bool      `json:"storage,omitempty"`
+		Warnings  []string  `json:"warnings,omitempty"`
+		Notice    string    `json:"notice,omitempty"`
+		Command   string    `json:"command,omitempty"`
+	}
+	{
+		keys := func(typ reflect.Type) map[string]bool {
+			m := map[string]bool{}
+			for _, f := range jsonFields(typ) {
+				m[f.name] = true
+			}
+			return m
+		}
+		union, worker, node := keys(ty(addedServerOrNode{})), keys(ty(addedServer{})), keys(ty(addedClusterNode{}))
+		both := map[string]bool{}
+		for k := range worker {
+			both[k] = true
+			if !node[k] {
+				t.Errorf("addedServer key %q not in addedClusterNode: the union's required keys are wrong", k)
+			}
+		}
+		for k := range node {
+			both[k] = true
+		}
+		if !reflect.DeepEqual(union, both) {
+			t.Errorf("addedServerOrNode keys %v, want addedServer ∪ addedClusterNode %v", union, both)
+		}
+	}
+
+	// Stop op body (optional)
+	type stopOpBody struct {
+		OpID string `json:"op_id,omitempty"`
+	}
+
+	// The servers list page (getServers) already has its schema (serversPage);
+	// this test completes the remaining operations.
+	for _, c := range []check{
+		{"get", "/api/servers/{id}", "200", ty(hub.ServerDetail{}), nil},
+		{"post", "/api/servers", "201", ty(addedServerOrNode{}), ty(addServerBody{})},
+		{"get", "/api/servers/{id}/op", "200", ty(hub.OpRecord{}), nil},
+		{"post", "/api/servers/{id}/op/stop", "200", nil, ty(stopOpBody{})}, // map response, optional body
+		{"put", "/api/servers/{id}/settings", "200", ty(hub.ServerDetail{}), ty(serverSettingsBody{})},
+		{"put", "/api/servers/primary/settings", "200", ty(hub.ServerDetail{}), ty(serverSettingsBody{})},
+		{"post", "/api/servers/{id}/revoke", "200", nil, ty(serverConfirmBody{})}, // map response
+		{"delete", "/api/servers/{id}", "200", nil, ty(serverConfirmBody{})},      // map response
+	} {
+		k := strings.ToUpper(c.method) + " " + c.path
+		op, ok := spec.Paths[c.path][c.method]
+		if !ok {
+			t.Errorf("spec lacks %s", k)
+			continue
+		}
+		if op.Schema == "todo" {
+			t.Errorf("%s is still x-portcullis-schema: todo", k)
+		}
+		resp, ok := op.Responses[c.status]
+		switch {
+		case !ok:
+			t.Errorf("%s: no %s answer", k, c.status)
+		case c.resp == nil:
+			// For operations that return empty objects or maps, we check
+			// they have a JSON response but don't validate structure
+			if resp.Content["application/json"].Schema == nil {
+				t.Errorf("%s: no %s application/json answer", k, c.status)
+			}
+		case resp.Content["application/json"].Schema == nil:
+			t.Errorf("%s: no %s application/json answer", k, c.status)
+		default:
+			checkSchema(t, spec, k+" "+c.status, resp.Content["application/json"].Schema, c.resp)
+		}
+		rs := op.RequestBody.Content["application/json"].Schema
+		switch {
+		case c.req == nil:
+			if len(op.RequestBody.Content) != 0 {
+				t.Errorf("%s: a request body, the handler reads none", k)
+			}
+		case !op.RequestBody.Required || rs == nil:
+			t.Errorf("%s: want a required application/json request body", k)
+		default:
+			checkSchema(t, spec, k+" request", rs, c.req)
+		}
+	}
+
+	// HA operations
+	type haView struct {
+		*hub.HAView
+		FreshAuth *freshauth.AuthorizeInfo `json:"fresh_auth"`
+	}
+	for _, c := range []check{
+		{"get", "/api/ha", "200", ty(haView{}), nil},
+		{"post", "/api/ha/maintenance", "200", ty(nodeadm.MaintenanceAnswer{}), ty(haMaintenanceBody{})},
+	} {
+		k := strings.ToUpper(c.method) + " " + c.path
+		op, ok := spec.Paths[c.path][c.method]
+		if !ok {
+			t.Errorf("spec lacks %s", k)
+			continue
+		}
+		if op.Schema == "todo" {
+			t.Errorf("%s is still x-portcullis-schema: todo", k)
+		}
+		resp, ok := op.Responses[c.status]
+		switch {
+		case !ok:
+			t.Errorf("%s: no %s answer", k, c.status)
+		case resp.Content["application/json"].Schema == nil:
+			t.Errorf("%s: no %s application/json answer", k, c.status)
+		default:
+			checkSchema(t, spec, k+" "+c.status, resp.Content["application/json"].Schema, c.resp)
+		}
+		rs := op.RequestBody.Content["application/json"].Schema
+		switch {
+		case c.req == nil:
+			if len(op.RequestBody.Content) != 0 {
+				t.Errorf("%s: a request body, the handler reads none", k)
+			}
+		case !op.RequestBody.Required || rs == nil:
+			t.Errorf("%s: want a required application/json request body", k)
+		default:
+			checkSchema(t, spec, k+" request", rs, c.req)
+		}
+	}
+
+	// Enums: state, guarantee_code, robustness, frontdoor.state
+	enum := func(schema, name string) []string {
+		props, _ := spec.Components.Schemas[schema]["properties"].(map[string]any)
+		p, _ := props[name].(map[string]any)
+		var got []string
+		for _, v := range asList(p["enum"]) {
+			got = append(got, fmt.Sprint(v))
+		}
+		return got
+	}
+	for _, e := range []struct {
+		schema, name string
+		want         []string
+	}{
+		{"ServerView", "state", []string{"ready", "offline", "enrolling", "removing", "revoked"}},
+		{"ServerProblem", "code", []string{hub.ProblemJoinVoided, hub.ProblemRevokeParked, hub.ProblemRevoking, hub.ProblemOffline, hub.ProblemAgentError}},
+		{"HAView", "guarantee_code", []string{hub.GuaranteeCodeZeroLoss, hub.GuaranteeCodeDegraded}},
+	} {
+		if got := enum(e.schema, e.name); !slices.Equal(got, e.want) {
+			t.Errorf("%s.%s enum = %q, want %q", e.schema, e.name, got, e.want)
 		}
 	}
 }

@@ -1,0 +1,55 @@
+{
+  "experimental": true,
+  "enabled": true,
+  "checklist": [
+    {"id": "nodes", "ok": true, "text": ""},
+    {"id": "servers", "ok": true, "text": ""},
+    {"id": "storage", "ok": true, "text": ""},
+    {"id": "ingress", "ok": true, "text": ""},
+    {"id": "backup_destination", "ok": true, "text": ""},
+    {"id": "n_minus_1", "ok": false, "text": "the N−1 check isn't green"},
+    {"id": "watchdog", "ok": false, "text": "node n2 has no watchdog: fencing can't be confirmed"},
+    {"id": "site_gateway", "ok": true, "text": ""},
+    {"id": "site_rtt", "ok": true, "text": ""}
+  ],
+  "guarantee": "Degraded: one more failure may lose the last writes",
+  "guarantee_code": "degraded",
+  "nodes": [
+    {"name": "n1", "role": "server", "class": "home", "site": "main", "ready": true, "fencing": true, "n_minus_1": "green"},
+    {"name": "n2", "role": "server", "class": "home", "site": "main", "ready": true, "fencing": false, "n_minus_1": "yellow", "maintenance": {"since": "2026-12-22T11:40:00Z", "until": "2026-12-22T13:40:00Z"}},
+    {"name": "n3", "role": "server", "class": "cloud", "site": "fsn", "ready": true, "fencing": true, "n_minus_1": "red"},
+    {"name": "n4", "role": "agent", "class": "home", "site": "main", "ready": false, "fencing": false, "n_minus_1": "unknown"}
+  ],
+  "quorum": {"etcd": {"voters": 3, "healthy": 3}, "vault": {"voters": 3, "healthy": 2}, "sentinel": {"voters": 3, "healthy": 3}},
+  "sites": [
+    {"name": "main", "primary": true, "nodes": ["n1", "n2", "n4"], "servers": ["n1", "n2"], "gateway": "n1", "ingress": ["n1", "n2"], "rtt_ms": 2},
+    {"name": "fsn", "primary": false, "nodes": ["n3"], "servers": ["n3"], "gateway": "n3", "ingress": ["n3"], "rtt_ms": 38}
+  ],
+  "dns": [
+    {
+      "name": "example.org",
+      "addresses": ["203.0.113.7", "198.51.100.4"],
+      "worst_case_text": "if an ingress node fails, about 2 min of errors for some visitors (TTL 60 s).",
+      "per_site": [
+        {"site": "main", "healthy": true, "worst_case_text": "", "ingress": ["n1", "n2"], "addresses": ["203.0.113.7"], "blind_probers": 0},
+        {"site": "fsn", "healthy": true, "worst_case_text": "", "ingress": ["n3"], "addresses": ["198.51.100.4"], "blind_probers": 1}
+      ]
+    }
+  ],
+  "credentials_note": "Vault 2/3: n2 holds a stale unseal share; run ./portcullis ha repair-vault on n1",
+  "command": "./portcullis ha enable",
+  "frontdoor": {"state": "leading", "error": "", "snapshot_stale": false, "snapshot_at": ""},
+  "volumes": [
+    {"name": "core-postgres", "robustness": "healthy", "degraded_since": null},
+    {"name": "core-keycloak", "robustness": "degraded", "degraded_since": "2026-12-22T08:12:00Z"}
+  ],
+  "warnings": [
+    "Only main can survive on its own: add a tie-breaker at a third location (a small cloud VM or a Pi elsewhere).",
+    "<img src=x onerror=alert(1)>"
+  ],
+  "known_gaps": [
+    "Device enrolment (enroll) runs as one copy in HA: while its node is down, new invites and certificate enrolments wait until it is back on another node. Sign-in itself keeps working.",
+    "Mail isn’t highly available yet: it runs on one node."
+  ],
+  "fresh_auth": null
+}

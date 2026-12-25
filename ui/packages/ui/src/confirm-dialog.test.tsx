@@ -1094,4 +1094,20 @@ describe('ConfirmDialog', () => {
     expect(dialog).toHaveClass('sheet-below-md');
     expect(screen.getByRole('button', { name: 'Back up gitea' }).querySelector('[data-live-label]')).not.toBeNull();
   });
+
+  it('gives the focus back to what opened it on close', async () => {
+    const user = userEvent.setup();
+    const Trigger = () => <button onClick={() => void confirm({ title: 'Delete?', body: 'Are you sure?' })}>Trigger</button>;
+    render(
+      <ConfirmProvider>
+        <Trigger />
+      </ConfirmProvider>
+    );
+    const trigger = screen.getByRole('button', { name: 'Trigger' });
+    await user.click(trigger);
+    await waitFor(() => expect(screen.getByRole('dialog')).toBeInTheDocument());
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(trigger).toHaveFocus());
+  });
 });

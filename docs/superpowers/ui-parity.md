@@ -17,10 +17,10 @@ Columns: area | item | old source file:line | old test files | new test.
 | Backups (Plan 4) | 46 / 46 |
 | Doctor + Usage + Live (Plan 5) | 135 / 135 |
 | Access (Plan 6) | 49 / 49 |
-| Settings (Plan 7) | 242 / 481 |
+| Settings (Plan 7) | 335 / 481 |
 | Audit + confirm page (Plan 8) | 27 / 27 |
 | people.<domain> (Plan 9) | 0 / 460 |
-| Total | 1082 / 1806 |
+| Total | 1175 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -384,7 +384,7 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-pg-containers` | web/index.html:4374 | — | new test: ui/apps/hub/components/instance/overview/containers-card.test.tsx::containers: 4 of 5 running, restarting (3 times), refresh
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-pg-containers-reload` | web/index.html:4375 | — | new test: ui/apps/hub/components/instance/overview/containers-card.test.tsx::containers: 4 of 5 running, restarting (3 times), refresh
 - [x] Apps, Marketplace, instance pages (Plan 3) | id `#inst-lastop` | web/index.html:4376 | — | new test: ui/apps/hub/components/instance/overview/last-op-card.test.tsx::last op and newest backup lines; show steps opens the sheet
-- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-srv-inst-box` | web/index.html:4377 | — | new test: ui/apps/hub/components/instance/overview/server-card.test.tsx::move confirms with the typed id and opens the sheet
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-srv-inst-box` | web/index.html:4377 | — | new test: ui/apps/hub/components/instance/overview/server-card.test.tsx::move asks a plain confirm and opens the sheet
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-runs-on` | web/index.html:4391 | — | new test: ui/apps/hub/components/instance/overview/instance-card.test.tsx::facts list
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-managed-by-portcullis` | web/index.html:4409 | webui_mail_test.go, webui_marketplace_test.go | new test: ui/apps/hub/components/apps/apps-table.test.tsx::rows match the mockup
 - [x] Apps, Marketplace, instance pages (Plan 3) | id `#inst-move-domain` | web/index.html:4416 | — | new test: ui/apps/hub/components/instance/overview/addresses-card.test.tsx::Fill hostnames uses the chosen domain and keeps fixed rows
@@ -885,21 +885,21 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Settings (Plan 7) | test `TestDNSPanelEmbedded` | internal/httpapi/webui_dns_test.go:52 | webui_dns_test.go | new test: ui/apps/hub/components/hub-settings/network/domains-card.test.tsx::DNS toggles the detail row per domain
 - [x] Settings (Plan 7) | test `TestMainDomainRowReadOnly` | internal/httpapi/webui_dns_test.go:83 | webui_dns_test.go | new test: ui/apps/hub/components/hub-settings/network/domains-card.test.tsx::main row first, read-only, then added rows
 - [x] Settings (Plan 7) | test `TestFolderUsedByReadOnly` | internal/httpapi/webui_folders_test.go:20 | webui_folders_test.go | new test: ui/apps/hub/components/hub-settings/storage/used-by.test.tsx::uses are read only and link to each app's Settings
-- [ ] Settings (Plan 7) | test `TestWebHAPage` | internal/httpapi/webui_ha_test.go:14 | webui_ha_test.go | new test: —
+- [x] Settings (Plan 7) | test `TestWebHAPage` | internal/httpapi/webui_ha_test.go:14 | webui_ha_test.go | new test: ui/apps/hub/components/hub-settings/servers/ha-page.test.tsx::the page, case for case
 - [ ] Settings (Plan 7) | test `TestMySignInMailSection` | internal/httpapi/webui_mail_test.go:39 | webui_mail_test.go | new test: —
 - [ ] Settings (Plan 7) | test `TestSettingsMailPanel` | internal/httpapi/webui_mail_test.go:96 | webui_mail_test.go | new test: —
 - [ ] Settings (Plan 7) | test `TestDirectoryMailSections` | internal/httpapi/webui_mail_test.go:150 | webui_mail_test.go | new test: —
 - [ ] Settings (Plan 7) | test `TestWebMailStates` | internal/httpapi/webui_mail_test.go:186 | webui_mail_test.go | new test: —
 - [ ] Settings (Plan 7) | test `TestWebMailSensitiveAndFormer` | internal/httpapi/webui_mail_test.go:270 | webui_mail_test.go | new test: —
 - [ ] Settings (Plan 7) | test `TestWebMailAdminView` | internal/httpapi/webui_mail_test.go:303 | webui_mail_test.go | new test: —
-- [ ] Settings (Plan 7) | test `TestServersPanel` | internal/httpapi/webui_servers_test.go:18 | webui_servers_test.go | new test: —
-- [ ] Settings (Plan 7) | test `TestJoinCodeDialogForgets` | internal/httpapi/webui_servers_test.go:39 | webui_servers_test.go | new test: —
-- [ ] Settings (Plan 7) | test `TestInstanceServerSection` | internal/httpapi/webui_servers_test.go:90 | webui_servers_test.go | new test: —
-- [ ] Settings (Plan 7) | test `TestInstanceServerSectionOnlyWhenUseful` | internal/httpapi/webui_servers_test.go:119 | webui_servers_test.go | new test: —
-- [ ] Settings (Plan 7) | test `TestServersConfirmOpensPopupFromClick` | internal/httpapi/webui_servers_test.go:155 | webui_servers_test.go | new test: —
-- [ ] Settings (Plan 7) | test `TestOrphanedForget` | internal/httpapi/webui_servers_test.go:219 | webui_servers_test.go | new test: —
-- [ ] Settings (Plan 7) | test `TestClusterNodeAddDialog` | internal/httpapi/webui_servers_test.go:264 | webui_servers_test.go | new test: —
-- [ ] Settings (Plan 7) | test `TestRevokeOutcomePolls` | internal/httpapi/webui_servers_test.go:351 | webui_servers_test.go | new test: —
+- [x] Settings (Plan 7) | test `TestServersPanel` | internal/httpapi/webui_servers_test.go:18 | webui_servers_test.go | new test: ui/apps/hub/components/hub-settings/servers/servers-card.test.tsx::rows, words and actions
+- [x] Settings (Plan 7) | test `TestJoinCodeDialogForgets` | internal/httpapi/webui_servers_test.go:39 | webui_servers_test.go | new test: ui/apps/hub/components/hub-settings/servers/join-code-dialog.test.tsx::shown once and forgotten
+- [x] Settings (Plan 7) | test `TestInstanceServerSection` | internal/httpapi/webui_servers_test.go:90 | webui_servers_test.go | new test: ui/apps/hub/components/instance/overview/server-card.test.tsx::the section, case for case
+- [x] Settings (Plan 7) | test `TestInstanceServerSectionOnlyWhenUseful` | internal/httpapi/webui_servers_test.go:119 | webui_servers_test.go | new test: ui/apps/hub/components/instance/overview/server-card.test.tsx::shown only when useful
+- [x] Settings (Plan 7) | test `TestServersConfirmOpensPopupFromClick` | internal/httpapi/webui_servers_test.go:155 | webui_servers_test.go | new test: ui/apps/hub/components/hub-settings/servers/revoke-remove.test.tsx::typed id, then the sign-in window in the approve click, then the request
+- [x] Settings (Plan 7) | test `TestOrphanedForget` | internal/httpapi/webui_servers_test.go:219 | webui_servers_test.go | new test: ui/apps/hub/components/instance/overview/server-card.test.tsx::orphan: forget only, typed, no fresh sign-in
+- [x] Settings (Plan 7) | test `TestClusterNodeAddDialog` | internal/httpapi/webui_servers_test.go:264 | webui_servers_test.go | new test: ui/apps/hub/components/hub-settings/servers/add-server-sheet.test.tsx::node: placement fields, sites list, notice
+- [x] Settings (Plan 7) | test `TestRevokeOutcomePolls` | internal/httpapi/webui_servers_test.go:351 | webui_servers_test.go | new test: ui/apps/hub/test/servers-revoke-outcome.test.ts::outcomes, case for case
 - [x] Settings (Plan 7) | test `TestSettingsSectionsOrder` | internal/httpapi/webui_settingsnav_test.go:22 | webui_settingsnav_test.go | new test: ui/apps/hub/components/hub-settings/settings-tabs.test.tsx::eight tabs in order with ids and aria
 - [x] Settings (Plan 7) | test `TestSettingsNetworkHolds` | internal/httpapi/webui_settingsnav_test.go:60 | webui_settingsnav_test.go | new test: ui/apps/hub/components/hub-settings/settings-page.test.tsx::frames hold the old roots in order
 - [x] Settings (Plan 7) | test `TestSettingsLazyLoadNode` | internal/httpapi/webui_settingsnav_test.go:126 | webui_settingsnav_test.go | new test: ui/apps/hub/components/hub-settings/settings-page.test.tsx::only the shown section mounts, and each visit mounts it fresh
@@ -981,36 +981,36 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Settings (Plan 7) | hook `data-ln-result` | web/folders.js:711 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/hub-settings/network/localnets-card.test.tsx::save and reset send the right bodies and say so
 - [x] Settings (Plan 7) | hook `data-ln-save` | web/folders.js:712 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/hub-settings/network/localnets-card.test.tsx::save and reset send the right bodies and say so
 - [x] Settings (Plan 7) | hook `data-ln-reset` | web/folders.js:713 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/hub-settings/network/localnets-card.test.tsx::save and reset send the right bodies and say so
-- [ ] Settings (Plan 7) | hook `data-ha-checklist` | web/ha.js:45 | webui_ha_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-ha-item` | web/ha.js:46 | webui_ha_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-ok` | web/ha.js:46 | webui_ha_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-ha-quorum` | web/ha.js:53 | webui_ha_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-ha-maint` | web/ha.js:66 | webui_ha_test.go | new test: —
-- [ ] Settings (Plan 7) | value `data-ha-maint="off"` | web/ha.js:66 | webui_backups_test.go, webui_ha_test.go, webui_mail_test.go, webui_totp_test.go | new test: —
-- [ ] Settings (Plan 7) | value `data-ha-maint="on"` | web/ha.js:68 | webui_ha_test.go, webui_mail_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-ha-nodes` | web/ha.js:73 | webui_ha_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-ha-node` | web/ha.js:76 | webui_ha_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-n1-level` | web/ha.js:78 | webui_availability_test.go, webui_ha_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-ha-maint-cell` | web/ha.js:79 | webui_ha_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-ha-sites` | web/ha.js:85 | webui_ha_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-ha-site` | web/ha.js:86 | webui_ha_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-ha-frontdoor-error` | web/ha.js:95 | webui_ha_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-ha-frontdoor` | web/ha.js:96 | webui_ha_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-ha-frontdoor-stale` | web/ha.js:97 | webui_ha_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-ha-dns` | web/ha.js:101 | webui_ha_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-ha-name` | web/ha.js:102 | webui_ha_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-ha-dns-site` | web/ha.js:104 | webui_ha_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-ha-volumes` | web/ha.js:114 | webui_ha_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-ha-banner` | web/ha.js:126 | webui_ha_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-ha-error` | web/ha.js:132 | webui_ha_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-ha-enabled` | web/ha.js:140 | webui_ha_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-ha-command` | web/ha.js:144 | webui_ha_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-ha-warnings` | web/ha.js:147 | webui_ha_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-ha-credentials` | web/ha.js:153 | webui_ha_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-ha-gaps` | web/ha.js:156 | webui_ha_test.go | new test: —
-- [ ] Settings (Plan 7) | confirm `'Maintenance on ' + name + ' leaves fewer than 3 servers working: one more fail…` | web/ha.js:174 | webui_ha_test.go | new test: —
+- [x] Settings (Plan 7) | hook `data-ha-checklist` | web/ha.js:45 | webui_ha_test.go | new test: ui/apps/hub/components/hub-settings/servers/ha-page.test.tsx::the page, case for case
+- [x] Settings (Plan 7) | hook `data-ha-item` | web/ha.js:46 | webui_ha_test.go | new test: ui/apps/hub/components/hub-settings/servers/ha-page.test.tsx::the page, case for case
+- [x] Settings (Plan 7) | hook `data-ok` | web/ha.js:46 | webui_ha_test.go | new test: ui/apps/hub/components/hub-settings/servers/ha-page.test.tsx::the page, case for case
+- [x] Settings (Plan 7) | hook `data-ha-quorum` | web/ha.js:53 | webui_ha_test.go | new test: ui/apps/hub/components/hub-settings/servers/ha-page.test.tsx::the page, case for case
+- [x] Settings (Plan 7) | hook `data-ha-maint` | web/ha.js:66 | webui_ha_test.go | new test: ui/apps/hub/components/hub-settings/servers/ha-maintenance.test.tsx::on below 3 servers asks, then the sign-in window in the approve click
+- [x] Settings (Plan 7) | value `data-ha-maint="off"` | web/ha.js:66 | webui_backups_test.go, webui_ha_test.go, webui_mail_test.go, webui_totp_test.go | new test: ui/apps/hub/components/hub-settings/servers/ha-maintenance.test.tsx::on below 3 servers asks, then the sign-in window in the approve click
+- [x] Settings (Plan 7) | value `data-ha-maint="on"` | web/ha.js:68 | webui_ha_test.go, webui_mail_test.go | new test: ui/apps/hub/components/hub-settings/servers/ha-maintenance.test.tsx::on below 3 servers asks, then the sign-in window in the approve click
+- [x] Settings (Plan 7) | hook `data-ha-nodes` | web/ha.js:73 | webui_ha_test.go | new test: ui/apps/hub/components/hub-settings/servers/ha-nodes.test.tsx::nodes, N−1 levels, sites; phone cards
+- [x] Settings (Plan 7) | hook `data-ha-node` | web/ha.js:76 | webui_ha_test.go | new test: ui/apps/hub/components/hub-settings/servers/ha-nodes.test.tsx::nodes, N−1 levels, sites; phone cards
+- [x] Settings (Plan 7) | hook `data-n1-level` | web/ha.js:78 | webui_availability_test.go, webui_ha_test.go | new test: ui/apps/hub/components/hub-settings/servers/ha-nodes.test.tsx::nodes, N−1 levels, sites; phone cards
+- [x] Settings (Plan 7) | hook `data-ha-maint-cell` | web/ha.js:79 | webui_ha_test.go | new test: ui/apps/hub/components/hub-settings/servers/ha-nodes.test.tsx::nodes, N−1 levels, sites; phone cards
+- [x] Settings (Plan 7) | hook `data-ha-sites` | web/ha.js:85 | webui_ha_test.go | new test: ui/apps/hub/components/hub-settings/servers/ha-nodes.test.tsx::nodes, N−1 levels, sites; phone cards
+- [x] Settings (Plan 7) | hook `data-ha-site` | web/ha.js:86 | webui_ha_test.go | new test: ui/apps/hub/components/hub-settings/servers/ha-nodes.test.tsx::nodes, N−1 levels, sites; phone cards
+- [x] Settings (Plan 7) | hook `data-ha-frontdoor-error` | web/ha.js:95 | webui_ha_test.go | new test: ui/apps/hub/components/hub-settings/servers/ha-frontdoor.test.tsx::front door, per-site DNS, blind probers
+- [x] Settings (Plan 7) | hook `data-ha-frontdoor` | web/ha.js:96 | webui_ha_test.go | new test: ui/apps/hub/components/hub-settings/servers/ha-frontdoor.test.tsx::front door, per-site DNS, blind probers
+- [x] Settings (Plan 7) | hook `data-ha-frontdoor-stale` | web/ha.js:97 | webui_ha_test.go | new test: ui/apps/hub/components/hub-settings/servers/ha-frontdoor.test.tsx::front door, per-site DNS, blind probers
+- [x] Settings (Plan 7) | hook `data-ha-dns` | web/ha.js:101 | webui_ha_test.go | new test: ui/apps/hub/components/hub-settings/servers/ha-frontdoor.test.tsx::front door, per-site DNS, blind probers
+- [x] Settings (Plan 7) | hook `data-ha-name` | web/ha.js:102 | webui_ha_test.go | new test: ui/apps/hub/components/hub-settings/servers/ha-frontdoor.test.tsx::front door, per-site DNS, blind probers
+- [x] Settings (Plan 7) | hook `data-ha-dns-site` | web/ha.js:104 | webui_ha_test.go | new test: ui/apps/hub/components/hub-settings/servers/ha-frontdoor.test.tsx::front door, per-site DNS, blind probers
+- [x] Settings (Plan 7) | hook `data-ha-volumes` | web/ha.js:114 | webui_ha_test.go | new test: ui/apps/hub/components/hub-settings/servers/ha-page.test.tsx::the page, case for case
+- [x] Settings (Plan 7) | hook `data-ha-banner` | web/ha.js:126 | webui_ha_test.go | new test: ui/apps/hub/components/hub-settings/servers/ha-page.test.tsx::the page, case for case
+- [x] Settings (Plan 7) | hook `data-ha-error` | web/ha.js:132 | webui_ha_test.go | new test: ui/apps/hub/components/hub-settings/servers/ha-page.test.tsx::the page, case for case
+- [x] Settings (Plan 7) | hook `data-ha-enabled` | web/ha.js:140 | webui_ha_test.go | new test: ui/apps/hub/components/hub-settings/servers/ha-page.test.tsx::the page, case for case
+- [x] Settings (Plan 7) | hook `data-ha-command` | web/ha.js:144 | webui_ha_test.go | new test: ui/apps/hub/components/hub-settings/servers/ha-page.test.tsx::the page, case for case
+- [x] Settings (Plan 7) | hook `data-ha-warnings` | web/ha.js:147 | webui_ha_test.go | new test: ui/apps/hub/components/hub-settings/servers/ha-page.test.tsx::the page, case for case
+- [x] Settings (Plan 7) | hook `data-ha-credentials` | web/ha.js:153 | webui_ha_test.go | new test: ui/apps/hub/components/hub-settings/servers/ha-page.test.tsx::the page, case for case
+- [x] Settings (Plan 7) | hook `data-ha-gaps` | web/ha.js:156 | webui_ha_test.go | new test: ui/apps/hub/components/hub-settings/servers/ha-page.test.tsx::the page, case for case
+- [x] Settings (Plan 7) | confirm `'Maintenance on ' + name + ' leaves fewer than 3 servers working: one more fail…` | web/ha.js:174 | webui_ha_test.go | new test: ui/apps/hub/components/hub-settings/servers/ha-maintenance.test.tsx::on below 3 servers asks, then the sign-in window in the approve click
 - [x] Settings (Plan 7) | fresh-auth `PortcullisFreshAuth.start` | web/ha.js:180 | webui_ha_test.go | new test: ui/apps/hub/components/hub-settings/card-footer.test.tsx::a fresh Save opens the sign-in window inside the click
-- [ ] Settings (Plan 7) | fresh-auth `maint('on')` (calls PortcullisFreshAuth.start) | web/ha.js:207 | webui_ha_test.go | new test: —
+- [x] Settings (Plan 7) | fresh-auth `maint('on')` (calls PortcullisFreshAuth.start) | web/ha.js:207 | webui_ha_test.go | new test: ui/apps/hub/components/hub-settings/servers/ha-maintenance.test.tsx::on below 3 servers asks, then the sign-in window in the approve click
 - [x] Settings (Plan 7) | id `#tab-settings` | web/index.html:1009 | — | new test: ui/apps/hub/components/hub-settings/settings-page.test.tsx::frames hold the old roots in order
 - [x] Settings (Plan 7) | hook `data-settings-tab` | web/index.html:1011 | webui_settingsnav_test.go | new test: ui/apps/hub/components/hub-settings/settings-tabs.test.tsx::eight tabs in order with ids and aria
 - [x] Settings (Plan 7) | id `#settings-tab-signin` | web/index.html:1011 | — | new test: ui/apps/hub/components/hub-settings/settings-tabs.test.tsx::eight tabs in order with ids and aria
@@ -1049,9 +1049,9 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Settings (Plan 7) | id `#ai-root` | web/index.html:1079 | webui_settingsnav_test.go | new test: —
 - [x] Settings (Plan 7) | id `#settings-servers` | web/index.html:1082 | webui_ha_test.go | new test: ui/apps/hub/components/hub-settings/settings-page.test.tsx::frames hold the old roots in order
 - [x] Settings (Plan 7) | value `data-settings-section="servers"` | web/index.html:1082 | webui_settingsnav_test.go | new test: ui/apps/hub/components/hub-settings/settings-page.test.tsx::frames hold the old roots in order
-- [ ] Settings (Plan 7) | id `#servers-root` | web/index.html:1088 | webui_settingsnav_test.go | new test: —
-- [ ] Settings (Plan 7) | id `#ha-section` | web/index.html:1091 | webui_ha_test.go | new test: —
-- [ ] Settings (Plan 7) | id `#ha-root` | web/index.html:1097 | webui_ha_test.go | new test: —
+- [x] Settings (Plan 7) | id `#servers-root` | web/index.html:1088 | webui_settingsnav_test.go | new test: ui/apps/hub/components/hub-settings/sections/servers.test.tsx::mounts in #servers-root; HA in #ha-section #ha-root on kubernetes only
+- [x] Settings (Plan 7) | id `#ha-section` | web/index.html:1091 | webui_ha_test.go | new test: ui/apps/hub/components/hub-settings/sections/servers.test.tsx::mounts in #servers-root; HA in #ha-section #ha-root on kubernetes only
+- [x] Settings (Plan 7) | id `#ha-root` | web/index.html:1097 | webui_ha_test.go | new test: ui/apps/hub/components/hub-settings/sections/servers.test.tsx::mounts in #servers-root; HA in #ha-section #ha-root on kubernetes only
 - [x] Settings (Plan 7) | id `#settings-ssh` | web/index.html:1101 | — | new test: ui/apps/hub/components/hub-settings/settings-page.test.tsx::frames hold the old roots in order
 - [x] Settings (Plan 7) | value `data-settings-section="ssh"` | web/index.html:1101 | webui_settingsnav_test.go | new test: ui/apps/hub/components/hub-settings/settings-page.test.tsx::frames hold the old roots in order
 - [ ] Settings (Plan 7) | id `#ssh-settings-root` | web/index.html:1106 | webui_settingsnav_test.go | new test: —
@@ -1208,60 +1208,60 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Settings (Plan 7) | confirm `'Turn mail off for ' + row.dataset.mailDomain + '? ' + DRAIN_WARNING` | web/mail.js:243 | webui_mail_test.go, webui_nav_test.go | new test: —
 - [x] Settings (Plan 7) | fresh-auth `PortcullisFreshAuth.start` | web/mail.js:257 | webui_mail_test.go, webui_nav_test.go | new test: ui/apps/hub/components/hub-settings/card-footer.test.tsx::a fresh Save opens the sign-in window inside the click
 - [x] Settings (Plan 7) | fresh-auth `PortcullisFreshAuth.start` | web/mail.js:290 | webui_mail_test.go, webui_nav_test.go | new test: ui/apps/hub/components/hub-settings/card-footer.test.tsx::a fresh Save opens the sign-in window inside the click
-- [ ] Settings (Plan 7) | hook `data-servers` | web/servers.js:93 | webui_servers_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-server` | web/servers.js:97 | webui_servers_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-srv-act` | web/servers.js:110 | webui_servers_test.go | new test: —
-- [ ] Settings (Plan 7) | value `data-srv-act="details"` | web/servers.js:110 | webui_servers_test.go | new test: —
-- [ ] Settings (Plan 7) | value `data-srv-act="stop-enrol"` | web/servers.js:111 | webui_servers_test.go | new test: —
-- [ ] Settings (Plan 7) | value `data-srv-act="revoke"` | web/servers.js:112 | webui_servers_test.go | new test: —
-- [ ] Settings (Plan 7) | value `data-srv-act="remove"` | web/servers.js:113 | webui_servers_test.go, webui_totp_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-server-detail` | web/servers.js:114 | webui_servers_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-srv-add` | web/servers.js:118 | webui_servers_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-srv-add-id` | web/servers.js:119 | webui_servers_test.go | new test: —
-- [ ] Settings (Plan 7) | id `#srv-add-id` | web/servers.js:119 | webui_servers_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-srv-add-name` | web/servers.js:120 | webui_servers_test.go | new test: —
-- [ ] Settings (Plan 7) | value `data-srv-act="add"` | web/servers.js:121 | webui_mysignin_test.go, webui_servers_test.go, webui_totp_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-srv-kind` | web/servers.js:140 | webui_servers_test.go | new test: —
-- [ ] Settings (Plan 7) | value `data-srv-kind="cluster-node"` | web/servers.js:140 | webui_servers_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-srv-add-role` | web/servers.js:143 | webui_servers_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-srv-add-class` | web/servers.js:144 | webui_servers_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-srv-add-site` | web/servers.js:145 | webui_servers_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-srv-sites` | web/servers.js:146 | webui_servers_test.go | new test: —
-- [ ] Settings (Plan 7) | id `#srv-add-sites` | web/servers.js:146 | webui_servers_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-srv-add-ingress` | web/servers.js:147 | webui_servers_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-srv-add-storage` | web/servers.js:148 | webui_servers_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-srv-add-public` | web/servers.js:149 | webui_servers_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-srv-server-notice` | web/servers.js:151 | webui_servers_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-state` | web/servers.js:175 | webui_servers_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-step` | web/servers.js:175 | webui_servers_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-srv-cluster` | web/servers.js:184 | webui_servers_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-srv-name` | web/servers.js:184 | webui_servers_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-srv-settings` | web/servers.js:184 | webui_servers_test.go | new test: —
-- [ ] Settings (Plan 7) | value `data-srv-act="save"` | web/servers.js:186 | webui_availability_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-srv-nets` | web/servers.js:194 | webui_servers_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-srv-nets-default` | web/servers.js:195 | webui_servers_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-srv-mode` | web/servers.js:199 | webui_servers_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-srv-hour` | web/servers.js:201 | webui_servers_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-srv-weekday` | web/servers.js:202 | webui_servers_test.go | new test: —
-- [ ] Settings (Plan 7) | id `#srv-code-title` | web/servers.js:229 | webui_servers_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-srv-notice` | web/servers.js:230 | webui_servers_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-srv-warnings` | web/servers.js:231 | webui_servers_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-srv-cmd` | web/servers.js:233 | webui_servers_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-srv-code` | web/servers.js:236 | webui_servers_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-srv-progress` | web/servers.js:237 | webui_servers_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-srv-code-act` | web/servers.js:238 | webui_servers_test.go | new test: —
-- [ ] Settings (Plan 7) | value `data-srv-code-act="copy"` | web/servers.js:238 | webui_servers_test.go | new test: —
-- [ ] Settings (Plan 7) | value `data-srv-code-act="close"` | web/servers.js:239 | webui_mail_test.go, webui_mysignin_test.go, webui_servers_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-srv-code-dialog` | web/servers.js:258 | webui_servers_test.go | new test: —
+- [x] Settings (Plan 7) | hook `data-servers` | web/servers.js:93 | webui_servers_test.go | new test: ui/apps/hub/components/hub-settings/servers/servers-card.test.tsx::rows, words and actions
+- [x] Settings (Plan 7) | hook `data-server` | web/servers.js:97 | webui_servers_test.go | new test: ui/apps/hub/components/hub-settings/servers/servers-card.test.tsx::rows, words and actions
+- [x] Settings (Plan 7) | hook `data-srv-act` | web/servers.js:110 | webui_servers_test.go | new test: ui/apps/hub/components/hub-settings/servers/servers-card.test.tsx::rows, words and actions
+- [x] Settings (Plan 7) | value `data-srv-act="details"` | web/servers.js:110 | webui_servers_test.go | new test: ui/apps/hub/components/hub-settings/servers/servers-card.test.tsx::rows, words and actions
+- [x] Settings (Plan 7) | value `data-srv-act="stop-enrol"` | web/servers.js:111 | webui_servers_test.go | new test: ui/apps/hub/components/hub-settings/servers/servers-card.test.tsx::rows, words and actions
+- [x] Settings (Plan 7) | value `data-srv-act="revoke"` | web/servers.js:112 | webui_servers_test.go | new test: ui/apps/hub/components/hub-settings/servers/servers-card.test.tsx::rows, words and actions
+- [x] Settings (Plan 7) | value `data-srv-act="remove"` | web/servers.js:113 | webui_servers_test.go, webui_totp_test.go | new test: ui/apps/hub/components/hub-settings/servers/servers-card.test.tsx::rows, words and actions
+- [x] Settings (Plan 7) | hook `data-server-detail` | web/servers.js:114 | webui_servers_test.go | new test: ui/apps/hub/components/hub-settings/servers/servers-card.test.tsx::rows, words and actions
+- [x] Settings (Plan 7) | hook `data-srv-add` | web/servers.js:118 | webui_servers_test.go | new test: ui/apps/hub/components/hub-settings/servers/add-server-sheet.test.tsx::worker: fields, the fresh line, Add opens the sign-in window in the click
+- [x] Settings (Plan 7) | hook `data-srv-add-id` | web/servers.js:119 | webui_servers_test.go | new test: ui/apps/hub/components/hub-settings/servers/add-server-sheet.test.tsx::worker: fields, the fresh line, Add opens the sign-in window in the click
+- [x] Settings (Plan 7) | id `#srv-add-id` | web/servers.js:119 | webui_servers_test.go | new test: ui/apps/hub/components/hub-settings/servers/add-server-sheet.test.tsx::worker: fields, the fresh line, Add opens the sign-in window in the click
+- [x] Settings (Plan 7) | hook `data-srv-add-name` | web/servers.js:120 | webui_servers_test.go | new test: ui/apps/hub/components/hub-settings/servers/add-server-sheet.test.tsx::worker: fields, the fresh line, Add opens the sign-in window in the click
+- [x] Settings (Plan 7) | value `data-srv-act="add"` | web/servers.js:121 | webui_mysignin_test.go, webui_servers_test.go, webui_totp_test.go | new test: ui/apps/hub/components/hub-settings/servers/add-server-sheet.test.tsx::worker: fields, the fresh line, Add opens the sign-in window in the click
+- [x] Settings (Plan 7) | hook `data-srv-kind` | web/servers.js:140 | webui_servers_test.go | new test: ui/apps/hub/components/hub-settings/servers/add-server-sheet.test.tsx::node: placement fields, sites list, notice
+- [x] Settings (Plan 7) | value `data-srv-kind="cluster-node"` | web/servers.js:140 | webui_servers_test.go | new test: ui/apps/hub/components/hub-settings/servers/add-server-sheet.test.tsx::node: placement fields, sites list, notice
+- [x] Settings (Plan 7) | hook `data-srv-add-role` | web/servers.js:143 | webui_servers_test.go | new test: ui/apps/hub/components/hub-settings/servers/add-server-sheet.test.tsx::node: placement fields, sites list, notice
+- [x] Settings (Plan 7) | hook `data-srv-add-class` | web/servers.js:144 | webui_servers_test.go | new test: ui/apps/hub/components/hub-settings/servers/add-server-sheet.test.tsx::node: placement fields, sites list, notice
+- [x] Settings (Plan 7) | hook `data-srv-add-site` | web/servers.js:145 | webui_servers_test.go | new test: ui/apps/hub/components/hub-settings/servers/add-server-sheet.test.tsx::node: placement fields, sites list, notice
+- [x] Settings (Plan 7) | hook `data-srv-sites` | web/servers.js:146 | webui_servers_test.go | new test: ui/apps/hub/components/hub-settings/servers/add-server-sheet.test.tsx::node: placement fields, sites list, notice
+- [x] Settings (Plan 7) | id `#srv-add-sites` | web/servers.js:146 | webui_servers_test.go | new test: ui/apps/hub/components/hub-settings/servers/add-server-sheet.test.tsx::node: placement fields, sites list, notice
+- [x] Settings (Plan 7) | hook `data-srv-add-ingress` | web/servers.js:147 | webui_servers_test.go | new test: ui/apps/hub/components/hub-settings/servers/add-server-sheet.test.tsx::node: placement fields, sites list, notice
+- [x] Settings (Plan 7) | hook `data-srv-add-storage` | web/servers.js:148 | webui_servers_test.go | new test: ui/apps/hub/components/hub-settings/servers/add-server-sheet.test.tsx::node: placement fields, sites list, notice
+- [x] Settings (Plan 7) | hook `data-srv-add-public` | web/servers.js:149 | webui_servers_test.go | new test: ui/apps/hub/components/hub-settings/servers/add-server-sheet.test.tsx::node: placement fields, sites list, notice
+- [x] Settings (Plan 7) | hook `data-srv-server-notice` | web/servers.js:151 | webui_servers_test.go | new test: ui/apps/hub/components/hub-settings/servers/add-server-sheet.test.tsx::node: placement fields, sites list, notice
+- [x] Settings (Plan 7) | hook `data-state` | web/servers.js:175 | webui_servers_test.go | new test: ui/apps/hub/components/hub-settings/servers/enrol-progress.test.tsx::steps with state and words
+- [x] Settings (Plan 7) | hook `data-step` | web/servers.js:175 | webui_servers_test.go | new test: ui/apps/hub/components/hub-settings/servers/enrol-progress.test.tsx::steps with state and words
+- [x] Settings (Plan 7) | hook `data-srv-cluster` | web/servers.js:184 | webui_servers_test.go | new test: ui/apps/hub/components/hub-settings/servers/server-settings-sheet.test.tsx::primary: schedule only; node: name only
+- [x] Settings (Plan 7) | hook `data-srv-name` | web/servers.js:184 | webui_servers_test.go | new test: ui/apps/hub/components/hub-settings/servers/server-settings-sheet.test.tsx::worker: name, networks, default, roots and schedule
+- [x] Settings (Plan 7) | hook `data-srv-settings` | web/servers.js:184 | webui_servers_test.go | new test: ui/apps/hub/components/hub-settings/servers/server-settings-sheet.test.tsx::worker: name, networks, default, roots and schedule
+- [x] Settings (Plan 7) | value `data-srv-act="save"` | web/servers.js:186 | webui_availability_test.go | new test: ui/apps/hub/components/hub-settings/servers/server-settings-sheet.test.tsx::save sends the old body and refreshes; a refusal stays at its field
+- [x] Settings (Plan 7) | hook `data-srv-nets` | web/servers.js:194 | webui_servers_test.go | new test: ui/apps/hub/components/hub-settings/servers/server-settings-sheet.test.tsx::worker: name, networks, default, roots and schedule
+- [x] Settings (Plan 7) | hook `data-srv-nets-default` | web/servers.js:195 | webui_servers_test.go | new test: ui/apps/hub/components/hub-settings/servers/server-settings-sheet.test.tsx::worker: name, networks, default, roots and schedule
+- [x] Settings (Plan 7) | hook `data-srv-mode` | web/servers.js:199 | webui_servers_test.go | new test: ui/apps/hub/components/hub-settings/servers/schedule-field.test.tsx::modes, weekday for weekly only, hours 00–23, the Hub's zone named
+- [x] Settings (Plan 7) | hook `data-srv-hour` | web/servers.js:201 | webui_servers_test.go | new test: ui/apps/hub/components/hub-settings/servers/schedule-field.test.tsx::modes, weekday for weekly only, hours 00–23, the Hub's zone named
+- [x] Settings (Plan 7) | hook `data-srv-weekday` | web/servers.js:202 | webui_servers_test.go | new test: ui/apps/hub/components/hub-settings/servers/schedule-field.test.tsx::modes, weekday for weekly only, hours 00–23, the Hub's zone named
+- [x] Settings (Plan 7) | id `#srv-code-title` | web/servers.js:229 | webui_servers_test.go | new test: ui/apps/hub/components/hub-settings/servers/join-code-dialog.test.tsx::shown once and forgotten
+- [x] Settings (Plan 7) | hook `data-srv-notice` | web/servers.js:230 | webui_servers_test.go | new test: ui/apps/hub/components/hub-settings/servers/join-code-dialog.test.tsx::node: notice, warnings, one-liner without the code, progress polled while open
+- [x] Settings (Plan 7) | hook `data-srv-warnings` | web/servers.js:231 | webui_servers_test.go | new test: ui/apps/hub/components/hub-settings/servers/join-code-dialog.test.tsx::node: notice, warnings, one-liner without the code, progress polled while open
+- [x] Settings (Plan 7) | hook `data-srv-cmd` | web/servers.js:233 | webui_servers_test.go | new test: ui/apps/hub/components/hub-settings/servers/join-code-dialog.test.tsx::shown once and forgotten
+- [x] Settings (Plan 7) | hook `data-srv-code` | web/servers.js:236 | webui_servers_test.go | new test: ui/apps/hub/components/hub-settings/servers/join-code-dialog.test.tsx::shown once and forgotten
+- [x] Settings (Plan 7) | hook `data-srv-progress` | web/servers.js:237 | webui_servers_test.go | new test: ui/apps/hub/components/hub-settings/servers/join-code-dialog.test.tsx::node: notice, warnings, one-liner without the code, progress polled while open
+- [x] Settings (Plan 7) | hook `data-srv-code-act` | web/servers.js:238 | webui_servers_test.go | new test: ui/apps/hub/components/hub-settings/servers/join-code-dialog.test.tsx::shown once and forgotten
+- [x] Settings (Plan 7) | value `data-srv-code-act="copy"` | web/servers.js:238 | webui_servers_test.go | new test: ui/apps/hub/components/hub-settings/servers/join-code-dialog.test.tsx::shown once and forgotten
+- [x] Settings (Plan 7) | value `data-srv-code-act="close"` | web/servers.js:239 | webui_mail_test.go, webui_mysignin_test.go, webui_servers_test.go | new test: ui/apps/hub/components/hub-settings/servers/join-code-dialog.test.tsx::shown once and forgotten
+- [x] Settings (Plan 7) | hook `data-srv-code-dialog` | web/servers.js:258 | webui_servers_test.go | new test: ui/apps/hub/components/hub-settings/servers/join-code-dialog.test.tsx::shown once and forgotten
 - [x] Settings (Plan 7) | fresh-auth `PortcullisFreshAuth.start` | web/servers.js:305 | webui_servers_test.go | new test: ui/apps/hub/components/hub-settings/card-footer.test.tsx::a fresh Save opens the sign-in window inside the click
-- [ ] Settings (Plan 7) | hook `data-srv-go` | web/servers.js:328 | webui_servers_test.go | new test: —
-- [ ] Settings (Plan 7) | fresh-auth `fresh('add')` (calls PortcullisFreshAuth.start) | web/servers.js:345 | webui_servers_test.go | new test: —
-- [ ] Settings (Plan 7) | showConfirm `b, b.dataset.srvAct, id, text + ' Type its id to confirm:', verb` | web/servers.js:388 | webui_servers_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-srv-confirm` | web/servers.js:400 | webui_servers_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-srv-expect` | web/servers.js:400 | webui_servers_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-srv-typed` | web/servers.js:402 | webui_servers_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-srv-cancel` | web/servers.js:404 | webui_servers_test.go | new test: —
-- [x] Settings (Plan 7) | hook `data-srv-inst` | web/servers.js:409 | webui_servers_test.go | new test: ui/apps/hub/components/instance/overview/server-card.test.tsx::move confirms with the typed id and opens the sheet
+- [x] Settings (Plan 7) | hook `data-srv-go` | web/servers.js:328 | webui_servers_test.go | new test: ui/apps/hub/components/hub-settings/servers/revoke-remove.test.tsx::typed id, then the sign-in window in the approve click, then the request
+- [x] Settings (Plan 7) | fresh-auth `fresh('add')` (calls PortcullisFreshAuth.start) | web/servers.js:345 | webui_servers_test.go | new test: ui/apps/hub/components/hub-settings/servers/add-server-sheet.test.tsx::worker: fields, the fresh line, Add opens the sign-in window in the click
+- [x] Settings (Plan 7) | showConfirm `b, b.dataset.srvAct, id, text + ' Type its id to confirm:', verb` | web/servers.js:388 | webui_servers_test.go | new test: ui/apps/hub/components/hub-settings/servers/revoke-remove.test.tsx::typed id, then the sign-in window in the approve click, then the request
+- [x] Settings (Plan 7) | hook `data-srv-confirm` | web/servers.js:400 | webui_servers_test.go | new test: ui/apps/hub/components/hub-settings/servers/revoke-remove.test.tsx::typed id, then the sign-in window in the approve click, then the request
+- [x] Settings (Plan 7) | hook `data-srv-expect` | web/servers.js:400 | webui_servers_test.go | new test: ui/apps/hub/components/hub-settings/servers/revoke-remove.test.tsx::typed id, then the sign-in window in the approve click, then the request
+- [x] Settings (Plan 7) | hook `data-srv-typed` | web/servers.js:402 | webui_servers_test.go | new test: ui/apps/hub/components/hub-settings/servers/revoke-remove.test.tsx::typed id, then the sign-in window in the approve click, then the request
+- [x] Settings (Plan 7) | hook `data-srv-cancel` | web/servers.js:404 | webui_servers_test.go | new test: ui/apps/hub/components/hub-settings/servers/revoke-remove.test.tsx::typed id, then the sign-in window in the approve click, then the request
+- [x] Settings (Plan 7) | hook `data-srv-inst` | web/servers.js:409 | webui_servers_test.go | new test: ui/apps/hub/components/instance/overview/server-card.test.tsx::move asks a plain confirm and opens the sheet
 - [x] Settings (Plan 7) | fresh-auth `fresh(action, …)` (calls PortcullisFreshAuth.start) | web/servers.js:461 | webui_servers_test.go | new test: ui/apps/hub/components/instance/overview/server-card.test.tsx::undo and leftover start freshAuth inside the approve click
 - [x] Settings (Plan 7) | hook `data-runs-on` | web/servers.js:552 | webui_servers_test.go | new test: ui/apps/hub/components/instance/overview/instance-card.test.tsx::facts list
 - [x] Settings (Plan 7) | hook `data-setup-server` | web/servers.js:560 | webui_servers_test.go | new test: ui/apps/hub/components/setup/setup-dialog.test.tsx::sections and hooks
@@ -1270,15 +1270,15 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Settings (Plan 7) | hook `data-srv-iact` | web/servers.js:581 | webui_servers_test.go | new test: ui/apps/hub/components/instance/overview/server-card.test.tsx::undo within 7 days only; after: The 7 days to undo it are over
 - [x] Settings (Plan 7) | value `data-srv-iact="undo"` | web/servers.js:581 | webui_servers_test.go | new test: ui/apps/hub/components/instance/overview/server-card.test.tsx::undo within 7 days only; after: The 7 days to undo it are over
 - [x] Settings (Plan 7) | value `data-srv-iact="leftover"` | web/servers.js:583 | webui_servers_test.go | new test: ui/apps/hub/components/instance/overview/server-card.test.tsx::undo and leftover start freshAuth inside the approve click
-- [x] Settings (Plan 7) | hook `data-srv-move-to` | web/servers.js:587 | webui_servers_test.go | new test: ui/apps/hub/components/instance/overview/server-card.test.tsx::move confirms with the typed id and opens the sheet
-- [x] Settings (Plan 7) | value `data-srv-iact="move"` | web/servers.js:588 | webui_servers_test.go | new test: ui/apps/hub/components/instance/overview/server-card.test.tsx::move confirms with the typed id and opens the sheet
+- [x] Settings (Plan 7) | hook `data-srv-move-to` | web/servers.js:587 | webui_servers_test.go | new test: ui/apps/hub/components/instance/overview/server-card.test.tsx::move asks a plain confirm and opens the sheet
+- [x] Settings (Plan 7) | value `data-srv-iact="move"` | web/servers.js:588 | webui_servers_test.go | new test: ui/apps/hub/components/instance/overview/server-card.test.tsx::move asks a plain confirm and opens the sheet
 - [x] Settings (Plan 7) | hook `data-srv-orphaned` | web/servers.js:592 | webui_servers_test.go | new test: ui/apps/hub/components/instance/overview/server-card.test.tsx::forget sends ?forget=1 with confirm and no fresh sign-in
 - [x] Settings (Plan 7) | value `data-srv-iact="forget"` | web/servers.js:594 | webui_servers_test.go | new test: ui/apps/hub/components/instance/overview/server-card.test.tsx::forget sends ?forget=1 with confirm and no fresh sign-in
 - [x] Settings (Plan 7) | value `data-srv-iact="lift"` | web/servers.js:596 | webui_servers_test.go | new test: ui/apps/hub/components/instance/overview/server-card.test.tsx::lift posts the proof
 - [x] Settings (Plan 7) | fresh-auth `fresh('undo')` (calls PortcullisFreshAuth.start) | web/servers.js:616 | webui_servers_test.go | new test: ui/apps/hub/components/instance/overview/server-card.test.tsx::undo and leftover start freshAuth inside the approve click
 - [x] Settings (Plan 7) | fresh-auth `fresh('leftover')` (calls PortcullisFreshAuth.start) | web/servers.js:623 | webui_servers_test.go | new test: ui/apps/hub/components/instance/overview/server-card.test.tsx::undo and leftover start freshAuth inside the approve click
 - [x] Settings (Plan 7) | fresh-auth `fresh('lift')` (calls PortcullisFreshAuth.start) | web/servers.js:635 | webui_servers_test.go | new test: ui/apps/hub/components/instance/overview/server-card.test.tsx::lift posts the proof
-- [x] Settings (Plan 7) | showConfirm `b, 'move', id, 'Move ' + id + ' to ' + serverName(sel ? sel.value : '') + '? It…` | web/servers.js:653 | webui_servers_test.go | new test: ui/apps/hub/components/instance/overview/server-card.test.tsx::move confirms with the typed id and opens the sheet
+- [x] Settings (Plan 7) | showConfirm `b, 'move', id, 'Move ' + id + ' to ' + serverName(sel ? sel.value : '') + '? It…` | web/servers.js:653 | webui_servers_test.go | new test: ui/apps/hub/components/instance/overview/server-card.test.tsx::move asks a plain confirm and opens the sheet
 - [x] Settings (Plan 7) | showConfirm `b, 'undo', id, 'Undo the move of ' + id + '? Changes since the move are lost. T…` | web/servers.js:657 | webui_servers_test.go | new test: ui/apps/hub/components/instance/overview/server-card.test.tsx::undo within 7 days only; after: The 7 days to undo it are over
 - [x] Settings (Plan 7) | showConfirm `b, 'leftover', id, 'Remove the old copy of ' + id + ' (its volumes on the old s…` | web/servers.js:660 | webui_servers_test.go | new test: ui/apps/hub/components/instance/overview/server-card.test.tsx::undo and leftover start freshAuth inside the approve click
 - [x] Settings (Plan 7) | showConfirm `b, 'forget', id, 'Forget ' + id + '? Its state, Keycloak clients and groups are…` | web/servers.js:663 | webui_servers_test.go | new test: ui/apps/hub/components/instance/overview/server-card.test.tsx::forget sends ?forget=1 with confirm and no fresh sign-in
