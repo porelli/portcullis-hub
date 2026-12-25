@@ -17,10 +17,10 @@ Columns: area | item | old source file:line | old test files | new test.
 | Backups (Plan 4) | 46 / 46 |
 | Doctor + Usage + Live (Plan 5) | 135 / 135 |
 | Access (Plan 6) | 49 / 49 |
-| Settings (Plan 7) | 335 / 481 |
+| Settings (Plan 7) | 350 / 481 |
 | Audit + confirm page (Plan 8) | 27 / 27 |
 | people.<domain> (Plan 9) | 0 / 460 |
-| Total | 1175 / 1806 |
+| Total | 1190 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -1046,7 +1046,7 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Settings (Plan 7) | id `#mail-settings-root` | web/index.html:1069 | webui_settingsnav_test.go | new test: —
 - [x] Settings (Plan 7) | id `#settings-ai` | web/index.html:1072 | — | new test: ui/apps/hub/components/hub-settings/settings-page.test.tsx::frames hold the old roots in order
 - [x] Settings (Plan 7) | value `data-settings-section="ai"` | web/index.html:1072 | webui_marketplace_test.go, webui_settingsnav_test.go | new test: ui/apps/hub/components/hub-settings/settings-page.test.tsx::frames hold the old roots in order
-- [ ] Settings (Plan 7) | id `#ai-root` | web/index.html:1079 | webui_settingsnav_test.go | new test: —
+- [x] Settings (Plan 7) | id `#ai-root` | web/index.html:1079 | webui_settingsnav_test.go | new test: ui/apps/hub/components/hub-settings/sections/ai.test.tsx::renders in #ai-root with the status line and jump links
 - [x] Settings (Plan 7) | id `#settings-servers` | web/index.html:1082 | webui_ha_test.go | new test: ui/apps/hub/components/hub-settings/settings-page.test.tsx::frames hold the old roots in order
 - [x] Settings (Plan 7) | value `data-settings-section="servers"` | web/index.html:1082 | webui_settingsnav_test.go | new test: ui/apps/hub/components/hub-settings/settings-page.test.tsx::frames hold the old roots in order
 - [x] Settings (Plan 7) | id `#servers-root` | web/index.html:1088 | webui_settingsnav_test.go | new test: ui/apps/hub/components/hub-settings/sections/servers.test.tsx::mounts in #servers-root; HA in #ha-section #ha-root on kubernetes only
@@ -1081,20 +1081,20 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Settings (Plan 7) | id `#domain-creds` | web/index.html:2242 | — | new test: ui/apps/hub/components/hub-settings/network/add-domain-sheet.test.tsx::fields follow the provider from the API
 - [x] Settings (Plan 7) | confirm `'Remove ' + name + '? Its records and website certificate (HTTPS) are removed. …` | web/index.html:2312 | — | new test: ui/apps/hub/components/hub-settings/network/remove-domain.test.tsx::dialog words; in use refuses in the dialog; a warning becomes a note
 - [ ] Settings (Plan 7) | id `#ai-providers` | web/index.html:2395 | — | new test: —
-- [ ] Settings (Plan 7) | hook `data-ai-no-gate` | web/index.html:2402 | — | new test: —
-- [ ] Settings (Plan 7) | id `#ai-settings-form` | web/index.html:2406 | — | new test: —
-- [ ] Settings (Plan 7) | hook `data-ai-client` | web/index.html:2417 | — | new test: —
-- [ ] Settings (Plan 7) | hook `data-ai-flag` | web/index.html:2417 | — | new test: —
-- [ ] Settings (Plan 7) | value `data-ai-flag="offered"` | web/index.html:2417 | — | new test: —
-- [ ] Settings (Plan 7) | value `data-ai-flag="admin"` | web/index.html:2418 | webui_anyfield_test.go, webui_pending_test.go, webui_picker_test.go, webui_signin_test.go | new test: —
-- [ ] Settings (Plan 7) | id `#ai-idle` | web/index.html:2428 | — | new test: —
-- [ ] Settings (Plan 7) | id `#ai-max` | web/index.html:2429 | — | new test: —
-- [ ] Settings (Plan 7) | hook `data-ai-limit` | web/index.html:2433 | — | new test: —
-- [ ] Settings (Plan 7) | id `#ai-lim-` | web/index.html:2433 | — | new test: —
-- [ ] Settings (Plan 7) | id `#ai-origins` | web/index.html:2436 | — | new test: —
-- [ ] Settings (Plan 7) | hook `data-ai-reach` | web/index.html:2438 | — | new test: —
-- [ ] Settings (Plan 7) | id `#ai-settings-result` | web/index.html:2440 | — | new test: —
-- [ ] Settings (Plan 7) | confirm `warn.join('\n\n') + '\n\nSave?'` | web/index.html:2490 | — | new test: —
+- [x] Settings (Plan 7) | hook `data-ai-no-gate` | web/index.html:2402 | — | new test: ui/apps/hub/components/hub-settings/ai/ai-support-card.test.tsx::no gate note
+- [x] Settings (Plan 7) | id `#ai-settings-form` | web/index.html:2406 | — | new test: ui/apps/hub/components/hub-settings/ai/ai-support-card.test.tsx::no gate note
+- [x] Settings (Plan 7) | hook `data-ai-client` | web/index.html:2417 | — | new test: ui/apps/hub/components/hub-settings/ai/ai-support-card.test.tsx::clients, flags and labels
+- [x] Settings (Plan 7) | hook `data-ai-flag` | web/index.html:2417 | — | new test: ui/apps/hub/components/hub-settings/ai/ai-support-card.test.tsx::clients, flags and labels
+- [x] Settings (Plan 7) | value `data-ai-flag="offered"` | web/index.html:2417 | — | new test: ui/apps/hub/components/hub-settings/ai/ai-support-card.test.tsx::clients, flags and labels
+- [x] Settings (Plan 7) | value `data-ai-flag="admin"` | web/index.html:2418 | webui_anyfield_test.go, webui_pending_test.go, webui_picker_test.go, webui_signin_test.go | new test: ui/apps/hub/components/hub-settings/ai/ai-support-card.test.tsx::clients, flags and labels
+- [x] Settings (Plan 7) | id `#ai-idle` | web/index.html:2428 | — | new test: ui/apps/hub/components/hub-settings/ai/ai-support-card.test.tsx::bounds label the fields; out of range refused at the field and not sent
+- [x] Settings (Plan 7) | id `#ai-max` | web/index.html:2429 | — | new test: ui/apps/hub/components/hub-settings/ai/ai-support-card.test.tsx::bounds label the fields; out of range refused at the field and not sent
+- [x] Settings (Plan 7) | hook `data-ai-limit` | web/index.html:2433 | — | new test: ui/apps/hub/components/hub-settings/ai/ai-support-card.test.tsx::bounds label the fields; out of range refused at the field and not sent
+- [x] Settings (Plan 7) | id `#ai-lim-` | web/index.html:2433 | — | new test: ui/apps/hub/components/hub-settings/ai/ai-support-card.test.tsx::bounds label the fields; out of range refused at the field and not sent
+- [x] Settings (Plan 7) | id `#ai-origins` | web/index.html:2436 | — | new test: ui/apps/hub/components/hub-settings/ai/ai-support-card.test.tsx::origins and reach note
+- [x] Settings (Plan 7) | hook `data-ai-reach` | web/index.html:2438 | — | new test: ui/apps/hub/components/hub-settings/ai/ai-support-card.test.tsx::origins and reach note
+- [x] Settings (Plan 7) | id `#ai-settings-result` | web/index.html:2440 | — | new test: ui/apps/hub/components/hub-settings/ai/ai-support-card.test.tsx::save with consequences asks in a dialog
+- [x] Settings (Plan 7) | confirm `warn.join('\n\n') + '\n\nSave?'` | web/index.html:2490 | — | new test: ui/apps/hub/components/hub-settings/ai/ai-support-card.test.tsx::save with consequences asks in a dialog
 - [ ] Settings (Plan 7) | hook `data-ai-providers` | web/index.html:2506 | — | new test: —
 - [ ] Settings (Plan 7) | hook `data-ai-provider` | web/index.html:2513 | — | new test: —
 - [ ] Settings (Plan 7) | hook `data-ai-prov-edit` | web/index.html:2519 | — | new test: —

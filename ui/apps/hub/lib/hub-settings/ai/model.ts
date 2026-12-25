@@ -210,11 +210,13 @@ export function aiStatusLine(
     `AI support is ${s.enabled ? "on" : "off"}`,
     `${offered} of ${AI_CLIENTS.length} clients offered`,
   ];
-  if (providers)
-    parts.push(
-      `${providers.length} model provider${providers.length === 1 ? "" : "s"}`,
-    );
+  if (providers) parts.push(providersWords(providers.length));
   return parts.join(" · ");
+}
+
+/** The status line's providers part: "1 model provider", "2 model providers". */
+export function providersWords(n: number): string {
+  return `${n} model provider${n === 1 ? "" : "s"}`;
 }
 
 /** The egress note (the old aiEgress); an empty label is "this provider". */

@@ -1141,5 +1141,20 @@
   "Settings (Plan 7) | value `data-ha-maint=\"on\"`": "ui/apps/hub/components/hub-settings/servers/ha-maintenance.test.tsx::on below 3 servers asks, then the sign-in window in the approve click",
   "Settings (Plan 7) | value `data-ha-maint=\"off\"`": "ui/apps/hub/components/hub-settings/servers/ha-maintenance.test.tsx::on below 3 servers asks, then the sign-in window in the approve click",
   "Settings (Plan 7) | confirm `'Maintenance on ' + name + ' leaves fewer than 3 servers working: one more fail…`": "ui/apps/hub/components/hub-settings/servers/ha-maintenance.test.tsx::on below 3 servers asks, then the sign-in window in the approve click",
-  "Settings (Plan 7) | fresh-auth `maint('on')` (calls PortcullisFreshAuth.start)":"ui/apps/hub/components/hub-settings/servers/ha-maintenance.test.tsx::on below 3 servers asks, then the sign-in window in the approve click"
+  "Settings (Plan 7) | fresh-auth `maint('on')` (calls PortcullisFreshAuth.start)":"ui/apps/hub/components/hub-settings/servers/ha-maintenance.test.tsx::on below 3 servers asks, then the sign-in window in the approve click",
+  "Settings (Plan 7) | id `#ai-root`": "ui/apps/hub/components/hub-settings/sections/ai.test.tsx::renders in #ai-root with the status line and jump links",
+  "Settings (Plan 7) | hook `data-ai-no-gate`": "ui/apps/hub/components/hub-settings/ai/ai-support-card.test.tsx::no gate note",
+  "Settings (Plan 7) | id `#ai-settings-form`": "ui/apps/hub/components/hub-settings/ai/ai-support-card.test.tsx::no gate note",
+  "Settings (Plan 7) | hook `data-ai-client`": "ui/apps/hub/components/hub-settings/ai/ai-support-card.test.tsx::clients, flags and labels",
+  "Settings (Plan 7) | hook `data-ai-flag`": "ui/apps/hub/components/hub-settings/ai/ai-support-card.test.tsx::clients, flags and labels",
+  "Settings (Plan 7) | value `data-ai-flag=\"offered\"`": "ui/apps/hub/components/hub-settings/ai/ai-support-card.test.tsx::clients, flags and labels",
+  "Settings (Plan 7) | value `data-ai-flag=\"admin\"`": "ui/apps/hub/components/hub-settings/ai/ai-support-card.test.tsx::clients, flags and labels",
+  "Settings (Plan 7) | id `#ai-idle`": "ui/apps/hub/components/hub-settings/ai/ai-support-card.test.tsx::bounds label the fields; out of range refused at the field and not sent",
+  "Settings (Plan 7) | id `#ai-max`": "ui/apps/hub/components/hub-settings/ai/ai-support-card.test.tsx::bounds label the fields; out of range refused at the field and not sent",
+  "Settings (Plan 7) | hook `data-ai-limit`": "ui/apps/hub/components/hub-settings/ai/ai-support-card.test.tsx::bounds label the fields; out of range refused at the field and not sent",
+  "Settings (Plan 7) | id `#ai-lim-`": "ui/apps/hub/components/hub-settings/ai/ai-support-card.test.tsx::bounds label the fields; out of range refused at the field and not sent",
+  "Settings (Plan 7) | id `#ai-origins`": "ui/apps/hub/components/hub-settings/ai/ai-support-card.test.tsx::origins and reach note",
+  "Settings (Plan 7) | hook `data-ai-reach`": "ui/apps/hub/components/hub-settings/ai/ai-support-card.test.tsx::origins and reach note",
+  "Settings (Plan 7) | id `#ai-settings-result`": "ui/apps/hub/components/hub-settings/ai/ai-support-card.test.tsx::save with consequences asks in a dialog",
+  "Settings (Plan 7) | confirm `warn.join('\\n\\n') + '\\n\\nSave?'`": "ui/apps/hub/components/hub-settings/ai/ai-support-card.test.tsx::save with consequences asks in a dialog"
 }
