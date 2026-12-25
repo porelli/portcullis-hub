@@ -17,10 +17,10 @@ Columns: area | item | old source file:line | old test files | new test.
 | Backups (Plan 4) | 46 / 46 |
 | Doctor + Usage + Live (Plan 5) | 135 / 135 |
 | Access (Plan 6) | 49 / 49 |
-| Settings (Plan 7) | 350 / 481 |
+| Settings (Plan 7) | 358 / 481 |
 | Audit + confirm page (Plan 8) | 27 / 27 |
 | people.<domain> (Plan 9) | 0 / 460 |
-| Total | 1190 / 1806 |
+| Total | 1198 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -1080,7 +1080,7 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Settings (Plan 7) | id `#domain-name` | web/index.html:2240 | webui_settingsnav_test.go | new test: ui/apps/hub/components/hub-settings/network/add-domain-sheet.test.tsx::fields follow the provider from the API
 - [x] Settings (Plan 7) | id `#domain-creds` | web/index.html:2242 | — | new test: ui/apps/hub/components/hub-settings/network/add-domain-sheet.test.tsx::fields follow the provider from the API
 - [x] Settings (Plan 7) | confirm `'Remove ' + name + '? Its records and website certificate (HTTPS) are removed. …` | web/index.html:2312 | — | new test: ui/apps/hub/components/hub-settings/network/remove-domain.test.tsx::dialog words; in use refuses in the dialog; a warning becomes a note
-- [ ] Settings (Plan 7) | id `#ai-providers` | web/index.html:2395 | — | new test: —
+- [x] Settings (Plan 7) | id `#ai-providers` | web/index.html:2395 | — | new test: ui/apps/hub/components/hub-settings/ai/providers-card.test.tsx::rows, words and hooks
 - [x] Settings (Plan 7) | hook `data-ai-no-gate` | web/index.html:2402 | — | new test: ui/apps/hub/components/hub-settings/ai/ai-support-card.test.tsx::no gate note
 - [x] Settings (Plan 7) | id `#ai-settings-form` | web/index.html:2406 | — | new test: ui/apps/hub/components/hub-settings/ai/ai-support-card.test.tsx::no gate note
 - [x] Settings (Plan 7) | hook `data-ai-client` | web/index.html:2417 | — | new test: ui/apps/hub/components/hub-settings/ai/ai-support-card.test.tsx::clients, flags and labels
@@ -1095,13 +1095,13 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Settings (Plan 7) | hook `data-ai-reach` | web/index.html:2438 | — | new test: ui/apps/hub/components/hub-settings/ai/ai-support-card.test.tsx::origins and reach note
 - [x] Settings (Plan 7) | id `#ai-settings-result` | web/index.html:2440 | — | new test: ui/apps/hub/components/hub-settings/ai/ai-support-card.test.tsx::save with consequences asks in a dialog
 - [x] Settings (Plan 7) | confirm `warn.join('\n\n') + '\n\nSave?'` | web/index.html:2490 | — | new test: ui/apps/hub/components/hub-settings/ai/ai-support-card.test.tsx::save with consequences asks in a dialog
-- [ ] Settings (Plan 7) | hook `data-ai-providers` | web/index.html:2506 | — | new test: —
-- [ ] Settings (Plan 7) | hook `data-ai-provider` | web/index.html:2513 | — | new test: —
-- [ ] Settings (Plan 7) | hook `data-ai-prov-edit` | web/index.html:2519 | — | new test: —
-- [ ] Settings (Plan 7) | hook `data-ai-prov-del` | web/index.html:2520 | — | new test: —
-- [ ] Settings (Plan 7) | hook `data-ai-prov-add` | web/index.html:2524 | — | new test: —
-- [ ] Settings (Plan 7) | id `#ai-providers-result` | web/index.html:2524 | — | new test: —
-- [ ] Settings (Plan 7) | confirm `'Delete model provider ' + (p.label \|\| name) + ' (' + name + ')? Its secrets ar…` | web/index.html:2538 | — | new test: —
+- [x] Settings (Plan 7) | hook `data-ai-providers` | web/index.html:2506 | — | new test: ui/apps/hub/components/hub-settings/ai/providers-card.test.tsx::rows, words and hooks
+- [x] Settings (Plan 7) | hook `data-ai-provider` | web/index.html:2513 | — | new test: ui/apps/hub/components/hub-settings/ai/providers-card.test.tsx::rows, words and hooks
+- [x] Settings (Plan 7) | hook `data-ai-prov-edit` | web/index.html:2519 | — | new test: ui/apps/hub/components/hub-settings/ai/providers-card.test.tsx::rows, words and hooks
+- [x] Settings (Plan 7) | hook `data-ai-prov-del` | web/index.html:2520 | — | new test: ui/apps/hub/components/hub-settings/ai/delete-provider.test.tsx::delete asks with its words; approve deletes
+- [x] Settings (Plan 7) | hook `data-ai-prov-add` | web/index.html:2524 | — | new test: ui/apps/hub/components/hub-settings/ai/providers-card.test.tsx::rows, words and hooks
+- [x] Settings (Plan 7) | id `#ai-providers-result` | web/index.html:2524 | — | new test: ui/apps/hub/components/hub-settings/ai/providers-card.test.tsx::rows, words and hooks
+- [x] Settings (Plan 7) | confirm `'Delete model provider ' + (p.label \|\| name) + ' (' + name + ')? Its secrets ar…` | web/index.html:2538 | — | new test: ui/apps/hub/components/hub-settings/ai/delete-provider.test.tsx::delete asks with its words; approve deletes
 - [ ] Settings (Plan 7) | id `#ai-modal-title` | web/index.html:2566 | — | new test: —
 - [ ] Settings (Plan 7) | hook `data-ai-modal-close` | web/index.html:2568 | — | new test: —
 - [ ] Settings (Plan 7) | hook `data-mode` | web/index.html:2574 | — | new test: —

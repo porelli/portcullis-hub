@@ -1156,5 +1156,13 @@
   "Settings (Plan 7) | id `#ai-origins`": "ui/apps/hub/components/hub-settings/ai/ai-support-card.test.tsx::origins and reach note",
   "Settings (Plan 7) | hook `data-ai-reach`": "ui/apps/hub/components/hub-settings/ai/ai-support-card.test.tsx::origins and reach note",
   "Settings (Plan 7) | id `#ai-settings-result`": "ui/apps/hub/components/hub-settings/ai/ai-support-card.test.tsx::save with consequences asks in a dialog",
-  "Settings (Plan 7) | confirm `warn.join('\\n\\n') + '\\n\\nSave?'`": "ui/apps/hub/components/hub-settings/ai/ai-support-card.test.tsx::save with consequences asks in a dialog"
+  "Settings (Plan 7) | confirm `warn.join('\\n\\n') + '\\n\\nSave?'`": "ui/apps/hub/components/hub-settings/ai/ai-support-card.test.tsx::save with consequences asks in a dialog",
+  "Settings (Plan 7) | id `#ai-providers`": "ui/apps/hub/components/hub-settings/ai/providers-card.test.tsx::rows, words and hooks",
+  "Settings (Plan 7) | hook `data-ai-providers`": "ui/apps/hub/components/hub-settings/ai/providers-card.test.tsx::rows, words and hooks",
+  "Settings (Plan 7) | hook `data-ai-provider`": "ui/apps/hub/components/hub-settings/ai/providers-card.test.tsx::rows, words and hooks",
+  "Settings (Plan 7) | hook `data-ai-prov-edit`": "ui/apps/hub/components/hub-settings/ai/providers-card.test.tsx::rows, words and hooks",
+  "Settings (Plan 7) | hook `data-ai-prov-add`": "ui/apps/hub/components/hub-settings/ai/providers-card.test.tsx::rows, words and hooks",
+  "Settings (Plan 7) | id `#ai-providers-result`": "ui/apps/hub/components/hub-settings/ai/providers-card.test.tsx::rows, words and hooks",
+  "Settings (Plan 7) | hook `data-ai-prov-del`": "ui/apps/hub/components/hub-settings/ai/delete-provider.test.tsx::delete asks with its words; approve deletes",
+  "Settings (Plan 7) | confirm `'Delete model provider ' + (p.label || name) + ' (' + name + ')? Its secrets ar…`": "ui/apps/hub/components/hub-settings/ai/delete-provider.test.tsx::delete asks with its words; approve deletes"
 }

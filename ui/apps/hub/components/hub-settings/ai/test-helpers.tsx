@@ -5,7 +5,7 @@
  * with the confirm provider and the toaster.
  */
 import * as React from 'react';
-import type { AISettingsView, ProviderView } from '@portcullis/api';
+import type { AISettingsView, ProviderKindView, ProviderView } from '@portcullis/api';
 import { ConfirmProvider, Toaster } from '@portcullis/ui';
 import { AISupportCard } from './ai-support-card';
 import { useAISettings } from '../../../lib/hub-settings/ai/queries';
@@ -56,12 +56,58 @@ export function aiSettings(over: Partial<AISettingsView> = {}): AISettingsView {
   };
 }
 
-function provider(name: string, label: string, kind: string): ProviderView {
-  return { name, label, kind, models: { fetch: false }, credentials: 'shared', secrets: {}, used_by: [] };
+/** A provider: no models, shared secrets, none set, no AI page selects it; over replaces. */
+export function provider(name: string, label: string, kind: string, over: Partial<ProviderView> = {}): ProviderView {
+  return { name, label, kind, models: { fetch: false }, credentials: 'shared', secrets: {}, used_by: [], ...over };
 }
 
-/** The mockup's two providers. */
-export const PROVIDERS: ProviderView[] = [provider('ollama', 'Ollama on the NAS', 'openai_compatible'), provider('anthropic', 'Anthropic', 'anthropic')];
+/** The key's set date (12:00 UTC: "3 Dec 2026" in the session's UTC). */
+export const KEY_SET_AT = '2026-12-03T12:00:00Z';
+
+/** The mockup's two providers (gen/ai.py PROVS): ollama's key not set, anthropic's set. */
+export const PROVIDERS: ProviderView[] = [
+  provider('ollama', 'Ollama on the NAS', 'openai_compatible', {
+    base_url: 'http://nas.lan:11434/v1',
+    models: { fetch: true, list: ['llama3.3', 'qwen2.5-coder'] },
+    secrets: { key: { set: false } },
+    used_by: [{ instance: 'librechat', group: 'users_librechat', people: 6, restarts: true }],
+  }),
+  provider('anthropic', 'Anthropic', 'anthropic', {
+    models: { fetch: false, list: ['claude-sonnet-4-5'] },
+    credentials: 'per_person',
+    secrets: { key: { set: true, updated_at: KEY_SET_AT } },
+    used_by: [
+      { instance: 'librechat', group: 'users_librechat', people: 6, restarts: true },
+      { instance: 'openwebui-kids', group: '', people: null, restarts: false },
+    ],
+  }),
+];
+
+/** The two kinds the mockup's providers use, as GET /api/ai/providers' kinds. */
+export const KINDS: ProviderKindView[] = [
+  {
+    kind: 'openai_compatible',
+    label: 'OpenAI-compatible (Ollama, vLLM, LocalAI, OpenRouter, Mistral, …)',
+    egress: 'configured',
+    fetch: true,
+    offered: true,
+    fields: [
+      { name: 'base_url', label: 'Base URL', secret: false, required: true, input: 'url' },
+      { name: 'key', label: 'API key', secret: true, required: false, input: 'password', note: 'Ollama needs none' },
+    ],
+  },
+  {
+    kind: 'anthropic',
+    label: 'Anthropic',
+    egress: 'external',
+    fetch: false,
+    offered: true,
+    fields: [
+      { name: 'base_url', label: 'Base URL', secret: false, required: false, input: 'url' },
+      { name: 'key', label: 'API key', secret: true, required: true, input: 'password' },
+    ],
+  },
+];
 
 export interface Sent {
   method: string;
@@ -81,7 +127,7 @@ export function serveAI(
   const all: Record<string, Route> = {
     'GET /api/session': () => json(session),
     'GET /api/ai/settings': () => json(views[Math.min(reads++, views.length - 1)]),
-    'GET /api/ai/providers': () => json({ providers: PROVIDERS, kinds: [] }),
+    'GET /api/ai/providers': () => json({ providers: PROVIDERS, kinds: KINDS }),
     'GET /api/nav-counts': () => json({}),
     ...routes,
   };

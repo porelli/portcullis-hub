@@ -6,8 +6,9 @@
  *
  * Inside #ai-root, in order: the sr-only h2 "AI" (the frame has none),
  * <JumpLinks> to the cards and the AI support card's blocks (AI_JUMPS),
- * <AISupportCard> (id="ai-support"), then the model providers card
- * (Task 5, id="ai-providers").
+ * <AISupportCard> (id="ai-support"), then <ProvidersCard>
+ * (id="ai-providers"), whose Add and Edit… set the
+ * section's provider sheet target (the sheet itself is Task 6's).
  *
  * The two reads load and fail on their own: a failed GET /api/ai/settings
  * shows "The AI settings couldn't be loaded: <status> <message>." with
@@ -21,15 +22,17 @@
  * useSectionQuery, which also replaces the URL with sectionHref('ai').
  */
 import * as React from 'react';
-import { Button, Skeleton } from '@portcullis/ui';
+import type { ProviderView } from '@portcullis/api';
+import { Skeleton } from '@portcullis/ui';
 import type { SectionProps } from '../sections';
 import { JumpLinks, type JumpItem } from '../jump-links';
 import { useSectionStatus } from '../section-status';
 import { useSectionQuery } from '../section-query';
 import { AISupportCard } from '../ai/ai-support-card';
+import { AILoadError } from '../ai/load-error';
+import { ProvidersCard } from '../ai/providers-card';
 import { aiStatusLine, providersWords } from '../../../lib/hub-settings/ai/model';
 import { useAIProviders, useAISettings } from '../../../lib/hub-settings/ai/queries';
-import { loadErrorWords } from '../../../lib/hub-settings/signin/model';
 
 export const AI_JUMPS: readonly JumpItem[] = [
   { id: 'ai-support', label: 'AI support' },
@@ -43,22 +46,8 @@ export const AI_JUMPS: readonly JumpItem[] = [
 
 export const SETTINGS_LOAD_FAILED = "The AI settings couldn't be loaded";
 
-function LoadError({ error, onRetry }: { error: Error; onRetry: () => void }) {
-  return (
-    <div
-      role="alert"
-      data-ai-load-error="settings"
-      className="flex flex-wrap items-center gap-2 rounded-lg border border-danger/40 bg-danger/10 px-3 py-2 text-sm"
-    >
-      <span className="min-w-0 break-words">
-        {SETTINGS_LOAD_FAILED}: {loadErrorWords(error)}.
-      </span>
-      <Button type="button" variant="outline" size="sm" onClick={onRetry}>
-        Try again
-      </Button>
-    </div>
-  );
-}
+/** What the provider sheet (Task 6) shows: an add, or the edit of a provider; null: closed. */
+export type ProviderSheetTarget = { mode: 'add' } | { mode: 'edit'; name: string } | null;
 
 export function AiSection({ query }: SectionProps) {
   // Task 6 acts on the deep link (?provider=&field=); read once here.
@@ -66,6 +55,11 @@ export function AiSection({ query }: SectionProps) {
   const settings = useAISettings();
   const providers = useAIProviders();
   const list = providers.data?.providers;
+  // The provider sheet's target: Task 6 renders the sheet from it (and the
+  // deep link's note into the card's note slot).
+  const [_sheet, setSheet] = React.useState<ProviderSheetTarget>(null);
+  const openAdd = React.useCallback(() => setSheet({ mode: 'add' }), []);
+  const openEdit = React.useCallback((p: ProviderView) => setSheet({ mode: 'edit', name: p.name }), []);
 
   useSectionStatus(
     settings.data
@@ -82,11 +76,23 @@ export function AiSection({ query }: SectionProps) {
       {settings.data ? (
         <AISupportCard s={settings.data} />
       ) : settings.error ? (
-        <LoadError error={settings.error} onRetry={() => void settings.refetch()} />
+        <AILoadError
+          what={SETTINGS_LOAD_FAILED}
+          hook="settings"
+          error={settings.error}
+          onRetry={() => void settings.refetch()}
+        />
       ) : (
         <Skeleton data-ai-loading="" className="h-48 w-full" />
       )}
-      {/* Task 5: <ProvidersCard> (id="ai-providers") goes here, from useAIProviders() above. */}
+      <ProvidersCard
+        providers={list}
+        kinds={providers.data?.kinds}
+        error={providers.error}
+        onRetry={() => void providers.refetch()}
+        onAdd={openAdd}
+        onEdit={openEdit}
+      />
     </div>
   );
 }

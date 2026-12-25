@@ -1,8 +1,8 @@
 /**
  * Plan 7e: the AI section in the old root #ai-root: the status line
  * (aiStatusLine of both reads), the jump links to its cards and blocks,
- * then the AI support card (the providers card comes in Task 5). Each
- * read loads and fails on its own.
+ * then the AI support card and the model providers card. Each read loads
+ * and fails on its own, in its own card.
  */
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
@@ -58,10 +58,15 @@ describe('<AiSection>', () => {
     const links = within(nav).getAllByRole('link');
     expect(links.map((a) => [a.textContent, a.getAttribute('href')])).toEqual(JUMPS);
     expect(AI_JUMPS.map((j) => j.label)).toEqual(JUMPS.map(([l]) => l));
-    // Every target but the providers card's (Task 5) is drawn.
-    for (const [, href] of JUMPS.slice(0, -1)) expect(root.querySelector(href!)).not.toBeNull();
-    // The jump links come first, then the card.
+    // Every target is drawn.
+    for (const [, href] of JUMPS) expect(root.querySelector(href!)).not.toBeNull();
+    // The jump links come first, then the AI support card, then the providers card.
     expect(nav.compareDocumentPosition(root.querySelector('#ai-support')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(
+      root.querySelector('#ai-support')!.compareDocumentPosition(root.querySelector('#ai-providers')!) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+    await waitFor(() => expect(root.querySelectorAll('[data-ai-provider]')).toHaveLength(2));
     expect((await axe(container, AXE_RULES)).violations).toEqual([]);
   });
 
@@ -76,7 +81,10 @@ describe('<AiSection>', () => {
     await screen.findByRole('region', { name: 'AI support' });
     await waitFor(() => expect(a.sent.some((s) => s.path === '/api/ai/providers')).toBe(true));
     await waitFor(() => expect(status()).toBe('AI support is on · 2 of 3 clients offered'));
-    expect(screen.queryByText(/couldn't be loaded/)).toBeNull();
+    const provAlert = await screen.findByRole('alert');
+    expect(provAlert.textContent).toContain("The model providers couldn't be loaded: 500 providers file unreadable.");
+    expect(a.container.querySelector('#ai-providers')!.contains(provAlert)).toBe(true);
+    expect(screen.queryByText(/The AI settings couldn't be loaded/)).toBeNull();
     cleanup();
     vi.unstubAllGlobals();
 
