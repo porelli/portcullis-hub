@@ -140,8 +140,10 @@ func (c *Compiled) uses() []grantUse {
 	c.Collisions = nil
 	for _, g := range grants {
 		priv, _ := PrivilegedIn(st, g)
-		static, _ := Privileged(g)
-		approved := static || g.PrivilegedSave
+		// Only a save through the privileged path approves (fail closed):
+		// a grant that became privileged by a rule change (port
+		// forwarding, 2026-12-24) isn't approved until it's saved again.
+		approved := g.PrivilegedSave
 		ttl := time.Duration(GrantTTLHours(g, st.Settings)) * time.Hour
 		for _, user := range sortedKeys(in.Members) {
 			gid, ok := in.Members[user][g.Group]

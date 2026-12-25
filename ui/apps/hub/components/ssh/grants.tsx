@@ -10,7 +10,7 @@
  *   the server's privileged badge (warn) with its why under it, then Edit…
  *   and Delete…. Each row is data-ssh-grant="<id>". Below md the cards
  *   "family-ssh → web" / "own account · 8 h". The badge follows only the
- *   server's privileged (port forwarding alone isn't, ruling 4).
+ *   server's privileged (port forwarding is, ruling 2026-12-24).
  * - Empty: "No grants yet.". The footer says what a grant is and what
  *   privileged means.
  * - deleteGrant(g): <DeleteGrantDialog>, "Delete the grant <group> → <host
@@ -45,7 +45,7 @@ import { PHONE } from './code-dialog';
 import { GrantSheet } from './grant-sheet';
 
 export const GRANTS_FOOTER =
-  'A grant gives the members of one group short-lived certificates for one host group. Privileged = full sudo, the root account or agent forwarding.';
+  'A grant gives the members of one group short-lived certificates for one host group. Privileged = full sudo, the root account, port forwarding or agent forwarding.';
 
 const accountsText = (g: SSHGrantView) => (g.accounts || []).map(ACCOUNT_WORDS).join(', ');
 const lifetime = (g: SSHGrantView) => `${g.effective_ttl_hours} h` + (g.ttl_hours ? '' : ' (default)');

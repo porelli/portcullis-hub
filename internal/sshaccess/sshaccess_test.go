@@ -32,7 +32,7 @@ func example() Input {
 	}
 	st.Grants = []state.SSHGrant{
 		{ID: "g-web", Group: "ssh_web", GroupID: 11, HostGroup: "web", Accounts: []string{"{username}"}, Sudo: "none"},
-		{ID: "g-admins", Group: "ssh_admins", GroupID: 12, HostGroup: "all", Accounts: []string{"{username}"}, Sudo: "full"},
+		{ID: "g-admins", Group: "ssh_admins", GroupID: 12, HostGroup: "all", Accounts: []string{"{username}"}, Sudo: "full", PrivilegedSave: true},
 		{ID: "g-deploy", Group: "ssh_deploy", GroupID: 13, HostGroup: "web", Accounts: []string{"deploy"}, Sudo: "none"},
 	}
 	st.UIDs = map[string]int{"alice": 20001, "bob": 20002}
@@ -196,6 +196,7 @@ func TestPrivileged(t *testing.T) {
 		"sudo":           func(g *state.SSHGrant) { g.Sudo = "full" },
 		"root":           func(g *state.SSHGrant) { g.Accounts = []string{"root"} },
 		"agent fwd":      func(g *state.SSHGrant) { g.AgentForwarding = true },
+		"port fwd":       func(g *state.SSHGrant) { g.PortForwarding = true },
 		"shared sudo":    func(g *state.SSHGrant) { g.Accounts = []string{"deploy"}; g.Sudo = "full" },
 		"all":            func(g *state.SSHGrant) { g.HostGroup = "all" },
 		"portcullis-...": func(g *state.SSHGrant) { g.HostGroup = "portcullis-servers" },
@@ -211,10 +212,34 @@ func TestPrivileged(t *testing.T) {
 			t.Errorf("%s: not privileged", name)
 		}
 	}
+	// Ruling 2026-12-24: port forwarding alone is privileged (it reaches
+	// the host's network).
 	g := base
 	g.PortForwarding = true
-	if p, _ := Privileged(g); p {
-		t.Error("port forwarding alone is privileged")
+	if p, why := Privileged(g); !p || why != "port forwarding" {
+		t.Errorf("port forwarding alone = %v %q", p, why)
+	}
+}
+
+// TestRuleChangeNotApproved: a grant privileged by its fields but not
+// saved through the privileged path (a rule change: port forwarding,
+// 2026-12-24) issues no approved principals until it's saved again.
+func TestRuleChangeNotApproved(t *testing.T) {
+	in := example()
+	in.State.Grants = append(in.State.Grants, state.SSHGrant{ID: "g-pf", Group: "ssh_deploy", GroupID: 13, HostGroup: "web", Accounts: []string{"{username}"}, Sudo: "none", PortForwarding: true})
+	c := mustCompile(t, in)
+	n := 0
+	for _, u := range c.uses() {
+		if u.grant != "g-pf" {
+			continue
+		}
+		n++
+		if u.approved {
+			t.Errorf("%s: approved without a privileged save", u.principal())
+		}
+	}
+	if n == 0 {
+		t.Fatal("no use of g-pf (bob is in ssh_deploy)")
 	}
 }
 
@@ -393,7 +418,7 @@ Match host web-1.example.com,web-2.example.com,10.20.0.11,10.20.0.12
 
 func TestPreviewRootFilter(t *testing.T) {
 	in := example()
-	in.State.Grants = append(in.State.Grants, state.SSHGrant{ID: "g-root", Group: "ssh_deploy", GroupID: 13, HostGroup: "web", Accounts: []string{"root"}, Sudo: "none"})
+	in.State.Grants = append(in.State.Grants, state.SSHGrant{ID: "g-root", Group: "ssh_deploy", GroupID: 13, HostGroup: "web", Accounts: []string{"root"}, Sudo: "none", PrivilegedSave: true})
 	c := mustCompile(t, in)
 	rows := c.Preview("web-1", true)
 	var got []string

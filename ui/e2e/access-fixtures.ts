@@ -35,7 +35,8 @@
  * - POST /api/ssh/hosts: ENROL_CODE once the proof came, else a 403 with
  *   the fresh_auth_required kind;
  * - POST /api/ssh/grants/check and …/preview: privileged for full sudo,
- *   root or agent forwarding (typed name and fresh sign-in needed);
+ *   root, port forwarding or agent forwarding (typed name and fresh
+ *   sign-in needed);
  *   PUT /api/ssh/grants/{id}: saved;
  * - PUT /api/ssh/hostgroups/{id}: saved (fresh-needed: a 403 with the
  *   fresh_auth_required kind until the proof came);
@@ -140,6 +141,7 @@ function grantCheck(d: Record<string, unknown> | null): GrantCheck {
   const why: string[] = [];
   if (((d?.accounts as string[]) || []).includes('root')) why.push('root account');
   if (d?.sudo === 'full') why.push('full sudo');
+  if (d?.port_forwarding) why.push('port forwarding');
   if (d?.agent_forwarding) why.push('agent forwarding');
   const privileged = why.length > 0;
   return privileged

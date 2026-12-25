@@ -12,8 +12,9 @@ import (
 const PrivilegedTTLHours = 4
 
 // Privileged reports whether g is privileged (spec §9.4) and why, in
-// words: sudo, the account root, agent forwarding, a shared account with
-// sudo, or the host group all / a portcullis-* group.
+// words: sudo, the account root, port or agent forwarding (port
+// forwarding reaches the host's network: ruling 2026-12-24), a shared
+// account with sudo, or the host group all / a portcullis-* group.
 func Privileged(g state.SSHGrant) (bool, string) {
 	var why []string
 	if g.Sudo == state.SudoFull {
@@ -36,6 +37,9 @@ func Privileged(g state.SSHGrant) (bool, string) {
 			why = append(why, "the account "+a+" (a cloud image's default user, usually with sudo)")
 			break
 		}
+	}
+	if g.PortForwarding {
+		why = append(why, "port forwarding")
 	}
 	if g.AgentForwarding {
 		why = append(why, "agent forwarding")

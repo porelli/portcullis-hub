@@ -88,6 +88,8 @@ export function mockGrants(): SSHGrantView[] {
       accounts: ['{username}', 'builder'],
       effective_ttl_hours: 8,
       port_forwarding: true,
+      privileged: true,
+      why: 'port forwarding',
     }),
   ];
 }

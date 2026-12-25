@@ -64,6 +64,7 @@ func TestSSHAccessHolderNonPrivilegedOnly(t *testing.T) {
 	for name, edit := range map[string]func(*state.SSHGrant){
 		"root":  func(g *state.SSHGrant) { g.Sudo, g.Accounts = "none", []string{"root"} },
 		"agent": func(g *state.SSHGrant) { g.Sudo, g.AgentForwarding = "none", true },
+		"port":  func(g *state.SSHGrant) { g.Sudo, g.PortForwarding = "none", true },
 		"all":   func(g *state.SSHGrant) { g.Sudo, g.HostGroup = "none", "all" },
 	} {
 		x := g
@@ -79,9 +80,15 @@ func TestSSHAccessHolderNonPrivilegedOnly(t *testing.T) {
 	}
 	// A widening edit by the delegate is refused; narrowing is fine.
 	w := *saved
-	w.PortForwarding = true
+	w.Accounts = append(w.Accounts, "deploy")
 	if _, err := f.h.SaveGrant(context.Background(), asDelegate, w, "", nil); err == nil || err.Error() != TextOnlyAdminsWiden {
 		t.Errorf("widening edit = %v", err)
+	}
+	// Turning port forwarding on makes it privileged (ruling 2026-12-24).
+	w = *saved
+	w.PortForwarding = true
+	if _, err := f.h.SaveGrant(context.Background(), asDelegate, w, "", nil); err == nil || err.Error() != TextOnlyAdminsPrivileged {
+		t.Errorf("port forwarding edit = %v", err)
 	}
 	n := *saved
 	n.TTLHours = 2
@@ -404,7 +411,10 @@ func TestSecondGrantCantWiden(t *testing.T) {
 		t.Errorf("admin without a fresh sign-in: %v", err)
 	}
 	pf := state.SSHGrant{Group: "ssh_web", HostGroup: "web", Accounts: []string{"{username}"}, Sudo: "none", PortForwarding: true}
-	if _, err := f.h.SaveGrant(context.Background(), asAdmin, pf, "", nil); sshStatusOf(err) != 403 {
+	if _, err := f.h.SaveGrant(context.Background(), asAdmin, pf, "", &freshauth.Proof{Code: "c"}); sshStatusOf(err) != 400 {
+		t.Errorf("admin, port forwarding, no typed name: %v", err)
+	}
+	if _, err := f.h.SaveGrant(context.Background(), asAdmin, pf, "ssh_web", nil); sshStatusOf(err) != 403 {
 		t.Errorf("admin, port forwarding, no fresh sign-in: %v", err)
 	}
 	// The same access again (no widening) needs nothing more.
@@ -643,10 +653,9 @@ func TestCheckGrantMatchesSave(t *testing.T) {
 		{"own account", state.SSHGrant{Group: "ssh_ops", HostGroup: "web", Accounts: own, Sudo: "none"}, false, "", want{}},
 		{"sudo full", state.SSHGrant{Group: "ssh_ops", HostGroup: "web", Accounts: own, Sudo: "full"}, false, "sudo", want{true, true, true}},
 		{"root", state.SSHGrant{Group: "ssh_ops", HostGroup: "web", Accounts: []string{"root"}, Sudo: "none"}, false, "root", want{true, true, true}},
-		// The old UI's looksPrivileged also counted port forwarding; the
-		// Hub never has (sshaccess.Privileged): only the AI is refused it.
-		// The check says what the save does.
-		{"port forwarding", state.SSHGrant{Group: "ssh_ops", HostGroup: "web", Accounts: own, Sudo: "none", PortForwarding: true}, false, "", want{}},
+		// Port forwarding is privileged (ruling 2026-12-24), as the old
+		// UI's looksPrivileged already counted it.
+		{"port forwarding", state.SSHGrant{Group: "ssh_ops", HostGroup: "web", Accounts: own, Sudo: "none", PortForwarding: true}, false, "port forwarding", want{true, true, true}},
 		{"agent forwarding", state.SSHGrant{Group: "ssh_ops", HostGroup: "web", Accounts: own, Sudo: "none", AgentForwarding: true}, false, "forwarding", want{true, true, true}},
 		{"host report (RR-H1)", state.SSHGrant{Group: "ssh_ops", HostGroup: "web", Accounts: []string{"deploy"}, Sudo: "none"}, false, "the account deploy (it has sudo on host web-2)", want{true, true, true}},
 		// An edit of a stored grant: one that doesn't send its group_id
