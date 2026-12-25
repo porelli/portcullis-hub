@@ -33,13 +33,20 @@ import (
 
 // ProviderKind is what a provider kind takes: its non-secret Fields (the
 // API's names), the Required ones, its Secrets (needed to use it) and
-// OptionalSecrets, and whether models.fetch is allowed.
+// OptionalSecrets, and whether models.fetch is allowed; for the UI (GET
+// /api/ai/providers' kinds, Hub UI Plan 7e) its Label, Egress (where
+// model traffic goes) and the secret labels and notes that differ from
+// providerSecretLabels.
 type ProviderKind struct {
+	Label           string
+	Egress          string
 	Fields          []string
 	Required        []string
 	Secrets         []string
 	OptionalSecrets []string
 	Fetch           bool
+	SecretLabels    map[string]string
+	SecretNotes     map[string]string
 }
 
 // SecretFields are every secret field of the kind.
@@ -57,17 +64,134 @@ const (
 	pfDeployments  = "deployments"
 )
 
-// ProviderKinds are the kinds of §15.12 (= templates.ProviderKinds).
+// Where a kind's model traffic goes (ProviderKindView.Egress).
+const (
+	EgressExternal   = "external"    // the vendor's service
+	EgressSelfHosted = "self_hosted" // an instance installed here
+	EgressConfigured = "configured"  // wherever its base URL points
+)
+
+// ProviderKinds are the kinds of §15.12 (= templates.ProviderKinds; the
+// labels are the old UI's AI_KINDS, verbatim).
 var ProviderKinds = map[string]ProviderKind{
-	"litellm":           {Fields: []string{pfInstance}, Required: []string{pfInstance}, Secrets: []string{"key"}, Fetch: true},
-	"openai_compatible": {Fields: []string{pfBaseURL}, Required: []string{pfBaseURL}, OptionalSecrets: []string{"key"}, Fetch: true},
-	"anthropic":         {Fields: []string{pfBaseURL}, Secrets: []string{"key"}},
-	"openai":            {Fields: []string{pfBaseURL}, Secrets: []string{"key"}, Fetch: true},
-	"google":            {Fields: []string{pfBaseURL}, Secrets: []string{"key"}},
-	"bedrock":           {Fields: []string{pfRegion}, Required: []string{pfRegion}, Secrets: []string{"access_key_id", "secret_access_key"}},
+	"litellm": {Label: "LiteLLM (installed here)", Egress: EgressSelfHosted,
+		Fields: []string{pfInstance}, Required: []string{pfInstance}, Secrets: []string{"key"}, Fetch: true,
+		SecretLabels: map[string]string{"key": "Virtual key"}},
+	"openai_compatible": {Label: "OpenAI-compatible (Ollama, vLLM, LocalAI, OpenRouter, Mistral, …)", Egress: EgressConfigured,
+		Fields: []string{pfBaseURL}, Required: []string{pfBaseURL}, OptionalSecrets: []string{"key"}, Fetch: true,
+		SecretNotes: map[string]string{"key": "Ollama needs none"}},
+	"anthropic": {Label: "Anthropic", Egress: EgressExternal, Fields: []string{pfBaseURL}, Secrets: []string{"key"}},
+	"openai":    {Label: "OpenAI", Egress: EgressExternal, Fields: []string{pfBaseURL}, Secrets: []string{"key"}, Fetch: true},
+	"google":    {Label: "Google", Egress: EgressExternal, Fields: []string{pfBaseURL}, Secrets: []string{"key"}},
+	"bedrock": {Label: "Amazon Bedrock", Egress: EgressExternal,
+		Fields: []string{pfRegion}, Required: []string{pfRegion}, Secrets: []string{"access_key_id", "secret_access_key"}},
 	// instance_name or base_url (checked in checkProviderFields).
-	"azure_openai": {Fields: []string{pfInstanceName, pfBaseURL, pfAPIVersion, pfDeployments},
+	"azure_openai": {Label: "Azure OpenAI", Egress: EgressExternal,
+		Fields:   []string{pfInstanceName, pfBaseURL, pfAPIVersion, pfDeployments},
 		Required: []string{pfAPIVersion, pfDeployments}, Secrets: []string{"key"}},
+}
+
+// providerFieldLabels and providerSecretLabels are the old UI's
+// AI_FIELD_LABELS and AI_SECRET_LABELS, verbatim; providerFieldInputs
+// the input each non-secret field takes (text when absent).
+var (
+	providerFieldLabels = map[string]string{
+		pfInstance: "LiteLLM instance", pfBaseURL: "Base URL", pfRegion: "AWS region",
+		pfInstanceName: "Azure resource name (or a base URL)", pfAPIVersion: "API version",
+		pfDeployments: "Deployments (one per line: deployment = model)",
+	}
+	providerSecretLabels = map[string]string{"key": "API key", "access_key_id": "Access key ID", "secret_access_key": "Secret access key"}
+	providerFieldInputs  = map[string]string{pfInstance: "instance", pfBaseURL: "url", pfRegion: "region", pfDeployments: "deployments"}
+)
+
+// ProviderFieldSpec is one field of a kind as the UI renders it.
+type ProviderFieldSpec struct {
+	Name     string   `json:"name"`
+	Label    string   `json:"label"`
+	Secret   bool     `json:"secret"`
+	Required bool     `json:"required"`
+	Input    string   `json:"input"` // text | url | region | instance | deployments | password
+	Note     string   `json:"note,omitempty"`
+	Options  []string `json:"options,omitempty"` // input instance: the LiteLLM instances, sorted
+}
+
+// ProviderKindView is a kind as GET /api/ai/providers' kinds shows it:
+// Offered while an installed AI page declares it (chatSupportsLocked:
+// what an add checks); Fields the non-secret fields in order, then the
+// secrets (SecretFields' order).
+type ProviderKindView struct {
+	Kind    string              `json:"kind"`
+	Label   string              `json:"label"`
+	Egress  string              `json:"egress"`
+	Fetch   bool                `json:"fetch"`
+	Offered bool                `json:"offered"`
+	Fields  []ProviderFieldSpec `json:"fields"`
+}
+
+// FieldSpecs are k's fields for the UI (options: the instance field's).
+func (k ProviderKind) FieldSpecs(options []string) []ProviderFieldSpec {
+	out := make([]ProviderFieldSpec, 0, len(k.Fields)+len(k.Secrets)+len(k.OptionalSecrets))
+	for _, f := range k.Fields {
+		in := providerFieldInputs[f]
+		if in == "" {
+			in = "text"
+		}
+		fs := ProviderFieldSpec{Name: f, Label: providerFieldLabels[f], Required: slices.Contains(k.Required, f), Input: in}
+		if f == pfInstance {
+			fs.Options = options
+		}
+		out = append(out, fs)
+	}
+	for _, f := range k.SecretFields() {
+		label := k.SecretLabels[f]
+		if label == "" {
+			label = providerSecretLabels[f]
+		}
+		out = append(out, ProviderFieldSpec{Name: f, Label: label, Secret: true, Required: slices.Contains(k.Secrets, f),
+			Input: "password", Note: k.SecretNotes[f]})
+	}
+	return out
+}
+
+// ProviderKindViews are the kinds in templates.ProviderKinds' order (the
+// old UI's AI_KINDS order).
+func (h *Hub) ProviderKindViews() []ProviderKindView {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	opts := h.liteLLMOptionsLocked()
+	out := make([]ProviderKindView, 0, len(templates.ProviderKinds))
+	for _, kind := range templates.ProviderKinds {
+		k, ok := ProviderKinds[kind]
+		if !ok {
+			continue
+		}
+		out = append(out, ProviderKindView{Kind: kind, Label: k.Label, Egress: k.Egress, Fetch: k.Fetch,
+			Offered: h.chatSupportsLocked(kind), Fields: k.FieldSpecs(opts)})
+	}
+	return out
+}
+
+// liteLLMOptionsLocked are the instance field's choices (the old UI's
+// dropdown): every installed instance of the litellm template, and the
+// template's own id while the catalog has it (its default instance,
+// installable), sorted. Caller holds mu (read), not opsMu.
+func (h *Hub) liteLLMOptionsLocked() []string {
+	var out []string
+	for i := range h.instances {
+		t := &h.instances[i]
+		tid := t.TemplateID
+		if tid == "" {
+			tid = t.ID
+		}
+		if tid == LiteLLMKind && h.installedLocked(t) {
+			out = append(out, t.ID)
+		}
+	}
+	if h.catalogLocked(LiteLLMKind) != nil && !slices.Contains(out, LiteLLMKind) {
+		out = append(out, LiteLLMKind)
+	}
+	sort.Strings(out)
+	return out
 }
 
 // LiteLLMKind is the provider kind whose instance field names an

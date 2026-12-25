@@ -169,23 +169,51 @@ func (a *AISettings) CheckDays() error {
 	return nil
 }
 
-// CheckLimits refuses a limit that isn't a positive integer (fanout at
-// most 4, the others at most AILimitMax).
-func (l AILimits) CheckLimits() error {
-	for _, c := range []struct {
-		name string
-		v    int
-	}{
-		{"resource_rpm", l.ResourceRPM}, {"resource_burst", l.ResourceBurst}, {"person_rpm", l.PersonRPM},
-		{"tool_calls_rpm", l.ToolCallsRPM}, {"confirmations_per_hour", l.ConfirmationsPerHour},
-		{"mints_per_minute", l.MintsPerMinute},
-	} {
-		if c.v < 1 || c.v > AILimitMax {
-			return fmt.Errorf("limits.%s must be 1–%d (got %d)", c.name, AILimitMax, c.v)
-		}
+// AILimitMin is every limit's least value (a positive integer, §15.4).
+const AILimitMin = 1
+
+// AILimitKeys are the limits' API keys, in CheckLimits' order.
+var AILimitKeys = []string{"resource_rpm", "resource_burst", "person_rpm", "tool_calls_rpm",
+	"confirmations_per_hour", "mints_per_minute", "fanout"}
+
+// AILimitMaxOf is limit key's largest value: AIFanoutMax for fanout,
+// AILimitMax for the others. CheckLimits and the API's bounds (GET
+// /api/ai/settings) both read it, so they can't drift.
+func AILimitMaxOf(key string) int {
+	if key == "fanout" {
+		return AIFanoutMax
 	}
-	if l.Fanout < 1 || l.Fanout > AIFanoutMax {
-		return fmt.Errorf("limits.fanout must be 1–%d (got %d)", AIFanoutMax, l.Fanout)
+	return AILimitMax
+}
+
+// Value is limit key's value (0 for an unknown key).
+func (l AILimits) Value(key string) int {
+	switch key {
+	case "resource_rpm":
+		return l.ResourceRPM
+	case "resource_burst":
+		return l.ResourceBurst
+	case "person_rpm":
+		return l.PersonRPM
+	case "tool_calls_rpm":
+		return l.ToolCallsRPM
+	case "confirmations_per_hour":
+		return l.ConfirmationsPerHour
+	case "mints_per_minute":
+		return l.MintsPerMinute
+	case "fanout":
+		return l.Fanout
+	}
+	return 0
+}
+
+// CheckLimits refuses a limit that isn't a positive integer (fanout at
+// most 4, the others at most AILimitMax: AILimitMaxOf).
+func (l AILimits) CheckLimits() error {
+	for _, k := range AILimitKeys {
+		if v, hi := l.Value(k), AILimitMaxOf(k); v < AILimitMin || v > hi {
+			return fmt.Errorf("limits.%s must be %d–%d (got %d)", k, AILimitMin, hi, v)
+		}
 	}
 	return nil
 }

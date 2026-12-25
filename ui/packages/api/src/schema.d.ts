@@ -33,10 +33,14 @@ export interface paths {
         };
         /**
          * Model providers
-         * @description Contract §15.12: every model provider (Settings → AI). Secrets shown as {set, updated_at} only. Admins only.
+         * @description Contract §15.12: every model provider (Settings → AI). Secrets shown as {set, updated_at} only. kinds (Hub UI Plan 7e): every provider kind with its words and fields, the UI renders from them. Admins only.
          */
         get: operations["getAiProviders"];
         put?: never;
+        /**
+         * Add a model provider
+         * @description Contract §15.11–§15.12: a provider definition, never a secret field (one is an unknown field: 400). A kind no installed AI page declares is a 400. Audited ai.provider.add. Admins only.
+         */
         post: operations["postAiProviders"];
         delete?: never;
         options?: never;
@@ -52,8 +56,16 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
+        /**
+         * Change a model provider
+         * @description Contract §15.11–§15.12: the whole definition (its name and kind can't change; its secrets are kept). restarts names the enabled AI page instances re-delivered and restarted. Audited ai.provider.update. Admins only.
+         */
         put: operations["putAiProvidersByName"];
         post?: never;
+        /**
+         * Delete a model provider
+         * @description Contract §15.11: its secrets are removed. 409 with the in_use error kind (X-Portcullis-Error-By instance:<id>,…) while any AI page selects it. Audited ai.provider.delete. Admins only.
+         */
         delete: operations["deleteAiProvidersByName"];
         options?: never;
         head?: never;
@@ -68,6 +80,10 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
+        /**
+         * Set or clear a provider secret
+         * @description Contract §15.11–§15.12: exactly one of {value} (write-only, never answered, logged or quoted in an error) and {clear: true}. Answers {set, updated_at} only, plus the AI pages it restarted. Audited ai.provider.secret. Admins only.
+         */
         put: operations["putAiProvidersByNameSecretsByField"];
         post?: never;
         delete?: never;
@@ -83,7 +99,15 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * Settings → AI
+         * @description Contract §15.11: the master switch, the AI clients, the Portcullis MCPs, the connection length, the gate's limits, the allowed origins, and the bounds a save checks. Admins only.
+         */
         get: operations["getAiSettings"];
+        /**
+         * Save Settings → AI
+         * @description Contract §15.11: only what changed. Outside the bounds (GET's bounds; idle ≤ max) or an origin not https://<host>[:port] is a 400. Audited settings.ai with the changed keys. Admins only.
+         */
         put: operations["putAiSettings"];
         post?: never;
         delete?: never;
@@ -6201,6 +6225,147 @@ export interface components {
         /** @description GET /api/ai/providers's answer. */
         AIProvidersResponse: {
             providers: components["schemas"]["ProviderView"][];
+            kinds: components["schemas"]["ProviderKindView"][];
+        };
+        /** @description A model provider kind as the UI renders it (contract §15.12 "Kinds"): the old UI's words, where its model traffic goes, whether the model list can be fetched, whether an installed AI page offers it (what an add checks), and its fields (non-secret first). */
+        ProviderKindView: {
+            /** @description Contract §15.12's kind name. A plain string on purpose: the UI renders every kind from this view, one it doesn't know included. */
+            kind: string;
+            label: string;
+            /** @enum {string} */
+            egress: "external" | "self_hosted" | "configured";
+            fetch: boolean;
+            offered: boolean;
+            fields: components["schemas"]["ProviderFieldSpec"][];
+        };
+        /** @description One field of a provider kind (words only, never a value). */
+        ProviderFieldSpec: {
+            name: string;
+            label: string;
+            secret: boolean;
+            required: boolean;
+            /** @enum {string} */
+            input: "text" | "url" | "region" | "instance" | "deployments" | "password";
+            note?: string;
+            /** @description Input instance only, the installed LiteLLM instances (and litellm while installable), sorted. */
+            options?: string[];
+        };
+        /** @description POST /api/ai/providers's answer (201). */
+        AIProviderAdded: {
+            provider: components["schemas"]["ProviderView"];
+        };
+        /** @description PUT /api/ai/providers/{name}'s answer. */
+        AIProviderSaved: {
+            provider: components["schemas"]["ProviderView"];
+            restarts: string[];
+        };
+        /** @description A provider definition (POST and PUT /api/ai/providers…'s body): never a secret field. The fields a kind doesn't take are left out; credentials defaults to admin. */
+        ModelProviderInput: {
+            name: string;
+            label: string;
+            kind: string;
+            instance?: string;
+            base_url?: string;
+            region?: string;
+            instance_name?: string;
+            api_version?: string;
+            deployments?: {
+                [key: string]: string;
+            };
+            models?: {
+                fetch: boolean;
+                list?: string[];
+            };
+            /** @enum {string} */
+            credentials?: "admin" | "per_person";
+        };
+        /** @description Set a provider secret field (the value is write-only). */
+        ProviderSecretValue: {
+            value: string;
+        };
+        /** @description Clear a provider secret field. */
+        ProviderSecretClear: {
+            /** @enum {boolean} */
+            clear: true;
+        };
+        /** @description The secret route's answer, never the value, and the AI pages it restarted. */
+        ProviderSecretAnswer: {
+            set: boolean;
+            /** Format: date-time */
+            updated_at?: string;
+            generated?: boolean;
+            restarts: string[];
+        };
+        /** @description GET /api/ai/settings (and PUT's answer). */
+        AISettingsView: {
+            enabled: boolean;
+            gate_present: boolean;
+            clients: components["schemas"]["AIClients"];
+            portcullis_admin: boolean;
+            portcullis_people: boolean;
+            offline_idle_days: number;
+            offline_max_days: number;
+            limits: components["schemas"]["AILimits"];
+            allowed_origins: string[];
+            bounds: components["schemas"]["AIBounds"];
+        };
+        AIClients: {
+            claude: components["schemas"]["AIClient"];
+            claude_code: components["schemas"]["AIClient"];
+            generic: components["schemas"]["AIClient"];
+        };
+        AIClient: {
+            offered: boolean;
+            admin: boolean;
+        };
+        AILimits: {
+            resource_rpm: number;
+            resource_burst: number;
+            person_rpm: number;
+            tool_calls_rpm: number;
+            confirmations_per_hour: number;
+            mints_per_minute: number;
+            fanout: number;
+        };
+        /** @description The inclusive bounds PUT /api/ai/settings checks (idle ≤ max on top). */
+        AIBounds: {
+            offline_idle_days: components["schemas"]["AIBound"];
+            offline_max_days: components["schemas"]["AIBound"];
+            /** @description Each limit's API key → its bounds. */
+            limits: {
+                [key: string]: components["schemas"]["AIBound"];
+            };
+        };
+        AIBound: {
+            min: number;
+            max: number;
+        };
+        /** @description PUT /api/ai/settings's body, only what changed (every key may be left out). */
+        AISettingsUpdate: {
+            enabled?: boolean;
+            clients?: {
+                claude?: components["schemas"]["AIClientUpdate"];
+                claude_code?: components["schemas"]["AIClientUpdate"];
+                generic?: components["schemas"]["AIClientUpdate"];
+            };
+            portcullis_admin?: boolean;
+            portcullis_people?: boolean;
+            offline_idle_days?: number;
+            offline_max_days?: number;
+            limits?: {
+                resource_rpm?: number;
+                resource_burst?: number;
+                person_rpm?: number;
+                tool_calls_rpm?: number;
+                confirmations_per_hour?: number;
+                mints_per_minute?: number;
+                fanout?: number;
+            };
+            allowed_origins?: string[];
+        };
+        AIClientUpdate: {
+            offered?: boolean;
+            admin?: boolean;
         };
         /** @description One model provider (Settings → AI). */
         ProviderView: {
@@ -8999,19 +9164,19 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": components["schemas"]["ModelProviderInput"];
             };
         };
         responses: {
-            /** @description OK (schema todo) */
-            200: {
+            /** @description Added. */
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["AIProviderAdded"];
                 };
             };
             /** @description An error */
@@ -9036,19 +9201,19 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": components["schemas"]["ModelProviderInput"];
             };
         };
         responses: {
-            /** @description OK (schema todo) */
+            /** @description Saved. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["AIProviderSaved"];
                 };
             };
             /** @description An error */
@@ -9075,14 +9240,12 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
-            200: {
+            /** @description Deleted. */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": unknown;
-                };
+                content?: never;
             };
             /** @description An error */
             default: {
@@ -9107,19 +9270,19 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": components["schemas"]["ProviderSecretValue"] | components["schemas"]["ProviderSecretClear"];
             };
         };
         responses: {
-            /** @description OK (schema todo) */
+            /** @description Set or cleared. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["ProviderSecretAnswer"];
                 };
             };
             /** @description An error */
@@ -9144,13 +9307,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The settings. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["AISettingsView"];
                 };
             };
             /** @description An error */
@@ -9173,19 +9336,19 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": components["schemas"]["AISettingsUpdate"];
             };
         };
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The settings as stored. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["AISettingsView"];
                 };
             };
             /** @description An error */

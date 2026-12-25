@@ -144,7 +144,9 @@ func (s *Server) handleModelProviders(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	noStore(w)
-	writeJSON(w, map[string]any{"providers": s.Hub.ModelProviders(r.Context())})
+	// kinds (Hub UI Plan 7e): each kind's words, fields and whether an
+	// installed AI page offers it — the UI renders from them.
+	writeJSON(w, map[string]any{"providers": s.Hub.ModelProviders(r.Context()), "kinds": s.Hub.ProviderKindViews()})
 }
 
 func (s *Server) handleAddModelProvider(w http.ResponseWriter, r *http.Request) {

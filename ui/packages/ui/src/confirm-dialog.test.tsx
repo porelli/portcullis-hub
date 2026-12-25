@@ -297,6 +297,50 @@ describe('ConfirmDialog', () => {
     });
   });
 
+  it('refusal renders a rejection in its own node; its cancel closes the dialog', async () => {
+    const user = userEvent.setup();
+    let result: boolean | undefined;
+
+    render(
+      <ConfirmProvider>
+        <button
+          onClick={() => {
+            void confirm({
+              title: 'Test',
+              body: 'Body',
+              onApprove: async () => {
+                throw new Error('in use');
+              },
+              refusal: (err, { cancel }) => (
+                <div role="alert" data-refused="">
+                  {(err as Error).message}
+                  <button type="button" onClick={cancel}>
+                    Go
+                  </button>
+                </div>
+              ),
+            }).then((r) => {
+              result = r;
+            });
+          }}
+        >
+          Trigger
+        </button>
+      </ConfirmProvider>
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Trigger' }));
+    await user.click(await screen.findByRole('button', { name: 'Confirm' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveAttribute('data-refused');
+    expect(alert).toHaveTextContent('in use');
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Go' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(result).toBe(false);
+  });
+
   it('a synchronous throw from onApprove shows inline and leaves the dialog usable', async () => {
     const user = userEvent.setup();
 
