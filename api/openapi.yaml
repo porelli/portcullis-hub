@@ -1647,13 +1647,19 @@ paths:
       operationId: getDnsMain
       tags: [domains]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: The main domain's DNS plan (read-only)
+      description: >-
+        The main domain's plan (contract §12.2), from public lookups only:
+        no item has can_fix and the zone never has can_sign (its fix is the
+        server command ./portcullis dns setup). Admins only; no-store.
+      parameters:
+        - {name: refresh, in: query, required: false, schema: {type: string, enum: ["1"]}, description: '"1": the service builds the plan again (Check again).'}
       responses:
         "200":
-          description: OK (schema todo)
+          description: The plan.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/DNSPlan"}
         default:
           description: An error
           headers:
@@ -1886,18 +1892,54 @@ paths:
       operationId: postDomains
       tags: [domains]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Add a domain
+      description: >-
+        Enrolls a domain with its DNS provider's credentials (contract
+        §12.3). The credential keys must be the provider's
+        (GET /api/domains/providers), its required ones non-empty, else 400
+        naming the key or the field (never a value). Credentials are
+        write-only: forwarded once, never answered, logged or audited.
+        Admins only; no-store; audited domain.add.
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
-            schema: {}
+            schema: {$ref: "#/components/schemas/DomainAddBody"}
       responses:
-        "200":
-          description: OK (schema todo)
+        "202":
+          description: Accepted; the domain as the service has it.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/DomainView"}
+        default:
+          description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/domains/providers:
+    get:
+      operationId: getDomainsProviders
+      tags: [domains]
+      x-portcullis-listener: hub
+      summary: The DNS providers and their credential fields
+      description: >-
+        The providers the domains service supports, in the form's order,
+        with each one's credential fields (keys, labels, required): never
+        values. Admins only; no-store.
+      responses:
+        "200":
+          description: The providers.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  providers: {type: array, items: {$ref: "#/components/schemas/DNSProvider"}}
+                required: [providers]
         default:
           description: An error
           headers:
@@ -1911,15 +1953,27 @@ paths:
       operationId: deleteDomainsByName
       tags: [domains]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Remove a domain
+      description: >-
+        Removes the domain, its records and its certificate (contract
+        §12.3). 409 while instances use it (the refusal names them). 204,
+        or 200 with a warning when the removal succeeded with something to
+        say. Admins only; no-store; audited domain.delete.
       parameters:
         - {name: name, in: path, required: true, schema: {type: string}}
       responses:
+        "204":
+          description: Removed.
         "200":
-          description: OK (schema todo)
+          description: Removed, with a warning.
           content:
             application/json:
-              schema: {}
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  warning: {type: string}
+                required: [warning]
         default:
           description: An error
           headers:
@@ -1933,15 +1987,19 @@ paths:
       operationId: getDomainsByNameDns
       tags: [domains]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: An added domain's DNS plan
+      description: >-
+        The domain's records, CAA and DNSSEC judgement (contract §12.2),
+        with the Hub's can_fix and can_sign. Admins only; no-store.
       parameters:
         - {name: name, in: path, required: true, schema: {type: string}}
+        - {name: refresh, in: query, required: false, schema: {type: string, enum: ["1"]}, description: '"1": the service builds the plan again (Check again).'}
       responses:
         "200":
-          description: OK (schema todo)
+          description: The plan.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/DNSPlan"}
         default:
           description: An error
           headers:
@@ -1955,20 +2013,23 @@ paths:
       operationId: postDomainsByNameDnsApply
       tags: [domains]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Fix record sets
+      description: >-
+        Makes the record sets due (contract §12.4); the records step runs in
+        the background. Admins only; no-store; audited domain.dns_apply.
       parameters:
         - {name: name, in: path, required: true, schema: {type: string}}
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
-            schema: {}
+            schema: {$ref: "#/components/schemas/DNSApplyBody"}
       responses:
-        "200":
-          description: OK (schema todo)
+        "202":
+          description: Accepted; the domain as the service has it.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/DomainView"}
         default:
           description: An error
           headers:
@@ -1982,20 +2043,29 @@ paths:
       operationId: postDomainsByNameDnssec
       tags: [domains]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Turn DNSSEC signing on
+      description: >-
+        Turns on signing for the whole zone (contract §12.2). Signing is
+        never turned off: the body is exactly {"enable": true}, anything
+        else is a 400. Admins only; no-store; audited domain.dnssec_enable.
       parameters:
         - {name: name, in: path, required: true, schema: {type: string}}
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
-            schema: {}
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                enable: {type: boolean, enum: [true]}
+              required: [enable]
       responses:
-        "200":
-          description: OK (schema todo)
+        "202":
+          description: Accepted; the domain as the service has it.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/DomainView"}
         default:
           description: An error
           headers:
@@ -2034,20 +2104,25 @@ paths:
       operationId: postDomainsByNameToken
       tags: [domains]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Replace a domain's DNS credentials
+      description: >-
+        Replaces the provider credentials (contract §12.3), checked as on
+        POST /api/domains. A body name, when given, must be the path's
+        domain. Credentials are write-only. Admins only; no-store; audited
+        domain.token.
       parameters:
         - {name: name, in: path, required: true, schema: {type: string}}
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
-            schema: {}
+            schema: {$ref: "#/components/schemas/DomainTokenBody"}
       responses:
-        "200":
-          description: OK (schema todo)
+        "202":
+          description: Accepted; the domain as the service has it.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/DomainView"}
         default:
           description: An error
           headers:
@@ -5542,13 +5617,17 @@ paths:
       operationId: getSettingsLocalNetworks
       tags: [settings]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: The local networks
+      description: >-
+        The networks that count as local (contract §14.7): the stored list,
+        or the defaults (default true) when none is stored, with the Hub's
+        per-line notes on the list shown. no-store.
       responses:
         "200":
-          description: OK (schema todo)
+          description: The list.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/LocalNetworksView"}
         default:
           description: An error
           headers:
@@ -5561,18 +5640,71 @@ paths:
       operationId: putSettingsLocalNetworks
       tags: [settings]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Save the local networks
+      description: >-
+        Stores the list ([] = loopback only) or, with null, goes back to the
+        defaults (contract §14.7); the field is required. At most 64 CIDRs,
+        no host bits, no /0, no line twice: else 400 naming the entry.
+        Answers the saved view. Audited settings.local_networks.
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
-            schema: {}
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                networks:
+                  oneOf:
+                    - {type: array, items: {type: string}}
+                    - {type: "null"}
+              required: [networks]
       responses:
         "200":
-          description: OK (schema todo)
+          description: The saved list.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/LocalNetworksView"}
+        default:
+          description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/settings/local-networks/check:
+    post:
+      operationId: postSettingsLocalNetworksCheck
+      tags: [settings]
+      x-portcullis-listener: hub
+      summary: Check a local networks draft
+      description: >-
+        The save's judgement of a draft list, per line, without storing or
+        auditing anything (UI only, no MCP tool). networks is required and
+        non-null: at most 256 lines of at most 64 characters, else 400.
+        no-store.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                networks: {type: array, maxItems: 256, items: {type: string, maxLength: 64}}
+              required: [networks]
+      responses:
+        "200":
+          description: The notes.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  notes: {type: array, items: {$ref: "#/components/schemas/LocalNetNote"}}
+                required: [notes]
         default:
           description: An error
           headers:
@@ -11990,6 +12122,174 @@ components:
         disabled: {type: boolean}
         domains: {type: array, items: {$ref: "#/components/schemas/DomainView"}}
       required: [error, domains]
+    DNSCredentials:
+      type: object
+      description: >-
+        A DNS provider's credentials, keyed by its fields' keys
+        (DNSProvider.fields). Write-only: never answered, logged or audited.
+      writeOnly: true
+      minProperties: 1
+      additionalProperties: {type: string, writeOnly: true}
+    DomainAddBody:
+      type: object
+      description: POST /api/domains' body.
+      additionalProperties: false
+      properties:
+        name: {type: string}
+        provider: {type: string}
+        credentials: {$ref: "#/components/schemas/DNSCredentials"}
+      required: [name, provider, credentials]
+    DomainTokenBody:
+      type: object
+      description: POST /api/domains/{name}/token's body (name, when given, is the path's).
+      additionalProperties: false
+      properties:
+        name: {type: string}
+        provider: {type: string}
+        credentials: {$ref: "#/components/schemas/DNSCredentials"}
+      required: [provider, credentials]
+    DNSProvider:
+      type: object
+      description: A DNS provider the domains service supports (hub.DNSProvider).
+      additionalProperties: false
+      properties:
+        id: {type: string}
+        label: {type: string}
+        fields: {type: array, items: {$ref: "#/components/schemas/DNSCredentialField"}}
+      required: [id, label, fields]
+    DNSCredentialField:
+      type: object
+      description: One credential field of a provider (a description, never a value).
+      additionalProperties: false
+      properties:
+        key: {type: string}
+        label: {type: string}
+        required: {type: boolean}
+      required: [key, label, required]
+    DNSApplyBody:
+      type: object
+      description: POST /api/domains/{name}/dns/apply's body (at least one set).
+      additionalProperties: false
+      properties:
+        sets:
+          type: array
+          minItems: 1
+          items: {type: string, enum: [address, caa, nomail]}
+      required: [sets]
+    DNSPlan:
+      type: object
+      description: >-
+        A name's DNS plan (domains.Plan; contract §12.2): the same shape for
+        an added domain and the main domain (can_write false there, and no
+        can_fix or can_sign). The lists are the domains service's and are
+        null when it sends null.
+      additionalProperties: false
+      properties:
+        name: {type: string}
+        checked_at: {type: string, format: date-time}
+        can_write: {type: boolean}
+        items:
+          oneOf:
+            - {type: array, items: {$ref: "#/components/schemas/DNSPlanItem"}}
+            - {type: "null"}
+        caa: {$ref: "#/components/schemas/DNSPlanCAA"}
+        dnssec: {$ref: "#/components/schemas/DNSPlanDNSSEC"}
+      required: [name, checked_at, can_write, items, caa, dnssec]
+    DNSPlanItem:
+      type: object
+      description: One record of a plan (domains.PlanItem); can_fix is the Hub's.
+      additionalProperties: false
+      properties:
+        set: {type: string}
+        name: {type: string}
+        type: {type: string}
+        want: {oneOf: [{type: array, items: {type: string}}, {type: "null"}]}
+        live: {oneOf: [{type: array, items: {type: string}}, {type: "null"}]}
+        status: {type: string, enum: [ok, missing, wrong, foreign, unknown]}
+        severity: {type: string, enum: [ok, info, warning, problem]}
+        fix: {type: string, enum: [auto, manual, none]}
+        steps: {oneOf: [{type: array, items: {type: string}}, {type: "null"}]}
+        can_fix: {type: boolean}
+      required: [set, name, type, want, live, status, severity, fix, steps, can_fix]
+    DNSPlanCAA:
+      type: object
+      description: >-
+        The plan's CAA judgement (domains.PlanCAA). account is account_uri
+        shortened by the Hub ("" when the CAA names the CA only); relaxed is
+        the fail-safe ACME flip's window (contract §12.1), null when none.
+      additionalProperties: false
+      properties:
+        issuer: {type: string}
+        account_uri: {type: string}
+        would_issue: {type: boolean}
+        account: {type: string}
+        relaxed:
+          oneOf:
+            - {$ref: "#/components/schemas/CAARelaxed"}
+            - {type: "null"}
+      required: [issuer, account_uri, would_issue, account, relaxed]
+    CAARelaxed:
+      type: object
+      description: >-
+        A relaxed CAA window: the live CAA lets any account of the issuer
+        through until until (null = unknown, "until the server's next
+        check").
+      additionalProperties: false
+      properties:
+        until: {oneOf: [{type: string, format: date-time}, {type: "null"}]}
+        cause: {type: string, enum: [account_switch, pin_removed, unknown]}
+      required: [until, cause]
+    DNSPlanDNSSEC:
+      type: object
+      description: The zone's DNSSEC state (domains.PlanDNSSEC); can_sign is the Hub's.
+      additionalProperties: false
+      properties:
+        state: {type: string, enum: [secure, unsigned, ds_missing, ds_mismatch, bogus, unknown]}
+        zone: {type: string}
+        provider_can_sign: {type: boolean}
+        ds:
+          oneOf:
+            - {type: array, items: {$ref: "#/components/schemas/DNSDS"}}
+            - {type: "null"}
+        steps: {oneOf: [{type: array, items: {type: string}}, {type: "null"}]}
+        can_sign: {type: boolean}
+      required: [state, zone, provider_can_sign, ds, steps, can_sign]
+    DNSDS:
+      type: object
+      description: One DS record value for the registrar (domains.DS).
+      additionalProperties: false
+      properties:
+        key_tag: {type: integer}
+        algorithm: {type: integer}
+        digest_type: {type: integer}
+        digest: {type: string}
+      required: [key_tag, algorithm, digest_type, digest]
+    LocalNetworksView:
+      type: object
+      description: >-
+        GET and PUT /api/settings/local-networks: the list shown (the
+        defaults when nothing is stored), whether it is the defaults, and
+        the Hub's notes on it.
+      additionalProperties: false
+      properties:
+        networks: {type: array, items: {type: string}}
+        default: {type: boolean}
+        notes: {type: array, items: {$ref: "#/components/schemas/LocalNetNote"}}
+      required: [networks, default, notes]
+    LocalNetNote:
+      type: object
+      description: >-
+        One note on a local networks list (hub.LocalNetNote): a line's
+        (index its position in the list as sent) or the list's as a whole
+        (index -1, line ""). bad: the save is refused.
+      additionalProperties: false
+      properties:
+        index: {type: integer, minimum: -1}
+        line: {type: string}
+        code: {type: string, enum: [invalid, zero_prefix, host_bits, broad, loopback, duplicate, empty, too_many]}
+        severity: {type: string, enum: [bad, warn]}
+        text: {type: string}
+      required: [index, line, code, severity, text]
     DoctorReport:
       type: object
       description: GET /api/doctor (doctor.Report).

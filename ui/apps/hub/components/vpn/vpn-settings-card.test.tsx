@@ -56,7 +56,10 @@ const q = <T extends Element = HTMLElement>(sel: string) => document.querySelect
 const puts = (sent: Sent[]) => sent.filter((s) => s.method === 'PUT');
 const group = () => q<HTMLInputElement>('#vpn-users-group')!;
 const dpp = () => q<HTMLInputElement>('#vpn-dpp')!;
-const expiry = () => q<HTMLSelectElement>('#vpn-expiry')!;
+const expiry = () => q<HTMLElement>('#vpn-expiry')!;
+const radio = (name: string) => within(expiry()).getByRole('radio', { name }) as HTMLInputElement;
+const checked = () => within(expiry()).getAllByRole('radio').find((r) => (r as HTMLInputElement).checked) as HTMLInputElement | undefined;
+const words = () => q('[data-card-changes]')!.textContent;
 const save = () => screen.getByRole('button', { name: 'Save' });
 async function ready() {
   return waitFor(() => {
@@ -91,21 +94,31 @@ describe('<VpnSettingsCard>', () => {
     expect(dpp()).toHaveAttribute('data-vpn-dpp');
     expect(dpp().value).toBe('10');
     expect(form).toHaveTextContent('built-in devices (1–100)');
-    expect(screen.getByLabelText('Device expiry')).toBe(expiry());
+    expect(form).toHaveTextContent('group');
+    expect(screen.getByRole('radiogroup', { name: 'Device expiry' })).toBe(expiry());
     expect(expiry()).toHaveAttribute('data-vpn-expiry');
-    expect(Array.from(expiry().options).map((o) => [o.value, o.textContent])).toEqual([
+    expect(
+      within(expiry())
+        .getAllByRole('radio')
+        .map((r) => [(r as HTMLInputElement).value, r.closest('label')!.textContent])
+    ).toEqual([
       ['30d', '30 days'],
       ['90d', '90 days'],
       ['1y', '1 year'],
       ['never', 'never'],
     ]);
-    expect(expiry().value).toBe('90d');
+    expect(checked()!.value).toBe('90d');
     expect(save()).toHaveAttribute('data-vpn-settings-save');
     expect(form.querySelector('[data-vpn-settings-result]')).toBeTruthy();
+    // The card footer: nothing to save yet.
+    expect(words()).toBe('No changes');
+    expect(save()).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Discard' })).toBeDisabled();
 
     // An unknown group: at the group field, with what was typed kept.
     await user.clear(group());
     await user.type(group(), 'vpn_userz');
+    expect(words()).toBe('1 change');
     await user.click(save());
     await waitFor(() => expect(puts(sent)).toHaveLength(1));
     expect(puts(sent)[0]).toEqual({
@@ -127,8 +140,9 @@ describe('<VpnSettingsCard>', () => {
     await user.clear(group());
     await user.type(group(), 'vpn_users');
     expect(screen.queryByRole('alert')).toBeNull();
+    expect(words()).toBe('No changes');
     refuse = 'expiry: 30d, 90d, 1y, never or a duration of at least 30 days';
-    await user.selectOptions(expiry(), '1y');
+    await user.click(radio('1 year'));
     await user.click(save());
     alert = await screen.findByRole('alert');
     expect(alert).toHaveAttribute('data-vpn-settings-err', 'expiry');
@@ -165,7 +179,15 @@ describe('<VpnSettingsCard>', () => {
     expect(await within(q('[data-vpn-settings-result]')!).findByRole('status')).toHaveTextContent('Saved.');
     expect(screen.queryByRole('alert')).toBeNull();
     expect(dpp().value).toBe('12');
-    expect(expiry().value).toBe('1y');
+    expect(checked()!.value).toBe('1y');
+    expect(words()).toBe('No changes');
+
+    // Discard loads the stored values again.
+    await user.click(radio('never'));
+    expect(words()).toBe('1 change');
+    await user.click(screen.getByRole('button', { name: 'Discard' }));
+    expect(checked()!.value).toBe('1y');
+    expect(words()).toBe('No changes');
   });
 
   it('an empty group is sent as every person; a longer stored expiry stays choosable', async () => {
@@ -174,23 +196,43 @@ describe('<VpnSettingsCard>', () => {
     renderPage(<VpnSettingsCard />);
     await ready();
     expect(group().value).toBe('');
-    expect(expiry().value).toBe('2160h');
-    expect(Array.from(expiry().options).map((o) => o.value)).toEqual(['30d', '90d', '1y', 'never', '2160h']);
+    expect(checked()!.value).toBe('2160h');
+    expect(within(expiry()).getAllByRole('radio').map((r) => (r as HTMLInputElement).value)).toEqual([
+      '30d',
+      '90d',
+      '1y',
+      'never',
+      '2160h',
+    ]);
+    await user.clear(dpp());
+    await user.type(dpp(), '4');
     await user.click(save());
     await waitFor(() => expect(puts(sent)).toHaveLength(1));
-    expect(puts(sent)[0]!.body).toEqual({ users_group: '', devices_per_person: 3, expiry: '2160h' });
+    expect(puts(sent)[0]!.body).toEqual({ users_group: '', devices_per_person: 4, expiry: '2160h' });
   });
 
   it('impersonating: Save disabled with READ_ONLY_REASON', async () => {
+    const user = userEvent.setup();
     servePage({
       session: makeSession({ impersonation: IMPERSONATING }),
       routes: { 'GET /api/vpn': () => json(vpnView()) },
     });
     renderPage(<VpnSettingsCard />);
     await ready();
+    await user.click(radio('1 year'));
     const btn = q<HTMLButtonElement>('[data-vpn-settings-save]')!;
     await waitFor(() => expect(btn).toBeDisabled());
     expect(btn.closest('[data-write-blocked]')).toHaveTextContent(READ_ONLY_REASON);
+    expect(screen.getByRole('button', { name: 'Discard' })).toBeDisabled();
+  });
+
+  it('takes its settings from a prop without reading', async () => {
+    const sent = serve();
+    renderPage(<VpnSettingsCard settings={{ users_group: 'staff', devices_per_person: 5, expiry: '30d' }} />);
+    await ready();
+    expect(group().value).toBe('staff');
+    expect(checked()!.value).toBe('30d');
+    expect(sent.filter((s) => s.path === '/api/vpn')).toHaveLength(0);
   });
 
   it('a read error shows inline', async () => {

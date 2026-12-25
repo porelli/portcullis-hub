@@ -21,6 +21,9 @@ import (
 
 func (s *Server) registerDomains(mux routeMux) {
 	mux.HandleFunc("GET /api/domains", s.handleDomains)
+	// The DNS providers' credential fields (Plan 7b; never values). No
+	// clash with {name}/…: a domain always has a dot.
+	mux.HandleFunc("GET /api/domains/providers", s.handleDomainProviders)
 	mux.HandleFunc("POST /api/domains", s.handleEnrollDomain)
 	mux.HandleFunc("POST /api/domains/{name}/token", s.handleDomainToken)
 	mux.HandleFunc("DELETE /api/domains/{name}", s.handleDeleteDomain)
@@ -119,6 +122,16 @@ func (s *Server) handleDomains(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, list)
+}
+
+// handleDomainProviders is GET /api/domains/providers: {providers} (the
+// add and token forms' fields; admins only, no-store, no MCP tool).
+func (s *Server) handleDomainProviders(w http.ResponseWriter, r *http.Request) {
+	if !s.adminOnly(w, r) {
+		return
+	}
+	noStore(w)
+	writeJSON(w, map[string]any{"providers": hub.DNSProviders})
 }
 
 // domainsUnavailable is GET /api/domains' 503: why, and the last known

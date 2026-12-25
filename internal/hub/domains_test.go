@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"sync"
@@ -908,4 +909,119 @@ func TestDeleteDomainRefusedWhileMailOn(t *testing.T) {
 	if entry || nl != 0 {
 		t.Fatalf("mail entry %v lists %d after delete", entry, nl)
 	}
+}
+
+// TestDNSProvidersMatchOldTable (Plan 7b Task 2): DNSProviders' ids,
+// order, credential keys, labels and required flags are the old UI's
+// DOMAIN_PROVIDERS (web/index.html, read here so a drift fails).
+func TestDNSProvidersMatchOldTable(t *testing.T) {
+	b, err := os.ReadFile(filepath.Join("..", "..", "web", "index.html"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	block := regexp.MustCompile(`(?s)const DOMAIN_PROVIDERS = \{\n(.*?)\n\s*\};`).FindSubmatch(b)
+	if block == nil {
+		t.Fatal("DOMAIN_PROVIDERS not found in web/index.html")
+	}
+	rowRe := regexp.MustCompile(`^\s*'?([a-z0-9-]+)'?: \[(.*)\],$`)
+	fieldRe := regexp.MustCompile(`\['([a-z_]+)', '([^']*)', (true|false)\]`)
+	var old []string
+	for _, line := range strings.Split(string(block[1]), "\n") {
+		m := rowRe.FindStringSubmatch(line)
+		if m == nil {
+			t.Fatalf("unparsed DOMAIN_PROVIDERS line %q", line)
+		}
+		row := m[1]
+		for _, f := range fieldRe.FindAllStringSubmatch(m[2], -1) {
+			row += " " + f[1] + "|" + f[2] + "|" + f[3]
+		}
+		old = append(old, row)
+	}
+	var got []string
+	for _, p := range DNSProviders {
+		row := p.ID
+		for _, f := range p.Fields {
+			row += fmt.Sprintf(" %s|%s|%v", f.Key, f.Label, f.Required)
+		}
+		got = append(got, row)
+	}
+	if strings.Join(got, "\n") != strings.Join(old, "\n") {
+		t.Fatalf("DNSProviders\n%s\nthe old table\n%s", strings.Join(got, "\n"), strings.Join(old, "\n"))
+	}
+	labels := []string{}
+	for _, p := range DNSProviders {
+		labels = append(labels, p.Label)
+	}
+	if w := "Cloudflare,Porkbun,Amazon Route 53,DigitalOcean,Hetzner DNS (legacy),Hetzner Cloud"; strings.Join(labels, ",") != w {
+		t.Fatalf("labels %v", labels)
+	}
+}
+
+// TestCheckProviderCreds: an unknown provider is today's 400; an unknown
+// key 400 naming it; a missing (or empty) required one 400 naming its
+// label; an optional one may be left out. No error quotes a value.
+func TestCheckProviderCreds(t *testing.T) {
+	const v = "s3cr3t-value"
+	for _, c := range []struct {
+		provider string
+		creds    map[string]string
+		want     string // "" = ok
+	}{
+		{"route53", map[string]string{"access_key_id": v, "secret_access_key": v}, ""},
+		{"route53", map[string]string{"access_key_id": v, "secret_access_key": v, "hosted_zone_id": v}, ""},
+		{"porkbun", map[string]string{"api_key": v}, "Secret API key is required"},
+		{"porkbun", map[string]string{"api_key": v, "secret_api_key": ""}, "Secret API key is required"},
+		{"cloudflare", map[string]string{"api_token": v, "extra": v}, "unknown credential extra for cloudflare"},
+		{"cloudflare", map[string]string{"api_token": v, v: "x"}, "unknown credential"},
+		{"cloudflare", map[string]string{"api_token": v}, ""},
+		{"hetzner-cloud", map[string]string{"api_token": v}, ""},
+		{"digitalocean", map[string]string{"auth_token": v}, ""},
+		{"digitalocean", map[string]string{"api_token": v}, "unknown credential api_token for digitalocean"},
+		{"evil", map[string]string{"api_token": v}, "unknown provider (one of cloudflare, porkbun, route53, digitalocean, hetzner, hetzner-cloud)"},
+	} {
+		err := checkProviderCreds(c.provider, c.creds)
+		switch {
+		case c.want == "" && err != nil:
+			t.Errorf("%s %v: %v", c.provider, keysOf(c.creds), err)
+		case c.want != "" && (statusOf(err) != 400 || !strings.Contains(err.Error(), c.want)):
+			t.Errorf("%s %v: %v, want 400 %q", c.provider, keysOf(c.creds), err, c.want)
+		case err != nil && strings.Contains(err.Error(), v):
+			t.Errorf("%s: the error quotes a value: %v", c.provider, err)
+		}
+	}
+}
+
+func keysOf(m map[string]string) []string {
+	var out []string
+	for k := range m {
+		out = append(out, k)
+	}
+	sort.Strings(out)
+	return out
+}
+
+// TestEnrollChecksCredentialKeys: adding a domain and replacing its token
+// refuse unknown or missing keys before anything is forwarded.
+func TestEnrollChecksCredentialKeys(t *testing.T) {
+	f, api, audit := newDomainsFixture(t)
+	ctx := context.Background()
+	bad := map[string]string{"api_token": secretToken, "zone": secretToken}
+	if _, err := f.h.EnrollDomain(ctx, directory.Human("alice"), "team-b.example.net", "cloudflare", bad); statusOf(err) != 400 {
+		t.Fatalf("enroll unknown key: %v", err)
+	}
+	if _, err := f.h.EnrollDomain(ctx, directory.Human("alice"), "team-b.example.net", "porkbun", map[string]string{"api_key": secretToken}); statusOf(err) != 400 {
+		t.Fatalf("enroll missing key: %v", err)
+	}
+	if len(api.enrolled) != 0 {
+		t.Fatalf("forwarded: %v", api.enrolled)
+	}
+	readyDomain(t, f, api, "team-b.example.net")
+	n := len(api.creds)
+	if _, err := f.h.ReplaceDomainToken(ctx, directory.Human("alice"), "team-b.example.net", "cloudflare", bad); statusOf(err) != 400 {
+		t.Fatalf("token unknown key: %v", err)
+	}
+	if len(api.creds) != n {
+		t.Fatal("token forwarded")
+	}
+	assertNoSecret(t, f, audit)
 }

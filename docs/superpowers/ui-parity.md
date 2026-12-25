@@ -17,10 +17,10 @@ Columns: area | item | old source file:line | old test files | new test.
 | Backups (Plan 4) | 46 / 46 |
 | Doctor + Usage + Live (Plan 5) | 135 / 135 |
 | Access (Plan 6) | 49 / 49 |
-| Settings (Plan 7) | 302 / 481 |
+| Settings (Plan 7) | 335 / 481 |
 | Audit + confirm page (Plan 8) | 27 / 27 |
 | people.<domain> (Plan 9) | 0 / 460 |
-| Total | 1142 / 1806 |
+| Total | 1175 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -881,9 +881,9 @@ Columns: area | item | old source file:line | old test files | new test.
 ## Settings (Plan 7)
 
 - [ ] Settings (Plan 7) | test `TestAdminAIUIStatic` | internal/httpapi/webui_ai_test.go:16 | webui_ai_test.go | new test: —
-- [ ] Settings (Plan 7) | test `TestDNSPanelAsset` | internal/httpapi/webui_dns_test.go:18 | webui_dns_test.go | new test: —
-- [ ] Settings (Plan 7) | test `TestDNSPanelEmbedded` | internal/httpapi/webui_dns_test.go:52 | webui_dns_test.go | new test: —
-- [ ] Settings (Plan 7) | test `TestMainDomainRowReadOnly` | internal/httpapi/webui_dns_test.go:83 | webui_dns_test.go | new test: —
+- [x] Settings (Plan 7) | test `TestDNSPanelAsset` | internal/httpapi/webui_dns_test.go:18 | webui_dns_test.go | new test: ui/apps/hub/test/network-safety.test.ts::no markup, storage or cached credentials; DNS routes; never disables signing; hub only
+- [x] Settings (Plan 7) | test `TestDNSPanelEmbedded` | internal/httpapi/webui_dns_test.go:52 | webui_dns_test.go | new test: ui/apps/hub/components/hub-settings/network/domains-card.test.tsx::DNS toggles the detail row per domain
+- [x] Settings (Plan 7) | test `TestMainDomainRowReadOnly` | internal/httpapi/webui_dns_test.go:83 | webui_dns_test.go | new test: ui/apps/hub/components/hub-settings/network/domains-card.test.tsx::main row first, read-only, then added rows
 - [x] Settings (Plan 7) | test `TestFolderUsedByReadOnly` | internal/httpapi/webui_folders_test.go:20 | webui_folders_test.go | new test: ui/apps/hub/components/hub-settings/storage/used-by.test.tsx::uses are read only and link to each app's Settings
 - [x] Settings (Plan 7) | test `TestWebHAPage` | internal/httpapi/webui_ha_test.go:14 | webui_ha_test.go | new test: ui/apps/hub/components/hub-settings/servers/ha-page.test.tsx::the page, case for case
 - [ ] Settings (Plan 7) | test `TestMySignInMailSection` | internal/httpapi/webui_mail_test.go:39 | webui_mail_test.go | new test: —
@@ -921,14 +921,14 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Settings (Plan 7) | test `TestPickRefusalMatchesHub` | internal/httpapi/webui_signin_test.go:673 | webui_signin_test.go | new test: ui/apps/hub/components/settings/signin-template.test.tsx::pick refusals by field only
 - [x] Settings (Plan 7) | test `TestSignInImpactListClipped` | internal/httpapi/webui_signin_test.go:707 | webui_signin_test.go | new test: ui/apps/hub/test/hub-settings-signin-model.test.ts::blocked lists clip at 12 with the full count
 - [x] Settings (Plan 7) | test `TestSettingsControlsStyled` | internal/httpapi/webui_uismoke_test.go:34 | webui_uismoke_test.go | new test: ui/e2e/settings-shell.spec.ts::settings page
-- [ ] Settings (Plan 7) | hook `data-dns-fix` | web/dns.js:48 | webui_dns_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-dns-item` | web/dns.js:54 | webui_dns_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-dns-caa` | web/dns.js:62 | webui_dns_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-dns-dnssec` | web/dns.js:71 | webui_dns_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-dns-copy` | web/dns.js:79 | webui_dns_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-dnssec-sign` | web/dns.js:85 | webui_dns_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-dns-refresh` | web/dns.js:97 | webui_dns_test.go | new test: —
-- [ ] Settings (Plan 7) | confirm `'Turns on signing for the whole zone ' + zone + '. Continue?'` | web/dns.js:141 | webui_dns_test.go | new test: —
+- [x] Settings (Plan 7) | hook `data-dns-fix` | web/dns.js:48 | webui_dns_test.go | new test: ui/apps/hub/components/hub-settings/network/dns-records.test.tsx::Fix only where the server says can_fix
+- [x] Settings (Plan 7) | hook `data-dns-item` | web/dns.js:54 | webui_dns_test.go | new test: ui/apps/hub/components/hub-settings/network/dns-records.test.tsx::Fix only where the server says can_fix
+- [x] Settings (Plan 7) | hook `data-dns-caa` | web/dns.js:62 | webui_dns_test.go | new test: ui/apps/hub/components/hub-settings/network/dns-caa.test.tsx::issuer, account and would issue as given
+- [x] Settings (Plan 7) | hook `data-dns-dnssec` | web/dns.js:71 | webui_dns_test.go | new test: ui/apps/hub/components/hub-settings/network/dns-dnssec.test.tsx::DS rows copy their line
+- [x] Settings (Plan 7) | hook `data-dns-copy` | web/dns.js:79 | webui_dns_test.go | new test: ui/apps/hub/components/hub-settings/network/dns-dnssec.test.tsx::DS rows copy their line
+- [x] Settings (Plan 7) | hook `data-dnssec-sign` | web/dns.js:85 | webui_dns_test.go | new test: ui/apps/hub/components/hub-settings/network/dns-dnssec.test.tsx::signing asks for the whole zone, then posts enable true
+- [x] Settings (Plan 7) | hook `data-dns-refresh` | web/dns.js:97 | webui_dns_test.go | new test: ui/apps/hub/components/hub-settings/network/dns-plan.test.tsx::check again sends refresh=1
+- [x] Settings (Plan 7) | confirm `'Turns on signing for the whole zone ' + zone + '. Continue?'` | web/dns.js:141 | webui_dns_test.go | new test: ui/apps/hub/components/hub-settings/network/dns-dnssec.test.tsx::signing asks for the whole zone, then posts enable true
 - [x] Settings (Plan 7) | id `#folder-modal-box` | web/folders.js:65 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/hub-settings/storage/folder-dialog.test.tsx::one dialog at a time; close buttons
 - [x] Settings (Plan 7) | hook `data-fd-close` | web/folders.js:96 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/hub-settings/storage/folder-dialog.test.tsx::one dialog at a time; close buttons
 - [x] Settings (Plan 7) | hook `data-fd-result` | web/folders.js:163 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/hub-settings/storage/assign-dialog.test.tsx::refused apply offers Preview again; failed op keeps the snapshot and the output
@@ -974,13 +974,13 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Settings (Plan 7) | hook `data-fd-progress` | web/folders.js:524 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/hub-settings/storage/assign-dialog.test.tsx::apply runs in the dialog; it can’t close until the op ends
 - [x] Settings (Plan 7) | hook `data-fd-repreview` | web/folders.js:537 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/hub-settings/storage/assign-dialog.test.tsx::refused apply offers Preview again; failed op keeps the snapshot and the output
 - [x] Settings (Plan 7) | hook `data-fd-recheck-confirm` | web/folders.js:577 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/hub-settings/storage/recheck-dialog.test.tsx::same directory: Apply stores; another directory needs the box
-- [ ] Settings (Plan 7) | hook `data-ln-text` | web/folders.js:690 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-ln-broad` | web/folders.js:699 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-ln-notes` | web/folders.js:703 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: —
-- [ ] Settings (Plan 7) | id `#ln-text` | web/folders.js:710 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-ln-result` | web/folders.js:711 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-ln-save` | web/folders.js:712 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-ln-reset` | web/folders.js:713 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: —
+- [x] Settings (Plan 7) | hook `data-ln-text` | web/folders.js:690 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/hub-settings/network/localnets-card.test.tsx::notes from the server, broad ones marked
+- [x] Settings (Plan 7) | hook `data-ln-broad` | web/folders.js:699 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/hub-settings/network/localnets-card.test.tsx::notes from the server, broad ones marked
+- [x] Settings (Plan 7) | hook `data-ln-notes` | web/folders.js:703 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/hub-settings/network/localnets-card.test.tsx::notes from the server, broad ones marked
+- [x] Settings (Plan 7) | id `#ln-text` | web/folders.js:710 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/hub-settings/network/localnets-card.test.tsx::notes from the server, broad ones marked
+- [x] Settings (Plan 7) | hook `data-ln-result` | web/folders.js:711 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/hub-settings/network/localnets-card.test.tsx::save and reset send the right bodies and say so
+- [x] Settings (Plan 7) | hook `data-ln-save` | web/folders.js:712 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/hub-settings/network/localnets-card.test.tsx::save and reset send the right bodies and say so
+- [x] Settings (Plan 7) | hook `data-ln-reset` | web/folders.js:713 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/hub-settings/network/localnets-card.test.tsx::save and reset send the right bodies and say so
 - [x] Settings (Plan 7) | hook `data-ha-checklist` | web/ha.js:45 | webui_ha_test.go | new test: ui/apps/hub/components/hub-settings/servers/ha-page.test.tsx::the page, case for case
 - [x] Settings (Plan 7) | hook `data-ha-item` | web/ha.js:46 | webui_ha_test.go | new test: ui/apps/hub/components/hub-settings/servers/ha-page.test.tsx::the page, case for case
 - [x] Settings (Plan 7) | hook `data-ok` | web/ha.js:46 | webui_ha_test.go | new test: ui/apps/hub/components/hub-settings/servers/ha-page.test.tsx::the page, case for case
@@ -1035,9 +1035,9 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Settings (Plan 7) | id `#signin-root` | web/index.html:1028 | webui_settingsnav_test.go | new test: ui/apps/hub/components/hub-settings/sections/signin.test.tsx::renders in #signin-root with jump links, notes and the FIDO warning; each card fails on its own
 - [x] Settings (Plan 7) | id `#settings-network` | web/index.html:1031 | — | new test: ui/apps/hub/components/hub-settings/settings-page.test.tsx::frames hold the old roots in order
 - [x] Settings (Plan 7) | value `data-settings-section="network"` | web/index.html:1031 | webui_mysignin_test.go, webui_settingsnav_test.go | new test: ui/apps/hub/components/hub-settings/settings-page.test.tsx::frames hold the old roots in order
-- [ ] Settings (Plan 7) | id `#domains-root` | web/index.html:1040 | webui_settingsnav_test.go | new test: —
-- [ ] Settings (Plan 7) | id `#localnets-root` | web/index.html:1045 | webui_settingsnav_test.go | new test: —
-- [ ] Settings (Plan 7) | id `#vpn-settings-root` | web/index.html:1050 | webui_settingsnav_test.go | new test: —
+- [x] Settings (Plan 7) | id `#domains-root` | web/index.html:1040 | webui_settingsnav_test.go | new test: ui/apps/hub/components/hub-settings/sections/network.test.tsx::roots in order and the jump links
+- [x] Settings (Plan 7) | id `#localnets-root` | web/index.html:1045 | webui_settingsnav_test.go | new test: ui/apps/hub/components/hub-settings/sections/network.test.tsx::roots in order and the jump links
+- [x] Settings (Plan 7) | id `#vpn-settings-root` | web/index.html:1050 | webui_settingsnav_test.go | new test: ui/apps/hub/components/hub-settings/network/vpn-card.test.tsx::facts, form and providers in #vpn-settings-root
 - [x] Settings (Plan 7) | id `#settings-storage` | web/index.html:1053 | — | new test: ui/apps/hub/components/hub-settings/settings-page.test.tsx::frames hold the old roots in order
 - [x] Settings (Plan 7) | value `data-settings-section="storage"` | web/index.html:1053 | webui_marketplace_test.go, webui_settingsnav_test.go, webui_share_disk_test.go, webui_share_test.go | new test: ui/apps/hub/components/hub-settings/settings-page.test.tsx::frames hold the old roots in order
 - [x] Settings (Plan 7) | id `#folders-root` | web/index.html:1060 | webui_settingsnav_test.go | new test: ui/apps/hub/components/hub-settings/sections/storage.test.tsx::mounts in #folders-root with its status line
@@ -1068,18 +1068,18 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Settings (Plan 7) | id `#ai-modal-box` | web/index.html:1156 | — | new test: —
 - [x] Settings (Plan 7) | route `/^settings\/(network\|ai)\?(.+)$/` | web/index.html:1344 | webui_backups_test.go, webui_doctorlink_test.go, webui_marketplace_test.go, webui_nav_test.go, webui_settingsnav_test.go | new test: ui/e2e/settings-shell.spec.ts::old hashes land
 - [x] Settings (Plan 7) | route `/^settings(?:\/([a-z]+))?$/` | web/index.html:1345 | webui_backups_test.go, webui_doctorlink_test.go, webui_marketplace_test.go, webui_nav_test.go, webui_settingsnav_test.go | new test: ui/e2e/settings-shell.spec.ts::old hashes land
-- [ ] Settings (Plan 7) | hook `data-cred` | web/index.html:2045 | webui_mysignin_test.go, webui_totp_test.go | moved from Apps, Marketplace, instance pages (Plan 3): Settings deep links (#settings/network?token=…) | new test: —
-- [ ] Settings (Plan 7) | hook `data-domain-token` | web/index.html:2049 | — | moved from Apps, Marketplace, instance pages (Plan 3): Settings deep links (#settings/network?token=…) | new test: —
-- [ ] Settings (Plan 7) | hook `data-token-row` | web/index.html:2052 | — | moved from Apps, Marketplace, instance pages (Plan 3): Settings deep links (#settings/network?token=…) | new test: —
-- [ ] Settings (Plan 7) | hook `data-domain-dns-main` | web/index.html:2216 | — | new test: —
-- [ ] Settings (Plan 7) | id `#dns-main-root` | web/index.html:2216 | — | new test: —
-- [ ] Settings (Plan 7) | hook `data-domain-dns` | web/index.html:2227 | webui_dns_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-domain-delete` | web/index.html:2229 | — | new test: —
-- [ ] Settings (Plan 7) | hook `data-dns-row` | web/index.html:2231 | webui_dns_test.go | new test: —
-- [ ] Settings (Plan 7) | id `#domain-add-form` | web/index.html:2238 | webui_settingsnav_test.go | new test: —
-- [ ] Settings (Plan 7) | id `#domain-name` | web/index.html:2240 | webui_settingsnav_test.go | new test: —
-- [ ] Settings (Plan 7) | id `#domain-creds` | web/index.html:2242 | — | new test: —
-- [ ] Settings (Plan 7) | confirm `'Remove ' + name + '? Its records and website certificate (HTTPS) are removed. …` | web/index.html:2312 | — | new test: —
+- [x] Settings (Plan 7) | hook `data-cred` | web/index.html:2045 | webui_mysignin_test.go, webui_totp_test.go | moved from Apps, Marketplace, instance pages (Plan 3): Settings deep links (#settings/network?token=…) | new test: ui/apps/hub/components/hub-settings/network/add-domain-sheet.test.tsx::fields follow the provider from the API
+- [x] Settings (Plan 7) | hook `data-domain-token` | web/index.html:2049 | — | moved from Apps, Marketplace, instance pages (Plan 3): Settings deep links (#settings/network?token=…) | new test: ui/apps/hub/components/hub-settings/network/replace-token-sheet.test.tsx::replace posts to the token route and clears
+- [x] Settings (Plan 7) | hook `data-token-row` | web/index.html:2052 | — | moved from Apps, Marketplace, instance pages (Plan 3): Settings deep links (#settings/network?token=…) | new test: ui/apps/hub/components/hub-settings/network/replace-token-sheet.test.tsx::replace posts to the token route and clears
+- [x] Settings (Plan 7) | hook `data-domain-dns-main` | web/index.html:2216 | — | new test: ui/apps/hub/components/hub-settings/network/domains-card.test.tsx::main row first, read-only, then added rows
+- [x] Settings (Plan 7) | id `#dns-main-root` | web/index.html:2216 | — | new test: ui/apps/hub/components/hub-settings/network/dns-plan.test.tsx::the main plan is read-only with the server command
+- [x] Settings (Plan 7) | hook `data-domain-dns` | web/index.html:2227 | webui_dns_test.go | new test: ui/apps/hub/components/hub-settings/network/domains-card.test.tsx::DNS toggles the detail row per domain
+- [x] Settings (Plan 7) | hook `data-domain-delete` | web/index.html:2229 | — | new test: ui/apps/hub/components/hub-settings/network/remove-domain.test.tsx::dialog words; in use refuses in the dialog; a warning becomes a note
+- [x] Settings (Plan 7) | hook `data-dns-row` | web/index.html:2231 | webui_dns_test.go | new test: ui/apps/hub/components/hub-settings/network/domains-card.test.tsx::DNS toggles the detail row per domain
+- [x] Settings (Plan 7) | id `#domain-add-form` | web/index.html:2238 | webui_settingsnav_test.go | new test: ui/apps/hub/components/hub-settings/network/add-domain-sheet.test.tsx::fields follow the provider from the API
+- [x] Settings (Plan 7) | id `#domain-name` | web/index.html:2240 | webui_settingsnav_test.go | new test: ui/apps/hub/components/hub-settings/network/add-domain-sheet.test.tsx::fields follow the provider from the API
+- [x] Settings (Plan 7) | id `#domain-creds` | web/index.html:2242 | — | new test: ui/apps/hub/components/hub-settings/network/add-domain-sheet.test.tsx::fields follow the provider from the API
+- [x] Settings (Plan 7) | confirm `'Remove ' + name + '? Its records and website certificate (HTTPS) are removed. …` | web/index.html:2312 | — | new test: ui/apps/hub/components/hub-settings/network/remove-domain.test.tsx::dialog words; in use refuses in the dialog; a warning becomes a note
 - [ ] Settings (Plan 7) | id `#ai-providers` | web/index.html:2395 | — | new test: —
 - [ ] Settings (Plan 7) | hook `data-ai-no-gate` | web/index.html:2402 | — | new test: —
 - [ ] Settings (Plan 7) | id `#ai-settings-form` | web/index.html:2406 | — | new test: —

@@ -97,6 +97,9 @@ type PlanItem struct {
 	Severity string   `json:"severity"` // ok, info, warning, problem
 	Fix      string   `json:"fix"`      // auto, manual, none
 	Steps    []string `json:"steps"`
+	// CanFix is the Hub's (never the service's): can_write, fix auto and
+	// status not ok (FillDerived).
+	CanFix bool `json:"can_fix"`
 }
 
 // DS is one DS record value for the registrar.
@@ -112,6 +115,130 @@ type PlanCAA struct {
 	Issuer     string `json:"issuer"`
 	AccountURI string `json:"account_uri"`
 	WouldIssue bool   `json:"would_issue"`
+	// Account is AccountURI shortened by the Hub (ShortAccount; "" when
+	// the CAA names the CA only). Never decoded from the service.
+	Account string `json:"account"`
+	// Relaxed is the fail-safe ACME flip's window (§12.1): nil = none
+	// (the service reported none, or an older service without it).
+	Relaxed *CAARelaxed `json:"relaxed"`
+}
+
+// The relaxed window's causes; anything else the service sends is
+// CauseUnknown.
+const (
+	CauseAccountSwitch = "account_switch"
+	CausePinRemoved    = "pin_removed"
+	CauseUnknown       = "unknown"
+)
+
+// CAARelaxed is a relaxed CAA window: the live CAA lets any account of
+// the issuer through until Until (nil = unknown: the UI says "until the
+// server's next check").
+type CAARelaxed struct {
+	Until *time.Time `json:"until"`
+	Cause string     `json:"cause"` // account_switch | pin_removed | unknown
+}
+
+// UnmarshalJSON decodes the service's CAA object: issuer, account_uri,
+// would_issue as they are; relaxed (a bool), relaxed_until (RFC 3339 or
+// null) and relaxed_cause become Relaxed, leniently (a wrong type or a
+// bad time is "not given", an unknown cause CauseUnknown; relaxed not
+// true is nil). The Hub's own form ({until, cause}) decodes too. Nothing
+// else (account included: the Hub derives it) is read.
+func (c *PlanCAA) UnmarshalJSON(b []byte) error {
+	var raw struct {
+		Issuer       string          `json:"issuer"`
+		AccountURI   string          `json:"account_uri"`
+		WouldIssue   bool            `json:"would_issue"`
+		Relaxed      json.RawMessage `json:"relaxed"`
+		RelaxedUntil json.RawMessage `json:"relaxed_until"`
+		RelaxedCause json.RawMessage `json:"relaxed_cause"`
+	}
+	if err := json.Unmarshal(b, &raw); err != nil {
+		return err
+	}
+	*c = PlanCAA{Issuer: raw.Issuer, AccountURI: raw.AccountURI, WouldIssue: raw.WouldIssue}
+	var on bool
+	var obj struct {
+		Until json.RawMessage `json:"until"`
+		Cause json.RawMessage `json:"cause"`
+	}
+	switch {
+	case json.Unmarshal(raw.Relaxed, &on) == nil && on:
+		c.Relaxed = &CAARelaxed{Until: lenientTime(raw.RelaxedUntil), Cause: lenientCause(raw.RelaxedCause)}
+	case len(raw.Relaxed) > 0 && raw.Relaxed[0] == '{' && json.Unmarshal(raw.Relaxed, &obj) == nil:
+		c.Relaxed = &CAARelaxed{Until: lenientTime(obj.Until), Cause: lenientCause(obj.Cause)}
+	}
+	return nil
+}
+
+// lenientTime: an RFC 3339 string, else nil.
+func lenientTime(m json.RawMessage) *time.Time {
+	var s string
+	if json.Unmarshal(m, &s) != nil {
+		return nil
+	}
+	t, err := time.Parse(time.RFC3339, s)
+	if err != nil {
+		return nil
+	}
+	return &t
+}
+
+// lenientCause: a known cause, else CauseUnknown.
+func lenientCause(m json.RawMessage) string {
+	var s string
+	json.Unmarshal(m, &s)
+	switch s {
+	case CauseAccountSwitch, CausePinRemoved:
+		return s
+	}
+	return CauseUnknown
+}
+
+// shortAccountMax is ShortAccount's longest answer, in characters.
+const shortAccountMax = 40
+
+// ShortAccount is an ACME account URI as the UI shows it: the host's
+// first label, "…/" and the last two path segments
+// ("acme-v02…/acct/2184"), at most 40 characters ("" stays "").
+func ShortAccount(uri string) string {
+	uri = strings.TrimSpace(uri)
+	if uri == "" {
+		return ""
+	}
+	u, err := url.Parse(uri)
+	if err != nil || u.Hostname() == "" {
+		return clipRunes(uri, shortAccountMax)
+	}
+	label, _, _ := strings.Cut(u.Hostname(), ".")
+	label = clipRunes(label, 16)
+	var segs []string
+	for _, s := range strings.Split(u.Path, "/") {
+		if s != "" {
+			segs = append(segs, s)
+		}
+	}
+	if len(segs) == 0 {
+		return label + "…"
+	}
+	if len(segs) > 2 {
+		segs = segs[len(segs)-2:]
+	}
+	tail := []rune(strings.Join(segs, "/"))
+	if budget := shortAccountMax - utf8.RuneCountInString(label) - 2; len(tail) > budget {
+		tail = append([]rune("…"), tail[len(tail)-(budget-1):]...)
+	}
+	return label + "…/" + string(tail)
+}
+
+// clipRunes is s cut to at most n characters, the last one "…" when cut.
+func clipRunes(s string, n int) string {
+	r := []rune(s)
+	if len(r) <= n {
+		return s
+	}
+	return string(r[:n-1]) + "…"
 }
 
 // PlanDNSSEC is a plan's DNSSEC state of the zone.
@@ -121,6 +248,22 @@ type PlanDNSSEC struct {
 	ProviderCanSign bool     `json:"provider_can_sign"`
 	DS              []DS     `json:"ds"`
 	Steps           []string `json:"steps"`
+	// CanSign is the Hub's (never the service's): can_write,
+	// provider_can_sign and state unsigned (FillDerived).
+	CanSign bool `json:"can_sign"`
+}
+
+// FillDerived sets the plan's Hub-derived facts: caa.account, every
+// item's can_fix and dnssec.can_sign, judged with canWrite (the main
+// plan's caller passes false: nothing is fixed or signed there). Any
+// value the service sent for them is overwritten.
+func (p *Plan) FillDerived(canWrite bool) {
+	p.CAA.Account = ShortAccount(p.CAA.AccountURI)
+	for i := range p.Items {
+		it := &p.Items[i]
+		it.CanFix = canWrite && it.Fix == "auto" && it.Status != "ok"
+	}
+	p.DNSSEC.CanSign = canWrite && p.DNSSEC.ProviderCanSign && p.DNSSEC.State == "unsigned"
 }
 
 // Plan is a name's DNS plan (contract §12.2): the same shape for an added
