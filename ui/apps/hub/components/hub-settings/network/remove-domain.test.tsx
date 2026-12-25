@@ -8,9 +8,11 @@ import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { axe } from 'vitest-axe';
+import { READ_ONLY_REASON } from '@portcullis/ui';
 import { AXE_RULES, linkHref, stubWide } from '../../../test/test-render';
 import { json } from '../../../../../packages/ui/test/session-fixture';
 import { DomainsCard } from './domains-card';
+import { RemoveDomainDialog } from './remove-domain';
 import { renderNetwork, serveNetwork, writes } from './test-helpers';
 
 vi.mock('next/navigation', () => ({
@@ -113,5 +115,19 @@ describe('removing a domain', () => {
     await userEvent.click(remove);
     await screen.findByText('Removed photos.family.net.');
     expect(writes(sent)).toHaveLength(2);
+  });
+
+  it('impersonation disables Remove and sends nothing', async () => {
+    const sent = serveNetwork({ 'DELETE /api/domains/photos.family.net': () => new Response(null, { status: 204 }) }, { impersonating: true });
+    const onClose = vi.fn();
+    renderNetwork(<RemoveDomainDialog name="photos.family.net" onClose={onClose} onWarning={() => {}} />);
+    const dlg = await screen.findByRole('dialog', { name: 'Remove photos.family.net?' });
+    const remove = within(dlg).getByRole('button', { name: 'Remove' });
+    expect(remove).toBeDisabled();
+    expect(remove).toHaveAttribute('title', READ_ONLY_REASON);
+    expect(dlg.textContent).toContain(READ_ONLY_REASON);
+    await userEvent.click(remove);
+    expect(writes(sent)).toEqual([]);
+    expect(onClose).not.toHaveBeenCalled();
   });
 });

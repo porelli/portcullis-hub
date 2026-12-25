@@ -11,7 +11,7 @@ import { axe } from 'vitest-axe';
 import { READ_ONLY_REASON } from '@portcullis/ui';
 import { AXE_RULES, stubWide } from '../../../test/test-render';
 import { json } from '../../../../../packages/ui/test/session-fixture';
-import { DomainsCard } from './domains-card';
+import { DomainsCard, LINK_DOWN } from './domains-card';
 import { CAA_ERROR, MAIN, mockDomains, renderNetwork, serveNetwork } from './test-helpers';
 
 vi.mock('next/navigation', () => ({
@@ -141,6 +141,34 @@ describe('<DomainsCard>', () => {
     expect(a2.textContent).toBe('the domains service is not configured');
     expect(r2.container.querySelector('[data-domain-dns-main]')).toBeNull();
     expect(screen.queryByRole('button', { name: /Add a domain/ })).toBeNull();
+  });
+
+  it('a deep link while the service is down or the read failed opens nothing and says so', async () => {
+    serveNetwork({
+      'GET /api/domains': () => json({ error: 'domains service unreachable', domains: mockDomains() }, 503),
+    });
+    const { container } = renderNetwork(<DomainsCard link={{ token: 'team-b.example.org' }} />);
+    await screen.findByText(LINK_DOWN);
+    expect(LINK_DOWN).toBe("The domains service isn't answering: this link can't be opened now.");
+    expect(container.querySelector('#domains')!.textContent).toContain(LINK_DOWN);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(container.querySelector('[data-flash]')).toBeNull();
+    cleanup();
+
+    serveNetwork({
+      'GET /api/domains': () => json({ error: 'domains service unreachable', domains: [] }, 503),
+    });
+    renderNetwork(<DomainsCard link={{ add: { name: 'team-c.example.org', provider: 'cloudflare' } }} />);
+    await screen.findByText(LINK_DOWN);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    cleanup();
+
+    serveNetwork({ 'GET /api/domains': () => json({ error: 'boom' }, 500) });
+    renderNetwork(<DomainsCard link={{ add: { name: 'team-c.example.org', provider: null } }} />);
+    await screen.findByText(LINK_DOWN);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    // The failed read keeps its own error and Try again.
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
   });
 
   it('empty, a failed read and impersonation', async () => {

@@ -23,7 +23,8 @@
  * - link (the section's deep links, read once): add opens the Add sheet
  *   filled in; token opens the Replace sheet for that domain and flashes
  *   its row (data-flash, 2 s), or says "No added domain <name>." here (not
- *   a toast). Neither opens anything while the service is down.
+ *   a toast). While the service is down or the read failed, neither opens
+ *   anything and the card says LINK_DOWN instead.
  */
 import * as React from 'react';
 import { AlertTriangle, ChevronDown, ChevronUp, Globe, Info, Plus, X } from 'lucide-react';
@@ -69,6 +70,7 @@ export const DOMAINS_FOOT =
   "A domain receives hostnames once its records are OK and its certificate is valid. DNS provider tokens are write-only: they go to core's domains service and are never shown again.";
 export const MAIN_LINE = 'The portal, Hub, people and sign-in pages. Its records are set on the server.';
 export const FLASH_MS = 2000;
+export const LINK_DOWN = "The domains service isn't answering: this link can't be opened now.";
 
 const WRAP = '[overflow-wrap:anywhere]';
 
@@ -178,18 +180,18 @@ export function DomainsCard({ link }: { link?: DomainsLink | null }) {
   const acts = !!data && !down;
 
   // The deep link, once, when the list is read (adjusted while rendering).
+  // While the service is down (or the read failed) it opens nothing and says so.
   if (!linkDone && link && (data || q.isError)) {
     setLinkDone(true);
-    if (data && !q.isError) {
-      if ('add' in link) {
-        if (!down) setAdd({ key: -1, init: { name: link.add.name, provider: link.add.provider, fromLink: true } });
-      } else {
-        const d = data.list.find((x) => x.name === link.token);
-        if (!d) setNote(`No added domain ${link.token}.`);
-        else if (!down) {
-          setReplace(d);
-          setFlash(d.name);
-        }
+    if (q.isError || !data || down) setNote(LINK_DOWN);
+    else if ('add' in link) {
+      setAdd({ key: -1, init: { name: link.add.name, provider: link.add.provider, fromLink: true } });
+    } else {
+      const d = data.list.find((x) => x.name === link.token);
+      if (!d) setNote(`No added domain ${link.token}.`);
+      else {
+        setReplace(d);
+        setFlash(d.name);
       }
     }
   }

@@ -101,7 +101,14 @@ describe('<AddDomainSheet>', () => {
   it('submit clears the credentials before sending and never caches them', async () => {
     const answers = [deferred(), deferred()];
     let n = 0;
-    const sent = serveNetwork({ 'POST /api/domains': () => answers[n++]!.p });
+    // What every credential input holds when the request goes out.
+    const atSend: string[][] = [];
+    const sent = serveNetwork({
+      'POST /api/domains': () => {
+        atSend.push(credInputs().map((i) => i.value));
+        return answers[n++]!.p;
+      },
+    });
     const { sheet, client, onClose } = await openSheet();
     await userEvent.type(within(sheet).getByLabelText('Domain or subdomain'), 'team-c.example.org');
     await userEvent.selectOptions(select(sheet), 'porkbun');
@@ -111,6 +118,7 @@ describe('<AddDomainSheet>', () => {
     await userEvent.click(within(sheet).getByRole('button', { name: 'Add domain' }));
     // Emptied before the answer.
     await waitFor(() => expect(writes(sent)).toHaveLength(1));
+    expect(atSend).toEqual([['', '']]);
     expect(credInputs().map((i) => i.value)).toEqual(['', '']);
     expect(writes(sent)[0]!.body).toEqual({
       name: 'team-c.example.org',
@@ -153,6 +161,10 @@ describe('<AddDomainSheet>', () => {
     await userEvent.type(credInputs()[1]!, S2);
     await userEvent.click(within(sheet).getByRole('button', { name: 'Add domain' }));
     await waitFor(() => expect(writes(sent)).toHaveLength(2));
+    expect(atSend).toEqual([
+      ['', ''],
+      ['', ''],
+    ]);
     expect(credInputs().map((i) => i.value)).toEqual(['', '']);
     await act(async () => {
       answers[1]!.resolve(json({ name: 'team-c.example.org' }, 202));
@@ -171,6 +183,21 @@ describe('<AddDomainSheet>', () => {
     await userEvent.click(within(sheet).getByRole('button', { name: 'Cancel' }));
     expect(onClose).toHaveBeenCalled();
     expect(credInputs().map((i) => i.value)).toEqual(['']);
+  });
+
+  it('Escape and the × close empty the credentials', async () => {
+    serveNetwork();
+    const { sheet, onClose } = await openSheet();
+    await userEvent.type(credInputs()[0]!, S1);
+    await userEvent.keyboard('{Escape}');
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(credInputs().map((i) => i.value)).toEqual(['']);
+    await userEvent.type(credInputs()[0]!, S2);
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Close' }));
+    expect(onClose).toHaveBeenCalledTimes(2);
+    expect(credInputs().map((i) => i.value)).toEqual(['']);
+    expect(document.body.innerHTML).not.toContain(S1);
+    expect(document.body.innerHTML).not.toContain(S2);
   });
 
   it('missing required field sends nothing', async () => {

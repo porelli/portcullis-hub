@@ -34,8 +34,12 @@ const S2 = 'sk1_n3w-secret-value';
 describe('<ReplaceTokenSheet>', () => {
   it('replace posts to the token route and clears', async () => {
     let answer!: (r: Response) => void;
+    const atSend: string[][] = [];
     const sent = serveNetwork({
-      'POST /api/domains/photos.family.net/token': () => new Promise<Response>((r) => (answer = r)),
+      'POST /api/domains/photos.family.net/token': () => {
+        atSend.push(credInputs().map((i) => i.value));
+        return new Promise<Response>((r) => (answer = r));
+      },
     });
     const { client, baseElement } = renderNetwork(<DomainsCard />);
     await userEvent.click(await screen.findByRole('button', { name: 'More actions for photos.family.net' }));
@@ -60,6 +64,8 @@ describe('<ReplaceTokenSheet>', () => {
     await userEvent.type(credInputs()[1]!, S2);
     await userEvent.click(within(sheet).getByRole('button', { name: 'Replace token' }));
     await waitFor(() => expect(writes(sent)).toHaveLength(1));
+    // Empty when the request went out, and after.
+    expect(atSend).toEqual([['', '']]);
     expect(credInputs().map((i) => i.value)).toEqual(['', '']);
     expect(writes(sent)[0]).toMatchObject({
       path: '/api/domains/photos.family.net/token',
@@ -95,6 +101,31 @@ describe('<ReplaceTokenSheet>', () => {
     await userEvent.click(within(sheet).getByRole('button', { name: 'Replace token' }));
     expect((await within(sheet).findByRole('alert')).textContent).toBe('API token (Zone › DNS › Edit) is required.');
     expect(writes(sent)).toHaveLength(1);
+  });
+
+  it('a provider the API does not list: the first, said inline', async () => {
+    serveNetwork();
+    renderNetwork(<ReplaceTokenSheet name="team-b.example.org" current="gandi" onClose={() => {}} />);
+    const sheet = await screen.findByRole('dialog', { name: 'Replace the DNS provider token' });
+    await waitFor(() => expect(credInputs()).toHaveLength(1));
+    const sel = within(sheet).getByLabelText('DNS provider') as HTMLSelectElement;
+    expect(sel.value).toBe('cloudflare');
+    expect(sheet.textContent).toContain('No DNS provider gandi: pick one.');
+    // Picking one says nothing more.
+    await userEvent.selectOptions(sel, 'porkbun');
+    expect(sheet.textContent).not.toContain('No DNS provider gandi');
+  });
+
+  it('Escape empties the credentials', async () => {
+    serveNetwork();
+    const onClose = vi.fn();
+    renderNetwork(<ReplaceTokenSheet name="team-b.example.org" current="cloudflare" onClose={onClose} />);
+    await screen.findByRole('dialog', { name: 'Replace the DNS provider token' });
+    await waitFor(() => expect(credInputs()).toHaveLength(1));
+    await userEvent.type(credInputs()[0]!, S1);
+    await userEvent.keyboard('{Escape}');
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(credInputs()[0]!.value).toBe('');
   });
 
   it('impersonation disables Replace token', async () => {

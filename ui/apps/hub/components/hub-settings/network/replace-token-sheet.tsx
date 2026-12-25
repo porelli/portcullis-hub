@@ -6,7 +6,9 @@
  * mounted while open. Its form carries data-token-row="<name>".
  *
  * "For <name>. The old token keeps working until the new one is saved.",
- * the provider select (the domain's current provider first, and chosen),
+ * the provider select (the domain's current provider first, and chosen;
+ * one the API doesn't list → the first, with "No DNS provider <p>: pick
+ * one."),
  * <CredFields> with the first one focused, Cancel and Replace token. The
  * submit is the Add sheet's (Review Focus 1): required fields checked,
  * every credential input emptied, then api.POST
@@ -52,7 +54,12 @@ export function ReplaceTokenSheet({ name, current, onClose }: { name: string; cu
   const firstCred = React.useRef<HTMLInputElement>(null);
   const focusCred = React.useRef(true);
 
-  if (chosen === null && providers.length > 0) setChosen(providers[0]!.id);
+  const [missingNote, setMissingNote] = React.useState('');
+  // The domain's provider, or (when the API doesn't list it) the first, said inline.
+  if (chosen === null && providers.length > 0) {
+    setChosen(providers[0]!.id);
+    if (providers[0]!.id !== current) setMissingNote(`No DNS provider ${current}: pick one.`);
+  }
   const provider = providers.find((p) => p.id === chosen);
   const fields = React.useMemo(() => provider?.fields ?? [], [provider]);
   const creds = useCredDraft(fields);
@@ -138,11 +145,18 @@ export function ReplaceTokenSheet({ name, current, onClose }: { name: string; cu
               id={`${ids}-provider`}
               providers={providers}
               value={provider.id}
+              describedBy={missingNote ? `${ids}-missing-note` : undefined}
               onChange={(p) => {
                 setChosen(p);
+                setMissingNote('');
                 creds.reset();
               }}
             />
+          ) : null}
+          {missingNote ? (
+            <p id={`${ids}-missing-note`} role="status" className="text-sm text-warn-text [overflow-wrap:anywhere]">
+              {missingNote}
+            </p>
           ) : null}
           <div>
             {provider ? (
