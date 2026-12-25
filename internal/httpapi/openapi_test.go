@@ -871,6 +871,15 @@ var nullCollections = map[string]bool{
 	"hub.UsePlan.env":                      true, // an undo plan's uses (folderassign.go)
 	"httpapi.dbHoldReleased.databases":     true, // an instance that declares no database
 	"state.Reach.via":                      true, // a stored reach read back from YAML
+
+	// A DNS plan's lists are the domains service's, passed through: null
+	// when it sends null (Plan 7b).
+	"domains.Plan.items":       true,
+	"domains.PlanItem.want":    true,
+	"domains.PlanItem.live":    true,
+	"domains.PlanItem.steps":   true,
+	"domains.PlanDNSSEC.ds":    true,
+	"domains.PlanDNSSEC.steps": true,
 }
 
 // nilEmbeds are the embedded struct pointers that may be nil (owner type

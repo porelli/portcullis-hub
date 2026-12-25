@@ -313,6 +313,25 @@ export type HistoryEntry = components['schemas']['HistoryEntry'];
 /** GET /api/me/ssh and /api/directory/users/{u}/ssh: the people SSH card. */
 export type MySSHView = components['schemas']['MySSHView'];
 
+// Settings → Network (Plan 7b). DomainsUnavailable (GET /api/domains' 503) is above.
+/** GET /api/domains/{name}/dns and /api/dns/main (read-only: no can_fix, no can_sign). */
+export type DNSPlan = components['schemas']['DNSPlan'];
+export type DNSPlanItem = components['schemas']['DNSPlanItem'];
+export type DNSPlanCAA = components['schemas']['DNSPlanCAA'];
+/** The fail-safe ACME flip's window (until null: "until the server's next check"). */
+export type CAARelaxed = components['schemas']['CAARelaxed'];
+export type DNSPlanDNSSEC = components['schemas']['DNSPlanDNSSEC'];
+export type DNSDS = components['schemas']['DNSDS'];
+/** GET /api/domains/providers' providers: their fields, never values. */
+export type DNSProvider = components['schemas']['DNSProvider'];
+export type DNSCredentialField = components['schemas']['DNSCredentialField'];
+/** Write-only (never answered): only ever in a request body, never cached or stored. */
+export type DNSCredentials = Record<string, string>;
+/** GET and PUT /api/settings/local-networks. */
+export type LocalNetworksView = components['schemas']['LocalNetworksView'];
+/** A local networks note (index -1: the list as a whole). */
+export type LocalNetNote = components['schemas']['LocalNetNote'];
+
 /**
  * Session loss detection.
  *
