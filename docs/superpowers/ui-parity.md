@@ -17,10 +17,10 @@ Columns: area | item | old source file:line | old test files | new test.
 | Backups (Plan 4) | 46 / 46 |
 | Doctor + Usage + Live (Plan 5) | 135 / 135 |
 | Access (Plan 6) | 49 / 49 |
-| Settings (Plan 7) | 269 / 481 |
+| Settings (Plan 7) | 299 / 481 |
 | Audit + confirm page (Plan 8) | 27 / 27 |
 | people.<domain> (Plan 9) | 0 / 460 |
-| Total | 1109 / 1806 |
+| Total | 1139 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -885,7 +885,7 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Settings (Plan 7) | test `TestDNSPanelEmbedded` | internal/httpapi/webui_dns_test.go:52 | webui_dns_test.go | new test: —
 - [ ] Settings (Plan 7) | test `TestMainDomainRowReadOnly` | internal/httpapi/webui_dns_test.go:83 | webui_dns_test.go | new test: —
 - [x] Settings (Plan 7) | test `TestFolderUsedByReadOnly` | internal/httpapi/webui_folders_test.go:20 | webui_folders_test.go | new test: ui/apps/hub/components/hub-settings/storage/used-by.test.tsx::uses are read only and link to each app's Settings
-- [ ] Settings (Plan 7) | test `TestWebHAPage` | internal/httpapi/webui_ha_test.go:14 | webui_ha_test.go | new test: —
+- [x] Settings (Plan 7) | test `TestWebHAPage` | internal/httpapi/webui_ha_test.go:14 | webui_ha_test.go | new test: ui/apps/hub/components/hub-settings/servers/ha-page.test.tsx::the page, case for case
 - [ ] Settings (Plan 7) | test `TestMySignInMailSection` | internal/httpapi/webui_mail_test.go:39 | webui_mail_test.go | new test: —
 - [ ] Settings (Plan 7) | test `TestSettingsMailPanel` | internal/httpapi/webui_mail_test.go:96 | webui_mail_test.go | new test: —
 - [ ] Settings (Plan 7) | test `TestDirectoryMailSections` | internal/httpapi/webui_mail_test.go:150 | webui_mail_test.go | new test: —
@@ -981,36 +981,36 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Settings (Plan 7) | hook `data-ln-result` | web/folders.js:711 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-ln-save` | web/folders.js:712 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-ln-reset` | web/folders.js:713 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-ha-checklist` | web/ha.js:45 | webui_ha_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-ha-item` | web/ha.js:46 | webui_ha_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-ok` | web/ha.js:46 | webui_ha_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-ha-quorum` | web/ha.js:53 | webui_ha_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-ha-maint` | web/ha.js:66 | webui_ha_test.go | new test: —
-- [ ] Settings (Plan 7) | value `data-ha-maint="off"` | web/ha.js:66 | webui_backups_test.go, webui_ha_test.go, webui_mail_test.go, webui_totp_test.go | new test: —
-- [ ] Settings (Plan 7) | value `data-ha-maint="on"` | web/ha.js:68 | webui_ha_test.go, webui_mail_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-ha-nodes` | web/ha.js:73 | webui_ha_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-ha-node` | web/ha.js:76 | webui_ha_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-n1-level` | web/ha.js:78 | webui_availability_test.go, webui_ha_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-ha-maint-cell` | web/ha.js:79 | webui_ha_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-ha-sites` | web/ha.js:85 | webui_ha_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-ha-site` | web/ha.js:86 | webui_ha_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-ha-frontdoor-error` | web/ha.js:95 | webui_ha_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-ha-frontdoor` | web/ha.js:96 | webui_ha_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-ha-frontdoor-stale` | web/ha.js:97 | webui_ha_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-ha-dns` | web/ha.js:101 | webui_ha_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-ha-name` | web/ha.js:102 | webui_ha_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-ha-dns-site` | web/ha.js:104 | webui_ha_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-ha-volumes` | web/ha.js:114 | webui_ha_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-ha-banner` | web/ha.js:126 | webui_ha_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-ha-error` | web/ha.js:132 | webui_ha_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-ha-enabled` | web/ha.js:140 | webui_ha_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-ha-command` | web/ha.js:144 | webui_ha_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-ha-warnings` | web/ha.js:147 | webui_ha_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-ha-credentials` | web/ha.js:153 | webui_ha_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-ha-gaps` | web/ha.js:156 | webui_ha_test.go | new test: —
-- [ ] Settings (Plan 7) | confirm `'Maintenance on ' + name + ' leaves fewer than 3 servers working: one more fail…` | web/ha.js:174 | webui_ha_test.go | new test: —
+- [x] Settings (Plan 7) | hook `data-ha-checklist` | web/ha.js:45 | webui_ha_test.go | new test: ui/apps/hub/components/hub-settings/servers/ha-page.test.tsx::the page, case for case
+- [x] Settings (Plan 7) | hook `data-ha-item` | web/ha.js:46 | webui_ha_test.go | new test: ui/apps/hub/components/hub-settings/servers/ha-page.test.tsx::the page, case for case
+- [x] Settings (Plan 7) | hook `data-ok` | web/ha.js:46 | webui_ha_test.go | new test: ui/apps/hub/components/hub-settings/servers/ha-page.test.tsx::the page, case for case
+- [x] Settings (Plan 7) | hook `data-ha-quorum` | web/ha.js:53 | webui_ha_test.go | new test: ui/apps/hub/components/hub-settings/servers/ha-page.test.tsx::the page, case for case
+- [x] Settings (Plan 7) | hook `data-ha-maint` | web/ha.js:66 | webui_ha_test.go | new test: ui/apps/hub/components/hub-settings/servers/ha-maintenance.test.tsx::on below 3 servers asks, then the sign-in window in the approve click
+- [x] Settings (Plan 7) | value `data-ha-maint="off"` | web/ha.js:66 | webui_backups_test.go, webui_ha_test.go, webui_mail_test.go, webui_totp_test.go | new test: ui/apps/hub/components/hub-settings/servers/ha-maintenance.test.tsx::on below 3 servers asks, then the sign-in window in the approve click
+- [x] Settings (Plan 7) | value `data-ha-maint="on"` | web/ha.js:68 | webui_ha_test.go, webui_mail_test.go | new test: ui/apps/hub/components/hub-settings/servers/ha-maintenance.test.tsx::on below 3 servers asks, then the sign-in window in the approve click
+- [x] Settings (Plan 7) | hook `data-ha-nodes` | web/ha.js:73 | webui_ha_test.go | new test: ui/apps/hub/components/hub-settings/servers/ha-nodes.test.tsx::nodes, N−1 levels, sites; phone cards
+- [x] Settings (Plan 7) | hook `data-ha-node` | web/ha.js:76 | webui_ha_test.go | new test: ui/apps/hub/components/hub-settings/servers/ha-nodes.test.tsx::nodes, N−1 levels, sites; phone cards
+- [x] Settings (Plan 7) | hook `data-n1-level` | web/ha.js:78 | webui_availability_test.go, webui_ha_test.go | new test: ui/apps/hub/components/hub-settings/servers/ha-nodes.test.tsx::nodes, N−1 levels, sites; phone cards
+- [x] Settings (Plan 7) | hook `data-ha-maint-cell` | web/ha.js:79 | webui_ha_test.go | new test: ui/apps/hub/components/hub-settings/servers/ha-nodes.test.tsx::nodes, N−1 levels, sites; phone cards
+- [x] Settings (Plan 7) | hook `data-ha-sites` | web/ha.js:85 | webui_ha_test.go | new test: ui/apps/hub/components/hub-settings/servers/ha-nodes.test.tsx::nodes, N−1 levels, sites; phone cards
+- [x] Settings (Plan 7) | hook `data-ha-site` | web/ha.js:86 | webui_ha_test.go | new test: ui/apps/hub/components/hub-settings/servers/ha-nodes.test.tsx::nodes, N−1 levels, sites; phone cards
+- [x] Settings (Plan 7) | hook `data-ha-frontdoor-error` | web/ha.js:95 | webui_ha_test.go | new test: ui/apps/hub/components/hub-settings/servers/ha-frontdoor.test.tsx::front door, per-site DNS, blind probers
+- [x] Settings (Plan 7) | hook `data-ha-frontdoor` | web/ha.js:96 | webui_ha_test.go | new test: ui/apps/hub/components/hub-settings/servers/ha-frontdoor.test.tsx::front door, per-site DNS, blind probers
+- [x] Settings (Plan 7) | hook `data-ha-frontdoor-stale` | web/ha.js:97 | webui_ha_test.go | new test: ui/apps/hub/components/hub-settings/servers/ha-frontdoor.test.tsx::front door, per-site DNS, blind probers
+- [x] Settings (Plan 7) | hook `data-ha-dns` | web/ha.js:101 | webui_ha_test.go | new test: ui/apps/hub/components/hub-settings/servers/ha-frontdoor.test.tsx::front door, per-site DNS, blind probers
+- [x] Settings (Plan 7) | hook `data-ha-name` | web/ha.js:102 | webui_ha_test.go | new test: ui/apps/hub/components/hub-settings/servers/ha-frontdoor.test.tsx::front door, per-site DNS, blind probers
+- [x] Settings (Plan 7) | hook `data-ha-dns-site` | web/ha.js:104 | webui_ha_test.go | new test: ui/apps/hub/components/hub-settings/servers/ha-frontdoor.test.tsx::front door, per-site DNS, blind probers
+- [x] Settings (Plan 7) | hook `data-ha-volumes` | web/ha.js:114 | webui_ha_test.go | new test: ui/apps/hub/components/hub-settings/servers/ha-page.test.tsx::the page, case for case
+- [x] Settings (Plan 7) | hook `data-ha-banner` | web/ha.js:126 | webui_ha_test.go | new test: ui/apps/hub/components/hub-settings/servers/ha-page.test.tsx::the page, case for case
+- [x] Settings (Plan 7) | hook `data-ha-error` | web/ha.js:132 | webui_ha_test.go | new test: ui/apps/hub/components/hub-settings/servers/ha-page.test.tsx::the page, case for case
+- [x] Settings (Plan 7) | hook `data-ha-enabled` | web/ha.js:140 | webui_ha_test.go | new test: ui/apps/hub/components/hub-settings/servers/ha-page.test.tsx::the page, case for case
+- [x] Settings (Plan 7) | hook `data-ha-command` | web/ha.js:144 | webui_ha_test.go | new test: ui/apps/hub/components/hub-settings/servers/ha-page.test.tsx::the page, case for case
+- [x] Settings (Plan 7) | hook `data-ha-warnings` | web/ha.js:147 | webui_ha_test.go | new test: ui/apps/hub/components/hub-settings/servers/ha-page.test.tsx::the page, case for case
+- [x] Settings (Plan 7) | hook `data-ha-credentials` | web/ha.js:153 | webui_ha_test.go | new test: ui/apps/hub/components/hub-settings/servers/ha-page.test.tsx::the page, case for case
+- [x] Settings (Plan 7) | hook `data-ha-gaps` | web/ha.js:156 | webui_ha_test.go | new test: ui/apps/hub/components/hub-settings/servers/ha-page.test.tsx::the page, case for case
+- [x] Settings (Plan 7) | confirm `'Maintenance on ' + name + ' leaves fewer than 3 servers working: one more fail…` | web/ha.js:174 | webui_ha_test.go | new test: ui/apps/hub/components/hub-settings/servers/ha-maintenance.test.tsx::on below 3 servers asks, then the sign-in window in the approve click
 - [x] Settings (Plan 7) | fresh-auth `PortcullisFreshAuth.start` | web/ha.js:180 | webui_ha_test.go | new test: ui/apps/hub/components/hub-settings/card-footer.test.tsx::a fresh Save opens the sign-in window inside the click
-- [ ] Settings (Plan 7) | fresh-auth `maint('on')` (calls PortcullisFreshAuth.start) | web/ha.js:207 | webui_ha_test.go | new test: —
+- [x] Settings (Plan 7) | fresh-auth `maint('on')` (calls PortcullisFreshAuth.start) | web/ha.js:207 | webui_ha_test.go | new test: ui/apps/hub/components/hub-settings/servers/ha-maintenance.test.tsx::on below 3 servers asks, then the sign-in window in the approve click
 - [x] Settings (Plan 7) | id `#tab-settings` | web/index.html:1009 | — | new test: ui/apps/hub/components/hub-settings/settings-page.test.tsx::frames hold the old roots in order
 - [x] Settings (Plan 7) | hook `data-settings-tab` | web/index.html:1011 | webui_settingsnav_test.go | new test: ui/apps/hub/components/hub-settings/settings-tabs.test.tsx::eight tabs in order with ids and aria
 - [x] Settings (Plan 7) | id `#settings-tab-signin` | web/index.html:1011 | — | new test: ui/apps/hub/components/hub-settings/settings-tabs.test.tsx::eight tabs in order with ids and aria
