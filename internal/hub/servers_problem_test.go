@@ -36,6 +36,8 @@ func TestServerProblem(t *testing.T) {
 	f.h.st.Servers = map[string]state.Server{
 		"down":    {Name: "Down", State: ServerReady, TunnelIP: "10.213.0.10", LastContact: lastContact},
 		"cold":    {Name: "Cold", State: ServerOffline, TunnelIP: "10.213.0.11", LastContact: lastContact},
+		"stale":   {Name: "Stale", State: ServerOffline, TunnelIP: "10.213.0.15", LastContact: nine.Add(-48 * time.Hour)},
+		"never":   {Name: "Never", State: ServerReady, TunnelIP: "10.213.0.16"},
 		"noisy":   {Name: "Noisy", State: ServerReady, TunnelIP: "10.213.0.12"},
 		"fine":    {Name: "Fine", State: ServerReady, TunnelIP: "10.213.0.13"},
 		"going":   {Name: "Going", Kind: state.KindClusterNode, State: ServerRevoked, RevokeAt: nine.Add(-time.Minute)},
@@ -50,8 +52,13 @@ func TestServerProblem(t *testing.T) {
 	for i := range pollMisses {
 		now = nine.Add(time.Duration(i) * 30 * time.Second)
 		f.h.pollMiss("down", "dial tcp 10.213.0.10:7443: connection refused")
+		// never: no contact on record; its first miss is all there is.
+		f.h.pollMiss("never", "timeout")
 	}
 	now = nine.Add(5 * time.Minute)
+	// stale: offline for two days, and the Hub restarted (no poll state):
+	// its first miss after the restart is now, its last contact earlier.
+	f.h.pollMiss("stale", "timeout")
 	// noisy: a poll reason while ready.
 	long := strings.Repeat("x", 400)
 	f.h.notePoll("noisy", &agentapi.Info{}, "the agent says: "+long)
@@ -64,8 +71,11 @@ func TestServerProblem(t *testing.T) {
 		since    time.Time
 		err      string
 	}{
-		{"down", ProblemOffline, nine, "dial tcp 10.213.0.10:7443: connection refused"},
+		// The earlier of the last contact and the first failed poll.
+		{"down", ProblemOffline, lastContact, "dial tcp 10.213.0.10:7443: connection refused"},
 		{"cold", ProblemOffline, lastContact, ""}, // no poll since the Hub started
+		{"stale", ProblemOffline, nine.Add(-48 * time.Hour), ""},
+		{"never", ProblemOffline, nine, "timeout"}, // no last contact: the first failed poll
 		{"noisy", ProblemAgentError, nine.Add(5 * time.Minute), untrusted("the agent says: "+long, 300)},
 		{"going", ProblemRevoking, nine.Add(-time.Minute), ""},
 		{"parked", ProblemRevokeParked, time.Time{}, ParkedLine("quorum_minimum")},
@@ -99,7 +109,7 @@ func TestServerProblem(t *testing.T) {
 		t.Errorf("fine: %s, want problem null", b)
 	}
 	b, _ = json.Marshal(viewOf(t, f.h, "down"))
-	if !strings.Contains(string(b), `"problem":{"code":"offline","since":"2026-12-22T09:00:00Z"}`) {
+	if !strings.Contains(string(b), `"problem":{"code":"offline","since":"2026-12-22T08:00:00Z"}`) {
 		t.Errorf("down: %s", b)
 	}
 

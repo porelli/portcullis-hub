@@ -210,7 +210,7 @@ type ServerProblem struct {
 // The problem codes, matched in this order: join_voided, revoke_parked,
 // revoking (clusterViewFields), offline, agent_error (serversLocked).
 const (
-	ProblemOffline      = "offline"       // state offline (Since = the first failed poll, else LastContact)
+	ProblemOffline      = "offline"       // state offline (Since = the earlier of LastContact and the first failed poll)
 	ProblemAgentError   = "agent_error"   // a poll reason while ready (Error carries the agent's words)
 	ProblemRevoking     = "revoking"      // revoked, not yet confirmed (RevokeConfirmed false)
 	ProblemRevokeParked = "revoke_parked" // RevokeParked != "" (Error = ParkedLine)
@@ -287,8 +287,11 @@ func (h *Hub) serversLocked() []ServerView {
 		switch {
 		case v.Problem != nil:
 		case v.State == ServerOffline:
+			// The earlier of the last contact (persisted) and the first
+			// failed poll (in memory only: after a Hub restart it is the
+			// first miss since the restart), else whichever is set.
 			since := v.LastContact
-			if ps != nil && !ps.since.IsZero() {
+			if ps != nil && !ps.since.IsZero() && (since.IsZero() || ps.since.Before(since)) {
 				since = ps.since
 			}
 			v.Problem = &ServerProblem{Code: ProblemOffline, Since: since}
