@@ -34,7 +34,9 @@
  * - refused: switching a method off is refused (409), nobody blocked;
  * - load-error: GET /api/signin answers 500;
  * - hostile: markup in every Hub string (Review Focus 4);
- * - impersonating: routeSettings' impersonating session (Review Focus 6).
+ * - impersonating: routeSettings' impersonating session (Review Focus 6);
+ *   the template preview answers what the Hub's RefuseWhileImpersonated
+ *   answers every non-GET (403, IMPERSONATING_REFUSAL, kind impersonating).
  */
 import type { Page, Route } from '@playwright/test';
 import type {
@@ -89,6 +91,8 @@ export const REFUSED_OFF = 'switching Password off: the template Family easy nee
 export const LOAD_ERROR = 'the sign-in settings are unreadable';
 /** The empty-group refusal (signin.Validate's words behind PreviewTemplate's "rule: "). */
 export const EMPTY_GROUP = 'rule: a group holds 1–8 items';
+/** RefuseWhileImpersonated's answer (internal/httpapi/middleware.go errWhileImpersonated). */
+export const IMPERSONATING_REFUSAL = 'not while you are signed in as someone else: Stop first';
 
 const FAMILIES: Record<string, string[]> = {
   'family:passkey': ['passkey_synced', 'passkey_device', 'security_key'],
@@ -181,6 +185,14 @@ export async function routeSignin(page: Page, scenario: SigninScenario): Promise
   });
 
   await page.route(on('/api/signin/templates/preview'), (route) => {
+    if (scenario === 'impersonating') {
+      return route.fulfill({
+        status: 403,
+        contentType: 'text/plain; charset=utf-8',
+        headers: { 'X-Portcullis-Error-Kind': 'impersonating' },
+        body: IMPERSONATING_REFUSAL + '\n',
+      });
+    }
     const b = bodyOf(route) as { rule: RuleNode };
     if (JSON.stringify(b.rule) === JSON.stringify(NEW_RULE)) return answer(route, readRecorded('_api_signin_templates_preview.json'));
     const p = previewOf(state.view, b.rule);

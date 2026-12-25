@@ -26,19 +26,22 @@
  *   it can be edited and disabled, not deleted."), Cancel and Save
  *   template. Save is off while the preview is pending, failed or reports
  *   a problem (Review Focus 1). While impersonating, Save and Delete are
- *   off with one "Read-only while impersonating" (Review Focus 6); the
- *   preview still runs.
+ *   off with one "Read-only while impersonating" (Review Focus 6), and no
+ *   preview is asked for (the Hub refuses every write, the preview's POST
+ *   included, ruling R13): the right column shows the template's saved
+ *   score, reason, sentence and problem from the view, and "Who it
+ *   affects" says it shows when you're signed in as yourself.
  * - Save: POST {id, name, rule} (new) or PUT {name, rule}; done → "Template
- *   saved", afterChange, closed. Delete…: confirm() (danger, Cancel
- *   focused), then DELETE; done → "Template deleted", afterChange, closed.
+ *   saved.", afterChange, closed. Delete…: confirm() (danger, Cancel
+ *   focused), then DELETE; done → "Template deleted.", afterChange, closed.
  *   A refusal shows at data-signin-err="save" (an in_use one with what
  *   uses it), the draft is kept, and the view and the counts are read
  *   again. Saved but the view couldn't be read again: it stays open
  *   saying so.
- * - It opens with the focus in Name. Cancel and Esc close it, but Esc
- *   and outside clicks wait while a save or delete is in flight; a view
- *   read again without the template keeps it open on the last-seen one
- *   (the draft kept). While dirty it registers
+ * - It opens with the focus in Name. Cancel and Esc close it, but Cancel,
+ *   Esc and outside clicks wait while a save or delete is in flight (the
+ *   section keeps the template as last seen, so a view read again without
+ *   it keeps the sheet and its draft). While dirty it registers
  *   useLeaveGuard('signin-editor', …, 'the template editor').
  *
  * Every name, sentence, reason and problem is a text node.
@@ -65,7 +68,7 @@ import {
 } from '@portcullis/ui';
 import { RuleTree } from './rule-tree';
 import { WhoItAffects } from './who-it-affects';
-import { SignInErr } from './impact-dialog';
+import { SignInErr } from './signin-err';
 import { useLeaveGuard } from '../../instance/leave-guard';
 import { invalidateSettingsCounts } from '../../../lib/hub-settings/attention';
 import { refusalOf, shownRefusal } from '../../../lib/hub-settings/refusal';
@@ -84,6 +87,12 @@ export const SCORE_RULE = 'all of = the strongest part + 0.4 per extra part · a
 
 export const BUILT_IN_NOTE = 'Built-in: it can be edited and disabled, not deleted.';
 
+/** "Who it affects" while impersonating (no preview is asked for). */
+export const AFFECTS_READ_ONLY = "Read-only while impersonating: who it affects shows when you're signed in as yourself.";
+
+export const TEMPLATE_SAVED = 'Template saved.';
+export const TEMPLATE_DELETED = 'Template deleted.';
+
 const ERR_KEY = 'save';
 
 export interface TemplateEditorSheetProps {
@@ -100,12 +109,8 @@ function subLine(t: SignInTemplateView | undefined): string {
 
 export function TemplateEditorSheet({ template, onClose }: TemplateEditorSheetProps) {
   const wide = useMediaQuery('(min-width: 768px)');
-  // The template as last seen: a view read again without it (deleted
-  // elsewhere) keeps the editor, and its draft, what it was.
-  const [last, setLast] = React.useState(template);
-  if (template && template !== last) setLast(template);
-  const t = template ?? last;
-  // While a save or delete is in flight, Esc and outside clicks wait.
+  const t = template;
+  // While a save or delete is in flight, Cancel, Esc and outside clicks wait.
   const busyRef = React.useRef(false);
   const nameRef = React.useRef<HTMLInputElement>(null);
   return (
@@ -169,9 +174,12 @@ function EditorBody({
   const unused = isNew || !(t.used_by || []).length;
 
   const draft = React.useMemo<PreviewDraft>(() => ({ id: t ? t.id : undefined, name, rule }), [t, name, rule]);
-  const pv = usePreview(draft);
-  const marks = React.useMemo(() => marksFor(rule, pv.preview), [rule, pv.preview]);
-  const problem = pv.error ?? pv.preview?.problem ?? '';
+  // While impersonating the Hub refuses the preview's POST like any other
+  // write: none is sent, and the template's saved values show instead.
+  const pv = usePreview(canWrite ? draft : null);
+  const p = canWrite ? pv.preview : undefined;
+  const marks = React.useMemo(() => marksFor(rule, p), [rule, p]);
+  const problem = canWrite ? (pv.error ?? p?.problem ?? '') : (t?.problem ?? '');
 
   const dirty = name !== initName || JSON.stringify(rule) !== JSON.stringify(initRule) || (isNew && idTyped && id !== '');
   useLeaveGuard('signin-editor', dirty, 'the template editor');
@@ -225,7 +233,7 @@ function EditorBody({
       refused(err);
       return;
     }
-    await finish(ch, 'Saved', 'Template saved');
+    await finish(ch, 'Saved', TEMPLATE_SAVED);
   };
 
   const del = async () => {
@@ -250,11 +258,13 @@ function EditorBody({
       refused(err);
       return;
     }
-    await finish(ch ?? null, 'Deleted', 'Template deleted');
+    await finish(ch ?? null, 'Deleted', TEMPLATE_DELETED);
   };
 
   const saveOff = busy || pv.pending || !!pv.error || !!problem;
-  const p = pv.preview;
+  // The score, reason and sentence: the latest preview's, or the saved ones while impersonating.
+  const shown = canWrite ? p : t;
+  const scoreShown = canWrite && pv.pending ? '…' : shown ? scoreText(shown.score) : '—';
 
   return (
     <div
@@ -329,15 +339,15 @@ function EditorBody({
         <div className="min-w-0 space-y-2">
           <Label2>Score</Label2>
           <div data-signin-score="" className="text-2xl font-semibold tabular-nums">
-            {pv.pending ? '…' : p ? scoreText(p.score) : '—'}
+            {scoreShown}
           </div>
           <p data-signin-reason="" className="break-words text-sm text-text-muted">
-            {p ? p.score.reason : ''}
+            {shown ? shown.score.reason : ''}
           </p>
           <p className="text-xs text-text-muted">{SCORE_RULE}</p>
           <Label2>In plain English</Label2>
           <p data-signin-sentence="" className="break-words text-sm">
-            {p ? p.sentence : ''}
+            {shown ? shown.sentence : ''}
           </p>
           <div
             data-signin-problem=""
@@ -353,7 +363,11 @@ function EditorBody({
           </div>
           <Label2>Who it affects</Label2>
           <div data-signin-affects="">
-            <WhoItAffects preview={pv.pending ? undefined : p} unused={unused} />
+            {canWrite ? (
+              <WhoItAffects preview={pv.pending ? undefined : p} unused={unused} />
+            ) : (
+              <span className="text-sm text-text-muted">{AFFECTS_READ_ONLY}</span>
+            )}
           </div>
         </div>
       </div>
@@ -383,7 +397,7 @@ function EditorBody({
                 Delete…
               </Button>
             ) : null}
-            <Button type="button" variant="outline" size="sm" data-signin-action="cancel" onClick={onClose}>
+            <Button type="button" variant="outline" size="sm" data-signin-action="cancel" disabled={busy} onClick={onClose}>
               Cancel
             </Button>
             <Button write type="button" size="sm" data-signin-action="save" disabled={saveOff} onClick={() => void save()}>

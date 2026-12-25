@@ -7,8 +7,11 @@
  * slower answer for an older draft is dropped (score, reason, sentence,
  * problem, the tree's marks and "Who it affects"), Save follows the latest
  * answer, and a failed preview says why in data-signin-problem with Save
- * off. Review Focus 6: while impersonating the editor opens and previews,
- * but Save and Delete are off with "Read-only while impersonating".
+ * off. Review Focus 6 (ruling R13): while impersonating the editor opens
+ * but asks for no preview (the Hub refuses that POST too): the template's
+ * saved score, reason, sentence and problem show, "Who it affects" says
+ * it's read-only, and Save and Delete are off with "Read-only while
+ * impersonating".
  */
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
@@ -119,7 +122,7 @@ describe('<TemplateEditorSheet>', () => {
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
     const post = calls.find((c) => c.method === 'POST' && c.path === '/api/signin/templates')!;
     expect(post.body).toEqual({ id: 'fam', name: 'Family plus', rule: start });
-    expect(await screen.findByText('Template saved')).toBeTruthy();
+    expect(await screen.findByText('Template saved.')).toBeTruthy();
     expect(countsInvalidated(client)).toBe(true);
   });
 
@@ -283,8 +286,10 @@ describe('<TemplateEditorSheet>', () => {
     const onClose = vi.fn();
     const after = mockupView({ templates: SIGNIN_TEMPLATES.filter((t) => t.id !== 'family') });
     let deletes = 0;
+    // As the section does: the template as last seen once a re-read drops it.
+    const seen = templateById(withTemplate('family', { used_by: [] }), 'family');
     const { calls, client } = mountCard(
-      (v) => <TemplateEditorSheet template={templateById(v, 'family')} onClose={onClose} />,
+      (v) => <TemplateEditorSheet template={templateById(v, 'family') ?? seen} onClose={onClose} />,
       [withTemplate('family', { used_by: [] }), after],
       {
         'POST /api/signin/templates/preview': () => json(preview()),
@@ -339,10 +344,10 @@ describe('<TemplateEditorSheet>', () => {
       'DELETE /api/signin/templates/family',
     ]);
     expect(countsInvalidated(client)).toBe(true);
-    expect(await screen.findByText('Template deleted')).toBeTruthy();
+    expect(await screen.findByText('Template deleted.')).toBeTruthy();
   });
 
-  it('opens on the Name field; Esc and outside clicks wait while a save is in flight', async () => {
+  it('opens on the Name field; Cancel, Esc and outside clicks wait while a save is in flight', async () => {
     stubWide(true);
     const onClose = vi.fn();
     let letGo: () => void = () => {};
@@ -362,6 +367,8 @@ describe('<TemplateEditorSheet>', () => {
     await waitFor(() => expect(action('save').disabled).toBe(false));
     fireEvent.click(action('save'));
     await waitFor(() => expect(action('save').disabled).toBe(true));
+    expect(action('cancel').disabled).toBe(true);
+    fireEvent.click(action('cancel'));
     fireEvent.keyDown(document.activeElement || document.body, { key: 'Escape' });
     fireEvent.pointerDown(document.body);
     fireEvent.mouseDown(document.body);
@@ -385,21 +392,35 @@ describe('<TemplateEditorSheet>', () => {
     expect(action('delete')).toBeNull();
   });
 
-  it('while impersonating the preview runs but Save and Delete are off', async () => {
+  it('while impersonating no preview is sent: the saved score and sentence show; Save and Delete are off', async () => {
     stubWide(true);
-    mountCard(
-      (v) => <TemplateEditorSheet template={templateById(v, 'family')} onClose={() => {}} />,
-      [withTemplate('family', { used_by: [] })],
-      {
-        'GET /api/session': () => json(makeSession({ impersonation: IMPERSONATING })),
-        'POST /api/signin/templates/preview': () => json(preview()),
-      }
-    );
+    const view = withTemplate('pw-code', { score: { tenths: 14, reason: 'all of = the strongest part + 0.4: 1.4.' } });
+    const saved = templateById(view, 'pw-code')!;
+    const { calls } = mountCard((v) => <TemplateEditorSheet template={templateById(v, 'pw-code')} onClose={() => {}} />, [view], {
+      'GET /api/session': () => json(makeSession({ impersonation: IMPERSONATING })),
+      // The Hub's RefuseWhileImpersonated answer, should one be sent.
+      'POST /api/signin/templates/preview': () =>
+        new Response('not while you are signed in as someone else: Stop first\n', { status: 403 }),
+    });
     await waitFor(() => expect(ed()).not.toBeNull());
-    await waitFor(() => expect(hook('signin-score').textContent).toBe('2.0 / 5'));
+    await waitFor(() => expect(hook('signin-editor').textContent).toContain('Read-only while impersonating'));
+    // The saved values, from the view.
+    expect(hook('signin-score').textContent).toBe('1.4 / 5');
+    expect(hook('signin-reason').textContent).toBe(saved.score.reason);
+    expect(hook('signin-sentence').textContent).toBe('A password, then an authenticator code.');
+    expect(hook('signin-problem').textContent).toBe(saved.problem);
+    expect(hook('signin-affects').textContent).toBe(
+      "Read-only while impersonating: who it affects shows when you're signed in as yourself."
+    );
+    // An edit asks for nothing either.
+    fireEvent.change(field('name'), { target: { value: 'Password and code 2' } });
+    await new Promise((r) => setTimeout(r, 450));
+    expect(previews(calls)).toEqual([]);
+    expect(signinWrites(calls)).toEqual([]);
+    expect(hook('signin-score').textContent).toBe('1.4 / 5');
     expect(action('save').disabled).toBe(true);
     expect(action('delete').disabled).toBe(true);
-    expect(hook('signin-editor').textContent).toContain('Read-only while impersonating');
+    expect(action('cancel').disabled).toBe(false);
     expect(screen.getAllByText('Read-only while impersonating')).toHaveLength(1);
     expect((await axe(document.body, AXE_RULES)).violations).toEqual([]);
   });

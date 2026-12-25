@@ -21,6 +21,7 @@ import {
   HOSTILE,
   LOAD_ERROR,
   RECORDED_SIGNIN,
+  RECORDED_SIGNIN_VIEW,
   REFUSED_OFF,
   UNKNOWN_IMPACT,
   routeSignin,
@@ -214,7 +215,7 @@ for (const theme of ['dark', 'light'] as const) {
 
       await sheet.locator('[data-signin-action="save"]').click();
       await expect(sheet).toHaveCount(0);
-      await expect(toast(page, 'Template saved')).toBeVisible();
+      await expect(toast(page, 'Template saved.')).toBeVisible();
       if (isPhone(page)) await root(page).getByRole('button', { name: /^Show \d+ more templates?$/ }).click();
       const added = root(page).locator('[data-signin-template-row="family-plus"]');
       await expect(added).toBeVisible();
@@ -383,18 +384,34 @@ for (const theme of ['dark', 'light'] as const) {
       await expectReadOnly(root(page).locator('[data-signin-action="new"]'));
       await expectReadOnly(root(page).locator('[data-signin-action="imp-stop"]'));
 
-      // Edit… still opens the editor, which previews; its Save and Delete are off.
+      // Edit… still opens the editor, which asks for no preview (the Hub
+      // refuses it while impersonating): the saved score and sentence show;
+      // its Save and Delete are off.
       await root(page).locator('[data-signin-action="edit"][data-id="family"]').click();
       const sheet = editor(page);
       await expect(sheet).toBeVisible();
-      await expect(sheet.locator('[data-signin-score]')).not.toHaveText('…');
+      const family = RECORDED_SIGNIN_VIEW.templates.find((t) => t.id === 'family')!;
+      await expect(sheet.locator('[data-signin-score]')).toHaveText(
+        Math.floor(family.score.tenths / 10) + '.' + (family.score.tenths % 10) + ' / 5'
+      );
+      await expect(sheet.locator('[data-signin-sentence]')).toHaveText(family.sentence);
+      await expect(sheet.locator('[data-signin-affects]')).toHaveText(
+        "Read-only while impersonating: who it affects shows when you're signed in as yourself."
+      );
+      await expect(sheet.locator('[data-signin-problem]')).toHaveText(family.problem ?? '');
       await expectReadOnly(sheet.locator('[data-signin-action="save"]'));
       await expectReadOnly(sheet.locator('[data-signin-action="delete"]'));
+      // An edit asks for nothing either (past the preview's 300 ms).
+      await sheet.locator('[data-signin-field="name"]').fill('Family easier');
+      await page.waitForTimeout(600);
+      await expect(sheet.locator('[data-signin-score]')).toHaveText(
+        Math.floor(family.score.tenths / 10) + '.' + (family.score.tenths % 10) + ' / 5'
+      );
       await sheet.locator('[data-signin-action="cancel"]').click();
       await expect(sheet).toHaveCount(0);
 
-      // Nothing but the editor's preview was sent.
-      expect(routes.sent.filter((s) => s.path !== '/api/signin/templates/preview')).toEqual([]);
+      // Nothing was sent: no preview, no write.
+      expect(routes.sent).toEqual([]);
       await expectNoHorizontalScroll(page);
       await expectNoA11yViolations(page);
     });
