@@ -405,6 +405,25 @@ describe('<SettingsTab>', () => {
     expect(q('[data-ps-bar-error]')).toHaveTextContent('See Public exceptions.');
   });
 
+  it('a new pick clears its refusal (the old pickChanged)', async () => {
+    const { previews } = serve({
+      id: FAMILY_SETTINGS,
+      panel: familyPanel,
+      puts: [() => json({ error: 'template strict: no longer available', field: 'sign_in_template' }, 409)],
+    });
+    await show({ id: FAMILY_SETTINGS });
+    const pick = q('[data-signin-pick]') as HTMLSelectElement;
+    await userEvent.selectOptions(pick, 'strict');
+    await waitFor(() => expect(previews.length).toBe(2), { timeout: 2000 });
+    await userEvent.click(saveBtn());
+    await waitFor(() => expect(q('[data-signin-pick-err]')).toHaveTextContent('Refused (409): template strict: no longer available'));
+    // Another edit keeps it; a new pick clears it at once.
+    await userEvent.type(q('[data-opt="max_upload"] input')!, '1');
+    expect(q('[data-signin-pick-err]')).toHaveTextContent('Refused (409)');
+    await userEvent.selectOptions(pick, '');
+    await waitFor(() => expect(q('[data-signin-pick-err]')!.textContent).toBe(''));
+  });
+
   it('409 offers Reload and keeps the draft', async () => {
     const { reads, count } = serve({
       puts: [() => json({ error: 'setting shares: the records changed elsewhere', field: 'settings.shares', code: 'stale' }, 409)],
