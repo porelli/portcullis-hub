@@ -852,6 +852,7 @@
   "Settings (Plan 7) | route `/^settings\\/(network|ai)\\?(.+)$/`": "ui/e2e/settings-shell.spec.ts::old hashes land",
   "Settings (Plan 7) | route `/^settings(?:\\/([a-z]+))?$/`": "ui/e2e/settings-shell.spec.ts::old hashes land",
   "Settings (Plan 7) | test `TestSettingsControlsStyled`": "ui/e2e/settings-shell.spec.ts::settings page",
+  "Settings (Plan 7) | test `TestDNSPanelAsset`": "ui/apps/hub/test/network-safety.test.ts::no markup, storage or cached credentials; DNS routes; never disables signing; hub only",
   "Settings (Plan 7) | test `TestDNSPanelEmbedded`": "ui/apps/hub/components/hub-settings/network/domains-card.test.tsx::DNS toggles the detail row per domain",
   "Settings (Plan 7) | hook `data-domain-dns`": "ui/apps/hub/components/hub-settings/network/domains-card.test.tsx::DNS toggles the detail row per domain",
   "Settings (Plan 7) | hook `data-dns-row`": "ui/apps/hub/components/hub-settings/network/domains-card.test.tsx::DNS toggles the detail row per domain",
