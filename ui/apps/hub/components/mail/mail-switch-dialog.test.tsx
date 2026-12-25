@@ -462,6 +462,7 @@ describe('<MailSwitchDialog>', () => {
     };
     fireEvent.change(q('#mailsw-confirm')!, { target: { value: 'mailcow' } });
     fireEvent.change(q('#mailsw-empty')!, { target: { value: PHRASE14 } });
+    seedCounts(client);
 
     // The sign-in window open: Plan 1's waiting text replaces the line; Switch is busy.
     let reject: (e: unknown) => void = () => {};
@@ -491,6 +492,8 @@ describe('<MailSwitchDialog>', () => {
     expect(status.querySelector('[role="alert"]')).toBeTruthy();
     kept();
     expect(posts(sent)).toEqual([]);
+    // Nothing was sent: no refetch.
+    expect(countsInvalidated(client)).toBe(false);
 
     // The Hub refuses: its text in data-mail-switch-status (role=alert); the fields kept, the dialog open.
     fireEvent.click(go);
@@ -500,6 +503,8 @@ describe('<MailSwitchDialog>', () => {
     kept();
     expect(onClose).not.toHaveBeenCalled();
     expect(screen.queryByText('Switching the mail server to mailcow…')).toBeNull();
+    // The POST went out: the refusal still ends with invalidateMail (the Settings counts too).
+    await waitFor(() => expect(countsInvalidated(client)).toBe(true));
 
     // Accepted: the toast, invalidateMail (the Settings counts too), closed.
     refuse = false;

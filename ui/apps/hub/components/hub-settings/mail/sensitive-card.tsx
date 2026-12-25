@@ -12,18 +12,22 @@
  *     validateSensitive's messages show under their fields and keep Save
  *     off (Review Focus 3).
  *   - The relay password (Review Focus 2) lives only in this component's
- *     own useState: never in the draft hook, the TanStack cache, a URL,
- *     storage or a log. It starts empty (placeholder "leave empty to keep
- *     it"), is sent only when typed (Clear it sends ""), and counts as one
- *     change. It is dropped on Discard, a save, any failure but a
- *     cancelled sign-in, a changed server view (a refetch), pagehide, No
- *     relay, Clear it and unmount; when it was dropped without the admin
- *     asking, a note says to type it again. If the relay host, port or
- *     user then differs from the saved one (or No relay went off), Save
- *     waits (PW_AGAIN under the field, no footer retry): the old saved
- *     password is never sent to a new relay. Typing it, Clear it or
- *     Discard lift the wait. A refusal's
- *     text is shown with any echo of the typed password masked.
+ *     uncontrolled #mail-relay-pw input, read through a ref at Save: never
+ *     in React state (so never mirrored into the DOM value attribute), the
+ *     draft hook, the TanStack cache, a URL, storage or a log. React keeps
+ *     only whether one is typed (hasPw). It starts empty (placeholder
+ *     "leave empty to keep it"), is sent only when typed (Clear it sends
+ *     ""), and counts as one change. It is dropped (the input emptied) on
+ *     Discard, a save, any failure but a cancelled sign-in, a changed
+ *     server view (a refetch), pagehide, No relay, Clear it and unmount.
+ *     When it was dropped without the admin asking and other changes
+ *     remain, the draft waits (PW_AGAIN under the field, Save off, no
+ *     footer retry) whether or not the relay moved: a retry never saves
+ *     without the password the admin typed, and the old saved password is
+ *     never sent to a new relay. Typing it, Clear it, No relay or Discard
+ *     lift the wait. With nothing else changed, a note says to type it
+ *     again. A refusal's text is shown with any echo of the typed password
+ *     masked.
  *   - Save (data-mail-act="sensitive-save", <CardFooter fresh>) runs
  *     useFreshThen() synchronously inside the click, then PUTs
  *     sensitiveSaveBody(v, draft) (the everyday part is the server's
@@ -160,35 +164,50 @@ export function SensitiveCard({ v, freshAuth }: SensitiveCardProps) {
   const d = card.draft;
   const b = v.bounds;
 
-  // The write-only password: this component's state only.
-  const [password, setPassword] = React.useState('');
+  // The write-only password: the uncontrolled input only (read at Save);
+  // React state holds just whether one is typed.
+  const pwRef = React.useRef<HTMLInputElement>(null);
+  const [hasPw, setHasPw] = React.useState(false);
   /** The typed password was dropped without the admin asking (a failure, a refetch, pagehide). */
   const [pwCleared, setPwCleared] = React.useState(false);
   const [saving, setSaving] = React.useState(false);
   const [error, setError] = React.useState<Refusal | null>(null);
   const [atField, setAtField] = React.useState<{ key: string; text: string } | null>(null);
-  const hasPw = password !== '';
+  /** Empties the input; true when a password was typed. */
+  const dropPw = React.useCallback((): boolean => {
+    const el = pwRef.current;
+    const had = !!el && el.value !== '';
+    if (el) el.value = '';
+    setHasPw(false);
+    return had;
+  }, []);
 
-  // A changed server view (a refetch after any write): the typed password isn't kept.
+  // A changed server view (a refetch after any write): the typed password
+  // isn't kept. Found during render (hasPw goes false); the layout effect
+  // below then empties the input itself.
   const [seenV, setSeenV] = React.useState(v);
   if (seenV !== v && !jsonEq(seenV, v)) {
     setSeenV(v);
     if (hasPw) {
-      setPassword('');
+      setHasPw(false);
       setPwCleared(true);
     }
   }
+  // The input never holds a password React counts as gone.
+  React.useLayoutEffect(() => {
+    const el = pwRef.current;
+    if (!hasPw && el && el.value !== '') el.value = '';
+  });
 
   // pagehide drops a typed password.
   React.useEffect(() => {
     if (!hasPw) return;
     const onHide = () => {
-      setPassword('');
-      setPwCleared(true);
+      if (dropPw()) setPwCleared(true);
     };
     window.addEventListener('pagehide', onHide);
     return () => window.removeEventListener('pagehide', onHide);
-  }, [hasPw]);
+  }, [hasPw, dropPw]);
 
   // Unmount ends a sign-in in progress, so nothing is sent after it.
   const flowing = React.useRef(false);
@@ -205,39 +224,31 @@ export function SensitiveCard({ v, freshAuth }: SensitiveCardProps) {
   const changes = card.changes + (pwCounts ? 1 : 0);
   useLeaveGuard('mail-sensitive-password', pwCounts && card.changes === 0, SENSITIVE_TITLE);
 
-  // A dropped password (pwCleared) with a changed relay destination: saving
-  // now would send the old saved password to the new relay. Wait for the
-  // password again (or Clear it, or Discard).
-  const saved = fieldsOf(v);
-  const relayMoved =
-    !d.relay_none &&
-    (saved.relay_none ||
-      d.host.trim() !== saved.host ||
-      d.port.trim() !== saved.port ||
-      d.username.trim() !== saved.username);
-  const pwLost = pwCleared && !hasPw && !d.clear_password && relayMoved;
+  // A dropped password (pwCleared) with other changes still in the draft:
+  // saving them now would go out without the password the admin typed (and,
+  // with a moved relay, send the old saved password to the new relay). Wait
+  // for the password again (or Clear it, No relay, or Discard), whether or
+  // not the relay moved.
+  const pwLost = pwCleared && !hasPw && !d.clear_password && !d.relay_none && card.changes > 0;
   const checks = React.useMemo(() => {
     const e = validateSensitive({ ...d, password: '' }, b);
     if (pwLost) e['relay.password'] = PW_AGAIN;
     return e;
   }, [d, b, pwLost]);
   const invalid = Object.keys(checks).length > 0;
-  // The footer's refusal: none while the password is awaited (no FreshNote
-  // retry can fire); at no changes a fresh-needed one keeps its text only
-  // (its retry would have nothing to save).
-  const footerError = pwLost
-    ? null
-    : error && changes === 0 && isFreshNeeded(error)
-      ? { ...error, kind: undefined }
-      : error;
+  // The footer's refusal: while the password is awaited, or at no changes
+  // (its retry would have nothing to save), a fresh-needed one keeps its
+  // text only: no FreshNote retry can fire.
+  const footerError = error && (pwLost || changes === 0) && isFreshNeeded(error) ? { ...error, kind: undefined } : error;
   const shown: Record<string, string> = changes > 0 ? { ...checks } : {};
-  if (atField && !shown[atField.key]) shown[atField.key] = atField.text;
+  // A Hub refusal at the password field says more than "type it again" (Save stays off either way).
+  if (atField && (!shown[atField.key] || atField.key === 'relay.password')) shown[atField.key] = atField.text;
 
   const set = (patch: Partial<Fields>) => {
     setAtField(null);
     setError(null);
     // No relay or Clear it: a typed password would be ignored; don't keep it.
-    if (patch.relay_none || patch.clear_password) setPassword('');
+    if (patch.relay_none || patch.clear_password) dropPw();
     // Clear it answers the "type it again" (the saved password goes, none is sent anywhere).
     if (patch.clear_password) setPwCleared(false);
     card.set(patch);
@@ -245,7 +256,7 @@ export function SensitiveCard({ v, freshAuth }: SensitiveCardProps) {
   const discard = () => {
     setAtField(null);
     setError(null);
-    setPassword('');
+    dropPw();
     setPwCleared(false);
     card.discard();
   };
@@ -257,7 +268,7 @@ export function SensitiveCard({ v, freshAuth }: SensitiveCardProps) {
       return;
     }
     const draft = d;
-    const secret = pwCounts ? password : '';
+    const secret = pwCounts ? (pwRef.current?.value ?? '') : '';
     const body = sensitiveSaveBody(v, { ...draft, password: secret });
     let sent = false;
     setSaving(true);
@@ -274,7 +285,7 @@ export function SensitiveCard({ v, freshAuth }: SensitiveCardProps) {
       .then(
         (answer) => {
           if (!live.current) return;
-          setPassword('');
+          dropPw();
           setPwCleared(false);
           card.saved(
             answer && typeof answer.dkim_rotate === 'string' ? fieldsOf(answer) : { ...draft, clear_password: false }
@@ -286,7 +297,7 @@ export function SensitiveCard({ v, freshAuth }: SensitiveCardProps) {
           const r = shownRefusal(err);
           // A cancelled sign-in: nothing was sent; keep everything, show nothing.
           if (!r) return;
-          setPassword('');
+          dropPw();
           if (secret) setPwCleared(true);
           const text = masked(r.text, secret);
           const key = !isFreshNeeded(r) && r.field ? FIELD_KEYS[r.field] : undefined;
@@ -412,13 +423,17 @@ export function SensitiveCard({ v, freshAuth }: SensitiveCardProps) {
             autoComplete="new-password"
             spellCheck={false}
             placeholder={PW_PLACEHOLDER}
-            value={password}
+            ref={pwRef}
             disabled={relayOff || d.clear_password}
             {...errProps('relay.password', id('pw-state'))}
             onChange={(e) => {
               setAtField(null);
               setError(null);
-              setPassword(e.target.value);
+              // Only a real flip: an equal set would be queued as an eagerly
+              // bailed-out update that React can replay after the refetch
+              // drop above, bringing hasPw back.
+              const typed = e.target.value !== '';
+              if (typed !== hasPw) setHasPw(typed);
             }}
             className="font-mono md:max-w-md"
           />

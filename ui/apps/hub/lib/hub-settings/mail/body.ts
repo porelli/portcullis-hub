@@ -8,7 +8,8 @@
  *   quota_default_bytes.
  * - Quota rows are an unordered list. A saved row's key is its id; a new
  *   row (no id) gets a client key "n-<k>" from newQuotaRow, which can
- *   never be a Hub id ("q-<n>"). validateSettings keys a row's messages
+ *   never be a Hub id ("q-<n>"); so does a row saved before ids existed
+ *   (id ""), which is sent without an id. validateSettings keys a row's messages
  *   quotaField(row, 'group' | 'bytes') = "quotas.record.<id or key>.<f>":
  *   the API's own field for a saved row. (The Hub names a refused new row
  *   by the id it would get, which shifts, so only saved rows' refusals are
@@ -90,14 +91,23 @@ export function draftOf(v: MailSettingsView): SettingsDraft {
     block: (s?.block || []).join('\n'),
     rph: str(l?.recipients_per_hour),
     rpd: str(l?.recipients_per_day),
-    quotas: (v.quotas || []).map((q) => ({
-      id: q.id,
-      key: q.id,
-      group: q.group,
-      gib: String(gib(q.bytes)),
-    })),
+    quotas: quotaDrafts(v.quotas || []),
     quota_default_gib: String(gib(v.quota_default_bytes)),
   };
+}
+
+/**
+ * The view's quota rows as drafts. A row saved before ids existed has
+ * id "" (the view's id has no omitempty): it gets a client key "n-<k>"
+ * (numbered in order, so the same view gives the same keys) and no id, so
+ * the save sends it without one and the Hub assigns it.
+ */
+function quotaDrafts(quotas: NonNullable<MailSettingsView['quotas']>): QuotaDraft[] {
+  let k = 0;
+  return quotas.map((q) => {
+    const row = { group: q.group, gib: String(gib(q.bytes)) };
+    return q.id ? { id: q.id, key: q.id, ...row } : { key: 'n-' + ++k, ...row };
+  });
 }
 
 /** A new, empty quota row whose key no row in rows has. */
@@ -146,11 +156,10 @@ export function everydayBody(v: MailSettingsView): MailSettingsInput {
     primary_domain: v.primary_domain,
     spam: v.spam,
     limits: v.limits,
-    quotas: (v.quotas || []).map((q) => ({
-      id: q.id,
-      group: q.group,
-      bytes: q.bytes,
-    })),
+    // An id-less row (id "") goes without one, as settingsBody sends it.
+    quotas: (v.quotas || []).map((q) =>
+      q.id ? { id: q.id, group: q.group, bytes: q.bytes } : { group: q.group, bytes: q.bytes }
+    ),
     quota_default_bytes: v.quota_default_bytes,
   };
 }

@@ -114,12 +114,15 @@ describe('<UnwireDialog>', () => {
 
   it('a refusal stays in the dialog', async () => {
     serve(() => json({ error: 'a switch is running: try again when it ends' }, 409));
-    const { onClose, container } = mount();
+    const { onClose, container, client } = mount();
+    seedCounts(client);
     const d = await screen.findByRole('dialog');
     await userEvent.click(within(d).getByRole('radio', { name: /Stop now/ }));
     await userEvent.click(within(d).getByRole('button', { name: 'Unwire' }));
     expect(await within(d).findByRole('alert')).toHaveTextContent('a switch is running: try again when it ends');
     expect(onClose).not.toHaveBeenCalled();
+    // The PUT went out: the refusal still ends with invalidateMail (the Settings counts too).
+    await waitFor(() => expect(countsInvalidated(client)).toBe(true));
     // The choice is kept.
     expect(within(d).getByRole('radio', { name: /Stop now/ })).toBeChecked();
     expect(within(d).getByRole('button', { name: 'Unwire' })).not.toBeDisabled();

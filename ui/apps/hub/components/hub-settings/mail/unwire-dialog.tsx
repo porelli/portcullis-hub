@@ -49,17 +49,23 @@ export function UnwireDialog({ from, label, onClose }: UnwireDialogProps) {
     if (busy) return;
     setBusy(true);
     setError('');
+    // The POST goes out here: a refusal or an error still ends with a refetch.
+    let sent = false;
     try {
+      sent = true;
       await unwireMail(from, drain);
     } catch (err) {
       setError(failureText(err));
       setBusy(false);
       return;
+    } finally {
+      if (sent) {
+        void invalidateMail(qc);
+        void qc.invalidateQueries({ queryKey: ['instances'] });
+      }
     }
     toast.success('Unwiring ' + from + '…');
     onClose();
-    void invalidateMail(qc);
-    void qc.invalidateQueries({ queryKey: ['instances'] });
   };
 
   const choice = (value: boolean, title: string, hint: string) => (

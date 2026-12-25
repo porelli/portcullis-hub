@@ -148,15 +148,16 @@ export function MailSwitchDialog({ from, fromLabel, candidates, onClose }: MailS
     setError('');
     setBusy(true);
     signing.current = true;
+    // Set once the POST goes out: a refused switch still ends with a refetch.
+    let sent = false;
     // The fresh sign-in starts from the click itself: no await before it.
     freshAuth(fa, { onStatus: setWaiting })
       .then(async (r) => {
         signing.current = false;
         setWaiting('');
         if (r.kind !== 'proof') throw new Error(NO_FRESH_AUTH);
+        sent = true;
         await switchMail({ to: sendTo, confirm: confirmID, confirm_empty: confirmEmpty, ...r.proof });
-        void invalidateMail(qc);
-        void qc.invalidateQueries({ queryKey: ['instances'] });
         toast.success('Switching the mail server to ' + sendTo + '…');
         closeOnce();
       })
@@ -167,6 +168,10 @@ export function MailSwitchDialog({ from, fromLabel, candidates, onClose }: MailS
       .finally(() => {
         setWaiting('');
         setBusy(false);
+        if (sent) {
+          void invalidateMail(qc);
+          void qc.invalidateQueries({ queryKey: ['instances'] });
+        }
       });
   };
 

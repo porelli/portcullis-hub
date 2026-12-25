@@ -163,7 +163,7 @@ describe('<SensitiveCard>', () => {
   it('save opens the sign-in window in the click, then PUTs the old keys with the proof', async () => {
     const { open, answer } = fakePopup();
     const sent = serve();
-    const { client } = mount();
+    const { client, container } = mount();
     seedCounts(client);
     const c = await card();
     const dkim = within(c).getByRole('textbox', { name: 'DKIM keys rotate every' });
@@ -171,6 +171,10 @@ describe('<SensitiveCard>', () => {
     await userEvent.type(dkim, '2160h');
     await userEvent.type(pw(c), PW);
     expect(words(c).textContent).toBe('2 changes');
+    // Uncontrolled: the typed value is never mirrored into the value attribute or the markup.
+    expect(pw(c)).toHaveValue(PW);
+    expect(pw(c).getAttribute('value') ?? '').toBe('');
+    expect(container.innerHTML).not.toContain(PW);
 
     // The popup opens before the click handler returns: no await first.
     fireEvent.click(save(c));
@@ -217,10 +221,10 @@ describe('<SensitiveCard>', () => {
     const sent = serve({ [PUT]: () => answerPut() });
     mount();
     const c = await card();
-    // The SPF include (not where mail goes): a dropped password doesn't block the save.
-    const host = within(c).getByRole('textbox', { name: 'SPF include (optional)' });
+    // The SPF include (not where mail goes): still, a dropped password makes the draft wait.
+    const spf = within(c).getByRole('textbox', { name: 'SPF include (optional)' });
     const dkim = within(c).getByRole('textbox', { name: 'DKIM keys rotate every' });
-    await userEvent.type(host, 'relay.example.com');
+    await userEvent.type(spf, 'relay.example.com');
     await userEvent.clear(dkim);
     await userEvent.type(dkim, '2160h');
     await userEvent.type(pw(c), PW);
@@ -232,39 +236,47 @@ describe('<SensitiveCard>', () => {
     act(() => cancelFreshAuth());
     await waitFor(() => expect(save(c).hasAttribute('aria-disabled')).toBe(false));
     expect(writes(sent)).toEqual([]);
-    expect(host).toHaveValue('relay.example.com');
+    expect(spf).toHaveValue('relay.example.com');
     expect(pw(c)).toHaveValue(PW);
     expect(words(c).textContent).toBe('3 changes');
     expect(within(c).queryByRole('alert')).toBeNull();
 
-    // The Hub answers fresh_auth_required anyway (an expired proof):
-    // <FreshNote>, the password dropped (with a note), the rest kept.
+    // The Hub answers fresh_auth_required anyway (an expired proof): the
+    // password dropped, the rest kept, and the draft waits for it (no FreshNote).
     fireEvent.click(save(c));
     await act(() => answer('old-code'));
-    await waitFor(() => expect(within(c).getByRole('alert')).toHaveTextContent('A fresh sign-in is required.'));
+    await waitFor(() => expect(c).toHaveTextContent('A fresh sign-in is required.'));
     expect(pw(c)).toHaveValue('');
-    expect(c).toHaveTextContent(PW_CLEARED);
-    expect(host).toHaveValue('relay.example.com');
+    expect(c).toHaveTextContent(PW_AGAIN);
+    expect(save(c)).toBeDisabled();
+    expect(within(c).queryByRole('button', { name: 'Confirm with a fresh sign-in' })).toBeNull();
+    expect(spf).toHaveValue('relay.example.com');
     expect(words(c).textContent).toBe('2 changes');
+    expect(writes(sent)).toHaveLength(1);
     noPassword();
-    // Its retry opens a new window from that click.
-    answerPut = () => json(view());
-    fireEvent.click(within(c).getByRole('button', { name: 'Confirm with a fresh sign-in' }));
+    // Retyped: Save is on again; a cancelled retry keeps it.
+    await userEvent.type(pw(c), PW);
+    expect(save(c)).not.toBeDisabled();
+    expect(c).not.toHaveTextContent(PW_AGAIN);
+    fireEvent.click(save(c));
     expect(open).toHaveBeenCalledTimes(3);
     act(() => cancelFreshAuth());
+    await waitFor(() => expect(save(c).hasAttribute('aria-disabled')).toBe(false));
+    expect(pw(c)).toHaveValue(PW);
 
     // A hostile refusal that echoes the password, at its field: shown without it.
     answerPut = () => json({ error: `relay refused the password ${PW}`, field: 'relay.password' }, 400);
-    await userEvent.type(pw(c), PW);
     fireEvent.click(save(c));
     await act(() => answer('c3'));
     await waitFor(() => expect(c).toHaveTextContent('relay refused the password'));
     expect(pw(c)).toHaveValue('');
     expect(pw(c)).toHaveAttribute('aria-invalid', 'true');
+    expect(save(c)).toBeDisabled();
     noPassword();
 
     // A field refusal lands under its field.
     answerPut = () => json({ error: 'dkim_rotate: too short', field: 'dkim_rotate' }, 400);
+    await userEvent.type(pw(c), PW);
     fireEvent.click(save(c));
     await act(() => answer('c4'));
     await waitFor(() => expect(dkim).toHaveAttribute('aria-invalid', 'true'));
@@ -346,6 +358,76 @@ describe('<SensitiveCard>', () => {
       expect(r.password).toBe(PW);
     }
     expect(await screen.findAllByText('Mail settings saved.')).not.toHaveLength(0);
+  });
+
+  it('an expired proof with the relay unchanged waits for the password; retyped, the save carries it', async () => {
+    const { open, answer } = fakePopup();
+    let answerPut: () => Response = () => refusal(403, 'A fresh sign-in is required.', 'fresh_auth_required');
+    const sent = serve({ [PUT]: () => answerPut() });
+    mount();
+    const c = await card();
+    const dkim = within(c).getByRole('textbox', { name: 'DKIM keys rotate every' });
+    await userEvent.clear(dkim);
+    await userEvent.type(dkim, '2160h');
+    await userEvent.type(pw(c), PW);
+    expect(words(c).textContent).toBe('2 changes');
+
+    // The expired proof: the password went with that PUT and is dropped.
+    fireEvent.click(save(c));
+    await act(() => answer('old-code'));
+    await waitFor(() => expect(pw(c)).toHaveAttribute('aria-invalid', 'true'));
+    expect(writes(sent)).toHaveLength(1);
+    expect((writes(sent)[0]!.body as { relay: Record<string, unknown> }).relay.password).toBe(PW);
+    expect(pw(c)).toHaveValue('');
+    expect(document.getElementById(pw(c).getAttribute('aria-errormessage')!)).toHaveTextContent(PW_AGAIN);
+    expect(c).toHaveTextContent('A fresh sign-in is required.');
+    expect(c).not.toHaveTextContent(PW_CLEARED);
+    expect(save(c)).toBeDisabled();
+    expect(within(c).queryByRole('button', { name: 'Confirm with a fresh sign-in' })).toBeNull();
+    // A Save click sends nothing and opens no window.
+    fireEvent.click(save(c));
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(writes(sent)).toHaveLength(1);
+    noPassword();
+
+    // Retyped: the save carries the password and the DKIM change.
+    answerPut = () => json(view());
+    await userEvent.type(pw(c), PW);
+    expect(save(c)).not.toBeDisabled();
+    expect(c).not.toHaveTextContent(PW_AGAIN);
+    fireEvent.click(save(c));
+    expect(open).toHaveBeenCalledTimes(2);
+    await act(() => answer('new-code'));
+    await waitFor(() => expect(writes(sent)).toHaveLength(2));
+    const body = writes(sent)[1]!.body as { dkim_rotate: string; relay: Record<string, unknown> };
+    expect(body.dkim_rotate).toBe('2160h');
+    expect(body.relay.password).toBe(PW);
+    expect(await screen.findAllByText('Mail settings saved.')).not.toHaveLength(0);
+    await waitFor(() => expect(pw(c)).toHaveValue(''));
+    expect(c).not.toHaveTextContent(PW_AGAIN);
+    noPassword();
+  });
+
+  it('a cancelled sign-in after a relay host edit keeps the password: Save on, no "type it again"', async () => {
+    const { open } = fakePopup();
+    const sent = serve();
+    mount();
+    const c = await card();
+    const host = within(c).getByRole('textbox', { name: 'Relay host' });
+    await userEvent.clear(host);
+    await userEvent.type(host, 'relay.example.com');
+    await userEvent.type(pw(c), PW);
+    fireEvent.click(save(c));
+    expect(open).toHaveBeenCalledTimes(1);
+    act(() => cancelFreshAuth());
+    await waitFor(() => expect(save(c).hasAttribute('aria-disabled')).toBe(false));
+    expect(writes(sent)).toEqual([]);
+    expect(pw(c)).toHaveValue(PW);
+    expect(save(c)).not.toBeDisabled();
+    expect(words(c).textContent).toBe('2 changes');
+    expect(c).not.toHaveTextContent(PW_AGAIN);
+    expect(c).not.toHaveTextContent(PW_CLEARED);
+    expect(pw(c)).not.toHaveAttribute('aria-invalid');
   });
 
   it('a refetch drops the password of a new host; Clear it or Discard lift the wait', async () => {

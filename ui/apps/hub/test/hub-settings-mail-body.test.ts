@@ -9,6 +9,7 @@ import type { MailBounds, MailSettingsView } from '@portcullis/api';
 import {
   changesOf,
   draftOf,
+  everydayBody,
   newQuotaRow,
   quotaField,
   sensitiveBody,
@@ -139,6 +140,38 @@ describe('mail save bodies', () => {
     expect(b.key).toBe('n-2');
     expect(quotaField(a, 'group')).toBe('quotas.record.n-1.group');
     expect(quotaField(d.quotas[0]!, 'bytes')).toBe('quotas.record.q-1.bytes');
+  });
+
+  it('rows saved before ids existed (id "") get distinct client keys and go without an id', () => {
+    const old = {
+      ...VIEW,
+      quotas: [
+        { id: '', group: 'family', bytes: 2 * GiB },
+        { id: 'q-1', group: 'team_b', bytes: 20 * GiB },
+        { id: '', group: 'guests', bytes: GiB },
+      ],
+    } as MailSettingsView;
+    const d = draftOf(old);
+    expect(d.quotas).toEqual([
+      { key: 'n-1', group: 'family', gib: '2' },
+      { id: 'q-1', key: 'q-1', group: 'team_b', gib: '20' },
+      { key: 'n-2', group: 'guests', gib: '1' },
+    ]);
+    expect(new Set(d.quotas.map((q) => q.key)).size).toBe(3);
+    // Deterministic, so an untouched draft counts no changes.
+    expect(draftOf(old)).toEqual(d);
+    expect(changesOf(draftOf(old), d)).toBe(0);
+    // A new row's key is not taken by them.
+    expect(newQuotaRow(d.quotas).key).toBe('n-3');
+    expect(quotaField(d.quotas[0]!, 'group')).toBe('quotas.record.n-1.group');
+    // The everyday body and the sensitive save's carried part send them without an id.
+    const want = [
+      { group: 'family', bytes: 2 * GiB },
+      { id: 'q-1', group: 'team_b', bytes: 20 * GiB },
+      { group: 'guests', bytes: GiB },
+    ];
+    expect(settingsBody(d).quotas).toEqual(want);
+    expect(everydayBody(old).quotas).toEqual(want);
   });
 
   it('the sensitive body: relay null, password only when typed, "" to clear', () => {

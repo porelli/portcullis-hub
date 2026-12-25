@@ -211,7 +211,6 @@ func TestNoMailCredentialTool(t *testing.T) {
 	}
 }
 
-// TestMainDomainMailFixOpPoll: a DMARC promote on the main domain runs
 // mailSettingsBody is a PUT /api/mail/settings body: the saved everyday
 // settings and the given extra keys (raw JSON members, "" = none).
 func mailSettingsBody(extra string) string {
@@ -298,6 +297,7 @@ func TestMailSettingsQuotaRecordsHTTP(t *testing.T) {
 	}
 }
 
+// TestMainDomainMailFixOpPoll: a DMARC promote on the main domain runs
 // under _domain.<main> and GET /api/domains/{main}/op answers its record
 // (contract §14.6: the main domain's mail fixes poll there too).
 func TestMainDomainMailFixOpPoll(t *testing.T) {

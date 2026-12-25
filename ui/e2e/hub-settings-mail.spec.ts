@@ -20,6 +20,7 @@ import { expect, expectNoA11yViolations, expectNoHorizontalScroll, settle, test 
 import { MAIL_REASON, isPhone, openSettings } from './hub-settings-fixtures';
 import {
   FRESH_CODE,
+  FRESH_REFUSAL,
   MAILCOW,
   PENDING,
   RECORDED_MAIL,
@@ -312,34 +313,42 @@ for (const theme of ['dark', 'light'] as const) {
       await expectNoHorizontalScroll(page);
     });
 
-    test('sensitive save: an expired proof, then the FreshNote retry', async ({ page, pageErrors }) => {
+    test('sensitive save: an expired proof waits for the password, then the retry', async ({ page, pageErrors }) => {
       const routes = await routeMail(page, 'fresh-needed');
       await openMail(page);
       const form = card(page, 'mail-sensitive');
       const pw = form.locator('#mail-relay-pw');
+      const save = form.locator('[data-mail-act="sensitive-save"]');
       await form.locator('#mail-dkim-rotate').fill('4320h');
       await pw.fill(RELAY_PW);
       await expect(form.locator('[data-card-changes]')).toHaveText('2 changes');
-      await clickFresh(page, form.locator('[data-mail-act="sensitive-save"]'));
+      // Uncontrolled: the typed value never reaches the value attribute.
+      expect((await pw.getAttribute('value')) ?? '').toBe('');
+      await clickFresh(page, save);
 
-      // The Hub asked for a new proof: FreshNote; the password isn't kept.
-      const note = form.locator('[data-ssh-fresh]');
-      await expect(note).toContainText('This change needs a fresh sign-in.');
+      // The Hub asked for a new proof: the password isn't kept, and the
+      // draft waits for it (no FreshNote retry, Save off), relay unchanged or not.
+      await expect(form).toContainText(FRESH_REFUSAL);
       await expect(pw).toHaveValue('');
-      await expect(form.locator('[data-mail-relay-pw-cleared]')).toBeVisible();
+      await expect(form).toContainText('Type the relay password again, tick Clear it, or Discard.');
+      await expect(pw).toHaveAttribute('aria-invalid', 'true');
+      await expect(form.locator('[data-ssh-fresh]')).toHaveCount(0);
+      await expect(save).toBeDisabled();
       await expectNoPassword(page);
 
-      // Its retry opens a new window from that click, and saves.
-      await clickFresh(page, note.getByRole('button', { name: 'Confirm with a fresh sign-in' }));
+      // Retyped: the retry is a new Save click, a new window, and it carries the password.
+      await pw.fill(RELAY_PW);
+      await expect(save).toBeEnabled();
+      await clickFresh(page, save);
       await expect(toast(page, 'Mail settings saved.')).toBeVisible();
+      await expect(pw).toHaveValue('');
       await expect(form.locator('#mail-dkim-rotate')).toHaveValue('4320h');
       expect(routes.authorizes).toHaveLength(2);
       const puts = routes.sent.filter((s) => s.path === '/api/mail/settings');
       expect(puts).toHaveLength(2);
       expect(puts[0]!.body).toMatchObject({ dkim_rotate: '4320h', code: FRESH_CODE, relay: { password: RELAY_PW } });
-      // The retry never re-sends the password: absent keeps the saved one.
-      expect(puts[1]!.body).toMatchObject({ dkim_rotate: '4320h', code: FRESH_CODE });
-      expect((puts[1]!.body as { relay: Record<string, unknown> }).relay).not.toHaveProperty('password');
+      // The retry carries the password the admin typed again.
+      expect(puts[1]!.body).toMatchObject({ dkim_rotate: '4320h', code: FRESH_CODE, relay: { password: RELAY_PW } });
       await expectNoPassword(page);
       allowFailedLoad(pageErrors, 403);
     });
