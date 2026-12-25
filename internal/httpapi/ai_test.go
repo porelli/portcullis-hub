@@ -579,3 +579,63 @@ func checkAuditAdminOnly(t *testing.T, e *instEnv, path string) {
 		t.Errorf("no user %s = %d %s, want 403", path, code, b)
 	}
 }
+
+// TestModelProvidersKinds (Hub UI Plan 7e): GET /api/ai/providers answers
+// providers exactly as before plus kinds (hub.ProviderKindViews); GET
+// /api/ai/settings gains bounds; both on the Hub listener only (the
+// people listener 404), admins only (TestAIRoutesAdminOnly).
+func TestModelProvidersKinds(t *testing.T) {
+	e, _ := aiEnv(t)
+	mustDo(t, e.hub, "root", "POST", "/api/ai/providers", ollamaBody, 201)
+	var l struct {
+		Providers json.RawMessage  `json:"providers"`
+		Kinds     []map[string]any `json:"kinds"`
+	}
+	b := mustDo(t, e.hub, "root", "GET", "/api/ai/providers", "", 200)
+	if err := json.Unmarshal([]byte(b), &l); err != nil {
+		t.Fatal(err)
+	}
+	var top map[string]any
+	json.Unmarshal([]byte(b), &top)
+	if len(top) != 2 {
+		t.Errorf("keys = %v, want providers and kinds", top)
+	}
+	want, _ := json.Marshal(e.s.Hub.ModelProviders(context.Background()))
+	if string(l.Providers) != string(want) {
+		t.Errorf("providers =\n%s\nwant\n%s", l.Providers, want)
+	}
+	var kinds []string
+	for _, k := range l.Kinds {
+		kinds = append(kinds, fmt.Sprint(k["kind"]))
+		// The test AI page declares openai_compatible and anthropic.
+		if off := k["kind"] == "openai_compatible" || k["kind"] == "anthropic"; k["offered"] != off {
+			t.Errorf("%v offered = %v", k["kind"], k["offered"])
+		}
+		if _, ok := k["fields"].([]any); !ok {
+			t.Errorf("%v fields = %v", k["kind"], k["fields"])
+		}
+	}
+	if strings.Join(kinds, ",") != "litellm,openai_compatible,anthropic,openai,google,bedrock,azure_openai" {
+		t.Errorf("kinds = %v", kinds)
+	}
+	if strings.Contains(b, `"value"`) {
+		t.Errorf("an answer has a value property: %s", b)
+	}
+
+	var s struct {
+		Bounds map[string]any `json:"bounds"`
+	}
+	json.Unmarshal([]byte(mustDo(t, e.hub, "root", "GET", "/api/ai/settings", "", 200)), &s)
+	if idle, _ := s.Bounds["offline_idle_days"].(map[string]any); idle["min"] != 1.0 || idle["max"] != 30.0 {
+		t.Errorf("bounds = %v", s.Bounds)
+	}
+	lim, _ := s.Bounds["limits"].(map[string]any)
+	if fan, _ := lim["fanout"].(map[string]any); fan["max"] != 4.0 || len(lim) != 7 {
+		t.Errorf("limits bounds = %v", s.Bounds["limits"])
+	}
+	for _, p := range []string{"/api/ai/providers", "/api/ai/settings"} {
+		if r, _ := doAs(t, e.ppl, "root", "GET", p, ""); r.StatusCode != 404 {
+			t.Errorf("people listener GET %s = %d, want 404", p, r.StatusCode)
+		}
+	}
+}

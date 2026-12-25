@@ -39,3 +39,25 @@ func TestAISettingsLoad(t *testing.T) {
 		}
 	}
 }
+
+// TestAILimitKeys: AILimitKeys and AILimits.Value cover every AILimits
+// field by its JSON key (the bounds table can't miss a limit).
+func TestAILimitKeys(t *testing.T) {
+	rt := reflect.TypeOf(AILimits{})
+	var tags []string
+	for i := range rt.NumField() {
+		tags = append(tags, strings.Split(rt.Field(i).Tag.Get("json"), ",")[0])
+	}
+	if !reflect.DeepEqual(tags, AILimitKeys) {
+		t.Fatalf("AILimitKeys = %v, fields %v", AILimitKeys, tags)
+	}
+	l := AILimits{ResourceRPM: 1, ResourceBurst: 2, PersonRPM: 3, ToolCallsRPM: 4, ConfirmationsPerHour: 5, MintsPerMinute: 6, Fanout: 7}
+	for i, k := range AILimitKeys {
+		if l.Value(k) != i+1 {
+			t.Errorf("Value(%s) = %d", k, l.Value(k))
+		}
+	}
+	if AILimitMaxOf("fanout") != AIFanoutMax || AILimitMaxOf("person_rpm") != AILimitMax {
+		t.Error("AILimitMaxOf")
+	}
+}
