@@ -19,7 +19,7 @@ import { IMPERSONATING, json, makeSession } from '../../../../../packages/ui/tes
 import { FA, fakePopup, renderSSH, serveSSH, writes } from '../../ssh/test-helpers';
 import { SectionStatusLine, SectionStatusProvider } from '../section-status';
 import { SshSection } from '../sections/ssh';
-import { SSH_SAVED, changesText } from './ssh-section';
+import { FRESH_RAISE_TTL, FRESH_TURN_ON, SSH_SAVED, changesText, freshText } from './ssh-section';
 
 vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(''),
@@ -160,7 +160,15 @@ describe('<SSHSection>', () => {
     });
     expect(writes(sent)).toHaveLength(1);
     expect(writes(sent)[0]!.body).toEqual({ enabled: true, default_ttl_hours: 8 });
-    expect(screen.getByRole('alert').textContent).toBe('A fresh sign-in is required.');
+    // The amber note in the card's body (between the fields and the facts), in its own words, announced; no red line.
+    expect(note.querySelector('p')!.textContent).toBe(FRESH_TURN_ON);
+    expect(note.parentElement!.getAttribute('role')).toBe('status');
+    const card = screen.getByRole('region', { name: 'SSH' });
+    expect(sw.compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const facts = within(card).getByRole('heading', { name: 'Certificate authorities' });
+    expect(note.compareDocumentPosition(facts) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(card.querySelector('[data-card-changes]')!.compareDocumentPosition(note) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
     expect(words()).toBe('SSH access switched on');
     await waitFor(() => expect(countsInvalidated(client)).toBe(true));
     expect((await axe(container, AXE_RULES)).violations).toEqual([]);
@@ -171,14 +179,19 @@ describe('<SSHSection>', () => {
     cancelFreshAuth();
     await waitFor(() => expect(within(note).getByRole('button', { name: 'Confirm with a fresh sign-in' })).not.toBeDisabled());
     expect(words()).toBe('SSH access switched on');
-    expect(screen.getAllByRole('alert')).toHaveLength(1);
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(note.querySelector('p')!.textContent).toBe(FRESH_TURN_ON);
     expect(writes(sent)).toHaveLength(1);
 
     // Again: the window opens before the click returns, then the proof goes with the same body.
+    // Save is busy while it runs: no second proof-less PUT.
     seedCounts(client);
     const again = fakePopup();
     fireEvent.click(within(note).getByRole('button', { name: 'Confirm with a fresh sign-in' }));
     expect(again.open).toHaveBeenCalledTimes(2);
+    await waitFor(() => expect(saveBtn().getAttribute('aria-disabled')).toBe('true'));
+    fireEvent.click(saveBtn());
+    expect(writes(sent)).toHaveLength(1);
     await again.answer('proof-ssh');
     expect(await screen.findByText(SSH_SAVED)).toBeTruthy();
     expect(writes(sent)).toHaveLength(2);
@@ -212,6 +225,36 @@ describe('<SSHSection>', () => {
     expect(words()).toBe('No changes');
     expect(countsInvalidated(client)).toBe(true);
     await waitFor(() => expect(status()).toBe('SSH access is on · certificates last 4 h by default'));
+  });
+
+  it('raising the lifetime: the note in its own words; another refusal stays under the footer', async () => {
+    let fail = false;
+    const { container, sent } = mount({
+      'GET /api/ssh/settings': () => json(settings({ default_ttl_hours: 8 })),
+      'PUT /api/ssh/settings': () => (fail ? new Response('ssh: store down', { status: 500 }) : FRESH()),
+    });
+    const ttl = (await screen.findByRole('combobox', { name: 'Default certificate lifetime' })) as HTMLSelectElement;
+    await userEvent.selectOptions(ttl, '10');
+    await userEvent.click(saveBtn());
+    const note = await waitFor(() => {
+      const n = container.querySelector<HTMLElement>('[data-ssh-fresh]');
+      if (!n) throw new Error('no note');
+      return n;
+    });
+    expect(note.querySelector('p')!.textContent).toBe(FRESH_RAISE_TTL);
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(writes(sent)[0]!.body).toEqual({ enabled: true, default_ttl_hours: 10 });
+
+    // Another draft: the note (and its retry for the old body) goes.
+    await userEvent.selectOptions(ttl, '4');
+    expect(container.querySelector('[data-ssh-fresh]')).toBeNull();
+    fail = true;
+    await userEvent.click(saveBtn());
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('ssh: store down');
+    expect(document.querySelector('[data-card-changes]')!.compareDocumentPosition(alert) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(container.querySelector('[data-ssh-fresh]')).toBeNull();
+    expect((await axe(container, AXE_RULES)).violations).toEqual([]);
   });
 
   it('Copy copies the exact key', async () => {
@@ -268,9 +311,16 @@ describe('<SSHSection>', () => {
     expect(ttl).toBeDisabled();
     expect(sw).toHaveAccessibleDescription(expect.stringContaining(READ_ONLY_REASON));
     expect(ttl).toHaveAccessibleDescription(expect.stringContaining(READ_ONLY_REASON));
-    expect(within(card).getByRole('button', { name: /^Save/ })).toBeDisabled();
-    expect(within(card).getByRole('button', { name: 'Discard' })).toBeDisabled();
     expect(within(card).getAllByText(READ_ONLY_REASON)).toHaveLength(1);
+    // Save and Discard are blocked as writes (not only for 0 changes): each points at the one reason line.
+    const reason = within(card).getByText(READ_ONLY_REASON);
+    expect(reason.id).not.toBe('');
+    for (const b of [within(card).getByRole('button', { name: /^Save/ }), within(card).getByRole('button', { name: 'Discard' })]) {
+      expect(b).toBeDisabled();
+      expect(b.getAttribute('aria-disabled')).toBe('true');
+      expect((b.getAttribute('aria-describedby') || '').split(' ')).toContain(reason.id);
+      expect(b).toHaveAccessibleDescription(READ_ONLY_REASON);
+    }
     await userEvent.click(sw);
     expect(words()).toBe('No changes');
 
@@ -282,6 +332,19 @@ describe('<SSHSection>', () => {
     expect(writeText).toHaveBeenCalledWith(USER_CA);
     expect(writes(sent)).toEqual([]);
     expect((await axe(container, AXE_RULES)).violations).toEqual([]);
+  });
+});
+
+describe('freshText', () => {
+  it('switching on, only the lifetime raised, else the generic sentence', () => {
+    const off8 = { enabled: false, default_ttl_hours: 8 };
+    const on8 = { enabled: true, default_ttl_hours: 8 };
+    expect(freshText(off8, on8)).toBe(FRESH_TURN_ON);
+    expect(freshText(off8, { enabled: true, default_ttl_hours: 12 })).toBe(FRESH_TURN_ON);
+    expect(freshText(on8, { enabled: true, default_ttl_hours: 10 })).toBe(FRESH_RAISE_TTL);
+    expect(freshText(on8, { enabled: false, default_ttl_hours: 10 })).toBeUndefined();
+    expect(freshText(on8, { enabled: true, default_ttl_hours: 4 })).toBeUndefined();
+    expect(freshText(on8, on8)).toBeUndefined();
   });
 });
 

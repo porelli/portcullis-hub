@@ -110,12 +110,23 @@ export function useSSHSettingsDraft(opts: SSHSettingsDraftOptions = {}) {
         setFailed({
           key,
           error: error ?? { kind: 'fresh_auth_required', by: [], text: '', status: 403 },
-          retry: (o) =>
-            r.retry(o).then(done, (err: unknown) => {
-              void invalidateSSH(qc);
-              void invalidateSettingsCounts(qc);
-              throw err;
-            }),
+          // Saving while the retry runs: Save is busy, so no second proof-less PUT goes out meanwhile.
+          // setSaving is no await: r.retry still opens the sign-in window inside the click.
+          retry: (o) => {
+            setSaving(true);
+            return r.retry(o).then(
+              (v) => {
+                setSaving(false);
+                done(v);
+              },
+              (err: unknown) => {
+                setSaving(false);
+                void invalidateSSH(qc);
+                void invalidateSettingsCounts(qc);
+                throw err;
+              }
+            );
+          },
         });
       },
       (err: unknown) => {

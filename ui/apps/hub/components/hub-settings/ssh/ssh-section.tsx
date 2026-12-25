@@ -17,9 +17,12 @@
  *     wrapping line each with Copy (the exact key);
  *   - <CardFooter fresh> (the lock icon) with changesText's words. Save
  *     sends without a proof (useSSHSettingsDraft); a fresh_auth_required
- *     refusal shows inline under the footer with Plan 6's <FreshNote>
- *     (data-ssh-fresh), whose click opens the sign-in window and sends the
- *     same body with the proof. A cancelled sign-in keeps the draft.
+ *     refusal shows Plan 6's amber <FreshNote> (data-ssh-fresh) in the
+ *     body, between the fields and the facts (the mockup), in
+ *     freshText's words and no red line; its click opens the sign-in
+ *     window and sends the same body with the proof, Save busy meanwhile.
+ *     A cancelled sign-in keeps the draft. Any other refusal shows under
+ *     the footer.
  *
  * While impersonating the switch, the lifetime, Save and Discard are off
  * with READ_ONLY_REASON (said once, every one of them described by it) and
@@ -33,6 +36,7 @@ import type { SSHSettingsView } from '@portcullis/api';
 import { Badge, Button, Mono, READ_ONLY_REASON, ReadOnlyReasonScope, Skeleton } from '@portcullis/ui';
 import { CardFooter } from '../card-footer';
 import { SettingsCard } from '../settings-card';
+import { FreshNote } from '../../ssh/fresh-note';
 import { useSectionStatus } from '../section-status';
 import { Keys, SSHSettingsFields, draftOf, useSSHSettingsDraft, type SSHDraft } from '../../ssh/ssh-settings';
 import { changesWords } from '../../../lib/hub-settings/draft';
@@ -48,6 +52,20 @@ export function changesText(server: SSHDraft, draft: SSHDraft): string {
   const changed = (Object.keys(server) as (keyof SSHDraft)[]).filter((k) => server[k] !== draft[k]);
   if (changed.length === 1 && changed[0] === 'enabled') return draft.enabled ? 'SSH access switched on' : 'SSH access switched off';
   return changesWords(changed.length);
+}
+
+export const FRESH_TURN_ON = 'Turning SSH access on needs a fresh sign-in.';
+export const FRESH_RAISE_TTL = 'Raising the default certificate lifetime needs a fresh sign-in.';
+
+/**
+ * The fresh note's words for the refused draft: switching on (alone or
+ * with the lifetime), only the lifetime raised, else FreshNote's own
+ * sentence (undefined).
+ */
+export function freshText(server: SSHDraft, draft: SSHDraft): string | undefined {
+  if (!server.enabled && draft.enabled) return FRESH_TURN_ON;
+  if (server.enabled === draft.enabled && draft.default_ttl_hours > server.default_ttl_hours) return FRESH_RAISE_TTL;
+  return undefined;
 }
 
 /** The Settings header's status line. */
@@ -166,8 +184,8 @@ export function SSHSection() {
           words={d.changes > 0 ? changesText(draftOf(view), draft) : changesWords(0)}
           saving={d.saving}
           stale={d.stale}
-          error={d.error}
-          retry={d.retry}
+          // A fresh refusal is the body's note (the mockup); any other refusal stays here.
+          error={d.retry ? null : d.error}
           onSave={d.save}
           onDiscard={d.discard}
         />
@@ -183,6 +201,8 @@ export function SSHSection() {
             </p>
           ) : null}
         </div>
+        {/* Always mounted, so the note is announced when it comes. */}
+        <div role="status">{d.retry ? <FreshNote retry={d.retry} text={freshText(draftOf(view), draft)} /> : null}</div>
         <Facts view={view} />
       </div>
     </SettingsCard>
