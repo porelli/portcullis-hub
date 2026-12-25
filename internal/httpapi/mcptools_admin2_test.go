@@ -479,6 +479,10 @@ func TestReadTools17bAnswer(t *testing.T) {
 			t.Errorf("%s = %q %v", c.tool, txt, isErr)
 		}
 	}
+	// get_hub_settings carries Settings → AI's bounds (Plan 7e).
+	if txt, _, _ := e.tool(t, "get_hub_settings", nil); !strings.Contains(txt, `"bounds":{"offline_idle_days":{"min":`) {
+		t.Errorf("get_hub_settings has no ai.bounds: %s", txt)
+	}
 	// Fix round 1: Hub-set instance variables aren't secrets by name —
 	// secretapp's hostname shows (PORTCULLIS_HOST_SECRETAPP, written into
 	// its env by the enable).

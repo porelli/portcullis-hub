@@ -82,7 +82,8 @@ paths:
       summary: Model providers
       description: >-
         Contract §15.12: every model provider (Settings → AI). Secrets shown as
-        {set, updated_at} only. Admins only.
+        {set, updated_at} only. kinds (Hub UI Plan 7e): every provider kind
+        with its words and fields, the UI renders from them. Admins only.
       responses:
         "200":
           description: The model providers.
@@ -101,18 +102,22 @@ paths:
       operationId: postAiProviders
       tags: [ai]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Add a model provider
+      description: >-
+        Contract §15.11–§15.12: a provider definition, never a secret field
+        (one is an unknown field: 400). A kind no installed AI page
+        declares is a 400. Audited ai.provider.add. Admins only.
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
-            schema: {}
+            schema: {$ref: "#/components/schemas/ModelProviderInput"}
       responses:
-        "200":
-          description: OK (schema todo)
+        "201":
+          description: Added.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/AIProviderAdded"}
         default:
           description: An error
           headers:
@@ -126,20 +131,25 @@ paths:
       operationId: putAiProvidersByName
       tags: [ai]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Change a model provider
+      description: >-
+        Contract §15.11–§15.12: the whole definition (its name and kind
+        can't change; its secrets are kept). restarts names the enabled AI
+        page instances re-delivered and restarted. Audited
+        ai.provider.update. Admins only.
       parameters:
         - {name: name, in: path, required: true, schema: {type: string}}
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
-            schema: {}
+            schema: {$ref: "#/components/schemas/ModelProviderInput"}
       responses:
         "200":
-          description: OK (schema todo)
+          description: Saved.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/AIProviderSaved"}
         default:
           description: An error
           headers:
@@ -152,15 +162,16 @@ paths:
       operationId: deleteAiProvidersByName
       tags: [ai]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Delete a model provider
+      description: >-
+        Contract §15.11: its secrets are removed. 409 with the in_use error
+        kind (X-Portcullis-Error-By instance:<id>,…) while any AI page
+        selects it. Audited ai.provider.delete. Admins only.
       parameters:
         - {name: name, in: path, required: true, schema: {type: string}}
       responses:
-        "200":
-          description: OK (schema todo)
-          content:
-            application/json:
-              schema: {}
+        "204":
+          description: Deleted.
         default:
           description: An error
           headers:
@@ -174,21 +185,29 @@ paths:
       operationId: putAiProvidersByNameSecretsByField
       tags: [ai]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Set or clear a provider secret
+      description: >-
+        Contract §15.11–§15.12: exactly one of {value} (write-only, never
+        answered, logged or quoted in an error) and {clear: true}. Answers
+        {set, updated_at} only, plus the AI pages it restarted. Audited
+        ai.provider.secret. Admins only.
       parameters:
         - {name: name, in: path, required: true, schema: {type: string}}
         - {name: field, in: path, required: true, schema: {type: string}}
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
-            schema: {}
+            schema:
+              oneOf:
+                - {$ref: "#/components/schemas/ProviderSecretValue"}
+                - {$ref: "#/components/schemas/ProviderSecretClear"}
       responses:
         "200":
-          description: OK (schema todo)
+          description: Set or cleared.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/ProviderSecretAnswer"}
         default:
           description: An error
           headers:
@@ -202,13 +221,17 @@ paths:
       operationId: getAiSettings
       tags: [ai]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Settings → AI
+      description: >-
+        Contract §15.11: the master switch, the AI clients, the Portcullis
+        MCPs, the connection length, the gate's limits, the allowed
+        origins, and the bounds a save checks. Admins only.
       responses:
         "200":
-          description: OK (schema todo)
+          description: The settings.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/AISettingsView"}
         default:
           description: An error
           headers:
@@ -221,18 +244,22 @@ paths:
       operationId: putAiSettings
       tags: [ai]
       x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      summary: Save Settings → AI
+      description: >-
+        Contract §15.11: only what changed. Outside the bounds (GET's
+        bounds; idle ≤ max) or an origin not https://<host>[:port] is a
+        400. Audited settings.ai with the changed keys. Admins only.
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
-            schema: {}
+            schema: {$ref: "#/components/schemas/AISettingsUpdate"}
       responses:
         "200":
-          description: OK (schema todo)
+          description: The settings as stored.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/AISettingsView"}
         default:
           description: An error
           headers:
@@ -10560,7 +10587,206 @@ components:
       additionalProperties: false
       properties:
         providers: {type: array, items: {$ref: "#/components/schemas/ProviderView"}}
-      required: [providers]
+        kinds: {type: array, items: {$ref: "#/components/schemas/ProviderKindView"}}
+      required: [providers, kinds]
+    ProviderKindView:
+      type: object
+      description: >-
+        A model provider kind as the UI renders it (contract §15.12
+        "Kinds"): the old UI's words, where its model traffic goes, whether
+        the model list can be fetched, whether an installed AI page offers
+        it (what an add checks), and its fields (non-secret first).
+      additionalProperties: false
+      properties:
+        kind:
+          type: string
+          description: >-
+            Contract §15.12's kind name. A plain string on purpose: the UI
+            renders every kind from this view, one it doesn't know included.
+        label: {type: string}
+        egress: {type: string, enum: [external, self_hosted, configured]}
+        fetch: {type: boolean}
+        offered: {type: boolean}
+        fields: {type: array, items: {$ref: "#/components/schemas/ProviderFieldSpec"}}
+      required: [kind, label, egress, fetch, offered, fields]
+    ProviderFieldSpec:
+      type: object
+      description: One field of a provider kind (words only, never a value).
+      additionalProperties: false
+      properties:
+        name: {type: string}
+        label: {type: string}
+        secret: {type: boolean}
+        required: {type: boolean}
+        input: {type: string, enum: [text, url, region, instance, deployments, password]}
+        note: {type: string}
+        options:
+          type: array
+          description: Input instance only, the installed LiteLLM instances (and litellm while installable), sorted.
+          items: {type: string}
+      required: [name, label, secret, required, input]
+    AIProviderAdded:
+      type: object
+      description: POST /api/ai/providers's answer (201).
+      additionalProperties: false
+      properties:
+        provider: {$ref: "#/components/schemas/ProviderView"}
+      required: [provider]
+    AIProviderSaved:
+      type: object
+      description: PUT /api/ai/providers/{name}'s answer.
+      additionalProperties: false
+      properties:
+        provider: {$ref: "#/components/schemas/ProviderView"}
+        restarts: {type: array, items: {type: string}}
+      required: [provider, restarts]
+    ModelProviderInput:
+      type: object
+      description: >-
+        A provider definition (POST and PUT /api/ai/providers…'s body):
+        never a secret field. The fields a kind doesn't take are left out;
+        credentials defaults to admin.
+      additionalProperties: false
+      properties:
+        name: {type: string}
+        label: {type: string}
+        kind: {type: string}
+        instance: {type: string}
+        base_url: {type: string}
+        region: {type: string}
+        instance_name: {type: string}
+        api_version: {type: string}
+        deployments: {type: object, additionalProperties: {type: string}}
+        models:
+          type: object
+          additionalProperties: false
+          properties:
+            fetch: {type: boolean}
+            list: {type: array, items: {type: string}}
+          required: [fetch]
+        credentials: {type: string, enum: [admin, per_person]}
+      required: [name, label, kind]
+    ProviderSecretValue:
+      type: object
+      description: Set a provider secret field (the value is write-only).
+      additionalProperties: false
+      properties:
+        value: {type: string, writeOnly: true}
+      required: [value]
+    ProviderSecretClear:
+      type: object
+      description: Clear a provider secret field.
+      additionalProperties: false
+      properties:
+        clear: {type: boolean, enum: [true]}
+      required: [clear]
+    ProviderSecretAnswer:
+      type: object
+      description: The secret route's answer, never the value, and the AI pages it restarted.
+      additionalProperties: false
+      properties:
+        set: {type: boolean}
+        updated_at: {type: string, format: date-time}
+        generated: {type: boolean}
+        restarts: {type: array, items: {type: string}}
+      required: [set, restarts]
+    AISettingsView:
+      type: object
+      description: GET /api/ai/settings (and PUT's answer).
+      additionalProperties: false
+      properties:
+        enabled: {type: boolean}
+        gate_present: {type: boolean}
+        clients: {$ref: "#/components/schemas/AIClients"}
+        portcullis_admin: {type: boolean}
+        portcullis_people: {type: boolean}
+        offline_idle_days: {type: integer}
+        offline_max_days: {type: integer}
+        limits: {$ref: "#/components/schemas/AILimits"}
+        allowed_origins: {type: array, items: {type: string}}
+        bounds: {$ref: "#/components/schemas/AIBounds"}
+      required: [enabled, gate_present, clients, portcullis_admin, portcullis_people, offline_idle_days, offline_max_days, limits, allowed_origins, bounds]
+    AIClients:
+      type: object
+      additionalProperties: false
+      properties:
+        claude: {$ref: "#/components/schemas/AIClient"}
+        claude_code: {$ref: "#/components/schemas/AIClient"}
+        generic: {$ref: "#/components/schemas/AIClient"}
+      required: [claude, claude_code, generic]
+    AIClient:
+      type: object
+      additionalProperties: false
+      properties:
+        offered: {type: boolean}
+        admin: {type: boolean}
+      required: [offered, admin]
+    AILimits:
+      type: object
+      additionalProperties: false
+      properties:
+        resource_rpm: {type: integer}
+        resource_burst: {type: integer}
+        person_rpm: {type: integer}
+        tool_calls_rpm: {type: integer}
+        confirmations_per_hour: {type: integer}
+        mints_per_minute: {type: integer}
+        fanout: {type: integer}
+      required: [resource_rpm, resource_burst, person_rpm, tool_calls_rpm, confirmations_per_hour, mints_per_minute, fanout]
+    AIBounds:
+      type: object
+      description: The inclusive bounds PUT /api/ai/settings checks (idle ≤ max on top).
+      additionalProperties: false
+      properties:
+        offline_idle_days: {$ref: "#/components/schemas/AIBound"}
+        offline_max_days: {$ref: "#/components/schemas/AIBound"}
+        limits:
+          type: object
+          description: Each limit's API key → its bounds.
+          additionalProperties: {$ref: "#/components/schemas/AIBound"}
+      required: [offline_idle_days, offline_max_days, limits]
+    AIBound:
+      type: object
+      additionalProperties: false
+      properties:
+        min: {type: integer}
+        max: {type: integer}
+      required: [min, max]
+    AISettingsUpdate:
+      type: object
+      description: PUT /api/ai/settings's body, only what changed (every key may be left out).
+      additionalProperties: false
+      properties:
+        enabled: {type: boolean}
+        clients:
+          type: object
+          additionalProperties: false
+          properties:
+            claude: {$ref: "#/components/schemas/AIClientUpdate"}
+            claude_code: {$ref: "#/components/schemas/AIClientUpdate"}
+            generic: {$ref: "#/components/schemas/AIClientUpdate"}
+        portcullis_admin: {type: boolean}
+        portcullis_people: {type: boolean}
+        offline_idle_days: {type: integer}
+        offline_max_days: {type: integer}
+        limits:
+          type: object
+          additionalProperties: false
+          properties:
+            resource_rpm: {type: integer}
+            resource_burst: {type: integer}
+            person_rpm: {type: integer}
+            tool_calls_rpm: {type: integer}
+            confirmations_per_hour: {type: integer}
+            mints_per_minute: {type: integer}
+            fanout: {type: integer}
+        allowed_origins: {type: array, items: {type: string}}
+    AIClientUpdate:
+      type: object
+      additionalProperties: false
+      properties:
+        offered: {type: boolean}
+        admin: {type: boolean}
     ProviderView:
       type: object
       description: One model provider (Settings → AI).

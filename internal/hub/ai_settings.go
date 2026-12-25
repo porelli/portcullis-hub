@@ -35,6 +35,37 @@ type AISettingsView struct {
 	OfflineMaxDays   int             `json:"offline_max_days"`
 	Limits           state.AILimits  `json:"limits"`
 	AllowedOrigins   []string        `json:"allowed_origins"`
+	// Bounds are SaveAISettings' own bounds (Hub UI Plan 7e: the UI
+	// refuses a value outside them at the field, never its own numbers).
+	Bounds AIBounds `json:"bounds"`
+}
+
+// AIBound is a setting's inclusive bounds.
+type AIBound struct {
+	Min int `json:"min"`
+	Max int `json:"max"`
+}
+
+// AIBounds are the bounds SaveAISettings checks (state.AISettings.CheckDays
+// and AILimits.CheckLimits read the same constants), by the API's keys;
+// idle ≤ max is checked on top.
+type AIBounds struct {
+	OfflineIdleDays AIBound            `json:"offline_idle_days"`
+	OfflineMaxDays  AIBound            `json:"offline_max_days"`
+	Limits          map[string]AIBound `json:"limits"`
+}
+
+// aiBounds are the bounds of Settings → AI.
+func aiBounds() AIBounds {
+	b := AIBounds{
+		OfflineIdleDays: AIBound{state.AIOfflineIdleMin, state.AIOfflineIdleMax},
+		OfflineMaxDays:  AIBound{state.AIOfflineMaxMin, state.AIOfflineMaxMax},
+		Limits:          make(map[string]AIBound, len(state.AILimitKeys)),
+	}
+	for _, k := range state.AILimitKeys {
+		b.Limits[k] = AIBound{state.AILimitMin, state.AILimitMaxOf(k)}
+	}
+	return b
 }
 
 // AISettingsUpdate is PUT /api/ai/settings: only what changed (nil =
@@ -84,6 +115,7 @@ func (h *Hub) AISettings() AISettingsView {
 		PortcullisAdmin: a.PortcullisAdmin, PortcullisPeople: a.PortcullisPeople,
 		OfflineIdleDays: a.OfflineIdleDays, OfflineMaxDays: a.OfflineMaxDays,
 		Limits: a.Limits, AllowedOrigins: append([]string{}, a.AllowedOrigins...),
+		Bounds: aiBounds(),
 	}
 }
 

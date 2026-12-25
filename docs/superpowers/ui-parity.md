@@ -17,10 +17,10 @@ Columns: area | item | old source file:line | old test files | new test.
 | Backups (Plan 4) | 46 / 46 |
 | Doctor + Usage + Live (Plan 5) | 135 / 135 |
 | Access (Plan 6) | 49 / 49 |
-| Settings (Plan 7) | 414 / 479 |
+| Settings (Plan 7) | 468 / 479 |
 | Audit + confirm page (Plan 8) | 27 / 27 |
 | people.<domain> (Plan 9) | 0 / 462 |
-| Total | 1254 / 1806 |
+| Total | 1308 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -880,7 +880,7 @@ Columns: area | item | old source file:line | old test files | new test.
 
 ## Settings (Plan 7)
 
-- [ ] Settings (Plan 7) | test `TestAdminAIUIStatic` | internal/httpapi/webui_ai_test.go:16 | webui_ai_test.go | new test: —
+- [x] Settings (Plan 7) | test `TestAdminAIUIStatic` | internal/httpapi/webui_ai_test.go:16 | webui_ai_test.go | new test: ui/apps/hub/test/hub-settings-ai-safety.test.ts::secrets, exact texts and no markup in the AI settings code
 - [x] Settings (Plan 7) | test `TestDNSPanelAsset` | internal/httpapi/webui_dns_test.go:18 | webui_dns_test.go | new test: ui/apps/hub/test/network-safety.test.ts::no markup, storage or cached credentials; DNS routes; never disables signing; hub only
 - [x] Settings (Plan 7) | test `TestDNSPanelEmbedded` | internal/httpapi/webui_dns_test.go:52 | webui_dns_test.go | new test: ui/apps/hub/components/hub-settings/network/domains-card.test.tsx::DNS toggles the detail row per domain
 - [x] Settings (Plan 7) | test `TestMainDomainRowReadOnly` | internal/httpapi/webui_dns_test.go:83 | webui_dns_test.go | new test: ui/apps/hub/components/hub-settings/network/domains-card.test.tsx::main row first, read-only, then added rows
@@ -1044,7 +1044,7 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Settings (Plan 7) | id `#mail-settings-root` | web/index.html:1069 | webui_settingsnav_test.go | new test: ui/apps/hub/components/hub-settings/mail/mail-section.test.tsx::renders in #mail-settings-root with the cards in order and the status line
 - [x] Settings (Plan 7) | id `#settings-ai` | web/index.html:1072 | — | new test: ui/apps/hub/components/hub-settings/settings-page.test.tsx::frames hold the old roots in order
 - [x] Settings (Plan 7) | value `data-settings-section="ai"` | web/index.html:1072 | webui_marketplace_test.go, webui_settingsnav_test.go | new test: ui/apps/hub/components/hub-settings/settings-page.test.tsx::frames hold the old roots in order
-- [ ] Settings (Plan 7) | id `#ai-root` | web/index.html:1079 | webui_settingsnav_test.go | new test: —
+- [x] Settings (Plan 7) | id `#ai-root` | web/index.html:1079 | webui_settingsnav_test.go | new test: ui/apps/hub/components/hub-settings/sections/ai.test.tsx::renders in #ai-root with the status line and jump links
 - [x] Settings (Plan 7) | id `#settings-servers` | web/index.html:1082 | webui_ha_test.go | new test: ui/apps/hub/components/hub-settings/settings-page.test.tsx::frames hold the old roots in order
 - [x] Settings (Plan 7) | value `data-settings-section="servers"` | web/index.html:1082 | webui_settingsnav_test.go | new test: ui/apps/hub/components/hub-settings/settings-page.test.tsx::frames hold the old roots in order
 - [x] Settings (Plan 7) | id `#servers-root` | web/index.html:1088 | webui_settingsnav_test.go | new test: ui/apps/hub/components/hub-settings/sections/servers.test.tsx::mounts in #servers-root; HA in #ha-section #ha-root on kubernetes only
@@ -1062,8 +1062,8 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Settings (Plan 7) | hook `data-src-sync` | web/index.html:1130 | webui_apps_test.go, webui_settingsnav_test.go | new test: —
 - [ ] Settings (Plan 7) | id `#source-sync-status` | web/index.html:1132 | webui_settingsnav_test.go | new test: —
 - [x] Settings (Plan 7) | id `#toast` | web/index.html:1138 | webui_settingsnav_test.go | new test: ui/apps/hub/components/hub-settings/apply-switch.test.tsx::applies at once with a toast; a refusal stays inline and the switch is unchanged
-- [ ] Settings (Plan 7) | id `#ai-modal` | web/index.html:1155 | — | new test: —
-- [ ] Settings (Plan 7) | id `#ai-modal-box` | web/index.html:1156 | — | new test: —
+- [x] Settings (Plan 7) | id `#ai-modal` | web/index.html:1155 | — | new test: ui/apps/hub/components/hub-settings/ai/provider-sheet.test.tsx::add: kinds from the API, ids and hooks
+- [x] Settings (Plan 7) | id `#ai-modal-box` | web/index.html:1156 | — | new test: ui/apps/hub/components/hub-settings/ai/provider-sheet.test.tsx::add: kinds from the API, ids and hooks
 - [x] Settings (Plan 7) | route `/^settings\/(network\|ai)\?(.+)$/` | web/index.html:1344 | webui_backups_test.go, webui_doctorlink_test.go, webui_marketplace_test.go, webui_nav_test.go, webui_settingsnav_test.go | new test: ui/e2e/settings-shell.spec.ts::old hashes land
 - [x] Settings (Plan 7) | route `/^settings(?:\/([a-z]+))?$/` | web/index.html:1345 | webui_backups_test.go, webui_doctorlink_test.go, webui_marketplace_test.go, webui_nav_test.go, webui_settingsnav_test.go | new test: ui/e2e/settings-shell.spec.ts::old hashes land
 - [x] Settings (Plan 7) | hook `data-cred` | web/index.html:2045 | webui_mysignin_test.go, webui_totp_test.go | moved from Apps, Marketplace, instance pages (Plan 3): Settings deep links (#settings/network?token=…) | new test: ui/apps/hub/components/hub-settings/network/add-domain-sheet.test.tsx::fields follow the provider from the API
@@ -1078,55 +1078,55 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Settings (Plan 7) | id `#domain-name` | web/index.html:2240 | webui_settingsnav_test.go | new test: ui/apps/hub/components/hub-settings/network/add-domain-sheet.test.tsx::fields follow the provider from the API
 - [x] Settings (Plan 7) | id `#domain-creds` | web/index.html:2242 | — | new test: ui/apps/hub/components/hub-settings/network/add-domain-sheet.test.tsx::fields follow the provider from the API
 - [x] Settings (Plan 7) | confirm `'Remove ' + name + '? Its records and website certificate (HTTPS) are removed. …` | web/index.html:2312 | — | new test: ui/apps/hub/components/hub-settings/network/remove-domain.test.tsx::dialog words; in use refuses in the dialog; a warning becomes a note
-- [ ] Settings (Plan 7) | id `#ai-providers` | web/index.html:2395 | — | new test: —
-- [ ] Settings (Plan 7) | hook `data-ai-no-gate` | web/index.html:2402 | — | new test: —
-- [ ] Settings (Plan 7) | id `#ai-settings-form` | web/index.html:2406 | — | new test: —
-- [ ] Settings (Plan 7) | hook `data-ai-client` | web/index.html:2417 | — | new test: —
-- [ ] Settings (Plan 7) | hook `data-ai-flag` | web/index.html:2417 | — | new test: —
-- [ ] Settings (Plan 7) | value `data-ai-flag="offered"` | web/index.html:2417 | — | new test: —
-- [ ] Settings (Plan 7) | value `data-ai-flag="admin"` | web/index.html:2418 | webui_anyfield_test.go, webui_pending_test.go, webui_picker_test.go, webui_signin_test.go | new test: —
-- [ ] Settings (Plan 7) | id `#ai-idle` | web/index.html:2428 | — | new test: —
-- [ ] Settings (Plan 7) | id `#ai-max` | web/index.html:2429 | — | new test: —
-- [ ] Settings (Plan 7) | hook `data-ai-limit` | web/index.html:2433 | — | new test: —
-- [ ] Settings (Plan 7) | id `#ai-lim-` | web/index.html:2433 | — | new test: —
-- [ ] Settings (Plan 7) | id `#ai-origins` | web/index.html:2436 | — | new test: —
-- [ ] Settings (Plan 7) | hook `data-ai-reach` | web/index.html:2438 | — | new test: —
-- [ ] Settings (Plan 7) | id `#ai-settings-result` | web/index.html:2440 | — | new test: —
-- [ ] Settings (Plan 7) | confirm `warn.join('\n\n') + '\n\nSave?'` | web/index.html:2490 | — | new test: —
-- [ ] Settings (Plan 7) | hook `data-ai-providers` | web/index.html:2506 | — | new test: —
-- [ ] Settings (Plan 7) | hook `data-ai-provider` | web/index.html:2513 | — | new test: —
-- [ ] Settings (Plan 7) | hook `data-ai-prov-edit` | web/index.html:2519 | — | new test: —
-- [ ] Settings (Plan 7) | hook `data-ai-prov-del` | web/index.html:2520 | — | new test: —
-- [ ] Settings (Plan 7) | hook `data-ai-prov-add` | web/index.html:2524 | — | new test: —
-- [ ] Settings (Plan 7) | id `#ai-providers-result` | web/index.html:2524 | — | new test: —
-- [ ] Settings (Plan 7) | confirm `'Delete model provider ' + (p.label \|\| name) + ' (' + name + ')? Its secrets ar…` | web/index.html:2538 | — | new test: —
-- [ ] Settings (Plan 7) | id `#ai-modal-title` | web/index.html:2566 | — | new test: —
-- [ ] Settings (Plan 7) | hook `data-ai-modal-close` | web/index.html:2568 | — | new test: —
-- [ ] Settings (Plan 7) | hook `data-mode` | web/index.html:2574 | — | new test: —
-- [ ] Settings (Plan 7) | hook `data-name` | web/index.html:2574 | webui_signin_test.go | new test: —
-- [ ] Settings (Plan 7) | id `#ai-prov-form` | web/index.html:2574 | — | new test: —
-- [ ] Settings (Plan 7) | id `#ai-prov-kind` | web/index.html:2575 | — | new test: —
-- [ ] Settings (Plan 7) | id `#ai-prov-name` | web/index.html:2578 | — | new test: —
-- [ ] Settings (Plan 7) | id `#ai-prov-label` | web/index.html:2580 | — | new test: —
-- [ ] Settings (Plan 7) | hook `data-ai-egress` | web/index.html:2581 | — | new test: —
-- [ ] Settings (Plan 7) | hook `data-ai-kind-fields` | web/index.html:2582 | — | new test: —
-- [ ] Settings (Plan 7) | hook `data-ai-prov-restarts` | web/index.html:2587 | — | new test: —
-- [ ] Settings (Plan 7) | id `#ai-prov-result` | web/index.html:2590 | — | new test: —
-- [ ] Settings (Plan 7) | hook `data-ai-secret` | web/index.html:2594 | webui_ai_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-ai-field` | web/index.html:2610 | — | new test: —
-- [ ] Settings (Plan 7) | id `#ai-prov-instance` | web/index.html:2610 | — | new test: —
-- [ ] Settings (Plan 7) | value `data-ai-field="instance"` | web/index.html:2610 | webui_dbupgrade_test.go, webui_nav_test.go, webui_signin_test.go | new test: —
-- [ ] Settings (Plan 7) | id `#ai-prov-deployments` | web/index.html:2617 | — | new test: —
-- [ ] Settings (Plan 7) | value `data-ai-field="deployments"` | web/index.html:2617 | — | new test: —
-- [ ] Settings (Plan 7) | id `#ai-prov-` | web/index.html:2619 | — | new test: —
-- [ ] Settings (Plan 7) | hook `data-ai-models` | web/index.html:2624 | — | new test: —
-- [ ] Settings (Plan 7) | id `#ai-prov-models` | web/index.html:2624 | — | new test: —
-- [ ] Settings (Plan 7) | hook `data-ai-fetch` | web/index.html:2626 | — | new test: —
-- [ ] Settings (Plan 7) | hook `data-ai-cred` | web/index.html:2627 | — | new test: —
-- [ ] Settings (Plan 7) | id `#ai-prov-cred` | web/index.html:2627 | — | new test: —
-- [ ] Settings (Plan 7) | id `#ai-sec-` | web/index.html:2639 | webui_ai_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-ai-secret-status` | web/index.html:2640 | — | new test: —
-- [ ] Settings (Plan 7) | hook `data-ai-secret-clear` | web/index.html:2641 | — | new test: —
+- [x] Settings (Plan 7) | id `#ai-providers` | web/index.html:2395 | — | new test: ui/apps/hub/components/hub-settings/ai/providers-card.test.tsx::rows, words and hooks
+- [x] Settings (Plan 7) | hook `data-ai-no-gate` | web/index.html:2402 | — | new test: ui/apps/hub/components/hub-settings/ai/ai-support-card.test.tsx::no gate note
+- [x] Settings (Plan 7) | id `#ai-settings-form` | web/index.html:2406 | — | new test: ui/apps/hub/components/hub-settings/ai/ai-support-card.test.tsx::no gate note
+- [x] Settings (Plan 7) | hook `data-ai-client` | web/index.html:2417 | — | new test: ui/apps/hub/components/hub-settings/ai/ai-support-card.test.tsx::clients, flags and labels
+- [x] Settings (Plan 7) | hook `data-ai-flag` | web/index.html:2417 | — | new test: ui/apps/hub/components/hub-settings/ai/ai-support-card.test.tsx::clients, flags and labels
+- [x] Settings (Plan 7) | value `data-ai-flag="offered"` | web/index.html:2417 | — | new test: ui/apps/hub/components/hub-settings/ai/ai-support-card.test.tsx::clients, flags and labels
+- [x] Settings (Plan 7) | value `data-ai-flag="admin"` | web/index.html:2418 | webui_anyfield_test.go, webui_pending_test.go, webui_picker_test.go, webui_signin_test.go | new test: ui/apps/hub/components/hub-settings/ai/ai-support-card.test.tsx::clients, flags and labels
+- [x] Settings (Plan 7) | id `#ai-idle` | web/index.html:2428 | — | new test: ui/apps/hub/components/hub-settings/ai/ai-support-card.test.tsx::bounds label the fields; out of range refused at the field and not sent
+- [x] Settings (Plan 7) | id `#ai-max` | web/index.html:2429 | — | new test: ui/apps/hub/components/hub-settings/ai/ai-support-card.test.tsx::bounds label the fields; out of range refused at the field and not sent
+- [x] Settings (Plan 7) | hook `data-ai-limit` | web/index.html:2433 | — | new test: ui/apps/hub/components/hub-settings/ai/ai-support-card.test.tsx::bounds label the fields; out of range refused at the field and not sent
+- [x] Settings (Plan 7) | id `#ai-lim-` | web/index.html:2433 | — | new test: ui/apps/hub/components/hub-settings/ai/ai-support-card.test.tsx::bounds label the fields; out of range refused at the field and not sent
+- [x] Settings (Plan 7) | id `#ai-origins` | web/index.html:2436 | — | new test: ui/apps/hub/components/hub-settings/ai/ai-support-card.test.tsx::origins and reach note
+- [x] Settings (Plan 7) | hook `data-ai-reach` | web/index.html:2438 | — | new test: ui/apps/hub/components/hub-settings/ai/ai-support-card.test.tsx::origins and reach note
+- [x] Settings (Plan 7) | id `#ai-settings-result` | web/index.html:2440 | — | new test: ui/apps/hub/components/hub-settings/ai/ai-support-card.test.tsx::save with consequences asks in a dialog
+- [x] Settings (Plan 7) | confirm `warn.join('\n\n') + '\n\nSave?'` | web/index.html:2490 | — | new test: ui/apps/hub/components/hub-settings/ai/ai-support-card.test.tsx::save with consequences asks in a dialog
+- [x] Settings (Plan 7) | hook `data-ai-providers` | web/index.html:2506 | — | new test: ui/apps/hub/components/hub-settings/ai/providers-card.test.tsx::rows, words and hooks
+- [x] Settings (Plan 7) | hook `data-ai-provider` | web/index.html:2513 | — | new test: ui/apps/hub/components/hub-settings/ai/providers-card.test.tsx::rows, words and hooks
+- [x] Settings (Plan 7) | hook `data-ai-prov-edit` | web/index.html:2519 | — | new test: ui/apps/hub/components/hub-settings/ai/providers-card.test.tsx::rows, words and hooks
+- [x] Settings (Plan 7) | hook `data-ai-prov-del` | web/index.html:2520 | — | new test: ui/apps/hub/components/hub-settings/ai/delete-provider.test.tsx::delete asks with its words; approve deletes
+- [x] Settings (Plan 7) | hook `data-ai-prov-add` | web/index.html:2524 | — | new test: ui/apps/hub/components/hub-settings/ai/providers-card.test.tsx::rows, words and hooks
+- [x] Settings (Plan 7) | id `#ai-providers-result` | web/index.html:2524 | — | new test: ui/apps/hub/components/hub-settings/ai/providers-card.test.tsx::rows, words and hooks
+- [x] Settings (Plan 7) | confirm `'Delete model provider ' + (p.label \|\| name) + ' (' + name + ')? Its secrets ar…` | web/index.html:2538 | — | new test: ui/apps/hub/components/hub-settings/ai/delete-provider.test.tsx::delete asks with its words; approve deletes
+- [x] Settings (Plan 7) | id `#ai-modal-title` | web/index.html:2566 | — | new test: ui/apps/hub/components/hub-settings/ai/provider-sheet.test.tsx::add: kinds from the API, ids and hooks
+- [x] Settings (Plan 7) | hook `data-ai-modal-close` | web/index.html:2568 | — | new test: ui/apps/hub/components/hub-settings/ai/provider-sheet.test.tsx::add: kinds from the API, ids and hooks
+- [x] Settings (Plan 7) | hook `data-mode` | web/index.html:2574 | — | new test: ui/apps/hub/components/hub-settings/ai/provider-sheet.test.tsx::add: kinds from the API, ids and hooks
+- [x] Settings (Plan 7) | hook `data-name` | web/index.html:2574 | webui_signin_test.go | new test: ui/apps/hub/components/hub-settings/ai/provider-sheet.test.tsx::add: kinds from the API, ids and hooks
+- [x] Settings (Plan 7) | id `#ai-prov-form` | web/index.html:2574 | — | new test: ui/apps/hub/components/hub-settings/ai/provider-sheet.test.tsx::add: kinds from the API, ids and hooks
+- [x] Settings (Plan 7) | id `#ai-prov-kind` | web/index.html:2575 | — | new test: ui/apps/hub/components/hub-settings/ai/provider-sheet.test.tsx::add: kinds from the API, ids and hooks
+- [x] Settings (Plan 7) | id `#ai-prov-name` | web/index.html:2578 | — | new test: ui/apps/hub/components/hub-settings/ai/provider-sheet.test.tsx::add: kinds from the API, ids and hooks
+- [x] Settings (Plan 7) | id `#ai-prov-label` | web/index.html:2580 | — | new test: ui/apps/hub/components/hub-settings/ai/provider-sheet.test.tsx::add: kinds from the API, ids and hooks
+- [x] Settings (Plan 7) | hook `data-ai-egress` | web/index.html:2581 | — | new test: ui/apps/hub/components/hub-settings/ai/provider-sheet.test.tsx::add: kinds from the API, ids and hooks
+- [x] Settings (Plan 7) | hook `data-ai-kind-fields` | web/index.html:2582 | — | new test: ui/apps/hub/components/hub-settings/ai/kind-fields.test.tsx::azure fields, deployments and the instance picker
+- [x] Settings (Plan 7) | hook `data-ai-prov-restarts` | web/index.html:2587 | — | new test: ui/apps/hub/components/hub-settings/ai/provider-sheet.test.tsx::edit shows the restart note
+- [x] Settings (Plan 7) | id `#ai-prov-result` | web/index.html:2590 | — | new test: ui/apps/hub/components/hub-settings/ai/provider-sheet.test.tsx::add: kinds from the API, ids and hooks
+- [x] Settings (Plan 7) | hook `data-ai-secret` | web/index.html:2594 | webui_ai_test.go | new test: ui/apps/hub/components/hub-settings/ai/secret-field.test.tsx::password only, never pre-filled; status and clear
+- [x] Settings (Plan 7) | hook `data-ai-field` | web/index.html:2610 | — | new test: ui/apps/hub/components/hub-settings/ai/kind-fields.test.tsx::azure fields, deployments and the instance picker
+- [x] Settings (Plan 7) | id `#ai-prov-instance` | web/index.html:2610 | — | new test: ui/apps/hub/components/hub-settings/ai/kind-fields.test.tsx::azure fields, deployments and the instance picker
+- [x] Settings (Plan 7) | value `data-ai-field="instance"` | web/index.html:2610 | webui_dbupgrade_test.go, webui_nav_test.go, webui_signin_test.go | new test: ui/apps/hub/components/hub-settings/ai/kind-fields.test.tsx::azure fields, deployments and the instance picker
+- [x] Settings (Plan 7) | id `#ai-prov-deployments` | web/index.html:2617 | — | new test: ui/apps/hub/components/hub-settings/ai/kind-fields.test.tsx::azure fields, deployments and the instance picker
+- [x] Settings (Plan 7) | value `data-ai-field="deployments"` | web/index.html:2617 | — | new test: ui/apps/hub/components/hub-settings/ai/kind-fields.test.tsx::azure fields, deployments and the instance picker
+- [x] Settings (Plan 7) | id `#ai-prov-` | web/index.html:2619 | — | new test: ui/apps/hub/components/hub-settings/ai/kind-fields.test.tsx::azure fields, deployments and the instance picker
+- [x] Settings (Plan 7) | hook `data-ai-models` | web/index.html:2624 | — | new test: ui/apps/hub/components/hub-settings/ai/kind-fields.test.tsx::azure fields, deployments and the instance picker
+- [x] Settings (Plan 7) | id `#ai-prov-models` | web/index.html:2624 | — | new test: ui/apps/hub/components/hub-settings/ai/kind-fields.test.tsx::azure fields, deployments and the instance picker
+- [x] Settings (Plan 7) | hook `data-ai-fetch` | web/index.html:2626 | — | new test: ui/apps/hub/components/hub-settings/ai/kind-fields.test.tsx::azure fields, deployments and the instance picker
+- [x] Settings (Plan 7) | hook `data-ai-cred` | web/index.html:2627 | — | new test: ui/apps/hub/components/hub-settings/ai/kind-fields.test.tsx::azure fields, deployments and the instance picker
+- [x] Settings (Plan 7) | id `#ai-prov-cred` | web/index.html:2627 | — | new test: ui/apps/hub/components/hub-settings/ai/kind-fields.test.tsx::azure fields, deployments and the instance picker
+- [x] Settings (Plan 7) | id `#ai-sec-` | web/index.html:2639 | webui_ai_test.go | new test: ui/apps/hub/components/hub-settings/ai/secret-field.test.tsx::password only, never pre-filled; status and clear
+- [x] Settings (Plan 7) | hook `data-ai-secret-status` | web/index.html:2640 | — | new test: ui/apps/hub/components/hub-settings/ai/secret-field.test.tsx::password only, never pre-filled; status and clear
+- [x] Settings (Plan 7) | hook `data-ai-secret-clear` | web/index.html:2641 | — | new test: ui/apps/hub/components/hub-settings/ai/secret-field.test.tsx::password only, never pre-filled; status and clear
 - [ ] Settings (Plan 7) | hook `data-src-remove` | web/index.html:5273 | webui_apps_test.go, webui_settingsnav_test.go | moved from Apps, Marketplace, instance pages (Plan 3): Settings → Sources | new test: —
 - [ ] Settings (Plan 7) | id `#no-sources` | web/index.html:5399 | — | new test: —
 - [ ] Settings (Plan 7) | confirm `'Remove source "' + name + '"? Apps from this source will be disabled.'` | web/index.html:5431 | — | new test: —
@@ -1350,7 +1350,7 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Settings (Plan 7) | hook `data-signin-pick-section` | web/signin.js:917 | webui_impersonation_test.go, webui_mysignin_test.go, webui_signin_test.go, webui_totp_test.go | new test: ui/apps/hub/components/settings/signin-template.test.tsx::default first with value "", the saved pick sends nothing, mtls has no select
 - [x] Settings (Plan 7) | hook `data-sentence` | web/signin.js:932 | webui_signin_test.go | new test: ui/apps/hub/components/settings/signin-template.test.tsx::default first with value "", the saved pick sends nothing, mtls has no select
 - [x] Settings (Plan 7) | hook `data-instance` | web/signin.js:939 | webui_signin_test.go | new test: ui/apps/hub/components/settings/signin-template.test.tsx::default first with value "", the saved pick sends nothing, mtls has no select
-- [ ] Settings (Plan 7) | hook `data-name` | web/signin.js:939 | webui_signin_test.go | new test: —
+- [x] Settings (Plan 7) | hook `data-name` | web/signin.js:939 | webui_signin_test.go | new test: ui/apps/hub/components/hub-settings/ai/provider-sheet.test.tsx::add: kinds from the API, ids and hooks
 - [x] Settings (Plan 7) | hook `data-saved` | web/signin.js:939 | webui_impersonation_test.go, webui_mysignin_test.go, webui_signin_test.go, webui_totp_test.go | new test: ui/apps/hub/components/settings/signin-template.test.tsx::default first with value "", the saved pick sends nothing, mtls has no select
 - [x] Settings (Plan 7) | hook `data-signin-pick` | web/signin.js:939 | webui_impersonation_test.go, webui_mysignin_test.go, webui_signin_test.go, webui_totp_test.go | new test: ui/apps/hub/components/settings/signin-template.test.tsx::default first with value "", the saved pick sends nothing, mtls has no select
 - [x] Settings (Plan 7) | hook `data-signin-pick-sentence` | web/signin.js:940 | webui_signin_test.go | new test: ui/apps/hub/components/settings/signin-template.test.tsx::default first with value "", the saved pick sends nothing, mtls has no select

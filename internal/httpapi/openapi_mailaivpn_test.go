@@ -90,10 +90,9 @@ func TestOpenAPIMailAIVPNSchemas(t *testing.T) {
 		OlderNotLoaded bool             `json:"older_not_loaded"`
 	}
 
-	// aiProvidersResponse is GET /api/ai/providers's answer.
-	type aiProvidersResponse struct {
-		Providers []hub.ProviderView `json:"providers"`
-	}
+	// aiProvidersResponse is GET /api/ai/providers's answer (Plan 7e
+	// added kinds: aiProvidersAnswer).
+	type aiProvidersResponse = aiProvidersAnswer
 
 	// vpnProviderBody is PUT /api/instances/{id}/vpn-provider's body.
 	type vpnProviderBody struct {

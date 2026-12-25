@@ -2553,3 +2553,237 @@ func TestOpenAPIServersHASchemas(t *testing.T) {
 		}
 	}
 }
+
+// Settings → AI's bodies and answers on the wire (Plan 7e Task 2). The
+// handlers write maps (aiProvidersAnswer, aiProviderAdded,
+// aiProviderSaved: TestModelProvidersKinds and TestProviderAPI pin
+// their keys) and decode types whose keys may each be left out (an
+// update: only what changed; a provider: credentials defaults to admin,
+// models to none): each wire type has its handler type's keys.
+type (
+	aiProvidersAnswer struct {
+		Providers []hub.ProviderView     `json:"providers"`
+		Kinds     []hub.ProviderKindView `json:"kinds"`
+	}
+	aiProviderAdded struct {
+		Provider hub.ProviderView `json:"provider"`
+	}
+	aiProviderSaved struct {
+		Provider hub.ProviderView `json:"provider"`
+		Restarts []string         `json:"restarts"`
+	}
+	aiSettingsUpdateWire struct {
+		Enabled          *bool                `json:"enabled,omitempty"`
+		Clients          *aiClientsUpdateWire `json:"clients,omitempty"`
+		PortcullisAdmin  *bool                `json:"portcullis_admin,omitempty"`
+		PortcullisPeople *bool                `json:"portcullis_people,omitempty"`
+		OfflineIdleDays  *int                 `json:"offline_idle_days,omitempty"`
+		OfflineMaxDays   *int                 `json:"offline_max_days,omitempty"`
+		Limits           *aiLimitsUpdateWire  `json:"limits,omitempty"`
+		AllowedOrigins   *[]string            `json:"allowed_origins,omitempty"`
+	}
+	aiClientsUpdateWire struct {
+		Claude     *aiClientUpdateWire `json:"claude,omitempty"`
+		ClaudeCode *aiClientUpdateWire `json:"claude_code,omitempty"`
+		Generic    *aiClientUpdateWire `json:"generic,omitempty"`
+	}
+	aiClientUpdateWire struct {
+		Offered *bool `json:"offered,omitempty"`
+		Admin   *bool `json:"admin,omitempty"`
+	}
+	aiLimitsUpdateWire struct {
+		ResourceRPM          *int `json:"resource_rpm,omitempty"`
+		ResourceBurst        *int `json:"resource_burst,omitempty"`
+		PersonRPM            *int `json:"person_rpm,omitempty"`
+		ToolCallsRPM         *int `json:"tool_calls_rpm,omitempty"`
+		ConfirmationsPerHour *int `json:"confirmations_per_hour,omitempty"`
+		MintsPerMinute       *int `json:"mints_per_minute,omitempty"`
+		Fanout               *int `json:"fanout,omitempty"`
+	}
+	modelProviderWire struct {
+		Name         string                `json:"name"`
+		Label        string                `json:"label"`
+		Kind         string                `json:"kind"`
+		Instance     string                `json:"instance,omitempty"`
+		BaseURL      string                `json:"base_url,omitempty"`
+		Region       string                `json:"region,omitempty"`
+		InstanceName string                `json:"instance_name,omitempty"`
+		APIVersion   string                `json:"api_version,omitempty"`
+		Deployments  map[string]string     `json:"deployments,omitempty"`
+		Models       *state.ProviderModels `json:"models,omitempty"`
+		Credentials  string                `json:"credentials,omitempty"`
+	}
+	// The secret route's two bodies (exactly one of them).
+	secretValueWire struct {
+		Value string `json:"value"`
+	}
+	secretClearWire struct {
+		Clear bool `json:"clear"`
+	}
+)
+
+// TestOpenAPISettingsAISchemas (Plan 7e Task 2): Settings → AI's
+// operations have their schemas, each answer and request body compared
+// with the Go type the handler writes or decodes; the secret route's
+// value is writeOnly and no answer has a value property; the enums the
+// UI switches on equal the Go constants.
+func TestOpenAPISettingsAISchemas(t *testing.T) {
+	spec := loadOpenAPI(t)
+	ty := func(v any) reflect.Type { return reflect.TypeOf(v) }
+	for _, w := range []struct{ wire, body reflect.Type }{
+		{ty(aiSettingsUpdateWire{}), ty(hub.AISettingsUpdate{})},
+		{ty(aiClientsUpdateWire{}), ty(hub.AIClientsUpdate{})},
+		{ty(aiClientUpdateWire{}), ty(hub.AIClientUpdate{})},
+		{ty(aiLimitsUpdateWire{}), ty(hub.AILimitsUpdate{})},
+		{ty(modelProviderWire{}), ty(state.ModelProvider{})},
+	} {
+		if got, want := wireKeys(w.wire), wireKeys(w.body); !slices.Equal(got, want) {
+			t.Errorf("%s keys %v, want %s's %v", w.wire, got, w.body, want)
+		}
+	}
+	var resps []map[string]any
+	for _, c := range []struct {
+		method, path, status string
+		resp, req            reflect.Type // nil: no body
+	}{
+		{"get", "/api/ai/settings", "200", ty(hub.AISettingsView{}), nil},
+		{"put", "/api/ai/settings", "200", ty(hub.AISettingsView{}), ty(aiSettingsUpdateWire{})},
+		{"get", "/api/ai/providers", "200", ty(aiProvidersAnswer{}), nil},
+		{"post", "/api/ai/providers", "201", ty(aiProviderAdded{}), ty(modelProviderWire{})},
+		{"put", "/api/ai/providers/{name}", "200", ty(aiProviderSaved{}), ty(modelProviderWire{})},
+		{"delete", "/api/ai/providers/{name}", "204", nil, nil},
+		{"put", "/api/ai/providers/{name}/secrets/{field}", "200", ty(providerSecretAnswer{}), nil},
+	} {
+		k := strings.ToUpper(c.method) + " " + c.path
+		op, ok := spec.Paths[c.path][c.method]
+		if !ok {
+			t.Errorf("spec lacks %s", k)
+			continue
+		}
+		if op.Schema == "todo" {
+			t.Errorf("%s is still x-portcullis-schema: todo", k)
+		}
+		if !slices.Contains(op.Tags, "ai") || op.Listener != "hub" {
+			t.Errorf("%s: tags %v listener %q, want ai on the hub listener", k, op.Tags, op.Listener)
+		}
+		resp, ok := op.Responses[c.status]
+		switch {
+		case !ok:
+			t.Errorf("%s: no %s answer", k, c.status)
+		case c.resp == nil:
+			if len(resp.Content) != 0 {
+				t.Errorf("%s %s: a body, the handler writes none", k, c.status)
+			}
+		case resp.Content["application/json"].Schema == nil:
+			t.Errorf("%s: no %s application/json answer", k, c.status)
+		default:
+			s := resp.Content["application/json"].Schema
+			resps = append(resps, s)
+			checkSchema(t, spec, k+" "+c.status, s, c.resp)
+		}
+		for st := range op.Responses {
+			if st != c.status && st != "default" {
+				t.Errorf("%s: answer %s, the handler's success is %s", k, st, c.status)
+			}
+		}
+		rs := op.RequestBody.Content["application/json"].Schema
+		switch {
+		case c.path == "/api/ai/providers/{name}/secrets/{field}":
+			// oneOf {value} (writeOnly) | {clear: true}.
+			if !op.RequestBody.Required {
+				t.Errorf("%s: requestBody.required = false", k)
+			}
+			alts := asList(rs["oneOf"])
+			if len(alts) != 2 {
+				t.Fatalf("%s request: want oneOf [value, clear], got %v", k, rs)
+			}
+			val, _ := alts[0].(map[string]any)
+			clr, _ := alts[1].(map[string]any)
+			checkSchema(t, spec, k+" request (value)", val, ty(secretValueWire{}))
+			checkSchema(t, spec, k+" request (clear)", clr, ty(secretClearWire{}))
+			if ref, ok := val["$ref"].(string); ok {
+				val = spec.Components.Schemas[strings.TrimPrefix(ref, "#/components/schemas/")]
+			}
+			if ref, ok := clr["$ref"].(string); ok {
+				clr = spec.Components.Schemas[strings.TrimPrefix(ref, "#/components/schemas/")]
+			}
+			vp, _ := val["properties"].(map[string]any)
+			if v, _ := vp["value"].(map[string]any); v["writeOnly"] != true {
+				t.Errorf("%s: value is not writeOnly: %v", k, v)
+			}
+			cp, _ := clr["properties"].(map[string]any)
+			if c, _ := cp["clear"].(map[string]any); fmt.Sprint(asList(c["enum"])) != "[true]" {
+				t.Errorf("%s: clear enum = %v, want [true]", k, c["enum"])
+			}
+		case c.req == nil:
+			if len(op.RequestBody.Content) != 0 {
+				t.Errorf("%s: a request body, the handler reads none", k)
+			}
+		case !op.RequestBody.Required:
+			t.Errorf("%s: requestBody.required = false, the handler refuses a missing body", k)
+		case rs == nil:
+			t.Errorf("%s: no application/json request body", k)
+		default:
+			checkSchema(t, spec, k+" request", rs, c.req)
+		}
+	}
+	// No answer has a value property (secrets are {set, updated_at}).
+	var walk func(at string, s any, seen map[string]bool)
+	walk = func(at string, s any, seen map[string]bool) {
+		switch v := s.(type) {
+		case map[string]any:
+			if ref, ok := v["$ref"].(string); ok {
+				name := strings.TrimPrefix(ref, "#/components/schemas/")
+				if !seen[name] {
+					seen[name] = true
+					walk(name, spec.Components.Schemas[name], seen)
+				}
+				return
+			}
+			if p, ok := v["properties"].(map[string]any); ok {
+				if _, bad := p["value"]; bad {
+					t.Errorf("answer schema %s has a value property", at)
+				}
+			}
+			for key, x := range v {
+				walk(at+"."+key, x, seen)
+			}
+		case []any:
+			for _, x := range v {
+				walk(at, x, seen)
+			}
+		}
+	}
+	for _, s := range resps {
+		walk("answer", s, map[string]bool{})
+	}
+
+	// The enums, from the Go constants.
+	enum := func(schema, name string) []string {
+		props, _ := spec.Components.Schemas[schema]["properties"].(map[string]any)
+		p, _ := props[name].(map[string]any)
+		var got []string
+		for _, v := range asList(p["enum"]) {
+			got = append(got, fmt.Sprint(v))
+		}
+		return got
+	}
+	if got := enum("ProviderKindView", "egress"); !slices.Equal(got, []string{hub.EgressExternal, hub.EgressSelfHosted, hub.EgressConfigured}) {
+		t.Errorf("ProviderKindView.egress enum = %q", got)
+	}
+	// kind is a plain string: the UI renders a kind it doesn't know.
+	if got := enum("ProviderKindView", "kind"); len(got) != 0 {
+		t.Errorf("ProviderKindView.kind enum = %q, want none", got)
+	}
+	inputs := enum("ProviderFieldSpec", "input")
+	for kind, k := range hub.ProviderKinds {
+		for _, f := range k.FieldSpecs(nil) {
+			if !slices.Contains(inputs, f.Input) {
+				t.Errorf("%s.%s input %q is not in ProviderFieldSpec.input's enum %q", kind, f.Name, f.Input, inputs)
+			}
+		}
+	}
+	if got := enum("ModelProviderInput", "credentials"); !slices.Equal(got, []string{hub.ProviderCredentialsAdmin, hub.ProviderCredentialsPerPerson}) {
+		t.Errorf("ModelProviderInput.credentials enum = %q", got)
+	}
+}

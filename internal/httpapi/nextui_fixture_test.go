@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"syscall"
 	"testing"
@@ -18,6 +19,7 @@ import (
 	"github.com/portcullis/hub/internal/domains"
 	"github.com/portcullis/hub/internal/freshauth"
 	"github.com/portcullis/hub/internal/hub"
+	"github.com/portcullis/hub/internal/templates"
 )
 
 // TestUIFixtureHubShapes: the fixture Hub's Doctor, Usage, Live, Access,
@@ -121,6 +123,16 @@ func TestUIFixtureHubShapes(t *testing.T) {
 		"hub/_api_servers_primary.json":    &hub.ServerDetail{},
 		"hub/_api_ha.json":                 &haPageJSON{},
 		"hub/_api_ha_off.json":             &haPageJSON{},
+		// Plan 7e's Settings → AI (ui/e2e/hub-settings-ai-fixtures.ts): the
+		// mockup's settings (served for GET /api/ai/settings), the same
+		// without a gate (routed by the suite), and the two providers with
+		// the seven kinds (TestUIFixtureAIKinds checks the kinds and bounds).
+		"hub/_api_ai_settings.json":        &hub.AISettingsView{},
+		"hub/_api_ai_settings_nogate.json": &hub.AISettingsView{},
+		"hub/_api_ai_providers.json": &struct {
+			Providers []hub.ProviderView     `json:"providers"`
+			Kinds     []hub.ProviderKindView `json:"kinds"`
+		}{},
 	} {
 		b, err := os.ReadFile(filepath.Join(nextFixtureDir, name))
 		if err != nil {
@@ -194,6 +206,58 @@ func TestUIFixtureNetworkAgrees(t *testing.T) {
 	}
 	if !bytes.Equal(gotN, wantN) {
 		t.Errorf("_api_settings_local-networks.json notes %s, the Hub gives %s", gotN, wantN)
+	}
+}
+
+// TestUIFixtureAIKinds: the Settings → AI mocks' kinds are the Hub's own
+// (every kind of templates.ProviderKinds in its order, each with its
+// label, egress, fetch and fields as hub.ProviderKinds draws them; only
+// offered and the LiteLLM instances are the mockup's), and both settings
+// mocks carry the Hub's own bounds, so the suite never tests words,
+// fields or bounds the Hub doesn't send.
+func TestUIFixtureAIKinds(t *testing.T) {
+	var p struct {
+		Kinds []hub.ProviderKindView `json:"kinds"`
+	}
+	b, err := os.ReadFile(filepath.Join(nextFixtureDir, "hub", "_api_ai_providers.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(b, &p); err != nil {
+		t.Fatal(err)
+	}
+	if len(p.Kinds) != len(templates.ProviderKinds) {
+		t.Fatalf("%d kinds, want %d", len(p.Kinds), len(templates.ProviderKinds))
+	}
+	for i, kind := range templates.ProviderKinds {
+		got := p.Kinds[i]
+		k := hub.ProviderKinds[kind]
+		var opts []string
+		for _, f := range got.Fields {
+			if f.Input == "instance" {
+				opts = f.Options
+			}
+		}
+		want := hub.ProviderKindView{Kind: kind, Label: k.Label, Egress: k.Egress, Fetch: k.Fetch, Offered: got.Offered, Fields: k.FieldSpecs(opts)}
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("kind %d:\n got %+v\nwant %+v", i, got, want)
+		}
+	}
+
+	s, _, _ := newDirFixture(t, nil)
+	bounds := s.Hub.AISettings().Bounds
+	for _, name := range []string{"_api_ai_settings.json", "_api_ai_settings_nogate.json"} {
+		var v hub.AISettingsView
+		b, err := os.ReadFile(filepath.Join(nextFixtureDir, "hub", name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := json.Unmarshal(b, &v); err != nil {
+			t.Fatal(err)
+		}
+		if !reflect.DeepEqual(v.Bounds, bounds) {
+			t.Errorf("%s bounds %+v, want the Hub's %+v", name, v.Bounds, bounds)
+		}
 	}
 }
 

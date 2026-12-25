@@ -15,6 +15,13 @@ type ConfirmOptions = {
   className?: string;
   danger?: boolean;
   onApprove?: () => Promise<void>;
+  /**
+   * How onApprove's rejection shows, as typedConfirm's (e.g. an in_use
+   * refusal with its users linked); the node carries its own role="alert".
+   * Without it: the message as text. ctx.cancel closes the dialog as
+   * Cancel does (a link in the refusal calls it before it navigates).
+   */
+  refusal?: (err: unknown, ctx: { cancel: () => void }) => React.ReactNode;
   /** Each `name` (data-name="") or `name=value` (data-name="value"). */
   hooks?: {
     dialog?: string;
@@ -45,6 +52,8 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
   const [options, setOptions] = React.useState<ConfirmOptions | null>(null);
   const [isBusy, setIsBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  // options.refusal's view of the last rejection (shown in place of error's text).
+  const [refused, setRefused] = React.useState<{ node: React.ReactNode } | null>(null);
   const [isAckTicked, setIsAckTicked] = React.useState(false);
   const resolveRef = React.useRef<((value: boolean) => void) | null>(null);
   const cancelButtonRef = React.useRef<HTMLButtonElement>(null);
@@ -66,6 +75,7 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
       setIsOpen(true);
       setIsBusy(false);
       setError(null);
+      setRefused(null);
       setIsAckTicked(false);
       resolveRef.current = resolve;
     });
@@ -78,6 +88,19 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
       globalConfirmFn = null;
     };
   }, [confirmFn]);
+
+  const handleCancel = React.useCallback(() => {
+    if (resolveRef.current) {
+      resolveRef.current(false);
+      resolveRef.current = null;
+    }
+    setIsOpen(false);
+    setOptions(null);
+    setIsBusy(false);
+    setError(null);
+    setRefused(null);
+    setIsAckTicked(false);
+  }, []);
 
   const handleConfirm = React.useCallback(() => {
     const { onApprove, confirmLabel } = options || {};
@@ -101,6 +124,7 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
       setIsOpen(false);
       setOptions(null);
       setError(null);
+      setRefused(null);
       return;
     }
 
@@ -110,6 +134,7 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
     // Call onApprove synchronously
     setIsBusy(true);
     setError(null);
+    setRefused(null);
 
     // Still synchronous (a fresh sign-in starts inside the click); a
     // synchronous throw ends like a rejection, never leaving it busy.
@@ -130,30 +155,24 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
           setOptions(null);
           setIsBusy(false);
           setError(null);
+          setRefused(null);
         }
       })
       .catch((err: unknown) => {
         // Only proceed if this is still the current invocation
         if (resolveRef.current === thisResolver) {
           setIsBusy(false);
+          if (options?.refusal) {
+            setError(null);
+            setRefused({ node: options.refusal(err, { cancel: handleCancel }) });
+            return;
+          }
           const message = err instanceof Error ? err.message : 'An error occurred';
           const truncated = message.length > 200 ? message.slice(0, 200) : message;
           setError(truncated);
         }
       });
-  }, [options, isAckTicked]);
-
-  const handleCancel = React.useCallback(() => {
-    if (resolveRef.current) {
-      resolveRef.current(false);
-      resolveRef.current = null;
-    }
-    setIsOpen(false);
-    setOptions(null);
-    setIsBusy(false);
-    setError(null);
-    setIsAckTicked(false);
-  }, []);
+  }, [options, isAckTicked, handleCancel]);
 
   const dialogProps = hookAttr(options?.hooks?.dialog);
   const approveProps = hookAttr(options?.hooks?.approve);
@@ -201,6 +220,7 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
               {error}
             </div>
           )}
+          {refused ? refused.node : null}
           {options?.ack && (
             <div className="flex items-start gap-3">
               <input

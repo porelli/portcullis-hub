@@ -36,6 +36,7 @@ func TestAISettingsDefaultsAndBounds(t *testing.T) {
 		Limits: state.AILimits{ResourceRPM: 120, ResourceBurst: 30, PersonRPM: 600, ToolCallsRPM: 60,
 			ConfirmationsPerHour: 10, MintsPerMinute: 10, Fanout: 4},
 		AllowedOrigins: []string{},
+		Bounds:         aiBounds(), // TestAISettingsBounds
 	}
 	if !reflect.DeepEqual(v, want) {
 		t.Fatalf("defaults =\n%+v\nwant\n%+v", v, want)
@@ -158,5 +159,70 @@ func TestAISettingsDefaultsAndBounds(t *testing.T) {
 	}
 	if !st.AI.Enabled || st.AI.OfflineIdleDays != 14 || !st.AI.Clients.Claude.Admin || len(st.AI.AllowedOrigins) != 2 {
 		t.Errorf("persisted = %+v", st.AI)
+	}
+}
+
+// TestAISettingsBounds (Hub UI Plan 7e): GET /api/ai/settings' bounds are
+// SaveAISettings' own checks — for each bound, max+1 is refused (400) and
+// max is saved; min-1 is refused and min is saved.
+func TestAISettingsBounds(t *testing.T) {
+	f := newInstanceFixture(t, nil)
+	b := f.h.AISettings().Bounds
+	want := AIBounds{
+		OfflineIdleDays: AIBound{1, 30},
+		OfflineMaxDays:  AIBound{1, 90},
+		Limits: map[string]AIBound{
+			"resource_rpm": {1, 1_000_000}, "resource_burst": {1, 1_000_000}, "person_rpm": {1, 1_000_000},
+			"tool_calls_rpm": {1, 1_000_000}, "confirmations_per_hour": {1, 1_000_000}, "mints_per_minute": {1, 1_000_000},
+			"fanout": {1, 4},
+		},
+	}
+	if !reflect.DeepEqual(b, want) {
+		t.Fatalf("bounds =\n%+v\nwant\n%+v", b, want)
+	}
+	if got := mustJSON(t, b.OfflineIdleDays); got != `{"min":1,"max":30}` {
+		t.Errorf("bound JSON = %s", got)
+	}
+	limit := func(key string, v int) *AILimitsUpdate {
+		u := &AILimitsUpdate{}
+		p := map[string]**int{"resource_rpm": &u.ResourceRPM, "resource_burst": &u.ResourceBurst, "person_rpm": &u.PersonRPM,
+			"tool_calls_rpm": &u.ToolCallsRPM, "confirmations_per_hour": &u.ConfirmationsPerHour,
+			"mints_per_minute": &u.MintsPerMinute, "fanout": &u.Fanout}[key]
+		if p == nil {
+			t.Fatalf("no update field for limit %s", key)
+		}
+		*p = ptr(v)
+		return u
+	}
+	type c struct {
+		name string
+		u    func(int) AISettingsUpdate
+		b    AIBound
+	}
+	// offline_max_days at 90 first, so idle 30 ≤ max holds; the max-day
+	// check runs with idle at its default 7.
+	cases := []c{
+		{"offline_max_days", func(v int) AISettingsUpdate { return AISettingsUpdate{OfflineMaxDays: ptr(v), OfflineIdleDays: ptr(1)} }, b.OfflineMaxDays},
+		{"offline_idle_days", func(v int) AISettingsUpdate {
+			return AISettingsUpdate{OfflineIdleDays: ptr(v), OfflineMaxDays: ptr(90)}
+		}, b.OfflineIdleDays},
+	}
+	if len(b.Limits) != 7 {
+		t.Fatalf("limits bounds = %v", b.Limits)
+	}
+	for key, lb := range b.Limits {
+		cases = append(cases, c{"limits." + key, func(v int) AISettingsUpdate { return AISettingsUpdate{Limits: limit(key, v)} }, lb})
+	}
+	for _, tc := range cases {
+		for _, v := range []int{tc.b.Max + 1, tc.b.Min - 1} {
+			if err := f.h.SaveAISettings(tc.u(v), aiAdmin); statusOf(err) != 400 {
+				t.Errorf("%s = %d: err %v, want 400", tc.name, v, err)
+			}
+		}
+		for _, v := range []int{tc.b.Max, tc.b.Min} {
+			if err := f.h.SaveAISettings(tc.u(v), aiAdmin); err != nil {
+				t.Errorf("%s = %d: err %v, want saved", tc.name, v, err)
+			}
+		}
 	}
 }

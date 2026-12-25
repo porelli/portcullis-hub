@@ -1,0 +1,109 @@
+{
+  "providers": [
+    {
+      "name": "ollama",
+      "label": "Ollama on the NAS",
+      "kind": "openai_compatible",
+      "base_url": "http://nas.lan:11434/v1",
+      "models": { "fetch": true, "list": ["llama3.3", "qwen2.5-coder"] },
+      "credentials": "admin",
+      "secrets": { "key": { "set": false } },
+      "used_by": [{ "instance": "librechat", "group": "users_librechat", "people": 6, "restarts": true }]
+    },
+    {
+      "name": "anthropic",
+      "label": "Anthropic",
+      "kind": "anthropic",
+      "models": { "fetch": false, "list": ["claude-sonnet-4-5"] },
+      "credentials": "per_person",
+      "secrets": { "key": { "set": true, "updated_at": "2026-12-03T12:00:00Z" } },
+      "used_by": [
+        { "instance": "librechat", "group": "users_librechat", "people": 6, "restarts": true },
+        { "instance": "openwebui-kids", "group": "", "people": null, "restarts": false }
+      ]
+    }
+  ],
+  "kinds": [
+    {
+      "kind": "litellm",
+      "label": "LiteLLM (installed here)",
+      "egress": "self_hosted",
+      "fetch": true,
+      "offered": true,
+      "fields": [
+        { "name": "instance", "label": "LiteLLM instance", "secret": false, "required": true, "input": "instance", "options": ["litellm"] },
+        { "name": "key", "label": "Virtual key", "secret": true, "required": true, "input": "password" }
+      ]
+    },
+    {
+      "kind": "openai_compatible",
+      "label": "OpenAI-compatible (Ollama, vLLM, LocalAI, OpenRouter, Mistral, …)",
+      "egress": "configured",
+      "fetch": true,
+      "offered": true,
+      "fields": [
+        { "name": "base_url", "label": "Base URL", "secret": false, "required": true, "input": "url" },
+        { "name": "key", "label": "API key", "secret": true, "required": false, "input": "password", "note": "Ollama needs none" }
+      ]
+    },
+    {
+      "kind": "anthropic",
+      "label": "Anthropic",
+      "egress": "external",
+      "fetch": false,
+      "offered": true,
+      "fields": [
+        { "name": "base_url", "label": "Base URL", "secret": false, "required": false, "input": "url" },
+        { "name": "key", "label": "API key", "secret": true, "required": true, "input": "password" }
+      ]
+    },
+    {
+      "kind": "openai",
+      "label": "OpenAI",
+      "egress": "external",
+      "fetch": true,
+      "offered": true,
+      "fields": [
+        { "name": "base_url", "label": "Base URL", "secret": false, "required": false, "input": "url" },
+        { "name": "key", "label": "API key", "secret": true, "required": true, "input": "password" }
+      ]
+    },
+    {
+      "kind": "google",
+      "label": "Google",
+      "egress": "external",
+      "fetch": false,
+      "offered": false,
+      "fields": [
+        { "name": "base_url", "label": "Base URL", "secret": false, "required": false, "input": "url" },
+        { "name": "key", "label": "API key", "secret": true, "required": true, "input": "password" }
+      ]
+    },
+    {
+      "kind": "bedrock",
+      "label": "Amazon Bedrock",
+      "egress": "external",
+      "fetch": false,
+      "offered": true,
+      "fields": [
+        { "name": "region", "label": "AWS region", "secret": false, "required": true, "input": "region" },
+        { "name": "access_key_id", "label": "Access key ID", "secret": true, "required": true, "input": "password" },
+        { "name": "secret_access_key", "label": "Secret access key", "secret": true, "required": true, "input": "password" }
+      ]
+    },
+    {
+      "kind": "azure_openai",
+      "label": "Azure OpenAI",
+      "egress": "external",
+      "fetch": false,
+      "offered": true,
+      "fields": [
+        { "name": "instance_name", "label": "Azure resource name (or a base URL)", "secret": false, "required": false, "input": "text" },
+        { "name": "base_url", "label": "Base URL", "secret": false, "required": false, "input": "url" },
+        { "name": "api_version", "label": "API version", "secret": false, "required": true, "input": "text" },
+        { "name": "deployments", "label": "Deployments (one per line: deployment = model)", "secret": false, "required": true, "input": "deployments" },
+        { "name": "key", "label": "API key", "secret": true, "required": true, "input": "password" }
+      ]
+    }
+  ]
+}
