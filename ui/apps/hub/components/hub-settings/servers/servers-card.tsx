@@ -16,9 +16,10 @@
  * - Each row is data-server="<id>" and holds a hidden
  *   <span data-server-detail="<id>"> (the old detail row's hook, kept as
  *   the Settings sheet's anchor).
- * - The actions: Settings… (data-srv-act="details"), or Stop enrolment
- *   (data-srv-act="stop-enrol") in its place on an enrolling row, and the
- *   ⋯ <ServerMenu> on every server but the primary.
+ * - The actions: Settings… (data-srv-act="details") on every row, then
+ *   Stop enrolment (data-srv-act="stop-enrol") on an enrolling row (as
+ *   the old listHtml; ruling R15), and the ⋯ <ServerMenu> on every server
+ *   but the primary.
  * - Below md each server is a card as drawn, every action visible.
  * - A failed read: "The servers couldn't be loaded: <status> <message>."
  *   with Try again (role="alert").
@@ -140,12 +141,15 @@ function Refusal({ text }: { text?: string }) {
   );
 }
 
-/** Settings… or Stop enrolment, the ⋯ menu, and the detail anchor. */
+/** Settings…, Stop enrolment while enrolling, the ⋯ menu, and the detail anchor. */
 function Actions({ s, actions, stop, sm }: { s: ServerView; actions: ServerActions; stop: Stop; sm?: boolean }) {
   const can = serverActions(s);
   const size = sm ? 'sm' : 'default';
   return (
     <span className="inline-flex flex-wrap items-center gap-1">
+      <Button type="button" variant="outline" size={size} data-srv-act="details" onClick={() => actions.onSettings?.(s.id)}>
+        Settings…
+      </Button>
       {can.stopEnrol ? (
         <Button
           write
@@ -158,11 +162,7 @@ function Actions({ s, actions, stop, sm }: { s: ServerView; actions: ServerActio
         >
           Stop enrolment
         </Button>
-      ) : (
-        <Button type="button" variant="outline" size={size} data-srv-act="details" onClick={() => actions.onSettings?.(s.id)}>
-          Settings…
-        </Button>
-      )}
+      ) : null}
       {isPrimary(s) ? null : <ServerMenu server={s} onRevoke={() => actions.onRevoke?.(s)} onRemove={() => actions.onRemove?.(s)} />}
       <span data-server-detail={s.id} hidden />
     </span>

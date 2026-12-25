@@ -85,9 +85,12 @@ describe('<ServersCard>', () => {
       const a = container.querySelector<HTMLElement>(`[data-server-detail="${id}"]`)!;
       expect(a.hidden).toBe(true);
     }
-    // Actions: Settings… on the primary, Stop enrolment in its place while enrolling; ⋯ only on workers.
+    // Actions: Settings… on every row, then Stop enrolment while enrolling (R15); ⋯ only on workers.
     expect(acts(row('primary'))).toEqual(['details']);
-    expect(acts(row('nas'))).toEqual(['stop-enrol']);
+    expect(acts(row('nas'))).toEqual(['details', 'stop-enrol']);
+    await userEvent.click(row('nas').querySelector<HTMLButtonElement>('[data-srv-act="details"]')!);
+    expect(onSettings).toHaveBeenCalledWith('nas');
+    onSettings.mockClear();
     expect(screen.queryByRole('button', { name: 'More actions for primary' })).toBeNull();
     expect(await menuActs('nas')).toEqual(['revoke', 'remove']);
     // Add a server… in the title, with the lock icon.
@@ -213,7 +216,7 @@ describe('<ServersCard>', () => {
     expect(row('n1').textContent).toContain('8 · 32.0 GB');
     expect(row('n1').textContent).toContain('14');
     expect(acts(row('n1'))).toEqual(['details']);
-    expect(acts(row('n4'))).toEqual(['stop-enrol']);
+    expect(acts(row('n4'))).toEqual(['details', 'stop-enrol']);
     expect(await menuActs('n3')).toEqual(['revoke', 'remove']);
     expect(card.textContent).not.toContain('worker join');
     expect(card.textContent).not.toContain(SERVERS_FOOT);
@@ -239,7 +242,7 @@ describe('<ServersCard>', () => {
     expect(line(row('attic-pi')).at(-1)).toMatch(/^No contact for/);
     expect(acts(nas)).toEqual(['details']);
     expect(acts(row('primary'))).toEqual(['details']);
-    expect(acts(row('lab'))).toEqual(['stop-enrol']);
+    expect(acts(row('lab'))).toEqual(['details', 'stop-enrol']);
     expect(row('primary').querySelector('[aria-label^="More actions"]')).toBeNull();
     for (const id of ['nas-garage', 'attic-pi', 'lab']) {
       const more = within(row(id)).getByRole('button', { name: `More actions for ${id}` });
@@ -334,7 +337,7 @@ describe('<ServersCard>', () => {
     await screen.findByText('NUC 1');
     const line = [...row('n1').querySelectorAll('[data-srv-line]')].map((l) => l.textContent);
     expect(line).toEqual(['NUC 1 n1 · ready', 'server · home · main · ingress · storage', '8 · 32.0 GB · 14 instances']);
-    expect(acts(row('n4'))).toEqual(['stop-enrol']);
+    expect(acts(row('n4'))).toEqual(['details', 'stop-enrol']);
     expect(within(row('n4')).getByRole('button', { name: 'More actions for n4' })).toBeTruthy();
   });
 });
