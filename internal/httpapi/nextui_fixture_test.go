@@ -15,6 +15,7 @@ import (
 	"testing"
 
 	"github.com/portcullis/hub/internal/doctor"
+	"github.com/portcullis/hub/internal/freshauth"
 	"github.com/portcullis/hub/internal/hub"
 )
 
@@ -71,6 +72,18 @@ func TestUIFixtureHubShapes(t *testing.T) {
 		"hub/_api_signin_templates_preview.json": &hub.TemplatePreview{},
 		"hub/_api_signin_impact.json":            &hub.SignInImpact{},
 		"hub/_api_signin_impact_40.json":         &hub.SignInImpact{},
+		// Plan 7d's Mail section (ui/e2e/hub-settings-mail-fixtures.ts):
+		// the settings as GET /api/mail/settings answers them (wired, a
+		// mass removal pending, mail off, Kubernetes), the status (Stalwart
+		// wired and held, a void owed; nothing wired) and the switch
+		// target's own mail-provider view.
+		"hub/_api_mail_settings.json":                   &mailSettingsGet{},
+		"hub/_api_mail_settings_pending.json":           &mailSettingsGet{},
+		"hub/_api_mail_settings_off.json":               &mailSettingsGet{},
+		"hub/_api_mail_settings_kube.json":              &mailSettingsGet{},
+		"hub/_api_mail_status.json":                     &hub.MailStatusView{},
+		"hub/_api_mail_status_none.json":                &hub.MailStatusView{},
+		"hub/_api_instances_mailcow_mail-provider.json": &mailProviderGet{},
 	} {
 		b, err := os.ReadFile(filepath.Join(nextFixtureDir, name))
 		if err != nil {
@@ -82,6 +95,13 @@ func TestUIFixtureHubShapes(t *testing.T) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
+}
+
+// mailProviderGet is handleInstanceMailProvider's answer (mailSettingsGet,
+// handleMailSettings', is openapi_test.go's).
+type mailProviderGet struct {
+	hub.MailProviderView
+	FreshAuth *freshauth.AuthorizeInfo `json:"fresh_auth"`
 }
 
 // nextFixtureDir holds the Next UI suite's mocks, one folder per

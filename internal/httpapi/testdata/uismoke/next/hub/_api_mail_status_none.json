@@ -1,0 +1,11 @@
+{
+  "mail": "on",
+  "reachable": false,
+  "status": null,
+  "domains": [
+    { "name": "example.org", "state": "on" },
+    { "name": "team-b.example.org", "state": "on" },
+    { "name": "photos.family.net", "state": "off" }
+  ],
+  "provider": null
+}
