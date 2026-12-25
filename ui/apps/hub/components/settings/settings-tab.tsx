@@ -317,6 +317,23 @@ export function SettingsTab({ id, opt }: { id: string; opt?: string | null }) {
     setDraft((d) => (d ? fn(d) : d));
   }, []);
 
+  // A new pick clears the pick's refusal (the old pickChanged emptied
+  // data-signin-pick-err on every change); other edits keep theirs.
+  const pickNow = draft ? draft.signinTemplate : undefined;
+  const lastPick = React.useRef(pickNow);
+  React.useEffect(() => {
+    if (lastPick.current === pickNow) return;
+    lastPick.current = pickNow;
+    const drop = (r: Refusal): Refusal => {
+      if (!(PICK_KEY in r.errors)) return r;
+      const errors = { ...r.errors };
+      delete errors[PICK_KEY];
+      return { ...r, errors };
+    };
+    setSaveRefusal(drop);
+    setPreviewRefusal(drop);
+  }, [pickNow]);
+
   const onInvalid = React.useCallback((key: string, msg: string | null) => {
     setInvalid((m) => {
       if ((m[key] || null) === msg) return m;

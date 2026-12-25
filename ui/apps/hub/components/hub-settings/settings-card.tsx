@@ -4,9 +4,11 @@
  * <SettingsCard id title sub? tag? actions? footer? children>: one card of
  * a Settings tab (the mockups' `card`): a section labelled by its <h2>,
  * the sub line, the body and the footer (usually a <CardFooter>). id is
- * the jump-link target (<JumpLinks>' href="#<id>").
+ * the jump-link target (<JumpLinks>' href="#<id>"). data-* props land on
+ * the <section> (a sub-plan's hooks, e.g. data-signin-limits).
  */
 import * as React from 'react';
+import { hookProps } from './hook-props';
 
 export interface SettingsCardProps {
   /** The card's id: the jump-link target. */
@@ -21,12 +23,16 @@ export interface SettingsCardProps {
   /** The card's footer, usually a <CardFooter>. */
   footer?: React.ReactNode;
   children?: React.ReactNode;
+  /** Hooks on the <section>: data-* attributes only. */
+  [hook: `data-${string}`]: string;
 }
 
-export function SettingsCard({ id, title, sub, tag, actions, footer, children }: SettingsCardProps) {
+export function SettingsCard({ id, title, sub, tag, actions, footer, children, ...rest }: SettingsCardProps) {
   const titleId = `${id}-title`;
+  const { id: _ignored, ...hooks } = hookProps(rest);
   return (
     <section
+      {...hooks}
       id={id}
       aria-labelledby={titleId}
       className="card min-w-0 scroll-mt-4 space-y-3 rounded-lg border border-border bg-surface p-4"

@@ -92,6 +92,8 @@ function serve(o: Serve = {}) {
       [`POST /api/instances/${id}/settings/records/shares`]: () => json({ id: 'nnnnnnnn', rev: 'r2' }),
       'GET /api/folders': () => json({ folders: editorFolders }),
       'GET /api/usage': () => json({}),
+      // The template pick asks who a new pick blocks (information only).
+      'POST /api/signin/impact': () => json({ affected: [], unknown: '' }),
       ...o.extra,
     },
   });
@@ -392,7 +394,7 @@ describe('<SettingsTab>', () => {
     expect(sectionHeads(q('form[data-ps-form]')!)).toEqual(['Deliveries', 'Sign-in', 'Public exceptions']);
     expect(q('[data-opt="max_upload"]')).toBeTruthy();
     const pick = q('[data-signin-pick]') as HTMLSelectElement;
-    expect(Array.from(pick.options).map((o) => o.textContent)).toContain('Strict');
+    expect(Array.from(pick.options).map((o) => o.textContent)).toContain('Strict · 10.0 / 5');
     await userEvent.selectOptions(pick, 'strict');
     await waitFor(() => expect(previews.length).toBe(2), { timeout: 2000 });
     await userEvent.click(saveBtn());
@@ -404,6 +406,25 @@ describe('<SettingsTab>', () => {
     await userEvent.click(saveBtn());
     await waitFor(() => expect(q('[data-public-err]')).toHaveTextContent('listed shares: too many'));
     expect(q('[data-ps-bar-error]')).toHaveTextContent('See Public exceptions.');
+  });
+
+  it('a new pick clears its refusal (the old pickChanged)', async () => {
+    const { previews } = serve({
+      id: FAMILY_SETTINGS,
+      panel: familyPanel,
+      puts: [() => json({ error: 'template strict: no longer available', field: 'sign_in_template' }, 409)],
+    });
+    await show({ id: FAMILY_SETTINGS });
+    const pick = q('[data-signin-pick]') as HTMLSelectElement;
+    await userEvent.selectOptions(pick, 'strict');
+    await waitFor(() => expect(previews.length).toBe(2), { timeout: 2000 });
+    await userEvent.click(saveBtn());
+    await waitFor(() => expect(q('[data-signin-pick-err]')).toHaveTextContent('Refused (409): template strict: no longer available'));
+    // Another edit keeps it; a new pick clears it at once.
+    await userEvent.type(q('[data-opt="max_upload"] input')!, '1');
+    expect(q('[data-signin-pick-err]')).toHaveTextContent('Refused (409)');
+    await userEvent.selectOptions(pick, '');
+    await waitFor(() => expect(q('[data-signin-pick-err]')!.textContent).toBe(''));
   });
 
   it('409 offers Reload and keeps the draft', async () => {

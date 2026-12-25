@@ -6,7 +6,23 @@ export type { components, paths };
 /** GET /api/session: the signed-in caller's runtime page values (ruling R7). */
 export type Session = components['schemas']['Session'];
 export type SessionImpersonation = components['schemas']['SessionImpersonation'];
+
+/** Settings → Sign-in types (Plan 7a Task 1; contract §8.1). */
+export type SignInView = components['schemas']['SignInView'];
 export type SignInMethodView = components['schemas']['SignInMethodView'];
+export type SignInTemplateView = components['schemas']['SignInTemplateView'];
+export type UseRef = components['schemas']['UseRef'];
+export type SignInChange = components['schemas']['SignInChange'];
+export type RuleNode = components['schemas']['RuleNode'];
+export type TemplatePreview = components['schemas']['TemplatePreview'];
+export type GroupScore = components['schemas']['GroupScore'];
+export type SignInDraft = components['schemas']['SignInDraft'];
+export type SignInImpact = components['schemas']['SignInImpact'];
+export type AffectedApp = components['schemas']['AffectedApp'];
+export type Blocked = components['schemas']['Blocked'];
+export type LimitsView = components['schemas']['LimitsView'];
+export type ImpersonationsView = components['schemas']['ImpersonationsView'];
+export type ImpersonationView = components['schemas']['ImpersonationView'];
 
 /** The Updates operations (Plan 2; contract §11.7, §11.12, §13.19). */
 export type UpdatesList = components['schemas']['UpdatesList'];
