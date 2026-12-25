@@ -1290,6 +1290,10 @@ export interface paths {
          */
         get: operations["getFolders"];
         put?: never;
+        /**
+         * Add a shared folder
+         * @description Probes the path (create: true makes a missing one), adopts gid when given, and stores the folder. 400 bad input, 409 refused (an overlap, a taken id or path). Admins only.
+         */
         post: operations["postFolders"];
         delete?: never;
         options?: never;
@@ -1306,6 +1310,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Check a host path for a shared folder
+         * @description Probes and scans the path on the server's host (contract §14.1); create: true makes a missing one. Refusals are problems in the answer. Admins only; no-store.
+         */
         post: operations["postFoldersCheck"];
         delete?: never;
         options?: never;
@@ -1321,8 +1329,16 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
+        /**
+         * Edit a shared folder
+         * @description The name, path and description. 404 unknown folder, 409 refused. Admins only.
+         */
         put: operations["putFoldersById"];
         post?: never;
+        /**
+         * Remove a shared folder
+         * @description Forgets the folder; nothing on disk changes. 404 unknown folder, 409 refused (still used, or busy). Admins only.
+         */
         delete: operations["deleteFoldersById"];
         options?: never;
         head?: never;
@@ -1338,6 +1354,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Apply a folder assignment
+         * @description Runs the previewed assignment in the background (poll /api/folders/{id}/op). 409 busy, or "the setup changed since the preview" (another plan_hash). Admins only.
+         */
         post: operations["postFoldersByIdAssignApply"];
         delete?: never;
         options?: never;
@@ -1354,6 +1374,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Preview a folder assignment
+         * @description The plan for the full desired set of the folder's uses ([] removes every use); nothing changes. Admins only; no-store.
+         */
         post: operations["postFoldersByIdAssignPreview"];
         delete?: never;
         options?: never;
@@ -1390,6 +1414,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Store a folder's re-checked identity
+         * @description Stores the identity the re-check preview showed (its plan_hash; another is a 409). A different directory needs confirm_different_directory. Nothing on disk changes. Admins only.
+         */
         post: operations["postFoldersByIdRecheckApply"];
         delete?: never;
         options?: never;
@@ -1406,6 +1434,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Preview a folder's identity re-check
+         * @description The stored and the current device, inode and mount root; nothing changes. The handler reads no body. Admins only; no-store.
+         */
         post: operations["postFoldersByIdRecheckPreview"];
         delete?: never;
         options?: never;
@@ -1422,6 +1454,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Undo a folder's last fix
+         * @description Runs the previewed undo in the background (poll /api/folders/{id}/op). 404 no apply snapshot, 409 busy or "the setup changed since the preview". Admins only.
+         */
         post: operations["postFoldersByIdUndoApply"];
         delete?: never;
         options?: never;
@@ -1438,6 +1474,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Preview the undo of a folder's last fix
+         * @description The plan that restores the last apply's snapshot (404 without one); nothing changes. The handler reads no body. Admins only; no-store.
+         */
         post: operations["postFoldersByIdUndoPreview"];
         delete?: never;
         options?: never;
@@ -8480,13 +8520,13 @@ export interface components {
             description: string;
             gid: number;
             adopted: boolean;
-            uses: components["schemas"]["FolderUse"][];
+            uses: components["schemas"]["FolderUseView"][];
             last_op?: components["schemas"]["OpRecord"];
             last_check?: components["schemas"]["FolderScanSummary"];
             last_apply?: components["schemas"]["FolderApply"];
         };
-        /** @description An option of an instance that uses the folder. */
-        FolderUse: {
+        /** @description An option of an instance that uses the folder (hub.FolderUseView). */
+        FolderUseView: {
             instance: string;
             key: string;
             label: string;
@@ -8514,6 +8554,121 @@ export interface components {
             root_dev?: number;
             root_ino?: number;
             root_mount_root?: string;
+        };
+        /** @description POST /api/folders' body (hub.FolderInput). Unknown keys are a 400. */
+        FolderInput: {
+            /** @description The folder id (settings.FolderIDRe). */
+            id: string;
+            name: string;
+            /** @description The host path. */
+            path: string;
+            description: string;
+            /** @description Adopt this existing host group (left out = the Hub allocates one). */
+            gid?: number;
+            /** @description Make a missing path through the probe. */
+            create: boolean;
+            /** @description The server whose host the path is on (left out or "" = the primary). */
+            server?: string;
+        };
+        /** @description POST /api/folders' answer. */
+        FolderCreated: {
+            folder: components["schemas"]["FolderView"];
+            /** @description Plain words ([] when none). */
+            warnings: string[];
+        };
+        /** @description PUT /api/folders/{id}'s body. Unknown keys are a 400. */
+        FolderUpdateBody: {
+            name: string;
+            path: string;
+            description: string;
+        };
+        /** @description PUT /api/folders/{id}'s and POST /api/folders/{id}/recheck/apply's answer. */
+        FolderAnswer: {
+            folder: components["schemas"]["FolderView"];
+        };
+        /** @description POST /api/folders/check's body. Unknown keys are a 400. */
+        FolderCheckBody: {
+            path: string;
+            create: boolean;
+            /** @description Left out or "" = the primary. */
+            server?: string;
+        };
+        /** @description A host path's check (hub.PathCheck, contract §14.1). */
+        PathCheck: {
+            /** @description The path checked (cleaned). */
+            path: string;
+            exists: boolean;
+            created: boolean;
+            fs_type: string;
+            acl: boolean;
+            xattr: boolean;
+            files: number;
+            dirs: number;
+            partial: boolean;
+            owners: components["schemas"]["OwnerCount"][];
+            /** @description Refusals in plain words (a refused filesystem, an overlap with another folder). */
+            problems?: string[];
+            summary: string;
+        };
+        /** @description How many entries one uid:gid pair owns (folderfix.OwnerCount). */
+        OwnerCount: {
+            uid: number;
+            gid: number;
+            n: number;
+            /** @description The host id through the fixer's maps (rootless Podman; left out under the identity). */
+            host_uid?: number;
+            host_gid?: number;
+        };
+        /** @description One use the admin wants (hub.FolderUse) - an instance's path option set to the folder or a subpath. */
+        FolderUse: {
+            instance: string;
+            key: string;
+            /** @description Relative to the folder (left out = the folder itself). */
+            subpath?: string;
+            /** @description The admin's write confirmation for an option without a folder block. */
+            write?: boolean;
+        };
+        /** @description POST /api/folders/{id}/assign/preview's body - the full desired set of the folder's uses ([] removes every use; left out is a 400). */
+        AssignRequest: {
+            uses: components["schemas"]["FolderUse"][];
+        };
+        /** @description POST /api/folders/{id}/assign/apply's body - the preview's plan_hash and the same uses. */
+        AssignApplyBody: {
+            plan_hash: string;
+            uses: components["schemas"]["FolderUse"][];
+        };
+        /** @description POST /api/folders/{id}/undo/apply's body - the undo preview's plan_hash. */
+        PlanHashBody: {
+            plan_hash: string;
+        };
+        /** @description POST /api/folders/{id}/recheck/apply's body. */
+        RecheckApplyBody: {
+            /** @description The re-check preview's. */
+            plan_hash: string;
+            /** @description Required true when the preview's different_directory is. */
+            confirm_different_directory?: boolean;
+        };
+        /** @description What identifies a folder's root on the host (hub.FolderIdentity). */
+        FolderIdentity: {
+            dev: number;
+            ino: number;
+            mount_root: string;
+        };
+        /** @description A folder's identity re-check preview (hub.IdentityCheck). */
+        IdentityCheck: {
+            folder: string;
+            path: string;
+            old: components["schemas"]["FolderIdentity"];
+            new: components["schemas"]["FolderIdentity"];
+            changed: boolean;
+            /** @description The inode changed - another directory, not a reboot; storing it needs confirm_different_directory and clears the last apply. */
+            different_directory: boolean;
+            fs_type: string;
+            files: number;
+            dirs: number;
+            partial: boolean;
+            lines: string[];
+            plan_hash: string;
         };
     };
     responses: never;
@@ -11427,19 +11582,19 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": components["schemas"]["FolderInput"];
             };
         };
         responses: {
-            /** @description OK (schema todo) */
-            200: {
+            /** @description Created, with any warnings in plain words. */
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["FolderCreated"];
                 };
             };
             /** @description An error */
@@ -11462,19 +11617,19 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": components["schemas"]["FolderCheckBody"];
             };
         };
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The path's check. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["PathCheck"];
                 };
             };
             /** @description An error */
@@ -11499,19 +11654,19 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": components["schemas"]["FolderUpdateBody"];
             };
         };
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The folder as stored. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["FolderAnswer"];
                 };
             };
             /** @description An error */
@@ -11538,14 +11693,12 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
-            200: {
+            /** @description Removed. */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": unknown;
-                };
+                content?: never;
             };
             /** @description An error */
             default: {
@@ -11569,19 +11722,19 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": components["schemas"]["AssignApplyBody"];
             };
         };
         responses: {
-            /** @description OK (schema todo) */
-            200: {
+            /** @description Accepted. */
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["OpAccepted"];
                 };
             };
             /** @description An error */
@@ -11606,19 +11759,19 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": components["schemas"]["AssignRequest"];
             };
         };
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The plan. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["AssignPlan"];
                 };
             };
             /** @description An error */
@@ -11676,19 +11829,19 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": components["schemas"]["RecheckApplyBody"];
             };
         };
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The folder as stored. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["FolderAnswer"];
                 };
             };
             /** @description An error */
@@ -11715,17 +11868,17 @@ export interface operations {
         };
         requestBody?: {
             content: {
-                "application/json": unknown;
+                "application/json": Record<string, never>;
             };
         };
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The re-check. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["IdentityCheck"];
                 };
             };
             /** @description An error */
@@ -11750,19 +11903,19 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": components["schemas"]["PlanHashBody"];
             };
         };
         responses: {
-            /** @description OK (schema todo) */
-            200: {
+            /** @description Accepted. */
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["OpAccepted"];
                 };
             };
             /** @description An error */
@@ -11789,17 +11942,17 @@ export interface operations {
         };
         requestBody?: {
             content: {
-                "application/json": unknown;
+                "application/json": Record<string, never>;
             };
         };
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The undo plan. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["AssignPlan"];
                 };
             };
             /** @description An error */

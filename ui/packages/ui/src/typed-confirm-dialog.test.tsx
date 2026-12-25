@@ -912,3 +912,58 @@ describe('TypedConfirmDialog while the approve is in flight', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 });
+
+describe('TypedConfirmDialog with an id, a result slot, trim and its own refusal', () => {
+  it('hooks.id names the input, trim matches the trimmed value, the refusal renders in the result slot', async () => {
+    const user = userEvent.setup();
+    const onApprove = vi.fn(() => Promise.reject(new Error('refused: in use')));
+    render(
+      <TypedConfirmProvider>
+        <button
+          onClick={() =>
+            void typedConfirm({
+              expected: 'scans',
+              title: 'Remove?',
+              body: 'b',
+              trim: true,
+              hooks: { input: 'x-input', id: 'x-scans', result: 'x-result' },
+              refusal: (err) => <span data-own="">{'own: ' + (err as Error).message}</span>,
+              onApprove,
+            })
+          }
+        >
+          Trigger
+        </button>
+      </TypedConfirmProvider>
+    );
+    await user.click(screen.getByRole('button', { name: 'Trigger' }));
+    const input = (await screen.findByRole('textbox')) as HTMLInputElement;
+    expect(input.id).toBe('x-scans');
+    expect(document.getElementById('cf-typed')).toBeNull();
+    expect(screen.getByLabelText(/Type/)).toBe(input);
+    // The result slot is there before any answer, empty.
+    const slot = document.querySelector('[data-x-result]')!;
+    expect(slot).toBeInTheDocument();
+    expect(slot.textContent).toBe('');
+    const go = document.getElementById('cf-approve') as HTMLButtonElement;
+    await user.type(input, 'scan');
+    expect(go).toBeDisabled();
+    await user.type(input, 's ');
+    expect(go).toBeEnabled();
+    await user.click(go);
+    await waitFor(() => expect(slot.querySelector('[data-own]')?.textContent).toBe('own: refused: in use'));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('without trim a trailing space keeps it off', async () => {
+    const user = userEvent.setup();
+    render(
+      <TypedConfirmProvider>
+        <button onClick={() => void typedConfirm({ expected: 'scans', title: 'Remove?', body: 'b' })}>Trigger</button>
+      </TypedConfirmProvider>
+    );
+    await user.click(screen.getByRole('button', { name: 'Trigger' }));
+    await user.type(await screen.findByRole('textbox'), 'scans ');
+    expect(document.getElementById('cf-approve')).toBeDisabled();
+  });
+});

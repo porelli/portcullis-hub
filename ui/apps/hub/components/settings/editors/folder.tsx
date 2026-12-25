@@ -14,8 +14,7 @@
  * (the old openFolderAssign) with the id given to onChoose.
  */
 import * as React from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { api, unwrap, type FolderView, type FoldersList } from '@portcullis/api';
+import { useFolders } from '../../../lib/hub-settings/storage/queries';
 import { Button, Mono, cn } from '@portcullis/ui';
 import { type EditorOption, labelOf, useEditorOff } from './option-field';
 
@@ -25,13 +24,8 @@ export function folderRefOf(v: unknown): { id: string; sub: string } | null {
   return m ? { id: m[1]!, sub: m[2] || '' } : null;
 }
 
-/** GET /api/folders: the shared folders. */
-export function useFolders() {
-  return useQuery({
-    queryKey: ['folders'],
-    queryFn: async (): Promise<FolderView[]> => (await unwrap<FoldersList>(await api.GET('/api/folders', {}))).folders || [],
-  });
-}
+/** GET /api/folders: the shared folders (the one copy lives with the Storage hooks). */
+export { useFolders };
 
 export interface FolderPickProps {
   o: Pick<EditorOption, 'key' | 'label' | 'folder_only'>;

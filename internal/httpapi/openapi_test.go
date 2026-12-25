@@ -2204,3 +2204,149 @@ func TestOpenAPIAuditConfirmSchemas(t *testing.T) {
 		}
 	}
 }
+
+// The shared folders' bodies and answers on the wire (folders.go): the
+// handlers decode anonymous structs and answer maps. Optional request keys
+// are omitempty here (a missing one is its zero value: server "" = the
+// primary, confirm_different_directory false); plan_hash is required (a
+// missing one is a 400).
+type (
+	folderCreatedWire struct {
+		Folder   hub.FolderView `json:"folder"`
+		Warnings []string       `json:"warnings"`
+	}
+	folderAnswerWire struct {
+		Folder hub.FolderView `json:"folder"`
+	}
+	folderUpdateWire struct {
+		Name        string `json:"name"`
+		Path        string `json:"path"`
+		Description string `json:"description"`
+	}
+	folderCheckWire struct {
+		Path   string `json:"path"`
+		Create bool   `json:"create"`
+		Server string `json:"server,omitempty"`
+	}
+	assignApplyWire struct {
+		PlanHash string          `json:"plan_hash"`
+		Uses     []hub.FolderUse `json:"uses"`
+	}
+	undoApplyWire struct {
+		PlanHash string `json:"plan_hash"`
+	}
+	recheckApplyWire struct {
+		PlanHash         string `json:"plan_hash"`
+		ConfirmDifferent bool   `json:"confirm_different_directory,omitempty"`
+	}
+)
+
+// usageKeys are the JSON keys a handler's usage text names ("body must
+// be " + usage), nested ones included.
+func usageKeys(usage string) []string {
+	var out []string
+	for _, m := range regexp.MustCompile(`"([a-z_]+)":`).FindAllStringSubmatch(usage, -1) {
+		if !slices.Contains(out, m[1]) {
+			out = append(out, m[1])
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
+// TestOpenAPIFolderSchemas (Plan 7c): the shared folders' writes have
+// their schemas, each answer and request body compared with the Go type
+// the handler writes or decodes; each wire type has the keys of the
+// handler's usage text.
+func TestOpenAPIFolderSchemas(t *testing.T) {
+	spec := loadOpenAPI(t)
+	ty := func(v any) reflect.Type { return reflect.TypeOf(v) }
+	union := func(ts ...reflect.Type) []string {
+		var out []string
+		for _, t := range ts {
+			for _, k := range wireKeys(t) {
+				if !slices.Contains(out, k) {
+					out = append(out, k)
+				}
+			}
+		}
+		sort.Strings(out)
+		return out
+	}
+	for _, w := range []struct {
+		usage string
+		types []reflect.Type
+	}{
+		{folderCreateUsage, []reflect.Type{ty(hub.FolderInput{})}},
+		{folderUpdateUsage, []reflect.Type{ty(folderUpdateWire{})}},
+		{folderCheckUsage, []reflect.Type{ty(folderCheckWire{})}},
+		{assignUsage, []reflect.Type{ty(hub.AssignRequest{}), ty(hub.FolderUse{})}},
+		{assignApplyUsage, []reflect.Type{ty(assignApplyWire{}), ty(hub.FolderUse{})}},
+		{undoApplyUsage, []reflect.Type{ty(undoApplyWire{})}},
+		{recheckUsage, []reflect.Type{ty(recheckApplyWire{})}},
+	} {
+		if got, want := union(w.types...), usageKeys(w.usage); !slices.Equal(got, want) {
+			t.Errorf("%v keys %v, want the usage's %v (%s)", w.types, got, want, w.usage)
+		}
+	}
+	for _, c := range []struct {
+		method, path, status string
+		resp, req            reflect.Type // nil: no body
+		ignored              bool         // the handler reads no body (an optional empty object)
+	}{
+		{"post", "/api/folders", "201", ty(folderCreatedWire{}), ty(hub.FolderInput{}), false},
+		{"put", "/api/folders/{id}", "200", ty(folderAnswerWire{}), ty(folderUpdateWire{}), false},
+		{"delete", "/api/folders/{id}", "204", nil, nil, false},
+		{"post", "/api/folders/check", "200", ty(hub.PathCheck{}), ty(folderCheckWire{}), false},
+		{"post", "/api/folders/{id}/assign/preview", "200", ty(hub.AssignPlan{}), ty(hub.AssignRequest{}), false},
+		{"post", "/api/folders/{id}/assign/apply", "202", ty(OpAccepted{}), ty(assignApplyWire{}), false},
+		{"post", "/api/folders/{id}/undo/preview", "200", ty(hub.AssignPlan{}), nil, true},
+		{"post", "/api/folders/{id}/undo/apply", "202", ty(OpAccepted{}), ty(undoApplyWire{}), false},
+		{"post", "/api/folders/{id}/recheck/preview", "200", ty(hub.IdentityCheck{}), nil, true},
+		{"post", "/api/folders/{id}/recheck/apply", "200", ty(folderAnswerWire{}), ty(recheckApplyWire{}), false},
+	} {
+		k := strings.ToUpper(c.method) + " " + c.path
+		op, ok := spec.Paths[c.path][c.method]
+		if !ok {
+			t.Errorf("spec lacks %s", k)
+			continue
+		}
+		if op.Schema == "todo" {
+			t.Errorf("%s is still x-portcullis-schema: todo", k)
+		}
+		for st := range op.Responses {
+			if st != c.status && st != "default" {
+				t.Errorf("%s: a %s answer, the handler's success is %s", k, st, c.status)
+			}
+		}
+		resp, ok := op.Responses[c.status]
+		switch {
+		case !ok:
+			t.Errorf("%s: no %s answer", k, c.status)
+		case c.resp == nil:
+			if len(resp.Content) != 0 {
+				t.Errorf("%s %s: a body, the handler writes none", k, c.status)
+			}
+		case resp.Content["application/json"].Schema == nil:
+			t.Errorf("%s: no %s application/json answer", k, c.status)
+		default:
+			checkSchema(t, spec, k+" "+c.status, resp.Content["application/json"].Schema, c.resp)
+		}
+		rs := op.RequestBody.Content["application/json"].Schema
+		switch {
+		case c.ignored:
+			props, _ := rs["properties"].(map[string]any)
+			if op.RequestBody.Required || rs == nil || rs["type"] != "object" || rs["additionalProperties"] != false || len(props) != 0 {
+				t.Errorf("%s: the handler reads no body: want an optional empty object, got required=%v %v", k, op.RequestBody.Required, rs)
+			}
+		case c.req == nil:
+			if len(op.RequestBody.Content) != 0 {
+				t.Errorf("%s: a request body, the handler reads none", k)
+			}
+		case !op.RequestBody.Required || rs == nil:
+			t.Errorf("%s: want a required application/json request body", k)
+		default:
+			checkSchema(t, spec, k+" request", rs, c.req)
+		}
+	}
+}

@@ -3,9 +3,9 @@ import * as React from 'react';
 import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { axe } from 'vitest-axe';
-import type { DeliveryReport, InstanceSignIn, RecordView, SaveResult, SettingsPanel, UnitResult } from '@portcullis/api';
+import type { DeliveryReport, InstanceSignIn, OptionView, RecordView, SaveResult, SettingsPanel, UnitResult } from '@portcullis/api';
 import { READ_ONLY_REASON } from '@portcullis/ui';
-import { FOLDER_NOTE, SettingsTab } from './settings-tab';
+import { SettingsTab, noFolderText } from './settings-tab';
 import { FIX_FIRST } from './save-bar';
 import { DEBOUNCE_MS } from '../../lib/settings/values';
 import { renderPage, servePage } from '../../test/instance-render';
@@ -61,6 +61,8 @@ interface Serve {
   puts?: Route[];
   retry?: Route;
   session?: ReturnType<typeof makeSession>;
+  /** More routes (they win over the ones above). */
+  extra?: Record<string, Route>;
 }
 
 function serve(o: Serve = {}) {
@@ -92,6 +94,7 @@ function serve(o: Serve = {}) {
       'GET /api/usage': () => json({}),
       // The template pick asks who a new pick blocks (information only).
       'POST /api/signin/impact': () => json({ affected: [], unknown: '' }),
+      ...o.extra,
     },
   });
   const count = (method: string, suffix: string) => sent.filter((s) => s.method === method && s.path === `/api/instances/${id}${suffix}`).length;
@@ -664,18 +667,100 @@ describe('<SettingsTab>', () => {
     expect(previews[1]!.body).toEqual({ values: { workgroup: null } });
   });
 
-  it('a folder choice is no draft value: it says the assignment way', async () => {
-    const { previews, sent } = serve();
+  // Plan 7c Task 5 (the brief's folder.test.tsx case: the behaviour is
+  // this tab's onFolder; <FolderPick> only reports the choice).
+  it('choosing or leaving a shared folder opens the assignment preview, not the draft', async () => {
+    const use = (key: string, subpath = '') => ({ instance: SAMBA, key, label: key, subpath, access: 'write', declared: true, read_only: false });
+    const folders = [
+      { ...editorFolders[0]!, uses: [use('media', '2026'), use('shares/aaaaaaaa/folder')] },
+      { ...editorFolders[1]!, uses: [use('shares/bbbbbbbb/folder')] },
+    ];
+    const media: OptionView = { ...sambaClean.options[0]!, key: 'media', label: 'Media', type: 'path', default: '/srv/media', default_display: '/srv/media', description: '' };
+    const panel: SettingsPanel = { ...sambaClean, options: [...sambaClean.options, media], instance: { ...sambaClean.instance, media: 'folder:photos/2026' } };
+    const plan = (folder: string) => ({ folder, gid: 10100, path: '/srv/' + folder, uses: [], restarts: [], downtime: '', lines: ['Nothing on disk changes.'], plan_hash: 'h-' + folder });
+    const { previews, sent, reads } = serve({
+      panel,
+      extra: {
+        'GET /api/folders': () => json({ folders }),
+        'POST /api/folders/docs/assign/preview': () => json(plan('docs')),
+        'POST /api/folders/photos/assign/preview': () => json(plan('photos')),
+        'POST /api/folders/photos/assign/apply': () =>
+          json({ op_id: 'op-9', op: 'folder_assign', instance: '_folder.photos', poll: '/api/folders/photos/op', folder: 'photos' }, 202),
+        'GET /api/folders/photos/op': () => json({ op: 'folder_assign', op_id: 'op-9', at: '2026-12-22T12:04:00Z', ok: true, running: false, result: { add: '0', remove: '1' } }),
+      },
+    });
     await show();
+    const assigns = (what: string) => sent.filter((s) => s.method === 'POST' && s.path.endsWith('/assign/' + what));
+
+    // A record's folder field: choosing Paperwork opens the preview with that field's use added.
     const field = q('[data-opt="shares/aaaaaaaa/folder"]')!;
     await userEvent.click(await within(field).findByRole('button', { name: 'Change…' }));
     await userEvent.click(await within(field).findByRole('button', { name: /Shared folder: Paperwork/ }));
-    expect(await find('[data-folder-note="shares/aaaaaaaa/folder"]')).toHaveTextContent(FOLDER_NOTE);
+    const dlg = await screen.findByRole('dialog', { name: 'Assign Samba · Home to Paperwork' });
+    expect(dlg.querySelector('[data-fd-actions]')!.textContent).toContain('Opened from Samba · Home’s Settings: Share 1 › Folder → Shared folder.');
+    await waitFor(() => expect(assigns('preview')).toHaveLength(1));
+    expect(assigns('preview')[0]!).toMatchObject({
+      path: '/api/folders/docs/assign/preview',
+      body: { uses: [{ instance: SAMBA, key: 'shares/bbbbbbbb/folder' }, { instance: SAMBA, key: 'shares/aaaaaaaa/folder' }] },
+    });
+    // Cancel: nothing applied, the field shows the stored folder, the draft is untouched.
+    await userEvent.click(within(dlg).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(q('#folder-modal-box')).toBeNull());
+    expect(q('[data-opt="shares/aaaaaaaa/folder"]')!.textContent).toContain('Photos');
     await new Promise((r) => setTimeout(r, 500));
-    // Nothing is sent for it: no preview of a folder, no save.
     expect(previews.length).toBe(1);
     expect(barText()).toContain('No unsaved changes.');
-    expect(sent.some((s) => s.path.includes('/assign'))).toBe(false);
+    expect(reads.panel).toBe(1);
+    expect(sent.some((s) => s.method === 'PUT')).toBe(false);
+
+    // An option on a shared folder: Change… to the same folder keeps its subfolder.
+    const opt = q('[data-opt="media"]')!;
+    await userEvent.click(within(opt).getByRole('button', { name: 'Change…' }));
+    await userEvent.click(await within(opt).findByRole('button', { name: /Shared folder: Photos/ }));
+    await screen.findByRole('dialog', { name: 'Assign Samba · Home to Photos' });
+    await waitFor(() => expect(assigns('preview')).toHaveLength(2));
+    expect(assigns('preview')[1]!.body).toEqual({
+      uses: [
+        { instance: SAMBA, key: 'media', subpath: '2026' },
+        { instance: SAMBA, key: 'shares/aaaaaaaa/folder' },
+      ],
+    });
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(q('#folder-modal-box')).toBeNull());
+
+    // Use the default leaves the folder: its use removed; after the apply the panel is read again.
+    await userEvent.click(within(q('[data-opt="media"]')!).getByRole('button', { name: 'Use the default' }));
+    const leave = await screen.findByRole('dialog', { name: 'Assign shared folder Photos' });
+    await waitFor(() => expect(assigns('preview')).toHaveLength(3));
+    expect(assigns('preview')[2]!.body).toEqual({ uses: [{ instance: SAMBA, key: 'shares/aaaaaaaa/folder' }] });
+    const apply = leave.querySelector<HTMLButtonElement>('[data-fd-apply]')!;
+    await waitFor(() => expect(apply.disabled).toBe(false));
+    await userEvent.click(apply);
+    await waitFor(() => expect(leave.querySelector('[data-fd-result="ok"]')).not.toBeNull());
+    expect(assigns('apply')[0]!.body).toEqual({ plan_hash: 'h-photos', uses: [{ instance: SAMBA, key: 'shares/aaaaaaaa/folder' }] });
+    expect(reads.panel).toBe(1);
+    await userEvent.click(leave.querySelector<HTMLButtonElement>('[data-fd-actions] [data-fd-close]')!);
+    await waitFor(() => expect(reads.panel).toBe(2));
+    // The settings save never carried a folder value.
+    expect(sent.some((s) => s.method === 'PUT')).toBe(false);
+    expect(previews.every((p) => !JSON.stringify(p.body).includes('folder:'))).toBe(true);
+  });
+
+  it('leaving a folder that is gone says so inline; nothing opens', async () => {
+    const media: OptionView = { ...sambaClean.options[0]!, key: 'media', label: 'Media', type: 'path', default: '/srv/media', default_display: '/srv/media', description: '' };
+    const panel: SettingsPanel = { ...sambaClean, options: [...sambaClean.options, media], instance: { ...sambaClean.instance, media: 'folder:gone' } };
+    const { sent, reads } = serve({ panel });
+    await show();
+    const opt = q('[data-opt="media"]')!;
+    await waitFor(() => expect(opt.textContent).toContain('gone (missing)'));
+    await userEvent.click(await within(opt).findByRole('button', { name: 'Use the default' }));
+    expect(await find('[data-folder-note="media"]')).toHaveTextContent(noFolderText('gone'));
+    expect(noFolderText('gone')).toBe('No shared folder gone.');
+    expect(q('#folder-modal-box')).toBeNull();
+    expect(document.querySelector('[data-sonner-toast]')).toBeNull();
+    expect(sent.some((s) => s.path.includes('/assign/'))).toBe(false);
+    expect(reads.panel).toBe(1);
+    expect(barText()).toContain('No unsaved changes.');
   });
 
   it('every mark blocks Save: an editor, a new row, a saved stale row, a record field, a bad token', async () => {

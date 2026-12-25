@@ -1,0 +1,20 @@
+{
+  "folder": "media",
+  "path": "/tank/media",
+  "old": {"dev": 48, "ino": 3, "mount_root": "/media"},
+  "new": {"dev": 52, "ino": 3, "mount_root": "/"},
+  "changed": true,
+  "different_directory": true,
+  "fs_type": "btrfs",
+  "files": 48210,
+  "dirs": 1312,
+  "partial": false,
+  "lines": [
+    "Stored: device 48, inode 3, mounted from \"/media\".",
+    "Now: device 52, inode 3, mounted from \"/\".",
+    "\"/tank/media\" holds 48,210 files and 1,312 folders on btrfs.",
+    "The device number and the mount root changed (a filesystem or subvolume root keeps its inode, so the same inode proves nothing): the folder's root is a different directory now; if you didn't move it, someone may have swapped it. Store it only if you know why (a restored backup, a re-created volume): it needs a second confirmation; nothing on disk changes, but the apps that use the folder will mount what is there now.",
+    "Used by jellyfin, qbittorrent: none of them is restarted."
+  ],
+  "plan_hash": "sha256:9a41c7e2d05b38f6a1e4c9b2d7f03e58"
+}

@@ -17,10 +17,10 @@ Columns: area | item | old source file:line | old test files | new test.
 | Backups (Plan 4) | 46 / 46 |
 | Doctor + Usage + Live (Plan 5) | 135 / 135 |
 | Access (Plan 6) | 49 / 49 |
-| Settings (Plan 7) | 241 / 479 |
+| Settings (Plan 7) | 288 / 479 |
 | Audit + confirm page (Plan 8) | 27 / 27 |
 | people.<domain> (Plan 9) | 0 / 462 |
-| Total | 1081 / 1806 |
+| Total | 1128 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -884,7 +884,7 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Settings (Plan 7) | test `TestDNSPanelAsset` | internal/httpapi/webui_dns_test.go:18 | webui_dns_test.go | new test: —
 - [ ] Settings (Plan 7) | test `TestDNSPanelEmbedded` | internal/httpapi/webui_dns_test.go:52 | webui_dns_test.go | new test: —
 - [ ] Settings (Plan 7) | test `TestMainDomainRowReadOnly` | internal/httpapi/webui_dns_test.go:83 | webui_dns_test.go | new test: —
-- [ ] Settings (Plan 7) | test `TestFolderUsedByReadOnly` | internal/httpapi/webui_folders_test.go:20 | webui_folders_test.go | new test: —
+- [x] Settings (Plan 7) | test `TestFolderUsedByReadOnly` | internal/httpapi/webui_folders_test.go:20 | webui_folders_test.go | new test: ui/apps/hub/components/hub-settings/storage/used-by.test.tsx::uses are read only and link to each app's Settings
 - [ ] Settings (Plan 7) | test `TestWebHAPage` | internal/httpapi/webui_ha_test.go:14 | webui_ha_test.go | new test: —
 - [x] Settings (Plan 7) | test `TestSettingsMailPanel` | internal/httpapi/webui_mail_test.go:96 | webui_mail_test.go | new test: ui/apps/hub/components/hub-settings/mail/mail-section.test.tsx::renders in #mail-settings-root with the cards in order and the status line
 - [x] Settings (Plan 7) | test `TestWebMailStates` | internal/httpapi/webui_mail_test.go:186 | webui_mail_test.go | new test: ui/apps/hub/components/hub-settings/mail/mail-server-card.test.tsx::closed, none and wired states by data-mail-state
@@ -927,51 +927,51 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Settings (Plan 7) | hook `data-dnssec-sign` | web/dns.js:85 | webui_dns_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-dns-refresh` | web/dns.js:97 | webui_dns_test.go | new test: —
 - [ ] Settings (Plan 7) | confirm `'Turns on signing for the whole zone ' + zone + '. Continue?'` | web/dns.js:141 | webui_dns_test.go | new test: —
-- [ ] Settings (Plan 7) | id `#folder-modal-box` | web/folders.js:65 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-fd-close` | web/folders.js:96 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-fd-result` | web/folders.js:163 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-fd-add` | web/folders.js:196 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-fd-row` | web/folders.js:204 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-fd-server` | web/folders.js:206 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-fd-edit` | web/folders.js:213 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-fd-recheck` | web/folders.js:214 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-fd-undo` | web/folders.js:215 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-fd-remove` | web/folders.js:216 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-fd-panel` | web/folders.js:217 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-fd-del-input` | web/folders.js:233 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: —
-- [ ] Settings (Plan 7) | id `#fd-del-` | web/folders.js:233 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-fd-del-go` | web/folders.js:234 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-fd-del-cancel` | web/folders.js:235 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-fd-del-result` | web/folders.js:236 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-fd-usedby-none` | web/folders.js:287 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-fd-goto` | web/folders.js:291 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-fd-use` | web/folders.js:291 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-fd-form` | web/folders.js:311 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: —
-- [ ] Settings (Plan 7) | id `#fd-name` | web/folders.js:312 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: —
-- [ ] Settings (Plan 7) | id `#fd-id` | web/folders.js:314 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: —
-- [ ] Settings (Plan 7) | id `#fd-path` | web/folders.js:316 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-fd-check-result` | web/folders.js:317 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-fd-check` | web/folders.js:317 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: —
-- [ ] Settings (Plan 7) | id `#fd-desc` | web/folders.js:318 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: —
-- [ ] Settings (Plan 7) | id `#fd-gid` | web/folders.js:322 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-fd-save-result` | web/folders.js:325 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-fd-save` | web/folders.js:326 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-fd-summary` | web/folders.js:332 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-fd-create-ask` | web/folders.js:336 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-fd-create` | web/folders.js:336 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: —
-- [ ] Settings (Plan 7) | id `#fd-server` | web/folders.js:347 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-fd-create-cancel` | web/folders.js:371 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-fd-create-go` | web/folders.js:371 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-fd-auses` | web/folders.js:462 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-fd-asub` | web/folders.js:463 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-fd-awrite` | web/folders.js:464 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-fd-plan` | web/folders.js:466 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-fd-op` | web/folders.js:467 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-fd-actions` | web/folders.js:468 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-fd-apply` | web/folders.js:469 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-fd-progress` | web/folders.js:524 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-fd-repreview` | web/folders.js:537 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-fd-recheck-confirm` | web/folders.js:577 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: —
+- [x] Settings (Plan 7) | id `#folder-modal-box` | web/folders.js:65 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/hub-settings/storage/folder-dialog.test.tsx::one dialog at a time; close buttons
+- [x] Settings (Plan 7) | hook `data-fd-close` | web/folders.js:96 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/hub-settings/storage/folder-dialog.test.tsx::one dialog at a time; close buttons
+- [x] Settings (Plan 7) | hook `data-fd-result` | web/folders.js:163 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/hub-settings/storage/assign-dialog.test.tsx::refused apply offers Preview again; failed op keeps the snapshot and the output
+- [x] Settings (Plan 7) | hook `data-fd-add` | web/folders.js:196 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/hub-settings/storage/folders-card.test.tsx::rows, words and hooks
+- [x] Settings (Plan 7) | hook `data-fd-row` | web/folders.js:204 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/hub-settings/storage/folders-card.test.tsx::rows, words and hooks
+- [x] Settings (Plan 7) | hook `data-fd-server` | web/folders.js:206 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/hub-settings/storage/folders-card.test.tsx::rows, words and hooks
+- [x] Settings (Plan 7) | hook `data-fd-edit` | web/folders.js:213 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/hub-settings/storage/folders-card.test.tsx::rows, words and hooks
+- [x] Settings (Plan 7) | hook `data-fd-recheck` | web/folders.js:214 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/hub-settings/storage/folder-menu.test.tsx::menu items, Undo only with a snapshot
+- [x] Settings (Plan 7) | hook `data-fd-undo` | web/folders.js:215 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/hub-settings/storage/folder-menu.test.tsx::menu items, Undo only with a snapshot
+- [x] Settings (Plan 7) | hook `data-fd-remove` | web/folders.js:216 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/hub-settings/storage/folder-menu.test.tsx::menu items, Undo only with a snapshot
+- [x] Settings (Plan 7) | hook `data-fd-panel` | web/folders.js:217 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/hub-settings/storage/folders-card.test.tsx::rows, words and hooks
+- [x] Settings (Plan 7) | hook `data-fd-del-input` | web/folders.js:233 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/hub-settings/storage/remove-folder.test.tsx::typed id gates Remove; a refusal stays in the dialog
+- [x] Settings (Plan 7) | id `#fd-del-` | web/folders.js:233 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/hub-settings/storage/remove-folder.test.tsx::typed id gates Remove; a refusal stays in the dialog
+- [x] Settings (Plan 7) | hook `data-fd-del-go` | web/folders.js:234 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/hub-settings/storage/remove-folder.test.tsx::typed id gates Remove; a refusal stays in the dialog
+- [x] Settings (Plan 7) | hook `data-fd-del-cancel` | web/folders.js:235 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/hub-settings/storage/remove-folder.test.tsx::typed id gates Remove; a refusal stays in the dialog
+- [x] Settings (Plan 7) | hook `data-fd-del-result` | web/folders.js:236 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/hub-settings/storage/remove-folder.test.tsx::typed id gates Remove; a refusal stays in the dialog
+- [x] Settings (Plan 7) | hook `data-fd-usedby-none` | web/folders.js:287 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/hub-settings/storage/used-by.test.tsx::uses are read only and link to each app's Settings
+- [x] Settings (Plan 7) | hook `data-fd-goto` | web/folders.js:291 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/hub-settings/storage/used-by.test.tsx::uses are read only and link to each app's Settings
+- [x] Settings (Plan 7) | hook `data-fd-use` | web/folders.js:291 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/hub-settings/storage/used-by.test.tsx::uses are read only and link to each app's Settings
+- [x] Settings (Plan 7) | hook `data-fd-form` | web/folders.js:311 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/hub-settings/storage/folder-sheet.test.tsx::add: id follows the name until typed; server only with workers
+- [x] Settings (Plan 7) | id `#fd-name` | web/folders.js:312 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/hub-settings/storage/folder-sheet.test.tsx::add: id follows the name until typed; server only with workers
+- [x] Settings (Plan 7) | id `#fd-id` | web/folders.js:314 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/hub-settings/storage/folder-sheet.test.tsx::add: id follows the name until typed; server only with workers
+- [x] Settings (Plan 7) | id `#fd-path` | web/folders.js:316 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/hub-settings/storage/path-check.test.tsx::missing path offers Create it, with an ask; Cancel checks again
+- [x] Settings (Plan 7) | hook `data-fd-check-result` | web/folders.js:317 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/hub-settings/storage/path-check.test.tsx::missing path offers Create it, with an ask; Cancel checks again
+- [x] Settings (Plan 7) | hook `data-fd-check` | web/folders.js:317 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/hub-settings/storage/path-check.test.tsx::missing path offers Create it, with an ask; Cancel checks again
+- [x] Settings (Plan 7) | id `#fd-desc` | web/folders.js:318 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/hub-settings/storage/folder-sheet.test.tsx::add: id follows the name until typed; server only with workers
+- [x] Settings (Plan 7) | id `#fd-gid` | web/folders.js:322 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/hub-settings/storage/folder-sheet.test.tsx::add: id follows the name until typed; server only with workers
+- [x] Settings (Plan 7) | hook `data-fd-save-result` | web/folders.js:325 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/hub-settings/storage/folder-sheet.test.tsx::save checks in the old order, then posts; refusal stays in the sheet
+- [x] Settings (Plan 7) | hook `data-fd-save` | web/folders.js:326 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/hub-settings/storage/folder-sheet.test.tsx::save checks in the old order, then posts; refusal stays in the sheet
+- [x] Settings (Plan 7) | hook `data-fd-summary` | web/folders.js:332 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/hub-settings/storage/path-check.test.tsx::missing path offers Create it, with an ask; Cancel checks again
+- [x] Settings (Plan 7) | hook `data-fd-create-ask` | web/folders.js:336 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/hub-settings/storage/path-check.test.tsx::missing path offers Create it, with an ask; Cancel checks again
+- [x] Settings (Plan 7) | hook `data-fd-create` | web/folders.js:336 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/hub-settings/storage/path-check.test.tsx::missing path offers Create it, with an ask; Cancel checks again
+- [x] Settings (Plan 7) | id `#fd-server` | web/folders.js:347 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/hub-settings/storage/folder-sheet.test.tsx::add: id follows the name until typed; server only with workers
+- [x] Settings (Plan 7) | hook `data-fd-create-cancel` | web/folders.js:371 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/hub-settings/storage/path-check.test.tsx::missing path offers Create it, with an ask; Cancel checks again
+- [x] Settings (Plan 7) | hook `data-fd-create-go` | web/folders.js:371 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/hub-settings/storage/path-check.test.tsx::missing path offers Create it, with an ask; Cancel checks again
+- [x] Settings (Plan 7) | hook `data-fd-auses` | web/folders.js:462 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/hub-settings/storage/assign-dialog.test.tsx::preview on open, uses and plan
+- [x] Settings (Plan 7) | hook `data-fd-asub` | web/folders.js:463 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/hub-settings/storage/assign-dialog.test.tsx::an edit drops the plan; a stale preview is ignored
+- [x] Settings (Plan 7) | hook `data-fd-awrite` | web/folders.js:464 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/hub-settings/storage/assign-dialog.test.tsx::an edit drops the plan; a stale preview is ignored
+- [x] Settings (Plan 7) | hook `data-fd-plan` | web/folders.js:466 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/hub-settings/storage/assign-dialog.test.tsx::preview on open, uses and plan
+- [x] Settings (Plan 7) | hook `data-fd-op` | web/folders.js:467 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/hub-settings/storage/assign-dialog.test.tsx::apply runs in the dialog; it can’t close until the op ends
+- [x] Settings (Plan 7) | hook `data-fd-actions` | web/folders.js:468 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/hub-settings/storage/assign-dialog.test.tsx::preview on open, uses and plan
+- [x] Settings (Plan 7) | hook `data-fd-apply` | web/folders.js:469 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/hub-settings/storage/assign-dialog.test.tsx::preview on open, uses and plan
+- [x] Settings (Plan 7) | hook `data-fd-progress` | web/folders.js:524 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/hub-settings/storage/assign-dialog.test.tsx::apply runs in the dialog; it can’t close until the op ends
+- [x] Settings (Plan 7) | hook `data-fd-repreview` | web/folders.js:537 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/hub-settings/storage/assign-dialog.test.tsx::refused apply offers Preview again; failed op keeps the snapshot and the output
+- [x] Settings (Plan 7) | hook `data-fd-recheck-confirm` | web/folders.js:577 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/hub-settings/storage/recheck-dialog.test.tsx::same directory: Apply stores; another directory needs the box
 - [ ] Settings (Plan 7) | hook `data-ln-text` | web/folders.js:690 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-ln-broad` | web/folders.js:699 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-ln-notes` | web/folders.js:703 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: —
@@ -1038,7 +1038,7 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Settings (Plan 7) | id `#vpn-settings-root` | web/index.html:1050 | webui_settingsnav_test.go | new test: —
 - [x] Settings (Plan 7) | id `#settings-storage` | web/index.html:1053 | — | new test: ui/apps/hub/components/hub-settings/settings-page.test.tsx::frames hold the old roots in order
 - [x] Settings (Plan 7) | value `data-settings-section="storage"` | web/index.html:1053 | webui_marketplace_test.go, webui_settingsnav_test.go, webui_share_disk_test.go, webui_share_test.go | new test: ui/apps/hub/components/hub-settings/settings-page.test.tsx::frames hold the old roots in order
-- [ ] Settings (Plan 7) | id `#folders-root` | web/index.html:1060 | webui_settingsnav_test.go | new test: —
+- [x] Settings (Plan 7) | id `#folders-root` | web/index.html:1060 | webui_settingsnav_test.go | new test: ui/apps/hub/components/hub-settings/sections/storage.test.tsx::mounts in #folders-root with its status line
 - [x] Settings (Plan 7) | id `#settings-mail` | web/index.html:1063 | — | new test: ui/apps/hub/components/hub-settings/settings-page.test.tsx::frames hold the old roots in order
 - [x] Settings (Plan 7) | value `data-settings-section="mail"` | web/index.html:1063 | webui_mail_test.go, webui_marketplace_test.go, webui_settingsnav_test.go | new test: ui/apps/hub/components/hub-settings/settings-page.test.tsx::frames hold the old roots in order
 - [x] Settings (Plan 7) | id `#mail-settings-root` | web/index.html:1069 | webui_settingsnav_test.go | new test: ui/apps/hub/components/hub-settings/mail/mail-section.test.tsx::renders in #mail-settings-root with the cards in order and the status line
