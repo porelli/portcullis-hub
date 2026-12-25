@@ -3,7 +3,7 @@
  * YubiKey touch locked for the last administrators (Review Focus 2), and
  * a view builder for the cases.
  */
-import type { SignInImpact, SignInMethodView, SignInView } from '@portcullis/api';
+import type { ImpersonationsView, SignInImpact, SignInMethodView, SignInView, TemplatePreview } from '@portcullis/api';
 
 const m = (id: string, label: string, tenths: number, on: boolean, people: number, over: Partial<SignInMethodView> = {}) =>
   ({ id, label, tenths, on, available: true, people, ...over }) as SignInMethodView;
@@ -135,3 +135,136 @@ export function mockupView(over: Partial<SignInView> = {}): SignInView {
     ...over,
   });
 }
+
+// ── The recorded answers (Task 8: the fixture Hub's files and the e2e suite) ──
+
+/** The mockup's FIDO list warning (mds_warning). */
+export const MDS_WARNING =
+  'The passkey models list (FIDO MDS) is 9 days old: new device-bound passkey models sign in as synced until it refreshes.';
+
+/** The mockup's limits warning. */
+export const LIMITS_WARNING =
+  'Browser certificates last at most 30 days here (the core’s CLIENT_CERT_TTL). 2 people hold certificates from before the lifetime was lowered: they stay valid until they expire.';
+
+/**
+ * GET /api/signin as recorded (_api_signin.json): the mockup's 7 methods
+ * (YubiKey touch locked, last_admin_method), 6 templates, the 6 core pages
+ * (Directory and Traefik on the default), the Metrics warning, the FIDO
+ * warning and the limits warning.
+ */
+export const RECORDED_SIGNIN_VIEW: SignInView = mockupView({
+  mds: { serial: 81, next_update: '2026-12-13T00:00:00Z', fetched_at: '2026-12-13T00:00:00Z', stale: true },
+  mds_warning: MDS_WARNING,
+  warning: LIMITS_WARNING,
+});
+
+/**
+ * GET /api/impersonations as recorded (_api_impersonations.json): root
+ * signed in as alice since 14:02 until 14:32 in the Hub's zone
+ * (Europe/Rome, UTC+1 in December), "checking her quota"; nothing ended.
+ */
+export const RECORDED_IMPERSONATIONS: ImpersonationsView = {
+  allowed: true,
+  max_minutes: 30,
+  running: [
+    {
+      id: 'imp-1',
+      admin: 'root',
+      person: 'alice',
+      reason: 'checking her quota',
+      started: '2026-12-22T13:02:00Z',
+      until: '2026-12-22T13:32:00Z',
+      ended: null,
+      how: '',
+    },
+  ],
+  recent: [],
+};
+
+/** The moment the mockup is drawn at (26 min left of RECORDED_IMPERSONATIONS' one). */
+export const RECORDED_NOW = '2026-12-22T13:06:00Z';
+
+/** POST /api/signin/templates/preview as recorded (_api_signin_templates_preview.json): a new template's rule, any of family:passkey. */
+export const RECORDED_PREVIEW: TemplatePreview = {
+  sentence: 'Any passkey (synced, device-bound or a YubiKey touch).',
+  score: { tenths: 20, reason: 'any of = the weakest way in: Synced passkey, 2.0.' },
+  affected: [],
+  unusable: [],
+  groups: [{ path: [], tenths: 20 }],
+  code_only: [],
+};
+
+/** POST /api/signin/impact as recorded (_api_signin_impact.json): switching Password off blocks Jellyfin's and Mealie's people. */
+export const RECORDED_IMPACT: SignInImpact = PASSWORD_IMPACT;
+
+/** _api_signin_impact_40.json: 40 people blocked on one app (Review Focus 5: 12 names and "and 28 more"). */
+export const RECORDED_IMPACT_40: SignInImpact = {
+  affected: [
+    {
+      kind: 'instance',
+      instance: 'jellyfin',
+      name: 'Jellyfin',
+      blocked: Array.from({ length: 40 }, (_, i) => ({ user: 'person' + String(i + 1).padStart(2, '0'), why: 'password only' })),
+    },
+  ],
+  unknown: '',
+};
+
+/** The "unknown" impact: who it blocks can't be worked out (the mockup's words). */
+export const UNKNOWN_IMPACT: SignInImpact = {
+  affected: [],
+  unknown: 'the people inventory hasn’t been read since the Hub started (it refreshes within a minute).',
+};
+
+// ── Hostile text (Review Focus 4) ─────────────────────────────────────
+
+/** Markup that would run or draw if it were ever parsed as HTML. */
+export const HOSTILE = '<img src=x onerror="window.__pcPwned=1"><b data-pwned>x</b>';
+const H = (what: string) => what + ' ' + HOSTILE;
+
+/** A view with hostile text in every Hub string the section shows. */
+export function hostileView(): SignInView {
+  return mockupView({
+    methods: SIGNIN_METHODS.map((m) =>
+      m.id === 'security_key' ? { ...m, label: H('YubiKey touch'), off_blocked: H('locked') } : m
+    ),
+    templates: SIGNIN_TEMPLATES.map((t) =>
+      t.id === 'family'
+        ? {
+            ...t,
+            name: H('Family'),
+            sentence: H('Sentence'),
+            problem: H('Problem'),
+            score: { tenths: 10, reason: H('Reason') },
+            used_by: [{ kind: 'instance', id: 'jellyfin', name: H('Use') }],
+          }
+        : t
+    ),
+    core_warnings: { metrics: H('Core warning') },
+    mds_warning: H('FIDO'),
+    warning: H('Limits'),
+  });
+}
+
+/** Hostile impersonation names and reason. */
+export const HOSTILE_IMPERSONATIONS: ImpersonationsView = {
+  ...RECORDED_IMPERSONATIONS,
+  running: [{ ...RECORDED_IMPERSONATIONS.running[0]!, admin: H('admin'), person: H('person'), reason: H('reason') }],
+};
+
+/** A hostile who-it-blocks answer (the impact dialog, the instance pick). */
+export const HOSTILE_IMPACT: SignInImpact = {
+  affected: [
+    { kind: 'instance', instance: 'nextcloud-family', name: H('App'), blocked: [{ user: H('user'), why: H('why') }] },
+  ],
+  unknown: '',
+};
+
+/** A hostile preview (the editor's score, sentence, problem and who it affects). */
+export const HOSTILE_PREVIEW: TemplatePreview = {
+  ...RECORDED_PREVIEW,
+  sentence: H('Preview sentence'),
+  score: { tenths: 10, reason: H('Preview reason') },
+  problem: H('Preview problem'),
+  affected: HOSTILE_IMPACT.affected,
+};

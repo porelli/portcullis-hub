@@ -17,10 +17,10 @@ Columns: area | item | old source file:line | old test files | new test.
 | Backups (Plan 4) | 46 / 46 |
 | Doctor + Usage + Live (Plan 5) | 135 / 135 |
 | Access (Plan 6) | 49 / 49 |
-| Settings (Plan 7) | 160 / 481 |
+| Settings (Plan 7) | 162 / 481 |
 | Audit + confirm page (Plan 8) | 0 / 27 |
 | people.<domain> (Plan 9) | 0 / 460 |
-| Total | 973 / 1806 |
+| Total | 975 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -906,12 +906,12 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Settings (Plan 7) | test `TestSettingsKeyboardNode` | internal/httpapi/webui_settingsnav_test.go:171 | webui_settingsnav_test.go | new test: ui/apps/hub/components/hub-settings/settings-tabs.test.tsx::arrow keys wrap, Home and End jump, other keys pass
 - [x] Settings (Plan 7) | test `TestSettingsDeepLinksNode` | internal/httpapi/webui_settingsnav_test.go:189 | webui_settingsnav_test.go | new test: ui/apps/hub/components/hub-settings/settings-page.test.tsx::deep links reach the section once
 - [ ] Settings (Plan 7) | test `TestSourcesFormsStillWork` | internal/httpapi/webui_settingsnav_test.go:247 | webui_settingsnav_test.go | new test: —
-- [ ] Settings (Plan 7) | test `TestSignInRenderEscapes` | internal/httpapi/webui_signin_test.go:80 | webui_signin_test.go | new test: —
+- [x] Settings (Plan 7) | test `TestSignInRenderEscapes` | internal/httpapi/webui_signin_test.go:80 | webui_signin_test.go | new test: ui/apps/hub/test/hub-settings-signin-safety.test.tsx::hostile text renders literally everywhere
 - [x] Settings (Plan 7) | test `TestSignInSwitchWhy` | internal/httpapi/webui_signin_test.go:113 | webui_signin_test.go | new test: ui/apps/hub/components/hub-settings/signin/methods-card.test.tsx::locked switch says why under it
 - [x] Settings (Plan 7) | test `TestSignInEditorRoundTrip` | internal/httpapi/webui_signin_test.go:146 | webui_signin_test.go | new test: ui/apps/hub/test/hub-settings-signin-rule.test.ts::round trip of every built-in shape and the nested example
 - [x] Settings (Plan 7) | test `TestSignInEditorDepthLimit` | internal/httpapi/webui_signin_test.go:163 | webui_signin_test.go | new test: ui/apps/hub/test/hub-settings-signin-rule.test.ts::groups nest up to 3 levels
 - [x] Settings (Plan 7) | test `TestSignInGreyedOut` | internal/httpapi/webui_signin_test.go:191 | webui_signin_test.go | new test: ui/apps/hub/components/hub-settings/signin/rule-tree.test.tsx::greyed-out parts carry their reason; parts inside go with them; every group shows its score
-- [ ] Settings (Plan 7) | test `TestSignInNoInlineHandlers` | internal/httpapi/webui_signin_test.go:221 | webui_signin_test.go | new test: —
+- [x] Settings (Plan 7) | test `TestSignInNoInlineHandlers` | internal/httpapi/webui_signin_test.go:221 | webui_signin_test.go | new test: ui/apps/hub/test/hub-settings-signin-safety.test.tsx::no markup sinks or inline handlers
 - [x] Settings (Plan 7) | test `TestInstanceSignInBody` | internal/httpapi/webui_signin_test.go:241 | webui_signin_test.go | new test: ui/apps/hub/components/settings/signin-template.test.tsx::default first with value "", the saved pick sends nothing, mtls has no select
 - [x] Settings (Plan 7) | test `TestSignInPreviewParts` | internal/httpapi/webui_signin_test.go:332 | webui_signin_test.go | new test: ui/apps/hub/test/hub-settings-signin-rule.test.ts::marks from the preview's unusable, groups and code_only
 - [x] Settings (Plan 7) | test `TestSignInEditorItemLimit` | internal/httpapi/webui_signin_test.go:377 | webui_signin_test.go | new test: ui/apps/hub/test/hub-settings-signin-rule.test.ts::8 items a group; no leaf twice in a group, but in another

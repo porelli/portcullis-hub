@@ -1,0 +1,172 @@
+{
+  "affected": [
+    {
+      "kind": "instance",
+      "instance": "jellyfin",
+      "name": "Jellyfin",
+      "blocked": [
+        {
+          "user": "person01",
+          "why": "password only"
+        },
+        {
+          "user": "person02",
+          "why": "password only"
+        },
+        {
+          "user": "person03",
+          "why": "password only"
+        },
+        {
+          "user": "person04",
+          "why": "password only"
+        },
+        {
+          "user": "person05",
+          "why": "password only"
+        },
+        {
+          "user": "person06",
+          "why": "password only"
+        },
+        {
+          "user": "person07",
+          "why": "password only"
+        },
+        {
+          "user": "person08",
+          "why": "password only"
+        },
+        {
+          "user": "person09",
+          "why": "password only"
+        },
+        {
+          "user": "person10",
+          "why": "password only"
+        },
+        {
+          "user": "person11",
+          "why": "password only"
+        },
+        {
+          "user": "person12",
+          "why": "password only"
+        },
+        {
+          "user": "person13",
+          "why": "password only"
+        },
+        {
+          "user": "person14",
+          "why": "password only"
+        },
+        {
+          "user": "person15",
+          "why": "password only"
+        },
+        {
+          "user": "person16",
+          "why": "password only"
+        },
+        {
+          "user": "person17",
+          "why": "password only"
+        },
+        {
+          "user": "person18",
+          "why": "password only"
+        },
+        {
+          "user": "person19",
+          "why": "password only"
+        },
+        {
+          "user": "person20",
+          "why": "password only"
+        },
+        {
+          "user": "person21",
+          "why": "password only"
+        },
+        {
+          "user": "person22",
+          "why": "password only"
+        },
+        {
+          "user": "person23",
+          "why": "password only"
+        },
+        {
+          "user": "person24",
+          "why": "password only"
+        },
+        {
+          "user": "person25",
+          "why": "password only"
+        },
+        {
+          "user": "person26",
+          "why": "password only"
+        },
+        {
+          "user": "person27",
+          "why": "password only"
+        },
+        {
+          "user": "person28",
+          "why": "password only"
+        },
+        {
+          "user": "person29",
+          "why": "password only"
+        },
+        {
+          "user": "person30",
+          "why": "password only"
+        },
+        {
+          "user": "person31",
+          "why": "password only"
+        },
+        {
+          "user": "person32",
+          "why": "password only"
+        },
+        {
+          "user": "person33",
+          "why": "password only"
+        },
+        {
+          "user": "person34",
+          "why": "password only"
+        },
+        {
+          "user": "person35",
+          "why": "password only"
+        },
+        {
+          "user": "person36",
+          "why": "password only"
+        },
+        {
+          "user": "person37",
+          "why": "password only"
+        },
+        {
+          "user": "person38",
+          "why": "password only"
+        },
+        {
+          "user": "person39",
+          "why": "password only"
+        },
+        {
+          "user": "person40",
+          "why": "password only"
+        }
+      ]
+    }
+  ],
+  "unknown": ""
+}

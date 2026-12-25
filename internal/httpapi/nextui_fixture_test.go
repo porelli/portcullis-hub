@@ -50,6 +50,14 @@ func TestUIFixtureHubShapes(t *testing.T) {
 		// an offline server; settings null.
 		"hub/_api_nav-counts_danger.json": &navCounts{},
 		"hub/_api_nav-counts_none.json":   &navCounts{},
+		// Plan 7a's Sign-in section (ui/e2e/hub-settings-signin-fixtures.ts):
+		// the view, the running impersonation, a new template's preview and
+		// two who-it-blocks answers (Password off; 40 people on one app).
+		"hub/_api_signin.json":                   &hub.SignInView{},
+		"hub/_api_impersonations.json":           &hub.ImpersonationsView{},
+		"hub/_api_signin_templates_preview.json": &hub.TemplatePreview{},
+		"hub/_api_signin_impact.json":            &hub.SignInImpact{},
+		"hub/_api_signin_impact_40.json":         &hub.SignInImpact{},
 	} {
 		b, err := os.ReadFile(filepath.Join(nextFixtureDir, name))
 		if err != nil {
