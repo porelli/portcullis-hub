@@ -13,8 +13,9 @@ import * as React from 'react';
 import type { ColumnDef } from '@tanstack/react-table';
 import { AlertTriangle } from 'lucide-react';
 import type { AssignPlan, UsePlan } from '@portcullis/api';
-import { Badge, DataTable, Mono, cn } from '@portcullis/ui';
-import { changeBadge, planText, type TextNode, type Tone } from '../../../lib/hub-settings/storage/model';
+import { Badge, DataTable, Mono } from '@portcullis/ui';
+import { changeBadge, planText, type Tone } from '../../../lib/hub-settings/storage/model';
+import { TextNodes, Warnings } from './text-nodes';
 
 export const PARTIAL_NOTE = 'The scan was partial: the counts are at least these.';
 export const NO_DOWNTIME = 'No app is stopped.';
@@ -28,40 +29,6 @@ const VARIANT: Record<Tone, 'success' | 'danger' | 'warn' | 'info' | 'secondary'
   info: 'info',
   neutral: 'secondary',
 };
-
-/** Text nodes as React nodes: strings as text, code as <Mono>, em as <em>. */
-export function TextNodes({ nodes }: { nodes: readonly TextNode[] }) {
-  return (
-    <>
-      {nodes.map((n, i) =>
-        typeof n === 'string' ? (
-          <React.Fragment key={i}>{n}</React.Fragment>
-        ) : 'code' in n ? (
-          <Mono key={i}>{n.code}</Mono>
-        ) : (
-          <em key={i}>{n.em}</em>
-        )
-      )}
-    </>
-  );
-}
-
-/** A list of warnings, each its own line with a word-free icon (the text says it). */
-export function Warnings({ items }: { items?: readonly string[] | null }) {
-  if (!items || !items.length) return null;
-  return (
-    <ul className="space-y-1 text-sm text-warn-text">
-      {items.map((w, i) => (
-        <li key={i} className={cn('flex items-start gap-1.5', WRAP)}>
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-          <span className="min-w-0">
-            <TextNodes nodes={planText(w)} />
-          </span>
-        </li>
-      ))}
-    </ul>
-  );
-}
 
 const columns: ColumnDef<UsePlan>[] = [
   { id: 'app', header: 'App', cell: ({ row: { original: u } }) => <Mono className={WRAP}>{u.instance}</Mono> },

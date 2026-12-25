@@ -5,7 +5,11 @@
  * the toaster.
  */
 import * as React from 'react';
-import type { AssignPlan, FolderView, OpRecord, ServerView, UsePlan } from '@portcullis/api';
+import { act } from '@testing-library/react';
+import { vi } from 'vitest';
+import { axe } from 'vitest-axe';
+import { AXE_RULES } from '../../../test/test-render';
+import type { AssignPlan, FolderView, IdentityCheck, OpRecord, ServerView, UsePlan } from '@portcullis/api';
 import { ConfirmProvider, Toaster, TypedConfirmProvider } from '@portcullis/ui';
 import {
   IMPERSONATING,
@@ -196,4 +200,93 @@ export const SNAPSHOT = 'fd-family-photos-20261222T1204';
 /** The assignment's op record: running, or ended (ok or failed). */
 export function assignRecord(o: Partial<OpRecord> = {}): OpRecord {
   return { op: 'folder_assign', op_id: 'op-1', at: '2026-12-22T12:04:00Z', ok: false, running: true, ...o };
+}
+
+// ── undo, re-check (Task 6) ─────────────────────────────────────────
+
+/** The mockup's apply of 22 Dec, 12:04 (the session's zone is UTC) and its undo's safety copy. */
+export const APPLY_AT = '2026-12-22T12:04:00Z';
+export const UNDO_SNAPSHOT = 'fd-family-photos-undo-20261222T1210';
+
+/** family-photos with the mockup's last apply (its snapshot can be undone). */
+export function undoFolder(): FolderView {
+  return folder({ last_apply: { at: APPLY_AT, files: 'shared', snapshot: SNAPSHOT } });
+}
+
+/** The undo's plan: the snapshot's 1,284 entries put back, no app stopped. */
+export function undoPlan(o: Partial<AssignPlan> = {}): AssignPlan {
+  return assignPlan({
+    uses: [],
+    restarts: [],
+    downtime: '',
+    lines: ['Undo the permissions fix of 22 Dec 12:04: snapshot `20261222T1204` recorded 1,284 entries.'],
+    plan_hash: 'undo-1',
+    snapshot: SNAPSHOT,
+    ...o,
+  });
+}
+
+/** The undo's op record: running, or ended. */
+export function undoRecord(o: Partial<OpRecord> = {}): OpRecord {
+  return { op: 'folder_undo', op_id: 'op-u', at: '2026-12-22T12:10:00Z', ok: false, running: true, ...o };
+}
+
+export const UNDO_ACCEPTED = { ...ACCEPTED, op_id: 'op-u', op: 'folder_undo' };
+
+/** Media's re-check (it sits on nas-garage): the device number changed, or (other) another directory. */
+export function identityCheck(o: { other?: boolean; changed?: boolean } = {}): IdentityCheck {
+  const changed = o.other || (o.changed ?? true);
+  // The mockup's other directory: device 52 inode 3 (recorded 48 inode 3), another mount root.
+  const neu = o.other ? { dev: 52, ino: 3, mount_root: '/media' } : { dev: changed ? 52 : 48, ino: 3, mount_root: '/' };
+  return {
+    folder: 'media',
+    path: '/tank/media',
+    old: { dev: 48, ino: 3, mount_root: '/' },
+    new: neu,
+    changed,
+    different_directory: !!o.other,
+    fs_type: 'btrfs',
+    files: 40211,
+    dirs: 812,
+    partial: false,
+    lines: ['Stored: device 48, inode 3, mounted from "/".', 'Now: device 52, inode 3, mounted from "/".', '"/tank/media" holds 40,211 files and 812 folders on btrfs.'],
+    plan_hash: 'rc-1',
+  };
+}
+
+/** Move the (fake) clock by ms, then let the fetches and their answers run. */
+export async function advance(ms = 0) {
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(ms);
+  });
+  for (let i = 0; i < 20; i++) {
+    await act(async () => {
+      await Promise.resolve();
+    });
+  }
+}
+
+/** The fake clock the dialog tests use (the 1000 ms poll), "now" 22 Dec 2026, 12:10 UTC. */
+export function fakeClock() {
+  Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true, writable: true });
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });
+  vi.setSystemTime(new Date('2026-12-22T12:10:00Z'));
+  // Testing Library's async helpers move fake clocks only through a global `jest`.
+  vi.stubGlobal('jest', { advanceTimersByTime: (ms: number) => vi.advanceTimersByTime(ms) });
+}
+
+/** axe needs real timers: run it on them, then back to the fake clock (nothing may be pending on it). */
+export async function axeReal(el: Element): Promise<unknown[]> {
+  vi.useRealTimers();
+  try {
+    return (await axe(el, AXE_RULES)).violations;
+  } finally {
+    fakeClock();
+  }
+}
+
+export function deferred<T>() {
+  let resolve!: (v: T) => void;
+  const p = new Promise<T>((r) => (resolve = r));
+  return { p, resolve };
 }

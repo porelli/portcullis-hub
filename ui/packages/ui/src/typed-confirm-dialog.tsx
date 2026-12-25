@@ -55,12 +55,24 @@ export type TypedConfirmOptions = {
    * sign-in onApprove waits on can be given up).
    */
   holdWhileBusy?: boolean;
+  /** The typed value matches once trimmed (the old UI's value.trim() === id). */
+  trim?: boolean;
+  /**
+   * How onApprove's rejection shows (e.g. an in_use refusal with its users
+   * linked); the node carries its own role="alert". Without it: the
+   * message as text.
+   */
+  refusal?: (err: unknown) => React.ReactNode;
   hooks?: {
     dialog?: string;
     input?: string;
+    /** The input's id (and its label's htmlFor) in place of cf-typed. */
+    id?: string;
     phrase?: string;
     approve?: string;
     cancel?: string;
+    /** On the refusal's slot, drawn (empty) from the start. */
+    result?: string;
   };
 };
 
@@ -81,6 +93,8 @@ export function TypedConfirmProvider({ children }: { children: React.ReactNode }
     setIsBusyState(b);
   }, []);
   const [error, setError] = React.useState<string | null>(null);
+  // options.refusal's view of the last rejection (shown in place of error's text).
+  const [refused, setRefused] = React.useState<{ node: React.ReactNode } | null>(null);
   const [optionOn, setOptionOn] = React.useState(false);
   const optionId = React.useId();
   // The approve is a write; so is the option it carries (read-only while impersonating).
@@ -177,6 +191,7 @@ export function TypedConfirmProvider({ children }: { children: React.ReactNode }
           const message = err instanceof Error ? err.message : 'An error occurred';
           const truncated = message.length > 200 ? message.slice(0, 200) : message;
           setError(truncated);
+          setRefused(options?.refusal ? { node: options.refusal(err) } : null);
         }
       });
   }, [options, optionOn, setIsBusy]);
@@ -196,7 +211,8 @@ export function TypedConfirmProvider({ children }: { children: React.ReactNode }
     setOptionOn(false);
   }, [setIsBusy]);
 
-  const isMatch = options?.expected === inputValue;
+  const isMatch = options?.expected === (options?.trim ? inputValue.trim() : inputValue);
+  const inputId = options?.hooks?.id || 'cf-typed';
   const holding = isBusy && !!options?.holdWhileBusy;
 
   const dialogProps = hookProps(options?.hooks?.dialog);
@@ -230,7 +246,7 @@ export function TypedConfirmProvider({ children }: { children: React.ReactNode }
           <div className="grid gap-4 py-4">
             <div className="grid gap-2">
               {/* A long phrase (a full fingerprint) wraps instead of overflowing a phone. */}
-              <Label htmlFor="cf-typed" className="leading-normal">
+              <Label htmlFor={inputId} className="leading-normal">
                 Type{' '}
                 <Mono className="break-all" {...phraseProps}>
                   {options?.expected}
@@ -239,7 +255,7 @@ export function TypedConfirmProvider({ children }: { children: React.ReactNode }
               </Label>
               <Input
                 ref={inputRef}
-                id="cf-typed"
+                id={inputId}
                 value={inputValue}
                 onChange={(e) => setInputValue(e.target.value)}
                 placeholder={options?.expected}
@@ -287,11 +303,18 @@ export function TypedConfirmProvider({ children }: { children: React.ReactNode }
               </div>
             )}
           </div>
-          {error && (
-            <div role="alert" className="text-sm text-danger-text">
-              {error}
-            </div>
-          )}
+          {(() => {
+            const shown = error ? (
+              refused ? (
+                refused.node
+              ) : (
+                <div role="alert" className="text-sm text-danger-text">
+                  {error}
+                </div>
+              )
+            ) : null;
+            return options?.hooks?.result ? <div {...hookProps(options.hooks.result)}>{shown}</div> : shown;
+          })()}
           <DialogFooter>
             <Button variant="outline" onClick={handleCancel} disabled={holding} {...cancelProps}>
               {options?.cancelLabel || 'Cancel'}

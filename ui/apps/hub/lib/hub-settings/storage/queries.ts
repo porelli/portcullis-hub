@@ -80,6 +80,37 @@ export async function invalidateFolders(qc: QueryClient): Promise<void> {
   ]);
 }
 
+export interface FolderPreview<T> {
+  /** The newest round's answer (none while it is asked). */
+  data?: T;
+  error?: unknown;
+  /** Ask again: the answer goes at once, the next one replaces it. */
+  again: () => void;
+}
+
+/**
+ * A dialog's preview (Undo last fix's, Re-check identity's: a POST that
+ * changes nothing), asked once on mount and again on again(). Each round
+ * is its own query (an older answer is never shown for a newer round),
+ * kept only while the dialog is open, never retried and never re-read on
+ * its own (nothing polls).
+ */
+export function useFolderPreview<T>(kind: string, folder: string, ask: () => Promise<T>): FolderPreview<T> {
+  const mount = React.useId();
+  const [round, setRound] = React.useState(0);
+  const q = useQuery({
+    queryKey: ['folder-preview', kind, folder, mount, round],
+    queryFn: ask,
+    retry: false,
+    staleTime: Infinity,
+    gcTime: 0,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+  });
+  const again = React.useCallback(() => setRound((r) => r + 1), []);
+  return { data: q.data, error: q.error ?? undefined, again };
+}
+
 export interface FolderOp {
   /** The op's record while it runs, once read. */
   running?: OpRecord;

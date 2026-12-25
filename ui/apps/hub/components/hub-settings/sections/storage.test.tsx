@@ -11,7 +11,9 @@ import { axe } from 'vitest-axe';
 import type { FolderView } from '@portcullis/api';
 import { AXE_RULES, stubWide } from '../../../test/test-render';
 import { SectionStatusLine, SectionStatusProvider } from '../section-status';
-import { folder, mockFolders, renderStorage, serveStorage } from '../storage/test-helpers';
+import { json } from '../../../../../packages/ui/test/session-fixture';
+import { FolderDialogsProvider } from '../storage/folder-dialogs';
+import { folder, identityCheck, mockFolders, renderStorage, serveStorage, undoPlan } from '../storage/test-helpers';
 import { StorageSection, storageStatus } from './storage';
 
 beforeEach(() => stubWide(true));
@@ -23,8 +25,9 @@ afterEach(() => {
 
 const status = () => document.querySelector('[data-settings-status]')?.textContent;
 
-function renderSection() {
-  return renderStorage(
+/** The section; with dialogs, inside the Hub shell's <FolderDialogsProvider>. */
+function renderSection(dialogs = false) {
+  const tree = (
     <SectionStatusProvider>
       <SectionStatusLine />
       <main>
@@ -32,6 +35,7 @@ function renderSection() {
       </main>
     </SectionStatusProvider>
   );
+  return renderStorage(dialogs ? <FolderDialogsProvider>{tree}</FolderDialogsProvider> : tree);
 }
 
 const u = (instance: string) => ({ instance, key: 'k', label: '', subpath: '', access: 'read', declared: true, read_only: true });
@@ -68,6 +72,36 @@ describe('<StorageSection>', () => {
     const edit = await screen.findByRole('dialog', { name: 'Edit shared folder' });
     expect(edit.querySelector('code')?.textContent).toBe('media');
     await waitFor(() => expect(edit.querySelector<HTMLInputElement>('#fd-name')?.value).toBe('Media'));
+  });
+
+  it('the ⋯ menu opens Re-check, Undo and Remove', async () => {
+    serveStorage({
+      'POST /api/folders/family-photos/undo/preview': () => json(undoPlan()),
+      'POST /api/folders/family-photos/recheck/preview': () => json({ ...identityCheck(), folder: 'family-photos', path: '/srv/photos' }),
+    });
+    const { container } = renderSection(true);
+    await screen.findByText('Family photos');
+    // Every read answered (the servers name Media's worker): the rows are settled.
+    await waitFor(() => expect(container.querySelector('[data-fd-row="media"] [data-fd-server]')?.textContent).toBe('nas-garage'));
+    /** The ⋯ of a folder, then its menu item (by its hook). */
+    const pick = async (name: string, hook: string) => {
+      await userEvent.click(screen.getByRole('button', { name: `More actions for ${name}` }));
+      const item = (await screen.findAllByRole('menuitem')).find((i) => i.matches(`[${hook}]`));
+      await userEvent.click(item!);
+    };
+    const closeIt = async () => {
+      await userEvent.click(screen.getAllByRole('button', { name: /^(Close|Cancel)$/ }).at(-1)!);
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    };
+    await pick('Family photos', 'data-fd-recheck="family-photos"');
+    await screen.findByRole('dialog', { name: 'Re-check the identity of Family photos?' });
+    await closeIt();
+    await pick('Family photos', 'data-fd-undo="family-photos"');
+    await screen.findByRole('dialog', { name: 'Undo the last fix of Family photos' });
+    await closeIt();
+    await pick('Scans', 'data-fd-remove="scans"');
+    await screen.findByRole('dialog', { name: 'Remove the shared folder Scans?' });
+    expect(document.querySelector('[data-fd-del-input]')).not.toBeNull();
   });
 
   it('the status words', () => {

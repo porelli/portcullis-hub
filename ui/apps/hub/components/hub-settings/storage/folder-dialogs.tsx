@@ -18,20 +18,26 @@
  * - One dialog is open at a time: opening another closes the current one
  *   (resolving it), unless the current one is busy (an apply runs): then
  *   the new one doesn't open and resolves {applied: false}.
- * - useFolderDialogs() is the Storage card's: undo, recheck and remove
- *   (Plan 7c Task 6 builds those dialogs: each becomes another Open kind
- *   drawn in render() below).
+ * - useFolderDialogs() is the Storage card's: undo(id) opens <UndoDialog>,
+ *   recheck(id) <RecheckDialog> (the folder from the list the card drew),
+ *   remove(f) <RemoveRefusedDialog> when the list says apps use f, else
+ *   removeFolder's typed confirm (its own dialog, Plan 2's typedConfirm;
+ *   the open one here is closed first). The same rule holds: a busy
+ *   dialog is never replaced.
  *
  * Without the provider (a component test that doesn't mount it),
- * useFolderAssign resolves {applied: false} at once: nothing opens and
- * nothing changes.
+ * useFolderAssign resolves {applied: false} at once and useFolderDialogs'
+ * calls do nothing: nothing opens and nothing changes.
  */
 import * as React from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import type { FolderUse, FolderView } from '@portcullis/api';
 import { mergeUses } from '../../../lib/hub-settings/storage/model';
-import { fetchFoldersNow, invalidateFolders } from '../../../lib/hub-settings/storage/queries';
+import { FOLDERS_KEY, fetchFoldersNow, invalidateFolders } from '../../../lib/hub-settings/storage/queries';
 import { AssignDialog } from './assign-dialog';
+import { RecheckDialog } from './recheck-dialog';
+import { RemoveRefusedDialog, removeFolder } from './remove-folder';
+import { UndoDialog } from './undo-dialog';
 
 export interface AssignSpec {
   folder: string;
@@ -57,8 +63,10 @@ export interface FolderDialogs {
   remove(f: FolderView): void;
 }
 
-/** The open dialog. Task 6 adds its undo, recheck and remove kinds. */
-type Open = { n: number; kind: 'assign'; folder: FolderView; spec: AssignSpec; uses: FolderUse[] };
+/** The open dialog (a folder with no uses is removed through typedConfirm, not here). */
+type Open =
+  | { n: number; kind: 'assign'; folder: FolderView; spec: AssignSpec; uses: FolderUse[] }
+  | { n: number; kind: 'undo' | 'recheck' | 'remove'; folder: FolderView };
 
 interface Ctx {
   assign: (spec: AssignSpec) => Promise<AssignResult>;
@@ -75,10 +83,9 @@ export function useFolderAssign(): (spec: AssignSpec) => Promise<AssignResult> {
   return c ? c.assign : noProvider;
 }
 
-const notYet = (what: string) => () => {
-  throw new Error('The ' + what + ' dialog is not built yet (Plan 7c Task 6).');
-};
-const NO_DIALOGS: FolderDialogs = { undo: notYet('undo'), recheck: notYet('re-check'), remove: notYet('remove') };
+const nothing = () => {};
+/** Without the provider nothing opens. */
+const NO_DIALOGS: FolderDialogs = { undo: nothing, recheck: nothing, remove: nothing };
 
 /** The Storage card's dialogs. */
 export function useFolderDialogs(): FolderDialogs {
@@ -130,7 +137,47 @@ export function FolderDialogsProvider({ children }: { children: React.ReactNode 
     [qc, finish]
   );
 
-  const ctx = React.useMemo<Ctx>(() => ({ assign, dialogs: NO_DIALOGS }), [assign]);
+  /** Opens an undo, re-check or remove dialog of f (unless a busy one is open). */
+  const show = React.useCallback(
+    (kind: 'undo' | 'recheck' | 'remove', f: FolderView) => {
+      if (cur.current?.busy) return;
+      if (cur.current) finish(cur.current.n);
+      const n = ++seq.current;
+      cur.current = { n, resolve: () => {}, applied: false, busy: false };
+      setOpen({ n, kind, folder: f });
+    },
+    [finish]
+  );
+
+  const dialogs = React.useMemo<FolderDialogs>(() => {
+    // The card's folder from the list it drew (an id the list lost: its id as the name).
+    const byId = (id: string): FolderView =>
+      qc.getQueryData<FolderView[]>(FOLDERS_KEY)?.find((f) => f.id === id) ?? {
+        id,
+        name: id,
+        path: '',
+        server: '',
+        description: '',
+        gid: 0,
+        adopted: false,
+        uses: [],
+      };
+    return {
+      undo: (id) => show('undo', byId(id)),
+      recheck: (id) => show('recheck', byId(id)),
+      remove: (f) => {
+        if (cur.current?.busy) return;
+        if ((f.uses || []).length) {
+          show('remove', f);
+          return;
+        }
+        if (cur.current) finish(cur.current.n);
+        void removeFolder(f, qc);
+      },
+    };
+  }, [qc, show, finish]);
+
+  const ctx = React.useMemo<Ctx>(() => ({ assign, dialogs }), [assign, dialogs]);
 
   const onBusy = React.useCallback((n: number, busy: boolean) => {
     if (cur.current && cur.current.n === n) cur.current.busy = busy;
@@ -153,6 +200,19 @@ export function FolderDialogsProvider({ children }: { children: React.ReactNode 
           onClose={() => finish(open.n)}
         />
       ) : null}
+      {open && open.kind === 'undo' ? (
+        <UndoDialog
+          key={open.n}
+          folder={open.folder}
+          onBusy={(b) => onBusy(open.n, b)}
+          onApplied={() => onApplied(open.n)}
+          onClose={() => finish(open.n)}
+        />
+      ) : null}
+      {open && open.kind === 'recheck' ? (
+        <RecheckDialog key={open.n} folder={open.folder} onBusy={(b) => onBusy(open.n, b)} onClose={() => finish(open.n)} />
+      ) : null}
+      {open && open.kind === 'remove' ? <RemoveRefusedDialog key={open.n} folder={open.folder} onClose={() => finish(open.n)} /> : null}
     </FolderDialogsContext.Provider>
   );
 }

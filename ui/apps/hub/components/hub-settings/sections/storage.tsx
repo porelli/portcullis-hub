@@ -6,7 +6,9 @@
  * jump links). The header's status line is storageStatus() of the folders
  * read: "3 shared folders on 2 servers · 5 apps use them", "No shared
  * folders" when there are none. The card's Add and Edit… open
- * <FolderSheet> (new, or that folder's id).
+ * <FolderSheet> (new, or that folder's id); its ⋯ menu's Re-check
+ * identity…, Undo last fix… and Remove… open the Hub shell's folder
+ * dialogs (useFolderDialogs).
  *
  * Without a QueryClientProvider (only the shell's registry test) it draws
  * the bare root.
@@ -18,6 +20,7 @@ import type { SectionProps } from '../sections';
 import { useSectionStatus } from '../section-status';
 import { FoldersCard } from '../storage/folders-card';
 import { FolderSheet } from '../storage/folder-sheet';
+import { useFolderDialogs } from '../storage/folder-dialogs';
 import { useFolders } from '../../../lib/hub-settings/storage/queries';
 
 const n = (k: number, one: string, many: string) => `${k.toLocaleString('en-US')} ${k === 1 ? one : many}`;
@@ -46,10 +49,17 @@ type SheetFor = { id?: string };
 function StorageBody(_props: SectionProps) {
   const q = useFolders();
   const [sheet, setSheet] = React.useState<SheetFor | null>(null);
+  const dialogs = useFolderDialogs();
   useSectionStatus(q.data ? storageStatus(q.data) : q.isError ? "The shared folders couldn't be loaded" : undefined);
   return (
     <div id="folders-root" className="min-w-0">
-      <FoldersCard onAdd={() => setSheet({})} onEdit={(f) => setSheet({ id: f.id })} />
+      <FoldersCard
+        onAdd={() => setSheet({})}
+        onEdit={(f) => setSheet({ id: f.id })}
+        onRecheck={(f) => dialogs.recheck(f.id)}
+        onUndo={(f) => dialogs.undo(f.id)}
+        onRemove={(f) => dialogs.remove(f)}
+      />
       {sheet ? <FolderSheet key={sheet.id ?? ''} id={sheet.id} onClose={() => setSheet(null)} /> : null}
     </div>
   );

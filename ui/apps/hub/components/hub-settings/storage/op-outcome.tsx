@@ -18,7 +18,7 @@ import { CheckCircle2, XCircle } from 'lucide-react';
 import type { OpRecord } from '@portcullis/api';
 import { cn } from '@portcullis/ui';
 import { opResult, opWord } from '../../../lib/hub-settings/storage/model';
-import { TextNodes, Warnings } from './plan-view';
+import { TextNodes, Warnings } from './text-nodes';
 
 const WRAP = '[overflow-wrap:anywhere]';
 

@@ -17,10 +17,10 @@ Columns: area | item | old source file:line | old test files | new test.
 | Backups (Plan 4) | 46 / 46 |
 | Doctor + Usage + Live (Plan 5) | 135 / 135 |
 | Access (Plan 6) | 49 / 49 |
-| Settings (Plan 7) | 113 / 482 |
+| Settings (Plan 7) | 119 / 482 |
 | Audit + confirm page (Plan 8) | 27 / 27 |
 | people.<domain> (Plan 9) | 0 / 459 |
-| Total | 953 / 1806 |
+| Total | 959 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -941,11 +941,11 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Settings (Plan 7) | hook `data-fd-undo` | web/folders.js:215 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/hub-settings/storage/folder-menu.test.tsx::menu items, Undo only with a snapshot
 - [x] Settings (Plan 7) | hook `data-fd-remove` | web/folders.js:216 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/hub-settings/storage/folder-menu.test.tsx::menu items, Undo only with a snapshot
 - [x] Settings (Plan 7) | hook `data-fd-panel` | web/folders.js:217 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/hub-settings/storage/folders-card.test.tsx::rows, words and hooks
-- [ ] Settings (Plan 7) | hook `data-fd-del-input` | web/folders.js:233 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: —
-- [ ] Settings (Plan 7) | id `#fd-del-` | web/folders.js:233 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-fd-del-go` | web/folders.js:234 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-fd-del-cancel` | web/folders.js:235 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-fd-del-result` | web/folders.js:236 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: —
+- [x] Settings (Plan 7) | hook `data-fd-del-input` | web/folders.js:233 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/hub-settings/storage/remove-folder.test.tsx::typed id gates Remove; a refusal stays in the dialog
+- [x] Settings (Plan 7) | id `#fd-del-` | web/folders.js:233 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/hub-settings/storage/remove-folder.test.tsx::typed id gates Remove; a refusal stays in the dialog
+- [x] Settings (Plan 7) | hook `data-fd-del-go` | web/folders.js:234 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/hub-settings/storage/remove-folder.test.tsx::typed id gates Remove; a refusal stays in the dialog
+- [x] Settings (Plan 7) | hook `data-fd-del-cancel` | web/folders.js:235 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/hub-settings/storage/remove-folder.test.tsx::typed id gates Remove; a refusal stays in the dialog
+- [x] Settings (Plan 7) | hook `data-fd-del-result` | web/folders.js:236 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/hub-settings/storage/remove-folder.test.tsx::typed id gates Remove; a refusal stays in the dialog
 - [x] Settings (Plan 7) | hook `data-fd-usedby-none` | web/folders.js:287 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/hub-settings/storage/used-by.test.tsx::uses are read only and link to each app's Settings
 - [x] Settings (Plan 7) | hook `data-fd-goto` | web/folders.js:291 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/hub-settings/storage/used-by.test.tsx::uses are read only and link to each app's Settings
 - [x] Settings (Plan 7) | hook `data-fd-use` | web/folders.js:291 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/hub-settings/storage/used-by.test.tsx::uses are read only and link to each app's Settings
@@ -974,7 +974,7 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Settings (Plan 7) | hook `data-fd-apply` | web/folders.js:469 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/hub-settings/storage/assign-dialog.test.tsx::preview on open, uses and plan
 - [x] Settings (Plan 7) | hook `data-fd-progress` | web/folders.js:524 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/hub-settings/storage/assign-dialog.test.tsx::apply runs in the dialog; it can’t close until the op ends
 - [x] Settings (Plan 7) | hook `data-fd-repreview` | web/folders.js:537 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/hub-settings/storage/assign-dialog.test.tsx::refused apply offers Preview again; failed op keeps the snapshot and the output
-- [ ] Settings (Plan 7) | hook `data-fd-recheck-confirm` | web/folders.js:577 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: —
+- [x] Settings (Plan 7) | hook `data-fd-recheck-confirm` | web/folders.js:577 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/hub-settings/storage/recheck-dialog.test.tsx::same directory: Apply stores; another directory needs the box
 - [ ] Settings (Plan 7) | hook `data-ln-text` | web/folders.js:690 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-ln-broad` | web/folders.js:699 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-ln-notes` | web/folders.js:703 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: —

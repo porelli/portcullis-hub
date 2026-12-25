@@ -919,5 +919,11 @@
   "Settings (Plan 7) | hook `data-fd-op`": "ui/apps/hub/components/hub-settings/storage/assign-dialog.test.tsx::apply runs in the dialog; it can’t close until the op ends",
   "Settings (Plan 7) | hook `data-fd-progress`": "ui/apps/hub/components/hub-settings/storage/assign-dialog.test.tsx::apply runs in the dialog; it can’t close until the op ends",
   "Settings (Plan 7) | hook `data-fd-repreview`": "ui/apps/hub/components/hub-settings/storage/assign-dialog.test.tsx::refused apply offers Preview again; failed op keeps the snapshot and the output",
-  "Settings (Plan 7) | hook `data-fd-result`": "ui/apps/hub/components/hub-settings/storage/assign-dialog.test.tsx::refused apply offers Preview again; failed op keeps the snapshot and the output"
+  "Settings (Plan 7) | hook `data-fd-result`": "ui/apps/hub/components/hub-settings/storage/assign-dialog.test.tsx::refused apply offers Preview again; failed op keeps the snapshot and the output",
+  "Settings (Plan 7) | hook `data-fd-recheck-confirm`": "ui/apps/hub/components/hub-settings/storage/recheck-dialog.test.tsx::same directory: Apply stores; another directory needs the box",
+  "Settings (Plan 7) | hook `data-fd-del-input`": "ui/apps/hub/components/hub-settings/storage/remove-folder.test.tsx::typed id gates Remove; a refusal stays in the dialog",
+  "Settings (Plan 7) | id `#fd-del-`": "ui/apps/hub/components/hub-settings/storage/remove-folder.test.tsx::typed id gates Remove; a refusal stays in the dialog",
+  "Settings (Plan 7) | hook `data-fd-del-go`": "ui/apps/hub/components/hub-settings/storage/remove-folder.test.tsx::typed id gates Remove; a refusal stays in the dialog",
+  "Settings (Plan 7) | hook `data-fd-del-cancel`": "ui/apps/hub/components/hub-settings/storage/remove-folder.test.tsx::typed id gates Remove; a refusal stays in the dialog",
+  "Settings (Plan 7) | hook `data-fd-del-result`": "ui/apps/hub/components/hub-settings/storage/remove-folder.test.tsx::typed id gates Remove; a refusal stays in the dialog"
 }
