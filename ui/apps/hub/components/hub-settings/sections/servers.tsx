@@ -32,6 +32,7 @@ import { useHA, useServers } from '../../../lib/hub-settings/servers/queries';
 import { ServersCard } from '../servers/servers-card';
 import { SubNav, type ServersSub } from '../servers/sub-nav';
 import { HAPage } from '../servers/ha-page';
+import { ServerSettingsSheet } from '../servers/server-settings-sheet';
 
 /** What the card opened (Tasks 5–7 draw it). */
 type Open =
@@ -117,10 +118,11 @@ export function ServersSection({ query }: SectionProps) {
   );
 }
 
-/** The seam for Tasks 5–7: each draws its sheet or dialog for `open` and calls onClose. Nothing yet. */
-function Opened({ open }: { open: Open | null; onClose: () => void }) {
+/** The seam for Tasks 5–7: each draws its sheet or dialog for `open` and calls onClose. */
+function Opened({ open, onClose }: { open: Open | null; onClose: () => void }) {
   switch (open?.kind) {
-    case 'settings': // TODO(Task 5): <ServerSettingsSheet id={open.id} onClose={onClose} />
+    case 'settings':
+      return <ServerSettingsSheet id={open.id} onClose={onClose} />;
     case 'add': // TODO(Task 6): <AddServerSheet onClose={onClose} />
     case 'revoke': // TODO(Task 7): the typed revoke confirm for open.server
     case 'remove': // TODO(Task 7): the typed remove confirm for open.server

@@ -17,10 +17,10 @@ Columns: area | item | old source file:line | old test files | new test.
 | Backups (Plan 4) | 46 / 46 |
 | Doctor + Usage + Live (Plan 5) | 135 / 135 |
 | Access (Plan 6) | 49 / 49 |
-| Settings (Plan 7) | 222 / 481 |
+| Settings (Plan 7) | 231 / 481 |
 | Audit + confirm page (Plan 8) | 27 / 27 |
 | people.<domain> (Plan 9) | 0 / 460 |
-| Total | 1062 / 1806 |
+| Total | 1071 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -1234,15 +1234,15 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Settings (Plan 7) | hook `data-srv-server-notice` | web/servers.js:151 | webui_servers_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-state` | web/servers.js:175 | webui_servers_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-step` | web/servers.js:175 | webui_servers_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-srv-cluster` | web/servers.js:184 | webui_servers_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-srv-name` | web/servers.js:184 | webui_servers_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-srv-settings` | web/servers.js:184 | webui_servers_test.go | new test: —
-- [ ] Settings (Plan 7) | value `data-srv-act="save"` | web/servers.js:186 | webui_availability_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-srv-nets` | web/servers.js:194 | webui_servers_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-srv-nets-default` | web/servers.js:195 | webui_servers_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-srv-mode` | web/servers.js:199 | webui_servers_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-srv-hour` | web/servers.js:201 | webui_servers_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-srv-weekday` | web/servers.js:202 | webui_servers_test.go | new test: —
+- [x] Settings (Plan 7) | hook `data-srv-cluster` | web/servers.js:184 | webui_servers_test.go | new test: ui/apps/hub/components/hub-settings/servers/server-settings-sheet.test.tsx::primary: schedule only; node: name only
+- [x] Settings (Plan 7) | hook `data-srv-name` | web/servers.js:184 | webui_servers_test.go | new test: ui/apps/hub/components/hub-settings/servers/server-settings-sheet.test.tsx::worker: name, networks, default, roots and schedule
+- [x] Settings (Plan 7) | hook `data-srv-settings` | web/servers.js:184 | webui_servers_test.go | new test: ui/apps/hub/components/hub-settings/servers/server-settings-sheet.test.tsx::worker: name, networks, default, roots and schedule
+- [x] Settings (Plan 7) | value `data-srv-act="save"` | web/servers.js:186 | webui_availability_test.go | new test: ui/apps/hub/components/hub-settings/servers/server-settings-sheet.test.tsx::save sends the old body and refreshes; a refusal stays at its field
+- [x] Settings (Plan 7) | hook `data-srv-nets` | web/servers.js:194 | webui_servers_test.go | new test: ui/apps/hub/components/hub-settings/servers/server-settings-sheet.test.tsx::worker: name, networks, default, roots and schedule
+- [x] Settings (Plan 7) | hook `data-srv-nets-default` | web/servers.js:195 | webui_servers_test.go | new test: ui/apps/hub/components/hub-settings/servers/server-settings-sheet.test.tsx::worker: name, networks, default, roots and schedule
+- [x] Settings (Plan 7) | hook `data-srv-mode` | web/servers.js:199 | webui_servers_test.go | new test: ui/apps/hub/components/hub-settings/servers/schedule-field.test.tsx::modes, weekday for weekly only, hours 00–23, the Hub's zone named
+- [x] Settings (Plan 7) | hook `data-srv-hour` | web/servers.js:201 | webui_servers_test.go | new test: ui/apps/hub/components/hub-settings/servers/schedule-field.test.tsx::modes, weekday for weekly only, hours 00–23, the Hub's zone named
+- [x] Settings (Plan 7) | hook `data-srv-weekday` | web/servers.js:202 | webui_servers_test.go | new test: ui/apps/hub/components/hub-settings/servers/schedule-field.test.tsx::modes, weekday for weekly only, hours 00–23, the Hub's zone named
 - [ ] Settings (Plan 7) | id `#srv-code-title` | web/servers.js:229 | webui_servers_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-srv-notice` | web/servers.js:230 | webui_servers_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-srv-warnings` | web/servers.js:231 | webui_servers_test.go | new test: —

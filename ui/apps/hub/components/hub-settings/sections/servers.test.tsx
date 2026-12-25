@@ -7,10 +7,12 @@
  */
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { cleanup, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { axe } from 'vitest-axe';
 import { AXE_RULES, stubWide } from '../../../test/test-render';
 import { SectionStatusLine, SectionStatusProvider } from '../section-status';
-import { haView, renderServers, serveServers } from '../servers/test-helpers';
+import { json } from '../../../../../packages/ui/test/session-fixture';
+import { haView, renderServers, server, serveServers } from '../servers/test-helpers';
 import { ServersSection } from './servers';
 
 beforeEach(() => stubWide(true));
@@ -94,6 +96,26 @@ describe('<ServersSection>', () => {
     expect(scroll.mock.contexts[0]).toBe(row);
     await waitFor(() => expect(window.location.search).toBe('?section=servers'));
     expect(container.querySelector('[data-server="nas-garage"]')!.hasAttribute('data-opt-flash')).toBe(false);
+  });
+
+  it('Settings… opens that server’s Settings sheet; closing it leaves the table', async () => {
+    serveServers({
+      'GET /api/servers/nas-garage': () =>
+        json({ ...server('nas-garage', 'Garage NAS'), local_networks: [], local_networks_default: true }),
+    });
+    const { container } = open();
+    await screen.findByText('Garage NAS');
+    const row = container.querySelector('[data-server="nas-garage"]')!;
+    await userEvent.click(row.querySelector<HTMLButtonElement>('[data-srv-act="details"]')!);
+    const form = await waitFor(() => {
+      const f = document.querySelector('[data-srv-settings="nas-garage"]');
+      if (!f) throw new Error('not yet');
+      return f;
+    });
+    expect(screen.getByRole('dialog', { name: 'Garage NAS' }).contains(form)).toBe(true);
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(document.querySelector('[data-srv-settings]')).toBeNull());
+    expect(container.querySelector('[data-server="nas-garage"]')).not.toBeNull();
   });
 
   it('a failed servers read: the status line says so', async () => {

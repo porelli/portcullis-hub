@@ -1028,5 +1028,14 @@
   "Settings (Plan 7) | value `data-srv-act=\"remove\"`": "ui/apps/hub/components/hub-settings/servers/servers-card.test.tsx::rows, words and actions",
   "Settings (Plan 7) | id `#servers-root`": "ui/apps/hub/components/hub-settings/sections/servers.test.tsx::mounts in #servers-root; HA in #ha-section #ha-root on kubernetes only",
   "Settings (Plan 7) | id `#ha-section`": "ui/apps/hub/components/hub-settings/sections/servers.test.tsx::mounts in #servers-root; HA in #ha-section #ha-root on kubernetes only",
-  "Settings (Plan 7) | id `#ha-root`": "ui/apps/hub/components/hub-settings/sections/servers.test.tsx::mounts in #servers-root; HA in #ha-section #ha-root on kubernetes only"
+  "Settings (Plan 7) | id `#ha-root`": "ui/apps/hub/components/hub-settings/sections/servers.test.tsx::mounts in #servers-root; HA in #ha-section #ha-root on kubernetes only",
+  "Settings (Plan 7) | hook `data-srv-settings`": "ui/apps/hub/components/hub-settings/servers/server-settings-sheet.test.tsx::worker: name, networks, default, roots and schedule",
+  "Settings (Plan 7) | hook `data-srv-name`": "ui/apps/hub/components/hub-settings/servers/server-settings-sheet.test.tsx::worker: name, networks, default, roots and schedule",
+  "Settings (Plan 7) | hook `data-srv-nets`": "ui/apps/hub/components/hub-settings/servers/server-settings-sheet.test.tsx::worker: name, networks, default, roots and schedule",
+  "Settings (Plan 7) | hook `data-srv-nets-default`": "ui/apps/hub/components/hub-settings/servers/server-settings-sheet.test.tsx::worker: name, networks, default, roots and schedule",
+  "Settings (Plan 7) | hook `data-srv-cluster`": "ui/apps/hub/components/hub-settings/servers/server-settings-sheet.test.tsx::primary: schedule only; node: name only",
+  "Settings (Plan 7) | hook `data-srv-mode`": "ui/apps/hub/components/hub-settings/servers/schedule-field.test.tsx::modes, weekday for weekly only, hours 00–23, the Hub's zone named",
+  "Settings (Plan 7) | hook `data-srv-hour`": "ui/apps/hub/components/hub-settings/servers/schedule-field.test.tsx::modes, weekday for weekly only, hours 00–23, the Hub's zone named",
+  "Settings (Plan 7) | hook `data-srv-weekday`": "ui/apps/hub/components/hub-settings/servers/schedule-field.test.tsx::modes, weekday for weekly only, hours 00–23, the Hub's zone named",
+  "Settings (Plan 7) | value `data-srv-act=\"save\"`": "ui/apps/hub/components/hub-settings/servers/server-settings-sheet.test.tsx::save sends the old body and refreshes; a refusal stays at its field"
 }
