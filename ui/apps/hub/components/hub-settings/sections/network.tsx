@@ -10,8 +10,12 @@
  * The Portcullis MCP's deep links (useSectionQuery: read once, then the
  * URL is /settings/?section=network): ?add=<name>[&provider=<p>] opens Add
  * a domain filled in; ?token=<name> opens Replace token for that domain.
+ *
+ * Without a QueryClientProvider (only the shell's registry test) it draws
+ * the three empty roots.
  */
 import * as React from 'react';
+import { QueryClientContext } from '@tanstack/react-query';
 import { useSession } from '@portcullis/ui';
 import type { SectionProps } from '../sections';
 import { JumpLinks } from '../jump-links';
@@ -35,7 +39,22 @@ export function networkLink(q: URLSearchParams): DomainsLink | null {
   return null;
 }
 
-export function NetworkSection({ query }: SectionProps) {
+export function NetworkSection(props: SectionProps) {
+  // The app always has the provider; the shell's registry test renders without one (roots only).
+  const qc = React.useContext(QueryClientContext);
+  if (!qc) {
+    return (
+      <>
+        <div id="domains-root" />
+        <div id="localnets-root" />
+        <div id="vpn-settings-root" />
+      </>
+    );
+  }
+  return <NetworkBody {...props} />;
+}
+
+function NetworkBody({ query }: SectionProps) {
   const first = useSectionQuery('network', query);
   const link = React.useMemo(() => networkLink(first), [first]);
   const { domain } = useSession();
