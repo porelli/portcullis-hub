@@ -115,9 +115,16 @@ function type(text: string) {
   fireEvent.change(typed(), { target: { value: text } });
 }
 
-/** The popup's authorize URL, once the opener sent it there (after the PKCE digest). */
-async function navigated(): Promise<URLSearchParams> {
-  await waitFor(() => expect(popup.location.href).not.toBe(''));
+/**
+ * The popup's authorize URL, once the opener sent it there (after the PKCE
+ * digest). prev: the URL before this flow's click (the popup is shared by
+ * the test's flows), so a second flow waits for its own URL, not the last.
+ */
+async function navigated(prev = ''): Promise<URLSearchParams> {
+  await waitFor(() => {
+    expect(popup.location.href).not.toBe('');
+    expect(popup.location.href).not.toBe(prev);
+  });
   return new URL(popup.location.href).searchParams;
 }
 
@@ -141,8 +148,9 @@ const callback = (over: Record<string, unknown>) => ({
 
 /** Approve through the popup: the code comes back for this flow's state. */
 async function approveWithProof() {
+  const prev = popup.location.href;
   fireEvent.click(approve());
-  const q = await navigated();
+  const q = await navigated(prev);
   post(callback({ state: q.get('state') }));
   return q;
 }
