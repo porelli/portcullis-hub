@@ -8,6 +8,7 @@
  */
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { READ_ONLY_REASON } from '@portcullis/ui';
 import { json } from '../../../../../packages/ui/test/session-fixture';
 import { useSourceSync, useSources } from '../../../lib/hub-settings/sources/queries';
 import { AddSource } from './add-source';
@@ -146,12 +147,16 @@ describe('<AddSource>', () => {
     expect(nameEl().value).toBe('other');
   });
 
-  it('impersonating: Add is off with the reason and nothing is sent', async () => {
+  it('impersonating: Name, Git URL and Add are off with the reason and nothing is sent', async () => {
     const sent = serveSources({ impersonating: true, routes: { 'POST /api/sources/add': () => json({}) } });
     renderSources(<AddSource />);
     await found('#source-name');
     await waitFor(() => expect(addEl().disabled).toBe(true));
-    expect(screen.getByText('Read-only while impersonating')).toBeTruthy();
+    expect(nameEl().disabled).toBe(true);
+    expect(urlEl().disabled).toBe(true);
+    // Said once; the fields and Add are all described by that one line.
+    expect(screen.getAllByText(READ_ONLY_REASON)).toHaveLength(1);
+    for (const el of [nameEl(), urlEl(), addEl()]) expect(el).toHaveAccessibleDescription(READ_ONLY_REASON);
     type(nameEl(), 'team');
     type(urlEl(), 'https://git.example.org/team/templates.git');
     fireEvent.submit(nameEl().form!);

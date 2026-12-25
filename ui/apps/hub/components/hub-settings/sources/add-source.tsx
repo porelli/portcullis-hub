@@ -19,13 +19,13 @@
  * itself. The inputs have no name (a form submitted without script sends
  * nothing), the URL field is autocomplete="off" and spellCheck off, and the
  * URL is emptied after a successful Add, on pagehide and on unmount.
- * While impersonating Add is off with READ_ONLY_REASON and Enter sends
- * nothing.
+ * While impersonating Name, Git URL and Add are off with READ_ONLY_REASON
+ * (said once, every one of them described by it) and Enter sends nothing.
  */
 import * as React from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { api, unwrap } from '@portcullis/api';
-import { Button, Input, Label, Mono, toast, useCanWrite } from '@portcullis/ui';
+import { Button, Input, Label, Mono, READ_ONLY_REASON, ReadOnlyReasonScope, toast, useCanWrite } from '@portcullis/ui';
 import { NAME_HINT, NAME_RE, URL_HINT, URL_RE } from '../../../lib/hub-settings/sources/model';
 import { sourcesChanged } from '../../../lib/hub-settings/sources/queries';
 import { refusalOf } from '../../../lib/hub-settings/refusal';
@@ -35,6 +35,8 @@ export const REQUIRED = 'Name and URL are required.';
 export function AddSource() {
   const qc = useQueryClient();
   const canWrite = useCanWrite();
+  const readOnly = !canWrite;
+  const reasonId = React.useId();
   const [name, setName] = React.useState('');
   const [url, setUrl] = React.useState('');
   const [busy, setBusy] = React.useState(false);
@@ -92,7 +94,10 @@ export function AddSource() {
     }
   }
 
-  return (
+  /** A field's description: its hint when shown, and the read-only reason while impersonating. */
+  const describedBy = (hint: string | false | undefined) => [hint, readOnly && reasonId].filter(Boolean).join(' ') || undefined;
+
+  const form = (
     <form noValidate onSubmit={(e) => void add(e)} className="space-y-2" aria-labelledby="source-add-title">
       <h3 id="source-add-title" className="text-sm font-semibold">
         Add a template repository
@@ -106,8 +111,9 @@ export function AddSource() {
             placeholder="my-templates"
             autoComplete="off"
             spellCheck={false}
+            disabled={readOnly}
             aria-invalid={hints.name ? true : undefined}
-            aria-describedby={hints.name ? 'source-name-hint' : undefined}
+            aria-describedby={describedBy(hints.name && 'source-name-hint')}
             onChange={(e) => {
               setName(e.target.value);
               setHints((h) => ({ ...h, name: false }));
@@ -131,8 +137,9 @@ export function AddSource() {
             autoCorrect="off"
             data-1p-ignore=""
             data-lpignore="true"
+            disabled={readOnly}
             aria-invalid={hints.url ? true : undefined}
-            aria-describedby={hints.url ? 'source-url-hint' : undefined}
+            aria-describedby={describedBy(hints.url && 'source-url-hint')}
             onChange={(e) => {
               setUrl(e.target.value);
               setHints((h) => ({ ...h, url: false }));
@@ -154,6 +161,11 @@ export function AddSource() {
           </Button>
         </div>
       </div>
+      {readOnly ? (
+        <p id={reasonId} className="text-xs text-text-muted">
+          {READ_ONLY_REASON}
+        </p>
+      ) : null}
       {error ? (
         <p role="alert" data-src-add-error="" className="text-sm text-danger-text [overflow-wrap:anywhere]">
           {error}
@@ -164,4 +176,6 @@ export function AddSource() {
       </p>
     </form>
   );
+  // While impersonating, Add points at the form's one reason line.
+  return readOnly ? <ReadOnlyReasonScope id={reasonId}>{form}</ReadOnlyReasonScope> : form;
 }

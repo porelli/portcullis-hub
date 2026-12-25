@@ -351,17 +351,19 @@ for (const theme of ['dark', 'light'] as const) {
       if (browserName === 'chromium') expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(RECORDED_SSH.host_cas![0]);
       await a11y(page);
 
-      // Sources: Add, Sync all and Remove… off with the reason; the list and the last sync stay.
+      // Sources: Name, Git URL, Add, Sync all and Remove… off with the reason; the list and the last sync stay.
       await openSources(page);
       await expect(row(page, 'my-templates')).toContainText(MINE_URL);
       await expect(srcRoot(page).locator('[data-src-summary]')).toHaveText(RECORDED_SUMMARY);
+      await expectReadOnly(srcRoot(page).locator('#source-name'));
+      await expectReadOnly(srcRoot(page).locator('#source-url'));
       await expectReadOnly(srcRoot(page).locator('[data-src-add]'));
       await expectReadOnly(srcRoot(page).locator('[data-src-sync]'));
       await expectReadOnly(srcRoot(page).locator('[data-src-remove="my-templates"]'));
-      // Enter in the form sends nothing either.
-      await srcRoot(page).locator('#source-name').fill('my-other');
-      await srcRoot(page).locator('#source-url').fill('https://git.example.org/me/other.git');
-      await srcRoot(page).locator('#source-url').press('Enter');
+      // The form submitted from script (its fields can't take Enter now) and a forced click on Remove… send nothing either.
+      await srcRoot(page)
+        .locator('#source-url')
+        .evaluate((el) => (el as HTMLInputElement).form!.requestSubmit());
       await page.locator('[data-src-remove="my-templates"]').click({ force: true });
       await expect(page.getByRole('dialog')).toHaveCount(0);
 
