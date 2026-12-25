@@ -57,6 +57,13 @@ const (
 	GuaranteeDegraded = "Degraded: one more failure may lose the last writes"
 )
 
+// The guarantee codes (contract §20.1 guarantee_code): the UI words them;
+// Guarantee keeps its text for the old UI, the CLI and MCP.
+const (
+	GuaranteeCodeZeroLoss = "zero_loss"
+	GuaranteeCodeDegraded = "degraded"
+)
+
 // PorkbunCredentialsNote: Porkbun's API keys are account-wide (Global
 // Constraints, credentials Q1).
 const PorkbunCredentialsNote = "Porkbun API keys can change every domain in the account: Portcullis can't narrow them"
@@ -148,6 +155,7 @@ type HAView struct {
 	Enabled         bool             `json:"enabled"`
 	Checklist       []HAItem         `json:"checklist"`
 	Guarantee       string           `json:"guarantee"`
+	GuaranteeCode   string           `json:"guarantee_code"`
 	Nodes           []HANode         `json:"nodes"`
 	Quorum          nodeadm.Quorum   `json:"quorum"`
 	Sites           []SiteView       `json:"sites"`
@@ -343,6 +351,15 @@ func Guarantee(pg nodeadm.Postgres) string {
 		return GuaranteeZeroLoss
 	}
 	return GuaranteeDegraded
+}
+
+// GuaranteeCode is Guarantee's code: zero_loss or degraded, by the same
+// rule.
+func GuaranteeCode(pg nodeadm.Postgres) string {
+	if Guarantee(pg) == GuaranteeZeroLoss {
+		return GuaranteeCodeZeroLoss
+	}
+	return GuaranteeCodeDegraded
 }
 
 // haIn is what the checklist judges: the snapshot, the Hub's placement,
@@ -705,7 +722,7 @@ func (h *Hub) dnsProvider() string {
 // degrades: every snapshot item red with the reason, the rest answered.
 func (h *Hub) haView(r *haRead) *HAView {
 	provider := h.dnsProvider()
-	v := &HAView{Experimental: true, Enabled: h.cfg.HA, Guarantee: GuaranteeDegraded, Nodes: []HANode{}, Sites: []SiteView{},
+	v := &HAView{Experimental: true, Enabled: h.cfg.HA, Guarantee: GuaranteeDegraded, GuaranteeCode: GuaranteeCodeDegraded, Nodes: []HANode{}, Sites: []SiteView{},
 		DNS: []HADNS{}, Command: HACommand, Volumes: []nodeadm.Volume{}, Warnings: []string{}, KnownGaps: []string{EnrollKnownGap}}
 	if provider == "porkbun" {
 		v.CredentialsNote = PorkbunCredentialsNote
@@ -746,7 +763,7 @@ func (h *Hub) haSnapshotView(v *HAView, snap nodeadm.Snapshot) {
 		known[id] = true
 	}
 	confirmed, offered := h.siteReach(snap)
-	v.Guarantee, v.Quorum = Guarantee(snap.Postgres), snap.Quorum
+	v.Guarantee, v.GuaranteeCode, v.Quorum = Guarantee(snap.Postgres), GuaranteeCode(snap.Postgres), snap.Quorum
 	if sites != nil {
 		v.Sites = sites
 	}

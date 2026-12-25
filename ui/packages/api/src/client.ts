@@ -91,6 +91,19 @@ export type VPNProviderView = components['schemas']['VPNProviderView'];
 /** GET /api/servers. */
 export type ServersPage = components['schemas']['ServersPage'];
 export type ServerView = components['schemas']['ServerView'];
+export type ServerProblem = components['schemas']['ServerProblem'];
+export type ServerDetail = components['schemas']['ServerDetail'];
+export type BackupSchedule = components['schemas']['BackupSchedule'];
+export type AddServerBody = components['schemas']['AddServerBody'];
+export type AddServerAnswer = components['schemas']['AddServerAnswer'];
+export type ServerSettingsBody = components['schemas']['ServerSettingsBody'];
+/** GET /api/ha (Plan 7f Task 2; contract §20.1). */
+export type HAView = components['schemas']['HAView'];
+export type HANode = components['schemas']['HANode'];
+export type HAItem = components['schemas']['HAItem'];
+export type HASite = components['schemas']['HASite'];
+export type HADNS = components['schemas']['HADNS'];
+export type HAMaintenanceAnswer = components['schemas']['HAMaintenanceAnswer'];
 export type DomainView = components['schemas']['DomainView'];
 export type DomainsUnavailable = components['schemas']['DomainsUnavailable'];
 export type DoctorReport = components['schemas']['DoctorReport'];

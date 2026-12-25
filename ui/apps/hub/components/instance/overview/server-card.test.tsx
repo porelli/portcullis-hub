@@ -114,7 +114,7 @@ describe('<ServerCard>', () => {
     expect(box()).toBeNull();
   });
 
-  it('move confirms with the typed id and opens the sheet', async () => {
+  it('move asks a plain confirm and opens the sheet', async () => {
     const sent = serve({
       servers: threeServers,
       routes: { [`POST ${BASE}/move`]: () => json(accepted('move', 'op-move'), 202) },
@@ -134,16 +134,31 @@ describe('<ServerCard>', () => {
     );
     expect((await axe(container, AXE_RULES)).violations).toEqual([]);
 
+    // Worker move: attic.
     await userEvent.selectOptions(sel, 'attic');
     await userEvent.click(act('move')!);
     expect(act('move')).toHaveTextContent('Move…');
-    expect(within(dialog()).getByRole('heading', { name: `Move ${FAMILY}?` })).toBeTruthy();
+    expect(within(dialog()).getByRole('heading', { name: `Move ${FAMILY} to attic?` })).toBeTruthy();
     expect(dialog()).toHaveTextContent(
-      `Move ${FAMILY} to attic? It is down while it moves. Type the instance id to confirm:`
+      'It stops, is backed up, restored on attic and started there. It is down while it moves. Its old copy is kept, stopped, for 7 days.'
     );
-    expect(q('#cf-approve')).toBeDisabled();
-    await typeId();
-    expect(q('#cf-approve')).toHaveTextContent('Move');
+    // Plain confirm: no typed field.
+    expect(q('#cf-typed')).toBeNull();
+    // Cancel is focused.
+    await waitFor(() => expect(within(dialog()).getByRole('button', { name: 'Cancel' })).toHaveFocus());
+    const approve = q<HTMLButtonElement>('#cf-approve')!;
+    expect(approve).toHaveTextContent('Move');
+    expect(approve).toBeEnabled();
+    // Not red.
+    expect(approve.className).not.toContain('danger');
+    // Cancel posts nothing.
+    await userEvent.click(within(dialog()).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(sent.filter((s) => s.method === 'POST')).toEqual([]);
+
+    // Worker move: attic posts {server:'attic'}.
+    await userEvent.selectOptions(sel, 'attic');
+    await userEvent.click(act('move')!);
     await userEvent.click(q('#cf-approve')!);
     await waitFor(() =>
       expect(sent.filter((s) => s.method === 'POST')).toEqual([{ method: 'POST', path: `${BASE}/move`, query: '', body: { server: 'attic' } }])
@@ -153,6 +168,25 @@ describe('<ServerCard>', () => {
     expect(freshAuthMock).not.toHaveBeenCalled();
     // The list is read again after the write.
     await waitFor(() => expect(sent.filter((s) => s.path === '/api/instances').length).toBeGreaterThan(1));
+    cleanup();
+
+    // Primary move: {server:''} when the instance is on a worker.
+    const onWorker = serve({
+      inst: { server: 'nas-garage' },
+      servers: threeServers,
+      routes: { [`POST ${BASE}/move`]: () => json(accepted('move', 'op-move'), 202) },
+    });
+    renderPage(<Page />);
+    await shown();
+    const selWorker = q<HTMLSelectElement>('[data-srv-move-to]')!;
+    expect([...selWorker.options].map((o) => o.value)).toContain('');
+    await userEvent.selectOptions(selWorker, '');
+    await userEvent.click(act('move')!);
+    expect(within(dialog()).getByRole('heading', { name: `Move ${FAMILY} to the primary?` })).toBeTruthy();
+    await userEvent.click(q('#cf-approve')!);
+    await waitFor(() =>
+      expect(onWorker.filter((s) => s.method === 'POST')).toEqual([{ method: 'POST', path: `${BASE}/move`, query: '', body: { server: '' } }])
+    );
   });
 
   it('a refused move stays in the dialog', async () => {
@@ -160,7 +194,6 @@ describe('<ServerCard>', () => {
     renderPage(<Page />);
     await shown();
     await userEvent.click(act('move')!);
-    await typeId();
     await userEvent.click(q('#cf-approve')!);
     expect(await within(dialog()).findByRole('alert')).toHaveTextContent('unbind its folders first');
   });
@@ -381,7 +414,7 @@ describe('<ServerCard>', () => {
       return out;
     };
     const move = await words('move');
-    expect(move.text).toContain(`Move ${FAMILY} to the primary? It is down while it moves. Type the instance id to confirm:`);
+    expect(move.text).toContain('It stops, is backed up, restored on the primary and started there');
     expect(move.approve).toBe('Move');
     const undo = await words('undo');
     expect(undo.text).toContain(
@@ -410,6 +443,113 @@ describe('<ServerCard>', () => {
     );
     expect(forget.approve).toBe('Forget');
     expect(forget.red).toBe(true);
+  });
+
+  it('the section, case for case', async () => {
+    // TestInstanceServerSection: Runs on (instance-card's), undo, leftover, move, the Primary option and lift while moved.
+    const at = new Date(Date.now() - 2 * DAY).toISOString();
+    serve({ inst: { server: 'nas-garage', moved_from: { server: 'primary', at } } });
+    renderPage(<Page />);
+    await shown();
+    expect(act('undo')).toBeTruthy();
+    expect(act('leftover')).toBeTruthy();
+    expect(act('move')).toBeTruthy();
+    const sel = q<HTMLSelectElement>('[data-srv-move-to]')!;
+    expect([...sel.options].map((o) => o.value)).toContain('');
+    const primaryOption = [...sel.options].find((o) => o.value === '');
+    expect(primaryOption).toBeTruthy();
+    expect(primaryOption!.textContent).toContain('primary');
+    expect(act('lift')).toBeTruthy();
+    cleanup();
+
+    // After 7 days or on the primary, no undo.
+    const old = new Date(Date.now() - 8 * DAY).toISOString();
+    serve({ inst: { server: 'primary', moved_from: { server: 'nas-garage', at: old } } });
+    renderPage(<Page />);
+    await shown();
+    expect(act('undo')).toBeNull();
+  });
+
+  it('shown only when useful', async () => {
+    // TestInstanceServerSectionOnlyWhenUseful: the primary alone → no card.
+    serve({ servers: primaryOnly });
+    renderPage(<Page />);
+    await waitFor(() => expect(box()).toBeNull());
+    cleanup();
+
+    // A worker, moved_from, orphaned, moving or unreachable → shown.
+    const at = new Date(Date.now() - DAY).toISOString();
+    for (const inst of [
+      { server: 'nas-garage' },
+      { moved_from: { server: 'nas-garage', at } },
+      { server: 'nas-garage', state: 'orphaned' as const },
+      { state: 'moving' as const },
+      { state: 'unreachable' as const },
+    ]) {
+      serve({ servers: primaryOnly, inst });
+      renderPage(<Page />);
+      await shown();
+      expect(box()).toBeTruthy();
+      cleanup();
+    }
+
+    // Two servers → shown.
+    serve({ servers });
+    renderPage(<Page />);
+    await shown();
+    expect(box()).toBeTruthy();
+  });
+
+  it('undo opens the sign-in window in the approve click', async () => {
+    // The instance half of TestServersConfirmOpensPopupFromClick: /api/instances/notes/move/undo gets {confirm:'notes', …proof}.
+    let started = false;
+    freshAuthMock.mockReset();
+    freshAuthMock.mockImplementation(() => {
+      started = true;
+      return Promise.resolve({ kind: 'proof', proof: PROOF });
+    });
+    const at = new Date(Date.now() - DAY).toISOString();
+    const sent = serve({
+      inst: { server: 'nas-garage', moved_from: { server: 'primary', at } },
+      routes: { [`POST ${BASE}/move/undo`]: () => json(accepted('move_undo', 'op-undo'), 202) },
+    });
+    renderPage(<Page />);
+    await shown();
+    await userEvent.click(act('undo')!);
+    await typeId();
+    fireEvent.click(q('#cf-approve')!);
+    expect(started).toBe(true);
+    await waitFor(() =>
+      expect(sent.filter((s) => s.method === 'POST')).toEqual([
+        { method: 'POST', path: `${BASE}/move/undo`, query: '', body: { confirm: FAMILY, ...PROOF } },
+      ])
+    );
+  });
+
+  it('orphan: forget only, typed, no fresh sign-in', async () => {
+    // TestOrphanedForget: the sentence, no lift and no move on an orphan, the ?forget=1 body {confirm}.
+    const sent = serve({
+      inst: { server: 'nas-garage', state: 'orphaned' },
+      routes: { [`DELETE ${BASE}`]: () => json(accepted('delete', 'op-forget'), 202) },
+    });
+    renderPage(<Page />);
+    const card = await shown();
+    expect(card).toHaveTextContent(
+      'Its server nas-garage was revoked: it runs nowhere Portcullis can reach. Restore it from a backup (it lands on this server; move it afterwards) or Forget it.'
+    );
+    expect(act('lift')).toBeNull();
+    expect(act('move')).toBeNull();
+    await userEvent.click(act('forget')!);
+    expect(dialog()).toHaveTextContent(
+      `Forget ${FAMILY}? Its state, Keycloak clients and groups are removed; nothing on the revoked server is touched and no backup is taken. Type the instance id to confirm:`
+    );
+    expect(q('#cf-typed')).toBeTruthy();
+    await typeId();
+    await userEvent.click(q('#cf-approve')!);
+    await waitFor(() =>
+      expect(sent.filter((s) => s.method === 'DELETE')).toEqual([{ method: 'DELETE', path: BASE, query: '?forget=1', body: { confirm: FAMILY } }])
+    );
+    expect(freshAuthMock).not.toHaveBeenCalled();
   });
 
   it('read-only while impersonating', async () => {

@@ -48,6 +48,9 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
   const [isAckTicked, setIsAckTicked] = React.useState(false);
   const resolveRef = React.useRef<((value: boolean) => void) | null>(null);
   const cancelButtonRef = React.useRef<HTMLButtonElement>(null);
+  // What had the focus when it opened: it gets it back on close (Radix
+  // returns it only to a Dialog.Trigger, and this dialog has none).
+  const openerRef = React.useRef<HTMLElement | null>(null);
 
   const confirmFn = React.useCallback((opts: ConfirmOptions): Promise<boolean> => {
     // Resolve any pending promise with false before opening new one
@@ -55,6 +58,8 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
       resolveRef.current(false);
       resolveRef.current = null;
     }
+    const active = typeof document !== 'undefined' ? document.activeElement : null;
+    openerRef.current = active instanceof HTMLElement && active !== document.body ? active : null;
 
     return new Promise((resolve) => {
       setOptions(opts);
@@ -171,6 +176,17 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
           onOpenAutoFocus={(e) => {
             e.preventDefault();
             cancelButtonRef.current?.focus();
+          }}
+          onCloseAutoFocus={(e) => {
+            const el = openerRef.current;
+            openerRef.current = null;
+            // Only when nobody else placed the focus meanwhile (it is still in the dialog, or nowhere).
+            const a = document.activeElement;
+            const free = !a || a === document.body || (e.target instanceof Node && e.target.contains(a));
+            if (el && el.isConnected && free) {
+              e.preventDefault();
+              el.focus();
+            }
           }}
         >
           <DialogHeader>

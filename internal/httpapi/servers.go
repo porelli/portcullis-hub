@@ -175,17 +175,20 @@ type addedClusterNode struct {
 
 // addServerBody is POST /api/servers (kind: "worker" by default;
 // "cluster-node" with its role, class, site and labels, each optional).
+// It is only ever decoded: omitempty marks the keys a client may leave
+// out (the OpenAPI schema's optional ones; TestOpenAPIServersHASchemas)
+// and changes nothing in the decoding. id and the proof are required.
 type addServerBody struct {
 	ID      string `json:"id"`
-	Name    string `json:"name"`
-	Kind    string `json:"kind"`
-	Role    string `json:"role"`
-	Class   string `json:"class"`
-	Site    string `json:"site"`
-	Ingress *bool  `json:"ingress"`
-	Storage *bool  `json:"storage"`
+	Name    string `json:"name,omitempty"` // empty or absent: the id
+	Kind    string `json:"kind,omitempty"`
+	Role    string `json:"role,omitempty"`
+	Class   string `json:"class,omitempty"`
+	Site    string `json:"site,omitempty"`
+	Ingress *bool  `json:"ingress,omitempty"`
+	Storage *bool  `json:"storage,omitempty"`
 	// PublicEndpoint: a cluster node's forwarded public UDP endpoint.
-	PublicEndpoint string `json:"public_endpoint"`
+	PublicEndpoint string `json:"public_endpoint,omitempty"`
 	freshBody
 }
 

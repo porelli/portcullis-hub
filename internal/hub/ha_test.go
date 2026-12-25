@@ -432,6 +432,44 @@ func TestGuaranteeText(t *testing.T) {
 	}
 }
 
+// TestHAGuaranteeCode (contract §20.1): the guarantee's code beside its
+// unchanged text, degraded without a snapshot.
+func TestHAGuaranteeCode(t *testing.T) {
+	for _, c := range []struct {
+		pg         nodeadm.Postgres
+		code, text string
+	}{
+		{nodeadm.Postgres{Instances: 2, SyncStandbys: 1}, "zero_loss", "Zero loss on one failure"},
+		{nodeadm.Postgres{Instances: 3, SyncStandbys: 2}, "zero_loss", "Zero loss on one failure"},
+		{nodeadm.Postgres{Instances: 2, SyncStandbys: 0}, "degraded", "Degraded: one more failure may lose the last writes"},
+		{nodeadm.Postgres{Instances: 1, SyncStandbys: 1}, "degraded", "Degraded: one more failure may lose the last writes"},
+	} {
+		if got := GuaranteeCode(c.pg); got != c.code {
+			t.Errorf("%+v: code %q, want %q", c.pg, got, c.code)
+		}
+		if got := Guarantee(c.pg); got != c.text {
+			t.Errorf("%+v: text %q, want %q", c.pg, got, c.text)
+		}
+	}
+	cf := haFixture(t, haLabels(siteNode("n1", "server", "main", "10.215.0.1", "192.0.2.1", ""), true, true))
+	cf.na.mu.Lock()
+	cf.na.snap.Postgres = nodeadm.Postgres{Instances: 2, SyncStandbys: 1}
+	cf.na.mu.Unlock()
+	v, err := cf.h.HA(context.Background())
+	if err != nil || v.GuaranteeCode != GuaranteeCodeZeroLoss || v.Guarantee != GuaranteeZeroLoss {
+		t.Fatalf("page: %+v %v", v, err)
+	}
+	b, _ := json.Marshal(v)
+	if !strings.Contains(string(b), `"guarantee":"Zero loss on one failure","guarantee_code":"zero_loss"`) {
+		t.Errorf("page JSON: %s", b)
+	}
+	// nodeadm's snapshot unreadable: the degraded page.
+	d := cf.h.haView(&haRead{snapErr: errors.New("nodeadm: 503 Service Unavailable")})
+	if d.GuaranteeCode != GuaranteeCodeDegraded || d.Guarantee != GuaranteeDegraded {
+		t.Errorf("degraded page: %q %q", d.GuaranteeCode, d.Guarantee)
+	}
+}
+
 // frontdoorVector is the part of a frontdoor_vectors.json case the
 // worst-case texts need.
 type frontdoorVector struct {

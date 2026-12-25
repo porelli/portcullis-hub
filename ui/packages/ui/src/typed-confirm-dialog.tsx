@@ -102,6 +102,9 @@ export function TypedConfirmProvider({ children }: { children: React.ReactNode }
   const canWrite = useCanWrite();
   const resolveRef = React.useRef<((value: boolean) => void) | null>(null);
   const inputRef = React.useRef<HTMLInputElement>(null);
+  // What had the focus when it opened: it gets it back on close (Radix
+  // returns it only to a Dialog.Trigger, and this dialog has none).
+  const openerRef = React.useRef<HTMLElement | null>(null);
 
   const typedConfirmFn = React.useCallback((opts: TypedConfirmOptions): Promise<boolean> => {
     // Resolve any pending promise with false before opening a new one
@@ -109,6 +112,8 @@ export function TypedConfirmProvider({ children }: { children: React.ReactNode }
       resolveRef.current(false);
       resolveRef.current = null;
     }
+    const active = typeof document !== 'undefined' ? document.activeElement : null;
+    openerRef.current = active instanceof HTMLElement && active !== document.body ? active : null;
 
     return new Promise((resolve) => {
       setOptions(opts);
@@ -236,6 +241,17 @@ export function TypedConfirmProvider({ children }: { children: React.ReactNode }
           closeProps={{ disabled: holding }}
           onEscapeKeyDown={(e) => busyRef.current && e.preventDefault()}
           onInteractOutside={(e) => busyRef.current && e.preventDefault()}
+          onCloseAutoFocus={(e) => {
+            const el = openerRef.current;
+            openerRef.current = null;
+            // Only when nobody else placed the focus meanwhile (it is still in the dialog, or nowhere).
+            const a = document.activeElement;
+            const free = !a || a === document.body || (e.target instanceof Node && e.target.contains(a));
+            if (el && el.isConnected && free) {
+              e.preventDefault();
+              el.focus();
+            }
+          }}
         >
           <DialogHeader>
             <DialogTitle>{options?.title}</DialogTitle>

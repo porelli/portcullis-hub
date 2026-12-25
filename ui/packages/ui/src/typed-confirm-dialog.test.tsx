@@ -966,4 +966,20 @@ describe('TypedConfirmDialog with an id, a result slot, trim and its own refusal
     await user.type(await screen.findByRole('textbox'), 'scans ');
     expect(document.getElementById('cf-approve')).toBeDisabled();
   });
+
+  it('gives the focus back to what opened it on close', async () => {
+    const user = userEvent.setup();
+    const Trigger = () => <button onClick={() => void typedConfirm({ title: 'Remove scans?', expected: 'scans', body: 'b' })}>Trigger</button>;
+    render(
+      <TypedConfirmProvider>
+        <Trigger />
+      </TypedConfirmProvider>
+    );
+    const trigger = screen.getByRole('button', { name: 'Trigger' });
+    await user.click(trigger);
+    await screen.findByRole('textbox');
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(trigger).toHaveFocus());
+  });
 });

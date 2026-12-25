@@ -6,7 +6,7 @@
  * something to say (servers.js shown(): other usable servers, a worker, a
  * move or an orphaned, moving or unreachable state).
  *
- *   - Move…: the other servers ("<name> (<kind>, <free> free)"), a typed
+ *   - Move…: the other servers ("<name> (<kind>, <free> free)"), a plain
  *     confirm, POST /move {server}, then the progress sheet.
  *   - While the source copy is kept: Undo move… (within 7 days) and Remove
  *     the old copy… (red). Both are typed confirms whose approve starts
@@ -17,8 +17,9 @@
  *   - On a worker: Lift quarantine…, a confirm whose approve starts the
  *     fresh sign-in, then POSTs the proof.
  *
- * The confirm words are the old showConfirm texts, verbatim. Refusals stay
- * in their dialog; cancelling a dialog ends a sign-in in progress.
+ * The confirm words are the old showConfirm texts, verbatim, except Move which
+ * uses the mockup's words. Refusals stay in their dialog; cancelling a dialog
+ * ends a sign-in in progress.
  */
 import * as React from 'react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -103,10 +104,10 @@ export function ServerCard({ inst, servers }: { inst: InstanceView; servers: Ser
   const move = async () => {
     const server = target;
     const after = accepted();
-    await typedConfirm({
-      title: `Move ${id}?`,
-      expected: id,
-      body: `Move ${id} to ${serverName(server, servers)}? It is down while it moves. Type the instance id to confirm:`,
+    const toName = serverName(server, servers);
+    await confirm({
+      title: `Move ${id} to ${toName}?`,
+      body: `It stops, is backed up, restored on ${toName} and started there. It is down while it moves. Its old copy is kept, stopped, for 7 days.`,
       confirmLabel: 'Move',
       onApprove: async () => {
         try {
