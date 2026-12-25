@@ -25,7 +25,10 @@
  *   follow it on the node's row." (a node_remove op), "Removed.".
  * - A refusal (any other answer) stays in the dialog with the typed id
  *   kept; given up on (Cancel while it was in flight) it is a toast
- *   instead, never dropped.
+ *   instead, never dropped. Cancelled before the request went out (the
+ *   sign-in window still open), it fails closed: a proof that arrives
+ *   later is dropped, nothing is sent and nothing is shown (nor when the
+ *   sign-in window is then closed).
  * - A revoke whose answer was lost (no HTTP status: the connection broke;
  *   any 5xx: the API servers restart when a node is revoked) closes the
  *   dialog and hands the server to deps.onLost (the section's
@@ -89,6 +92,13 @@ async function send<T>(call: () => Promise<Parameters<typeof unwrap>[0]>, lost: 
   }
 }
 
+/** A proof that arrived after the dialog was given up on: never sent. */
+class Dropped extends Error {
+  constructor() {
+    super('');
+  }
+}
+
 const LOCK = <Lock className="h-4 w-4" aria-hidden="true" />;
 
 const freshLine = (
@@ -136,8 +146,16 @@ function typedServerConfirm<T>(
     listed: boolean;
   }
 ): Promise<boolean> {
-  // Given up on (Cancel while the request runs): a refusal is a toast instead of being dropped.
+  // Given up on (Cancel, or the dialog replaced): fail closed. A proof
+  // that arrives afterwards is dropped (nothing sent, nothing shown); a
+  // refusal of a request already sent is a toast instead of being dropped.
   let gone = false;
+  let sent = false;
+  const send = (p: Proof): Promise<T> => {
+    if (gone) return Promise.reject(new Dropped());
+    sent = true;
+    return o.request(p);
+  };
   const shown = typedConfirm({
     title: o.title,
     body: body(s.id, o.text),
@@ -155,12 +173,18 @@ function typedServerConfirm<T>(
     hooks: hooks(action),
     // No await before freshThen(): the sign-in window opens inside the click.
     onApprove: () =>
-      o.freshThen(o.request).then(
+      o.freshThen(send).then(
         (answer) => {
           void invalidateServers(o.deps.qc);
           o.done(answer);
         },
         (err: unknown) => {
+          // Given up on before anything was sent (the proof came late, or the
+          // sign-in failed or was closed too): nothing happened, nothing to say.
+          if (!sent) {
+            if (gone) return;
+            throw err;
+          }
           void invalidateServers(o.deps.qc);
           if (err instanceof LostAnswer) {
             // The dialog closes; the watch asks the Hub (GETs only).
