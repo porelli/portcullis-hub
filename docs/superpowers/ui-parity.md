@@ -17,10 +17,10 @@ Columns: area | item | old source file:line | old test files | new test.
 | Backups (Plan 4) | 46 / 46 |
 | Doctor + Usage + Live (Plan 5) | 135 / 135 |
 | Access (Plan 6) | 49 / 49 |
-| Settings (Plan 7) | 96 / 482 |
+| Settings (Plan 7) | 103 / 482 |
 | Audit + confirm page (Plan 8) | 0 / 27 |
 | people.<domain> (Plan 9) | 0 / 459 |
-| Total | 909 / 1806 |
+| Total | 916 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -975,13 +975,13 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Settings (Plan 7) | hook `data-fd-progress` | web/folders.js:524 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-fd-repreview` | web/folders.js:537 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-fd-recheck-confirm` | web/folders.js:577 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-ln-text` | web/folders.js:690 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-ln-broad` | web/folders.js:699 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-ln-notes` | web/folders.js:703 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: —
-- [ ] Settings (Plan 7) | id `#ln-text` | web/folders.js:710 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-ln-result` | web/folders.js:711 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-ln-save` | web/folders.js:712 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-ln-reset` | web/folders.js:713 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: —
+- [x] Settings (Plan 7) | hook `data-ln-text` | web/folders.js:690 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/hub-settings/network/localnets-card.test.tsx::notes from the server, broad ones marked
+- [x] Settings (Plan 7) | hook `data-ln-broad` | web/folders.js:699 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/hub-settings/network/localnets-card.test.tsx::notes from the server, broad ones marked
+- [x] Settings (Plan 7) | hook `data-ln-notes` | web/folders.js:703 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/hub-settings/network/localnets-card.test.tsx::notes from the server, broad ones marked
+- [x] Settings (Plan 7) | id `#ln-text` | web/folders.js:710 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/hub-settings/network/localnets-card.test.tsx::notes from the server, broad ones marked
+- [x] Settings (Plan 7) | hook `data-ln-result` | web/folders.js:711 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/hub-settings/network/localnets-card.test.tsx::save and reset send the right bodies and say so
+- [x] Settings (Plan 7) | hook `data-ln-save` | web/folders.js:712 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/hub-settings/network/localnets-card.test.tsx::save and reset send the right bodies and say so
+- [x] Settings (Plan 7) | hook `data-ln-reset` | web/folders.js:713 | webui_dns_test.go, webui_folders_test.go, webui_mysignin_test.go | new test: ui/apps/hub/components/hub-settings/network/localnets-card.test.tsx::save and reset send the right bodies and say so
 - [ ] Settings (Plan 7) | hook `data-ha-checklist` | web/ha.js:45 | webui_ha_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-ha-item` | web/ha.js:46 | webui_ha_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-ok` | web/ha.js:46 | webui_ha_test.go | new test: —

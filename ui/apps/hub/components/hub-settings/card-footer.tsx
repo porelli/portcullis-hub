@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * <CardFooter changes onSave onDiscard saving? fresh? error? retry? stale?
+ * <CardFooter changes onSave onDiscard saving? fresh? error? retry? stale? invalid?
  * saveLabel? discardLabel? saveProps? discardProps? extra? words?>: a
  * Settings card's save bar (mockup notes, choice 3; the mockups' `cfoot`):
  *
@@ -21,6 +21,8 @@
  *     toast: in_use → <InUseNote>, anything else its text;
  *     fresh_auth_required adds Plan 6's <FreshNote> under it when there is
  *     a retry (`retry`, or onSave on a fresh card);
+ *   - invalid: Save is off, nothing else shown (the card says why next to
+ *     the field, e.g. the Sign-in limits' bounds);
  *   - stale: Save is off and the amber "Changed elsewhere since you
  *     started: Discard to load the new values." shows (role="status").
  */
@@ -58,6 +60,8 @@ export interface CardFooterProps {
   retry?: (opts?: FreshOptions) => Promise<unknown>;
   /** A key the admin changed also changed elsewhere (useCardDraft().stale): Save is off, Discard loads the new values. */
   stale?: boolean;
+  /** The draft can't be saved as it is (the card shows why next to its field): Save is off. */
+  invalid?: boolean;
   saveLabel?: string;
   /** Discard's words (default "Discard"). */
   discardLabel?: string;
@@ -96,6 +100,7 @@ export function CardFooter({
   error,
   retry,
   stale = false,
+  invalid = false,
   saveLabel = 'Save',
   discardLabel = 'Discard',
   saveProps,
@@ -107,7 +112,7 @@ export function CardFooter({
   // No changes (or a stale Save): natively disabled. Saving: aria-disabled
   // with the clicks ignored, so the focus stays on the clicked button.
   const busy = dirty && saving;
-  const saveOff = !dirty || (stale && !saving);
+  const saveOff = !dirty || ((stale || invalid) && !saving);
   const busyProps = busy ? { 'aria-disabled': true as const } : {};
   // Only a fresh card's onSave asks for a proof: anything else would re-send without one.
   const retryOr = retry ?? (fresh ? () => Promise.resolve(onSave()) : undefined);

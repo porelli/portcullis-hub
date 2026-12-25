@@ -875,5 +875,12 @@
   "Settings (Plan 7) | hook `data-dns-dnssec`": "ui/apps/hub/components/hub-settings/network/dns-dnssec.test.tsx::DS rows copy their line",
   "Settings (Plan 7) | hook `data-dns-copy`": "ui/apps/hub/components/hub-settings/network/dns-dnssec.test.tsx::DS rows copy their line",
   "Settings (Plan 7) | hook `data-dnssec-sign`": "ui/apps/hub/components/hub-settings/network/dns-dnssec.test.tsx::signing asks for the whole zone, then posts enable true",
-  "Settings (Plan 7) | confirm `'Turns on signing for the whole zone ' + zone + '. Continue?'`": "ui/apps/hub/components/hub-settings/network/dns-dnssec.test.tsx::signing asks for the whole zone, then posts enable true"
+  "Settings (Plan 7) | confirm `'Turns on signing for the whole zone ' + zone + '. Continue?'`": "ui/apps/hub/components/hub-settings/network/dns-dnssec.test.tsx::signing asks for the whole zone, then posts enable true",
+  "Settings (Plan 7) | hook `data-ln-text`": "ui/apps/hub/components/hub-settings/network/localnets-card.test.tsx::notes from the server, broad ones marked",
+  "Settings (Plan 7) | hook `data-ln-notes`": "ui/apps/hub/components/hub-settings/network/localnets-card.test.tsx::notes from the server, broad ones marked",
+  "Settings (Plan 7) | hook `data-ln-broad`": "ui/apps/hub/components/hub-settings/network/localnets-card.test.tsx::notes from the server, broad ones marked",
+  "Settings (Plan 7) | id `#ln-text`": "ui/apps/hub/components/hub-settings/network/localnets-card.test.tsx::notes from the server, broad ones marked",
+  "Settings (Plan 7) | hook `data-ln-save`": "ui/apps/hub/components/hub-settings/network/localnets-card.test.tsx::save and reset send the right bodies and say so",
+  "Settings (Plan 7) | hook `data-ln-reset`": "ui/apps/hub/components/hub-settings/network/localnets-card.test.tsx::save and reset send the right bodies and say so",
+  "Settings (Plan 7) | hook `data-ln-result`": "ui/apps/hub/components/hub-settings/network/localnets-card.test.tsx::save and reset send the right bodies and say so"
 }
