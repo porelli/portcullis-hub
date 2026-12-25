@@ -1,12 +1,14 @@
 package httpapi
 
 import (
+	"context"
 	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"sync"
 	"testing"
@@ -476,5 +478,153 @@ func TestDNSSECConflictPassesThrough(t *testing.T) {
 	a := readAudit(t, e.audit)
 	if l := a[len(a)-1]; l.Action != "domain.dnssec_enable" || l.Result != "refused" {
 		t.Fatalf("audit %+v", l)
+	}
+}
+
+// TestDomainProvidersRoute (Plan 7b Task 2): GET /api/domains/providers
+// describes the six providers' credential fields (never values): admins
+// only, Hub listener only, no-store; it reaches no service. A credential
+// key the provider doesn't take is refused before it is forwarded.
+func TestDomainProvidersRoute(t *testing.T) {
+	e := newDomainsEnv(t)
+	for _, user := range []string{"bob", "dana", ""} {
+		if code, b := e.do(t, e.hub, user, "GET", "/api/domains/providers", ""); code != 403 {
+			t.Errorf("%q = %d %s, want 403", user, code, b)
+		}
+	}
+	if code, _ := e.do(t, e.ppl, "root", "GET", "/api/domains/providers", ""); code != 404 {
+		t.Errorf("people listener = %d, want 404", code)
+	}
+	resp, b := doAs(t, e.hub, "root", "GET", "/api/domains/providers", "")
+	if resp.StatusCode != 200 || resp.Header.Get("Cache-Control") != "no-store" {
+		t.Fatalf("providers = %d %v %s", resp.StatusCode, resp.Header, b)
+	}
+	var v struct {
+		Providers []struct {
+			ID     string `json:"id"`
+			Label  string `json:"label"`
+			Fields []struct {
+				Key      string `json:"key"`
+				Label    string `json:"label"`
+				Required bool   `json:"required"`
+			} `json:"fields"`
+		} `json:"providers"`
+	}
+	if err := json.Unmarshal([]byte(b), &v); err != nil {
+		t.Fatal(err)
+	}
+	var ids []string
+	for _, p := range v.Providers {
+		ids = append(ids, p.ID)
+		if p.Label == "" || len(p.Fields) == 0 {
+			t.Errorf("provider %+v", p)
+		}
+	}
+	if strings.Join(ids, ",") != "cloudflare,porkbun,route53,digitalocean,hetzner,hetzner-cloud" {
+		t.Fatalf("ids %v", ids)
+	}
+	if len(e.fake.bodies) != 0 || len(e.takeDNSCalls()) != 0 {
+		t.Fatal("the providers route reached the service")
+	}
+	// Enroll with a key cloudflare doesn't take: 400 naming the key, not
+	// the value, nothing forwarded.
+	code, body := e.do(t, e.hub, "root", "POST", "/api/domains", `{"name":"team-b.example.net","provider":"cloudflare","credentials":{"api_token":"`+dnsToken+`","api_key":"`+dnsToken+`"}}`)
+	if code != 400 || !strings.Contains(body, "unknown credential api_key for cloudflare") || strings.Contains(body, dnsToken) {
+		t.Fatalf("unknown key = %d %s", code, body)
+	}
+	if len(e.fake.bodies) != 0 {
+		t.Fatalf("forwarded: %v", e.fake.bodies)
+	}
+}
+
+// TestDNSPlanRoutesKeepShape (Plan 7b Task 1): both DNS plan routes keep
+// every field the old UI and the MCP tools read (account_uri,
+// would_issue, provider_can_sign, …) and add caa.account, caa.relaxed,
+// items[].can_fix and dnssec.can_sign; get_domain_dns / get_main_dns
+// answer exactly the routes' objects.
+func TestDNSPlanRoutesKeepShape(t *testing.T) {
+	e := newDomainsEnv(t)
+	e.enrolled(t)
+	e.fake.mu.Lock()
+	e.fake.plans = map[string]map[string]any{"": {"name": "example.org", "checked_at": "2026-11-13T09:12:44Z", "can_write": false,
+		"items": []map[string]any{{"set": "caa", "name": "example.org", "type": "CAA", "want": []string{"x"}, "live": []string{}, "status": "missing", "severity": "warning", "fix": "manual", "steps": []string{"run ./portcullis dns setup"}}},
+		"caa": map[string]any{"issuer": "letsencrypt.org", "account_uri": "https://acme-v02.api.letsencrypt.org/acme/acct/2184", "would_issue": true,
+			"relaxed": true, "relaxed_until": "2026-12-22T11:40:00Z", "relaxed_cause": "account_switch"},
+		"dnssec": map[string]any{"state": "unsigned", "zone": "example.org", "provider_can_sign": false, "ds": []any{}, "steps": []string{}}}}
+	e.fake.mu.Unlock()
+	type shape struct {
+		Items []map[string]any `json:"items"`
+		CAA   map[string]any   `json:"caa"`
+		DNSSE map[string]any   `json:"dnssec"`
+	}
+	check := func(what, body string) shape {
+		t.Helper()
+		var s shape
+		if err := json.Unmarshal([]byte(body), &s); err != nil {
+			t.Fatalf("%s: %v %s", what, err, body)
+		}
+		for _, k := range []string{"issuer", "account_uri", "would_issue", "account", "relaxed"} {
+			if _, ok := s.CAA[k]; !ok {
+				t.Errorf("%s: caa.%s missing: %s", what, k, body)
+			}
+		}
+		for _, k := range []string{"state", "zone", "provider_can_sign", "ds", "steps", "can_sign"} {
+			if _, ok := s.DNSSE[k]; !ok {
+				t.Errorf("%s: dnssec.%s missing: %s", what, k, body)
+			}
+		}
+		for _, it := range s.Items {
+			for _, k := range []string{"set", "name", "type", "want", "live", "status", "severity", "fix", "steps", "can_fix"} {
+				if _, ok := it[k]; !ok {
+					t.Errorf("%s: items[].%s missing: %s", what, k, body)
+				}
+			}
+		}
+		if strings.Contains(body, "relaxed_until") || strings.Contains(body, "relaxed_cause") {
+			t.Errorf("%s: the service's own relaxed fields forwarded: %s", what, body)
+		}
+		return s
+	}
+	code, added := e.do(t, e.hub, "root", "GET", "/api/domains/team-b.example.net/dns", "")
+	if code != 200 {
+		t.Fatalf("plan = %d %s", code, added)
+	}
+	s := check("added", added)
+	if s.Items[0]["can_fix"] != true || s.DNSSE["can_sign"] != true || s.CAA["relaxed"] != nil || s.CAA["account"] != "" {
+		t.Fatalf("added derived fields: %s", added)
+	}
+	code, main := e.do(t, e.hub, "root", "GET", "/api/dns/main", "")
+	if code != 200 {
+		t.Fatalf("main = %d %s", code, main)
+	}
+	s = check("main", main)
+	if s.Items[0]["can_fix"] != false || s.DNSSE["can_sign"] != false || s.CAA["account"] != "acme-v02…/acct/2184" {
+		t.Fatalf("main derived fields: %s", main)
+	}
+	if r, _ := s.CAA["relaxed"].(map[string]any); r["cause"] != "account_switch" || r["until"] != "2026-12-22T11:40:00Z" {
+		t.Fatalf("main relaxed: %s", main)
+	}
+	// The tools answer the same objects.
+	tools := map[string]Tool{}
+	e.s.registerMCPTools()
+	for _, tl := range e.s.tools(ScopeAdmin) {
+		tools[tl.Name] = tl
+	}
+	root := &directory.Caller{User: "root", Admin: true}
+	for name, c := range map[string]struct{ args, want string }{
+		"get_domain_dns": {`{"name":"team-b.example.net"}`, added},
+		"get_main_dns":   {`{}`, main},
+	} {
+		out, err := tools[name].Run(context.Background(), root, json.RawMessage(c.args))
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		b, _ := json.Marshal(out)
+		var a, w any
+		json.Unmarshal(b, &a)
+		json.Unmarshal([]byte(c.want), &w)
+		if !reflect.DeepEqual(a, w) {
+			t.Errorf("%s answers\n%s\nthe route\n%s", name, b, c.want)
+		}
 	}
 }

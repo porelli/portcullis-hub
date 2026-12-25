@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/portcullis/hub/internal/directory"
 	"github.com/portcullis/hub/internal/hub"
@@ -37,6 +38,8 @@ func (s *Server) registerFolders(mux routeMux) {
 	mux.HandleFunc("GET /api/folders/{id}/op", s.handleFolderOp)
 	mux.HandleFunc("GET /api/settings/local-networks", s.handleLocalNetworks)
 	mux.HandleFunc("PUT /api/settings/local-networks", s.handleSetLocalNetworks)
+	// The editor's per-line notes while typing (Plan 7b; nothing stored).
+	mux.HandleFunc("POST /api/settings/local-networks/check", s.handleCheckLocalNetworks)
 }
 
 // Usage texts of the bodies (a 400 answers "body must be " + usage).
@@ -49,6 +52,8 @@ const (
 	undoApplyUsage    = `{"plan_hash": "<hash>"}`
 	recheckUsage      = `{"plan_hash": "<hash from the re-check preview>", "confirm_different_directory": true | false}`
 	localNetsUsage    = `{"networks": ["<cidr>", ...] | null}`
+	// The check takes a list (at most 256 lines of at most 64 characters).
+	localNetsCheckUsage = `{"networks": ["<cidr>", ...]} (at most 256 lines of at most 64 characters)`
 )
 
 // folderAdmin: a signed-in admin (no user 401; then adminOnly: no Users
@@ -437,13 +442,48 @@ func (s *Server) handleFolderOp(w http.ResponseWriter, r *http.Request) {
 
 // ── local networks ───────────────────────────────────────
 
+// writeLocalNetworks answers {networks, default, notes} (notes: the
+// Hub's judgement of the list shown, Plan 7b).
 func (s *Server) writeLocalNetworks(w http.ResponseWriter) {
 	cidrs, isDefault := s.Hub.LocalNetworksView()
 	if cidrs == nil {
 		cidrs = []string{}
 	}
 	noStore(w)
-	writeJSON(w, map[string]any{"networks": cidrs, "default": isDefault})
+	writeJSON(w, map[string]any{"networks": cidrs, "default": isDefault, "notes": hub.LocalNetworkNotes(cidrs)})
+}
+
+// The check route's limits: lines and characters per line.
+const (
+	localNetsCheckMaxLines = 256
+	localNetsCheckMaxLine  = 64
+)
+
+// handleCheckLocalNetworks is POST /api/settings/local-networks/check
+// (Plan 7b, UI only, no MCP tool): {"networks": [...]} → {notes}, the
+// save's judgement of the list without storing or auditing anything.
+func (s *Server) handleCheckLocalNetworks(w http.ResponseWriter, r *http.Request) {
+	if !s.folderAdmin(w, r) {
+		return
+	}
+	var b struct {
+		Networks *[]string `json:"networks"`
+	}
+	if !decodeAPI(w, r, &b, localNetsCheckUsage) {
+		return
+	}
+	if b.Networks == nil || len(*b.Networks) > localNetsCheckMaxLines {
+		writeJSONError(w, http.StatusBadRequest, "body must be "+localNetsCheckUsage)
+		return
+	}
+	for _, l := range *b.Networks {
+		if utf8.RuneCountInString(l) > localNetsCheckMaxLine {
+			writeJSONError(w, http.StatusBadRequest, "body must be "+localNetsCheckUsage)
+			return
+		}
+	}
+	noStore(w)
+	writeJSON(w, map[string]any{"notes": hub.LocalNetworkNotes(*b.Networks)})
 }
 
 func (s *Server) handleLocalNetworks(w http.ResponseWriter, r *http.Request) {

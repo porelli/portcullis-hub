@@ -317,3 +317,114 @@ func TestEphemeralOverridePortsJudged(t *testing.T) {
 		t.Fatalf("ephemeral findings = %q (all %+v)", titles, r.Findings)
 	}
 }
+
+// noteCases are LocalNetworkNotes' cases (Plan 7b Task 3; the mockup's
+// lines and one per code), each with the notes it gives as
+// "<index> <code> <severity> <text>".
+var noteCases = []struct {
+	name  string
+	cidrs []string
+	want  []string
+}{
+	{"defaults", DefaultLocalNetworks, nil},
+	{"mockup", []string{"192.168.1.0/24", "10.8.0.0/24", "fd00:1::/64", "100.64.0.0/10"}, nil},
+	{"broad v4", []string{"8.0.0.0/6"}, []string{"0 broad warn broader than /8: a large share of the internet counts as local"}},
+	// The mockup's broad line has host bits: the save refuses it, so the
+	// note is bad (the parser wins over the mockup).
+	{"mockup's broad line", []string{"10.0.0.0/6"}, []string{"0 host_bits bad host bits set: use 8.0.0.0/6"}},
+	{"broad v6", []string{"2001:db8::/32"}, []string{"0 broad warn broader than /64: more than one site's addresses count as local"}},
+	{"ula /48 not broad", []string{"fd12:3456:789a::/48", "fe80::/10"}, nil},
+	{"bad prefix v4", []string{"192.168.1.0/33"}, []string{"0 invalid bad not an IPv4 CIDR"}},
+	{"bad v4 address", []string{"300.1.1.0/24"}, []string{"0 invalid bad not an IPv4 CIDR"}},
+	{"bad v6", []string{"fd00::zz/64"}, []string{"0 invalid bad not an IPv6 CIDR"}},
+	{"v6 zone", []string{"fe80::%eth0/64"}, []string{"0 invalid bad not an IPv6 CIDR"}},
+	{"not a cidr", []string{"10.0.0.0"}, []string{"0 invalid bad not a CIDR (address/prefix)"}},
+	{"nonsense", []string{"nonsense"}, []string{"0 invalid bad not a CIDR (address/prefix)"}},
+	{"untrimmed", []string{" 10.0.0.0/8"}, []string{"0 invalid bad not an IPv4 CIDR"}},
+	{"not v4", []string{"nonsense/8"}, []string{"0 invalid bad not an IPv4 CIDR"}},
+	{"v4-mapped", []string{"::ffff:10.0.0.0/104"}, []string{"0 invalid bad write IPv4 networks in their IPv4 form"}},
+	{"zero v4", []string{"0.0.0.0/0"}, []string{"0 zero_prefix bad a /0 prefix is refused (it is the whole internet)"}},
+	{"zero v6", []string{"::/0"}, []string{"0 zero_prefix bad a /0 prefix is refused (it is the whole internet)"}},
+	{"zero with host bits", []string{"10.0.0.0/0"}, []string{"0 zero_prefix bad a /0 prefix is refused (it is the whole internet)"}},
+	{"host bits", []string{"192.168.1.5/24"}, []string{"0 host_bits bad host bits set: use 192.168.1.0/24"}},
+	{"loopback", []string{"127.0.0.0/8"}, []string{"0 loopback warn loopback always counts as local: this line adds nothing"}},
+	{"loopback v6", []string{"10.0.0.0/8", "::1/128"}, []string{"1 loopback warn loopback always counts as local: this line adds nothing"}},
+	{"duplicate", []string{"10.0.0.0/8", "192.168.0.0/16", "10.0.0.0/8"}, []string{"2 duplicate bad listed twice"}},
+	{"empty", []string{}, []string{"-1 empty warn Empty: only loopback (127.0.0.0/8, ::1) counts as local."}},
+	{"mixed", []string{"192.168.1.0/24", "10.8.0.0/24", "8.0.0.0/6", "192.168.1.0/33"},
+		[]string{"2 broad warn broader than /8: a large share of the internet counts as local", "3 invalid bad not an IPv4 CIDR"}},
+}
+
+func init() {
+	many := make([]string, 65)
+	for i := range many {
+		many[i] = fmt.Sprintf("10.%d.0.0/16", i)
+	}
+	noteCases = append(noteCases, struct {
+		name  string
+		cidrs []string
+		want  []string
+	}{"too many", many, []string{"-1 too_many bad At most 64 entries."}})
+	ok64 := many[:64]
+	noteCases = append(noteCases, struct {
+		name  string
+		cidrs []string
+		want  []string
+	}{"64 is fine", ok64, nil})
+}
+
+func noteStrings(notes []LocalNetNote) []string {
+	var out []string
+	for _, n := range notes {
+		out = append(out, fmt.Sprintf("%d %s %s %s", n.Index, n.Code, n.Severity, n.Text))
+	}
+	return out
+}
+
+func TestLocalNetworkNotes(t *testing.T) {
+	for _, c := range noteCases {
+		got := noteStrings(LocalNetworkNotes(c.cidrs))
+		if strings.Join(got, "\n") != strings.Join(c.want, "\n") {
+			t.Errorf("%s %q:\n got %q\nwant %q", c.name, c.cidrs, got, c.want)
+		}
+	}
+	// Never nil (the routes answer notes: []); the line is trimmed and
+	// at most 64 characters.
+	if n := LocalNetworkNotes(DefaultLocalNetworks); n == nil {
+		t.Error("nil notes")
+	}
+	long := strings.Repeat("x", 200)
+	n := LocalNetworkNotes([]string{"  " + long + "  "})
+	if len(n) != 1 || n[0].Code != "invalid" || len([]rune(n[0].Line)) > 64 || !strings.HasPrefix(n[0].Line, "xxx") {
+		t.Fatalf("long line %+v", n)
+	}
+	if n := LocalNetworkNotes([]string{" 10.0.0.0/8 "}); len(n) != 1 || n[0].Line != "10.0.0.0/8" {
+		t.Fatalf("trimmed line %+v", n)
+	}
+}
+
+// TestNotesMatchSave: the notes judge exactly as the save does — every
+// case's save is refused exactly when a bad note exists.
+func TestNotesMatchSave(t *testing.T) {
+	f, _ := sambaFixture(t)
+	extra := [][]string{{"10.0.0.0/8", "nonsense"}, {"::/0"}, {"10.0.0.1/8"}, {"fd00::/8", "fd00::/8"}, {"::ffff:0:0/96"}, {"1.2.3.4/32", "1.2.3.4/32", "x"}}
+	cases := [][]string{}
+	for _, c := range noteCases {
+		cases = append(cases, c.cidrs)
+	}
+	cases = append(cases, extra...)
+	for _, cidrs := range cases {
+		bad := false
+		for _, n := range LocalNetworkNotes(cidrs) {
+			if n.Severity == "bad" {
+				bad = true
+			} else if n.Severity != "warn" {
+				t.Errorf("%q: severity %q", cidrs, n.Severity)
+			}
+		}
+		err := f.h.SetLocalNetworks(cidrs, directory.Human("root"))
+		if (err != nil) != bad {
+			t.Errorf("%q: save err %v, bad note %v", cidrs, err, bad)
+		}
+	}
+}

@@ -983,6 +983,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * The main domain's DNS plan (read-only)
+         * @description The main domain's plan (contract §12.2), from public lookups only: no item has can_fix and the zone never has can_sign (its fix is the server command ./portcullis dns setup). Admins only; no-store.
+         */
         get: operations["getDnsMain"];
         put?: never;
         post?: never;
@@ -1129,7 +1133,31 @@ export interface paths {
          */
         get: operations["getDomains"];
         put?: never;
+        /**
+         * Add a domain
+         * @description Enrolls a domain with its DNS provider's credentials (contract §12.3). The credential keys must be the provider's (GET /api/domains/providers), its required ones non-empty, else 400 naming the key or the field (never a value). Credentials are write-only: forwarded once, never answered, logged or audited. Admins only; no-store; audited domain.add.
+         */
         post: operations["postDomains"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/domains/providers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The DNS providers and their credential fields
+         * @description The providers the domains service supports, in the form's order, with each one's credential fields (keys, labels, required): never values. Admins only; no-store.
+         */
+        get: operations["getDomainsProviders"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1146,6 +1174,10 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
+        /**
+         * Remove a domain
+         * @description Removes the domain, its records and its certificate (contract §12.3). 409 while instances use it (the refusal names them). 204, or 200 with a warning when the removal succeeded with something to say. Admins only; no-store; audited domain.delete.
+         */
         delete: operations["deleteDomainsByName"];
         options?: never;
         head?: never;
@@ -1159,6 +1191,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * An added domain's DNS plan
+         * @description The domain's records, CAA and DNSSEC judgement (contract §12.2), with the Hub's can_fix and can_sign. Admins only; no-store.
+         */
         get: operations["getDomainsByNameDns"];
         put?: never;
         post?: never;
@@ -1177,6 +1213,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Fix record sets
+         * @description Makes the record sets due (contract §12.4); the records step runs in the background. Admins only; no-store; audited domain.dns_apply.
+         */
         post: operations["postDomainsByNameDnsApply"];
         delete?: never;
         options?: never;
@@ -1193,6 +1233,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Turn DNSSEC signing on
+         * @description Turns on signing for the whole zone (contract §12.2). Signing is never turned off: the body is exactly {"enable": true}, anything else is a 400. Admins only; no-store; audited domain.dnssec_enable.
+         */
         post: operations["postDomainsByNameDnssec"];
         delete?: never;
         options?: never;
@@ -1229,6 +1273,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Replace a domain's DNS credentials
+         * @description Replaces the provider credentials (contract §12.3), checked as on POST /api/domains. A body name, when given, must be the path's domain. Credentials are write-only. Admins only; no-store; audited domain.token.
+         */
         post: operations["postDomainsByNameToken"];
         delete?: never;
         options?: never;
@@ -3185,9 +3233,37 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * The local networks
+         * @description The networks that count as local (contract §14.7): the stored list, or the defaults (default true) when none is stored, with the Hub's per-line notes on the list shown. no-store.
+         */
         get: operations["getSettingsLocalNetworks"];
+        /**
+         * Save the local networks
+         * @description Stores the list ([] = loopback only) or, with null, goes back to the defaults (contract §14.7); the field is required. At most 64 CIDRs, no host bits, no /0, no line twice: else 400 naming the entry. Answers the saved view. Audited settings.local_networks.
+         */
         put: operations["putSettingsLocalNetworks"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/settings/local-networks/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check a local networks draft
+         * @description The save's judgement of a draft list, per line, without storing or auditing anything (UI only, no MCP tool). networks is required and non-null: at most 256 lines of at most 64 characters, else 400. no-store.
+         */
+        post: operations["postSettingsLocalNetworksCheck"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7267,6 +7343,111 @@ export interface components {
             disabled?: boolean;
             domains: components["schemas"]["DomainView"][];
         };
+        /** @description A DNS provider's credentials, keyed by its fields' keys (DNSProvider.fields). Write-only: never answered, logged or audited. */
+        DNSCredentials: {
+            [key: string]: string;
+        };
+        /** @description POST /api/domains' body. */
+        DomainAddBody: {
+            name: string;
+            provider: string;
+            credentials: components["schemas"]["DNSCredentials"];
+        };
+        /** @description POST /api/domains/{name}/token's body (name, when given, is the path's). */
+        DomainTokenBody: {
+            name?: string;
+            provider: string;
+            credentials: components["schemas"]["DNSCredentials"];
+        };
+        /** @description A DNS provider the domains service supports (hub.DNSProvider). */
+        DNSProvider: {
+            id: string;
+            label: string;
+            fields: components["schemas"]["DNSCredentialField"][];
+        };
+        /** @description One credential field of a provider (a description, never a value). */
+        DNSCredentialField: {
+            key: string;
+            label: string;
+            required: boolean;
+        };
+        /** @description POST /api/domains/{name}/dns/apply's body (at least one set). */
+        DNSApplyBody: {
+            sets: ("address" | "caa" | "nomail")[];
+        };
+        /** @description A name's DNS plan (domains.Plan; contract §12.2): the same shape for an added domain and the main domain (can_write false there, and no can_fix or can_sign). The lists are the domains service's and are null when it sends null. */
+        DNSPlan: {
+            name: string;
+            /** Format: date-time */
+            checked_at: string;
+            can_write: boolean;
+            items: components["schemas"]["DNSPlanItem"][] | null;
+            caa: components["schemas"]["DNSPlanCAA"];
+            dnssec: components["schemas"]["DNSPlanDNSSEC"];
+        };
+        /** @description One record of a plan (domains.PlanItem); can_fix is the Hub's. */
+        DNSPlanItem: {
+            set: string;
+            name: string;
+            type: string;
+            want: string[] | null;
+            live: string[] | null;
+            /** @enum {string} */
+            status: "ok" | "missing" | "wrong" | "foreign" | "unknown";
+            /** @enum {string} */
+            severity: "ok" | "info" | "warning" | "problem";
+            /** @enum {string} */
+            fix: "auto" | "manual" | "none";
+            steps: string[] | null;
+            can_fix: boolean;
+        };
+        /** @description The plan's CAA judgement (domains.PlanCAA). account is account_uri shortened by the Hub ("" when the CAA names the CA only); relaxed is the fail-safe ACME flip's window (contract §12.1), null when none. */
+        DNSPlanCAA: {
+            issuer: string;
+            account_uri: string;
+            would_issue: boolean;
+            account: string;
+            relaxed: components["schemas"]["CAARelaxed"] | null;
+        };
+        /** @description A relaxed CAA window: the live CAA lets any account of the issuer through until until (null = unknown, "until the server's next check"). */
+        CAARelaxed: {
+            until: string | null;
+            /** @enum {string} */
+            cause: "account_switch" | "pin_removed" | "unknown";
+        };
+        /** @description The zone's DNSSEC state (domains.PlanDNSSEC); can_sign is the Hub's. */
+        DNSPlanDNSSEC: {
+            /** @enum {string} */
+            state: "secure" | "unsigned" | "ds_missing" | "ds_mismatch" | "bogus" | "unknown";
+            zone: string;
+            provider_can_sign: boolean;
+            ds: components["schemas"]["DNSDS"][] | null;
+            steps: string[] | null;
+            can_sign: boolean;
+        };
+        /** @description One DS record value for the registrar (domains.DS). */
+        DNSDS: {
+            key_tag: number;
+            algorithm: number;
+            digest_type: number;
+            digest: string;
+        };
+        /** @description GET and PUT /api/settings/local-networks: the list shown (the defaults when nothing is stored), whether it is the defaults, and the Hub's notes on it. */
+        LocalNetworksView: {
+            networks: string[];
+            default: boolean;
+            notes: components["schemas"]["LocalNetNote"][];
+        };
+        /** @description One note on a local networks list (hub.LocalNetNote): a line's (index its position in the list as sent) or the list's as a whole (index -1, line ""). bad: the save is refused. */
+        LocalNetNote: {
+            index: number;
+            line: string;
+            /** @enum {string} */
+            code: "invalid" | "zero_prefix" | "host_bits" | "broad" | "loopback" | "duplicate" | "empty" | "too_many";
+            /** @enum {string} */
+            severity: "bad" | "warn";
+            text: string;
+        };
         /** @description GET /api/doctor (doctor.Report). */
         DoctorReport: {
             /** @description Sorted by severity, title, fingerprint. */
@@ -10699,20 +10880,23 @@ export interface operations {
     };
     getDnsMain: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description "1": the service builds the plan again (Check again). */
+                refresh?: "1";
+            };
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The plan. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["DNSPlan"];
                 };
             };
             /** @description An error */
@@ -11012,19 +11196,52 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": components["schemas"]["DomainAddBody"];
             };
         };
         responses: {
-            /** @description OK (schema todo) */
+            /** @description Accepted; the domain as the service has it. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DomainView"];
+                };
+            };
+            /** @description An error */
+            default: {
+                headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getDomainsProviders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The providers. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": {
+                        providers: components["schemas"]["DNSProvider"][];
+                    };
                 };
             };
             /** @description An error */
@@ -11051,14 +11268,23 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
+            /** @description Removed, with a warning. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": {
+                        warning: string;
+                    };
                 };
+            };
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description An error */
             default: {
@@ -11075,7 +11301,10 @@ export interface operations {
     };
     getDomainsByNameDns: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description "1": the service builds the plan again (Check again). */
+                refresh?: "1";
+            };
             header?: never;
             path: {
                 name: string;
@@ -11084,13 +11313,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The plan. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["DNSPlan"];
                 };
             };
             /** @description An error */
@@ -11115,19 +11344,19 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": components["schemas"]["DNSApplyBody"];
             };
         };
         responses: {
-            /** @description OK (schema todo) */
-            200: {
+            /** @description Accepted; the domain as the service has it. */
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["DomainView"];
                 };
             };
             /** @description An error */
@@ -11152,19 +11381,22 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": {
+                    /** @enum {boolean} */
+                    enable: true;
+                };
             };
         };
         responses: {
-            /** @description OK (schema todo) */
-            200: {
+            /** @description Accepted; the domain as the service has it. */
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["DomainView"];
                 };
             };
             /** @description An error */
@@ -11222,19 +11454,19 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": components["schemas"]["DomainTokenBody"];
             };
         };
         responses: {
-            /** @description OK (schema todo) */
-            200: {
+            /** @description Accepted; the domain as the service has it. */
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["DomainView"];
                 };
             };
             /** @description An error */
@@ -15628,13 +15860,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The list. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["LocalNetworksView"];
                 };
             };
             /** @description An error */
@@ -15657,19 +15889,60 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": {
+                    networks: string[] | null;
+                };
             };
         };
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The saved list. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["LocalNetworksView"];
+                };
+            };
+            /** @description An error */
+            default: {
+                headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    postSettingsLocalNetworksCheck: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    networks: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description The notes. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        notes: components["schemas"]["LocalNetNote"][];
+                    };
                 };
             };
             /** @description An error */

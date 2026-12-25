@@ -87,6 +87,13 @@ var sessionNoToolRoutes = map[string]string{
 	"GET /api/session": "the static UI's runtime values: a browser page's boot read, not an operation",
 }
 
+// networkNoToolRoutes (Plan 7b, Settings → Network): UI-only reads that
+// describe a form, not an operation.
+var networkNoToolRoutes = map[string]string{
+	"GET /api/domains/providers":              "the add-domain and token forms' credential fields; add_domain and replace_domain_token refuse wrong keys themselves",
+	"POST /api/settings/local-networks/check": "the local networks editor's per-line notes while typing (nothing stored); set_local_networks refuses a bad list itself",
+}
+
 // myEmailNoToolRoutes are the person's own code routes (people listener).
 var myEmailNoToolRoutes = map[string]string{
 	"POST /api/me/email/verify":         "a code to the person's mailbox: on the people page only",
@@ -381,8 +388,9 @@ func TestToolParity(t *testing.T) {
 		_, updatesNo := updatesNoToolRoutes[r]
 		_, liveNo := liveNoToolRoutes[r]
 		_, sessionNo := sessionNoToolRoutes[r]
+		_, networkNo := networkNoToolRoutes[r]
 		_, auditNo := auditNoToolRoutes[r]
-		conf = conf || help || imp || vpnNo || guardNo || mailNo || sshNo || usageNo || serverNo || catalogNo || emailNo || backupNo || updatesNo || liveNo || sessionNo || auditNo
+		conf = conf || help || imp || vpnNo || guardNo || mailNo || sshNo || usageNo || serverNo || catalogNo || emailNo || backupNo || updatesNo || liveNo || sessionNo || networkNo || auditNo
 		task, pending := pendingToolRoutes[r]
 		n := 0
 		for _, b := range []bool{len(twins[r]) > 0, none, conf, pending} {
@@ -414,7 +422,7 @@ func TestToolParity(t *testing.T) {
 			t.Errorf("noToolRoutes %s: missing or no reason", r)
 		}
 	}
-	for _, m := range []map[string]string{noToolRoutes, confirmationRoutes, pendingToolRoutes, helpNoToolRoutes, impersonationPartialTwins, vpnNoToolRoutes, fieldGuardNoToolRoutes, mailNoToolRoutes, sshNoToolRoutes, usageNoToolRoutes, catalogNoToolRoutes, emailNoToolRoutes, sessionNoToolRoutes, auditNoToolRoutes} {
+	for _, m := range []map[string]string{noToolRoutes, confirmationRoutes, pendingToolRoutes, helpNoToolRoutes, impersonationPartialTwins, vpnNoToolRoutes, fieldGuardNoToolRoutes, mailNoToolRoutes, sshNoToolRoutes, usageNoToolRoutes, catalogNoToolRoutes, emailNoToolRoutes, sessionNoToolRoutes, networkNoToolRoutes, auditNoToolRoutes} {
 		for r := range m {
 			if !routeSet[r] {
 				t.Errorf("listed route %s isn't a Hub-listener route", r)
