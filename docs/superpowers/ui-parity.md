@@ -17,10 +17,10 @@ Columns: area | item | old source file:line | old test files | new test.
 | Backups (Plan 4) | 46 / 46 |
 | Doctor + Usage + Live (Plan 5) | 135 / 135 |
 | Access (Plan 6) | 49 / 49 |
-| Settings (Plan 7) | 388 / 481 |
+| Settings (Plan 7) | 389 / 481 |
 | Audit + confirm page (Plan 8) | 27 / 27 |
 | people.<domain> (Plan 9) | 0 / 460 |
-| Total | 1228 / 1806 |
+| Total | 1229 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -880,7 +880,7 @@ Columns: area | item | old source file:line | old test files | new test.
 
 ## Settings (Plan 7)
 
-- [ ] Settings (Plan 7) | test `TestAdminAIUIStatic` | internal/httpapi/webui_ai_test.go:16 | webui_ai_test.go | new test: —
+- [x] Settings (Plan 7) | test `TestAdminAIUIStatic` | internal/httpapi/webui_ai_test.go:16 | webui_ai_test.go | new test: ui/apps/hub/test/hub-settings-ai-safety.test.ts::secrets, exact texts and no markup in the AI settings code
 - [x] Settings (Plan 7) | test `TestDNSPanelAsset` | internal/httpapi/webui_dns_test.go:18 | webui_dns_test.go | new test: ui/apps/hub/test/network-safety.test.ts::no markup, storage or cached credentials; DNS routes; never disables signing; hub only
 - [x] Settings (Plan 7) | test `TestDNSPanelEmbedded` | internal/httpapi/webui_dns_test.go:52 | webui_dns_test.go | new test: ui/apps/hub/components/hub-settings/network/domains-card.test.tsx::DNS toggles the detail row per domain
 - [x] Settings (Plan 7) | test `TestMainDomainRowReadOnly` | internal/httpapi/webui_dns_test.go:83 | webui_dns_test.go | new test: ui/apps/hub/components/hub-settings/network/domains-card.test.tsx::main row first, read-only, then added rows

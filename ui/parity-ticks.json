@@ -393,7 +393,7 @@
   "Apps, Marketplace, instance pages (Plan 3) | fresh-auth `open('[data-dbup-box]')` (calls PortcullisFreshAuth.start)": "ui/apps/hub/components/database/upgrade-panel.test.tsx::freshAuth is called synchronously in the click, then POST carries the proof and choices",
   "Doctor + Usage + Live (Plan 5) | route `/^doctor$/`": "ui/e2e/doctor.spec.ts::doctor link",
   "Doctor + Usage + Live (Plan 5) | route `/^live$/`": "ui/e2e/live.spec.ts::live page",
-  "Doctor + Usage + Live (Plan 5) | hook `data-usage-age`":"ui/apps/hub/test/usage-instance.test.ts::storage rows: shared not in total, not measured, stale dimmed with words",
+  "Doctor + Usage + Live (Plan 5) | hook `data-usage-age`": "ui/apps/hub/test/usage-instance.test.ts::storage rows: shared not in total, not measured, stale dimmed with words",
   "Doctor + Usage + Live (Plan 5) | id `#usage-root`": "ui/apps/hub/components/usage/usage-page.test.tsx::renders in #usage-root and opens on Share",
   "Doctor + Usage + Live (Plan 5) | hook `data-usage-share`": "ui/apps/hub/components/usage/usage-page.test.tsx::renders in #usage-root and opens on Share",
   "Doctor + Usage + Live (Plan 5) | hook `data-usage-head`": "ui/apps/hub/components/usage/usage-page.test.tsx::renders in #usage-root and opens on Share",
@@ -1193,5 +1193,6 @@
   "Settings (Plan 7) | hook `data-ai-secret`": "ui/apps/hub/components/hub-settings/ai/secret-field.test.tsx::password only, never pre-filled; status and clear",
   "Settings (Plan 7) | hook `data-ai-secret-status`": "ui/apps/hub/components/hub-settings/ai/secret-field.test.tsx::password only, never pre-filled; status and clear",
   "Settings (Plan 7) | hook `data-ai-secret-clear`": "ui/apps/hub/components/hub-settings/ai/secret-field.test.tsx::password only, never pre-filled; status and clear",
-  "Settings (Plan 7) | id `#ai-sec-`": "ui/apps/hub/components/hub-settings/ai/secret-field.test.tsx::password only, never pre-filled; status and clear"
+  "Settings (Plan 7) | id `#ai-sec-`": "ui/apps/hub/components/hub-settings/ai/secret-field.test.tsx::password only, never pre-filled; status and clear",
+  "Settings (Plan 7) | test `TestAdminAIUIStatic`": "ui/apps/hub/test/hub-settings-ai-safety.test.ts::secrets, exact texts and no markup in the AI settings code"
 }
