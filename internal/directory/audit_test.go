@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 // TestRecentMatching: entries newest first across many chunks (lines
@@ -79,7 +80,7 @@ func TestRecentMatching(t *testing.T) {
 // page's); n 0 pins the end (next = the file's size).
 func TestRecentMatchingBefore(t *testing.T) {
 	l := &AuditLog{Path: filepath.Join(t.TempDir(), "audit.jsonl")}
-	if got, next, err := l.RecentMatchingBefore(10, AuditScan, -1, nil); err != nil || len(got) != 0 || got == nil || next != -1 {
+	if got, next, oldest, err := l.RecentMatchingBefore(10, AuditScan, -1, nil); err != nil || len(got) != 0 || got == nil || next != -1 || !oldest.IsZero() {
 		t.Fatalf("missing file = %v %d %v", got, next, err)
 	}
 	const total = 250
@@ -94,7 +95,7 @@ func TestRecentMatchingBefore(t *testing.T) {
 		t.Helper()
 		end := int64(-1)
 		for range total + 2 {
-			got, next, err := l.RecentMatchingBefore(n, maxScan, end, keep)
+			got, next, _, err := l.RecentMatchingBefore(n, maxScan, end, keep)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -149,14 +150,14 @@ func TestRecentMatchingBefore(t *testing.T) {
 	}
 	wantDown(seen, 1)
 	// n 0 reads nothing: next is the end it was given (-1: the file's size).
-	if got, next, _ := l.RecentMatchingBefore(0, AuditScan, -1, nil); len(got) != 0 || next != st.Size() {
-		t.Errorf("n 0 = %d entries, next %d, want the size %d", len(got), next, st.Size())
+	if got, next, oldest, _ := l.RecentMatchingBefore(0, AuditScan, -1, nil); len(got) != 0 || next != st.Size() || !oldest.IsZero() {
+		t.Errorf("n 0 = %d entries, next %d, oldest %v, want the size %d", len(got), next, oldest, st.Size())
 	}
-	if _, next, _ := l.RecentMatchingBefore(0, AuditScan, 5*line, nil); next != 5*line {
+	if _, next, _, _ := l.RecentMatchingBefore(0, AuditScan, 5*line, nil); next != 5*line {
 		t.Errorf("n 0 at %d: next %d", 5*line, next)
 	}
 	// An end past the file is its end; RecentMatchingScan is the -1 read.
-	if got, _, _ := l.RecentMatchingBefore(1, AuditScan, st.Size()+1000, nil); len(got) != 1 || got[0].Target != fmt.Sprintf("g:%d", total-1) {
+	if got, _, _, _ := l.RecentMatchingBefore(1, AuditScan, st.Size()+1000, nil); len(got) != 1 || got[0].Target != fmt.Sprintf("g:%d", total-1) {
 		t.Errorf("end past the file = %+v", got)
 	}
 	if _, whole, _ := l.RecentMatchingScan(total, AuditScan, nil); !whole {
@@ -164,6 +165,50 @@ func TestRecentMatchingBefore(t *testing.T) {
 	}
 	if _, whole, _ := l.RecentMatchingScan(total-1, AuditScan, nil); whole {
 		t.Error("RecentMatchingScan cut by n (in the file's first chunk) read as whole")
+	}
+}
+
+// TestRecentMatchingBeforeOldest: oldest is the time of the oldest line
+// read that parses, whether keep matched it or not (GET /api/audit's
+// cut when a scan window matches nothing); a line that doesn't parse
+// leaves it at the one after; zero when nothing parsed.
+func TestRecentMatchingBeforeOldest(t *testing.T) {
+	l := &AuditLog{Path: filepath.Join(t.TempDir(), "audit.jsonl")}
+	base := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
+	for i := range 10 {
+		if err := l.Append(AuditEntry{Time: base.Add(time.Duration(i) * time.Second), Actor: "root", Action: "group.rule", Target: fmt.Sprintf("g:%d", i), Result: "ok"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	st, _ := os.Stat(l.Path)
+	line := st.Size() / 10
+	none := func(AuditEntry) bool { return false }
+	// Matching nothing, 3.5 lines back: #9, #8, #7 read (#6 cut by the limit).
+	if got, next, oldest, _ := l.RecentMatchingBefore(5, 3*line+line/2, -1, none); len(got) != 0 || next != 7*line || !oldest.Equal(base.Add(7*time.Second)) {
+		t.Errorf("none matched = %d entries, next %d, oldest %v", len(got), next, oldest)
+	}
+	// Stopped at n: oldest is the last entry kept.
+	if got, _, oldest, _ := l.RecentMatchingBefore(2, AuditScan, -1, nil); len(got) != 2 || !oldest.Equal(base.Add(8*time.Second)) {
+		t.Errorf("n 2: oldest %v", oldest)
+	}
+	// The whole file: #0's time.
+	if _, next, oldest, _ := l.RecentMatchingBefore(100, AuditScan, -1, none); next != -1 || !oldest.Equal(base) {
+		t.Errorf("whole file: next %d, oldest %v", next, oldest)
+	}
+	// A line that doesn't parse first in the file: oldest is #0 after it.
+	bad := &AuditLog{Path: filepath.Join(t.TempDir(), "audit.jsonl")}
+	raw, _ := os.ReadFile(l.Path)
+	if err := os.WriteFile(bad.Path, append([]byte("not json\n"), raw...), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, oldest, _ := bad.RecentMatchingBefore(100, AuditScan, -1, none); !oldest.Equal(base) {
+		t.Errorf("unparsed first line: oldest %v", oldest)
+	}
+	if err := os.WriteFile(bad.Path, []byte("not json\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, oldest, _ := bad.RecentMatchingBefore(100, AuditScan, -1, nil); !oldest.IsZero() {
+		t.Errorf("nothing parsed: oldest %v", oldest)
 	}
 }
 

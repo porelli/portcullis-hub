@@ -906,9 +906,9 @@ func (s *Service) RecentMatchingScan(n int, maxScan int64, keep func(AuditEntry)
 
 // RecentMatchingBefore is AuditLog.RecentMatchingBefore (no log: none,
 // next -1).
-func (s *Service) RecentMatchingBefore(n int, maxScan, end int64, keep func(AuditEntry) bool) ([]AuditEntry, int64, error) {
+func (s *Service) RecentMatchingBefore(n int, maxScan, end int64, keep func(AuditEntry) bool) ([]AuditEntry, int64, time.Time, error) {
 	if s.Audit == nil {
-		return []AuditEntry{}, -1, nil
+		return []AuditEntry{}, -1, time.Time{}, nil
 	}
 	return s.Audit.RecentMatchingBefore(n, maxScan, end, keep)
 }

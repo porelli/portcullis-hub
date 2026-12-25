@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -282,6 +283,205 @@ func TestAuditPage(t *testing.T) {
 	if p = getAuditPage(t, e3, "?filter=all"); *p.Incomplete {
 		t.Error("filter all marked incomplete")
 	}
+}
+
+// walkItem is one item of a page walk: its name (an entry's target, a
+// line's tool) and time.
+type walkItem struct {
+	name string
+	at   time.Time
+}
+
+// walkAuditPages follows next from the first page of filter until it is
+// absent, calling turn(i) before page i: every item and the pages' sizes.
+func walkAuditPages(t *testing.T, e *mcpEnv, filter string, turn func(i int)) (items []walkItem, sizes []int) {
+	t.Helper()
+	q := "?filter=" + filter
+	for i := range 100 {
+		turn(i)
+		p := getAuditPage(t, e, q)
+		sizes = append(sizes, len(p.Items))
+		for _, it := range p.Items {
+			if it.Entry != nil {
+				items = append(items, walkItem{it.Entry.Target, it.Time})
+			} else {
+				items = append(items, walkItem{it.Line.Tool, it.Time})
+			}
+		}
+		if p.Next == nil {
+			return items, sizes
+		}
+		q = "?filter=" + filter + "&before=" + *p.Next
+	}
+	t.Fatal("next never absent")
+	return
+}
+
+// wantAuditItems: got is want (newest first, each once).
+func wantAuditItems(t *testing.T, what string, got, want []walkItem, sizes []int) {
+	t.Helper()
+	name := func(items []walkItem) string {
+		var s []string
+		for _, it := range items {
+			s = append(s, it.name)
+		}
+		return strings.Join(s, " ")
+	}
+	if name(got) != name(want) {
+		t.Errorf("%s: pages %v = %v\nwant %v", what, sizes, name(got), name(want))
+	}
+}
+
+// newestFirst sorts items newest first.
+func newestFirst(items []walkItem) []walkItem {
+	slices.SortStableFunc(items, func(a, b walkItem) int { return b.at.Compare(a.at) })
+	return items
+}
+
+// writeAuditRaw replaces e's audit log with entries (one JSON line each).
+func writeAuditRaw(t *testing.T, e *mcpEnv, entries []directory.AuditEntry) {
+	t.Helper()
+	var b []byte
+	for _, en := range entries {
+		j, err := json.Marshal(en)
+		if err != nil {
+			t.Fatal(err)
+		}
+		b = append(append(b, j...), '\n')
+	}
+	if err := os.WriteFile(e.s.Directory.Audit.Path, b, 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// aiEntry is a via-AI audit entry named target at base+s seconds.
+func aiEntry(target string, s int) directory.AuditEntry {
+	return directory.AuditEntry{Time: auditPageBase.Add(time.Duration(s) * time.Second), Actor: "root",
+		Action: "group.add_member", Target: target, Result: "ok", Via: directory.ViaAI, Client: mcpClient}
+}
+
+// accessItems are auditAccessLines(n)'s items (a<i> at 2i+1 s) for
+// which keep says true.
+func accessItems(n int, keep func(s int) bool) []walkItem {
+	var out []walkItem
+	for i := range n {
+		if s := 2*i + 1; keep(s) {
+			out = append(out, walkItem{fmt.Sprintf("a%d", i), auditPageBase.Add(time.Duration(s) * time.Second)})
+		}
+	}
+	return out
+}
+
+// TestAuditPageCut (contract §15.11): the access pages stay in order
+// when the audit part of a page ends for another reason than a full
+// list — the 8 MiB scan reading no via-AI entry (the cut is the oldest
+// line read), the audit running out before the access lines (cursor
+// audit offset 0), and an access log that can't be read for some pages
+// (the access bound is still the page's audit cut).
+func TestAuditPageCut(t *testing.T) {
+	gate := t.TempDir()
+	e := newMCPEnvOpts(t, mcpEnvOpts{cfg: func(c *hub.Config) { c.MCPGateDataDir = gate }})
+	always := func(int) {}
+
+	// 10 via-AI entries at 200–218 s, then over 8 MiB of other entries
+	// (400 s): page 1's scan reads none of the via-AI ones.
+	var entries []directory.AuditEntry
+	var want []walkItem
+	for k := range 10 {
+		en := aiEntry(fmt.Sprintf("ai%d", k), 200+2*k)
+		entries = append(entries, en)
+		want = append(want, walkItem{en.Target, en.Time})
+	}
+	pad := strings.Repeat("x", 1000)
+	for range (directory.AuditScan + 1<<20) / 1100 {
+		entries = append(entries, directory.AuditEntry{Time: auditPageBase.Add(400 * time.Second), Actor: "root",
+			Action: "group.rule", Target: "f", Detail: pad, Result: "ok"})
+	}
+	writeAuditRaw(t, e, entries)
+	if st, err := os.Stat(e.s.Directory.Audit.Path); err != nil || st.Size() <= directory.AuditScan {
+		t.Fatalf("audit log %v %v, want over 8 MiB", st, err)
+	}
+	writeAuditAccess(t, gate, auditAccessLines(150))
+	for _, filter := range []string{"access", "ai"} {
+		got, sizes := walkAuditPages(t, e, filter, always)
+		w := slices.Clone(want)
+		if filter == "access" {
+			w = append(w, accessItems(150, func(int) bool { return true })...)
+		}
+		wantAuditItems(t, "8 MiB without via AI, "+filter, got, newestFirst(w), sizes)
+		if sizes[0] != 0 || len(sizes) < 2 {
+			t.Errorf("%s: pages %v, want an empty first page with next", filter, sizes)
+		}
+	}
+
+	// The same 10, then one entry longer than the scan: page 1 parses no
+	// audit line (its time unknown), so every access line waits.
+	writeAuditRaw(t, e, append(slices.Clone(entries[:10]), directory.AuditEntry{Time: auditPageBase.Add(400 * time.Second),
+		Actor: "root", Action: "group.rule", Target: "f", Detail: strings.Repeat("x", directory.AuditScan+1<<20), Result: "ok"}))
+	got, sizes := walkAuditPages(t, e, "access", always)
+	wantAuditItems(t, "one line over 8 MiB", got, newestFirst(append(slices.Clone(want), accessItems(150, func(int) bool { return true })...)), sizes)
+	if sizes[0] != 0 {
+		t.Errorf("one line over 8 MiB: pages %v, want an empty first page", sizes)
+	}
+
+	// The audit runs out first: 10 via-AI entries (1000–1018 s), 250
+	// older lines: 110, 100, 50, each once, in order.
+	entries = nil
+	want = nil
+	for k := range 10 {
+		en := aiEntry(fmt.Sprintf("ai%d", k), 1000+2*k)
+		entries = append(entries, en)
+		want = append(want, walkItem{en.Target, en.Time})
+	}
+	writeAuditRaw(t, e, entries)
+	writeAuditAccess(t, gate, auditAccessLines(250))
+	got, sizes = walkAuditPages(t, e, "access", always)
+	wantAuditItems(t, "audit first", got, newestFirst(append(want, accessItems(250, func(int) bool { return true })...)), sizes)
+	if fmt.Sprint(sizes) != "[110 100 50]" {
+		t.Errorf("audit first: pages %v, want [110 100 50]", sizes)
+	}
+
+	// The access log can't be read for some pages (access.jsonl a
+	// directory), then can again.
+	logPath := filepath.Join(gate, hub.AccessLogName)
+	readable := func(ok bool, lines []string) {
+		if err := os.RemoveAll(logPath); err != nil {
+			t.Fatal(err)
+		}
+		if !ok {
+			if err := os.Mkdir(logPath, 0o700); err != nil {
+				t.Fatal(err)
+			}
+			return
+		}
+		writeAuditAccess(t, gate, lines)
+	}
+	// seedAuditPage's via-AI entries: t<i> at 2i s, i%3 == 0.
+	seeded := func(n int) []walkItem {
+		var out []walkItem
+		for i := 0; i < n; i += 3 {
+			out = append(out, walkItem{fmt.Sprintf("t%d", i), auditPageBase.Add(time.Duration(2*i) * time.Second)})
+		}
+		return out
+	}
+	// Page 1 unreadable (t348 … t51, the oldest at 102 s), then readable:
+	// the lines older than 102 s follow, merged.
+	seedAuditPage(t, e, 350)
+	lines := auditAccessLines(150)
+	got, sizes = walkAuditPages(t, e, "access", func(i int) { readable(i > 0, lines) })
+	w := append(seeded(350), accessItems(150, func(s int) bool { return s < 102 })...)
+	wantAuditItems(t, "unreadable page 1", got, newestFirst(w), sizes)
+	// Readable, unreadable, readable: page 2's bound is its audit cut
+	// (no line was older than page 1's), so every item shows once.
+	seedAuditPage(t, e, 1000)
+	lines = auditAccessLines(300)
+	got, sizes = walkAuditPages(t, e, "access", func(i int) { readable(i != 1, lines) })
+	w = append(seeded(1000), accessItems(300, func(int) bool { return true })...)
+	wantAuditItems(t, "unreadable page 2", got, newestFirst(w), sizes)
+	// Unreadable until the audit is exhausted: no next, no lines.
+	seedAuditPage(t, e, 10)
+	got, sizes = walkAuditPages(t, e, "access", func(i int) { readable(false, nil) })
+	wantAuditItems(t, "unreadable", got, newestFirst(seeded(10)), sizes)
 }
 
 func countSource(p auditPageResp, src string) int {

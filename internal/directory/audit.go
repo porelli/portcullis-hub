@@ -77,7 +77,7 @@ func (l *AuditLog) RecentMatching(n int, maxScan int64, keep func(AuditEntry) bo
 // or at n entries before the file's first line, so older matching
 // entries may exist). It is RecentMatchingBefore from the file's end.
 func (l *AuditLog) RecentMatchingScan(n int, maxScan int64, keep func(AuditEntry) bool) (out []AuditEntry, whole bool, err error) {
-	out, next, err := l.RecentMatchingBefore(n, maxScan, -1, keep)
+	out, next, _, err := l.RecentMatchingBefore(n, maxScan, -1, keep)
 	return out, next == -1, err
 }
 
@@ -90,23 +90,26 @@ func (l *AuditLog) RecentMatchingScan(n int, maxScan int64, keep func(AuditEntry
 // (a missing or empty file: -1). n 0 reads nothing: next is end (the
 // file's size for -1), which pins a page's end. A line the scan limit
 // cuts is the next page's; one longer than maxScan is skipped (next is
-// then the scan's start), as is a line that doesn't parse. The log is
-// append-only, so offsets stay valid (GET /api/audit's cursor).
-func (l *AuditLog) RecentMatchingBefore(n int, maxScan, end int64, keep func(AuditEntry) bool) (out []AuditEntry, next int64, err error) {
+// then the scan's start), as is a line that doesn't parse. oldest is the
+// time of the oldest line read that parses, matched or not (zero: none),
+// so a caller merging another list by time knows how far back this page
+// looked even when it matched nothing. The log is append-only, so
+// offsets stay valid (GET /api/audit's cursor).
+func (l *AuditLog) RecentMatchingBefore(n int, maxScan, end int64, keep func(AuditEntry) bool) (out []AuditEntry, next int64, oldest time.Time, err error) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	out = []AuditEntry{}
 	f, err := os.Open(l.Path)
 	if os.IsNotExist(err) {
-		return out, -1, nil
+		return out, -1, time.Time{}, nil
 	}
 	if err != nil {
-		return nil, 0, err
+		return nil, 0, time.Time{}, err
 	}
 	defer f.Close()
 	st, err := f.Stat()
 	if err != nil {
-		return nil, 0, err
+		return nil, 0, time.Time{}, err
 	}
 	if end < 0 || end > st.Size() {
 		end = st.Size()
@@ -119,7 +122,7 @@ func (l *AuditLog) RecentMatchingBefore(n int, maxScan, end int64, keep func(Aud
 		off := max(pos-auditChunk, start)
 		buf := make([]byte, pos-off, pos-off+int64(len(carry)))
 		if _, err := f.ReadAt(buf, off); err != nil && err != io.EOF {
-			return nil, 0, err
+			return nil, 0, time.Time{}, err
 		}
 		data := append(buf, carry...)
 		carry = nil
@@ -137,7 +140,7 @@ func (l *AuditLog) RecentMatchingBefore(n int, maxScan, end int64, keep func(Aud
 			data = data[nl+1:]
 			base = off + int64(nl) + 1
 		}
-		out, next = appendEntries(out, data, base, next, n, keep)
+		out, next, oldest = appendEntries(out, data, base, next, oldest, n, keep)
 		pos = off
 	}
 	if n > 0 && next == end && end > 0 && pos <= start {
@@ -147,13 +150,14 @@ func (l *AuditLog) RecentMatchingBefore(n int, maxScan, end int64, keep func(Aud
 	if next <= 0 {
 		next = -1
 	}
-	return out, next, nil
+	return out, next, oldest, nil
 }
 
 // appendEntries appends data's lines, last first, to out while it holds
 // fewer than n (keep nil: every entry); base is data's offset in the
-// file, next the oldest line read so far, returned updated.
-func appendEntries(out []AuditEntry, data []byte, base, next int64, n int, keep func(AuditEntry) bool) ([]AuditEntry, int64) {
+// file, next the oldest line read so far and oldest the time of the
+// oldest one that parses, both returned updated.
+func appendEntries(out []AuditEntry, data []byte, base, next int64, oldest time.Time, n int, keep func(AuditEntry) bool) ([]AuditEntry, int64, time.Time) {
 	lines := bytes.Split(data, []byte("\n"))
 	at := base + int64(len(data)) + 1 // just past the last piece
 	for i := len(lines) - 1; i >= 0 && len(out) < n; i-- {
@@ -163,11 +167,15 @@ func appendEntries(out []AuditEntry, data []byte, base, next int64, n int, keep 
 		}
 		next = at
 		var e AuditEntry
-		if json.Unmarshal(lines[i], &e) == nil && (keep == nil || keep(e)) {
+		if json.Unmarshal(lines[i], &e) != nil {
+			continue
+		}
+		oldest = e.Time
+		if keep == nil || keep(e) {
 			out = append(out, e)
 		}
 	}
-	return out, next
+	return out, next, oldest
 }
 
 // ForGroup keeps the entries for group g (contract §9.7 ?group=): target

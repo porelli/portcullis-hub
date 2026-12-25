@@ -321,10 +321,12 @@ var auditExhausted = time.Unix(0, 1).UTC()
 // page: at most 100 audit entries (ai and access: only via AI) and, with
 // access, at most 100 access-log lines, merged newest first. A page with
 // both ends where both lists are still whole (the older items wait for
-// the next page), so following next lists every item once, in order.
+// the next page; the audit list's end is the oldest line its scan read,
+// matched or not), so following next lists every item once, in order.
 // The cursor is opaque (auditCursor); access lines at exactly its
 // boundary nanosecond can be skipped. An unreadable access log answers
-// 200 with the via-AI entries and access {state: unavailable, why}.
+// 200 with the via-AI entries and access {state: unavailable, why}; its
+// next still bounds the access lines at the page's audit end.
 func (s *Server) handleAuditPage(w http.ResponseWriter, r *http.Request) {
 	if !s.dirReady(w) {
 		return
@@ -358,18 +360,30 @@ func (s *Server) handleAuditPage(w http.ResponseWriter, r *http.Request) {
 	auditErr := func(err error) { http.Error(w, "read audit log: "+err.Error(), http.StatusInternalServerError) }
 	// Pin the page's end (-1: the file's size now), so a shorter re-read
 	// below sees the same entries.
-	_, end, err := s.Directory.RecentMatchingBefore(0, directory.AuditScan, end, keep)
+	_, end, _, err := s.Directory.RecentMatchingBefore(0, directory.AuditScan, end, keep)
 	if err != nil {
 		auditErr(err)
 		return
 	}
 	var entries []directory.AuditEntry
 	next := int64(-1)
+	// read: the oldest audit line this page read, matched or not (zero:
+	// none parsed). With more (next >= 0) the next page's entries are
+	// older than it — even when the 8 MiB window matched none.
+	var read time.Time
 	if end >= 0 {
-		if entries, next, err = s.Directory.RecentMatchingBefore(auditShown, directory.AuditScan, end, keep); err != nil {
+		if entries, next, read, err = s.Directory.RecentMatchingBefore(auditShown, directory.AuditScan, end, keep); err != nil {
 			auditErr(err)
 			return
 		}
+	}
+	// atMost: t, but never past the access bound the cursor carries (the
+	// lines newer than it are already shown).
+	atMost := func(t time.Time) time.Time {
+		if !before.IsZero() && before.Before(t) {
+			return before
+		}
+		return t
 	}
 	page := auditPage{}
 	var lines []hub.AccessLine
@@ -380,30 +394,41 @@ func (s *Server) handleAuditPage(w http.ResponseWriter, r *http.Request) {
 		lines, inc, err = s.Hub.AccessLogBefore(nil, auditShown, before)
 		if why, unavailable := s.Hub.AccessLogUnavailable(err); unavailable {
 			page.Access = &auditAccess{State: "unavailable", Why: clipMessage(why, auditWhyMax-len("…"))}
+			// No line shown: a later page (the log readable again) lists
+			// the lines older than this page's audit part, which keeps the
+			// order. The audit exhausted too: no next.
 			lines, accessNext = nil, before
+			if next >= 0 && !read.IsZero() {
+				accessNext = atMost(read)
+			}
 		} else if err != nil {
 			writeAPIErr(w, err)
 			return
+		} else if next >= 0 && read.IsZero() {
+			// The audit window parsed no line (one longer than the scan):
+			// its time is unknown, so every line waits.
+			page.Access, page.Incomplete = &auditAccess{State: "ok"}, inc
+			lines, accessNext, accessMore = nil, before, true
 		} else {
-			page.Access = &auditAccess{State: "ok"}
-			page.Incomplete = inc
+			page.Access, page.Incomplete = &auditAccess{State: "ok"}, inc
 			accessMore = len(lines) >= auditShown
 			accessNext = auditExhausted
 			if len(lines) > 0 && accessMore {
 				accessNext = lines[len(lines)-1].Time
 			}
 			// End where both lists are still whole: the later of the
-			// two oldest items of a list that has more.
+			// two oldest items of a list that has more (the audit's: the
+			// oldest line read).
 			var cut time.Time
-			if next >= 0 && len(entries) > 0 {
-				cut = entries[len(entries)-1].Time
+			if next >= 0 {
+				cut = read
 			}
 			if accessMore && len(lines) > 0 && lines[len(lines)-1].Time.After(cut) {
 				cut = lines[len(lines)-1].Time
 			}
 			if k := slices.IndexFunc(entries, func(e directory.AuditEntry) bool { return e.Time.Before(cut) }); k >= 0 {
 				// The older entries wait: the page's audit part ends after the first k.
-				if entries, next, err = s.Directory.RecentMatchingBefore(k, directory.AuditScan, end, keep); err != nil {
+				if entries, next, _, err = s.Directory.RecentMatchingBefore(k, directory.AuditScan, end, keep); err != nil {
 					auditErr(err)
 					return
 				}
@@ -411,7 +436,7 @@ func (s *Server) handleAuditPage(w http.ResponseWriter, r *http.Request) {
 			older := func(l hub.AccessLine) bool { return l.Time.Before(cut) }
 			if slices.ContainsFunc(lines, older) {
 				lines = slices.DeleteFunc(lines, older)
-				accessNext, accessMore = cut, true
+				accessNext, accessMore = atMost(cut), true
 				if len(lines) > 0 {
 					accessNext = lines[len(lines)-1].Time
 				}
