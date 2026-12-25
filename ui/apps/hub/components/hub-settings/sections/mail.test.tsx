@@ -1,26 +1,40 @@
 /**
- * 7.0's Mail placeholder (Plan 7d replaces this file with its own tests):
- * the old root, the sr-only section heading and "Built in Plan 7d"; it sets
- * no status line.
+ * The Mail section file (Plan 7d): the registry's MailSection renders the
+ * old root #mail-settings-root and nothing else at the top; what it draws
+ * inside is ../mail/mail-section.test.tsx's.
  */
-import { describe, it, expect, afterEach } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { describe, it, expect, afterEach, vi } from 'vitest';
+import { cleanup, render } from '@testing-library/react';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { SectionStatusLine, SectionStatusProvider } from '../section-status';
+import { newQueryClient } from '../../../../../packages/ui/test/session-fixture';
 import { MailSection } from './mail';
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
-describe('<MailSection> (placeholder)', () => {
-  it('the old root and its placeholder', () => {
+describe('<MailSection> (the section file)', () => {
+  it('the old root, holding the section, while it loads', () => {
+    // The reads never answer: only the loading state.
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => new Promise<Response>(() => {}))
+    );
     const { container } = render(
-      <SectionStatusProvider>
-        <SectionStatusLine />
-        <MailSection query={new URLSearchParams()} />
-      </SectionStatusProvider>
+      <QueryClientProvider client={newQueryClient()}>
+        <SectionStatusProvider>
+          <SectionStatusLine />
+          <MailSection query={new URLSearchParams()} />
+        </SectionStatusProvider>
+      </QueryClientProvider>
     );
     expect([...container.querySelectorAll('[id$="-root"]')].map((e) => e.id)).toEqual(['mail-settings-root']);
-    expect(screen.getByRole('heading', { level: 2, name: 'Mail' })).toBeTruthy();
-    expect(container.querySelector('#mail-settings-root h3')?.textContent).toBe('Built in Plan 7d');
+    const root = container.querySelector('#mail-settings-root')!;
+    expect(root.parentElement).toBe(container);
+    expect(root.querySelector('[data-mail-loading]')).not.toBeNull();
+    expect(root.querySelector('h3')).toBeNull();
     expect(container.querySelector('[data-settings-status]')?.textContent).toBe('Loading…');
   });
 });

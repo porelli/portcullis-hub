@@ -25,7 +25,7 @@
  */
 import * as React from 'react';
 import Link from 'next/link';
-import { QueryClientContext, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import type { SignInTemplateView } from '@portcullis/api';
 import { Button, Skeleton } from '@portcullis/ui';
 import type { SectionProps } from '../sections';
@@ -82,18 +82,8 @@ function useMinuteNow(): number {
   return now;
 }
 
-/**
- * The section. Outside a QueryClientProvider (7.0's registry test mounts
- * each section bare, to check its roots) it renders only its empty old
- * root: the app always has the provider.
- */
-export function SigninSection(props: SectionProps) {
-  const qc = React.useContext(QueryClientContext);
-  if (!qc) return <div id="signin-root" />;
-  return <SigninBody {...props} />;
-}
-
-function SigninBody(_props: SectionProps) {
+/** The section (inside the app's QueryClientProvider). */
+export function SigninSection(_props: SectionProps) {
   const qc = useQueryClient();
   const signin = useSignIn();
   const imp = useImpersonations();

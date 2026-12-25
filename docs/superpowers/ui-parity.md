@@ -17,10 +17,10 @@ Columns: area | item | old source file:line | old test files | new test.
 | Backups (Plan 4) | 46 / 46 |
 | Doctor + Usage + Live (Plan 5) | 135 / 135 |
 | Access (Plan 6) | 49 / 49 |
-| Settings (Plan 7) | 239 / 481 |
+| Settings (Plan 7) | 241 / 479 |
 | Audit + confirm page (Plan 8) | 27 / 27 |
-| people.<domain> (Plan 9) | 0 / 460 |
-| Total | 1079 / 1806 |
+| people.<domain> (Plan 9) | 0 / 462 |
+| Total | 1081 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -886,9 +886,7 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Settings (Plan 7) | test `TestMainDomainRowReadOnly` | internal/httpapi/webui_dns_test.go:83 | webui_dns_test.go | new test: —
 - [ ] Settings (Plan 7) | test `TestFolderUsedByReadOnly` | internal/httpapi/webui_folders_test.go:20 | webui_folders_test.go | new test: —
 - [ ] Settings (Plan 7) | test `TestWebHAPage` | internal/httpapi/webui_ha_test.go:14 | webui_ha_test.go | new test: —
-- [ ] Settings (Plan 7) | test `TestMySignInMailSection` | internal/httpapi/webui_mail_test.go:39 | webui_mail_test.go | new test: —
-- [ ] Settings (Plan 7) | test `TestSettingsMailPanel` | internal/httpapi/webui_mail_test.go:96 | webui_mail_test.go | new test: —
-- [ ] Settings (Plan 7) | test `TestDirectoryMailSections` | internal/httpapi/webui_mail_test.go:150 | webui_mail_test.go | new test: —
+- [x] Settings (Plan 7) | test `TestSettingsMailPanel` | internal/httpapi/webui_mail_test.go:96 | webui_mail_test.go | new test: ui/apps/hub/components/hub-settings/mail/mail-section.test.tsx::renders in #mail-settings-root with the cards in order and the status line
 - [x] Settings (Plan 7) | test `TestWebMailStates` | internal/httpapi/webui_mail_test.go:186 | webui_mail_test.go | new test: ui/apps/hub/components/hub-settings/mail/mail-server-card.test.tsx::closed, none and wired states by data-mail-state
 - [x] Settings (Plan 7) | test `TestWebMailSensitiveAndFormer` | internal/httpapi/webui_mail_test.go:270 | webui_mail_test.go | new test: ui/apps/hub/components/hub-settings/mail/sensitive-card.test.tsx::fields, placeholder, lock icon and the facts
 - [x] Settings (Plan 7) | test `TestWebMailAdminView` | internal/httpapi/webui_mail_test.go:303 | webui_mail_test.go | new test: ui/apps/hub/components/hub-settings/mail/mail-server-card.test.tsx::admin view card only when routed; the button opens the tab from the click
@@ -1043,7 +1041,7 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Settings (Plan 7) | id `#folders-root` | web/index.html:1060 | webui_settingsnav_test.go | new test: —
 - [x] Settings (Plan 7) | id `#settings-mail` | web/index.html:1063 | — | new test: ui/apps/hub/components/hub-settings/settings-page.test.tsx::frames hold the old roots in order
 - [x] Settings (Plan 7) | value `data-settings-section="mail"` | web/index.html:1063 | webui_mail_test.go, webui_marketplace_test.go, webui_settingsnav_test.go | new test: ui/apps/hub/components/hub-settings/settings-page.test.tsx::frames hold the old roots in order
-- [ ] Settings (Plan 7) | id `#mail-settings-root` | web/index.html:1069 | webui_settingsnav_test.go | new test: —
+- [x] Settings (Plan 7) | id `#mail-settings-root` | web/index.html:1069 | webui_settingsnav_test.go | new test: ui/apps/hub/components/hub-settings/mail/mail-section.test.tsx::renders in #mail-settings-root with the cards in order and the status line
 - [x] Settings (Plan 7) | id `#settings-ai` | web/index.html:1072 | — | new test: ui/apps/hub/components/hub-settings/settings-page.test.tsx::frames hold the old roots in order
 - [x] Settings (Plan 7) | value `data-settings-section="ai"` | web/index.html:1072 | webui_marketplace_test.go, webui_settingsnav_test.go | new test: ui/apps/hub/components/hub-settings/settings-page.test.tsx::frames hold the old roots in order
 - [ ] Settings (Plan 7) | id `#ai-root` | web/index.html:1079 | webui_settingsnav_test.go | new test: —
@@ -1414,6 +1412,8 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] people.<domain> (Plan 9) | test `TestSignInAsRunningAndStartAgain` | internal/httpapi/webui_impersonation_test.go:606 | webui_impersonation_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | test `TestSettingsSwitch` | internal/httpapi/webui_impersonation_test.go:656 | webui_impersonation_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | test `TestImpersonationTimesUTC` | internal/httpapi/webui_impersonation_test.go:717 | webui_impersonation_test.go | new test: —
+- [ ] people.<domain> (Plan 9) | test `TestMySignInMailSection` | internal/httpapi/webui_mail_test.go:39 | webui_mail_test.go | moved from Settings (Plan 7): the people Sign-in page's mail section | new test: —
+- [ ] people.<domain> (Plan 9) | test `TestDirectoryMailSections` | internal/httpapi/webui_mail_test.go:150 | webui_mail_test.go | moved from Settings (Plan 7): People → person's and group's mail sections (directory.js) | new test: —
 - [ ] people.<domain> (Plan 9) | test `TestMyAICardCovers` | internal/httpapi/webui_myai_test.go:55 | webui_myai_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | test `TestMyAICardServerNames` | internal/httpapi/webui_myai_test.go:83 | webui_myai_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | test `TestMyAICardTabs` | internal/httpapi/webui_myai_test.go:113 | webui_myai_test.go | new test: —

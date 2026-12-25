@@ -1045,5 +1045,7 @@
   "Settings (Plan 7) | hook `data-mail-phrase`": "ui/apps/hub/components/hub-settings/mail/mass-removal.test.tsx::pending: who, phrase gate, uuids, then fresh and POST",
   "Settings (Plan 7) | hook `data-mail-uuids`": "ui/apps/hub/components/hub-settings/mail/mass-removal.test.tsx::pending: who, phrase gate, uuids, then fresh and POST",
   "Settings (Plan 7) | value `data-mail-act=\"confirm-removal\"`": "ui/apps/hub/components/hub-settings/mail/mass-removal.test.tsx::pending: who, phrase gate, uuids, then fresh and POST",
-  "Settings (Plan 7) | hook `data-mail-former-list`": "ui/apps/hub/components/hub-settings/mail/former-card.test.tsx::former accounts as text with the export hint"
+  "Settings (Plan 7) | hook `data-mail-former-list`": "ui/apps/hub/components/hub-settings/mail/former-card.test.tsx::former accounts as text with the export hint",
+  "Settings (Plan 7) | id `#mail-settings-root`": "ui/apps/hub/components/hub-settings/mail/mail-section.test.tsx::renders in #mail-settings-root with the cards in order and the status line",
+  "Settings (Plan 7) | test `TestSettingsMailPanel`": "ui/apps/hub/components/hub-settings/mail/mail-section.test.tsx::renders in #mail-settings-root with the cards in order and the status line"
 }
