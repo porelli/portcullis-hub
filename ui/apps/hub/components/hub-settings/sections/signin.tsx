@@ -32,7 +32,8 @@ import { MethodsCard } from '../signin/methods-card';
 import { LimitsCard } from '../signin/limits-card';
 import { TemplatesCard } from '../signin/templates-card';
 import { CorePagesCard } from '../signin/core-pages-card';
-import { signinStatus } from '../../../lib/hub-settings/signin/model';
+import { TemplateEditorSheet } from '../signin/template-editor-sheet';
+import { signinStatus, templateById } from '../../../lib/hub-settings/signin/model';
 import { useImpersonations, useSignIn, useSignInNotes } from '../../../lib/hub-settings/signin/queries';
 import { clearSignInErrs } from '../../../lib/hub-settings/signin/guarded';
 
@@ -109,12 +110,12 @@ function SigninBody(_props: SectionProps) {
   const view = signin.data;
 
   // The template editor's target: an id (Edit…) or a new one (New
-  // template…). TODO(Task 5): read it (`const [editor, setEditor]`) and
-  // render the editor sheet below; until then Edit… / New template… only
-  // set it.
-  const [, setEditor] = React.useState<EditorTarget | null>(null);
+  // template…); the sheet is open while it is set.
+  const [editor, setEditor] = React.useState<EditorTarget | null>(null);
   const onEdit = React.useCallback((id: string) => setEditor({ id }), []);
   const onNew = React.useCallback(() => setEditor({ isNew: true }), []);
+  const onCloseEditor = React.useCallback(() => setEditor(null), []);
+  const editing = view && editor && !editor.isNew ? templateById(view, editor.id) : undefined;
 
   // A fresh visit: no refusal from the last one.
   React.useEffect(() => clearSignInErrs(qc), [qc]);
@@ -144,7 +145,9 @@ function SigninBody(_props: SectionProps) {
           <MethodsCard view={view} />
           <LimitsCard view={view} />
           <TemplatesCard view={view} onEdit={onEdit} onNew={onNew} />
-          {/* Task 5: the template editor sheet, open while `editor` is set. */}
+          {editor && (editor.isNew || editing) ? (
+            <TemplateEditorSheet key={editor.isNew ? 'new' : 'edit:' + editor.id} template={editing} onClose={onCloseEditor} />
+          ) : null}
           <CorePagesCard view={view} />
         </>
       ) : signin.error ? (

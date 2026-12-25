@@ -29,13 +29,14 @@ const IMP: ImpersonationsView = { allowed: true, max_minutes: 30, running: [], r
 const MDS =
   'The passkey models list (FIDO MDS) is 9 days old: new device-bound passkey models sign in as synced until it refreshes.';
 
-function mount(signin: Route, notes: string[] = []) {
+function mount(signin: Route, notes: string[] = [], routes: Record<string, Route> = {}) {
   stubWide(true);
   mockApi({
     'GET /api/session': () => json(makeSession()),
     'GET /api/signin': signin,
     'GET /api/impersonations': () => json(IMP),
     'GET /api/nav-counts': () => json({}),
+    ...routes,
   });
   const client = newQueryClient();
   setSignInNotes(client, notes);
@@ -125,5 +126,31 @@ describe('<SigninSection>', () => {
     await screen.findByRole('region', { name: 'Sign-in methods' });
     expect(container.querySelector('[data-signin-notes]')!.children).toHaveLength(0);
     expect(container.querySelector('[data-signin-mds]')).toBeNull();
+  });
+
+  it('Edit… and New template… open the editor sheet; Cancel closes it', async () => {
+    const preview = {
+      sentence: 'A YubiKey (touch or certificate).',
+      score: { tenths: 40, reason: '' },
+      affected: [],
+      unusable: [],
+      groups: [],
+      code_only: [],
+    };
+    mount(() => json(signinView()), [], { 'POST /api/signin/templates/preview': () => json(preview) });
+    await screen.findByRole('region', { name: /Templates/ });
+    expect(document.querySelector('[data-signin-editor]')).toBeNull();
+
+    fireEvent.click(document.querySelector('[data-signin-action="edit"][data-id="strong"]')!);
+    expect(await screen.findByRole('heading', { name: 'Edit template: Strong' })).toBeTruthy();
+    expect((document.querySelector('[data-signin-ed]') as HTMLElement).dataset.id).toBe('strong');
+    fireEvent.click(document.querySelector('[data-signin-action="cancel"]')!);
+    await waitFor(() => expect(document.querySelector('[data-signin-editor]')).toBeNull());
+
+    fireEvent.click(document.querySelector('[data-signin-action="new"]')!);
+    expect(await screen.findByRole('heading', { name: 'New template' })).toBeTruthy();
+    expect((document.querySelector('[data-signin-ed]') as HTMLElement).dataset.new).toBe('1');
+    fireEvent.click(document.querySelector('[data-signin-action="cancel"]')!);
+    await waitFor(() => expect(document.querySelector('[data-signin-editor]')).toBeNull());
   });
 });

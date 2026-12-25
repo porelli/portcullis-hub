@@ -17,10 +17,10 @@ Columns: area | item | old source file:line | old test files | new test.
 | Backups (Plan 4) | 46 / 46 |
 | Doctor + Usage + Live (Plan 5) | 135 / 135 |
 | Access (Plan 6) | 49 / 49 |
-| Settings (Plan 7) | 104 / 482 |
+| Settings (Plan 7) | 138 / 482 |
 | Audit + confirm page (Plan 8) | 0 / 27 |
 | people.<domain> (Plan 9) | 0 / 459 |
-| Total | 917 / 1806 |
+| Total | 951 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -910,7 +910,7 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Settings (Plan 7) | test `TestSignInSwitchWhy` | internal/httpapi/webui_signin_test.go:113 | webui_signin_test.go | new test: ui/apps/hub/components/hub-settings/signin/methods-card.test.tsx::locked switch says why under it
 - [x] Settings (Plan 7) | test `TestSignInEditorRoundTrip` | internal/httpapi/webui_signin_test.go:146 | webui_signin_test.go | new test: ui/apps/hub/test/hub-settings-signin-rule.test.ts::round trip of every built-in shape and the nested example
 - [x] Settings (Plan 7) | test `TestSignInEditorDepthLimit` | internal/httpapi/webui_signin_test.go:163 | webui_signin_test.go | new test: ui/apps/hub/test/hub-settings-signin-rule.test.ts::groups nest up to 3 levels
-- [ ] Settings (Plan 7) | test `TestSignInGreyedOut` | internal/httpapi/webui_signin_test.go:191 | webui_signin_test.go | new test: —
+- [x] Settings (Plan 7) | test `TestSignInGreyedOut` | internal/httpapi/webui_signin_test.go:191 | webui_signin_test.go | new test: ui/apps/hub/components/hub-settings/signin/rule-tree.test.tsx::greyed-out parts carry their reason; parts inside go with them; every group shows its score
 - [ ] Settings (Plan 7) | test `TestSignInNoInlineHandlers` | internal/httpapi/webui_signin_test.go:221 | webui_signin_test.go | new test: —
 - [ ] Settings (Plan 7) | test `TestInstanceSignInBody` | internal/httpapi/webui_signin_test.go:241 | webui_signin_test.go | new test: —
 - [ ] Settings (Plan 7) | test `TestPasswordActionCopy` | internal/httpapi/webui_signin_test.go:283 | webui_signin_test.go | new test: —
@@ -1312,44 +1312,44 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Settings (Plan 7) | value `data-signin-action="imp-stop"` | web/signin.js:266 | webui_impersonation_test.go | new test: —
 - [x] Settings (Plan 7) | hook `data-signin-notes` | web/signin.js:278 | webui_impersonation_test.go, webui_mysignin_test.go, webui_signin_test.go, webui_totp_test.go | new test: ui/apps/hub/components/hub-settings/sections/signin.test.tsx::renders in #signin-root with jump links, notes and the FIDO warning; each card fails on its own
 - [x] Settings (Plan 7) | hook `data-signin-mds` | web/signin.js:279 | webui_impersonation_test.go, webui_mysignin_test.go, webui_signin_test.go, webui_totp_test.go | new test: ui/apps/hub/components/hub-settings/sections/signin.test.tsx::renders in #signin-root with jump links, notes and the FIDO warning; each card fails on its own
-- [ ] Settings (Plan 7) | hook `data-signin-editor` | web/signin.js:281 | webui_impersonation_test.go, webui_mysignin_test.go, webui_signin_test.go, webui_totp_test.go | new test: —
-- [ ] Settings (Plan 7) | value `data-signin-action="add-method"` | web/signin.js:336 | webui_signin_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-depth` | web/signin.js:343 | webui_signin_test.go, webui_totp_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-leaf` | web/signin.js:343 | webui_signin_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-path` | web/signin.js:343 | webui_signin_test.go, webui_totp_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-signin-node` | web/signin.js:343 | webui_signin_test.go, webui_totp_test.go | new test: —
-- [ ] Settings (Plan 7) | value `data-signin-action="remove"` | web/signin.js:344 | webui_signin_test.go, webui_totp_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-signin-why` | web/signin.js:345 | webui_signin_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-op` | web/signin.js:352 | webui_signin_test.go | new test: —
-- [ ] Settings (Plan 7) | value `data-signin-action="op"` | web/signin.js:353 | webui_signin_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-signin-gscore` | web/signin.js:356 | webui_signin_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-signin-items` | web/signin.js:358 | webui_impersonation_test.go, webui_mysignin_test.go, webui_signin_test.go, webui_totp_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-signin-full` | web/signin.js:366 | webui_signin_test.go | new test: —
-- [ ] Settings (Plan 7) | value `data-signin-action="add-group"` | web/signin.js:367 | webui_signin_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-signin-gnote` | web/signin.js:368 | webui_signin_test.go | new test: —
+- [x] Settings (Plan 7) | hook `data-signin-editor` | web/signin.js:281 | webui_impersonation_test.go, webui_mysignin_test.go, webui_signin_test.go, webui_totp_test.go | new test: ui/apps/hub/components/hub-settings/signin/template-editor-sheet.test.tsx::new: the id follows the name until typed; save posts id, name and rule
+- [x] Settings (Plan 7) | value `data-signin-action="add-method"` | web/signin.js:336 | webui_signin_test.go | new test: ui/apps/hub/components/hub-settings/signin/rule-tree.test.tsx::chips, selects and add controls with their hooks
+- [x] Settings (Plan 7) | hook `data-depth` | web/signin.js:343 | webui_signin_test.go, webui_totp_test.go | new test: ui/apps/hub/components/hub-settings/signin/rule-tree.test.tsx::chips, selects and add controls with their hooks
+- [x] Settings (Plan 7) | hook `data-leaf` | web/signin.js:343 | webui_signin_test.go | new test: ui/apps/hub/components/hub-settings/signin/rule-tree.test.tsx::chips, selects and add controls with their hooks
+- [x] Settings (Plan 7) | hook `data-path` | web/signin.js:343 | webui_signin_test.go, webui_totp_test.go | new test: ui/apps/hub/components/hub-settings/signin/rule-tree.test.tsx::chips, selects and add controls with their hooks
+- [x] Settings (Plan 7) | hook `data-signin-node` | web/signin.js:343 | webui_signin_test.go, webui_totp_test.go | new test: ui/apps/hub/components/hub-settings/signin/rule-tree.test.tsx::chips, selects and add controls with their hooks
+- [x] Settings (Plan 7) | value `data-signin-action="remove"` | web/signin.js:344 | webui_signin_test.go, webui_totp_test.go | new test: ui/apps/hub/components/hub-settings/signin/rule-tree.test.tsx::chips, selects and add controls with their hooks
+- [x] Settings (Plan 7) | hook `data-signin-why` | web/signin.js:345 | webui_signin_test.go | new test: ui/apps/hub/components/hub-settings/signin/rule-tree.test.tsx::chips, selects and add controls with their hooks
+- [x] Settings (Plan 7) | hook `data-op` | web/signin.js:352 | webui_signin_test.go | new test: ui/apps/hub/components/hub-settings/signin/rule-tree.test.tsx::chips, selects and add controls with their hooks
+- [x] Settings (Plan 7) | value `data-signin-action="op"` | web/signin.js:353 | webui_signin_test.go | new test: ui/apps/hub/components/hub-settings/signin/rule-tree.test.tsx::chips, selects and add controls with their hooks
+- [x] Settings (Plan 7) | hook `data-signin-gscore` | web/signin.js:356 | webui_signin_test.go | new test: ui/apps/hub/components/hub-settings/signin/rule-tree.test.tsx::chips, selects and add controls with their hooks
+- [x] Settings (Plan 7) | hook `data-signin-items` | web/signin.js:358 | webui_impersonation_test.go, webui_mysignin_test.go, webui_signin_test.go, webui_totp_test.go | new test: ui/apps/hub/components/hub-settings/signin/rule-tree.test.tsx::chips, selects and add controls with their hooks
+- [x] Settings (Plan 7) | hook `data-signin-full` | web/signin.js:366 | webui_signin_test.go | new test: ui/apps/hub/components/hub-settings/signin/rule-tree.test.tsx::chips, selects and add controls with their hooks
+- [x] Settings (Plan 7) | value `data-signin-action="add-group"` | web/signin.js:367 | webui_signin_test.go | new test: ui/apps/hub/components/hub-settings/signin/rule-tree.test.tsx::chips, selects and add controls with their hooks
+- [x] Settings (Plan 7) | hook `data-signin-gnote` | web/signin.js:368 | webui_signin_test.go | new test: ui/apps/hub/components/hub-settings/signin/rule-tree.test.tsx::chips, selects and add controls with their hooks
 - [x] Settings (Plan 7) | hook `data-signin-impact` | web/signin.js:436 | webui_impersonation_test.go, webui_mysignin_test.go, webui_signin_test.go, webui_totp_test.go | new test: ui/apps/hub/components/hub-settings/signin/impact-dialog.test.tsx::lists who is blocked with Cancel focused
 - [x] Settings (Plan 7) | value `data-signin-action="impact-apply"` | web/signin.js:441 | webui_signin_test.go | new test: ui/apps/hub/components/hub-settings/signin/impact-dialog.test.tsx::lists who is blocked with Cancel focused
 - [x] Settings (Plan 7) | value `data-signin-action="impact-cancel"` | web/signin.js:442 | webui_signin_test.go | new test: ui/apps/hub/components/hub-settings/signin/impact-dialog.test.tsx::lists who is blocked with Cancel focused
-- [ ] Settings (Plan 7) | hook `data-new` | web/signin.js:451 | webui_impersonation_test.go, webui_mysignin_test.go, webui_signin_test.go, webui_totp_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-signin-ed` | web/signin.js:451 | webui_impersonation_test.go, webui_mysignin_test.go, webui_signin_test.go, webui_totp_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-unused` | web/signin.js:451 | webui_impersonation_test.go, webui_mysignin_test.go, webui_signin_test.go, webui_totp_test.go | new test: —
-- [ ] Settings (Plan 7) | value `data-new="1"` | web/signin.js:451 | webui_drift_test.go, webui_servers_test.go | new test: —
-- [ ] Settings (Plan 7) | value `data-unused="1"` | web/signin.js:451 | webui_drift_test.go, webui_servers_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-signin-field` | web/signin.js:454 | webui_impersonation_test.go, webui_mysignin_test.go, webui_signin_test.go, webui_totp_test.go | new test: —
-- [ ] Settings (Plan 7) | value `data-signin-field="name"` | web/signin.js:454 | webui_impersonation_test.go, webui_records_test.go | new test: —
-- [ ] Settings (Plan 7) | value `data-signin-field="id"` | web/signin.js:455 | webui_impersonation_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-signin-tree` | web/signin.js:457 | webui_impersonation_test.go, webui_mysignin_test.go, webui_signin_test.go, webui_totp_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-signin-score` | web/signin.js:460 | webui_impersonation_test.go, webui_mysignin_test.go, webui_signin_test.go, webui_totp_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-signin-reason` | web/signin.js:461 | webui_impersonation_test.go, webui_mysignin_test.go, webui_signin_test.go, webui_totp_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-signin-sentence` | web/signin.js:463 | webui_impersonation_test.go, webui_mysignin_test.go, webui_signin_test.go, webui_totp_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-signin-problem` | web/signin.js:464 | webui_impersonation_test.go, webui_mysignin_test.go, webui_signin_test.go, webui_totp_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-signin-affects` | web/signin.js:465 | webui_impersonation_test.go, webui_mysignin_test.go, webui_signin_test.go, webui_totp_test.go | new test: —
-- [ ] Settings (Plan 7) | value `data-signin-action="save"` | web/signin.js:466 | webui_availability_test.go | new test: —
-- [ ] Settings (Plan 7) | value `data-signin-action="cancel"` | web/signin.js:467 | webui_availability_test.go | new test: —
-- [ ] Settings (Plan 7) | value `data-signin-action="delete"` | web/signin.js:468 | webui_backups_test.go, webui_servers_test.go | new test: —
+- [x] Settings (Plan 7) | hook `data-new` | web/signin.js:451 | webui_impersonation_test.go, webui_mysignin_test.go, webui_signin_test.go, webui_totp_test.go | new test: ui/apps/hub/components/hub-settings/signin/template-editor-sheet.test.tsx::new: the id follows the name until typed; save posts id, name and rule
+- [x] Settings (Plan 7) | hook `data-signin-ed` | web/signin.js:451 | webui_impersonation_test.go, webui_mysignin_test.go, webui_signin_test.go, webui_totp_test.go | new test: ui/apps/hub/components/hub-settings/signin/template-editor-sheet.test.tsx::new: the id follows the name until typed; save posts id, name and rule
+- [x] Settings (Plan 7) | hook `data-unused` | web/signin.js:451 | webui_impersonation_test.go, webui_mysignin_test.go, webui_signin_test.go, webui_totp_test.go | new test: ui/apps/hub/components/hub-settings/signin/template-editor-sheet.test.tsx::new: the id follows the name until typed; save posts id, name and rule
+- [x] Settings (Plan 7) | value `data-new="1"` | web/signin.js:451 | webui_drift_test.go, webui_servers_test.go | new test: ui/apps/hub/components/hub-settings/signin/template-editor-sheet.test.tsx::new: the id follows the name until typed; save posts id, name and rule
+- [x] Settings (Plan 7) | value `data-unused="1"` | web/signin.js:451 | webui_drift_test.go, webui_servers_test.go | new test: ui/apps/hub/components/hub-settings/signin/template-editor-sheet.test.tsx::new: the id follows the name until typed; save posts id, name and rule
+- [x] Settings (Plan 7) | hook `data-signin-field` | web/signin.js:454 | webui_impersonation_test.go, webui_mysignin_test.go, webui_signin_test.go, webui_totp_test.go | new test: ui/apps/hub/components/hub-settings/signin/template-editor-sheet.test.tsx::new: the id follows the name until typed; save posts id, name and rule
+- [x] Settings (Plan 7) | value `data-signin-field="name"` | web/signin.js:454 | webui_impersonation_test.go, webui_records_test.go | new test: ui/apps/hub/components/hub-settings/signin/template-editor-sheet.test.tsx::new: the id follows the name until typed; save posts id, name and rule
+- [x] Settings (Plan 7) | value `data-signin-field="id"` | web/signin.js:455 | webui_impersonation_test.go | new test: ui/apps/hub/components/hub-settings/signin/template-editor-sheet.test.tsx::new: the id follows the name until typed; save posts id, name and rule
+- [x] Settings (Plan 7) | hook `data-signin-tree` | web/signin.js:457 | webui_impersonation_test.go, webui_mysignin_test.go, webui_signin_test.go, webui_totp_test.go | new test: ui/apps/hub/components/hub-settings/signin/template-editor-sheet.test.tsx::new: the id follows the name until typed; save posts id, name and rule
+- [x] Settings (Plan 7) | hook `data-signin-score` | web/signin.js:460 | webui_impersonation_test.go, webui_mysignin_test.go, webui_signin_test.go, webui_totp_test.go | new test: ui/apps/hub/components/hub-settings/signin/template-editor-sheet.test.tsx::score, reason, sentence, problem and who it affects from the latest preview
+- [x] Settings (Plan 7) | hook `data-signin-reason` | web/signin.js:461 | webui_impersonation_test.go, webui_mysignin_test.go, webui_signin_test.go, webui_totp_test.go | new test: ui/apps/hub/components/hub-settings/signin/template-editor-sheet.test.tsx::score, reason, sentence, problem and who it affects from the latest preview
+- [x] Settings (Plan 7) | hook `data-signin-sentence` | web/signin.js:463 | webui_impersonation_test.go, webui_mysignin_test.go, webui_signin_test.go, webui_totp_test.go | new test: ui/apps/hub/components/hub-settings/signin/template-editor-sheet.test.tsx::score, reason, sentence, problem and who it affects from the latest preview
+- [x] Settings (Plan 7) | hook `data-signin-problem` | web/signin.js:464 | webui_impersonation_test.go, webui_mysignin_test.go, webui_signin_test.go, webui_totp_test.go | new test: ui/apps/hub/components/hub-settings/signin/template-editor-sheet.test.tsx::score, reason, sentence, problem and who it affects from the latest preview
+- [x] Settings (Plan 7) | hook `data-signin-affects` | web/signin.js:465 | webui_impersonation_test.go, webui_mysignin_test.go, webui_signin_test.go, webui_totp_test.go | new test: ui/apps/hub/components/hub-settings/signin/template-editor-sheet.test.tsx::score, reason, sentence, problem and who it affects from the latest preview
+- [x] Settings (Plan 7) | value `data-signin-action="save"` | web/signin.js:466 | webui_availability_test.go | new test: ui/apps/hub/components/hub-settings/signin/template-editor-sheet.test.tsx::new: the id follows the name until typed; save posts id, name and rule
+- [x] Settings (Plan 7) | value `data-signin-action="cancel"` | web/signin.js:467 | webui_availability_test.go | new test: ui/apps/hub/components/hub-settings/signin/template-editor-sheet.test.tsx::cancel closes; delete asks with Cancel focused
+- [x] Settings (Plan 7) | value `data-signin-action="delete"` | web/signin.js:468 | webui_backups_test.go, webui_servers_test.go | new test: ui/apps/hub/components/hub-settings/signin/template-editor-sheet.test.tsx::cancel closes; delete asks with Cancel focused
 - [ ] Settings (Plan 7) | confirm `q` | web/signin.js:567 | webui_impersonation_test.go, webui_mysignin_test.go, webui_signin_test.go, webui_totp_test.go | new test: —
 - [ ] Settings (Plan 7) | confirm `'Stop ' + admin + ' signing in as ' + user + '? Their session as ' + user + ' e…` | web/signin.js:583 | webui_impersonation_test.go, webui_mysignin_test.go, webui_signin_test.go, webui_totp_test.go | new test: —
-- [ ] Settings (Plan 7) | confirm `'Delete the template ' + (t ? t.name : ed.dataset.id) + '? This cannot be undon…` | web/signin.js:774 | webui_impersonation_test.go, webui_mysignin_test.go, webui_signin_test.go, webui_totp_test.go | new test: —
+- [x] Settings (Plan 7) | confirm `'Delete the template ' + (t ? t.name : ed.dataset.id) + '? This cannot be undon…` | web/signin.js:774 | webui_impersonation_test.go, webui_mysignin_test.go, webui_signin_test.go, webui_totp_test.go | new test: ui/apps/hub/components/hub-settings/signin/template-editor-sheet.test.tsx::cancel closes; delete asks with Cancel focused
 - [ ] Settings (Plan 7) | hook `data-signin-pick-section` | web/signin.js:917 | webui_impersonation_test.go, webui_mysignin_test.go, webui_signin_test.go, webui_totp_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-sentence` | web/signin.js:932 | webui_signin_test.go | new test: —
 - [ ] Settings (Plan 7) | hook `data-instance` | web/signin.js:939 | webui_signin_test.go | new test: —
