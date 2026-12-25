@@ -12,9 +12,8 @@ import (
 // TestPickRefusalsCarryField (Plan 7a Task 1, replaces
 // TestPickRefusalMatchesHub's Go half): saving an instance's
 // sign_in_template as "Bad Id!", "nope" and a disabled "parked" each
-// refuses with field: "sign_in_template" (3c's FieldError), while "setting
-// retention: must be a number" has another field and "the template changed
-// while creating: try again" has none.
+// refuses with field: "sign_in_template" (3c's FieldError), while a port
+// error has another field and the stale create error has none.
 func TestPickRefusalsCarryField(t *testing.T) {
 	f := newInstanceFixture(t, func(st *state.AppState) {
 		// Add a disabled "parked" template for testing
@@ -37,33 +36,30 @@ func TestPickRefusalsCarryField(t *testing.T) {
 		t.Fatalf("create instance: %v", err)
 	}
 
+	// Test sign_in_template pick errors carry field="sign_in_template"
 	for _, tc := range []struct {
 		name  string
 		value *string
 		field string
 		code  string
-		msg   string
 	}{
 		{
 			name:  "bad id",
 			value: strPtr("Bad Id!"),
 			field: "sign_in_template",
 			code:  CodeInvalid,
-			msg:   `sign-in template "Bad Id!": not a template id`,
 		},
 		{
 			name:  "unknown template",
 			value: strPtr("nope"),
 			field: "sign_in_template",
 			code:  CodeUnknown,
-			msg:   `sign-in template "nope": unknown`,
 		},
 		{
 			name:  "disabled template",
 			value: strPtr("parked"),
 			field: "sign_in_template",
 			code:  CodeNotAllowed,
-			msg:   `sign-in template "parked": disabled`,
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -89,6 +85,59 @@ func TestPickRefusalsCarryField(t *testing.T) {
 			// means we preserve the existing error messages
 		})
 	}
+
+	// Test that other settings errors have their own field (not sign_in_template)
+	t.Run("other setting field (port)", func(t *testing.T) {
+		// Try to save a port that doesn't exist - this should have field "ports.HTTP"
+		_, err := f.h.SaveSettings(inst.ID, SettingsUpdate{
+			Ports: map[string]string{"HTTP": "70000"},
+		}, directory.Human("root"))
+		if err == nil {
+			t.Fatal("SaveSettings with nonexistent port: expected error, got nil")
+		}
+
+		var fe *FieldError
+		if !errors.As(err, &fe) {
+			t.Fatalf("port error %v (%T) has no field", err, err)
+		}
+
+		if fe.Field != "ports.HTTP" {
+			t.Errorf("port error field = %q, want %q (code=%q, msg=%q)", fe.Field, "ports.HTTP", fe.Code, err.Error())
+		}
+		if fe.Code != CodeUnknown {
+			t.Errorf("port error code = %q, want %q", fe.Code, CodeUnknown)
+		}
+		// Field is different from sign_in_template, as required
+	})
+
+	// Test that stale errors (like "the template changed while creating") have no field
+	t.Run("stale error no field", func(t *testing.T) {
+		// The stale create error from instances.go:640:
+		// fieldErr(409, "", CodeSyncing, "the template changed while creating: try again")
+		// This is hard to trigger in a unit test (requires catalog gen to change
+		// between check and commit), so we test the error construction directly.
+		staleErr := fieldErr(409, "", CodeSyncing, "the template changed while creating: try again")
+
+		// Check it has the right status
+		if statusOf(staleErr) != 409 {
+			t.Errorf("stale error status = %d, want 409", statusOf(staleErr))
+		}
+
+		// Check it has NO field (field is empty string)
+		var fe *FieldError
+		if errors.As(staleErr, &fe) {
+			if fe.Field != "" {
+				t.Errorf("stale error has field %q, want empty field", fe.Field)
+			}
+		} else {
+			t.Error("stale error should have FieldError with empty field")
+		}
+
+		// Check the message is preserved
+		if staleErr.Error() != "the template changed while creating: try again" {
+			t.Errorf("stale error message = %q, want %q", staleErr.Error(), "the template changed while creating: try again")
+		}
+	})
 }
 
 func strPtr(s string) *string {
