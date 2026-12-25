@@ -1873,6 +1873,26 @@ paths:
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
+  /api/domains/providers:
+    get:
+      operationId: getDomainsProviders
+      tags: [domains]
+      x-portcullis-listener: hub
+      x-portcullis-schema: todo
+      responses:
+        "200":
+          description: OK (schema todo)
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
   /api/domains/{name}:
     delete:
       operationId: deleteDomainsByName

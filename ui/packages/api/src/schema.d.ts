@@ -1112,6 +1112,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/domains/providers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getDomainsProviders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/domains/{name}": {
         parameters: {
             query?: never;
@@ -10524,6 +10540,37 @@ export interface operations {
                 "application/json": unknown;
             };
         };
+        responses: {
+            /** @description OK (schema todo) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description An error */
+            default: {
+                headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getDomainsProviders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description OK (schema todo) */
             200: {

@@ -481,6 +481,62 @@ func TestDNSSECConflictPassesThrough(t *testing.T) {
 	}
 }
 
+// TestDomainProvidersRoute (Plan 7b Task 2): GET /api/domains/providers
+// describes the six providers' credential fields (never values): admins
+// only, Hub listener only, no-store; it reaches no service. A credential
+// key the provider doesn't take is refused before it is forwarded.
+func TestDomainProvidersRoute(t *testing.T) {
+	e := newDomainsEnv(t)
+	for _, user := range []string{"bob", "dana", ""} {
+		if code, b := e.do(t, e.hub, user, "GET", "/api/domains/providers", ""); code != 403 {
+			t.Errorf("%q = %d %s, want 403", user, code, b)
+		}
+	}
+	if code, _ := e.do(t, e.ppl, "root", "GET", "/api/domains/providers", ""); code != 404 {
+		t.Errorf("people listener = %d, want 404", code)
+	}
+	resp, b := doAs(t, e.hub, "root", "GET", "/api/domains/providers", "")
+	if resp.StatusCode != 200 || resp.Header.Get("Cache-Control") != "no-store" {
+		t.Fatalf("providers = %d %v %s", resp.StatusCode, resp.Header, b)
+	}
+	var v struct {
+		Providers []struct {
+			ID     string `json:"id"`
+			Label  string `json:"label"`
+			Fields []struct {
+				Key      string `json:"key"`
+				Label    string `json:"label"`
+				Required bool   `json:"required"`
+			} `json:"fields"`
+		} `json:"providers"`
+	}
+	if err := json.Unmarshal([]byte(b), &v); err != nil {
+		t.Fatal(err)
+	}
+	var ids []string
+	for _, p := range v.Providers {
+		ids = append(ids, p.ID)
+		if p.Label == "" || len(p.Fields) == 0 {
+			t.Errorf("provider %+v", p)
+		}
+	}
+	if strings.Join(ids, ",") != "cloudflare,porkbun,route53,digitalocean,hetzner,hetzner-cloud" {
+		t.Fatalf("ids %v", ids)
+	}
+	if len(e.fake.bodies) != 0 || len(e.takeDNSCalls()) != 0 {
+		t.Fatal("the providers route reached the service")
+	}
+	// Enroll with a key cloudflare doesn't take: 400 naming the key, not
+	// the value, nothing forwarded.
+	code, body := e.do(t, e.hub, "root", "POST", "/api/domains", `{"name":"team-b.example.net","provider":"cloudflare","credentials":{"api_token":"`+dnsToken+`","api_key":"`+dnsToken+`"}}`)
+	if code != 400 || !strings.Contains(body, "unknown credential api_key for cloudflare") || strings.Contains(body, dnsToken) {
+		t.Fatalf("unknown key = %d %s", code, body)
+	}
+	if len(e.fake.bodies) != 0 {
+		t.Fatalf("forwarded: %v", e.fake.bodies)
+	}
+}
+
 // TestDNSPlanRoutesKeepShape (Plan 7b Task 1): both DNS plan routes keep
 // every field the old UI and the MCP tools read (account_uri,
 // would_issue, provider_can_sign, …) and add caa.account, caa.relaxed,
