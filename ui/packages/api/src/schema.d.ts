@@ -777,6 +777,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Stop impersonating a person
+         * @description End an admin's impersonation of this person.
+         */
         post: operations["postDirectoryUsersByUsernameImpersonationStop"];
         delete?: never;
         options?: never;
@@ -1528,6 +1532,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * Impersonation settings
+         * @description The switch, length, and running/recent impersonations.
+         */
         get: operations["getImpersonations"];
         put?: never;
         post?: never;
@@ -3250,6 +3258,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * Settings → Sign-in
+         * @description The sign-in settings view.
+         */
         get: operations["getSignin"];
         put?: never;
         post?: never;
@@ -3267,6 +3279,10 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
+        /**
+         * Toggle adding a stronger method
+         * @description Switch the "adding a stronger method" setting.
+         */
         put: operations["putSigninAddStronger"];
         post?: never;
         delete?: never;
@@ -3283,6 +3299,10 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
+        /**
+         * Set a core page's sign-in template
+         * @description Set the template for a core page (hub, people, etc).
+         */
         put: operations["putSigninCoreByKey"];
         post?: never;
         delete?: never;
@@ -3299,6 +3319,10 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
+        /**
+         * Set the default sign-in template
+         * @description Set the Portcullis-wide default template.
+         */
         put: operations["putSigninDefault"];
         post?: never;
         delete?: never;
@@ -3316,6 +3340,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Preview a sign-in change's impact
+         * @description Check who would be blocked by a draft change.
+         */
         post: operations["postSigninImpact"];
         delete?: never;
         options?: never;
@@ -3331,6 +3359,10 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
+        /**
+         * Toggle impersonation
+         * @description Switch the "signing in as someone else" setting.
+         */
         put: operations["putSigninImpersonation"];
         post?: never;
         delete?: never;
@@ -3347,6 +3379,10 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
+        /**
+         * Set sign-in limits
+         * @description Set browser certificate and history limits.
+         */
         put: operations["putSigninLimits"];
         post?: never;
         delete?: never;
@@ -3363,6 +3399,10 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
+        /**
+         * Toggle a sign-in method
+         * @description Switch a sign-in method on or off.
+         */
         put: operations["putSigninMethodsByMethod"];
         post?: never;
         delete?: never;
@@ -3380,6 +3420,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Create a sign-in template
+         * @description Create a new template with the given name and rule.
+         */
         post: operations["postSigninTemplates"];
         delete?: never;
         options?: never;
@@ -3396,6 +3440,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Preview a template draft
+         * @description Preview the sentence, score and affected people.
+         */
         post: operations["postSigninTemplatesPreview"];
         delete?: never;
         options?: never;
@@ -3411,8 +3459,16 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
+        /**
+         * Update a sign-in template
+         * @description Update an existing template's name and rule.
+         */
         put: operations["putSigninTemplatesById"];
         post?: never;
+        /**
+         * Delete a sign-in template
+         * @description Delete an unused template.
+         */
         delete: operations["deleteSigninTemplatesById"];
         options?: never;
         head?: never;
@@ -3427,6 +3483,10 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
+        /**
+         * Toggle a template
+         * @description Enable or disable a template.
+         */
         put: operations["putSigninTemplatesByIdEnabled"];
         post?: never;
         delete?: never;
@@ -4493,6 +4553,150 @@ export interface components {
             off_blocked?: string;
             /** @enum {string} */
             off_blocked_code?: "last_admin_method" | "needed_by_template";
+        };
+        /** @description One template of Settings → Sign-in. */
+        SignInTemplateView: {
+            id: string;
+            name: string;
+            rule: components["schemas"]["RuleNode"];
+            sentence: string;
+            score: components["schemas"]["SignInScore"];
+            problem?: string;
+            enabled: boolean;
+            built_in: boolean;
+            used_by: components["schemas"]["UseRef"][];
+        };
+        /** @description One use of a template (default, core page, or instance). */
+        UseRef: {
+            /** @enum {string} */
+            kind: "default" | "core" | "instance";
+            id: string;
+            name: string;
+        };
+        RuleNode: string | {
+            /** @enum {string} */
+            op: "all" | "any";
+            items: components["schemas"]["RuleNode"][];
+        };
+        /** @description Settings → Sign-in (GET /api/signin). */
+        SignInView: {
+            methods: components["schemas"]["SignInMethodView"][];
+            /** @description Total people known to the inventory; -1 while unknown. */
+            people_total: number;
+            templates: components["schemas"]["SignInTemplateView"][];
+            default: string;
+            /** @description Core page key → template id */
+            core: {
+                [key: string]: string;
+            };
+            add_stronger: boolean;
+            mds: components["schemas"]["FIDOMDSStatus"];
+            mds_warning?: string;
+            /** @description Core page key → warning */
+            core_warnings: {
+                [key: string]: string;
+            };
+            limits: components["schemas"]["SignInLimits"];
+            ceiling_days: number;
+            effective: components["schemas"]["SignInLimits"];
+            warning?: string;
+        };
+        /** @description Sign-in limits (browser cert and history). */
+        SignInLimits: {
+            browser_cert_days: number;
+            browser_cert_max_active: number;
+            history_days: number;
+        };
+        /** @description FIDO MDS list status. */
+        FIDOMDSStatus: {
+            serial: number;
+            /** Format: date-time */
+            next_update: string;
+            /** Format: date-time */
+            fetched_at: string;
+            stale: boolean;
+            error?: string;
+        };
+        /** @description A committed sign-in change. */
+        SignInChange: {
+            view: components["schemas"]["SignInView"] | null;
+            /** @description Instance IDs that restart */
+            restarts: string[];
+            warnings: string[];
+        };
+        /** @description A template draft's preview. */
+        TemplatePreview: {
+            sentence: string;
+            score: components["schemas"]["SignInScore"];
+            affected: components["schemas"]["AffectedApp"][];
+            problem?: string;
+            people_unknown?: string;
+            unusable: number[][];
+            groups: components["schemas"]["GroupScore"][];
+            code_only: number[][];
+        };
+        /** @description Score of one rule group. */
+        GroupScore: {
+            path: number[];
+            tenths: number;
+        };
+        /** @description An app or core page whose people can't all meet a template. */
+        AffectedApp: {
+            kind: string;
+            instance: string;
+            name: string;
+            blocked: components["schemas"]["Blocked"][];
+        };
+        /** @description A person who can't meet a template. */
+        Blocked: {
+            user: string;
+            why: string;
+        };
+        /** @description A sign-in change draft for impact preview. */
+        SignInDraft: {
+            method?: string;
+            on?: boolean;
+            template?: string;
+            name?: string;
+            rule?: components["schemas"]["RuleNode"];
+            create?: boolean;
+            default?: string;
+            core_page?: string;
+            core?: string;
+            instance?: string;
+            pick?: string;
+        };
+        /** @description Who a draft newly blocks. */
+        SignInImpact: {
+            affected: components["schemas"]["AffectedApp"][];
+            unknown: string;
+        };
+        /** @description Sign-in limits view with ceiling. */
+        LimitsView: {
+            limits: components["schemas"]["SignInLimits"];
+            ceiling_days: number;
+            effective: components["schemas"]["SignInLimits"];
+            warning?: string;
+        };
+        /** @description Impersonation settings and running/recent impersonations. */
+        ImpersonationsView: {
+            allowed: boolean;
+            max_minutes: number;
+            running: components["schemas"]["ImpersonationView"][];
+            recent: components["schemas"]["ImpersonationView"][];
+        };
+        /** @description One impersonation. */
+        ImpersonationView: {
+            id: string;
+            admin: string;
+            person: string;
+            reason: string;
+            /** Format: date-time */
+            started: string;
+            /** Format: date-time */
+            until: string;
+            ended: string | null;
+            how: string;
         };
         /** @description An error answer. Many routes answer errors as text/plain instead (http.Error); the generated client treats a non-JSON body as text. A refusal that names what it concerns (contract §11.9, §13.12: create and settings) adds field and code. */
         Error: {
@@ -10065,20 +10269,18 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": Record<string, never>;
             };
         };
         responses: {
-            /** @description OK (schema todo) */
-            200: {
+            /** @description Stopped */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": unknown;
-                };
+                content?: never;
             };
             /** @description An error */
             default: {
@@ -11731,13 +11933,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The impersonations view. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["ImpersonationsView"];
                 };
             };
             /** @description An error */
@@ -15678,13 +15880,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The sign-in settings. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["SignInView"];
                 };
             };
             /** @description An error */
@@ -15707,20 +15909,20 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": {
+                    on: boolean;
+                };
             };
         };
         responses: {
-            /** @description OK (schema todo) */
-            200: {
+            /** @description Updated */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": unknown;
-                };
+                content?: never;
             };
             /** @description An error */
             default: {
@@ -15744,19 +15946,21 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": {
+                    template: string;
+                };
             };
         };
         responses: {
-            /** @description OK (schema todo) */
+            /** @description Updated. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["SignInChange"];
                 };
             };
             /** @description An error */
@@ -15779,19 +15983,21 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": {
+                    template: string;
+                };
             };
         };
         responses: {
-            /** @description OK (schema todo) */
+            /** @description Updated. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["SignInChange"];
                 };
             };
             /** @description An error */
@@ -15814,19 +16020,19 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": components["schemas"]["SignInDraft"];
             };
         };
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The impact. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["SignInImpact"];
                 };
             };
             /** @description An error */
@@ -15849,19 +16055,21 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": {
+                    allowed: boolean;
+                };
             };
         };
         responses: {
-            /** @description OK (schema todo) */
+            /** @description Updated. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["ImpersonationsView"];
                 };
             };
             /** @description An error */
@@ -15884,19 +16092,19 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": components["schemas"]["SignInLimits"];
             };
         };
         responses: {
-            /** @description OK (schema todo) */
+            /** @description Updated. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["LimitsView"];
                 };
             };
             /** @description An error */
@@ -15921,19 +16129,21 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": {
+                    on: boolean;
+                };
             };
         };
         responses: {
-            /** @description OK (schema todo) */
+            /** @description Updated. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["SignInChange"];
                 };
             };
             /** @description An error */
@@ -15956,19 +16166,23 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": {
+                    id?: string;
+                    name: string;
+                    rule: components["schemas"]["RuleNode"];
+                };
             };
         };
         responses: {
-            /** @description OK (schema todo) */
+            /** @description Created. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["SignInChange"];
                 };
             };
             /** @description An error */
@@ -15991,19 +16205,23 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": {
+                    id?: string;
+                    name?: string;
+                    rule?: components["schemas"]["RuleNode"];
+                };
             };
         };
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The preview. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["TemplatePreview"];
                 };
             };
             /** @description An error */
@@ -16028,19 +16246,22 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": {
+                    name: string;
+                    rule: components["schemas"]["RuleNode"];
+                };
             };
         };
         responses: {
-            /** @description OK (schema todo) */
+            /** @description Updated. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["SignInChange"];
                 };
             };
             /** @description An error */
@@ -16067,14 +16288,21 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
+            /** @description Deleted. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["SignInChange"];
                 };
+            };
+            /** @description Deleted (no instances to restart). */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description An error */
             default: {
@@ -16098,19 +16326,21 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": {
+                    on: boolean;
+                };
             };
         };
         responses: {
-            /** @description OK (schema todo) */
+            /** @description Updated. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["SignInChange"];
                 };
             };
             /** @description An error */

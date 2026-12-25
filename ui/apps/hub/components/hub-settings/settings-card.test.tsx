@@ -20,12 +20,14 @@ describe('<SettingsCard>', () => {
         tag="experimental"
         actions={<button type="button">Add…</button>}
         footer={<div data-testid="foot">Foot</div>}
+        data-signin-core=""
       >
         <p>Body</p>
       </SettingsCard>
     );
     const card = screen.getByRole('region', { name: /Core pages/ });
     expect(card.id).toBe('core-pages');
+    expect(card.hasAttribute('data-signin-core')).toBe(true);
     expect(card.querySelector('h2')!.textContent).toContain('Core pages');
     expect(card.querySelector('h2')!.textContent).toContain('experimental');
     expect(card.textContent).toContain('Who may open the Hub, people and the sign-in pages.');

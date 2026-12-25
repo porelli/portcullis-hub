@@ -160,6 +160,14 @@ describe('parity.mjs', () => {
     expect(readFileSync(OUT_PATH, 'utf8')).toBe(generate());
   });
 
+  it('TestPasswordActionCopy is listed under Plan 9', () => {
+    const md = generate();
+    const lines = md.split('\n').filter((l) => l.startsWith('- [') && l.includes('test `TestPasswordActionCopy`'));
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatch(/^- \[[ x]\] people\.<domain> \(Plan 9\) \| test `TestPasswordActionCopy` \| internal\/httpapi\/webui_signin_test\.go:\d+ \| /);
+    expect(lines[0]).toContain('| moved from Settings (Plan 7): the person page\'s password hint (directory.js) |');
+  });
+
   it('the real old UI yields every kind, nothing Unassigned, and every webui_* test file', () => {
     const items = collect();
     for (const k of ['hook', 'value', 'id', 'route', 'confirm', 'freshauth', 'test']) expect(items.some((i) => i.kind === k), k).toBe(true);

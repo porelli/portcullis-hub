@@ -24,6 +24,7 @@ import (
 	"github.com/portcullis/hub/internal/nminus1"
 	"github.com/portcullis/hub/internal/runtime"
 	"github.com/portcullis/hub/internal/settings"
+	"github.com/portcullis/hub/internal/signin"
 	"github.com/portcullis/hub/internal/signinhistory"
 	"github.com/portcullis/hub/internal/state"
 	"github.com/portcullis/hub/internal/templates"
@@ -914,6 +915,7 @@ var (
 	templatesPkg = reflect.TypeFor[templates.Template]().PkgPath()
 	durationType = reflect.TypeFor[templates.Duration]()
 	ownerRefType = reflect.TypeFor[templates.OwnerRef]()
+	nodeType     = reflect.TypeFor[signin.Node]()
 	jsonMarshal  = reflect.TypeFor[json.Marshaler]()
 	textMarshal  = reflect.TypeFor[encoding.TextMarshaler]()
 )
@@ -991,6 +993,25 @@ func checkSchemaIn(t *testing.T, spec oaSpec, at string, s map[string]any, typ r
 	case typ == durationType:
 		if s["type"] != "string" {
 			t.Errorf("%s: want type string (a Go duration), got %v", at, s["type"])
+		}
+		return
+	case typ == nodeType:
+		// signin.Node is a recursive type (string or object with op/items)
+		// Check for oneOf [string, object]
+		oneOf, ok := s["oneOf"].([]any)
+		if !ok || len(oneOf) != 2 {
+			t.Errorf("%s: signin.Node should be oneOf [string, object], got %v", at, s)
+			return
+		}
+		// Check first alternative is string
+		alt0, ok := oneOf[0].(map[string]any)
+		if !ok || alt0["type"] != "string" {
+			t.Errorf("%s: signin.Node first alternative should be type:string, got %v", at, oneOf[0])
+		}
+		// Check second alternative is object with op and items
+		alt1, ok := oneOf[1].(map[string]any)
+		if !ok || alt1["type"] != "object" {
+			t.Errorf("%s: signin.Node second alternative should be type:object, got %v", at, oneOf[1])
 		}
 		return
 	case typ == rawMessageType:
@@ -1142,6 +1163,98 @@ func nullAlt(s map[string]any) (map[string]any, bool) {
 		}
 	}
 	return obj, null && obj != nil && len(alts) == 2
+}
+
+// TestOpenAPISignInSchemas (Plan 7a Task 1): the Sign-in operations have
+// their schemas, tagged sign-in and impersonation: each 200/204 answer
+// and each request body compared with the Go type the handler writes or
+// decodes.
+func TestOpenAPISignInSchemas(t *testing.T) {
+	spec := loadOpenAPI(t)
+	type check struct {
+		method, path string
+		status       string       // the success answer's status
+		resp         reflect.Type // its body (nil: 204 no content)
+		req          reflect.Type // the request body (nil: none checked)
+		tag          string       // sign-in or impersonation
+	}
+	ty := func(v any) reflect.Type { return reflect.TypeOf(v) }
+	for _, c := range []check{
+		{"get", "/api/signin", "200", ty(hub.SignInView{}), nil, "sign-in"},
+		{"put", "/api/signin/methods/{method}", "200", ty(hub.SignInChange{}), ty(struct {
+			On bool `json:"on"`
+		}{}), "sign-in"},
+		{"post", "/api/signin/templates", "200", ty(hub.SignInChange{}), ty(struct {
+			ID   string      `json:"id,omitempty"`
+			Name string      `json:"name"`
+			Rule signin.Node `json:"rule"`
+		}{}), "sign-in"},
+		{"put", "/api/signin/templates/{id}", "200", ty(hub.SignInChange{}), ty(hub.TemplateInput{}), "sign-in"},
+		{"put", "/api/signin/templates/{id}/enabled", "200", ty(hub.SignInChange{}), ty(struct {
+			On bool `json:"on"`
+		}{}), "sign-in"},
+		{"delete", "/api/signin/templates/{id}", "200", ty(hub.SignInChange{}), nil, "sign-in"},
+		{"post", "/api/signin/templates/preview", "200", ty(hub.TemplatePreview{}), ty(struct {
+			ID   *string      `json:"id,omitempty"`
+			Name *string      `json:"name,omitempty"`
+			Rule *signin.Node `json:"rule,omitempty"`
+		}{}), "sign-in"},
+		{"post", "/api/signin/impact", "200", ty(hub.SignInImpact{}), ty(hub.SignInDraft{}), "sign-in"},
+		{"put", "/api/signin/default", "200", ty(hub.SignInChange{}), ty(struct {
+			Template string `json:"template"`
+		}{}), "sign-in"},
+		{"put", "/api/signin/core/{key}", "200", ty(hub.SignInChange{}), ty(struct {
+			Template string `json:"template"`
+		}{}), "sign-in"},
+		{"put", "/api/signin/add-stronger", "204", nil, ty(struct {
+			On bool `json:"on"`
+		}{}), "sign-in"},
+		{"put", "/api/signin/limits", "200", ty(hub.LimitsView{}), ty(state.SignInLimits{}), "sign-in"},
+		{"get", "/api/impersonations", "200", ty(hub.ImpersonationsView{}), nil, "impersonation"},
+		{"put", "/api/signin/impersonation", "200", ty(hub.ImpersonationsView{}), ty(struct {
+			Allowed bool `json:"allowed"`
+		}{}), "sign-in"},
+		{"post", "/api/directory/users/{username}/impersonation/stop", "204", nil, ty(struct{}{}), "people"},
+	} {
+		k := strings.ToUpper(c.method) + " " + c.path
+		op, ok := spec.Paths[c.path][c.method]
+		if !ok {
+			t.Errorf("spec lacks %s", k)
+			continue
+		}
+		if op.Schema == "todo" {
+			t.Errorf("%s is still x-portcullis-schema: todo", k)
+		}
+		if !slices.Equal(op.Tags, []string{c.tag}) {
+			t.Errorf("%s: tags = %v, want [%s]", k, op.Tags, c.tag)
+		}
+		if c.resp != nil {
+			s := op.Responses[c.status].Content["application/json"].Schema
+			if s == nil {
+				t.Errorf("%s: no %s application/json answer", k, c.status)
+			} else {
+				checkSchema(t, spec, k+" "+c.status, s, c.resp)
+			}
+		} else {
+			// 204 No Content
+			if len(op.Responses[c.status].Content) > 0 {
+				t.Errorf("%s: 204 should have no content", k)
+			}
+		}
+		if c.req != nil {
+			// Most sign-in operations require a body
+			required := c.method == "post" || c.method == "put"
+			if op.RequestBody.Required != required {
+				t.Errorf("%s: requestBody.required = %v, want %v", k, op.RequestBody.Required, required)
+			}
+			rs := op.RequestBody.Content["application/json"].Schema
+			if rs == nil {
+				t.Errorf("%s: no application/json request body", k)
+			} else {
+				checkSchema(t, spec, k+" request", rs, c.req)
+			}
+		}
+	}
 }
 
 // TestOpenAPISchemaTodoCount reports how many operations still have no
