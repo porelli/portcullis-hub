@@ -14,7 +14,9 @@ import { AXE_RULES } from '../../../test/test-render';
 
 export const DEFAULT_URL = 'https://github.com/porelli/portcullis-templates.git';
 export const MINE_URL = 'https://git.example.org/me/templates.git';
-export const MINE_ERROR = 'fatal: could not read from remote repository (403)';
+/** The Hub's fixed words for a failed pull (internal/hub/sources.go SyncSources), never git's output. */
+export const MINE_ERROR =
+  'git pull --ff-only failed (unreachable remote, or local edits from Expert mode block the fast-forward; see the Hub log) — the previous version is kept';
 
 export function source(o: Partial<SourceView> = {}): SourceView {
   return { name: 'my-templates', url: MINE_URL, credentials: false, default: false, apps: [], ...o };

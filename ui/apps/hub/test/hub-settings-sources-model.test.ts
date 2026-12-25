@@ -27,6 +27,9 @@ const NOW = Date.parse('2026-12-22T12:00:00Z');
 // 22 Dec, 06:00 in Rome (UTC+1); 18:00 in Auckland.
 const AT = '2026-12-22T05:00:00Z';
 const short = (iso: string) => shortHubDateTime(iso, 'Europe/Rome', NOW);
+/** The Hub's fixed words for a failed pull (internal/hub/sources.go SyncSources), never git's output. */
+const PULL_FAILED =
+  'git pull --ff-only failed (unreachable remote, or local edits from Expert mode block the fast-forward; see the Hub log) — the previous version is kept';
 
 /** The mockup's last sync: portcullis updated, my-templates failed, recipes missing. */
 const LAST: SourceSyncStatus = {
@@ -49,7 +52,7 @@ const LAST: SourceSyncStatus = {
       name: 'my-templates',
       ok: false,
       updated: false,
-      error: 'fatal: could not read from remote repository (403)',
+      error: PULL_FAILED,
     },
   ],
   missing_templates: ['recipes'],
@@ -89,7 +92,7 @@ describe('sources model', () => {
     expect(rowSync('my-templates', LAST)).toEqual({
       variant: 'warn',
       word: 'kept the previous version',
-      detail: 'fatal: could not read from remote repository (403)',
+      detail: PULL_FAILED,
     });
     expect(rowSync('portcullis', LAST)).toEqual({
       variant: 'success',
