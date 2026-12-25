@@ -240,6 +240,8 @@ describe('<SSHSection>', () => {
     expect((screen.getByRole('switch', { name: 'SSH access is on' }) as HTMLInputElement).checked).toBe(true);
     expect(words()).toBe('1 change');
     expect(saveBtn()).not.toBeDisabled();
+    // Nothing sent the newer draft by itself: only the refused PUT and its retry so far.
+    expect(writes(sent)).toHaveLength(2);
     await userEvent.click(saveBtn());
     await waitFor(() => expect(writes(sent)).toHaveLength(3));
     expect(writes(sent)[2]!.body).toEqual({ enabled: true, default_ttl_hours: 4 });

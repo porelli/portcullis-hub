@@ -373,6 +373,8 @@ for (const theme of ['dark', 'light'] as const) {
       await expect(tab(page, 'sources')).toBeFocused();
       // Nothing in Settings can write while impersonating: every control but the tabs is disabled, and no write sent. The tabs still switch.
       const controls = page.locator('#tab-settings :is(button, input, select, textarea):not([role=tab])');
+      await expect(page.locator('#tab-settings [data-src-remove]')).not.toHaveCount(0);
+      expect(await controls.count()).toBeGreaterThan(0);
       for (const c of await controls.all()) {
         const off = await c.evaluate((el) => el.hasAttribute('disabled') || el.getAttribute('aria-disabled') === 'true');
         expect(off, await c.evaluate((el) => el.outerHTML.slice(0, 200))).toBe(true);

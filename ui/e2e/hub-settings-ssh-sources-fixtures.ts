@@ -144,6 +144,35 @@ const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 const bodyOf = (route: Route): Record<string, unknown> => (requestBody(route.request()) ?? {}) as Record<string, unknown>;
 const method = (route: Route) => route.request().method();
 
+/** internal/hub's scpRe: user@host:path. */
+const SCP_RE = /^[A-Za-z0-9._-]+@[A-Za-z0-9.-]+:\S+$/;
+
+/** A URL with a scheme, or null (a parse error, as the Hub's url.Parse). */
+function parsed(raw: string): URL | null {
+  try {
+    return new URL(raw);
+  } catch {
+    return null;
+  }
+}
+
+/** The Hub's CleanSourceURL: scheme://host[:port]/path; an scp-style one as stored (but "(invalid URL)" with ? or #). */
+function cleanSourceURL(raw: string): string {
+  if (!raw.includes('://')) return SCP_RE.test(raw) && !/[?#]/.test(raw) ? raw : '(invalid URL)';
+  const u = parsed(raw);
+  return u?.host ? `${u.protocol}//${u.host}${u.pathname}` : '(invalid URL)';
+}
+
+/** The Hub's urlCarriesCredentials: a password, any http(s) user info, or a query (an ssh:// user alone is none). */
+function urlCarriesCredentials(raw: string): boolean {
+  if (!raw.includes('://')) return SCP_RE.test(raw) && /[?#]/.test(raw);
+  const u = parsed(raw);
+  if (!u) return false;
+  const web = u.protocol === 'http:' || u.protocol === 'https:';
+  // A bare "?" is still a query (Go's ForceQuery); URL.search drops it.
+  return !!u.password || (web && !!u.username) || u.search !== '' || raw.split('#')[0]!.includes('?');
+}
+
 export async function routeSSHSources(page: Page, scenario: SSHSourcesScenario): Promise<SSHSourcesRoutes> {
   const routes = await routeSettings(page, scenario === 'impersonating' ? 'impersonating' : 'base');
   const authorizes: URL[] = [];
@@ -225,15 +254,16 @@ export async function routeSSHSources(page: Page, scenario: SSHSourcesScenario):
     return answer(route, { last: state.last, status: 'synced' });
   });
 
-  // Add: as the Hub, only the cleaned URL is kept (scheme://host/path), and user info becomes credentials: true.
+  // Add: what GET /api/sources then reads, as the Hub (CleanSourceURL, urlCarriesCredentials).
   await page.route(on('/api/sources/add'), (route) => {
     if (method(route) !== 'POST') return route.fallback();
     const b = bodyOf(route);
     const name = String(b.name ?? '');
-    const u = new URL(String(b.url ?? ''));
-    const credentials = !!(u.username || u.password);
-    const url = `${u.protocol}//${u.host}${u.pathname}`;
-    state.sources = [...state.sources, { name, url, credentials, default: false, apps: [] }];
+    const raw = String(b.url ?? '');
+    state.sources = [
+      ...state.sources,
+      { name, url: cleanSourceURL(raw), credentials: urlCarriesCredentials(raw), default: false, apps: [] },
+    ];
     own.sources = true;
     return answer(route, { name, status: 'added' });
   });
