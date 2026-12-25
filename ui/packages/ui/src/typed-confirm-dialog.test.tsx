@@ -969,7 +969,7 @@ describe('TypedConfirmDialog with an id, a result slot, trim and its own refusal
 
   it('gives the focus back to what opened it on close', async () => {
     const user = userEvent.setup();
-    const Trigger = () => <button onClick={() => void typedConfirm({ title: 'Remove scans?', expected: 'scans' })}>Trigger</button>;
+    const Trigger = () => <button onClick={() => void typedConfirm({ title: 'Remove scans?', expected: 'scans', body: 'b' })}>Trigger</button>;
     render(
       <TypedConfirmProvider>
         <Trigger />
