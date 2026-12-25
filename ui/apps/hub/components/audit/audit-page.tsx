@@ -127,7 +127,7 @@ export function AuditPage() {
           {items.length ? (
             <AuditTable items={items} filter={filter} accessState={accessState} />
           ) : (
-            <EmptyState data-audit-empty="" title={empty.title} description={empty.body} />
+            <EmptyState data-audit-empty="" headingLevel={2} title={empty.title} description={empty.body} />
           )}
           {query.isFetchNextPageError && query.error ? (
             <LoadError error={query.error} onRetry={() => void query.fetchNextPage()} />

@@ -162,7 +162,7 @@ describe('<AuditPage>', () => {
     const reads = serveAudit((_f, before) =>
       json(before ? page([entry({ target: 'older', via: 'ai', client: 'claude-desktop' })]) : page([], { next: 'c/9' }))
     );
-    renderWithSession(<AuditPage />);
+    const r = renderWithSession(<AuditPage />);
     await waitFor(() => expect(reads).toHaveLength(1));
     fireEvent.click(screen.getByRole('radio', { name: 'Changes made via AI' }));
     const empty = await waitFor(() => {
@@ -173,6 +173,9 @@ describe('<AuditPage>', () => {
     expect(screen.queryByText('Nothing made via AI yet')).toBeNull();
     const older = screen.getByRole('button', { name: 'Older' });
     expect(empty.compareDocumentPosition(older) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // The empty words' heading follows the page's h1 (ruling R20).
+    expect(within(empty).getByRole('heading', { level: 2 }).textContent).toBe('Nothing via AI in the newest part of the log.');
+    expect((await axe(r.container, AXE_RULES)).violations).toEqual([]);
     fireEvent.click(older);
     await waitFor(() => expect(rows()).toHaveLength(1));
     expect(document.querySelector('[data-audit-empty]')).toBeNull();
