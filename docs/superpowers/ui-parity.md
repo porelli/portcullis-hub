@@ -17,10 +17,10 @@ Columns: area | item | old source file:line | old test files | new test.
 | Backups (Plan 4) | 46 / 46 |
 | Doctor + Usage + Live (Plan 5) | 135 / 135 |
 | Access (Plan 6) | 49 / 49 |
-| Settings (Plan 7) | 299 / 481 |
+| Settings (Plan 7) | 302 / 481 |
 | Audit + confirm page (Plan 8) | 27 / 27 |
 | people.<domain> (Plan 9) | 0 / 460 |
-| Total | 1139 / 1806 |
+| Total | 1142 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -384,7 +384,7 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-pg-containers` | web/index.html:4374 | — | new test: ui/apps/hub/components/instance/overview/containers-card.test.tsx::containers: 4 of 5 running, restarting (3 times), refresh
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-pg-containers-reload` | web/index.html:4375 | — | new test: ui/apps/hub/components/instance/overview/containers-card.test.tsx::containers: 4 of 5 running, restarting (3 times), refresh
 - [x] Apps, Marketplace, instance pages (Plan 3) | id `#inst-lastop` | web/index.html:4376 | — | new test: ui/apps/hub/components/instance/overview/last-op-card.test.tsx::last op and newest backup lines; show steps opens the sheet
-- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-srv-inst-box` | web/index.html:4377 | — | new test: ui/apps/hub/components/instance/overview/server-card.test.tsx::move confirms with the typed id and opens the sheet
+- [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-srv-inst-box` | web/index.html:4377 | — | new test: ui/apps/hub/components/instance/overview/server-card.test.tsx::move asks a plain confirm and opens the sheet
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-runs-on` | web/index.html:4391 | — | new test: ui/apps/hub/components/instance/overview/instance-card.test.tsx::facts list
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-managed-by-portcullis` | web/index.html:4409 | webui_mail_test.go, webui_marketplace_test.go | new test: ui/apps/hub/components/apps/apps-table.test.tsx::rows match the mockup
 - [x] Apps, Marketplace, instance pages (Plan 3) | id `#inst-move-domain` | web/index.html:4416 | — | new test: ui/apps/hub/components/instance/overview/addresses-card.test.tsx::Fill hostnames uses the chosen domain and keeps fixed rows
@@ -894,10 +894,10 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] Settings (Plan 7) | test `TestWebMailAdminView` | internal/httpapi/webui_mail_test.go:303 | webui_mail_test.go | new test: —
 - [x] Settings (Plan 7) | test `TestServersPanel` | internal/httpapi/webui_servers_test.go:18 | webui_servers_test.go | new test: ui/apps/hub/components/hub-settings/servers/servers-card.test.tsx::rows, words and actions
 - [x] Settings (Plan 7) | test `TestJoinCodeDialogForgets` | internal/httpapi/webui_servers_test.go:39 | webui_servers_test.go | new test: ui/apps/hub/components/hub-settings/servers/join-code-dialog.test.tsx::shown once and forgotten
-- [ ] Settings (Plan 7) | test `TestInstanceServerSection` | internal/httpapi/webui_servers_test.go:90 | webui_servers_test.go | new test: —
-- [ ] Settings (Plan 7) | test `TestInstanceServerSectionOnlyWhenUseful` | internal/httpapi/webui_servers_test.go:119 | webui_servers_test.go | new test: —
+- [x] Settings (Plan 7) | test `TestInstanceServerSection` | internal/httpapi/webui_servers_test.go:90 | webui_servers_test.go | new test: ui/apps/hub/components/instance/overview/server-card.test.tsx::the section, case for case
+- [x] Settings (Plan 7) | test `TestInstanceServerSectionOnlyWhenUseful` | internal/httpapi/webui_servers_test.go:119 | webui_servers_test.go | new test: ui/apps/hub/components/instance/overview/server-card.test.tsx::shown only when useful
 - [x] Settings (Plan 7) | test `TestServersConfirmOpensPopupFromClick` | internal/httpapi/webui_servers_test.go:155 | webui_servers_test.go | new test: ui/apps/hub/components/hub-settings/servers/revoke-remove.test.tsx::typed id, then the sign-in window in the approve click, then the request
-- [ ] Settings (Plan 7) | test `TestOrphanedForget` | internal/httpapi/webui_servers_test.go:219 | webui_servers_test.go | new test: —
+- [x] Settings (Plan 7) | test `TestOrphanedForget` | internal/httpapi/webui_servers_test.go:219 | webui_servers_test.go | new test: ui/apps/hub/components/instance/overview/server-card.test.tsx::orphan: forget only, typed, no fresh sign-in
 - [x] Settings (Plan 7) | test `TestClusterNodeAddDialog` | internal/httpapi/webui_servers_test.go:264 | webui_servers_test.go | new test: ui/apps/hub/components/hub-settings/servers/add-server-sheet.test.tsx::node: placement fields, sites list, notice
 - [x] Settings (Plan 7) | test `TestRevokeOutcomePolls` | internal/httpapi/webui_servers_test.go:351 | webui_servers_test.go | new test: ui/apps/hub/test/servers-revoke-outcome.test.ts::outcomes, case for case
 - [x] Settings (Plan 7) | test `TestSettingsSectionsOrder` | internal/httpapi/webui_settingsnav_test.go:22 | webui_settingsnav_test.go | new test: ui/apps/hub/components/hub-settings/settings-tabs.test.tsx::eight tabs in order with ids and aria
@@ -1261,7 +1261,7 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Settings (Plan 7) | hook `data-srv-expect` | web/servers.js:400 | webui_servers_test.go | new test: ui/apps/hub/components/hub-settings/servers/revoke-remove.test.tsx::typed id, then the sign-in window in the approve click, then the request
 - [x] Settings (Plan 7) | hook `data-srv-typed` | web/servers.js:402 | webui_servers_test.go | new test: ui/apps/hub/components/hub-settings/servers/revoke-remove.test.tsx::typed id, then the sign-in window in the approve click, then the request
 - [x] Settings (Plan 7) | hook `data-srv-cancel` | web/servers.js:404 | webui_servers_test.go | new test: ui/apps/hub/components/hub-settings/servers/revoke-remove.test.tsx::typed id, then the sign-in window in the approve click, then the request
-- [x] Settings (Plan 7) | hook `data-srv-inst` | web/servers.js:409 | webui_servers_test.go | new test: ui/apps/hub/components/instance/overview/server-card.test.tsx::move confirms with the typed id and opens the sheet
+- [x] Settings (Plan 7) | hook `data-srv-inst` | web/servers.js:409 | webui_servers_test.go | new test: ui/apps/hub/components/instance/overview/server-card.test.tsx::move asks a plain confirm and opens the sheet
 - [x] Settings (Plan 7) | fresh-auth `fresh(action, …)` (calls PortcullisFreshAuth.start) | web/servers.js:461 | webui_servers_test.go | new test: ui/apps/hub/components/instance/overview/server-card.test.tsx::undo and leftover start freshAuth inside the approve click
 - [x] Settings (Plan 7) | hook `data-runs-on` | web/servers.js:552 | webui_servers_test.go | new test: ui/apps/hub/components/instance/overview/instance-card.test.tsx::facts list
 - [x] Settings (Plan 7) | hook `data-setup-server` | web/servers.js:560 | webui_servers_test.go | new test: ui/apps/hub/components/setup/setup-dialog.test.tsx::sections and hooks
@@ -1270,15 +1270,15 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Settings (Plan 7) | hook `data-srv-iact` | web/servers.js:581 | webui_servers_test.go | new test: ui/apps/hub/components/instance/overview/server-card.test.tsx::undo within 7 days only; after: The 7 days to undo it are over
 - [x] Settings (Plan 7) | value `data-srv-iact="undo"` | web/servers.js:581 | webui_servers_test.go | new test: ui/apps/hub/components/instance/overview/server-card.test.tsx::undo within 7 days only; after: The 7 days to undo it are over
 - [x] Settings (Plan 7) | value `data-srv-iact="leftover"` | web/servers.js:583 | webui_servers_test.go | new test: ui/apps/hub/components/instance/overview/server-card.test.tsx::undo and leftover start freshAuth inside the approve click
-- [x] Settings (Plan 7) | hook `data-srv-move-to` | web/servers.js:587 | webui_servers_test.go | new test: ui/apps/hub/components/instance/overview/server-card.test.tsx::move confirms with the typed id and opens the sheet
-- [x] Settings (Plan 7) | value `data-srv-iact="move"` | web/servers.js:588 | webui_servers_test.go | new test: ui/apps/hub/components/instance/overview/server-card.test.tsx::move confirms with the typed id and opens the sheet
+- [x] Settings (Plan 7) | hook `data-srv-move-to` | web/servers.js:587 | webui_servers_test.go | new test: ui/apps/hub/components/instance/overview/server-card.test.tsx::move asks a plain confirm and opens the sheet
+- [x] Settings (Plan 7) | value `data-srv-iact="move"` | web/servers.js:588 | webui_servers_test.go | new test: ui/apps/hub/components/instance/overview/server-card.test.tsx::move asks a plain confirm and opens the sheet
 - [x] Settings (Plan 7) | hook `data-srv-orphaned` | web/servers.js:592 | webui_servers_test.go | new test: ui/apps/hub/components/instance/overview/server-card.test.tsx::forget sends ?forget=1 with confirm and no fresh sign-in
 - [x] Settings (Plan 7) | value `data-srv-iact="forget"` | web/servers.js:594 | webui_servers_test.go | new test: ui/apps/hub/components/instance/overview/server-card.test.tsx::forget sends ?forget=1 with confirm and no fresh sign-in
 - [x] Settings (Plan 7) | value `data-srv-iact="lift"` | web/servers.js:596 | webui_servers_test.go | new test: ui/apps/hub/components/instance/overview/server-card.test.tsx::lift posts the proof
 - [x] Settings (Plan 7) | fresh-auth `fresh('undo')` (calls PortcullisFreshAuth.start) | web/servers.js:616 | webui_servers_test.go | new test: ui/apps/hub/components/instance/overview/server-card.test.tsx::undo and leftover start freshAuth inside the approve click
 - [x] Settings (Plan 7) | fresh-auth `fresh('leftover')` (calls PortcullisFreshAuth.start) | web/servers.js:623 | webui_servers_test.go | new test: ui/apps/hub/components/instance/overview/server-card.test.tsx::undo and leftover start freshAuth inside the approve click
 - [x] Settings (Plan 7) | fresh-auth `fresh('lift')` (calls PortcullisFreshAuth.start) | web/servers.js:635 | webui_servers_test.go | new test: ui/apps/hub/components/instance/overview/server-card.test.tsx::lift posts the proof
-- [x] Settings (Plan 7) | showConfirm `b, 'move', id, 'Move ' + id + ' to ' + serverName(sel ? sel.value : '') + '? It…` | web/servers.js:653 | webui_servers_test.go | new test: ui/apps/hub/components/instance/overview/server-card.test.tsx::move confirms with the typed id and opens the sheet
+- [x] Settings (Plan 7) | showConfirm `b, 'move', id, 'Move ' + id + ' to ' + serverName(sel ? sel.value : '') + '? It…` | web/servers.js:653 | webui_servers_test.go | new test: ui/apps/hub/components/instance/overview/server-card.test.tsx::move asks a plain confirm and opens the sheet
 - [x] Settings (Plan 7) | showConfirm `b, 'undo', id, 'Undo the move of ' + id + '? Changes since the move are lost. T…` | web/servers.js:657 | webui_servers_test.go | new test: ui/apps/hub/components/instance/overview/server-card.test.tsx::undo within 7 days only; after: The 7 days to undo it are over
 - [x] Settings (Plan 7) | showConfirm `b, 'leftover', id, 'Remove the old copy of ' + id + ' (its volumes on the old s…` | web/servers.js:660 | webui_servers_test.go | new test: ui/apps/hub/components/instance/overview/server-card.test.tsx::undo and leftover start freshAuth inside the approve click
 - [x] Settings (Plan 7) | showConfirm `b, 'forget', id, 'Forget ' + id + '? Its state, Keycloak clients and groups are…` | web/servers.js:663 | webui_servers_test.go | new test: ui/apps/hub/components/instance/overview/server-card.test.tsx::forget sends ?forget=1 with confirm and no fresh sign-in
