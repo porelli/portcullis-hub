@@ -117,7 +117,8 @@ export function useProviderSubmit() {
         // 4. The definition.
         let saved: Awaited<ReturnType<typeof saveDefinition>>;
         try {
-          saved = await saveDefinition({ name: opts.name, body });        } catch (err) {
+          saved = await saveDefinition({ name: opts.name, body });
+        } catch (err) {
           secrets.length = 0;
           return { kind: 'refused', refusal: shownRefusal(err), hint };
         }

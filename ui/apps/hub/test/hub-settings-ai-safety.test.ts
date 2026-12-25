@@ -149,19 +149,17 @@ describe('secrets, exact texts and no markup in the AI settings code', () => {
     const submitFn = submit.slice(submit.indexOf('const submit = React.useCallback('));
     expect(submitFn).toContain('const secrets = takeSecrets(form);');
 
-    // The emptying (i.value = '') comes in the same synchronous block within takeSecrets.
-    const takeSecretsFn = submit.slice(
-      submit.indexOf('function takeSecrets(form: HTMLFormElement)'),
-      submit.indexOf('}', submit.indexOf('function takeSecrets(form: HTMLFormElement)')) + 1
-    );
+    // The emptying (i.value = '') comes in the same synchronous block within takeSecrets
+    // (the whole function, up to its closing brace at the start of a line).
+    const takeSecretsStart = submit.indexOf('function takeSecrets(form: HTMLFormElement)');
+    const takeSecretsFn = submit.slice(takeSecretsStart, submit.indexOf('\n}\n', takeSecretsStart) + 2);
     expect(takeSecretsFn).toContain("i.value = '';");
     expect(takeSecretsFn).not.toContain('await');
 
-    // The first await in submit comes after takeSecrets is called.
-    const afterTakeSecrets = submitFn.slice(submitFn.indexOf('const secrets = takeSecrets(form);'));
-    const firstAwaitIndex = afterTakeSecrets.indexOf('await');
-    const takeSecretsCallIndex = afterTakeSecrets.indexOf('takeSecrets(form)');
-    expect(firstAwaitIndex).toBeGreaterThan(takeSecretsCallIndex);
+    // The first await of the whole submit function comes after takeSecrets is called.
+    const takeSecretsCallIndex = submitFn.indexOf('takeSecrets(form)');
+    expect(takeSecretsCallIndex).toBeGreaterThan(-1);
+    expect(submitFn.indexOf('await')).toBeGreaterThan(takeSecretsCallIndex);
   });
 
   it('name input pattern matches the spec', () => {
