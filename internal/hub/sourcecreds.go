@@ -4,12 +4,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/portcullis/hub/internal/fsutil"
@@ -23,8 +25,8 @@ import (
 // AddSource splits it off the URL (splitSourceURL), keeps only the URL
 // without it, and stores the credential in a 0600 file in the Hub's data
 // directory (<data>/source-credentials/<name>.json, directory 0700).
-// git gets it through a credential helper that reads the git process's
-// environment (sourceGitEnv), scoped to the source's scheme and host.
+// git gets it through a credential helper (Hub.sourceGitEnv), scoped to
+// the source's scheme and host, that reads a per-command copy of it.
 // http:// URLs (the credential would cross the network in clear) and
 // ssh:// URLs with a password (use an SSH key) are refused, as is any
 // URL with a query or fragment (either may carry a token git would put
@@ -188,30 +190,68 @@ func (h *Hub) removeSourceCred(name string) error {
 	return err
 }
 
-// The credential helper's environment variables (on the git process
-// only; /proc/<pid>/environ is readable by the Hub's uid alone, unlike
-// argv).
-const (
-	gitCredUserEnv = "PORTCULLIS_SOURCE_USERNAME"
-	gitCredPassEnv = "PORTCULLIS_SOURCE_PASSWORD"
-)
+// gitCredFileEnv names the credential helper's file (its path only: the
+// credential itself is never in git's argv or environment, nor in any
+// process's they start).
+const gitCredFileEnv = "PORTCULLIS_SOURCE_CRED_FILE"
 
-// gitCredHelper answers git's "get" with the environment's credential;
-// "store" and "erase" do nothing (the Hub owns the file).
-const gitCredHelper = `!f() { test "$1" = get || return 0; printf 'username=%s\npassword=%s\n' "$` + gitCredUserEnv + `" "$` + gitCredPassEnv + `"; }; f`
+// gitCredHelper answers git's "get" with the file's credential (cat
+// reads it: no value is ever expanded onto a command line); "store" and
+// "erase" do nothing (the Hub owns the stored file).
+const gitCredHelper = `!f() { test "$1" = get || return 0; cat "$` + gitCredFileEnv + `"; }; f`
 
-// sourceGitEnv is the environment that hands c to git for cleanURL's
-// scheme and host: inherited helpers reset, ours scoped to that origin
-// (a redirect elsewhere gets nothing). nil when c is nil.
-func sourceGitEnv(cleanURL string, c *sourceCredential) []string {
+// gitCredTempPrefix prefixes the per-command directories under
+// sourceCredDir that hold the helper's file.
+const gitCredTempPrefix = ".git-"
+
+// errSourceCredNotHanded: the helper's file couldn't be written.
+var errSourceCredNotHanded = errors.New("the source's credential could not be handed to git")
+
+// sourceGitEnv is the environment that hands c to one git command for
+// cleanURL's scheme and host — inherited helpers reset, ours scoped to
+// that origin (a redirect elsewhere gets nothing) — and done, which
+// removes the helper's file; call it once the command ended. The file
+// is <data>/source-credentials/.git-<random>/credential (0600, directory
+// 0700), next to the stored credential it copies. No env and a no-op
+// done when c is nil. err is fixed text.
+func (h *Hub) sourceGitEnv(cleanURL string, c *sourceCredential) (env []string, done func(), err error) {
+	done = func() {}
 	if c == nil {
-		return nil
+		return nil, done, nil
 	}
-	u, err := url.Parse(cleanURL)
-	if err != nil || u.Host == "" {
-		return nil
+	u, perr := url.Parse(cleanURL)
+	if perr != nil || u.Host == "" {
+		return nil, done, errSourceURLInvalid
 	}
 	origin := u.Scheme + "://" + u.Host
+	base := filepath.Join(h.cfg.DataDir, sourceCredDir)
+	if err := fsutil.MkdirAll(base, 0o700); err != nil {
+		log.Printf("sources: credential directory: %v", err)
+		return nil, done, errSourceCredNotHanded
+	}
+	if err := fsutil.Chmod(base, 0o700); err != nil {
+		log.Printf("sources: credential directory: %v", err)
+		return nil, done, errSourceCredNotHanded
+	}
+	h.sweepGitCredDirs(base, 2*gitTimeout)
+	dir, err := fsutil.MkdirTemp(base, gitCredTempPrefix+"*")
+	if err != nil {
+		log.Printf("sources: credential helper directory: %v", err)
+		return nil, done, errSourceCredNotHanded
+	}
+	done = func() {
+		if err := fsutil.RemoveAll(dir); err != nil {
+			log.Printf("sources: removing the credential helper directory: %v", err)
+		}
+	}
+	file := filepath.Join(dir, "credential")
+	// Username and password hold no control characters (splitSourceURL,
+	// loadSourceCred): no line of git's credential protocol can be added.
+	if err := fsutil.WriteFile(file, []byte("username="+c.Username+"\npassword="+c.Password+"\n"), 0o600); err != nil {
+		done()
+		log.Printf("sources: credential helper file: %v", err)
+		return nil, func() {}, errSourceCredNotHanded
+	}
 	// After any GIT_CONFIG_* the Hub's environment holds (ours last: the
 	// reset still wins).
 	n, _ := strconv.Atoi(os.Getenv("GIT_CONFIG_COUNT"))
@@ -222,7 +262,25 @@ func sourceGitEnv(cleanURL string, c *sourceCredential) []string {
 		"GIT_CONFIG_COUNT=" + strconv.Itoa(n+2),
 		fmt.Sprintf("GIT_CONFIG_KEY_%d=credential.helper", n), fmt.Sprintf("GIT_CONFIG_VALUE_%d=", n),
 		fmt.Sprintf("GIT_CONFIG_KEY_%d=credential.%s.helper", n+1, origin), fmt.Sprintf("GIT_CONFIG_VALUE_%d=%s", n+1, gitCredHelper),
-		gitCredUserEnv + "=" + c.Username, gitCredPassEnv + "=" + c.Password,
+		gitCredFileEnv + "=" + file,
+	}, done, nil
+}
+
+// sweepGitCredDirs removes helper directories a crash or a stand-by left
+// behind: those older than age (before any git command, at Init: 0, all
+// of them; otherwise longer than any git command can run).
+func (h *Hub) sweepGitCredDirs(base string, age time.Duration) {
+	ents, err := os.ReadDir(base)
+	if err != nil {
+		return
+	}
+	for _, e := range ents {
+		if !e.IsDir() || !strings.HasPrefix(e.Name(), gitCredTempPrefix) {
+			continue
+		}
+		if fi, err := e.Info(); err == nil && time.Since(fi.ModTime()) >= age {
+			fsutil.RemoveAll(filepath.Join(base, e.Name()))
+		}
 	}
 }
 

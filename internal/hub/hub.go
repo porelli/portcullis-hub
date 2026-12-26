@@ -1066,6 +1066,8 @@ func (h *Hub) Init() {
 			log.Printf("secrets: start-up check: %v", err)
 		}
 	}
+	// No git runs yet: every credential helper copy is a leftover.
+	h.sweepGitCredDirs(filepath.Join(h.cfg.DataDir, sourceCredDir), 0)
 	h.autoLoadDefaultTemplates()
 	h.Discover()
 	// What every instance runs, before anything can move it (§11.12: the

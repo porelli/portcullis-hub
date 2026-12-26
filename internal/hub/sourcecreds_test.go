@@ -12,6 +12,8 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	"github.com/portcullis/hub/internal/state"
 )
 
 // Credentialed template sources (sourcecreds.go): the credential never
@@ -319,11 +321,204 @@ func TestSplitAndRedactSourceURL(t *testing.T) {
 			t.Errorf("RedactSourceURL(%q) = %q, want %q", in, got, want)
 		}
 	}
-	env := strings.Join(sourceGitEnv("https://h.example/r", &sourceCredential{Username: "u", Password: srcPassMarker}), "\n")
-	if !strings.Contains(env, "GIT_CONFIG_KEY_1=credential.https://h.example.helper") || !strings.Contains(env, gitCredPassEnv+"="+srcPassMarker) {
+	h, _ := newSourceHub(t)
+	envs, done, err := h.sourceGitEnv("https://h.example/r", &sourceCredential{Username: "u", Password: srcPassMarker})
+	if err != nil {
+		t.Fatal(err)
+	}
+	env := strings.Join(envs, "\n")
+	if !strings.Contains(env, "GIT_CONFIG_KEY_1=credential.https://h.example.helper") || strings.Contains(env, srcPassMarker) {
 		t.Errorf("env = %s", env)
 	}
-	if sourceGitEnv("https://h.example/r", nil) != nil {
-		t.Error("an env without a credential")
+	var file string
+	for _, kv := range envs {
+		if v, ok := strings.CutPrefix(kv, gitCredFileEnv+"="); ok {
+			file = v
+		}
+	}
+	fi, err := os.Stat(file)
+	if err != nil || fi.Mode().Perm() != 0o600 {
+		t.Fatalf("helper file %q: %v %v", file, fi, err)
+	}
+	if di, err := os.Stat(filepath.Dir(file)); err != nil || di.Mode().Perm() != 0o700 {
+		t.Errorf("helper directory: %v %v", di, err)
+	}
+	if b, _ := os.ReadFile(file); string(b) != "username=u\npassword="+srcPassMarker+"\n" {
+		t.Errorf("helper file = %q", b)
+	}
+	done()
+	if _, err := os.Stat(filepath.Dir(file)); !os.IsNotExist(err) {
+		t.Errorf("helper directory kept after done: %v", err)
+	}
+	if envs, _, err := h.sourceGitEnv("https://h.example/r", nil); envs != nil || err != nil {
+		t.Errorf("without a credential = %v, %v", envs, err)
+	}
+
+	// A copy a crash left behind: a fresh one survives a command's sweep,
+	// every one goes at the next start.
+	left := filepath.Join(h.cfg.DataDir, sourceCredDir, gitCredTempPrefix+"left")
+	writeFile(t, filepath.Join(left, "credential"), "username=u\npassword=p\n")
+	h.sweepGitCredDirs(filepath.Dir(left), 2*gitTimeout)
+	if _, err := os.Stat(left); err != nil {
+		t.Errorf("a fresh helper directory was swept: %v", err)
+	}
+	h.sweepGitCredDirs(filepath.Dir(left), 0) // what Init runs
+	if _, err := os.Stat(left); !os.IsNotExist(err) {
+		t.Errorf("a leftover helper directory survived the start's sweep: %v", err)
+	}
+}
+
+// TestGitBaseEnv: git's tracing and every credential prompt are off
+// whatever the Hub's environment holds.
+func TestGitBaseEnv(t *testing.T) {
+	got := gitBaseEnv([]string{"PATH=/bin", "GIT_TRACE=1", "GIT_TRACE_CURL=/dev/stderr", "GIT_TRACE_REDACT=0", "GIT_TRACE_PACKET=1",
+		"GIT_CURL_VERBOSE=1", "GIT_ASKPASS=/x/askpass", "SSH_ASKPASS=/x/ssh-askpass", "GIT_TERMINAL_PROMPT=1", "GIT_CONFIG_COUNT=1",
+		"GIT_CONFIG_PARAMETERS='credential.helper'='store'"})
+	want := []string{"PATH=/bin", "GIT_CONFIG_COUNT=1", "GIT_TERMINAL_PROMPT=0", "GIT_ASKPASS=", "GIT_TRACE_REDACT=1"}
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Errorf("gitBaseEnv = %q, want %q", got, want)
+	}
+}
+
+// fakeGit puts a git on PATH that records its argv and environment
+// (one file each per run, NUL-separated), runs the credential helper the
+// environment configures for origin the way git does (sh -c '<helper>
+// "$@"' <helper> get, then erase) with recording cat/printf/echo shims
+// first on PATH, saves what the helper answered, then fails like a
+// refused clone: its output echoes the URL with the credential in it,
+// and the bare password. It returns the record directory.
+func fakeGit(t *testing.T, origin, user, pass string) string {
+	t.Helper()
+	sh, err := exec.LookPath("sh")
+	if err != nil {
+		t.Skip("no sh")
+	}
+	root := t.TempDir()
+	bin, rec := filepath.Join(root, "bin"), filepath.Join(root, "rec")
+	os.MkdirAll(bin, 0o755)
+	os.MkdirAll(rec, 0o755)
+	for _, tool := range []string{"cat", "printf", "echo"} {
+		real, err := exec.LookPath(tool)
+		if err != nil {
+			continue
+		}
+		writeFile(t, filepath.Join(bin, tool), "#!"+sh+"\nn=$(date +%s%N)$$\nfor a in \"$@\"; do printf '%s\\0' \"$a\" >> "+rec+"/argv-"+tool+"-$n; done\nexec "+real+" \"$@\"\n")
+		os.Chmod(filepath.Join(bin, tool), 0o755)
+	}
+	script := `#!` + sh + `
+n=$$
+for a in "$@"; do printf '%s\0' "$a" >> ` + rec + `/argv-git-$n; done
+env -0 > ` + rec + `/env-git-$n 2>/dev/null || env > ` + rec + `/env-git-$n
+helper=""
+i=0
+while [ "$i" -lt "${GIT_CONFIG_COUNT:-0}" ]; do
+  eval "k=\${GIT_CONFIG_KEY_$i}"; eval "v=\${GIT_CONFIG_VALUE_$i}"
+  if [ "$k" = "credential.` + origin + `.helper" ]; then helper="$v"; fi
+  i=$((i+1))
+done
+if [ -n "$helper" ]; then
+  h="${helper#!}"
+  ` + sh + ` -c "$h \"\$@\"" "$h" get > ` + rec + `/helper-out-$n < /dev/null
+  ` + sh + ` -c "$h \"\$@\"" "$h" erase < /dev/null
+fi
+echo "Cloning into 'x'..." >&2
+echo "fatal: unable to access '` + strings.Replace(origin, "://", "://"+user+":"+pass+"@", 1) + `/tpl.git/': The requested URL returned error: 403" >&2
+echo "remote: token ` + pass + ` refused" >&2
+exit 128
+`
+	writeFile(t, filepath.Join(bin, "git"), script)
+	os.Chmod(filepath.Join(bin, "git"), 0o755)
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	t.Setenv("GIT_TRACE", "1") // the Hub's environment must not turn tracing on
+	return rec
+}
+
+// TestFailedCloneLeavesNoSecret: an add whose clone fails, with a
+// credential in the URL (user and password, or a token as the user
+// name), and a sync whose pull fails with the stored credential: the
+// credential is in no git argv (git's, nor any command its helper
+// runs), not in git's environment, not in the log, the error, the API
+// view, state.yaml or the sync status; the helper did hand it to git,
+// and its file is gone afterwards.
+func TestFailedCloneLeavesNoSecret(t *testing.T) {
+	const origin = "https://git.example.invalid"
+	for _, c := range []struct{ name, userinfo, user, pass string }{
+		{"pair", srcUserMarker + ":" + srcPassMarker, srcUserMarker, srcPassMarker},
+		{"token", srcPassMarker, srcPassMarker, ""},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			rec := fakeGit(t, origin, c.user, srcPassMarker)
+			h, data := newSourceHub(t)
+			logs := captureLog(t)
+			err := h.AddSource("priv", "https://"+c.userinfo+"@git.example.invalid/tpl.git")
+			if err == nil {
+				t.Fatal("AddSource succeeded with a failing git")
+			}
+			assertNoMarker(t, "the error", err.Error())
+			b, _ := json.Marshal(h.SourceViews())
+			assertNoMarker(t, "GET /api/sources", string(b))
+
+			// A source that exists (its clone made by hand), whose pull
+			// fails with the stored credential.
+			os.MkdirAll(filepath.Join(data, "repos", "kept"), 0o755)
+			h.mu.Lock()
+			h.st.Sources = append(h.st.Sources, state.Source{Name: "kept", URL: origin + "/tpl.git", Path: filepath.Join(data, "repos", "kept")})
+			h.saveLocked()
+			h.mu.Unlock()
+			if err := h.saveSourceCred("kept", &sourceCredential{Username: c.user, Password: c.pass}); err != nil {
+				t.Fatal(err)
+			}
+			if err := h.SyncSources(); err == nil {
+				t.Error("a sync with a failing git succeeded")
+			}
+			b, _ = json.Marshal(h.SourceSync())
+			assertNoMarker(t, "the sync status", string(b))
+			assertNoMarker(t, "the log", logs.String())
+			if !strings.Contains(logs.String(), "git clone priv") {
+				t.Errorf("the failed clone wasn't logged:\n%s", logs.String())
+			}
+			if st, _ := os.ReadFile(filepath.Join(data, "state.yaml")); len(st) == 0 {
+				t.Error("no state.yaml")
+			} else {
+				assertNoMarker(t, "state.yaml", string(st))
+			}
+
+			ents, _ := os.ReadDir(rec)
+			var gits, helped int
+			for _, e := range ents {
+				raw, _ := os.ReadFile(filepath.Join(rec, e.Name()))
+				switch {
+				case strings.HasPrefix(e.Name(), "argv-"):
+					if strings.HasPrefix(e.Name(), "argv-git-") {
+						gits++
+					}
+					assertNoMarker(t, e.Name(), strings.ReplaceAll(string(raw), "\x00", " "))
+				case strings.HasPrefix(e.Name(), "env-git-"):
+					// Names only: the runner's environment never goes
+					// into the test output.
+					for _, kv := range strings.FieldsFunc(string(raw), func(r rune) bool { return r == 0 || r == '\n' }) {
+						for _, m := range srcMarkers {
+							if strings.Contains(kv, m) {
+								k, _, _ := strings.Cut(kv, "=")
+								t.Errorf("git's environment variable %s carries a secret marker", k)
+							}
+						}
+					}
+				case strings.HasPrefix(e.Name(), "helper-out-"):
+					want := "username=" + c.user + "\npassword=" + c.pass + "\n"
+					if string(raw) != want {
+						t.Errorf("the helper answered %q, want %q", raw, want)
+					}
+					helped++
+				}
+			}
+			if gits < 2 || helped != 2 {
+				t.Errorf("git ran %d times, its helper answered %d times; want the clone and the pull", gits, helped)
+			}
+			left, _ := filepath.Glob(filepath.Join(data, sourceCredDir, gitCredTempPrefix+"*"))
+			if len(left) != 0 {
+				t.Errorf("helper directories left behind: %v", left)
+			}
+		})
 	}
 }
