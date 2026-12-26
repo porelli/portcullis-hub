@@ -102,3 +102,14 @@ export {
 } from './people/pick';
 export { PickInput, type PickInputProps } from './people/pick-input';
 export { usePeopleFresh, IMPERSONATING_FRESH_TEXT } from './people/fresh';
+
+// Plan 9a: the leave-unsaved guard moves here from the Hub app (the
+// people app's import review uses it too; the Hub re-exports it).
+export {
+  LeaveGuardProvider,
+  useLeaveGuard,
+  useGuardedNavigate,
+  useLeaveAsk,
+  useClearLeaveGuards,
+  useClearLeaveGuardsOf,
+} from './shell/leave-guard';
