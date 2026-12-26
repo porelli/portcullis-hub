@@ -109,6 +109,15 @@ func isPeople(r *http.Request) bool { v, _ := r.Context().Value(peopleKey{}).(bo
 func dirErr(w http.ResponseWriter, err error) {
 	var de *directory.Error
 	if errors.As(err, &de) {
+		if de.UsedBy != nil {
+			// Plan 9d: the in-use refusal names its groups (contract
+			// §5.1); the text and status are unchanged.
+			refs := make([]hub.InUseRef, 0, len(de.UsedBy))
+			for _, g := range de.UsedBy {
+				refs = append(refs, hub.InUseRef{Kind: "group", ID: g})
+			}
+			setErrorHeaders(w, hub.InUse(de.Status, refs, "%s", de.Msg))
+		}
 		http.Error(w, de.Msg, de.Status)
 		return
 	}
