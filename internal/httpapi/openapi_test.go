@@ -878,6 +878,8 @@ var nullCollections = map[string]bool{
 	"hub.UsePlan.env":                      true, // an undo plan's uses (folderassign.go)
 	"httpapi.dbHoldReleased.databases":     true, // an instance that declares no database
 	"state.Reach.via":                      true, // a stored reach read back from YAML
+	"directory.Cell.current":               true, // an import cell the person has no value for
+	"directory.Cell.file":                  true, // a missing row's cells, an empty file cell
 
 	// A DNS plan's lists are the domains service's, passed through: null
 	// when it sends null (Plan 7b).
@@ -894,6 +896,7 @@ var nullCollections = map[string]bool{
 // optional in the schema.
 var nilEmbeds = map[string]bool{
 	"httpapi.grantPreview.GrantCheck": true, // the draft can't be checked
+	"httpapi.createdUser.settled":     true, // a create without groups
 }
 
 // neverWritten are the keys a type declares only to shadow an embedded
@@ -2849,5 +2852,132 @@ func TestOpenAPISettingsAISchemas(t *testing.T) {
 	}
 	if got := enum("ModelProviderInput", "credentials"); !slices.Equal(got, []string{hub.ProviderCredentialsAdmin, hub.ProviderCredentialsPerPerson}) {
 		t.Errorf("ModelProviderInput.credentials enum = %q", got)
+	}
+}
+
+// The People list's request bodies on the wire (Plan 9a), where the
+// handler's type requires less than its keys say: only the username (a
+// create) or user (an import row) is needed. Each has its handler type's
+// keys (TestOpenAPIDirectoryList).
+type (
+	createUserWire struct {
+		Username       string            `json:"username"`
+		Email          string            `json:"email,omitempty"`
+		DisplayName    string            `json:"display_name,omitempty"`
+		Groups         []string          `json:"groups,omitempty"`
+		Reasons        map[string]string `json:"reasons,omitempty"`
+		Onboarding     string            `json:"onboarding,omitempty"`
+		Password       string            `json:"password,omitempty"`
+		Generate       bool              `json:"generate_password,omitempty"`
+		RequirePasskey bool              `json:"require_passkey,omitempty"`
+	}
+	importApplyRowWire struct {
+		User        string              `json:"user"`
+		Create      bool                `json:"create,omitempty"`
+		Remove      bool                `json:"remove,omitempty"`
+		Attrs       map[string][]string `json:"attrs,omitempty"`
+		DisplayName string              `json:"display_name,omitempty"`
+		Email       string              `json:"email,omitempty"`
+	}
+	importApplyWire struct {
+		Rows []importApplyRowWire `json:"rows"`
+	}
+	importReviewJSONWire struct {
+		Header []string   `json:"header"`
+		Rows   [][]string `json:"rows"`
+	}
+	staleRemovedWire struct {
+		Status string `json:"status"`
+	}
+)
+
+// TestOpenAPIDirectoryList (Plan 9a Task 1): the People list's
+// operations have their schemas, each answer and request body compared
+// with the Go type the handler writes or decodes; the import review
+// takes the multipart upload too.
+func TestOpenAPIDirectoryList(t *testing.T) {
+	spec := loadOpenAPI(t)
+	ty := func(v any) reflect.Type { return reflect.TypeOf(v) }
+	for _, c := range []struct {
+		method, path string
+		resp, req    reflect.Type
+	}{
+		{"post", "/api/directory/users", ty(createdUser{}), ty(createUserWire{})},
+		{"post", "/api/directory/import/review", ty(importReviewAnswer{}), ty(importReviewJSONWire{})},
+		{"post", "/api/directory/import/apply", ty(directory.ApplyResult{}), ty(importApplyWire{})},
+		{"delete", "/api/directory/keycloak-stale/{username}", ty(staleRemovedWire{}), ty(confirmBody{})},
+	} {
+		k := strings.ToUpper(c.method) + " " + c.path
+		op, ok := spec.Paths[c.path][c.method]
+		if !ok {
+			t.Errorf("spec lacks %s", k)
+			continue
+		}
+		if op.Schema == "todo" {
+			t.Errorf("%s is still x-portcullis-schema: todo", k)
+		}
+		if resp, ok := op.Responses["200"]; !ok || resp.Content["application/json"].Schema == nil {
+			t.Errorf("%s: no 200 application/json answer", k)
+		} else {
+			checkSchema(t, spec, k+" 200", resp.Content["application/json"].Schema, c.resp)
+		}
+		if rs := op.RequestBody.Content["application/json"].Schema; !op.RequestBody.Required || rs == nil {
+			t.Errorf("%s: want a required application/json request body", k)
+		} else {
+			checkSchema(t, spec, k+" request", rs, c.req)
+		}
+	}
+	// GET /api/directory is checked by TestOpenAPIAppsListSchemas.
+	if op := spec.Paths["/api/directory"]["get"]; op.Schema == "todo" {
+		t.Error("GET /api/directory is still x-portcullis-schema: todo")
+	}
+
+	// The wire types have their handler types' keys.
+	keys := func(typ reflect.Type) []string {
+		var out []string
+		for _, f := range jsonFields(typ) {
+			out = append(out, f.name)
+		}
+		sort.Strings(out)
+		return out
+	}
+	for _, p := range [][2]reflect.Type{
+		{ty(createUserWire{}), ty(directory.CreateRequest{})},
+		{ty(importApplyRowWire{}), ty(directory.ApplyRow{})},
+		{ty(importApplyWire{}), ty(directory.ApplyRequest{})},
+	} {
+		if w, h := keys(p[0]), keys(p[1]); !slices.Equal(w, h) {
+			t.Errorf("%s keys %v, %s's %v", p[0], w, p[1], h)
+		}
+	}
+
+	// The upload: multipart/form-data with a binary "file" part.
+	up := spec.Paths["/api/directory/import/review"]["post"].RequestBody.Content["multipart/form-data"].Schema
+	if ref, _ := up["$ref"].(string); ref != "" {
+		up = spec.Components.Schemas[strings.TrimPrefix(ref, "#/components/schemas/")]
+	}
+	props, _ := up["properties"].(map[string]any)
+	file, _ := props["file"].(map[string]any)
+	if file["type"] != "string" || file["format"] != "binary" || !slices.Equal(asList(up["required"]), []any{"file"}) {
+		t.Errorf("import review upload: want a required binary file part, got %v", up)
+	}
+
+	enum := func(schema, name string) []string {
+		props, _ := spec.Components.Schemas[schema]["properties"].(map[string]any)
+		p, _ := props[name].(map[string]any)
+		var got []string
+		for _, v := range asList(p["enum"]) {
+			got = append(got, fmt.Sprint(v))
+		}
+		return got
+	}
+	if got := enum("CreateUserRequest", "onboarding"); !slices.Equal(got, []string{directory.OnboardInvite, directory.OnboardPassword}) {
+		t.Errorf("CreateUserRequest.onboarding enum = %q", got)
+	}
+	if got := enum("ImportReviewRow", "status"); !slices.Equal(got, []string{"new", "changed", "missing", "same"}) {
+		t.Errorf("ImportReviewRow.status enum = %q", got)
+	}
+	if got := enum("StaleRemoved", "status"); !slices.Equal(got, []string{"removed"}) {
+		t.Errorf("StaleRemoved.status enum = %q", got)
 	}
 }

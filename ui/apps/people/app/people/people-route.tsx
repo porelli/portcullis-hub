@@ -12,13 +12,14 @@
  */
 import type { ComponentType } from 'react';
 import { Placeholder } from '../placeholder';
+import { PeopleList } from '../../components/list/people-list';
 
 function PersonEntry({ name }: { name: string; action: string | null }) {
   return <Placeholder title={name} plan="9b" />;
 }
 
-function InviteEntry(_: { query: URLSearchParams }) {
-  return <Placeholder title="People" plan="9a" />;
+function InviteEntry({ query }: { query: URLSearchParams }) {
+  return <PeopleList query={query} />;
 }
 
 export const PEOPLE_ROUTE: {

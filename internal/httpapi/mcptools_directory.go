@@ -763,7 +763,7 @@ func (s *Server) registerDirectoryTools() {
 				if err != nil {
 					return nil, err
 				}
-				return map[string]any{"header": header, "rows": rows, "review": rev}, nil
+				return importReviewAnswer{Header: header, Review: *rev, Rows: rows}, nil
 			}),
 		dirTool(s, "audit_recent", "The Users & Groups audit log (every change, refusals too), newest first, at most 200 per call: page with offset / next_offset. Entries made through the Portcullis MCP carry via \"ai\" and the AI client; via=ai shows only those; group / user show only the entries for that group or person (combinable).",
 			ClassRead, "GET /api/directory/audit", "", func(_ context.Context, _ *directory.Caller, in auditArgs) (any, error) {
