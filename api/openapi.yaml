@@ -517,13 +517,27 @@ paths:
       operationId: getDirectoryAudit
       tags: [people]
       x-portcullis-listener: both
-      x-portcullis-schema: todo
+      summary: The directory's audit entries
+      description: >-
+        Administrators only. The last 100 entries, newest first, each with
+        the fields the Hub reads from it (contract §9.5); ?user= / ?group=
+        only those about that person or group, ?via=ai those made through
+        the Portcullis MCP. With ?via=ai&include=access the answer is the
+        merged list of audit entries and access-log lines instead.
+      parameters:
+        - {name: user, in: query, required: false, schema: {type: string}}
+        - {name: group, in: query, required: false, schema: {type: string}}
+        - {name: via, in: query, required: false, schema: {type: string, enum: [ai]}}
+        - {name: include, in: query, required: false, schema: {type: string, enum: [access]}}
       responses:
         "200":
-          description: OK (schema todo)
+          description: The entries (or, with include=access, the merged items).
           content:
             application/json:
-              schema: {}
+              schema:
+                oneOf:
+                  - {type: array, items: {$ref: "#/components/schemas/DirHistoryEntry"}}
+                  - {type: array, items: {$ref: "#/components/schemas/AuditItem"}}
         default:
           description: An error
           headers:
@@ -1195,15 +1209,16 @@ paths:
       operationId: getDirectoryUsersByUsernameApps
       tags: [people]
       x-portcullis-listener: both
-      x-portcullis-schema: todo
+      summary: A person's apps and per-person values
+      description: Administrators only (contract §9.7).
       parameters:
         - {name: username, in: path, required: true, schema: {type: string}}
       responses:
         "200":
-          description: OK (schema todo)
+          description: The person's apps and values.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/PersonAppsView"}
         default:
           description: An error
           headers:
@@ -1348,25 +1363,30 @@ paths:
       operationId: postDirectoryUsersByUsernameImpersonation
       tags: [people]
       x-portcullis-listener: both
-      x-portcullis-schema: todo
+      summary: Start signing in as a person
+      description: >-
+        Administrators only, with a reason and a fresh YubiKey sign-in
+        (contract §9.7 "Signing in as someone else"). A refusal of the
+        start's rules carries X-Portcullis-Error-Code.
       parameters:
         - {name: username, in: path, required: true, schema: {type: string}}
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
-            schema: {}
+            schema: {$ref: "#/components/schemas/ImpersonationStartBody"}
       responses:
         "200":
-          description: OK (schema todo)
+          description: The start's id, the URL for the top window and the end at the latest.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/StartedImpersonation"}
         default:
           description: An error
           headers:
             X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
             X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
+            X-Portcullis-Error-Code: {$ref: "#/components/headers/ErrorCode"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -1430,15 +1450,18 @@ paths:
       operationId: getDirectoryUsersByUsernameMail
       tags: [people]
       x-portcullis-listener: both
-      x-portcullis-schema: todo
+      summary: A person's mail
+      description: >-
+        Administrators, or a sign_in_help holder who may help the person
+        (contract §19.9); aliases are [] for a holder.
       parameters:
         - {name: username, in: path, required: true, schema: {type: string}}
       responses:
         "200":
-          description: OK (schema todo)
+          description: The person's addresses, aliases and mail passwords.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/PersonMailView"}
         default:
           description: An error
           headers:
@@ -1609,15 +1632,18 @@ paths:
       operationId: getDirectoryUsersByUsernameSignin
       tags: [people]
       x-portcullis-listener: both
-      x-portcullis-schema: todo
+      summary: A person's Sign-in view
+      description: >-
+        Administrators, or a sign_in_help holder who may help the person
+        (403 otherwise); 404 for an unknown person (contract §9.7).
       parameters:
         - {name: username, in: path, required: true, schema: {type: string}}
       responses:
         "200":
-          description: OK (schema todo)
+          description: The person's Sign-in view.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/PersonSignIn"}
         default:
           description: An error
           headers:
@@ -8101,6 +8127,14 @@ components:
         last_admin_method, typed_mismatch, zone_signing_needs_confirm.
         Absent when the refusal has none.
       schema: {type: string, pattern: "^[a-z_]{1,40}$"}
+    ErrorCode:
+      description: >-
+        The refusal's machine code (contract §5.1), on routes whose
+        refusals have codes (the impersonation start: switched_off,
+        admins_only, self, protected, target_admin, disabled, reason,
+        no_yubikey, no_session, unavailable, caller_running,
+        target_running, unfinished). Absent when the refusal has none.
+      schema: {type: string, pattern: "^[a-z_]{1,32}$"}
     ErrorBy:
       description: >-
         An in_use refusal's users (contract §5.1): "kind:id,kind:id", kind
@@ -10061,6 +10095,10 @@ components:
         count: {type: integer}
         applied: {type: boolean}
         why: {type: string}
+        why_code:
+          type: string
+          description: Which path gave why (contract §9.7), set exactly when why is.
+          enum: [timed_out, request_gone, no_store, ldap_down, refused, eval_error, group_problems, pending_sync]
       required: [warnings]
     ConfirmRequest:
       type: object
@@ -11530,7 +11568,8 @@ components:
         attrs: {type: object, additionalProperties: {type: array, items: {type: string}}}
         memberships: {type: array, items: {$ref: "#/components/schemas/DirectoryUserMembership"}}
         created_by: {type: string}
-      required: [username, email, email_verified, display_name, created, groups, memberships]
+        can: {$ref: "#/components/schemas/PersonCan"}
+      required: [username, email, email_verified, display_name, created, groups, memberships, can]
     DirectoryGroup:
       type: object
       description: >-
@@ -11599,7 +11638,8 @@ components:
         self: {type: boolean}
         admin: {type: boolean}
         attrs: {type: object, additionalProperties: {type: array, items: {type: string}}}
-      required: [username, email, email_verified, display_name, created, groups, memberships, attrs]
+        can: {$ref: "#/components/schemas/PersonCan"}
+      required: [username, email, email_verified, display_name, created, groups, memberships, attrs, can]
     DirectoryPeopleGroup:
       type: object
       additionalProperties: false
@@ -11629,6 +11669,232 @@ components:
         share_with_apps: {type: boolean}
         admin_only: {type: boolean}
       required: [name, label, kind, values, multi, share_with_apps, admin_only]
+    PersonCan:
+      type: object
+      description: >-
+        What the caller may do to this person (contract §9.7): a hint for
+        the UI, computed with the operations' own checks on the snapshot
+        the overview was read from. The Hub still refuses.
+      additionalProperties: false
+      properties:
+        edit: {type: boolean}
+        mark_verified: {type: boolean}
+        delete: {type: boolean}
+        add_to_group: {type: boolean}
+        invite: {type: boolean}
+        sign_in: {type: boolean}
+        apps: {type: boolean}
+        history: {type: boolean}
+      required: [edit, mark_verified, delete, add_to_group, invite, sign_in, apps, history]
+    HelpCan:
+      type: object
+      description: What the caller may do on the person's Sign-in card (contract §9.7).
+      additionalProperties: false
+      properties:
+        setup_link: {type: boolean}
+        remove_passkeys: {type: boolean}
+        remove_authenticators: {type: boolean}
+        revoke: {type: boolean}
+        issue: {type: boolean}
+        password: {type: boolean}
+        impersonate: {type: boolean}
+        require_passkey: {type: boolean}
+        clear_actions: {type: boolean}
+        mail_aliases: {type: boolean}
+        mail_revoke: {type: boolean}
+        vpn_remove: {type: boolean}
+        ssh_revoke: {type: boolean}
+      required: [setup_link, remove_passkeys, remove_authenticators, revoke, issue, password, impersonate,
+        require_passkey, clear_actions, mail_aliases, mail_revoke, vpn_remove, ssh_revoke]
+    DirHistoryEntry:
+      type: object
+      description: >-
+        An audit entry plus what the Hub reads from its action, target and
+        detail (contract §9.5). kind is the action when the Hub reads it,
+        absent otherwise (then nothing else is parsed).
+      additionalProperties: false
+      properties:
+        time: {type: string, format: date-time}
+        actor: {type: string}
+        action: {type: string}
+        target: {type: string}
+        detail: {type: string}
+        result: {type: string, description: 'ok, refused or error.'}
+        error: {type: string}
+        via: {type: string}
+        client: {type: string}
+        kind: {type: string}
+        subject: {type: string}
+        group: {type: string}
+        until: {type: string, description: RFC 3339; absent for never or none.}
+        reason: {type: string, description: "group.exception add: the reason; group.add_member/remove_member: the Hub's own note (account deleted)."}
+        include: {type: boolean}
+        joined: {type: boolean}
+        cause: {type: string, enum: [rule, exception, exception_expired, membership_expired, reverted]}
+        rule: {type: string}
+        op: {type: string, enum: [set, manual, convert, add, remove, "on", "off"]}
+      required: [time, actor, action, target, result]
+    PersonVia:
+      type: object
+      additionalProperties: false
+      properties:
+        group: {type: string}
+        until: {oneOf: [{type: string, format: date-time}, {type: "null"}]}
+      required: [group, until]
+    PersonApp:
+      type: object
+      additionalProperties: false
+      properties:
+        instance: {type: string}
+        name: {type: string}
+        via: {type: array, items: {$ref: "#/components/schemas/PersonVia"}}
+        until: {oneOf: [{type: string, format: date-time}, {type: "null"}]}
+      required: [instance, name, via, until]
+    PersonValue:
+      type: object
+      additionalProperties: false
+      properties:
+        instance: {type: string}
+        app: {type: string}
+        key: {type: string}
+        label: {type: string}
+        value: {type: string}
+        from: {type: string, description: "The old UI's words (never split: read from_groups and from_note)."}
+        from_groups: {type: array, items: {type: string}}
+        from_note: {type: string, enum: [default, fail_closed, own_entry, set_by]}
+        set_by: {type: string}
+      required: [instance, app, key, label, value, from, from_groups]
+    PersonAppsView:
+      type: object
+      additionalProperties: false
+      properties:
+        apps: {type: array, items: {$ref: "#/components/schemas/PersonApp"}}
+        values: {type: array, items: {$ref: "#/components/schemas/PersonValue"}}
+      required: [apps, values]
+    MailPasswordView:
+      type: object
+      additionalProperties: false
+      properties:
+        id: {type: string}
+        label: {type: string}
+        created_at: {type: string, format: date-time}
+        expires_at: {oneOf: [{type: string, format: date-time}, {type: "null"}]}
+        last_used: {oneOf: [{type: string, format: date-time}, {type: "null"}]}
+        status: {type: string, enum: [active, voided, unconfirmed]}
+        voided_reason: {type: string}
+        state: {type: string, enum: [active, unconfirmed, reset_by_restore, provider_changed]}
+      required: [id, label, created_at, expires_at, last_used, status, state]
+    PersonMailView:
+      type: object
+      additionalProperties: false
+      properties:
+        addresses: {type: array, items: {type: string}}
+        aliases: {type: array, items: {type: string}}
+        passwords: {type: array, items: {$ref: "#/components/schemas/MailPasswordView"}}
+      required: [addresses, aliases, passwords]
+    ImpersonationStartBody:
+      type: object
+      additionalProperties: false
+      properties:
+        reason: {type: string}
+        code: {type: string}
+        code_verifier: {type: string}
+        nonce: {type: string}
+      required: [reason, code, code_verifier, nonce]
+    StartedImpersonation:
+      type: object
+      additionalProperties: false
+      properties:
+        id: {type: string}
+        next: {type: string}
+        until: {type: string, format: date-time}
+      required: [id, next, until]
+    SignInPasskeyRow:
+      type: object
+      additionalProperties: false
+      properties:
+        id: {type: string}
+        label: {type: string}
+        kind: {type: string}
+        model: {type: string}
+        created_at: {type: string, format: date-time}
+      required: [id, label, kind, model, created_at]
+    SignInAuthenticatorRow:
+      type: object
+      additionalProperties: false
+      properties:
+        id: {type: string}
+        label: {type: string}
+        created_at: {type: string, format: date-time}
+      required: [id, label, created_at]
+    SignInMethodRow:
+      type: object
+      description: One of the seven methods for the person (state set, none, unknown or off).
+      additionalProperties: false
+      properties:
+        id: {type: string}
+        label: {type: string}
+        "on": {type: boolean}
+        state: {type: string, enum: [set, none, unknown, "off"]}
+        passkeys: {type: array, items: {$ref: "#/components/schemas/SignInPasskeyRow"}}
+        password_set_at: {type: string, format: date-time}
+        authenticators: {type: array, items: {$ref: "#/components/schemas/SignInAuthenticatorRow"}}
+        remove_impact: {type: array, items: {type: string}}
+      required: [id, label, "on", state]
+    SignInCertRow:
+      type: object
+      additionalProperties: false
+      properties:
+        serial: {type: string}
+        kind: {type: string}
+        status: {type: string, enum: [valid, expiring, expired, revoked]}
+        not_before: {type: string, format: date-time}
+        not_after: {type: string, format: date-time}
+      required: [serial, kind, status, not_before, not_after]
+    SignInAppNeed:
+      type: object
+      additionalProperties: false
+      properties:
+        kind: {type: string}
+        id: {type: string}
+        name: {type: string}
+        template: {type: string}
+        template_name: {type: string}
+        score: {$ref: "#/components/schemas/SignInScore"}
+        ok: {oneOf: [{type: boolean}, {type: "null"}]}
+      required: [kind, id, name, template, template_name, score, ok]
+    PersonSignIn:
+      type: object
+      description: >-
+        GET /api/directory/users/{username}/signin: the person's Sign-in
+        view (as theirs) plus what the caller may do, their running
+        impersonation and the start's first refusal (contract §9.7).
+      additionalProperties: false
+      properties:
+        user: {type: string}
+        methods: {type: array, items: {$ref: "#/components/schemas/SignInMethodRow"}}
+        certificates: {type: array, items: {$ref: "#/components/schemas/SignInCertRow"}}
+        apps: {type: array, items: {$ref: "#/components/schemas/SignInAppNeed"}}
+        limits: {$ref: "#/components/schemas/LimitsView"}
+        active_browser_certs: {type: integer}
+        add_stronger: {type: boolean}
+        fresh_auth: {oneOf: [{$ref: "#/components/schemas/FreshAuthInfo"}, {type: "null"}]}
+        account_url: {type: string}
+        cert_fresh: {type: array, items: {type: string}}
+        cert_fresh_refusal: {type: string}
+        max_authenticators: {type: integer}
+        can: {$ref: "#/components/schemas/HelpCan"}
+        impersonation: {oneOf: [{$ref: "#/components/schemas/ImpersonationView"}, {type: "null"}]}
+        impersonate_refusal: {type: string}
+        impersonate_refusal_code:
+          type: string
+          description: >-
+            impersonate_refusal's code ("" with none): switched_off, admins_only,
+            self, protected, target_admin, disabled, reason, no_yubikey,
+            no_session, unavailable, caller_running, target_running, unfinished.
+        max_minutes: {type: integer}
+      required: [user, methods, certificates, apps, limits, active_browser_certs, add_stronger, fresh_auth, account_url,
+        cert_fresh, cert_fresh_refusal, max_authenticators, can, impersonation, impersonate_refusal, impersonate_refusal_code, max_minutes]
     BypassPath:
       type: object
       additionalProperties: false

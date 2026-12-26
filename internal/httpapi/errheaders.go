@@ -24,6 +24,12 @@ var (
 
 const maxErrorBy = 20
 
+// ErrorCodeHeader names a refusal's machine code for the UI (hub.CodeOf,
+// contract §5.1): written only when the code matches errorCode.
+const ErrorCodeHeader = "X-Portcullis-Error-Code"
+
+var errorCode = regexp.MustCompile(`^[a-z_]{1,32}$`)
+
 // maxErrorByLen is the longest ErrorByHeader written: refs stop (in
 // order) before the joined value would pass it — the client drops a
 // longer header whole.
@@ -36,6 +42,9 @@ const maxErrorByLen = 1600
 func setErrorHeaders(w http.ResponseWriter, err error) {
 	if kind := hub.KindOf(err); kind != "" {
 		w.Header().Set(ErrorKindHeader, kind)
+	}
+	if code := hub.CodeOf(err); errorCode.MatchString(code) {
+		w.Header().Set(ErrorCodeHeader, code)
 	}
 	var refs []string
 	n := 0 // the joined length so far

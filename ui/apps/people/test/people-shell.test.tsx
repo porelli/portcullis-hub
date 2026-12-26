@@ -105,7 +105,30 @@ describe('the people app shell', () => {
       pathname = '/people/';
       search = q;
       stubDesktop();
-      mockApi({ 'GET /api/session': () => json(ALICE) });
+      mockApi({
+        'GET /api/session': () => json(ALICE),
+        // 9b's person page reads the directory (bob, no display name).
+        'GET /api/directory': () =>
+          json({
+            me: 'alice',
+            users: [
+              {
+                username: 'bob',
+                email: '',
+                email_verified: false,
+                display_name: '',
+                created: '',
+                groups: [],
+                memberships: [],
+                attrs: {},
+                can: {},
+              },
+            ],
+            groups: [],
+            fields: [],
+            permissions: {},
+          }),
+      });
       const { unmount } = render(
         <PeopleShell>
           <PeopleRoute />

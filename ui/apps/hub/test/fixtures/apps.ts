@@ -28,11 +28,7 @@ import type { CatalogMap } from '../../lib/apps/model';
 const AT = '2026-12-22T10:00:00Z';
 const ZERO = '0001-01-01T00:00:00Z';
 
-function inst(
-  id: string,
-  template: string,
-  o: Partial<InstanceView> & { state: InstanceView['state'] }
-): InstanceView {
+function inst(id: string, template: string, o: Partial<InstanceView> & { state: InstanceView['state'] }): InstanceView {
   return {
     id,
     template,
@@ -177,7 +173,12 @@ export function fixtureInstance(id: string): InstanceView {
   return i;
 }
 
-function entry(id: string, name: string, instances: string[], o: { multi?: boolean; mail?: boolean } = {}): CatalogEntry {
+function entry(
+  id: string,
+  name: string,
+  instances: string[],
+  o: { multi?: boolean; mail?: boolean } = {}
+): CatalogEntry {
   return {
     id,
     template: id,
@@ -310,6 +311,16 @@ function user(username: string, display_name: string): DirectoryUser {
     created: AT,
     groups: [],
     memberships: [],
+    can: {
+      edit: false,
+      mark_verified: false,
+      delete: false,
+      add_to_group: false,
+      invite: false,
+      sign_in: false,
+      apps: false,
+      history: false,
+    },
   };
 }
 

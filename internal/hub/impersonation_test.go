@@ -1119,3 +1119,71 @@ func TestFileRewrittenAfterClockBack(t *testing.T) {
 		t.Errorf("written = %q after the clock went back", doc.Written)
 	}
 }
+
+// TestImpersonationRefusalCodes: each rule's refusal keeps its text and
+// carries its code (CodeOf); the person view's impersonate_refusal_code
+// is the code of its impersonate_refusal.
+func TestImpersonationRefusalCodes(t *testing.T) {
+	x := newImpFixture(t)
+	x.kc.disabled["carol"] = true
+	var limMu sync.Mutex
+	lim := impT0
+	x.h.entryNow = func() time.Time {
+		limMu.Lock()
+		defer limMu.Unlock()
+		lim = lim.Add(2 * time.Minute)
+		return lim
+	}
+	for _, c := range []struct{ admin, target, reason, code string }{
+		{"alice", "bob", "checking quota", "admins_only"},
+		{"root", "root", "checking quota", "self"},
+		{"root", "admin", "checking quota", "protected"},
+		{"root", "sam", "checking quota", "target_admin"},
+		{"root", "carol", "checking quota", "disabled"},
+		{"root", "alice", "ab", "reason"},
+		{"root", "nobody", "checking quota", ""}, // a 404 has no code
+	} {
+		_, err := x.start(c.admin, c.target, c.reason)
+		if err == nil || CodeOf(err) != c.code {
+			t.Errorf("%s → %s: %v, code %q, want %q", c.admin, c.target, err, CodeOf(err), c.code)
+		}
+	}
+	s := x.mustStart(t, "root", "alice")
+	if _, err := x.start("root", "bob", "checking quota"); CodeOf(err) != "caller_running" || !strings.HasPrefix(err.Error(), "you are signed in as alice until "+x.rec(s.ID).Until.Format("15:04")) {
+		t.Errorf("caller runs: %v %q", err, CodeOf(err))
+	}
+	if _, err := x.start("sam", "alice", "checking quota"); CodeOf(err) != "target_running" || err.Error() != "root is signed in as alice right now" {
+		t.Errorf("target taken: %v", err)
+	}
+	x.kc.actions["bob"] = []string{keycloak.PasskeyAction}
+	if _, err := x.start("sam", "bob", "checking quota"); CodeOf(err) != "unfinished" {
+		t.Errorf("unfinished: %v", err)
+	}
+	x.kc.actions["bob"] = nil
+	if _, err := x.h.StartImpersonation(x.ctx, StartImpersonation{Target: "bob", Reason: "checking quota", Listener: ListenerPeople, Proof: impProof},
+		directory.Human("sam")); CodeOf(err) != "no_session" {
+		t.Errorf("no sid: %v", err)
+	}
+	setSignIn(x.f, func(si *state.SignIn) { si.Methods["security_key"], si.Methods["yubikey_cert"] = false, false })
+	if _, err := x.start("sam", "bob", "checking quota"); CodeOf(err) != "no_yubikey" || err.Error() != "signing in as someone needs security keys or YubiKey certificates switched on" {
+		t.Errorf("no touch method: %v", err)
+	}
+	// The person view: the refusal and its code agree.
+	x.h.SetSignInHelp(&fakeHelp{admins: map[string]bool{"root": true, "sam": true, "ann": true}})
+	v, err := x.h.PersonSignInView(x.ctx, &directory.Caller{User: "sam", Admin: true}, "bob")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v.ImpersonateRefusalCode != "no_yubikey" || v.ImpersonateRefusal != "signing in as someone needs security keys or YubiKey certificates switched on" {
+		t.Errorf("view refusal = %q %q", v.ImpersonateRefusal, v.ImpersonateRefusalCode)
+	}
+	setSignIn(x.f, func(si *state.SignIn) { si.Methods["security_key"], si.ImpersonationOff = true, true })
+	if _, err := x.start("sam", "bob", "checking quota"); CodeOf(err) != "switched_off" {
+		t.Errorf("switched off: %v", err)
+	}
+	x.kc.err = errors.New("down")
+	setSignIn(x.f, func(si *state.SignIn) { si.ImpersonationOff = false })
+	if _, err := x.start("sam", "bob", "checking quota"); CodeOf(err) != "unavailable" {
+		t.Errorf("keycloak down: %v", err)
+	}
+}
