@@ -433,7 +433,7 @@ func TestOpenAPIAppsListSchemas(t *testing.T) {
 		{"get", "/api/instances", "200", ty([]hub.InstanceView{}), nil, false},
 		{"get", "/api/templates", "200", ty([]templates.Template{}), nil, false},
 		{"get", "/api/status", "200", ty(statusView{}), nil, false},
-		{"get", "/api/sources", "200", ty([]sourceView{}), nil, false},
+		{"get", "/api/sources", "200", ty([]hub.SourceView{}), nil, false},
 		{"get", "/api/runtime", "200", ty(hub.RuntimeView{}), nil, false},
 		{"get", "/api/drift", "200", ty(hub.DriftReport{}), nil, false},
 		{"post", "/api/drift", "200", ty(hub.DriftReport{}), noBody, false},
@@ -1353,6 +1353,70 @@ func TestOpenAPISetupDeleteSchemas(t *testing.T) {
 		if !slices.Equal(got, want) {
 			t.Errorf("%s.hint_action enum = %q, want %q", schema, got, want)
 		}
+	}
+}
+
+// TestOpenAPISourcesSchemas (Plan 7g): the five template-source
+// operations have their schemas, each compared with the Go type the
+// handler writes or decodes, the status consts, and the sync trigger's
+// enum equal to the Go constants.
+func TestOpenAPISourcesSchemas(t *testing.T) {
+	spec := loadOpenAPI(t)
+	ty := func(v any) reflect.Type { return reflect.TypeOf(v) }
+	for _, c := range []struct {
+		method, path, status string
+		resp, req            reflect.Type
+		reqRequired          bool
+		statusConst          string
+	}{
+		{"get", "/api/sources", "200", ty([]hub.SourceView{}), nil, false, ""},
+		{"post", "/api/sources/add", "200", ty(sourceChanged{}), ty(sourceAddBody{}), true, "added"},
+		{"post", "/api/sources/remove", "200", ty(sourceChanged{}), ty(sourceRemoveBody{}), true, "removed"},
+		{"get", "/api/sources/sync", "200", ty(sourceSyncView{}), nil, false, ""},
+		{"post", "/api/sources/sync", "200", ty(sourceSyncResult{}), ty(struct{}{}), false, "synced"},
+	} {
+		k := strings.ToUpper(c.method) + " " + c.path
+		op, ok := spec.Paths[c.path][c.method]
+		if !ok {
+			t.Errorf("spec lacks %s", k)
+			continue
+		}
+		if op.Schema == "todo" {
+			t.Errorf("%s is still x-portcullis-schema: todo", k)
+		}
+		s := op.Responses[c.status].Content["application/json"].Schema
+		if s == nil {
+			t.Errorf("%s: no %s application/json answer", k, c.status)
+		} else {
+			checkSchema(t, spec, k+" "+c.status, s, c.resp)
+			if c.statusConst != "" {
+				props, _ := s["properties"].(map[string]any)
+				st, _ := props["status"].(map[string]any)
+				if st["const"] != c.statusConst {
+					t.Errorf("%s: status = %v, want const %q", k, st, c.statusConst)
+				}
+			}
+		}
+		rs := op.RequestBody.Content["application/json"].Schema
+		switch {
+		case c.req == nil:
+			if len(op.RequestBody.Content) != 0 {
+				t.Errorf("%s: a request body, the handler reads none", k)
+			}
+		case rs == nil || op.RequestBody.Required != c.reqRequired:
+			t.Errorf("%s: want an application/json request body, required %v", k, c.reqRequired)
+		default:
+			checkSchema(t, spec, k+" request", rs, c.req)
+		}
+	}
+	props, _ := spec.Components.Schemas["SourceSyncStatus"]["properties"].(map[string]any)
+	trig, _ := props["trigger"].(map[string]any)
+	var got []string
+	for _, v := range asList(trig["enum"]) {
+		got = append(got, fmt.Sprint(v))
+	}
+	if want := []string{hub.SyncStartup, hub.SyncSignal, hub.SyncAPI}; !slices.Equal(got, want) {
+		t.Errorf("SourceSyncStatus.trigger enum = %q, want %q", got, want)
 	}
 }
 

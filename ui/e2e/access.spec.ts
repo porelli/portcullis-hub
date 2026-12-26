@@ -400,6 +400,9 @@ for (const theme of ['dark', 'light'] as const) {
       await settle(page);
       await off.getByRole('link', { name: 'Open Settings → SSH' }).click();
       await page.waitForURL(`${HUB_URL}settings/?section=ssh`);
+      // Wait for the Settings → SSH card to finish loading before the test ends.
+      const settings = page.locator('#ssh-settings-root');
+      await expect(settings.getByText('SSH access is off')).toBeVisible();
     });
 
     test('long ids on the phone', async ({ page }) => {

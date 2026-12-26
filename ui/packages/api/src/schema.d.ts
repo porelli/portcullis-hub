@@ -3608,7 +3608,7 @@ export interface paths {
         };
         /**
          * The template sources
-         * @description Name, url and path per source; the url without a credential, query or fragment. 405 "GET only" for any other method.
+         * @description Per source its name, the url without user info, query or fragment (an scp-style user@host:path as stored), a credentials flag, whether it is the default source and its enabled apps; never a credential or the checkout path (contract §11.8). 405 "GET only" for any other method.
          */
         get: operations["getSources"];
         put?: never;
@@ -3628,6 +3628,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Add a template source
+         * @description Clones the repository and adds its templates to the catalog. An https:// credential in the url is split off and kept on the Hub (contract §11.8); a refusal is fixed text that never echoes the url. Audited source.add.
+         */
         post: operations["postSourcesAdd"];
         delete?: never;
         options?: never;
@@ -3644,6 +3648,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Remove a template source
+         * @description Disables the source's enabled apps, then removes the source, its checkout and its stored credential. The default source can't be removed; the wired mail provider's source is refused 409 in_use (by the instance). Audited source.remove.
+         */
         post: operations["postSourcesRemove"];
         delete?: never;
         options?: never;
@@ -5595,7 +5603,8 @@ export interface components {
         };
         /** @description The outcome of the last template source sync. */
         SourceSyncStatus: {
-            trigger: string;
+            /** @enum {string} */
+            trigger: "startup" | "signal" | "api";
             running: boolean;
             /** Format: date-time */
             started_at: string;
@@ -5687,11 +5696,17 @@ export interface components {
             sources: number;
             templates: number;
         };
-        /** @description One GET /api/sources item: a template source; url without a credential, query or fragment. */
+        /** @description One GET /api/sources item (contract §11.7): a template source. Never a credential or the checkout path. */
         SourceView: {
             name: string;
+            /** @description scheme://host[:port]/path (user info, query and fragment dropped); an scp-style user@host:path as stored; "(invalid URL)" for anything else; "" when the source has no URL. */
             url: string;
-            path: string;
+            /** @description The source has a credential (stored on the Hub, or in its stored URL). A flag only: the credential itself is never read. */
+            credentials: boolean;
+            /** @description The default source (portcullis); it can't be removed. */
+            default: boolean;
+            /** @description The enabled instances whose template comes from it, sorted; [] when none. */
+            apps: string[];
         };
         /** @description GET /api/runtime (contract §11): the container engine, its verification and, under podman, the id maps and port start (null under docker). */
         RuntimeInfo: {
@@ -16998,19 +17013,26 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": {
+                    name: string;
+                    url: string;
+                };
             };
         };
         responses: {
-            /** @description OK (schema todo) */
+            /** @description Added. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": {
+                        name: string;
+                        /** @constant */
+                        status: "added";
+                    };
                 };
             };
             /** @description An error */
@@ -17033,19 +17055,25 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": {
+                    name: string;
+                };
             };
         };
         responses: {
-            /** @description OK (schema todo) */
+            /** @description Removed. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": {
+                        name: string;
+                        /** @constant */
+                        status: "removed";
+                    };
                 };
             };
             /** @description An error */
@@ -17107,14 +17135,14 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Synced. */
+            /** @description Synced (last is the sync just run, never null). */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": {
-                        last: components["schemas"]["SourceSyncStatus"] | null;
+                        last: components["schemas"]["SourceSyncStatus"];
                         /** @constant */
                         status: "synced";
                     };

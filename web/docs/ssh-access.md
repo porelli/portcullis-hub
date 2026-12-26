@@ -64,8 +64,9 @@ certificate, whatever the template says. A session as someone else
 
 ### Privileged grants
 
-A grant is privileged when it gives sudo, the account `root`, agent
-forwarding, a shared account with sudo, or the host group `all`. Privileged
+A grant is privileged when it gives sudo, the account `root`, port
+forwarding (it reaches the host's network), agent forwarding, a shared
+account with sudo, or the host group `all`. Privileged
 grants:
 
 - need an administrator, a fresh sign-in and the group's name typed again;

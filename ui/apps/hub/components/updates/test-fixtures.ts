@@ -110,7 +110,7 @@ export function fleetList(now: Date = new Date()): UpdatesList {
     window: { start: '03:00', end: '05:00' },
     security_days: 7,
     last_sync: {
-      trigger: 'schedule',
+      trigger: 'startup',
       running: false,
       started_at: today(14, 1),
       finished_at: today(14, 2),
