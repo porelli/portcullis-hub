@@ -1,0 +1,52 @@
+{
+  "mail": "on",
+  "kubernetes": false,
+  "hostname": "mail.example.org",
+  "primary_domain": "example.org",
+  "domains": [
+    { "name": "example.org", "enabled": true, "state": "on", "groups": [], "main": true },
+    { "name": "team-b.example.org", "enabled": true, "state": "on", "groups": ["team_b"], "main": false },
+    { "name": "photos.family.net", "enabled": false, "state": "off", "groups": [], "main": false }
+  ],
+  "spam": {
+    "reject_score": 12,
+    "junk_score": 5,
+    "dnsbl": { "spamhaus": true, "spamcop": true, "barracuda": false },
+    "allow": ["partner.example", "newsletter@bank.example"],
+    "block": ["spam.example"]
+  },
+  "limits": { "recipients_per_hour": 100, "recipients_per_day": 500 },
+  "quotas": [
+    { "id": "q-1", "group": "family", "bytes": 26843545600 },
+    { "id": "q-2", "group": "kids", "bytes": 5368709120 }
+  ],
+  "quota_default_bytes": 10737418240,
+  "bounds": {
+    "junk_score": { "min": 1, "max": 99 },
+    "reject_score": { "min": 2, "max": 100 },
+    "recipients_per_hour": { "min": 1, "max": 100000 },
+    "recipients_per_day": { "min": 1, "max": 100000 },
+    "quota_bytes": { "min": 1, "max": 1099511627776 },
+    "quota_rows": { "min": 0, "max": 100 },
+    "list_entries": { "min": 0, "max": 1000 },
+    "relay_port": { "min": 1, "max": 65535 },
+    "duration_hours": { "min": 24, "max": 8760 }
+  },
+  "lists": [],
+  "relay": {
+    "host": "smtp.relay.example",
+    "port": 587,
+    "username": "pc-relay",
+    "spf_include": "_spf.relay.example",
+    "password_set": true
+  },
+  "submission_lan_only": true,
+  "dkim_rotate": "2160h",
+  "former_retention": "720h",
+  "pending_removal": null,
+  "fresh_auth": {
+    "authorize_url": "https://auth.example.org/realms/portcullis/protocol/openid-connect/auth",
+    "client_id": "hub-fresh-auth",
+    "redirect_uri": "{{HUB_URL}}"
+  }
+}

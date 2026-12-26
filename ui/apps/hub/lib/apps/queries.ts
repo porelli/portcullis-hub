@@ -32,8 +32,11 @@ export const DRIFT_MS = 15_000;
 export const MISSING_GROUPS_MS = 60_000;
 export const USER_SWEEP_MS = 60_000;
 
+/** GET /api/instances (the ['instances'] read; also used without a poll by Settings → Mail). */
+export const readInstances = async () => unwrap<InstanceView[]>(await api.GET('/api/instances', {}));
+
 export function useInstances() {
-  return usePoll(['instances'], async () => unwrap<InstanceView[]>(await api.GET('/api/instances', {})), INSTANCES_MS);
+  return usePoll(['instances'], readInstances, INSTANCES_MS);
 }
 
 /** Each instance's last operation (GET /api/instances/ops), at the instances' pace. */

@@ -168,6 +168,22 @@ describe('parity.mjs', () => {
     expect(lines[0]).toContain('| moved from Settings (Plan 7): the person page\'s password hint (directory.js) |');
   });
 
+  it('the mail people tests move to Plan 9', () => {
+    const md = generate();
+    const cases = [
+      ['TestMySignInMailSection', "the people Sign-in page's mail section"],
+      ['TestDirectoryMailSections', "People → person's and group's mail sections (directory.js)"],
+    ];
+    for (const [test, why] of cases) {
+      const lines = md.split('\n').filter((l) => l.startsWith('- [') && l.includes('test `' + test + '`'));
+      expect(lines, test).toHaveLength(1);
+      expect(lines[0]).toMatch(new RegExp('^- \\[[ x]\\] people\\.<domain> \\(Plan 9\\) \\| test `' + test + '` \\| internal/httpapi/webui_mail_test\\.go:\\d+ \\| '));
+      expect(lines[0]).toContain('| moved from Settings (Plan 7): ' + why + ' |');
+    }
+    // TestSettingsMailPanel, in the same file, stays in Settings.
+    expect(md.split('\n').filter((l) => l.includes('test `TestSettingsMailPanel`'))[0]).toMatch(/^- \[[ x]\] Settings \(Plan 7\) \| /);
+  });
+
   it('the real old UI yields every kind, nothing Unassigned, and every webui_* test file', () => {
     const items = collect();
     for (const k of ['hook', 'value', 'id', 'route', 'confirm', 'freshauth', 'test']) expect(items.some((i) => i.kind === k), k).toBe(true);
