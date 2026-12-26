@@ -17,10 +17,7 @@ export type ShownOnceBox = {
 
 export const SHOWN_ONCE_FLASH_MS = 60_000;
 
-const entries = new Map<
-  string,
-  { box: ShownOnceBox; timer: ReturnType<typeof setTimeout> }
->();
+const entries = new Map<string, { box: ShownOnceBox; timer: ReturnType<typeof setTimeout> }>();
 let listening = false;
 
 function dropAll(): void {
@@ -30,8 +27,8 @@ function dropAll(): void {
 
 /** Keep box for user until it is taken, the page hides, or 60 s pass (a second put replaces it). */
 export function putShownOnce(user: string, box: ShownOnceBox): void {
-  if (typeof window !== "undefined" && !listening) {
-    window.addEventListener("pagehide", dropAll);
+  if (typeof window !== 'undefined' && !listening) {
+    window.addEventListener('pagehide', dropAll);
     listening = true;
   }
   const old = entries.get(user);

@@ -1,4 +1,4 @@
-"use client";
+'use client';
 
 /**
  * The one read of GET /api/directory on people.<domain> (9a–9d use it
@@ -7,22 +7,17 @@
  * Administrators get DirectoryView, anyone else the allow-listed
  * DirectoryPeopleView; the server decides which.
  */
-import { useQuery, type QueryClient } from "@tanstack/react-query";
-import {
-  api,
-  unwrap,
-  type DirectoryView,
-  type components,
-} from "@portcullis/api";
-import type { PickSource } from "./pick";
+import { useQuery, type QueryClient } from '@tanstack/react-query';
+import { api, unwrap, type DirectoryView, type components } from '@portcullis/api';
+import type { PickSource } from './pick';
 
-export type DirectoryPeopleView = components["schemas"]["DirectoryPeopleView"];
+export type DirectoryPeopleView = components['schemas']['DirectoryPeopleView'];
 export type AnyDirectoryView = DirectoryView | DirectoryPeopleView;
 
-export const DIRECTORY_KEY = ["directory"] as const;
+export const DIRECTORY_KEY = ['directory'] as const;
 
 export async function fetchDirectory(): Promise<AnyDirectoryView> {
-  return unwrap<AnyDirectoryView>(await api.GET("/api/directory"));
+  return unwrap<AnyDirectoryView>(await api.GET('/api/directory'));
 }
 
 export function useDirectory() {
@@ -57,8 +52,8 @@ export function pickSource(dir: SourceView | null | undefined): PickSource {
   return {
     people: (dir.users || []).map((u) => ({
       name: u.username,
-      display: u.display_name || "",
-      email: u.email || "",
+      display: u.display_name || '',
+      email: u.email || '',
       protected: !!u.protected,
     })),
     groups: (dir.groups || []).map((g) => ({

@@ -263,7 +263,13 @@ describe('the callback and the opener together', () => {
 
   it('stateless callbacks: refused from another source or origin, and on a proof flow', async () => {
     const stateless = callbackMessage('?kc_action_status=success')!;
-    expect(stateless).toEqual({ type: 'portcullis-fresh-auth', code: '', state: '', error: '', kc_action_status: 'success' });
+    expect(stateless).toEqual({
+      type: 'portcullis-fresh-auth',
+      code: '',
+      state: '',
+      error: '',
+      kc_action_status: 'success',
+    });
 
     // An action flow: another source, another origin are ignored; the flow keeps waiting.
     const action = track(freshAuth(FA, { kcAction: 'CONFIGURE_TOTP' }));
@@ -300,7 +306,11 @@ describe('the callback and the opener together', () => {
       error: '',
       kc_action_status: 'cancelled',
     });
-    expect(callbackMessage('?kc_action_status=success')).toMatchObject({ code: '', state: '', kc_action_status: 'success' });
+    expect(callbackMessage('?kc_action_status=success')).toMatchObject({
+      code: '',
+      state: '',
+      kc_action_status: 'success',
+    });
     expect(callbackMessage('?code=c&state=s')).toMatchObject({ code: 'c', kc_action_status: '' });
     expect(callbackMessage('')).toBeNull();
 

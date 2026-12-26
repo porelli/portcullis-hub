@@ -1,4 +1,4 @@
-"use client";
+'use client';
 
 /**
  * The people fresh sign-in (Plan 9.0 Review Focus 4): Plan 1's freshAuth
@@ -15,8 +15,8 @@
  *   KC_ACTION allowlist opens an action.
  * - Unmount cancels the flow this hook started (never another's).
  */
-import * as React from "react";
-import { useSession } from "../shell/session";
+import * as React from 'react';
+import { useSession } from '../shell/session';
 import {
   freshAuth,
   cancelFreshAuth,
@@ -24,18 +24,15 @@ import {
   type FreshAuthInfo,
   type FreshAuthOptions,
   type FreshAuthResult,
-} from "../freshauth/opener";
+} from '../freshauth/opener';
 
-export const IMPERSONATING_FRESH_TEXT =
-  "A fresh sign-in can't be made while you're signed in as someone else.";
+export const IMPERSONATING_FRESH_TEXT = "A fresh sign-in can't be made while you're signed in as someone else.";
 
 // The hook instance whose flow is the newest one started here (a newer
 // flow cancels the older one at once, before its promise settles).
 let newest: object | null = null;
 
-export function usePeopleFresh(
-  fa?: FreshAuthInfo | null,
-): (opts?: FreshAuthOptions) => Promise<FreshAuthResult> {
+export function usePeopleFresh(fa?: FreshAuthInfo | null): (opts?: FreshAuthOptions) => Promise<FreshAuthResult> {
   const session = useSession();
   const impersonating = !!session.impersonation;
   const info = fa ?? session.fresh_auth;
@@ -50,15 +47,12 @@ export function usePeopleFresh(
         cancelFreshAuth();
       }
     },
-    [],
+    []
   );
 
   return React.useCallback(
     (opts?: FreshAuthOptions) => {
-      if (impersonating)
-        return Promise.reject(
-          new FreshAuthError("impersonating", IMPERSONATING_FRESH_TEXT),
-        );
+      if (impersonating) return Promise.reject(new FreshAuthError('impersonating', IMPERSONATING_FRESH_TEXT));
       const p = freshAuth(info, opts);
       mine.current = p;
       newest = mine;
@@ -68,6 +62,6 @@ export function usePeopleFresh(
       p.then(clear, clear);
       return p;
     },
-    [impersonating, info],
+    [impersonating, info]
   );
 }

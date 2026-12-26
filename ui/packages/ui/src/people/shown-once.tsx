@@ -1,4 +1,4 @@
-"use client";
+'use client';
 
 /**
  * <ShownOnceSecret>: the mockup's oncebox (gen/pbase.py), the old UI's
@@ -6,24 +6,25 @@
  * command) with Copy and Done.
  *
  * The value lives only in its props (the caller's React state): it is never
- * written to storage, the URL, the TanStack cache or a log. Done, Esc,
- * pagehide and unmount call onDone (once), which must drop it.
+ * written to storage, the URL, the TanStack cache or a log. Done, Esc
+ * (from inside the box), pagehide and unmount call onDone (once), which
+ * must drop it.
  *
  * People dialogs and sheets: Plan 1's Dialog / Sheet with
  * closeProps={PD_DIALOG_CLOSE} (the old data-act="dialog-close") and a title
  * with id={PD_DIALOG_TITLE_ID} (Radix labels the dialog with it).
  */
-import * as React from "react";
-import { Copy, Lock } from "lucide-react";
-import { Button } from "../button";
-import { Input } from "../input";
-import { toast } from "../toast";
-import { cn } from "../lib/utils";
+import * as React from 'react';
+import { Copy, Lock } from 'lucide-react';
+import { Button } from '../button';
+import { Input } from '../input';
+import { toast } from '../toast';
+import { cn } from '../lib/utils';
 
 /** The close control's hook on every people dialog and sheet. */
-export const PD_DIALOG_CLOSE = { "data-act": "dialog-close" } as const;
+export const PD_DIALOG_CLOSE = { 'data-act': 'dialog-close' } as const;
 /** The title id of every people dialog and sheet. */
-export const PD_DIALOG_TITLE_ID = "pd-dialog-title";
+export const PD_DIALOG_TITLE_ID = 'pd-dialog-title';
 
 export type ShownOnceSecretProps = {
   title: React.ReactNode;
@@ -36,14 +37,7 @@ export type ShownOnceSecretProps = {
   mono?: boolean;
 };
 
-export function ShownOnceSecret({
-  title,
-  value,
-  meta,
-  onDone,
-  extra,
-  mono = true,
-}: ShownOnceSecretProps) {
+export function ShownOnceSecret({ title, value, meta, onDone, extra, mono = true }: ShownOnceSecretProps) {
   const inputRef = React.useRef<HTMLInputElement>(null);
   const onDoneRef = React.useRef(onDone);
   React.useLayoutEffect(() => {
@@ -65,20 +59,13 @@ export function ShownOnceSecret({
 
   // StrictMode's test unmount is followed at once by a mount of the same
   // instance: the unmount's finish waits a tick, and that mount calls it off.
-  const unmounting = React.useRef<ReturnType<typeof setTimeout> | undefined>(
-    undefined,
-  );
+  const unmounting = React.useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   React.useEffect(() => {
     clearTimeout(unmounting.current);
     unmounting.current = undefined;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") finish();
-    };
-    window.addEventListener("pagehide", finish);
-    document.addEventListener("keydown", onKey);
+    window.addEventListener('pagehide', finish);
     return () => {
-      window.removeEventListener("pagehide", finish);
-      document.removeEventListener("keydown", onKey);
+      window.removeEventListener('pagehide', finish);
       unmounting.current = setTimeout(finish, 0);
     };
   }, [finish]);
@@ -86,7 +73,7 @@ export function ShownOnceSecret({
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(value);
-      toast.success("Copied.");
+      toast.success('Copied.');
     } catch {
       // The browser refused: the value is selected, to copy by hand.
       const el = inputRef.current;
@@ -100,6 +87,11 @@ export function ShownOnceSecret({
   return (
     <section
       role="region"
+      // Esc only from inside the box: an Esc that closes another menu or
+      // dialog elsewhere on the page keeps the secret.
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') finish();
+      }}
       aria-label="One-time secret"
       className="rounded-lg border border-border bg-surface-2 p-4"
     >
@@ -116,7 +108,7 @@ export function ShownOnceSecret({
           readOnly
           value={value}
           aria-labelledby={titleId}
-          className={cn("min-w-0 flex-1", mono && "font-mono")}
+          className={cn('min-w-0 flex-1', mono && 'font-mono')}
           onFocus={(e) => e.currentTarget.select()}
         />
         <Button
@@ -124,7 +116,7 @@ export function ShownOnceSecret({
           size="sm"
           data-act="copy-secret"
           onClick={() => void copy()}
-          style={{ minHeight: "var(--pc-touch)" }}
+          style={{ minHeight: 'var(--pc-touch)' }}
         >
           <Copy className="h-4 w-4" aria-hidden="true" />
           Copy
@@ -135,16 +127,12 @@ export function ShownOnceSecret({
           variant="outline"
           data-act="hide-secret"
           onClick={finish}
-          style={{ minHeight: "var(--pc-touch)" }}
+          style={{ minHeight: 'var(--pc-touch)' }}
         >
           Done
         </Button>
       </div>
-      {meta ? (
-        <div className="pd-secret-meta mt-1.5 text-sm text-text-muted">
-          {meta}
-        </div>
-      ) : null}
+      {meta ? <div className="pd-secret-meta mt-1.5 text-sm text-text-muted">{meta}</div> : null}
       {extra}
     </section>
   );

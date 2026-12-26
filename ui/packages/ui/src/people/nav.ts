@@ -11,19 +11,19 @@ import {
   Terminal,
   Settings,
   type LucideIcon,
-} from "lucide-react";
-import type { Session } from "@portcullis/api";
-import type { NavItem } from "../shell/app-shell";
-import { safeURL } from "../lib/safe-url";
-import type { Roles } from "./roles";
-import { has } from "./roles";
+} from 'lucide-react';
+import type { Session } from '@portcullis/api';
+import type { NavItem } from '../shell/app-shell';
+import { safeURL } from '../lib/safe-url';
+import type { Roles } from './roles';
+import { has } from './roles';
 
 type PeopleNavItem = {
   key: string;
   href: string;
   label: string;
   icon: LucideIcon;
-  who: "all" | "ssh" | "admin";
+  who: 'all' | 'ssh' | 'admin';
   /** Other routes the item is current on. */
   match?: string[];
 };
@@ -35,49 +35,49 @@ type PeopleNavItem = {
 export const PEOPLE_NAV: readonly PeopleNavItem[] = [
   // People is also current on the person and invite pages (/people/?name=…, /people/?action=new…).
   {
-    key: "people",
-    href: "/",
-    label: "People",
+    key: 'people',
+    href: '/',
+    label: 'People',
     icon: Users,
-    who: "all",
-    match: ["/people/"],
+    who: 'all',
+    match: ['/people/'],
   },
   {
-    key: "groups",
-    href: "/groups/",
-    label: "Groups",
+    key: 'groups',
+    href: '/groups/',
+    label: 'Groups',
     icon: UsersRound,
-    who: "all",
+    who: 'all',
   },
-  { key: "org", href: "/org/", label: "Org chart", icon: Network, who: "all" },
+  { key: 'org', href: '/org/', label: 'Org chart', icon: Network, who: 'all' },
   {
-    key: "myapps",
-    href: "/my-apps/",
-    label: "My apps",
+    key: 'myapps',
+    href: '/my-apps/',
+    label: 'My apps',
     icon: AppWindow,
-    who: "all",
+    who: 'all',
   },
   {
-    key: "signin",
-    href: "/signin/",
-    label: "Sign-in",
+    key: 'signin',
+    href: '/signin/',
+    label: 'Sign-in',
     icon: KeyRound,
-    who: "all",
+    who: 'all',
   },
-  { key: "vpn", href: "/vpn/", label: "VPN devices", icon: Wifi, who: "all" },
+  { key: 'vpn', href: '/vpn/', label: 'VPN devices', icon: Wifi, who: 'all' },
   {
-    key: "ssh",
-    href: "/ssh/",
-    label: "SSH access",
+    key: 'ssh',
+    href: '/ssh/',
+    label: 'SSH access',
     icon: Terminal,
-    who: "ssh",
+    who: 'ssh',
   },
   {
-    key: "setup",
-    href: "/setup/",
-    label: "Setup",
+    key: 'setup',
+    href: '/setup/',
+    label: 'Setup',
     icon: Settings,
-    who: "admin",
+    who: 'admin',
   },
 ] as const;
 
@@ -89,14 +89,14 @@ export function peopleNav(r: Roles): NavItem[] {
   const items: NavItem[] = [];
 
   for (const item of PEOPLE_NAV) {
-    if (item.who === "admin" && !r.admin) continue;
-    if (item.who === "ssh" && !has(r, "ssh_access")) continue;
+    if (item.who === 'admin' && !r.admin) continue;
+    if (item.who === 'ssh' && !has(r, 'ssh_access')) continue;
 
     items.push({
       href: item.href,
       label: item.label,
       icon: item.icon,
-      native: item.key === "vpn",
+      native: item.key === 'vpn',
       ...(item.match ? { match: item.match } : {}),
     });
   }
@@ -105,7 +105,7 @@ export function peopleNav(r: Roles): NavItem[] {
 }
 
 type OtherSite = {
-  key: "portal" | "hub";
+  key: 'portal' | 'hub';
   label: string;
   href: string;
 };
@@ -122,7 +122,7 @@ export function otherSites(s: Session, r: Roles): OtherSite[] {
   if (s.domain && /^[a-z0-9.-]+$/.test(s.domain)) {
     const portalHref = safeURL(`https://${s.domain}/`);
     if (portalHref) {
-      sites.push({ key: "portal", label: "Portal", href: portalHref });
+      sites.push({ key: 'portal', label: 'Portal', href: portalHref });
     }
   }
 
@@ -130,7 +130,7 @@ export function otherSites(s: Session, r: Roles): OtherSite[] {
   if (r.admin && s.hub_url) {
     const hubHref = safeURL(s.hub_url);
     if (hubHref) {
-      sites.push({ key: "hub", label: "Hub", href: hubHref });
+      sites.push({ key: 'hub', label: 'Hub', href: hubHref });
     }
   }
 

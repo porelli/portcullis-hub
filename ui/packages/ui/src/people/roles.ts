@@ -1,20 +1,13 @@
 /**
  * People roles: extracting them from the session and checking permissions.
  */
-import * as React from "react";
-import type { Session } from "@portcullis/api";
-import { useSession } from "../shell/session";
+import * as React from 'react';
+import type { Session } from '@portcullis/api';
+import { useSession } from '../shell/session';
 
-export type Perm =
-  "edit_details" | "invite" | "remove" | "sign_in_help" | "ssh_access";
+export type Perm = 'edit_details' | 'invite' | 'remove' | 'sign_in_help' | 'ssh_access';
 
-export const PERMS: readonly Perm[] = [
-  "edit_details",
-  "invite",
-  "remove",
-  "sign_in_help",
-  "ssh_access",
-] as const;
+export const PERMS: readonly Perm[] = ['edit_details', 'invite', 'remove', 'sign_in_help', 'ssh_access'] as const;
 
 const PERMS_SET = new Set<string>(PERMS);
 
@@ -29,7 +22,7 @@ export type Roles = {
  * On the people listener, admin comes only from roles.admin === true (never from is_admin alone).
  */
 export function rolesOf(s: Session): Roles {
-  if (!s.roles || typeof s.roles !== "object") {
+  if (!s.roles || typeof s.roles !== 'object') {
     return { admin: false, perms: new Set() };
   }
 
@@ -42,7 +35,7 @@ export function rolesOf(s: Session): Roles {
 
   const perms = new Set<Perm>();
   for (const p of permsArray) {
-    if (typeof p === "string" && PERMS_SET.has(p)) {
+    if (typeof p === 'string' && PERMS_SET.has(p)) {
       perms.add(p as Perm);
     }
   }

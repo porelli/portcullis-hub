@@ -1,8 +1,8 @@
 /**
  * People links: person and group hrefs, absolute people/hub URLs, and ref hrefs for in_use refusals.
  */
-import type { Session, InUseRef } from "@portcullis/api";
-import { safeURL } from "../lib/safe-url";
+import type { Session, InUseRef } from '@portcullis/api';
+import { safeURL } from '../lib/safe-url';
 
 const enc = encodeURIComponent;
 
@@ -25,7 +25,7 @@ export function groupHref(name: string): string {
  * Used from other exports, never from location.host.
  */
 export function peopleAbs(s: Session, path: string): string {
-  const base = s.people_url.replace(/\/*$/, "");
+  const base = s.people_url.replace(/\/*$/, '');
   return base + path;
 }
 
@@ -35,8 +35,8 @@ export function peopleAbs(s: Session, path: string): string {
  */
 export function hubHref(s: Session, path: string): string {
   const base = safeURL(s.hub_url);
-  if (!base) return "";
-  return base.replace(/\/*$/, "") + path;
+  if (!base) return '';
+  return base.replace(/\/*$/, '') + path;
 }
 
 /**
@@ -46,7 +46,7 @@ export function hubLinkProps(newTab: boolean): {
   target?: string;
   rel?: string;
 } {
-  return newTab ? { target: "_blank", rel: "noopener noreferrer" } : {};
+  return newTab ? { target: '_blank', rel: 'noopener noreferrer' } : {};
 }
 
 /**
@@ -56,11 +56,11 @@ export function hubLinkProps(newTab: boolean): {
  */
 export function peopleRefHref(s: Session, ref: InUseRef): string | undefined {
   switch (ref.kind) {
-    case "group":
+    case 'group':
       return groupHref(ref.id);
-    case "person":
+    case 'person':
       return personHref(ref.id);
-    case "instance": {
+    case 'instance': {
       const href = hubHref(s, `/apps/instance/?id=${enc(ref.id)}`);
       return href || undefined;
     }

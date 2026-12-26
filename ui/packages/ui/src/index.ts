@@ -76,12 +76,7 @@ export { OtherSites } from './people/other-sites';
 export { personHref, groupHref, peopleAbs, hubHref, hubLinkProps, peopleRefHref } from './people/links';
 export { safeURL } from './lib/safe-url';
 // The people kit (Plan 9.0 Task 5): 9a–9g build on these.
-export {
-  ShownOnceSecret,
-  PD_DIALOG_CLOSE,
-  PD_DIALOG_TITLE_ID,
-  type ShownOnceSecretProps,
-} from './people/shown-once';
+export { ShownOnceSecret, PD_DIALOG_CLOSE, PD_DIALOG_TITLE_ID, type ShownOnceSecretProps } from './people/shown-once';
 export { putShownOnce, takeShownOnce, SHOWN_ONCE_FLASH_MS, type ShownOnceBox } from './people/shown-once-flash';
 export { useDay, dayIn, utcHHMM } from './people/time';
 export {
