@@ -714,7 +714,7 @@
   "Apps, Marketplace, instance pages (Plan 3) | test `TestRecordAddedJS`": "ui/apps/hub/test/settings-records.test.ts::a reserved record joins the draft and its base (TestRecordAddedJS)",
   "Apps, Marketplace, instance pages (Plan 3) | test `TestRecordEditJS`": "ui/apps/hub/test/settings-records.test.ts::an edit lands in the values; an empty one clears the field (TestRecordEditJS)",
   "Apps, Marketplace, instance pages (Plan 3) | test `TestRecordsHtmlJS`": "ui/apps/hub/test/settings-records.test.ts::records html words (TestRecordsHtmlJS)",
-  "Apps, Marketplace, instance pages (Plan 3) | confirm `'Leave ' + (inst ? instName(inst) : pageCtx.id) + '? Its unsaved changes are lo…`": "ui/apps/hub/components/instance/leave-guard.test.tsx::the guard confirm is the old words with Stay focused",
+  "Apps, Marketplace, instance pages (Plan 3) | confirm `'Leave ' + (inst ? instName(inst) : pageCtx.id) + '? Its unsaved changes are lo…`": "ui/packages/ui/src/shell/leave-guard.test.tsx::the guard confirm is the old words with Stay focused",
   "Backups (Plan 4) | test `TestBackupsCoreCard`": "ui/apps/hub/components/backups/core-card.test.tsx::core card states",
   "Backups (Plan 4) | test `TestBackupsTabWired`": "ui/apps/hub/components/backups/backups-page.test.tsx::renders in #backups-root with three sections",
   "Backups (Plan 4) | id `#tab-backups`": "ui/apps/hub/test/layout.test.tsx::nav: #backups-tab [data-badge=backups] is amber with its label",
@@ -1357,5 +1357,7 @@
   "people.<domain> (Plan 9) | route `/^#people\\/(.+)$/`": "ui/e2e/people-shell.spec.ts::old tabs land",
   "people.<domain> (Plan 9) | route `/^#groups(?:\\/(.+))?$/`": "ui/e2e/people-shell.spec.ts::old tabs land",
   "people.<domain> (Plan 9) | route `/^#users\\/([^?]+)(?:\\?(password|invite))?$/`": "ui/e2e/people-shell.spec.ts::old tabs land",
-  "people.<domain> (Plan 9) | route `/^#invite(?:\\?(.*))?$/`": "ui/e2e/people-shell.spec.ts::old tabs land"
+  "people.<domain> (Plan 9) | route `/^#invite(?:\\?(.*))?$/`": "ui/e2e/people-shell.spec.ts::old tabs land",
+  "people.<domain> (Plan 9) | id `#pd-orgfield`": "ui/apps/people/components/org/org-page.test.tsx::Chart by appears with two person fields",
+  "people.<domain> (Plan 9) | value `data-on=\"org-field\"`": "ui/apps/people/components/org/org-page.test.tsx::Chart by appears with two person fields"
 }

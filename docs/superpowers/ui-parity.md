@@ -19,8 +19,8 @@ Columns: area | item | old source file:line | old test files | new test.
 | Access (Plan 6) | 49 / 49 |
 | Settings (Plan 7) | 482 / 482 |
 | Audit + confirm page (Plan 8) | 27 / 27 |
-| people.<domain> (Plan 9) | 71 / 456 |
-| Total | 1396 / 1806 |
+| people.<domain> (Plan 9) | 73 / 456 |
+| Total | 1398 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -368,7 +368,7 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-action` | web/index.html:4304 | webui_records_test.go | new test: ui/apps/hub/components/settings/editors/secret.test.tsx::secret: Replace shows a password field, Cancel empties it
 - [x] Apps, Marketplace, instance pages (Plan 3) | value `data-action="discard"` | web/index.html:4304 | — | new test: ui/apps/hub/components/settings/settings-tab.test.tsx::Discard restores the panel and empties secrets
 - [x] Apps, Marketplace, instance pages (Plan 3) | value `data-ipane="expert"` | web/index.html:4306 | — | new test: ui/apps/hub/components/instance/tab-bar.test.tsx::tab bar: data-ptab / data-ipane, aria-current, phone scroll
-- [x] Apps, Marketplace, instance pages (Plan 3) | confirm `'Leave ' + (inst ? instName(inst) : pageCtx.id) + '? Its unsaved changes are lo…` | web/index.html:4313 | — | new test: ui/apps/hub/components/instance/leave-guard.test.tsx::the guard confirm is the old words with Stay focused
+- [x] Apps, Marketplace, instance pages (Plan 3) | confirm `'Leave ' + (inst ? instName(inst) : pageCtx.id) + '? Its unsaved changes are lo…` | web/index.html:4313 | — | new test: ui/packages/ui/src/shell/leave-guard.test.tsx::the guard confirm is the old words with Stay focused
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-opt` | web/index.html:4320 | — | new test: ui/apps/hub/components/settings/editors/option-field.test.tsx::each data-part renders and reports canonical values
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-page-tab-go` | web/index.html:4336 | — | new test: ui/apps/hub/components/instance/instance-notices.test.tsx::notices for failed, deleting, restoring and refused compat
 - [x] Apps, Marketplace, instance pages (Plan 3) | value `data-page-tab-go="delete"` | web/index.html:4336 | webui_backups_test.go, webui_servers_test.go | new test: ui/apps/hub/components/instance/instance-notices.test.tsx::notices for failed, deleting, restoring and refused compat
@@ -1585,8 +1585,8 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] people.<domain> (Plan 9) | value `data-act="rule-save"` | web/directory.js:2610 | — | new test: —
 - [ ] people.<domain> (Plan 9) | value `data-act="convert-review"` | web/directory.js:2647 | — | new test: —
 - [ ] people.<domain> (Plan 9) | value `data-act="convert-apply"` | web/directory.js:2677 | — | new test: —
-- [ ] people.<domain> (Plan 9) | id `#pd-orgfield` | web/directory.js:2763 | — | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-on="org-field"` | web/directory.js:2763 | — | new test: —
+- [x] people.<domain> (Plan 9) | id `#pd-orgfield` | web/directory.js:2763 | — | new test: ui/apps/people/components/org/org-page.test.tsx::Chart by appears with two person fields
+- [x] people.<domain> (Plan 9) | value `data-on="org-field"` | web/directory.js:2763 | — | new test: ui/apps/people/components/org/org-page.test.tsx::Chart by appears with two person fields
 - [ ] people.<domain> (Plan 9) | id `#pd-fields-h` | web/directory.js:2797 | — | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-fieldrow` | web/directory.js:2802 | — | new test: —
 - [ ] people.<domain> (Plan 9) | value `data-act="field-save"` | web/directory.js:2810 | — | new test: —

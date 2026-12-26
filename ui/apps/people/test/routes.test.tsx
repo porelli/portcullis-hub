@@ -70,9 +70,10 @@ describe('people routes', () => {
 
     serve(BOB);
     r = renderWithSession(<OrgPage />);
+    // /org/: 9d's chart (components/org/org-page.test.tsx), inside its panel.
     expect(await screen.findByRole('heading', { level: 1, name: 'Org chart' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Built in Plan 9d' })).toBeInTheDocument();
     expect(r.container.querySelector('[data-panel="org"]')).not.toBeNull();
+    expect(screen.queryByText(/Built in Plan/)).toBeNull();
   });
 
   it('/people/ picks person with a name, invite without', async () => {
