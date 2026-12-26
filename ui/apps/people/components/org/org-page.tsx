@@ -25,19 +25,21 @@ import { DirectoryGate } from './directory-gate';
 import { OrgNode } from './org-node';
 
 /** The indent of nesting level depth (0 = a root's reports): phones stop after 4 levels, wider screens after 12. */
-function indent(depth: number): string {
-  const phone = depth < 4 ? 'pl-4' : 'pl-0';
-  const wide = depth < 12 ? 'md:pl-6' : 'md:pl-0';
-  return `${phone} ${wide}`;
+export function indent(depth: number): string {
+  if (depth <= 0) return '';
+  // 16 px a level (a margin and a padding of 8, the line between them).
+  const phone = depth <= 4 ? 'ml-2 pl-2 border-l' : 'ml-0 pl-0 border-l-0';
+  const wide = depth <= 12 ? 'md:ml-3 md:pl-3 md:border-l' : 'md:ml-0 md:pl-0 md:border-l-0';
+  return `border-border ${phone} ${wide}`;
 }
 
 type Ctx = { chart: Chart; display: Map<string, string> };
 
 function Tree({ nodes, depth, ctx }: { nodes: Node[]; depth: number; ctx: Ctx }) {
   return (
-    <ul className={depth ? `${indent(depth - 1)} border-l border-border` : undefined}>
+    <ul data-depth={depth} className={indent(depth) || undefined}>
       {nodes.map((n) => (
-        <li key={n.username} className={depth ? 'pl-2' : undefined}>
+        <li key={n.username}>
           <OrgNode
             username={n.username}
             display={ctx.display.get(n.username)}

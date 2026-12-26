@@ -135,6 +135,27 @@ describe('OrgPage', () => {
     expect((await axe(r.container, AXE)).violations).toEqual([]);
   });
 
+  it('a 300-deep chain renders; indents stop after 4 levels (12 from md)', async () => {
+    const chain = Array.from({ length: 300 }, (_, i) => ({
+      ...USERS[0]!,
+      username: `u${i}`,
+      display_name: '',
+      attrs: (i ? { manager: [`u${i - 1}`] } : {}) as Record<string, string[]>,
+    }));
+    serve('bob', dirView({ users: chain, cycles: [] }));
+    const r = renderWithSession(<OrgPage />);
+    await screen.findByRole('link', { name: 'u299' });
+    const ul = (d: number) => r.container.querySelector(`ul[data-depth="${d}"]`)!;
+    expect(ul(1).className).toContain('pl-2');
+    expect(ul(4).className).toContain('pl-2');
+    expect(ul(5).className).toContain('pl-0');
+    expect(ul(5).className).toContain('md:pl-3');
+    expect(ul(12).className).toContain('md:pl-3');
+    expect(ul(13).className).toContain('md:pl-0');
+    expect(ul(299).className).toContain('md:pl-0');
+    expect(r.container.querySelectorAll('a[data-act="open-user"]')).toHaveLength(300);
+  });
+
   it('nobody charted yet, others and the failed read', async () => {
     serve('bob', dirView({ users: [{ ...USERS[0]!, attrs: {} }], cycles: [] }));
     renderWithSession(<OrgPage />);

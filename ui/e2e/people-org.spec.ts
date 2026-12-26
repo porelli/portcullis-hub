@@ -21,6 +21,7 @@ import type { Page } from '@playwright/test';
 import { allowFailedLoad } from './apps-fixtures';
 import { PEOPLE_HEADER, PEOPLE_URL } from './fixtures-hub';
 import { expect, expectNoA11yViolations, expectNoHorizontalScroll, settle, test } from './helpers';
+import { answer, onPeople, peopleFixture } from './people-fixtures';
 import { IN_USE_TEXT, routeOrg } from './people-org-fixtures';
 
 const isPhone = (page: Page) => (page.viewportSize()?.width ?? 0) < 768;
@@ -261,6 +262,29 @@ for (const theme of ['dark', 'light'] as const) {
       await bob.click();
       await expect(page).toHaveURL(`${PEOPLE_URL}people/?name=bob`);
       expect(routes.sent.filter((s) => s.path.startsWith('/api/directory'))).toEqual([]);
+    });
+
+    test('a deep chain never scrolls sideways', async ({ page }) => {
+      await routeOrg(page, 'org', 'bob');
+      // 60 people in one chain under the recorded directory (registered later: wins).
+      const view = peopleFixture<{ users: { username: string; attrs: Record<string, string[]> }[] }>(
+        '_api_directory_org_bob.json'
+      );
+      const first = view.users[0]!;
+      const chain = Array.from({ length: 60 }, (_, i) => ({
+        ...first,
+        username: `deep${i}`,
+        display_name: `Deep person number ${i}`,
+        self: undefined,
+        admin: undefined,
+        attrs: { manager: [i ? `deep${i - 1}` : 'zoe'] },
+      }));
+      await page.route(onPeople('/api/directory'), (r) =>
+        r.request().method() === 'GET' ? answer(r, { ...view, users: [...view.users, ...chain] }) : r.fallback()
+      );
+      await open(page, 'org/');
+      await expect(page.locator('a[data-user="deep59"]')).toBeVisible();
+      await checks(page);
     });
 
     test('phone', async ({ page }) => {
