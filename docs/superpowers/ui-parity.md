@@ -19,8 +19,8 @@ Columns: area | item | old source file:line | old test files | new test.
 | Access (Plan 6) | 49 / 49 |
 | Settings (Plan 7) | 482 / 482 |
 | Audit + confirm page (Plan 8) | 27 / 27 |
-| people.<domain> (Plan 9) | 155 / 455 |
-| Total | 1481 / 1806 |
+| people.<domain> (Plan 9) | 167 / 455 |
+| Total | 1493 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -1485,21 +1485,21 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] people.<domain> (Plan 9) | hook `data-msi-person` | web/directory.js:1106 | — | new test: ui/apps/people/components/person/signin-card.test.tsx::exactly what can allows
 - [x] people.<domain> (Plan 9) | hook `data-pp-sign-fallback` | web/directory.js:1106 | — | new test: ui/apps/people/components/person/signin-card.test.tsx::a read error shows Try again in the fallback place
 - [x] people.<domain> (Plan 9) | hook `data-pw-hint` | web/directory.js:1111 | webui_mysignin_test.go, webui_signin_test.go | new test: ui/apps/people/components/person/password-sheet.test.tsx::generate or set; an administrator needs the typed name; the hint in both wordings
-- [ ] people.<domain> (Plan 9) | hook `data-pp-mail-body` | web/directory.js:1118 | — | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-pp-mail` | web/directory.js:1118 | — | new test: —
-- [ ] people.<domain> (Plan 9) | id `#pd-pp-mail-h` | web/directory.js:1118 | — | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-pp-ssh` | web/directory.js:1121 | — | new test: —
+- [x] people.<domain> (Plan 9) | hook `data-pp-mail-body` | web/directory.js:1118 | — | new test: ui/apps/people/components/person/mail-card.test.tsx::addresses, aliases for admins, rows by state, Revoke asks; only the person creates
+- [x] people.<domain> (Plan 9) | hook `data-pp-mail` | web/directory.js:1118 | — | new test: ui/apps/people/components/person/mail-card.test.tsx::addresses, aliases for admins, rows by state, Revoke asks; only the person creates
+- [x] people.<domain> (Plan 9) | id `#pd-pp-mail-h` | web/directory.js:1118 | — | new test: ui/apps/people/components/person/mail-card.test.tsx::addresses, aliases for admins, rows by state, Revoke asks; only the person creates
+- [x] people.<domain> (Plan 9) | hook `data-pp-ssh` | web/directory.js:1121 | — | new test: ui/apps/people/components/person/access-card.test.tsx::VPN rows and the SSH card mounted with its hooks
 - [x] people.<domain> (Plan 9) | id `#pd-pp-hist-h` | web/directory.js:1125 | — | new test: ui/apps/people/components/history/dir-history.test.tsx::entries as text, refresh, empty and error
 - [x] people.<domain> (Plan 9) | value `data-act="gp-hist-reload"` | web/directory.js:1126 | — | new test: ui/apps/people/components/history/dir-history.test.tsx::entries as text, refresh, empty and error
 - [x] people.<domain> (Plan 9) | id `#pa-group` | web/directory.js:1137 | — | new test: ui/apps/people/components/person/add-to-group-dialog.test.tsx::a candidate in any case goes to its page with pick; anything else is refused
 - [x] people.<domain> (Plan 9) | value `data-pick="group"` | web/directory.js:1137 | webui_picker_test.go, webui_setup_test.go | new test: ui/packages/ui/src/people/pick-input.test.tsx::datalist and data-pick hooks; the problem inline
 - [x] people.<domain> (Plan 9) | value `data-act="add-to-group-go"` | web/directory.js:1138 | — | new test: ui/apps/people/components/person/add-to-group-dialog.test.tsx::a candidate in any case goes to its page with pick; anything else is refused
-- [ ] people.<domain> (Plan 9) | hook `data-pp-aliases` | web/directory.js:1167 | webui_mail_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | id `#pd-pp-aliases` | web/directory.js:1167 | — | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-act="mail-aliases-save"` | web/directory.js:1168 | — | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-id` | web/directory.js:1177 | webui_mail_test.go, webui_records_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-label` | web/directory.js:1177 | — | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-act="mail-pw-revoke"` | web/directory.js:1177 | webui_mail_test.go | new test: —
+- [x] people.<domain> (Plan 9) | hook `data-pp-aliases` | web/directory.js:1167 | webui_mail_test.go | new test: ui/apps/people/components/person/mail-card.test.tsx::addresses, aliases for admins, rows by state, Revoke asks; only the person creates
+- [x] people.<domain> (Plan 9) | id `#pd-pp-aliases` | web/directory.js:1167 | — | new test: ui/apps/people/components/person/mail-card.test.tsx::addresses, aliases for admins, rows by state, Revoke asks; only the person creates
+- [x] people.<domain> (Plan 9) | value `data-act="mail-aliases-save"` | web/directory.js:1168 | — | new test: ui/apps/people/components/person/mail-card.test.tsx::addresses, aliases for admins, rows by state, Revoke asks; only the person creates
+- [x] people.<domain> (Plan 9) | hook `data-id` | web/directory.js:1177 | webui_mail_test.go, webui_records_test.go | new test: ui/apps/people/components/person/mail-card.test.tsx::addresses, aliases for admins, rows by state, Revoke asks; only the person creates
+- [x] people.<domain> (Plan 9) | hook `data-label` | web/directory.js:1177 | — | new test: ui/apps/people/components/person/mail-card.test.tsx::addresses, aliases for admins, rows by state, Revoke asks; only the person creates
+- [x] people.<domain> (Plan 9) | value `data-act="mail-pw-revoke"` | web/directory.js:1177 | webui_mail_test.go | new test: ui/apps/people/components/person/mail-card.test.tsx::addresses, aliases for admins, rows by state, Revoke asks; only the person creates
 - [ ] people.<domain> (Plan 9) | id `#nu-username` | web/directory.js:1291 | — | new test: —
 - [ ] people.<domain> (Plan 9) | id `#nu-email` | web/directory.js:1292 | — | new test: —
 - [ ] people.<domain> (Plan 9) | id `#nu-display` | web/directory.js:1293 | — | new test: —
@@ -1619,7 +1619,7 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] people.<domain> (Plan 9) | confirm `'Mark ' + user + '\'s email as verified? Apps may trust it to recognise them. O…` | web/directory.js:3263 | — | new test: ui/apps/people/components/person/email-line.test.tsx::send, code, confirm, wrong code; mark verified asks
 - [ ] people.<domain> (Plan 9) | confirm `q` | web/directory.js:3297 | — | new test: —
 - [ ] people.<domain> (Plan 9) | confirm `'Let ' + user + ' back into ' + group + '? The kept-out entry goes and the rule…` | web/directory.js:3301 | — | new test: —
-- [ ] people.<domain> (Plan 9) | confirm `'Revoke ' + user + '\'s mail password “' + (b.dataset.label \|\| '') + '”? Mail a…` | web/directory.js:3320 | — | new test: —
+- [x] people.<domain> (Plan 9) | confirm `'Revoke ' + user + '\'s mail password “' + (b.dataset.label \|\| '') + '”? Mail a…` | web/directory.js:3320 | — | new test: ui/apps/people/components/person/mail-card.test.tsx::addresses, aliases for admins, rows by state, Revoke asks; only the person creates
 - [ ] people.<domain> (Plan 9) | confirm `'Stop the list of ' + group + '? Mail to its address bounces from now on.'` | web/directory.js:3330 | — | new test: —
 - [ ] people.<domain> (Plan 9) | confirm `'Make ' + group + ' manual? Its current members stay as they are; the rule and …` | web/directory.js:3342 | — | new test: —
 - [ ] people.<domain> (Plan 9) | confirm `'Discard this import review? Nothing was changed.'` | web/directory.js:3381 | — | new test: —
@@ -1825,7 +1825,7 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] people.<domain> (Plan 9) | fresh-auth `kcAction('replace')` (calls PortcullisFreshAuth.start) | web/mysignin.js:1348 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | fresh-auth `PortcullisFreshAuth.cancel` | web/mysignin.js:1361 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
 - [x] people.<domain> (Plan 9) | fresh-auth `openImpersonate(st)` (calls PortcullisFreshAuth.start) | web/mysignin.js:1370 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: ui/apps/people/components/person/impersonation-dialog.test.tsx::reason checked, fresh sign-in in the click, POST and the top window
-- [ ] people.<domain> (Plan 9) | hook `data-ssh-card` | web/myssh.js:100 | webui_ssh_test.go | new test: —
+- [x] people.<domain> (Plan 9) | hook `data-ssh-card` | web/myssh.js:100 | webui_ssh_test.go | new test: ui/apps/people/components/person/access-card.test.tsx::VPN rows and the SSH card mounted with its hooks
 - [ ] people.<domain> (Plan 9) | confirm `q` | web/myssh.js:108 | webui_ssh_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-ssh-delegate-form` | web/myssh.js:154 | webui_ssh_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-ssh-grant` | web/myssh.js:157 | webui_ssh_test.go | new test: —

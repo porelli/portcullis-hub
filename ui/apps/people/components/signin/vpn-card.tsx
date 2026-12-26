@@ -53,7 +53,7 @@ export function VPNCard({ source, headingId = 'msi-vpn-h' }: { source: VPNSource
       return Array.isArray(r) ? r : (r && r.devices) || [];
     },
   });
-  const [err, setErr] = React.useState('');
+  // A refused removal stays in the confirm (the kit shows onApprove's error).
   const remove = (d: VPNDevice) =>
     void confirm({
       title: `Remove ${d.name}?`,
@@ -62,7 +62,6 @@ export function VPNCard({ source, headingId = 'msi-vpn-h' }: { source: VPNSource
       danger: true,
       onApprove: async () => {
         await requestJSON(source.remove!(d.id), { method: 'DELETE' });
-        setErr('');
         await qc.invalidateQueries({ queryKey: vpnKey(source.list) });
       },
     });
@@ -128,11 +127,6 @@ export function VPNCard({ source, headingId = 'msi-vpn-h' }: { source: VPNSource
             );
           })}
         </ul>
-      )}
-      {err && (
-        <p role="alert" className="text-sm text-danger-text">
-          {err}
-        </p>
       )}
     </div>
   );

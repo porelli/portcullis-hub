@@ -38,6 +38,10 @@ import { PersonHeader } from './person-header';
 import { GroupsCard } from './groups-card';
 import { SignInCard } from './signin-card';
 import { ImpersonationRow } from './impersonation-row';
+import { MailCard } from './mail-card';
+import { AccessCard } from './access-card';
+import { HistoryCard } from './history-card';
+import { DeleteCard } from './delete-card';
 import { AppsCard } from './apps-card';
 import { AddToGroupDialog, type CandidateGroup } from './add-to-group-dialog';
 
@@ -72,7 +76,7 @@ export function PersonPage({ name, action }: PersonPageProps) {
 
   const crumb = (
     <nav aria-label="Breadcrumb" className="text-sm text-text-muted">
-      <Link href="/people/" data-act="people-list" className="underline underline-offset-2">
+      <Link href="/" data-act="people-list" className="underline underline-offset-2">
         People
       </Link>{' '}
       › <Mono>{name}</Mono>
@@ -106,7 +110,7 @@ export function PersonPage({ name, action }: PersonPageProps) {
         <p className="text-sm">
           No such person: <Mono>{name}</Mono>.
         </p>
-        <Link href="/people/" data-act="people-list" className="underline underline-offset-2">
+        <Link href="/" data-act="people-list" className="underline underline-offset-2">
           Back to People
         </Link>
       </div>
@@ -219,6 +223,10 @@ function PersonView({
           }
         />
       )}
+      {sections.mail && <MailCard user={user.username} />}
+      {sections.access && <AccessCard user={user.username} />}
+      {sections.history && <HistoryCard user={user.username} />}
+      {sections.delete && <DeleteCard user={user.username} viewerAdmin={viewerAdmin} />}
       {sections.addToGroup && (
         <AddToGroupDialog
           user={user.username}

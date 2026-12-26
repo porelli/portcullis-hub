@@ -31,6 +31,19 @@ import { SetupLinkDialog } from './setup-link-dialog';
 
 export const personSignInKey = (u: string) => ['person-signin', u] as const;
 
+/** GET /api/directory/users/{u}/signin (the Sign-in card's view; its `can` gates the Mail and Access cards too). */
+export function usePersonSignIn(user: string, enabled = true) {
+  return useQuery({
+    queryKey: personSignInKey(user),
+    retry: false,
+    enabled,
+    queryFn: async () =>
+      unwrap<PersonSignIn>(
+        await api.GET('/api/directory/users/{username}/signin', { params: { path: { username: user } } })
+      ),
+  });
+}
+
 export interface SignInCardProps {
   user: string;
   /** The person is an administrator. */
@@ -61,14 +74,7 @@ export function SignInCard({
 }: SignInCardProps) {
   const qc = useQueryClient();
   const router = useRouter();
-  const q = useQuery({
-    queryKey: personSignInKey(user),
-    retry: false,
-    queryFn: async () =>
-      unwrap<PersonSignIn>(
-        await api.GET('/api/directory/users/{username}/signin', { params: { path: { username: user } } })
-      ),
-  });
+  const q = usePersonSignIn(user);
   const [status, setStatus] = React.useState<{ text: string; warn?: boolean }>({ text: '' });
   const [dialog, setDialog] = React.useState<'invite' | 'password' | 'issue' | null>(null);
 

@@ -66,7 +66,8 @@ describe('<PersonPage>', () => {
     expect(p).toHaveTextContent('No such person: nobody.');
     const back = screen.getByRole('link', { name: 'Back to People' });
     expect(back).toHaveAttribute('data-act', 'people-list');
-    expect(back).toHaveAttribute('href', '/people/');
+    // The People list is the root (/people/ without a name is the invite entry).
+    expect(back).toHaveAttribute('href', '/');
     // No read beyond the session and the directory.
     expect(new Set(calls())).toEqual(new Set(['GET /api/session', 'GET /api/directory']));
     expect((await axe(r.container, AXE_RULES)).violations).toEqual([]);
@@ -97,7 +98,7 @@ describe('<PersonPage>', () => {
     await screen.findByRole('heading', { level: 1, name: /Bob Rossi/ });
     const crumb = screen.getByRole('navigation', { name: 'Breadcrumb' });
     expect(crumb).toHaveTextContent('People › bob');
-    expect(crumb.querySelector('a[data-act="people-list"]')).toHaveAttribute('href', '/people/');
+    expect(crumb.querySelector('a[data-act="people-list"]')).toHaveAttribute('href', '/');
     expect(screen.getByText(/since/).parentElement!.textContent).toBe('bob· since 2 Mar· account created by you');
     expect(r.container.querySelector('[data-act="edit-details"]')).not.toBeNull();
     const jump = screen.getByRole('navigation', { name: 'On this page' });

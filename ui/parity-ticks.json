@@ -1440,5 +1440,17 @@
   "people.<domain> (Plan 9) | hook `data-msi-imp`": "ui/apps/people/components/person/impersonation-row.test.tsx::refusal shown with the lock; no offer",
   "people.<domain> (Plan 9) | value `data-msi-act=\"imp-open\"`": "ui/apps/people/components/person/impersonation-row.test.tsx::refusal shown with the lock; no offer",
   "people.<domain> (Plan 9) | hook `data-msi-imp-refusal`": "ui/apps/people/components/person/impersonation-row.test.tsx::refusal shown with the lock; no offer",
-  "people.<domain> (Plan 9) | test `TestImpersonationTimesUTC`": "ui/apps/people/test/person-impersonation.test.ts::UTC whatever the zone"
+  "people.<domain> (Plan 9) | test `TestImpersonationTimesUTC`": "ui/apps/people/test/person-impersonation.test.ts::UTC whatever the zone",
+  "people.<domain> (Plan 9) | hook `data-pp-mail-body`": "ui/apps/people/components/person/mail-card.test.tsx::addresses, aliases for admins, rows by state, Revoke asks; only the person creates",
+  "people.<domain> (Plan 9) | hook `data-pp-mail`": "ui/apps/people/components/person/mail-card.test.tsx::addresses, aliases for admins, rows by state, Revoke asks; only the person creates",
+  "people.<domain> (Plan 9) | id `#pd-pp-mail-h`": "ui/apps/people/components/person/mail-card.test.tsx::addresses, aliases for admins, rows by state, Revoke asks; only the person creates",
+  "people.<domain> (Plan 9) | hook `data-pp-aliases`": "ui/apps/people/components/person/mail-card.test.tsx::addresses, aliases for admins, rows by state, Revoke asks; only the person creates",
+  "people.<domain> (Plan 9) | id `#pd-pp-aliases`": "ui/apps/people/components/person/mail-card.test.tsx::addresses, aliases for admins, rows by state, Revoke asks; only the person creates",
+  "people.<domain> (Plan 9) | value `data-act=\"mail-aliases-save\"`": "ui/apps/people/components/person/mail-card.test.tsx::addresses, aliases for admins, rows by state, Revoke asks; only the person creates",
+  "people.<domain> (Plan 9) | hook `data-id`": "ui/apps/people/components/person/mail-card.test.tsx::addresses, aliases for admins, rows by state, Revoke asks; only the person creates",
+  "people.<domain> (Plan 9) | hook `data-label`": "ui/apps/people/components/person/mail-card.test.tsx::addresses, aliases for admins, rows by state, Revoke asks; only the person creates",
+  "people.<domain> (Plan 9) | value `data-act=\"mail-pw-revoke\"`": "ui/apps/people/components/person/mail-card.test.tsx::addresses, aliases for admins, rows by state, Revoke asks; only the person creates",
+  "people.<domain> (Plan 9) | confirm `'Revoke ' + user + '\\'s mail password “' + (b.dataset.label || '') + '”? Mail a…`": "ui/apps/people/components/person/mail-card.test.tsx::addresses, aliases for admins, rows by state, Revoke asks; only the person creates",
+  "people.<domain> (Plan 9) | hook `data-pp-ssh`": "ui/apps/people/components/person/access-card.test.tsx::VPN rows and the SSH card mounted with its hooks",
+  "people.<domain> (Plan 9) | hook `data-ssh-card`": "ui/apps/people/components/person/access-card.test.tsx::VPN rows and the SSH card mounted with its hooks"
 }
