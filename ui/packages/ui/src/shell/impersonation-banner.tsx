@@ -12,7 +12,7 @@
  *   RECHECK (never a reload); it goes once the session answers none;
  * - Stop (people listener): "Stopping…" with the button off, then the
  *   answer's sign_out as a POST form (enctype text/plain, no fields:
- *   contract §5 "Sign out"); "Couldn't stop: <reason>. Try again."; a 404
+ *   contract §5 "Sign out"); "Couldn’t stop: <reason>. Try again."; a 404
  *   is "This session has already ended.";
  * - unknown: the session read failed (the people app renders the banner
  *   outside SessionProvider's gate): a link to the Stop page;
@@ -50,9 +50,16 @@ function leftText(expiresAt: string, now: number): string {
   return n > 0 ? `${n} min left` : 'ending…';
 }
 
+/** The admin's reason, or '' when there is none (then the line has no reason segment). */
+function reasonOf(imp: SessionImpersonation): string {
+  return typeof imp.reason === 'string' ? imp.reason : '';
+}
+
 /** The banner's fixed line (D43), as text: what data-imp-msg reads (without the Stop button). */
 export function bannerText(imp: SessionImpersonation, now: number): string {
-  return `You are signed in as ${imp.target} (by ${imp.admin}) · reason “${imp.reason ?? ''}” · ${leftText(imp.expires_at, now)}`;
+  const reason = reasonOf(imp);
+  const why = reason ? ` · reason “${reason}”` : '';
+  return `You are signed in as ${imp.target} (by ${imp.admin})${why} · ${leftText(imp.expires_at, now)}`;
 }
 
 /** The end time as HH:MM UTC (impersonation times are UTC: notes ambiguity 7), or null. */
@@ -134,7 +141,7 @@ function useNow(expiresAt: string, onEnding: () => void): number {
  * - 'ended': nothing running any more and no sign-out posted: `already`
  *   when the Hub answered 404 (expired, stopped elsewhere, switched off),
  *   else it stopped but its sign_out wasn't a usable https URL;
- * - 'failed': not stopped, with the reason (text, for "Couldn't stop: …").
+ * - 'failed': not stopped, with the reason (text, for "Couldn’t stop: …").
  */
 export type StopOutcome =
   { outcome: 'signed-out' } | { outcome: 'ended'; already: boolean } | { outcome: 'failed'; reason: string };
@@ -147,8 +154,8 @@ export type StopOutcome =
  * stop() resolves to the outcome; the caller decides what 'ended' does. It
  * resolves to null while a stop is already running, and never resolves on
  * a lost session (the client is reloading the page). `busy` and `message`
- * ("Stopping…", "This session has already ended.", "Couldn't stop: …") are
- * for the banner and the Stop page.
+ * ("Stopping…", "This session has already ended.", "Couldn’t stop: …"; ''
+ * after a stop with nothing to post) are for the banner and the Stop page.
  */
 export function useStopImpersonation() {
   const [busy, setBusy] = React.useState(false);
@@ -163,7 +170,7 @@ export function useStopImpersonation() {
     const failed = (reason: string): StopOutcome => {
       running.current = false;
       setBusy(false);
-      setMessage(`Couldn't stop: ${reason}. Try again.`);
+      setMessage(`Couldn’t stop: ${reason}. Try again.`);
       return { outcome: 'failed', reason };
     };
     let res;
@@ -171,7 +178,7 @@ export function useStopImpersonation() {
       res = await api.POST('/api/me/impersonation/stop', { body: {} });
     } catch (err) {
       if (err instanceof SessionLostError) return new Promise<never>(() => {}); // the client is reloading
-      return failed(err instanceof Error ? err.message : "the Hub didn't answer");
+      return failed(err instanceof Error ? err.message : 'the Hub didn’t answer');
     }
     const status = res.response.status;
     if (status === 404) {
@@ -187,8 +194,10 @@ export function useStopImpersonation() {
       submitSignOut(out);
       return { outcome: 'signed-out' };
     }
+    // Stopped, but nothing to post: no "Stopping…" left over an enabled button.
     running.current = false;
     setBusy(false);
+    setMessage('');
     return { outcome: 'ended', already: false };
   }
 
@@ -212,9 +221,9 @@ const stopClass =
 const bannerClass =
   'flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-warn bg-warn px-4 py-2 text-sm text-warn-fg';
 
-/** A failed read's reason, as text ("the Hub didn't answer" without one). */
+/** A failed read's reason, as text ("the Hub didn’t answer" without one). */
 function readReason(error: unknown): string {
-  return error instanceof Error && error.message ? error.message : "the Hub didn't answer";
+  return error instanceof Error && error.message ? error.message : 'the Hub didn’t answer';
 }
 
 /**
@@ -236,7 +245,7 @@ export function ImpersonationBanner() {
       <div id="pc-imp-banner" role="alert" data-imp-text="" className={bannerClass}>
         <Eye className="h-4 w-4 shrink-0" aria-hidden="true" />
         <span data-imp-msg="" className="min-w-0 flex-1">
-          Couldn&apos;t check whether you&apos;re signed in as someone else —{' '}
+          Couldn’t check whether you’re signed in as someone else —{' '}
           <a href="/impersonation/stop/" className="font-medium underline underline-offset-2">
             Stop
           </a>
@@ -264,20 +273,25 @@ function Banner({
   // Ending: ask the Hub again on each RECHECK tick; the banner goes when it answers none.
   const now = useNow(imp.expires_at, reread);
   const { stop, busy, message } = useStopImpersonation();
-  const [ended, setEnded] = React.useState(false);
+  // What the last Stop came to (from its outcome, never from the message's text).
+  const [outcome, setOutcome] = React.useState<'failed' | 'ended' | null>(null);
+  const ended = outcome === 'ended';
 
   async function onStop() {
+    setOutcome(null);
     const r = await stop();
+    if (r?.outcome === 'failed') setOutcome('failed');
     if (r?.outcome !== 'ended') return;
     // Nothing runs any more: ask the session once (never a reload). On a 404
     // the line says so; the banner goes when the Hub answers none.
-    if (r.already) setEnded(true);
+    if (r.already) setOutcome('ended');
     reread();
   }
 
+  const reason = reasonOf(imp);
   const line = (
     <>
-      You are signed in as <b>{imp.target}</b> ({`by ${imp.admin}`}) · reason “{imp.reason ?? ''}” ·{' '}
+      You are signed in as <b>{imp.target}</b> ({`by ${imp.admin}`}){reason && <> · reason “{reason}”</>} ·{' '}
       {leftText(imp.expires_at, now)}
     </>
   );
@@ -313,7 +327,7 @@ function Banner({
   }
 
   // The people listener: the line, or what Stop came to, then Stop.
-  const shown = busy || message.startsWith("Couldn't") || ended ? message : '';
+  const shown = busy || outcome !== null ? message : '';
   return (
     <div id="pc-imp-banner" role="alert" data-imp-text="" className={bannerClass}>
       <Eye className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -343,7 +357,7 @@ function PortalLink({ domain }: { domain: string }) {
   if (!DOMAIN_RE.test(domain)) return null;
   return (
     <p>
-      <a href={`https://${domain}/`} className="text-link underline underline-offset-2">
+      <a href={`https://${domain}/`} data-site="portal" className="text-link underline underline-offset-2">
         Back to the portal
       </a>
     </p>
@@ -386,8 +400,9 @@ export function ImpersonationStop() {
     card = (
       <>
         <p>
-          You are signed in as <b>{imp.target}</b> ({`by ${imp.admin}`}), reason “{imp.reason ?? ''}”. Stopping signs
-          this browser out; then sign in again as yourself.
+          You are signed in as <b>{imp.target}</b> ({`by ${imp.admin}`})
+          {reasonOf(imp) && <>, reason “{reasonOf(imp)}”</>}. Stopping signs this browser out; then sign in again as
+          yourself.
         </p>
         <div>
           <button
@@ -414,7 +429,7 @@ export function ImpersonationStop() {
   } else if (session) {
     card = (
       <>
-        <p data-imp-nothing="">Nothing to stop: this browser isn&apos;t signed in as someone else.</p>
+        <p data-imp-nothing="">Nothing to stop: this browser isn’t signed in as someone else.</p>
         <PortalLink domain={domain} />
       </>
     );
@@ -422,7 +437,7 @@ export function ImpersonationStop() {
     card = (
       <>
         <p role="alert" className="rounded-md border border-warn/60 p-3 text-sm text-warn-text">
-          {`Couldn't check whether this browser is signed in as someone else: ${readReason(query.error)}.`}
+          {`Couldn’t check whether this browser is signed in as someone else: ${readReason(query.error)}.`}
         </p>
         <div>
           <button

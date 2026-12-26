@@ -48,7 +48,12 @@ const status = () => body().querySelector('[data-imp-stop-status]');
 function stubPhone() {
   vi.stubGlobal(
     'matchMedia',
-    vi.fn((query: string) => ({ matches: false, media: query, addEventListener: vi.fn(), removeEventListener: vi.fn() }))
+    vi.fn((query: string) => ({
+      matches: false,
+      media: query,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }))
   );
 }
 
@@ -71,7 +76,9 @@ describe('people /impersonation/stop (the Hub banner links here)', () => {
 
     read.resolve(json({ error: 'the Hub didn’t answer' }, 502));
     expect(
-      await screen.findByText('Couldn\'t check whether this browser is signed in as someone else: the Hub didn’t answer.')
+      await screen.findByText(
+        'Couldn’t check whether this browser is signed in as someone else: the Hub didn’t answer.'
+      )
     ).toBeInTheDocument();
     const retry = screen.getByRole('button', { name: 'Try again' });
     expect(retry).toHaveAttribute('data-imp-act', 'retry');
@@ -107,7 +114,7 @@ describe('people /impersonation/stop (the Hub banner links here)', () => {
 
     // A failed stop: the reason, try again.
     answer.resolve(json({ error: 'the Hub is busy' }, 500));
-    await waitFor(() => expect(status()).toHaveTextContent("Couldn't stop: the Hub is busy. Try again."));
+    await waitFor(() => expect(status()).toHaveTextContent('Couldn’t stop: the Hub is busy. Try again.'));
     expect(stop).toBeEnabled();
 
     // ended: the stop answered 404.
@@ -116,7 +123,9 @@ describe('people /impersonation/stop (the Hub banner links here)', () => {
     answer.resolve(json({ error: 'not found' }, 404));
     await waitFor(() => expect(status()).toHaveTextContent('This session has already ended.'));
     expect(screen.queryByRole('button', { name: 'Stop signing in as bob' })).toBeNull();
-    expect(screen.getByRole('link', { name: 'Back to the portal' })).toHaveAttribute('href', 'https://example.org/');
+    const portal = screen.getByRole('link', { name: 'Back to the portal' });
+    expect(portal).toHaveAttribute('href', 'https://example.org/');
+    expect(portal).toHaveAttribute('data-site', 'portal');
     expect(submit).not.toHaveBeenCalled();
     unmount();
 
@@ -142,7 +151,7 @@ describe('people /impersonation/stop (the Hub banner links here)', () => {
       expect(el).not.toBeNull();
       return el!;
     });
-    expect(nothing.textContent).toBe("Nothing to stop: this browser isn't signed in as someone else.");
+    expect(nothing.textContent).toBe('Nothing to stop: this browser isn’t signed in as someone else.');
     expect(screen.getByRole('link', { name: 'Back to the portal' })).toHaveAttribute('href', 'https://example.org/');
     expect(screen.queryByRole('button')).toBeNull();
     expect((await axe(third.baseElement, AXE)).violations).toEqual([]);
@@ -151,7 +160,7 @@ describe('people /impersonation/stop (the Hub banner links here)', () => {
     // A domain that isn't a plain host name gives no portal link.
     mockApi({ 'GET /api/session': () => json(makeSession({ ...PEOPLE, domain: 'evil.example/x' })) });
     renderWithSession(<StopPage />);
-    await screen.findByText("Nothing to stop: this browser isn't signed in as someone else.");
+    await screen.findByText('Nothing to stop: this browser isn’t signed in as someone else.');
     expect(body()).toHaveAttribute('data-domain', 'evil.example/x');
     expect(screen.queryByRole('link', { name: 'Back to the portal' })).toBeNull();
   });
@@ -162,16 +171,46 @@ describe('people /impersonation/stop (the Hub banner links here)', () => {
         json(
           makeSession({
             ...PEOPLE,
-            impersonation: { ...IMPERSONATING, target: '<img src=x>', admin: '<b id="adm">x</b>', reason: '“</p><script>alert(1)</script>' },
+            impersonation: {
+              ...IMPERSONATING,
+              target: '<img src=x>',
+              admin: '<b id="adm">x</b>',
+              reason: '“</p><script>alert(1)</script>',
+            },
           })
         ),
     });
     renderWithSession(<StopPage />);
     expect(await screen.findByRole('button', { name: 'Stop signing in as <img src=x>' })).toBeInTheDocument();
-    expect(body()).toHaveTextContent('You are signed in as <img src=x> (by <b id="adm">x</b>), reason ““</p><script>alert(1)</script>”.');
+    expect(body()).toHaveTextContent(
+      'You are signed in as <img src=x> (by <b id="adm">x</b>), reason ““</p><script>alert(1)</script>”.'
+    );
     expect(document.querySelector('img')).toBeNull();
     expect(document.body.querySelector('script')).toBeNull();
     expect(document.getElementById('adm')).toBeNull();
+  });
+
+  it('an empty reason drops the reason; a stop with nothing to post leaves no “Stopping…”', async () => {
+    const submit = vi.spyOn(HTMLFormElement.prototype, 'submit').mockImplementation(() => {});
+    const answer = deferred<Response>();
+    mockApi({
+      'GET /api/session': () => json(makeSession({ ...PEOPLE, impersonation: { ...IMPERSONATING, reason: '' } })),
+      'POST /api/me/impersonation/stop': () => answer.promise,
+    });
+    renderWithSession(<StopPage />);
+    const stop = await screen.findByRole('button', { name: 'Stop signing in as bob' });
+    expect(body()).toHaveTextContent(
+      'You are signed in as bob (by root-admin). Stopping signs this browser out; then sign in again as yourself.'
+    );
+    expect(body()).not.toHaveTextContent('reason');
+
+    // Stopped, but the sign_out isn't https: nothing posted, the button back on, no stale "Stopping…".
+    await userEvent.click(stop);
+    expect(status()).toHaveTextContent('Stopping…');
+    answer.resolve(json({ sign_out: 'javascript:alert(1)' }));
+    await waitFor(() => expect(stop).toBeEnabled());
+    expect(status()!.textContent).toBe('');
+    expect(submit).not.toHaveBeenCalled();
   });
 
   it('in the app: the Stop page has no shell and no banner; other pages have the banner, also when the session read fails', async () => {
@@ -210,7 +249,9 @@ describe('people /impersonation/stop (the Hub banner links here)', () => {
     await screen.findByText('groups');
     const banner = document.getElementById('pc-imp-banner')!;
     expect(banner).not.toBeNull();
-    expect(banner.compareDocumentPosition(document.getElementById('site-nav')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(
+      banner.compareDocumentPosition(document.getElementById('site-nav')!) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
     page.unmount();
 
     // The session read failed: the unknown banner above the shell's error.
@@ -222,7 +263,7 @@ describe('people /impersonation/stop (the Hub banner links here)', () => {
     );
     const error = await screen.findByText(/Couldn't load your session/);
     const unknown = document.getElementById('pc-imp-banner')!;
-    expect(unknown).toHaveTextContent("Couldn't check whether you're signed in as someone else — Stop");
+    expect(unknown).toHaveTextContent('Couldn’t check whether you’re signed in as someone else — Stop');
     expect(within(unknown).getByRole('link', { name: 'Stop' })).toHaveAttribute('href', '/impersonation/stop/');
     expect(unknown.compareDocumentPosition(error) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.queryByText('groups')).toBeNull();

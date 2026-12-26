@@ -1,13 +1,21 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import * as React from 'react';
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import { SessionLostError } from '@portcullis/api';
 import userEvent from '@testing-library/user-event';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { axe } from 'vitest-axe';
 import { ImpersonationBanner, bannerText } from './impersonation-banner';
 import { SessionProvider } from './session';
 import { AppProviders } from './providers';
-import { makeSession, mockApi, json, newQueryClient, renderWithSession, IMPERSONATING } from '../../test/session-fixture';
+import {
+  makeSession,
+  mockApi,
+  json,
+  newQueryClient,
+  renderWithSession,
+  IMPERSONATING,
+} from '../../test/session-fixture';
 
 afterEach(() => {
   vi.useRealTimers();
@@ -61,7 +69,13 @@ function deferred<T>() {
 
 function stubReload() {
   const reload = vi.fn();
-  vi.stubGlobal('location', { ...window.location, href: window.location.href, origin: window.location.origin, protocol: 'https:', reload });
+  vi.stubGlobal('location', {
+    ...window.location,
+    href: window.location.href,
+    origin: window.location.origin,
+    protocol: 'https:',
+    reload,
+  });
   return reload;
 }
 
@@ -125,12 +139,13 @@ describe('ImpersonationBanner', () => {
 
     // The Hub's banner too.
     mockApi({
-      'GET /api/session': () =>
-        json(makeSession({ listener: 'hub', impersonation: { ...IMPERSONATING, ...hostile } })),
+      'GET /api/session': () => json(makeSession({ listener: 'hub', impersonation: { ...IMPERSONATING, ...hostile } })),
     });
     renderWithSession(<ImpersonationBanner />);
     await banner();
-    expect(msg().textContent).toMatch(/^You are signed in as <img src=x> \(by <b id="adm">x<\/b>\) · reason ““<\/span><script>alert\(1\)<\/script>” · /);
+    expect(msg().textContent).toMatch(
+      /^You are signed in as <img src=x> \(by <b id="adm">x<\/b>\) · reason ““<\/span><script>alert\(1\)<\/script>” · /
+    );
     expect(document.querySelector('img')).toBeNull();
     expect(document.body.querySelector('script')).toBeNull();
     expect(document.getElementById('adm')).toBeNull();
@@ -156,7 +171,7 @@ describe('ImpersonationBanner', () => {
 
     // Failed: the reason, try again.
     answer.resolve(json({ error: 'the Hub didn’t answer' }, 502));
-    await waitFor(() => expect(msg().textContent).toBe('Couldn\'t stop: the Hub didn’t answer. Try again.'));
+    await waitFor(() => expect(msg().textContent).toBe('Couldn’t stop: the Hub didn’t answer. Try again.'));
     expect(stop).toBeEnabled();
 
     // 404: already ended; nothing posted, no reload, the session asked again once.
@@ -227,7 +242,10 @@ describe('ImpersonationBanner', () => {
       expect(document.getElementById('pc-imp-banner')).toBeNull();
       unmount();
     }
-    vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => new Promise(() => {}))
+    );
     const { unmount } = renderOutsideGate();
     expect(await screen.findByTestId('pc-session-loading')).toBeInTheDocument();
     expect(document.getElementById('pc-imp-banner')).toBeNull();
@@ -281,7 +299,7 @@ describe('ImpersonationBanner', () => {
     const { baseElement } = renderOutsideGate();
     const el = await banner();
     expect(el).toHaveAttribute('role', 'alert');
-    expect(msg().textContent).toBe("Couldn't check whether you're signed in as someone else — Stop");
+    expect(msg().textContent).toBe('Couldn’t check whether you’re signed in as someone else — Stop');
     const link = screen.getByRole('link', { name: 'Stop' });
     expect(link).toHaveAttribute('href', '/impersonation/stop/');
     expect(el.contains(link)).toBe(true);
@@ -294,7 +312,12 @@ describe('ImpersonationBanner', () => {
   it('unknown through AppProviders’ banner slot; a lost session is not unknown', async () => {
     vi.stubGlobal(
       'matchMedia',
-      vi.fn((query: string) => ({ matches: false, media: query, addEventListener: vi.fn(), removeEventListener: vi.fn() }))
+      vi.fn((query: string) => ({
+        matches: false,
+        media: query,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      }))
     );
     mockApi({ 'GET /api/session': () => json({ error: 'the Hub is busy' }, 500) });
     const { unmount } = render(
@@ -315,6 +338,34 @@ describe('ImpersonationBanner', () => {
     );
     await screen.findByText(/Couldn't load your session/);
     expect(document.getElementById('pc-imp-banner')).toBeNull();
+    cleanup();
+
+    // A lost session (the client is reloading the page) is not unknown: no banner, the skeleton stays.
+    const lost = vi.fn(async () => {
+      throw new SessionLostError();
+    });
+    vi.stubGlobal('fetch', lost);
+    render(
+      <AppProviders banner={<ImpersonationBanner />}>
+        <p>page</p>
+      </AppProviders>
+    );
+    await vi.waitFor(() => expect(lost).toHaveBeenCalled());
+    await act(() => new Promise((r) => setTimeout(r, 50)));
+    expect(await screen.findByTestId('pc-session-loading')).toBeInTheDocument();
+    expect(document.getElementById('pc-imp-banner')).toBeNull();
+  });
+
+  it('a missing or empty reason drops the reason segment', async () => {
+    const now = Date.parse('2030-01-01T12:00:00Z');
+    for (const reason of ['', undefined]) {
+      const imp = { ...IMPERSONATING, expires_at: '2030-01-01T12:12:00Z', reason } as typeof IMPERSONATING;
+      expect(bannerText(imp, now)).toBe('You are signed in as bob (by root-admin) · 12 min left');
+    }
+    mockApi({ 'GET /api/session': () => json(people(12 * MIN - 30_000, { reason: '' })) });
+    renderOutsideGate();
+    await banner();
+    expect(msg().textContent).toBe('You are signed in as bob (by root-admin) · 12 min left');
   });
 
   describe('on the Hub listener', () => {
@@ -323,7 +374,9 @@ describe('ImpersonationBanner', () => {
       const { baseElement } = renderWithSession(<ImpersonationBanner />);
       const el = await banner();
       expect(el).toHaveAttribute('role', 'alert');
-      expect(msg().textContent).toMatch(/^You are signed in as bob \(by root-admin\) · reason “checking quota” · \d+ min left$/);
+      expect(msg().textContent).toMatch(
+        /^You are signed in as bob \(by root-admin\) · reason “checking quota” · \d+ min left$/
+      );
       expect(el).toHaveTextContent('until 12:30 UTC');
       expect(el).toHaveTextContent('Read-only while impersonating');
       expect((await axe(baseElement, AXE)).violations).toEqual([]);
@@ -332,7 +385,9 @@ describe('ImpersonationBanner', () => {
     it("Stop is a link to the people listener's Stop page, and never POSTs the Hub", async () => {
       const fetchMock = mockApi({
         'GET /api/session': () =>
-          json(makeSession({ listener: 'hub', people_url: 'https://people.example.test/', impersonation: IMPERSONATING })),
+          json(
+            makeSession({ listener: 'hub', people_url: 'https://people.example.test/', impersonation: IMPERSONATING })
+          ),
       });
       renderWithSession(<ImpersonationBanner />);
       const stop = await screen.findByRole('link', { name: 'Stop' });
@@ -349,7 +404,9 @@ describe('ImpersonationBanner', () => {
     it('adds the trailing slash people_url should carry', async () => {
       mockApi({
         'GET /api/session': () =>
-          json(makeSession({ listener: 'hub', people_url: 'https://people.example.test', impersonation: IMPERSONATING })),
+          json(
+            makeSession({ listener: 'hub', people_url: 'https://people.example.test', impersonation: IMPERSONATING })
+          ),
       });
       renderWithSession(<ImpersonationBanner />);
       expect(await screen.findByRole('link', { name: 'Stop' })).toHaveAttribute(
