@@ -139,6 +139,22 @@ func TestUIFixtureHubShapes(t *testing.T) {
 		// cleaned URL only) and its incomplete start-up sync.
 		"hub/_api_sources.json":      &[]hub.SourceView{},
 		"hub/_api_sources_sync.json": &sourceSyncView{},
+		// Plan 9b's person page (ui/e2e/people-person-fixtures.ts routes
+		// them; no leading "_": never served on their own): the directory
+		// as alice (an admin's Overview), dana and bob (PeopleOverview),
+		// bob's Sign-in view as alice sees it (the suite derives carol's,
+		// gina's and the running impersonation from it), his apps, mail,
+		// VPN devices, SSH card, audit history and sign-in history.
+		"people/person_directory_alice.json":    &directory.Overview{},
+		"people/person_directory_dana.json":     &directory.PeopleOverview{},
+		"people/person_directory_bob.json":      &directory.PeopleOverview{},
+		"people/person_signin_bob.json":         &hub.PersonSignIn{},
+		"people/person_apps_bob.json":           &hub.PersonAppsView{},
+		"people/person_mail_bob.json":           &hub.PersonMailView{},
+		"people/person_vpn_bob.json":            &[]hub.VPNDeviceView{},
+		"people/person_ssh_bob.json":            &hub.PersonSSH{},
+		"people/person_audit_bob.json":          &[]directory.HistoryEntry{},
+		"people/person_signin_history_bob.json": &hub.HistoryPage{},
 		// Plan 9a's People list, Invite and Import (ui/e2e/people-list-fixtures.ts):
 		// the mockup's directory as an admin (Overview: base, warnings, off,
 		// empty) and as bob (PeopleOverview), the import review answer and

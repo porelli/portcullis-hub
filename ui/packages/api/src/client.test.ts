@@ -77,10 +77,12 @@ describe('API client', () => {
 
     it('sends Content-Type: application/json on bodiless writes (the Hub refuses them 415 without it)', async () => {
       const seen: Record<string, string | null> = {};
-      const record = (method: string) => async ({ request }: { request: Request }) => {
-        seen[method] = request.headers.get('content-type');
-        return HttpResponse.json({ ok: true });
-      };
+      const record =
+        (method: string) =>
+        async ({ request }: { request: Request }) => {
+          seen[method] = request.headers.get('content-type');
+          return HttpResponse.json({ ok: true });
+        };
       server.use(
         http.post('/api/test', record('POST')),
         http.delete('/api/test', record('DELETE')),
@@ -108,7 +110,7 @@ describe('API client', () => {
         http.post('/api/directory/import/review', async () => {
           return new HttpResponse('OK', {
             status: 200,
-            headers: { 'Content-Type': 'text/plain' }
+            headers: { 'Content-Type': 'text/plain' },
           });
         })
       );
@@ -117,9 +119,9 @@ describe('API client', () => {
       formData.append('file', 'test.csv');
 
       // 2xx non-JSON on /api/ is session loss; the multipart endpoint isn't special-cased
-      await expect(
-        api.POST('/api/directory/import/review', { body: formData as any })
-      ).rejects.toBeInstanceOf(SessionLostError);
+      await expect(api.POST('/api/directory/import/review', { body: formData as any })).rejects.toBeInstanceOf(
+        SessionLostError
+      );
       expect(sessionLostCallback).toHaveBeenCalledOnce();
     });
   });
@@ -128,10 +130,7 @@ describe('API client', () => {
     it('unwrap throws ApiError with status and kind from JSON {error, error_kind}', async () => {
       server.use(
         http.post('/api/test', () => {
-          return HttpResponse.json(
-            { error: 'Platform not found', error_kind: 'no_platform' },
-            { status: 409 }
-          );
+          return HttpResponse.json({ error: 'Platform not found', error_kind: 'no_platform' }, { status: 409 });
         })
       );
 
@@ -156,7 +155,7 @@ describe('API client', () => {
             {
               error: 'hostname office-a.example.org (host router office) is already used by instance files-a',
               field: 'hosts.office',
-              code: 'in_use'
+              code: 'in_use',
             },
             { status: 409 }
           )
@@ -170,12 +169,11 @@ describe('API client', () => {
         http.post('/api/plain', () =>
           HttpResponse.json({ error: 'Platform not found', error_kind: 'no_platform' }, { status: 409 })
         ),
-        http.post('/api/text', () =>
-          new HttpResponse('busy', { status: 503, headers: { 'Content-Type': 'text/plain' } })
+        http.post(
+          '/api/text',
+          () => new HttpResponse('busy', { status: 503, headers: { 'Content-Type': 'text/plain' } })
         ),
-        http.post('/api/junk', () =>
-          HttpResponse.json({ error: 'refused', field: 42, code: ['x'] }, { status: 400 })
-        )
+        http.post('/api/junk', () => HttpResponse.json({ error: 'refused', field: 42, code: ['x'] }, { status: 400 }))
       );
       const caught = async (path: string): Promise<Client.ApiError> => {
         const response = await api.POST(path as '/api/test', { body: {} });
@@ -269,7 +267,14 @@ describe('API client', () => {
       server.use(
         http.post('/api/busy', () =>
           HttpResponse.json(
-            { op: 'backup', op_id: '0123456789abcdef', at: '2026-12-22T09:00:00Z', ok: false, running: true, steps: [] },
+            {
+              op: 'backup',
+              op_id: '0123456789abcdef',
+              at: '2026-12-22T09:00:00Z',
+              ok: false,
+              running: true,
+              steps: [],
+            },
             { status: 409 }
           )
         ),
@@ -288,7 +293,9 @@ describe('API client', () => {
         expect(e.details).toBeUndefined();
         expect(e.message).toMatch(/^another operation is running: (backup|restart)\./);
       }
-      const busy = (await unwrap(await api.POST('/api/busy' as '/api/test', { body: {} })).catch((e: unknown) => e)) as Client.ApiError;
+      const busy = (await unwrap(await api.POST('/api/busy' as '/api/test', { body: {} })).catch(
+        (e: unknown) => e
+      )) as Client.ApiError;
       expect(busy.busyOpId).toBe('0123456789abcdef');
     });
 
@@ -297,7 +304,7 @@ describe('API client', () => {
         http.post('/api/test', () => {
           return new HttpResponse('busy', {
             status: 503,
-            headers: { 'Content-Type': 'text/plain' }
+            headers: { 'Content-Type': 'text/plain' },
           });
         })
       );
@@ -323,7 +330,7 @@ describe('API client', () => {
         http.post('/api/test', () => {
           return new HttpResponse(longText, {
             status: 500,
-            headers: { 'Content-Type': 'text/plain' }
+            headers: { 'Content-Type': 'text/plain' },
           });
         })
       );
@@ -343,7 +350,7 @@ describe('API client', () => {
         http.get('/api/test', () => {
           return new HttpResponse('<html>Not JSON</html>', {
             status: 200,
-            headers: { 'Content-Type': 'application/json' }
+            headers: { 'Content-Type': 'application/json' },
           });
         })
       );
@@ -376,7 +383,7 @@ describe('API client', () => {
         http.get('/api/test', () => {
           return new HttpResponse('<html><body>Sign in</body></html>', {
             status: 200,
-            headers: { 'Content-Type': 'text/html' }
+            headers: { 'Content-Type': 'text/html' },
           });
         })
       );
@@ -390,9 +397,7 @@ describe('API client', () => {
       const sessionLostCallback = vi.fn();
       onSessionLost(sessionLostCallback);
 
-      const fetchMock = vi.fn(async () =>
-        fakeResponse(null, { status: 200 }, { type: 'opaqueredirect', status: 0 })
-      );
+      const fetchMock = vi.fn(async () => fakeResponse(null, { status: 200 }, { type: 'opaqueredirect', status: 0 }));
       vi.stubGlobal('fetch', fetchMock);
 
       await expect(api.GET('/api/test', {})).rejects.toBeInstanceOf(SessionLostError);
@@ -454,7 +459,7 @@ describe('API client', () => {
         http.get('/api/test', () => {
           return new HttpResponse('<html>Sign in</html>', {
             status: 200,
-            headers: { 'Content-Type': 'text/html' }
+            headers: { 'Content-Type': 'text/html' },
           });
         })
       );
@@ -472,15 +477,13 @@ describe('API client', () => {
         http.get('/api/test', () => {
           return new HttpResponse('<html>Sign in</html>', {
             status: 200,
-            headers: { 'Content-Type': 'text/html' }
+            headers: { 'Content-Type': 'text/html' },
           });
         })
       );
 
       // Fire 5 parallel requests; every one rejects with SessionLostError
-      const results = await Promise.allSettled(
-        Array.from({ length: 5 }, () => api.GET('/api/test', {}))
-      );
+      const results = await Promise.allSettled(Array.from({ length: 5 }, () => api.GET('/api/test', {})));
       for (const r of results) {
         expect(r.status).toBe('rejected');
         expect((r as PromiseRejectedResult).reason).toBeInstanceOf(SessionLostError);
@@ -498,7 +501,7 @@ describe('API client', () => {
         http.post('/api/test', () => {
           return new HttpResponse('error', {
             status: 400,
-            headers: { 'Content-Type': 'text/plain' }
+            headers: { 'Content-Type': 'text/plain' },
           });
         })
       );
@@ -516,7 +519,7 @@ describe('API client', () => {
         http.get('/other/test', () => {
           return new HttpResponse('<html>Content</html>', {
             status: 200,
-            headers: { 'Content-Type': 'text/html' }
+            headers: { 'Content-Type': 'text/html' },
           });
         })
       );
@@ -533,13 +536,23 @@ describe('API client', () => {
   describe('HTML error answers are a lost session', () => {
     it.each([
       [403, 'group-gate\'s "ended" page', '<!doctype html><html><body><h1>This session has ended</h1></body></html>'],
-      [404, "the Next export's 404 page", '<!DOCTYPE html><html><head><title>404</title></head><body>Not found</body></html>'],
+      [
+        404,
+        "the Next export's 404 page",
+        '<!DOCTYPE html><html><head><title>404</title></head><body>Not found</body></html>',
+      ],
     ])('a %i text/html answer (%s): one reload, then SessionLostError', async (status, _label, body) => {
       const reload = vi.fn();
       vi.spyOn(location, 'reload').mockImplementation(reload);
       server.use(
-        http.get('/api/test', () => new HttpResponse(body, { status, headers: { 'Content-Type': 'text/html; charset=utf-8' } })),
-        http.post('/api/test', () => new HttpResponse(body, { status, headers: { 'Content-Type': 'text/html; charset=utf-8' } }))
+        http.get(
+          '/api/test',
+          () => new HttpResponse(body, { status, headers: { 'Content-Type': 'text/html; charset=utf-8' } })
+        ),
+        http.post(
+          '/api/test',
+          () => new HttpResponse(body, { status, headers: { 'Content-Type': 'text/html; charset=utf-8' } })
+        )
       );
 
       await expect(api.GET('/api/test', {})).rejects.toBeInstanceOf(SessionLostError);
@@ -551,7 +564,10 @@ describe('API client', () => {
       const sessionLostCallback = vi.fn();
       onSessionLost(sessionLostCallback);
       server.use(
-        http.get('/api/test', () => new HttpResponse('<html>ended</html>', { status: 403, headers: { 'Content-Type': 'TEXT/HTML' } }))
+        http.get(
+          '/api/test',
+          () => new HttpResponse('<html>ended</html>', { status: 403, headers: { 'Content-Type': 'TEXT/HTML' } })
+        )
       );
       await expect(api.GET('/api/test', {})).rejects.toBeInstanceOf(SessionLostError);
       expect(sessionLostCallback).toHaveBeenCalledOnce();
@@ -561,7 +577,10 @@ describe('API client', () => {
       const sessionLostCallback = vi.fn();
       onSessionLost(sessionLostCallback);
       server.use(
-        http.get('/other/test', () => new HttpResponse('<html>nope</html>', { status: 404, headers: { 'Content-Type': 'text/html' } }))
+        http.get(
+          '/other/test',
+          () => new HttpResponse('<html>nope</html>', { status: 404, headers: { 'Content-Type': 'text/html' } })
+        )
       );
       const response = await api.GET('/other/test' as any, {});
       await expect(unwrap(response)).rejects.toThrow('Request failed (HTTP 404)');
@@ -578,7 +597,7 @@ describe('API client', () => {
         http.get('/api/test', () => {
           return new HttpResponse('<html><body>Bad gateway</body></html>', {
             status: 502,
-            headers: { 'Content-Type': 'text/html' }
+            headers: { 'Content-Type': 'text/html' },
           });
         })
       );
@@ -605,7 +624,7 @@ describe('API client', () => {
         http.get('/api/test', () => {
           return new HttpResponse('<html>error</html>', {
             status,
-            headers: { 'Content-Type': 'text/html' }
+            headers: { 'Content-Type': 'text/html' },
           });
         })
       );
@@ -616,7 +635,9 @@ describe('API client', () => {
         expect(err).toBeInstanceOf(ApiError);
         expect((err as ApiError).status).toBe(status);
         expect((err as ApiError).kind).toBe('unavailable');
-        expect((err as ApiError).message).toBe(`The Hub isn't answering right now (HTTP ${status}). Try again in a moment.`);
+        expect((err as ApiError).message).toBe(
+          `The Hub isn't answering right now (HTTP ${status}). Try again in a moment.`
+        );
       }
 
       expect(sessionLostCallback).not.toHaveBeenCalled();
@@ -630,7 +651,7 @@ describe('API client', () => {
         http.get('/api/test', () => {
           return new HttpResponse('<html>ended</html>', {
             status: 403,
-            headers: { 'Content-Type': 'text/html' }
+            headers: { 'Content-Type': 'text/html' },
           });
         })
       );
@@ -644,7 +665,10 @@ describe('API client', () => {
   describe('Reload loop guard', () => {
     const html = () =>
       server.use(
-        http.get('/api/test', () => new HttpResponse('<html>Sign in</html>', { status: 200, headers: { 'Content-Type': 'text/html' } }))
+        http.get(
+          '/api/test',
+          () => new HttpResponse('<html>Sign in</html>', { status: 200, headers: { 'Content-Type': 'text/html' } })
+        )
       );
 
     it('a second loss within 10 s of the last reload is an ApiError, not another reload', async () => {
@@ -686,7 +710,11 @@ describe('API client', () => {
   describe('Error messages from non-JSON answers', () => {
     it('uses a text/plain body (with a charset) as the message, capped at 200 characters', async () => {
       server.use(
-        http.post('/api/test', () => new HttpResponse('x'.repeat(300), { status: 409, headers: { 'Content-Type': 'text/plain; charset=utf-8' } }))
+        http.post(
+          '/api/test',
+          () =>
+            new HttpResponse('x'.repeat(300), { status: 409, headers: { 'Content-Type': 'text/plain; charset=utf-8' } })
+        )
       );
       const response = await api.POST('/api/test', { body: {} });
       const err = await unwrap(response).catch((e: unknown) => e);
@@ -721,7 +749,10 @@ describe('API client', () => {
 
     it('gives a generic message for an empty text/plain body', async () => {
       server.use(
-        http.post('/api/test', () => new HttpResponse('   ', { status: 503, headers: { 'Content-Type': 'text/plain' } }))
+        http.post(
+          '/api/test',
+          () => new HttpResponse('   ', { status: 503, headers: { 'Content-Type': 'text/plain' } })
+        )
       );
       const response = await api.POST('/api/test', { body: {} });
       await expect(unwrap(response)).rejects.toThrow('Request failed (HTTP 503)');
@@ -735,7 +766,7 @@ describe('API client', () => {
         error: vi.spyOn(console, 'error'),
         warn: vi.spyOn(console, 'warn'),
         info: vi.spyOn(console, 'info'),
-        debug: vi.spyOn(console, 'debug')
+        debug: vi.spyOn(console, 'debug'),
       };
 
       server.use(
@@ -745,16 +776,16 @@ describe('API client', () => {
       );
 
       await api.POST('/api/test', {
-        body: { password: 'secret-password-456' }
+        body: { password: 'secret-password-456' },
       });
 
       // Verify no console method was called
-      Object.values(consoleSpies).forEach(spy => {
+      Object.values(consoleSpies).forEach((spy) => {
         expect(spy).not.toHaveBeenCalled();
       });
 
       // Clean up
-      Object.values(consoleSpies).forEach(spy => spy.mockRestore());
+      Object.values(consoleSpies).forEach((spy) => spy.mockRestore());
     });
 
     it('never logs errors with secrets', async () => {
@@ -763,14 +794,14 @@ describe('API client', () => {
         error: vi.spyOn(console, 'error'),
         warn: vi.spyOn(console, 'warn'),
         info: vi.spyOn(console, 'info'),
-        debug: vi.spyOn(console, 'debug')
+        debug: vi.spyOn(console, 'debug'),
       };
 
       server.use(
         http.post('/api/test', () => {
           return new HttpResponse('Secret error: api_key_abc123', {
             status: 500,
-            headers: { 'Content-Type': 'text/plain' }
+            headers: { 'Content-Type': 'text/plain' },
           });
         })
       );
@@ -784,26 +815,28 @@ describe('API client', () => {
       }
 
       // Verify no console method was called
-      Object.values(consoleSpies).forEach(spy => {
+      Object.values(consoleSpies).forEach((spy) => {
         expect(spy).not.toHaveBeenCalled();
       });
 
       // Clean up
-      Object.values(consoleSpies).forEach(spy => spy.mockRestore());
+      Object.values(consoleSpies).forEach((spy) => spy.mockRestore());
     });
   });
 
   describe('X-Portcullis-Error-Kind header', () => {
     it('text/plain error with a kind header', async () => {
       server.use(
-        http.post('/api/test', () =>
-          new HttpResponse('a fresh sign-in is required', {
-            status: 403,
-            headers: {
-              'Content-Type': 'text/plain',
-              'X-Portcullis-Error-Kind': 'fresh_auth_required'
-            }
-          })
+        http.post(
+          '/api/test',
+          () =>
+            new HttpResponse('a fresh sign-in is required', {
+              status: 403,
+              headers: {
+                'Content-Type': 'text/plain',
+                'X-Portcullis-Error-Kind': 'fresh_auth_required',
+              },
+            })
         )
       );
       const response = await api.POST('/api/test', { body: {} });
@@ -816,14 +849,16 @@ describe('API client', () => {
 
     it('ignores invalid kind header value', async () => {
       server.use(
-        http.post('/api/test', () =>
-          new HttpResponse('error', {
-            status: 403,
-            headers: {
-              'Content-Type': 'text/plain',
-              'X-Portcullis-Error-Kind': 'a b<c'
-            }
-          })
+        http.post(
+          '/api/test',
+          () =>
+            new HttpResponse('error', {
+              status: 403,
+              headers: {
+                'Content-Type': 'text/plain',
+                'X-Portcullis-Error-Kind': 'a b<c',
+              },
+            })
         )
       );
       const response = await api.POST('/api/test', { body: {} });
@@ -841,8 +876,8 @@ describe('API client', () => {
             {
               status: 400,
               headers: {
-                'X-Portcullis-Error-Kind': 'header_kind'
-              }
+                'X-Portcullis-Error-Kind': 'header_kind',
+              },
             }
           )
         )
@@ -869,19 +904,65 @@ describe('API client', () => {
     });
   });
 
+  describe('X-Portcullis-Error-Code header', () => {
+    it('code from the header on text answers', async () => {
+      const answer = (code: string) =>
+        server.use(
+          http.post(
+            '/api/test',
+            () =>
+              new HttpResponse("administrators can't be signed in as", {
+                status: 409,
+                headers: { 'Content-Type': 'text/plain', 'X-Portcullis-Error-Code': code },
+              })
+          )
+        );
+      answer('target_admin');
+      let err = (await unwrap(await api.POST('/api/test', { body: {} })).catch((e: unknown) => e)) as Client.ApiError;
+      expect(err).toBeInstanceOf(ApiError);
+      expect(err.code).toBe('target_admin');
+      expect(err.message).toBe("administrators can't be signed in as");
+      for (const bad of ['a b', 'Target', 'x'.repeat(33), '<b>']) {
+        answer(bad);
+        err = (await unwrap(await api.POST('/api/test', { body: {} })).catch((e: unknown) => e)) as Client.ApiError;
+        expect(err.code).toBeUndefined();
+      }
+      // A JSON body's own code comes first.
+      server.use(
+        http.post('/api/test', () =>
+          HttpResponse.json(
+            { error: 'x', field: 'f', code: 'body_code' },
+            { status: 409, headers: { 'X-Portcullis-Error-Code': 'header_code' } }
+          )
+        )
+      );
+      err = (await unwrap(await api.POST('/api/test', { body: {} })).catch((e: unknown) => e)) as Client.ApiError;
+      expect(err.code).toBe('body_code');
+    });
+  });
+
   describe('X-Portcullis-Error-By header', () => {
     const answer = async (by: string, json = false): Promise<Client.ApiError> => {
       server.use(
         http.delete('/api/test', () =>
           json
-            ? HttpResponse.json({ error: 'in use' }, { status: 409, headers: { 'X-Portcullis-Error-Kind': 'in_use', 'X-Portcullis-Error-By': by } })
+            ? HttpResponse.json(
+                { error: 'in use' },
+                { status: 409, headers: { 'X-Portcullis-Error-Kind': 'in_use', 'X-Portcullis-Error-By': by } }
+              )
             : new HttpResponse('in use', {
                 status: 409,
-                headers: { 'Content-Type': 'text/plain', 'X-Portcullis-Error-Kind': 'in_use', 'X-Portcullis-Error-By': by }
+                headers: {
+                  'Content-Type': 'text/plain',
+                  'X-Portcullis-Error-Kind': 'in_use',
+                  'X-Portcullis-Error-By': by,
+                },
               })
         )
       );
-      return (await unwrap(await api.DELETE('/api/test' as never, {} as never)).catch((e: unknown) => e)) as Client.ApiError;
+      return (await unwrap(await api.DELETE('/api/test' as never, {} as never)).catch(
+        (e: unknown) => e
+      )) as Client.ApiError;
     };
 
     it('by refs from the header, filtered and capped', async () => {
@@ -907,13 +988,20 @@ describe('API client', () => {
       const err = await answer('core_page:hub,instance:jellyfin', true);
       expect(err.by).toEqual([
         { kind: 'core_page', id: 'hub' },
-        { kind: 'instance', id: 'jellyfin' }
+        { kind: 'instance', id: 'jellyfin' },
       ]);
     });
 
     it('no header, or none valid: by is undefined', async () => {
-      server.use(http.delete('/api/test', () => new HttpResponse('nope', { status: 409, headers: { 'Content-Type': 'text/plain' } })));
-      let err = (await unwrap(await api.DELETE('/api/test' as never, {} as never)).catch((e: unknown) => e)) as Client.ApiError;
+      server.use(
+        http.delete(
+          '/api/test',
+          () => new HttpResponse('nope', { status: 409, headers: { 'Content-Type': 'text/plain' } })
+        )
+      );
+      let err = (await unwrap(await api.DELETE('/api/test' as never, {} as never)).catch(
+        (e: unknown) => e
+      )) as Client.ApiError;
       expect(err.by).toBeUndefined();
       err = await answer('a b:c,instance:');
       expect(err.by).toBeUndefined();

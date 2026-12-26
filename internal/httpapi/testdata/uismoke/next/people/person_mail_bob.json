@@ -1,0 +1,9 @@
+{
+  "addresses": ["bob@example.org"],
+  "aliases": ["b.rossi@example.org"],
+  "passwords": [
+    { "id": "mp-1", "label": "Phone", "created_at": "2026-11-02T10:00:00Z", "expires_at": null, "last_used": "2026-12-20T08:00:00Z", "status": "active", "state": "active" },
+    { "id": "mp-2", "label": "Laptop", "created_at": "2026-11-03T10:00:00Z", "expires_at": "2027-03-01T00:00:00Z", "last_used": null, "status": "unconfirmed", "state": "unconfirmed" },
+    { "id": "mp-3", "label": "Old tablet", "created_at": "2026-01-02T10:00:00Z", "expires_at": null, "last_used": null, "status": "voided", "voided_reason": "reset by a restore", "state": "reset_by_restore" }
+  ]
+}

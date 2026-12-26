@@ -356,14 +356,22 @@ func TestMCPRemoveMemberRuleGroup(t *testing.T) {
 func TestSettledForNonAdmin(t *testing.T) {
 	admin := &directory.Caller{User: "root", Admin: true}
 	delegate := &directory.Caller{User: "bob", Perms: map[string]bool{"invite": true}}
-	if st := settledFor(admin, false, "stored, but not applied: x"); st.Why != "stored, but not applied: x" {
-		t.Errorf("admin why = %q", st.Why)
+	if st := settledFor(admin, false, "stored, but not applied: x", directory.SettleLLDAPDown); st.Why != "stored, but not applied: x" || st.WhyCode != "ldap_down" {
+		t.Errorf("admin = %+v", st)
 	}
-	if st := settledFor(delegate, false, "stored, but not applied: x"); st.Why != whyNotAdmin || st.Applied {
+	// A delegate never gets the evaluator's own why or code.
+	if st := settledFor(delegate, false, "stored, but not applied: x", directory.SettleLLDAPDown); st.Why != whyNotAdmin || st.WhyCode != "pending_sync" || st.Applied {
 		t.Errorf("delegate = %+v", st)
 	}
-	if st := settledFor(delegate, true, ""); st.Why != "" || !st.Applied {
+	if st := settledFor(delegate, true, "", ""); st.Why != "" || st.WhyCode != "" || !st.Applied {
 		t.Errorf("delegate ok = %+v", st)
+	}
+	m := settledFor(delegate, false, "x", directory.SettleEvalError).with(map[string]any{})
+	if m["why_code"] != "pending_sync" || m["why"] != whyNotAdmin {
+		t.Errorf("with = %v", m)
+	}
+	if m := settledFor(admin, true, "", "").with(map[string]any{}); m["why_code"] != nil {
+		t.Errorf("with (applied) = %v", m)
 	}
 	if whyNotAdmin != "saved, not applied yet: it applies at the next directory sync" {
 		t.Error(whyNotAdmin)

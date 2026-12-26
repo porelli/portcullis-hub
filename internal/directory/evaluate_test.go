@@ -769,3 +769,54 @@ func TestSettleLLDAPDownFixedWhy(t *testing.T) {
 		t.Errorf("Settle = %v %q", applied, why)
 	}
 }
+
+// TestSettleCodes: every path of Settle has its code, and why is the
+// same text Settle gives.
+func TestSettleCodes(t *testing.T) {
+	failWith := func(e *env, err error) {
+		directory.SetSettleEvalForTest(e.svc, func(context.Context, time.Time, func(context.Context, time.Time) (*directory.EvalReport, error)) (*directory.EvalReport, error) {
+			return nil, err
+		})
+	}
+	check := func(name string, e *env, c context.Context, wantApplied bool, wantCode string) {
+		t.Helper()
+		applied, why, code := e.svc.SettleCoded(c, "milan", "ghost")
+		if applied != wantApplied || code != wantCode || (why == "") != (code == "") {
+			t.Errorf("%s: SettleCoded = %v %q %q, want %v %q", name, applied, why, code, wantApplied, wantCode)
+		}
+	}
+	e, store := evalEnv(t)
+	setRule(t, store, "milan", `city = "Milan"`)
+	check("applied", e, ctx, true, "")
+	setRule(t, store, "ghost", `city = "Rome"`) // no such LLDAP group
+	check("group problems", e, ctx, true, directory.SettleGroupProblems)
+
+	e, _ = evalEnv(t)
+	failWith(e, &directory.Error{Status: 503, Msg: "down"})
+	check("ldap down", e, ctx, false, directory.SettleLLDAPDown)
+	failWith(e, &directory.Error{Status: 409, Msg: "nope"})
+	check("refused", e, ctx, false, directory.SettleRefused)
+	failWith(e, errors.New("boom"))
+	check("eval error", e, ctx, false, directory.SettleEvalError)
+	e.svc.Store = nil
+	failWith(e, &directory.Error{Status: 503, Msg: "no store"})
+	check("no store", e, ctx, false, directory.SettleNoStore)
+
+	e, _ = evalEnv(t)
+	gone, cancel := context.WithCancel(ctx)
+	cancel()
+	block := make(chan struct{})
+	defer close(block)
+	directory.SetSettleEvalForTest(e.svc, func(context.Context, time.Time, func(context.Context, time.Time) (*directory.EvalReport, error)) (*directory.EvalReport, error) {
+		<-block
+		return &directory.EvalReport{}, nil
+	})
+	check("request gone", e, gone, false, directory.SettleRequestGone)
+	defer directory.SetSettleTimeoutForTest(20 * time.Millisecond)()
+	check("timed out", e, ctx, false, directory.SettleTimedOut)
+	// Settle gives the same why, byte for byte.
+	_, why := e.svc.Settle(ctx, "milan")
+	if !strings.Contains(why, "timed out waiting") {
+		t.Errorf("Settle why = %q", why)
+	}
+}

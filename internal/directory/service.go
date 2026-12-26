@@ -352,6 +352,9 @@ type UserView struct {
 	// CreatedBy: the delegate who invited this account (until an admin
 	// takes it over), so rule memberships can say "account created by X".
 	CreatedBy string `json:"created_by,omitempty"`
+	// Can: what the caller may do to this person (contract §9.7): a hint
+	// for the UI, computed with the operations' own checks.
+	Can PersonCan `json:"can"`
 }
 
 // How a membership is held (UserMembership.How).
@@ -643,6 +646,14 @@ func (s *Service) overview(ctx context.Context, me string, c *Caller) (*Overview
 	if full {
 		kc = s.keycloakStatuses(ctx, ov)
 	}
+	// can's caller: c, or for the full view me as the snapshot shows them.
+	canFor := c
+	if canFor == nil {
+		canFor = &Caller{User: me, Admin: ov.Admin, Perms: map[string]bool{}}
+		for _, p := range ov.Perms {
+			canFor.Perms[p] = true
+		}
+	}
 	admins := s.adminGroups()
 	inLLDAP := map[string]bool{}
 	for _, u := range users {
@@ -686,6 +697,7 @@ func (s *Service) overview(ctx context.Context, me string, c *Caller) (*Overview
 				v.Keycloak.RequiredActions = []string{}
 			}
 		}
+		v.Can = s.can(canFor, v, sn, cfg, ov.InvitesAvailable)
 		ov.Users = append(ov.Users, v)
 	}
 	for name, st := range kc {

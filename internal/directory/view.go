@@ -51,6 +51,7 @@ type PeopleUser struct {
 	Self          bool                `json:"self,omitempty"`
 	Admin         bool                `json:"admin,omitempty"`
 	Attrs         map[string][]string `json:"attrs"`
+	Can           PersonCan           `json:"can"`
 }
 
 // PeopleGroup is a group as non-admins see it.
@@ -118,7 +119,7 @@ func PeopleViewOf(ov *Overview) *PeopleOverview {
 			attrs = map[string][]string{}
 		}
 		out.Users = append(out.Users, PeopleUser{Username: u.Username, Email: u.Email, EmailVerified: u.EmailVerified, DisplayName: u.DisplayName, Created: u.Created,
-			Groups: u.Groups, Memberships: u.Memberships, CreatedBy: u.CreatedBy, Protected: u.Protected, Self: u.Self, Admin: u.Admin, Attrs: attrs})
+			Groups: u.Groups, Memberships: u.Memberships, CreatedBy: u.CreatedBy, Protected: u.Protected, Self: u.Self, Admin: u.Admin, Attrs: attrs, Can: u.Can})
 	}
 	for _, g := range ov.Groups {
 		out.Groups = append(out.Groups, PeopleGroup{Name: g.Name, Created: g.Created, Members: g.Members, Builtin: g.Builtin, Admin: g.Admin,

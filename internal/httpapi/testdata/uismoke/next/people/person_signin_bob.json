@@ -1,0 +1,75 @@
+{
+  "user": "bob",
+  "methods": [
+    { "id": "password", "label": "Password", "on": true, "state": "set", "password_set_at": "2026-11-02T10:00:00Z" },
+    {
+      "id": "totp",
+      "label": "Authenticator app",
+      "on": true,
+      "state": "set",
+      "authenticators": [{ "id": "otp-1", "label": "Pixel", "created_at": "2026-10-01T10:00:00Z" }]
+    },
+    {
+      "id": "passkey_synced",
+      "label": "Synced passkey",
+      "on": true,
+      "state": "set",
+      "passkeys": [{ "id": "pk-1", "label": "iPhone", "kind": "passkey_synced", "model": "iCloud Keychain", "created_at": "2026-09-01T10:00:00Z" }]
+    },
+    { "id": "browser_cert", "label": "Browser certificate", "on": true, "state": "set" },
+    { "id": "passkey_device", "label": "Device-bound passkey", "on": false, "state": "off" },
+    {
+      "id": "security_key",
+      "label": "Security key",
+      "on": true,
+      "state": "set",
+      "passkeys": [{ "id": "sk-1", "label": "Blue key", "kind": "security_key", "model": "YubiKey 5C", "created_at": "2026-08-01T10:00:00Z" }]
+    },
+    { "id": "yubikey_cert", "label": "YubiKey certificate", "on": true, "state": "set" }
+  ],
+  "certificates": [
+    { "serial": "4F2A9C01", "kind": "browser", "status": "valid", "not_before": "2026-12-01T00:00:00Z", "not_after": "2027-03-01T00:00:00Z" },
+    { "serial": "4F2A9C00", "kind": "browser", "status": "valid", "not_before": "2026-11-01T00:00:00Z", "not_after": "2027-02-01T00:00:00Z" },
+    { "serial": "3E000001", "kind": "browser", "status": "expired", "not_before": "2025-01-01T00:00:00Z", "not_after": "2025-06-01T00:00:00Z" },
+    { "serial": "7E00B1C5", "kind": "yubikey", "status": "valid", "not_before": "2026-01-01T00:00:00Z", "not_after": "2027-01-01T00:00:00Z" }
+  ],
+  "apps": [
+    { "kind": "instance", "id": "nextcloud-family", "name": "Nextcloud", "template": "standard", "template_name": "Standard", "score": { "tenths": 29, "reason": "" }, "ok": true },
+    { "kind": "instance", "id": "vault", "name": "Vault", "template": "strong", "template_name": "Strong", "score": { "tenths": 41, "reason": "" }, "ok": false }
+  ],
+  "limits": {
+    "limits": { "browser_cert_days": 30, "browser_cert_max_active": 3, "history_days": 90 },
+    "ceiling_days": 365,
+    "effective": { "browser_cert_days": 30, "browser_cert_max_active": 3, "history_days": 90 }
+  },
+  "active_browser_certs": 2,
+  "add_stronger": false,
+  "fresh_auth": {
+    "authorize_url": "https://auth.example.org/realms/portcullis/protocol/openid-connect/auth",
+    "client_id": "people-fresh-auth",
+    "redirect_uri": "{{PEOPLE_URL}}"
+  },
+  "account_url": "",
+  "cert_fresh": ["security_key", "yubikey_cert"],
+  "cert_fresh_refusal": "",
+  "max_authenticators": 3,
+  "can": {
+    "setup_link": true,
+    "remove_passkeys": true,
+    "remove_authenticators": true,
+    "revoke": true,
+    "issue": true,
+    "password": true,
+    "impersonate": true,
+    "require_passkey": true,
+    "clear_actions": true,
+    "mail_aliases": true,
+    "mail_revoke": true,
+    "vpn_remove": true,
+    "ssh_revoke": true
+  },
+  "impersonation": null,
+  "impersonate_refusal": "",
+  "impersonate_refusal_code": "",
+  "max_minutes": 30
+}

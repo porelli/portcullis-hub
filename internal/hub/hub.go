@@ -1266,6 +1266,27 @@ type wrappedErr struct {
 func (e *wrappedErr) Error() string { return e.msg }
 func (e *wrappedErr) Unwrap() error { return e.err }
 
+// CodedError is a refusal with a machine code (contract §5.1
+// X-Portcullis-Error-Code): Error() is Msg, the text the refusal always
+// had; the UI words it from Code, never from Msg.
+type CodedError struct{ Code, Msg string }
+
+func (e *CodedError) Error() string { return e.Msg }
+
+// codedStatus is a StatusError of status whose error is a CodedError.
+func codedStatus(status int, code, format string, a ...any) *StatusError {
+	return &StatusError{Status: status, Err: &CodedError{Code: code, Msg: fmt.Sprintf(format, a...)}}
+}
+
+// CodeOf is err's refusal code ("" when it has none).
+func CodeOf(err error) string {
+	var ce *CodedError
+	if errors.As(err, &ce) {
+		return ce.Code
+	}
+	return ""
+}
+
 // ErrNotFound is returned for unknown template IDs.
 var ErrNotFound = &StatusError{Status: http.StatusNotFound, Err: errors.New("not found")}
 

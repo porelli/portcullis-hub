@@ -13,14 +13,14 @@ Columns: area | item | old source file:line | old test files | new test.
 |---|---|
 | Shell, fresh-auth, old links (Plan 1) | 7 / 32 |
 | Updates (Plan 2) | 65 / 65 |
-| Apps, Marketplace, instance pages (Plan 3) | 513 / 513 |
+| Apps, Marketplace, instance pages (Plan 3) | 514 / 514 |
 | Backups (Plan 4) | 46 / 46 |
 | Doctor + Usage + Live (Plan 5) | 136 / 136 |
 | Access (Plan 6) | 49 / 49 |
 | Settings (Plan 7) | 482 / 482 |
 | Audit + confirm page (Plan 8) | 27 / 27 |
-| people.<domain> (Plan 9) | 123 / 456 |
-| Total | 1448 / 1806 |
+| people.<domain> (Plan 9) | 219 / 455 |
+| Total | 1545 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -163,6 +163,7 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Apps, Marketplace, instance pages (Plan 3) | test `TestMarketplaceOtherCategoryNode` | internal/httpapi/webui_marketplace_test.go:557 | webui_marketplace_test.go | new test: ui/apps/hub/test/marketplace-model.test.ts::other category
 - [x] Apps, Marketplace, instance pages (Plan 3) | test `TestMarketplaceResourceWarningsNode` | internal/httpapi/webui_marketplace_test.go:588 | webui_marketplace_test.go | new test: ui/apps/hub/test/marketplace-model.test.ts::resource warnings
 - [x] Apps, Marketplace, instance pages (Plan 3) | test `TestRowGroupErrorJS` | internal/httpapi/webui_picker_test.go:122 | webui_picker_test.go | moved from people.<domain> (Plan 9): the instance Settings tab's row group check (settings.js) | new test: ui/apps/hub/test/settings-groups.test.ts::a row group: the old reasons
+- [x] Apps, Marketplace, instance pages (Plan 3) | test `TestVerifiedEmailPanelJS` | internal/httpapi/webui_picker_test.go:216 | webui_picker_test.go | moved from people.<domain> (Plan 9): settings.js's verified_email option on the instance Settings tab | new test: ui/apps/hub/components/settings/verified-email.test.tsx::who has no verified email: the count, Show, names as text; never an editor
 - [x] Apps, Marketplace, instance pages (Plan 3) | test `TestRecordsBodyJS` | internal/httpapi/webui_records_test.go:75 | webui_records_test.go | new test: ui/apps/hub/test/settings-records.test.ts::records: add, remove, undo to the old place, move
 - [x] Apps, Marketplace, instance pages (Plan 3) | test `TestRecordAddedJS` | internal/httpapi/webui_records_test.go:107 | webui_records_test.go | new test: ui/apps/hub/test/settings-records.test.ts::a reserved record joins the draft and its base (TestRecordAddedJS)
 - [x] Apps, Marketplace, instance pages (Plan 3) | test `TestRecordsHtmlJS` | internal/httpapi/webui_records_test.go:135 | webui_records_test.go | new test: ui/apps/hub/test/settings-records.test.ts::records html words (TestRecordsHtmlJS)
@@ -1411,10 +1412,10 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] people.<domain> (Plan 9) | test `TestStopPage` | internal/httpapi/webui_impersonation_test.go:286 | webui_impersonation_test.go | new test: ui/apps/people/test/impersonation-stop-page.test.tsx::every state
 - [x] people.<domain> (Plan 9) | test `TestBannerEndingNoReloadLoop` | internal/httpapi/webui_impersonation_test.go:360 | webui_impersonation_test.go | new test: ui/packages/ui/src/shell/impersonation-banner.test.tsx::ending asks every 20 s and never loops
 - [x] people.<domain> (Plan 9) | test `TestBannerUnknown` | internal/httpapi/webui_impersonation_test.go:416 | webui_impersonation_test.go | new test: ui/packages/ui/src/shell/impersonation-banner.test.tsx::unknown: a link to the Stop page
-- [ ] people.<domain> (Plan 9) | test `TestSignInAsDialog` | internal/httpapi/webui_impersonation_test.go:458 | webui_impersonation_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | test `TestSignInAsMaxMinutes` | internal/httpapi/webui_impersonation_test.go:575 | webui_impersonation_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | test `TestSignInAsRunningAndStartAgain` | internal/httpapi/webui_impersonation_test.go:606 | webui_impersonation_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | test `TestImpersonationTimesUTC` | internal/httpapi/webui_impersonation_test.go:717 | webui_impersonation_test.go | new test: —
+- [x] people.<domain> (Plan 9) | test `TestSignInAsDialog` | internal/httpapi/webui_impersonation_test.go:458 | webui_impersonation_test.go | new test: ui/apps/people/components/person/impersonation-dialog.test.tsx::reason checked, fresh sign-in in the click, POST and the top window
+- [x] people.<domain> (Plan 9) | test `TestSignInAsMaxMinutes` | internal/httpapi/webui_impersonation_test.go:575 | webui_impersonation_test.go | new test: ui/apps/people/components/person/impersonation-row.test.tsx::max minutes from the view, 30 without
+- [x] people.<domain> (Plan 9) | test `TestSignInAsRunningAndStartAgain` | internal/httpapi/webui_impersonation_test.go:606 | webui_impersonation_test.go | new test: ui/apps/people/components/person/impersonation-row.test.tsx::running line, Stop asks, burned start offers Start again
+- [x] people.<domain> (Plan 9) | test `TestImpersonationTimesUTC` | internal/httpapi/webui_impersonation_test.go:717 | webui_impersonation_test.go | new test: ui/apps/people/test/person-impersonation.test.ts::UTC whatever the zone
 - [ ] people.<domain> (Plan 9) | test `TestMySignInMailSection` | internal/httpapi/webui_mail_test.go:39 | webui_mail_test.go | moved from Settings (Plan 7): the people Sign-in page's mail section | new test: —
 - [ ] people.<domain> (Plan 9) | test `TestDirectoryMailSections` | internal/httpapi/webui_mail_test.go:150 | webui_mail_test.go | moved from Settings (Plan 7): People → person's and group's mail sections (directory.js) | new test: —
 - [ ] people.<domain> (Plan 9) | test `TestMyAICardCovers` | internal/httpapi/webui_myai_test.go:55 | webui_myai_test.go | new test: —
@@ -1423,9 +1424,9 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] people.<domain> (Plan 9) | test `TestMyAppsCardJS` | internal/httpapi/webui_myapps_test.go:11 | webui_myapps_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | test `TestMySignInPageRendersMockupRows` | internal/httpapi/webui_mysignin_test.go:97 | webui_mysignin_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | test `TestMySignInDownloadDialog` | internal/httpapi/webui_mysignin_test.go:164 | webui_mysignin_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | test `TestMySignInEscapes` | internal/httpapi/webui_mysignin_test.go:212 | webui_mysignin_test.go | new test: —
+- [x] people.<domain> (Plan 9) | test `TestMySignInEscapes` | internal/httpapi/webui_mysignin_test.go:212 | webui_mysignin_test.go | new test: ui/apps/people/components/signin/method-rows.test.tsx::labels, apps, certificates and history are text
 - [ ] people.<domain> (Plan 9) | test `TestMySignInLoadsCallbackFirst` | internal/httpapi/webui_mysignin_test.go:246 | webui_mysignin_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | test `TestPersonSignInTabActions` | internal/httpapi/webui_mysignin_test.go:272 | webui_mysignin_test.go | new test: —
+- [x] people.<domain> (Plan 9) | test `TestPersonSignInTabActions` | internal/httpapi/webui_mysignin_test.go:272 | webui_mysignin_test.go | new test: ui/apps/people/components/person/signin-card.test.tsx::exactly what can allows
 - [x] people.<domain> (Plan 9) | test `TestPermissionsTableListsSignInHelp` | internal/httpapi/webui_mysignin_test.go:317 | webui_mysignin_test.go | new test: ui/apps/people/test/setup-perms.test.ts::five permissions in order, sign_in_help with its words
 - [x] people.<domain> (Plan 9) | test `TestNoEnrollWording` | internal/httpapi/webui_mysignin_test.go:378 | webui_mysignin_test.go | new test: ui/apps/people/test/copy-rules.test.ts::no enrol wording
 - [ ] people.<domain> (Plan 9) | test `TestMySignInFixRound1` | internal/httpapi/webui_mysignin_test.go:408 | webui_mysignin_test.go | new test: —
@@ -1439,15 +1440,14 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] people.<domain> (Plan 9) | test `TestPeoplePageDomain` | internal/httpapi/webui_people_links_test.go:161 | webui_people_links_test.go | new test: ui/e2e/people-shell.spec.ts::nav by role
 - [x] people.<domain> (Plan 9) | test `TestSharedNav` | internal/httpapi/webui_people_links_test.go:183 | webui_people_links_test.go | new test: ui/packages/ui/src/people/nav.test.ts::other sites: Portal for all, Hub for admins, unsafe URLs dropped
 - [x] people.<domain> (Plan 9) | test `TestPickerJS` | internal/httpapi/webui_picker_test.go:42 | webui_picker_test.go | new test: ui/packages/ui/src/people/pick.test.ts::matching, exclusions and refused choices
-- [ ] people.<domain> (Plan 9) | test `TestAddToGroupPickJS` | internal/httpapi/webui_picker_test.go:168 | webui_picker_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | test `TestOnHashPersonJS` | internal/httpapi/webui_picker_test.go:185 | webui_picker_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | test `TestVerifiedEmailPanelJS` | internal/httpapi/webui_picker_test.go:216 | webui_picker_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | test `TestPasswordActionCopy` | internal/httpapi/webui_signin_test.go:283 | webui_signin_test.go | moved from Settings (Plan 7): the person page's password hint (directory.js) | new test: —
+- [x] people.<domain> (Plan 9) | test `TestAddToGroupPickJS` | internal/httpapi/webui_picker_test.go:168 | webui_picker_test.go | new test: ui/apps/people/components/person/add-to-group-dialog.test.tsx::a candidate in any case goes to its page with pick; anything else is refused
+- [x] people.<domain> (Plan 9) | test `TestOnHashPersonJS` | internal/httpapi/webui_picker_test.go:185 | webui_picker_test.go | new test: ui/apps/people/components/person/person-page.test.tsx::not found; name change never shows the old person; the old hash lands
+- [x] people.<domain> (Plan 9) | test `TestPasswordActionCopy` | internal/httpapi/webui_signin_test.go:283 | webui_signin_test.go | moved from Settings (Plan 7): the person page's password hint (directory.js) | new test: ui/apps/people/components/person/password-sheet.test.tsx::generate or set; an administrator needs the typed name; the hint in both wordings
 - [ ] people.<domain> (Plan 9) | test `TestWebUIMySignInTOTPActions` | internal/httpapi/webui_totp_test.go:30 | webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | test `TestMySignInTOTPFlows` | internal/httpapi/webui_totp_test.go:112 | webui_totp_test.go | new test: —
 - [x] people.<domain> (Plan 9) | test `TestFreshAuthKcActionAllowlist` | internal/httpapi/webui_totp_test.go:218 | webui_totp_test.go | new test: ui/packages/ui/src/people/fresh.test.ts::refusal and the action allowlist pass through
 - [x] people.<domain> (Plan 9) | test `TestCallbackForwardsKcActionStatus` | internal/httpapi/webui_totp_test.go:290 | webui_totp_test.go | new test: ui/packages/ui/src/freshauth/callback.test.ts::kc_action_status is forwarded
-- [ ] people.<domain> (Plan 9) | test `TestDirectoryTOTPActions` | internal/httpapi/webui_totp_test.go:369 | webui_totp_test.go | new test: —
+- [x] people.<domain> (Plan 9) | test `TestDirectoryTOTPActions` | internal/httpapi/webui_totp_test.go:369 | webui_totp_test.go | new test: ui/apps/people/components/person/person-actions.test.tsx::remove authenticators typed; setup link with the authenticator box
 - [x] people.<domain> (Plan 9) | test `TestFreshAuthStatelessRefusals` | internal/httpapi/webui_totp_test.go:391 | webui_totp_test.go | new test: ui/packages/ui/src/freshauth/callback.test.ts::stateless callbacks: refused from another source or origin, and on a proof flow
 - [x] people.<domain> (Plan 9) | test `TestFreshAuthRefusal` | internal/httpapi/webui_totp_test.go:429 | webui_totp_test.go | new test: ui/packages/ui/src/people/fresh.test.ts::refusal and the action allowlist pass through
 - [ ] people.<domain> (Plan 9) | test `TestVPNPageNeverPostsPrivateKey` | internal/httpapi/webui_vpn_test.go:16 | webui_vpn_test.go | new test: —
@@ -1460,46 +1460,46 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] people.<domain> (Plan 9) | hook `data-user` | web/directory.js:798 | webui_emailverify_test.go, webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
 - [x] people.<domain> (Plan 9) | value `data-act="open-user"` | web/directory.js:798 | — | new test: ui/apps/people/components/list/people-table.test.tsx::rows open the person; data-act and data-user hooks
 - [x] people.<domain> (Plan 9) | value `data-act="remove-stale"` | web/directory.js:824 | — | new test: ui/apps/people/components/list/stale-card.test.tsx::typed removal; Cancel sends nothing
-- [ ] people.<domain> (Plan 9) | hook `data-field` | web/directory.js:837 | — | new test: —
+- [x] people.<domain> (Plan 9) | hook `data-field` | web/directory.js:837 | — | new test: ui/apps/people/components/person/edit-details-sheet.test.tsx::fields by kind with data-field; save sends only what changed; a field refusal stays on its field
 - [x] people.<domain> (Plan 9) | hook `data-pick` | web/directory.js:850 | webui_setup_test.go | new test: ui/packages/ui/src/people/pick-input.test.tsx::datalist and data-pick hooks; the problem inline
 - [x] people.<domain> (Plan 9) | value `data-pick="person"` | web/directory.js:850 | webui_impersonation_test.go, webui_mysignin_test.go, webui_picker_test.go, webui_totp_test.go | new test: ui/packages/ui/src/people/pick-input.test.tsx::datalist and data-pick hooks; the problem inline
-- [ ] people.<domain> (Plan 9) | id `#pu-email` | web/directory.js:867 | — | new test: —
-- [ ] people.<domain> (Plan 9) | id `#pu-display` | web/directory.js:868 | — | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-act="save-user"` | web/directory.js:877 | — | new test: —
+- [x] people.<domain> (Plan 9) | id `#pu-email` | web/directory.js:867 | — | new test: ui/apps/people/components/person/edit-details-sheet.test.tsx::fields by kind with data-field; save sends only what changed; a field refusal stays on its field
+- [x] people.<domain> (Plan 9) | id `#pu-display` | web/directory.js:868 | — | new test: ui/apps/people/components/person/edit-details-sheet.test.tsx::fields by kind with data-field; save sends only what changed; a field refusal stays on its field
+- [x] people.<domain> (Plan 9) | value `data-act="save-user"` | web/directory.js:877 | — | new test: ui/apps/people/components/person/edit-details-sheet.test.tsx::fields by kind with data-field; save sends only what changed; a field refusal stays on its field
 - [x] people.<domain> (Plan 9) | value `data-act="dialog-close"` | web/directory.js:878 | — | new test: ui/packages/ui/src/people/shown-once.test.tsx::copy and done; nothing kept
-- [ ] people.<domain> (Plan 9) | hook `data-email-state` | web/directory.js:894 | webui_emailverify_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | id `#pd-email-code` | web/directory.js:912 | webui_emailverify_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-act="email-verify-confirm"` | web/directory.js:913 | webui_emailverify_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-act="email-verify-send"` | web/directory.js:914 | webui_emailverify_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-act="email-mark-verified"` | web/directory.js:922 | webui_emailverify_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-pp-email` | web/directory.js:940 | webui_emailverify_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-act="people-list"` | web/directory.js:1040 | — | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-act="edit-details"` | web/directory.js:1060 | — | new test: —
-- [ ] people.<domain> (Plan 9) | id `#pd-pp-groups-h` | web/directory.js:1070 | — | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-group` | web/directory.js:1075 | — | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-act="add-to-group"` | web/directory.js:1082 | — | new test: —
-- [ ] people.<domain> (Plan 9) | id `#pd-core-admin-why` | web/directory.js:1085 | — | new test: —
-- [ ] people.<domain> (Plan 9) | id `#pd-pp-apps-h` | web/directory.js:1090 | — | new test: —
-- [ ] people.<domain> (Plan 9) | id `#pd-pp-values-h` | web/directory.js:1091 | — | new test: —
-- [ ] people.<domain> (Plan 9) | id `#pd-pp-sign-h` | web/directory.js:1101 | — | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-msi-person` | web/directory.js:1106 | — | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-pp-sign-fallback` | web/directory.js:1106 | — | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-pw-hint` | web/directory.js:1111 | webui_mysignin_test.go, webui_signin_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-pp-mail-body` | web/directory.js:1118 | — | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-pp-mail` | web/directory.js:1118 | — | new test: —
-- [ ] people.<domain> (Plan 9) | id `#pd-pp-mail-h` | web/directory.js:1118 | — | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-pp-ssh` | web/directory.js:1121 | — | new test: —
-- [ ] people.<domain> (Plan 9) | id `#pd-pp-hist-h` | web/directory.js:1125 | — | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-act="gp-hist-reload"` | web/directory.js:1126 | — | new test: —
-- [ ] people.<domain> (Plan 9) | id `#pa-group` | web/directory.js:1137 | — | new test: —
+- [x] people.<domain> (Plan 9) | hook `data-email-state` | web/directory.js:894 | webui_emailverify_test.go | new test: ui/apps/people/components/person/email-line.test.tsx::send, code, confirm, wrong code; mark verified asks
+- [x] people.<domain> (Plan 9) | id `#pd-email-code` | web/directory.js:912 | webui_emailverify_test.go | new test: ui/apps/people/components/person/email-line.test.tsx::send, code, confirm, wrong code; mark verified asks
+- [x] people.<domain> (Plan 9) | value `data-act="email-verify-confirm"` | web/directory.js:913 | webui_emailverify_test.go | new test: ui/apps/people/components/person/email-line.test.tsx::send, code, confirm, wrong code; mark verified asks
+- [x] people.<domain> (Plan 9) | value `data-act="email-verify-send"` | web/directory.js:914 | webui_emailverify_test.go | new test: ui/apps/people/components/person/email-line.test.tsx::send, code, confirm, wrong code; mark verified asks
+- [x] people.<domain> (Plan 9) | value `data-act="email-mark-verified"` | web/directory.js:922 | webui_emailverify_test.go | new test: ui/apps/people/components/person/email-line.test.tsx::send, code, confirm, wrong code; mark verified asks
+- [x] people.<domain> (Plan 9) | hook `data-pp-email` | web/directory.js:940 | webui_emailverify_test.go | new test: ui/apps/people/components/person/email-line.test.tsx::send, code, confirm, wrong code; mark verified asks
+- [x] people.<domain> (Plan 9) | value `data-act="people-list"` | web/directory.js:1040 | — | new test: ui/apps/people/components/person/person-page.test.tsx::not found; name change never shows the old person; the old hash lands
+- [x] people.<domain> (Plan 9) | value `data-act="edit-details"` | web/directory.js:1060 | — | new test: ui/apps/people/components/person/person-page.test.tsx::header, crumb and jump links by viewer
+- [x] people.<domain> (Plan 9) | id `#pd-pp-groups-h` | web/directory.js:1070 | — | new test: ui/apps/people/components/person/groups-card.test.tsx::memberships with words, links and Add to group by can
+- [x] people.<domain> (Plan 9) | hook `data-group` | web/directory.js:1075 | — | new test: ui/apps/people/components/person/groups-card.test.tsx::memberships with words, links and Add to group by can
+- [x] people.<domain> (Plan 9) | value `data-act="add-to-group"` | web/directory.js:1082 | — | new test: ui/apps/people/components/person/groups-card.test.tsx::memberships with words, links and Add to group by can
+- [x] people.<domain> (Plan 9) | id `#pd-core-admin-why` | web/directory.js:1085 | — | new test: ui/apps/people/components/person/core-admin-note.test.tsx::the built-in administrator: note, tags, Add to group locked
+- [x] people.<domain> (Plan 9) | id `#pd-pp-apps-h` | web/directory.js:1090 | — | new test: ui/apps/people/components/person/apps-card.test.tsx::apps via groups, values with from, empty and error
+- [x] people.<domain> (Plan 9) | id `#pd-pp-values-h` | web/directory.js:1091 | — | new test: ui/apps/people/components/person/apps-card.test.tsx::apps via groups, values with from, empty and error
+- [x] people.<domain> (Plan 9) | id `#pd-pp-sign-h` | web/directory.js:1101 | — | new test: ui/apps/people/components/person/signin-card.test.tsx::exactly what can allows
+- [x] people.<domain> (Plan 9) | hook `data-msi-person` | web/directory.js:1106 | — | new test: ui/apps/people/components/person/signin-card.test.tsx::exactly what can allows
+- [x] people.<domain> (Plan 9) | hook `data-pp-sign-fallback` | web/directory.js:1106 | — | new test: ui/apps/people/components/person/signin-card.test.tsx::a read error shows Try again in the fallback place
+- [x] people.<domain> (Plan 9) | hook `data-pw-hint` | web/directory.js:1111 | webui_mysignin_test.go, webui_signin_test.go | new test: ui/apps/people/components/person/password-sheet.test.tsx::generate or set; an administrator needs the typed name; the hint in both wordings
+- [x] people.<domain> (Plan 9) | hook `data-pp-mail-body` | web/directory.js:1118 | — | new test: ui/apps/people/components/person/mail-card.test.tsx::addresses, aliases for admins, rows by state, Revoke asks; only the person creates
+- [x] people.<domain> (Plan 9) | hook `data-pp-mail` | web/directory.js:1118 | — | new test: ui/apps/people/components/person/mail-card.test.tsx::addresses, aliases for admins, rows by state, Revoke asks; only the person creates
+- [x] people.<domain> (Plan 9) | id `#pd-pp-mail-h` | web/directory.js:1118 | — | new test: ui/apps/people/components/person/mail-card.test.tsx::addresses, aliases for admins, rows by state, Revoke asks; only the person creates
+- [x] people.<domain> (Plan 9) | hook `data-pp-ssh` | web/directory.js:1121 | — | new test: ui/apps/people/components/person/access-card.test.tsx::VPN rows and the SSH card mounted with its hooks
+- [x] people.<domain> (Plan 9) | id `#pd-pp-hist-h` | web/directory.js:1125 | — | new test: ui/apps/people/components/history/dir-history.test.tsx::entries as text, refresh, empty and error
+- [x] people.<domain> (Plan 9) | value `data-act="gp-hist-reload"` | web/directory.js:1126 | — | new test: ui/apps/people/components/history/dir-history.test.tsx::entries as text, refresh, empty and error
+- [x] people.<domain> (Plan 9) | id `#pa-group` | web/directory.js:1137 | — | new test: ui/apps/people/components/person/add-to-group-dialog.test.tsx::a candidate in any case goes to its page with pick; anything else is refused
 - [x] people.<domain> (Plan 9) | value `data-pick="group"` | web/directory.js:1137 | webui_picker_test.go, webui_setup_test.go | new test: ui/packages/ui/src/people/pick-input.test.tsx::datalist and data-pick hooks; the problem inline
-- [ ] people.<domain> (Plan 9) | value `data-act="add-to-group-go"` | web/directory.js:1138 | — | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-pp-aliases` | web/directory.js:1167 | webui_mail_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | id `#pd-pp-aliases` | web/directory.js:1167 | — | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-act="mail-aliases-save"` | web/directory.js:1168 | — | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-id` | web/directory.js:1177 | webui_mail_test.go, webui_records_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-label` | web/directory.js:1177 | — | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-act="mail-pw-revoke"` | web/directory.js:1177 | webui_mail_test.go | new test: —
+- [x] people.<domain> (Plan 9) | value `data-act="add-to-group-go"` | web/directory.js:1138 | — | new test: ui/apps/people/components/person/add-to-group-dialog.test.tsx::a candidate in any case goes to its page with pick; anything else is refused
+- [x] people.<domain> (Plan 9) | hook `data-pp-aliases` | web/directory.js:1167 | webui_mail_test.go | new test: ui/apps/people/components/person/mail-card.test.tsx::addresses, aliases for admins, rows by state, Revoke asks; only the person creates
+- [x] people.<domain> (Plan 9) | id `#pd-pp-aliases` | web/directory.js:1167 | — | new test: ui/apps/people/components/person/mail-card.test.tsx::addresses, aliases for admins, rows by state, Revoke asks; only the person creates
+- [x] people.<domain> (Plan 9) | value `data-act="mail-aliases-save"` | web/directory.js:1168 | — | new test: ui/apps/people/components/person/mail-card.test.tsx::addresses, aliases for admins, rows by state, Revoke asks; only the person creates
+- [x] people.<domain> (Plan 9) | hook `data-id` | web/directory.js:1177 | webui_mail_test.go, webui_records_test.go | new test: ui/apps/people/components/person/mail-card.test.tsx::addresses, aliases for admins, rows by state, Revoke asks; only the person creates
+- [x] people.<domain> (Plan 9) | hook `data-label` | web/directory.js:1177 | — | new test: ui/apps/people/components/person/mail-card.test.tsx::addresses, aliases for admins, rows by state, Revoke asks; only the person creates
+- [x] people.<domain> (Plan 9) | value `data-act="mail-pw-revoke"` | web/directory.js:1177 | webui_mail_test.go | new test: ui/apps/people/components/person/mail-card.test.tsx::addresses, aliases for admins, rows by state, Revoke asks; only the person creates
 - [x] people.<domain> (Plan 9) | id `#nu-username` | web/directory.js:1291 | — | new test: ui/apps/people/components/invite/invite-sheet.test.tsx::fields, prefill note, and the link's safe groups
 - [x] people.<domain> (Plan 9) | id `#nu-email` | web/directory.js:1292 | — | new test: ui/apps/people/components/invite/invite-sheet.test.tsx::fields, prefill note, and the link's safe groups
 - [x] people.<domain> (Plan 9) | id `#nu-display` | web/directory.js:1293 | — | new test: ui/apps/people/components/invite/invite-sheet.test.tsx::fields, prefill note, and the link's safe groups
@@ -1514,8 +1514,8 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] people.<domain> (Plan 9) | value `data-act="invite-create"` | web/directory.js:1319 | — | new test: ui/apps/people/components/invite/invite-sheet.test.tsx::create: the body, a field refusal, success hands the secret on
 - [x] people.<domain> (Plan 9) | hook `data-reason-for` | web/directory.js:1360 | — | new test: ui/apps/people/components/invite/invite-groups.test.tsx::a ticked rule group shows its rule and the reason
 - [x] people.<domain> (Plan 9) | hook `data-rg` | web/directory.js:1391 | — | new test: ui/apps/people/components/invite/invite-groups.test.tsx::a ticked rule group shows its rule and the reason
-- [ ] people.<domain> (Plan 9) | hook `data-pp-invite-auth` | web/directory.js:1449 | webui_totp_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-act="invite-go"` | web/directory.js:1450 | — | new test: —
+- [x] people.<domain> (Plan 9) | hook `data-pp-invite-auth` | web/directory.js:1449 | webui_totp_test.go | new test: ui/apps/people/components/person/person-actions.test.tsx::remove authenticators typed; setup link with the authenticator box
+- [x] people.<domain> (Plan 9) | value `data-act="invite-go"` | web/directory.js:1450 | — | new test: ui/apps/people/components/person/person-actions.test.tsx::remove authenticators typed; setup link with the authenticator box
 - [ ] people.<domain> (Plan 9) | hook `data-re` | web/directory.js:1592 | — | new test: —
 - [ ] people.<domain> (Plan 9) | value `data-re="text"` | web/directory.js:1592 | — | new test: —
 - [ ] people.<domain> (Plan 9) | value `data-re="toggle"` | web/directory.js:1607 | — | new test: —
@@ -1616,10 +1616,10 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] people.<domain> (Plan 9) | hook `data-input` | web/directory.js:3214 | — | new test: ui/apps/people/components/import/import-results.test.tsx::links once with Copy, dropped on Done and pagehide
 - [x] people.<domain> (Plan 9) | value `data-act="copy-input"` | web/directory.js:3214 | — | new test: ui/apps/people/components/import/import-results.test.tsx::links once with Copy, dropped on Done and pagehide
 - [x] people.<domain> (Plan 9) | value `data-act="imp-done"` | web/directory.js:3216 | — | new test: ui/apps/people/components/import/import-results.test.tsx::links once with Copy, dropped on Done and pagehide
-- [ ] people.<domain> (Plan 9) | confirm `'Mark ' + user + '\'s email as verified? Apps may trust it to recognise them. O…` | web/directory.js:3263 | — | new test: —
+- [x] people.<domain> (Plan 9) | confirm `'Mark ' + user + '\'s email as verified? Apps may trust it to recognise them. O…` | web/directory.js:3263 | — | new test: ui/apps/people/components/person/email-line.test.tsx::send, code, confirm, wrong code; mark verified asks
 - [ ] people.<domain> (Plan 9) | confirm `q` | web/directory.js:3297 | — | new test: —
 - [ ] people.<domain> (Plan 9) | confirm `'Let ' + user + ' back into ' + group + '? The kept-out entry goes and the rule…` | web/directory.js:3301 | — | new test: —
-- [ ] people.<domain> (Plan 9) | confirm `'Revoke ' + user + '\'s mail password “' + (b.dataset.label \|\| '') + '”? Mail a…` | web/directory.js:3320 | — | new test: —
+- [x] people.<domain> (Plan 9) | confirm `'Revoke ' + user + '\'s mail password “' + (b.dataset.label \|\| '') + '”? Mail a…` | web/directory.js:3320 | — | new test: ui/apps/people/components/person/mail-card.test.tsx::addresses, aliases for admins, rows by state, Revoke asks; only the person creates
 - [ ] people.<domain> (Plan 9) | confirm `'Stop the list of ' + group + '? Mail to its address bounces from now on.'` | web/directory.js:3330 | — | new test: —
 - [ ] people.<domain> (Plan 9) | confirm `'Make ' + group + ' manual? Its current members stay as they are; the rule and …` | web/directory.js:3342 | — | new test: —
 - [x] people.<domain> (Plan 9) | confirm `'Discard this import review? Nothing was changed.'` | web/directory.js:3381 | — | new test: ui/apps/people/components/import/import-footer.test.tsx::cancel asks to discard
@@ -1717,42 +1717,42 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] people.<domain> (Plan 9) | id `#myssh-root` | web/mysignin.html:42 | webui_impersonation_test.go, webui_mysignin_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-act` | web/mysignin.js:13 | webui_anyfield_test.go, webui_emailverify_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_pending_test.go, webui_signin_test.go, webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-user` | web/mysignin.js:13 | webui_emailverify_test.go, webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-msi-act` | web/mysignin.js:20 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-msi-cert` | web/mysignin.js:230 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-kind` | web/mysignin.js:233 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-serial` | web/mysignin.js:233 | webui_mysignin_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-msi-act="revoke"` | web/mysignin.js:233 | webui_mysignin_test.go, webui_servers_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-msi-key` | web/mysignin.js:247 | webui_mysignin_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-cred` | web/mysignin.js:248 | webui_mysignin_test.go, webui_totp_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-method` | web/mysignin.js:248 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
+- [x] people.<domain> (Plan 9) | hook `data-msi-act` | web/mysignin.js:20 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: ui/apps/people/components/signin/method-rows.test.tsx::rows, keys and panels with their hooks
+- [x] people.<domain> (Plan 9) | hook `data-msi-cert` | web/mysignin.js:230 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: ui/apps/people/components/signin/cert-list.test.tsx::revoke on live certificates only; the confirm
+- [x] people.<domain> (Plan 9) | hook `data-kind` | web/mysignin.js:233 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: ui/apps/people/components/signin/cert-list.test.tsx::revoke on live certificates only; the confirm
+- [x] people.<domain> (Plan 9) | hook `data-serial` | web/mysignin.js:233 | webui_mysignin_test.go | new test: ui/apps/people/components/signin/cert-list.test.tsx::revoke on live certificates only; the confirm
+- [x] people.<domain> (Plan 9) | value `data-msi-act="revoke"` | web/mysignin.js:233 | webui_mysignin_test.go, webui_servers_test.go | new test: ui/apps/people/components/signin/cert-list.test.tsx::revoke on live certificates only; the confirm
+- [x] people.<domain> (Plan 9) | hook `data-msi-key` | web/mysignin.js:247 | webui_mysignin_test.go | new test: ui/apps/people/components/signin/method-rows.test.tsx::rows, keys and panels with their hooks
+- [x] people.<domain> (Plan 9) | hook `data-cred` | web/mysignin.js:248 | webui_mysignin_test.go, webui_totp_test.go | new test: ui/apps/people/components/signin/method-rows.test.tsx::rows, keys and panels with their hooks
+- [x] people.<domain> (Plan 9) | hook `data-method` | web/mysignin.js:248 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: ui/apps/people/components/signin/method-rows.test.tsx::rows, keys and panels with their hooks
 - [ ] people.<domain> (Plan 9) | value `data-msi-act="pk-rename"` | web/mysignin.js:248 | webui_mysignin_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-msi-auth` | web/mysignin.js:259 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
+- [x] people.<domain> (Plan 9) | hook `data-msi-auth` | web/mysignin.js:259 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: ui/apps/people/components/signin/method-rows.test.tsx::rows, keys and panels with their hooks
 - [ ] people.<domain> (Plan 9) | value `data-msi-act="totp-rename"` | web/mysignin.js:261 | webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | value `data-msi-act="totp-replace"` | web/mysignin.js:262 | webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | value `data-msi-act="totp-remove"` | web/mysignin.js:263 | webui_totp_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-act="password"` | web/mysignin.js:276 | webui_access_test.go, webui_mysignin_test.go, webui_signin_test.go, webui_totp_test.go | new test: —
+- [x] people.<domain> (Plan 9) | value `data-act="password"` | web/mysignin.js:276 | webui_access_test.go, webui_mysignin_test.go, webui_signin_test.go, webui_totp_test.go | new test: ui/apps/people/components/person/password-sheet.test.tsx::generate or set; an administrator needs the typed name; the hint in both wordings
 - [ ] people.<domain> (Plan 9) | value `data-msi-act="pw-change"` | web/mysignin.js:293 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | value `data-msi-act="pw-remove"` | web/mysignin.js:293 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | value `data-msi-act="totp-add"` | web/mysignin.js:316 | webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-msi-askadmin` | web/mysignin.js:317 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | value `data-msi-act="bc-create"` | web/mysignin.js:326 | webui_mysignin_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | value `data-msi-act="yk-renew"` | web/mysignin.js:334 | webui_mysignin_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-msi-act="yk-issue"` | web/mysignin.js:335 | webui_mysignin_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-msi-method` | web/mysignin.js:338 | webui_mysignin_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-msi-panel` | web/mysignin.js:340 | webui_mail_test.go, webui_mysignin_test.go | new test: —
+- [x] people.<domain> (Plan 9) | value `data-msi-act="yk-issue"` | web/mysignin.js:335 | webui_mysignin_test.go | new test: ui/apps/people/components/signin/csr-sheet.test.tsx::commands, request check, fresh sign-in inside the click
+- [x] people.<domain> (Plan 9) | hook `data-msi-method` | web/mysignin.js:338 | webui_mysignin_test.go | new test: ui/apps/people/components/signin/method-rows.test.tsx::rows, keys and panels with their hooks
+- [x] people.<domain> (Plan 9) | hook `data-msi-panel` | web/mysignin.js:340 | webui_mail_test.go, webui_mysignin_test.go | new test: ui/apps/people/components/signin/method-rows.test.tsx::rows, keys and panels with their hooks
 - [ ] people.<domain> (Plan 9) | hook `data-msi-readonly` | web/mysignin.js:348 | webui_mysignin_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-act="invite"` | web/mysignin.js:352 | webui_mysignin_test.go, webui_totp_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-act="reset-passkeys"` | web/mysignin.js:353 | webui_mysignin_test.go, webui_totp_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-act="reset-authenticators"` | web/mysignin.js:354 | webui_totp_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-pw-hint` | web/mysignin.js:356 | webui_mysignin_test.go, webui_signin_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-msi-imp-notice` | web/mysignin.js:432 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-msi-act="imp-again"` | web/mysignin.js:433 | webui_impersonation_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-msi-imp-line` | web/mysignin.js:438 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-msi-imp-running` | web/mysignin.js:438 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-msi-act="imp-stop"` | web/mysignin.js:439 | webui_impersonation_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-msi-imp` | web/mysignin.js:442 | webui_impersonation_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-msi-act="imp-open"` | web/mysignin.js:442 | webui_impersonation_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-msi-imp-refusal` | web/mysignin.js:446 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
+- [x] people.<domain> (Plan 9) | value `data-act="invite"` | web/mysignin.js:352 | webui_mysignin_test.go, webui_totp_test.go | new test: ui/apps/people/components/person/person-actions.test.tsx::remove authenticators typed; setup link with the authenticator box
+- [x] people.<domain> (Plan 9) | value `data-act="reset-passkeys"` | web/mysignin.js:353 | webui_mysignin_test.go, webui_totp_test.go | new test: ui/apps/people/components/person/person-actions.test.tsx::remove authenticators typed; setup link with the authenticator box
+- [x] people.<domain> (Plan 9) | value `data-act="reset-authenticators"` | web/mysignin.js:354 | webui_totp_test.go | new test: ui/apps/people/components/person/person-actions.test.tsx::remove authenticators typed; setup link with the authenticator box
+- [x] people.<domain> (Plan 9) | hook `data-pw-hint` | web/mysignin.js:356 | webui_mysignin_test.go, webui_signin_test.go | new test: ui/apps/people/components/person/password-sheet.test.tsx::generate or set; an administrator needs the typed name; the hint in both wordings
+- [x] people.<domain> (Plan 9) | hook `data-msi-imp-notice` | web/mysignin.js:432 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: ui/apps/people/components/person/impersonation-row.test.tsx::running line, Stop asks, burned start offers Start again
+- [x] people.<domain> (Plan 9) | value `data-msi-act="imp-again"` | web/mysignin.js:433 | webui_impersonation_test.go | new test: ui/apps/people/components/person/impersonation-row.test.tsx::running line, Stop asks, burned start offers Start again
+- [x] people.<domain> (Plan 9) | hook `data-msi-imp-line` | web/mysignin.js:438 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: ui/apps/people/components/person/impersonation-row.test.tsx::running line, Stop asks, burned start offers Start again
+- [x] people.<domain> (Plan 9) | hook `data-msi-imp-running` | web/mysignin.js:438 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: ui/apps/people/components/person/impersonation-row.test.tsx::running line, Stop asks, burned start offers Start again
+- [x] people.<domain> (Plan 9) | value `data-msi-act="imp-stop"` | web/mysignin.js:439 | webui_impersonation_test.go | new test: ui/apps/people/components/person/impersonation-row.test.tsx::running line, Stop asks, burned start offers Start again
+- [x] people.<domain> (Plan 9) | hook `data-msi-imp` | web/mysignin.js:442 | webui_impersonation_test.go | new test: ui/apps/people/components/person/impersonation-row.test.tsx::refusal shown with the lock; no offer
+- [x] people.<domain> (Plan 9) | value `data-msi-act="imp-open"` | web/mysignin.js:442 | webui_impersonation_test.go | new test: ui/apps/people/components/person/impersonation-row.test.tsx::refusal shown with the lock; no offer
+- [x] people.<domain> (Plan 9) | hook `data-msi-imp-refusal` | web/mysignin.js:446 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: ui/apps/people/components/person/impersonation-row.test.tsx::refusal shown with the lock; no offer
 - [ ] people.<domain> (Plan 9) | hook `data-msi-dl` | web/mysignin.js:486 | webui_mysignin_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-msi-pw` | web/mysignin.js:487 | webui_mysignin_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-msi-dlg` | web/mysignin.js:488 | webui_mysignin_test.go | new test: —
@@ -1776,18 +1776,18 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] people.<domain> (Plan 9) | value `data-msi-act="panel-close"` | web/mysignin.js:685 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | fresh-auth `fresh('mail_password')` (calls PortcullisFreshAuth.start) | web/mysignin.js:695 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | confirm `'Revoke the mail password “' + label + '”? Mail apps using it stop at once.'` | web/mysignin.js:712 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-msi-pem` | web/mysignin.js:727 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-msi-act="pem-download"` | web/mysignin.js:728 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-msi-status` | web/mysignin.js:776 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-msi-pstatus` | web/mysignin.js:783 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-msi-vpn` | web/mysignin.js:800 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-msi-act="hist-reload"` | web/mysignin.js:801 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-msi-hist` | web/mysignin.js:802 | webui_mysignin_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-msi-act="hist-more"` | web/mysignin.js:811 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
+- [x] people.<domain> (Plan 9) | hook `data-msi-pem` | web/mysignin.js:727 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: ui/apps/people/components/signin/pem-panel.test.tsx::PEM, download, nothing kept
+- [x] people.<domain> (Plan 9) | value `data-msi-act="pem-download"` | web/mysignin.js:728 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: ui/apps/people/components/signin/pem-panel.test.tsx::PEM, download, nothing kept
+- [x] people.<domain> (Plan 9) | hook `data-msi-status` | web/mysignin.js:776 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: ui/apps/people/components/signin/signin-status.test.tsx::card and panel status lines
+- [x] people.<domain> (Plan 9) | hook `data-msi-pstatus` | web/mysignin.js:783 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: ui/apps/people/components/signin/signin-status.test.tsx::card and panel status lines
+- [x] people.<domain> (Plan 9) | hook `data-msi-vpn` | web/mysignin.js:800 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: ui/apps/people/components/signin/vpn-card.test.tsx::rows with id and name, Remove asks, provider links https only
+- [x] people.<domain> (Plan 9) | value `data-msi-act="hist-reload"` | web/mysignin.js:801 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: ui/apps/people/components/signin/signin-history.test.tsx::older, refresh, unknown note
+- [x] people.<domain> (Plan 9) | hook `data-msi-hist` | web/mysignin.js:802 | webui_mysignin_test.go | new test: ui/apps/people/components/signin/signin-history.test.tsx::older, refresh, unknown note
+- [x] people.<domain> (Plan 9) | value `data-msi-act="hist-more"` | web/mysignin.js:811 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: ui/apps/people/components/signin/signin-history.test.tsx::older, refresh, unknown note
 - [ ] people.<domain> (Plan 9) | hook `data-vpn-id` | web/mysignin.js:838 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-vpn-name` | web/mysignin.js:838 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-msi-act="vpn-remove"` | web/mysignin.js:838 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | confirm `'Remove ' + name + '? It can\'t connect any more.'` | web/mysignin.js:845 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
+- [x] people.<domain> (Plan 9) | value `data-msi-act="vpn-remove"` | web/mysignin.js:838 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: ui/apps/people/components/signin/vpn-card.test.tsx::rows with id and name, Remove asks, provider links https only
+- [x] people.<domain> (Plan 9) | confirm `'Remove ' + name + '? It can\'t connect any more.'` | web/mysignin.js:845 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: ui/apps/people/components/signin/vpn-card.test.tsx::rows with id and name, Remove asks, provider links https only
 - [ ] people.<domain> (Plan 9) | fresh-auth `PortcullisFreshAuth.cancel` | web/mysignin.js:893 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | fresh-auth `PortcullisFreshAuth.start` | web/mysignin.js:931 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | fresh-auth `PortcullisFreshAuth.start` | web/mysignin.js:953 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
@@ -1810,22 +1810,22 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] people.<domain> (Plan 9) | id `#msi-days` | web/mysignin.js:1091 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | value `data-msi-act="bc-go"` | web/mysignin.js:1093 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | fresh-auth `fresh('browser_cert')` (calls PortcullisFreshAuth.start) | web/mysignin.js:1104 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | confirm `'Revoke ' + who + ' ' + what + ' ' + serial + '? It stops working within a minu…` | web/mysignin.js:1123 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-msi-cmds` | web/mysignin.js:1142 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-msi-csr` | web/mysignin.js:1144 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | id `#msi-csr` | web/mysignin.js:1144 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | fresh-auth `fresh('yubikey_cert')` (calls PortcullisFreshAuth.start) | web/mysignin.js:1174 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-msi-imp-reason` | web/mysignin.js:1233 | webui_impersonation_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-msi-imp-status` | web/mysignin.js:1236 | webui_impersonation_test.go | new test: —
+- [x] people.<domain> (Plan 9) | confirm `'Revoke ' + who + ' ' + what + ' ' + serial + '? It stops working within a minu…` | web/mysignin.js:1123 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: ui/apps/people/components/signin/cert-list.test.tsx::revoke on live certificates only; the confirm
+- [x] people.<domain> (Plan 9) | hook `data-msi-cmds` | web/mysignin.js:1142 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: ui/apps/people/components/signin/csr-sheet.test.tsx::commands, request check, fresh sign-in inside the click
+- [x] people.<domain> (Plan 9) | hook `data-msi-csr` | web/mysignin.js:1144 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: ui/apps/people/components/signin/csr-sheet.test.tsx::commands, request check, fresh sign-in inside the click
+- [x] people.<domain> (Plan 9) | id `#msi-csr` | web/mysignin.js:1144 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: ui/apps/people/components/signin/csr-sheet.test.tsx::commands, request check, fresh sign-in inside the click
+- [x] people.<domain> (Plan 9) | fresh-auth `fresh('yubikey_cert')` (calls PortcullisFreshAuth.start) | web/mysignin.js:1174 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: ui/apps/people/components/signin/csr-sheet.test.tsx::commands, request check, fresh sign-in inside the click
+- [x] people.<domain> (Plan 9) | hook `data-msi-imp-reason` | web/mysignin.js:1233 | webui_impersonation_test.go | new test: ui/apps/people/components/person/impersonation-dialog.test.tsx::reason checked, fresh sign-in in the click, POST and the top window
+- [x] people.<domain> (Plan 9) | hook `data-msi-imp-status` | web/mysignin.js:1236 | webui_impersonation_test.go | new test: ui/apps/people/components/person/impersonation-dialog.test.tsx::reason checked, fresh sign-in in the click, POST and the top window
 - [ ] people.<domain> (Plan 9) | fresh-auth `PortcullisFreshAuth.cancel` | web/mysignin.js:1254 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | fresh-auth `PortcullisFreshAuth.start` | web/mysignin.js:1268 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | confirm `'Stop ' + run.admin + ' signing in as ' + run.person + '? Their session as ' + …` | web/mysignin.js:1320 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | fresh-auth `openImpersonate(st)` (calls PortcullisFreshAuth.start) | web/mysignin.js:1330 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
+- [x] people.<domain> (Plan 9) | confirm `'Stop ' + run.admin + ' signing in as ' + run.person + '? Their session as ' + …` | web/mysignin.js:1320 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: ui/apps/people/components/person/impersonation-row.test.tsx::running line, Stop asks, burned start offers Start again
+- [x] people.<domain> (Plan 9) | fresh-auth `openImpersonate(st)` (calls PortcullisFreshAuth.start) | web/mysignin.js:1330 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: ui/apps/people/components/person/impersonation-dialog.test.tsx::reason checked, fresh sign-in in the click, POST and the top window
 - [ ] people.<domain> (Plan 9) | fresh-auth `kcAction('add')` (calls PortcullisFreshAuth.start) | web/mysignin.js:1347 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | fresh-auth `kcAction('replace')` (calls PortcullisFreshAuth.start) | web/mysignin.js:1348 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | fresh-auth `PortcullisFreshAuth.cancel` | web/mysignin.js:1361 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | fresh-auth `openImpersonate(st)` (calls PortcullisFreshAuth.start) | web/mysignin.js:1370 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-ssh-card` | web/myssh.js:100 | webui_ssh_test.go | new test: —
+- [x] people.<domain> (Plan 9) | fresh-auth `openImpersonate(st)` (calls PortcullisFreshAuth.start) | web/mysignin.js:1370 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: ui/apps/people/components/person/impersonation-dialog.test.tsx::reason checked, fresh sign-in in the click, POST and the top window
+- [x] people.<domain> (Plan 9) | hook `data-ssh-card` | web/myssh.js:100 | webui_ssh_test.go | new test: ui/apps/people/components/person/access-card.test.tsx::VPN rows and the SSH card mounted with its hooks
 - [ ] people.<domain> (Plan 9) | confirm `q` | web/myssh.js:108 | webui_ssh_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-ssh-delegate-form` | web/myssh.js:154 | webui_ssh_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-ssh-grant` | web/myssh.js:157 | webui_ssh_test.go | new test: —

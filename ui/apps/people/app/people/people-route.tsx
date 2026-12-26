@@ -11,11 +11,11 @@
  * which can't sit next to page.tsx.)
  */
 import type { ComponentType } from 'react';
-import { Placeholder } from '../placeholder';
+import { PersonPage } from '../../components/person/person-page';
 import { PeopleList } from '../../components/list/people-list';
 
-function PersonEntry({ name }: { name: string; action: string | null }) {
-  return <Placeholder title={name} plan="9b" />;
+function PersonEntry({ name, action }: { name: string; action: string | null }) {
+  return <PersonPage name={name} action={action} />;
 }
 
 function InviteEntry({ query }: { query: URLSearchParams }) {

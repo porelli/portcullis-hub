@@ -50,7 +50,23 @@ type PersonValue struct {
 	Label    string `json:"label"`
 	Value    string `json:"value"`
 	From     string `json:"from"`
+	// FromGroups is the winning group(s), in order ([] when none: the
+	// default, fail-closed or a person-entered value); FromNote says
+	// which of those it is instead (a FromNote* code, "" with groups);
+	// SetBy is the admin with FromNote set_by. From stays for the old
+	// UI, the CLI and MCP; the new UI reads these (never splits From).
+	FromGroups []string `json:"from_groups"`
+	FromNote   string   `json:"from_note,omitempty"`
+	SetBy      string   `json:"set_by,omitempty"`
 }
+
+// PersonValue.FromNote codes.
+const (
+	FromNoteDefault    = "default"
+	FromNoteFailClosed = "fail_closed"
+	FromNoteOwnEntry   = "own_entry"
+	FromNoteSetBy      = "set_by"
+)
 
 // PersonAppsView is GET /api/directory/users/{u}/apps' answer. Both lists
 // are always [] (never null).
@@ -120,7 +136,9 @@ func (h *Hub) PersonApps(ctx context.Context, user string) (*PersonAppsView, err
 				if !ok || r.Value == nil {
 					continue
 				}
-				own = append(own, PersonValue{Instance: t.ID, App: name, Key: o.Key, Label: o.Label, Value: h.kinds.Display(o, r.Value), From: valueFrom(r.Reason)})
+				groups, note := valueFromParts(r.Reason)
+				own = append(own, PersonValue{Instance: t.ID, App: name, Key: o.Key, Label: o.Label, Value: h.kinds.Display(o, r.Value), From: valueFrom(r.Reason),
+					FromGroups: groups, FromNote: note})
 			}
 			vals = append(own, vals...)
 		}
@@ -180,6 +198,25 @@ func valueFrom(r settings.Reason) string {
 	return settings.ReasonDefault
 }
 
+// valueFromParts is valueFrom as a list and a note: the winning
+// group(s) with note "", else no group and FromNoteDefault or
+// FromNoteFailClosed (the cases valueFrom words the same way).
+func valueFromParts(r settings.Reason) ([]string, string) {
+	switch r.Source {
+	case settings.ReasonGroup:
+		if r.Group != "" {
+			return []string{r.Group}, ""
+		}
+	case settings.ReasonCombined:
+		if len(r.Groups) > 0 {
+			return append([]string{}, r.Groups...), ""
+		}
+	case settings.ReasonFailClosed:
+		return []string{}, FromNoteFailClosed
+	}
+	return []string{}, FromNoteDefault
+}
+
 // entryValueLocked is user's person-entered value of o (myEntryLocked's
 // rules: bound to the account uuid, the option's type unchanged); ok
 // false when there is none. Caller holds mu.
@@ -188,11 +225,11 @@ func (h *Hub) entryValueLocked(t *templates.Template, o *templates.Option, user,
 	if e.Value == nil {
 		return PersonValue{}, false
 	}
-	from := "own entry"
+	pv := PersonValue{Key: o.Key, Label: o.Label, Value: e.Display, From: "own entry", FromGroups: []string{}, FromNote: FromNoteOwnEntry}
 	if by := h.st.Settings[t.ID].Entered[o.Key][user].SetBy; by != "" {
-		from = "set by " + by
+		pv.From, pv.FromNote, pv.SetBy = "set by "+by, FromNoteSetBy, by
 	}
-	return PersonValue{Key: o.Key, Label: o.Label, Value: e.Display, From: from}, true
+	return pv, true
 }
 
 // GroupApp is one app that uses a group: Role "access" (its access

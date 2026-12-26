@@ -1,0 +1,25 @@
+[
+  {
+    "id": "wg-1",
+    "provider": "builtin",
+    "provider_label": "Built-in VPN",
+    "name": "bob-phone",
+    "address": "10.8.0.2",
+    "last_seen": "2026-12-22T10:00:00Z",
+    "expires": null,
+    "online": true,
+    "managed": true
+  },
+  {
+    "id": "nb-7",
+    "provider": "netbird",
+    "provider_label": "NetBird",
+    "name": "bob-laptop",
+    "address": "100.64.0.3",
+    "last_seen": null,
+    "expires": null,
+    "online": false,
+    "managed": false,
+    "manage": { "route": "/apps/instance/", "params": { "id": "netbird", "tab": "vpn" }, "label": "Manage" }
+  }
+]

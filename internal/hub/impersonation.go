@@ -343,31 +343,34 @@ type StartedImpersonation struct {
 	Until time.Time `json:"until"`
 }
 
+// The start's refusals carry their code (CodedError, contract §9.7
+// "Signing in as someone else"): the start's X-Portcullis-Error-Code and
+// the person view's impersonate_refusal_code. The texts are unchanged.
 var (
-	errImpOff          = &StatusError{Status: http.StatusConflict, Err: errors.New("signing in as someone else is switched off (Settings → Sign-in)")}
-	errImpAdminsOnly   = &StatusError{Status: http.StatusForbidden, Err: errors.New("not allowed: admins only")}
-	errImpSelf         = &StatusError{Status: http.StatusConflict, Err: errors.New("you can't sign in as yourself")}
-	errImpProtected    = &StatusError{Status: http.StatusConflict, Err: errors.New("this account can't be signed in as")}
-	errImpAdminTarget  = &StatusError{Status: http.StatusConflict, Err: errors.New("administrators can't be signed in as")}
-	errImpDisabled     = &StatusError{Status: http.StatusConflict, Err: errors.New("this account is disabled")}
-	errImpReason       = &StatusError{Status: http.StatusBadRequest, Err: errors.New("type a reason (3–200 characters, one line)")}
-	errImpNoTouch      = &StatusError{Status: http.StatusConflict, Err: errors.New("signing in as someone needs security keys or YubiKey certificates switched on")}
-	errImpNoSID        = &StatusError{Status: http.StatusForbidden, Err: errors.New("your sign-in can't be read: sign in again")}
-	errImpKCNA         = &StatusError{Status: http.StatusServiceUnavailable, Err: errors.New("signing in as someone else can't be checked right now: try again later")}
+	errImpOff          = codedStatus(http.StatusConflict, "switched_off", "%s", "signing in as someone else is switched off (Settings → Sign-in)")
+	errImpAdminsOnly   = codedStatus(http.StatusForbidden, "admins_only", "%s", "not allowed: admins only")
+	errImpSelf         = codedStatus(http.StatusConflict, "self", "%s", "you can't sign in as yourself")
+	errImpProtected    = codedStatus(http.StatusConflict, "protected", "%s", "this account can't be signed in as")
+	errImpAdminTarget  = codedStatus(http.StatusConflict, "target_admin", "%s", "administrators can't be signed in as")
+	errImpDisabled     = codedStatus(http.StatusConflict, "disabled", "%s", "this account is disabled")
+	errImpReason       = codedStatus(http.StatusBadRequest, "reason", "%s", "type a reason (3–200 characters, one line)")
+	errImpNoTouch      = codedStatus(http.StatusConflict, "no_yubikey", "%s", "signing in as someone needs security keys or YubiKey certificates switched on")
+	errImpNoSID        = codedStatus(http.StatusForbidden, "no_session", "%s", "your sign-in can't be read: sign in again")
+	errImpKCNA         = codedStatus(http.StatusServiceUnavailable, "unavailable", "%s", "signing in as someone else can't be checked right now: try again later")
 	errImpNoCaller     = &StatusError{Status: http.StatusUnauthorized, Err: errors.New("no signed-in user")}
 	errNoImpersonation = &StatusError{Status: http.StatusNotFound, Err: errors.New("no running impersonation")}
 )
 
 func errImpCallerRuns(r state.Impersonation) error {
-	return statusErr(http.StatusConflict, "you are signed in as %s until %s: Stop it first", r.Target, r.Until.UTC().Format("15:04"))
+	return codedStatus(http.StatusConflict, "caller_running", "you are signed in as %s until %s: Stop it first", r.Target, r.Until.UTC().Format("15:04"))
 }
 
 func errImpTargetTaken(r state.Impersonation) error {
-	return statusErr(http.StatusConflict, "%s is signed in as %s right now", r.Admin, r.Target)
+	return codedStatus(http.StatusConflict, "target_running", "%s is signed in as %s right now", r.Admin, r.Target)
 }
 
 func errImpUnfinished(target string) error {
-	return statusErr(http.StatusConflict, "%s has an unfinished sign-in step (a setup link?): finish or cancel it first", target)
+	return codedStatus(http.StatusConflict, "unfinished", "%s has an unfinished sign-in step (a setup link?): finish or cancel it first", target)
 }
 
 // isLLDAPAdmin: user is in lldap_admin in snapshot m.
