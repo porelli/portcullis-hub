@@ -98,7 +98,7 @@ describe('UserMenu', () => {
 
     // A failed Stop: the menu stays open with the reason, nothing posted.
     await userEvent.click(out);
-    expect(await within(menu).findByRole('alert')).toHaveTextContent("Couldn't stop: down. Try again.");
+    expect(await within(menu).findByRole('alert')).toHaveTextContent('Couldn’t stop: down. Try again.');
     expect(submit).not.toHaveBeenCalled();
     // Radix portals the menu to document.body, outside <main>: no region rule.
     const results = await axe(document.body, {
