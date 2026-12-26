@@ -534,10 +534,11 @@ func TestDirectoryAuditUnchanged(t *testing.T) {
 	}
 }
 
-// The answers before GET /api/audit (captured from the unchanged route).
+// The answers before GET /api/audit (captured from the unchanged route), plus the
+// parsed HistoryEntry fields (kind, group) that Plan 9b puts beside the old ones.
 const (
-	auditGoldenAll = `[{"time":"2026-12-01T10:00:06Z","actor":"root","action":"group.add_member","target":"t3","result":"ok","via":"ai","client":"portcullis-ai-claude"},{"time":"2026-12-01T10:00:04Z","actor":"root","action":"group.add_member","target":"t2","result":"ok"},{"time":"2026-12-01T10:00:02Z","actor":"root","action":"group.add_member","target":"t1","result":"ok"},{"time":"2026-12-01T10:00:00Z","actor":"root","action":"group.add_member","target":"t0","result":"ok","via":"ai","client":"portcullis-ai-claude"}]` + "\n"
-	auditGoldenAI  = `[{"time":"2026-12-01T10:00:06Z","actor":"root","action":"group.add_member","target":"t3","result":"ok","via":"ai","client":"portcullis-ai-claude"},{"time":"2026-12-01T10:00:00Z","actor":"root","action":"group.add_member","target":"t0","result":"ok","via":"ai","client":"portcullis-ai-claude"}]` + "\n"
+	auditGoldenAll = `[{"time":"2026-12-01T10:00:06Z","actor":"root","action":"group.add_member","target":"t3","result":"ok","via":"ai","client":"portcullis-ai-claude","kind":"group.add_member","group":"t3"},{"time":"2026-12-01T10:00:04Z","actor":"root","action":"group.add_member","target":"t2","result":"ok","kind":"group.add_member","group":"t2"},{"time":"2026-12-01T10:00:02Z","actor":"root","action":"group.add_member","target":"t1","result":"ok","kind":"group.add_member","group":"t1"},{"time":"2026-12-01T10:00:00Z","actor":"root","action":"group.add_member","target":"t0","result":"ok","via":"ai","client":"portcullis-ai-claude","kind":"group.add_member","group":"t0"}]` + "\n"
+	auditGoldenAI  = `[{"time":"2026-12-01T10:00:06Z","actor":"root","action":"group.add_member","target":"t3","result":"ok","via":"ai","client":"portcullis-ai-claude","kind":"group.add_member","group":"t3"},{"time":"2026-12-01T10:00:00Z","actor":"root","action":"group.add_member","target":"t0","result":"ok","via":"ai","client":"portcullis-ai-claude","kind":"group.add_member","group":"t0"}]` + "\n"
 	// The access lines' args_sha256 is 64 "a"s.
 	auditGoldenAccess = `[{"source":"audit","time":"2026-12-01T10:00:06Z","entry":{"time":"2026-12-01T10:00:06Z","actor":"root","action":"group.add_member","target":"t3","result":"ok","via":"ai","client":"portcullis-ai-claude"}},` +
 		`{"source":"access","time":"2026-12-01T10:00:05Z","line":{"time":"2026-12-01T10:00:05Z","user":"alice","client":"portcullis-ai-claude","resource":"https://aiapp.example.org/mcp","instance":"aiapp","companion":"tok","via":"aggregate","method":"tools/call","tool":"a2","args_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","decision":"allow","upstream_status":200,"duration_ms":3}},` +
