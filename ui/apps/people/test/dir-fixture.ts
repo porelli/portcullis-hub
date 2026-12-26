@@ -67,6 +67,17 @@ const u = (username: string, display_name: string, attrs: Record<string, string[
   groups: [],
   memberships: [],
   attrs,
+  // Plan 9b's server-computed rights; the org and setup pages never read them.
+  can: {
+    edit: false,
+    mark_verified: false,
+    delete: false,
+    add_to_group: false,
+    invite: false,
+    sign_in: false,
+    apps: false,
+    history: false,
+  },
 });
 
 export const USERS: DirUser[] = [
