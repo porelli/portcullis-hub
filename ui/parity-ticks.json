@@ -1381,7 +1381,7 @@
   "people.<domain> (Plan 9) | id `#pd-core-admin-why`": "ui/apps/people/components/person/core-admin-note.test.tsx::the built-in administrator: note, tags, Add to group locked",
   "people.<domain> (Plan 9) | id `#pd-pp-apps-h`": "ui/apps/people/components/person/apps-card.test.tsx::apps via groups, values with from, empty and error",
   "people.<domain> (Plan 9) | id `#pd-pp-values-h`": "ui/apps/people/components/person/apps-card.test.tsx::apps via groups, values with from, empty and error",
-  "people.<domain> (Plan 9) | test `TestVerifiedEmailPanelJS`": "ui/apps/hub/components/settings/verified-email.test.tsx::who has no verified email: the count, Show, names as text; never an editor",
+  "Apps, Marketplace, instance pages (Plan 3) | test `TestVerifiedEmailPanelJS`": "ui/apps/hub/components/settings/verified-email.test.tsx::who has no verified email: the count, Show, names as text; never an editor",
   "people.<domain> (Plan 9) | id `#pd-pp-hist-h`": "ui/apps/people/components/history/dir-history.test.tsx::entries as text, refresh, empty and error",
   "people.<domain> (Plan 9) | value `data-act=\"gp-hist-reload\"`": "ui/apps/people/components/history/dir-history.test.tsx::entries as text, refresh, empty and error"
 }
