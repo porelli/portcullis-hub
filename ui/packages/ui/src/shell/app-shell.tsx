@@ -49,6 +49,8 @@ export type NavItem = {
   badge?: () => number | undefined;
   /** Multiple labelled badges; called during render, so it may use hooks (always the same ones). */
   badges?: () => NavBadge[] | undefined;
+  /** A native link (not a Next.js Link; for separate exports like VPN). */
+  native?: boolean;
 };
 
 const MD = '(min-width: 768px)';

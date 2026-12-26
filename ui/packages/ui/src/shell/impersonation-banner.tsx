@@ -19,6 +19,7 @@ import { TriangleAlert } from 'lucide-react';
 import { api, SessionLostError, type SessionImpersonation } from '@portcullis/api';
 import { useSession, SESSION_QUERY_KEY } from './session';
 import { READ_ONLY_REASON } from './session-context';
+import { safeURL } from '../lib/safe-url';
 
 const MINUTE = 60 * 1000;
 const RECHECK = 20 * 1000;
@@ -41,14 +42,6 @@ function untilText(expiresAt: string): string | null {
   const t = new Date(expiresAt);
   if (Number.isNaN(t.getTime())) return null;
   return t.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-}
-
-/** An https URL (http only on a plain-http page, the test harness), else ''. */
-function safeURL(u: unknown): string {
-  const s = typeof u === 'string' ? u : '';
-  if (/^https:\/\//i.test(s)) return s;
-  if (/^http:\/\//i.test(s) && location.protocol === 'http:') return s;
-  return '';
 }
 
 /**

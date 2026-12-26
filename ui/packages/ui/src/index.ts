@@ -58,3 +58,7 @@ export {
 export { ConfirmPage } from './confirm/confirm-page';
 export { ID_RE, matches, relativeIn, FINAL, finalWords, type FinalWords } from './confirm/confirm-model';
 export { prettyJSONText } from './confirm/pretty-json';
+export { rolesOf, useRoles, has, PERMS, type Perm, type Roles } from './people/roles';
+export { PEOPLE_NAV, peopleNav, otherSites } from './people/nav';
+export { personHref, groupHref, peopleAbs, hubHref, hubLinkProps, peopleRefHref } from './people/links';
+export { safeURL } from './lib/safe-url';
