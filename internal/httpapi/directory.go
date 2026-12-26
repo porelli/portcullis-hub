@@ -222,8 +222,10 @@ func (s *Server) handleAudit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if include == "" {
+		// Each entry with what the Hub reads from it (§9.5): the UI
+		// parses nothing.
 		noStore(w)
-		writeJSON(w, entries)
+		writeJSON(w, directory.ParseHistoryAll(entries))
 		return
 	}
 	lines, incomplete, err := s.Hub.AccessLog(nil, auditShown)
@@ -928,7 +930,13 @@ func (s *Server) handlePortalApps(w http.ResponseWriter, r *http.Request) {
 type settled struct {
 	Applied bool   `json:"applied"`
 	Why     string `json:"why,omitempty"`
+	// WhyCode: which path gave Why (directory.Settle* codes; for a
+	// non-admin always whyCodeNotAdmin), set exactly when Why is.
+	WhyCode string `json:"why_code,omitempty"`
 }
+
+// whyCodeNotAdmin is whyNotAdmin's code.
+const whyCodeNotAdmin = "pending_sync"
 
 // whyNotAdmin is the only why a non-admin caller (a delegate creating a
 // person into groups) is given: the evaluator's reasons may name other
@@ -940,22 +948,28 @@ const whyNotAdmin = "saved, not applied yet: it applies at the next directory sy
 // problems reach why, and only an admin sees them.
 func (s *Server) settle(ctx context.Context, c *directory.Caller, groups ...string) *settled {
 	s.rec("Settle", groups)
-	applied, why := s.Directory.Settle(ctx, groups...)
-	return settledFor(c, applied, why)
+	applied, why, code := s.Directory.SettleCoded(ctx, groups...)
+	return settledFor(c, applied, why, code)
 }
 
-func settledFor(c *directory.Caller, applied bool, why string) *settled {
+// settledFor is what c is told: an admin the evaluator's why and code, anyone
+// else whyNotAdmin and whyCodeNotAdmin (never the evaluator's own).
+func settledFor(c *directory.Caller, applied bool, why, code string) *settled {
 	if why != "" && (c == nil || !c.Admin) {
-		why = whyNotAdmin
+		why, code = whyNotAdmin, whyCodeNotAdmin
 	}
-	return &settled{Applied: applied, Why: why}
+	if why == "" {
+		code = ""
+	}
+	return &settled{Applied: applied, Why: why, WhyCode: code}
 }
 
-// with merges st's applied / why into an answer.
+// with merges st's applied / why / why_code into an answer.
 func (st *settled) with(m map[string]any) map[string]any {
 	m["applied"] = st.Applied
 	if st.Why != "" {
 		m["why"] = st.Why
+		m["why_code"] = st.WhyCode
 	}
 	return m
 }

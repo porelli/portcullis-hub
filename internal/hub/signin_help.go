@@ -64,6 +64,18 @@ type HelpCan struct {
 	// administrator, and none of the rules that need no proof refuses;
 	// contract §9.7 "Signing in as someone else").
 	Impersonate bool `json:"impersonate"`
+	// RequirePasskey and ClearActions: administrators, on a person who
+	// isn't a protected name (the routes are admins only, checkTarget).
+	RequirePasskey bool `json:"require_passkey"`
+	ClearActions   bool `json:"clear_actions"`
+	// MailAliases: administrators (PUT …/mail is admins only).
+	MailAliases bool `json:"mail_aliases"`
+	// MailRevoke, VPNRemove and SSHRevoke: whoever gets this view (its
+	// routes run the same help check: mailHelpAllowed, helpPerson,
+	// sshHelper).
+	MailRevoke bool `json:"mail_revoke"`
+	VPNRemove  bool `json:"vpn_remove"`
+	SSHRevoke  bool `json:"ssh_revoke"`
 }
 
 // PersonSignIn is GET /api/directory/users/{u}/signin's answer: the
@@ -79,6 +91,9 @@ type PersonSignIn struct {
 	// need no proof, when an administrator's can.impersonate is false
 	// ("" otherwise, and always for anyone else).
 	ImpersonateRefusal string `json:"impersonate_refusal"`
+	// ImpersonateRefusalCode is ImpersonateRefusal's code (CodeOf: the
+	// start's codes; "" with no refusal or one without a code).
+	ImpersonateRefusalCode string `json:"impersonate_refusal_code"`
 	// MaxMinutes is the longest impersonation
 	// (HUB_IMPERSONATION_MAX_MINUTES) for an administrator's view (0 for
 	// anyone else): the tab's "at most N min" (final review M4).
@@ -162,7 +177,7 @@ func (h *Hub) PersonSignInView(ctx context.Context, c *directory.Caller, user st
 		out.Impersonation = h.runningImpersonationOf(u)
 		out.MaxMinutes = h.impersonationMaxMinutes()
 		if err := h.impersonateRefusal(ctx, m, strings.ToLower(strings.TrimSpace(c.User)), u); err != nil {
-			out.ImpersonateRefusal = err.Error()
+			out.ImpersonateRefusal, out.ImpersonateRefusalCode = err.Error(), CodeOf(err)
 		} else {
 			out.Can.Impersonate = true
 		}
@@ -276,12 +291,15 @@ func (h *Hub) impStartRules(ctx context.Context, admin, target string, caller fu
 // portcullis-hub not even passkeys, checkTarget) and issue while
 // yubikey_cert is off.
 func (h *Hub) helpCan(c *directory.Caller, m *directory.Membership, u string) HelpCan {
-	can := HelpCan{SetupLink: true, RemovePasskeys: true, Revoke: true}
+	can := HelpCan{SetupLink: true, RemovePasskeys: true, Revoke: true, MailRevoke: true, VPNRemove: true, SSHRevoke: true}
 	if c.Admin {
 		h.mu.RLock()
 		ykOn := h.st.SignIn.MethodsOn()[signin.YubiKeyCert]
 		h.mu.RUnlock()
 		can.Issue, can.Password = ykOn, true
+		can.MailAliases = true
+		can.RequirePasskey = !invite.ProtectedName(u)
+		can.ClearActions = can.RequirePasskey
 	}
 	if m.Administrators[u] {
 		can.SetupLink, can.Issue, can.Revoke = false, false, false

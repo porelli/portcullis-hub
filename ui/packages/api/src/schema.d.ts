@@ -303,6 +303,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * The directory's audit entries
+         * @description Administrators only. The last 100 entries, newest first, each with the fields the Hub reads from it (contract §9.5); ?user= / ?group= only those about that person or group, ?via=ai those made through the Portcullis MCP. With ?via=ai&include=access the answer is the merged list of audit entries and access-log lines instead.
+         */
         get: operations["getDirectoryAudit"];
         put?: never;
         post?: never;
@@ -687,6 +691,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * A person's apps and per-person values
+         * @description Administrators only (contract §9.7).
+         */
         get: operations["getDirectoryUsersByUsernameApps"];
         put?: never;
         post?: never;
@@ -785,6 +793,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Start signing in as a person
+         * @description Administrators only, with a reason and a fresh YubiKey sign-in (contract §9.7 "Signing in as someone else"). A refusal of the start's rules carries X-Portcullis-Error-Code.
+         */
         post: operations["postDirectoryUsersByUsernameImpersonation"];
         delete?: never;
         options?: never;
@@ -835,6 +847,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * A person's mail
+         * @description Administrators, or a sign_in_help holder who may help the person (contract §19.9); aliases are [] for a holder.
+         */
         get: operations["getDirectoryUsersByUsernameMail"];
         put: operations["putDirectoryUsersByUsernameMail"];
         post?: never;
@@ -931,6 +947,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * A person's Sign-in view
+         * @description Administrators, or a sign_in_help holder who may help the person (403 otherwise); 404 for an unknown person (contract §9.7).
+         */
         get: operations["getDirectoryUsersByUsernameSignin"];
         put?: never;
         post?: never;
@@ -6939,6 +6959,7 @@ export interface components {
             };
             memberships: components["schemas"]["DirectoryUserMembership"][];
             created_by?: string;
+            can: components["schemas"]["PersonCan"];
         };
         /** @description A group: its members (usernames), rule, exceptions and the apps that use it. */
         DirectoryGroup: {
@@ -6995,6 +7016,7 @@ export interface components {
             attrs: {
                 [key: string]: string[];
             };
+            can: components["schemas"]["PersonCan"];
         };
         DirectoryPeopleGroup: {
             name: string;
@@ -7020,6 +7042,184 @@ export interface components {
             multi: boolean;
             share_with_apps: boolean;
             admin_only: boolean;
+        };
+        /** @description What the caller may do to this person (contract §9.7): a hint for the UI, computed with the operations' own checks on the snapshot the overview was read from. The Hub still refuses. */
+        PersonCan: {
+            edit: boolean;
+            mark_verified: boolean;
+            delete: boolean;
+            add_to_group: boolean;
+            invite: boolean;
+            sign_in: boolean;
+            apps: boolean;
+            history: boolean;
+        };
+        /** @description What the caller may do on the person's Sign-in card (contract §9.7). */
+        HelpCan: {
+            setup_link: boolean;
+            remove_passkeys: boolean;
+            remove_authenticators: boolean;
+            revoke: boolean;
+            issue: boolean;
+            password: boolean;
+            impersonate: boolean;
+            require_passkey: boolean;
+            clear_actions: boolean;
+            mail_aliases: boolean;
+            mail_revoke: boolean;
+            vpn_remove: boolean;
+            ssh_revoke: boolean;
+        };
+        /** @description An audit entry plus what the Hub reads from its action, target and detail (contract §9.5). kind is the action when the Hub reads it, absent otherwise (then nothing else is parsed). */
+        DirHistoryEntry: {
+            /** Format: date-time */
+            time: string;
+            actor: string;
+            action: string;
+            target: string;
+            detail?: string;
+            /** @description ok, refused or error. */
+            result: string;
+            error?: string;
+            via?: string;
+            client?: string;
+            kind?: string;
+            subject?: string;
+            group?: string;
+            /** @description RFC 3339; absent for never or none. */
+            until?: string;
+            reason?: string;
+            include?: boolean;
+            joined?: boolean;
+            /** @enum {string} */
+            cause?: "rule" | "exception" | "exception_expired" | "membership_expired" | "reverted";
+            rule?: string;
+            /** @enum {string} */
+            op?: "set" | "manual" | "convert" | "add" | "remove" | "on" | "off";
+        };
+        PersonVia: {
+            group: string;
+            until: string | null;
+        };
+        PersonApp: {
+            instance: string;
+            name: string;
+            via: components["schemas"]["PersonVia"][];
+            until: string | null;
+        };
+        PersonValue: {
+            instance: string;
+            app: string;
+            key: string;
+            label: string;
+            value: string;
+            /** @description The old UI's words (never split: read from_groups and from_note). */
+            from: string;
+            from_groups: string[];
+            /** @enum {string} */
+            from_note?: "default" | "fail_closed" | "own_entry" | "set_by";
+            set_by?: string;
+        };
+        PersonAppsView: {
+            apps: components["schemas"]["PersonApp"][];
+            values: components["schemas"]["PersonValue"][];
+        };
+        MailPasswordView: {
+            id: string;
+            label: string;
+            /** Format: date-time */
+            created_at: string;
+            expires_at: string | null;
+            last_used: string | null;
+            /** @enum {string} */
+            status: "active" | "voided" | "unconfirmed";
+            voided_reason?: string;
+            /** @enum {string} */
+            state: "active" | "unconfirmed" | "reset_by_restore" | "provider_changed";
+        };
+        PersonMailView: {
+            addresses: string[];
+            aliases: string[];
+            passwords: components["schemas"]["MailPasswordView"][];
+        };
+        ImpersonationStartBody: {
+            reason: string;
+            code: string;
+            code_verifier: string;
+            nonce: string;
+        };
+        StartedImpersonation: {
+            id: string;
+            next: string;
+            /** Format: date-time */
+            until: string;
+        };
+        SignInPasskeyRow: {
+            id: string;
+            label: string;
+            kind: string;
+            model: string;
+            /** Format: date-time */
+            created_at: string;
+        };
+        SignInAuthenticatorRow: {
+            id: string;
+            label: string;
+            /** Format: date-time */
+            created_at: string;
+        };
+        /** @description One of the seven methods for the person (state set, none, unknown or off). */
+        SignInMethodRow: {
+            id: string;
+            label: string;
+            on: boolean;
+            /** @enum {string} */
+            state: "set" | "none" | "unknown" | "off";
+            passkeys?: components["schemas"]["SignInPasskeyRow"][];
+            /** Format: date-time */
+            password_set_at?: string;
+            authenticators?: components["schemas"]["SignInAuthenticatorRow"][];
+            remove_impact?: string[];
+        };
+        SignInCertRow: {
+            serial: string;
+            kind: string;
+            /** @enum {string} */
+            status: "valid" | "expiring" | "expired" | "revoked";
+            /** Format: date-time */
+            not_before: string;
+            /** Format: date-time */
+            not_after: string;
+        };
+        SignInAppNeed: {
+            kind: string;
+            id: string;
+            name: string;
+            template: string;
+            template_name: string;
+            score: components["schemas"]["SignInScore"];
+            ok: boolean | null;
+        };
+        /** @description GET /api/directory/users/{username}/signin: the person's Sign-in view (as theirs) plus what the caller may do, their running impersonation and the start's first refusal (contract §9.7). */
+        PersonSignIn: {
+            user: string;
+            methods: components["schemas"]["SignInMethodRow"][];
+            certificates: components["schemas"]["SignInCertRow"][];
+            apps: components["schemas"]["SignInAppNeed"][];
+            limits: components["schemas"]["LimitsView"];
+            active_browser_certs: number;
+            add_stronger: boolean;
+            fresh_auth: components["schemas"]["FreshAuthInfo"] | null;
+            account_url: string;
+            cert_fresh: string[];
+            cert_fresh_refusal: string;
+            max_authenticators: number;
+            can: components["schemas"]["HelpCan"];
+            impersonation: components["schemas"]["ImpersonationView"] | null;
+            impersonate_refusal: string;
+            /** @description impersonate_refusal's code ("" with none): switched_off, admins_only, self, protected, target_admin, disabled, reason, no_yubikey, no_session, unavailable, caller_running, target_running, unfinished. */
+            impersonate_refusal_code: string;
+            max_minutes: number;
         };
         BypassPath: {
             path: string;
@@ -9303,6 +9503,8 @@ export interface components {
     headers: {
         /** @description The refusal's kind (contract §5.1), on text and JSON error answers alike: fresh_auth_required, in_use, impersonating, last_admin_method, typed_mismatch, zone_signing_needs_confirm. Absent when the refusal has none. */
         ErrorKind: string;
+        /** @description The refusal's machine code (contract §5.1), on routes whose refusals have codes (the impersonation start: switched_off, admins_only, self, protected, target_admin, disabled, reason, no_yubikey, no_session, unavailable, caller_running, target_running, unfinished). Absent when the refusal has none. */
+        ErrorCode: string;
         /** @description An in_use refusal's users (contract §5.1): "kind:id,kind:id", kind one of instance, core_page, template, grant, host, folder, domain, provider, server. Only refs whose kind matches ^[a-z_]{1,20}$ and id ^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$, at most 20, and refs stop before the value would pass 1600 characters; absent when there are none. */
         ErrorBy: string;
     };
@@ -9884,20 +10086,25 @@ export interface operations {
     };
     getDirectoryAudit: {
         parameters: {
-            query?: never;
+            query?: {
+                user?: string;
+                group?: string;
+                via?: "ai";
+                include?: "access";
+            };
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The entries (or, with include=access, the merged items). */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["DirHistoryEntry"][] | components["schemas"]["AuditItem"][];
                 };
             };
             /** @description An error */
@@ -10806,13 +11013,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The person's apps and values. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["PersonAppsView"];
                 };
             };
             /** @description An error */
@@ -11019,19 +11226,19 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": components["schemas"]["ImpersonationStartBody"];
             };
         };
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The start's id, the URL for the top window and the end at the latest. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["StartedImpersonation"];
                 };
             };
             /** @description An error */
@@ -11039,6 +11246,7 @@ export interface operations {
                 headers: {
                     "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
                     "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
+                    "X-Portcullis-Error-Code": components["headers"]["ErrorCode"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -11130,13 +11338,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The person's addresses, aliases and mail passwords. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["PersonMailView"];
                 };
             };
             /** @description An error */
@@ -11382,13 +11590,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The person's Sign-in view. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["PersonSignIn"];
                 };
             };
             /** @description An error */

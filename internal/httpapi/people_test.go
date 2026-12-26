@@ -352,7 +352,7 @@ func assertNonAdminKeys(t *testing.T, body string) {
 		want string
 	}{
 		{"top", json.RawMessage(body), "admin,available,cycles,fields,groups,invites_available,me,permissions,perms,service_user,users"},
-		{"users[bob] (self)", pick(top.Users, "username", "bob"), "attrs,created,display_name,email,email_verified,groups,memberships,self,username"},
+		{"users[bob] (self)", pick(top.Users, "username", "bob"), "attrs,can,created,display_name,email,email_verified,groups,memberships,self,username"},
 		{"groups[eng]", pick(top.Groups, "name", "eng"), "created,exceptions,expiry,members,name,rule,rule_allowed,used_by"},
 		{"fields[0] (department)", pick(top.Fields, "name", "department"), "admin_only,kind,label,multi,name,share_with_apps,values"},
 	} {

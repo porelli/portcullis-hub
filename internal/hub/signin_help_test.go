@@ -64,6 +64,20 @@ var (
 	helpNobody = &directory.Caller{User: "carol", Perms: map[string]bool{directory.PermInvite: true}}
 )
 
+// withReads is a plus the three flags every caller who gets the view
+// has (their routes run the view's own help check).
+func withReads(a HelpCan) HelpCan {
+	a.MailRevoke, a.VPNRemove, a.SSHRevoke = true, true, true
+	return a
+}
+
+// adminOn is withReads(a) plus the administrators' mail aliases.
+func adminOn(a HelpCan) HelpCan {
+	a = withReads(a)
+	a.MailAliases = true
+	return a
+}
+
 func newHelpFixture(t *testing.T, certs ...invite.CertRecord) *certFixture {
 	t.Helper()
 	c := newCertFixture(t, certs...)
@@ -86,15 +100,15 @@ func TestPersonSignInView(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v.User != "alice" || len(v.Certificates) != 1 || v.Can != (HelpCan{SetupLink: true, RemovePasskeys: true, Revoke: true, Issue: true, Password: true}) {
+	if v.User != "alice" || len(v.Certificates) != 1 || v.Can != adminOn(HelpCan{SetupLink: true, RemovePasskeys: true, Revoke: true, Issue: true, Password: true, RequirePasskey: true, ClearActions: true}) {
 		t.Errorf("admin on alice = %+v", v)
 	}
 	v, err = h.PersonSignInView(c.ctx, helpAdmin, "ann")
-	if err != nil || v.Can != (HelpCan{RemovePasskeys: true, Password: true}) {
+	if err != nil || v.Can != adminOn(HelpCan{RemovePasskeys: true, Password: true, RequirePasskey: true, ClearActions: true}) {
 		t.Errorf("admin on ann = %+v %v", v, err)
 	}
 	v, err = h.PersonSignInView(c.ctx, helpHolder, "alice")
-	if err != nil || v.Can != (HelpCan{SetupLink: true, RemovePasskeys: true, Revoke: true}) {
+	if err != nil || v.Can != withReads(HelpCan{SetupLink: true, RemovePasskeys: true, Revoke: true}) {
 		t.Errorf("holder on alice = %+v %v", v, err)
 	}
 	for _, x := range []struct {
@@ -248,7 +262,7 @@ func TestIssueYubiKeyFresh(t *testing.T) {
 func TestPersonSignInCan(t *testing.T) {
 	c := newHelpFixture(t)
 	h := c.f.h
-	all := HelpCan{SetupLink: true, RemovePasskeys: true, Revoke: true, Issue: true, Password: true}
+	all := adminOn(HelpCan{SetupLink: true, RemovePasskeys: true, Revoke: true, Issue: true, Password: true, RequirePasskey: true, ClearActions: true})
 	for _, x := range []struct {
 		caller *directory.Caller
 		user   string
@@ -257,13 +271,13 @@ func TestPersonSignInCan(t *testing.T) {
 		status int
 	}{
 		{helpAdmin, "alice", false, all, 0},
-		{helpAdmin, "alice", true, HelpCan{SetupLink: true, RemovePasskeys: true, Revoke: true, Password: true}, 0},
-		{helpAdmin, "ann", false, HelpCan{RemovePasskeys: true, Password: true}, 0},
+		{helpAdmin, "alice", true, adminOn(HelpCan{SetupLink: true, RemovePasskeys: true, Revoke: true, Password: true, RequirePasskey: true, ClearActions: true}), 0},
+		{helpAdmin, "ann", false, adminOn(HelpCan{RemovePasskeys: true, Password: true, RequirePasskey: true, ClearActions: true}), 0},
 		{helpAdmin, "admin", false, HelpCan{}, 0},
 		{helpAdmin, "portcullis-hub", false, HelpCan{}, 404}, // the service account is no person
-		{helpAdmin, "portcullis-hooks", false, HelpCan{RemovePasskeys: true}, 0},
-		{helpHolder, "alice", false, HelpCan{SetupLink: true, RemovePasskeys: true, Revoke: true}, 0},
-		{helpHolder, "alice", true, HelpCan{SetupLink: true, RemovePasskeys: true, Revoke: true}, 0},
+		{helpAdmin, "portcullis-hooks", false, adminOn(HelpCan{RemovePasskeys: true}), 0},
+		{helpHolder, "alice", false, withReads(HelpCan{SetupLink: true, RemovePasskeys: true, Revoke: true}), 0},
+		{helpHolder, "alice", true, withReads(HelpCan{SetupLink: true, RemovePasskeys: true, Revoke: true}), 0},
 		{helpHolder, "ann", false, HelpCan{}, 403},
 		{helpHolder, "admin", false, HelpCan{}, 403},
 		{helpHolder, "portcullis-hub", false, HelpCan{}, 403},
@@ -357,5 +371,33 @@ func TestHelpCanRemoveAuthenticatorsOnlyWhenOn(t *testing.T) {
 	b, _ := json.Marshal(HelpCan{RemoveAuthenticators: true})
 	if !strings.Contains(string(b), `"remove_authenticators":true`) {
 		t.Errorf("json %s", b)
+	}
+}
+
+// TestHelpCanNewFlags: an administrator on an ordinary person gets the
+// six flags the person page's other cards use; a sign_in_help holder
+// only the three whose routes run the help check.
+func TestHelpCanNewFlags(t *testing.T) {
+	c := newHelpFixture(t)
+	h := c.f.h
+	v, err := h.PersonSignInView(c.ctx, helpAdmin, "bob")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if g := v.Can; !g.RequirePasskey || !g.ClearActions || !g.MailAliases || !g.MailRevoke || !g.VPNRemove || !g.SSHRevoke {
+		t.Errorf("admin on bob = %+v", g)
+	}
+	v, err = h.PersonSignInView(c.ctx, helpHolder, "alice")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if g := v.Can; g.RequirePasskey || g.ClearActions || g.MailAliases || !g.MailRevoke || !g.VPNRemove || !g.SSHRevoke {
+		t.Errorf("holder on alice = %+v", g)
+	}
+	b, _ := json.Marshal(HelpCan{})
+	for _, k := range []string{"require_passkey", "clear_actions", "mail_aliases", "mail_revoke", "vpn_remove", "ssh_revoke"} {
+		if !strings.Contains(string(b), `"`+k+`":false`) {
+			t.Errorf("json %s lacks %s", b, k)
+		}
 	}
 }

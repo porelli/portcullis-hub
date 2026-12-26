@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/portcullis/hub/internal/directory"
+	"github.com/portcullis/hub/internal/settings"
 	"github.com/portcullis/hub/internal/state"
 )
 
@@ -197,5 +198,49 @@ func TestGroupUsesOptionRemoved(t *testing.T) {
 	}
 	if got == nil || got.Value != "(option removed)" || got.Label != "gone_key" {
 		t.Errorf("removed option = %+v (settings %+v)", got, v.Settings)
+	}
+}
+
+// TestPersonValueFrom: from_groups and from_note say what from says,
+// without anyone splitting from (a group name may hold ", ").
+func TestPersonValueFrom(t *testing.T) {
+	for _, c := range []struct {
+		r      settings.Reason
+		from   string
+		groups []string
+		note   string
+	}{
+		{settings.Reason{Source: settings.ReasonGroup, Group: "kids"}, "kids", []string{"kids"}, ""},
+		{settings.Reason{Source: settings.ReasonCombined, Groups: []string{"a, b", "kids"}}, "a, b, kids", []string{"a, b", "kids"}, ""},
+		{settings.Reason{Source: settings.ReasonDefault}, "default", []string{}, FromNoteDefault},
+		{settings.Reason{Source: settings.ReasonFailClosed}, "fail-closed", []string{}, FromNoteFailClosed},
+	} {
+		groups, note := valueFromParts(c.r)
+		if from := valueFrom(c.r); from != c.from || !slices.Equal(groups, c.groups) || groups == nil || note != c.note {
+			t.Errorf("%+v: from %q, parts %q %q", c.r, from, groups, note)
+		}
+	}
+	f, _, _, _ := entryFixture(t)
+	value := func() PersonValue {
+		t.Helper()
+		v, err := f.h.PersonApps(context.Background(), "alice")
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, val := range v.Values {
+			if val.Instance == entryID && val.Key == "ext_id" {
+				return val
+			}
+		}
+		t.Fatalf("no ext_id value: %+v", v.Values)
+		return PersonValue{}
+	}
+	mustSetEntry(t, f, entryID, "ext_id", "alice", aliceExt, "alice")
+	if v := value(); v.From != "own entry" || v.FromNote != FromNoteOwnEntry || v.FromGroups == nil || len(v.FromGroups) != 0 || v.SetBy != "" {
+		t.Errorf("own entry = %+v", v)
+	}
+	mustSetEntry(t, f, entryID, "ext_id", "alice", aliceExt, "root")
+	if v := value(); v.From != "set by root" || v.FromNote != FromNoteSetBy || v.SetBy != "root" {
+		t.Errorf("set by = %+v", v)
 	}
 }
