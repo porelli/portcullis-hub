@@ -38,7 +38,57 @@ type MailDomainView struct {
 	Enabled bool     `json:"enabled"`
 	State   string   `json:"state"`
 	Groups  []string `json:"groups"`
+	// Main: the main domain (its empty groups = every mailbox; on an
+	// added domain empty groups = nobody).
+	Main bool `json:"main"`
 }
+
+// MailBound is one value's inclusive range.
+type MailBound struct {
+	Min int64 `json:"min"`
+	Max int64 `json:"max"`
+}
+
+// MailBounds are Settings → Mail's ranges (contract §19.9), from the
+// constants SetMailSettings checks against, so they can't drift.
+type MailBounds struct {
+	JunkScore         MailBound `json:"junk_score"`          // 1–99
+	RejectScore       MailBound `json:"reject_score"`        // 2–100, and above junk_score
+	RecipientsPerHour MailBound `json:"recipients_per_hour"` // 1–MaxMailLimit
+	RecipientsPerDay  MailBound `json:"recipients_per_day"`  // 1–MaxMailLimit
+	QuotaBytes        MailBound `json:"quota_bytes"`         // 1–MaxMailQuotaBytes
+	QuotaRows         MailBound `json:"quota_rows"`          // 0–100
+	ListEntries       MailBound `json:"list_entries"`        // 0–1000 (allow, block)
+	RelayPort         MailBound `json:"relay_port"`          // 1–65535
+	DurationHours     MailBound `json:"duration_hours"`      // 24–8760 (dkim_rotate, former_retention)
+}
+
+// The ranges SetMailSettings checks (and MailBounds shows).
+const (
+	mailScoreMin       = 1
+	mailScoreMax       = 100
+	mailQuotaRowsMax   = 100
+	mailListEntriesMax = 1000
+	mailRelayPortMax   = 65535
+)
+
+// mailBounds are the ranges of the checks below.
+func mailBounds() MailBounds {
+	return MailBounds{
+		JunkScore:         MailBound{Min: mailScoreMin, Max: mailScoreMax - 1},
+		RejectScore:       MailBound{Min: mailScoreMin + 1, Max: mailScoreMax},
+		RecipientsPerHour: MailBound{Min: 1, Max: state.MaxMailLimit},
+		RecipientsPerDay:  MailBound{Min: 1, Max: state.MaxMailLimit},
+		QuotaBytes:        MailBound{Min: 1, Max: state.MaxMailQuotaBytes},
+		QuotaRows:         MailBound{Min: 0, Max: mailQuotaRowsMax},
+		ListEntries:       MailBound{Min: 0, Max: mailListEntriesMax},
+		RelayPort:         MailBound{Min: 1, Max: mailRelayPortMax},
+		DurationHours:     MailBound{Min: int64(mailDurationMin / time.Hour), Max: int64(mailDurationMax / time.Hour)},
+	}
+}
+
+// inBound: n is within b.
+func inBound(n int64, b MailBound) bool { return n >= b.Min && n <= b.Max }
 
 // MailSpamView is the spam settings on the wire.
 type MailSpamView struct {
@@ -59,6 +109,10 @@ type MailSettingsView struct {
 	Spam          MailSpamView         `json:"spam"`
 	Limits        mailprovider.Limits  `json:"limits"`
 	Quotas        []state.MailQuotaRow `json:"quotas"`
+	// QuotaDefaultBytes is the effective size of a person in no row
+	// (10 GiB unless set).
+	QuotaDefaultBytes int64      `json:"quota_default_bytes"`
+	Bounds            MailBounds `json:"bounds"`
 	// Lists are the groups made lists, by group (controller ruling).
 	Lists []MailListView `json:"lists"`
 	// Relay is the outbound relay (null: deliver directly); its password
@@ -103,13 +157,17 @@ type MailRelayView struct {
 // MailSettingsInput is PUT /api/mail/settings. Relay, DKIMRotate and
 // FormerRetention absent keep what is saved; relay null clears it.
 type MailSettingsInput struct {
-	PrimaryDomain   string               `json:"primary_domain"`
-	Spam            MailSpamView         `json:"spam"`
-	Limits          mailprovider.Limits  `json:"limits"`
-	Quotas          []state.MailQuotaRow `json:"quotas"`
-	Relay           json.RawMessage      `json:"relay,omitempty"`
-	DKIMRotate      *string              `json:"dkim_rotate,omitempty"`
-	FormerRetention *string              `json:"former_retention,omitempty"`
+	PrimaryDomain string              `json:"primary_domain"`
+	Spam          MailSpamView        `json:"spam"`
+	Limits        mailprovider.Limits `json:"limits"`
+	// Quotas: a row without an id is new (it gets the next q-<n>); one
+	// with an id must be a saved row's. Their order means nothing.
+	Quotas []state.MailQuotaRow `json:"quotas"`
+	// QuotaDefaultBytes absent keeps the saved default size.
+	QuotaDefaultBytes *int64          `json:"quota_default_bytes,omitempty"`
+	Relay             json.RawMessage `json:"relay,omitempty"`
+	DKIMRotate        *string         `json:"dkim_rotate,omitempty"`
+	FormerRetention   *string         `json:"former_retention,omitempty"`
 	// Proof is the fresh sign-in a change of the relay, the DKIM
 	// rotation or the former retention needs (T28 gap 1); Listener the
 	// request's (set by the route).
@@ -170,6 +228,7 @@ func (h *Hub) MailSettingsView() MailSettingsView {
 			Allow: nonNil(st.Spam.Allow), Block: nonNil(st.Spam.Block)},
 		Limits:            mailprovider.Limits{RecipientsPerHour: st.Limits.RecipientsPerHour, RecipientsPerDay: st.Limits.RecipientsPerDay},
 		Quotas:            append([]state.MailQuotaRow{}, st.Quotas...),
+		QuotaDefaultBytes: mailQuotaDefault(st), Bounds: mailBounds(),
 		SubmissionLANOnly: core.SubmissionLAN, DKIMRotate: mailDuration(st.DKIMRotate, defaultDKIMRotate),
 		FormerRetention: mailDuration(st.FormerRetention, defaultFormerRetention)}
 	if r := st.Relay; r != nil {
@@ -178,9 +237,10 @@ func (h *Hub) MailSettingsView() MailSettingsView {
 	if h.cfg.Runtime == runtime.KindPodman {
 		v.SubmissionLANOnlyRefusal = MailLANOnlyPodmanRefusal
 	}
+	main := strings.ToLower(h.cfg.Domain)
 	for _, n := range h.mailDomainNamesLocked() {
 		s := h.mailDomainStateLocked(n, core.On)
-		v.Domains = append(v.Domains, MailDomainView{Name: n, Enabled: s == mailprovider.MailOn, State: s, Groups: nonNil(st.Domains[n].Groups)})
+		v.Domains = append(v.Domains, MailDomainView{Name: n, Enabled: s == mailprovider.MailOn, State: s, Groups: nonNil(st.Domains[n].Groups), Main: n == main})
 	}
 	v.PendingRemoval = h.mailPendingViewLocked()
 	v.Problem = problem
@@ -226,27 +286,37 @@ func (h *Hub) SetMailSettings(ctx context.Context, in MailSettingsInput, actor d
 		return statusErr(http.StatusBadRequest, "no signed-in user to audit the change as")
 	}
 	s, l := in.Spam, in.Limits
-	if s.JunkScore < 1 || s.JunkScore >= s.RejectScore || s.RejectScore > 100 {
-		return statusErr(http.StatusBadRequest, "spam scores must satisfy 1 ≤ junk < reject ≤ 100")
+	b := mailBounds()
+	const spamText = "spam scores must satisfy 1 ≤ junk < reject ≤ 100"
+	switch {
+	case !inBound(int64(s.JunkScore), b.JunkScore):
+		return fieldErr(http.StatusBadRequest, "spam.junk_score", CodeInvalid, spamText)
+	case !inBound(int64(s.RejectScore), b.RejectScore) || s.JunkScore >= s.RejectScore:
+		return fieldErr(http.StatusBadRequest, "spam.reject_score", CodeInvalid, spamText)
 	}
-	for _, n := range []int{l.RecipientsPerHour, l.RecipientsPerDay} {
-		if n < 1 || n > state.MaxMailLimit {
-			return statusErr(http.StatusBadRequest, "limits must be 1 to 100000")
+	for _, c := range []struct {
+		n     int
+		b     MailBound
+		field string
+	}{{l.RecipientsPerHour, b.RecipientsPerHour, "limits.recipients_per_hour"}, {l.RecipientsPerDay, b.RecipientsPerDay, "limits.recipients_per_day"}} {
+		if !inBound(int64(c.n), c.b) {
+			return fieldErr(http.StatusBadRequest, c.field, CodeInvalid, "limits must be 1 to 100000")
 		}
 	}
 	norm := func(list []string, what string) ([]string, error) {
+		field := "spam." + what
 		out := []string{}
 		for _, a := range list {
 			a = strings.ToLower(strings.TrimSpace(a))
 			if !mailAddrOK(a) {
-				return nil, statusErr(http.StatusBadRequest, "%s entry %q isn't a domain or an address", what, clipText(a))
+				return nil, fieldErr(http.StatusBadRequest, field, CodeInvalid, "%s entry %q isn't a domain or an address", what, clipText(a))
 			}
 			if !slices.Contains(out, a) {
 				out = append(out, a)
 			}
 		}
-		if len(out) > 1000 {
-			return nil, statusErr(http.StatusBadRequest, "at most 1000 %s entries", what)
+		if int64(len(out)) > b.ListEntries.Max {
+			return nil, fieldErr(http.StatusBadRequest, field, CodeTooMany, "at most 1000 %s entries", what)
 		}
 		return out, nil
 	}
@@ -258,43 +328,50 @@ func (h *Hub) SetMailSettings(ctx context.Context, in MailSettingsInput, actor d
 	if err != nil {
 		return err
 	}
-	if len(in.Quotas) > 100 {
-		return statusErr(http.StatusBadRequest, "at most 100 quota rows")
+	if int64(len(in.Quotas)) > b.QuotaRows.Max {
+		return fieldErr(http.StatusBadRequest, "quotas", CodeTooMany, "at most 100 quota rows")
+	}
+	h.mu.RLock()
+	cur := h.st.Mail
+	h.mu.RUnlock()
+	// The rows' ids against the saved list (checked again under the
+	// write lock, which is the one that counts).
+	quotas, _, err := mailQuotaRecords(cur.Quotas, cur.QuotaSeq, in.Quotas)
+	if err != nil {
+		return err
 	}
 	var m *directory.Membership
-	if len(in.Quotas) > 0 {
+	if len(quotas) > 0 {
 		if m, err = h.membership(ctx); err != nil {
 			return err
 		}
 	}
-	for _, q := range in.Quotas {
-		if _, ok := m.Groups[q.Group]; !ok {
-			return statusErr(http.StatusBadRequest, "quota row: no group %q", clipText(q.Group))
-		}
-		if q.Bytes <= 0 || q.Bytes > state.MaxMailQuotaBytes {
-			return statusErr(http.StatusBadRequest, "quota row %s: the size must be more than 0 and at most 1 TiB", q.Group)
-		}
+	if err := checkMailQuotaRows(quotas, m, b); err != nil {
+		return err
+	}
+	if in.QuotaDefaultBytes != nil && !inBound(*in.QuotaDefaultBytes, b.QuotaBytes) {
+		return fieldErr(http.StatusBadRequest, "quota_default_bytes", CodeInvalid, "the default mailbox size must be more than 0 and at most 1 TiB")
 	}
 	relay, relaySet, password, err := parseMailRelay(in.Relay)
 	if err != nil {
 		return err
 	}
-	for _, d := range []*string{in.DKIMRotate, in.FormerRetention} {
-		if d == nil {
+	for _, d := range []struct {
+		v     *string
+		field string
+	}{{in.DKIMRotate, "dkim_rotate"}, {in.FormerRetention, "former_retention"}} {
+		if d.v == nil {
 			continue
 		}
-		v, perr := time.ParseDuration(*d)
+		v, perr := time.ParseDuration(*d.v)
 		if perr != nil || v < mailDurationMin || v > mailDurationMax {
-			return statusErr(http.StatusBadRequest, "dkim_rotate and former_retention must be durations from 24h to 8760h")
+			return fieldErr(http.StatusBadRequest, d.field, CodeInvalid, "dkim_rotate and former_retention must be durations from 24h to 8760h")
 		}
 	}
 	// A change of the relay (its password included), the DKIM rotation
 	// or the former retention: never from AI or MCP, and only with a
 	// fresh sign-in (the relay carries a secret; the other two decide
 	// key and mailbox lifetimes).
-	h.mu.RLock()
-	cur := h.st.Mail
-	h.mu.RUnlock()
 	sensitive := password != nil || (in.DKIMRotate != nil && *in.DKIMRotate != mailDuration(cur.DKIMRotate, defaultDKIMRotate)) ||
 		(in.FormerRetention != nil && *in.FormerRetention != mailDuration(cur.FormerRetention, defaultFormerRetention))
 	if relaySet {
@@ -310,7 +387,9 @@ func (h *Hub) SetMailSettings(ctx context.Context, in MailSettingsInput, actor d
 			return statusErr(http.StatusForbidden, "the relay, DKIM rotation and former retention change only in the browser, never through MCP or AI")
 		}
 		if in.Proof == nil {
-			return statusErr(http.StatusForbidden, "changing the relay, DKIM rotation or former retention needs a fresh sign-in")
+			// Plan 6's fresh_auth_required kind, the text unchanged.
+			return &StatusError{Status: http.StatusForbidden, Err: &wrappedErr{
+				msg: "changing the relay, DKIM rotation or former retention needs a fresh sign-in", err: freshauth.ErrRequired}}
 		}
 		listener := in.Listener
 		if listener == "" {
@@ -335,13 +414,19 @@ func (h *Hub) SetMailSettings(ctx context.Context, in MailSettingsInput, actor d
 			ok = ok || (strings.EqualFold(d.Name, primary) && knownAssignable(d, h.mailNow()))
 		}
 		if !ok {
-			return statusErr(http.StatusBadRequest, "the primary domain must be the main domain or an assignable added domain")
+			return fieldErr(http.StatusBadRequest, "primary_domain", CodeInvalid, "the primary domain must be the main domain or an assignable added domain")
 		}
 	}
 	// Every login is on the primary domain: it must be one mail is on for
 	// (else no document could be sent, removals included).
 	if mailDomainState(h.st.Mail, h.cfg.Domain, coreOn || primary == main, primary) != mailprovider.MailOn {
-		return statusErr(http.StatusBadRequest, "turn mail on for %s first", primary)
+		return fieldErr(http.StatusBadRequest, "primary_domain", CodeInvalid, "turn mail on for %s first", primary)
+	}
+	// The ids again against the list as it is now (a save in between
+	// may have changed it); the rows' groups and sizes are unchanged.
+	quotas, quotaSeq, err := mailQuotaRecords(h.st.Mail.Quotas, h.st.Mail.QuotaSeq, in.Quotas)
+	if err != nil {
+		return err
 	}
 	old := h.st.Mail
 	if primary == main {
@@ -352,7 +437,10 @@ func (h *Hub) SetMailSettings(ctx context.Context, in MailSettingsInput, actor d
 	h.st.Mail.Spam = state.MailSpam{RejectScore: s.RejectScore, JunkScore: s.JunkScore, Spamhaus: s.DNSBL.Spamhaus, Spamcop: s.DNSBL.Spamcop,
 		Barracuda: s.DNSBL.Barracuda, Allow: allow, Block: block}
 	h.st.Mail.Limits = state.MailLimits{RecipientsPerHour: l.RecipientsPerHour, RecipientsPerDay: l.RecipientsPerDay}
-	h.st.Mail.Quotas = append([]state.MailQuotaRow(nil), in.Quotas...)
+	h.st.Mail.Quotas, h.st.Mail.QuotaSeq = quotas, quotaSeq
+	if in.QuotaDefaultBytes != nil {
+		h.st.Mail.QuotaDefaultBytes = *in.QuotaDefaultBytes
+	}
 	if relaySet {
 		h.st.Mail.Relay = relay
 	}
@@ -403,23 +491,86 @@ func parseMailRelay(raw json.RawMessage) (r *state.MailRelay, set bool, password
 	dec := json.NewDecoder(strings.NewReader(string(raw)))
 	dec.DisallowUnknownFields()
 	if dec.Decode(&in) != nil {
-		return nil, false, nil, statusErr(http.StatusBadRequest, `relay must be null or {"host", "port", "username", "spf_include", "password"?}`)
+		// Never the decoder's error: it could quote the password.
+		return nil, false, nil, fieldErr(http.StatusBadRequest, "relay", CodeInvalid, `relay must be null or {"host", "port", "username", "spf_include", "password"?}`)
 	}
 	host := strings.ToLower(strings.TrimSuffix(strings.TrimSpace(in.Host), "."))
 	inc := strings.ToLower(strings.TrimSuffix(strings.TrimSpace(in.SPFInclude), "."))
 	switch {
 	case !templates.ValidHostname(host):
-		return nil, false, nil, statusErr(http.StatusBadRequest, "relay host %q isn't a host name", clipText(in.Host))
-	case in.Port < 1 || in.Port > 65535:
-		return nil, false, nil, statusErr(http.StatusBadRequest, "relay port must be 1 to 65535")
+		return nil, false, nil, fieldErr(http.StatusBadRequest, "relay.host", CodeInvalid, "relay host %q isn't a host name", clipText(in.Host))
+	case !inBound(int64(in.Port), mailBounds().RelayPort):
+		return nil, false, nil, fieldErr(http.StatusBadRequest, "relay.port", CodeInvalid, "relay port must be 1 to 65535")
 	case len(in.Username) > 255 || strings.ContainsAny(in.Username, "\x00\r\n\t"):
-		return nil, false, nil, statusErr(http.StatusBadRequest, "the relay username must be one line of at most 255 characters")
+		return nil, false, nil, fieldErr(http.StatusBadRequest, "relay.username", CodeInvalid, "the relay username must be one line of at most 255 characters")
 	case inc != "" && (!spfIncludeRe.MatchString(inc) || len(inc) > 253):
-		return nil, false, nil, statusErr(http.StatusBadRequest, "relay spf_include %q isn't a host name", clipText(in.SPFInclude))
+		return nil, false, nil, fieldErr(http.StatusBadRequest, "relay.spf_include", CodeInvalid, "relay spf_include %q isn't a host name", clipText(in.SPFInclude))
 	case in.Password != nil && (len(*in.Password) > 1024 || strings.ContainsAny(*in.Password, "\x00\r\n")):
-		return nil, false, nil, statusErr(http.StatusBadRequest, "the relay password must be one line of at most 1024 bytes")
+		// Names the field, never the value.
+		return nil, false, nil, fieldErr(http.StatusBadRequest, "relay.password", CodeInvalid, "the relay password must be one line of at most 1024 bytes")
 	}
 	return &state.MailRelay{Host: host, Port: in.Port, Username: in.Username, SPFInclude: inc}, true, in.Password, nil
+}
+
+// mailQuotaRecords is in with every row's id (contract §19.9): a row
+// without one gets the next q-<n> (past seq and every id cur holds, so an
+// id never comes back), in order; a row naming an id cur doesn't hold is
+// 400 unknown, an id listed twice 400 taken. The second answer is the new
+// seq.
+func mailQuotaRecords(cur []state.MailQuotaRow, seq int, in []state.MailQuotaRow) ([]state.MailQuotaRow, int, error) {
+	held := map[string]bool{}
+	for _, r := range cur {
+		if r.ID == "" {
+			continue
+		}
+		held[r.ID] = true
+		if n, ok := state.MailQuotaIDNum(r.ID); ok && n > seq {
+			seq = n
+		}
+	}
+	seen := map[string]bool{}
+	for _, r := range in {
+		if r.ID == "" {
+			continue
+		}
+		field := "quotas.record." + clipText(r.ID)
+		if !held[r.ID] {
+			return nil, 0, fieldErr(http.StatusBadRequest, field, CodeUnknown, "quota row %s isn't one of the saved rows: reload and try again", clipText(r.ID))
+		}
+		if seen[r.ID] {
+			return nil, 0, fieldErr(http.StatusBadRequest, field, CodeTaken, "quota rows: row %s is listed twice", r.ID)
+		}
+		seen[r.ID] = true
+	}
+	out := make([]state.MailQuotaRow, 0, len(in))
+	for _, r := range in {
+		if r.ID == "" {
+			seq++
+			r.ID = fmt.Sprintf("q-%d", seq)
+		}
+		out = append(out, r)
+	}
+	return out, seq, nil
+}
+
+// checkMailQuotaRows: each row an existing group (m) and a size within
+// b, each group once; refusals name the row's field.
+func checkMailQuotaRows(rows []state.MailQuotaRow, m *directory.Membership, b MailBounds) error {
+	groups := map[string]bool{}
+	for _, q := range rows {
+		field := "quotas.record." + q.ID
+		if _, ok := m.Groups[q.Group]; !ok {
+			return fieldErr(http.StatusBadRequest, field+".group", CodeUnknown, "quota row: no group %q", clipText(q.Group))
+		}
+		if !inBound(q.Bytes, b.QuotaBytes) {
+			return fieldErr(http.StatusBadRequest, field+".bytes", CodeInvalid, "quota row %s: the size must be more than 0 and at most 1 TiB", q.Group)
+		}
+		if groups[q.Group] {
+			return fieldErr(http.StatusBadRequest, field+".group", CodeTaken, "quota rows: group %s is listed twice", q.Group)
+		}
+		groups[q.Group] = true
+	}
+	return nil
 }
 
 // spfIncludeRe is an SPF include: a DNS name whose labels may carry _.
@@ -454,6 +605,9 @@ func (h *Hub) writeMailRelayPasswordLocked(pw string) error {
 func mailSettingsDetail(in MailSettingsInput) string {
 	d := fmt.Sprintf("primary=%s reject=%d junk=%d limits=%d/%d quotas=%d", in.PrimaryDomain, in.Spam.RejectScore, in.Spam.JunkScore,
 		in.Limits.RecipientsPerHour, in.Limits.RecipientsPerDay, len(in.Quotas))
+	if in.QuotaDefaultBytes != nil {
+		d += fmt.Sprintf(" quota_default=%d", *in.QuotaDefaultBytes)
+	}
 	switch {
 	case string(in.Relay) == "null":
 		d += " relay=none"
@@ -562,7 +716,7 @@ func (h *Hub) SetMailDomain(ctx context.Context, name string, enabled bool, grou
 		}
 		for _, g := range groups {
 			if _, ok := m.Groups[g]; !ok {
-				return statusErr(http.StatusBadRequest, "no group %q", clipText(g))
+				return fieldErr(http.StatusBadRequest, "domains."+name+".groups", CodeUnknown, "no group %q", clipText(g))
 			}
 		}
 	}
@@ -579,7 +733,8 @@ func (h *Hub) SetMailDomain(ctx context.Context, name string, enabled bool, grou
 	if enabled {
 		if cur != mailprovider.MailOn {
 			if id, host := h.mailReservedUserLocked(name); id != "" {
-				return statusErr(http.StatusConflict, "instance %s uses %s, which mail reserves on %s: move it first", id, host, name)
+				return withField(InUse(http.StatusConflict, instanceRefs([]string{id}), "instance %s uses %s, which mail reserves on %s: move it first", id, host, name),
+					"domains."+name, CodeInUse)
 			}
 		}
 		if cur == mailprovider.MailOff {
@@ -588,7 +743,7 @@ func (h *Hub) SetMailDomain(ctx context.Context, name string, enabled bool, grou
 		e.Enabled, e.Draining, e.Retired = true, false, false
 	} else {
 		if name == mailPrimary(h.st.Mail, h.cfg.Domain) && cur != mailprovider.MailOff {
-			return statusErr(http.StatusConflict, "%s is the primary mail domain: pick another one first", name)
+			return withField(InUse(http.StatusConflict, nil, "%s is the primary mail domain: pick another one first", name), "domains."+name, CodeInUse)
 		}
 		if cur == mailprovider.MailOn {
 			e.Draining = true

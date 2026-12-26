@@ -25,7 +25,6 @@
  * Focus 3).
  */
 import * as React from 'react';
-import { QueryClientContext } from '@tanstack/react-query';
 import type { ProviderView } from '@portcullis/api';
 import { Skeleton } from '@portcullis/ui';
 import { providerDeepLink } from '../ai/deep-link';
@@ -55,16 +54,7 @@ export const SETTINGS_LOAD_FAILED = "The AI settings couldn't be loaded";
 /** What the provider sheet (Task 6) shows: an add, or the edit of a provider; null: closed. */
 export type ProviderSheetTarget = { mode: 'add' } | { mode: 'edit'; name: string } | null;
 
-export function AiSection(props: SectionProps) {
-  // The app always has the provider. Only the shell's registry test renders
-  // without one (the root only): a temporary guard until Plan 7d wraps that
-  // test in a QueryClientProvider.
-  const qc = React.useContext(QueryClientContext);
-  if (!qc) return <div id="ai-root" />;
-  return <AiBody {...props} />;
-}
-
-function AiBody({ query }: SectionProps) {
+export function AiSection({ query }: SectionProps) {
   // The deep link (?provider=&field=), read once; the URL is already sectionHref('ai').
   const link = useSectionQuery('ai', query);
   const settings = useAISettings();

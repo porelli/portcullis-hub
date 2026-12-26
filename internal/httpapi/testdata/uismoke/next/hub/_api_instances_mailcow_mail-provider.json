@@ -1,0 +1,17 @@
+{
+  "wired": false,
+  "mode": "",
+  "provider": { "name": "mailcow", "version": "2024-11", "checks": ["smtp", "imap"] },
+  "void": null,
+  "held": null,
+  "refused_because": [],
+  "warning": "mailcow keeps no mail from Stalwart: every mailbox starts empty there, and every mail password is voided. People set new ones on their Sign-in page.",
+  "admin_view": false,
+  "label": "mailcow",
+  "switch_phrase": "14 mailboxes start empty",
+  "fresh_auth": {
+    "authorize_url": "https://auth.example.org/realms/portcullis/protocol/openid-connect/auth",
+    "client_id": "hub-fresh-auth",
+    "redirect_uri": "{{HUB_URL}}"
+  }
+}

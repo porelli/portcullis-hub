@@ -22,6 +22,7 @@ import (
 	"github.com/portcullis/hub/internal/domains"
 	"github.com/portcullis/hub/internal/freshauth"
 	"github.com/portcullis/hub/internal/hub"
+	"github.com/portcullis/hub/internal/mailprovider"
 	"github.com/portcullis/hub/internal/nminus1"
 	"github.com/portcullis/hub/internal/nodeadm"
 	"github.com/portcullis/hub/internal/runtime"
@@ -2061,6 +2062,127 @@ func TestOpenAPIAccessSchemas(t *testing.T) {
 		if got := enum(e.schema, e.name); !slices.Equal(got, e.want) {
 			t.Errorf("%s.%s enum = %q, want %q", e.schema, e.name, got, e.want)
 		}
+	}
+}
+
+// The Settings → Mail request bodies on the wire, where the handler's
+// type says less than it accepts (Plan 7d): a quota row's id may be left
+// out (a new row), the proof too, and relay is a JSON value the Hub
+// decodes itself (null clears it). Each has its handler type's keys
+// (TestOpenAPIMailSettingsSchemas).
+type (
+	mailQuotaRowWire struct {
+		ID    string `json:"id,omitempty"`
+		Group string `json:"group"`
+		Bytes int64  `json:"bytes"`
+	}
+	mailRelayWire struct {
+		Host       string  `json:"host"`
+		Port       int     `json:"port"`
+		Username   string  `json:"username"`
+		SPFInclude string  `json:"spf_include"`
+		Password   *string `json:"password,omitempty"`
+	}
+	mailSettingsWire struct {
+		PrimaryDomain     string              `json:"primary_domain"`
+		Spam              hub.MailSpamView    `json:"spam"`
+		Limits            mailprovider.Limits `json:"limits"`
+		Quotas            []mailQuotaRowWire  `json:"quotas"`
+		QuotaDefaultBytes *int64              `json:"quota_default_bytes,omitempty"`
+		Relay             json.RawMessage     `json:"relay,omitempty"`
+		DKIMRotate        *string             `json:"dkim_rotate,omitempty"`
+		FormerRetention   *string             `json:"former_retention,omitempty"`
+		proofWire
+	}
+	// mailSettingsBodyType is handleSetMailSettings' body.
+	mailSettingsBodyType struct {
+		hub.MailSettingsInput
+		Code         string `json:"code"`
+		CodeVerifier string `json:"code_verifier"`
+		Nonce        string `json:"nonce"`
+	}
+	mailSettingsGet struct {
+		hub.MailSettingsView
+		FreshAuth *freshauth.AuthorizeInfo `json:"fresh_auth"`
+	}
+	mailDomainBody struct {
+		Enabled bool     `json:"enabled"`
+		Groups  []string `json:"groups"`
+	}
+	mailConfirmRemovalBody struct {
+		Accounts     []string `json:"accounts"`
+		Confirm      string   `json:"confirm"`
+		Code         string   `json:"code"`
+		CodeVerifier string   `json:"code_verifier"`
+		Nonce        string   `json:"nonce"`
+	}
+)
+
+// TestOpenAPIMailSettingsSchemas (Plan 7d Task 1): the Settings → Mail
+// operations have their schemas, tagged mail, each answer and request
+// body compared with the Go type the handler writes or decodes.
+func TestOpenAPIMailSettingsSchemas(t *testing.T) {
+	spec := loadOpenAPI(t)
+	ty := func(v any) reflect.Type { return reflect.TypeOf(v) }
+	if got, want := wireKeys(ty(mailSettingsWire{})), wireKeys(ty(mailSettingsBodyType{})); !slices.Equal(got, want) {
+		t.Errorf("mailSettingsWire keys %v, want the handler's %v", got, want)
+	}
+	if got, want := wireKeys(ty(mailQuotaRowWire{})), wireKeys(ty(state.MailQuotaRow{})); !slices.Equal(got, want) {
+		t.Errorf("mailQuotaRowWire keys %v, want %v", got, want)
+	}
+	for _, c := range []struct {
+		method, path, status string
+		resp, req            reflect.Type // nil: none
+	}{
+		{"get", "/api/mail/settings", "200", ty(mailSettingsGet{}), nil},
+		{"put", "/api/mail/settings", "200", ty(hub.MailSettingsView{}), ty(mailSettingsWire{})},
+		{"put", "/api/mail/domains/{name}", "200", ty(hub.MailSettingsView{}), ty(mailDomainBody{})},
+		{"post", "/api/mail/confirm-removal", "204", nil, ty(mailConfirmRemovalBody{})},
+	} {
+		k := strings.ToUpper(c.method) + " " + c.path
+		op, ok := spec.Paths[c.path][c.method]
+		if !ok {
+			t.Errorf("spec lacks %s", k)
+			continue
+		}
+		if op.Schema == "todo" {
+			t.Errorf("%s is still x-portcullis-schema: todo", k)
+		}
+		if !slices.Equal(op.Tags, []string{"mail"}) {
+			t.Errorf("%s: tags = %v, want [mail]", k, op.Tags)
+		}
+		resp, ok := op.Responses[c.status]
+		switch {
+		case !ok:
+			t.Errorf("%s: no %s answer", k, c.status)
+		case c.resp == nil:
+			if len(resp.Content) != 0 {
+				t.Errorf("%s: %s should have no content", k, c.status)
+			}
+		case resp.Content["application/json"].Schema == nil:
+			t.Errorf("%s: no %s application/json answer", k, c.status)
+		default:
+			checkSchema(t, spec, k+" "+c.status, resp.Content["application/json"].Schema, c.resp)
+		}
+		rs := op.RequestBody.Content["application/json"].Schema
+		switch {
+		case c.req == nil:
+			if len(op.RequestBody.Content) != 0 {
+				t.Errorf("%s: a request body, the handler reads none", k)
+			}
+		case !op.RequestBody.Required || rs == nil:
+			t.Errorf("%s: want a required application/json request body", k)
+		default:
+			checkSchema(t, spec, k+" request", rs, c.req)
+		}
+	}
+	// relay: null or the relay with its write-only password.
+	props, _ := spec.Components.Schemas["MailSettingsInput"]["properties"].(map[string]any)
+	relay, _ := props["relay"].(map[string]any)
+	if obj, ok := nullAlt(relay); !ok {
+		t.Errorf("MailSettingsInput.relay = %v, want oneOf [relay, null]", relay)
+	} else {
+		checkSchema(t, spec, "MailSettingsInput.relay", obj, ty(mailRelayWire{}))
 	}
 }
 

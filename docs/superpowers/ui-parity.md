@@ -17,10 +17,10 @@ Columns: area | item | old source file:line | old test files | new test.
 | Backups (Plan 4) | 46 / 46 |
 | Doctor + Usage + Live (Plan 5) | 135 / 135 |
 | Access (Plan 6) | 49 / 49 |
-| Settings (Plan 7) | 400 / 481 |
+| Settings (Plan 7) | 479 / 479 |
 | Audit + confirm page (Plan 8) | 27 / 27 |
-| people.<domain> (Plan 9) | 0 / 460 |
-| Total | 1240 / 1806 |
+| people.<domain> (Plan 9) | 0 / 462 |
+| Total | 1319 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -886,12 +886,10 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Settings (Plan 7) | test `TestMainDomainRowReadOnly` | internal/httpapi/webui_dns_test.go:83 | webui_dns_test.go | new test: ui/apps/hub/components/hub-settings/network/domains-card.test.tsx::main row first, read-only, then added rows
 - [x] Settings (Plan 7) | test `TestFolderUsedByReadOnly` | internal/httpapi/webui_folders_test.go:20 | webui_folders_test.go | new test: ui/apps/hub/components/hub-settings/storage/used-by.test.tsx::uses are read only and link to each app's Settings
 - [x] Settings (Plan 7) | test `TestWebHAPage` | internal/httpapi/webui_ha_test.go:14 | webui_ha_test.go | new test: ui/apps/hub/components/hub-settings/servers/ha-page.test.tsx::the page, case for case
-- [ ] Settings (Plan 7) | test `TestMySignInMailSection` | internal/httpapi/webui_mail_test.go:39 | webui_mail_test.go | new test: —
-- [ ] Settings (Plan 7) | test `TestSettingsMailPanel` | internal/httpapi/webui_mail_test.go:96 | webui_mail_test.go | new test: —
-- [ ] Settings (Plan 7) | test `TestDirectoryMailSections` | internal/httpapi/webui_mail_test.go:150 | webui_mail_test.go | new test: —
-- [ ] Settings (Plan 7) | test `TestWebMailStates` | internal/httpapi/webui_mail_test.go:186 | webui_mail_test.go | new test: —
-- [ ] Settings (Plan 7) | test `TestWebMailSensitiveAndFormer` | internal/httpapi/webui_mail_test.go:270 | webui_mail_test.go | new test: —
-- [ ] Settings (Plan 7) | test `TestWebMailAdminView` | internal/httpapi/webui_mail_test.go:303 | webui_mail_test.go | new test: —
+- [x] Settings (Plan 7) | test `TestSettingsMailPanel` | internal/httpapi/webui_mail_test.go:96 | webui_mail_test.go | new test: ui/apps/hub/components/hub-settings/mail/mail-section.test.tsx::renders in #mail-settings-root with the cards in order and the status line
+- [x] Settings (Plan 7) | test `TestWebMailStates` | internal/httpapi/webui_mail_test.go:186 | webui_mail_test.go | new test: ui/apps/hub/components/hub-settings/mail/mail-server-card.test.tsx::closed, none and wired states by data-mail-state
+- [x] Settings (Plan 7) | test `TestWebMailSensitiveAndFormer` | internal/httpapi/webui_mail_test.go:270 | webui_mail_test.go | new test: ui/apps/hub/components/hub-settings/mail/sensitive-card.test.tsx::fields, placeholder, lock icon and the facts
+- [x] Settings (Plan 7) | test `TestWebMailAdminView` | internal/httpapi/webui_mail_test.go:303 | webui_mail_test.go | new test: ui/apps/hub/components/hub-settings/mail/mail-server-card.test.tsx::admin view card only when routed; the button opens the tab from the click
 - [x] Settings (Plan 7) | test `TestServersPanel` | internal/httpapi/webui_servers_test.go:18 | webui_servers_test.go | new test: ui/apps/hub/components/hub-settings/servers/servers-card.test.tsx::rows, words and actions
 - [x] Settings (Plan 7) | test `TestJoinCodeDialogForgets` | internal/httpapi/webui_servers_test.go:39 | webui_servers_test.go | new test: ui/apps/hub/components/hub-settings/servers/join-code-dialog.test.tsx::shown once and forgotten
 - [x] Settings (Plan 7) | test `TestInstanceServerSection` | internal/httpapi/webui_servers_test.go:90 | webui_servers_test.go | new test: ui/apps/hub/components/instance/overview/server-card.test.tsx::the section, case for case
@@ -1043,7 +1041,7 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Settings (Plan 7) | id `#folders-root` | web/index.html:1060 | webui_settingsnav_test.go | new test: ui/apps/hub/components/hub-settings/sections/storage.test.tsx::mounts in #folders-root with its status line
 - [x] Settings (Plan 7) | id `#settings-mail` | web/index.html:1063 | — | new test: ui/apps/hub/components/hub-settings/settings-page.test.tsx::frames hold the old roots in order
 - [x] Settings (Plan 7) | value `data-settings-section="mail"` | web/index.html:1063 | webui_mail_test.go, webui_marketplace_test.go, webui_settingsnav_test.go | new test: ui/apps/hub/components/hub-settings/settings-page.test.tsx::frames hold the old roots in order
-- [ ] Settings (Plan 7) | id `#mail-settings-root` | web/index.html:1069 | webui_settingsnav_test.go | new test: —
+- [x] Settings (Plan 7) | id `#mail-settings-root` | web/index.html:1069 | webui_settingsnav_test.go | new test: ui/apps/hub/components/hub-settings/mail/mail-section.test.tsx::renders in #mail-settings-root with the cards in order and the status line
 - [x] Settings (Plan 7) | id `#settings-ai` | web/index.html:1072 | — | new test: ui/apps/hub/components/hub-settings/settings-page.test.tsx::frames hold the old roots in order
 - [x] Settings (Plan 7) | value `data-settings-section="ai"` | web/index.html:1072 | webui_marketplace_test.go, webui_settingsnav_test.go | new test: ui/apps/hub/components/hub-settings/settings-page.test.tsx::frames hold the old roots in order
 - [x] Settings (Plan 7) | id `#ai-root` | web/index.html:1079 | webui_settingsnav_test.go | new test: ui/apps/hub/components/hub-settings/sections/ai.test.tsx::renders in #ai-root with the status line and jump links
@@ -1132,80 +1130,80 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Settings (Plan 7) | hook `data-src-remove` | web/index.html:5273 | webui_apps_test.go, webui_settingsnav_test.go | moved from Apps, Marketplace, instance pages (Plan 3): Settings → Sources | new test: ui/apps/hub/components/hub-settings/sources/sources-table.test.tsx::rows with default badge, cleaned URL and last sync
 - [x] Settings (Plan 7) | id `#no-sources` | web/index.html:5399 | — | new test: ui/apps/hub/components/hub-settings/sources/sources-table.test.tsx::no sources
 - [x] Settings (Plan 7) | confirm `'Remove source "' + name + '"? Apps from this source will be disabled.'` | web/index.html:5431 | — | new test: ui/apps/hub/components/hub-settings/sources/remove-source.test.tsx::remove asks with the apps it disables; Cancel sends nothing
-- [ ] Settings (Plan 7) | hook `data-mail-off` | web/mail.js:38 | webui_mail_test.go, webui_nav_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-mail-state` | web/mail.js:38 | webui_mail_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-mail-instances` | web/mail.js:43 | webui_mail_test.go, webui_nav_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-mail-marketplace` | web/mail.js:44 | webui_mail_test.go, webui_nav_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-mail-instance` | web/mail.js:47 | webui_mail_test.go, webui_nav_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-mail-label` | web/mail.js:47 | webui_mail_test.go, webui_nav_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-mail-version` | web/mail.js:47 | webui_mail_test.go, webui_nav_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-mail-mode` | web/mail.js:48 | webui_mail_test.go, webui_nav_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-mail-act` | web/mail.js:49 | webui_mail_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-mail-from` | web/mail.js:49 | webui_mail_test.go, webui_nav_test.go | new test: —
-- [ ] Settings (Plan 7) | value `data-mail-act="switch"` | web/mail.js:49 | webui_mail_test.go | new test: —
-- [ ] Settings (Plan 7) | value `data-mail-act="unwire"` | web/mail.js:50 | webui_mail_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-mail-void-text` | web/mail.js:51 | webui_mail_test.go, webui_nav_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-mail-void` | web/mail.js:51 | webui_mail_test.go, webui_nav_test.go | new test: —
-- [ ] Settings (Plan 7) | value `data-mail-act="retry-void"` | web/mail.js:51 | webui_mail_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-mail-kube` | web/mail.js:72 | webui_mail_test.go, webui_nav_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-mail-problem` | web/mail.js:74 | webui_mail_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-mail-pending` | web/mail.js:80 | webui_mail_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-mail-removal` | web/mail.js:83 | webui_mail_test.go, webui_nav_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-mail-removal-phrase` | web/mail.js:84 | webui_mail_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-mail-phrase` | web/mail.js:85 | webui_mail_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-mail-uuids` | web/mail.js:85 | webui_mail_test.go | new test: —
-- [ ] Settings (Plan 7) | value `data-mail-act="confirm-removal"` | web/mail.js:85 | webui_mail_test.go, webui_nav_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-mail-relay` | web/mail.js:89 | webui_mail_test.go, webui_nav_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-mail-lan-refusal` | web/mail.js:92 | webui_mail_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-mail-dkim-rotate` | web/mail.js:93 | webui_mail_test.go, webui_nav_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-mail-former` | web/mail.js:94 | webui_mail_test.go, webui_nav_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-mail-domains` | web/mail.js:98 | webui_mail_test.go, webui_nav_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-mail-domain` | web/mail.js:100 | webui_mail_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-mail-groups` | web/mail.js:101 | webui_mail_test.go, webui_nav_test.go | new test: —
-- [ ] Settings (Plan 7) | value `data-mail-act="domain-off"` | web/mail.js:103 | webui_mail_test.go | new test: —
-- [ ] Settings (Plan 7) | value `data-mail-act="domain-save"` | web/mail.js:103 | webui_mail_test.go, webui_nav_test.go | new test: —
-- [ ] Settings (Plan 7) | value `data-mail-act="domain-on"` | web/mail.js:104 | webui_mail_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-mail-settings` | web/mail.js:110 | webui_mail_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-mail-primary` | web/mail.js:111 | webui_mail_test.go, webui_nav_test.go | new test: —
-- [ ] Settings (Plan 7) | id `#mail-primary` | web/mail.js:111 | webui_mail_test.go, webui_nav_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-mail-junk` | web/mail.js:112 | webui_mail_test.go, webui_nav_test.go | new test: —
-- [ ] Settings (Plan 7) | id `#mail-junk` | web/mail.js:112 | webui_mail_test.go, webui_nav_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-mail-reject` | web/mail.js:113 | webui_mail_test.go, webui_nav_test.go | new test: —
-- [ ] Settings (Plan 7) | id `#mail-reject` | web/mail.js:113 | webui_mail_test.go, webui_nav_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-mail-dnsbl` | web/mail.js:115 | webui_mail_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-mail-allow` | web/mail.js:116 | webui_mail_test.go, webui_nav_test.go | new test: —
-- [ ] Settings (Plan 7) | id `#mail-allow` | web/mail.js:116 | webui_mail_test.go, webui_nav_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-mail-block` | web/mail.js:117 | webui_mail_test.go, webui_nav_test.go | new test: —
-- [ ] Settings (Plan 7) | id `#mail-block` | web/mail.js:117 | webui_mail_test.go, webui_nav_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-mail-rph` | web/mail.js:118 | webui_mail_test.go, webui_nav_test.go | new test: —
-- [ ] Settings (Plan 7) | id `#mail-rph` | web/mail.js:118 | webui_mail_test.go, webui_nav_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-mail-rpd` | web/mail.js:119 | webui_mail_test.go, webui_nav_test.go | new test: —
-- [ ] Settings (Plan 7) | id `#mail-rpd` | web/mail.js:119 | webui_mail_test.go, webui_nav_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-mail-quotas` | web/mail.js:121 | webui_mail_test.go, webui_nav_test.go | new test: —
-- [ ] Settings (Plan 7) | id `#mail-quotas` | web/mail.js:121 | webui_mail_test.go, webui_nav_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-mail-result` | web/mail.js:122 | webui_mail_test.go, webui_nav_test.go | new test: —
-- [ ] Settings (Plan 7) | value `data-mail-act="settings-save"` | web/mail.js:122 | webui_mail_test.go, webui_nav_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-mail-former-list` | web/mail.js:130 | webui_mail_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-mail-sensitive` | web/mail.js:140 | webui_mail_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-mail-relay-none` | web/mail.js:141 | webui_mail_test.go, webui_nav_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-mail-relay-host` | web/mail.js:142 | webui_mail_test.go, webui_nav_test.go | new test: —
-- [ ] Settings (Plan 7) | id `#mail-relay-host` | web/mail.js:142 | webui_mail_test.go, webui_nav_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-mail-relay-port` | web/mail.js:143 | webui_mail_test.go, webui_nav_test.go | new test: —
-- [ ] Settings (Plan 7) | id `#mail-relay-port` | web/mail.js:143 | webui_mail_test.go, webui_nav_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-mail-relay-user` | web/mail.js:144 | webui_mail_test.go, webui_nav_test.go | new test: —
-- [ ] Settings (Plan 7) | id `#mail-relay-user` | web/mail.js:144 | webui_mail_test.go, webui_nav_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-mail-relay-spf` | web/mail.js:145 | webui_mail_test.go, webui_nav_test.go | new test: —
-- [ ] Settings (Plan 7) | id `#mail-relay-spf` | web/mail.js:145 | webui_mail_test.go, webui_nav_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-mail-relay-pw` | web/mail.js:146 | webui_mail_test.go, webui_nav_test.go | new test: —
-- [ ] Settings (Plan 7) | id `#mail-relay-pw` | web/mail.js:146 | webui_mail_test.go, webui_nav_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-mail-dkim-rotate-in` | web/mail.js:148 | webui_mail_test.go, webui_nav_test.go | new test: —
-- [ ] Settings (Plan 7) | id `#mail-dkim-rotate` | web/mail.js:148 | webui_mail_test.go, webui_nav_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-mail-former-retention-in` | web/mail.js:149 | webui_mail_test.go, webui_nav_test.go | new test: —
-- [ ] Settings (Plan 7) | id `#mail-former-retention` | web/mail.js:149 | webui_mail_test.go, webui_nav_test.go | new test: —
-- [ ] Settings (Plan 7) | value `data-mail-act="sensitive-save"` | web/mail.js:150 | webui_mail_test.go | new test: —
-- [ ] Settings (Plan 7) | fresh-auth `act(root, …)` (calls PortcullisFreshAuth.start) | web/mail.js:217 | webui_mail_test.go, webui_nav_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-mail-admin-view-open` | web/mail.js:222 | webui_mail_test.go | new test: —
-- [ ] Settings (Plan 7) | confirm `'Turn mail off for ' + row.dataset.mailDomain + '? ' + DRAIN_WARNING` | web/mail.js:243 | webui_mail_test.go, webui_nav_test.go | new test: —
+- [x] Settings (Plan 7) | hook `data-mail-off` | web/mail.js:38 | webui_mail_test.go, webui_nav_test.go | new test: ui/apps/hub/components/hub-settings/mail/mail-server-card.test.tsx::closed, none and wired states by data-mail-state
+- [x] Settings (Plan 7) | hook `data-mail-state` | web/mail.js:38 | webui_mail_test.go | new test: ui/apps/hub/components/hub-settings/mail/mail-server-card.test.tsx::closed, none and wired states by data-mail-state
+- [x] Settings (Plan 7) | hook `data-mail-instances` | web/mail.js:43 | webui_mail_test.go, webui_nav_test.go | new test: ui/apps/hub/components/hub-settings/mail/mail-server-card.test.tsx::closed, none and wired states by data-mail-state
+- [x] Settings (Plan 7) | hook `data-mail-marketplace` | web/mail.js:44 | webui_mail_test.go, webui_nav_test.go | new test: ui/apps/hub/components/hub-settings/mail/mail-server-card.test.tsx::closed, none and wired states by data-mail-state
+- [x] Settings (Plan 7) | hook `data-mail-instance` | web/mail.js:47 | webui_mail_test.go, webui_nav_test.go | new test: ui/apps/hub/components/hub-settings/mail/mail-server-card.test.tsx::closed, none and wired states by data-mail-state
+- [x] Settings (Plan 7) | hook `data-mail-label` | web/mail.js:47 | webui_mail_test.go, webui_nav_test.go | new test: ui/apps/hub/components/hub-settings/mail/mail-server-card.test.tsx::closed, none and wired states by data-mail-state
+- [x] Settings (Plan 7) | hook `data-mail-version` | web/mail.js:47 | webui_mail_test.go, webui_nav_test.go | new test: ui/apps/hub/components/hub-settings/mail/mail-server-card.test.tsx::closed, none and wired states by data-mail-state
+- [x] Settings (Plan 7) | hook `data-mail-mode` | web/mail.js:48 | webui_mail_test.go, webui_nav_test.go | new test: ui/apps/hub/components/hub-settings/mail/mail-server-card.test.tsx::closed, none and wired states by data-mail-state
+- [x] Settings (Plan 7) | hook `data-mail-act` | web/mail.js:49 | webui_mail_test.go | new test: ui/apps/hub/components/hub-settings/mail/mail-server-card.test.tsx::closed, none and wired states by data-mail-state
+- [x] Settings (Plan 7) | hook `data-mail-from` | web/mail.js:49 | webui_mail_test.go, webui_nav_test.go | new test: ui/apps/hub/components/hub-settings/mail/mail-server-card.test.tsx::Switch opens the dialog from the wired provider
+- [x] Settings (Plan 7) | value `data-mail-act="switch"` | web/mail.js:49 | webui_mail_test.go | new test: ui/apps/hub/components/hub-settings/mail/mail-server-card.test.tsx::Switch opens the dialog from the wired provider
+- [x] Settings (Plan 7) | value `data-mail-act="unwire"` | web/mail.js:50 | webui_mail_test.go | new test: ui/apps/hub/components/hub-settings/mail/mail-server-card.test.tsx::closed, none and wired states by data-mail-state
+- [x] Settings (Plan 7) | hook `data-mail-void-text` | web/mail.js:51 | webui_mail_test.go, webui_nav_test.go | new test: ui/apps/hub/components/hub-settings/mail/mail-server-card.test.tsx::void: the words and Retry opens the op sheet
+- [x] Settings (Plan 7) | hook `data-mail-void` | web/mail.js:51 | webui_mail_test.go, webui_nav_test.go | new test: ui/apps/hub/components/hub-settings/mail/mail-server-card.test.tsx::void: the words and Retry opens the op sheet
+- [x] Settings (Plan 7) | value `data-mail-act="retry-void"` | web/mail.js:51 | webui_mail_test.go | new test: ui/apps/hub/components/hub-settings/mail/mail-server-card.test.tsx::void: the words and Retry opens the op sheet
+- [x] Settings (Plan 7) | hook `data-mail-kube` | web/mail.js:72 | webui_mail_test.go, webui_nav_test.go | new test: ui/apps/hub/components/hub-settings/mail/mail-server-card.test.tsx::kube shows only the Kubernetes note
+- [x] Settings (Plan 7) | hook `data-mail-problem` | web/mail.js:74 | webui_mail_test.go | new test: ui/apps/hub/components/hub-settings/mail/mail-server-card.test.tsx::problem note with Retry
+- [x] Settings (Plan 7) | hook `data-mail-pending` | web/mail.js:80 | webui_mail_test.go | new test: ui/apps/hub/components/hub-settings/mail/mass-removal.test.tsx::pending: who, phrase gate, uuids, then fresh and POST
+- [x] Settings (Plan 7) | hook `data-mail-removal` | web/mail.js:83 | webui_mail_test.go, webui_nav_test.go | new test: ui/apps/hub/components/hub-settings/mail/mass-removal.test.tsx::pending: who, phrase gate, uuids, then fresh and POST
+- [x] Settings (Plan 7) | hook `data-mail-removal-phrase` | web/mail.js:84 | webui_mail_test.go | new test: ui/apps/hub/components/hub-settings/mail/mass-removal.test.tsx::pending: who, phrase gate, uuids, then fresh and POST
+- [x] Settings (Plan 7) | hook `data-mail-phrase` | web/mail.js:85 | webui_mail_test.go | new test: ui/apps/hub/components/hub-settings/mail/mass-removal.test.tsx::pending: who, phrase gate, uuids, then fresh and POST
+- [x] Settings (Plan 7) | hook `data-mail-uuids` | web/mail.js:85 | webui_mail_test.go | new test: ui/apps/hub/components/hub-settings/mail/mass-removal.test.tsx::pending: who, phrase gate, uuids, then fresh and POST
+- [x] Settings (Plan 7) | value `data-mail-act="confirm-removal"` | web/mail.js:85 | webui_mail_test.go, webui_nav_test.go | new test: ui/apps/hub/components/hub-settings/mail/mass-removal.test.tsx::pending: who, phrase gate, uuids, then fresh and POST
+- [x] Settings (Plan 7) | hook `data-mail-relay` | web/mail.js:89 | webui_mail_test.go, webui_nav_test.go | new test: ui/apps/hub/components/hub-settings/mail/mail-facts.test.tsx::relay, submission, LAN refusal, DKIM and former facts
+- [x] Settings (Plan 7) | hook `data-mail-lan-refusal` | web/mail.js:92 | webui_mail_test.go | new test: ui/apps/hub/components/hub-settings/mail/mail-facts.test.tsx::relay, submission, LAN refusal, DKIM and former facts
+- [x] Settings (Plan 7) | hook `data-mail-dkim-rotate` | web/mail.js:93 | webui_mail_test.go, webui_nav_test.go | new test: ui/apps/hub/components/hub-settings/mail/mail-facts.test.tsx::relay, submission, LAN refusal, DKIM and former facts
+- [x] Settings (Plan 7) | hook `data-mail-former` | web/mail.js:94 | webui_mail_test.go, webui_nav_test.go | new test: ui/apps/hub/components/hub-settings/mail/mail-facts.test.tsx::relay, submission, LAN refusal, DKIM and former facts
+- [x] Settings (Plan 7) | hook `data-mail-domains` | web/mail.js:98 | webui_mail_test.go, webui_nav_test.go | new test: ui/apps/hub/components/hub-settings/mail/domains-card.test.tsx::rows, states, buttons and literal groups
+- [x] Settings (Plan 7) | hook `data-mail-domain` | web/mail.js:100 | webui_mail_test.go | new test: ui/apps/hub/components/hub-settings/mail/domains-card.test.tsx::rows, states, buttons and literal groups
+- [x] Settings (Plan 7) | hook `data-mail-groups` | web/mail.js:101 | webui_mail_test.go, webui_nav_test.go | new test: ui/apps/hub/components/hub-settings/mail/domains-card.test.tsx::rows, states, buttons and literal groups
+- [x] Settings (Plan 7) | value `data-mail-act="domain-off"` | web/mail.js:103 | webui_mail_test.go | new test: ui/apps/hub/components/hub-settings/mail/domains-card.test.tsx::turn off asks; Cancel sends nothing; approve PUTs enabled false with the groups
+- [x] Settings (Plan 7) | value `data-mail-act="domain-save"` | web/mail.js:103 | webui_mail_test.go, webui_nav_test.go | new test: ui/apps/hub/components/hub-settings/mail/domains-card.test.tsx::save groups and turn on send the groups array
+- [x] Settings (Plan 7) | value `data-mail-act="domain-on"` | web/mail.js:104 | webui_mail_test.go | new test: ui/apps/hub/components/hub-settings/mail/domains-card.test.tsx::rows, states, buttons and literal groups
+- [x] Settings (Plan 7) | hook `data-mail-settings` | web/mail.js:110 | webui_mail_test.go | new test: ui/apps/hub/components/hub-settings/mail/mail-settings-card.test.tsx::fields with their hooks and bounds
+- [x] Settings (Plan 7) | hook `data-mail-primary` | web/mail.js:111 | webui_mail_test.go, webui_nav_test.go | new test: ui/apps/hub/components/hub-settings/mail/mail-settings-card.test.tsx::fields with their hooks and bounds
+- [x] Settings (Plan 7) | id `#mail-primary` | web/mail.js:111 | webui_mail_test.go, webui_nav_test.go | new test: ui/apps/hub/components/hub-settings/mail/mail-settings-card.test.tsx::fields with their hooks and bounds
+- [x] Settings (Plan 7) | hook `data-mail-junk` | web/mail.js:112 | webui_mail_test.go, webui_nav_test.go | new test: ui/apps/hub/components/hub-settings/mail/mail-settings-card.test.tsx::fields with their hooks and bounds
+- [x] Settings (Plan 7) | id `#mail-junk` | web/mail.js:112 | webui_mail_test.go, webui_nav_test.go | new test: ui/apps/hub/components/hub-settings/mail/mail-settings-card.test.tsx::fields with their hooks and bounds
+- [x] Settings (Plan 7) | hook `data-mail-reject` | web/mail.js:113 | webui_mail_test.go, webui_nav_test.go | new test: ui/apps/hub/components/hub-settings/mail/mail-settings-card.test.tsx::fields with their hooks and bounds
+- [x] Settings (Plan 7) | id `#mail-reject` | web/mail.js:113 | webui_mail_test.go, webui_nav_test.go | new test: ui/apps/hub/components/hub-settings/mail/mail-settings-card.test.tsx::fields with their hooks and bounds
+- [x] Settings (Plan 7) | hook `data-mail-dnsbl` | web/mail.js:115 | webui_mail_test.go | new test: ui/apps/hub/components/hub-settings/mail/mail-settings-card.test.tsx::fields with their hooks and bounds
+- [x] Settings (Plan 7) | hook `data-mail-allow` | web/mail.js:116 | webui_mail_test.go, webui_nav_test.go | new test: ui/apps/hub/components/hub-settings/mail/mail-settings-card.test.tsx::fields with their hooks and bounds
+- [x] Settings (Plan 7) | id `#mail-allow` | web/mail.js:116 | webui_mail_test.go, webui_nav_test.go | new test: ui/apps/hub/components/hub-settings/mail/mail-settings-card.test.tsx::fields with their hooks and bounds
+- [x] Settings (Plan 7) | hook `data-mail-block` | web/mail.js:117 | webui_mail_test.go, webui_nav_test.go | new test: ui/apps/hub/components/hub-settings/mail/mail-settings-card.test.tsx::fields with their hooks and bounds
+- [x] Settings (Plan 7) | id `#mail-block` | web/mail.js:117 | webui_mail_test.go, webui_nav_test.go | new test: ui/apps/hub/components/hub-settings/mail/mail-settings-card.test.tsx::fields with their hooks and bounds
+- [x] Settings (Plan 7) | hook `data-mail-rph` | web/mail.js:118 | webui_mail_test.go, webui_nav_test.go | new test: ui/apps/hub/components/hub-settings/mail/mail-settings-card.test.tsx::fields with their hooks and bounds
+- [x] Settings (Plan 7) | id `#mail-rph` | web/mail.js:118 | webui_mail_test.go, webui_nav_test.go | new test: ui/apps/hub/components/hub-settings/mail/mail-settings-card.test.tsx::fields with their hooks and bounds
+- [x] Settings (Plan 7) | hook `data-mail-rpd` | web/mail.js:119 | webui_mail_test.go, webui_nav_test.go | new test: ui/apps/hub/components/hub-settings/mail/mail-settings-card.test.tsx::fields with their hooks and bounds
+- [x] Settings (Plan 7) | id `#mail-rpd` | web/mail.js:119 | webui_mail_test.go, webui_nav_test.go | new test: ui/apps/hub/components/hub-settings/mail/mail-settings-card.test.tsx::fields with their hooks and bounds
+- [x] Settings (Plan 7) | hook `data-mail-quotas` | web/mail.js:121 | webui_mail_test.go, webui_nav_test.go | new test: ui/apps/hub/components/hub-settings/mail/quota-rows.test.tsx::rows remove with undo, add stops at 100, no reorder control; the 20 GiB row reads 20
+- [x] Settings (Plan 7) | id `#mail-quotas` | web/mail.js:121 | webui_mail_test.go, webui_nav_test.go | new test: ui/apps/hub/components/hub-settings/mail/quota-rows.test.tsx::rows remove with undo, add stops at 100, no reorder control; the 20 GiB row reads 20
+- [x] Settings (Plan 7) | hook `data-mail-result` | web/mail.js:122 | webui_mail_test.go, webui_nav_test.go | new test: ui/apps/hub/components/hub-settings/mail/mail-settings-card.test.tsx::save sends the old body plus ids; a field refusal lands on its row
+- [x] Settings (Plan 7) | value `data-mail-act="settings-save"` | web/mail.js:122 | webui_mail_test.go, webui_nav_test.go | new test: ui/apps/hub/components/hub-settings/mail/mail-settings-card.test.tsx::save sends the old body plus ids; a field refusal lands on its row
+- [x] Settings (Plan 7) | hook `data-mail-former-list` | web/mail.js:130 | webui_mail_test.go | new test: ui/apps/hub/components/hub-settings/mail/former-card.test.tsx::former accounts as text with the export hint
+- [x] Settings (Plan 7) | hook `data-mail-sensitive` | web/mail.js:140 | webui_mail_test.go | new test: ui/apps/hub/components/hub-settings/mail/sensitive-card.test.tsx::fields, placeholder, lock icon and the facts
+- [x] Settings (Plan 7) | hook `data-mail-relay-none` | web/mail.js:141 | webui_mail_test.go, webui_nav_test.go | new test: ui/apps/hub/components/hub-settings/mail/sensitive-card.test.tsx::fields, placeholder, lock icon and the facts
+- [x] Settings (Plan 7) | hook `data-mail-relay-host` | web/mail.js:142 | webui_mail_test.go, webui_nav_test.go | new test: ui/apps/hub/components/hub-settings/mail/sensitive-card.test.tsx::fields, placeholder, lock icon and the facts
+- [x] Settings (Plan 7) | id `#mail-relay-host` | web/mail.js:142 | webui_mail_test.go, webui_nav_test.go | new test: ui/apps/hub/components/hub-settings/mail/sensitive-card.test.tsx::fields, placeholder, lock icon and the facts
+- [x] Settings (Plan 7) | hook `data-mail-relay-port` | web/mail.js:143 | webui_mail_test.go, webui_nav_test.go | new test: ui/apps/hub/components/hub-settings/mail/sensitive-card.test.tsx::fields, placeholder, lock icon and the facts
+- [x] Settings (Plan 7) | id `#mail-relay-port` | web/mail.js:143 | webui_mail_test.go, webui_nav_test.go | new test: ui/apps/hub/components/hub-settings/mail/sensitive-card.test.tsx::fields, placeholder, lock icon and the facts
+- [x] Settings (Plan 7) | hook `data-mail-relay-user` | web/mail.js:144 | webui_mail_test.go, webui_nav_test.go | new test: ui/apps/hub/components/hub-settings/mail/sensitive-card.test.tsx::fields, placeholder, lock icon and the facts
+- [x] Settings (Plan 7) | id `#mail-relay-user` | web/mail.js:144 | webui_mail_test.go, webui_nav_test.go | new test: ui/apps/hub/components/hub-settings/mail/sensitive-card.test.tsx::fields, placeholder, lock icon and the facts
+- [x] Settings (Plan 7) | hook `data-mail-relay-spf` | web/mail.js:145 | webui_mail_test.go, webui_nav_test.go | new test: ui/apps/hub/components/hub-settings/mail/sensitive-card.test.tsx::fields, placeholder, lock icon and the facts
+- [x] Settings (Plan 7) | id `#mail-relay-spf` | web/mail.js:145 | webui_mail_test.go, webui_nav_test.go | new test: ui/apps/hub/components/hub-settings/mail/sensitive-card.test.tsx::fields, placeholder, lock icon and the facts
+- [x] Settings (Plan 7) | hook `data-mail-relay-pw` | web/mail.js:146 | webui_mail_test.go, webui_nav_test.go | new test: ui/apps/hub/components/hub-settings/mail/sensitive-card.test.tsx::fields, placeholder, lock icon and the facts
+- [x] Settings (Plan 7) | id `#mail-relay-pw` | web/mail.js:146 | webui_mail_test.go, webui_nav_test.go | new test: ui/apps/hub/components/hub-settings/mail/sensitive-card.test.tsx::fields, placeholder, lock icon and the facts
+- [x] Settings (Plan 7) | hook `data-mail-dkim-rotate-in` | web/mail.js:148 | webui_mail_test.go, webui_nav_test.go | new test: ui/apps/hub/components/hub-settings/mail/sensitive-card.test.tsx::fields, placeholder, lock icon and the facts
+- [x] Settings (Plan 7) | id `#mail-dkim-rotate` | web/mail.js:148 | webui_mail_test.go, webui_nav_test.go | new test: ui/apps/hub/components/hub-settings/mail/sensitive-card.test.tsx::fields, placeholder, lock icon and the facts
+- [x] Settings (Plan 7) | hook `data-mail-former-retention-in` | web/mail.js:149 | webui_mail_test.go, webui_nav_test.go | new test: ui/apps/hub/components/hub-settings/mail/sensitive-card.test.tsx::fields, placeholder, lock icon and the facts
+- [x] Settings (Plan 7) | id `#mail-former-retention` | web/mail.js:149 | webui_mail_test.go, webui_nav_test.go | new test: ui/apps/hub/components/hub-settings/mail/sensitive-card.test.tsx::fields, placeholder, lock icon and the facts
+- [x] Settings (Plan 7) | value `data-mail-act="sensitive-save"` | web/mail.js:150 | webui_mail_test.go | new test: ui/apps/hub/components/hub-settings/mail/sensitive-card.test.tsx::save opens the sign-in window in the click, then PUTs the old keys with the proof
+- [x] Settings (Plan 7) | fresh-auth `act(root, …)` (calls PortcullisFreshAuth.start) | web/mail.js:217 | webui_mail_test.go, webui_nav_test.go | new test: ui/apps/hub/components/hub-settings/mail/sensitive-card.test.tsx::save opens the sign-in window in the click, then PUTs the old keys with the proof
+- [x] Settings (Plan 7) | hook `data-mail-admin-view-open` | web/mail.js:222 | webui_mail_test.go | new test: ui/apps/hub/components/hub-settings/mail/mail-server-card.test.tsx::admin view card only when routed; the button opens the tab from the click
+- [x] Settings (Plan 7) | confirm `'Turn mail off for ' + row.dataset.mailDomain + '? ' + DRAIN_WARNING` | web/mail.js:243 | webui_mail_test.go, webui_nav_test.go | new test: ui/apps/hub/components/hub-settings/mail/domains-card.test.tsx::turn off asks; Cancel sends nothing; approve PUTs enabled false with the groups
 - [x] Settings (Plan 7) | fresh-auth `PortcullisFreshAuth.start` | web/mail.js:257 | webui_mail_test.go, webui_nav_test.go | new test: ui/apps/hub/components/hub-settings/card-footer.test.tsx::a fresh Save opens the sign-in window inside the click
 - [x] Settings (Plan 7) | fresh-auth `PortcullisFreshAuth.start` | web/mail.js:290 | webui_mail_test.go, webui_nav_test.go | new test: ui/apps/hub/components/hub-settings/card-footer.test.tsx::a fresh Save opens the sign-in window inside the click
 - [x] Settings (Plan 7) | hook `data-servers` | web/servers.js:93 | webui_servers_test.go | new test: ui/apps/hub/components/hub-settings/servers/servers-card.test.tsx::rows, words and actions
@@ -1414,6 +1412,8 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] people.<domain> (Plan 9) | test `TestSignInAsRunningAndStartAgain` | internal/httpapi/webui_impersonation_test.go:606 | webui_impersonation_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | test `TestSettingsSwitch` | internal/httpapi/webui_impersonation_test.go:656 | webui_impersonation_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | test `TestImpersonationTimesUTC` | internal/httpapi/webui_impersonation_test.go:717 | webui_impersonation_test.go | new test: —
+- [ ] people.<domain> (Plan 9) | test `TestMySignInMailSection` | internal/httpapi/webui_mail_test.go:39 | webui_mail_test.go | moved from Settings (Plan 7): the people Sign-in page's mail section | new test: —
+- [ ] people.<domain> (Plan 9) | test `TestDirectoryMailSections` | internal/httpapi/webui_mail_test.go:150 | webui_mail_test.go | moved from Settings (Plan 7): People → person's and group's mail sections (directory.js) | new test: —
 - [ ] people.<domain> (Plan 9) | test `TestMyAICardCovers` | internal/httpapi/webui_myai_test.go:55 | webui_myai_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | test `TestMyAICardServerNames` | internal/httpapi/webui_myai_test.go:83 | webui_myai_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | test `TestMyAICardTabs` | internal/httpapi/webui_myai_test.go:113 | webui_myai_test.go | new test: —

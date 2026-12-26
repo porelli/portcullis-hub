@@ -22,10 +22,17 @@ type MailSettings struct {
 	Aliases map[string]MailAliases `json:"aliases,omitempty" yaml:"aliases,omitempty"`
 	// Lists: group name → its list.
 	Lists map[string]MailList `json:"lists,omitempty" yaml:"lists,omitempty"`
-	// Quotas are group-scoped rows, in the admin's order (first match).
+	// Quotas are group-scoped rows, an unordered list: a person gets the
+	// largest of the rows they match (contract §19.6).
 	Quotas []MailQuotaRow `json:"quotas,omitempty" yaml:"quotas,omitempty"`
-	Spam   MailSpam       `json:"spam" yaml:"spam"`
-	Limits MailLimits     `json:"limits" yaml:"limits"`
+	// QuotaSeq is the highest quota row id number handed out (q-<n>):
+	// a new row gets the next, so an id never comes back to the list.
+	QuotaSeq int `json:"quota_seq,omitempty" yaml:"quota_seq,omitempty"`
+	// QuotaDefaultBytes is the size of a person in no row; 0 =
+	// DefaultMailQuotaBytes.
+	QuotaDefaultBytes int64      `json:"quota_default_bytes,omitempty" yaml:"quota_default_bytes,omitempty"`
+	Spam              MailSpam   `json:"spam" yaml:"spam"`
+	Limits            MailLimits `json:"limits" yaml:"limits"`
 	// Generation is the last MailState generation the Hub sent (saved
 	// before the PUT).
 	Generation int `json:"generation" yaml:"generation"`
@@ -275,10 +282,30 @@ type MailList struct {
 	Posting string `json:"posting" yaml:"posting"` // members | anyone
 }
 
-// MailQuotaRow is one quota row: the members of Group get Bytes.
+// MailQuotaRow is one quota row: the members of Group get Bytes. ID is
+// "q-<n>", Hub-assigned, unique in the list and never reused within it
+// ("" on a row saved before ids: it gets one at the next save).
 type MailQuotaRow struct {
+	ID    string `json:"id" yaml:"id"`
 	Group string `json:"group" yaml:"group"`
 	Bytes int64  `json:"bytes" yaml:"bytes"`
+}
+
+// MailQuotaIDNum is the n of quota row id "q-<n>" (n ≥ 1; false for
+// anything else).
+func MailQuotaIDNum(id string) (int, bool) {
+	s, ok := strings.CutPrefix(id, "q-")
+	if !ok || s == "" || len(s) > 9 || s[0] == '0' {
+		return 0, false
+	}
+	n := 0
+	for _, c := range s {
+		if c < '0' || c > '9' {
+			return 0, false
+		}
+		n = n*10 + int(c-'0')
+	}
+	return n, true
 }
 
 // MailSpam is the spam filter's settings.
@@ -343,10 +370,24 @@ func (m MailSettings) Check() error {
 			return fmt.Errorf("limit %d is outside 1–%d", l, MaxMailLimit)
 		}
 	}
+	ids := map[string]bool{}
 	for _, q := range m.Quotas {
 		if q.Group == "" || q.Bytes <= 0 || q.Bytes > MaxMailQuotaBytes {
 			return fmt.Errorf("quota row %q %d: a group and 0 < bytes ≤ 1 TiB", q.Group, q.Bytes)
 		}
+		if q.ID == "" {
+			continue
+		}
+		if _, ok := MailQuotaIDNum(q.ID); !ok || ids[q.ID] {
+			return fmt.Errorf("quota row %q: the id %q is no q-<n> or is listed twice", q.Group, q.ID)
+		}
+		ids[q.ID] = true
+	}
+	if m.QuotaSeq < 0 {
+		return fmt.Errorf("quota_seq %d is negative", m.QuotaSeq)
+	}
+	if m.QuotaDefaultBytes < 0 || m.QuotaDefaultBytes > MaxMailQuotaBytes {
+		return fmt.Errorf("quota_default_bytes %d: 0 (the default) or up to 1 TiB", m.QuotaDefaultBytes)
 	}
 	for g, l := range m.Lists {
 		if l.Domain == "" || (l.Posting != MailPostingMembers && l.Posting != MailPostingAnyone) {
