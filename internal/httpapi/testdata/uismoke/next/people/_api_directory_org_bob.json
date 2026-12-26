@@ -1,0 +1,468 @@
+{
+  "available": true,
+  "me": "bob",
+  "service_user": "portcullis-hub",
+  "admin": false,
+  "perms": [],
+  "invites_available": true,
+  "users": [
+    {
+      "username": "alice",
+      "email": "alice@example.org",
+      "email_verified": true,
+      "display_name": "Alice Martin",
+      "created": "2026-01-05T09:00:00Z",
+      "groups": [
+        "lldap_admin",
+        "users_nextcloud-family",
+        "office_milan"
+      ],
+      "memberships": [
+        {
+          "group": "lldap_admin",
+          "how": "manual"
+        },
+        {
+          "group": "users_nextcloud-family",
+          "how": "rule"
+        },
+        {
+          "group": "office_milan",
+          "how": "rule"
+        }
+      ],
+      "admin": true,
+      "attrs": {
+        "city": [
+          "Milan"
+        ],
+        "team": [
+          "work"
+        ],
+        "office": [
+          "milan"
+        ]
+      }
+    },
+    {
+      "username": "bob",
+      "email": "bob@example.org",
+      "email_verified": true,
+      "display_name": "Bob Rossi",
+      "created": "2026-01-05T09:00:00Z",
+      "groups": [
+        "family",
+        "users_nextcloud-family",
+        "mail_users"
+      ],
+      "memberships": [
+        {
+          "group": "family",
+          "how": "manual"
+        },
+        {
+          "group": "users_nextcloud-family",
+          "how": "rule"
+        },
+        {
+          "group": "mail_users",
+          "how": "manual"
+        }
+      ],
+      "self": true,
+      "attrs": {
+        "manager": [
+          "alice"
+        ],
+        "mentor": [
+          "dana"
+        ],
+        "city": [
+          "Milan"
+        ],
+        "team": [
+          "family"
+        ]
+      }
+    },
+    {
+      "username": "carol",
+      "email": "carol@example.org",
+      "email_verified": true,
+      "display_name": "Carol Diaz",
+      "created": "2026-01-05T09:00:00Z",
+      "groups": [
+        "users_nextcloud-family"
+      ],
+      "memberships": [
+        {
+          "group": "users_nextcloud-family",
+          "how": "rule"
+        }
+      ],
+      "attrs": {
+        "manager": [
+          "dana"
+        ],
+        "city": [
+          "Lyon"
+        ],
+        "team": [
+          "work"
+        ]
+      }
+    },
+    {
+      "username": "dana",
+      "email": "dana@example.org",
+      "email_verified": true,
+      "display_name": "Dana Kim",
+      "created": "2026-01-05T09:00:00Z",
+      "groups": [
+        "helpers",
+        "mail_users"
+      ],
+      "memberships": [
+        {
+          "group": "helpers",
+          "how": "manual"
+        },
+        {
+          "group": "mail_users",
+          "how": "manual"
+        }
+      ],
+      "attrs": {
+        "manager": [
+          "alice"
+        ],
+        "city": [
+          "Oslo"
+        ],
+        "team": [
+          "work"
+        ]
+      }
+    },
+    {
+      "username": "erin",
+      "email": "erin@example.org",
+      "email_verified": true,
+      "display_name": "Erin Novak",
+      "created": "2026-01-05T09:00:00Z",
+      "groups": [
+        "family",
+        "kids"
+      ],
+      "memberships": [
+        {
+          "group": "family",
+          "how": "manual"
+        },
+        {
+          "group": "kids",
+          "how": "manual"
+        }
+      ],
+      "attrs": {
+        "manager": [
+          "bob"
+        ],
+        "team": [
+          "family",
+          "guests"
+        ]
+      }
+    },
+    {
+      "username": "frank",
+      "email": "frank@example.org",
+      "email_verified": true,
+      "display_name": "Frank Ito",
+      "created": "2026-01-05T09:00:00Z",
+      "groups": [
+        "users_nextcloud-family"
+      ],
+      "memberships": [
+        {
+          "group": "users_nextcloud-family",
+          "how": "rule"
+        }
+      ],
+      "attrs": {
+        "manager": [
+          "alice"
+        ],
+        "city": [
+          "Milan"
+        ]
+      }
+    },
+    {
+      "username": "gina",
+      "email": "gina@example.org",
+      "email_verified": true,
+      "display_name": "Gina Ola",
+      "created": "2026-01-05T09:00:00Z",
+      "groups": [
+        "office_milan",
+        "mail_users"
+      ],
+      "memberships": [
+        {
+          "group": "office_milan",
+          "how": "rule"
+        },
+        {
+          "group": "mail_users",
+          "how": "manual"
+        }
+      ],
+      "attrs": {
+        "manager": [
+          "dana"
+        ],
+        "city": [
+          "Lyon"
+        ],
+        "team": [
+          "work"
+        ]
+      }
+    },
+    {
+      "username": "hugo",
+      "email": "hugo@example.org",
+      "email_verified": true,
+      "display_name": "Hugo Lind",
+      "created": "2026-01-05T09:00:00Z",
+      "groups": [],
+      "memberships": [],
+      "attrs": {
+        "manager": [
+          "ines"
+        ]
+      }
+    },
+    {
+      "username": "ines",
+      "email": "ines@example.org",
+      "email_verified": true,
+      "display_name": "Ines Roy",
+      "created": "2026-01-05T09:00:00Z",
+      "groups": [],
+      "memberships": [],
+      "attrs": {
+        "manager": [
+          "hugo"
+        ]
+      }
+    },
+    {
+      "username": "zoe",
+      "email": "zoe@example.org",
+      "email_verified": true,
+      "display_name": "Zoe Park",
+      "created": "2026-01-05T09:00:00Z",
+      "groups": [],
+      "memberships": [],
+      "attrs": {}
+    }
+  ],
+  "groups": [
+    {
+      "name": "admin_immich",
+      "created": "2026-01-05T09:00:00Z",
+      "members": [
+        "alice"
+      ],
+      "admin": true,
+      "used_by": [],
+      "rule_allowed": false,
+      "rule": {
+        "text": "office = \"milan\"",
+        "expr": null
+      },
+      "exceptions": [],
+      "expiry": {}
+    },
+    {
+      "name": "family",
+      "created": "2026-01-05T09:00:00Z",
+      "members": [
+        "bob",
+        "erin"
+      ],
+      "used_by": [],
+      "rule_allowed": true,
+      "rule": null,
+      "exceptions": [],
+      "expiry": {}
+    },
+    {
+      "name": "helpers",
+      "created": "2026-01-05T09:00:00Z",
+      "members": [
+        "dana"
+      ],
+      "used_by": [],
+      "rule_allowed": true,
+      "rule": null,
+      "exceptions": [],
+      "expiry": {}
+    },
+    {
+      "name": "kids",
+      "created": "2026-01-05T09:00:00Z",
+      "members": [
+        "erin"
+      ],
+      "used_by": [],
+      "rule_allowed": true,
+      "rule": null,
+      "exceptions": [],
+      "expiry": {}
+    },
+    {
+      "name": "lldap_admin",
+      "created": "2026-01-05T09:00:00Z",
+      "members": [
+        "alice"
+      ],
+      "builtin": true,
+      "admin": true,
+      "used_by": [],
+      "rule_allowed": false,
+      "rule": null,
+      "exceptions": [],
+      "expiry": {}
+    },
+    {
+      "name": "mail_users",
+      "created": "2026-01-05T09:00:00Z",
+      "members": [
+        "bob",
+        "dana",
+        "gina"
+      ],
+      "used_by": [],
+      "rule_allowed": true,
+      "rule": null,
+      "exceptions": [],
+      "expiry": {}
+    },
+    {
+      "name": "office_milan",
+      "created": "2026-01-05T09:00:00Z",
+      "members": [
+        "alice",
+        "gina"
+      ],
+      "used_by": [],
+      "rule_allowed": true,
+      "rule": {
+        "text": "office = \"milan\"",
+        "expr": null
+      },
+      "exceptions": [],
+      "expiry": {}
+    },
+    {
+      "name": "users_nextcloud-family",
+      "created": "2026-01-05T09:00:00Z",
+      "members": [
+        "alice",
+        "bob",
+        "carol",
+        "frank"
+      ],
+      "used_by": [],
+      "rule_allowed": true,
+      "rule": {
+        "text": "city = \"Milan\"",
+        "expr": null
+      },
+      "exceptions": [],
+      "expiry": {}
+    }
+  ],
+  "fields": [
+    {
+      "name": "city",
+      "label": "City",
+      "kind": "list",
+      "values": [
+        "Milan",
+        "Lyon",
+        "Oslo"
+      ],
+      "multi": false,
+      "share_with_apps": true,
+      "admin_only": false
+    },
+    {
+      "name": "manager",
+      "label": "Manager",
+      "kind": "person",
+      "values": null,
+      "multi": false,
+      "share_with_apps": true,
+      "admin_only": false
+    },
+    {
+      "name": "mentor",
+      "label": "Mentor",
+      "kind": "person",
+      "values": null,
+      "multi": false,
+      "share_with_apps": true,
+      "admin_only": false
+    },
+    {
+      "name": "office",
+      "label": "Office",
+      "kind": "list",
+      "values": [
+        "milan",
+        "remote"
+      ],
+      "multi": false,
+      "share_with_apps": false,
+      "admin_only": true
+    },
+    {
+      "name": "phone",
+      "label": "Phone",
+      "kind": "text",
+      "values": null,
+      "multi": false,
+      "share_with_apps": false,
+      "admin_only": false
+    },
+    {
+      "name": "team",
+      "label": "Team",
+      "kind": "list",
+      "values": [
+        "family",
+        "work",
+        "guests"
+      ],
+      "multi": true,
+      "share_with_apps": true,
+      "admin_only": false
+    }
+  ],
+  "permissions": {
+    "edit_details": "helpers",
+    "invite": "helpers",
+    "sign_in_help": "helpers",
+    "ssh_access": "helpers"
+  },
+  "cycles": [
+    [
+      "hugo",
+      "ines"
+    ]
+  ]
+}
