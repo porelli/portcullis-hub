@@ -40,8 +40,12 @@ func TestMCPCursorRefused(t *testing.T) {
 							t.Errorf("%s took %v", what, d)
 						}
 						errObj, _ := a["error"].(map[string]any)
-						if code != 200 || errObj == nil || errObj["code"] != float64(-32602) {
-							t.Errorf("%s = %d %v, want 200 -32602", what, code, errObj)
+						want := 200 // the SDK's status for invalid params
+						if v == "2026-07-28" {
+							want = 400
+						}
+						if code != want || errObj == nil || errObj["code"] != float64(-32602) {
+							t.Errorf("%s = %d %v, want %d -32602", what, code, errObj, want)
 						}
 					}
 				}

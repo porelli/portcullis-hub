@@ -98,8 +98,9 @@ func NewServer(name, title string) *Server {
 	return s
 }
 
-// pageSize is the servers' page size: one page holds every item.
-const pageSize = math.MaxInt32
+// pageSize is the servers' page size: one page holds every item (below
+// MaxInt32, so the SDK's pageSize+1 can't wrap on a 32-bit build).
+const pageSize = math.MaxInt32 - 1
 
 // ErrCursor is the JSON-RPC error of a request that carries a cursor
 // (invalid params: the Hub accepts only cursors it issued, and it issues
@@ -170,7 +171,13 @@ func Handler(server func(*http.Request) *Server) http.Handler {
 			// it issued (none; see NewServer).
 			switch v, id := bodyCursor(body); v {
 			case bodyCursorSingle:
-				writeRPCErrorID(w, http.StatusOK, id, ErrCursor.Code, ErrCursor.Message)
+				// The SDK's status for invalid params: 400 from
+				// 2026-07-28 on, 200 before.
+				status := http.StatusOK
+				if r.Header.Get("Mcp-Protocol-Version") >= ProtocolStateless {
+					status = http.StatusBadRequest
+				}
+				writeRPCErrorID(w, status, id, ErrCursor.Code, ErrCursor.Message)
 				return
 			case bodyCursorBatch:
 				writeRPCError(w, http.StatusBadRequest, ErrCursor.Code, ErrCursor.Message)

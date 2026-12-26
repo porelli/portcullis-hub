@@ -134,11 +134,20 @@ func listBody(version, method, members string) []byte {
 
 func quote(s string) string { b, _ := json.Marshal(s); return string(b) }
 
-func wantCursorRefused(t *testing.T, what string, code int, a map[string]any, raw string) {
+// cursorStatus is the HTTP status of a refused cursor (the SDK's for
+// invalid params): 400 on 2026-07-28, 200 on the session versions.
+func cursorStatus(version string) int {
+	if version == ProtocolStateless {
+		return http.StatusBadRequest
+	}
+	return http.StatusOK
+}
+
+func wantCursorRefused(t *testing.T, version, what string, code int, a map[string]any, raw string) {
 	t.Helper()
 	e, _ := a["error"].(map[string]any)
-	if code != http.StatusOK || e == nil || e["code"] != float64(jsonrpc.CodeInvalidParams) || e["message"] != ErrCursor.Message || a["id"] != float64(7) {
-		t.Errorf("%s = %d %.300s, want 200 -32602 %q with id 7", what, code, raw, ErrCursor.Message)
+	if code != cursorStatus(version) || e == nil || e["code"] != float64(jsonrpc.CodeInvalidParams) || e["message"] != ErrCursor.Message || a["id"] != float64(7) {
+		t.Errorf("%s = %d %.300s, want %d -32602 %q with id 7", what, code, raw, cursorStatus(version), ErrCursor.Message)
 	}
 }
 
@@ -157,7 +166,7 @@ func TestHandlerRefusesCursors(t *testing.T) {
 				if d := time.Since(start); d > 2*time.Second {
 					t.Errorf("%s took %v", what, d)
 				}
-				wantCursorRefused(t, what, code, a, raw)
+				wantCursorRefused(t, v, what, code, a, raw)
 			}
 			// Spellings the SDK's reader would not take, refused anyway,
 			// and an escaped name it would.
@@ -167,7 +176,7 @@ func TestHandlerRefusesCursors(t *testing.T) {
 				`"cursor":5`, `"cursor":{}`, `"cursor":["x"]`,
 			} {
 				code, a, raw := sp.post(t, v, m, listBody(v, m, members))
-				wantCursorRefused(t, v+" "+m+" "+members, code, a, raw)
+				wantCursorRefused(t, v, v+" "+m+" "+members, code, a, raw)
 			}
 		}
 	}
@@ -176,7 +185,7 @@ func TestHandlerRefusesCursors(t *testing.T) {
 	}
 	// A params member whose name differs only in case is refused too.
 	code, a, raw := sp.post(t, Protocol20251125, "tools/list", []byte(`{"jsonrpc":"2.0","id":7,"method":"tools/list","Params":{"cursor":"x"}}`))
-	wantCursorRefused(t, "Params", code, a, raw)
+	wantCursorRefused(t, Protocol20251125, "Params", code, a, raw)
 	// A batch carrying a cursor: refused (400, id null) before the SDK.
 	for _, v := range SupportedProtocols {
 		body := []byte(`[` + string(listBody(v, "tools/list", `"cursor":"x"`)) + `]`)
