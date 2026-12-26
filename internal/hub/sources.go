@@ -151,8 +151,7 @@ func runGitEnv(timeout time.Duration, env []string, args ...string) ([]byte, err
 	cmd := exec.CommandContext(ctx, "git", args...)
 	killProcessGroup(cmd)
 	cmd.WaitDelay = 5 * time.Second
-	// Never prompt for credentials on a TTY-less server.
-	cmd.Env = append(append(os.Environ(), "GIT_TERMINAL_PROMPT=0"), env...)
+	cmd.Env = append(gitBaseEnv(os.Environ()), env...)
 	if gitCmdHook != nil {
 		gitCmdHook(cmd)
 	}
@@ -163,6 +162,25 @@ func runGitEnv(timeout time.Duration, env []string, args ...string) ([]byte, err
 		}
 	}
 	return out, err
+}
+
+// gitBaseEnv is every git command's environment from the Hub's: git's
+// tracing switched off (GIT_TRACE* dropped, GIT_TRACE_REDACT=1: a trace
+// could print the credential exchange to the output the Hub logs), and
+// no prompt for a credential — on the terminal or through an askpass
+// program, whose argv would carry the prompt with a token user name.
+func gitBaseEnv(environ []string) []string {
+	out := make([]string, 0, len(environ)+4)
+	for _, kv := range environ {
+		k, _, _ := strings.Cut(kv, "=")
+		switch {
+		case strings.HasPrefix(k, "GIT_TRACE"), k == "GIT_ASKPASS", k == "SSH_ASKPASS", k == "GIT_TERMINAL_PROMPT", k == "GIT_CURL_VERBOSE":
+			continue
+		}
+		out = append(out, kv)
+	}
+	// An empty GIT_ASKPASS wins over core.askPass and SSH_ASKPASS.
+	return append(out, "GIT_TERMINAL_PROMPT=0", "GIT_ASKPASS=", "GIT_TRACE_REDACT=1")
 }
 
 // gitCmdHook sees every git command before it runs (tests only).
@@ -221,7 +239,13 @@ func (h *Hub) AddSource(name, repoURL string) error {
 		return statusErr(400, "directory for source %s already exists", name)
 	}
 	// Clone without holding mu. "--" stops a URL from being parsed as an option.
-	if out, err := runGitEnv(gitTimeout, sourceGitEnv(repoURL, cred), "clone", "--depth=1", "--", repoURL, repoDir); err != nil {
+	env, done, err := h.sourceGitEnv(repoURL, cred)
+	if err != nil {
+		return statusErr(500, "%v", err)
+	}
+	out, err := runGitEnv(gitTimeout, env, "clone", "--depth=1", "--", repoURL, repoDir)
+	done()
+	if err != nil {
 		fsutil.RemoveAll(repoDir)
 		log.Printf("git clone %s: %v: %s", name, err, scrubSourceCred(strings.TrimSpace(string(out)), cred))
 		return statusErr(400, "git clone failed: %v", err)
@@ -278,7 +302,13 @@ func (h *Hub) rotateSourceCred(name, cleanURL string, cred *sourceCredential) er
 	if cred == nil || src == nil || src.URL != cleanURL || src.Path == "" {
 		return statusErr(400, "source already exists: %s", name)
 	}
-	if out, err := runGitEnv(gitTimeout, sourceGitEnv(cleanURL, cred), "ls-remote", "--", cleanURL, "HEAD"); err != nil {
+	env, done, err := h.sourceGitEnv(cleanURL, cred)
+	if err != nil {
+		return statusErr(500, "%v", err)
+	}
+	out, err := runGitEnv(gitTimeout, env, "ls-remote", "--", cleanURL, "HEAD")
+	done()
+	if err != nil {
 		log.Printf("source %s: the new credential: git ls-remote: %v: %s", name, err, scrubSourceCred(strings.TrimSpace(string(out)), cred))
 		return statusErr(400, "the repository refused the new credential (see the Hub log): the stored one is kept")
 	}
@@ -499,15 +529,21 @@ func (h *Hub) syncSources(trigger string, timeout time.Duration) SourceSyncStatu
 		}
 		r := SourceSyncResult{Name: s.Name, Before: gitHead(s.Path)}
 		cred, cerr := h.loadSourceCred(s.Name)
+		var env []string
+		done := func() {}
+		if cerr == nil {
+			env, done, cerr = h.sourceGitEnv(s.URL, cred)
+		}
 		if cerr != nil {
 			log.Printf("sync %s: %v", s.Name, cerr)
-			r.Error = errSourceCredUnusable.Error() + " — the previous version is kept"
-		} else if out, err := runGitEnv(timeout, sourceGitEnv(s.URL, cred), "-C", s.Path, "pull", "--ff-only"); err != nil {
+			r.Error = cerr.Error() + " — the previous version is kept"
+		} else if out, err := runGitEnv(timeout, env, "-C", s.Path, "pull", "--ff-only"); err != nil {
 			log.Printf("sync %s: %v: %s", s.Name, err, scrubSourceCred(strings.TrimSpace(string(out)), cred))
 			r.Error = "git pull --ff-only failed (unreachable remote, or local edits from Expert mode block the fast-forward; see the Hub log) — the previous version is kept"
 		} else {
 			r.OK = true
 		}
+		done()
 		r.After = gitHead(s.Path)
 		r.Updated = r.OK && r.After != "" && r.After != r.Before
 		byName[s.Name] = len(st.Sources)
