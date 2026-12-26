@@ -10,6 +10,6 @@
     "openapi-fetch": "0.17.0"
   },
   "devDependencies": {
-    "msw": "3.0.12"
+    "msw": "3.0.13"
   }
 }
