@@ -661,7 +661,7 @@ export class ApiError extends Error {
   by?: InUseRef[];
 }
 
-/** One user of a resource an in_use refusal names (kind: instance, core_page, template, grant, host, folder, domain, provider, server). */
+/** One user of a resource an in_use refusal names (kind: instance, core_page, template, grant, host, folder, domain, provider, server, group). */
 export interface InUseRef {
   kind: string;
   id: string;

@@ -15,6 +15,7 @@ import (
 	"syscall"
 	"testing"
 
+	"github.com/portcullis/hub/internal/directory"
 	"github.com/portcullis/hub/internal/doctor"
 	"github.com/portcullis/hub/internal/domains"
 	"github.com/portcullis/hub/internal/freshauth"
@@ -142,6 +143,14 @@ func TestUIFixtureHubShapes(t *testing.T) {
 		// cleaned URL only) and its incomplete start-up sync.
 		"hub/_api_sources.json":      &[]hub.SourceView{},
 		"hub/_api_sources_sync.json": &sourceSyncView{},
+		// Plan 9d's Org chart and Setup (ui/e2e/people-org-fixtures.ts): the
+		// mockup's people and fields plus a Mentor field, the hugo ↔ ines
+		// loop, as an admin (Overview) and as bob (PeopleOverview), with and
+		// without a person field.
+		"people/_api_directory_org.json":          &directory.Overview{},
+		"people/_api_directory_org_bob.json":      &directory.PeopleOverview{},
+		"people/_api_directory_nofields.json":     &directory.Overview{},
+		"people/_api_directory_nofields_bob.json": &directory.PeopleOverview{},
 	} {
 		b, err := os.ReadFile(filepath.Join(nextFixtureDir, name))
 		if err != nil {
