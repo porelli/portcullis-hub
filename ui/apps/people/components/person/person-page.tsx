@@ -69,7 +69,10 @@ export function PersonPage({ name, action }: PersonPageProps) {
   // 9a's Create hands the new person's setup link over once.
   const [box, setBox] = React.useState<{ name: string; box: ShownOnceBox } | null>(null);
   React.useEffect(() => {
+    // takeShownOnce removes the box from module memory: a one-shot external
+    // read that can't run while rendering (a repeated render would lose it).
     const b = takeShownOnce(name);
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     if (b) setBox({ name, box: b });
   }, [name]);
   const shownBox = box && box.name === name ? box.box : null;

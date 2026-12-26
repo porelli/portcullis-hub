@@ -85,12 +85,15 @@ export function AddToGroupDialog({ user, groups, permissionGroups, open, onOpenC
   const exclude = groups.filter((g) => !cands.includes(g)).map((g) => g.name);
   const match = cands.find((g) => lc(g.name) === lc(typed.trim()));
 
-  React.useEffect(() => {
+  // Each opening starts empty (state adjusted while rendering, not in an effect).
+  const [wasOpen, setWasOpen] = React.useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
     if (open) {
       setTyped('');
       setErr('');
     }
-  }, [open]);
+  }
 
   const go = () => {
     const p = addToGroupPick(cands, groups, typed, user);

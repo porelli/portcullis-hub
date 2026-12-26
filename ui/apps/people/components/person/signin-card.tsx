@@ -90,14 +90,16 @@ export function SignInCard({
   const can = view?.can || ({} as PersonSignIn['can']);
 
   // ?action=password|invite opens once, then leaves the URL.
-  const acted = React.useRef(false);
-  React.useEffect(() => {
-    if (acted.current || !view || !action) return;
-    acted.current = true;
+  // (The dialog is chosen while rendering; the URL changes in an effect.)
+  const [acted, setActed] = React.useState(false);
+  if (!acted && view && action) {
+    setActed(true);
     if (action === 'password' && can.password === true) setDialog('password');
     else if (action === 'invite' && can.setup_link === true) setDialog('invite');
-    router.replace(personHref(user));
-  }, [view, action, can.password, can.setup_link, router, user]);
+  }
+  React.useEffect(() => {
+    if (acted && action) router.replace(personHref(user));
+  }, [acted, action, router, user]);
 
   const revoke = async (serial: string) => {
     await requestJSON(`/api/directory/users/${enc(user)}/certificates/${enc(serial)}`, { method: 'DELETE' });

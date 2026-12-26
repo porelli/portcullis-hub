@@ -31,6 +31,7 @@ export function dirHistoryKey(scope: HistoryScope): readonly unknown[] {
 
 export function DirHistory({ scope, headingId, title, sub }: DirHistoryProps) {
   const zone = useSession().time_zone || 'UTC';
+  const when = React.useCallback((iso: string) => shortHubDateTime(iso, zone, Date.now()), [zone]);
   const day = useDay();
   const q = useQuery({
     queryKey: dirHistoryKey(scope),
@@ -79,9 +80,7 @@ export function DirHistory({ scope, headingId, title, sub }: DirHistoryProps) {
             const line = rawLine(e);
             return (
               <li key={i} title={line} className="min-w-0 text-sm">
-                <span className="whitespace-nowrap text-text-muted">
-                  {shortHubDateTime(String(e.time || ''), zone, Date.now())}
-                </span>{' '}
+                <span className="whitespace-nowrap text-text-muted">{when(String(e.time || ''))}</span>{' '}
                 <span className="break-words">{historyWords(e, scope, day)}</span>
                 {tag && (
                   <>

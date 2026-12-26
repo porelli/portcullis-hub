@@ -47,12 +47,19 @@ export function ImpersonationDialog({ user, maxMinutes, freshAuth, open, onOpenC
   const flow = React.useRef(false);
   const started = React.useRef(false);
 
-  React.useEffect(() => {
+  // Each opening starts empty: the state while rendering, the flow refs in an effect.
+  const [wasOpen, setWasOpen] = React.useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
     if (open) {
       setReason('');
       setStatus({ text: '' });
       setBusy(false);
       setTouched(false);
+    }
+  }
+  React.useEffect(() => {
+    if (open) {
       flow.current = false;
       started.current = false;
     }

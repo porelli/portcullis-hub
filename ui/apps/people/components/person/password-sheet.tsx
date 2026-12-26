@@ -64,9 +64,12 @@ export function PasswordSheet({ user, otherAdmin, passwordOn, open, onOpenChange
     setErr('');
     setMode('generate');
   }, []);
-  React.useEffect(() => {
+  // Closing drops the password (state adjusted while rendering, not in an effect).
+  const [wasOpen, setWasOpen] = React.useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
     if (!open) clear();
-  }, [open, clear]);
+  }
   React.useEffect(() => {
     window.addEventListener('pagehide', clear);
     return () => window.removeEventListener('pagehide', clear);

@@ -37,12 +37,15 @@ export function SetupLinkDialog({ user, authenticatorOn, open, onOpenChange, onS
   const [auth, setAuth] = React.useState(false);
   const [err, setErr] = React.useState('');
   const [busy, setBusy] = React.useState(false);
-  React.useEffect(() => {
+  // Each opening starts empty (state adjusted while rendering, not in an effect).
+  const [wasOpen, setWasOpen] = React.useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
     if (open) {
       setAuth(false);
       setErr('');
     }
-  }, [open]);
+  }
   const go = async () => {
     setBusy(true);
     setErr('');

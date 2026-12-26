@@ -62,14 +62,17 @@ export function CSRSheet({ mode, user, open, onOpenChange, freshAuth, freshProbl
   const person = mode === 'person';
 
   // Every opening starts empty; closing drops the request and the PEM.
-  React.useEffect(() => {
+  // (State adjusted while rendering, not in an effect.)
+  const [wasOpen, setWasOpen] = React.useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
     if (!open) {
       setCsr('');
       setRes(null);
       setStatus({ text: '' });
       setBusy(false);
     }
-  }, [open]);
+  }
 
   const close = () => {
     cancelFreshAuth();

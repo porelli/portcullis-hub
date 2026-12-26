@@ -60,14 +60,18 @@ export function EditDetailsSheet({ user, fields, viewerAdmin, open, onOpenChange
   const [busy, setBusy] = React.useState(false);
 
   // Each opening starts from the person as read.
-  React.useEffect(() => {
-    if (!open) return;
-    setEmail(user.email || '');
-    setDisplay(user.display_name || '');
-    setVals(initial(user, fields));
-    setErr(null);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, u]);
+  // (State adjusted while rendering, not in an effect.)
+  const openKey = open ? u : null;
+  const [seenKey, setSeenKey] = React.useState(openKey);
+  if (openKey !== seenKey) {
+    setSeenKey(openKey);
+    if (open) {
+      setEmail(user.email || '');
+      setDisplay(user.display_name || '');
+      setVals(initial(user, fields));
+      setErr(null);
+    }
+  }
 
   const editable = (f: DirectoryField) => !f.admin_only || viewerAdmin;
   const orig = initial(user, fields);

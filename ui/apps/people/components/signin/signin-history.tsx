@@ -24,6 +24,7 @@ export function historyURL(url: string, before: string): string {
 
 export function SignInHistory({ url, headingId = 'msi-hist-h' }: { url: string; headingId?: string }) {
   const zone = useSession().time_zone || 'UTC';
+  const when = React.useCallback((iso: string) => shortHubDateTime(iso, zone, Date.now()), [zone]);
   const q = useInfiniteQuery({
     queryKey: signinHistoryKey(url),
     retry: false,
@@ -75,9 +76,7 @@ export function SignInHistory({ url, headingId = 'msi-hist-h' }: { url: string; 
                 const l = historyLine(e);
                 return (
                   <li key={i} data-hist-kind={l.kind} className="min-w-0 py-1.5">
-                    <span className="whitespace-nowrap text-text-muted">
-                      {shortHubDateTime(String(e.time || ''), zone, Date.now())}
-                    </span>{' '}
+                    <span className="whitespace-nowrap text-text-muted">{when(String(e.time || ''))}</span>{' '}
                     <span className={'break-words ' + (l.kind === 'failed' ? 'text-warn-text' : '')}>{l.what}</span>
                     {l.where && <span className="block text-xs text-text-muted">{l.where}</span>}
                   </li>

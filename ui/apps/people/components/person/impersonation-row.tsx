@@ -39,9 +39,13 @@ export function ImpersonationRow({ view, user, reload }: ImpersonationRowProps) 
   // The minutes left move on while it runs.
   React.useEffect(() => {
     if (!run) return;
-    setNow(Date.now());
-    const t = window.setInterval(() => setNow(Date.now()), 30_000);
-    return () => window.clearInterval(t);
+    const tick = () => setNow(Date.now());
+    const first = window.setTimeout(tick, 0);
+    const t = window.setInterval(tick, 30_000);
+    return () => {
+      window.clearTimeout(first);
+      window.clearInterval(t);
+    };
   }, [run]);
 
   // This tab's stored start: burned while it is the running one; otherwise forgotten.
@@ -52,8 +56,8 @@ export function ImpersonationRow({ view, user, reload }: ImpersonationRowProps) 
     if (mine && !burned) startRecord.forget();
   }, [mine, burned]);
 
-  React.useEffect(() => {
-    if (!again || run) return;
+  // (State adjusted while rendering, not in an effect.)
+  if (again && !run) {
     setAgain(false);
     if (can.impersonate === true) setOpen(true);
     else
@@ -61,7 +65,7 @@ export function ImpersonationRow({ view, user, reload }: ImpersonationRowProps) 
         text: refusalWords(view.impersonate_refusal_code, user, view.impersonate_refusal),
         warn: true,
       });
-  }, [again, run, can.impersonate, view.impersonate_refusal_code, view.impersonate_refusal, user]);
+  }
 
   const stop = async (startAgain: boolean) => {
     try {
