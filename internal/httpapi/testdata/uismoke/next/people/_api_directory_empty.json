@@ -1,0 +1,162 @@
+{
+  "available": true,
+  "me": "alice",
+  "service_user": "portcullis-hub",
+  "users": [],
+  "groups": [
+    {
+      "name": "family",
+      "created": "2026-01-01T00:00:00Z",
+      "members": [],
+      "used_by": [],
+      "rule_allowed": true,
+      "rule": null,
+      "exceptions": [],
+      "expiry": {},
+      "guarding": false
+    },
+    {
+      "name": "helpers",
+      "created": "2026-01-01T00:00:00Z",
+      "members": [],
+      "used_by": [],
+      "rule_allowed": true,
+      "rule": null,
+      "exceptions": [],
+      "expiry": {},
+      "guarding": true
+    },
+    {
+      "name": "kids",
+      "created": "2026-01-01T00:00:00Z",
+      "members": [],
+      "used_by": [],
+      "rule_allowed": true,
+      "rule": null,
+      "exceptions": [],
+      "expiry": {},
+      "guarding": false
+    },
+    {
+      "name": "lldap_admin",
+      "created": "2026-01-01T00:00:00Z",
+      "members": [],
+      "used_by": [],
+      "rule_allowed": true,
+      "rule": null,
+      "exceptions": [],
+      "expiry": {},
+      "guarding": true,
+      "builtin": true,
+      "admin": true
+    },
+    {
+      "name": "mail_users",
+      "created": "2026-01-01T00:00:00Z",
+      "members": [],
+      "used_by": [],
+      "rule_allowed": true,
+      "rule": null,
+      "exceptions": [],
+      "expiry": {},
+      "guarding": false
+    },
+    {
+      "name": "office_milan",
+      "created": "2026-01-01T00:00:00Z",
+      "members": [],
+      "used_by": [],
+      "rule_allowed": true,
+      "rule": {
+        "text": "office is \"milan\"",
+        "expr": {
+          "op": "is",
+          "field": "office",
+          "values": [
+            "milan"
+          ]
+        }
+      },
+      "exceptions": [],
+      "expiry": {},
+      "guarding": false
+    },
+    {
+      "name": "users_nextcloud-family",
+      "created": "2026-01-01T00:00:00Z",
+      "members": [],
+      "used_by": [],
+      "rule_allowed": true,
+      "rule": {
+        "text": "city is \"Milan\" or team has \"family\"",
+        "expr": {
+          "op": "any",
+          "items": [
+            {
+              "op": "is",
+              "field": "city",
+              "values": [
+                "Milan"
+              ]
+            },
+            {
+              "op": "in",
+              "field": "team",
+              "values": [
+                "family"
+              ]
+            }
+          ]
+        }
+      },
+      "exceptions": [],
+      "expiry": {},
+      "guarding": false
+    }
+  ],
+  "suggestions": [],
+  "fields": [
+    {
+      "name": "manager",
+      "label": "Manager",
+      "kind": "person",
+      "values": [],
+      "multi": false,
+      "share_with_apps": true,
+      "admin_only": false
+    },
+    {
+      "name": "city",
+      "label": "City",
+      "kind": "list",
+      "values": [
+        "Milan",
+        "Lyon",
+        "Oslo"
+      ],
+      "multi": false,
+      "share_with_apps": true,
+      "admin_only": false
+    },
+    {
+      "name": "team",
+      "label": "Team",
+      "kind": "list",
+      "values": [
+        "family",
+        "work",
+        "guests"
+      ],
+      "multi": true,
+      "share_with_apps": true,
+      "admin_only": false
+    }
+  ],
+  "invites_available": true,
+  "password_on": true,
+  "authenticator_on": false,
+  "admin": true,
+  "perms": [],
+  "permissions": {},
+  "cycles": []
+}

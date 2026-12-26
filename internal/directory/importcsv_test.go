@@ -2,6 +2,7 @@ package directory_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"path/filepath"
@@ -1494,5 +1495,195 @@ func TestParseCSVUndoesExportNeutraliser(t *testing.T) {
 				t.Errorf("row %d col %d = %q, want %q", i, j, rows[i][j], want[i][j])
 			}
 		}
+	}
+}
+
+// checkIssuesMirrorProblems: every row's Issues are its Problems in parts
+// (contract §9.6): never nil, same length, same order, the same text.
+func checkIssuesMirrorProblems(t *testing.T, rows []directory.ReviewRow) {
+	t.Helper()
+	for _, r := range rows {
+		if r.Issues == nil || r.Problems == nil {
+			t.Errorf("%s: issues %v / problems %v must be arrays", r.User, r.Issues, r.Problems)
+			continue
+		}
+		if len(r.Issues) != len(r.Problems) {
+			t.Errorf("%s: %d issues for %d problems: %+v vs %q", r.User, len(r.Issues), len(r.Problems), r.Issues, r.Problems)
+			continue
+		}
+		for i := range r.Issues {
+			if r.Issues[i].Text != r.Problems[i] {
+				t.Errorf("%s: issue %d text %q != problem %q", r.User, i, r.Issues[i].Text, r.Problems[i])
+			}
+		}
+	}
+}
+
+// TestImportReviewIssues: each problem site gives its field and code, and
+// keeps today's text byte for byte (the MCP tool, the CLI and the frozen
+// old UI read Problems).
+func TestImportReviewIssues(t *testing.T) {
+	env := newEnv(t)
+	ctx := context.Background()
+	env.ll.AddUser("eddie", "eddie@example.org", "Eddie", "pass-123456", "hr_edit")
+	env.ll.AddUser("ivan", "ivan@example.org", "Ivan", "pass-123456", "hr_invite")
+	env.ll.AddGroup("hr_edit", "eddie")
+	env.ll.AddGroup("hr_invite", "ivan")
+	for _, a := range []string{"manager", "city", "note", "secret"} {
+		if err := env.svc.LLDAP.AddUserAttribute(ctx, a, false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cfg := &directory.Config{
+		Version: 1,
+		Fields: []directory.Field{
+			{Name: "manager", Kind: directory.FieldKindPerson},
+			{Name: "city", Kind: directory.FieldKindList, Values: []string{"Milan", "Lyon", "Oslo"}},
+			{Name: "note", Kind: directory.FieldKindText},
+			{Name: "secret", Kind: directory.FieldKindText, AdminOnly: true},
+		},
+		Groups:      map[string]*directory.GroupConfig{},
+		Permissions: map[string]string{directory.PermEditDetails: "hr_edit", directory.PermInvite: "hr_invite"},
+		CreatedBy:   map[string]string{},
+		Deleted:     map[string]time.Time{"olddan": time.Now().Add(-time.Hour)},
+	}
+	env.svc.Store = &directory.Store{Path: filepath.Join(t.TempDir(), "directory.yaml")}
+	if err := env.svc.Store.Save(cfg); err != nil {
+		t.Fatal(err)
+	}
+	if err := env.svc.LLDAP.SetUserAttributes(ctx, "alice", map[string][]string{"secret": {"value"}}, nil); err != nil {
+		t.Fatal(err)
+	}
+	admin, _ := env.svc.CallerFor(ctx, "root")
+	eddie, _ := env.svc.CallerFor(ctx, "eddie")
+	ivan, _ := env.svc.CallerFor(ctx, "ivan")
+	long := strings.Repeat("x", 129)
+	longNote := strings.Repeat("n", 1025)
+
+	cases := []struct {
+		name   string
+		caller *directory.Caller
+		header []string
+		rows   [][]string
+		user   string
+		want   []directory.ReviewIssue
+	}{
+		{"empty username", admin, []string{"username", "display_name", "email"}, [][]string{{"", "X", "x@example.org"}}, "(empty)",
+			[]directory.ReviewIssue{{Field: "username", Code: "required", Text: "username is required"}}},
+		{"short row", admin, []string{"email", "username"}, [][]string{{"x@example.org"}}, "(missing)",
+			[]directory.ReviewIssue{{Field: "", Code: "short_row", Text: "row is too short (no username column)"}}},
+		{"cell count", admin, []string{"username", "display_name", "email"}, [][]string{{"zed", "Zed"}}, "zed",
+			[]directory.ReviewIssue{
+				{Field: "", Code: "cell_count", Text: "row has 2 cells, header has 3"},
+				{Field: "email", Code: "required", Text: "email is required for new users"},
+			}},
+		{"duplicate", admin, []string{"username"}, [][]string{{"alice"}, {"Alice"}}, "alice",
+			[]directory.ReviewIssue{{Field: "username", Code: "duplicate", Text: "duplicate username in file: alice, Alice"}}},
+		{"cannot clear", admin, []string{"username", "display_name", "email"}, [][]string{{"alice", "", ""}}, "alice",
+			[]directory.ReviewIssue{
+				{Field: "display_name", Code: "cannot_clear", Text: "cannot clear display_name by import"},
+				{Field: "email", Code: "cannot_clear", Text: "cannot clear email by import"},
+			}},
+		{"new person needs name and email", admin, []string{"username"}, [][]string{{"zoe"}}, "zoe",
+			[]directory.ReviewIssue{
+				{Field: "display_name", Code: "required", Text: "display_name is required for new users"},
+				{Field: "email", Code: "required", Text: "email is required for new users"},
+			}},
+		{"new person with empty cells", admin, []string{"username", "display_name", "email"}, [][]string{{"zoe", "", ""}}, "zoe",
+			[]directory.ReviewIssue{
+				{Field: "display_name", Code: "required", Text: "display_name is required for new users"},
+				{Field: "email", Code: "required", Text: "email is required for new users"},
+			}},
+		{"invalid email and long name", admin, []string{"username", "display_name", "email"}, [][]string{{"gina", long, "gina.example.org"}}, "gina", // the check is "has an @"
+			[]directory.ReviewIssue{
+				{Field: "display_name", Code: "too_long", Text: "display_name must be at most 128 characters"},
+				{Field: "email", Code: "invalid_email", Text: "email must be a valid email address"},
+			}},
+		{"list value", admin, []string{"username", "city"}, [][]string{{"alice", "Rome"}}, "alice",
+			[]directory.ReviewIssue{{Field: "city", Code: "not_allowed_value", Text: `field city: "Rome" is not one of the allowed values`}}},
+		{"single valued", admin, []string{"username", "city"}, [][]string{{"alice", "Milan|Lyon"}}, "alice",
+			[]directory.ReviewIssue{{Field: "city", Code: "single_valued", Text: "field city: field is single-valued (got 2 values)"}}},
+		{"unknown person", admin, []string{"username", "manager"}, [][]string{{"alice", "nobody"}}, "alice",
+			[]directory.ReviewIssue{{Field: "manager", Code: "unknown_person", Text: `field manager: "nobody" is not a known user`}}},
+		{"text too long", admin, []string{"username", "note"}, [][]string{{"alice", longNote}}, "alice",
+			[]directory.ReviewIssue{{Field: "note", Code: "too_long", Text: fmt.Sprintf("field note: %q is too long (max 1024 characters)", longNote)}}},
+		{"admin only", eddie, []string{"username", "secret"}, [][]string{{"alice", "other"}}, "alice",
+			[]directory.ReviewIssue{{Field: "secret", Code: "admin_only", Text: "field secret is admin-only"}}},
+		{"admin only emptied", eddie, []string{"username", "secret"}, [][]string{{"alice", ""}}, "alice",
+			[]directory.ReviewIssue{{Field: "secret", Code: "admin_only", Text: "field secret is admin-only (cannot be emptied by a delegate)"}}},
+		{"admin target", eddie, []string{"username", "city"}, [][]string{{"root", "Milan"}}, "root",
+			[]directory.ReviewIssue{{Field: "", Code: "admin_target", Text: "only an admin can change root"}}},
+		{"needs invite", eddie, []string{"username", "display_name", "email"}, [][]string{{"zoe", "Zoe", "zoe@example.org"}}, "zoe",
+			[]directory.ReviewIssue{{Field: "", Code: "needs_permission", Text: "creating new users requires the invite permission"}}},
+		{"needs edit_details for a change", ivan, []string{"username", "display_name"}, [][]string{{"alice", "Alicia"}}, "alice",
+			[]directory.ReviewIssue{{Field: "", Code: "needs_permission", Text: "changing display_name or email requires the edit_details permission"}}},
+		{"needs edit_details for fields", ivan, []string{"username", "city"}, [][]string{{"alice", "Milan"}}, "alice",
+			[]directory.ReviewIssue{{Field: "", Code: "needs_permission", Text: "changing custom fields requires the edit_details permission"}}},
+		{"needs both for a new person's fields", ivan, []string{"username", "display_name", "email", "city"}, [][]string{{"zoe", "Zoe", "zoe@example.org", "Milan"}}, "zoe",
+			[]directory.ReviewIssue{{Field: "", Code: "needs_permission", Text: "creating users with custom fields requires both invite and edit_details permissions"}}},
+		{"needs remove", eddie, []string{"username"}, [][]string{{"eddie"}}, "alice",
+			[]directory.ReviewIssue{{Field: "", Code: "needs_permission", Text: "removing users requires the remove permission"}}},
+		{"reserved", admin, []string{"username", "display_name", "email"}, [][]string{{"portcullis-x", "X", "x@example.org"}}, "portcullis-x",
+			[]directory.ReviewIssue{{Field: "username", Code: "reserved", Text: `"portcullis-x" is reserved: names starting with "portcullis-" are the Hub's and the apps' internal accounts`}}},
+		{"deleted", ivan, []string{"username", "display_name", "email"}, [][]string{{"olddan", "Dan", "dan@example.org"}}, "olddan",
+			[]directory.ReviewIssue{{Field: "username", Code: "deleted", Text: "olddan was deleted; an admin must re-create it"}}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			review, err := env.svc.ImportReview(ctx, tc.caller, tc.header, tc.rows)
+			if err != nil {
+				t.Fatalf("ImportReview: %v", err)
+			}
+			checkIssuesMirrorProblems(t, review.Rows)
+			row := findRow(review.Rows, tc.user)
+			if row == nil {
+				t.Fatalf("%s not in %+v", tc.user, review.Rows)
+			}
+			if len(row.Issues) != len(tc.want) {
+				t.Fatalf("issues = %+v, want %+v", row.Issues, tc.want)
+			}
+			for i := range tc.want {
+				if row.Issues[i] != tc.want[i] {
+					t.Errorf("issue %d = %+v, want %+v", i, row.Issues[i], tc.want[i])
+				}
+			}
+		})
+	}
+}
+
+// TestImportReviewIssuesAlwaysArray: a clean row and an unchanged row
+// carry "issues": [] in the JSON, never null.
+func TestImportReviewIssuesAlwaysArray(t *testing.T) {
+	env := newEnv(t)
+	ctx := context.Background()
+	admin, _ := env.svc.CallerFor(ctx, "root")
+	review, err := env.svc.ImportReview(ctx, admin, []string{"username", "display_name", "email"},
+		[][]string{{"alice", "Alice", "alice@example.org"}, {"zoe", "Zoe", "zoe@example.org"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := json.Marshal(review)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got struct {
+		Rows []struct {
+			User   string           `json:"user"`
+			Status string           `json:"status"`
+			Issues *json.RawMessage `json:"issues"`
+		} `json:"rows"`
+	}
+	if err := json.Unmarshal(b, &got); err != nil {
+		t.Fatal(err)
+	}
+	seen := map[string]string{}
+	for _, r := range got.Rows {
+		if r.Issues == nil || string(*r.Issues) != "[]" {
+			t.Errorf("%s (%s): issues = %v, want []", r.User, r.Status, r.Issues)
+		}
+		seen[r.User] = r.Status
+	}
+	if seen["alice"] != "same" || seen["zoe"] != "new" {
+		t.Errorf("statuses = %v, want alice same and zoe new", seen)
 	}
 }

@@ -1,0 +1,17 @@
+{
+  "available": false,
+  "me": "alice",
+  "service_user": "portcullis-hub",
+  "users": [],
+  "groups": [],
+  "suggestions": [],
+  "fields": [],
+  "invites_available": true,
+  "password_on": true,
+  "authenticator_on": false,
+  "admin": true,
+  "perms": [],
+  "permissions": {},
+  "cycles": [],
+  "reason": "LLDAP is not answering (connection refused)"
+}

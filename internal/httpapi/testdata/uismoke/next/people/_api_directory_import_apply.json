@@ -1,0 +1,21 @@
+{
+  "rows": [
+    {
+      "user": "zoe",
+      "ok": true,
+      "invite": {
+        "url": "https://setup.example.org/i/Zq8v3vM",
+        "expires_at": "2026-12-29T10:20:00Z"
+      }
+    },
+    {
+      "user": "bob",
+      "ok": true
+    },
+    {
+      "user": "frank",
+      "ok": false,
+      "error": "frank is in a permission group: only an admin removes him"
+    }
+  ]
+}

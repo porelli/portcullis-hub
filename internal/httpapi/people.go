@@ -748,7 +748,16 @@ func (s *Server) handleImportReview(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	noStore(w)
-	writeJSON(w, map[string]interface{}{"header": header, "rows": rows, "review": rev})
+	writeJSON(w, importReviewAnswer{Header: header, Review: *rev, Rows: rows})
+}
+
+// importReviewAnswer is the import review's answer (route and the
+// import_review tool): the normalized header and rows it read, and the
+// review. Keys in the order a map wrote them.
+type importReviewAnswer struct {
+	Header []string         `json:"header"`
+	Review directory.Review `json:"review"`
+	Rows   [][]string       `json:"rows"`
 }
 
 // readCSVUpload streams the multipart part "file" through ParseCSV; on

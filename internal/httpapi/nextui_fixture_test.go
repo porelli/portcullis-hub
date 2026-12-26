@@ -155,6 +155,17 @@ func TestUIFixtureHubShapes(t *testing.T) {
 		"people/person_ssh_bob.json":            &hub.PersonSSH{},
 		"people/person_audit_bob.json":          &[]directory.HistoryEntry{},
 		"people/person_signin_history_bob.json": &hub.HistoryPage{},
+		// Plan 9a's People list, Invite and Import (ui/e2e/people-list-fixtures.ts):
+		// the mockup's directory as an admin (Overview: base, warnings, off,
+		// empty) and as bob (PeopleOverview), the import review answer and
+		// the apply results (zoe's link, frank refused).
+		"people/_api_directory.json":               &directory.Overview{},
+		"people/_api_directory_warnings.json":      &directory.Overview{},
+		"people/_api_directory_off.json":           &directory.Overview{},
+		"people/_api_directory_empty.json":         &directory.Overview{},
+		"people/_api_directory_people.json":        &directory.PeopleOverview{},
+		"people/_api_directory_import_review.json": &importReviewAnswer{},
+		"people/_api_directory_import_apply.json":  &directory.ApplyResult{},
 		// Plan 9d's Org chart and Setup (ui/e2e/people-org-fixtures.ts): the
 		// mockup's people and fields plus a Mentor field, the hugo ↔ ines
 		// loop, as an admin (Overview) and as bob (PeopleOverview), with and

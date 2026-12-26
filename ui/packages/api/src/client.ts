@@ -967,6 +967,21 @@ export async function requestResult(path: string, init: RequestJSONInit = {}): P
   return { error: text, response };
 }
 
+// The People list, Invite and Import CSV (Plan 9a).
+/** GET /api/directory: an administrator's DirectoryView or anyone else's DirectoryPeopleView. */
+export type DirectoryOverview = DirectoryView | components['schemas']['DirectoryPeopleView'];
+export type CreateUserRequest = components['schemas']['CreateUserRequest'];
+/** POST /api/directory/users: its invite or password is shown once, never cached. */
+export type CreatedUser = components['schemas']['CreatedUser'];
+export type ImportReview = components['schemas']['ImportReview'];
+/** POST /api/directory/import/review's answer: the rows it read and their review. */
+export type ImportReviewAnswer = components['schemas']['ImportReviewAnswer'];
+export type ImportReviewRow = components['schemas']['ImportReviewRow'];
+export type ImportIssue = components['schemas']['ImportIssue'];
+export type ImportApplyRow = components['schemas']['ImportApplyRow'];
+/** POST /api/directory/import/apply: each created row's invite is shown once, never cached. */
+export type ImportApplyResult = components['schemas']['ImportApplyResult'];
+
 /**
  * requestJSON: requestResult, unwrapped. The answer's data, or the
  * ApiError unwrap maps (the same messages as the typed client: never a
