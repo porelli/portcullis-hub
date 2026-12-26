@@ -953,18 +953,23 @@ paths:
       operationId: postDirectoryImportApply
       tags: [people]
       x-portcullis-listener: both
-      x-portcullis-schema: todo
+      summary: Apply reviewed import rows
+      description: >-
+        Applies the ticked rows one at a time (contract §9.6), each
+        re-checked: new rows are created with a one-time invite (shown
+        once, never cached), changed rows set the values sent, remove rows
+        delete the person. Needs edit_details, invite or remove.
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
-            schema: {}
+            schema: {$ref: "#/components/schemas/ImportApplyRequest"}
       responses:
         "200":
-          description: OK (schema todo)
+          description: Each row's result.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/ImportApplyResult"}
         default:
           description: An error
           headers:
@@ -978,18 +983,25 @@ paths:
       operationId: postDirectoryImportReview
       tags: [people]
       x-portcullis-listener: both
-      x-portcullis-schema: todo
+      summary: Review an import of people
+      description: >-
+        A CSV upload (multipart, part "file", at most 5 MB: 413 beyond),
+        or the reviewed rows sent back after editing as JSON {header,
+        rows}, so the review follows the edits (contract §9.6). Nothing
+        changes. Needs edit_details, invite or remove.
       requestBody:
-        required: false
+        required: true
         content:
+          multipart/form-data:
+            schema: {$ref: "#/components/schemas/ImportReviewUpload"}
           application/json:
-            schema: {}
+            schema: {$ref: "#/components/schemas/ImportReviewRequest"}
       responses:
         "200":
-          description: OK (schema todo)
+          description: The normalized header and rows, and their review.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/ImportReviewAnswer"}
         default:
           description: An error
           headers:
@@ -1003,15 +1015,23 @@ paths:
       operationId: deleteDirectoryKeycloakStaleByUsername
       tags: [people]
       x-portcullis-listener: both
-      x-portcullis-schema: todo
+      summary: Remove a stale Keycloak record
+      description: >-
+        Deletes the Keycloak copy of a person LLDAP no longer has
+        (administrators only); confirm is the username typed.
       parameters:
         - {name: username, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/ConfirmRequest"}
       responses:
         "200":
-          description: OK (schema todo)
+          description: Removed.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/StaleRemoved"}
         default:
           description: An error
           headers:
@@ -1097,18 +1117,23 @@ paths:
       operationId: postDirectoryUsers
       tags: [people]
       x-portcullis-listener: both
-      x-portcullis-schema: todo
+      summary: Add a person
+      description: >-
+        Creates a person with a one-time invite link, a password (shown
+        once, never cached) or, for an administrator, the server command
+        (contract §9.4). With groups, applied / why say whether the
+        evaluator applied them (§9.7). Needs invite.
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
-            schema: {}
+            schema: {$ref: "#/components/schemas/CreateUserRequest"}
       responses:
         "200":
-          description: OK (schema todo)
+          description: The person was created.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/CreatedUser"}
         default:
           description: An error
           headers:
@@ -9993,6 +10018,170 @@ components:
         permissions: {type: object, additionalProperties: {type: string}}
         cycles: {type: array, items: {type: array, items: {type: string}}}
       required: [available, me, service_user, admin, perms, invites_available, users, groups, fields, permissions, cycles]
+    CreateUserRequest:
+      type: object
+      description: >-
+        POST /api/directory/users's body (contract §9.4). onboarding is
+        invite (the default) or password; the password keys apply only to
+        password. reasons: a reason per rule-based group the person is
+        added to by hand.
+      additionalProperties: false
+      properties:
+        username: {type: string}
+        email: {type: string}
+        display_name: {type: string}
+        groups: {type: array, items: {type: string}}
+        reasons: {type: object, additionalProperties: {type: string}}
+        onboarding: {type: string, enum: [invite, password]}
+        password: {type: string}
+        generate_password: {type: boolean}
+        require_passkey: {type: boolean}
+      required: [username]
+    DirectoryInvite:
+      type: object
+      description: A one-time invite link (shown once, never logged or cached).
+      additionalProperties: false
+      properties:
+        url: {type: string}
+        expires_at: {type: string, format: date-time}
+      required: [url, expires_at]
+    CreatedUser:
+      type: object
+      description: >-
+        POST /api/directory/users's answer: the invite, the generated
+        password or the administrator's server command (each shown once),
+        warnings, and applied / why when the person was put in groups
+        (contract §9.7).
+      additionalProperties: false
+      properties:
+        invite: {$ref: "#/components/schemas/DirectoryInvite"}
+        password: {type: string}
+        server_invite: {type: string}
+        warnings: {type: array, items: {type: string}}
+        count: {type: integer}
+        applied: {type: boolean}
+        why: {type: string}
+      required: [warnings]
+    ConfirmRequest:
+      type: object
+      description: A typed confirmation (the name of what is removed).
+      additionalProperties: false
+      properties:
+        confirm: {type: string}
+      required: [confirm]
+    StaleRemoved:
+      type: object
+      additionalProperties: false
+      properties:
+        status: {type: string, enum: [removed]}
+      required: [status]
+    ImportReviewUpload:
+      type: object
+      description: The CSV upload (at most 5 MB).
+      properties:
+        file: {type: string, format: binary}
+      required: [file]
+    ImportReviewRequest:
+      type: object
+      description: The reviewed rows sent back after editing (the header's columns, one row per line).
+      additionalProperties: false
+      properties:
+        header: {type: array, items: {type: string}}
+        rows: {type: array, items: {type: array, items: {type: string}}}
+      required: [header, rows]
+    ImportReviewAnswer:
+      type: object
+      description: The normalized header and rows (what the review read) and their review.
+      additionalProperties: false
+      properties:
+        header: {type: array, items: {type: string}}
+        review: {$ref: "#/components/schemas/ImportReview"}
+        rows: {type: array, items: {type: array, items: {type: string}}}
+      required: [header, review, rows]
+    ImportReview:
+      type: object
+      additionalProperties: false
+      properties:
+        rows: {type: array, items: {$ref: "#/components/schemas/ImportReviewRow"}}
+        unknown_columns: {type: array, items: {type: string}}
+        effect:
+          type: object
+          description: Per rule-based group, [added, removed].
+          additionalProperties: {type: array, items: {type: integer}, minItems: 2, maxItems: 2}
+      required: [rows, unknown_columns, effect]
+    ImportReviewRow:
+      type: object
+      description: >-
+        One review row. issues are problems in parts (contract §9.6): one
+        per problems entry, in the same order, issues[i].text ==
+        problems[i].
+      additionalProperties: false
+      properties:
+        user: {type: string}
+        status: {type: string, enum: [new, changed, missing, same]}
+        cells: {type: object, additionalProperties: {$ref: "#/components/schemas/ImportReviewCell"}}
+        problems: {type: array, items: {type: string}}
+        issues: {type: array, items: {$ref: "#/components/schemas/ImportIssue"}}
+      required: [user, status, cells, problems, issues]
+    ImportReviewCell:
+      type: object
+      description: A custom field's current values and the file's (null when none).
+      additionalProperties: false
+      properties:
+        current: {oneOf: [{type: array, items: {type: string}}, {type: "null"}]}
+        file: {oneOf: [{type: array, items: {type: string}}, {type: "null"}]}
+      required: [current, file]
+    ImportIssue:
+      type: object
+      description: >-
+        One problem in parts. field is username, display_name, email, a
+        custom field's name, or "" (the row). code is one of required,
+        short_row, cell_count, duplicate, cannot_clear, invalid_email,
+        too_long, single_valued, not_allowed_value, unknown_person,
+        admin_only, needs_permission, admin_target, reserved, deleted;
+        a client treats any other code as a problem it shows by text.
+      additionalProperties: false
+      properties:
+        field: {type: string}
+        code: {type: string}
+        text: {type: string}
+      required: [field, code, text]
+    ImportApplyRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        rows: {type: array, items: {$ref: "#/components/schemas/ImportApplyRow"}}
+      required: [rows]
+    ImportApplyRow:
+      type: object
+      description: >-
+        One row to apply: create (with display_name, email and attrs),
+        a change (the values that differ), or remove.
+      additionalProperties: false
+      properties:
+        user: {type: string}
+        create: {type: boolean}
+        remove: {type: boolean}
+        attrs: {type: object, additionalProperties: {type: array, items: {type: string}}}
+        display_name: {type: string}
+        email: {type: string}
+      required: [user]
+    ImportApplyResult:
+      type: object
+      additionalProperties: false
+      properties:
+        rows: {type: array, items: {$ref: "#/components/schemas/ImportRowResult"}}
+      required: [rows]
+    ImportRowResult:
+      type: object
+      description: One row's result; a created person's invite is shown once.
+      additionalProperties: false
+      properties:
+        user: {type: string}
+        ok: {type: boolean}
+        error: {type: string}
+        invite: {$ref: "#/components/schemas/DirectoryInvite"}
+      required: [user, ok]
     SetupView:
       type: object
       additionalProperties: false
