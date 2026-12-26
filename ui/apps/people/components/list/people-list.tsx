@@ -11,6 +11,7 @@
  * column, the Keycloak warning and the stale records are for administrators.
  */
 import * as React from 'react';
+import { useRouter } from 'next/navigation';
 import { Hand, Hourglass, Upload, UserPlus, Zap } from 'lucide-react';
 import { Button, Input, has, useDirectory, useRoles, useSession, type AnyDirectoryView } from '@portcullis/ui';
 import {
@@ -25,6 +26,8 @@ import {
 import { PeopleTable } from './people-table';
 import { DirectoryEmpty, DirectoryOff, ListLoading, ListWarnings } from './list-states';
 import { StaleCard } from './stale-card';
+import { InviteSheet } from '../invite/invite-sheet';
+import { prefill, type InviteGroup } from '../../lib/invite';
 
 export type PeopleListProps = {
   /** /people/'s query (?action=new&…: the invite sheet opens pre-filled). */
@@ -68,7 +71,17 @@ export function PeopleList({ query }: PeopleListProps) {
   const roles = useRoles();
   const session = useSession();
   const [q, setQ] = React.useState('');
-  const [inviteOpen, setInviteOpen] = React.useState(() => query?.get('action') === 'new');
+  const router = useRouter();
+  // ?action=new&… (the old #invite?… and the Hub's #users?create&… links) opens the sheet pre-filled, once.
+  const [fromLink, setFromLink] = React.useState(() => query?.get('action') === 'new');
+  const [inviteOpen, setInviteOpen] = React.useState(fromLink);
+  const closeInvite = () => {
+    setInviteOpen(false);
+    if (fromLink) {
+      setFromLink(false);
+      router.replace('/');
+    }
+  };
 
   const mayInvite = has(roles, 'invite');
   const mayImport = canImport(roles);
@@ -129,6 +142,8 @@ export function PeopleList({ query }: PeopleListProps) {
   const fields = (dir.fields || []) as ListField[];
   const stale: StaleRecord[] = roles.admin && 'stale_keycloak' in dir ? dir.stale_keycloak || [] : [];
   const shown = users.filter((u) => matchesSearch(u, q));
+  // An administrator's view has the groups; anyone else's has none to offer.
+  const groups: InviteGroup[] = roles.admin && 'groups' in dir ? (dir.groups as InviteGroup[]) : [];
 
   return (
     <>
@@ -159,7 +174,14 @@ export function PeopleList({ query }: PeopleListProps) {
       ) : (
         <DirectoryEmpty onInvite={mayInvite ? () => setInviteOpen(true) : undefined} />
       )}
-      {inviteOpen ? null : null}
+      {inviteOpen && mayInvite ? (
+        <InviteSheet
+          groups={groups}
+          passwordOn={'password_on' in dir && dir.password_on === true}
+          pre={fromLink ? prefill(query!, groups, roles.admin) : undefined}
+          onClose={closeInvite}
+        />
+      ) : null}
     </>
   );
 }

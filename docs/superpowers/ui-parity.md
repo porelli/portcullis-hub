@@ -19,8 +19,8 @@ Columns: area | item | old source file:line | old test files | new test.
 | Access (Plan 6) | 49 / 49 |
 | Settings (Plan 7) | 482 / 482 |
 | Audit + confirm page (Plan 8) | 27 / 27 |
-| people.<domain> (Plan 9) | 77 / 456 |
-| Total | 1402 / 1806 |
+| people.<domain> (Plan 9) | 90 / 456 |
+| Total | 1415 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -1500,20 +1500,20 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] people.<domain> (Plan 9) | hook `data-id` | web/directory.js:1177 | webui_mail_test.go, webui_records_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-label` | web/directory.js:1177 | — | new test: —
 - [ ] people.<domain> (Plan 9) | value `data-act="mail-pw-revoke"` | web/directory.js:1177 | webui_mail_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | id `#nu-username` | web/directory.js:1291 | — | new test: —
-- [ ] people.<domain> (Plan 9) | id `#nu-email` | web/directory.js:1292 | — | new test: —
-- [ ] people.<domain> (Plan 9) | id `#nu-display` | web/directory.js:1293 | — | new test: —
+- [x] people.<domain> (Plan 9) | id `#nu-username` | web/directory.js:1291 | — | new test: ui/apps/people/components/invite/invite-sheet.test.tsx::fields, prefill note, and the link's safe groups
+- [x] people.<domain> (Plan 9) | id `#nu-email` | web/directory.js:1292 | — | new test: ui/apps/people/components/invite/invite-sheet.test.tsx::fields, prefill note, and the link's safe groups
+- [x] people.<domain> (Plan 9) | id `#nu-display` | web/directory.js:1293 | — | new test: ui/apps/people/components/invite/invite-sheet.test.tsx::fields, prefill note, and the link's safe groups
 - [ ] people.<domain> (Plan 9) | hook `data-on` | web/directory.js:1298 | — | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-rule` | web/directory.js:1298 | — | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-on="inv-group"` | web/directory.js:1298 | — | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-rule="1"` | web/directory.js:1298 | webui_drift_test.go, webui_servers_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | id `#nu-use-password` | web/directory.js:1307 | webui_signin_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | id `#nu-password` | web/directory.js:1310 | — | new test: —
-- [ ] people.<domain> (Plan 9) | id `#nu-require-passkey` | web/directory.js:1311 | — | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-pw-onboard-off` | web/directory.js:1313 | webui_signin_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-act="invite-create"` | web/directory.js:1319 | — | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-reason-for` | web/directory.js:1360 | — | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-rg` | web/directory.js:1391 | — | new test: —
+- [x] people.<domain> (Plan 9) | hook `data-rule` | web/directory.js:1298 | — | new test: ui/apps/people/components/invite/invite-groups.test.tsx::a ticked rule group shows its rule and the reason
+- [x] people.<domain> (Plan 9) | value `data-on="inv-group"` | web/directory.js:1298 | — | new test: ui/apps/people/components/invite/invite-groups.test.tsx::a ticked rule group shows its rule and the reason
+- [x] people.<domain> (Plan 9) | value `data-rule="1"` | web/directory.js:1298 | webui_drift_test.go, webui_servers_test.go | new test: ui/apps/people/components/invite/invite-groups.test.tsx::a ticked rule group shows its rule and the reason
+- [x] people.<domain> (Plan 9) | id `#nu-use-password` | web/directory.js:1307 | webui_signin_test.go | new test: ui/apps/people/components/invite/invite-advanced.test.tsx::password on: generate or set; off: the note
+- [x] people.<domain> (Plan 9) | id `#nu-password` | web/directory.js:1310 | — | new test: ui/apps/people/components/invite/invite-advanced.test.tsx::password on: generate or set; off: the note
+- [x] people.<domain> (Plan 9) | id `#nu-require-passkey` | web/directory.js:1311 | — | new test: ui/apps/people/components/invite/invite-advanced.test.tsx::password on: generate or set; off: the note
+- [x] people.<domain> (Plan 9) | hook `data-pw-onboard-off` | web/directory.js:1313 | webui_signin_test.go | new test: ui/apps/people/components/invite/invite-advanced.test.tsx::password on: generate or set; off: the note
+- [x] people.<domain> (Plan 9) | value `data-act="invite-create"` | web/directory.js:1319 | — | new test: ui/apps/people/components/invite/invite-sheet.test.tsx::create: the body, a field refusal, success hands the secret on
+- [x] people.<domain> (Plan 9) | hook `data-reason-for` | web/directory.js:1360 | — | new test: ui/apps/people/components/invite/invite-groups.test.tsx::a ticked rule group shows its rule and the reason
+- [x] people.<domain> (Plan 9) | hook `data-rg` | web/directory.js:1391 | — | new test: ui/apps/people/components/invite/invite-groups.test.tsx::a ticked rule group shows its rule and the reason
 - [ ] people.<domain> (Plan 9) | hook `data-pp-invite-auth` | web/directory.js:1449 | webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | value `data-act="invite-go"` | web/directory.js:1450 | — | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-re` | web/directory.js:1592 | — | new test: —

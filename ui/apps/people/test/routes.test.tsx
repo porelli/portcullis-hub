@@ -8,9 +8,11 @@ import OrgPage from '../app/org/page';
 import PeopleRoute from '../app/people/page';
 import { PEOPLE_ROUTE } from '../app/people/people-route';
 import { makeSession, mockApi, json, renderWithSession } from '../../../packages/ui/test/session-fixture';
+import { directory } from './people-data';
 
 let search = '';
 vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), prefetch: vi.fn() }),
   usePathname: () => '/',
   useSearchParams: () => new URLSearchParams(search),
 }));
@@ -27,7 +29,7 @@ const BOB = makeSession({ ...base, user: 'bob', is_admin: false, roles: { admin:
 const ALICE = makeSession({ ...base, user: 'alice', roles: { admin: true, perms: [] } });
 
 function serve(session: Session) {
-  const fetchMock = mockApi({ 'GET /api/session': () => json(session) });
+  const fetchMock = mockApi({ 'GET /api/session': () => json(session), 'GET /api/directory': () => json(directory()) });
   return () => fetchMock.mock.calls.map(([r]) => `${r.method} ${new URL(r.url).pathname}`);
 }
 
@@ -102,7 +104,9 @@ describe('people routes', () => {
     serve(BOB);
     r = renderWithSession(<PeopleRoute />);
     expect(await screen.findByRole('heading', { level: 1, name: 'People' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Built in Plan 9a' })).toBeInTheDocument();
+    // 9a: the People list (bob can't invite, so no sheet).
+    expect(await screen.findByRole('searchbox', { name: 'Search people' })).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).toBeNull();
     const props = invite.mock.calls[0]![0] as { query: URLSearchParams };
     expect(props.query.get('action')).toBe('new');
     expect(props.query.get('username')).toBe('bob');
