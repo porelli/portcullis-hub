@@ -28,10 +28,24 @@ export const INTRO =
 type Secret = { seq: number; name: string; cfg: VPNDeviceConfig; privateKey: string };
 let secretSeq = 0;
 
+/**
+ * The one configuration on show: show() replaces it (a new panel), and
+ * drop(seq) drops only that one, so a replaced panel's unmount Done never
+ * wipes the configuration that replaced it.
+ */
+export function useShownConfig() {
+  const [secret, setSecret] = React.useState<Secret | null>(null);
+  const show = React.useCallback((name: string, cfg: VPNDeviceConfig, privateKey: string) => {
+    setSecret({ seq: ++secretSeq, name, cfg, privateKey });
+  }, []);
+  const drop = React.useCallback((seq: number) => setSecret((s) => (s && s.seq === seq ? null : s)), []);
+  return { secret, show, drop };
+}
+
 export function VPNPage() {
   const session = useVPNSession();
   const q = useMyVPNDevices();
-  const [secret, setSecret] = React.useState<Secret | null>(null);
+  const { secret, show: showConfig, drop: dropConfig } = useShownConfig();
   const [status, setStatus] = React.useState('');
   const [renaming, setRenaming] = React.useState<VPNDeviceView | null>(null);
   const [rowError, setRowError] = React.useState<{ id: string; text: string } | null>(null);
@@ -39,11 +53,6 @@ export function VPNPage() {
   const remove = useRemoveDevice();
   const view = q.data;
   const startFresh = usePeopleFresh(view?.fresh_auth ?? null);
-
-  const showConfig = React.useCallback((name: string, cfg: VPNDeviceConfig, privateKey: string) => {
-    setSecret({ seq: ++secretSeq, name, cfg, privateKey });
-  }, []);
-  const dropConfig = React.useCallback(() => setSecret(null), []);
 
   const onRenew = (d: VPNDeviceView) => {
     setRowError(null);
@@ -85,7 +94,7 @@ export function VPNPage() {
           name={secret.name}
           cfg={secret.cfg}
           privateKey={secret.privateKey}
-          onDone={dropConfig}
+          onDone={() => dropConfig(secret.seq)}
         />
       ) : null}
       {q.isError ? (

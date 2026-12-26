@@ -19,6 +19,7 @@ import {
   type VPNDeviceView,
   type VPNRenewBody,
 } from '@portcullis/api';
+import { VPN_SESSION_KEY } from './session';
 
 export type { VPNDeviceView };
 export type VPNDevicesView = VPNDevicesPage;
@@ -37,8 +38,18 @@ function useInvalidateDevices() {
   return () => void qc.invalidateQueries({ queryKey: VPN_DEVICES_KEY });
 }
 
+// Add and Remove change the device count, so the session's vpn hint
+// (can_add / why: device_limit) is read again with the list.
+function useInvalidateDevicesAndHint() {
+  const qc = useQueryClient();
+  return () => {
+    void qc.invalidateQueries({ queryKey: VPN_DEVICES_KEY });
+    void qc.invalidateQueries({ queryKey: VPN_SESSION_KEY });
+  };
+}
+
 export function useAddDevice() {
-  const invalidate = useInvalidateDevices();
+  const invalidate = useInvalidateDevicesAndHint();
   return useMutation<VPNDeviceConfig, ApiError, VPNAddBody>({
     mutationFn: async (body) => unwrap<VPNDeviceConfig>(await api.POST('/vpn/api/devices', { body })),
     gcTime: 0,
@@ -66,7 +77,7 @@ export function useRenameDevice() {
 }
 
 export function useRemoveDevice() {
-  const invalidate = useInvalidateDevices();
+  const invalidate = useInvalidateDevicesAndHint();
   return useMutation<void, ApiError, string>({
     mutationFn: async (id) => unwrap<void>(await api.DELETE('/vpn/api/devices/{id}', { params: { path: { id } } })),
     onSuccess: invalidate,

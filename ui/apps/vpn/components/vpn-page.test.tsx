@@ -1,10 +1,13 @@
 import * as React from 'react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { axe } from 'vitest-axe';
 import { READ_ONLY_REASON, cancelFreshAuth } from '@portcullis/ui';
-import { VPNPage, INTRO } from './vpn-page';
-import { AXE, IMPERSONATED, fakePopup, makeVPNSession, renderVPN, serveVPN, writes } from '../test/fixtures';
+import { VPNPage, INTRO, useShownConfig } from './vpn-page';
+import { ConfigPanel } from './config-panel';
+import { AXE, CFG, IMPERSONATED, PRIV, fakePopup, makeVPNSession, renderVPN, serveVPN, writes } from '../test/fixtures';
+
+const PRIV2 = btoa(String.fromCharCode(...new Uint8Array(32).map((_, i) => 0x10 + i)));
 
 afterEach(() => {
   cancelFreshAuth();
@@ -69,6 +72,54 @@ describe('<VPNPage>', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(writes(sent)).toEqual([]);
     expect(screen.getByText('bob-tablet')).toBeInTheDocument();
+  });
+
+  it('a second configuration replaces the first and stays (the old panel drops only its own)', async () => {
+    serveVPN();
+    function Harness() {
+      const { secret, show, drop } = useShownConfig();
+      return (
+        <>
+          <button type="button" onClick={() => show('bob-phone', CFG, PRIV)}>
+            first
+          </button>
+          <button type="button" onClick={() => show('bob-laptop', CFG, PRIV2)}>
+            second
+          </button>
+          {secret ? (
+            <ConfigPanel
+              key={secret.seq}
+              name={secret.name}
+              cfg={secret.cfg}
+              privateKey={secret.privateKey}
+              onDone={() => drop(secret.seq)}
+            />
+          ) : null}
+        </>
+      );
+    }
+    const { container } = renderVPN(<Harness />);
+    fireEvent.click(await screen.findByRole('button', { name: 'first' }));
+    await waitFor(() => expect(container.querySelector('#vpn-config')).toHaveTextContent('bob-phone'));
+    fireEvent.click(screen.getByRole('button', { name: 'second' }));
+    // The replaced panel's unmount Done runs a tick later: the new one stays.
+    await act(() => new Promise((r) => setTimeout(r, 20)));
+    expect(container.querySelector('#vpn-config')).toHaveTextContent('bob-laptop');
+    // Its own Done still drops it.
+    fireEvent.click(screen.getByRole('button', { name: 'Done: I saved it' }));
+    await waitFor(() => expect(container.querySelector('#vpn-config')).toBeNull());
+  });
+
+  it('Remove reads the session again (the add hint follows the device count)', async () => {
+    const sent = serveVPN({ 'DELETE /vpn/api/devices/d2': () => new Response(null, { status: 204 }) });
+    renderVPN(<VPNPage />);
+    await waitFor(() => expect(document.querySelector('[data-vpn-id="d2"]')).not.toBeNull());
+    const sessionReads = () => sent.filter((s) => s.method === 'GET' && s.path === '/vpn/api/session').length;
+    const before = sessionReads();
+    fireEvent.click(screen.getByRole('button', { name: 'Remove bob-laptop…' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Remove bob-laptop?' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Remove' }));
+    await waitFor(() => expect(sessionReads()).toBe(before + 1));
   });
 
   it('a failed read says so, with Try again', async () => {
