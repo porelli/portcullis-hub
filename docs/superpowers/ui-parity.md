@@ -19,8 +19,8 @@ Columns: area | item | old source file:line | old test files | new test.
 | Access (Plan 6) | 49 / 49 |
 | Settings (Plan 7) | 482 / 482 |
 | Audit + confirm page (Plan 8) | 27 / 27 |
-| people.<domain> (Plan 9) | 105 / 456 |
-| Total | 1430 / 1806 |
+| people.<domain> (Plan 9) | 125 / 456 |
+| Total | 1450 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -1417,9 +1417,9 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] people.<domain> (Plan 9) | test `TestImpersonationTimesUTC` | internal/httpapi/webui_impersonation_test.go:717 | webui_impersonation_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | test `TestMySignInMailSection` | internal/httpapi/webui_mail_test.go:39 | webui_mail_test.go | moved from Settings (Plan 7): the people Sign-in page's mail section | new test: —
 - [ ] people.<domain> (Plan 9) | test `TestDirectoryMailSections` | internal/httpapi/webui_mail_test.go:150 | webui_mail_test.go | moved from Settings (Plan 7): People → person's and group's mail sections (directory.js) | new test: —
-- [ ] people.<domain> (Plan 9) | test `TestMyAICardCovers` | internal/httpapi/webui_myai_test.go:55 | webui_myai_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | test `TestMyAICardServerNames` | internal/httpapi/webui_myai_test.go:83 | webui_myai_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | test `TestMyAICardTabs` | internal/httpapi/webui_myai_test.go:113 | webui_myai_test.go | new test: —
+- [x] people.<domain> (Plan 9) | test `TestMyAICardCovers` | internal/httpapi/webui_myai_test.go:55 | webui_myai_test.go | new test: ui/apps/people/components/my-apps/connect-ai-card.test.tsx::covers, one app only, admin URL only for admins and https
+- [x] people.<domain> (Plan 9) | test `TestMyAICardServerNames` | internal/httpapi/webui_myai_test.go:83 | webui_myai_test.go | new test: ui/apps/people/components/my-apps/ai-tabs.test.tsx::Claude Code commands use the unique server names
+- [x] people.<domain> (Plan 9) | test `TestMyAICardTabs` | internal/httpapi/webui_myai_test.go:113 | webui_myai_test.go | new test: ui/apps/people/components/my-apps/ai-tabs.test.tsx::tabs name their panels, one in the tab order, arrow keys, Home and End
 - [x] people.<domain> (Plan 9) | test `TestMyAppsCardJS` | internal/httpapi/webui_myapps_test.go:11 | webui_myapps_test.go | new test: ui/apps/people/components/my-apps/app-card.test.tsx::bare card, VPN only, No access with no link
 - [ ] people.<domain> (Plan 9) | test `TestMySignInPageRendersMockupRows` | internal/httpapi/webui_mysignin_test.go:97 | webui_mysignin_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | test `TestMySignInDownloadDialog` | internal/httpapi/webui_mysignin_test.go:164 | webui_mysignin_test.go | new test: —
@@ -1661,23 +1661,23 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] people.<domain> (Plan 9) | hook `data-domain` | web/impersonation.js:206 | webui_impersonation_test.go | new test: ui/apps/people/test/impersonation-stop-page.test.tsx::every state
 - [x] people.<domain> (Plan 9) | hook `data-imp-nothing` | web/impersonation.js:207 | webui_impersonation_test.go | new test: ui/apps/people/test/impersonation-stop-page.test.tsx::every state
 - [x] people.<domain> (Plan 9) | hook `data-imp-stop-status` | web/impersonation.js:213 | webui_impersonation_test.go | new test: ui/apps/people/test/impersonation-stop-page.test.tsx::every state
-- [ ] people.<domain> (Plan 9) | hook `data-mai-copy` | web/myai.js:75 | webui_myai_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-mai-tabs` | web/myai.js:115 | webui_myai_test.go, webui_mysignin_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-mai-tab` | web/myai.js:119 | webui_myai_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-mai-panel` | web/myai.js:124 | webui_myai_test.go, webui_mysignin_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-mai-client` | web/myai.js:162 | webui_myai_test.go, webui_mysignin_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-mai-conn` | web/myai.js:162 | webui_myai_test.go, webui_mysignin_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-mai-label` | web/myai.js:162 | webui_myai_test.go, webui_mysignin_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-mai-act` | web/myai.js:164 | webui_myai_test.go, webui_mysignin_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-mai-act="disconnect"` | web/myai.js:164 | webui_myai_test.go, webui_mysignin_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-mai-conn-panel` | web/myai.js:165 | webui_myai_test.go, webui_mysignin_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-mai-conn-status` | web/myai.js:165 | webui_myai_test.go, webui_mysignin_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-mai-older` | web/myai.js:202 | webui_myai_test.go, webui_mysignin_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-mai-incomplete` | web/myai.js:203 | webui_myai_test.go, webui_mysignin_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-mai-mine` | web/myai.js:213 | webui_myai_test.go, webui_mysignin_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | id `#mai-title` | web/myai.js:236 | webui_myai_test.go, webui_mysignin_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-mai-act="disconnect-go"` | web/myai.js:384 | webui_myai_test.go, webui_mysignin_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-mai-act="cancel"` | web/myai.js:385 | webui_availability_test.go | new test: —
+- [x] people.<domain> (Plan 9) | hook `data-mai-copy` | web/myai.js:75 | webui_myai_test.go | new test: ui/apps/people/components/my-apps/copy-button.test.tsx::copies the exact string and says so
+- [x] people.<domain> (Plan 9) | hook `data-mai-tabs` | web/myai.js:115 | webui_myai_test.go, webui_mysignin_test.go | new test: ui/apps/people/components/my-apps/ai-tabs.test.tsx::tabs name their panels, one in the tab order, arrow keys, Home and End
+- [x] people.<domain> (Plan 9) | hook `data-mai-tab` | web/myai.js:119 | webui_myai_test.go | new test: ui/apps/people/components/my-apps/ai-tabs.test.tsx::tabs name their panels, one in the tab order, arrow keys, Home and End
+- [x] people.<domain> (Plan 9) | hook `data-mai-panel` | web/myai.js:124 | webui_myai_test.go, webui_mysignin_test.go | new test: ui/apps/people/components/my-apps/ai-tabs.test.tsx::tabs name their panels, one in the tab order, arrow keys, Home and End
+- [x] people.<domain> (Plan 9) | hook `data-mai-client` | web/myai.js:162 | webui_myai_test.go, webui_mysignin_test.go | new test: ui/apps/people/components/my-apps/ai-connections.test.tsx::rows and hooks, Disconnect asks in place, Cancel focused
+- [x] people.<domain> (Plan 9) | hook `data-mai-conn` | web/myai.js:162 | webui_myai_test.go, webui_mysignin_test.go | new test: ui/apps/people/components/my-apps/ai-connections.test.tsx::rows and hooks, Disconnect asks in place, Cancel focused
+- [x] people.<domain> (Plan 9) | hook `data-mai-label` | web/myai.js:162 | webui_myai_test.go, webui_mysignin_test.go | new test: ui/apps/people/components/my-apps/ai-connections.test.tsx::rows and hooks, Disconnect asks in place, Cancel focused
+- [x] people.<domain> (Plan 9) | hook `data-mai-act` | web/myai.js:164 | webui_myai_test.go, webui_mysignin_test.go | new test: ui/apps/people/components/my-apps/ai-connections.test.tsx::rows and hooks, Disconnect asks in place, Cancel focused
+- [x] people.<domain> (Plan 9) | value `data-mai-act="disconnect"` | web/myai.js:164 | webui_myai_test.go, webui_mysignin_test.go | new test: ui/apps/people/components/my-apps/ai-connections.test.tsx::rows and hooks, Disconnect asks in place, Cancel focused
+- [x] people.<domain> (Plan 9) | hook `data-mai-conn-panel` | web/myai.js:165 | webui_myai_test.go, webui_mysignin_test.go | new test: ui/apps/people/components/my-apps/ai-connections.test.tsx::rows and hooks, Disconnect asks in place, Cancel focused
+- [x] people.<domain> (Plan 9) | hook `data-mai-conn-status` | web/myai.js:165 | webui_myai_test.go, webui_mysignin_test.go | new test: ui/apps/people/components/my-apps/ai-connections.test.tsx::rows and hooks, Disconnect asks in place, Cancel focused
+- [x] people.<domain> (Plan 9) | hook `data-mai-older` | web/myai.js:202 | webui_myai_test.go, webui_mysignin_test.go | new test: ui/apps/people/components/my-apps/ai-connections.test.tsx::activity: three, All, older and incomplete, the confirm link only for a valid id
+- [x] people.<domain> (Plan 9) | hook `data-mai-incomplete` | web/myai.js:203 | webui_myai_test.go, webui_mysignin_test.go | new test: ui/apps/people/components/my-apps/ai-connections.test.tsx::activity: three, All, older and incomplete, the confirm link only for a valid id
+- [x] people.<domain> (Plan 9) | hook `data-mai-mine` | web/myai.js:213 | webui_myai_test.go, webui_mysignin_test.go | new test: ui/apps/people/components/my-apps/ai-connections.test.tsx::rows and hooks, Disconnect asks in place, Cancel focused
+- [x] people.<domain> (Plan 9) | id `#mai-title` | web/myai.js:236 | webui_myai_test.go, webui_mysignin_test.go | new test: ui/apps/people/components/my-apps/connect-ai-card.test.tsx::covers, one app only, admin URL only for admins and https
+- [x] people.<domain> (Plan 9) | value `data-mai-act="disconnect-go"` | web/myai.js:384 | webui_myai_test.go, webui_mysignin_test.go | new test: ui/apps/people/components/my-apps/ai-connections.test.tsx::rows and hooks, Disconnect asks in place, Cancel focused
+- [x] people.<domain> (Plan 9) | value `data-mai-act="cancel"` | web/myai.js:385 | webui_availability_test.go | new test: ui/apps/people/components/my-apps/ai-connections.test.tsx::rows and hooks, Disconnect asks in place, Cancel focused
 - [x] people.<domain> (Plan 9) | hook `data-ma-input` | web/myapps.js:85 | webui_filesharing_test.go, webui_myapps_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: ui/apps/people/components/my-apps/entry-row.test.tsx::controls by type with their constraints
 - [x] people.<domain> (Plan 9) | hook `data-ma-type` | web/myapps.js:85 | webui_filesharing_test.go, webui_myapps_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: ui/apps/people/components/my-apps/entry-row.test.tsx::controls by type with their constraints
 - [x] people.<domain> (Plan 9) | hook `data-ma-app` | web/myapps.js:111 | webui_filesharing_test.go, webui_myapps_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: ui/apps/people/components/my-apps/app-card.test.tsx::bare card, VPN only, No access with no link

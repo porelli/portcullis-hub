@@ -18,6 +18,7 @@ import { Button, EmptyState, Skeleton } from '@portcullis/ui';
 import { ME_AI_KEY, refusalText, useMyApps } from '../../lib/my-apps/queries';
 import { aiApps } from '../../lib/my-apps/ai';
 import { AppCard } from './app-card';
+import { ConnectAICard } from './connect-ai-card';
 
 /** The "Connect your AI" card is drawn (the old hasCard). */
 export function hasAICard(view: MyAppsView | undefined): boolean {
@@ -59,7 +60,11 @@ export function MyAppsPage() {
         </Button>
       </div>
       <p className="ma-intro text-sm">Administrators set most values; the ones with an input are yours to enter.</p>
-      {hasAICard(view) ? <div data-mai-box="" /> : null}
+      {view && hasAICard(view) ? (
+        <div data-mai-box="">
+          <ConnectAICard view={view} />
+        </div>
+      ) : null}
       <div data-ma-list="" className="space-y-4">
         {apps.isPending ? (
           <div className="space-y-3" aria-busy="true" aria-label="Loading your apps">
