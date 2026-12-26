@@ -1271,7 +1271,7 @@ var ErrNotFound = &StatusError{Status: http.StatusNotFound, Err: errors.New("not
 const (
 	KindFreshAuthRequired = "fresh_auth_required" // freshauth.ErrRequired
 	KindInUse             = "in_use"              // ErrInUse: something uses what the change concerns (InUse)
-	KindImpersonating     = "impersonating"       // set by RefuseWhileImpersonated only
+	KindImpersonating     = "impersonating"       // ErrImpersonating; RefuseWhileImpersonated sets it too
 	KindLastAdminMethod   = "last_admin_method"   // ErrLastAdminMethod: no administrator could sign in to the Hub afterwards
 	KindTypedMismatch     = "typed_mismatch"      // ErrTypedMismatch: "type <check> to confirm" (409)
 	// ErrZoneSigningNeedsConfirm: turning DNSSEC signing on would sign a
@@ -1279,6 +1279,11 @@ const (
 	// request didn't name it in confirm_zone_signing (409; ZoneOf).
 	KindZoneSigningNeedsConfirm = "zone_signing_needs_confirm" // = domains.KindZoneSigningNeedsConfirm
 )
+
+// ErrImpersonating marks a refusal because the caller is signed in as
+// someone else: a fresh-sign-in proof whose ID token carries act or
+// pc_imp (freshauth.Result.Impersonated; KindImpersonating, 403).
+var ErrImpersonating = errors.New("signed in as someone else")
 
 // ErrZoneSigningNeedsConfirm: see KindZoneSigningNeedsConfirm.
 var ErrZoneSigningNeedsConfirm = errors.New("zone signing needs confirmation")
@@ -1388,6 +1393,8 @@ func KindOf(err error) string {
 		return ""
 	}
 	switch {
+	case errors.Is(err, ErrImpersonating):
+		return KindImpersonating
 	case errors.Is(err, freshauth.ErrRequired):
 		return KindFreshAuthRequired
 	case errors.Is(err, ErrInUse):

@@ -595,6 +595,11 @@ func (h *Hub) verifyTouch(ctx context.Context, listener string, proof freshauth.
 	if !strings.EqualFold(r.User, user) {
 		return nil, &touchRefused{errFreshAuth, "the proof is another person's"}
 	}
+	// A touch made in a session as someone else never starts one (the
+	// same refusal as checkFreshAuthOn's: Plan 9.0 Task 1).
+	if r.Impersonated {
+		return nil, &touchRefused{errFreshImpersonated, reasonImpersonated}
+	}
 	h.mu.RLock()
 	on := h.st.SignIn.MethodsOn()
 	h.mu.RUnlock()

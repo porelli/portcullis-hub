@@ -25,6 +25,9 @@ func (f *vpnFresh) Verify(_ context.Context, p freshauth.Proof, user string) (*f
 		return &freshauth.Result{User: user, AuthTime: f.now().Add(-6 * time.Minute), Method: "security_key"}, nil
 	case "bob":
 		return &freshauth.Result{User: "bob", AuthTime: f.now(), Method: "security_key"}, nil
+	case "imp":
+		// A sign-in made in a session as someone else (pc_imp).
+		return &freshauth.Result{User: user, AuthTime: f.now(), Method: "security_key", Impersonated: true}, nil
 	}
 	return nil, &freshauth.Error{Reason: "bad code"}
 }

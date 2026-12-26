@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http/httptest"
@@ -29,7 +30,7 @@ func getSession(t *testing.T, srv *httptest.Server, user string, hdr map[string]
 
 // sessionKeys are GET /api/session's keys, exactly (contract §5.1).
 var sessionKeys = []string{"listener", "domain", "hub_url", "people_url", "portal_name", "user", "email",
-	"is_admin", "bootstrap_admin", "impersonation", "fresh_auth", "time_zone", "metrics_url"}
+	"is_admin", "bootstrap_admin", "roles", "impersonation", "fresh_auth", "time_zone", "metrics_url"}
 
 // TestSessionMetricsURL: the Hub listener names Grafana's usage
 // dashboard on metrics.<domain>; the people listener names none.
@@ -182,7 +183,8 @@ func TestSessionImpersonation(t *testing.T) {
 		t.Errorf("session holds the impersonation id: %s", raw)
 	}
 	imp, _ := v["impersonation"].(map[string]any)
-	if len(imp) != 3 || imp["admin"] != "root" || imp["target"] != "alice" || imp["expires_at"] != out.Until.UTC().Format("2006-01-02T15:04:05Z") {
+	if len(imp) != 4 || imp["admin"] != "root" || imp["target"] != "alice" || imp["expires_at"] != out.Until.UTC().Format("2006-01-02T15:04:05Z") ||
+		imp["reason"] != "checking quota" {
 		t.Errorf("impersonation = %v", v["impersonation"])
 	}
 	if v["user"] != "alice" || v["is_admin"] != false {
@@ -192,6 +194,123 @@ func TestSessionImpersonation(t *testing.T) {
 		if v, _ := getSession(t, e.people, c[0], map[string]string{ImpersonationHeader: c[1]}); v["impersonation"] != nil {
 			t.Errorf("%s with %q: impersonation = %v, want null", c[0], c[1], v["impersonation"])
 		}
+	}
+}
+
+// allPerms is what an administrator holds (perms(c)): the five, sorted.
+var allPerms = []any{"edit_details", "invite", "remove", "sign_in_help", "ssh_access"}
+
+// sessionRolesOf is v's roles, checked to be exactly {admin, perms}.
+func sessionRolesOf(t *testing.T, who string, v map[string]any) (bool, []any) {
+	t.Helper()
+	roles, ok := v["roles"].(map[string]any)
+	if !ok || len(roles) != 2 {
+		t.Fatalf("%s: roles = %#v, want {admin, perms}", who, v["roles"])
+	}
+	admin, aok := roles["admin"].(bool)
+	perms, pok := roles["perms"].([]any)
+	if !aok || !pok {
+		t.Fatalf("%s: roles = %#v (perms must be an array, never null)", who, roles)
+	}
+	return admin, perms
+}
+
+// TestSessionRoles (Plan 9.0 Task 1): roles is the caller's own
+// GET /api/directory/me admin and perms (the people nav's hint; every
+// route still checks): none, all five through a permission group, an
+// administrator's five; the Hub listener is admins only (the five); with
+// no Directory, none.
+func TestSessionRoles(t *testing.T) {
+	e := newImpEnv(t)
+	// dana gets helpers, the group every delegated permission names
+	// (sign_in_help moves off hr: bob holds none).
+	e.ll.AddGroup("helpers")
+	e.ll.AddMember("helpers", "dana")
+	for _, p := range allPerms {
+		mustDo(t, e.hub, "root", "PUT", "/api/directory/permissions/"+p.(string), `{"group":"helpers"}`, 200)
+	}
+	for _, c := range []struct {
+		srv   *httptest.Server
+		who   string
+		admin bool
+		perms []any
+	}{
+		{e.people, "bob", false, []any{}},
+		{e.people, "alice", false, []any{}},
+		{e.people, "dana", false, allPerms},
+		{e.people, "ann", true, allPerms},
+		{e.hub, "root", true, allPerms},
+	} {
+		v, raw := getSession(t, c.srv, c.who, nil)
+		checkSessionKeys(t, v)
+		checkNoSecrets(t, raw)
+		admin, perms := sessionRolesOf(t, c.who, v)
+		if admin != c.admin || fmt.Sprint(perms) != fmt.Sprint(c.perms) {
+			t.Errorf("%s: roles = {%v %v}, want {%v %v}", c.who, admin, perms, c.admin, c.perms)
+		}
+		if c.srv == e.people {
+			// The same facts as GET /api/directory/me's.
+			var me struct {
+				Admin bool  `json:"admin"`
+				Perms []any `json:"perms"`
+			}
+			json.Unmarshal([]byte(mustDo(t, e.people, c.who, "GET", "/api/directory/me", "", 200)), &me)
+			if me.Admin != admin || fmt.Sprint(me.Perms) != fmt.Sprint(perms) || v["is_admin"] != admin {
+				t.Errorf("%s: roles {%v %v} differ from /api/directory/me %+v (is_admin %v)", c.who, admin, perms, me, v["is_admin"])
+			}
+		}
+	}
+	// No Directory: the people listener's roles are none.
+	s := &Server{Hub: e.s.Hub}
+	req := httptest.NewRequest("GET", "/api/session", nil)
+	req.Header.Set("X-Forwarded-User", "dana")
+	req = req.WithContext(context.WithValue(req.Context(), peopleKey{}, true))
+	w := httptest.NewRecorder()
+	s.handleSession(w, req)
+	var v map[string]any
+	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &v) != nil {
+		t.Fatalf("no directory: %d %s", w.Code, w.Body.String())
+	}
+	if admin, perms := sessionRolesOf(t, "no directory", v); admin || len(perms) != 0 || v["is_admin"] != false {
+		t.Errorf("no directory: roles = %v", v["roles"])
+	}
+}
+
+// TestSessionImpersonationReason (Plan 9.0 Task 1): the impersonated
+// browser's session carries the reason the administrator gave, byte for
+// byte (the UI draws it as text), and no fresh-auth client (no fresh
+// sign-in starts while signed in as someone else); without the
+// impersonation fresh_auth is there as before.
+func TestSessionImpersonationReason(t *testing.T) {
+	e := newImpEnv(t)
+	const reason = `checking <i>his</i> calendar sync`
+	r, b := doH(t, e.people, "root", "POST", "/api/directory/users/bob/impersonation",
+		`{"reason":"checking <i>his</i> calendar sync","code":"c","code_verifier":"v","nonce":"n"}`,
+		map[string]string{"X-Forwarded-Access-Token": testJWT(`{"sid":"sid-root"}`)})
+	if r.StatusCode != 200 {
+		t.Fatalf("start = %d %s", r.StatusCode, b)
+	}
+	var out hub.StartedImpersonation
+	if err := json.Unmarshal([]byte(b), &out); err != nil {
+		t.Fatal(err)
+	}
+	v, raw := getSession(t, e.people, "bob", map[string]string{ImpersonationHeader: out.ID})
+	checkSessionKeys(t, v)
+	checkNoSecrets(t, raw)
+	imp, _ := v["impersonation"].(map[string]any)
+	if imp["reason"] != reason || imp["admin"] != "root" || imp["target"] != "bob" {
+		t.Errorf("impersonation = %#v, want the reason %q", v["impersonation"], reason)
+	}
+	if fa, ok := v["fresh_auth"]; !ok || fa != nil {
+		t.Errorf("impersonating: fresh_auth = %#v, want null", v["fresh_auth"])
+	}
+	// bob's own session (no impersonation header): fresh_auth as before.
+	v, _ = getSession(t, e.people, "bob", nil)
+	if v["impersonation"] != nil {
+		t.Errorf("own session: impersonation = %v", v["impersonation"])
+	}
+	if fa, _ := v["fresh_auth"].(map[string]any); len(fa) != 3 {
+		t.Errorf("own session: fresh_auth = %#v", v["fresh_auth"])
 	}
 }
 

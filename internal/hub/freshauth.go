@@ -3,6 +3,7 @@ package hub
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -320,6 +321,16 @@ var errFreshAuth = &StatusError{Status: 403, Err: freshauth.ErrRequired}
 // place, the token endpoint unreachable: C-M7): 503, generic text.
 var errFreshAuthUnavailable = &StatusError{Status: 503, Err: errors.New("fresh sign-in can't be checked right now: try again later")}
 
+// errFreshImpersonated is the answer to a proof whose sign-in ran in a
+// session as someone else (freshauth.Result.Impersonated: the ID token
+// carries act or pc_imp): 403, kind impersonating (Plan 9.0 Task 1).
+// Every action a fresh sign-in approves refuses it (checkFreshAuthOn,
+// verifyTouch); the SSH certificate path keeps its own pinned text.
+var errFreshImpersonated = &StatusError{Status: 403, Err: fmt.Errorf("%w: a fresh sign-in can't be made while signed in as someone else", ErrImpersonating)}
+
+// reasonImpersonated is the audit's reason for errFreshImpersonated.
+const reasonImpersonated = "impersonated session"
+
 // checkFreshAuth verifies p for user (the people listener) outside mu,
 // governed by g. Every failure — no verifier, the Keycloak client not
 // (yet) in place (freshAuthReady), no governing template, a refused
@@ -357,6 +368,11 @@ func (h *Hub) checkFreshAuthOn(ctx context.Context, listener string, g freshGov,
 	}
 	r, err := f.Verify(ctx, p, strings.ToLower(user))
 	if err == nil && r != nil {
+		// A sign-in made as someone else never approves anything, on
+		// any listener or route (Plan 9.0 Task 1).
+		if r.Impersonated {
+			return nil, reasonImpersonated, errFreshImpersonated
+		}
 		return h.freshMethodAccepted(g, r)
 	}
 	var fe *freshauth.Error
