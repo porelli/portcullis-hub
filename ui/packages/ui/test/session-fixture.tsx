@@ -20,6 +20,7 @@ export function makeSession(over: Partial<Session> = {}): Session {
     email: 'alice@example.test',
     is_admin: true,
     bootstrap_admin: false,
+    roles: null,
     impersonation: null,
     fresh_auth: null,
     time_zone: 'UTC',
@@ -32,6 +33,7 @@ export const IMPERSONATING = {
   admin: 'root-admin',
   target: 'bob',
   expires_at: '2030-01-01T12:30:00Z',
+  reason: 'checking quota',
 };
 
 export type Route = (req: Request) => Response | Promise<Response>;

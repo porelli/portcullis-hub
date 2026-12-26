@@ -26,15 +26,24 @@ export {
   AppShell,
   FOCUSED_PATHS,
   isFocusedPath,
+  BARE_PATHS,
+  isBarePath,
   type AppShellProps,
   type NavItem,
   type NavBadge,
 } from './shell/app-shell';
-export { ImpersonationBanner, ImpersonationStop } from './shell/impersonation-banner';
+export {
+  ImpersonationBanner,
+  ImpersonationStop,
+  useStopImpersonation,
+  submitSignOut,
+  addReferrerMeta,
+  type StopOutcome,
+} from './shell/impersonation-banner';
 export { usePoll, useDocumentVisible } from './shell/use-poll';
 export { useQueryParam } from './shell/query-param';
 export { useLegacyRedirect } from './shell/legacy-redirect';
-export { AppProviders, createQueryClient } from './shell/providers';
+export { AppProviders, createQueryClient, type AppProvidersProps } from './shell/providers';
 export {
   freshAuth,
   cancelFreshAuth,
@@ -58,3 +67,38 @@ export {
 export { ConfirmPage } from './confirm/confirm-page';
 export { ID_RE, matches, relativeIn, FINAL, finalWords, type FinalWords } from './confirm/confirm-model';
 export { prettyJSONText } from './confirm/pretty-json';
+export { rolesOf, useRoles, has, PERMS, type Perm, type Roles } from './people/roles';
+export { PEOPLE_NAV, peopleNav, otherSites } from './people/nav';
+export { PeopleShell, type PeopleShellProps } from './people/people-shell';
+export { UserMenu, type UserMenuProps } from './people/user-menu';
+export { SignOutForm, type SignOutFormProps } from './people/sign-out';
+export { OtherSites } from './people/other-sites';
+export { personHref, groupHref, peopleAbs, hubHref, hubLinkProps, peopleRefHref } from './people/links';
+export { safeURL } from './lib/safe-url';
+// The people kit (Plan 9.0 Task 5): 9a–9g build on these.
+export { ShownOnceSecret, PD_DIALOG_CLOSE, PD_DIALOG_TITLE_ID, type ShownOnceSecretProps } from './people/shown-once';
+export { putShownOnce, takeShownOnce, SHOWN_ONCE_FLASH_MS, type ShownOnceBox } from './people/shown-once-flash';
+export { useDay, dayIn, utcHHMM } from './people/time';
+export {
+  useDirectory,
+  invalidateDirectory,
+  fetchDirectory,
+  pickSource,
+  DIRECTORY_KEY,
+  type AnyDirectoryView,
+  type DirectoryPeopleView,
+} from './people/directory';
+export {
+  pickMatches,
+  pickProblem,
+  pickCanonical,
+  PICK_MAX,
+  type PickKind,
+  type PickSource,
+  type PickPerson,
+  type PickGroup,
+  type PickProblem,
+  type PickOptions,
+} from './people/pick';
+export { PickInput, type PickInputProps } from './people/pick-input';
+export { usePeopleFresh, IMPERSONATING_FRESH_TEXT } from './people/fresh';

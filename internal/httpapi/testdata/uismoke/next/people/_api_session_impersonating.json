@@ -8,7 +8,8 @@
   "email": "anna@example.org",
   "is_admin": false,
   "bootstrap_admin": false,
-  "impersonation": { "admin": "admin", "target": "anna", "expires_at": "2026-12-22T11:55:00Z" },
+  "roles": {"admin": false, "perms": []},
+  "impersonation": { "admin": "admin", "target": "anna", "expires_at": "2026-12-22T11:55:00Z", "reason": "" },
   "fresh_auth": null,
   "time_zone": "UTC",
   "metrics_url": ""

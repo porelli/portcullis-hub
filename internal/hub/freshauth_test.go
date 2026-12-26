@@ -340,3 +340,104 @@ func TestFreshAuthRefusedUntilClientInPlace(t *testing.T) {
 }
 
 type errBox struct{ err error }
+
+// impersonatedFA accepts every proof as a strong sign-in made in a
+// session as someone else (the ID token carries pc_imp).
+type impersonatedFA struct{ fakeFreshAuth }
+
+func (f *impersonatedFA) Verify(_ context.Context, p freshauth.Proof, user string) (*freshauth.Result, error) {
+	f.calls.Add(1)
+	return &freshauth.Result{User: user, AuthTime: time.Now(), Method: "security_key", Impersonated: true}, nil
+}
+
+// checkImpersonatedRefusal: err is the impersonation refusal (403, kind
+// impersonating, never fresh_auth_required, never the proof's text).
+func checkImpersonatedRefusal(t *testing.T, what string, err error) {
+	t.Helper()
+	if statusOf(err) != 403 || KindOf(err) != KindImpersonating || !errors.Is(err, ErrImpersonating) || errors.Is(err, freshauth.ErrRequired) {
+		t.Errorf("%s: %v (status %d, kind %q), want 403 kind %q", what, err, statusOf(err), KindOf(err), KindImpersonating)
+	}
+	for _, s := range []string{testProof.Code, testProof.CodeVerifier, testProof.Nonce, impProof.Code, impProof.CodeVerifier, impProof.Nonce} {
+		if err != nil && strings.Contains(err.Error(), s) {
+			t.Errorf("%s: the refusal carries the proof: %v", what, err)
+		}
+	}
+}
+
+// TestFreshAuthRefusesImpersonatedProof (Plan 9.0 Task 1): a proof whose
+// ID token says the sign-in ran as someone else is refused by
+// checkFreshAuthOn on every listener — 403, kind impersonating — and no
+// accepted proof comes back for the caller to act on; the VPN page's
+// add and renew and the impersonation start (its own touch check) refuse
+// it the same way and change nothing.
+func TestFreshAuthRefusesImpersonatedProof(t *testing.T) {
+	f := newFixture(t)
+	f.h.freshAuthReady.Store(true)
+	for _, l := range []string{ListenerPeople, ListenerHub} {
+		fa := &impersonatedFA{}
+		f.h.SetFreshAuth(l, fa)
+		gov := govCore("people")
+		if l == ListenerHub {
+			gov = govCore("hub")
+		}
+		res, reason, err := f.h.checkFreshAuthOn(context.Background(), l, gov, testProof, "alice")
+		checkImpersonatedRefusal(t, l, err)
+		if res != nil {
+			t.Errorf("%s: an impersonated proof came back accepted: %+v", l, res)
+		}
+		if reason != "impersonated session" {
+			t.Errorf("%s: reason = %q", l, reason)
+		}
+		if !isRefusal(err) {
+			t.Errorf("%s: not counted as the caller's refusal", l)
+		}
+		if fa.calls.Load() != 1 {
+			t.Errorf("%s: %d verifications", l, fa.calls.Load())
+		}
+		// The same proof without pc_imp passes (the refusal is the one
+		// difference).
+		f.h.SetFreshAuth(l, &fakeFreshAuth{})
+		if res, _, err := f.h.checkFreshAuthOn(context.Background(), l, gov, testProof, "alice"); err != nil || res == nil {
+			t.Errorf("%s: plain proof refused: %v", l, err)
+		}
+	}
+
+	t.Run("vpn", func(t *testing.T) {
+		v := newDeviceFixture(t, nil)
+		ctx := context.Background()
+		imp := freshauth.Proof{Code: "imp", CodeVerifier: "v", Nonce: "n"}
+		_, err := v.h.AddVPNDevice(ctx, "alice", "laptop", keyOf(2), imp)
+		checkImpersonatedRefusal(t, "add", err)
+		if n := len(v.h.VPNDevices(ctx, "alice")); n != 0 {
+			t.Fatalf("add: %d devices after the refusal", n)
+		}
+		if _, err := v.h.AddVPNDevice(ctx, "alice", "laptop", keyOf(2), okProof); err != nil {
+			t.Fatal(err)
+		}
+		id := v.h.VPNDevices(ctx, "alice")[0].ID
+		_, err = v.h.RenewVPNDevice(ctx, "alice", id, keyOf(5), imp)
+		checkImpersonatedRefusal(t, "renew", err)
+		v.h.mu.RLock()
+		d := v.h.st.VPN.Devices[0]
+		v.h.mu.RUnlock()
+		if d.PublicKey != keyOf(2) {
+			t.Errorf("renew: the key changed after the refusal: %+v", d)
+		}
+	})
+
+	t.Run("impersonation start", func(t *testing.T) {
+		x := newImpFixture(t)
+		x.h.SetFreshAuth(ListenerPeople, &impersonatedFA{})
+		_, err := x.start("root", "alice", "checking quota")
+		checkImpersonatedRefusal(t, "start", err)
+		if v := x.h.Impersonations(); len(v.Running) != 0 {
+			t.Errorf("start: running after the refusal: %+v", v.Running)
+		}
+		x.kc.mu.Lock()
+		acts := len(x.kc.actions)
+		x.kc.mu.Unlock()
+		if acts != 0 {
+			t.Errorf("start: Keycloak was called (%d)", acts)
+		}
+	})
+}

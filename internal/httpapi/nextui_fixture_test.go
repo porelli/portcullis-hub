@@ -194,8 +194,14 @@ func TestUIFixtureNetworkAgrees(t *testing.T) {
 		Providers []hub.DNSProvider `json:"providers"`
 	}
 	read("hub/_api_domains_providers.json", &prov)
-	got, _ := json.Marshal(prov.Providers)
-	want, _ := json.Marshal(hub.DNSProviders)
+	got, err := json.Marshal(prov.Providers)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, err := json.Marshal(hub.DNSProviders)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if !bytes.Equal(got, want) {
 		t.Errorf("_api_domains_providers.json is not hub.DNSProviders:\n got %s\nwant %s", got, want)
 	}
@@ -204,8 +210,14 @@ func TestUIFixtureNetworkAgrees(t *testing.T) {
 		Notes    []hub.LocalNetNote `json:"notes"`
 	}
 	read("hub/_api_settings_local-networks.json", &ln)
-	gotN, _ := json.Marshal(ln.Notes)
-	wantN, _ := json.Marshal(hub.LocalNetworkNotes(ln.Networks))
+	gotN, err := json.Marshal(ln.Notes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantN, err := json.Marshal(hub.LocalNetworkNotes(ln.Networks))
+	if err != nil {
+		t.Fatal(err)
+	}
 	if string(wantN) == "null" {
 		wantN = []byte("[]")
 	}
@@ -376,9 +388,14 @@ func TestUIFixtureHubSessions(t *testing.T) {
 		if err := json.Unmarshal(b, &raw); err != nil {
 			t.Fatalf("%s: %v", listener, err)
 		}
-		want, _ := json.Marshal(sessionView{})
+		want, err := json.Marshal(sessionView{})
+		if err != nil {
+			t.Fatal(err)
+		}
 		var fields map[string]json.RawMessage
-		json.Unmarshal(want, &fields)
+		if err := json.Unmarshal(want, &fields); err != nil {
+			t.Fatal(err)
+		}
 		for k := range fields {
 			if _, ok := raw[k]; !ok {
 				t.Errorf("%s session mock lacks %q", listener, k)
@@ -393,5 +410,75 @@ func TestUIFixtureHubSessions(t *testing.T) {
 		if v.Listener != listener || len(v.PortalName) != 60 || len(v.User) != 60 || len(v.Email) != 60 {
 			t.Errorf("%s session mock: listener %q, portal name %d chars, user %d, email %d (want 60)", listener, v.Listener, len(v.PortalName), len(v.User), len(v.Email))
 		}
+	}
+}
+
+// TestUIFixtureHubSessionScenarios: every /api/session mock of either
+// listener (_api_session*.json: the default, Plan 8's impersonating anna,
+// Plan 9.0's bob, dana, alice and alice-as-bob, routed per scenario by
+// ui/e2e/people-fixtures.ts) is a sessionView with no unknown field and
+// every key present, roles and a running impersonation's keys included,
+// on its own listener.
+func TestUIFixtureHubSessionScenarios(t *testing.T) {
+	keysOf := func(v any) map[string]json.RawMessage {
+		b, _ := json.Marshal(v)
+		var m map[string]json.RawMessage
+		json.Unmarshal(b, &m)
+		return m
+	}
+	lacks := func(name, where string, raw json.RawMessage, want map[string]json.RawMessage) {
+		var got map[string]json.RawMessage
+		if err := json.Unmarshal(raw, &got); err != nil {
+			t.Errorf("%s: %s: %v", name, where, err)
+			return
+		}
+		for k := range want {
+			if _, ok := got[k]; !ok {
+				t.Errorf("%s lacks %s%q", name, where, k)
+			}
+		}
+	}
+	seen := 0
+	for _, listener := range []string{"hub", "people"} {
+		names, err := filepath.Glob(filepath.Join(nextFixtureDir, listener, "_api_session*.json"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, path := range names {
+			name := listener + "/" + filepath.Base(path)
+			seen++
+			b, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			lacks(name, "", b, keysOf(sessionView{}))
+			dec := json.NewDecoder(bytes.NewReader(b))
+			dec.DisallowUnknownFields()
+			var v sessionView
+			if err := dec.Decode(&v); err != nil {
+				t.Errorf("%s: %v", name, err)
+				continue
+			}
+			if v.Listener != listener {
+				t.Errorf("%s: listener %q", name, v.Listener)
+			}
+			var top map[string]json.RawMessage
+			json.Unmarshal(b, &top)
+			if v.Roles == nil {
+				t.Errorf("%s: roles is null (the nav reads it)", name)
+			} else {
+				lacks(name, "roles.", top["roles"], keysOf(sessionRoles{}))
+			}
+			if v.Impersonation != nil {
+				lacks(name, "impersonation.", top["impersonation"], keysOf(sessionImpersonation{}))
+				if v.FreshAuth != nil {
+					t.Errorf("%s: fresh_auth while impersonating", name)
+				}
+			}
+		}
+	}
+	// hub, people, people's impersonating (Plan 8) and bob, dana, alice, imp (Plan 9.0).
+	if seen < 7 {
+		t.Errorf("%d session mocks, want at least 7", seen)
 	}
 }

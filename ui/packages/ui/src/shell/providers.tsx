@@ -21,12 +21,24 @@ export function createQueryClient(): QueryClient {
   });
 }
 
-export function AppProviders({ children }: { children: React.ReactNode }) {
+export interface AppProvidersProps {
+  children: React.ReactNode;
+  /**
+   * Drawn above the session gate (the people app's impersonation banner, so
+   * it can say "Couldn't check…" above the session error). The Hub passes none.
+   */
+  banner?: React.ReactNode;
+  /** The children render without the session gate (SessionProvider's `ungated`: the people Stop page). */
+  ungated?: boolean;
+}
+
+export function AppProviders({ children, banner, ungated }: AppProvidersProps) {
   const [client] = React.useState(createQueryClient);
   return (
     <QueryClientProvider client={client}>
       <ThemeProvider>
-        <SessionProvider>
+        {banner}
+        <SessionProvider ungated={ungated}>
           <ConfirmProvider>
             <TypedConfirmProvider>{children}</TypedConfirmProvider>
           </ConfirmProvider>

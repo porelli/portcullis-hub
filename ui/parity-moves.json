@@ -26,5 +26,29 @@
   "Settings (Plan 7) | test `TestDirectoryMailSections`": {
     "to": "people.<domain> (Plan 9)",
     "why": "People → person's and group's mail sections (directory.js)"
+  },
+  "people.<domain> (Plan 9) | test `TestDoctorFindingsFor`": {
+    "to": "Doctor + Usage + Live (Plan 5)",
+    "why": "the Doctor line on the instance page"
+  },
+  "people.<domain> (Plan 9) | test `TestIndexFileSharingTab`": {
+    "to": "Apps, Marketplace, instance pages (Plan 3)",
+    "why": "the instance page's File sharing tab"
+  },
+  "people.<domain> (Plan 9) | test `TestRowGroupErrorJS`": {
+    "to": "Apps, Marketplace, instance pages (Plan 3)",
+    "why": "the instance Settings tab's row group check (settings.js)"
+  },
+  "people.<domain> (Plan 9) | test `TestSettingsSwitch`": {
+    "to": "Settings (Plan 7)",
+    "why": "Settings → Sign-in → signing in as someone else"
+  },
+  "people.<domain> (Plan 9) | test `TestSettingsLimitsForm`": {
+    "to": "Settings (Plan 7)",
+    "why": "Settings → Sign-in limits"
+  },
+  "people.<domain> (Plan 9) | test `TestSignInEditorMarksCodeOnly`": {
+    "to": "Settings (Plan 7)",
+    "why": "Settings → Sign-in rule editor"
   }
 }

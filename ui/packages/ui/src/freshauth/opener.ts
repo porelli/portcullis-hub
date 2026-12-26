@@ -80,7 +80,9 @@ export type FreshAuthFailure =
   | 'timeout'
   | 'closed'
   | 'incomplete'
-  | 'cancelled';
+  | 'cancelled'
+  // A fresh sign-in asked for while impersonating (people/fresh.ts): nothing opened.
+  | 'impersonating';
 
 /** A flow that ended without an answer; message is the text to show ('' for cancelled). */
 export class FreshAuthError extends Error {

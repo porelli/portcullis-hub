@@ -20,5 +20,5 @@ export function PeopleHome() {
   }, [target]);
 
   if (target !== null) return null;
-  return <Placeholder title="People" />;
+  return <Placeholder title="People" plan="9a" />;
 }

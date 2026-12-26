@@ -1,0 +1,16 @@
+{
+  "listener": "people",
+  "domain": "example.org",
+  "hub_url": "{{HUB_URL}}",
+  "people_url": "{{PEOPLE_URL}}",
+  "portal_name": "Example",
+  "user": "alice",
+  "email": "alice@example.org",
+  "is_admin": true,
+  "bootstrap_admin": false,
+  "roles": {"admin": true, "perms": ["edit_details", "invite", "remove", "sign_in_help", "ssh_access"]},
+  "impersonation": null,
+  "fresh_auth": null,
+  "time_zone": "UTC",
+  "metrics_url": ""
+}

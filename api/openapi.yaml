@@ -8455,11 +8455,22 @@ components:
         bootstrap_admin:
           type: boolean
           description: user is LLDAP's bootstrap admin (case-insensitive).
+        roles:
+          description: >-
+            What the people nav draws: a hint, every route still checks.
+            The Hub always sends it; the UI treats a missing or null value
+            as no roles.
+          oneOf:
+            - $ref: "#/components/schemas/SessionRoles"
+            - type: "null"
         impersonation:
           oneOf:
             - $ref: "#/components/schemas/SessionImpersonation"
             - type: "null"
         fresh_auth:
+          description: >-
+            The listener's fresh-auth client; null without one, and null
+            while impersonating (no fresh sign-in starts then).
           oneOf:
             - $ref: "#/components/schemas/SessionFreshAuth"
             - type: "null"
@@ -8474,7 +8485,25 @@ components:
             Grafana's usage dashboard, https://metrics.<domain>/d/portcullis-usage,
             on the Hub listener; "" on the people listener (and without a
             domain).
-      required: [listener, domain, hub_url, people_url, portal_name, user, email, is_admin, bootstrap_admin, impersonation, fresh_auth, time_zone, metrics_url]
+      required: [listener, domain, hub_url, people_url, portal_name, user, email, is_admin, bootstrap_admin, roles, impersonation, fresh_auth, time_zone, metrics_url]
+    SessionRoles:
+      type: object
+      description: >-
+        The caller's own roles (GET /api/directory/me's admin and perms on
+        people; an administrator's on the Hub; none without a directory).
+      additionalProperties: false
+      properties:
+        admin:
+          type: boolean
+          description: The caller is an administrator (lldap_admin).
+        perms:
+          type: array
+          items: {type: string}
+          description: >-
+            The delegated permissions the caller holds, sorted; an
+            administrator holds all five (edit_details, invite, remove,
+            sign_in_help, ssh_access). An unknown value grants nothing.
+      required: [admin, perms]
     SessionImpersonation:
       type: object
       description: The running impersonation of this browser (never its id).
@@ -8490,7 +8519,10 @@ components:
           type: string
           format: date-time
           description: When it ends (RFC 3339, UTC).
-      required: [admin, target, expires_at]
+        reason:
+          type: string
+          description: The administrator's reason, as text (never markup).
+      required: [admin, target, expires_at, reason]
     SessionFreshAuth:
       type: object
       description: >-

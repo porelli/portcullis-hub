@@ -1,0 +1,113 @@
+import { describe, it, expect, afterEach, vi } from 'vitest';
+import { screen, cleanup } from '@testing-library/react';
+import { axe } from 'vitest-axe';
+import type { Session } from '@portcullis/api';
+import SetupPage from '../app/setup/page';
+import SshPage from '../app/ssh/page';
+import OrgPage from '../app/org/page';
+import PeopleRoute from '../app/people/page';
+import { PEOPLE_ROUTE } from '../app/people/people-route';
+import { makeSession, mockApi, json, renderWithSession } from '../../../packages/ui/test/session-fixture';
+
+let search = '';
+vi.mock('next/navigation', () => ({
+  usePathname: () => '/',
+  useSearchParams: () => new URLSearchParams(search),
+}));
+
+afterEach(() => {
+  cleanup();
+  search = '';
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+const base = { listener: 'people' as const, domain: 'example.org' };
+const BOB = makeSession({ ...base, user: 'bob', is_admin: false, roles: { admin: false, perms: [] } });
+const ALICE = makeSession({ ...base, user: 'alice', roles: { admin: true, perms: [] } });
+
+function serve(session: Session) {
+  const fetchMock = mockApi({ 'GET /api/session': () => json(session) });
+  return () => fetchMock.mock.calls.map(([r]) => `${r.method} ${new URL(r.url).pathname}`);
+}
+
+const AXE = { rules: { 'color-contrast': { enabled: false } } };
+
+describe('people routes', () => {
+  it('setup is for admins; ssh shows its placeholder', async () => {
+    // bob types /setup/: the note, and no request beyond the session.
+    let calls = serve(BOB);
+    let r = renderWithSession(<SetupPage />);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Setup' })).toBeInTheDocument();
+    expect(screen.getByRole('note')).toHaveTextContent('Setup is for administrators.');
+    expect(screen.queryByText(/Built in Plan/)).toBeNull();
+    expect(r.container.querySelector('[data-panel="setup"]')).not.toBeNull();
+    expect(calls()).toEqual(['GET /api/session']);
+    expect((await axe(r.container, AXE)).violations).toEqual([]);
+    cleanup();
+
+    // A session without usable roles is not an admin either.
+    calls = serve(makeSession({ ...base, is_admin: true, roles: { admin: 'true', perms: [] } as never }));
+    renderWithSession(<SetupPage />);
+    expect(await screen.findByRole('note')).toHaveTextContent('Setup is for administrators.');
+    expect(calls()).toEqual(['GET /api/session']);
+    cleanup();
+
+    serve(ALICE);
+    r = renderWithSession(<SetupPage />);
+    expect(await screen.findByRole('heading', { name: 'Built in Plan 9d' })).toBeInTheDocument();
+    expect(screen.queryByRole('note')).toBeNull();
+    expect(r.container.querySelector('[data-panel="setup"]')).not.toBeNull();
+    cleanup();
+
+    // /ssh/: 9g's placeholder (the server still answers 403 for those without ssh_access).
+    serve(BOB);
+    r = renderWithSession(<SshPage />);
+    expect(await screen.findByRole('heading', { level: 1, name: 'SSH access' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Built in Plan 9g' })).toBeInTheDocument();
+    expect((await axe(r.container, AXE)).violations).toEqual([]);
+    cleanup();
+
+    serve(BOB);
+    r = renderWithSession(<OrgPage />);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Org chart' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Built in Plan 9d' })).toBeInTheDocument();
+    expect(r.container.querySelector('[data-panel="org"]')).not.toBeNull();
+  });
+
+  it('/people/ picks person with a name, invite without', async () => {
+    const person = vi.spyOn(PEOPLE_ROUTE, 'person');
+    const invite = vi.spyOn(PEOPLE_ROUTE, 'invite');
+
+    search = 'name=bob&action=password';
+    serve(BOB);
+    let r = renderWithSession(<PeopleRoute />);
+    expect(await screen.findByRole('heading', { level: 1, name: 'bob' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Built in Plan 9b' })).toBeInTheDocument();
+    expect(person.mock.calls[0]![0]).toEqual({ name: 'bob', action: 'password' });
+    expect(invite).not.toHaveBeenCalled();
+    expect(r.container.querySelector('[data-panel="people"]')).not.toBeNull();
+    cleanup();
+
+    // A name without an action; a hostile name is text.
+    search = 'name=%3Cimg%20src%3Dx%3E';
+    serve(BOB);
+    renderWithSession(<PeopleRoute />);
+    expect(await screen.findByRole('heading', { level: 1, name: '<img src=x>' })).toBeInTheDocument();
+    expect(document.querySelector('img')).toBeNull();
+    expect(person.mock.calls.at(-1)![0]).toEqual({ name: '<img src=x>', action: null });
+    cleanup();
+
+    search = 'action=new&username=bob';
+    serve(BOB);
+    r = renderWithSession(<PeopleRoute />);
+    expect(await screen.findByRole('heading', { level: 1, name: 'People' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Built in Plan 9a' })).toBeInTheDocument();
+    const props = invite.mock.calls[0]![0] as { query: URLSearchParams };
+    expect(props.query.get('action')).toBe('new');
+    expect(props.query.get('username')).toBe('bob');
+    expect(r.container.querySelector('[data-panel="people"]')).not.toBeNull();
+    expect(person.mock.calls.every(([p]) => (p as { name: string }).name !== '')).toBe(true);
+    expect((await axe(r.container, AXE)).violations).toEqual([]);
+  });
+});

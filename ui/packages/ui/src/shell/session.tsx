@@ -2,7 +2,8 @@
 
 /**
  * <SessionProvider> reads GET /api/session once per page load (spec "API")
- * and renders its children only when it has the session:
+ * and renders its children only when it has the session (unless
+ * `ungated`: the people app's bare Stop page handles no session itself):
  * - loading: a skeleton (data-testid pc-session-loading);
  * - an error: a retry state;
  * - a lost session (SessionLostError) is not an error: the API client has
@@ -53,11 +54,22 @@ function SessionError({ onRetry, busy }: { onRetry: () => void; busy: boolean })
   );
 }
 
-export function SessionProvider({ children }: { children: React.ReactNode }) {
+export interface SessionProviderProps {
+  children: React.ReactNode;
+  /**
+   * Render the children without the gate (a bare path, the people Stop
+   * page: it reads useSessionQuery() and draws "Checking…" and a failed read
+   * itself). The context is the session once loaded, else null
+   * (useCanWrite: false).
+   */
+  ungated?: boolean;
+}
+
+export function SessionProvider({ children, ungated = false }: SessionProviderProps) {
   const query = useSessionQuery();
 
-  if (query.data) {
-    return <SessionContext.Provider value={query.data}>{children}</SessionContext.Provider>;
+  if (query.data || ungated) {
+    return <SessionContext.Provider value={query.data ?? null}>{children}</SessionContext.Provider>;
   }
   if (query.isError && !(query.error instanceof SessionLostError)) {
     return <SessionError onRetry={() => void query.refetch()} busy={query.isFetching} />;

@@ -65,12 +65,24 @@ type sessionView struct {
 	Email          string                `json:"email"`
 	IsAdmin        bool                  `json:"is_admin"`
 	BootstrapAdmin bool                  `json:"bootstrap_admin"`
+	Roles          *sessionRoles         `json:"roles"`
 	Impersonation  *sessionImpersonation `json:"impersonation"`
-	FreshAuth      *sessionFreshAuth     `json:"fresh_auth"`
-	TimeZone       string                `json:"time_zone"` // TZ value when valid, else "UTC"
+	// FreshAuth is nil while Impersonation is set: no fresh sign-in
+	// starts while signed in as someone else (the Hub refuses its proof).
+	FreshAuth *sessionFreshAuth `json:"fresh_auth"`
+	TimeZone  string            `json:"time_zone"` // TZ value when valid, else "UTC"
 	// MetricsURL: Grafana's usage dashboard on metrics.<domain> (the Hub
 	// listener only; "" on people or without a domain).
 	MetricsURL string `json:"metrics_url"`
+}
+
+// sessionRoles: what the people nav draws (a hint; every route still
+// checks). On people, the caller's own GET /api/directory/me admin and
+// perms (the same Caller); on the Hub, an administrator's (core's
+// group-gate admits admins only); no Directory: none.
+type sessionRoles struct {
+	Admin bool     `json:"admin"`
+	Perms []string `json:"perms"` // perms(c): sorted; an admin holds all five
 }
 
 // sessionImpersonation is the running impersonation of this browser
@@ -79,6 +91,9 @@ type sessionImpersonation struct {
 	Admin     string `json:"admin"`
 	Target    string `json:"target"`
 	ExpiresAt string `json:"expires_at"` // RFC 3339, UTC
+	// Reason is the administrator's reason, as text (as GET
+	// /api/me/impersonation's).
+	Reason string `json:"reason"`
 }
 
 // sessionFreshAuth is the listener's fresh-auth client: only the static
@@ -104,25 +119,28 @@ func (s *Server) handleSession(w http.ResponseWriter, r *http.Request) {
 	v := sessionView{Listener: "hub", Domain: pv.Domain,
 		HubURL: sessionURL(pv.HubURL, "hub", pv.Domain), PeopleURL: sessionURL(pv.PeopleURL, "people", pv.Domain),
 		PortalName: pv.PortalName, User: pv.User, Email: r.Header.Get("X-Forwarded-Email"),
-		IsAdmin: true, BootstrapAdmin: pv.BootstrapAdmin, TimeZone: s.timeZone()}
+		IsAdmin: true, BootstrapAdmin: pv.BootstrapAdmin, TimeZone: s.timeZone(),
+		Roles: &sessionRoles{Admin: true, Perms: perms(&directory.Caller{Admin: true})}}
 	if pv.Domain != "" {
 		v.MetricsURL = "https://metrics." + pv.Domain + "/d/portcullis-usage"
 	}
 	if isPeople(r) {
 		v.Listener, v.IsAdmin, v.MetricsURL = "people", false, ""
+		v.Roles = &sessionRoles{Admin: false, Perms: []string{}}
 		if s.Directory != nil {
 			c, ok := s.caller(w, r)
 			if !ok {
 				return
 			}
 			v.IsAdmin = c.Admin
+			v.Roles = &sessionRoles{Admin: c.Admin, Perms: perms(c)}
 		}
 	}
 	if s.Hub != nil {
 		if iv := s.Hub.ImpersonationOf(strings.ToLower(pv.User), r.Header.Get(ImpersonationHeader)); iv != nil {
-			v.Impersonation = &sessionImpersonation{Admin: iv.Admin, Target: iv.Person, ExpiresAt: iv.Until.UTC().Format(time.RFC3339)}
+			v.Impersonation = &sessionImpersonation{Admin: iv.Admin, Target: iv.Person, ExpiresAt: iv.Until.UTC().Format(time.RFC3339), Reason: iv.Reason}
 		}
-		if fa := s.Hub.FreshAuthInfoFor(listenerOf(r)); fa != nil {
+		if fa := s.Hub.FreshAuthInfoFor(listenerOf(r)); fa != nil && v.Impersonation == nil {
 			v.FreshAuth = &sessionFreshAuth{AuthorizeURL: fa.AuthorizeURL, ClientID: fa.ClientID, RedirectURI: fa.RedirectURI}
 		}
 	}

@@ -17,7 +17,13 @@
  * tooltip) and the theme toggle. The current item has aria-current="page".
  *
  * A path in FOCUSED_PATHS (the confirm page) gets that header only: no
- * sidebar, hamburger, drawer or nav.
+ * sidebar, hamburger, drawer or nav. A path in BARE_PATHS (the people Stop
+ * page) gets its children alone: no header either.
+ *
+ * Optional props, unset on the Hub (its shell is unchanged): `title`
+ * replaces the portal name, `userMenu` the plain user text, `navFooter` sits
+ * under the nav (sidebar and drawer), `drawerFooter` at the drawer's end,
+ * `mainId` names the main element. A `native` nav item is a plain link.
  */
 import * as React from 'react';
 import Link from 'next/link';
@@ -49,6 +55,10 @@ export type NavItem = {
   badge?: () => number | undefined;
   /** Multiple labelled badges; called during render, so it may use hooks (always the same ones). */
   badges?: () => NavBadge[] | undefined;
+  /** A native link (not a Next.js Link; for separate exports like VPN). */
+  native?: boolean;
+  /** Other paths this item is current on (each also matches the paths below it). */
+  match?: string[];
 };
 
 const MD = '(min-width: 768px)';
@@ -72,6 +82,13 @@ export const FOCUSED_PATHS = ['/confirm/'];
 
 export function isFocusedPath(pathname: string): boolean {
   return FOCUSED_PATHS.some((p) => isCurrent(pathname, p));
+}
+
+/** Pages drawn alone, without the shell: the people Stop page. */
+export const BARE_PATHS = ['/impersonation/stop/'];
+
+export function isBarePath(pathname: string): boolean {
+  return BARE_PATHS.some((p) => isCurrent(pathname, p));
 }
 
 function Badge({ get }: { get: () => number | undefined }) {
@@ -113,18 +130,24 @@ function Badges({ get }: { get: () => NavBadge[] | undefined }) {
   );
 }
 
+/** A Next.js Link, or a plain link for a `native` item (another export: the browser loads it). */
+function NavLink({ native, ...props }: React.ComponentProps<'a'> & { href: string; native?: boolean }) {
+  return native ? <a {...props} /> : <Link {...props} />;
+}
+
 function NavList({ nav, onNavigate }: { nav: NavItem[]; onNavigate?: () => void }) {
   const pathname = usePathname() ?? '/';
   return (
     <ul className="flex flex-col gap-1">
       {nav.map((item) => {
-        const current = isCurrent(pathname, item.href);
+        const current = isCurrent(pathname, item.href) || (item.match ?? []).some((m) => isCurrent(pathname, m));
         const Icon = item.icon;
         // The current item: text-accent on accent/10 (4.57:1 in the light
         // theme; accent/15 was 4.26, axe in ui/e2e). tokens' contrast.test.ts.
         return (
           <li key={item.href}>
-            <Link
+            <NavLink
+              native={item.native}
               href={item.href}
               onClick={onNavigate}
               aria-current={current ? 'page' : undefined}
@@ -139,7 +162,7 @@ function NavList({ nav, onNavigate }: { nav: NavItem[]; onNavigate?: () => void 
               <span className="truncate">{item.label}</span>
               {item.badge && <Badge get={item.badge} />}
               {item.badges && <Badges get={item.badges} />}
-            </Link>
+            </NavLink>
           </li>
         );
       })}
@@ -150,9 +173,25 @@ function NavList({ nav, onNavigate }: { nav: NavItem[]; onNavigate?: () => void 
 export interface AppShellProps {
   nav: NavItem[];
   children: React.ReactNode;
+  /** Replaces the portal name in the header. */
+  title?: React.ReactNode;
+  /** Replaces the plain user text in the header. */
+  userMenu?: React.ReactNode;
+  /** Under the nav, in the sidebar and the drawer. */
+  navFooter?: React.ReactNode;
+  /** At the drawer's end. */
+  drawerFooter?: React.ReactNode;
+  /** The main element's id. */
+  mainId?: string;
 }
 
-export function AppShell({ nav, children }: AppShellProps) {
+export function AppShell(props: AppShellProps) {
+  const bare = isBarePath(usePathname() ?? '/');
+  if (bare) return <>{props.children}</>;
+  return <Shell {...props} />;
+}
+
+function Shell({ nav, children, title, userMenu, navFooter, drawerFooter, mainId }: AppShellProps) {
   const session = useSession();
   const focused = isFocusedPath(usePathname() ?? '/');
   const isDesktop = useMediaQuery(MD);
@@ -182,12 +221,20 @@ export function AppShell({ nav, children }: AppShellProps) {
           </button>
         )}
         <BrandMark className="h-6 w-6 shrink-0" />
-        <span className="min-w-0 flex-1 truncate font-semibold" title={session.portal_name}>
-          {session.portal_name}
-        </span>
-        <span className="min-w-0 max-w-[40%] truncate text-sm text-text-muted" title={session.user}>
-          {session.user}
-        </span>
+        {title !== undefined ? (
+          <span className="min-w-0 flex-1 truncate font-semibold">{title}</span>
+        ) : (
+          <span className="min-w-0 flex-1 truncate font-semibold" title={session.portal_name}>
+            {session.portal_name}
+          </span>
+        )}
+        {userMenu !== undefined ? (
+          userMenu
+        ) : (
+          <span className="min-w-0 max-w-[40%] truncate text-sm text-text-muted" title={session.user}>
+            {session.user}
+          </span>
+        )}
         <ThemeToggle />
       </header>
 
@@ -202,9 +249,12 @@ export function AppShell({ nav, children }: AppShellProps) {
             )}
           >
             <NavList nav={nav} />
+            {navFooter}
           </nav>
         )}
-        <main className="min-w-0 flex-1">{children}</main>
+        <main id={mainId} className="min-w-0 flex-1">
+          {children}
+        </main>
       </div>
 
       {!isDesktop && !focused && (
@@ -214,7 +264,9 @@ export function AppShell({ nav, children }: AppShellProps) {
             <SheetDescription className="sr-only">The sections of {session.portal_name}</SheetDescription>
             <nav aria-label="Main">
               <NavList nav={nav} onNavigate={() => setOpen(false)} />
+              {navFooter}
             </nav>
+            {drawerFooter !== undefined && <div className="mt-auto">{drawerFooter}</div>}
           </SheetContent>
         </Sheet>
       )}

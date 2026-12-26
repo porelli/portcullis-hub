@@ -8,6 +8,7 @@
   "email": "abc.very.long.address.for.overflow.checks@people.example.org",
   "is_admin": false,
   "bootstrap_admin": false,
+  "roles": {"admin": false, "perms": []},
   "impersonation": null,
   "fresh_auth": null,
   "time_zone": "UTC",

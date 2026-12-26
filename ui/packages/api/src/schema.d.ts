@@ -4921,12 +4921,22 @@ export interface components {
             is_admin: boolean;
             /** @description user is LLDAP's bootstrap admin (case-insensitive). */
             bootstrap_admin: boolean;
+            /** @description What the people nav draws: a hint, every route still checks. The Hub always sends it; the UI treats a missing or null value as no roles. */
+            roles: components["schemas"]["SessionRoles"] | null;
             impersonation: components["schemas"]["SessionImpersonation"] | null;
+            /** @description The listener's fresh-auth client; null without one, and null while impersonating (no fresh sign-in starts then). */
             fresh_auth: components["schemas"]["SessionFreshAuth"] | null;
             /** @description The Hub's time zone: its TZ value when the Hub knows that zone, otherwise "UTC" (both listeners). */
             time_zone: string;
             /** @description Grafana's usage dashboard, https://metrics.<domain>/d/portcullis-usage, on the Hub listener; "" on the people listener (and without a domain). */
             metrics_url: string;
+        };
+        /** @description The caller's own roles (GET /api/directory/me's admin and perms on people; an administrator's on the Hub; none without a directory). */
+        SessionRoles: {
+            /** @description The caller is an administrator (lldap_admin). */
+            admin: boolean;
+            /** @description The delegated permissions the caller holds, sorted; an administrator holds all five (edit_details, invite, remove, sign_in_help, ssh_access). An unknown value grants nothing. */
+            perms: string[];
         };
         /** @description The running impersonation of this browser (never its id). */
         SessionImpersonation: {
@@ -4939,6 +4949,8 @@ export interface components {
              * @description When it ends (RFC 3339, UTC).
              */
             expires_at: string;
+            /** @description The administrator's reason, as text (never markup). */
+            reason: string;
         };
         /** @description The answering listener's fresh-auth client: only its static values (never a state, nonce, code or PKCE verifier). */
         SessionFreshAuth: {

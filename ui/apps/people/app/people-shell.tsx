@@ -1,21 +1,20 @@
 'use client';
 
-import { AppWindow, KeyRound, Users, UsersRound } from 'lucide-react';
-import { AppProviders, AppShell, ImpersonationBanner, type NavItem } from '@portcullis/ui';
+import { usePathname } from 'next/navigation';
+import { AppProviders, ImpersonationBanner, isBarePath, PeopleShell as Shell } from '@portcullis/ui';
 
-/** people.<domain>'s own nav, in this order. */
-export const PEOPLE_NAV: NavItem[] = [
-  { href: '/', label: 'People', icon: Users },
-  { href: '/groups/', label: 'Groups', icon: UsersRound },
-  { href: '/signin/', label: 'Sign-in', icon: KeyRound },
-  { href: '/my-apps/', label: 'My apps', icon: AppWindow },
-];
-
+/**
+ * people.<domain>'s chrome (@portcullis/ui's PeopleShell) inside the app's
+ * providers. The impersonation banner sits above the session gate (its
+ * unknown state draws when the session read fails); the bare Stop page has
+ * none (mockups' stop_page) and is not gated on the session (it draws
+ * "Checking…" and the failed read itself).
+ */
 export function PeopleShell({ children }: { children: React.ReactNode }) {
+  const bare = isBarePath(usePathname() ?? '/');
   return (
-    <AppProviders>
-      <ImpersonationBanner />
-      <AppShell nav={PEOPLE_NAV}>{children}</AppShell>
+    <AppProviders banner={bare ? undefined : <ImpersonationBanner />} ungated={bare}>
+      <Shell>{children}</Shell>
     </AppProviders>
   );
 }

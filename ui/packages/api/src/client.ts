@@ -6,6 +6,7 @@ export type { components, paths };
 /** GET /api/session: the signed-in caller's runtime page values (ruling R7). */
 export type Session = components['schemas']['Session'];
 export type SessionImpersonation = components['schemas']['SessionImpersonation'];
+export type SessionRoles = components['schemas']['SessionRoles'];
 
 /** Settings → Sign-in types (Plan 7a Task 1; contract §8.1). */
 export type SignInView = components['schemas']['SignInView'];
