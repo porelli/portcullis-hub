@@ -19,8 +19,8 @@ Columns: area | item | old source file:line | old test files | new test.
 | Access (Plan 6) | 49 / 49 |
 | Settings (Plan 7) | 482 / 482 |
 | Audit + confirm page (Plan 8) | 27 / 27 |
-| people.<domain> (Plan 9) | 90 / 456 |
-| Total | 1415 / 1806 |
+| people.<domain> (Plan 9) | 108 / 456 |
+| Total | 1433 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -1599,30 +1599,30 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] people.<domain> (Plan 9) | id `#pd-perms-h` | web/directory.js:2823 | — | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-perm` | web/directory.js:2833 | — | new test: —
 - [ ] people.<domain> (Plan 9) | value `data-act="perm-save"` | web/directory.js:2833 | — | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-on="imp-show"` | web/directory.js:3060 | — | new test: —
-- [ ] people.<domain> (Plan 9) | id `#pd-imp-q` | web/directory.js:3062 | — | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-on="imp-q"` | web/directory.js:3062 | — | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-key` | web/directory.js:3083 | webui_records_test.go, webui_setup_test.go, webui_signin_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-on="imp-tick"` | web/directory.js:3083 | — | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-act="imp-keep"` | web/directory.js:3101 | — | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-act="imp-add"` | web/directory.js:3112 | — | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-act="imp-download"` | web/directory.js:3112 | — | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-on="imp-cell"` | web/directory.js:3127 | — | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-act="imp-apply"` | web/directory.js:3148 | — | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-act="imp-cancel"` | web/directory.js:3149 | — | new test: —
-- [ ] people.<domain> (Plan 9) | id `#pd-dl-` | web/directory.js:3152 | — | new test: —
-- [ ] people.<domain> (Plan 9) | confirm `'Apply also REMOVES ' + plural(removing.length, 'person', 'people') + ' (' + re…` | web/directory.js:3191 | — | new test: —
-- [ ] people.<domain> (Plan 9) | id `#pd-inv-` | web/directory.js:3213 | — | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-input` | web/directory.js:3214 | — | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-act="copy-input"` | web/directory.js:3214 | — | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-act="imp-done"` | web/directory.js:3216 | — | new test: —
+- [x] people.<domain> (Plan 9) | value `data-on="imp-show"` | web/directory.js:3060 | — | new test: ui/apps/people/components/import/import-review.test.tsx::upload, the counts, ignored columns, filters
+- [x] people.<domain> (Plan 9) | id `#pd-imp-q` | web/directory.js:3062 | — | new test: ui/apps/people/components/import/import-review.test.tsx::upload, the counts, ignored columns, filters
+- [x] people.<domain> (Plan 9) | value `data-on="imp-q"` | web/directory.js:3062 | — | new test: ui/apps/people/components/import/import-review.test.tsx::upload, the counts, ignored columns, filters
+- [x] people.<domain> (Plan 9) | hook `data-key` | web/directory.js:3083 | webui_records_test.go, webui_setup_test.go, webui_signin_test.go | new test: ui/apps/people/components/import/review-grid.test.tsx::ticks, edits, keep current, datalists
+- [x] people.<domain> (Plan 9) | value `data-on="imp-tick"` | web/directory.js:3083 | — | new test: ui/apps/people/components/import/review-grid.test.tsx::ticks, edits, keep current, datalists
+- [x] people.<domain> (Plan 9) | value `data-act="imp-keep"` | web/directory.js:3101 | — | new test: ui/apps/people/components/import/review-grid.test.tsx::ticks, edits, keep current, datalists
+- [x] people.<domain> (Plan 9) | value `data-act="imp-add"` | web/directory.js:3112 | — | new test: ui/apps/people/components/import/import-footer.test.tsx::while impersonating Apply and add row are disabled; the review reads
+- [x] people.<domain> (Plan 9) | value `data-act="imp-download"` | web/directory.js:3112 | — | new test: ui/apps/people/components/import/import-review.test.tsx::download neutralises formulas
+- [x] people.<domain> (Plan 9) | value `data-on="imp-cell"` | web/directory.js:3127 | — | new test: ui/apps/people/components/import/review-grid.test.tsx::ticks, edits, keep current, datalists
+- [x] people.<domain> (Plan 9) | value `data-act="imp-apply"` | web/directory.js:3148 | — | new test: ui/apps/people/components/import/import-footer.test.tsx::apply with a removal asks first
+- [x] people.<domain> (Plan 9) | value `data-act="imp-cancel"` | web/directory.js:3149 | — | new test: ui/apps/people/components/import/import-footer.test.tsx::cancel asks to discard
+- [x] people.<domain> (Plan 9) | id `#pd-dl-` | web/directory.js:3152 | — | new test: ui/apps/people/components/import/review-grid.test.tsx::ticks, edits, keep current, datalists
+- [x] people.<domain> (Plan 9) | confirm `'Apply also REMOVES ' + plural(removing.length, 'person', 'people') + ' (' + re…` | web/directory.js:3191 | — | new test: ui/apps/people/components/import/import-footer.test.tsx::apply with a removal asks first
+- [x] people.<domain> (Plan 9) | id `#pd-inv-` | web/directory.js:3213 | — | new test: ui/apps/people/components/import/import-results.test.tsx::links once with Copy, dropped on Done and pagehide
+- [x] people.<domain> (Plan 9) | hook `data-input` | web/directory.js:3214 | — | new test: ui/apps/people/components/import/import-results.test.tsx::links once with Copy, dropped on Done and pagehide
+- [x] people.<domain> (Plan 9) | value `data-act="copy-input"` | web/directory.js:3214 | — | new test: ui/apps/people/components/import/import-results.test.tsx::links once with Copy, dropped on Done and pagehide
+- [x] people.<domain> (Plan 9) | value `data-act="imp-done"` | web/directory.js:3216 | — | new test: ui/apps/people/components/import/import-results.test.tsx::links once with Copy, dropped on Done and pagehide
 - [ ] people.<domain> (Plan 9) | confirm `'Mark ' + user + '\'s email as verified? Apps may trust it to recognise them. O…` | web/directory.js:3263 | — | new test: —
 - [ ] people.<domain> (Plan 9) | confirm `q` | web/directory.js:3297 | — | new test: —
 - [ ] people.<domain> (Plan 9) | confirm `'Let ' + user + ' back into ' + group + '? The kept-out entry goes and the rule…` | web/directory.js:3301 | — | new test: —
 - [ ] people.<domain> (Plan 9) | confirm `'Revoke ' + user + '\'s mail password “' + (b.dataset.label \|\| '') + '”? Mail a…` | web/directory.js:3320 | — | new test: —
 - [ ] people.<domain> (Plan 9) | confirm `'Stop the list of ' + group + '? Mail to its address bounces from now on.'` | web/directory.js:3330 | — | new test: —
 - [ ] people.<domain> (Plan 9) | confirm `'Make ' + group + ' manual? Its current members stay as they are; the rule and …` | web/directory.js:3342 | — | new test: —
-- [ ] people.<domain> (Plan 9) | confirm `'Discard this import review? Nothing was changed.'` | web/directory.js:3381 | — | new test: —
+- [x] people.<domain> (Plan 9) | confirm `'Discard this import review? Nothing was changed.'` | web/directory.js:3381 | — | new test: ui/apps/people/components/import/import-footer.test.tsx::cancel asks to discard
 - [x] people.<domain> (Plan 9) | id `#pd-secret-value` | web/directory.js:3457 | — | new test: ui/packages/ui/src/people/shown-once.test.tsx::copy and done; nothing kept
 - [x] people.<domain> (Plan 9) | value `data-act="copy-secret"` | web/directory.js:3458 | — | new test: ui/packages/ui/src/people/shown-once.test.tsx::copy and done; nothing kept
 - [x] people.<domain> (Plan 9) | value `data-act="hide-secret"` | web/directory.js:3458 | — | new test: ui/packages/ui/src/people/shown-once.test.tsx::copy and done; nothing kept

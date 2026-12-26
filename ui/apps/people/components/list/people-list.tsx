@@ -28,6 +28,7 @@ import { DirectoryEmpty, DirectoryOff, ListLoading, ListWarnings } from './list-
 import { StaleCard } from './stale-card';
 import { InviteSheet } from '../invite/invite-sheet';
 import { prefill, type InviteGroup } from '../../lib/invite';
+import { ImportReview, uploadCSV, type Upload as CSVUpload } from '../import/import-review';
 
 export type PeopleListProps = {
   /** /people/'s query (?action=new&…: the invite sheet opens pre-filled). */
@@ -87,6 +88,35 @@ export function PeopleList({ query }: PeopleListProps) {
   const mayImport = canImport(roles);
   const fileRef = React.useRef<HTMLInputElement>(null);
 
+  // Import CSV: the review replaces the list (/?import=1) until it ends.
+  const [upload, setUpload] = React.useState<CSVUpload | null>(null);
+  const [uploadErr, setUploadErr] = React.useState('');
+  const [uploading, setUploading] = React.useState(false);
+  const pick = async (f: File) => {
+    if (uploading) return;
+    setUploadErr('');
+    setUploading(true);
+    const r = await uploadCSV(f);
+    setUploading(false);
+    if ('error' in r) {
+      setUploadErr(r.error);
+      return;
+    }
+    setUpload(r);
+    window.history.replaceState(window.history.state, '', '/?import=1');
+    window.scrollTo?.(0, 0);
+  };
+  const endImport = () => {
+    setUpload(null);
+    window.history.replaceState(window.history.state, '', '/');
+  };
+  // A reload of /?import=1 has no review to show: the plain list's URL.
+  React.useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('import') === '1') {
+      window.history.replaceState(window.history.state, '', '/');
+    }
+  }, []);
+
   const actions =
     mayInvite || mayImport ? (
       <>
@@ -113,7 +143,17 @@ export function PeopleList({ query }: PeopleListProps) {
               <Upload className="h-4 w-4" aria-hidden="true" />
               Import CSV
             </Button>
-            <input ref={fileRef} type="file" accept=".csv,text/csv" className="pd-import-file" hidden />
+            <input
+              ref={fileRef}
+              type="file"
+              accept=".csv,text/csv"
+              className="pd-import-file"
+              hidden
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) void pick(f);
+              }}
+            />
           </>
         ) : null}
       </>
@@ -145,9 +185,18 @@ export function PeopleList({ query }: PeopleListProps) {
   // An administrator's view has the groups; anyone else's has none to offer.
   const groups: InviteGroup[] = roles.admin && 'groups' in dir ? (dir.groups as InviteGroup[]) : [];
 
+  if (upload && mayImport) {
+    return <ImportReview upload={upload} users={users} fields={fields} onClose={endImport} />;
+  }
+
   return (
     <>
       <Head status={users.length ? statusLine(users, stale, roles, session.domain) : 'Nobody yet'} actions={actions} />
+      {uploadErr ? (
+        <p role="alert" className="mb-3 text-sm text-danger-text">
+          {uploadErr}
+        </p>
+      ) : null}
       <ListWarnings w={dir} admin={roles.admin} />
       {users.length ? (
         <>
