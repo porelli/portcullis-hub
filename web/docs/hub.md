@@ -1383,6 +1383,17 @@ DNS panel, built from the domain's [DNS plan](../setup/dns.md#record-sets)
   zone-wide and can't be undone from Portcullis. Audited
   `domain.dnssec_enable`. There is never a button to turn signing off
   ([why](../setup/dns.md#dnssec)).
+- **A subdomain signs its parent zone.** When the added domain isn't its
+  own zone (for example `team-a.example.org` under the main domain
+  `example.org`), the panel says so next to the button: "Turning on signing
+  for team-a.example.org signs the whole zone example.org, not only
+  team-a.example.org. That is your main domain's zone: example.org is signed
+  too." The confirmation then has a checkbox, "I confirm turning on DNSSEC
+  signing for the whole zone example.org.", and **Turn on signing** stays
+  off until you tick it. The server refuses the request unless it names that
+  zone, so the old UI, a script or the AI can't sign it by accident (the
+  AI's request is confirmed by you in the browser). The audit entry's detail
+  says `zone=example.org`. Adding a domain never signs anything.
 
 The **main domain** has a read-only panel above the table: the same rows,
 CAA and DNSSEC state, built from public lookups only (the Hub never holds the
@@ -3525,7 +3536,26 @@ Each source is a git repository with one directory per app (`manifest.yaml` +
       `GET /api/sources/sync` and `<data>/source-sync.json`.
 - **Community sources.** Add more repositories in **Settings → Template sources**.
     - Source names use lowercase letters, digits, `-` and `_`.
-    - URLs must be `https://…`, `http://…`, `ssh://…` or `user@host:path`.
+    - URLs must be `https://…`, `http://…`, `ssh://…` or `user@host:path`,
+      without a query (`?…`) or fragment (`#…`).
+    - **Private repositories.** Put the credential in an `https://` URL:
+      `https://<user>:<token>@host/repo.git`, or `https://<token>@host/repo.git`.
+      The Hub splits it off when you add the source: the list, the audit,
+      `state.yaml` and the clone's `.git/config` show the URL without it, and
+      it never appears on a command line or in the Hub log. It is kept in
+      `<data>/source-credentials/<name>.json` (readable by the Hub only) and
+      given to git for the source's host only, at the clone and every sync,
+      through a copy in a private file that is deleted as soon as git ends,
+      also when the clone fails: it is never in git's environment or on any
+      command line, and git's output is scrubbed before it is logged.
+      Removing the source deletes it. **To change the token**, add the source
+      again with the same name and URL and the new credential: the Hub checks
+      it against the repository (`git ls-remote`) and replaces the stored one;
+      the source and its apps stay as they are (this also works for the
+      default `portcullis` source). A refused token keeps the stored one.
+      A credential on `http://` (it would cross the network in clear) and a
+      password on `ssh://` (use an SSH key) are refused, and so is user info
+      that isn't valid UTF-8 or holds control characters.
     - Removing a source first stops every enabled app from it.
 
 Templates from all sources are merged into one catalog. Remember that a
