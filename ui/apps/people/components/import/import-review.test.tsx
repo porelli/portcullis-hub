@@ -5,11 +5,12 @@
  * download (Review Focus 4: formula cells neutralised).
  */
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
-import { cleanup, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
+import { DIRECTORY_KEY } from '@portcullis/ui';
 import userEvent from '@testing-library/user-event';
 import { axe } from 'vitest-axe';
 import { PeopleList } from '../list/people-list';
-import { importAnswer } from '../../test/people-data';
+import { directory, importAnswer } from '../../test/people-data';
 import { AXE_RULES, renderPeople, serve, stubWide } from '../../test/render-people';
 import { renderReview } from '../../test/import-kit';
 import { json } from '../../../../packages/ui/test/session-fixture';
@@ -40,8 +41,12 @@ const shownUsers = () =>
 
 describe('<ImportReview>', () => {
   it('upload, the counts, ignored columns, filters', async () => {
-    const api = serve('alice', { 'POST /api/directory/import/review': () => json(importAnswer()) });
-    const { container } = renderPeople(<PeopleList />);
+    let dirDown = false;
+    const api = serve('alice', {
+      'POST /api/directory/import/review': () => json(importAnswer()),
+      'GET /api/directory': () => (dirDown ? json({ error: 'LLDAP is down' }, 503) : json(directory())),
+    });
+    const { container, client: qc } = renderPeople(<PeopleList />);
     await screen.findByRole('searchbox', { name: 'Search people' });
     const input = document.querySelector('input.pd-import-file') as HTMLInputElement;
     expect(input).toHaveAttribute('accept', '.csv,text/csv');
@@ -97,6 +102,14 @@ describe('<ImportReview>', () => {
     expect(document.querySelector('.pd-effect')).toHaveTextContent(
       'Effect on rule-based groups: office_milan +0 added · users_nextcloud-family +0 added −1 removed'
     );
+
+    // A later directory read that fails never drops the review.
+    dirDown = true;
+    await act(async () => {
+      await qc.invalidateQueries({ queryKey: DIRECTORY_KEY });
+    });
+    expect(screen.getByRole('heading', { name: 'Import review: people.csv' })).toBeInTheDocument();
+    expect(screen.queryByText('The directory is temporarily unavailable')).toBeNull();
   });
 
   it('download neutralises formulas', async () => {

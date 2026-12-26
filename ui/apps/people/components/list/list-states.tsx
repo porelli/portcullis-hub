@@ -78,11 +78,8 @@ export type Warnings = { keycloak_error?: string; invites_error?: string; fields
 
 function Warn({ children }: { children: React.ReactNode }) {
   return (
-    <p
-      role="note"
-      className="flex items-start gap-2 rounded border border-warn bg-warn/10 px-3 py-2 text-sm text-warn-text"
-    >
-      <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+    <p role="note" className="flex items-start gap-2 rounded border border-warn/60 px-3 py-2 text-sm">
+      <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0 text-warn-text" aria-hidden="true" />
       <span className="min-w-0 break-words">{children}</span>
     </p>
   );

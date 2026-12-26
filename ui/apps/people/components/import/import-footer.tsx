@@ -87,7 +87,7 @@ export function ImportFooter({ s, dispatch, users, fields, onDiscard }: ImportFo
   };
 
   return (
-    <div className="pd-imp-foot sticky bottom-0 z-10 -mx-1 mt-3 flex flex-col gap-2 border-t border-border bg-bg px-1 py-3">
+    <div className="pd-imp-foot sticky bottom-0 z-10 mt-3 flex flex-col gap-2 border-t border-border bg-bg py-3">
       <div className="flex flex-wrap items-center gap-2">
         <Button
           write

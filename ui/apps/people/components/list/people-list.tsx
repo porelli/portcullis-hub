@@ -89,7 +89,7 @@ export function PeopleList({ query }: PeopleListProps) {
   const fileRef = React.useRef<HTMLInputElement>(null);
 
   // Import CSV: the review replaces the list (/?import=1) until it ends.
-  const [upload, setUpload] = React.useState<CSVUpload | null>(null);
+  const [upload, setUpload] = React.useState<(CSVUpload & { users: ListUser[]; fields: ListField[] }) | null>(null);
   const [uploadErr, setUploadErr] = React.useState('');
   const [uploading, setUploading] = React.useState(false);
   const pick = async (f: File) => {
@@ -102,7 +102,8 @@ export function PeopleList({ query }: PeopleListProps) {
       setUploadErr(r.error);
       return;
     }
-    setUpload(r);
+    const d = dirQ.data;
+    setUpload({ ...r, users: (d?.users || []) as ListUser[], fields: (d?.fields || []) as ListField[] });
     window.history.replaceState(window.history.state, '', '/?import=1');
     window.scrollTo?.(0, 0);
   };
@@ -159,6 +160,12 @@ export function PeopleList({ query }: PeopleListProps) {
       </>
     ) : undefined;
 
+  // The review keeps the people and fields read when the file was picked: a
+  // later read that fails (or finds the directory off) never drops the edits.
+  if (upload && mayImport) {
+    return <ImportReview upload={upload} users={upload.users} fields={upload.fields} onClose={endImport} />;
+  }
+
   const dir: AnyDirectoryView | undefined = dirQ.data;
   if (dirQ.isPending) {
     return (
@@ -184,10 +191,6 @@ export function PeopleList({ query }: PeopleListProps) {
   const shown = users.filter((u) => matchesSearch(u, q));
   // An administrator's view has the groups; anyone else's has none to offer.
   const groups: InviteGroup[] = roles.admin && 'groups' in dir ? (dir.groups as InviteGroup[]) : [];
-
-  if (upload && mayImport) {
-    return <ImportReview upload={upload} users={users} fields={fields} onClose={endImport} />;
-  }
 
   return (
     <>
