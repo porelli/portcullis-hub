@@ -13,6 +13,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/portcullis/hub/internal/fsutil"
+	"github.com/portcullis/hub/internal/templates"
 )
 
 // Credentialed template sources (private repositories). A source URL may
@@ -103,10 +104,11 @@ func hasControl(s string) bool {
 	return false
 }
 
-// RedactSourceURL is a source URL fit for a log, an error or the API: a
-// URL as scheme://[ssh-user@]host/path (an http(s) user info, any
-// password, query and fragment dropped), an scp-style one as it is, and
-// anything else "(invalid URL)".
+// RedactSourceURL is a source URL fit for the Hub log (the first-run
+// clone's log line): a URL as scheme://[ssh-user@]host/path (an http(s)
+// user info, any password, query and fragment dropped), an scp-style one
+// as it is, and anything else "(invalid URL)". GET /api/sources uses
+// CleanSourceURL instead.
 func RedactSourceURL(raw string) string {
 	if !strings.Contains(raw, "://") {
 		if scpRe.MatchString(raw) {
@@ -165,6 +167,16 @@ func (h *Hub) loadSourceCred(name string) (*sourceCredential, error) {
 		return nil, errSourceCredUnusable
 	}
 	return &c, nil
+}
+
+// hasSourceCred reports whether name has a stored credential file (a
+// file that can't be read counts: it was stored for a credential).
+func (h *Hub) hasSourceCred(name string) bool {
+	if !templates.ValidID(name) {
+		return false
+	}
+	_, err := os.Lstat(h.sourceCredPath(name))
+	return !errors.Is(err, os.ErrNotExist)
 }
 
 // removeSourceCred drops name's stored credential (none is fine).

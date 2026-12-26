@@ -133,6 +133,11 @@ func TestUIFixtureHubShapes(t *testing.T) {
 			Providers []hub.ProviderView     `json:"providers"`
 			Kinds     []hub.ProviderKindView `json:"kinds"`
 		}{},
+		// Plan 7g's Template sources (ui/e2e/hub-settings-ssh-sources-fixtures.ts):
+		// the mockup's two sources (my-templates with a credential: the
+		// cleaned URL only) and its incomplete start-up sync.
+		"hub/_api_sources.json":      &[]hub.SourceView{},
+		"hub/_api_sources_sync.json": &sourceSyncView{},
 	} {
 		b, err := os.ReadFile(filepath.Join(nextFixtureDir, name))
 		if err != nil {

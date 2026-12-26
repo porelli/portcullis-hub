@@ -16,6 +16,7 @@ import (
 
 	"github.com/portcullis/hub/internal/directory"
 	"github.com/portcullis/hub/internal/docker"
+	"github.com/portcullis/hub/internal/hub"
 	"github.com/portcullis/hub/internal/state"
 )
 
@@ -333,6 +334,40 @@ func TestSourceURLDetail(t *testing.T) {
 	}
 	if n := strings.Count(string(raw), `"action":"source.add"`); n != 5 {
 		t.Errorf("source.add entries = %d, want 5:\n%s", n, raw)
+	}
+}
+
+// TestSourcesReadHasNoSecret (Plan 7g Review Focus 1): a source stored
+// with a credential reads as its cleaned URL and a credentials flag; no
+// byte of the user, the token, the query or the checkout path is in the
+// answer.
+func TestSourcesReadHasNoSecret(t *testing.T) {
+	root := t.TempDir()
+	repos := filepath.Join(root, "data", "repos")
+	e := newInstEnvOpts(t, root, instEnvOpts{seed: func(st *state.AppState) {
+		st.Sources = append(st.Sources, state.Source{Name: "my-templates", URL: "https://bob:ghp_x1@git.example.org/me/t.git?private_token=y#z", Path: filepath.Join(repos, "my-templates")})
+	}})
+	code, body := e.do(t, "root", "GET", "/api/sources", "")
+	if code != 200 {
+		t.Fatalf("GET /api/sources = %d %s", code, body)
+	}
+	for _, bad := range []string{"bob", "ghp_x1", "private_token", `"path"`, repos, root} {
+		if strings.Contains(body, bad) {
+			t.Errorf("GET /api/sources holds %q: %s", bad, body)
+		}
+	}
+	var got []hub.SourceView
+	if err := json.Unmarshal([]byte(body), &got); err != nil {
+		t.Fatal(err)
+	}
+	var mine *hub.SourceView
+	for i := range got {
+		if got[i].Name == "my-templates" {
+			mine = &got[i]
+		}
+	}
+	if mine == nil || mine.URL != "https://git.example.org/me/t.git" || !mine.Credentials || mine.Default || mine.Apps == nil {
+		t.Errorf("my-templates = %+v (all: %s)", mine, body)
 	}
 }
 

@@ -19,9 +19,11 @@ export interface FreshNoteProps {
   retry: (opts?: FreshOptions) => Promise<unknown>;
   /** The sheet's reason, e.g. "switching host certificates off changes what people's machines trust." */
   reason?: string;
+  /** The whole sentence instead of "This change needs a fresh sign-in." (and the reason), e.g. Settings → SSH's own words. */
+  text?: string;
 }
 
-export function FreshNote({ retry, reason }: FreshNoteProps) {
+export function FreshNote({ retry, reason, text }: FreshNoteProps) {
   const [status, setStatus] = React.useState('');
   const [error, setError] = React.useState('');
   const [busy, setBusy] = React.useState(false);
@@ -54,7 +56,7 @@ export function FreshNote({ retry, reason }: FreshNoteProps) {
 
   return (
     <div data-ssh-fresh="" className="flex flex-col gap-2 rounded border border-warn/60 bg-warn/10 p-3 text-sm">
-      <p>{reason ? `This change needs a fresh sign-in: ${reason}` : 'This change needs a fresh sign-in.'}</p>
+      <p>{text ? text : reason ? `This change needs a fresh sign-in: ${reason}` : 'This change needs a fresh sign-in.'}</p>
       <div className="flex flex-wrap items-center gap-2">
         <Button write type="button" size="sm" onClick={onClick} disabled={busy}>
           <Lock className="h-4 w-4" aria-hidden="true" />

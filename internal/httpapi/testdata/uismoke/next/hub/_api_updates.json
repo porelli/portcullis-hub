@@ -5,7 +5,7 @@
   },
   "security_days": 7,
   "last_sync": {
-    "trigger": "schedule",
+    "trigger": "startup",
     "running": false,
     "started_at": "2026-12-22T14:01:00Z",
     "finished_at": "2026-12-22T14:02:00Z",

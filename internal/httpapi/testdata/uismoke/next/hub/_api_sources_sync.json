@@ -1,0 +1,16 @@
+{
+  "last": {
+    "trigger": "startup",
+    "running": false,
+    "started_at": "2026-12-22T05:59:30Z",
+    "finished_at": "2026-12-22T06:00:00Z",
+    "started_unix": 1797919170,
+    "finished_unix": 1797919200,
+    "ok": false,
+    "sources": [
+      { "name": "portcullis", "ok": true, "updated": true, "before": "aaaaaaaaaaaaaaaa", "after": "3f4edb3e1a2c9d8e" },
+      { "name": "my-templates", "ok": false, "updated": false, "error": "git pull --ff-only failed (unreachable remote, or local edits from Expert mode block the fast-forward; see the Hub log) — the previous version is kept" }
+    ],
+    "missing_templates": ["recipes"]
+  }
+}

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -26,6 +27,90 @@ var sourceURLRe = regexp.MustCompile(`^(https?://[^\s]+|ssh://[^\s]+|[A-Za-z0-9.
 // ValidSourceURL reports whether u is an accepted git URL. It never starts
 // with "-" (no option injection into git).
 func ValidSourceURL(u string) bool { return sourceURLRe.MatchString(u) }
+
+// SourceView is GET /api/sources's entry: never a credential or a path.
+type SourceView struct {
+	Name string `json:"name"`
+	URL  string `json:"url"` // CleanSourceURL(stored)
+	// Credentials: the source has a credential (its stored URL carries
+	// one, urlCarriesCredentials, or it has a stored credential file). A
+	// flag only: the credential itself never leaves the Hub.
+	Credentials bool     `json:"credentials"`
+	Default     bool     `json:"default"` // Name == DefaultSourceName (it can't be removed)
+	Apps        []string `json:"apps"`    // enabled instances whose template comes from it, sorted; [] when none
+}
+
+// SourceViews is every source as GET /api/sources shows it.
+func (h *Hub) SourceViews() []SourceView {
+	h.mu.RLock()
+	srcs := append([]state.Source(nil), h.st.Sources...)
+	enabled := h.enabledSourcesLocked()
+	h.mu.RUnlock()
+	apps := map[string][]string{}
+	for id, src := range enabled {
+		apps[src] = append(apps[src], id)
+	}
+	out := make([]SourceView, 0, len(srcs))
+	for _, s := range srcs {
+		a := append([]string{}, apps[s.Name]...)
+		sort.Strings(a)
+		u := ""
+		if s.URL != "" {
+			u = CleanSourceURL(s.URL)
+		}
+		out = append(out, SourceView{
+			Name:        s.Name,
+			URL:         u,
+			Credentials: urlCarriesCredentials(s.URL) || h.hasSourceCred(s.Name),
+			Default:     s.Name == DefaultSourceName,
+			Apps:        a,
+		})
+	}
+	return out
+}
+
+// CleanSourceURL is a source URL fit for the UI: a scheme URL as
+// scheme://host[:port]/path (user info, query and fragment dropped, an
+// ssh:// user included); an scp-style user@host:path as stored (it has no
+// password syntax); anything else "(invalid URL)". Built from net/url's
+// parts, never by cutting the raw text.
+func CleanSourceURL(raw string) string {
+	if !strings.Contains(raw, "://") {
+		// An scp-style path may still hold a ?query or #fragment (either
+		// may carry a token): fail closed, never echo it.
+		if scpRe.MatchString(raw) && !scpHasQuery(raw) {
+			return raw
+		}
+		return "(invalid URL)"
+	}
+	u, err := url.Parse(raw)
+	if err != nil || u.Scheme == "" || u.Host == "" {
+		return "(invalid URL)"
+	}
+	clean := url.URL{Scheme: u.Scheme, Host: u.Host, Path: u.Path}
+	return clean.String()
+}
+
+// scpHasQuery: an scp-style source whose path carries a ? or #.
+func scpHasQuery(raw string) bool { return strings.ContainsAny(raw, "?#") }
+
+// urlCarriesCredentials: a stored source URL with a secret in it — user
+// info with a password, any user info over http(s) (a user name alone
+// can be a token: https://<token>@host/…), or a query. An ssh:// login
+// user and an scp-style user@host:path are not secrets, unless that path
+// carries a ? or # (treated as a query: CleanSourceURL hides it).
+func urlCarriesCredentials(raw string) bool {
+	if !strings.Contains(raw, "://") {
+		return scpRe.MatchString(raw) && scpHasQuery(raw)
+	}
+	u, err := url.Parse(raw)
+	if err != nil || u.Scheme == "" {
+		return false
+	}
+	_, pw := u.User.Password()
+	web := u.Scheme == "http" || u.Scheme == "https"
+	return pw || (web && u.User != nil) || u.RawQuery != "" || u.ForceQuery
+}
 
 // gitReadOnly are the git commands that change nothing on disk; every
 // other one (clone, pull, reset) writes a checkout and asks the write

@@ -17,10 +17,10 @@ Columns: area | item | old source file:line | old test files | new test.
 | Backups (Plan 4) | 46 / 46 |
 | Doctor + Usage + Live (Plan 5) | 135 / 135 |
 | Access (Plan 6) | 49 / 49 |
-| Settings (Plan 7) | 468 / 479 |
+| Settings (Plan 7) | 479 / 479 |
 | Audit + confirm page (Plan 8) | 27 / 27 |
 | people.<domain> (Plan 9) | 0 / 462 |
-| Total | 1308 / 1806 |
+| Total | 1319 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -903,7 +903,7 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Settings (Plan 7) | test `TestSettingsLazyLoadNode` | internal/httpapi/webui_settingsnav_test.go:126 | webui_settingsnav_test.go | new test: ui/apps/hub/components/hub-settings/settings-page.test.tsx::only the shown section mounts, and each visit mounts it fresh
 - [x] Settings (Plan 7) | test `TestSettingsKeyboardNode` | internal/httpapi/webui_settingsnav_test.go:171 | webui_settingsnav_test.go | new test: ui/apps/hub/components/hub-settings/settings-tabs.test.tsx::arrow keys wrap, Home and End jump, other keys pass
 - [x] Settings (Plan 7) | test `TestSettingsDeepLinksNode` | internal/httpapi/webui_settingsnav_test.go:189 | webui_settingsnav_test.go | new test: ui/apps/hub/components/hub-settings/settings-page.test.tsx::deep links reach the section once
-- [ ] Settings (Plan 7) | test `TestSourcesFormsStillWork` | internal/httpapi/webui_settingsnav_test.go:247 | webui_settingsnav_test.go | new test: —
+- [x] Settings (Plan 7) | test `TestSourcesFormsStillWork` | internal/httpapi/webui_settingsnav_test.go:247 | webui_settingsnav_test.go | new test: ui/apps/hub/components/hub-settings/sources/sources-section.test.tsx::add, sync and remove still work after the list re-renders
 - [x] Settings (Plan 7) | test `TestSignInRenderEscapes` | internal/httpapi/webui_signin_test.go:80 | webui_signin_test.go | new test: ui/apps/hub/test/hub-settings-signin-safety.test.tsx::hostile text renders literally everywhere
 - [x] Settings (Plan 7) | test `TestSignInSwitchWhy` | internal/httpapi/webui_signin_test.go:113 | webui_signin_test.go | new test: ui/apps/hub/components/hub-settings/signin/methods-card.test.tsx::locked switch says why under it
 - [x] Settings (Plan 7) | test `TestSignInEditorRoundTrip` | internal/httpapi/webui_signin_test.go:146 | webui_signin_test.go | new test: ui/apps/hub/test/hub-settings-signin-rule.test.ts::round trip of every built-in shape and the nested example
@@ -1052,15 +1052,15 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Settings (Plan 7) | id `#ha-root` | web/index.html:1097 | webui_ha_test.go | new test: ui/apps/hub/components/hub-settings/sections/servers.test.tsx::mounts in #servers-root; HA in #ha-section #ha-root on kubernetes only
 - [x] Settings (Plan 7) | id `#settings-ssh` | web/index.html:1101 | — | new test: ui/apps/hub/components/hub-settings/settings-page.test.tsx::frames hold the old roots in order
 - [x] Settings (Plan 7) | value `data-settings-section="ssh"` | web/index.html:1101 | webui_settingsnav_test.go | new test: ui/apps/hub/components/hub-settings/settings-page.test.tsx::frames hold the old roots in order
-- [ ] Settings (Plan 7) | id `#ssh-settings-root` | web/index.html:1106 | webui_settingsnav_test.go | new test: —
+- [x] Settings (Plan 7) | id `#ssh-settings-root` | web/index.html:1106 | webui_settingsnav_test.go | new test: ui/apps/hub/components/hub-settings/ssh/ssh-section.test.tsx::renders the SSH card in #ssh-settings-root
 - [x] Settings (Plan 7) | id `#settings-sources` | web/index.html:1110 | — | new test: ui/apps/hub/components/hub-settings/settings-page.test.tsx::frames hold the old roots in order
 - [x] Settings (Plan 7) | value `data-settings-section="sources"` | web/index.html:1110 | webui_settingsnav_test.go | new test: ui/apps/hub/components/hub-settings/settings-page.test.tsx::frames hold the old roots in order
-- [ ] Settings (Plan 7) | id `#sources-list` | web/index.html:1115 | webui_apps_test.go, webui_settingsnav_test.go | new test: —
-- [ ] Settings (Plan 7) | id `#source-name` | web/index.html:1123 | webui_settingsnav_test.go | new test: —
-- [ ] Settings (Plan 7) | id `#source-url` | web/index.html:1124 | webui_settingsnav_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-src-add` | web/index.html:1125 | webui_settingsnav_test.go | new test: —
-- [ ] Settings (Plan 7) | hook `data-src-sync` | web/index.html:1130 | webui_apps_test.go, webui_settingsnav_test.go | new test: —
-- [ ] Settings (Plan 7) | id `#source-sync-status` | web/index.html:1132 | webui_settingsnav_test.go | new test: —
+- [x] Settings (Plan 7) | id `#sources-list` | web/index.html:1115 | webui_apps_test.go, webui_settingsnav_test.go | new test: ui/apps/hub/components/hub-settings/sources/sources-table.test.tsx::rows with default badge, cleaned URL and last sync
+- [x] Settings (Plan 7) | id `#source-name` | web/index.html:1123 | webui_settingsnav_test.go | new test: ui/apps/hub/components/hub-settings/sources/add-source.test.tsx::add posts name and url, empties the fields, refreshes
+- [x] Settings (Plan 7) | id `#source-url` | web/index.html:1124 | webui_settingsnav_test.go | new test: ui/apps/hub/components/hub-settings/sources/add-source.test.tsx::add posts name and url, empties the fields, refreshes
+- [x] Settings (Plan 7) | hook `data-src-add` | web/index.html:1125 | webui_settingsnav_test.go | new test: ui/apps/hub/components/hub-settings/sources/add-source.test.tsx::add posts name and url, empties the fields, refreshes
+- [x] Settings (Plan 7) | hook `data-src-sync` | web/index.html:1130 | webui_apps_test.go, webui_settingsnav_test.go | new test: ui/apps/hub/components/hub-settings/sources/sources-section.test.tsx::sync all: busy, toast, everything read again; a failure inline
+- [x] Settings (Plan 7) | id `#source-sync-status` | web/index.html:1132 | webui_settingsnav_test.go | new test: ui/apps/hub/components/hub-settings/sources/sync-status.test.tsx::summary, badge word and missing apps
 - [x] Settings (Plan 7) | id `#toast` | web/index.html:1138 | webui_settingsnav_test.go | new test: ui/apps/hub/components/hub-settings/apply-switch.test.tsx::applies at once with a toast; a refusal stays inline and the switch is unchanged
 - [x] Settings (Plan 7) | id `#ai-modal` | web/index.html:1155 | — | new test: ui/apps/hub/components/hub-settings/ai/provider-sheet.test.tsx::add: kinds from the API, ids and hooks
 - [x] Settings (Plan 7) | id `#ai-modal-box` | web/index.html:1156 | — | new test: ui/apps/hub/components/hub-settings/ai/provider-sheet.test.tsx::add: kinds from the API, ids and hooks
@@ -1127,9 +1127,9 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Settings (Plan 7) | id `#ai-sec-` | web/index.html:2639 | webui_ai_test.go | new test: ui/apps/hub/components/hub-settings/ai/secret-field.test.tsx::password only, never pre-filled; status and clear
 - [x] Settings (Plan 7) | hook `data-ai-secret-status` | web/index.html:2640 | — | new test: ui/apps/hub/components/hub-settings/ai/secret-field.test.tsx::password only, never pre-filled; status and clear
 - [x] Settings (Plan 7) | hook `data-ai-secret-clear` | web/index.html:2641 | — | new test: ui/apps/hub/components/hub-settings/ai/secret-field.test.tsx::password only, never pre-filled; status and clear
-- [ ] Settings (Plan 7) | hook `data-src-remove` | web/index.html:5273 | webui_apps_test.go, webui_settingsnav_test.go | moved from Apps, Marketplace, instance pages (Plan 3): Settings → Sources | new test: —
-- [ ] Settings (Plan 7) | id `#no-sources` | web/index.html:5399 | — | new test: —
-- [ ] Settings (Plan 7) | confirm `'Remove source "' + name + '"? Apps from this source will be disabled.'` | web/index.html:5431 | — | new test: —
+- [x] Settings (Plan 7) | hook `data-src-remove` | web/index.html:5273 | webui_apps_test.go, webui_settingsnav_test.go | moved from Apps, Marketplace, instance pages (Plan 3): Settings → Sources | new test: ui/apps/hub/components/hub-settings/sources/sources-table.test.tsx::rows with default badge, cleaned URL and last sync
+- [x] Settings (Plan 7) | id `#no-sources` | web/index.html:5399 | — | new test: ui/apps/hub/components/hub-settings/sources/sources-table.test.tsx::no sources
+- [x] Settings (Plan 7) | confirm `'Remove source "' + name + '"? Apps from this source will be disabled.'` | web/index.html:5431 | — | new test: ui/apps/hub/components/hub-settings/sources/remove-source.test.tsx::remove asks with the apps it disables; Cancel sends nothing
 - [x] Settings (Plan 7) | hook `data-mail-off` | web/mail.js:38 | webui_mail_test.go, webui_nav_test.go | new test: ui/apps/hub/components/hub-settings/mail/mail-server-card.test.tsx::closed, none and wired states by data-mail-state
 - [x] Settings (Plan 7) | hook `data-mail-state` | web/mail.js:38 | webui_mail_test.go | new test: ui/apps/hub/components/hub-settings/mail/mail-server-card.test.tsx::closed, none and wired states by data-mail-state
 - [x] Settings (Plan 7) | hook `data-mail-instances` | web/mail.js:43 | webui_mail_test.go, webui_nav_test.go | new test: ui/apps/hub/components/hub-settings/mail/mail-server-card.test.tsx::closed, none and wired states by data-mail-state
