@@ -4626,13 +4626,19 @@ paths:
       operationId: getMeAi
       tags: [ai]
       x-portcullis-listener: people
-      x-portcullis-schema: todo
+      summary: Your AI connections and your own AI activity
+      description: >-
+        Contract §5.1: the caller's AI connections and their own last 50
+        access-log lines (§15.8), newest first, each with the Hub's
+        decision_kind and deny_code. Cache-Control no-store. 401 with no
+        caller; 503 (generic text) when Keycloak or the access log can't
+        be read.
       responses:
         "200":
-          description: OK (schema todo)
+          description: OK
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/MyAIView"}
         default:
           description: An error
           headers:
@@ -4646,15 +4652,18 @@ paths:
       operationId: deleteMeAiConnectionsByClient
       tags: [ai]
       x-portcullis-listener: people
-      x-portcullis-schema: todo
+      summary: Disconnect one of your AI connections
+      description: >-
+        Contract §5.1, §8: revokes the caller's consent and offline
+        sessions for one of the Hub's AI clients (204, also when there
+        was none). 404 for any other client id; 429 past the people
+        listener's refusal limit; 503 (generic text) when Keycloak can't
+        be changed. Audited ai.connection.revoke.
       parameters:
         - {name: client, in: path, required: true, schema: {type: string}}
       responses:
-        "200":
-          description: OK (schema todo)
-          content:
-            application/json:
-              schema: {}
+        "204":
+          description: Disconnected (or nothing to disconnect).
         default:
           description: An error
           headers:
@@ -4668,13 +4677,19 @@ paths:
       operationId: getMeApps
       tags: [my-apps]
       x-portcullis-listener: people
-      x-portcullis-schema: todo
+      summary: Your apps, with your own values, entries and credentials
+      description: >-
+        Contract §5.1: the caller's own resolved per-person values,
+        entries and credential cards per app, the fresh sign-in's client
+        when some app has a credential, and the AI part. Cache-Control
+        no-store. 401 with no caller; 503 (generic text) when the
+        directory can't be read.
       responses:
         "200":
-          description: OK (schema todo)
+          description: OK
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/MyAppsView"}
         default:
           description: An error
           headers:
@@ -4688,21 +4703,28 @@ paths:
       operationId: postMeAppsByInstanceCredentialsByKey
       tags: [my-apps]
       x-portcullis-listener: people
-      x-portcullis-schema: todo
+      summary: Create or regenerate your file-share password
+      description: >-
+        Contract §5.1, §13.16: after a fresh sign-in (the proof in the
+        body), creates or regenerates the caller's own credential and
+        answers its password once (Cache-Control no-store, Pragma
+        no-cache). 401 with no caller; 403 for a missing, stale or
+        impersonated proof (X-Portcullis-Error-Kind); 404, 409 as the
+        Hub's text; 413 over 8 KiB.
       parameters:
         - {name: instance, in: path, required: true, schema: {type: string}}
         - {name: key, in: path, required: true, schema: {type: string}}
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
-            schema: {}
+            schema: {$ref: "#/components/schemas/CredentialProofBody"}
       responses:
         "200":
-          description: OK (schema todo)
+          description: OK (the password, shown once)
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/CredentialCreated"}
         default:
           description: An error
           headers:
@@ -4715,16 +4737,16 @@ paths:
       operationId: deleteMeAppsByInstanceCredentialsByKey
       tags: [my-apps]
       x-portcullis-listener: people
-      x-portcullis-schema: todo
+      summary: Revoke your file-share password
+      description: >-
+        Contract §5.1: revokes the caller's own credential (204, also when
+        none was set). 401 with no caller; 4xx as the Hub's text.
       parameters:
         - {name: instance, in: path, required: true, schema: {type: string}}
         - {name: key, in: path, required: true, schema: {type: string}}
       responses:
-        "200":
-          description: OK (schema todo)
-          content:
-            application/json:
-              schema: {}
+        "204":
+          description: Revoked (or nothing to revoke).
         default:
           description: An error
           headers:
@@ -4738,21 +4760,26 @@ paths:
       operationId: putMeAppsByInstanceValuesByKey
       tags: [my-apps]
       x-portcullis-listener: people
-      x-portcullis-schema: todo
+      summary: Save your own value of an app's entry
+      description: >-
+        Contract §5.1: stores the caller's own person-entered value and
+        answers the entry as it now is. 401 with no caller; 400, 404, 409
+        (e.g. already registered by another person) as the Hub's text;
+        413 over the body limit.
       parameters:
         - {name: instance, in: path, required: true, schema: {type: string}}
         - {name: key, in: path, required: true, schema: {type: string}}
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
-            schema: {}
+            schema: {$ref: "#/components/schemas/MyValueBody"}
       responses:
         "200":
-          description: OK (schema todo)
+          description: OK
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/MyAppEntry"}
         default:
           description: An error
           headers:
@@ -4765,16 +4792,17 @@ paths:
       operationId: deleteMeAppsByInstanceValuesByKey
       tags: [my-apps]
       x-portcullis-listener: people
-      x-portcullis-schema: todo
+      summary: Clear your own value of an app's entry
+      description: >-
+        Contract §5.1: clears the caller's own person-entered value (204,
+        also when nothing was set). 401 with no caller; 4xx as the Hub's
+        text.
       parameters:
         - {name: instance, in: path, required: true, schema: {type: string}}
         - {name: key, in: path, required: true, schema: {type: string}}
       responses:
-        "200":
-          description: OK (schema todo)
-          content:
-            application/json:
-              schema: {}
+        "204":
+          description: Cleared (or nothing to clear).
         default:
           description: An error
           headers:
@@ -10564,11 +10592,247 @@ components:
         method: {type: string}
         tool: {type: string}
         args_sha256: {type: string}
-        decision: {type: string}
+        decision:
+          type: string
+          description: >-
+            The gate's decision exactly as logged (contract §15.8): allow,
+            deny:<reason>, confirm:<id> or rate_limited. Clients branch on
+            decision_kind and deny_code, never on this text.
         upstream_status: {type: integer}
         duration_ms: {type: integer}
         confirmation_id: {type: string}
-      required: [time, user, client, resource, instance, companion, via, method, tool, args_sha256, decision, upstream_status, duration_ms]
+        decision_kind:
+          type: string
+          enum: [allow, confirm, deny, rate_limited, other]
+          description: >-
+            The Hub's kind of decision (§15.8 "The Hub's views of a line");
+            other for any form it doesn't know, which enables nothing.
+        deny_code:
+          type: string
+          pattern: "^[a-z_]{1,32}$"
+          description: With decision_kind deny only, the reason after deny:.
+      required: [time, user, client, resource, instance, companion, via, method, tool, args_sha256, decision, upstream_status, duration_ms, decision_kind]
+    MyAIView:
+      type: object
+      description: >-
+        GET /api/me/ai's answer (hub.MyAIView): the caller's AI
+        connections and their own last 50 access-log lines, newest first.
+      additionalProperties: false
+      properties:
+        connections: {type: array, items: {$ref: "#/components/schemas/MyAIConnection"}}
+        activity: {type: array, items: {$ref: "#/components/schemas/AccessLine"}}
+        activity_incomplete: {type: boolean}
+        activity_older_not_loaded: {type: boolean}
+      required: [connections, activity, activity_incomplete, activity_older_not_loaded]
+    MyAIConnection:
+      type: object
+      description: One AI client the caller has a consent or an offline session for.
+      additionalProperties: false
+      properties:
+        client: {type: string}
+        label: {type: string}
+        consented_at: {oneOf: [{type: string, format: date-time}, {type: "null"}]}
+        last_used_at: {oneOf: [{type: string, format: date-time}, {type: "null"}]}
+        expires_at: {oneOf: [{type: string, format: date-time}, {type: "null"}]}
+      required: [client, label, consented_at, last_used_at, expires_at]
+    MyAppsView:
+      type: object
+      description: >-
+        GET /api/me/apps' answer (hub.MyAppsView): the apps; the fresh
+        sign-in's client when some app has a credential card; the AI part
+        (absent while AI support is off or the caller has no AI resource).
+      additionalProperties: false
+      properties:
+        apps: {type: array, items: {$ref: "#/components/schemas/MyApp"}}
+        fresh_auth: {$ref: "#/components/schemas/FreshAuthInfo"}
+        ai: {$ref: "#/components/schemas/MyAITop"}
+      required: [apps]
+    MyApp:
+      type: object
+      description: One app on the caller's My apps page (hub.MyApp).
+      additionalProperties: false
+      properties:
+        id: {type: string}
+        name: {type: string}
+        icon: {type: string}
+        url: {type: string, description: '"" with no web page or no access.'}
+        values: {type: array, items: {$ref: "#/components/schemas/MyAppValue"}}
+        entries: {type: array, items: {$ref: "#/components/schemas/MyAppEntry"}}
+        credentials: {type: array, items: {$ref: "#/components/schemas/MyAppCredential"}}
+        ai: {$ref: "#/components/schemas/MyAppAI"}
+        fresh_pc_method: {type: string, description: '"totp" when the app''s template accepts only a code as a fresh method.'}
+        fresh_refusal: {type: string, description: Set when none of the caller's methods passes the app's template (shown instead of the popup).}
+        vpn_only: {type: boolean}
+        no_access: {type: boolean}
+      required: [id, name, icon, url, values, entries, credentials]
+    MyAppValue:
+      type: object
+      description: One person option's value for the caller (hub.MyValue).
+      additionalProperties: false
+      properties:
+        key: {type: string}
+        label: {type: string}
+        value: {type: string}
+        applies: {type: string}
+        reason: {$ref: "#/components/schemas/MyAppReason"}
+      required: [key, label, value, applies, reason]
+    MyAppReason:
+      type: object
+      description: How the caller's value was picked; only the caller's own groups.
+      additionalProperties: false
+      properties:
+        source: {type: string}
+        group: {type: string}
+        groups: {type: array, items: {type: string}}
+      required: [source]
+    MyAppEntry:
+      type: object
+      description: One person-entered value of the caller (hub.MyEntry); value null = not set.
+      additionalProperties: false
+      properties:
+        key: {type: string}
+        label: {type: string}
+        description: {type: string}
+        applies: {type: string}
+        input: {$ref: "#/components/schemas/MyAppEntryInput"}
+        unique: {type: boolean}
+        value: {description: The canonical value, or null when not set.}
+        display: {type: string}
+        set_by_admin: {type: boolean}
+        updated_at: {type: string, format: date-time}
+      required: [key, label, applies, input, value]
+    MyAppEntryInput:
+      type: object
+      description: What an entry's input needs (hub.EntryInput); the Hub checks again at save.
+      additionalProperties: false
+      properties:
+        type: {type: string}
+        pattern: {type: string}
+        format: {type: string}
+        min_len: {type: integer}
+        max_len: {type: integer}
+        min: {description: The lowest value (a number).}
+        max: {description: The highest value (a number).}
+        unit: {type: string}
+        options: {type: array, items: {$ref: "#/components/schemas/ManifestEnumOption"}}
+      required: [type]
+    MyAppCredential:
+      type: object
+      description: The caller's credential of one person_secret option (hub.MyCredential).
+      additionalProperties: false
+      properties:
+        key: {type: string}
+        label: {type: string}
+        status: {type: string, enum: [active, voided, unavailable, none]}
+        since: {type: string, format: date-time}
+        reason: {type: string}
+        info: {type: array, items: {$ref: "#/components/schemas/MyAppInfoLine"}}
+      required: [key, label, status]
+    MyAppInfoLine:
+      type: object
+      additionalProperties: false
+      properties:
+        label: {type: string}
+        value: {type: string}
+      required: [label, value]
+    MyAppAI:
+      type: object
+      description: An app's AI part for the caller (hub.MyAppAI).
+      additionalProperties: false
+      properties:
+        companions: {type: array, items: {$ref: "#/components/schemas/MyAICompanion"}}
+      required: [companions]
+    MyAICompanion:
+      type: object
+      description: One switched-on companion the caller may use (hub.MyCompanion).
+      additionalProperties: false
+      properties:
+        name: {type: string}
+        label: {type: string}
+        url: {type: string}
+        identity_mode: {type: string}
+        mode: {type: string}
+        official: {type: boolean}
+        aggregate: {type: boolean}
+      required: [name, label, url, identity_mode, mode, official, aggregate]
+    MyAITop:
+      type: object
+      description: >-
+        GET /api/me/apps' top-level ai (hub.MyAITop): the "all my apps"
+        URL, the offered AI clients and, for administrators, the
+        Portcullis admin MCP URL.
+      additionalProperties: false
+      properties:
+        aggregate_url: {type: string}
+        clients: {$ref: "#/components/schemas/MyAIClients"}
+        admin_url: {type: string}
+      required: [aggregate_url, clients]
+    MyAIClients:
+      type: object
+      description: The offered AI clients; an absent key is not offered.
+      additionalProperties: false
+      properties:
+        claude: {$ref: "#/components/schemas/MyAIClient"}
+        claude_code: {$ref: "#/components/schemas/MyAIClaudeCode"}
+        generic: {$ref: "#/components/schemas/MyAIGeneric"}
+    MyAIClient:
+      type: object
+      additionalProperties: false
+      properties:
+        client_id: {type: string}
+        admin: {type: boolean}
+      required: [client_id, admin]
+    MyAIClaudeCode:
+      type: object
+      additionalProperties: false
+      properties:
+        client_id: {type: string}
+        callback_port: {type: integer}
+        admin: {type: boolean}
+      required: [client_id, callback_port, admin]
+    MyAIGeneric:
+      type: object
+      additionalProperties: false
+      properties:
+        client_id: {type: string}
+        redirect_uris: {type: array, items: {type: string}}
+        admin: {type: boolean}
+      required: [client_id, redirect_uris, admin]
+    MyValueBody:
+      type: object
+      description: 'PUT /api/me/apps/{instance}/values/{key}''s body: {"value": <value>} (a boolean, number or string by the input type).'
+      additionalProperties: false
+      properties:
+        value: {description: The value to store.}
+      required: [value]
+    CredentialProofBody:
+      type: object
+      description: The fresh sign-in's proof (never logged).
+      additionalProperties: false
+      properties:
+        code: {type: string}
+        code_verifier: {type: string}
+        nonce: {type: string}
+      required: [code, code_verifier, nonce]
+    CredentialCreated:
+      type: object
+      x-portcullis-secret: true
+      description: >-
+        A create's or regenerate's answer: the password, shown once
+        (never cached, stored or logged by a client), and the
+        credential's state.
+      additionalProperties: false
+      properties:
+        password: {type: string}
+        credential: {$ref: "#/components/schemas/CredentialCreatedState"}
+      required: [password, credential]
+    CredentialCreatedState:
+      type: object
+      additionalProperties: false
+      properties:
+        status: {type: string, enum: [active]}
+        since: {type: string, format: date-time}
+      required: [status, since]
     AuditPage:
       type: object
       description: >-

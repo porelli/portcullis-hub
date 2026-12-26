@@ -443,6 +443,17 @@ export type AuditPage = components['schemas']['AuditPage'];
 export type AuditItem = components['schemas']['AuditItem'];
 export type AuditEntry = components['schemas']['AuditEntry'];
 export type AuditAccess = components['schemas']['AuditAccess'];
+/** Plan 9f: My apps and My AI (people listener); AccessLine (above) is an activity line. */
+export type MyAppsView = components['schemas']['MyAppsView'];
+export type MyApp = components['schemas']['MyApp'];
+export type MyAppValue = components['schemas']['MyAppValue'];
+export type MyAppEntry = components['schemas']['MyAppEntry'];
+export type MyAppCredential = components['schemas']['MyAppCredential'];
+export type MyAICompanion = components['schemas']['MyAICompanion'];
+export type MyAITop = components['schemas']['MyAITop'];
+export type MyAIView = components['schemas']['MyAIView'];
+export type MyAIConnection = components['schemas']['MyAIConnection'];
+export type CredentialCreated = components['schemas']['CredentialCreated'];
 
 /**
  * Session loss detection.

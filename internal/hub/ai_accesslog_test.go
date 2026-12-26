@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -93,5 +95,50 @@ func TestAccessLogBefore(t *testing.T) {
 	_, _, err = a.h.AccessLogBefore(nil, 10, time.Time{})
 	if why, ok := a.h.AccessLogUnavailable(err); !ok || why != errAccessLog.Error() {
 		t.Errorf("none readable = %v: %q %v", err, why, ok)
+	}
+}
+
+// TestDecisionKindOf (§15.8 "The Hub's views of a line", UI plan 9f
+// Task 1): each gate decision's kind and deny code, failing closed to
+// other; parseAccessLine sets both and keeps decision byte for byte; a
+// log line that itself carries decision_kind or deny_code is refused
+// (the wire format is unchanged).
+func TestDecisionKindOf(t *testing.T) {
+	for _, c := range []struct{ decision, kind, deny string }{
+		{"allow", "allow", ""},
+		{"rate_limited", "rate_limited", ""},
+		{"confirm:7Q2M-KDWX", "confirm", ""},
+		{"confirm:", "other", ""},
+		{"deny:read_only", "deny", "read_only"},
+		{"deny:scope", "deny", "scope"},
+		{"deny:" + strings.Repeat("a", 32), "deny", strings.Repeat("a", 32)},
+		{"deny:" + strings.Repeat("a", 33), "other", ""},
+		{"deny:", "other", ""},
+		{"deny:Bad Reason", "other", ""},
+		{"deny:<b>", "other", ""},
+		{"deny", "other", ""},
+		{"", "other", ""},
+		{"quarantine", "other", ""},
+		{"Allow", "other", ""},
+		{"RATE_LIMITED", "other", ""},
+		{" allow", "other", ""},
+	} {
+		if k, d := decisionKindOf(c.decision); k != c.kind || d != c.deny {
+			t.Errorf("decisionKindOf(%q) = (%q, %q), want (%q, %q)", c.decision, k, d, c.kind, c.deny)
+		}
+		line := strings.Replace(accessLine("alice", 1), `"decision":"allow"`, `"decision":`+strconv.Quote(c.decision), 1)
+		l, err := parseAccessLine([]byte(line))
+		if err != nil {
+			t.Fatalf("%q: %v", c.decision, err)
+		}
+		if l.Decision != c.decision || l.DecisionKind != c.kind || l.DenyCode != c.deny {
+			t.Errorf("parseAccessLine(%q) = decision %q kind %q deny %q", c.decision, l.Decision, l.DecisionKind, l.DenyCode)
+		}
+	}
+	for _, extra := range []string{`,"decision_kind":"allow"`, `,"deny_code":"scope"`} {
+		line := strings.TrimSuffix(accessLine("alice", 1), "}") + extra + "}"
+		if _, err := parseAccessLine([]byte(line)); err == nil {
+			t.Errorf("a log line with %s was accepted", extra)
+		}
 	}
 }

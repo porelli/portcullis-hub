@@ -2696,6 +2696,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * Your AI connections and your own AI activity
+         * @description Contract §5.1: the caller's AI connections and their own last 50 access-log lines (§15.8), newest first, each with the Hub's decision_kind and deny_code. Cache-Control no-store. 401 with no caller; 503 (generic text) when Keycloak or the access log can't be read.
+         */
         get: operations["getMeAi"];
         put?: never;
         post?: never;
@@ -2715,6 +2719,10 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
+        /**
+         * Disconnect one of your AI connections
+         * @description Contract §5.1, §8: revokes the caller's consent and offline sessions for one of the Hub's AI clients (204, also when there was none). 404 for any other client id; 429 past the people listener's refusal limit; 503 (generic text) when Keycloak can't be changed. Audited ai.connection.revoke.
+         */
         delete: operations["deleteMeAiConnectionsByClient"];
         options?: never;
         head?: never;
@@ -2728,6 +2736,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * Your apps, with your own values, entries and credentials
+         * @description Contract §5.1: the caller's own resolved per-person values, entries and credential cards per app, the fresh sign-in's client when some app has a credential, and the AI part. Cache-Control no-store. 401 with no caller; 503 (generic text) when the directory can't be read.
+         */
         get: operations["getMeApps"];
         put?: never;
         post?: never;
@@ -2746,7 +2758,15 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Create or regenerate your file-share password
+         * @description Contract §5.1, §13.16: after a fresh sign-in (the proof in the body), creates or regenerates the caller's own credential and answers its password once (Cache-Control no-store, Pragma no-cache). 401 with no caller; 403 for a missing, stale or impersonated proof (X-Portcullis-Error-Kind); 404, 409 as the Hub's text; 413 over 8 KiB.
+         */
         post: operations["postMeAppsByInstanceCredentialsByKey"];
+        /**
+         * Revoke your file-share password
+         * @description Contract §5.1: revokes the caller's own credential (204, also when none was set). 401 with no caller; 4xx as the Hub's text.
+         */
         delete: operations["deleteMeAppsByInstanceCredentialsByKey"];
         options?: never;
         head?: never;
@@ -2761,8 +2781,16 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
+        /**
+         * Save your own value of an app's entry
+         * @description Contract §5.1: stores the caller's own person-entered value and answers the entry as it now is. 401 with no caller; 400, 404, 409 (e.g. already registered by another person) as the Hub's text; 413 over the body limit.
+         */
         put: operations["putMeAppsByInstanceValuesByKey"];
         post?: never;
+        /**
+         * Clear your own value of an app's entry
+         * @description Contract §5.1: clears the caller's own person-entered value (204, also when nothing was set). 401 with no caller; 4xx as the Hub's text.
+         */
         delete: operations["deleteMeAppsByInstanceValuesByKey"];
         options?: never;
         head?: never;
@@ -6362,10 +6390,177 @@ export interface components {
             method: string;
             tool: string;
             args_sha256: string;
+            /** @description The gate's decision exactly as logged (contract §15.8): allow, deny:<reason>, confirm:<id> or rate_limited. Clients branch on decision_kind and deny_code, never on this text. */
             decision: string;
             upstream_status: number;
             duration_ms: number;
             confirmation_id?: string;
+            /**
+             * @description The Hub's kind of decision (§15.8 "The Hub's views of a line"); other for any form it doesn't know, which enables nothing.
+             * @enum {string}
+             */
+            decision_kind: "allow" | "confirm" | "deny" | "rate_limited" | "other";
+            /** @description With decision_kind deny only, the reason after deny:. */
+            deny_code?: string;
+        };
+        /** @description GET /api/me/ai's answer (hub.MyAIView): the caller's AI connections and their own last 50 access-log lines, newest first. */
+        MyAIView: {
+            connections: components["schemas"]["MyAIConnection"][];
+            activity: components["schemas"]["AccessLine"][];
+            activity_incomplete: boolean;
+            activity_older_not_loaded: boolean;
+        };
+        /** @description One AI client the caller has a consent or an offline session for. */
+        MyAIConnection: {
+            client: string;
+            label: string;
+            consented_at: string | null;
+            last_used_at: string | null;
+            expires_at: string | null;
+        };
+        /** @description GET /api/me/apps' answer (hub.MyAppsView): the apps; the fresh sign-in's client when some app has a credential card; the AI part (absent while AI support is off or the caller has no AI resource). */
+        MyAppsView: {
+            apps: components["schemas"]["MyApp"][];
+            fresh_auth?: components["schemas"]["FreshAuthInfo"];
+            ai?: components["schemas"]["MyAITop"];
+        };
+        /** @description One app on the caller's My apps page (hub.MyApp). */
+        MyApp: {
+            id: string;
+            name: string;
+            icon: string;
+            /** @description "" with no web page or no access. */
+            url: string;
+            values: components["schemas"]["MyAppValue"][];
+            entries: components["schemas"]["MyAppEntry"][];
+            credentials: components["schemas"]["MyAppCredential"][];
+            ai?: components["schemas"]["MyAppAI"];
+            /** @description "totp" when the app's template accepts only a code as a fresh method. */
+            fresh_pc_method?: string;
+            /** @description Set when none of the caller's methods passes the app's template (shown instead of the popup). */
+            fresh_refusal?: string;
+            vpn_only?: boolean;
+            no_access?: boolean;
+        };
+        /** @description One person option's value for the caller (hub.MyValue). */
+        MyAppValue: {
+            key: string;
+            label: string;
+            value: string;
+            applies: string;
+            reason: components["schemas"]["MyAppReason"];
+        };
+        /** @description How the caller's value was picked; only the caller's own groups. */
+        MyAppReason: {
+            source: string;
+            group?: string;
+            groups?: string[];
+        };
+        /** @description One person-entered value of the caller (hub.MyEntry); value null = not set. */
+        MyAppEntry: {
+            key: string;
+            label: string;
+            description?: string;
+            applies: string;
+            input: components["schemas"]["MyAppEntryInput"];
+            unique?: boolean;
+            /** @description The canonical value */
+            value: unknown;
+            display?: string;
+            set_by_admin?: boolean;
+            /** Format: date-time */
+            updated_at?: string;
+        };
+        /** @description What an entry's input needs (hub.EntryInput); the Hub checks again at save. */
+        MyAppEntryInput: {
+            type: string;
+            pattern?: string;
+            format?: string;
+            min_len?: number;
+            max_len?: number;
+            /** @description The lowest value (a number). */
+            min?: unknown;
+            /** @description The highest value (a number). */
+            max?: unknown;
+            unit?: string;
+            options?: components["schemas"]["ManifestEnumOption"][];
+        };
+        /** @description The caller's credential of one person_secret option (hub.MyCredential). */
+        MyAppCredential: {
+            key: string;
+            label: string;
+            /** @enum {string} */
+            status: "active" | "voided" | "unavailable" | "none";
+            /** Format: date-time */
+            since?: string;
+            reason?: string;
+            info?: components["schemas"]["MyAppInfoLine"][];
+        };
+        MyAppInfoLine: {
+            label: string;
+            value: string;
+        };
+        /** @description An app's AI part for the caller (hub.MyAppAI). */
+        MyAppAI: {
+            companions: components["schemas"]["MyAICompanion"][];
+        };
+        /** @description One switched-on companion the caller may use (hub.MyCompanion). */
+        MyAICompanion: {
+            name: string;
+            label: string;
+            url: string;
+            identity_mode: string;
+            mode: string;
+            official: boolean;
+            aggregate: boolean;
+        };
+        /** @description GET /api/me/apps' top-level ai (hub.MyAITop): the "all my apps" URL, the offered AI clients and, for administrators, the Portcullis admin MCP URL. */
+        MyAITop: {
+            aggregate_url: string;
+            clients: components["schemas"]["MyAIClients"];
+            admin_url?: string;
+        };
+        /** @description The offered AI clients; an absent key is not offered. */
+        MyAIClients: {
+            claude?: components["schemas"]["MyAIClient"];
+            claude_code?: components["schemas"]["MyAIClaudeCode"];
+            generic?: components["schemas"]["MyAIGeneric"];
+        };
+        MyAIClient: {
+            client_id: string;
+            admin: boolean;
+        };
+        MyAIClaudeCode: {
+            client_id: string;
+            callback_port: number;
+            admin: boolean;
+        };
+        MyAIGeneric: {
+            client_id: string;
+            redirect_uris: string[];
+            admin: boolean;
+        };
+        /** @description PUT /api/me/apps/{instance}/values/{key}'s body: {"value": <value>} (a boolean, number or string by the input type). */
+        MyValueBody: {
+            /** @description The value to store. */
+            value: unknown;
+        };
+        /** @description The fresh sign-in's proof (never logged). */
+        CredentialProofBody: {
+            code: string;
+            code_verifier: string;
+            nonce: string;
+        };
+        /** @description A create's or regenerate's answer: the password, shown once (never cached, stored or logged by a client), and the credential's state. */
+        CredentialCreated: {
+            password: string;
+            credential: components["schemas"]["CredentialCreatedState"];
+        };
+        CredentialCreatedState: {
+            /** @enum {string} */
+            status: "active";
+            /** Format: date-time */
+            since: string;
         };
         /** @description GET /api/audit's answer (contract §15.11): one page of the Audit page, newest first. next is the older page's cursor (absent: nothing older); incomplete: access lines may be missing (a gate replica's log was unread, §20.10); access only with filter=access. */
         AuditPage: {
@@ -15095,13 +15290,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["MyAIView"];
                 };
             };
             /** @description An error */
@@ -15128,14 +15323,12 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
-            200: {
+            /** @description Disconnected (or nothing to disconnect). */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": unknown;
-                };
+                content?: never;
             };
             /** @description An error */
             default: {
@@ -15159,13 +15352,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["MyAppsView"];
                 };
             };
             /** @description An error */
@@ -15191,19 +15384,19 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": components["schemas"]["CredentialProofBody"];
             };
         };
         responses: {
-            /** @description OK (schema todo) */
+            /** @description OK (the password, shown once) */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["CredentialCreated"];
                 };
             };
             /** @description An error */
@@ -15231,14 +15424,12 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
-            200: {
+            /** @description Revoked (or nothing to revoke). */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": unknown;
-                };
+                content?: never;
             };
             /** @description An error */
             default: {
@@ -15263,19 +15454,19 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": components["schemas"]["MyValueBody"];
             };
         };
         responses: {
-            /** @description OK (schema todo) */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["MyAppEntry"];
                 };
             };
             /** @description An error */
@@ -15303,14 +15494,12 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
-            200: {
+            /** @description Cleared (or nothing to clear). */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": unknown;
-                };
+                content?: never;
             };
             /** @description An error */
             default: {

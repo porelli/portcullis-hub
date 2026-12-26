@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/portcullis/hub/internal/directory"
+	"github.com/portcullis/hub/internal/hub"
 	"github.com/portcullis/hub/internal/lldap"
 	"github.com/portcullis/hub/internal/lldap/lldaptest"
 	"github.com/portcullis/hub/internal/policy"
@@ -863,6 +864,70 @@ func TestMyAICallerOnly(t *testing.T) {
 	r, b := doAs(t, e.ppl, "alice", "GET", "/api/me/ai", "")
 	if r.StatusCode != 503 || strings.TrimSpace(b) != directory.GenericUnavailable {
 		t.Errorf("Keycloak down = %d %q, want 503 with the generic text", r.StatusCode, b)
+	}
+}
+
+// TestMyAIDecisionKind (UI plan 9f Task 1, §15.8 "The Hub's views of a
+// line"): each activity line of GET /api/me/ai carries decision_kind
+// and, for deny, deny_code, derived from decision, which stays byte for
+// byte the log's.
+func TestMyAIDecisionKind(t *testing.T) {
+	gate := t.TempDir()
+	e, _ := peopleToolEnvIn(t, gate)
+	want := map[string][2]string{ // decision → kind, deny_code
+		"allow":             {"allow", ""},
+		"confirm:7Q2M-KDWX": {"confirm", ""},
+		"deny:read_only":    {"deny", "read_only"},
+		"deny:Bad Reason":   {"other", ""},
+		"rate_limited":      {"rate_limited", ""},
+		"quarantine":        {"other", ""},
+	}
+	var log strings.Builder
+	i := 0
+	for d := range want {
+		l := map[string]any{"time": time.Now().UTC().Add(time.Duration(i) * time.Second).Format(time.RFC3339), "user": "alice",
+			"client": mcpClient, "resource": aiappResource, "instance": "aiapp", "companion": "tok", "via": "direct",
+			"method": "tools/call", "tool": "t", "args_sha256": strings.Repeat("a", 64), "decision": d, "upstream_status": 200, "duration_ms": 3}
+		if strings.HasPrefix(d, "confirm:") {
+			l["confirmation_id"] = strings.TrimPrefix(d, "confirm:")
+		}
+		b, _ := json.Marshal(l)
+		log.Write(append(b, '\n'))
+		i++
+	}
+	if err := os.WriteFile(filepath.Join(gate, hub.AccessLogName), []byte(log.String()), 0o640); err != nil {
+		t.Fatal(err)
+	}
+	r, b := doAs(t, e.ppl, "alice", "GET", "/api/me/ai", "")
+	if r.StatusCode != 200 {
+		t.Fatalf("GET /api/me/ai = %d %s", r.StatusCode, b)
+	}
+	var v struct {
+		Activity []map[string]any `json:"activity"`
+	}
+	if err := json.Unmarshal([]byte(b), &v); err != nil {
+		t.Fatal(err)
+	}
+	if len(v.Activity) != len(want) {
+		t.Fatalf("activity = %s", b)
+	}
+	for _, l := range v.Activity {
+		d, _ := l["decision"].(string)
+		w, ok := want[d]
+		if !ok {
+			t.Errorf("decision %q isn't the log's", d)
+			continue
+		}
+		if l["decision_kind"] != w[0] {
+			t.Errorf("%q: decision_kind = %v, want %q", d, l["decision_kind"], w[0])
+		}
+		code, has := l["deny_code"]
+		if w[1] == "" && has {
+			t.Errorf("%q: deny_code = %v, want none", d, code)
+		}
+		if w[1] != "" && code != w[1] {
+			t.Errorf("%q: deny_code = %v, want %q", d, code, w[1])
+		}
 	}
 }
 
