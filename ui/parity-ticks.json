@@ -1357,5 +1357,7 @@
   "people.<domain> (Plan 9) | route `/^#people\\/(.+)$/`": "ui/e2e/people-shell.spec.ts::old tabs land",
   "people.<domain> (Plan 9) | route `/^#groups(?:\\/(.+))?$/`": "ui/e2e/people-shell.spec.ts::old tabs land",
   "people.<domain> (Plan 9) | route `/^#users\\/([^?]+)(?:\\?(password|invite))?$/`": "ui/e2e/people-shell.spec.ts::old tabs land",
-  "people.<domain> (Plan 9) | route `/^#invite(?:\\?(.*))?$/`": "ui/e2e/people-shell.spec.ts::old tabs land"
+  "people.<domain> (Plan 9) | route `/^#invite(?:\\?(.*))?$/`": "ui/e2e/people-shell.spec.ts::old tabs land",
+  "people.<domain> (Plan 9) | id `#pd-pp-hist-h`": "ui/apps/people/components/history/dir-history.test.tsx::entries as text, refresh, empty and error",
+  "people.<domain> (Plan 9) | value `data-act=\"gp-hist-reload\"`": "ui/apps/people/components/history/dir-history.test.tsx::entries as text, refresh, empty and error"
 }

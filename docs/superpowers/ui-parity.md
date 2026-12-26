@@ -19,8 +19,8 @@ Columns: area | item | old source file:line | old test files | new test.
 | Access (Plan 6) | 49 / 49 |
 | Settings (Plan 7) | 482 / 482 |
 | Audit + confirm page (Plan 8) | 27 / 27 |
-| people.<domain> (Plan 9) | 71 / 456 |
-| Total | 1396 / 1806 |
+| people.<domain> (Plan 9) | 73 / 456 |
+| Total | 1398 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -1489,8 +1489,8 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] people.<domain> (Plan 9) | hook `data-pp-mail` | web/directory.js:1118 | — | new test: —
 - [ ] people.<domain> (Plan 9) | id `#pd-pp-mail-h` | web/directory.js:1118 | — | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-pp-ssh` | web/directory.js:1121 | — | new test: —
-- [ ] people.<domain> (Plan 9) | id `#pd-pp-hist-h` | web/directory.js:1125 | — | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-act="gp-hist-reload"` | web/directory.js:1126 | — | new test: —
+- [x] people.<domain> (Plan 9) | id `#pd-pp-hist-h` | web/directory.js:1125 | — | new test: ui/apps/people/components/history/dir-history.test.tsx::entries as text, refresh, empty and error
+- [x] people.<domain> (Plan 9) | value `data-act="gp-hist-reload"` | web/directory.js:1126 | — | new test: ui/apps/people/components/history/dir-history.test.tsx::entries as text, refresh, empty and error
 - [ ] people.<domain> (Plan 9) | id `#pa-group` | web/directory.js:1137 | — | new test: —
 - [x] people.<domain> (Plan 9) | value `data-pick="group"` | web/directory.js:1137 | webui_picker_test.go, webui_setup_test.go | new test: ui/packages/ui/src/people/pick-input.test.tsx::datalist and data-pick hooks; the problem inline
 - [ ] people.<domain> (Plan 9) | value `data-act="add-to-group-go"` | web/directory.js:1138 | — | new test: —
