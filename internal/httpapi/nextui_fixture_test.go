@@ -150,6 +150,14 @@ func TestUIFixtureHubShapes(t *testing.T) {
 		"people/_api_directory_people.json":        &directory.PeopleOverview{},
 		"people/_api_directory_import_review.json": &importReviewAnswer{},
 		"people/_api_directory_import_apply.json":  &directory.ApplyResult{},
+		// Plan 9d's Org chart and Setup (ui/e2e/people-org-fixtures.ts): the
+		// mockup's people and fields plus a Mentor field, the hugo ↔ ines
+		// loop, as an admin (Overview) and as bob (PeopleOverview), with and
+		// without a person field.
+		"people/_api_directory_org.json":          &directory.Overview{},
+		"people/_api_directory_org_bob.json":      &directory.PeopleOverview{},
+		"people/_api_directory_nofields.json":     &directory.Overview{},
+		"people/_api_directory_nofields_bob.json": &directory.PeopleOverview{},
 	} {
 		b, err := os.ReadFile(filepath.Join(nextFixtureDir, name))
 		if err != nil {

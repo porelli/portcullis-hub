@@ -1,10 +1,10 @@
-import { Placeholder } from '../placeholder';
+import { OrgPage } from '../../components/org/org-page';
 
-/** /org/: the old Org tab (people.html's #pd-panel-org). */
-export default function OrgPage() {
+/** /org/: the old Org tab (people.html's #pd-panel-org), for everyone signed in. */
+export default function OrgRoute() {
   return (
     <div data-panel="org">
-      <Placeholder title="Org chart" plan="9d" />
+      <OrgPage />
     </div>
   );
 }

@@ -20,6 +20,7 @@ import (
 	"github.com/portcullis/hub/internal/lldap"
 	"github.com/portcullis/hub/internal/lldap/lldaptest"
 	"github.com/portcullis/hub/internal/policy"
+	"github.com/portcullis/hub/internal/rules"
 )
 
 // peopleEnv: both listeners over one Server with a directory store.
@@ -387,6 +388,49 @@ func TestFieldRoutes(t *testing.T) {
 	mustDo(t, p, "root", "PUT", "/api/directory/fields/nope", `{"label":"x","kind":"text"}`, 404)
 	mustDo(t, p, "root", "DELETE", "/api/directory/fields/office", `{"confirm":"x"}`, 400)
 	mustDo(t, p, "root", "DELETE", "/api/directory/fields/office", `{"confirm":"office"}`, 200)
+}
+
+// Plan 9d: the field-in-use refusal names its groups as in_use refs; its
+// text and status don't change, and no other answer carries the headers.
+func TestFieldDeleteInUseHeaders(t *testing.T) {
+	e := newPeopleEnv(t)
+	p := e.people
+	mustDo(t, p, "root", "POST", "/api/directory/fields", `{"name":"city","label":"City","kind":"list","values":["Milan","Lyon"]}`, 200)
+	mustDo(t, p, "root", "POST", "/api/directory/fields", `{"name":"spare","label":"Spare","kind":"text"}`, 200)
+	cfg, _ := e.s.Directory.Store.Load()
+	if cfg.Groups == nil {
+		cfg.Groups = map[string]*directory.GroupConfig{}
+	}
+	cfg.Groups["users_nextcloud-family"] = &directory.GroupConfig{Rule: &rules.Expr{Op: rules.OpIs, Field: "city", Values: []string{"Milan"}}}
+	if err := e.s.Directory.Store.Save(cfg); err != nil {
+		t.Fatal(err)
+	}
+	noHeaders := func(what string, r *http.Response) {
+		t.Helper()
+		if k, b := r.Header.Get(ErrorKindHeader), r.Header.Get(ErrorByHeader); k != "" || b != "" {
+			t.Errorf("%s: kind %q by %q, want neither", what, k, b)
+		}
+	}
+	r, b := doAs(t, p, "root", "DELETE", "/api/directory/fields/city", `{"confirm":"city"}`)
+	if r.StatusCode != 409 || b != "field is used in rules of users_nextcloud-family\n" {
+		t.Errorf("in use = %d %q", r.StatusCode, b)
+	}
+	if k := r.Header.Get(ErrorKindHeader); k != "in_use" {
+		t.Errorf("kind = %q, want in_use", k)
+	}
+	if by := r.Header.Get(ErrorByHeader); by != "group:users_nextcloud-family" {
+		t.Errorf("by = %q", by)
+	}
+	r, _ = doAs(t, p, "root", "DELETE", "/api/directory/fields/spare", `{"confirm":"nope"}`)
+	if r.StatusCode != 400 {
+		t.Errorf("wrong confirm = %d, want 400", r.StatusCode)
+	}
+	noHeaders("wrong confirm", r)
+	r, b = doAs(t, p, "root", "DELETE", "/api/directory/fields/spare", `{"confirm":"spare"}`)
+	if r.StatusCode != 200 || !strings.Contains(b, "deleted") {
+		t.Errorf("unused = %d %s", r.StatusCode, b)
+	}
+	noHeaders("unused", r)
 }
 
 func TestRulePreviewConverts(t *testing.T) {
