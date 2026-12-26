@@ -93,10 +93,9 @@ describe('<EmailLine>', () => {
       'GET /api/directory': () => json({ users: [] }),
     });
     const r = renderWithSession(
-      <>
-        <ConfirmProvider />
+      <ConfirmProvider>
         <EmailLine user={BOB(ALL)} self={false} markVerified />
-      </>
+      </ConfirmProvider>
     );
     const mark = await findEl(r.container, '[data-act="email-mark-verified"]');
     expect(r.container.querySelector('[data-act="email-verify-send"]')).toBeNull();
