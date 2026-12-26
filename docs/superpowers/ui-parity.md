@@ -19,8 +19,8 @@ Columns: area | item | old source file:line | old test files | new test.
 | Access (Plan 6) | 49 / 49 |
 | Settings (Plan 7) | 482 / 482 |
 | Audit + confirm page (Plan 8) | 27 / 27 |
-| people.<domain> (Plan 9) | 93 / 456 |
-| Total | 1418 / 1806 |
+| people.<domain> (Plan 9) | 108 / 456 |
+| Total | 1433 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -368,7 +368,7 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-action` | web/index.html:4304 | webui_records_test.go | new test: ui/apps/hub/components/settings/editors/secret.test.tsx::secret: Replace shows a password field, Cancel empties it
 - [x] Apps, Marketplace, instance pages (Plan 3) | value `data-action="discard"` | web/index.html:4304 | — | new test: ui/apps/hub/components/settings/settings-tab.test.tsx::Discard restores the panel and empties secrets
 - [x] Apps, Marketplace, instance pages (Plan 3) | value `data-ipane="expert"` | web/index.html:4306 | — | new test: ui/apps/hub/components/instance/tab-bar.test.tsx::tab bar: data-ptab / data-ipane, aria-current, phone scroll
-- [x] Apps, Marketplace, instance pages (Plan 3) | confirm `'Leave ' + (inst ? instName(inst) : pageCtx.id) + '? Its unsaved changes are lo…` | web/index.html:4313 | — | new test: ui/apps/hub/components/instance/leave-guard.test.tsx::the guard confirm is the old words with Stay focused
+- [x] Apps, Marketplace, instance pages (Plan 3) | confirm `'Leave ' + (inst ? instName(inst) : pageCtx.id) + '? Its unsaved changes are lo…` | web/index.html:4313 | — | new test: ui/packages/ui/src/shell/leave-guard.test.tsx::the guard confirm is the old words with Stay focused
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-opt` | web/index.html:4320 | — | new test: ui/apps/hub/components/settings/editors/option-field.test.tsx::each data-part renders and reports canonical values
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-page-tab-go` | web/index.html:4336 | — | new test: ui/apps/hub/components/instance/instance-notices.test.tsx::notices for failed, deleting, restoring and refused compat
 - [x] Apps, Marketplace, instance pages (Plan 3) | value `data-page-tab-go="delete"` | web/index.html:4336 | webui_backups_test.go, webui_servers_test.go | new test: ui/apps/hub/components/instance/instance-notices.test.tsx::notices for failed, deleting, restoring and refused compat
@@ -1426,7 +1426,7 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] people.<domain> (Plan 9) | test `TestMySignInEscapes` | internal/httpapi/webui_mysignin_test.go:212 | webui_mysignin_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | test `TestMySignInLoadsCallbackFirst` | internal/httpapi/webui_mysignin_test.go:246 | webui_mysignin_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | test `TestPersonSignInTabActions` | internal/httpapi/webui_mysignin_test.go:272 | webui_mysignin_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | test `TestPermissionsTableListsSignInHelp` | internal/httpapi/webui_mysignin_test.go:317 | webui_mysignin_test.go | new test: —
+- [x] people.<domain> (Plan 9) | test `TestPermissionsTableListsSignInHelp` | internal/httpapi/webui_mysignin_test.go:317 | webui_mysignin_test.go | new test: ui/apps/people/test/setup-perms.test.ts::five permissions in order, sign_in_help with its words
 - [x] people.<domain> (Plan 9) | test `TestNoEnrollWording` | internal/httpapi/webui_mysignin_test.go:378 | webui_mysignin_test.go | new test: ui/apps/people/test/copy-rules.test.ts::no enrol wording
 - [ ] people.<domain> (Plan 9) | test `TestMySignInFixRound1` | internal/httpapi/webui_mysignin_test.go:408 | webui_mysignin_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | test `TestMySignInRename` | internal/httpapi/webui_mysignin_test.go:475 | webui_mysignin_test.go | new test: —
@@ -1585,20 +1585,20 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] people.<domain> (Plan 9) | value `data-act="rule-save"` | web/directory.js:2610 | — | new test: —
 - [ ] people.<domain> (Plan 9) | value `data-act="convert-review"` | web/directory.js:2647 | — | new test: —
 - [ ] people.<domain> (Plan 9) | value `data-act="convert-apply"` | web/directory.js:2677 | — | new test: —
-- [ ] people.<domain> (Plan 9) | id `#pd-orgfield` | web/directory.js:2763 | — | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-on="org-field"` | web/directory.js:2763 | — | new test: —
-- [ ] people.<domain> (Plan 9) | id `#pd-fields-h` | web/directory.js:2797 | — | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-fieldrow` | web/directory.js:2802 | — | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-act="field-save"` | web/directory.js:2810 | — | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-act="field-delete"` | web/directory.js:2811 | — | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-form="new-field"` | web/directory.js:2815 | — | new test: —
-- [ ] people.<domain> (Plan 9) | id `#nf-name` | web/directory.js:2816 | — | new test: —
-- [ ] people.<domain> (Plan 9) | id `#nf-label` | web/directory.js:2817 | — | new test: —
-- [ ] people.<domain> (Plan 9) | id `#nf-kind` | web/directory.js:2818 | — | new test: —
-- [ ] people.<domain> (Plan 9) | id `#nf-values` | web/directory.js:2819 | — | new test: —
-- [ ] people.<domain> (Plan 9) | id `#pd-perms-h` | web/directory.js:2823 | — | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-perm` | web/directory.js:2833 | — | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-act="perm-save"` | web/directory.js:2833 | — | new test: —
+- [x] people.<domain> (Plan 9) | id `#pd-orgfield` | web/directory.js:2763 | — | new test: ui/apps/people/components/org/org-page.test.tsx::Chart by appears with two person fields
+- [x] people.<domain> (Plan 9) | value `data-on="org-field"` | web/directory.js:2763 | — | new test: ui/apps/people/components/org/org-page.test.tsx::Chart by appears with two person fields
+- [x] people.<domain> (Plan 9) | id `#pd-fields-h` | web/directory.js:2797 | — | new test: ui/apps/people/components/setup/fields-card.test.tsx::rows with hooks; Save on when the row changes
+- [x] people.<domain> (Plan 9) | hook `data-fieldrow` | web/directory.js:2802 | — | new test: ui/apps/people/components/setup/fields-card.test.tsx::rows with hooks; Save on when the row changes
+- [x] people.<domain> (Plan 9) | value `data-act="field-save"` | web/directory.js:2810 | — | new test: ui/apps/people/components/setup/fields-card.test.tsx::rows with hooks; Save on when the row changes
+- [x] people.<domain> (Plan 9) | value `data-act="field-delete"` | web/directory.js:2811 | — | new test: ui/apps/people/components/setup/delete-field.test.tsx::typed name, Cancel focused, DELETE with confirm
+- [x] people.<domain> (Plan 9) | value `data-form="new-field"` | web/directory.js:2815 | — | new test: ui/apps/people/components/setup/field-sheet.test.tsx::ids, kind rules and the POST body
+- [x] people.<domain> (Plan 9) | id `#nf-name` | web/directory.js:2816 | — | new test: ui/apps/people/components/setup/field-sheet.test.tsx::ids, kind rules and the POST body
+- [x] people.<domain> (Plan 9) | id `#nf-label` | web/directory.js:2817 | — | new test: ui/apps/people/components/setup/field-sheet.test.tsx::ids, kind rules and the POST body
+- [x] people.<domain> (Plan 9) | id `#nf-kind` | web/directory.js:2818 | — | new test: ui/apps/people/components/setup/field-sheet.test.tsx::ids, kind rules and the POST body
+- [x] people.<domain> (Plan 9) | id `#nf-values` | web/directory.js:2819 | — | new test: ui/apps/people/components/setup/field-sheet.test.tsx::ids, kind rules and the POST body
+- [x] people.<domain> (Plan 9) | id `#pd-perms-h` | web/directory.js:2823 | — | new test: ui/apps/people/components/setup/perms-card.test.tsx::select, Save on change, PUT and toast
+- [x] people.<domain> (Plan 9) | hook `data-perm` | web/directory.js:2833 | — | new test: ui/apps/people/components/setup/perms-card.test.tsx::select, Save on change, PUT and toast
+- [x] people.<domain> (Plan 9) | value `data-act="perm-save"` | web/directory.js:2833 | — | new test: ui/apps/people/components/setup/perms-card.test.tsx::select, Save on change, PUT and toast
 - [ ] people.<domain> (Plan 9) | value `data-on="imp-show"` | web/directory.js:3060 | — | new test: —
 - [ ] people.<domain> (Plan 9) | id `#pd-imp-q` | web/directory.js:3062 | — | new test: —
 - [ ] people.<domain> (Plan 9) | value `data-on="imp-q"` | web/directory.js:3062 | — | new test: —

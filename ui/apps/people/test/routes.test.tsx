@@ -53,10 +53,13 @@ describe('people routes', () => {
     expect(calls()).toEqual(['GET /api/session']);
     cleanup();
 
+    // An admin: 9d's Setup (components/setup/setup-page.test.tsx), not the note.
     serve(ALICE);
     r = renderWithSession(<SetupPage />);
-    expect(await screen.findByRole('heading', { name: 'Built in Plan 9d' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Setup' })).toBeInTheDocument();
+    expect(screen.getByRole('navigation', { name: 'On this page' })).toBeInTheDocument();
     expect(screen.queryByRole('note')).toBeNull();
+    expect(screen.queryByText(/Built in Plan/)).toBeNull();
     expect(r.container.querySelector('[data-panel="setup"]')).not.toBeNull();
     cleanup();
 
@@ -75,9 +78,10 @@ describe('people routes', () => {
 
     serve(BOB);
     r = renderWithSession(<OrgPage />);
+    // /org/: 9d's chart (components/org/org-page.test.tsx), inside its panel.
     expect(await screen.findByRole('heading', { level: 1, name: 'Org chart' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Built in Plan 9d' })).toBeInTheDocument();
     expect(r.container.querySelector('[data-panel="org"]')).not.toBeNull();
+    expect(screen.queryByText(/Built in Plan/)).toBeNull();
   });
 
   it('/people/ picks person with a name, invite without', async () => {

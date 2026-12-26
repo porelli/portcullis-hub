@@ -113,3 +113,12 @@ export { type ImpersonationBannerProps } from './shell/impersonation-banner';
 export { peopleStopURL, LinkImpersonationBanner } from './shell/banner-parts';
 export { BaseProviders, type BaseProvidersProps } from './shell/base-providers';
 export { PeopleChrome, type PeopleChromeProps } from './people/people-chrome';
+// The leave-unsaved guard (Plan 3b; shared since Plan 9d: Hub and people.<domain>).
+export {
+  LeaveGuardProvider,
+  useLeaveGuard,
+  useGuardedNavigate,
+  useLeaveAsk,
+  useClearLeaveGuards,
+  useClearLeaveGuardsOf,
+} from './shell/leave-guard';

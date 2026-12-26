@@ -1,8 +1,10 @@
 package directory_test
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -154,6 +156,29 @@ func TestDeleteFieldInUseRefused(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "milan_team") {
 		t.Errorf("error should list the group using the field: %v", err)
+	}
+	// Plan 9d: the refusal names its groups, and its text is unchanged.
+	var de *directory.Error
+	if !errors.As(err, &de) || !reflect.DeepEqual(de.UsedBy, []string{"milan_team"}) {
+		t.Errorf("UsedBy = %+v, want [milan_team]", de)
+	}
+	if err.Error() != "field is used in rules of milan_team" {
+		t.Errorf("text = %q", err.Error())
+	}
+	// A second user: sorted, joined as before.
+	cfg, _ = store.Load()
+	cfg.Groups["a_team"] = &directory.GroupConfig{Rule: &rules.Expr{Op: rules.OpIs, Field: "location", Values: []string{"London"}}}
+	if err := store.Save(cfg); err != nil {
+		t.Fatal(err)
+	}
+	err = e.svc.DeleteField(ctx, asRoot, "location", "location")
+	if !errors.As(err, &de) || !reflect.DeepEqual(de.UsedBy, []string{"a_team", "milan_team"}) || err.Error() != "field is used in rules of a_team, milan_team" {
+		t.Errorf("two users: %v %+v", err, de)
+	}
+	// Other refusals name nobody.
+	err = e.svc.DeleteField(ctx, asRoot, "nope", "nope")
+	if !errors.As(err, &de) || de.UsedBy != nil {
+		t.Errorf("not found: UsedBy = %+v", de)
 	}
 }
 
