@@ -2,7 +2,7 @@ import * as React from 'react';
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { ConfirmProvider } from '@portcullis/ui';
+import { ConfirmProvider } from '../confirm-dialog';
 import { LeaveGuardProvider, useClearLeaveGuards, useGuardedNavigate, useLeaveAsk, useLeaveGuard } from './leave-guard';
 
 const push = vi.fn();

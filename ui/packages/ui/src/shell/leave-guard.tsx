@@ -14,7 +14,7 @@
  */
 import * as React from 'react';
 import { useRouter } from 'next/navigation';
-import { confirm } from '@portcullis/ui';
+import { confirm } from '../confirm-dialog';
 
 interface Source {
   dirty: boolean;

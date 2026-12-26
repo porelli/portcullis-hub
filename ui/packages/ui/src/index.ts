@@ -102,3 +102,12 @@ export {
 } from './people/pick';
 export { PickInput, type PickInputProps } from './people/pick-input';
 export { usePeopleFresh, IMPERSONATING_FRESH_TEXT } from './people/fresh';
+// The leave-unsaved guard (Plan 3b; shared since Plan 9d: Hub and people.<domain>).
+export {
+  LeaveGuardProvider,
+  useLeaveGuard,
+  useGuardedNavigate,
+  useLeaveAsk,
+  useClearLeaveGuards,
+  useClearLeaveGuardsOf,
+} from './shell/leave-guard';
