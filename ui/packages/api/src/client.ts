@@ -409,6 +409,11 @@ export type SSHGrant = components['schemas']['SSHGrant'];
 /** POST /api/ssh/grants/check; /preview's four fields too (all absent when the draft can't be checked). */
 export type GrantCheck = components['schemas']['GrantCheck'];
 export type AccessRow = components['schemas']['AccessRow'];
+/** GET /api/ssh/delegated/grants (people listener; Plan 9g) and its delegable host groups. */
+export type SSHDelegatedGrantsPage = components['schemas']['SSHDelegatedGrantsPage'];
+export type SSHDelegableGroup = components['schemas']['SSHDelegableGroup'];
+export type SSHGrantBody = components['schemas']['SSHGrantBody'];
+export type SSHGrantDraft = components['schemas']['SSHGrantDraft'];
 export type SSHCertificatesView = components['schemas']['SSHCertificatesView'];
 export type IssuedRecord = components['schemas']['IssuedRecord'];
 export type SSHRevokedView = components['schemas']['SSHRevokedView'];

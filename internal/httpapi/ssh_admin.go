@@ -301,8 +301,15 @@ func (s *Server) handleSSHGrants(delegated bool) http.HandlerFunc {
 				hgs = append(hgs, sshDelegableGroup{ID: g.ID, Label: g.Label, Description: g.Description, CreateShared: g.CreateShared})
 			}
 		}
-		writeJSON(w, map[string]any{"grants": s.Hub.SSHGrants(true), "host_groups": hgs})
+		writeJSON(w, sshDelegatedGrantsAnswer{Grants: s.Hub.SSHGrants(true), HostGroups: hgs})
 	}
+}
+
+// sshDelegatedGrantsAnswer is GET /api/ssh/delegated/grants: the grants on
+// delegable host groups and those host groups.
+type sshDelegatedGrantsAnswer struct {
+	Grants     []hub.SSHGrantView  `json:"grants"`
+	HostGroups []sshDelegableGroup `json:"host_groups"`
 }
 
 type grantBody struct {
@@ -361,7 +368,7 @@ func (s *Server) handleSSHPreviewGrant(w http.ResponseWriter, r *http.Request) {
 		writeAnyErr(w, err)
 		return
 	}
-	writeJSON(w, map[string]any{"rows": rows})
+	writeJSON(w, sshRowsAnswer{Rows: rows})
 }
 
 // grantPreview is the administrators' preview: the rows plus the

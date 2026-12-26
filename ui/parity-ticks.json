@@ -1375,5 +1375,9 @@
   "people.<domain> (Plan 9) | value `data-vpn-act=\"renew\"`": "ui/apps/vpn/components/device-list.test.tsx::rows with their words; managed rows have the actions; others say where",
   "people.<domain> (Plan 9) | value `data-vpn-act=\"remove\"`": "ui/apps/vpn/components/device-list.test.tsx::rows with their words; managed rows have the actions; others say where",
   "people.<domain> (Plan 9) | fresh-auth `fresh('renew')` (calls PortcullisFreshAuth.start)": "ui/apps/vpn/components/device-dialogs.test.tsx::renew asks first, then the popup from the Renew click, then the four-key body",
-  "people.<domain> (Plan 9) | confirm `'Remove ' + dev.name + '? It can\\'t connect any more.'`": "ui/apps/vpn/components/device-dialogs.test.tsx::remove asks with Cancel focused"
+  "people.<domain> (Plan 9) | confirm `'Remove ' + dev.name + '? It can\\'t connect any more.'`": "ui/apps/vpn/components/device-dialogs.test.tsx::remove asks with Cancel focused",
+  "people.<domain> (Plan 9) | hook `data-ssh-delegate-form`": "ui/apps/people/components/ssh-delegated/delegated-page.test.tsx::grants with their hooks; privileged is administrators only",
+  "people.<domain> (Plan 9) | hook `data-ssh-grant`": "ui/apps/people/components/ssh-delegated/delegated-page.test.tsx::grants with their hooks; privileged is administrators only",
+  "people.<domain> (Plan 9) | confirm `'Delete this grant?'`": "ui/apps/people/components/ssh-delegated/delegated-page.test.tsx::delete asks with Cancel focused",
+  "people.<domain> (Plan 9) | hook `data-ssh-preview`": "ui/apps/people/components/ssh-delegated/grant-sheet.test.tsx::preview in data-ssh-preview; a stale preview is dropped; Save sends the body"
 }

@@ -16,6 +16,7 @@ import (
 	"golang.org/x/net/html"
 
 	"github.com/portcullis/hub/internal/hub"
+	"github.com/portcullis/hub/internal/state"
 	"github.com/portcullis/hub/ui"
 )
 
@@ -384,16 +385,42 @@ func TestOpenAPIVPNDevices(t *testing.T) {
 	var renameBody struct {
 		Name string `json:"name"`
 	}
-	for _, c := range []struct {
-		method, path, status string
-		resp, req            reflect.Type
-	}{
+	checkTypedRoutes(t, spec, []typedRoute{
 		{"get", "/vpn/api/devices", "200", ty(vpnDevicesPage{}), nil},
 		{"post", "/vpn/api/devices", "201", ty(hub.VPNDeviceConfig{}), ty(vpnAddBody{})},
 		{"put", "/vpn/api/devices/{id}", "204", nil, ty(renameBody)},
 		{"delete", "/vpn/api/devices/{id}", "204", nil, nil},
 		{"post", "/vpn/api/devices/{id}/renew", "200", ty(hub.VPNDeviceConfig{}), ty(vpnRenewWire{})},
-	} {
+	})
+}
+
+// TestOpenAPISSHDelegated: the delegated SSH page's six routes are typed
+// (Plan 9g), each against the handler's Go type (the bodies are the
+// administrators' grant wires: the same handlers).
+func TestOpenAPISSHDelegated(t *testing.T) {
+	spec := loadOpenAPI(t)
+	ty := reflect.TypeOf
+	checkTypedRoutes(t, spec, []typedRoute{
+		{"get", "/api/ssh/delegated/grants", "200", ty(sshDelegatedGrantsAnswer{}), nil},
+		{"post", "/api/ssh/delegated/grants", "200", ty(state.SSHGrant{}), ty(grantWire{})},
+		{"put", "/api/ssh/delegated/grants/{id}", "200", ty(state.SSHGrant{}), ty(grantWire{})},
+		{"delete", "/api/ssh/delegated/grants/{id}", "204", nil, nil},
+		{"post", "/api/ssh/delegated/grants/preview", "200", ty(sshRowsAnswer{}), ty(grantDraftWire{})},
+		{"get", "/api/ssh/delegated/hostgroups/{id}/access", "200", ty(sshRowsAnswer{}), nil},
+	})
+}
+
+// typedRoute is one operation and its handler's Go types (nil: no body).
+type typedRoute struct {
+	method, path, status string
+	resp, req            reflect.Type
+}
+
+// checkTypedRoutes: each operation is typed (no todo), its answer and its
+// required request body match the Go types.
+func checkTypedRoutes(t *testing.T, spec oaSpec, routes []typedRoute) {
+	t.Helper()
+	for _, c := range routes {
 		k := strings.ToUpper(c.method) + " " + c.path
 		op, ok := spec.Paths[c.path][c.method]
 		if !ok {

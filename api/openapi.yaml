@@ -6468,13 +6468,20 @@ paths:
       operationId: getSshDelegatedGrants
       tags: [ssh]
       x-portcullis-listener: people
-      x-portcullis-schema: todo
+      summary: The grants on delegable host groups (ssh_access holders and administrators)
+      description: >-
+        403 without ssh_access (nor admin). privileged: the server's check;
+        the page offers Edit and Delete only on the others, and the Hub
+        still refuses a privileged save from a delegate.
       responses:
         "200":
-          description: OK (schema todo)
+          description: The grants and the delegable host groups.
+          headers:
+            Cache-Control:
+              schema: {type: string, const: no-store}
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/SSHDelegatedGrantsPage"}
         default:
           description: An error
           headers:
@@ -6487,18 +6494,18 @@ paths:
       operationId: postSshDelegatedGrants
       tags: [ssh]
       x-portcullis-listener: people
-      x-portcullis-schema: todo
+      summary: Create a grant on a delegable host group (as POST /api/ssh/grants, a delegate's limits)
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
-            schema: {}
+            schema: {$ref: "#/components/schemas/SSHGrantBody"}
       responses:
         "200":
-          description: OK (schema todo)
+          description: The saved grant.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/SSHGrant"}
         default:
           description: An error
           headers:
@@ -6512,18 +6519,18 @@ paths:
       operationId: postSshDelegatedGrantsPreview
       tags: [ssh]
       x-portcullis-listener: people
-      x-portcullis-schema: todo
+      summary: Preview a draft grant on a delegable host group (the rows only)
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
-            schema: {}
+            schema: {$ref: "#/components/schemas/SSHGrantDraft"}
       responses:
         "200":
-          description: OK (schema todo)
+          description: Who could reach what with this grant.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/SSHAccessRows"}
         default:
           description: An error
           headers:
@@ -6537,20 +6544,20 @@ paths:
       operationId: putSshDelegatedGrantsById
       tags: [ssh]
       x-portcullis-listener: people
-      x-portcullis-schema: todo
+      summary: Change a grant on a delegable host group
       parameters:
         - {name: id, in: path, required: true, schema: {type: string}}
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
-            schema: {}
+            schema: {$ref: "#/components/schemas/SSHGrantBody"}
       responses:
         "200":
-          description: OK (schema todo)
+          description: The saved grant.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/SSHGrant"}
         default:
           description: An error
           headers:
@@ -6563,15 +6570,12 @@ paths:
       operationId: deleteSshDelegatedGrantsById
       tags: [ssh]
       x-portcullis-listener: people
-      x-portcullis-schema: todo
+      summary: Delete a grant on a delegable host group
       parameters:
         - {name: id, in: path, required: true, schema: {type: string}}
       responses:
-        "200":
-          description: OK (schema todo)
-          content:
-            application/json:
-              schema: {}
+        "204":
+          description: Deleted.
         default:
           description: An error
           headers:
@@ -6585,15 +6589,19 @@ paths:
       operationId: getSshDelegatedHostgroupsByIdAccess
       tags: [ssh]
       x-portcullis-listener: people
-      x-portcullis-schema: todo
+      summary: Who can reach a delegable host group (403 for one that isn't)
       parameters:
         - {name: id, in: path, required: true, schema: {type: string}}
+        - {name: root, in: query, required: false, schema: {type: string, enum: ["1"]}, description: "1: root-capable rows only."}
       responses:
         "200":
-          description: OK (schema todo)
+          description: The host group's access rows.
+          headers:
+            Cache-Control:
+              schema: {type: string, const: no-store}
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/SSHAccessRows"}
         default:
           description: An error
           headers:
@@ -13478,6 +13486,24 @@ components:
       properties:
         rows: {type: array, items: {$ref: "#/components/schemas/AccessRow"}}
       required: [rows]
+    SSHDelegatedGrantsPage:
+      type: object
+      description: GET /api/ssh/delegated/grants (sshDelegatedGrantsAnswer) — the grants on delegable host groups and those host groups.
+      additionalProperties: false
+      properties:
+        grants: {type: array, items: {$ref: "#/components/schemas/SSHGrantView"}}
+        host_groups: {type: array, items: {$ref: "#/components/schemas/SSHDelegableGroup"}}
+      required: [grants, host_groups]
+    SSHDelegableGroup:
+      type: object
+      description: A host group administrators made delegable (sshDelegableGroup).
+      additionalProperties: false
+      properties:
+        id: {type: string}
+        label: {type: string}
+        description: {type: string}
+        create_shared: {type: boolean}
+      required: [id]
     SSHCertificatesView:
       type: object
       description: Certificates (hub.SSHCertificatesView) — the issued index newest first, the revoked keys by fingerprint.

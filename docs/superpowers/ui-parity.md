@@ -19,8 +19,8 @@ Columns: area | item | old source file:line | old test files | new test.
 | Access (Plan 6) | 49 / 49 |
 | Settings (Plan 7) | 482 / 482 |
 | Audit + confirm page (Plan 8) | 27 / 27 |
-| people.<domain> (Plan 9) | 89 / 456 |
-| Total | 1414 / 1806 |
+| people.<domain> (Plan 9) | 93 / 456 |
+| Total | 1418 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -1827,10 +1827,10 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] people.<domain> (Plan 9) | fresh-auth `openImpersonate(st)` (calls PortcullisFreshAuth.start) | web/mysignin.js:1370 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-ssh-card` | web/myssh.js:100 | webui_ssh_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | confirm `q` | web/myssh.js:108 | webui_ssh_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-ssh-delegate-form` | web/myssh.js:154 | webui_ssh_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-ssh-grant` | web/myssh.js:157 | webui_ssh_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | confirm `'Delete this grant?'` | web/myssh.js:164 | webui_ssh_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-ssh-preview` | web/myssh.js:185 | webui_ssh_test.go | new test: —
+- [x] people.<domain> (Plan 9) | hook `data-ssh-delegate-form` | web/myssh.js:154 | webui_ssh_test.go | new test: ui/apps/people/components/ssh-delegated/delegated-page.test.tsx::grants with their hooks; privileged is administrators only
+- [x] people.<domain> (Plan 9) | hook `data-ssh-grant` | web/myssh.js:157 | webui_ssh_test.go | new test: ui/apps/people/components/ssh-delegated/delegated-page.test.tsx::grants with their hooks; privileged is administrators only
+- [x] people.<domain> (Plan 9) | confirm `'Delete this grant?'` | web/myssh.js:164 | webui_ssh_test.go | new test: ui/apps/people/components/ssh-delegated/delegated-page.test.tsx::delete asks with Cancel focused
+- [x] people.<domain> (Plan 9) | hook `data-ssh-preview` | web/myssh.js:185 | webui_ssh_test.go | new test: ui/apps/people/components/ssh-delegated/grant-sheet.test.tsx::preview in data-ssh-preview; a stale preview is dropped; Save sends the body
 - [x] people.<domain> (Plan 9) | id `#site-nav` | web/people.html:40 | webui_filesharing_test.go, webui_impersonation_test.go, webui_people_links_test.go | new test: ui/packages/ui/src/people/people-shell.test.tsx::nav by role, Other sites, header
 - [x] people.<domain> (Plan 9) | id `#people` | web/people.html:44 | webui_access_test.go, webui_dbupgrade_test.go, webui_filesharing_test.go, webui_impersonation_test.go, webui_live_test.go, webui_mysignin_test.go, webui_pending_test.go, webui_people_links_test.go, webui_picker_test.go, webui_signin_test.go, webui_totp_test.go | new test: ui/packages/ui/src/people/people-shell.test.tsx::nav by role, Other sites, header
 - [x] people.<domain> (Plan 9) | route `/^#invite(?:\?(.*))?$/` | web/people.html:61 | webui_filesharing_test.go, webui_impersonation_test.go, webui_people_links_test.go | new test: ui/e2e/people-shell.spec.ts::old tabs land

@@ -60,11 +60,16 @@ describe('people routes', () => {
     expect(r.container.querySelector('[data-panel="setup"]')).not.toBeNull();
     cleanup();
 
-    // /ssh/: 9g's placeholder (the server still answers 403 for those without ssh_access).
-    serve(BOB);
+    // /ssh/: 9g's delegated SSH page; the server answers 403 for those without ssh_access.
+    mockApi({
+      'GET /api/session': () => json(BOB),
+      'GET /api/ssh/delegated/grants': () => new Response('not allowed: needs ssh_access', { status: 403 }),
+    });
     r = renderWithSession(<SshPage />);
     expect(await screen.findByRole('heading', { level: 1, name: 'SSH access' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Built in Plan 9g' })).toBeInTheDocument();
+    expect(await screen.findByRole('note')).toHaveTextContent(
+      'Granting SSH access needs the ssh_access permission. Ask an administrator.'
+    );
     expect((await axe(r.container, AXE)).violations).toEqual([]);
     cleanup();
 

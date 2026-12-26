@@ -3763,8 +3763,13 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * The grants on delegable host groups (ssh_access holders and administrators)
+         * @description 403 without ssh_access (nor admin). privileged: the server's check; the page offers Edit and Delete only on the others, and the Hub still refuses a privileged save from a delegate.
+         */
         get: operations["getSshDelegatedGrants"];
         put?: never;
+        /** Create a grant on a delegable host group (as POST /api/ssh/grants, a delegate's limits) */
         post: operations["postSshDelegatedGrants"];
         delete?: never;
         options?: never;
@@ -3781,6 +3786,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** Preview a draft grant on a delegable host group (the rows only) */
         post: operations["postSshDelegatedGrantsPreview"];
         delete?: never;
         options?: never;
@@ -3796,8 +3802,10 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
+        /** Change a grant on a delegable host group */
         put: operations["putSshDelegatedGrantsById"];
         post?: never;
+        /** Delete a grant on a delegable host group */
         delete: operations["deleteSshDelegatedGrantsById"];
         options?: never;
         head?: never;
@@ -3811,6 +3819,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** Who can reach a delegable host group (403 for one that isn't) */
         get: operations["getSshDelegatedHostgroupsByIdAccess"];
         put?: never;
         post?: never;
@@ -8507,6 +8516,18 @@ export interface components {
         };
         SSHAccessRows: {
             rows: components["schemas"]["AccessRow"][];
+        };
+        /** @description GET /api/ssh/delegated/grants (sshDelegatedGrantsAnswer) — the grants on delegable host groups and those host groups. */
+        SSHDelegatedGrantsPage: {
+            grants: components["schemas"]["SSHGrantView"][];
+            host_groups: components["schemas"]["SSHDelegableGroup"][];
+        };
+        /** @description A host group administrators made delegable (sshDelegableGroup). */
+        SSHDelegableGroup: {
+            id: string;
+            label?: string;
+            description?: string;
+            create_shared?: boolean;
         };
         /** @description Certificates (hub.SSHCertificatesView) — the issued index newest first, the revoked keys by fingerprint. */
         SSHCertificatesView: {
@@ -17584,13 +17605,14 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The grants and the delegable host groups. */
             200: {
                 headers: {
+                    "Cache-Control"?: "no-store";
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["SSHDelegatedGrantsPage"];
                 };
             };
             /** @description An error */
@@ -17613,19 +17635,19 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": components["schemas"]["SSHGrantBody"];
             };
         };
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The saved grant. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["SSHGrant"];
                 };
             };
             /** @description An error */
@@ -17648,19 +17670,19 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": components["schemas"]["SSHGrantDraft"];
             };
         };
         responses: {
-            /** @description OK (schema todo) */
+            /** @description Who could reach what with this grant. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["SSHAccessRows"];
                 };
             };
             /** @description An error */
@@ -17685,19 +17707,19 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": components["schemas"]["SSHGrantBody"];
             };
         };
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The saved grant. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["SSHGrant"];
                 };
             };
             /** @description An error */
@@ -17724,14 +17746,12 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
-            200: {
+            /** @description Deleted. */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": unknown;
-                };
+                content?: never;
             };
             /** @description An error */
             default: {
@@ -17748,7 +17768,10 @@ export interface operations {
     };
     getSshDelegatedHostgroupsByIdAccess: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description 1: root-capable rows only. */
+                root?: "1";
+            };
             header?: never;
             path: {
                 id: string;
@@ -17757,13 +17780,14 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The host group's access rows. */
             200: {
                 headers: {
+                    "Cache-Control"?: "no-store";
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["SSHAccessRows"];
                 };
             };
             /** @description An error */
