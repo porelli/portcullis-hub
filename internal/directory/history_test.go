@@ -37,9 +37,6 @@ func TestParseHistory(t *testing.T) {
 		{"group.add_member", "family", "bob (account created)", directory.HistoryEntry{Kind: "group.add_member", Subject: "bob", Group: "family", Reason: "account created"}},
 		{"group.remove_member", "family", "u-1 (account deleted)", directory.HistoryEntry{Kind: "group.remove_member", Subject: "u-1", Group: "family", Reason: "account deleted"}},
 		{"group.remove_member", "family", "bob (membership expired)", directory.HistoryEntry{Kind: "group.remove_member", Subject: "bob", Group: "family", Reason: "membership expired"}},
-		{"group.add_member", "family", "bob; confirmation c-123", directory.HistoryEntry{Kind: "group.add_member", Subject: "bob", Group: "family"}},
-		{"group.add_member", "family", "user=bob until=never; confirmation c-123", directory.HistoryEntry{Kind: "group.add_member", Subject: "bob", Group: "family"}},
-		{"group.exception", "kids", "add user=bob include=true until=never reason=trip; confirmation c-9", directory.HistoryEntry{Kind: "group.exception", Subject: "bob", Group: "kids", Op: "add", Include: bp(true), Reason: "trip"}},
 		{"group.remove_member", "family", "bob carol", directory.HistoryEntry{Kind: "group.remove_member", Group: "family"}},
 		{"group.expiry", "kids", "user=bob until=2027-01-06T00:00:00Z", directory.HistoryEntry{Kind: "group.expiry", Subject: "bob", Group: "kids", Until: "2027-01-06T00:00:00Z"}},
 		{"group.expiry", "kids", "user=bob until=never", directory.HistoryEntry{Kind: "group.expiry", Subject: "bob", Group: "kids"}},
@@ -56,6 +53,30 @@ func TestParseHistory(t *testing.T) {
 		want.AuditEntry = e
 		if !reflect.DeepEqual(got, want) {
 			t.Errorf("%s %s %q:\n got %+v\nwant %+v", c.action, c.target, c.detail, got, want)
+		}
+	}
+}
+
+// TestParseHistoryConfirmation: the "; confirmation <id>" only an AI change
+// appends (Actor.AuditDetail) is dropped on via=ai entries; a person's own
+// text holding the same words stays whole.
+func TestParseHistoryConfirmation(t *testing.T) {
+	for _, c := range []struct {
+		via, action, target, detail string
+		want                        directory.HistoryEntry
+	}{
+		{directory.ViaAI, "group.add_member", "family", "bob; confirmation c-123", directory.HistoryEntry{Kind: "group.add_member", Subject: "bob", Group: "family"}},
+		{directory.ViaAI, "group.add_member", "family", "user=bob until=never; confirmation c-123", directory.HistoryEntry{Kind: "group.add_member", Subject: "bob", Group: "family"}},
+		{directory.ViaAI, "group.exception", "kids", "add user=bob include=true until=never reason=trip; confirmation c-9", directory.HistoryEntry{Kind: "group.exception", Subject: "bob", Group: "kids", Op: "add", Include: bp(true), Reason: "trip"}},
+		{"", "group.exception", "kids", "add user=bob include=true until=never reason=trip; confirmation pending", directory.HistoryEntry{Kind: "group.exception", Subject: "bob", Group: "kids", Op: "add", Include: bp(true), Reason: "trip; confirmation pending"}},
+		{"", "group.rule", "kids", `rule=note = "a; confirmation b"`, directory.HistoryEntry{Kind: "group.rule", Group: "kids", Op: "set", Rule: `note = "a; confirmation b"`}},
+	} {
+		e := directory.AuditEntry{Actor: "alice", Action: c.action, Target: c.target, Detail: c.detail, Result: "ok", Via: c.via}
+		got := directory.ParseHistory(e)
+		want := c.want
+		want.AuditEntry = e
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("via=%q %s %q:\n got %+v\nwant %+v", c.via, c.action, c.detail, got, want)
 		}
 	}
 }

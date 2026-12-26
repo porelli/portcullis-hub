@@ -50,7 +50,8 @@ var (
 
 // histDetail is d without the "; confirmation <id>" an AI change appends
 // (Actor.AuditDetail), so the confirmation never reads as part of a reason
-// or a name.
+// or a name. ParseHistory calls it on via=ai entries only: anyone's own
+// text may hold the same words.
 func histDetail(d string) string {
 	if id, ok := strings.CutPrefix(d, "confirmation "); ok && id != "" && !strings.Contains(id, " ") {
 		return ""
@@ -89,7 +90,10 @@ func ParseHistory(e AuditEntry) HistoryEntry {
 		return h
 	}
 	h.Kind = e.Action
-	d := histDetail(e.Detail)
+	d := e.Detail
+	if e.Via == ViaAI {
+		d = histDetail(d)
+	}
 	if !strings.HasPrefix(e.Action, "group.") {
 		h.Subject = e.Target
 		return h
