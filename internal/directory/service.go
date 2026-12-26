@@ -268,12 +268,20 @@ type Service struct {
 type Error struct {
 	Status int
 	Msg    string
+	// UsedBy is the group names an in-use refusal names (sorted; Plan
+	// 9d: DeleteField's "used in rules of …"), nil for other refusals.
+	UsedBy []string
 }
 
 func (e *Error) Error() string { return e.Msg }
 
 func refuse(format string, a ...interface{}) error {
 	return &Error{Status: http.StatusConflict, Msg: fmt.Sprintf(format, a...)}
+}
+
+// refuseUsedBy is refuse naming groups as the refusal's users.
+func refuseUsedBy(groups []string, format string, a ...interface{}) error {
+	return &Error{Status: http.StatusConflict, Msg: fmt.Sprintf(format, a...), UsedBy: groups}
 }
 func invalid(format string, a ...interface{}) error {
 	return &Error{Status: http.StatusBadRequest, Msg: fmt.Sprintf(format, a...)}

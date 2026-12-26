@@ -342,6 +342,10 @@ export interface paths {
         get?: never;
         put: operations["putDirectoryFieldsByName"];
         post?: never;
+        /**
+         * Delete a person field
+         * @description Contract §9.6: the body {confirm} must equal the name (400 otherwise). 409 "field is used in rules of <groups>" with the in_use error kind (X-Portcullis-Error-By group:<name>,…) while a group's rule uses it. Admins only.
+         */
         delete: operations["deleteDirectoryFieldsByName"];
         options?: never;
         head?: never;
@@ -9505,7 +9509,7 @@ export interface components {
         ErrorKind: string;
         /** @description The refusal's machine code (contract §5.1), on routes whose refusals have codes (the impersonation start: switched_off, admins_only, self, protected, target_admin, disabled, reason, no_yubikey, no_session, unavailable, caller_running, target_running, unfinished). Absent when the refusal has none. */
         ErrorCode: string;
-        /** @description An in_use refusal's users (contract §5.1): "kind:id,kind:id", kind one of instance, core_page, template, grant, host, folder, domain, provider, server. Only refs whose kind matches ^[a-z_]{1,20}$ and id ^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$, at most 20, and refs stop before the value would pass 1600 characters; absent when there are none. */
+        /** @description An in_use refusal's users (contract §5.1): "kind:id,kind:id", kind one of instance, core_page, template, grant, host, folder, domain, provider, server, group. Only refs whose kind matches ^[a-z_]{1,20}$ and id ^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$, at most 20, and refs stop before the value would pass 1600 characters; absent when there are none. */
         ErrorBy: string;
     };
     pathItems: never;
@@ -10201,7 +10205,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": unknown;
+            };
+        };
         responses: {
             /** @description OK (schema todo) */
             200: {

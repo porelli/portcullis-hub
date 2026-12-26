@@ -371,7 +371,7 @@ func (s *Service) DeleteField(ctx context.Context, c *Caller, name, confirm stri
 		}
 		if len(usingGroups) > 0 {
 			sort.Strings(usingGroups)
-			return refuse("field is used in rules of %s", strings.Join(usingGroups, ", "))
+			return refuseUsedBy(usingGroups, "field is used in rules of %s", strings.Join(usingGroups, ", "))
 		}
 
 		// Delete from directory.yaml first
