@@ -1,0 +1,239 @@
+{
+  "header": [
+    "username",
+    "display_name",
+    "email",
+    "city",
+    "team"
+  ],
+  "rows": [
+    [
+      "zoe",
+      "Zoe Park",
+      "zoe@example.org",
+      "Oslo",
+      "work"
+    ],
+    [
+      "bob",
+      "Bob Rossi",
+      "bob@example.org",
+      "Lyon",
+      "family|guests"
+    ],
+    [
+      "gina",
+      "Gina Ola",
+      "gina.example.org",
+      "Rome",
+      "work"
+    ],
+    [
+      "alice",
+      "Alice Martin",
+      "alice@example.org",
+      "Milan",
+      "work"
+    ],
+    [
+      "carol",
+      "Carol Diaz",
+      "carol@example.org",
+      "Lyon",
+      "work"
+    ],
+    [
+      "dana",
+      "Dana Kim",
+      "dana@example.org",
+      "Oslo",
+      "work"
+    ]
+  ],
+  "review": {
+    "rows": [
+      {
+        "user": "zoe",
+        "status": "new",
+        "cells": {
+          "city": {
+            "current": null,
+            "file": [
+              "Oslo"
+            ]
+          },
+          "team": {
+            "current": null,
+            "file": [
+              "work"
+            ]
+          }
+        },
+        "problems": [],
+        "issues": []
+      },
+      {
+        "user": "bob",
+        "status": "changed",
+        "cells": {
+          "city": {
+            "current": [
+              "Milan"
+            ],
+            "file": [
+              "Lyon"
+            ]
+          },
+          "team": {
+            "current": [
+              "family"
+            ],
+            "file": [
+              "family",
+              "guests"
+            ]
+          }
+        },
+        "problems": [],
+        "issues": []
+      },
+      {
+        "user": "gina",
+        "status": "changed",
+        "cells": {
+          "city": {
+            "current": [
+              "Lyon"
+            ],
+            "file": [
+              "Rome"
+            ]
+          },
+          "team": {
+            "current": [
+              "work"
+            ],
+            "file": [
+              "work"
+            ]
+          }
+        },
+        "problems": [
+          "email must be a valid email address",
+          "field city: \"Rome\" is not one of the allowed values"
+        ],
+        "issues": [
+          {
+            "field": "email",
+            "code": "invalid_email",
+            "text": "email must be a valid email address"
+          },
+          {
+            "field": "city",
+            "code": "not_allowed_value",
+            "text": "field city: \"Rome\" is not one of the allowed values"
+          }
+        ]
+      },
+      {
+        "user": "alice",
+        "status": "same",
+        "cells": {
+          "city": {
+            "current": [
+              "Milan"
+            ],
+            "file": [
+              "Milan"
+            ]
+          },
+          "team": {
+            "current": [
+              "work"
+            ],
+            "file": [
+              "work"
+            ]
+          }
+        },
+        "problems": [],
+        "issues": []
+      },
+      {
+        "user": "carol",
+        "status": "same",
+        "cells": {
+          "city": {
+            "current": [
+              "Lyon"
+            ],
+            "file": [
+              "Lyon"
+            ]
+          },
+          "team": {
+            "current": [
+              "work"
+            ],
+            "file": [
+              "work"
+            ]
+          }
+        },
+        "problems": [],
+        "issues": []
+      },
+      {
+        "user": "dana",
+        "status": "same",
+        "cells": {
+          "city": {
+            "current": [
+              "Oslo"
+            ],
+            "file": [
+              "Oslo"
+            ]
+          },
+          "team": {
+            "current": [
+              "work"
+            ],
+            "file": [
+              "work"
+            ]
+          }
+        },
+        "problems": [],
+        "issues": []
+      },
+      {
+        "user": "frank",
+        "status": "missing",
+        "cells": {
+          "city": {
+            "current": [
+              "Milan"
+            ],
+            "file": null
+          }
+        },
+        "problems": [],
+        "issues": []
+      }
+    ],
+    "unknown_columns": [
+      "shoe_size"
+    ],
+    "effect": {
+      "users_nextcloud-family": [
+        0,
+        1
+      ],
+      "office_milan": [
+        0,
+        0
+      ]
+    }
+  }
+}

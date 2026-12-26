@@ -15,6 +15,7 @@ import (
 	"syscall"
 	"testing"
 
+	"github.com/portcullis/hub/internal/directory"
 	"github.com/portcullis/hub/internal/doctor"
 	"github.com/portcullis/hub/internal/domains"
 	"github.com/portcullis/hub/internal/freshauth"
@@ -138,6 +139,17 @@ func TestUIFixtureHubShapes(t *testing.T) {
 		// cleaned URL only) and its incomplete start-up sync.
 		"hub/_api_sources.json":      &[]hub.SourceView{},
 		"hub/_api_sources_sync.json": &sourceSyncView{},
+		// Plan 9a's People list, Invite and Import (ui/e2e/people-list-fixtures.ts):
+		// the mockup's directory as an admin (Overview: base, warnings, off,
+		// empty) and as bob (PeopleOverview), the import review answer and
+		// the apply results (zoe's link, frank refused).
+		"people/_api_directory.json":               &directory.Overview{},
+		"people/_api_directory_warnings.json":      &directory.Overview{},
+		"people/_api_directory_off.json":           &directory.Overview{},
+		"people/_api_directory_empty.json":         &directory.Overview{},
+		"people/_api_directory_people.json":        &directory.PeopleOverview{},
+		"people/_api_directory_import_review.json": &importReviewAnswer{},
+		"people/_api_directory_import_apply.json":  &directory.ApplyResult{},
 	} {
 		b, err := os.ReadFile(filepath.Join(nextFixtureDir, name))
 		if err != nil {
