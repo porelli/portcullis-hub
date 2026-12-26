@@ -1345,5 +1345,17 @@
   "people.<domain> (Plan 9) | value `data-act=\"copy-secret\"`": "ui/packages/ui/src/people/shown-once.test.tsx::copy and done; nothing kept",
   "people.<domain> (Plan 9) | value `data-act=\"hide-secret\"`": "ui/packages/ui/src/people/shown-once.test.tsx::copy and done; nothing kept",
   "people.<domain> (Plan 9) | value `data-act=\"dialog-close\"`": "ui/packages/ui/src/people/shown-once.test.tsx::copy and done; nothing kept",
-  "people.<domain> (Plan 9) | id `#pd-dialog-title`": "ui/packages/ui/src/people/shown-once.test.tsx::copy and done; nothing kept"
+  "people.<domain> (Plan 9) | id `#pd-dialog-title`": "ui/packages/ui/src/people/shown-once.test.tsx::copy and done; nothing kept",
+  "Doctor + Usage + Live (Plan 5) | test `TestDoctorFindingsFor`": "ui/apps/hub/components/instance/instance-notices.test.tsx::doctor line links to /doctor/?instance=",
+  "Apps, Marketplace, instance pages (Plan 3) | test `TestIndexFileSharingTab`": "ui/apps/hub/test/instance-tabs.test.ts::templateHasPersonSecret reads the settings options",
+  "Apps, Marketplace, instance pages (Plan 3) | test `TestRowGroupErrorJS`": "ui/apps/hub/test/settings-groups.test.ts::a row group: the old reasons",
+  "Settings (Plan 7) | test `TestSettingsSwitch`": "ui/apps/hub/components/hub-settings/signin/impersonation-card.test.tsx::switching off names the running ones",
+  "Settings (Plan 7) | test `TestSettingsLimitsForm`": "ui/apps/hub/components/hub-settings/signin/limits-card.test.tsx::bounds, the warning and Save limits",
+  "Settings (Plan 7) | test `TestSignInEditorMarksCodeOnly`": "ui/apps/hub/test/hub-settings-signin-rule.test.ts::marks from the preview's unusable, groups and code_only",
+  "people.<domain> (Plan 9) | test `TestHubPeopleRedirects`": "ui/e2e/people-shell.spec.ts::old tabs land",
+  "people.<domain> (Plan 9) | test `TestPeoplePageDomain`": "ui/e2e/people-shell.spec.ts::nav by role",
+  "people.<domain> (Plan 9) | route `/^#people\\/(.+)$/`": "ui/e2e/people-shell.spec.ts::old tabs land",
+  "people.<domain> (Plan 9) | route `/^#groups(?:\\/(.+))?$/`": "ui/e2e/people-shell.spec.ts::old tabs land",
+  "people.<domain> (Plan 9) | route `/^#users\\/([^?]+)(?:\\?(password|invite))?$/`": "ui/e2e/people-shell.spec.ts::old tabs land",
+  "people.<domain> (Plan 9) | route `/^#invite(?:\\?(.*))?$/`": "ui/e2e/people-shell.spec.ts::old tabs land"
 }

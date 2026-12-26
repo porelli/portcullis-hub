@@ -14,7 +14,7 @@
  */
 import type { Locator, Page, Response } from '@playwright/test';
 import { allowFailedLoad } from './apps-fixtures';
-import { HUB_URL, LONG_PORTAL_NAME, PEOPLE_URL } from './fixtures-hub';
+import { HUB_URL, PEOPLE_URL, headerTitle } from './fixtures-hub';
 import { expect, expectNoA11yViolations, expectNoHorizontalScroll, test } from './helpers';
 import {
   APPROVED,
@@ -42,7 +42,7 @@ async function openConfirm(page: Page, id: string, root = HUB_URL): Promise<Resp
   const res = await page.goto(`${root}confirm/${id}`);
   expect(res, 'the page answered').not.toBeNull();
   await page.waitForURL(`${root}confirm/?id=${id}`);
-  await expect(page.locator('header').getByText(LONG_PORTAL_NAME)).toBeVisible();
+  await expect(page.locator('header').getByText(headerTitle(root))).toBeVisible();
   return res!;
 }
 

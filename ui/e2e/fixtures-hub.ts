@@ -37,6 +37,13 @@ export const PEOPLE_URL = `http://127.0.0.1:${PEOPLE_PORT}/`;
 export const LONG_PORTAL_NAME = 'Portcullis of the Very Long Named Organisation for Overflows';
 export const LONG_EMAIL = 'abc.very.long.address.for.overflow.checks@people.example.org';
 
+/** The fixture Hub's domain, and the people header it draws ("People · <domain>", Plan 9.0; the Hub's is the portal name). */
+export const DOMAIN = 'example.org';
+export const PEOPLE_HEADER = `People · ${DOMAIN}`;
+
+/** The header title each listener draws for the fixture sessions. */
+export const headerTitle = (root: string) => (root === PEOPLE_URL ? PEOPLE_HEADER : LONG_PORTAL_NAME);
+
 /** Playwright's webServer entry for the fixture Hub. */
 export const fixtureHubServer = {
   command: "go test ./internal/httpapi/ -run '^TestUIFixtureHub$' -count=1 -timeout 0",

@@ -274,4 +274,63 @@ describe('parity.mjs', () => {
     expect(md).toContain('| Updates (Plan 2) | 0 / 1 |');
     expect(md).toContain('| Backups (Plan 4) | 0 / 2 |');
   });
+
+  it('the six owned-elsewhere tests move out of Plan 9', () => {
+    const md = generate();
+    const cases = [
+      [
+        'TestDoctorFindingsFor',
+        'Doctor + Usage + Live (Plan 5)',
+        'webui_filesharing_test.go',
+        'the Doctor line on the instance page',
+      ],
+      [
+        'TestIndexFileSharingTab',
+        'Apps, Marketplace, instance pages (Plan 3)',
+        'webui_filesharing_test.go',
+        "the instance page's File sharing tab",
+      ],
+      [
+        'TestRowGroupErrorJS',
+        'Apps, Marketplace, instance pages (Plan 3)',
+        'webui_picker_test.go',
+        "the instance Settings tab's row group check (settings.js)",
+      ],
+      [
+        'TestSettingsSwitch',
+        'Settings (Plan 7)',
+        'webui_impersonation_test.go',
+        'Settings → Sign-in → signing in as someone else',
+      ],
+      ['TestSettingsLimitsForm', 'Settings (Plan 7)', 'webui_mysignin_test.go', 'Settings → Sign-in limits'],
+      ['TestSignInEditorMarksCodeOnly', 'Settings (Plan 7)', 'webui_totp_test.go', 'Settings → Sign-in rule editor'],
+    ];
+    const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    for (const [test, area, file, why] of cases) {
+      const lines = md.split('\n').filter((l) => l.startsWith('- [') && l.includes('test `' + test + '`'));
+      expect(lines, test).toHaveLength(1);
+      expect(lines[0]).toMatch(
+        new RegExp(
+          '^- \\[x\\] ' + esc(area) + ' \\| test `' + test + '` \\| internal/httpapi/' + esc(file) + ':\\d+ \\| '
+        )
+      );
+      expect(lines[0]).toContain('| moved from people.<domain> (Plan 9): ' + why + ' |');
+      expect(lines[0]).not.toMatch(/new test: TODO/);
+    }
+  });
+
+  it('a tick citing a TODO marker fails --check', () => {
+    const root = fixture({ 'updates.js': "x('<a data-upd-xx>');\n" });
+    const items = collect(root);
+    const ticks = { 'Updates (Plan 2) | hook `data-upd-xx`': "TODO(controller): Plan 2's test of the button" };
+    expect(() => render(items, ticks, root)).toThrow(
+      "parity tick Updates (Plan 2) | hook `data-upd-xx`: TODO(controller): Plan 2's test of the button is a TODO marker, not a test"
+    );
+    // A real file::test tick whose title merely mentions TODO is fine.
+    mkdirSync(join(root, 'ui'), { recursive: true });
+    writeFileSync(join(root, 'ui', 'x.test.ts'), "it('keeps the TODO list', () => {});\n");
+    expect(() =>
+      render(items, { 'Updates (Plan 2) | hook `data-upd-xx`': 'ui/x.test.ts::keeps the TODO list' }, root)
+    ).not.toThrow();
+  });
 });

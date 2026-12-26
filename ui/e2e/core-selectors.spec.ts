@@ -10,7 +10,7 @@
  *   #confirm[data-state="approved"].
  */
 import type { Page } from '@playwright/test';
-import { HUB_URL, LONG_PORTAL_NAME, PEOPLE_URL } from './fixtures-hub';
+import { HUB_URL, PEOPLE_URL, headerTitle } from './fixtures-hub';
 import { expect, expectNoA11yViolations, expectNoHorizontalScroll, test } from './helpers';
 import { COMPANION, COMPANION_TYPED, PENDING, PENDING_TYPED, routeAuditConfirm } from './audit-confirm-fixtures';
 
@@ -32,7 +32,7 @@ for (const theme of ['dark', 'light'] as const) {
       ] as const) {
         await page.goto(`${root}confirm/${id}`);
         await page.waitForURL(`${root}confirm/?id=${id}`);
-        await expect(page.locator('header').getByText(LONG_PORTAL_NAME)).toBeVisible();
+        await expect(page.locator('header').getByText(headerTitle(root))).toBeVisible();
         await expectOnce(page, '#confirm[data-state="pending"]');
         for (const sel of ['#cf-typed', '#cf-approve', '#confirm[data-state]']) await expectOnce(page, sel);
         await expectNoHorizontalScroll(page);

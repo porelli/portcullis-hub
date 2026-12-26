@@ -15,7 +15,7 @@
  */
 import type { Locator, Page } from '@playwright/test';
 import { allowFailedLoad } from './apps-fixtures';
-import { HUB_URL, LONG_PORTAL_NAME, PEOPLE_URL } from './fixtures-hub';
+import { HUB_URL, LONG_PORTAL_NAME, PEOPLE_URL, headerTitle } from './fixtures-hub';
 import { expect, expectNoA11yViolations, expectNoHorizontalScroll, settle, test } from './helpers';
 import {
   ENROL_CODE,
@@ -519,7 +519,7 @@ for (const theme of ['dark', 'light'] as const) {
         (route) => route.abort()
       );
       await page.goto(`${PEOPLE_URL}signin/`);
-      await expect(page.locator('header').getByText(LONG_PORTAL_NAME)).toBeVisible();
+      await expect(page.locator('header').getByText(headerTitle(PEOPLE_URL))).toBeVisible();
       const card = page.locator('[data-ssh-card="anna"]');
       await expect(card.getByRole('heading', { name: 'SSH access', exact: true })).toBeVisible();
       await expect(card).toContainText('Web servers');

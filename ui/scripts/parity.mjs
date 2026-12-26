@@ -412,6 +412,10 @@ export function render(items, ticks = {}, root = REPO) {
     if (!itemKeys.has(key)) {
       throw new Error(`parity tick ${key}: no such checklist line`);
     }
+    // A plan's placeholder for a test another plan owns ("TODO(controller): …") is never a tick.
+    if (/^\s*TODO/.test(testRef)) {
+      throw new Error(`parity tick ${key}: ${testRef} is a TODO marker, not a test`);
+    }
     const [file, testName] = testRef.split('::');
     if (testName) {
       try {
