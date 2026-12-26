@@ -22,6 +22,9 @@ const (
 	Hub App = "hub"
 	// People is the people listener's app (dist/people).
 	People App = "people"
+	// VPN is the people listener's VPN page (dist/vpn), served under
+	// /vpn/ (basePath /vpn), reachable off the VPN.
+	VPN App = "vpn"
 )
 
 // distFS is what Handler and Files read: the embedded ui/dist (tests
@@ -132,14 +135,16 @@ func strictCSPFor(hashes, origins []string) string {
 // <ImpersonationBanner> (people-shell.tsx) on every page and the
 // people listener's banner Stop does the POST itself, as does
 // impersonation/stop/ (<ImpersonationStop>). The Hub app's Stop is a link
-// to the people Stop page, so no Hub file needs it.
+// to the people Stop page, so no Hub file needs it. The VPN page's HTML
+// carries the plain sign-out form (its Stop is a link), so it needs it
+// too.
 func stopsImpersonation(app App, file string) bool {
-	return app == People && path.Ext(file) == ".html"
+	return (app == People || app == VPN) && path.Ext(file) == ".html"
 }
 
 // appFS is the app's subtree of fsys (dist/<app>).
 func appFS(fsys fs.FS, app App) (fs.FS, error) {
-	if app != Hub && app != People {
+	if app != Hub && app != People && app != VPN {
 		return nil, fmt.Errorf("ui: unknown app %q", app)
 	}
 	return fs.Sub(fsys, "dist/"+string(app))

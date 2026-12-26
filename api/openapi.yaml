@@ -7937,6 +7937,35 @@ paths:
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
+  /vpn/api/session:
+    get:
+      operationId: getVpnSession
+      tags: [vpn]
+      x-portcullis-listener: people
+      summary: The VPN page's reduced session (reachable off the VPN)
+      description: >-
+        People listener only (contract §5.1 "VPN page"). Never the GET
+        /api/session body: only the user, the people URL, the Hub's time
+        zone, the impersonation, the VPN rights (a hint; POST
+        /vpn/api/devices decides) and whether a fresh sign-in can start.
+        200 with Cache-Control: no-store; 401 without X-Forwarded-User.
+      responses:
+        "200":
+          description: The reduced session.
+          headers:
+            Cache-Control:
+              schema: {type: string, const: no-store}
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/VPNSession"}
+        default:
+          description: An error
+          headers:
+            X-Portcullis-Error-Kind: {$ref: "#/components/headers/ErrorKind"}
+            X-Portcullis-Error-By: {$ref: "#/components/headers/ErrorBy"}
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
   /vpn/api/devices:
     get:
       operationId: getVpnApiDevices
@@ -8486,6 +8515,69 @@ components:
             on the Hub listener; "" on the people listener (and without a
             domain).
       required: [listener, domain, hub_url, people_url, portal_name, user, email, is_admin, bootstrap_admin, roles, impersonation, fresh_auth, time_zone, metrics_url]
+    VPNSession:
+      type: object
+      description: >-
+        GET /vpn/api/session (contract §5.1): the VPN page's reduced
+        session, read off the VPN. Exactly these keys: no roles, email,
+        admin flag, domain, Hub URL or fresh-auth client.
+      additionalProperties: false
+      properties:
+        user:
+          type: string
+          description: X-Forwarded-User (the LLDAP username), as GET /api/session's.
+        people_url:
+          type: string
+          description: The people page's base URL, with a trailing slash.
+        time_zone:
+          type: string
+          description: The Hub's time zone (as GET /api/session's).
+        impersonation:
+          oneOf:
+            - $ref: "#/components/schemas/SessionImpersonation"
+            - type: "null"
+        vpn:
+          $ref: "#/components/schemas/VPNSessionRights"
+        fresh_auth:
+          $ref: "#/components/schemas/VPNSessionFreshAuth"
+      required: [user, people_url, time_zone, impersonation, vpn, fresh_auth]
+    VPNSessionRights:
+      type: object
+      description: >-
+        Whether the caller may add a built-in device now (the add path's
+        own checks; while impersonated, the target's). A hint: POST
+        /vpn/api/devices still decides. The UI treats an unknown why as
+        can_add false.
+      additionalProperties: false
+      properties:
+        can_add:
+          type: boolean
+        why:
+          description: null when can_add, else the reason.
+          oneOf:
+            - type: string
+              enum: [vpn_off, not_allowed, directory_unavailable, device_limit]
+            - type: "null"
+        max_devices:
+          type: integer
+          description: The built-in device limit per person.
+      required: [can_add, why, max_devices]
+    VPNSessionFreshAuth:
+      type: object
+      description: >-
+        Whether a fresh sign-in can start on the VPN page: no URL or
+        client id (those stay in GET /vpn/api/devices' fresh_auth).
+      additionalProperties: false
+      properties:
+        available:
+          type: boolean
+        why:
+          description: null when available, else the reason.
+          oneOf:
+            - type: string
+              enum: [impersonating, unavailable]
+            - type: "null"
+      required: [available, why]
     SessionRoles:
       type: object
       description: >-

@@ -23,8 +23,16 @@ func nextUIDist() fstest.MapFS {
 		"dist/people/impersonation/stop/index.html":   f("<html>next stop</html>"),
 		"dist/people/_next/static/chunks/peeponly.js": f("people()"),
 		"dist/people/csp.json":                        f(`{"index.html":[],"404.html":[],"impersonation/stop/index.html":[]}`),
+		"dist/vpn/index.html":                         f("<html>next vpn</html>"),
+		"dist/vpn/404.html":                           f("<html>vpn 404</html>"),
+		"dist/vpn/_next/static/chunks/vpnonly.js":     f("vpn()"),
+		"dist/vpn/csp.json":                           f(`{"index.html":["sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="],"404.html":[]}`),
 	}
 }
+
+// nextUIExtraPatterns are the patterns NextUI adds per listener: the
+// export at "/", and on people the VPN export's subtree and its JSON 404.
+var nextUIExtraPatterns = map[string][]string{"hub": {"/"}, "people": {"/", "/vpn/", "/vpn/api/"}}
 
 // nextUIPagePatterns are the old UI's page routes HUB_UI=next replaces
 // with the Next export at "/" (every other route stays; GET /confirm/{id}
@@ -84,7 +92,8 @@ func TestNextUIListenersServeOnlyTheirApp(t *testing.T) {
 		t.Error("NextUI parsed an old template")
 	}
 
-	// Routes: the old set minus the page routes, plus "/".
+	// Routes: the old set minus the page routes, plus "/" (and on people
+	// the VPN export's /vpn/ and /vpn/api/).
 	for _, c := range []struct {
 		name     string
 		old, now []string
@@ -92,7 +101,7 @@ func TestNextUIListenersServeOnlyTheirApp(t *testing.T) {
 		{"hub", oldHub, s.hubMux().patterns},
 		{"people", oldPeople, s.peopleMux().patterns},
 	} {
-		want := []string{"/"}
+		want := append([]string{}, nextUIExtraPatterns[c.name]...)
 		for _, p := range c.old {
 			if !nextUIPagePatterns[p] {
 				want = append(want, p)

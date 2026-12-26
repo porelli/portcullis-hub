@@ -1,6 +1,7 @@
 // Package ui embeds the Next.js static exports in ui/dist (make ui) and
 // serves them, one app per listener: the Hub listener only dist/hub, the
-// people listener only dist/people.
+// people listener only dist/people, plus dist/vpn under /vpn/ (the VPN
+// page, reachable off the VPN).
 package ui
 
 import "embed"

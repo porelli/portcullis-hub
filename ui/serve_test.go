@@ -427,7 +427,7 @@ func TestServedHTMLHasMatchingCSP(t *testing.T) {
 		t.Fatalf("dist/hub/index.html missing (PORTCULLIS_UI_REQUIRE=1): %v", err)
 	}
 
-	for _, app := range []App{Hub, People} {
+	for _, app := range []App{Hub, People, VPN} {
 		t.Run(string(app), func(t *testing.T) {
 			files, err := Files(app)
 			if err != nil {
@@ -547,4 +547,42 @@ func isExecutingScriptType(t string) bool {
 	}
 	// application/json, application/ld+json, etc. don't execute
 	return false
+}
+
+// TestVPNAppServes: the VPN app (dist/vpn, served under /vpn/ by the
+// people listener) is served like the others; a missing index.html or
+// csp.json refuses; its HTML gets the sign-out origins (its page carries
+// the sign-out form).
+func TestVPNAppServes(t *testing.T) {
+	f := func(s string) *fstest.MapFile { return &fstest.MapFile{Data: []byte(s)} }
+	fsys := fstest.MapFS{
+		"dist/vpn/index.html":               f("<html>vpn</html>"),
+		"dist/vpn/404.html":                 f("<html>vpn 404</html>"),
+		"dist/vpn/_next/static/chunks/v.js": f("v()"),
+		"dist/vpn/csp.json":                 f(`{"index.html":[],"404.html":[]}`),
+	}
+	opts := Options{SignOutOrigins: func() []string { return []string{"https://auth.example.org"} }}
+	h, err := HandlerFS(fsys, VPN, opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rr := httptest.NewRecorder()
+	h.ServeHTTP(rr, httptest.NewRequest("GET", "/", nil))
+	if rr.Code != 200 || rr.Body.String() != "<html>vpn</html>" || rr.Header().Get("Content-Security-Policy") != wantPolicy+" https://auth.example.org" {
+		t.Errorf("GET / = %d %q CSP %q", rr.Code, rr.Body.String(), rr.Header().Get("Content-Security-Policy"))
+	}
+	if !stopsImpersonation(VPN, "index.html") || stopsImpersonation(VPN, "_next/static/chunks/v.js") {
+		t.Error("stopsImpersonation(VPN, …) wrong")
+	}
+	for _, missing := range []string{"index.html", "csp.json"} {
+		broken := fstest.MapFS{}
+		for k, v := range fsys {
+			if k != "dist/vpn/"+missing {
+				broken[k] = v
+			}
+		}
+		if _, err := HandlerFS(broken, VPN, opts); err == nil || !strings.Contains(err.Error(), "dist/vpn/"+missing+" missing") {
+			t.Errorf("without %s: err = %v", missing, err)
+		}
+	}
 }

@@ -4617,6 +4617,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/vpn/api/session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The VPN page's reduced session (reachable off the VPN)
+         * @description People listener only (contract §5.1 "VPN page"). Never the GET /api/session body: only the user, the people URL, the Hub's time zone, the impersonation, the VPN rights (a hint; POST /vpn/api/devices decides) and whether a fresh sign-in can start. 200 with Cache-Control: no-store; 401 without X-Forwarded-User.
+         */
+        get: operations["getVpnSession"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/vpn/api/devices": {
         parameters: {
             query?: never;
@@ -4930,6 +4950,32 @@ export interface components {
             time_zone: string;
             /** @description Grafana's usage dashboard, https://metrics.<domain>/d/portcullis-usage, on the Hub listener; "" on the people listener (and without a domain). */
             metrics_url: string;
+        };
+        /** @description GET /vpn/api/session (contract §5.1): the VPN page's reduced session, read off the VPN. Exactly these keys: no roles, email, admin flag, domain, Hub URL or fresh-auth client. */
+        VPNSession: {
+            /** @description X-Forwarded-User (the LLDAP username), as GET /api/session's. */
+            user: string;
+            /** @description The people page's base URL, with a trailing slash. */
+            people_url: string;
+            /** @description The Hub's time zone (as GET /api/session's). */
+            time_zone: string;
+            impersonation: components["schemas"]["SessionImpersonation"] | null;
+            vpn: components["schemas"]["VPNSessionRights"];
+            fresh_auth: components["schemas"]["VPNSessionFreshAuth"];
+        };
+        /** @description Whether the caller may add a built-in device now (the add path's own checks; while impersonated, the target's). A hint: POST /vpn/api/devices still decides. The UI treats an unknown why as can_add false. */
+        VPNSessionRights: {
+            can_add: boolean;
+            /** @description null when can_add, else the reason. */
+            why: ("vpn_off" | "not_allowed" | "directory_unavailable" | "device_limit") | null;
+            /** @description The built-in device limit per person. */
+            max_devices: number;
+        };
+        /** @description Whether a fresh sign-in can start on the VPN page: no URL or client id (those stay in GET /vpn/api/devices' fresh_auth). */
+        VPNSessionFreshAuth: {
+            available: boolean;
+            /** @description null when available, else the reason. */
+            why: ("impersonating" | "unavailable") | null;
         };
         /** @description The caller's own roles (GET /api/directory/me's admin and perms on people; an administrator's on the Hub; none without a directory). */
         SessionRoles: {
@@ -19351,6 +19397,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VPNSettingsView"];
+                };
+            };
+            /** @description An error */
+            default: {
+                headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getVpnSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The reduced session. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VPNSession"];
                 };
             };
             /** @description An error */
