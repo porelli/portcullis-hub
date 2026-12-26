@@ -36,6 +36,7 @@ import { DetailsCard } from './details-card';
 import { EditDetailsSheet } from './edit-details-sheet';
 import { PersonHeader } from './person-header';
 import { GroupsCard } from './groups-card';
+import { SignInCard } from './signin-card';
 import { AppsCard } from './apps-card';
 import { AddToGroupDialog, type CandidateGroup } from './add-to-group-dialog';
 
@@ -123,6 +124,12 @@ export function PersonPage({ name, action }: PersonPageProps) {
       crumb={crumb}
       box={shownBox}
       onBoxDone={() => setBox(null)}
+      onSecret={(b) => {
+        setBox({ name: user.username, box: b });
+        if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' });
+      }}
+      passwordOn={'password_on' in dir && dir.password_on === true}
+      authenticatorOn={'authenticator_on' in dir && dir.authenticator_on === true}
       action={action}
     />
   );
@@ -139,6 +146,9 @@ interface PersonViewProps {
   crumb: React.ReactNode;
   box: ShownOnceBox | null;
   onBoxDone: () => void;
+  onSecret: (box: ShownOnceBox) => void;
+  passwordOn: boolean;
+  authenticatorOn: boolean;
   action: string | null;
 }
 
@@ -153,6 +163,10 @@ function PersonView({
   crumb,
   box,
   onBoxDone,
+  onSecret,
+  passwordOn,
+  authenticatorOn,
+  action,
 }: PersonViewProps) {
   const roles = useRoles();
   const sections = sectionsFor(user, me, roles, permissionGroups);
@@ -188,6 +202,17 @@ function PersonView({
         {sections.apps && <AppsCard user={user.username} />}
         {self && <OwnSignInLink />}
       </div>
+      {sections.signin === 'card' && (
+        <SignInCard
+          user={user.username}
+          admin={user.admin === true}
+          serverInvite={'server_invite' in user ? user.server_invite : undefined}
+          passwordOn={passwordOn}
+          authenticatorOn={authenticatorOn}
+          action={action}
+          onSecret={onSecret}
+        />
+      )}
       {sections.addToGroup && (
         <AddToGroupDialog
           user={user.username}
