@@ -19,8 +19,8 @@ Columns: area | item | old source file:line | old test files | new test.
 | Access (Plan 6) | 49 / 49 |
 | Settings (Plan 7) | 482 / 482 |
 | Audit + confirm page (Plan 8) | 27 / 27 |
-| people.<domain> (Plan 9) | 71 / 456 |
-| Total | 1396 / 1806 |
+| people.<domain> (Plan 9) | 77 / 456 |
+| Total | 1402 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -368,7 +368,7 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-action` | web/index.html:4304 | webui_records_test.go | new test: ui/apps/hub/components/settings/editors/secret.test.tsx::secret: Replace shows a password field, Cancel empties it
 - [x] Apps, Marketplace, instance pages (Plan 3) | value `data-action="discard"` | web/index.html:4304 | — | new test: ui/apps/hub/components/settings/settings-tab.test.tsx::Discard restores the panel and empties secrets
 - [x] Apps, Marketplace, instance pages (Plan 3) | value `data-ipane="expert"` | web/index.html:4306 | — | new test: ui/apps/hub/components/instance/tab-bar.test.tsx::tab bar: data-ptab / data-ipane, aria-current, phone scroll
-- [x] Apps, Marketplace, instance pages (Plan 3) | confirm `'Leave ' + (inst ? instName(inst) : pageCtx.id) + '? Its unsaved changes are lo…` | web/index.html:4313 | — | new test: ui/apps/hub/components/instance/leave-guard.test.tsx::the guard confirm is the old words with Stay focused
+- [x] Apps, Marketplace, instance pages (Plan 3) | confirm `'Leave ' + (inst ? instName(inst) : pageCtx.id) + '? Its unsaved changes are lo…` | web/index.html:4313 | — | new test: ui/packages/ui/src/shell/leave-guard.test.tsx::the guard confirm is the old words with Stay focused
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-opt` | web/index.html:4320 | — | new test: ui/apps/hub/components/settings/editors/option-field.test.tsx::each data-part renders and reports canonical values
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-page-tab-go` | web/index.html:4336 | — | new test: ui/apps/hub/components/instance/instance-notices.test.tsx::notices for failed, deleting, restoring and refused compat
 - [x] Apps, Marketplace, instance pages (Plan 3) | value `data-page-tab-go="delete"` | web/index.html:4336 | webui_backups_test.go, webui_servers_test.go | new test: ui/apps/hub/components/instance/instance-notices.test.tsx::notices for failed, deleting, restoring and refused compat
@@ -1400,7 +1400,7 @@ Columns: area | item | old source file:line | old test files | new test.
 
 - [ ] people.<domain> (Plan 9) | test `TestAnyFieldJS` | internal/httpapi/webui_anyfield_test.go:12 | webui_anyfield_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | test `TestAnyFieldOffConfirmJS` | internal/httpapi/webui_anyfield_test.go:51 | webui_anyfield_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | test `TestPeoplePageBadges` | internal/httpapi/webui_emailverify_test.go:33 | webui_emailverify_test.go | new test: —
+- [x] people.<domain> (Plan 9) | test `TestPeoplePageBadges` | internal/httpapi/webui_emailverify_test.go:33 | webui_emailverify_test.go | new test: ui/apps/people/components/list/people-table.test.tsx::email badges
 - [ ] people.<domain> (Plan 9) | test `TestMyAppsFreshAuthOpener` | internal/httpapi/webui_filesharing_test.go:35 | webui_filesharing_test.go | new test: —
 - [x] people.<domain> (Plan 9) | test `TestBannerText` | internal/httpapi/webui_impersonation_test.go:92 | webui_impersonation_test.go | new test: ui/packages/ui/src/shell/impersonation-banner.test.tsx::the fixed line with the reason, min left, ending
 - [x] people.<domain> (Plan 9) | test `TestBannerEscapes` | internal/httpapi/webui_impersonation_test.go:132 | webui_impersonation_test.go | new test: ui/packages/ui/src/shell/impersonation-banner.test.tsx::escapes every value
@@ -1455,11 +1455,11 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] people.<domain> (Plan 9) | value `data-pdtab="setup"` | web/directory.js:692 | webui_picker_test.go | new test: ui/apps/people/test/people-shell.test.tsx::the old tabs are routes
 - [x] people.<domain> (Plan 9) | hook `data-panel` | web/directory.js:718 | — | new test: ui/apps/people/test/people-shell.test.tsx::the old tabs are routes
 - [ ] people.<domain> (Plan 9) | hook `data-act` | web/directory.js:777 | webui_anyfield_test.go, webui_emailverify_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_pending_test.go, webui_signin_test.go, webui_totp_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-act="invite-open"` | web/directory.js:777 | — | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-act="import-pick"` | web/directory.js:778 | — | new test: —
+- [x] people.<domain> (Plan 9) | value `data-act="invite-open"` | web/directory.js:777 | — | new test: ui/apps/people/components/list/people-list.test.tsx::what each role sees
+- [x] people.<domain> (Plan 9) | value `data-act="import-pick"` | web/directory.js:778 | — | new test: ui/apps/people/components/list/people-list.test.tsx::what each role sees
 - [ ] people.<domain> (Plan 9) | hook `data-user` | web/directory.js:798 | webui_emailverify_test.go, webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-act="open-user"` | web/directory.js:798 | — | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-act="remove-stale"` | web/directory.js:824 | — | new test: —
+- [x] people.<domain> (Plan 9) | value `data-act="open-user"` | web/directory.js:798 | — | new test: ui/apps/people/components/list/people-table.test.tsx::rows open the person; data-act and data-user hooks
+- [x] people.<domain> (Plan 9) | value `data-act="remove-stale"` | web/directory.js:824 | — | new test: ui/apps/people/components/list/stale-card.test.tsx::typed removal; Cancel sends nothing
 - [ ] people.<domain> (Plan 9) | hook `data-field` | web/directory.js:837 | — | new test: —
 - [x] people.<domain> (Plan 9) | hook `data-pick` | web/directory.js:850 | webui_setup_test.go | new test: ui/packages/ui/src/people/pick-input.test.tsx::datalist and data-pick hooks; the problem inline
 - [x] people.<domain> (Plan 9) | value `data-pick="person"` | web/directory.js:850 | webui_impersonation_test.go, webui_mysignin_test.go, webui_picker_test.go, webui_totp_test.go | new test: ui/packages/ui/src/people/pick-input.test.tsx::datalist and data-pick hooks; the problem inline
@@ -1635,7 +1635,7 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] people.<domain> (Plan 9) | id `#pd-tab-setup` | web/directory.js:3464 | — | new test: ui/apps/people/test/people-shell.test.tsx::the old tabs are routes
 - [x] people.<domain> (Plan 9) | id `#pd-panel-people` | web/directory.js:3465 | — | new test: ui/apps/people/test/people-shell.test.tsx::the old tabs are routes
 - [x] people.<domain> (Plan 9) | value `data-panel="people"` | web/directory.js:3465 | webui_impersonation_test.go, webui_pending_test.go, webui_people_links_test.go, webui_picker_test.go | new test: ui/apps/people/test/people-shell.test.tsx::the old tabs are routes
-- [ ] people.<domain> (Plan 9) | id `#pd-search` | web/directory.js:3467 | — | new test: —
+- [x] people.<domain> (Plan 9) | id `#pd-search` | web/directory.js:3467 | — | new test: ui/apps/people/components/list/people-list.test.tsx::search filters and counts
 - [x] people.<domain> (Plan 9) | id `#pd-panel-groups` | web/directory.js:3472 | — | new test: ui/apps/people/test/people-shell.test.tsx::the old tabs are routes
 - [x] people.<domain> (Plan 9) | value `data-panel="groups"` | web/directory.js:3472 | webui_pending_test.go, webui_picker_test.go, webui_records_test.go | new test: ui/apps/people/test/people-shell.test.tsx::the old tabs are routes
 - [x] people.<domain> (Plan 9) | id `#pd-panel-org` | web/directory.js:3473 | — | new test: ui/apps/people/test/people-shell.test.tsx::the old tabs are routes
