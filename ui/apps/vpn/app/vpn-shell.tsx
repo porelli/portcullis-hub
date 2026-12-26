@@ -30,7 +30,7 @@ import {
   safeURL,
   useChrome,
   type NavItem,
-} from '@portcullis/ui';
+} from '@portcullis/ui/vpn';
 
 /** The people app's base URL with a trailing slash, or '' when people_url isn't a usable https URL. */
 export function peopleBase(peopleURL: string): string {

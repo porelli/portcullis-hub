@@ -32,7 +32,7 @@ const FORBIDDEN = [
 
 describe('the VPN page’s own code', () => {
   // Tests name the forbidden APIs in their assertions: only the page's code is read.
-  const files = sources(ROOT).filter((p) => !relative(ROOT, p).startsWith('test'));
+  const files = sources(ROOT).filter((p) => !relative(ROOT, p).startsWith('test') && !/\.test\.tsx?$/.test(p));
 
   it('no storage, no markup, no logging', () => {
     expect(files.length).toBeGreaterThan(5);
@@ -42,6 +42,27 @@ describe('the VPN page’s own code', () => {
       for (const w of FORBIDDEN) if (src.includes(w)) hits.push(`${relative(ROOT, f)}: ${w}`);
     }
     expect(hits).toEqual([]);
+  });
+
+  it('only the narrow @portcullis/ui/vpn entry, never the full barrel', () => {
+    // The barrel holds modules with '/api/session' and
+    // '/api/me/impersonation/stop' (VPN-only paths); Turbopack can keep it
+    // whole once many modules import it (check-offvpn.mjs is the build's proof).
+    const hits: string[] = [];
+    for (const f of files) {
+      const src = readFileSync(f, 'utf8');
+      if (/from\s+['"]@portcullis\/ui['"]/.test(src)) hits.push(relative(ROOT, f));
+    }
+    expect(hits).toEqual([]);
+    const entry = readFileSync(join(ROOT, '..', '..', 'packages', 'ui', 'src', 'vpn.ts'), 'utf8');
+    for (const bad of [
+      "shell/session'",
+      'shell/impersonation-banner',
+      'people/sign-out',
+      'shell/providers',
+      "from './index'",
+    ])
+      expect(code(entry), bad).not.toContain(bad);
   });
 
   it('no privateKey in any bodies.ts / queries.ts call', () => {

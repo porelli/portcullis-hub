@@ -19,8 +19,8 @@ Columns: area | item | old source file:line | old test files | new test.
 | Access (Plan 6) | 49 / 49 |
 | Settings (Plan 7) | 482 / 482 |
 | Audit + confirm page (Plan 8) | 27 / 27 |
-| people.<domain> (Plan 9) | 71 / 456 |
-| Total | 1396 / 1806 |
+| people.<domain> (Plan 9) | 89 / 456 |
+| Total | 1414 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -1450,7 +1450,7 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] people.<domain> (Plan 9) | test `TestDirectoryTOTPActions` | internal/httpapi/webui_totp_test.go:369 | webui_totp_test.go | new test: —
 - [x] people.<domain> (Plan 9) | test `TestFreshAuthStatelessRefusals` | internal/httpapi/webui_totp_test.go:391 | webui_totp_test.go | new test: ui/packages/ui/src/freshauth/callback.test.ts::stateless callbacks: refused from another source or origin, and on a proof flow
 - [x] people.<domain> (Plan 9) | test `TestFreshAuthRefusal` | internal/httpapi/webui_totp_test.go:429 | webui_totp_test.go | new test: ui/packages/ui/src/people/fresh.test.ts::refusal and the action allowlist pass through
-- [ ] people.<domain> (Plan 9) | test `TestVPNPageNeverPostsPrivateKey` | internal/httpapi/webui_vpn_test.go:16 | webui_vpn_test.go | new test: —
+- [x] people.<domain> (Plan 9) | test `TestVPNPageNeverPostsPrivateKey` | internal/httpapi/webui_vpn_test.go:16 | webui_vpn_test.go | new test: ui/apps/vpn/components/add-card.test.tsx::add: the five-key body, the config shown, the key dropped
 - [x] people.<domain> (Plan 9) | hook `data-pdtab` | web/directory.js:692 | — | new test: ui/apps/people/test/people-shell.test.tsx::the old tabs are routes
 - [x] people.<domain> (Plan 9) | value `data-pdtab="setup"` | web/directory.js:692 | webui_picker_test.go | new test: ui/apps/people/test/people-shell.test.tsx::the old tabs are routes
 - [x] people.<domain> (Plan 9) | hook `data-panel` | web/directory.js:718 | — | new test: ui/apps/people/test/people-shell.test.tsx::the old tabs are routes
@@ -1834,23 +1834,23 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] people.<domain> (Plan 9) | id `#site-nav` | web/people.html:40 | webui_filesharing_test.go, webui_impersonation_test.go, webui_people_links_test.go | new test: ui/packages/ui/src/people/people-shell.test.tsx::nav by role, Other sites, header
 - [x] people.<domain> (Plan 9) | id `#people` | web/people.html:44 | webui_access_test.go, webui_dbupgrade_test.go, webui_filesharing_test.go, webui_impersonation_test.go, webui_live_test.go, webui_mysignin_test.go, webui_pending_test.go, webui_people_links_test.go, webui_picker_test.go, webui_signin_test.go, webui_totp_test.go | new test: ui/packages/ui/src/people/people-shell.test.tsx::nav by role, Other sites, header
 - [x] people.<domain> (Plan 9) | route `/^#invite(?:\?(.*))?$/` | web/people.html:61 | webui_filesharing_test.go, webui_impersonation_test.go, webui_people_links_test.go | new test: ui/e2e/people-shell.spec.ts::old tabs land
-- [ ] people.<domain> (Plan 9) | id `#vpn-intro` | web/vpn.html:33 | webui_vpn_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | id `#vpn-add` | web/vpn.html:34 | webui_vpn_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | id `#vpn-config` | web/vpn.html:35 | webui_vpn_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | id `#vpn-list` | web/vpn.html:36 | webui_vpn_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | id `#vpn-status` | web/vpn.html:37 | webui_vpn_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-vpn-conf` | web/vpn.js:75 | webui_vpn_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-vpn-qr` | web/vpn.js:75 | webui_vpn_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-vpn-act` | web/vpn.js:76 | webui_vpn_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-vpn-act="close"` | web/vpn.js:76 | webui_mail_test.go, webui_mysignin_test.go, webui_servers_test.go | new test: —
+- [x] people.<domain> (Plan 9) | id `#vpn-intro` | web/vpn.html:33 | webui_vpn_test.go | new test: ui/apps/vpn/components/vpn-page.test.tsx::ids and the intro; impersonating disables every write
+- [x] people.<domain> (Plan 9) | id `#vpn-add` | web/vpn.html:34 | webui_vpn_test.go | new test: ui/apps/vpn/components/vpn-page.test.tsx::ids and the intro; impersonating disables every write
+- [x] people.<domain> (Plan 9) | id `#vpn-config` | web/vpn.html:35 | webui_vpn_test.go | new test: ui/apps/vpn/components/config-panel.test.tsx::once: QR, text, Copy, Download; Done, Esc and pagehide drop it
+- [x] people.<domain> (Plan 9) | id `#vpn-list` | web/vpn.html:36 | webui_vpn_test.go | new test: ui/apps/vpn/components/vpn-page.test.tsx::ids and the intro; impersonating disables every write
+- [x] people.<domain> (Plan 9) | id `#vpn-status` | web/vpn.html:37 | webui_vpn_test.go | new test: ui/apps/vpn/components/vpn-page.test.tsx::ids and the intro; impersonating disables every write
+- [x] people.<domain> (Plan 9) | hook `data-vpn-conf` | web/vpn.js:75 | webui_vpn_test.go | new test: ui/apps/vpn/components/config-panel.test.tsx::once: QR, text, Copy, Download; Done, Esc and pagehide drop it
+- [x] people.<domain> (Plan 9) | hook `data-vpn-qr` | web/vpn.js:75 | webui_vpn_test.go | new test: ui/apps/vpn/components/config-panel.test.tsx::once: QR, text, Copy, Download; Done, Esc and pagehide drop it
+- [x] people.<domain> (Plan 9) | hook `data-vpn-act` | web/vpn.js:76 | webui_vpn_test.go | new test: ui/apps/vpn/components/device-list.test.tsx::rows with their words; managed rows have the actions; others say where
+- [x] people.<domain> (Plan 9) | value `data-vpn-act="close"` | web/vpn.js:76 | webui_mail_test.go, webui_mysignin_test.go, webui_servers_test.go | new test: ui/apps/vpn/components/config-panel.test.tsx::once: QR, text, Copy, Download; Done, Esc and pagehide drop it
 - [ ] people.<domain> (Plan 9) | hook `data-vpn-name` | web/vpn.js:99 | webui_vpn_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | id `#vpn-name` | web/vpn.js:99 | webui_vpn_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-vpn-act="add"` | web/vpn.js:100 | webui_mysignin_test.go, webui_totp_test.go | new test: —
+- [x] people.<domain> (Plan 9) | id `#vpn-name` | web/vpn.js:99 | webui_vpn_test.go | new test: ui/apps/vpn/components/add-card.test.tsx::the popup opens inside the click; a bad name opens nothing
+- [x] people.<domain> (Plan 9) | value `data-vpn-act="add"` | web/vpn.js:100 | webui_mysignin_test.go, webui_totp_test.go | new test: ui/apps/vpn/components/add-card.test.tsx::the popup opens inside the click; a bad name opens nothing
 - [ ] people.<domain> (Plan 9) | hook `data-vpn-id` | web/vpn.js:113 | webui_vpn_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-vpn-act="rename"` | web/vpn.js:117 | webui_vpn_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-vpn-act="renew"` | web/vpn.js:118 | webui_vpn_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-vpn-act="remove"` | web/vpn.js:119 | webui_totp_test.go | new test: —
+- [x] people.<domain> (Plan 9) | value `data-vpn-act="rename"` | web/vpn.js:117 | webui_vpn_test.go | new test: ui/apps/vpn/components/device-list.test.tsx::rows with their words; managed rows have the actions; others say where
+- [x] people.<domain> (Plan 9) | value `data-vpn-act="renew"` | web/vpn.js:118 | webui_vpn_test.go | new test: ui/apps/vpn/components/device-list.test.tsx::rows with their words; managed rows have the actions; others say where
+- [x] people.<domain> (Plan 9) | value `data-vpn-act="remove"` | web/vpn.js:119 | webui_totp_test.go | new test: ui/apps/vpn/components/device-list.test.tsx::rows with their words; managed rows have the actions; others say where
 - [ ] people.<domain> (Plan 9) | fresh-auth `PortcullisFreshAuth.start` | web/vpn.js:139 | webui_vpn_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | fresh-auth `fresh('add')` (calls PortcullisFreshAuth.start) | web/vpn.js:152 | webui_vpn_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | fresh-auth `fresh('renew')` (calls PortcullisFreshAuth.start) | web/vpn.js:177 | webui_vpn_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | confirm `'Remove ' + dev.name + '? It can\'t connect any more.'` | web/vpn.js:214 | webui_vpn_test.go | new test: —
+- [x] people.<domain> (Plan 9) | fresh-auth `fresh('add')` (calls PortcullisFreshAuth.start) | web/vpn.js:152 | webui_vpn_test.go | new test: ui/apps/vpn/components/add-card.test.tsx::the popup opens inside the click; a bad name opens nothing
+- [x] people.<domain> (Plan 9) | fresh-auth `fresh('renew')` (calls PortcullisFreshAuth.start) | web/vpn.js:177 | webui_vpn_test.go | new test: ui/apps/vpn/components/device-dialogs.test.tsx::renew asks first, then the popup from the Renew click, then the four-key body
+- [x] people.<domain> (Plan 9) | confirm `'Remove ' + dev.name + '? It can\'t connect any more.'` | web/vpn.js:214 | webui_vpn_test.go | new test: ui/apps/vpn/components/device-dialogs.test.tsx::remove asks with Cancel focused

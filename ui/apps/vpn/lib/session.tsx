@@ -15,7 +15,7 @@
 import * as React from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, unwrap, SessionLostError, type VPNSession } from '@portcullis/api';
-import { Button, ChromeContext, Skeleton, type Chrome } from '@portcullis/ui';
+import { Button, ChromeContext, Skeleton, type Chrome } from '@portcullis/ui/vpn';
 
 export const VPN_SESSION_KEY = ['vpn-session'] as const;
 

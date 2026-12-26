@@ -4,7 +4,7 @@
  * private key has a parameter here.
  */
 import type { VPNAddBody, VPNRenewBody } from '@portcullis/api';
-import type { FreshAuthProof } from '@portcullis/ui';
+import type { FreshAuthProof } from '@portcullis/ui/vpn';
 
 export const NAME_PROBLEM = 'Name the device (1–64 characters).';
 

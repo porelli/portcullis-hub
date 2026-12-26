@@ -1,6 +1,6 @@
 'use client';
 
-import { BaseProviders } from '@portcullis/ui';
+import { BaseProviders } from '@portcullis/ui/vpn';
 import { VPNSessionProvider } from '../lib/session';
 import { VPNShell } from './vpn-shell';
 
