@@ -25,8 +25,8 @@ import (
 // AddSource splits it off the URL (splitSourceURL), keeps only the URL
 // without it, and stores the credential in a 0600 file in the Hub's data
 // directory (<data>/source-credentials/<name>.json, directory 0700).
-// git gets it through a credential helper that reads the git process's
-// environment (sourceGitEnv), scoped to the source's scheme and host.
+// git gets it through a credential helper (Hub.sourceGitEnv), scoped to
+// the source's scheme and host, that reads a per-command copy of it.
 // http:// URLs (the credential would cross the network in clear) and
 // ssh:// URLs with a password (use an SSH key) are refused, as is any
 // URL with a query or fragment (either may carry a token git would put
@@ -233,7 +233,7 @@ func (h *Hub) sourceGitEnv(cleanURL string, c *sourceCredential) (env []string, 
 		log.Printf("sources: credential directory: %v", err)
 		return nil, done, errSourceCredNotHanded
 	}
-	h.sweepGitCredDirs(base)
+	h.sweepGitCredDirs(base, 2*gitTimeout)
 	dir, err := fsutil.MkdirTemp(base, gitCredTempPrefix+"*")
 	if err != nil {
 		log.Printf("sources: credential helper directory: %v", err)
@@ -266,9 +266,10 @@ func (h *Hub) sourceGitEnv(cleanURL string, c *sourceCredential) (env []string, 
 	}, done, nil
 }
 
-// sweepGitCredDirs removes helper directories a crash left behind
-// (older than any git command can run).
-func (h *Hub) sweepGitCredDirs(base string) {
+// sweepGitCredDirs removes helper directories a crash or a stand-by left
+// behind: those older than age (before any git command, at Init: 0, all
+// of them; otherwise longer than any git command can run).
+func (h *Hub) sweepGitCredDirs(base string, age time.Duration) {
 	ents, err := os.ReadDir(base)
 	if err != nil {
 		return
@@ -277,7 +278,7 @@ func (h *Hub) sweepGitCredDirs(base string) {
 		if !e.IsDir() || !strings.HasPrefix(e.Name(), gitCredTempPrefix) {
 			continue
 		}
-		if fi, err := e.Info(); err == nil && time.Since(fi.ModTime()) > 2*gitTimeout {
+		if fi, err := e.Info(); err == nil && time.Since(fi.ModTime()) >= age {
 			fsutil.RemoveAll(filepath.Join(base, e.Name()))
 		}
 	}

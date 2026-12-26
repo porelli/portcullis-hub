@@ -133,7 +133,8 @@ func runGit(timeout time.Duration, args ...string) ([]byte, error) {
 }
 
 // runGitEnv is runGit with extra environment (a source's credential
-// helper, sourceGitEnv: secrets go in the environment, never on argv).
+// helper, Hub.sourceGitEnv: only the path of the helper's file goes in
+// the environment; secrets never go on argv or in the environment).
 func runGitEnv(timeout time.Duration, env []string, args ...string) ([]byte, error) {
 	parent := context.Background()
 	if !gitReadOnly[gitSubcommand(args)] {
@@ -174,7 +175,10 @@ func gitBaseEnv(environ []string) []string {
 	for _, kv := range environ {
 		k, _, _ := strings.Cut(kv, "=")
 		switch {
-		case strings.HasPrefix(k, "GIT_TRACE"), k == "GIT_ASKPASS", k == "SSH_ASKPASS", k == "GIT_TERMINAL_PROMPT", k == "GIT_CURL_VERBOSE":
+		case strings.HasPrefix(k, "GIT_TRACE"), k == "GIT_ASKPASS", k == "SSH_ASKPASS", k == "GIT_TERMINAL_PROMPT", k == "GIT_CURL_VERBOSE",
+			// Read after GIT_CONFIG_COUNT's entries: a credential.helper
+			// in it would outlive sourceGitEnv's reset.
+			k == "GIT_CONFIG_PARAMETERS":
 			continue
 		}
 		out = append(out, kv)

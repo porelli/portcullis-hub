@@ -353,13 +353,27 @@ func TestSplitAndRedactSourceURL(t *testing.T) {
 	if envs, _, err := h.sourceGitEnv("https://h.example/r", nil); envs != nil || err != nil {
 		t.Errorf("without a credential = %v, %v", envs, err)
 	}
+
+	// A copy a crash left behind: a fresh one survives a command's sweep,
+	// every one goes at the next start.
+	left := filepath.Join(h.cfg.DataDir, sourceCredDir, gitCredTempPrefix+"left")
+	writeFile(t, filepath.Join(left, "credential"), "username=u\npassword=p\n")
+	h.sweepGitCredDirs(filepath.Dir(left), 2*gitTimeout)
+	if _, err := os.Stat(left); err != nil {
+		t.Errorf("a fresh helper directory was swept: %v", err)
+	}
+	h.sweepGitCredDirs(filepath.Dir(left), 0) // what Init runs
+	if _, err := os.Stat(left); !os.IsNotExist(err) {
+		t.Errorf("a leftover helper directory survived the start's sweep: %v", err)
+	}
 }
 
 // TestGitBaseEnv: git's tracing and every credential prompt are off
 // whatever the Hub's environment holds.
 func TestGitBaseEnv(t *testing.T) {
 	got := gitBaseEnv([]string{"PATH=/bin", "GIT_TRACE=1", "GIT_TRACE_CURL=/dev/stderr", "GIT_TRACE_REDACT=0", "GIT_TRACE_PACKET=1",
-		"GIT_CURL_VERBOSE=1", "GIT_ASKPASS=/x/askpass", "SSH_ASKPASS=/x/ssh-askpass", "GIT_TERMINAL_PROMPT=1", "GIT_CONFIG_COUNT=1"})
+		"GIT_CURL_VERBOSE=1", "GIT_ASKPASS=/x/askpass", "SSH_ASKPASS=/x/ssh-askpass", "GIT_TERMINAL_PROMPT=1", "GIT_CONFIG_COUNT=1",
+		"GIT_CONFIG_PARAMETERS='credential.helper'='store'"})
 	want := []string{"PATH=/bin", "GIT_CONFIG_COUNT=1", "GIT_TERMINAL_PROMPT=0", "GIT_ASKPASS=", "GIT_TRACE_REDACT=1"}
 	if strings.Join(got, "\n") != strings.Join(want, "\n") {
 		t.Errorf("gitBaseEnv = %q, want %q", got, want)
@@ -480,7 +494,16 @@ func TestFailedCloneLeavesNoSecret(t *testing.T) {
 					}
 					assertNoMarker(t, e.Name(), strings.ReplaceAll(string(raw), "\x00", " "))
 				case strings.HasPrefix(e.Name(), "env-git-"):
-					assertNoMarker(t, e.Name(), string(raw))
+					// Names only: the runner's environment never goes
+					// into the test output.
+					for _, kv := range strings.FieldsFunc(string(raw), func(r rune) bool { return r == 0 || r == '\n' }) {
+						for _, m := range srcMarkers {
+							if strings.Contains(kv, m) {
+								k, _, _ := strings.Cut(kv, "=")
+								t.Errorf("git's environment variable %s carries a secret marker", k)
+							}
+						}
+					}
 				case strings.HasPrefix(e.Name(), "helper-out-"):
 					want := "username=" + c.user + "\npassword=" + c.pass + "\n"
 					if string(raw) != want {
