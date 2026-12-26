@@ -19,8 +19,8 @@ Columns: area | item | old source file:line | old test files | new test.
 | Access (Plan 6) | 49 / 49 |
 | Settings (Plan 7) | 479 / 479 |
 | Audit + confirm page (Plan 8) | 27 / 27 |
-| people.<domain> (Plan 9) | 27 / 462 |
-| Total | 1346 / 1806 |
+| people.<domain> (Plan 9) | 29 / 462 |
+| Total | 1348 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -1431,9 +1431,9 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] people.<domain> (Plan 9) | test `TestMySignInReadOnlyWhileImpersonated` | internal/httpapi/webui_mysignin_test.go:541 | webui_mysignin_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | test `TestPendingPicksShownJS` | internal/httpapi/webui_pending_test.go:57 | webui_pending_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | test `TestLeaveWithPendingPicksJS` | internal/httpapi/webui_pending_test.go:109 | webui_pending_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | test `TestHubPeopleBase` | internal/httpapi/webui_people_links_test.go:78 | webui_people_links_test.go | new test: —
+- [x] people.<domain> (Plan 9) | test `TestHubPeopleBase` | internal/httpapi/webui_people_links_test.go:78 | webui_people_links_test.go | new test: ui/packages/ui/src/people/links.test.ts::people and group links escape, Hub links from hub_url
 - [ ] people.<domain> (Plan 9) | test `TestHubPeopleRedirects` | internal/httpapi/webui_people_links_test.go:95 | webui_people_links_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | test `TestHubGroupLink` | internal/httpapi/webui_people_links_test.go:134 | webui_people_links_test.go | new test: —
+- [x] people.<domain> (Plan 9) | test `TestHubGroupLink` | internal/httpapi/webui_people_links_test.go:134 | webui_people_links_test.go | new test: ui/packages/ui/src/people/links.test.ts::people and group links escape, Hub links from hub_url
 - [ ] people.<domain> (Plan 9) | test `TestPeoplePageDomain` | internal/httpapi/webui_people_links_test.go:161 | webui_people_links_test.go | new test: —
 - [x] people.<domain> (Plan 9) | test `TestSharedNav` | internal/httpapi/webui_people_links_test.go:183 | webui_people_links_test.go | new test: ui/packages/ui/src/people/people-shell.test.tsx::nav by role, Other sites, header
 - [ ] people.<domain> (Plan 9) | test `TestPickerJS` | internal/httpapi/webui_picker_test.go:42 | webui_picker_test.go | new test: —

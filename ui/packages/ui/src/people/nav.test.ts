@@ -72,28 +72,12 @@ describe("PEOPLE_NAV", () => {
 });
 
 describe("peopleNav", () => {
-  const baseSession: Session = {
-    listener: "people",
-    user: "test",
-    email: "test@example.org",
-    domain: "example.org",
-    portal_name: "example.org",
-    is_admin: false,
-    bootstrap_admin: false,
-    roles: null,
-    impersonation: null,
-    fresh_auth: null,
-    time_zone: "UTC",
-    hub_url: "",
-    people_url: "",
-    metrics_url: "",
-  };
-
-  it("shows six items for bob (no admin, no ssh_access)", () => {
+  it("items by role, in order", () => {
+    // Bob: no admin, no ssh_access → 6 items
     const bobRoles = { admin: false, perms: new Set<Perm>(["invite"]) };
-    const items = peopleNav(bobRoles);
-    expect(items).toHaveLength(6);
-    expect(items.map((item) => item.href)).toEqual([
+    const bobItems = peopleNav(bobRoles);
+    expect(bobItems).toHaveLength(6);
+    expect(bobItems.map((item) => item.href)).toEqual([
       "/",
       "/groups/",
       "/org/",
@@ -101,13 +85,12 @@ describe("peopleNav", () => {
       "/signin/",
       "/vpn/",
     ]);
-  });
 
-  it("shows seven items for dana (ssh_access, not admin)", () => {
+    // Dana: ssh_access, not admin → 7 items
     const danaRoles = { admin: false, perms: new Set<Perm>(["ssh_access"]) };
-    const items = peopleNav(danaRoles);
-    expect(items).toHaveLength(7);
-    expect(items.map((item) => item.href)).toEqual([
+    const danaItems = peopleNav(danaRoles);
+    expect(danaItems).toHaveLength(7);
+    expect(danaItems.map((item) => item.href)).toEqual([
       "/",
       "/groups/",
       "/org/",
@@ -116,9 +99,8 @@ describe("peopleNav", () => {
       "/vpn/",
       "/ssh/",
     ]);
-  });
 
-  it("shows all eight items for alice (admin)", () => {
+    // Alice: admin → all 8 items
     const aliceRoles = {
       admin: true,
       perms: new Set<Perm>([
@@ -129,9 +111,9 @@ describe("peopleNav", () => {
         "sign_in_help",
       ]),
     };
-    const items = peopleNav(aliceRoles);
-    expect(items).toHaveLength(8);
-    expect(items.map((item) => item.href)).toEqual([
+    const aliceItems = peopleNav(aliceRoles);
+    expect(aliceItems).toHaveLength(8);
+    expect(aliceItems.map((item) => item.href)).toEqual([
       "/",
       "/groups/",
       "/org/",
@@ -141,9 +123,8 @@ describe("peopleNav", () => {
       "/ssh/",
       "/setup/",
     ]);
-  });
 
-  it("marks vpn as native", () => {
+    // VPN marked as native
     const roles = { admin: false, perms: new Set<Perm>([]) };
     const items = peopleNav(roles);
     const vpnItem = items.find((item) => item.href === "/vpn/");
@@ -170,61 +151,65 @@ describe("otherSites", () => {
     metrics_url: "",
   };
 
-  it("shows Portal for all when domain matches pattern", () => {
-    const session = { ...baseSession, domain: "example.org" };
-    const roles = { admin: false, perms: new Set<Perm>([]) };
-    const sites = otherSites(session, roles);
-    expect(sites).toHaveLength(1);
-    expect(sites[0]).toEqual({
+  it("other sites: Portal for all, Hub for admins, unsafe URLs dropped", () => {
+    // Portal for all when domain matches pattern
+    const session1 = { ...baseSession, domain: "example.org" };
+    const roles1 = { admin: false, perms: new Set<Perm>([]) };
+    const sites1 = otherSites(session1, roles1);
+    expect(sites1).toHaveLength(1);
+    expect(sites1[0]).toEqual({
       key: "portal",
       label: "Portal",
       href: "https://example.org/",
     });
-  });
 
-  it("shows Portal and Hub for admins when hub_url is safe", () => {
-    const session = {
+    // Portal and Hub for admins when hub_url is safe
+    const session2 = {
       ...baseSession,
       domain: "example.org",
       hub_url: "https://hub.example.org/",
     };
-    const roles = { admin: true, perms: new Set<Perm>([]) };
-    const sites = otherSites(session, roles);
-    expect(sites).toHaveLength(2);
-    expect(sites[0]).toEqual({
+    const roles2 = { admin: true, perms: new Set<Perm>([]) };
+    const sites2 = otherSites(session2, roles2);
+    expect(sites2).toHaveLength(2);
+    expect(sites2[0]).toEqual({
       key: "portal",
       label: "Portal",
       href: "https://example.org/",
     });
-    expect(sites[1]).toEqual({
+    expect(sites2[1]).toEqual({
       key: "hub",
       label: "Hub",
       href: "https://hub.example.org/",
     });
-  });
 
-  it("drops Hub link for non-admins", () => {
-    const session = {
+    // Hub link dropped for non-admins
+    const session3 = {
       ...baseSession,
       domain: "example.org",
       hub_url: "https://hub.example.org/",
     };
-    const roles = { admin: false, perms: new Set<Perm>([]) };
-    const sites = otherSites(session, roles);
-    expect(sites).toHaveLength(1);
-    expect(sites[0]!.key).toBe("portal");
-  });
+    const roles3 = { admin: false, perms: new Set<Perm>([]) };
+    const sites3 = otherSites(session3, roles3);
+    expect(sites3).toHaveLength(1);
+    expect(sites3[0]!.key).toBe("portal");
 
-  it("drops unsafe URLs", () => {
-    const session = {
+    // Unsafe URLs dropped
+    const session4 = {
       ...baseSession,
       domain: "example.org",
       hub_url: "javascript:alert(1)",
     };
-    const roles = { admin: true, perms: new Set<Perm>([]) };
-    const sites = otherSites(session, roles);
-    expect(sites).toHaveLength(1);
-    expect(sites[0]!.key).toBe("portal");
+    const roles4 = { admin: true, perms: new Set<Perm>([]) };
+    const sites4 = otherSites(session4, roles4);
+    expect(sites4).toHaveLength(1);
+    expect(sites4[0]!.key).toBe("portal");
+
+    // Portal dropped when domain is invalid
+    const session5 = { ...baseSession, domain: "ex ample.org" };
+    const roles5 = { admin: false, perms: new Set<Perm>([]) };
+    const sites5 = otherSites(session5, roles5);
+    expect(sites5).toHaveLength(0);
   });
 
   it("allows http on http pages", () => {
@@ -252,12 +237,5 @@ describe("otherSites", () => {
       writable: true,
       value: { ...window.location, protocol: originalProtocol },
     });
-  });
-
-  it("drops Portal when domain is invalid", () => {
-    const session = { ...baseSession, domain: "ex ample.org" };
-    const roles = { admin: false, perms: new Set<Perm>([]) };
-    const sites = otherSites(session, roles);
-    expect(sites).toHaveLength(0);
   });
 });

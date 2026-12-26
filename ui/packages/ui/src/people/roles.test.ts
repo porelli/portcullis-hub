@@ -3,7 +3,7 @@ import { rolesOf, useRoles, has, PERMS, type Perm } from "./roles";
 import type { Session, SessionRoles } from "@portcullis/api";
 
 describe("rolesOf", () => {
-  it("extracts roles from the session, unknown perms dropped, missing is nobody", () => {
+  it("roles from the session, unknown dropped, missing is nobody", () => {
     // Complete roles
     const alice: Session = {
       listener: "people",

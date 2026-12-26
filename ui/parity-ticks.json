@@ -1289,6 +1289,8 @@
   "people.<domain> (Plan 9) | test `TestBarSignOut`": "ui/packages/ui/src/people/sign-out.test.tsx::impersonating: Stop first, then its sign_out; 404 posts the form; failure posts nothing",
   "people.<domain> (Plan 9) | hook `data-pn-signout`": "ui/packages/ui/src/people/sign-out.test.tsx::impersonating: Stop first, then its sign_out; 404 posts the form; failure posts nothing",
   "people.<domain> (Plan 9) | test `TestSharedNav`": "ui/packages/ui/src/people/people-shell.test.tsx::nav by role, Other sites, header",
+  "people.<domain> (Plan 9) | test `TestHubPeopleBase`": "ui/packages/ui/src/people/links.test.ts::people and group links escape, Hub links from hub_url",
+  "people.<domain> (Plan 9) | test `TestHubGroupLink`": "ui/packages/ui/src/people/links.test.ts::people and group links escape, Hub links from hub_url",
   "people.<domain> (Plan 9) | id `#site-nav`": "ui/packages/ui/src/people/people-shell.test.tsx::nav by role, Other sites, header",
   "people.<domain> (Plan 9) | id `#people`": "ui/packages/ui/src/people/people-shell.test.tsx::nav by role, Other sites, header",
   "people.<domain> (Plan 9) | hook `data-pdtab`": "ui/apps/people/test/people-shell.test.tsx::the old tabs are routes",

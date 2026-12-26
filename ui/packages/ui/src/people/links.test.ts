@@ -9,19 +9,48 @@ import {
 } from "./links";
 import type { Session, InUseRef } from "@portcullis/api";
 
-describe("personHref", () => {
-  it("escapes name in query parameter", () => {
+describe("links", () => {
+  it("people and group links escape, Hub links from hub_url", () => {
+    // TestHubPeopleBase: person and group hrefs escape
     expect(personHref("bob")).toBe("/people/?name=bob");
     expect(personHref("b/ö b")).toBe("/people/?name=b%2F%C3%B6%20b");
     expect(personHref("a&b=c")).toBe("/people/?name=a%26b%3Dc");
-  });
-});
 
-describe("groupHref", () => {
-  it("escapes name in query parameter", () => {
     expect(groupHref("family")).toBe("/groups/?name=family");
     expect(groupHref("g/ö g")).toBe("/groups/?name=g%2F%C3%B6%20g");
     expect(groupHref("a&b=c")).toBe("/groups/?name=a%26b%3Dc");
+
+    // TestHubGroupLink: newTab gives noopener noreferrer
+    expect(hubLinkProps(true)).toEqual({
+      target: "_blank",
+      rel: "noopener noreferrer",
+    });
+    expect(hubLinkProps(false)).toEqual({});
+
+    // TestHubGroupLink: peopleRefHref links group:family
+    const baseSession: Session = {
+      listener: "people",
+      user: "test",
+      email: "test@example.org",
+      domain: "example.org",
+      portal_name: "example.org",
+      is_admin: false,
+      bootstrap_admin: false,
+      roles: null,
+      impersonation: null,
+      fresh_auth: null,
+      time_zone: "UTC",
+      hub_url: "https://hub.example.org/",
+      people_url: "https://people.example.org/",
+      metrics_url: "",
+    };
+
+    const groupRef: InUseRef = { kind: "group", id: "family" };
+    expect(peopleRefHref(baseSession, groupRef)).toBe("/groups/?name=family");
+
+    // TestHubGroupLink: undefined for grant:g1
+    const grantRef: InUseRef = { kind: "grant", id: "g1" };
+    expect(peopleRefHref(baseSession, grantRef)).toBeUndefined();
   });
 });
 
@@ -108,19 +137,6 @@ describe("hubHref", () => {
   });
 });
 
-describe("hubLinkProps", () => {
-  it("returns target and rel for newTab=true", () => {
-    expect(hubLinkProps(true)).toEqual({
-      target: "_blank",
-      rel: "noopener noreferrer",
-    });
-  });
-
-  it("returns empty object for newTab=false", () => {
-    expect(hubLinkProps(false)).toEqual({});
-  });
-});
-
 describe("peopleRefHref", () => {
   const baseSession: Session = {
     listener: "people",
@@ -154,6 +170,12 @@ describe("peopleRefHref", () => {
     expect(peopleRefHref(baseSession, ref)).toBe(
       "https://hub.example.org/apps/instance/?id=app1",
     );
+  });
+
+  it("returns undefined for instance when hub_url is unsafe", () => {
+    const session = { ...baseSession, hub_url: "javascript:alert(1)" };
+    const ref: InUseRef = { kind: "instance", id: "app1" };
+    expect(peopleRefHref(session, ref)).toBeUndefined();
   });
 
   it("returns undefined for unknown kinds", () => {

@@ -60,8 +60,10 @@ export function peopleRefHref(s: Session, ref: InUseRef): string | undefined {
       return groupHref(ref.id);
     case "person":
       return personHref(ref.id);
-    case "instance":
-      return hubHref(s, `/apps/instance/?id=${enc(ref.id)}`);
+    case "instance": {
+      const href = hubHref(s, `/apps/instance/?id=${enc(ref.id)}`);
+      return href || undefined;
+    }
     default:
       return undefined;
   }
