@@ -1,0 +1,67 @@
+{
+  "available": true,
+  "me": "bob",
+  "service_user": "portcullis-hub",
+  "admin": false,
+  "perms": [],
+  "invites_available": true,
+  "users": [
+    {
+      "username": "alice",
+      "email": "alice@example.org",
+      "email_verified": true,
+      "display_name": "Alice Martin",
+      "created": "2026-03-01T09:00:00Z",
+      "groups": ["lldap_admin"],
+      "memberships": [{ "group": "lldap_admin", "how": "manual" }],
+      "admin": true,
+      "attrs": { "city": ["Milan"], "team": ["work"] },
+      "can": { "edit": false, "mark_verified": false, "delete": false, "add_to_group": false, "invite": false, "sign_in": false, "apps": false, "history": false }
+    },
+    {
+      "username": "bob",
+      "email": "bob@example.org",
+      "email_verified": false,
+      "display_name": "Bob Rossi",
+      "created": "2026-03-02T09:00:00Z",
+      "groups": ["family", "kids", "mail_users"],
+      "memberships": [
+        { "group": "family", "how": "manual" },
+        { "group": "kids", "how": "rule" },
+        { "group": "mail_users", "how": "manual" }
+      ],
+      "created_by": "alice",
+      "self": true,
+      "attrs": { "manager": ["alice"], "city": ["Milan"], "team": ["family"], "phone": ["+39 02 555 0101"] },
+      "can": { "edit": true, "mark_verified": false, "delete": false, "add_to_group": false, "invite": false, "sign_in": false, "apps": false, "history": false }
+    },
+    {
+      "username": "carol",
+      "email": "carol@example.org",
+      "email_verified": true,
+      "display_name": "Carol Diaz",
+      "created": "2026-12-03T09:00:00Z",
+      "groups": ["users_nextcloud-family"],
+      "memberships": [{ "group": "users_nextcloud-family", "how": "manual" }],
+      "created_by": "dana",
+      "attrs": { "manager": ["dana"], "city": ["Lyon"], "team": ["work"] },
+      "can": { "edit": false, "mark_verified": false, "delete": false, "add_to_group": false, "invite": false, "sign_in": false, "apps": false, "history": false }
+    }
+  ],
+  "groups": [
+    { "name": "family", "created": "2026-03-01T09:00:00Z", "members": ["bob"], "used_by": ["nextcloud-family"], "rule_allowed": true, "rule": null, "exceptions": [], "expiry": {} },
+    { "name": "kids", "created": "2026-03-01T09:00:00Z", "members": ["bob"], "used_by": [], "rule_allowed": true, "rule": null, "exceptions": [], "expiry": {} },
+    { "name": "lldap_admin", "created": "2026-01-10T09:00:00Z", "members": ["alice"], "builtin": true, "admin": true, "used_by": [], "rule_allowed": false, "rule": null, "exceptions": [], "expiry": {} },
+    { "name": "mail_users", "created": "2026-03-01T09:00:00Z", "members": ["bob"], "used_by": [], "rule_allowed": true, "rule": null, "exceptions": [], "expiry": {} },
+    { "name": "users_nextcloud-family", "created": "2026-03-01T09:00:00Z", "members": ["carol"], "used_by": ["nextcloud-family"], "rule_allowed": true, "rule": null, "exceptions": [], "expiry": {} }
+  ],
+  "fields": [
+    { "name": "city", "label": "City", "kind": "list", "values": ["Milan", "Lyon", "Oslo"], "multi": false, "share_with_apps": true, "admin_only": false },
+    { "name": "manager", "label": "Manager", "kind": "person", "values": [], "multi": false, "share_with_apps": false, "admin_only": false },
+    { "name": "office", "label": "Office", "kind": "list", "values": ["milan", "remote"], "multi": false, "share_with_apps": false, "admin_only": true },
+    { "name": "phone", "label": "Phone", "kind": "text", "values": [], "multi": false, "share_with_apps": false, "admin_only": false },
+    { "name": "team", "label": "Team", "kind": "list", "values": ["family", "work", "guests"], "multi": true, "share_with_apps": false, "admin_only": false }
+  ],
+  "permissions": { "edit_details": "helpers", "invite": "helpers", "remove": "helpers", "sign_in_help": "helpers" },
+  "cycles": []
+}

@@ -1,0 +1,32 @@
+[
+  {
+    "time": "2026-12-20T10:00:00Z",
+    "actor": "alice",
+    "action": "group.add_member",
+    "target": "family",
+    "detail": "user=bob",
+    "result": "ok",
+    "kind": "group.add_member",
+    "subject": "bob",
+    "group": "family"
+  },
+  {
+    "time": "2026-12-19T09:30:00Z",
+    "actor": "dana",
+    "action": "user.details",
+    "target": "bob",
+    "detail": "city=Milan",
+    "result": "ok",
+    "kind": "user.details",
+    "subject": "bob"
+  },
+  {
+    "time": "2026-03-02T09:00:00Z",
+    "actor": "alice",
+    "action": "user.create",
+    "target": "bob",
+    "result": "ok",
+    "kind": "user.create",
+    "subject": "bob"
+  }
+]
