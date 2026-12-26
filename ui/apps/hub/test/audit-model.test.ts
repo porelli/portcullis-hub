@@ -22,6 +22,7 @@ const LINE: AccessLine = {
   decision: 'allow',
   upstream_status: 0,
   duration_ms: 3,
+  decision_kind: 'allow',
 };
 const line = (): AuditItem => ({ source: 'access', time: T, line: LINE });
 const page = (items: AuditItem[], next?: string): AuditPage => ({ items, incomplete: false, ...(next ? { next } : {}) });

@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -52,6 +53,42 @@ type AccessLine struct {
 	UpstreamStatus int       `json:"upstream_status"`
 	DurationMS     int64     `json:"duration_ms"`
 	ConfirmationID string    `json:"confirmation_id,omitempty"`
+	// DecisionKind and DenyCode are the Hub's own (§15.8 "The Hub's
+	// views of a line"), derived from Decision by decisionKindOf; never
+	// read from the log (accessWire has neither key).
+	DecisionKind string `json:"decision_kind"`
+	DenyCode     string `json:"deny_code,omitempty"`
+}
+
+// Decision kinds (§15.8): what a client branches on instead of
+// Decision's text. DecisionOther enables nothing.
+const (
+	DecisionAllow       = "allow"
+	DecisionConfirm     = "confirm"
+	DecisionDeny        = "deny"
+	DecisionRateLimited = "rate_limited"
+	DecisionOther       = "other"
+)
+
+// denyCodeRe is a deny reason as §15.8 fixes them: lowercase and _.
+var denyCodeRe = regexp.MustCompile(`^[a-z_]{1,32}$`)
+
+// decisionKindOf is a gate decision's kind and, for deny, its reason:
+// allow and rate_limited themselves, confirm:<id> (id non-empty)
+// confirm, deny:<reason> (^[a-z_]{1,32}$) deny with the reason; anything
+// else other (fail closed).
+func decisionKindOf(decision string) (kind, denyCode string) {
+	switch decision {
+	case DecisionAllow, DecisionRateLimited:
+		return decision, ""
+	}
+	if id, ok := strings.CutPrefix(decision, "confirm:"); ok && id != "" {
+		return DecisionConfirm, ""
+	}
+	if r, ok := strings.CutPrefix(decision, "deny:"); ok && denyCodeRe.MatchString(r) {
+		return DecisionDeny, r
+	}
+	return DecisionOther, ""
 }
 
 // accessWire is the line as the gate writes it (time as RFC 3339 text).
@@ -88,9 +125,11 @@ func parseAccessLine(b []byte) (AccessLine, error) {
 	if err != nil {
 		return AccessLine{}, err
 	}
+	kind, deny := decisionKindOf(w.Decision)
 	return AccessLine{Time: t.UTC(), User: w.User, Client: w.Client, Resource: w.Resource, Instance: w.Instance,
 		Companion: w.Companion, Via: w.Via, Method: w.Method, Tool: w.Tool, ArgsSHA256: w.ArgsSHA256,
-		Decision: w.Decision, UpstreamStatus: w.UpstreamStatus, DurationMS: w.DurationMS, ConfirmationID: w.ConfirmationID}, nil
+		Decision: w.Decision, UpstreamStatus: w.UpstreamStatus, DurationMS: w.DurationMS, ConfirmationID: w.ConfirmationID,
+		DecisionKind: kind, DenyCode: deny}, nil
 }
 
 // errAccessLog is the generic answer when the log can't be read.

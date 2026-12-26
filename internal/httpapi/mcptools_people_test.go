@@ -71,7 +71,13 @@ func (k *peopleConnKC) RevokeAIConnection(_ context.Context, user, client string
 // alice and bob in Keycloak.
 func peopleToolEnv(t *testing.T, perms ...string) (*toolEnv, *peopleConnKC) {
 	t.Helper()
-	gate := t.TempDir()
+	return peopleToolEnvIn(t, t.TempDir(), perms...)
+}
+
+// peopleToolEnvIn is peopleToolEnv with the gate's data directory gate
+// (its access.jsonl can be rewritten afterwards).
+func peopleToolEnvIn(t *testing.T, gate string, perms ...string) (*toolEnv, *peopleConnKC) {
+	t.Helper()
 	e := newToolEnvWith(t, mcpEnvOpts{extra: map[string][2]string{"vault": {setVaultManifest, setVaultCompose}},
 		cfg: func(c *hub.Config) { c.MCPGateDataDir = gate }})
 	e.s.Directory.Invites = &markerInviter{}

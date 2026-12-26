@@ -64,6 +64,10 @@ func TestUIFixtureHubShapes(t *testing.T) {
 		"hub/_api_me_confirmations_3XQP-EXPD.json":    &confirmationJSON{},
 		"people/_api_me_confirmations_K4NB-PPLE.json": &confirmationJSON{},
 		"people/_api_session_impersonating.json":      &sessionView{},
+		// Plan 9f's My apps (ui/e2e/people-my-apps-fixtures.ts; the admin
+		// URL, the empty list and the 503s are derived there).
+		"people/_api_me_apps.json": &hub.MyAppsView{},
+		"people/_api_me_ai.json":   &hub.MyAIView{},
 		// Plan 7.0's Settings scenarios (ui/e2e/hub-settings-fixtures.ts):
 		// an offline server; settings null.
 		"hub/_api_nav-counts_danger.json": &navCounts{},

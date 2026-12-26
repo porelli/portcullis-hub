@@ -59,6 +59,7 @@ export function line(o: Partial<AccessLine> = {}): AccessLine {
     decision: 'allow',
     upstream_status: 200,
     duration_ms: 12,
+    decision_kind: 'allow',
     ...o,
   };
 }

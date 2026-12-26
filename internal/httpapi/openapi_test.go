@@ -2851,3 +2851,108 @@ func TestOpenAPISettingsAISchemas(t *testing.T) {
 		t.Errorf("ModelProviderInput.credentials enum = %q", got)
 	}
 }
+
+// credentialCreatedWire is handleCreateCredential's answer as it writes
+// it (bytes, never a struct: the password is zeroed after the write).
+type credentialCreatedWire struct {
+	Password   string `json:"password"`
+	Credential struct {
+		Status string    `json:"status"`
+		Since  time.Time `json:"since"`
+	} `json:"credential"`
+}
+
+// TestOpenAPIMyAppsAndAI (UI plan 9f Task 1): the seven My apps and My
+// AI operations have their schemas (none is todo), each the Go type its
+// handler writes; the enums the new UI branches on are the Hub's, the
+// password's answer is marked secret, and an AccessLine's decision_kind
+// is required.
+func TestOpenAPIMyAppsAndAI(t *testing.T) {
+	spec := loadOpenAPI(t)
+	ty := func(v any) reflect.Type { return reflect.TypeOf(v) }
+	if got, want := wireKeys(ty(credentialCreatedWire{})), []string{"credential", "password"}; !slices.Equal(got, want) {
+		t.Errorf("credentialCreatedWire keys %v, want %v", got, want)
+	}
+	for _, c := range []struct {
+		method, path, status, tag string
+		resp, req                 reflect.Type // nil: no body
+	}{
+		{"get", "/api/me/apps", "200", "my-apps", ty(hub.MyAppsView{}), nil},
+		{"put", "/api/me/apps/{instance}/values/{key}", "200", "my-apps", ty(hub.MyEntry{}), ty(entryBody{})},
+		{"delete", "/api/me/apps/{instance}/values/{key}", "204", "my-apps", nil, nil},
+		{"post", "/api/me/apps/{instance}/credentials/{key}", "200", "my-apps", ty(credentialCreatedWire{}), ty(credentialBody{})},
+		{"delete", "/api/me/apps/{instance}/credentials/{key}", "204", "my-apps", nil, nil},
+		{"get", "/api/me/ai", "200", "ai", ty(hub.MyAIView{}), nil},
+		{"delete", "/api/me/ai/connections/{client}", "204", "ai", nil, nil},
+	} {
+		k := strings.ToUpper(c.method) + " " + c.path
+		op, ok := spec.Paths[c.path][c.method]
+		if !ok {
+			t.Errorf("spec lacks %s", k)
+			continue
+		}
+		if op.Schema == "todo" {
+			t.Errorf("%s is still x-portcullis-schema: todo", k)
+		}
+		if !slices.Contains(op.Tags, c.tag) || op.Listener != "people" {
+			t.Errorf("%s: tags %v listener %q, want %s on the people listener", k, op.Tags, op.Listener, c.tag)
+		}
+		resp, ok := op.Responses[c.status]
+		switch {
+		case !ok:
+			t.Errorf("%s: no %s answer", k, c.status)
+		case c.resp == nil:
+			if len(resp.Content) != 0 {
+				t.Errorf("%s %s: a body, the handler writes none", k, c.status)
+			}
+		case resp.Content["application/json"].Schema == nil:
+			t.Errorf("%s: no %s application/json answer", k, c.status)
+		default:
+			checkSchema(t, spec, k+" "+c.status, resp.Content["application/json"].Schema, c.resp)
+		}
+		for st := range op.Responses {
+			if st != c.status && st != "default" {
+				t.Errorf("%s: answer %s, the handler's success is %s", k, st, c.status)
+			}
+		}
+		rs := op.RequestBody.Content["application/json"].Schema
+		switch {
+		case c.req == nil:
+			if len(op.RequestBody.Content) != 0 {
+				t.Errorf("%s: a request body, the handler reads none", k)
+			}
+		case !op.RequestBody.Required || rs == nil:
+			t.Errorf("%s: want a required application/json request body", k)
+		default:
+			checkSchema(t, spec, k+" request", rs, c.req)
+		}
+	}
+	enum := func(schema, name string) []string {
+		props, _ := spec.Components.Schemas[schema]["properties"].(map[string]any)
+		p, _ := props[name].(map[string]any)
+		var got []string
+		for _, v := range asList(p["enum"]) {
+			got = append(got, fmt.Sprint(v))
+		}
+		return got
+	}
+	for _, e := range []struct {
+		schema, name string
+		want         []string
+	}{
+		{"MyAppCredential", "status", []string{hub.CredStatusActive, hub.CredStatusVoided, hub.CredStatusUnavailable, hub.CredStatusNone}},
+		{"AccessLine", "decision_kind", []string{hub.DecisionAllow, hub.DecisionConfirm, hub.DecisionDeny, hub.DecisionRateLimited, hub.DecisionOther}},
+		{"CredentialCreatedState", "status", []string{hub.CredStatusActive}},
+	} {
+		if got := enum(e.schema, e.name); !slices.Equal(got, e.want) {
+			t.Errorf("%s.%s enum = %q, want %q", e.schema, e.name, got, e.want)
+		}
+	}
+	props, _ := spec.Components.Schemas["AccessLine"]["properties"].(map[string]any)
+	if p, _ := props["deny_code"].(map[string]any); p["pattern"] != "^[a-z_]{1,32}$" {
+		t.Errorf("AccessLine.deny_code pattern = %v", p["pattern"])
+	}
+	if spec.Components.Schemas["CredentialCreated"]["x-portcullis-secret"] != true {
+		t.Error("CredentialCreated isn't marked x-portcullis-secret: true")
+	}
+}
