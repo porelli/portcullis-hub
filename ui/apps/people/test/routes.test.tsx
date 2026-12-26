@@ -27,7 +27,11 @@ const BOB = makeSession({ ...base, user: 'bob', is_admin: false, roles: { admin:
 const ALICE = makeSession({ ...base, user: 'alice', roles: { admin: true, perms: [] } });
 
 function serve(session: Session) {
-  const fetchMock = mockApi({ 'GET /api/session': () => json(session) });
+  const fetchMock = mockApi({
+    'GET /api/session': () => json(session),
+    // 9b's person page: a directory without the person.
+    'GET /api/directory': () => json({ me: session.user, users: [], groups: [], fields: [], permissions: {} }),
+  });
   return () => fetchMock.mock.calls.map(([r]) => `${r.method} ${new URL(r.url).pathname}`);
 }
 
@@ -82,8 +86,7 @@ describe('people routes', () => {
     search = 'name=bob&action=password';
     serve(BOB);
     let r = renderWithSession(<PeopleRoute />);
-    expect(await screen.findByRole('heading', { level: 1, name: 'bob' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Built in Plan 9b' })).toBeInTheDocument();
+    expect(await screen.findByText(/No such person:/)).toHaveTextContent('No such person: bob.');
     expect(person.mock.calls[0]![0]).toEqual({ name: 'bob', action: 'password' });
     expect(invite).not.toHaveBeenCalled();
     expect(r.container.querySelector('[data-panel="people"]')).not.toBeNull();
@@ -93,7 +96,7 @@ describe('people routes', () => {
     search = 'name=%3Cimg%20src%3Dx%3E';
     serve(BOB);
     renderWithSession(<PeopleRoute />);
-    expect(await screen.findByRole('heading', { level: 1, name: '<img src=x>' })).toBeInTheDocument();
+    expect(await screen.findByText(/No such person:/)).toHaveTextContent('No such person: <img src=x>.');
     expect(document.querySelector('img')).toBeNull();
     expect(person.mock.calls.at(-1)![0]).toEqual({ name: '<img src=x>', action: null });
     cleanup();

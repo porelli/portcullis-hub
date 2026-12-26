@@ -108,7 +108,7 @@ export function historyWords(e: DirHistoryEntry, scope: HistoryScope, day: DayFn
     const g = str(e.group);
     return (g ? `${g}: ` : '') + groupWords(e, day);
   }
-  return Object.prototype.hasOwnProperty.call(USER_WORDS, kind) ? USER_WORDS[kind] : raw(e);
+  return (Object.prototype.hasOwnProperty.call(USER_WORDS, kind) && USER_WORDS[kind]) || raw(e);
 }
 
 /** Who did it: "the rules" for the evaluator, plus " via AI (<client>)". */

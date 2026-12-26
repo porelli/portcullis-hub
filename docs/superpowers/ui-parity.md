@@ -19,8 +19,8 @@ Columns: area | item | old source file:line | old test files | new test.
 | Access (Plan 6) | 49 / 49 |
 | Settings (Plan 7) | 482 / 482 |
 | Audit + confirm page (Plan 8) | 27 / 27 |
-| people.<domain> (Plan 9) | 73 / 456 |
-| Total | 1398 / 1806 |
+| people.<domain> (Plan 9) | 87 / 456 |
+| Total | 1412 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -1440,7 +1440,7 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] people.<domain> (Plan 9) | test `TestSharedNav` | internal/httpapi/webui_people_links_test.go:183 | webui_people_links_test.go | new test: ui/packages/ui/src/people/nav.test.ts::other sites: Portal for all, Hub for admins, unsafe URLs dropped
 - [x] people.<domain> (Plan 9) | test `TestPickerJS` | internal/httpapi/webui_picker_test.go:42 | webui_picker_test.go | new test: ui/packages/ui/src/people/pick.test.ts::matching, exclusions and refused choices
 - [ ] people.<domain> (Plan 9) | test `TestAddToGroupPickJS` | internal/httpapi/webui_picker_test.go:168 | webui_picker_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | test `TestOnHashPersonJS` | internal/httpapi/webui_picker_test.go:185 | webui_picker_test.go | new test: —
+- [x] people.<domain> (Plan 9) | test `TestOnHashPersonJS` | internal/httpapi/webui_picker_test.go:185 | webui_picker_test.go | new test: ui/apps/people/components/person/person-page.test.tsx::not found; name change never shows the old person; the old hash lands
 - [ ] people.<domain> (Plan 9) | test `TestVerifiedEmailPanelJS` | internal/httpapi/webui_picker_test.go:216 | webui_picker_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | test `TestPasswordActionCopy` | internal/httpapi/webui_signin_test.go:283 | webui_signin_test.go | moved from Settings (Plan 7): the person page's password hint (directory.js) | new test: —
 - [ ] people.<domain> (Plan 9) | test `TestWebUIMySignInTOTPActions` | internal/httpapi/webui_totp_test.go:30 | webui_totp_test.go | new test: —
@@ -1460,21 +1460,21 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] people.<domain> (Plan 9) | hook `data-user` | web/directory.js:798 | webui_emailverify_test.go, webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | value `data-act="open-user"` | web/directory.js:798 | — | new test: —
 - [ ] people.<domain> (Plan 9) | value `data-act="remove-stale"` | web/directory.js:824 | — | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-field` | web/directory.js:837 | — | new test: —
+- [x] people.<domain> (Plan 9) | hook `data-field` | web/directory.js:837 | — | new test: ui/apps/people/components/person/edit-details-sheet.test.tsx::fields by kind with data-field; save sends only what changed; a field refusal stays on its field
 - [x] people.<domain> (Plan 9) | hook `data-pick` | web/directory.js:850 | webui_setup_test.go | new test: ui/packages/ui/src/people/pick-input.test.tsx::datalist and data-pick hooks; the problem inline
 - [x] people.<domain> (Plan 9) | value `data-pick="person"` | web/directory.js:850 | webui_impersonation_test.go, webui_mysignin_test.go, webui_picker_test.go, webui_totp_test.go | new test: ui/packages/ui/src/people/pick-input.test.tsx::datalist and data-pick hooks; the problem inline
-- [ ] people.<domain> (Plan 9) | id `#pu-email` | web/directory.js:867 | — | new test: —
-- [ ] people.<domain> (Plan 9) | id `#pu-display` | web/directory.js:868 | — | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-act="save-user"` | web/directory.js:877 | — | new test: —
+- [x] people.<domain> (Plan 9) | id `#pu-email` | web/directory.js:867 | — | new test: ui/apps/people/components/person/edit-details-sheet.test.tsx::fields by kind with data-field; save sends only what changed; a field refusal stays on its field
+- [x] people.<domain> (Plan 9) | id `#pu-display` | web/directory.js:868 | — | new test: ui/apps/people/components/person/edit-details-sheet.test.tsx::fields by kind with data-field; save sends only what changed; a field refusal stays on its field
+- [x] people.<domain> (Plan 9) | value `data-act="save-user"` | web/directory.js:877 | — | new test: ui/apps/people/components/person/edit-details-sheet.test.tsx::fields by kind with data-field; save sends only what changed; a field refusal stays on its field
 - [x] people.<domain> (Plan 9) | value `data-act="dialog-close"` | web/directory.js:878 | — | new test: ui/packages/ui/src/people/shown-once.test.tsx::copy and done; nothing kept
-- [ ] people.<domain> (Plan 9) | hook `data-email-state` | web/directory.js:894 | webui_emailverify_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | id `#pd-email-code` | web/directory.js:912 | webui_emailverify_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-act="email-verify-confirm"` | web/directory.js:913 | webui_emailverify_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-act="email-verify-send"` | web/directory.js:914 | webui_emailverify_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-act="email-mark-verified"` | web/directory.js:922 | webui_emailverify_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-pp-email` | web/directory.js:940 | webui_emailverify_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-act="people-list"` | web/directory.js:1040 | — | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-act="edit-details"` | web/directory.js:1060 | — | new test: —
+- [x] people.<domain> (Plan 9) | hook `data-email-state` | web/directory.js:894 | webui_emailverify_test.go | new test: ui/apps/people/components/person/email-line.test.tsx::send, code, confirm, wrong code; mark verified asks
+- [x] people.<domain> (Plan 9) | id `#pd-email-code` | web/directory.js:912 | webui_emailverify_test.go | new test: ui/apps/people/components/person/email-line.test.tsx::send, code, confirm, wrong code; mark verified asks
+- [x] people.<domain> (Plan 9) | value `data-act="email-verify-confirm"` | web/directory.js:913 | webui_emailverify_test.go | new test: ui/apps/people/components/person/email-line.test.tsx::send, code, confirm, wrong code; mark verified asks
+- [x] people.<domain> (Plan 9) | value `data-act="email-verify-send"` | web/directory.js:914 | webui_emailverify_test.go | new test: ui/apps/people/components/person/email-line.test.tsx::send, code, confirm, wrong code; mark verified asks
+- [x] people.<domain> (Plan 9) | value `data-act="email-mark-verified"` | web/directory.js:922 | webui_emailverify_test.go | new test: ui/apps/people/components/person/email-line.test.tsx::send, code, confirm, wrong code; mark verified asks
+- [x] people.<domain> (Plan 9) | hook `data-pp-email` | web/directory.js:940 | webui_emailverify_test.go | new test: ui/apps/people/components/person/email-line.test.tsx::send, code, confirm, wrong code; mark verified asks
+- [x] people.<domain> (Plan 9) | value `data-act="people-list"` | web/directory.js:1040 | — | new test: ui/apps/people/components/person/person-page.test.tsx::not found; name change never shows the old person; the old hash lands
+- [x] people.<domain> (Plan 9) | value `data-act="edit-details"` | web/directory.js:1060 | — | new test: ui/apps/people/components/person/person-page.test.tsx::header, crumb and jump links by viewer
 - [ ] people.<domain> (Plan 9) | id `#pd-pp-groups-h` | web/directory.js:1070 | — | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-group` | web/directory.js:1075 | — | new test: —
 - [ ] people.<domain> (Plan 9) | value `data-act="add-to-group"` | web/directory.js:1082 | — | new test: —
@@ -1616,7 +1616,7 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] people.<domain> (Plan 9) | hook `data-input` | web/directory.js:3214 | — | new test: —
 - [ ] people.<domain> (Plan 9) | value `data-act="copy-input"` | web/directory.js:3214 | — | new test: —
 - [ ] people.<domain> (Plan 9) | value `data-act="imp-done"` | web/directory.js:3216 | — | new test: —
-- [ ] people.<domain> (Plan 9) | confirm `'Mark ' + user + '\'s email as verified? Apps may trust it to recognise them. O…` | web/directory.js:3263 | — | new test: —
+- [x] people.<domain> (Plan 9) | confirm `'Mark ' + user + '\'s email as verified? Apps may trust it to recognise them. O…` | web/directory.js:3263 | — | new test: ui/apps/people/components/person/email-line.test.tsx::send, code, confirm, wrong code; mark verified asks
 - [ ] people.<domain> (Plan 9) | confirm `q` | web/directory.js:3297 | — | new test: —
 - [ ] people.<domain> (Plan 9) | confirm `'Let ' + user + ' back into ' + group + '? The kept-out entry goes and the rule…` | web/directory.js:3301 | — | new test: —
 - [ ] people.<domain> (Plan 9) | confirm `'Revoke ' + user + '\'s mail password “' + (b.dataset.label \|\| '') + '”? Mail a…` | web/directory.js:3320 | — | new test: —

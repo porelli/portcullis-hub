@@ -65,7 +65,7 @@ export function DirHistory({ scope, headingId, title, sub }: DirHistoryProps) {
       </div>
       <p className="text-sm text-text-muted">{sub}</p>
       {q.isError ? (
-        <p role="alert" className="text-sm text-[var(--pc-danger-text)]">
+        <p role="alert" className="text-sm text-danger-text">
           Can&apos;t load the history: {q.error instanceof Error ? q.error.message : String(q.error)}.
         </p>
       ) : items === undefined ? (
