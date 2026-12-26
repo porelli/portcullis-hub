@@ -19,8 +19,8 @@ Columns: area | item | old source file:line | old test files | new test.
 | Access (Plan 6) | 49 / 49 |
 | Settings (Plan 7) | 479 / 479 |
 | Audit + confirm page (Plan 8) | 27 / 27 |
-| people.<domain> (Plan 9) | 29 / 462 |
-| Total | 1348 / 1806 |
+| people.<domain> (Plan 9) | 50 / 462 |
+| Total | 1369 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -1398,15 +1398,15 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] people.<domain> (Plan 9) | test `TestMyAppsFreshAuthOpener` | internal/httpapi/webui_filesharing_test.go:35 | webui_filesharing_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | test `TestDoctorFindingsFor` | internal/httpapi/webui_filesharing_test.go:124 | webui_filesharing_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | test `TestIndexFileSharingTab` | internal/httpapi/webui_filesharing_test.go:143 | webui_filesharing_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | test `TestBannerText` | internal/httpapi/webui_impersonation_test.go:92 | webui_impersonation_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | test `TestBannerEscapes` | internal/httpapi/webui_impersonation_test.go:132 | webui_impersonation_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | test `TestBannerStop` | internal/httpapi/webui_impersonation_test.go:154 | webui_impersonation_test.go | new test: —
+- [x] people.<domain> (Plan 9) | test `TestBannerText` | internal/httpapi/webui_impersonation_test.go:92 | webui_impersonation_test.go | new test: ui/packages/ui/src/shell/impersonation-banner.test.tsx::the fixed line with the reason, min left, ending
+- [x] people.<domain> (Plan 9) | test `TestBannerEscapes` | internal/httpapi/webui_impersonation_test.go:132 | webui_impersonation_test.go | new test: ui/packages/ui/src/shell/impersonation-banner.test.tsx::escapes every value
+- [x] people.<domain> (Plan 9) | test `TestBannerStop` | internal/httpapi/webui_impersonation_test.go:154 | webui_impersonation_test.go | new test: ui/packages/ui/src/shell/impersonation-banner.test.tsx::Stop: stopping, failed, 404 already ended, sign_out posted
 - [x] people.<domain> (Plan 9) | test `TestNavSignOut` | internal/httpapi/webui_impersonation_test.go:194 | webui_impersonation_test.go | new test: ui/packages/ui/src/people/user-menu.test.tsx::Your page, Your sign-in methods, Sign out
 - [x] people.<domain> (Plan 9) | test `TestBarSignOut` | internal/httpapi/webui_impersonation_test.go:230 | webui_impersonation_test.go | new test: ui/packages/ui/src/people/sign-out.test.tsx::impersonating: Stop first, then its sign_out; 404 posts the form; failure posts nothing
-- [ ] people.<domain> (Plan 9) | test `TestNoBannerWhenNull` | internal/httpapi/webui_impersonation_test.go:273 | webui_impersonation_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | test `TestStopPage` | internal/httpapi/webui_impersonation_test.go:286 | webui_impersonation_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | test `TestBannerEndingNoReloadLoop` | internal/httpapi/webui_impersonation_test.go:360 | webui_impersonation_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | test `TestBannerUnknown` | internal/httpapi/webui_impersonation_test.go:416 | webui_impersonation_test.go | new test: —
+- [x] people.<domain> (Plan 9) | test `TestNoBannerWhenNull` | internal/httpapi/webui_impersonation_test.go:273 | webui_impersonation_test.go | new test: ui/packages/ui/src/shell/impersonation-banner.test.tsx::no banner when null
+- [x] people.<domain> (Plan 9) | test `TestStopPage` | internal/httpapi/webui_impersonation_test.go:286 | webui_impersonation_test.go | new test: ui/apps/people/test/impersonation-stop-page.test.tsx::every state
+- [x] people.<domain> (Plan 9) | test `TestBannerEndingNoReloadLoop` | internal/httpapi/webui_impersonation_test.go:360 | webui_impersonation_test.go | new test: ui/packages/ui/src/shell/impersonation-banner.test.tsx::ending asks every 20 s and never loops
+- [x] people.<domain> (Plan 9) | test `TestBannerUnknown` | internal/httpapi/webui_impersonation_test.go:416 | webui_impersonation_test.go | new test: ui/packages/ui/src/shell/impersonation-banner.test.tsx::unknown: a link to the Stop page
 - [ ] people.<domain> (Plan 9) | test `TestSignInAsDialog` | internal/httpapi/webui_impersonation_test.go:458 | webui_impersonation_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | test `TestSignInAsMaxMinutes` | internal/httpapi/webui_impersonation_test.go:575 | webui_impersonation_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | test `TestSignInAsRunningAndStartAgain` | internal/httpapi/webui_impersonation_test.go:606 | webui_impersonation_test.go | new test: —
@@ -1646,21 +1646,21 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] people.<domain> (Plan 9) | id `#pd-tab-` | web/directory.js:3495 | — | new test: ui/apps/people/test/people-shell.test.tsx::the old tabs are routes
 - [x] people.<domain> (Plan 9) | id `#pd-panel-` | web/directory.js:3497 | — | new test: ui/apps/people/test/people-shell.test.tsx::the old tabs are routes
 - [ ] people.<domain> (Plan 9) | hook `data-pick-population` | web/directory.js:3583 | — | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-domain` | web/impersonation-stop.html:23 | webui_impersonation_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | id `#imp-stop` | web/impersonation-stop.html:23 | webui_impersonation_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-imp-stop-body` | web/impersonation-stop.html:25 | webui_impersonation_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | id `#pc-imp-banner` | web/impersonation.js:10 | webui_impersonation_test.go | new test: —
+- [x] people.<domain> (Plan 9) | hook `data-domain` | web/impersonation-stop.html:23 | webui_impersonation_test.go | new test: ui/apps/people/test/impersonation-stop-page.test.tsx::every state
+- [x] people.<domain> (Plan 9) | id `#imp-stop` | web/impersonation-stop.html:23 | webui_impersonation_test.go | new test: ui/apps/people/test/impersonation-stop-page.test.tsx::every state
+- [x] people.<domain> (Plan 9) | hook `data-imp-stop-body` | web/impersonation-stop.html:25 | webui_impersonation_test.go | new test: ui/apps/people/test/impersonation-stop-page.test.tsx::every state
+- [x] people.<domain> (Plan 9) | id `#pc-imp-banner` | web/impersonation.js:10 | webui_impersonation_test.go | new test: ui/packages/ui/src/shell/impersonation-banner.test.tsx::the fixed line with the reason, min left, ending
 - [x] people.<domain> (Plan 9) | hook `data-pn-signout` | web/impersonation.js:19 | webui_impersonation_test.go | new test: ui/packages/ui/src/people/sign-out.test.tsx::impersonating: Stop first, then its sign_out; 404 posts the form; failure posts nothing
-- [ ] people.<domain> (Plan 9) | id `#imp-stop` | web/impersonation.js:22 | webui_impersonation_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-imp-act` | web/impersonation.js:28 | webui_impersonation_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-imp-signout` | web/impersonation.js:119 | webui_impersonation_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-imp-referrer` | web/impersonation.js:132 | webui_impersonation_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-imp-text` | web/impersonation.js:140 | webui_impersonation_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-imp-msg` | web/impersonation.js:141 | webui_impersonation_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-imp-stop-body` | web/impersonation.js:198 | webui_impersonation_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-domain` | web/impersonation.js:206 | webui_impersonation_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-imp-nothing` | web/impersonation.js:207 | webui_impersonation_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-imp-stop-status` | web/impersonation.js:213 | webui_impersonation_test.go | new test: —
+- [x] people.<domain> (Plan 9) | id `#imp-stop` | web/impersonation.js:22 | webui_impersonation_test.go | new test: ui/apps/people/test/impersonation-stop-page.test.tsx::every state
+- [x] people.<domain> (Plan 9) | hook `data-imp-act` | web/impersonation.js:28 | webui_impersonation_test.go | new test: ui/packages/ui/src/shell/impersonation-banner.test.tsx::Stop: stopping, failed, 404 already ended, sign_out posted
+- [x] people.<domain> (Plan 9) | hook `data-imp-signout` | web/impersonation.js:119 | webui_impersonation_test.go | new test: ui/packages/ui/src/shell/impersonation-banner.test.tsx::Stop: stopping, failed, 404 already ended, sign_out posted
+- [x] people.<domain> (Plan 9) | hook `data-imp-referrer` | web/impersonation.js:132 | webui_impersonation_test.go | new test: ui/packages/ui/src/shell/impersonation-banner.test.tsx::Stop: stopping, failed, 404 already ended, sign_out posted
+- [x] people.<domain> (Plan 9) | hook `data-imp-text` | web/impersonation.js:140 | webui_impersonation_test.go | new test: ui/packages/ui/src/shell/impersonation-banner.test.tsx::the fixed line with the reason, min left, ending
+- [x] people.<domain> (Plan 9) | hook `data-imp-msg` | web/impersonation.js:141 | webui_impersonation_test.go | new test: ui/packages/ui/src/shell/impersonation-banner.test.tsx::the fixed line with the reason, min left, ending
+- [x] people.<domain> (Plan 9) | hook `data-imp-stop-body` | web/impersonation.js:198 | webui_impersonation_test.go | new test: ui/apps/people/test/impersonation-stop-page.test.tsx::every state
+- [x] people.<domain> (Plan 9) | hook `data-domain` | web/impersonation.js:206 | webui_impersonation_test.go | new test: ui/apps/people/test/impersonation-stop-page.test.tsx::every state
+- [x] people.<domain> (Plan 9) | hook `data-imp-nothing` | web/impersonation.js:207 | webui_impersonation_test.go | new test: ui/apps/people/test/impersonation-stop-page.test.tsx::every state
+- [x] people.<domain> (Plan 9) | hook `data-imp-stop-status` | web/impersonation.js:213 | webui_impersonation_test.go | new test: ui/apps/people/test/impersonation-stop-page.test.tsx::every state
 - [ ] people.<domain> (Plan 9) | hook `data-mai-copy` | web/myai.js:75 | webui_myai_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-mai-tabs` | web/myai.js:115 | webui_myai_test.go, webui_mysignin_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-mai-tab` | web/myai.js:119 | webui_myai_test.go | new test: —

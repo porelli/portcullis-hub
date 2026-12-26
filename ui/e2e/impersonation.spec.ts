@@ -26,7 +26,12 @@ async function impersonated(page: Page) {
   await page.route('**/api/session', async (route) => {
     const res = await route.fetch();
     const json = await res.json();
-    json.impersonation = { admin: 'alice', target: 'bob', expires_at: new Date(Date.now() + 20 * 60_000).toISOString() };
+    json.impersonation = {
+      admin: 'alice',
+      target: 'bob',
+      expires_at: new Date(Date.now() + 20 * 60_000).toISOString(),
+      reason: 'checking his calendar sync',
+    };
     await route.fulfill({ response: res, json });
   });
   const stops: string[] = [];
@@ -43,13 +48,19 @@ async function impersonated(page: Page) {
 }
 
 for (const where of [
-  { name: 'the banner Stop on a people page', path: '', stop: '#pc-imp-stop' },
-  { name: 'the people Stop page', path: 'impersonation/stop/', stop: '#imp-stop button' },
+  { name: 'the banner Stop on a people page', path: '', stop: '#pc-imp-stop', banner: true },
+  // The bare Stop page draws no banner (the mockups' stop_page): its own Stop is the way.
+  { name: 'the people Stop page', path: 'impersonation/stop/', stop: '#imp-stop button', banner: false },
 ] as const) {
   test(`${where.name}: the sign-out form is sent with no CSP violation`, async ({ page }) => {
     const { stops, signOuts } = await impersonated(page);
     await page.goto(PEOPLE_URL + where.path);
-    await expect(page.locator('#pc-imp-banner')).toBeVisible();
+    if (where.banner) {
+      await expect(page.locator('#pc-imp-banner')).toBeVisible();
+    } else {
+      await expect(page.getByRole('button', { name: 'Stop signing in as bob' })).toBeVisible();
+      await expect(page.locator('#pc-imp-banner')).toHaveCount(0);
+    }
     await page.locator(where.stop).click();
     await page.waitForURL(SIGN_OUT);
     await expect(page.getByRole('heading', { name: 'Signed out' })).toBeVisible();

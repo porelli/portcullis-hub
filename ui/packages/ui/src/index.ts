@@ -43,7 +43,7 @@ export {
 export { usePoll, useDocumentVisible } from './shell/use-poll';
 export { useQueryParam } from './shell/query-param';
 export { useLegacyRedirect } from './shell/legacy-redirect';
-export { AppProviders, createQueryClient } from './shell/providers';
+export { AppProviders, createQueryClient, type AppProvidersProps } from './shell/providers';
 export {
   freshAuth,
   cancelFreshAuth,

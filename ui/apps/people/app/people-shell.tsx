@@ -1,11 +1,19 @@
 'use client';
 
-import { AppProviders, PeopleShell as Shell } from '@portcullis/ui';
+import { usePathname } from 'next/navigation';
+import { AppProviders, ImpersonationBanner, isBarePath, PeopleShell as Shell } from '@portcullis/ui';
 
-/** people.<domain>'s chrome (@portcullis/ui's PeopleShell) inside the app's providers. */
+/**
+ * people.<domain>'s chrome (@portcullis/ui's PeopleShell) inside the app's
+ * providers. The impersonation banner sits above the session gate (its
+ * unknown state draws when the session read fails); the bare Stop page has
+ * none (mockups' stop_page) and is not gated on the session (it draws
+ * "Checking…" and the failed read itself).
+ */
 export function PeopleShell({ children }: { children: React.ReactNode }) {
+  const bare = isBarePath(usePathname() ?? '/');
   return (
-    <AppProviders>
+    <AppProviders banner={bare ? undefined : <ImpersonationBanner />} ungated={bare}>
       <Shell>{children}</Shell>
     </AppProviders>
   );
