@@ -2748,6 +2748,33 @@ permissions:
 - **Native-OIDC apps:** The Hub creates a Keycloak client scope `portcullis-attributes` with LDAP attribute mappers and protocol mappers for each shared field. Each field becomes a claim `attr_<field>` (e.g., `attr_department`) in **access tokens, ID tokens and userinfo**. The scope is a **default client scope** on Hub-registered clients (always included).
 - **Forward-auth and header-auth apps:** The Hub writes `user-attributes.json` (§4.1); group-gate returns `X-Forwarded-Attr-<Header-Name>` headers (§5); the `portcullis-groups` middleware forwards them.
 
+#### Bulk import
+
+- **Review.** `POST /api/directory/import/review` takes a CSV upload (`multipart/form-data`, part `file`, at most 5 MB: `413` beyond) or the reviewed rows sent back after editing (JSON `{header, rows}`), and answers `{header, rows, review}`: the normalized header and rows it read, and `review` = `{rows, unknown_columns, effect}`. Nothing changes. It needs `edit_details`, `invite` or `remove`. The MCP `import_review` tool takes the JSON form and answers the same.
+- **Review rows.** Each row is `{user, status, cells, problems, issues}`: `status` is `new | changed | missing | same`; `cells` maps a custom field to `{current, file}` (each a list or `null`); `problems` are the row's problems as text. **NEW (UI plan 9a):** `issues` is always an array (never `null`), one per `problems` entry in the same order: `{field, code, text}`, where `text` is exactly the matching `problems` entry, `field` is `username`, `display_name`, `email`, a custom field's name, or `""` (the row), and `code` is one of:
+
+    | `code` | `field` | Text |
+    |---|---|---|
+    | `required` | `username` / `display_name` / `email` | "username is required", "display_name is required for new users", "email is required for new users" |
+    | `short_row` | `""` | "row is too short (no username column)" |
+    | `cell_count` | `""` | "row has <n> cells, header has <m>" |
+    | `duplicate` | `username` | "duplicate username in file: <names>" |
+    | `cannot_clear` | `display_name` / `email` | "cannot clear display_name by import", "cannot clear email by import" |
+    | `invalid_email` | `email` | "email must be a valid email address" |
+    | `too_long` | `display_name` / the field | "display_name must be at most 128 characters", "field <f>: \"<v>\" is too long (max 1024 characters)" |
+    | `single_valued` | the field | "field <f>: field is single-valued (got <n> values)" |
+    | `not_allowed_value` | the field | "field <f>: \"<v>\" is not one of the allowed values" |
+    | `unknown_person` | the field | "field <f>: \"<v>\" is not a known user" |
+    | `admin_only` | the field | "field <f> is admin-only", "field <f> is admin-only (cannot be emptied by a delegate)" |
+    | `needs_permission` | `""` | the five "… requires the … permission(s)" texts |
+    | `admin_target` | `""` | "only an admin can change <u>" |
+    | `reserved` | `username` | the reserved-name text (§9.5) |
+    | `deleted` | `username` | "<u> was deleted; an admin must re-create it" |
+
+    A client shows an issue whose `code` it doesn't know by its `text`, and counts it as a problem like any other; an empty or unknown `field` marks the row, not a cell. `problems` stays for the MCP tool, the CLI and the old UI.
+
+- **Apply.** `POST /api/directory/import/apply` `{rows: [{user, create?, remove?, attrs?, display_name?, email?}]}` applies the rows one at a time, each re-checked, and answers `{rows: [{user, ok, error?, invite?}]}`. A created person's `invite` (`{url, expires_at}`) is shown once: never logged or cached.
+
 ### 9.7 HTTP API for groups and users — **NEW (people & groups)**
 
 The Hub's directory API routes (on both the Hub listener at `:8080` and the people listener at `:8889`, §5.1) serve users and groups with per-request permission checks. The following endpoints support rule-based groups, exceptions and expiries:
