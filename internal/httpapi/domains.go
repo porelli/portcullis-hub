@@ -97,7 +97,12 @@ func writeDomainsErr(w http.ResponseWriter, err error) {
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.WriteHeader(code)
-	json.NewEncoder(w).Encode(map[string]string{"error": err.Error()})
+	body := map[string]string{"error": err.Error()}
+	// zone_signing_needs_confirm names the zone to confirm (validated).
+	if z := hub.ZoneOf(err); z != "" {
+		body["zone"] = z
+	}
+	json.NewEncoder(w).Encode(body)
 }
 
 // handleDomains passes the service's list through. While the service is
@@ -238,9 +243,10 @@ func (s *Server) applyDomainDNS(ctx context.Context, a directory.Actor, name str
 
 // enableDomainDNSSEC is POST /api/domains/{name}/dnssec's work (route and
 // enable_domain_dnssec); audited domain.dnssec_enable by the Hub.
-func (s *Server) enableDomainDNSSEC(ctx context.Context, a directory.Actor, name string) (domains.Domain, error) {
-	s.rec("EnableDomainDNSSEC", name)
-	d, err := s.Hub.EnableDomainDNSSEC(ctx, a, name)
+// confirmZone is the request's confirm_zone_signing ("" = none).
+func (s *Server) enableDomainDNSSEC(ctx context.Context, a directory.Actor, name, confirmZone string) (domains.Domain, error) {
+	s.rec("EnableDomainDNSSEC", name, confirmZone)
+	d, err := s.Hub.EnableDomainDNSSEC(ctx, a, name, confirmZone)
 	return d, defaultStatus(err, http.StatusBadGateway)
 }
 
@@ -306,13 +312,17 @@ func (s *Server) handleDomainDNSSEC(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var b struct {
-		Enable *bool `json:"enable"`
+		Enable             *bool  `json:"enable"`
+		ConfirmZoneSigning string `json:"confirm_zone_signing"`
 	}
 	if !decodeStrictBody(w, r, &b) || b.Enable == nil || !*b.Enable {
-		http.Error(w, `body must be {"enable": true} (signing is never turned off)`, http.StatusBadRequest)
+		http.Error(w, `body must be {"enable": true[, "confirm_zone_signing": "<zone>"]} (signing is never turned off)`, http.StatusBadRequest)
 		return
 	}
-	d, err := s.enableDomainDNSSEC(r.Context(), requestActor(r), r.PathValue("name"))
+	// A subdomain's zone (e.g. the main domain's) is signed only when the
+	// request names it: the service answers 409 zone_signing_needs_confirm
+	// with the zone otherwise (contract §12.2).
+	d, err := s.enableDomainDNSSEC(r.Context(), requestActor(r), r.PathValue("name"), b.ConfirmZoneSigning)
 	noStore(w)
 	if err != nil {
 		writeDomainsErr(w, err)

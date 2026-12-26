@@ -200,13 +200,40 @@ func TestEnableDNSSEC409IsAPIError(t *testing.T) {
 		w.WriteHeader(409)
 		w.Write([]byte(`{"error":"porkbun can't sign the zone through its API"}`))
 	})
-	_, err := c.EnableDNSSEC(context.Background(), "team-b.example.org")
+	_, err := c.EnableDNSSEC(context.Background(), "team-b.example.org", "")
 	var ae *APIError
-	if !errors.As(err, &ae) || ae.Status != 409 || ae.Message != "porkbun can't sign the zone through its API" {
+	if !errors.As(err, &ae) || ae.Status != 409 || ae.Message != "porkbun can't sign the zone through its API" || ae.Kind != "" || ae.Zone != "" {
 		t.Fatalf("EnableDNSSEC = %v", err)
 	}
 	if path != "/domains/team-b.example.org/dnssec" || body != `{"enable":true}` {
 		t.Fatalf("request %s %s", path, body)
+	}
+}
+
+// TestEnableDNSSECZoneConfirm: confirm_zone_signing goes in the body; the
+// service's 409 zone_signing_needs_confirm keeps its kind and zone, and a
+// kind or zone of the wrong shape is dropped.
+func TestEnableDNSSECZoneConfirm(t *testing.T) {
+	var body, answer string
+	c := planServer(t, func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		body = string(b)
+		w.WriteHeader(409)
+		w.Write([]byte(answer))
+	})
+	answer = `{"error":"turning on DNSSEC signing for team-b.example.org signs the whole zone example.org","error_kind":"zone_signing_needs_confirm","zone":"Example.ORG."}`
+	_, err := c.EnableDNSSEC(context.Background(), "team-b.example.org", "example.org")
+	var ae *APIError
+	if !errors.As(err, &ae) || ae.Kind != KindZoneSigningNeedsConfirm || ae.Zone != "example.org" {
+		t.Fatalf("EnableDNSSEC = %#v", err)
+	}
+	if body != `{"enable":true,"confirm_zone_signing":"example.org"}` {
+		t.Fatalf("body %s", body)
+	}
+	answer = `{"error":"x","error_kind":"Zone Signing!","zone":"<b>evil</b>"}`
+	_, err = c.EnableDNSSEC(context.Background(), "team-b.example.org", "")
+	if !errors.As(err, &ae) || ae.Kind != "" || ae.Zone != "" {
+		t.Fatalf("junk kept: %#v", ae)
 	}
 }
 

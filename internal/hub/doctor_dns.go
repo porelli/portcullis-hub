@@ -303,11 +303,26 @@ func (h *Hub) dnssecSignPlan(ctx context.Context, f doctor.Finding, params map[s
 }
 
 func (dnssecSignFixer) Preview(ctx context.Context, h *Hub, f doctor.Finding, params map[string]string) (*FixPlan, error) {
-	_, zone, hash, err := h.dnssecSignPlan(ctx, f, params)
+	name, zone, hash, err := h.dnssecSignPlan(ctx, f, params)
 	if err != nil {
 		return nil, err
 	}
-	return &FixPlan{Lines: []string{"turns on signing for the whole zone " + zone}, Hash: hash}, nil
+	return &FixPlan{Lines: dnssecSignLines(name, zone, NormalizeHost(h.cfg.Domain)), Hash: hash}, nil
+}
+
+// dnssecSignLines: the fix's preview. A zone that isn't name itself (a
+// parent zone, often the main domain's) is said in the Settings panel's
+// words, since applying the fix confirms it (contract §12.3, §14.6).
+func dnssecSignLines(name, zone, main string) []string {
+	lines := []string{"turns on signing for the whole zone " + zone}
+	if zone == name {
+		return lines
+	}
+	l := "Turning on signing for " + name + " signs the whole zone " + zone + ", not only " + name + "."
+	if main != "" && (main == zone || strings.HasSuffix(main, "."+zone)) {
+		l += " That is your main domain's zone: " + main + " is signed too."
+	}
+	return append(lines, l, "Applying this fix confirms signing the zone "+zone+".")
 }
 
 func (dnssecSignFixer) Apply(h *Hub, f doctor.Finding, params map[string]string, planHash string, actor directory.Actor) (*AsyncOp, error) {
@@ -327,7 +342,8 @@ func (dnssecSignFixer) Apply(h *Hub, f doctor.Finding, params map[string]string,
 		}
 		ready()
 		p.Start("sign")
-		d, err := h.EnableDomainDNSSEC(ctx, actor, name)
+		// The previewed zone (bound by the plan hash) is the confirmation.
+		d, err := h.EnableDomainDNSSEC(ctx, actor, name, zone)
 		if err != nil {
 			p.Fail("sign", err)
 			return nil, nil, err

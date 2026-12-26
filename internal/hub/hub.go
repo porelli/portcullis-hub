@@ -1274,7 +1274,35 @@ const (
 	KindImpersonating     = "impersonating"       // set by RefuseWhileImpersonated only
 	KindLastAdminMethod   = "last_admin_method"   // ErrLastAdminMethod: no administrator could sign in to the Hub afterwards
 	KindTypedMismatch     = "typed_mismatch"      // ErrTypedMismatch: "type <check> to confirm" (409)
+	// ErrZoneSigningNeedsConfirm: turning DNSSEC signing on would sign a
+	// zone other than the domain itself that isn't signed yet, and the
+	// request didn't name it in confirm_zone_signing (409; ZoneOf).
+	KindZoneSigningNeedsConfirm = "zone_signing_needs_confirm" // = domains.KindZoneSigningNeedsConfirm
 )
+
+// ErrZoneSigningNeedsConfirm: see KindZoneSigningNeedsConfirm.
+var ErrZoneSigningNeedsConfirm = errors.New("zone signing needs confirmation")
+
+// zoneSigningErr is the service's 409 zone_signing_needs_confirm: its text
+// and the (validated) zone it names; it unwraps to
+// ErrZoneSigningNeedsConfirm.
+type zoneSigningErr struct {
+	msg  string
+	zone string
+}
+
+func (e *zoneSigningErr) Error() string { return e.msg }
+func (e *zoneSigningErr) Unwrap() error { return ErrZoneSigningNeedsConfirm }
+
+// ZoneOf is the zone a zone_signing_needs_confirm refusal names ("" for
+// any other error).
+func ZoneOf(err error) string {
+	var z *zoneSigningErr
+	if errors.As(err, &z) {
+		return z.zone
+	}
+	return ""
+}
 
 // ErrTypedMismatch is a confirmation approval whose typed check doesn't
 // match (Plan 8 Task 1).
@@ -1368,6 +1396,8 @@ func KindOf(err error) string {
 		return KindLastAdminMethod
 	case errors.Is(err, ErrTypedMismatch):
 		return KindTypedMismatch
+	case errors.Is(err, ErrZoneSigningNeedsConfirm):
+		return KindZoneSigningNeedsConfirm
 	default:
 		return ""
 	}

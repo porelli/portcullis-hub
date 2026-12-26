@@ -43,7 +43,15 @@
  *   named by X-Portcullis-Error-By);
  * - remove-warning: removing answers 200 {warning};
  * - vpn-down: GET /api/vpn with wg down and oxicloud stopped fail closed;
- * - impersonating: routeSettings' impersonating session.
+ * - impersonating: routeSettings' impersonating session;
+ * - sign-main-zone (and sign-main-zone-impersonating): team-b is a
+ *   subdomain in the main domain's zone example.org, which is unsigned
+ *   (TEAM_B_MAIN_ZONE_PLAN, MAIN_UNSIGNED_PLAN): the plan says
+ *   would_sign_zone, and POST …/dnssec answers like the domains service —
+ *   409 zone_signing_needs_confirm naming example.org unless the body's
+ *   confirm_zone_signing is exactly it;
+ * - sign-zone-moved: as sign-main-zone, but the service found another
+ *   zone meanwhile (MOVED_ZONE): every POST …/dnssec answers its 409.
  */
 import type { Page, Request, Route } from '@playwright/test';
 import type { DNSPlan, DNSPlanItem, DNSProvider, DomainView, LocalNetworksView, VPNView } from '@portcullis/api';
@@ -59,7 +67,10 @@ export type NetworkScenario =
   | 'remove-in-use'
   | 'remove-warning'
   | 'vpn-down'
-  | 'impersonating';
+  | 'impersonating'
+  | 'sign-main-zone'
+  | 'sign-main-zone-impersonating'
+  | 'sign-zone-moved';
 
 export const MAIN = 'example.org';
 export const TEAM_B = 'team-b.example.org';
@@ -155,6 +166,18 @@ export const TEAM_B_PLAN: DNSPlan = {
   dnssec: { state: 'unsigned', zone: TEAM_B, provider_can_sign: true, ds: [], steps: [], can_sign: true },
 };
 
+/** team-b in the main domain's unsigned zone: signing it signs example.org (sign-main-zone). */
+export const TEAM_B_MAIN_ZONE_PLAN: DNSPlan = {
+  ...TEAM_B_PLAN,
+  dnssec: { state: 'unsigned', zone: MAIN, provider_can_sign: true, ds: [], steps: [], can_sign: true, would_sign_zone: MAIN },
+};
+
+/** sign-zone-moved: the zone the service finds now (the plan still says MAIN). */
+export const MOVED_ZONE = 'team-zone.example.org';
+
+/** The text of the 409 the domains service answers without the zone's confirmation. */
+export const ZONE_SIGNING_NEEDS_CONFIRM = `turning on DNSSEC signing for ${TEAM_B} signs the whole zone ${MAIN}, not only ${TEAM_B}: confirm it with confirm_zone_signing "${MAIN}"`;
+
 /** The main domain's plan: read-only, CAA relaxed for the account switch, signed. */
 export const MAIN_PLAN: DNSPlan = {
   name: MAIN,
@@ -190,6 +213,12 @@ export const MAIN_PLAN: DNSPlan = {
     steps: [],
     can_sign: false,
   },
+};
+
+/** sign-main-zone: the main domain's plan with its zone unsigned (consistent with team-b's). */
+export const MAIN_UNSIGNED_PLAN: DNSPlan = {
+  ...MAIN_PLAN,
+  dnssec: { state: 'unsigned', zone: MAIN, provider_can_sign: false, ds: [], steps: [], can_sign: false },
 };
 
 export const LOCAL_NETWORKS: LocalNetworksView = {
@@ -249,7 +278,8 @@ const domainOf = (name: string): DomainView =>
   };
 
 export async function routeNetwork(page: Page, scenario: NetworkScenario): Promise<NetworkRoutes> {
-  const routes = await routeSettings(page, scenario === 'impersonating' ? 'impersonating' : 'base');
+  const signMain = scenario === 'sign-main-zone' || scenario === 'sign-main-zone-impersonating' || scenario === 'sign-zone-moved';
+  const routes = await routeSettings(page, scenario === 'impersonating' || scenario === 'sign-main-zone-impersonating' ? 'impersonating' : 'base');
   const reads: string[] = [];
   const credsAtSend: string[][] = [];
   page.on('request', (r) => {
@@ -291,6 +321,23 @@ export async function routeNetwork(page: Page, scenario: NetworkScenario): Promi
 
   // Fix and signing: 202 and the domain.
   await page.route(on(/^\/api\/domains\/[^/]+\/(dns\/apply|dnssec)$/), (route) => answer(route, domainOf(nameOf(route)), 202));
+
+  if (signMain) {
+    await page.route(on(`/api/domains/${TEAM_B}/dns`), (route) =>
+      route.request().method() === 'GET' ? answer(route, TEAM_B_MAIN_ZONE_PLAN) : route.fallback()
+    );
+    await page.route(on('/api/dns/main'), (route) => (route.request().method() === 'GET' ? answer(route, MAIN_UNSIGNED_PLAN) : route.fallback()));
+    // The domains service's rule: the zone named, or 409 naming it.
+    const zone = scenario === 'sign-zone-moved' ? MOVED_ZONE : MAIN;
+    await page.route(on(`/api/domains/${TEAM_B}/dnssec`), (route) => {
+      if (bodyOf(route.request()).confirm_zone_signing === zone) return answer(route, domainOf(TEAM_B), 202);
+      return route.fulfill({
+        status: 409,
+        json: { error: ZONE_SIGNING_NEEDS_CONFIRM.replaceAll(MAIN, zone), zone },
+        headers: { 'Cache-Control': 'no-store', 'X-Portcullis-Error-Kind': 'zone_signing_needs_confirm' },
+      });
+    });
+  }
 
   // Remove: 204, or the scenario's refusal / warning.
   await page.route(on(/^\/api\/domains\/[^/]+$/), (route) => {
