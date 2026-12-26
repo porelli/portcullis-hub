@@ -3,12 +3,14 @@ import { act } from 'react';
 import { screen, cleanup } from '@testing-library/react';
 import PeoplePage from '../app/page';
 import { json, makeSession, mockApi, renderWithSession } from '../../../packages/ui/test/session-fixture';
+import { directory } from './people-data';
 
 const replaced: string[] = [];
 vi.mock('../app/navigate', () => ({
   replaceLocation: (url: string) => replaced.push(url),
 }));
 vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), prefetch: vi.fn() }),
   usePathname: () => '/',
   useSearchParams: () => new URLSearchParams(''),
 }));
@@ -23,6 +25,8 @@ afterEach(() => {
 function serve() {
   mockApi({
     'GET /api/session': () => json(makeSession({ people_url: 'https://people.example.test/' })),
+    // 9a: the page is the People list.
+    'GET /api/directory': () => json(directory()),
   });
 }
 

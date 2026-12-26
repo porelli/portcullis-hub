@@ -145,6 +145,30 @@ type ReviewRow struct {
 	Status   string          `json:"status"` // new|changed|missing|same
 	Cells    map[string]Cell `json:"cells"`  // field name -> cell
 	Problems []string        `json:"problems"`
+	// Issues are Problems in parts (contract §9.6): always an array, one
+	// per Problems entry in the same order, Issues[i].Text == Problems[i].
+	Issues []ReviewIssue `json:"issues"`
+}
+
+// ReviewIssue is one problem of a review row in parts (contract §9.6).
+type ReviewIssue struct {
+	Field string `json:"field"` // "username" | "display_name" | "email" | a custom field name | "" (the row)
+	Code  string `json:"code"`  // required, short_row, cell_count, duplicate, cannot_clear, invalid_email, too_long, single_valued, not_allowed_value, unknown_person, admin_only, needs_permission, admin_target, reserved, deleted
+	Text  string `json:"text"`  // exactly the matching Problems entry
+}
+
+// newReviewRow is a row with no problems yet (Cells, Problems and Issues
+// are never nil, so the JSON has {} and [] rather than null).
+func newReviewRow(user, status string) ReviewRow {
+	return ReviewRow{User: user, Status: status, Cells: make(map[string]Cell), Problems: []string{}, Issues: []ReviewIssue{}}
+}
+
+// problem records one problem as its text (Problems) and its parts
+// (Issues), so the two can't drift.
+func (rr *ReviewRow) problem(field, code, format string, args ...any) {
+	text := fmt.Sprintf(format, args...)
+	rr.Problems = append(rr.Problems, text)
+	rr.Issues = append(rr.Issues, ReviewIssue{Field: field, Code: code, Text: text})
 }
 
 // Review is the result of ImportReview.
@@ -255,12 +279,8 @@ func (s *Service) ImportReview(ctx context.Context, c *Caller, header []string, 
 			user := strings.TrimSpace(row[usernameCol])
 			if user == "" {
 				// Empty username row: add problem
-				rr := ReviewRow{
-					User:     "(empty)",
-					Status:   "new",
-					Cells:    make(map[string]Cell),
-					Problems: []string{"username is required"},
-				}
+				rr := newReviewRow("(empty)", "new")
+				rr.problem("username", "required", "username is required")
 				review.Rows = append(review.Rows, rr)
 				continue
 			}
@@ -268,12 +288,8 @@ func (s *Service) ImportReview(ctx context.Context, c *Caller, header []string, 
 			review.Rows = append(review.Rows, rr)
 		} else {
 			// Short row (no username cell)
-			rr := ReviewRow{
-				User:     "(missing)",
-				Status:   "new",
-				Cells:    make(map[string]Cell),
-				Problems: []string{"row is too short (no username column)"},
-			}
+			rr := newReviewRow("(missing)", "new")
+			rr.problem("", "short_row", "row is too short (no username column)")
 			review.Rows = append(review.Rows, rr)
 		}
 	}
@@ -293,12 +309,7 @@ func (s *Service) ImportReview(ctx context.Context, c *Caller, header []string, 
 	sort.Strings(missingUsers)
 	for _, user := range missingUsers {
 		lower := strings.ToLower(user)
-		rr := ReviewRow{
-			User:     user,
-			Status:   "missing",
-			Cells:    make(map[string]Cell),
-			Problems: []string{},
-		}
+		rr := newReviewRow(user, "missing")
 		// Fill current values
 		u := sn.users[lower]
 		for fname := range fields {
@@ -308,11 +319,11 @@ func (s *Service) ImportReview(ctx context.Context, c *Caller, header []string, 
 		}
 		// Check remove permission and delegate target
 		if !c.Admin && !c.Perms[PermRemove] {
-			rr.Problems = append(rr.Problems, "removing users requires the remove permission")
+			rr.problem("", "needs_permission", "removing users requires the remove permission")
 		}
 		if !c.Admin {
 			if err := s.checkDelegateTarget(c, user, sn, cfg); err != nil {
-				rr.Problems = append(rr.Problems, fmt.Sprintf("only an admin can change %s", user))
+				rr.problem("", "admin_target", "only an admin can change %s", user)
 			}
 		}
 		review.Rows = append(review.Rows, rr)
@@ -325,24 +336,19 @@ func (s *Service) ImportReview(ctx context.Context, c *Caller, header []string, 
 }
 
 func (s *Service) reviewRow(ctx context.Context, c *Caller, user string, row []string, header []string, colMap map[string]int, displayNameCol, emailCol int, sn *snapshot, cfg *Config, fields map[string]Field, fileUsers map[string][]string) ReviewRow {
-	rr := ReviewRow{
-		User:     user,
-		Status:   "new",
-		Cells:    make(map[string]Cell),
-		Problems: []string{},
-	}
+	rr := newReviewRow(user, "new")
 
 	lower := strings.ToLower(user)
 
 	// Check for short rows (fewer cells than header)
 	if len(row) < len(header) {
-		rr.Problems = append(rr.Problems, fmt.Sprintf("row has %d cells, header has %d", len(row), len(header)))
+		rr.problem("", "cell_count", "row has %d cells, header has %d", len(row), len(header))
 		// Short rows are flagged; Apply will refuse them
 	}
 
 	// Check for duplicate usernames in file
 	if len(fileUsers[lower]) > 1 {
-		rr.Problems = append(rr.Problems, fmt.Sprintf("duplicate username in file: %s", strings.Join(fileUsers[lower], ", ")))
+		rr.problem("username", "duplicate", "duplicate username in file: %s", strings.Join(fileUsers[lower], ", "))
 	}
 
 	u, exists := sn.users[lower]
@@ -363,7 +369,7 @@ func (s *Service) reviewRow(ctx context.Context, c *Caller, user string, row []s
 		if exists {
 			if fileDisplayName == "" {
 				// Existing user: cannot clear display_name
-				rr.Problems = append(rr.Problems, "cannot clear display_name by import")
+				rr.problem("display_name", "cannot_clear", "cannot clear display_name by import")
 			} else if u.DisplayName != fileDisplayName {
 				nameChanged = true
 			}
@@ -378,7 +384,7 @@ func (s *Service) reviewRow(ctx context.Context, c *Caller, user string, row []s
 		if exists {
 			if fileEmail == "" {
 				// Existing user: cannot clear email
-				rr.Problems = append(rr.Problems, "cannot clear email by import")
+				rr.problem("email", "cannot_clear", "cannot clear email by import")
 			} else if u.Email != fileEmail {
 				emailChanged = true
 			}
@@ -429,17 +435,16 @@ func (s *Service) reviewRow(ctx context.Context, c *Caller, user string, row []s
 		}
 
 		// Validate file values
-		problems := s.validateFieldValues(f, fileVals, sn)
-		for _, p := range problems {
-			rr.Problems = append(rr.Problems, fmt.Sprintf("field %s: %s", fname, p))
+		for _, is := range s.checkFieldValues(f, fileVals, sn) {
+			rr.problem(fname, is.Code, "field %s: %s", fname, is.Text)
 		}
 
 		// Check permission for AdminOnly fields if changed or emptied
 		if f.AdminOnly && !c.Admin && !stringSliceEqual(currentVals, fileVals) {
 			if len(fileVals) == 0 {
-				rr.Problems = append(rr.Problems, fmt.Sprintf("field %s is admin-only (cannot be emptied by a delegate)", fname))
+				rr.problem(fname, "admin_only", "field %s is admin-only (cannot be emptied by a delegate)", fname)
 			} else {
-				rr.Problems = append(rr.Problems, fmt.Sprintf("field %s is admin-only", fname))
+				rr.problem(fname, "admin_only", "field %s is admin-only", fname)
 			}
 		}
 	}
@@ -455,18 +460,18 @@ func (s *Service) reviewRow(ctx context.Context, c *Caller, user string, row []s
 		if changed && rr.Status != "same" {
 			// Display name or email change requires edit_details
 			if (nameChanged || emailChanged) && !c.Admin && !c.Perms[PermEditDetails] {
-				rr.Problems = append(rr.Problems, "changing display_name or email requires the edit_details permission")
+				rr.problem("", "needs_permission", "changing display_name or email requires the edit_details permission")
 			}
 
 			// Attribute changes require edit_details
 			if attrsChanged && !c.Admin && !c.Perms[PermEditDetails] {
-				rr.Problems = append(rr.Problems, "changing custom fields requires the edit_details permission")
+				rr.problem("", "needs_permission", "changing custom fields requires the edit_details permission")
 			}
 
 			// Delegate target check for changed rows
 			if !c.Admin {
 				if err := s.checkDelegateTarget(c, user, sn, cfg); err != nil {
-					rr.Problems = append(rr.Problems, fmt.Sprintf("only an admin can change %s", user))
+					rr.problem("", "admin_target", "only an admin can change %s", user)
 				}
 			}
 		}
@@ -475,23 +480,23 @@ func (s *Service) reviewRow(ctx context.Context, c *Caller, user string, row []s
 		rr.Status = "new"
 
 		if s.reservedName(user) {
-			rr.Problems = append(rr.Problems, reservedMsg(user))
+			rr.problem("username", "reserved", "%s", reservedMsg(user))
 		}
 
 		// Check invite permission
 		if !c.Admin && !c.Perms[PermInvite] {
-			rr.Problems = append(rr.Problems, "creating new users requires the invite permission")
+			rr.problem("", "needs_permission", "creating new users requires the invite permission")
 		}
 
 		// If new user has attrs, also needs edit_details
 		if attrsChanged && !c.Admin && !c.Perms[PermEditDetails] {
-			rr.Problems = append(rr.Problems, "creating users with custom fields requires both invite and edit_details permissions")
+			rr.problem("", "needs_permission", "creating users with custom fields requires both invite and edit_details permissions")
 		}
 
 		// Check for tombstone (delegates)
 		if !c.Admin {
 			if _, deleted := cfg.Deleted[lower]; deleted {
-				rr.Problems = append(rr.Problems, fmt.Sprintf("%s was deleted; an admin must re-create it", user))
+				rr.problem("username", "deleted", "%s was deleted; an admin must re-create it", user)
 			}
 		}
 
@@ -499,31 +504,36 @@ func (s *Service) reviewRow(ctx context.Context, c *Caller, user string, row []s
 		if displayNameCol >= 0 && displayNameCol < len(row) {
 			displayName := strings.TrimSpace(row[displayNameCol])
 			if displayName == "" {
-				rr.Problems = append(rr.Problems, "display_name is required for new users")
+				rr.problem("display_name", "required", "display_name is required for new users")
 			} else if utf8.RuneCountInString(displayName) > 128 {
-				rr.Problems = append(rr.Problems, "display_name must be at most 128 characters")
+				rr.problem("display_name", "too_long", "display_name must be at most 128 characters")
 			}
 		} else {
-			rr.Problems = append(rr.Problems, "display_name is required for new users")
+			rr.problem("display_name", "required", "display_name is required for new users")
 		}
 
 		if emailCol >= 0 && emailCol < len(row) {
 			email := strings.TrimSpace(row[emailCol])
 			if email == "" {
-				rr.Problems = append(rr.Problems, "email is required for new users")
+				rr.problem("email", "required", "email is required for new users")
 			} else if !strings.Contains(email, "@") {
-				rr.Problems = append(rr.Problems, "email must be a valid email address")
+				rr.problem("email", "invalid_email", "email must be a valid email address")
 			}
 		} else {
-			rr.Problems = append(rr.Problems, "email is required for new users")
+			rr.problem("email", "required", "email is required for new users")
 		}
 	}
 
 	return rr
 }
 
-func (s *Service) validateFieldValues(f Field, vals []string, sn *snapshot) []string {
-	var problems []string
+// checkFieldValues checks one custom field's file values. Each issue's
+// Text is field-local; the caller prefixes "field <name>: " and sets Field.
+func (s *Service) checkFieldValues(f Field, vals []string, sn *snapshot) []ReviewIssue {
+	var issues []ReviewIssue
+	add := func(code, format string, args ...any) {
+		issues = append(issues, ReviewIssue{Code: code, Text: fmt.Sprintf(format, args...)})
+	}
 
 	if len(vals) == 0 {
 		return nil
@@ -531,7 +541,7 @@ func (s *Service) validateFieldValues(f Field, vals []string, sn *snapshot) []st
 
 	// Check multi-valued constraint
 	if !f.Multi && len(vals) > 1 {
-		problems = append(problems, fmt.Sprintf("field is single-valued (got %d values)", len(vals)))
+		add("single_valued", "field is single-valued (got %d values)", len(vals))
 	}
 
 	switch f.Kind {
@@ -542,24 +552,24 @@ func (s *Service) validateFieldValues(f Field, vals []string, sn *snapshot) []st
 		}
 		for _, v := range vals {
 			if !allowed[strings.ToLower(v)] {
-				problems = append(problems, fmt.Sprintf("%q is not one of the allowed values", v))
+				add("not_allowed_value", "%q is not one of the allowed values", v)
 			}
 		}
 	case FieldKindPerson:
 		for _, v := range vals {
 			if _, ok := sn.users[strings.ToLower(v)]; !ok {
-				problems = append(problems, fmt.Sprintf("%q is not a known user", v))
+				add("unknown_person", "%q is not a known user", v)
 			}
 		}
 	case FieldKindText:
 		for _, v := range vals {
 			if utf8.RuneCountInString(v) > maxTextRunes {
-				problems = append(problems, fmt.Sprintf("%q is too long (max %d characters)", v, maxTextRunes))
+				add("too_long", "%q is too long (max %d characters)", v, maxTextRunes)
 			}
 		}
 	}
 
-	return problems
+	return issues
 }
 
 func stringSliceEqual(a, b []string) bool {

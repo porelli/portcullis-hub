@@ -914,3 +914,66 @@ func TestDirectoryDeepLinksOnPeople(t *testing.T) {
 		t.Errorf("createForm = %q", got)
 	}
 }
+
+// TestMCPImportReviewUnchanged (Plan 9a Task 1): import_review still
+// answers {header, rows, review} with each row's problems in today's
+// words (the issues added beside them change none), the same review the
+// route's JSON branch gives.
+func TestMCPImportReviewUnchanged(t *testing.T) {
+	e, _ := directoryToolEnv(t)
+	args := map[string]any{"header": []string{"Username", "display_name", "email"}, "rows": [][]string{{"zoe", "Zoe", "zoe.example.org"}, {"yan", "", ""}}}
+	txt, isErr, _ := e.tool(t, "import_review", args)
+	if isErr {
+		t.Fatalf("import_review: %s", txt)
+	}
+	type row struct {
+		User     string   `json:"user"`
+		Status   string   `json:"status"`
+		Problems []string `json:"problems"`
+	}
+	var got struct {
+		Header []string   `json:"header"`
+		Rows   [][]string `json:"rows"`
+		Review struct {
+			Rows []row `json:"rows"`
+		} `json:"review"`
+	}
+	if err := json.Unmarshal([]byte(txt), &got); err != nil {
+		t.Fatalf("import_review answer %q: %v", txt, err)
+	}
+	if strings.Join(got.Header, ",") != "username,display_name,email" || len(got.Rows) != 2 {
+		t.Errorf("header %q rows %q", got.Header, got.Rows)
+	}
+	want := map[string][]string{
+		"zoe": {"email must be a valid email address"},
+		"yan": {"display_name is required for new users", "email is required for new users"},
+	}
+	for _, r := range got.Review.Rows {
+		if w, ok := want[r.User]; ok {
+			if strings.Join(r.Problems, "|") != strings.Join(w, "|") {
+				t.Errorf("%s problems = %q, want %q", r.User, r.Problems, w)
+			}
+			delete(want, r.User)
+		}
+	}
+	if len(want) != 0 {
+		t.Errorf("rows missing from the review: %v (%s)", want, txt)
+	}
+
+	// The route's JSON branch gives the same review.
+	body, _ := json.Marshal(args)
+	code, httpBody := e.do(t, "root", "POST", "/api/directory/import/review", string(body))
+	if code != 200 {
+		t.Fatalf("http import review = %d %s", code, httpBody)
+	}
+	var viaHTTP, viaTool map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(httpBody), &viaHTTP); err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal([]byte(txt), &viaTool); err != nil {
+		t.Fatal(err)
+	}
+	if string(viaHTTP["review"]) != string(viaTool["review"]) {
+		t.Errorf("tool review %s, http review %s", viaTool["review"], viaHTTP["review"])
+	}
+}
