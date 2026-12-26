@@ -366,3 +366,69 @@ func TestOpenAPIVPNSession(t *testing.T) {
 	s := op.Responses["200"].Content["application/json"].Schema
 	checkSchema(t, spec, "GET /vpn/api/session 200", s, reflect.TypeOf(vpnSessionView{}))
 }
+
+// vpnRenewWire is the renew body as the page sends it: vpnAddBody without
+// the name (the handler refuses a name).
+type vpnRenewWire struct {
+	PublicKey    string `json:"public_key"`
+	Code         string `json:"code"`
+	CodeVerifier string `json:"code_verifier"`
+	Nonce        string `json:"nonce"`
+}
+
+// TestOpenAPIVPNDevices: the VPN page's five device routes are typed
+// (Plan 9g), each answer and body against the handler's Go type.
+func TestOpenAPIVPNDevices(t *testing.T) {
+	spec := loadOpenAPI(t)
+	ty := reflect.TypeOf
+	var renameBody struct {
+		Name string `json:"name"`
+	}
+	for _, c := range []struct {
+		method, path, status string
+		resp, req            reflect.Type
+	}{
+		{"get", "/vpn/api/devices", "200", ty(vpnDevicesPage{}), nil},
+		{"post", "/vpn/api/devices", "201", ty(hub.VPNDeviceConfig{}), ty(vpnAddBody{})},
+		{"put", "/vpn/api/devices/{id}", "204", nil, ty(renameBody)},
+		{"delete", "/vpn/api/devices/{id}", "204", nil, nil},
+		{"post", "/vpn/api/devices/{id}/renew", "200", ty(hub.VPNDeviceConfig{}), ty(vpnRenewWire{})},
+	} {
+		k := strings.ToUpper(c.method) + " " + c.path
+		op, ok := spec.Paths[c.path][c.method]
+		if !ok {
+			t.Errorf("spec lacks %s", k)
+			continue
+		}
+		if op.Schema == "todo" {
+			t.Errorf("%s is still x-portcullis-schema: todo", k)
+		}
+		resp, ok := op.Responses[c.status]
+		switch {
+		case !ok:
+			t.Errorf("%s: no %s answer", k, c.status)
+		case c.resp == nil:
+			if len(resp.Content) != 0 {
+				t.Errorf("%s %s: a body, the handler writes none", k, c.status)
+			}
+		case resp.Content["application/json"].Schema == nil:
+			t.Errorf("%s: no %s application/json answer", k, c.status)
+		default:
+			checkSchema(t, spec, k+" "+c.status, resp.Content["application/json"].Schema, c.resp)
+		}
+		if c.req == nil {
+			if len(op.RequestBody.Content) != 0 {
+				t.Errorf("%s: a request body, the handler reads none", k)
+			}
+			continue
+		}
+		if !op.RequestBody.Required {
+			t.Errorf("%s: requestBody.required = false, the handler refuses a missing body", k)
+		}
+		if rs := op.RequestBody.Content["application/json"].Schema; rs == nil {
+			t.Errorf("%s: no application/json request body", k)
+		} else {
+			checkSchema(t, spec, k+" request", rs, c.req)
+		}
+	}
+}

@@ -10,6 +10,12 @@ export type SessionRoles = components['schemas']['SessionRoles'];
 
 /** GET /vpn/api/session: the VPN page's reduced session, off the VPN (Plan 9g; contract §5.1). */
 export type VPNSession = components['schemas']['VPNSession'];
+/** The VPN page's own devices (GET/POST /vpn/api/devices…; Plan 9g). */
+export type VPNDevicesPage = components['schemas']['VPNDevicesPage'];
+export type VPNDeviceView = components['schemas']['VPNDeviceView'];
+export type VPNDeviceConfig = components['schemas']['VPNDeviceConfig'];
+export type VPNAddBody = components['schemas']['VPNAddBody'];
+export type VPNRenewBody = components['schemas']['VPNRenewBody'];
 
 /** Settings → Sign-in types (Plan 7a Task 1; contract §8.1). */
 export type SignInView = components['schemas']['SignInView'];

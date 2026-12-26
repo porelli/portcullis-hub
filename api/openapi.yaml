@@ -7971,13 +7971,20 @@ paths:
       operationId: getVpnApiDevices
       tags: [vpn]
       x-portcullis-listener: people
-      x-portcullis-schema: todo
+      summary: The caller's own VPN devices and the page's fresh sign-in client
+      description: >-
+        People listener only (contract §5.1 "VPN page"). No key material.
+        fresh_auth is null when no fresh sign-in can start (no client, or
+        impersonating). 200 with Cache-Control: no-store.
       responses:
         "200":
-          description: OK (schema todo)
+          description: The caller's devices.
+          headers:
+            Cache-Control:
+              schema: {type: string, const: no-store}
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/VPNDevicesPage"}
         default:
           description: An error
           headers:
@@ -7990,18 +7997,27 @@ paths:
       operationId: postVpnApiDevices
       tags: [vpn]
       x-portcullis-listener: people
-      x-portcullis-schema: todo
+      summary: Add a built-in device (the public key and a fresh sign-in proof)
+      description: >-
+        The private key never leaves the browser: the body is exactly the
+        name, the public key and the proof. 201 with the configuration's
+        server half (no-store; the page builds the text). 409 when the VPN
+        is off or at the device limit, 403 when not allowed, 503 when the
+        directory is unavailable.
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
-            schema: {}
+            schema: {$ref: "#/components/schemas/VPNAddBody"}
       responses:
-        "200":
-          description: OK (schema todo)
+        "201":
+          description: The new device's configuration (no private key).
+          headers:
+            Cache-Control:
+              schema: {type: string, const: no-store}
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/VPNDeviceConfig"}
         default:
           description: An error
           headers:
@@ -8015,20 +8031,17 @@ paths:
       operationId: putVpnApiDevicesById
       tags: [vpn]
       x-portcullis-listener: people
-      x-portcullis-schema: todo
+      summary: Rename one of the caller's built-in devices
       parameters:
         - {name: id, in: path, required: true, schema: {type: string}}
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
-            schema: {}
+            schema: {$ref: "#/components/schemas/VPNRenameBody"}
       responses:
-        "200":
-          description: OK (schema todo)
-          content:
-            application/json:
-              schema: {}
+        "204":
+          description: Renamed (only the label changes).
         default:
           description: An error
           headers:
@@ -8041,15 +8054,13 @@ paths:
       operationId: deleteVpnApiDevicesById
       tags: [vpn]
       x-portcullis-listener: people
-      x-portcullis-schema: todo
+      summary: Remove one of the caller's built-in devices
+      description: 404 for a device that isn't the caller's.
       parameters:
         - {name: id, in: path, required: true, schema: {type: string}}
       responses:
-        "200":
-          description: OK (schema todo)
-          content:
-            application/json:
-              schema: {}
+        "204":
+          description: Removed.
         default:
           description: An error
           headers:
@@ -8063,20 +8074,27 @@ paths:
       operationId: postVpnApiDevicesByIdRenew
       tags: [vpn]
       x-portcullis-listener: people
-      x-portcullis-schema: todo
+      summary: Renew one of the caller's built-in devices with a new public key
+      description: >-
+        The body is exactly the public key and a fresh sign-in proof (a name
+        is refused: a renewal keeps it). 200 with the new configuration's
+        server half (no-store).
       parameters:
         - {name: id, in: path, required: true, schema: {type: string}}
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
-            schema: {}
+            schema: {$ref: "#/components/schemas/VPNRenewBody"}
       responses:
         "200":
-          description: OK (schema todo)
+          description: The renewed device's configuration (no private key).
+          headers:
+            Cache-Control:
+              schema: {type: string, const: no-store}
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/VPNDeviceConfig"}
         default:
           description: An error
           headers:
@@ -8578,6 +8596,81 @@ components:
               enum: [impersonating, unavailable]
             - type: "null"
       required: [available, why]
+    VPNDevicesPage:
+      type: object
+      description: GET /vpn/api/devices (vpnDevicesPage) — the caller's devices and the page's fresh sign-in client.
+      additionalProperties: false
+      properties:
+        devices: {type: array, items: {$ref: "#/components/schemas/VPNDeviceView"}}
+        fresh_auth:
+          oneOf:
+            - $ref: "#/components/schemas/FreshAuthInfo"
+            - type: "null"
+      required: [devices, fresh_auth]
+    VPNDeviceView:
+      type: object
+      description: >-
+        One of the caller's VPN devices (hub.VPNDeviceView, §5.1). No key
+        material. managed: a built-in device (rename, renew and remove
+        here); otherwise manage links to the provider instance's VPN tab.
+      additionalProperties: false
+      properties:
+        id: {type: string}
+        provider: {type: string}
+        provider_label:
+          type: string
+          description: The provider instance's name, or "Built-in (WireGuard)".
+        name: {type: string}
+        address: {type: string}
+        last_seen: {oneOf: [{type: string, format: date-time}, {type: "null"}]}
+        expires: {oneOf: [{type: string, format: date-time}, {type: "null"}]}
+        online: {type: boolean}
+        managed: {type: boolean}
+        manage: {$ref: "#/components/schemas/RouteLink"}
+      required: [id, provider, provider_label, name, address, last_seen, expires, online, managed]
+    VPNDeviceConfig:
+      type: object
+      description: >-
+        The server half of a device's WireGuard configuration
+        (hub.VPNDeviceConfig): never a private key and never the config
+        text (the page builds it with the key it made).
+      additionalProperties: false
+      properties:
+        address: {type: string}
+        server_public_key: {type: string}
+        endpoint: {type: string}
+        allowed_ips: {type: string}
+        dns: {type: string}
+        mtu: {type: integer}
+      required: [address, server_public_key, endpoint, allowed_ips, dns, mtu]
+    VPNAddBody:
+      type: object
+      description: POST /vpn/api/devices — the name, the public key and the fresh sign-in proof, never a private key.
+      additionalProperties: false
+      properties:
+        name: {type: string, minLength: 1, maxLength: 64}
+        public_key: {type: string, description: The device's X25519 public key (32 bytes, base64).}
+        code: {type: string}
+        code_verifier: {type: string}
+        nonce: {type: string}
+      required: [name, public_key, code, code_verifier, nonce]
+    VPNRenewBody:
+      type: object
+      description: POST /vpn/api/devices/{id}/renew — the new public key and the fresh sign-in proof (no name).
+      additionalProperties: false
+      properties:
+        public_key: {type: string, description: The device's new X25519 public key (32 bytes, base64).}
+        code: {type: string}
+        code_verifier: {type: string}
+        nonce: {type: string}
+      required: [public_key, code, code_verifier, nonce]
+    VPNRenameBody:
+      type: object
+      description: PUT /vpn/api/devices/{id} — the new label.
+      additionalProperties: false
+      properties:
+        name: {type: string, minLength: 1, maxLength: 64}
+      required: [name]
     SessionRoles:
       type: object
       description: >-

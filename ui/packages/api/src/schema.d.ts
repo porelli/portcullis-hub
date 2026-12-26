@@ -4644,8 +4644,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * The caller's own VPN devices and the page's fresh sign-in client
+         * @description People listener only (contract §5.1 "VPN page"). No key material. fresh_auth is null when no fresh sign-in can start (no client, or impersonating). 200 with Cache-Control: no-store.
+         */
         get: operations["getVpnApiDevices"];
         put?: never;
+        /**
+         * Add a built-in device (the public key and a fresh sign-in proof)
+         * @description The private key never leaves the browser: the body is exactly the name, the public key and the proof. 201 with the configuration's server half (no-store; the page builds the text). 409 when the VPN is off or at the device limit, 403 when not allowed, 503 when the directory is unavailable.
+         */
         post: operations["postVpnApiDevices"];
         delete?: never;
         options?: never;
@@ -4661,8 +4669,13 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
+        /** Rename one of the caller's built-in devices */
         put: operations["putVpnApiDevicesById"];
         post?: never;
+        /**
+         * Remove one of the caller's built-in devices
+         * @description 404 for a device that isn't the caller's.
+         */
         delete: operations["deleteVpnApiDevicesById"];
         options?: never;
         head?: never;
@@ -4678,6 +4691,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Renew one of the caller's built-in devices with a new public key
+         * @description The body is exactly the public key and a fresh sign-in proof (a name is refused: a renewal keeps it). 200 with the new configuration's server half (no-store).
+         */
         post: operations["postVpnApiDevicesByIdRenew"];
         delete?: never;
         options?: never;
@@ -4976,6 +4993,55 @@ export interface components {
             available: boolean;
             /** @description null when available, else the reason. */
             why: ("impersonating" | "unavailable") | null;
+        };
+        /** @description GET /vpn/api/devices (vpnDevicesPage) — the caller's devices and the page's fresh sign-in client. */
+        VPNDevicesPage: {
+            devices: components["schemas"]["VPNDeviceView"][];
+            fresh_auth: components["schemas"]["FreshAuthInfo"] | null;
+        };
+        /** @description One of the caller's VPN devices (hub.VPNDeviceView, §5.1). No key material. managed: a built-in device (rename, renew and remove here); otherwise manage links to the provider instance's VPN tab. */
+        VPNDeviceView: {
+            id: string;
+            provider: string;
+            /** @description The provider instance's name, or "Built-in (WireGuard)". */
+            provider_label: string;
+            name: string;
+            address: string;
+            last_seen: string | null;
+            expires: string | null;
+            online: boolean;
+            managed: boolean;
+            manage?: components["schemas"]["RouteLink"];
+        };
+        /** @description The server half of a device's WireGuard configuration (hub.VPNDeviceConfig): never a private key and never the config text (the page builds it with the key it made). */
+        VPNDeviceConfig: {
+            address: string;
+            server_public_key: string;
+            endpoint: string;
+            allowed_ips: string;
+            dns: string;
+            mtu: number;
+        };
+        /** @description POST /vpn/api/devices — the name, the public key and the fresh sign-in proof, never a private key. */
+        VPNAddBody: {
+            name: string;
+            /** @description The device's X25519 public key (32 bytes */
+            public_key: string;
+            code: string;
+            code_verifier: string;
+            nonce: string;
+        };
+        /** @description POST /vpn/api/devices/{id}/renew — the new public key and the fresh sign-in proof (no name). */
+        VPNRenewBody: {
+            /** @description The device's new X25519 public key (32 bytes */
+            public_key: string;
+            code: string;
+            code_verifier: string;
+            nonce: string;
+        };
+        /** @description PUT /vpn/api/devices/{id} — the new label. */
+        VPNRenameBody: {
+            name: string;
         };
         /** @description The caller's own roles (GET /api/directory/me's admin and perms on people; an administrator's on the Hub; none without a directory). */
         SessionRoles: {
@@ -19453,13 +19519,14 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The caller's devices. */
             200: {
                 headers: {
+                    "Cache-Control"?: "no-store";
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["VPNDevicesPage"];
                 };
             };
             /** @description An error */
@@ -19482,19 +19549,20 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": components["schemas"]["VPNAddBody"];
             };
         };
         responses: {
-            /** @description OK (schema todo) */
-            200: {
+            /** @description The new device's configuration (no private key). */
+            201: {
                 headers: {
+                    "Cache-Control"?: "no-store";
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["VPNDeviceConfig"];
                 };
             };
             /** @description An error */
@@ -19519,20 +19587,18 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": components["schemas"]["VPNRenameBody"];
             };
         };
         responses: {
-            /** @description OK (schema todo) */
-            200: {
+            /** @description Renamed (only the label changes). */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": unknown;
-                };
+                content?: never;
             };
             /** @description An error */
             default: {
@@ -19558,14 +19624,12 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
-            200: {
+            /** @description Removed. */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": unknown;
-                };
+                content?: never;
             };
             /** @description An error */
             default: {
@@ -19589,19 +19653,20 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": components["schemas"]["VPNRenewBody"];
             };
         };
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The renewed device's configuration (no private key). */
             200: {
                 headers: {
+                    "Cache-Control"?: "no-store";
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["VPNDeviceConfig"];
                 };
             };
             /** @description An error */
