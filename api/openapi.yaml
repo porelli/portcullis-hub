@@ -11534,7 +11534,7 @@ components:
         subject: {type: string}
         group: {type: string}
         until: {type: string, description: RFC 3339; absent for never or none.}
-        reason: {type: string}
+        reason: {type: string, description: "group.exception add: the reason; group.add_member/remove_member: the Hub's own note (account deleted)."}
         include: {type: boolean}
         joined: {type: boolean}
         cause: {type: string, enum: [rule, exception, exception_expired, membership_expired, reverted]}

@@ -99,6 +99,12 @@ describe('person history words', () => {
     expect(g({ kind: 'group.rule', op: 'set', rule: 'city = "Milan"' })).toBe('changed the rule to city = "Milan"');
     expect(g({ kind: 'group.expiry', subject: 'bob' })).toBe('removed the end of bob');
     expect(g({ kind: 'group.remove_member', subject: 'bob' })).toBe('removed bob');
+    expect(g({ kind: 'group.remove_member', subject: 'bob', reason: 'account deleted' })).toBe(
+      'removed bob (account deleted)'
+    );
+    expect(g({ kind: 'group.add_member', subject: 'bob', reason: 'account created' })).toBe(
+      'added bob (account created)'
+    );
     expect(g({ kind: 'group.allow_any_field', op: 'on' })).toBe(
       "turned on “Allow any profile field in this group's rule”"
     );

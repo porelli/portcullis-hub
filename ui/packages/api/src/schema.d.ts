@@ -7092,6 +7092,7 @@ export interface components {
             group?: string;
             /** @description RFC 3339; absent for never or none. */
             until?: string;
+            /** @description group.exception add: the reason; group.add_member/remove_member: the Hub's own note (account deleted). */
             reason?: string;
             include?: boolean;
             joined?: boolean;

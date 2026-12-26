@@ -10,7 +10,8 @@ import (
 // canEnv: root and gina are administrators; dana holds edit_details,
 // invite, remove and sign_in_help through "helpers" (hank is the other
 // member); carol was created by dana and has a verified email; bob is
-// ordinary; "admin" is the bootstrap admin; family is a manual group.
+// ordinary; "admin" is the bootstrap admin; portcullis-hooks is a reserved
+// internal account; family is a manual group.
 func canEnv(t *testing.T) *env {
 	t.Helper()
 	e := newEnv(t)
@@ -37,6 +38,7 @@ func canEnv(t *testing.T) *env {
 	e.ll.AddUser("carol", "carol@example.org", "Carol", "")
 	e.ll.AddUser("bob", "bob@example.org", "Bob", "")
 	e.ll.AddUser("admin", "admin@example.org", "Admin", "", "lldap_admin")
+	e.ll.AddUser("portcullis-hooks", "hooks@example.org", "Hooks", "")
 	if err := e.svc.MarkEmailVerified(ctx, asRoot, "carol"); err != nil {
 		t.Fatal(err)
 	}
@@ -76,7 +78,7 @@ func canOf(t *testing.T, e *env, caller, target string) (directory.PersonCan, bo
 // operation succeeds, run on a fresh copy of the same directory.
 func TestPersonCanMatchesAuthorize(t *testing.T) {
 	callers := []string{"root", "dana", "bob"}
-	targets := []string{"bob", "carol", "gina", "hank", "dana", "admin"}
+	targets := []string{"bob", "carol", "gina", "hank", "dana", "admin", "portcullis-hooks"}
 	display := "New Name"
 	runs := map[string]func(e *env, c *directory.Caller, u string) error{
 		"edit": func(e *env, c *directory.Caller, u string) error {

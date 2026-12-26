@@ -71,16 +71,37 @@ describe('<EditDetailsSheet>', () => {
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('not allowed: city is out of range');
     expect(alert.id).toBe('pu-err-city');
-    expect(puts).toEqual([
-      'user {"email":"bob@example.org","display_name":"Bob R."}',
-      'details {"attrs":{"city":["Lyon"]}}',
-    ]);
+    expect(puts).toEqual(['user {"display_name":"Bob R."}', 'details {"attrs":{"city":["Lyon"]}}']);
     expect(closed).toEqual([]);
 
     // Accepted: only the details again would go; it closes.
     detailsAnswer = () => json({});
     await user.click(dlg.querySelector<HTMLElement>('[data-act="save-user"]')!);
     await waitFor(() => expect(closed).toEqual([false]));
+  });
+
+  it('a person with no email can be renamed: the body has no email', async () => {
+    const puts: string[] = [];
+    const noEmail = { ...BOB(ALL), email: '', email_verified: false };
+    mockApi({
+      'GET /api/session': () => json(SESSIONS.alice),
+      'GET /api/directory': () => json(directory('alice', [noEmail])),
+      'PUT /api/directory/users/bob': async (r) => {
+        puts.push(await r.text());
+        return json({});
+      },
+    });
+    const closed: boolean[] = [];
+    const user = userEvent.setup();
+    renderWithSession(
+      <EditDetailsSheet user={noEmail} fields={FIELDS} viewerAdmin open onOpenChange={(o) => closed.push(o)} />
+    );
+    const dlg = await screen.findByRole('dialog', { name: 'Edit details of bob' });
+    await user.clear(dlg.querySelector('#pu-display')!);
+    await user.type(dlg.querySelector('#pu-display')!, 'Bob R.');
+    await user.click(dlg.querySelector<HTMLElement>('[data-act="save-user"]')!);
+    await waitFor(() => expect(closed).toEqual([false]));
+    expect(puts).toEqual(['{"display_name":"Bob R."}']);
   });
 
   it('a delegate: admin-only fields disabled with the note; a forged can still meets the server', async () => {

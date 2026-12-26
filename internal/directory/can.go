@@ -43,7 +43,7 @@ func (s *Service) can(c *Caller, u UserView, sn *snapshot, cfg *Config, invites 
 	out.AddToGroup = c.Admin
 	out.Apps, out.History = c.Admin, c.Admin
 	perm := helpPerm(c, PermInvite)
-	out.Invite = invites && ok(perm) && !s.isAdmin(sn, name) && checkInviteName(name) == nil
+	out.Invite = invites && ok(perm) && !s.isAdmin(sn, name) && !s.reservedName(name) && checkInviteName(name) == nil
 	if out.Invite && !c.Admin && perm != PermSignInHelp {
 		// SendInvite: an invite holder re-invites only an account a
 		// delegate created (the keyless check needs Keycloak: the

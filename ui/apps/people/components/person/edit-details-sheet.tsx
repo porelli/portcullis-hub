@@ -104,7 +104,12 @@ export function EditDetailsSheet({ user, fields, viewerAdmin, open, onOpenChange
     try {
       const path = `/api/directory/users/${encodeURIComponent(u)}`;
       if (basicChanged) {
-        await requestJSON(path, { method: 'PUT', body: { email: email.trim(), display_name: display.trim() } });
+        // Only what changed: a person with no email can still be renamed
+        // (the Hub refuses an empty email).
+        const body: { email?: string; display_name?: string } = {};
+        if (email.trim() !== (user.email || '')) body.email = email.trim();
+        if (display.trim() !== (user.display_name || '')) body.display_name = display.trim();
+        await requestJSON(path, { method: 'PUT', body });
       }
       if (Object.keys(changedAttrs).length) {
         await requestJSON(`${path}/details`, { method: 'PUT', body: { attrs: changedAttrs } });

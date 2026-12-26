@@ -17,8 +17,8 @@ type HistoryEntry struct {
 	Kind    string `json:"kind,omitempty"`
 	Subject string `json:"subject,omitempty"` // the person the entry is about
 	Group   string `json:"group,omitempty"`
-	Until   string `json:"until,omitempty"` // RFC 3339; "" for never or none
-	Reason  string `json:"reason,omitempty"`
+	Until   string `json:"until,omitempty"`   // RFC 3339; "" for never or none
+	Reason  string `json:"reason,omitempty"`  // group.exception add: the reason; group.add_member/remove_member: why the Hub did it ("account deleted")
 	Include *bool  `json:"include,omitempty"` // group.exception add: added (true) or kept out (false)
 	Joined  *bool  `json:"joined,omitempty"`  // group.sync: joined (+) or left (-)
 	Cause   string `json:"cause,omitempty"`   // group.sync: rule | exception | exception_expired | membership_expired | reverted
@@ -43,7 +43,25 @@ var (
 	histUserUntil    = regexp.MustCompile(`^user=(\S+) until=(\S+)`)
 	histConvert      = regexp.MustCompile(`^convert rule=([\s\S]*?)(?: keep=\S*)?(?: \(stale review\))?$`)
 	histRule         = regexp.MustCompile(`^rule=([\s\S]*)$`)
+	// histMember is a member change's plain detail: "bob", or the Hub's
+	// own "bob (account created|account deleted|<cause>)".
+	histMember = regexp.MustCompile(`^(\S+)(?: \(([^()]*)\))?$`)
 )
+
+// histDetail is d without the "; confirmation <id>" an AI change appends
+// (Actor.AuditDetail), so the confirmation never reads as part of a reason
+// or a name.
+func histDetail(d string) string {
+	if id, ok := strings.CutPrefix(d, "confirmation "); ok && id != "" && !strings.Contains(id, " ") {
+		return ""
+	}
+	if i := strings.LastIndex(d, "; confirmation "); i >= 0 {
+		if id := d[i+len("; confirmation "):]; id != "" && !strings.Contains(id, " ") {
+			return d[:i]
+		}
+	}
+	return d
+}
 
 // histCauses are group.sync's causes (the detail after its + or -).
 var histCauses = map[string]string{
@@ -71,7 +89,7 @@ func ParseHistory(e AuditEntry) HistoryEntry {
 		return h
 	}
 	h.Kind = e.Action
-	d := e.Detail
+	d := histDetail(e.Detail)
 	if !strings.HasPrefix(e.Action, "group.") {
 		h.Subject = e.Target
 		return h
@@ -104,12 +122,12 @@ func ParseHistory(e AuditEntry) HistoryEntry {
 	case "group.add_member", "group.expiry":
 		if m := histUserUntil.FindStringSubmatch(d); m != nil {
 			h.Subject, h.Until = m[1], histUntil(m[2])
-		} else if e.Action == "group.add_member" && d != "" && !strings.ContainsAny(d, " =") {
-			h.Subject = d
+		} else if m := histMember.FindStringSubmatch(d); m != nil && e.Action == "group.add_member" && !strings.Contains(m[1], "=") {
+			h.Subject, h.Reason = m[1], m[2]
 		}
 	case "group.remove_member":
-		if d != "" && !strings.ContainsAny(d, " =") {
-			h.Subject = d
+		if m := histMember.FindStringSubmatch(d); m != nil && !strings.Contains(m[1], "=") {
+			h.Subject, h.Reason = m[1], m[2]
 		}
 	case "group.allow_any_field":
 		h.Op = "off"

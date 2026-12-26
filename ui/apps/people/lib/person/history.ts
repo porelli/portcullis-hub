@@ -78,9 +78,9 @@ function groupWords(e: DirHistoryEntry, day: DayFn): string {
       if (e.op === 'set') return `changed the rule to ${str(e.rule)}`;
       return 'changed the rule';
     case 'group.add_member':
-      return `added ${s || 'someone'}${s ? until : ''}`;
+      return `added ${s || 'someone'}${s ? until : ''}${s && str(e.reason) ? ` (${str(e.reason)})` : ''}`;
     case 'group.remove_member':
-      return `removed ${s || 'someone'}`;
+      return `removed ${s || 'someone'}${s && str(e.reason) ? ` (${str(e.reason)})` : ''}`;
     case 'group.expiry':
       if (!s) return 'changed an end';
       return str(e.until) ? `set the end of ${s} to ${day(e.until)}` : `removed the end of ${s}`;
