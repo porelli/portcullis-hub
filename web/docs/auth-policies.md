@@ -309,7 +309,14 @@ top bar, **Sign-in methods** on the portal, and every "Set up …" and
       app** below (hidden once you have 3; "ask your admin for a setup link"
       when your sign-in is too weak to add one). Add and Replace open
       Keycloak's QR-code page in a sign-in popup; Replace keeps the old app
-      working until the new one's first code is accepted. Remove opens
+      working until the new one's first code is accepted. Keycloak's page
+      has a **Sign out other sessions** box: unticked when you add an app
+      (Keycloak's default), ticked when you replace one, because a replaced
+      app usually means a lost or compromised phone. Leave it ticked to end
+      every other session of yours once the new app's code is accepted (this
+      browser stays signed in), or untick it to keep them. After a wrong
+      code the page shows the default again: check the box before you
+      retry. Remove opens
       Keycloak's own confirmation, and before that the page lists the apps
       that would then need a stronger sign-in. New ones are called
       "Authenticator &lt;date time&gt;". The account console's

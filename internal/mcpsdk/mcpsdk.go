@@ -1,5 +1,5 @@
 // Package mcpsdk is the one place the Hub touches the official MCP Go SDK
-// (github.com/modelcontextprotocol/go-sdk, pinned v1.8.0, the gate's
+// (github.com/modelcontextprotocol/go-sdk, pinned v1.9.1, the gate's
 // version; preflight G18) and its JSON Schema library, so a later SDK
 // version has one place to change. The Hub's MCP (contract §15.10) is a
 // stateless Streamable HTTP server: Handler builds it.
@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"math"
 	"net/http"
 	"reflect"
 	"slices"
@@ -76,6 +77,13 @@ var ErrResourceNotFound = mcp.ResourceNotFoundError
 
 // NewServer is a server with tools, resources and prompts, none of which
 // announces list changes (a stateless server can't send them).
+//
+// Its lists are never paged (PageSize = pageSize, far above any list the
+// Hub has), so it never issues a nextCursor, and the Hub accepts only
+// cursors it issued: none. RefuseCursors is its innermost receiving
+// middleware, so a list request with a cursor is refused before the
+// SDK's list handler reads the cursor, whatever middleware the caller
+// adds around it (Handler refuses it earlier still).
 func NewServer(name, title string) *Server {
 	s := mcp.NewServer(&mcp.Implementation{Name: name, Title: title, Version: "1"}, &mcp.ServerOptions{
 		Capabilities: &mcp.ServerCapabilities{
@@ -84,8 +92,49 @@ func NewServer(name, title string) *Server {
 			Prompts:   &mcp.PromptCapabilities{},
 		},
 		SupportedProtocolVersions: SupportedProtocols, // G18
+		PageSize:                  pageSize,
 	})
+	s.AddReceivingMiddleware(RefuseCursors)
 	return s
+}
+
+// pageSize is the servers' page size: one page holds every item.
+const pageSize = math.MaxInt32
+
+// ErrCursor is the JSON-RPC error of a request that carries a cursor
+// (invalid params: the Hub accepts only cursors it issued, and it issues
+// none).
+var ErrCursor = &jsonrpc.Error{Code: jsonrpc.CodeInvalidParams, Message: "invalid cursor: the Hub accepts only cursors it issued"}
+
+// RefuseCursors is receiving middleware that refuses, with ErrCursor,
+// every request whose params carry a non-empty Cursor (tools/list,
+// resources/list, resources/templates/list, prompts/list and any other
+// paginated method), before next — the SDK's list handler — reads it.
+func RefuseCursors(next MethodHandler) MethodHandler {
+	return func(ctx context.Context, method string, req Request) (Result, error) {
+		if req != nil && paramsCursor(req.GetParams()) != "" {
+			return nil, ErrCursor
+		}
+		return next(ctx, method, req)
+	}
+}
+
+// paramsCursor is p's Cursor field ("" when it has none).
+func paramsCursor(p any) string {
+	v := reflect.ValueOf(p)
+	for v.Kind() == reflect.Pointer || v.Kind() == reflect.Interface {
+		if v.IsNil() {
+			return ""
+		}
+		v = v.Elem()
+	}
+	if v.Kind() != reflect.Struct {
+		return ""
+	}
+	if f := v.FieldByName("Cursor"); f.IsValid() && f.Kind() == reflect.String {
+		return f.String()
+	}
+	return ""
 }
 
 // MaxRequestBytes bounds a request body (§15.9: the gate's own cap).
@@ -117,6 +166,19 @@ func Handler(server func(*http.Request) *Server) http.Handler {
 				http.Error(w, "failed to read body", http.StatusBadRequest)
 				return
 			}
+			// Before the SDK reads the body: the Hub accepts only cursors
+			// it issued (none; see NewServer).
+			switch v, id := bodyCursor(body); v {
+			case bodyCursorSingle:
+				writeRPCErrorID(w, http.StatusOK, id, ErrCursor.Code, ErrCursor.Message)
+				return
+			case bodyCursorBatch:
+				writeRPCError(w, http.StatusBadRequest, ErrCursor.Code, ErrCursor.Message)
+				return
+			case bodyInvalid:
+				writeRPCError(w, http.StatusBadRequest, jsonrpc.CodeParseError, "parse error")
+				return
+			}
 			if !protocolOK(r.Header, body) {
 				writeRPCError(w, http.StatusBadRequest, CodeUnsupportedProtocolVersion, "unsupported protocol version")
 				return
@@ -134,6 +196,12 @@ func protocolOK(h http.Header, body []byte) bool {
 	vals := h.Values("Mcp-Protocol-Version")
 	if len(vals) > 1 || (len(vals) == 1 && !slices.Contains(SupportedProtocols, vals[0])) {
 		return false
+	}
+	if b := bytes.TrimLeft(body, " \t\r\n"); len(b) > 0 && b[0] == '[' {
+		// A JSON-RPC batch names its version in the header too (else the
+		// SDK would read it as 2025-03-26, which allows batches); every
+		// supported version refuses batches (the SDK answers 400).
+		return len(vals) == 1
 	}
 	msg, err := jsonrpc.DecodeMessage(body)
 	if err != nil {
@@ -156,10 +224,145 @@ func protocolOK(h http.Header, body []byte) bool {
 }
 
 func writeRPCError(w http.ResponseWriter, status int, code int64, msg string) {
+	writeRPCErrorID(w, status, nil, code, msg)
+}
+
+// writeRPCErrorID answers the JSON-RPC error with id (nil = null).
+func writeRPCErrorID(w http.ResponseWriter, status int, id json.RawMessage, code int64, msg string) {
+	var idv any
+	if len(id) > 0 {
+		idv = id
+	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
-	b, _ := json.Marshal(map[string]any{"jsonrpc": "2.0", "id": nil, "error": map[string]any{"code": code, "message": msg}})
+	b, _ := json.Marshal(map[string]any{"jsonrpc": "2.0", "id": idv, "error": map[string]any{"code": code, "message": msg}})
 	w.Write(b)
+}
+
+// What bodyCursor found.
+const (
+	bodyOK           = iota
+	bodyCursorSingle // one message with a cursor
+	bodyCursorBatch  // a batch with a cursor in some message
+	bodyInvalid      // not exactly one JSON value
+)
+
+// bodyCursor walks a request body's JSON tokens (never decoding a
+// cursor): does some message — the body itself, or an element of a
+// batch — have a member whose name matches "params" ignoring case,
+// holding a member matching "cursor" ignoring case whose value isn't ""
+// or null? Every duplicate is checked (the SDK's JSON reader takes the
+// last one and matches names exactly, so this is stricter). A body that
+// isn't exactly one valid JSON value is bodyInvalid (fail closed). id is
+// a single message's id.
+func bodyCursor(body []byte) (verdict int, id json.RawMessage) {
+	dec := json.NewDecoder(bytes.NewReader(body))
+	tok, err := dec.Token()
+	if err != nil {
+		return bodyInvalid, nil
+	}
+	switch tok {
+	case json.Delim('{'):
+		bad, id, err := messageCursor(dec)
+		switch {
+		case err != nil || trailing(dec):
+			return bodyInvalid, nil
+		case bad:
+			return bodyCursorSingle, id
+		}
+		return bodyOK, nil
+	case json.Delim('['):
+		bad := false
+		for dec.More() {
+			t, err := dec.Token()
+			if err != nil {
+				return bodyInvalid, nil
+			}
+			switch t {
+			case json.Delim('{'):
+				b, _, err := messageCursor(dec)
+				if err != nil {
+					return bodyInvalid, nil
+				}
+				bad = bad || b
+			case json.Delim('['):
+				return bodyInvalid, nil // nested arrays are no batch
+			}
+			// A scalar: no message, no cursor (the SDK refuses it).
+		}
+		if _, err := dec.Token(); err != nil || trailing(dec) {
+			return bodyInvalid, nil
+		}
+		if bad {
+			return bodyCursorBatch, nil
+		}
+		return bodyOK, nil
+	}
+	// A scalar: no message (the SDK refuses it).
+	if trailing(dec) {
+		return bodyInvalid, nil
+	}
+	return bodyOK, nil
+}
+
+// trailing reports whether dec has anything but white space left.
+func trailing(dec *json.Decoder) bool {
+	_, err := dec.Token()
+	return err != io.EOF
+}
+
+// messageCursor reads one object's members (its '{' already read).
+func messageCursor(dec *json.Decoder) (bad bool, id json.RawMessage, err error) {
+	for dec.More() {
+		k, err := dec.Token()
+		if err != nil {
+			return false, nil, err
+		}
+		key, _ := k.(string)
+		var v json.RawMessage
+		if err := dec.Decode(&v); err != nil {
+			return false, nil, err
+		}
+		switch {
+		case key == "id":
+			id = v
+		case strings.EqualFold(key, "params"):
+			if paramsHasCursor(v) {
+				bad = true
+			}
+		}
+	}
+	if _, err := dec.Token(); err != nil { // '}'
+		return false, nil, err
+	}
+	return bad, id, nil
+}
+
+// paramsHasCursor: raw (a params value) is an object with a member
+// matching "cursor" ignoring case whose value isn't "" or null.
+func paramsHasCursor(raw json.RawMessage) bool {
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	if t, err := dec.Token(); err != nil || t != json.Delim('{') {
+		return false // not an object: the SDK refuses it, no cursor read
+	}
+	for dec.More() {
+		k, err := dec.Token()
+		if err != nil {
+			return true
+		}
+		key, _ := k.(string)
+		var v json.RawMessage
+		if err := dec.Decode(&v); err != nil {
+			return true
+		}
+		if strings.EqualFold(key, "cursor") {
+			s := string(bytes.TrimSpace(v))
+			if s != `""` && s != "null" {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // Schema is the JSON Schema of an argument struct type (structs get
