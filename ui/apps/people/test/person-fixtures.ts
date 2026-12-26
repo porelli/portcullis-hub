@@ -4,7 +4,18 @@
  * gina (admin) and the built-in admin. Each viewer's directory carries the
  * `can` the Hub computes for that viewer.
  */
+import { afterAll, beforeAll } from 'vitest';
 import { waitFor } from '@testing-library/react';
+
+/** next.config.ts's trailingSlash: true, as the build sets it for next/link (call at a test file's top). */
+export function withTrailingSlash(): void {
+  beforeAll(() => {
+    process.env.__NEXT_TRAILING_SLASH = '1';
+  });
+  afterAll(() => {
+    delete process.env.__NEXT_TRAILING_SLASH;
+  });
+}
 import type { PersonCan } from '@portcullis/api';
 import { makeSession } from '../../../packages/ui/test/session-fixture';
 

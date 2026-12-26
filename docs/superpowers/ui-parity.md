@@ -13,13 +13,13 @@ Columns: area | item | old source file:line | old test files | new test.
 |---|---|
 | Shell, fresh-auth, old links (Plan 1) | 7 / 32 |
 | Updates (Plan 2) | 65 / 65 |
-| Apps, Marketplace, instance pages (Plan 3) | 513 / 513 |
+| Apps, Marketplace, instance pages (Plan 3) | 513 / 514 |
 | Backups (Plan 4) | 46 / 46 |
 | Doctor + Usage + Live (Plan 5) | 136 / 136 |
 | Access (Plan 6) | 49 / 49 |
 | Settings (Plan 7) | 482 / 482 |
 | Audit + confirm page (Plan 8) | 27 / 27 |
-| people.<domain> (Plan 9) | 87 / 456 |
+| people.<domain> (Plan 9) | 87 / 455 |
 | Total | 1412 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
@@ -163,6 +163,7 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Apps, Marketplace, instance pages (Plan 3) | test `TestMarketplaceOtherCategoryNode` | internal/httpapi/webui_marketplace_test.go:557 | webui_marketplace_test.go | new test: ui/apps/hub/test/marketplace-model.test.ts::other category
 - [x] Apps, Marketplace, instance pages (Plan 3) | test `TestMarketplaceResourceWarningsNode` | internal/httpapi/webui_marketplace_test.go:588 | webui_marketplace_test.go | new test: ui/apps/hub/test/marketplace-model.test.ts::resource warnings
 - [x] Apps, Marketplace, instance pages (Plan 3) | test `TestRowGroupErrorJS` | internal/httpapi/webui_picker_test.go:122 | webui_picker_test.go | moved from people.<domain> (Plan 9): the instance Settings tab's row group check (settings.js) | new test: ui/apps/hub/test/settings-groups.test.ts::a row group: the old reasons
+- [ ] Apps, Marketplace, instance pages (Plan 3) | test `TestVerifiedEmailPanelJS` | internal/httpapi/webui_picker_test.go:216 | webui_picker_test.go | moved from people.<domain> (Plan 9): settings.js's verified_email option on the instance Settings tab | new test: —
 - [x] Apps, Marketplace, instance pages (Plan 3) | test `TestRecordsBodyJS` | internal/httpapi/webui_records_test.go:75 | webui_records_test.go | new test: ui/apps/hub/test/settings-records.test.ts::records: add, remove, undo to the old place, move
 - [x] Apps, Marketplace, instance pages (Plan 3) | test `TestRecordAddedJS` | internal/httpapi/webui_records_test.go:107 | webui_records_test.go | new test: ui/apps/hub/test/settings-records.test.ts::a reserved record joins the draft and its base (TestRecordAddedJS)
 - [x] Apps, Marketplace, instance pages (Plan 3) | test `TestRecordsHtmlJS` | internal/httpapi/webui_records_test.go:135 | webui_records_test.go | new test: ui/apps/hub/test/settings-records.test.ts::records html words (TestRecordsHtmlJS)
@@ -1441,7 +1442,6 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] people.<domain> (Plan 9) | test `TestPickerJS` | internal/httpapi/webui_picker_test.go:42 | webui_picker_test.go | new test: ui/packages/ui/src/people/pick.test.ts::matching, exclusions and refused choices
 - [ ] people.<domain> (Plan 9) | test `TestAddToGroupPickJS` | internal/httpapi/webui_picker_test.go:168 | webui_picker_test.go | new test: —
 - [x] people.<domain> (Plan 9) | test `TestOnHashPersonJS` | internal/httpapi/webui_picker_test.go:185 | webui_picker_test.go | new test: ui/apps/people/components/person/person-page.test.tsx::not found; name change never shows the old person; the old hash lands
-- [ ] people.<domain> (Plan 9) | test `TestVerifiedEmailPanelJS` | internal/httpapi/webui_picker_test.go:216 | webui_picker_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | test `TestPasswordActionCopy` | internal/httpapi/webui_signin_test.go:283 | webui_signin_test.go | moved from Settings (Plan 7): the person page's password hint (directory.js) | new test: —
 - [ ] people.<domain> (Plan 9) | test `TestWebUIMySignInTOTPActions` | internal/httpapi/webui_totp_test.go:30 | webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | test `TestMySignInTOTPFlows` | internal/httpapi/webui_totp_test.go:112 | webui_totp_test.go | new test: —

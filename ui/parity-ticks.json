@@ -1372,6 +1372,16 @@
   "people.<domain> (Plan 9) | hook `data-pp-email`": "ui/apps/people/components/person/email-line.test.tsx::send, code, confirm, wrong code; mark verified asks",
   "people.<domain> (Plan 9) | confirm `'Mark ' + user + '\\'s email as verified? Apps may trust it to recognise them. O…`": "ui/apps/people/components/person/email-line.test.tsx::send, code, confirm, wrong code; mark verified asks",
   "people.<domain> (Plan 9) | value `data-act=\"edit-details\"`": "ui/apps/people/components/person/person-page.test.tsx::header, crumb and jump links by viewer",
+  "people.<domain> (Plan 9) | test `TestAddToGroupPickJS`": "ui/apps/people/components/person/add-to-group-dialog.test.tsx::a candidate in any case goes to its page with pick; anything else is refused",
+  "people.<domain> (Plan 9) | id `#pa-group`": "ui/apps/people/components/person/add-to-group-dialog.test.tsx::a candidate in any case goes to its page with pick; anything else is refused",
+  "people.<domain> (Plan 9) | value `data-act=\"add-to-group-go\"`": "ui/apps/people/components/person/add-to-group-dialog.test.tsx::a candidate in any case goes to its page with pick; anything else is refused",
+  "people.<domain> (Plan 9) | id `#pd-pp-groups-h`": "ui/apps/people/components/person/groups-card.test.tsx::memberships with words, links and Add to group by can",
+  "people.<domain> (Plan 9) | hook `data-group`": "ui/apps/people/components/person/groups-card.test.tsx::memberships with words, links and Add to group by can",
+  "people.<domain> (Plan 9) | value `data-act=\"add-to-group\"`": "ui/apps/people/components/person/groups-card.test.tsx::memberships with words, links and Add to group by can",
+  "people.<domain> (Plan 9) | id `#pd-core-admin-why`": "ui/apps/people/components/person/core-admin-note.test.tsx::the built-in administrator: note, tags, Add to group locked",
+  "people.<domain> (Plan 9) | id `#pd-pp-apps-h`": "ui/apps/people/components/person/apps-card.test.tsx::apps via groups, values with from, empty and error",
+  "people.<domain> (Plan 9) | id `#pd-pp-values-h`": "ui/apps/people/components/person/apps-card.test.tsx::apps via groups, values with from, empty and error",
+  "people.<domain> (Plan 9) | test `TestVerifiedEmailPanelJS`": "ui/apps/hub/components/settings/verified-email.test.tsx::who has no verified email: the count, Show, names as text; never an editor",
   "people.<domain> (Plan 9) | id `#pd-pp-hist-h`": "ui/apps/people/components/history/dir-history.test.tsx::entries as text, refresh, empty and error",
   "people.<domain> (Plan 9) | value `data-act=\"gp-hist-reload\"`": "ui/apps/people/components/history/dir-history.test.tsx::entries as text, refresh, empty and error"
 }

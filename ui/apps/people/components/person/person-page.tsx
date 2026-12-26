@@ -35,6 +35,9 @@ import { CoreAdminNote } from './core-admin-note';
 import { DetailsCard } from './details-card';
 import { EditDetailsSheet } from './edit-details-sheet';
 import { PersonHeader } from './person-header';
+import { GroupsCard } from './groups-card';
+import { AppsCard } from './apps-card';
+import { AddToGroupDialog, type CandidateGroup } from './add-to-group-dialog';
 
 export interface PersonPageProps {
   name: string;
@@ -113,6 +116,7 @@ export function PersonPage({ name, action }: PersonPageProps) {
       user={user}
       fields={(dir.fields || []) as DirectoryField[]}
       people={new Set((dir.users || []).map((x) => x.username))}
+      groups={(dir.groups || []) as CandidateGroup[]}
       permissionGroups={new Set(Object.values(dir.permissions || {}))}
       me={dir.me || session.user}
       viewerAdmin={roles.admin}
@@ -128,6 +132,7 @@ interface PersonViewProps {
   user: PersonUser;
   fields: DirectoryField[];
   people: ReadonlySet<string>;
+  groups: CandidateGroup[];
   permissionGroups: ReadonlySet<string>;
   me: string;
   viewerAdmin: boolean;
@@ -141,6 +146,7 @@ function PersonView({
   user,
   fields,
   people,
+  groups,
   permissionGroups,
   me,
   viewerAdmin,
@@ -151,6 +157,7 @@ function PersonView({
   const roles = useRoles();
   const sections = sectionsFor(user, me, roles, permissionGroups);
   const [editing, setEditing] = React.useState(false);
+  const [adding, setAdding] = React.useState(false);
   const self = sections.signin === 'link';
   return (
     <div className="mx-auto max-w-5xl min-w-0 space-y-4 p-4 md:p-6" data-person={user.username}>
@@ -176,7 +183,20 @@ function PersonView({
         self={self}
         viewerAdmin={viewerAdmin}
       />
-      {self && <OwnSignInLink />}
+      <div className={sections.apps || self ? 'grid min-w-0 gap-4 md:grid-cols-2' : 'min-w-0'}>
+        <GroupsCard user={user} sections={sections} viewerAdmin={viewerAdmin} onAdd={() => setAdding(true)} />
+        {sections.apps && <AppsCard user={user.username} />}
+        {self && <OwnSignInLink />}
+      </div>
+      {sections.addToGroup && (
+        <AddToGroupDialog
+          user={user.username}
+          groups={groups}
+          permissionGroups={permissionGroups}
+          open={adding}
+          onOpenChange={setAdding}
+        />
+      )}
       {sections.edit && (
         <EditDetailsSheet
           user={user}

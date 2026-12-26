@@ -43,8 +43,7 @@ export function usePersonSSH(u: string): MySSHView | null {
     queryKey: [...SSH_CARD_KEY, 'user', u],
     enabled: !!u,
     retry: false,
-    queryFn: async () =>
-      unwrap<MySSHView>(await api.GET('/api/directory/users/{u}/ssh', { params: { path: { u } } })),
+    queryFn: async () => unwrap<MySSHView>(await api.GET('/api/directory/users/{u}/ssh', { params: { path: { u } } })),
   });
   return shown(q);
 }
