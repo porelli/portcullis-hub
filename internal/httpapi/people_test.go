@@ -133,11 +133,12 @@ var peopleAppRoutes = []string{
 	"POST /api/me/email/verify/confirm",
 }
 
-// peopleVPNRoutes are the VPN page's seven routes under /vpn/ and People
+// peopleVPNRoutes are the VPN page's eight routes under /vpn/ and People
 // → person's two VPN device routes (contract §5.1, §9.7).
 var peopleVPNRoutes = []string{
 	"GET /vpn/{$}",
 	"GET /vpn/assets/{file}",
+	"GET /vpn/api/session",
 	"GET /vpn/api/devices",
 	"POST /vpn/api/devices",
 	"PUT /vpn/api/devices/{id}",

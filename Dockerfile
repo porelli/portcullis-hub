@@ -35,8 +35,8 @@ COPY . .
 # The context's ui/dist is only its README (.dockerignore): the export comes
 # from the ui stage, and the Hub never embeds an empty one.
 COPY --from=ui /ui/dist ./ui/dist
-RUN test -f ui/dist/hub/index.html && test -f ui/dist/people/index.html \
- && test -f ui/dist/hub/csp.json && test -f ui/dist/people/csp.json
+RUN test -f ui/dist/hub/index.html && test -f ui/dist/people/index.html && test -f ui/dist/vpn/index.html \
+ && test -f ui/dist/hub/csp.json && test -f ui/dist/people/csp.json && test -f ui/dist/vpn/csp.json
 RUN --mount=type=cache,target=/go/pkg/mod \
     --mount=type=cache,target=/root/.cache/go-build \
     CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -tags "${GO_TAGS}" -ldflags="-s -w -X github.com/portcullis/hub/internal/version.Version=${VERSION}" -o /hub ./cmd/hub \

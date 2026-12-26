@@ -11,6 +11,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"reflect"
+	"sort"
 	"strings"
 	"syscall"
 	"testing"
@@ -139,6 +140,20 @@ func TestUIFixtureHubShapes(t *testing.T) {
 		// cleaned URL only) and its incomplete start-up sync.
 		"hub/_api_sources.json":      &[]hub.SourceView{},
 		"hub/_api_sources_sync.json": &sourceSyncView{},
+		// Plan 9g's VPN page and delegated SSH (ui/e2e/people-vpn-fixtures.ts,
+		// people-ssh-fixtures.ts): the reduced sessions (TestUIFixtureVPNSessions
+		// pins their keys), the devices (the mockup's; none), the add answer
+		// (routed by the suite), the delegated grants, Who can reach lab and
+		// dana's directory (routed by the suite: the grant sheet's group check).
+		"people/_api_directory_ssh_dana.json":                  &directory.PeopleOverview{},
+		"people/_vpn_api_session.json":                         &vpnSessionView{},
+		"people/_vpn_api_session_impersonating.json":           &vpnSessionView{},
+		"people/_vpn_api_session_limit.json":                   &vpnSessionView{},
+		"people/_vpn_api_devices.json":                         &vpnDevicesPage{},
+		"people/_vpn_api_devices_empty.json":                   &vpnDevicesPage{},
+		"people/post_vpn_api_devices.json":                     &hub.VPNDeviceConfig{},
+		"people/_api_ssh_delegated_grants.json":                &sshDelegatedGrantsAnswer{},
+		"people/_api_ssh_delegated_hostgroups_lab_access.json": &sshRowsAnswer{},
 		// Plan 9d's Org chart and Setup (ui/e2e/people-org-fixtures.ts): the
 		// mockup's people and fields plus a Mentor field, the hugo ↔ ines
 		// loop, as an admin (Overview) and as bob (PeopleOverview), with and
@@ -489,5 +504,65 @@ func TestUIFixtureHubSessionScenarios(t *testing.T) {
 	// hub, people, people's impersonating (Plan 8) and bob, dana, alice, imp (Plan 9.0).
 	if seen < 7 {
 		t.Errorf("%d session mocks, want at least 7", seen)
+	}
+}
+
+// TestUIFixtureVPNSessions: every GET /vpn/api/session mock (Plan 9g's
+// _vpn_api_session*.json) has exactly the reduced body's six keys, and
+// its vpn and fresh_auth exactly theirs, as TestVPNSession pins the
+// handler's: the suite never draws a field the reduced body lacks.
+func TestUIFixtureVPNSessions(t *testing.T) {
+	keysOf := func(v any) []string {
+		b, _ := json.Marshal(v)
+		var m map[string]json.RawMessage
+		json.Unmarshal(b, &m)
+		var out []string
+		for k := range m {
+			out = append(out, k)
+		}
+		sort.Strings(out)
+		return out
+	}
+	rawKeys := func(raw json.RawMessage) []string {
+		var m map[string]json.RawMessage
+		json.Unmarshal(raw, &m)
+		var out []string
+		for k := range m {
+			out = append(out, k)
+		}
+		sort.Strings(out)
+		return out
+	}
+	names, err := filepath.Glob(filepath.Join(nextFixtureDir, "people", "_vpn_api_session*.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(names) != 3 {
+		t.Fatalf("%d VPN session mocks, want 3", len(names))
+	}
+	for _, path := range names {
+		b, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var top map[string]json.RawMessage
+		if err := json.Unmarshal(b, &top); err != nil {
+			t.Fatalf("%s: %v", path, err)
+		}
+		name := filepath.Base(path)
+		if got, want := rawKeys(b), keysOf(vpnSessionView{}); !reflect.DeepEqual(got, want) {
+			t.Errorf("%s keys %v, want %v", name, got, want)
+		}
+		if got, want := rawKeys(top["vpn"]), keysOf(vpnSessionRights{}); !reflect.DeepEqual(got, want) {
+			t.Errorf("%s vpn keys %v, want %v", name, got, want)
+		}
+		if got, want := rawKeys(top["fresh_auth"]), keysOf(vpnSessionFreshAuth{}); !reflect.DeepEqual(got, want) {
+			t.Errorf("%s fresh_auth keys %v, want %v", name, got, want)
+		}
+		if string(top["impersonation"]) != "null" {
+			if got, want := rawKeys(top["impersonation"]), keysOf(sessionImpersonation{}); !reflect.DeepEqual(got, want) {
+				t.Errorf("%s impersonation keys %v, want %v", name, got, want)
+			}
+		}
 	}
 }

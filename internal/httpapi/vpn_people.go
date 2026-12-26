@@ -7,6 +7,7 @@ import (
 	"log"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/portcullis/hub/internal/freshauth"
 	"github.com/portcullis/hub/internal/hub"
@@ -32,6 +33,7 @@ func vpnAssetPath(f string) string {
 func (s *Server) registerVPNPeople(mux routeMux) {
 	mux.HandleFunc("GET /vpn/{$}", s.handleVPNPage)
 	mux.HandleFunc("GET /vpn/assets/{file}", s.handleVPNAsset)
+	mux.HandleFunc("GET /vpn/api/session", s.handleVPNSession)
 	mux.HandleFunc("GET /vpn/api/devices", s.handleMyVPNDevices)
 	mux.HandleFunc("POST /vpn/api/devices", s.handleAddVPNDevice)
 	mux.HandleFunc("PUT /vpn/api/devices/{id}", s.handleRenameVPNDevice)
@@ -85,6 +87,74 @@ func (s *Server) handleVPNAsset(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Cache-Control", "no-cache")
 	w.Write(data)
+}
+
+// vpnSessionView is GET /vpn/api/session (contract §5.1): the reduced
+// session the VPN page reads off the VPN. It is never /api/session's
+// body: only the user, the people URL, the Hub's zone, the
+// impersonation, the VPN rights and the fresh-auth state
+// (TestVPNSession pins that there is nothing else).
+type vpnSessionView struct {
+	User          string                `json:"user"`
+	PeopleURL     string                `json:"people_url"`
+	TimeZone      string                `json:"time_zone"`
+	Impersonation *sessionImpersonation `json:"impersonation"`
+	VPN           vpnSessionRights      `json:"vpn"`
+	FreshAuth     vpnSessionFreshAuth   `json:"fresh_auth"`
+}
+
+// vpnSessionRights is hub.VPNRights (a hint; POST /vpn/api/devices
+// decides). Why is null when CanAdd.
+type vpnSessionRights struct {
+	CanAdd     bool    `json:"can_add"`
+	Why        *string `json:"why"`
+	MaxDevices int     `json:"max_devices"`
+}
+
+// vpnSessionFreshAuth says whether a fresh sign-in can start: no URL and
+// no client id (those stay in GET /vpn/api/devices' fresh_auth). Why is
+// null when Available, else "impersonating" | "unavailable".
+type vpnSessionFreshAuth struct {
+	Available bool    `json:"available"`
+	Why       *string `json:"why"`
+}
+
+// handleVPNSession: GET /vpn/api/session → 200 vpnSessionView, no-store;
+// no caller 401. Built field by field (never from sessionView). While
+// impersonated, the user and the rights are the target's, as every read.
+func (s *Server) handleVPNSession(w http.ResponseWriter, r *http.Request) {
+	pv := s.pageValues(r)
+	if pv.User == "" {
+		http.Error(w, "no signed-in user (X-Forwarded-User)", http.StatusUnauthorized)
+		return
+	}
+	user := strings.ToLower(pv.User)
+	v := vpnSessionView{User: pv.User, PeopleURL: sessionURL(pv.PeopleURL, "people", pv.Domain), TimeZone: s.timeZone()}
+	unavailable := "unavailable"
+	v.FreshAuth.Why = &unavailable
+	if s.Hub != nil {
+		if iv := s.Hub.ImpersonationOf(user, r.Header.Get(ImpersonationHeader)); iv != nil {
+			v.Impersonation = &sessionImpersonation{Admin: iv.Admin, Target: iv.Person, ExpiresAt: iv.Until.UTC().Format(time.RFC3339), Reason: iv.Reason}
+		}
+		rights := s.Hub.VPNRights(r.Context(), user)
+		v.VPN = vpnSessionRights{CanAdd: rights.CanAdd, MaxDevices: rights.MaxDevices}
+		if !rights.CanAdd {
+			why := rights.Why
+			v.VPN.Why = &why
+		}
+		switch {
+		case v.Impersonation != nil:
+			imp := "impersonating"
+			v.FreshAuth.Why = &imp
+		case s.Hub.FreshAuthInfoFor(hub.ListenerPeopleVPN) != nil:
+			v.FreshAuth = vpnSessionFreshAuth{Available: true}
+		}
+	} else {
+		off := hub.VPNWhyOff
+		v.VPN.Why = &off
+	}
+	noStore(w)
+	writeJSON(w, v)
 }
 
 // vpnDevicesPage is GET /vpn/api/devices: the caller's devices and what

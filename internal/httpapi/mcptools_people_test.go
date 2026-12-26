@@ -644,6 +644,7 @@ var peopleNoToolRoutes = func() map[string]string {
 		"/static/":                           "the page's static assets",
 		"GET /vpn/{$}":                       "the VPN page itself",
 		"GET /vpn/assets/{file}":             "the VPN page's assets",
+		"GET /vpn/api/session":               "the VPN page's reduced session (its chrome and add hint off the VPN): page data, no person data an AI needs",
 		"GET /vpn/api/devices":               "the person's VPN devices: the VPN and Sign-in pages (no people tool lists them)",
 		"POST /vpn/api/devices":              "a new VPN device: only the person, in the browser, after a fresh sign-in, with a key made there (never through the AI: no key in a transcript)",
 		"PUT /vpn/api/devices/{id}":          "renaming a VPN device: the VPN page only",

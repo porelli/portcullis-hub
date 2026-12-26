@@ -26,7 +26,7 @@ import ts from 'typescript';
 const uiDir = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SOURCE = join(uiDir, 'packages', 'ui', 'src', 'shell', 'theme-init.ts');
 const CALLBACK_SOURCE = join(uiDir, 'packages', 'ui', 'src', 'freshauth', 'callback.ts');
-const APPS = ['hub', 'people'];
+const APPS = ['hub', 'people', 'vpn'];
 
 /** A self-contained TS module as a classic script: an IIFE with a local `exports`, then `call`. */
 function classicScript(path, label, call) {

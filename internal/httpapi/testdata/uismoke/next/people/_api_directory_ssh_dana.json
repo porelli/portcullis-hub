@@ -1,0 +1,17 @@
+{
+  "available": true,
+  "me": "dana",
+  "service_user": "svc",
+  "admin": false,
+  "perms": ["edit_details", "invite", "remove", "sign_in_help", "ssh_access"],
+  "invites_available": false,
+  "users": [],
+  "groups": [
+    {"name": "kids", "created": "2026-11-02T10:00:00Z", "members": ["bob", "carol", "erin"], "used_by": [], "rule_allowed": true, "rule": null, "exceptions": [], "expiry": {}},
+    {"name": "helpers", "created": "2026-11-02T10:00:00Z", "members": ["dana"], "used_by": [], "rule_allowed": true, "rule": null, "exceptions": [], "expiry": {}},
+    {"name": "admin_immich", "created": "2026-11-02T10:00:00Z", "members": ["alice"], "used_by": [], "rule_allowed": true, "rule": null, "exceptions": [], "expiry": {}}
+  ],
+  "fields": [],
+  "permissions": {},
+  "cycles": []
+}

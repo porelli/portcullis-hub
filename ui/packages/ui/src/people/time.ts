@@ -7,7 +7,7 @@
  * these rather than helpers of their own.
  */
 import * as React from 'react';
-import { useSession } from '../shell/session';
+import { useChrome } from '../shell/chrome-context';
 import { hubDate, formatHubHHMM } from '../lib/hub-time';
 
 /**
@@ -24,7 +24,7 @@ export function dayIn(iso: string | null | undefined, zone: string, nowMs: numbe
 
 /** The day formatter for the session's Hub zone (UTC when it has none). */
 export function useDay(): (iso: string | null | undefined) => string {
-  const zone = useSession().time_zone || 'UTC';
+  const zone = useChrome().timeZone || 'UTC';
   return React.useCallback((iso: string | null | undefined) => dayIn(iso, zone, Date.now()), [zone]);
 }
 
