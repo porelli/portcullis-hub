@@ -1,0 +1,116 @@
+'use client';
+
+/**
+ * <SignOutForm variant>: Sign out, as the old site bar's (contract §5 "Sign
+ * out", TestNavSignOut / TestBarSignOut): a POST form with no fields
+ * (enctype text/plain, data-pn-signout) to https://auth.<domain>/oauth2/sign_out,
+ * its control #pn-sign-out. On submit the strict-origin referrer meta goes
+ * in first (core's sign-out guard checks the origin).
+ *
+ * While impersonating it reads "Stop and sign out" and runs Stop first:
+ * - stopped: Stop posts its own answer's sign_out;
+ * - already ended (404), or stopped without a usable sign_out: this form;
+ * - failed: the reason inline (role="alert"), and nothing is posted.
+ *
+ * `domain` must be a plain host name (^[a-z0-9.-]+$), else nothing is drawn.
+ * The variants: "button" (the drawer), "menuitem" (the user menu, inside a
+ * DropdownMenuContent, with "ends signing in as <target> first").
+ */
+import * as React from 'react';
+import { LogOut } from 'lucide-react';
+import { cn } from '../lib/utils';
+import { DropdownMenuItem } from '../dropdown-menu';
+import { useSession } from '../shell/session';
+import { addReferrerMeta, useStopImpersonation } from '../shell/impersonation-banner';
+
+const DOMAIN_RE = /^[a-z0-9.-]+$/;
+
+export interface SignOutFormProps {
+  variant: 'button' | 'menuitem';
+}
+
+export function SignOutForm({ variant }: SignOutFormProps) {
+  const session = useSession();
+  const { stop, busy } = useStopImpersonation();
+  const [error, setError] = React.useState('');
+  const imp = session.impersonation;
+
+  if (!DOMAIN_RE.test(session.domain)) return null;
+  const action = `https://auth.${session.domain}/oauth2/sign_out`;
+  const label = imp ? 'Stop and sign out' : 'Sign out';
+
+  async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const f = e.currentTarget;
+    addReferrerMeta();
+    if (!imp) {
+      f.submit();
+      return;
+    }
+    setError('');
+    const r = await stop();
+    if (!r || r.outcome === 'signed-out') return;
+    if (r.outcome === 'ended') {
+      f.submit();
+      return;
+    }
+    setError(`Couldn't stop: ${r.reason}. Try again.`);
+  }
+
+  const alert =
+    error && variant === 'button' ? (
+      <p role="alert" className="py-1 text-sm text-danger-text">
+        {error}
+      </p>
+    ) : null;
+
+  const content = (
+    <>
+      <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
+      <span>{label}</span>
+    </>
+  );
+
+  return (
+    <form method="post" action={action} encType="text/plain" data-pn-signout="" onSubmit={(e) => void onSubmit(e)}>
+      {variant === 'menuitem' ? (
+        <DropdownMenuItem
+          asChild
+          disabled={busy}
+          // Keep the menu (and this form) open: the click submits the form, and a failure shows here.
+          onSelect={(e) => e.preventDefault()}
+        >
+          <button
+            type="submit"
+            id="pn-sign-out"
+            className="flex w-full flex-wrap items-center gap-2 text-left"
+            style={{ minHeight: 'var(--pc-touch)' }}
+          >
+            {content}
+            {imp && <span className="ml-auto text-xs text-text-muted">ends signing in as {imp.target} first</span>}
+            {/* A menu holds only items: the reason is part of this one. */}
+            {error && (
+              <span role="alert" className="basis-full text-sm text-danger-text">
+                {error}
+              </span>
+            )}
+          </button>
+        </DropdownMenuItem>
+      ) : (
+        <button
+          type="submit"
+          id="pn-sign-out"
+          disabled={busy}
+          className={cn(
+            'inline-flex w-full items-center justify-center gap-2 rounded border border-border px-4 text-sm font-medium',
+            'hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-50'
+          )}
+          style={{ minHeight: 'var(--pc-touch)' }}
+        >
+          {content}
+        </button>
+      )}
+      {alert}
+    </form>
+  );
+}

@@ -45,18 +45,27 @@ function untilText(expiresAt: string): string | null {
 }
 
 /**
+ * The strict-origin referrer meta, once: the people and Hub listeners answer
+ * Referrer-Policy no-referrer, so a cross-origin POST would say "Origin:
+ * null", which core's sign-out guard refuses. With it the POST carries this
+ * page's origin (never a path or query).
+ */
+export function addReferrerMeta() {
+  if (document.head.querySelector('meta[data-imp-referrer]')) return;
+  const meta = document.createElement('meta');
+  meta.name = 'referrer';
+  meta.content = 'strict-origin';
+  meta.setAttribute('data-imp-referrer', '');
+  document.head.appendChild(meta);
+}
+
+/**
  * oauth2-proxy's sign-out, as the site bar does it: a POST form with no
  * fields (enctype text/plain), right after a strict-origin referrer meta so
  * core's sign-out guard sees this page's origin.
  */
-function submitSignOut(url: string) {
-  if (!document.head.querySelector('meta[data-imp-referrer]')) {
-    const meta = document.createElement('meta');
-    meta.name = 'referrer';
-    meta.content = 'strict-origin';
-    meta.setAttribute('data-imp-referrer', '');
-    document.head.appendChild(meta);
-  }
+export function submitSignOut(url: string) {
+  addReferrerMeta();
   const form = document.createElement('form');
   form.method = 'post';
   form.action = url;
@@ -86,46 +95,80 @@ function useNow(expiresAt: string): number {
 }
 
 /**
- * The Stop action of the people listener: POST /api/me/impersonation/stop
- * (a people-only route), then the sign-out form. Shared by the banner and
- * the people Stop page.
+ * What a Stop came to:
+ * - 'signed-out': stopped, and the answer's sign_out is being posted;
+ * - 'ended': nothing running any more and no sign-out posted: `already`
+ *   when the Hub answered 404 (expired, stopped elsewhere, switched off),
+ *   else it stopped but its sign_out wasn't a usable https URL;
+ * - 'failed': not stopped, with the reason (text, for "Couldn't stop: …").
  */
-function useStopImpersonation() {
+export type StopOutcome =
+  { outcome: 'signed-out' } | { outcome: 'ended'; already: boolean } | { outcome: 'failed'; reason: string };
+
+/**
+ * The Stop action of the people listener: POST /api/me/impersonation/stop
+ * (a people-only route), then the answer's sign_out as a POST form. Shared
+ * by the banner, the people Stop page and the people Sign out.
+ *
+ * stop() resolves to the outcome; the caller decides what 'ended' does. It
+ * resolves to null while a stop is already running, and never resolves on
+ * a lost session (the client is reloading the page). `busy` and `message`
+ * ("Stopping…", "This session has already ended.", "Couldn't stop: …") are
+ * for the banner and the Stop page.
+ */
+export function useStopImpersonation() {
   const [busy, setBusy] = React.useState(false);
   const [message, setMessage] = React.useState('');
+  const running = React.useRef(false);
 
-  async function stop() {
-    if (busy) return;
+  async function stop(): Promise<StopOutcome | null> {
+    if (running.current) return null;
+    running.current = true;
     setBusy(true);
     setMessage('Stopping…');
+    const failed = (reason: string): StopOutcome => {
+      running.current = false;
+      setBusy(false);
+      setMessage(`Couldn't stop: ${reason}. Try again.`);
+      return { outcome: 'failed', reason };
+    };
     let res;
     try {
       res = await api.POST('/api/me/impersonation/stop', { body: {} });
     } catch (err) {
-      if (err instanceof SessionLostError) return; // the client is reloading
-      setBusy(false);
-      setMessage(`Couldn't stop: ${err instanceof Error ? err.message : "the Hub didn't answer"}. Try again.`);
-      return;
+      if (err instanceof SessionLostError) return new Promise<never>(() => {}); // the client is reloading
+      return failed(err instanceof Error ? err.message : "the Hub didn't answer");
     }
     const status = res.response.status;
     if (status === 404) {
-      // Already ended (expired, stopped elsewhere, switched off).
-      setMessage('This session has already ended.');
-      location.reload();
-      return;
-    }
-    if (!res.response.ok) {
+      running.current = false;
       setBusy(false);
-      setMessage(`Couldn't stop: ${errorMessage(res.error, status)}. Try again.`);
-      return;
+      setMessage('This session has already ended.');
+      return { outcome: 'ended', already: true };
     }
+    if (!res.response.ok) return failed(errorMessage(res.error, status));
     const data: unknown = res.data;
     const out = safeURL(data && typeof data === 'object' && 'sign_out' in data ? data.sign_out : '');
-    if (out) submitSignOut(out);
-    else location.reload();
+    if (out) {
+      submitSignOut(out);
+      return { outcome: 'signed-out' };
+    }
+    running.current = false;
+    setBusy(false);
+    return { outcome: 'ended', already: false };
   }
 
   return { stop, busy, message };
+}
+
+/** The banner's and the Stop page's Stop: on 'ended', the page reloads (Task 4 rebuilds these). */
+function useStopAndReload() {
+  const s = useStopImpersonation();
+  async function stop() {
+    const r = await s.stop();
+    if (r?.outcome === 'ended') location.reload();
+  }
+  return { ...s, stop };
 }
 
 /**
@@ -160,7 +203,7 @@ function Banner({
 }) {
   const queryClient = useQueryClient();
   const now = useNow(imp.expires_at);
-  const { stop, busy, message } = useStopImpersonation();
+  const { stop, busy, message } = useStopAndReload();
   const ending = minutesLeft(imp.expires_at, now) === 0;
   const until = untilText(imp.expires_at);
 
@@ -219,7 +262,7 @@ function Banner({
 export function ImpersonationStop() {
   const session = useSession();
   const imp = session.impersonation;
-  const { stop, busy, message } = useStopImpersonation();
+  const { stop, busy, message } = useStopAndReload();
   return (
     <section id="imp-stop" className="mx-auto flex max-w-md flex-col gap-4 p-4 md:p-6">
       {imp ? (

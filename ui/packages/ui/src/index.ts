@@ -2,7 +2,12 @@ export { Button, ReadOnlyReasonScope, type ButtonProps } from './button';
 export { Badge, type BadgeProps } from './badge';
 export * from './dialog';
 export { ConfirmProvider, confirm } from './confirm-dialog';
-export { TypedConfirmProvider, typedConfirm, type TypedConfirmOption, type TypedConfirmOptions } from './typed-confirm-dialog';
+export {
+  TypedConfirmProvider,
+  typedConfirm,
+  type TypedConfirmOption,
+  type TypedConfirmOptions,
+} from './typed-confirm-dialog';
 export * from './sheet';
 export * from './dropdown-menu';
 export { Input, type InputProps } from './input';
@@ -26,11 +31,20 @@ export {
   AppShell,
   FOCUSED_PATHS,
   isFocusedPath,
+  BARE_PATHS,
+  isBarePath,
   type AppShellProps,
   type NavItem,
   type NavBadge,
 } from './shell/app-shell';
-export { ImpersonationBanner, ImpersonationStop } from './shell/impersonation-banner';
+export {
+  ImpersonationBanner,
+  ImpersonationStop,
+  useStopImpersonation,
+  submitSignOut,
+  addReferrerMeta,
+  type StopOutcome,
+} from './shell/impersonation-banner';
 export { usePoll, useDocumentVisible } from './shell/use-poll';
 export { useQueryParam } from './shell/query-param';
 export { useLegacyRedirect } from './shell/legacy-redirect';
@@ -60,5 +74,9 @@ export { ID_RE, matches, relativeIn, FINAL, finalWords, type FinalWords } from '
 export { prettyJSONText } from './confirm/pretty-json';
 export { rolesOf, useRoles, has, PERMS, type Perm, type Roles } from './people/roles';
 export { PEOPLE_NAV, peopleNav, otherSites } from './people/nav';
+export { PeopleShell, type PeopleShellProps } from './people/people-shell';
+export { UserMenu, type UserMenuProps } from './people/user-menu';
+export { SignOutForm, type SignOutFormProps } from './people/sign-out';
+export { OtherSites } from './people/other-sites';
 export { personHref, groupHref, peopleAbs, hubHref, hubLinkProps, peopleRefHref } from './people/links';
 export { safeURL } from './lib/safe-url';

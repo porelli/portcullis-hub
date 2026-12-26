@@ -1,5 +1,9 @@
 import { PeopleHome } from './people-home';
 
 export default function PeoplePage() {
-  return <PeopleHome />;
+  return (
+    <div data-panel="people">
+      <PeopleHome />
+    </div>
+  );
 }

@@ -1,0 +1,141 @@
+import { describe, it, expect, afterEach, vi } from 'vitest';
+import { screen, cleanup, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { axe } from 'vitest-axe';
+import type { Session } from '@portcullis/api';
+import { SignOutForm } from './sign-out';
+import { makeSession, mockApi, json, renderWithSession, IMPERSONATING, type Route } from '../../test/session-fixture';
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  document.querySelectorAll('form[data-imp-signout]').forEach((f) => f.remove());
+  document.querySelectorAll('meta[data-imp-referrer]').forEach((m) => m.remove());
+});
+
+type Posted = { form: HTMLFormElement; action: string; enctype: string; meta: string | null };
+
+/** Spy on form.submit(): what was posted, and the referrer meta at that moment. */
+function spySubmit() {
+  const posted: Posted[] = [];
+  vi.spyOn(HTMLFormElement.prototype, 'submit').mockImplementation(function (this: HTMLFormElement) {
+    posted.push({
+      form: this,
+      action: this.getAttribute('action') ?? '',
+      enctype: this.getAttribute('enctype') ?? '',
+      meta: document.head.querySelector('meta[data-imp-referrer]')?.getAttribute('content') ?? null,
+    });
+  });
+  return posted;
+}
+
+function renderForm(session: Session, routes: Record<string, Route> = {}) {
+  const fetchMock = mockApi({ 'GET /api/session': () => json(session), ...routes });
+  const r = renderWithSession(
+    <main>
+      <SignOutForm variant="button" />
+    </main>
+  );
+  const calls = () => fetchMock.mock.calls.map(([q]) => `${q.method} ${new URL(q.url).pathname}`);
+  return { ...r, calls };
+}
+
+const SESSION = makeSession({ listener: 'people', domain: 'example.org', user: 'bob' });
+const IMP = makeSession({ ...SESSION, impersonation: IMPERSONATING });
+
+describe('SignOutForm', () => {
+  it('posts the form with the strict-origin referrer', async () => {
+    const posted = spySubmit();
+    const { calls, baseElement } = renderForm(SESSION);
+    const button = await screen.findByRole('button', { name: 'Sign out' });
+    expect(button).toHaveAttribute('id', 'pn-sign-out');
+    expect(button.style.minHeight).toBe('var(--pc-touch)');
+    const form = button.closest('form')!;
+    expect(form).toHaveAttribute('data-pn-signout');
+    expect(form).toHaveAttribute('method', 'post');
+    expect(form).toHaveAttribute('action', 'https://auth.example.org/oauth2/sign_out');
+    expect(form).toHaveAttribute('enctype', 'text/plain');
+    expect(form.querySelector('input')).toBeNull();
+    expect(document.head.querySelector('meta[data-imp-referrer]')).toBeNull();
+    expect((await axe(baseElement, { rules: { 'color-contrast': { enabled: false } } })).violations).toEqual([]);
+
+    await userEvent.click(button);
+    await waitFor(() => expect(posted).toHaveLength(1));
+    expect(posted[0]).toEqual({
+      form,
+      action: 'https://auth.example.org/oauth2/sign_out',
+      enctype: 'text/plain',
+      meta: 'strict-origin',
+    });
+    const meta = document.head.querySelector('meta[data-imp-referrer]')!;
+    expect(meta).toHaveAttribute('name', 'referrer');
+    expect(calls()).toEqual(['GET /api/session']);
+  });
+
+  it('impersonating: Stop first, then its sign_out; 404 posts the form; failure posts nothing', async () => {
+    // 200: Stop's own answer is posted.
+    let posted = spySubmit();
+    let r = renderForm(IMP, {
+      'POST /api/me/impersonation/stop': () => json({ sign_out: 'https://auth.example.org/oauth2/sign_out?x=1' }),
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'Stop and sign out' }));
+    await waitFor(() => expect(posted).toHaveLength(1));
+    expect(r.calls()).toEqual(['GET /api/session', 'POST /api/me/impersonation/stop']);
+    expect(posted[0]!.form).toHaveAttribute('data-imp-signout');
+    expect(posted[0]!.action).toBe('https://auth.example.org/oauth2/sign_out?x=1');
+    expect(posted[0]!.enctype).toBe('text/plain');
+    expect(posted[0]!.meta).toBe('strict-origin');
+    cleanup();
+    vi.restoreAllMocks();
+    document.querySelectorAll('form[data-imp-signout]').forEach((f) => f.remove());
+
+    // 404 (already ended): this form is posted, nothing reloads.
+    posted = spySubmit();
+    const reload = vi.fn();
+    vi.stubGlobal('location', { ...window.location, href: window.location.href, protocol: 'https:', reload });
+    r = renderForm(IMP, {
+      'POST /api/me/impersonation/stop': () => json({ error: 'no running impersonation' }, 404),
+    });
+    const button = await screen.findByRole('button', { name: 'Stop and sign out' });
+    await userEvent.click(button);
+    await waitFor(() => expect(posted).toHaveLength(1));
+    expect(posted[0]!.form).toBe(button.closest('form'));
+    expect(posted[0]!.form).toHaveAttribute('data-pn-signout');
+    expect(posted[0]!.meta).toBe('strict-origin');
+    expect(reload).not.toHaveBeenCalled();
+    expect(r.calls()).toEqual(['GET /api/session', 'POST /api/me/impersonation/stop']);
+    cleanup();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+
+    // A failure: the reason inline, nothing posted; a second try can succeed.
+    posted = spySubmit();
+    let status = 500;
+    r = renderForm(IMP, {
+      'POST /api/me/impersonation/stop': () =>
+        status === 500
+          ? json({ error: 'the <b>store</b> is down' }, 500)
+          : json({ sign_out: 'https://auth.example.org/oauth2/sign_out' }),
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'Stop and sign out' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent("Couldn't stop: the <b>store</b> is down. Try again.");
+    expect(alert.querySelector('b')).toBeNull();
+    expect(posted).toEqual([]);
+    expect((await axe(r.baseElement, { rules: { 'color-contrast': { enabled: false } } })).violations).toEqual([]);
+    status = 200;
+    await userEvent.click(screen.getByRole('button', { name: 'Stop and sign out' }));
+    await waitFor(() => expect(posted).toHaveLength(1));
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it("isn't drawn for a domain that isn't a plain host name", async () => {
+    for (const domain of ['', 'Example.org', 'evil.org/x', 'a b', 'x"y']) {
+      const { unmount, container } = renderForm(makeSession({ ...SESSION, domain }));
+      await waitFor(() => expect(container.querySelector('main')).not.toBeNull());
+      expect(container.querySelector('form')).toBeNull();
+      unmount();
+    }
+  });
+});

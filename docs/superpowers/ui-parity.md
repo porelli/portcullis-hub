@@ -19,8 +19,8 @@ Columns: area | item | old source file:line | old test files | new test.
 | Access (Plan 6) | 49 / 49 |
 | Settings (Plan 7) | 479 / 479 |
 | Audit + confirm page (Plan 8) | 27 / 27 |
-| people.<domain> (Plan 9) | 0 / 462 |
-| Total | 1319 / 1806 |
+| people.<domain> (Plan 9) | 27 / 462 |
+| Total | 1346 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -1401,8 +1401,8 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] people.<domain> (Plan 9) | test `TestBannerText` | internal/httpapi/webui_impersonation_test.go:92 | webui_impersonation_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | test `TestBannerEscapes` | internal/httpapi/webui_impersonation_test.go:132 | webui_impersonation_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | test `TestBannerStop` | internal/httpapi/webui_impersonation_test.go:154 | webui_impersonation_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | test `TestNavSignOut` | internal/httpapi/webui_impersonation_test.go:194 | webui_impersonation_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | test `TestBarSignOut` | internal/httpapi/webui_impersonation_test.go:230 | webui_impersonation_test.go | new test: —
+- [x] people.<domain> (Plan 9) | test `TestNavSignOut` | internal/httpapi/webui_impersonation_test.go:194 | webui_impersonation_test.go | new test: ui/packages/ui/src/people/user-menu.test.tsx::Your page, Your sign-in methods, Sign out
+- [x] people.<domain> (Plan 9) | test `TestBarSignOut` | internal/httpapi/webui_impersonation_test.go:230 | webui_impersonation_test.go | new test: ui/packages/ui/src/people/sign-out.test.tsx::impersonating: Stop first, then its sign_out; 404 posts the form; failure posts nothing
 - [ ] people.<domain> (Plan 9) | test `TestNoBannerWhenNull` | internal/httpapi/webui_impersonation_test.go:273 | webui_impersonation_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | test `TestStopPage` | internal/httpapi/webui_impersonation_test.go:286 | webui_impersonation_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | test `TestBannerEndingNoReloadLoop` | internal/httpapi/webui_impersonation_test.go:360 | webui_impersonation_test.go | new test: —
@@ -1435,7 +1435,7 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] people.<domain> (Plan 9) | test `TestHubPeopleRedirects` | internal/httpapi/webui_people_links_test.go:95 | webui_people_links_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | test `TestHubGroupLink` | internal/httpapi/webui_people_links_test.go:134 | webui_people_links_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | test `TestPeoplePageDomain` | internal/httpapi/webui_people_links_test.go:161 | webui_people_links_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | test `TestSharedNav` | internal/httpapi/webui_people_links_test.go:183 | webui_people_links_test.go | new test: —
+- [x] people.<domain> (Plan 9) | test `TestSharedNav` | internal/httpapi/webui_people_links_test.go:183 | webui_people_links_test.go | new test: ui/packages/ui/src/people/people-shell.test.tsx::nav by role, Other sites, header
 - [ ] people.<domain> (Plan 9) | test `TestPickerJS` | internal/httpapi/webui_picker_test.go:42 | webui_picker_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | test `TestRowGroupErrorJS` | internal/httpapi/webui_picker_test.go:122 | webui_picker_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | test `TestAddToGroupPickJS` | internal/httpapi/webui_picker_test.go:168 | webui_picker_test.go | new test: —
@@ -1451,9 +1451,9 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] people.<domain> (Plan 9) | test `TestFreshAuthStatelessRefusals` | internal/httpapi/webui_totp_test.go:391 | webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | test `TestFreshAuthRefusal` | internal/httpapi/webui_totp_test.go:429 | webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | test `TestVPNPageNeverPostsPrivateKey` | internal/httpapi/webui_vpn_test.go:16 | webui_vpn_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-pdtab` | web/directory.js:692 | — | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-pdtab="setup"` | web/directory.js:692 | webui_picker_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-panel` | web/directory.js:718 | — | new test: —
+- [x] people.<domain> (Plan 9) | hook `data-pdtab` | web/directory.js:692 | — | new test: ui/apps/people/test/people-shell.test.tsx::the old tabs are routes
+- [x] people.<domain> (Plan 9) | value `data-pdtab="setup"` | web/directory.js:692 | webui_picker_test.go | new test: ui/apps/people/test/people-shell.test.tsx::the old tabs are routes
+- [x] people.<domain> (Plan 9) | hook `data-panel` | web/directory.js:718 | — | new test: ui/apps/people/test/people-shell.test.tsx::the old tabs are routes
 - [ ] people.<domain> (Plan 9) | hook `data-act` | web/directory.js:777 | webui_anyfield_test.go, webui_emailverify_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_pending_test.go, webui_signin_test.go, webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | value `data-act="invite-open"` | web/directory.js:777 | — | new test: —
 - [ ] people.<domain> (Plan 9) | value `data-act="import-pick"` | web/directory.js:778 | — | new test: —
@@ -1626,31 +1626,31 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] people.<domain> (Plan 9) | id `#pd-secret-value` | web/directory.js:3457 | — | new test: —
 - [ ] people.<domain> (Plan 9) | value `data-act="copy-secret"` | web/directory.js:3458 | — | new test: —
 - [ ] people.<domain> (Plan 9) | value `data-act="hide-secret"` | web/directory.js:3458 | — | new test: —
-- [ ] people.<domain> (Plan 9) | id `#pd-tab-people` | web/directory.js:3461 | — | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-pdtab="people"` | web/directory.js:3461 | webui_impersonation_test.go, webui_pending_test.go, webui_people_links_test.go, webui_picker_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | id `#pd-tab-groups` | web/directory.js:3462 | — | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-pdtab="groups"` | web/directory.js:3462 | webui_pending_test.go, webui_picker_test.go, webui_records_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | id `#pd-tab-org` | web/directory.js:3463 | — | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-pdtab="org"` | web/directory.js:3463 | webui_picker_test.go, webui_totp_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | id `#pd-tab-setup` | web/directory.js:3464 | — | new test: —
-- [ ] people.<domain> (Plan 9) | id `#pd-panel-people` | web/directory.js:3465 | — | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-panel="people"` | web/directory.js:3465 | webui_impersonation_test.go, webui_pending_test.go, webui_people_links_test.go, webui_picker_test.go | new test: —
+- [x] people.<domain> (Plan 9) | id `#pd-tab-people` | web/directory.js:3461 | — | new test: ui/apps/people/test/people-shell.test.tsx::the old tabs are routes
+- [x] people.<domain> (Plan 9) | value `data-pdtab="people"` | web/directory.js:3461 | webui_impersonation_test.go, webui_pending_test.go, webui_people_links_test.go, webui_picker_test.go | new test: ui/apps/people/test/people-shell.test.tsx::the old tabs are routes
+- [x] people.<domain> (Plan 9) | id `#pd-tab-groups` | web/directory.js:3462 | — | new test: ui/apps/people/test/people-shell.test.tsx::the old tabs are routes
+- [x] people.<domain> (Plan 9) | value `data-pdtab="groups"` | web/directory.js:3462 | webui_pending_test.go, webui_picker_test.go, webui_records_test.go | new test: ui/apps/people/test/people-shell.test.tsx::the old tabs are routes
+- [x] people.<domain> (Plan 9) | id `#pd-tab-org` | web/directory.js:3463 | — | new test: ui/apps/people/test/people-shell.test.tsx::the old tabs are routes
+- [x] people.<domain> (Plan 9) | value `data-pdtab="org"` | web/directory.js:3463 | webui_picker_test.go, webui_totp_test.go | new test: ui/apps/people/test/people-shell.test.tsx::the old tabs are routes
+- [x] people.<domain> (Plan 9) | id `#pd-tab-setup` | web/directory.js:3464 | — | new test: ui/apps/people/test/people-shell.test.tsx::the old tabs are routes
+- [x] people.<domain> (Plan 9) | id `#pd-panel-people` | web/directory.js:3465 | — | new test: ui/apps/people/test/people-shell.test.tsx::the old tabs are routes
+- [x] people.<domain> (Plan 9) | value `data-panel="people"` | web/directory.js:3465 | webui_impersonation_test.go, webui_pending_test.go, webui_people_links_test.go, webui_picker_test.go | new test: ui/apps/people/test/people-shell.test.tsx::the old tabs are routes
 - [ ] people.<domain> (Plan 9) | id `#pd-search` | web/directory.js:3467 | — | new test: —
-- [ ] people.<domain> (Plan 9) | id `#pd-panel-groups` | web/directory.js:3472 | — | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-panel="groups"` | web/directory.js:3472 | webui_pending_test.go, webui_picker_test.go, webui_records_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | id `#pd-panel-org` | web/directory.js:3473 | — | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-panel="org"` | web/directory.js:3473 | webui_picker_test.go, webui_totp_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | id `#pd-panel-setup` | web/directory.js:3474 | — | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-panel="setup"` | web/directory.js:3474 | webui_picker_test.go | new test: —
+- [x] people.<domain> (Plan 9) | id `#pd-panel-groups` | web/directory.js:3472 | — | new test: ui/apps/people/test/people-shell.test.tsx::the old tabs are routes
+- [x] people.<domain> (Plan 9) | value `data-panel="groups"` | web/directory.js:3472 | webui_pending_test.go, webui_picker_test.go, webui_records_test.go | new test: ui/apps/people/test/people-shell.test.tsx::the old tabs are routes
+- [x] people.<domain> (Plan 9) | id `#pd-panel-org` | web/directory.js:3473 | — | new test: ui/apps/people/test/people-shell.test.tsx::the old tabs are routes
+- [x] people.<domain> (Plan 9) | value `data-panel="org"` | web/directory.js:3473 | webui_picker_test.go, webui_totp_test.go | new test: ui/apps/people/test/people-shell.test.tsx::the old tabs are routes
+- [x] people.<domain> (Plan 9) | id `#pd-panel-setup` | web/directory.js:3474 | — | new test: ui/apps/people/test/people-shell.test.tsx::the old tabs are routes
+- [x] people.<domain> (Plan 9) | value `data-panel="setup"` | web/directory.js:3474 | webui_picker_test.go | new test: ui/apps/people/test/people-shell.test.tsx::the old tabs are routes
 - [ ] people.<domain> (Plan 9) | id `#pd-dialog-title` | web/directory.js:3476 | — | new test: —
-- [ ] people.<domain> (Plan 9) | id `#pd-tab-` | web/directory.js:3495 | — | new test: —
-- [ ] people.<domain> (Plan 9) | id `#pd-panel-` | web/directory.js:3497 | — | new test: —
+- [x] people.<domain> (Plan 9) | id `#pd-tab-` | web/directory.js:3495 | — | new test: ui/apps/people/test/people-shell.test.tsx::the old tabs are routes
+- [x] people.<domain> (Plan 9) | id `#pd-panel-` | web/directory.js:3497 | — | new test: ui/apps/people/test/people-shell.test.tsx::the old tabs are routes
 - [ ] people.<domain> (Plan 9) | hook `data-pick-population` | web/directory.js:3583 | — | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-domain` | web/impersonation-stop.html:23 | webui_impersonation_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | id `#imp-stop` | web/impersonation-stop.html:23 | webui_impersonation_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-imp-stop-body` | web/impersonation-stop.html:25 | webui_impersonation_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | id `#pc-imp-banner` | web/impersonation.js:10 | webui_impersonation_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-pn-signout` | web/impersonation.js:19 | webui_impersonation_test.go | new test: —
+- [x] people.<domain> (Plan 9) | hook `data-pn-signout` | web/impersonation.js:19 | webui_impersonation_test.go | new test: ui/packages/ui/src/people/sign-out.test.tsx::impersonating: Stop first, then its sign_out; 404 posts the form; failure posts nothing
 - [ ] people.<domain> (Plan 9) | id `#imp-stop` | web/impersonation.js:22 | webui_impersonation_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-imp-act` | web/impersonation.js:28 | webui_impersonation_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-imp-signout` | web/impersonation.js:119 | webui_impersonation_test.go | new test: —
@@ -1712,7 +1712,7 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] people.<domain> (Plan 9) | fresh-auth `PortcullisFreshAuth.cancel` | web/myapps.js:407 | webui_filesharing_test.go, webui_myapps_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-mai-box` | web/myapps.js:432 | webui_filesharing_test.go, webui_myapps_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | value `data-ma-act="reload"` | web/myapps.js:494 | webui_filesharing_test.go, webui_myapps_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | id `#site-nav` | web/mysignin.html:36 | webui_impersonation_test.go, webui_mysignin_test.go | new test: —
+- [x] people.<domain> (Plan 9) | id `#site-nav` | web/mysignin.html:36 | webui_impersonation_test.go, webui_mysignin_test.go | new test: ui/packages/ui/src/people/people-shell.test.tsx::nav by role, Other sites, header
 - [ ] people.<domain> (Plan 9) | id `#signin-root` | web/mysignin.html:40 | webui_settingsnav_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | id `#myssh-root` | web/mysignin.html:42 | webui_impersonation_test.go, webui_mysignin_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-act` | web/mysignin.js:13 | webui_anyfield_test.go, webui_emailverify_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_pending_test.go, webui_signin_test.go, webui_totp_test.go | new test: —
@@ -1831,8 +1831,8 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] people.<domain> (Plan 9) | hook `data-ssh-grant` | web/myssh.js:157 | webui_ssh_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | confirm `'Delete this grant?'` | web/myssh.js:164 | webui_ssh_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-ssh-preview` | web/myssh.js:185 | webui_ssh_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | id `#site-nav` | web/people.html:40 | webui_filesharing_test.go, webui_impersonation_test.go, webui_people_links_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | id `#people` | web/people.html:44 | webui_access_test.go, webui_dbupgrade_test.go, webui_filesharing_test.go, webui_impersonation_test.go, webui_live_test.go, webui_mysignin_test.go, webui_pending_test.go, webui_people_links_test.go, webui_picker_test.go, webui_signin_test.go, webui_totp_test.go | new test: —
+- [x] people.<domain> (Plan 9) | id `#site-nav` | web/people.html:40 | webui_filesharing_test.go, webui_impersonation_test.go, webui_people_links_test.go | new test: ui/packages/ui/src/people/people-shell.test.tsx::nav by role, Other sites, header
+- [x] people.<domain> (Plan 9) | id `#people` | web/people.html:44 | webui_access_test.go, webui_dbupgrade_test.go, webui_filesharing_test.go, webui_impersonation_test.go, webui_live_test.go, webui_mysignin_test.go, webui_pending_test.go, webui_people_links_test.go, webui_picker_test.go, webui_signin_test.go, webui_totp_test.go | new test: ui/packages/ui/src/people/people-shell.test.tsx::nav by role, Other sites, header
 - [ ] people.<domain> (Plan 9) | route `/^#invite(?:\?(.*))?$/` | web/people.html:61 | webui_filesharing_test.go, webui_impersonation_test.go, webui_people_links_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | id `#vpn-intro` | web/vpn.html:33 | webui_vpn_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | id `#vpn-add` | web/vpn.html:34 | webui_vpn_test.go | new test: —

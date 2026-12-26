@@ -1,13 +1,23 @@
-import { describe, it, expect, afterEach, vi } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from 'vitest';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { axe } from 'vitest-axe';
 import { Boxes, RefreshCw, Settings } from 'lucide-react';
-import { AppShell, type NavItem } from './app-shell';
+import { AppShell, BARE_PATHS, FOCUSED_PATHS, isBarePath, type NavItem } from './app-shell';
 import { ThemeProvider } from './theme';
 import { makeSession, mockApi, json, renderWithSession } from '../../test/session-fixture';
 
 let pathname = '/apps/instance';
+// The real next/link, marked so a test can tell it from a plain <a>.
+vi.mock('next/link', async (importOriginal) => {
+  const { default: Link } = await importOriginal<typeof import('next/link')>();
+  const React = await import('react');
+  return {
+    default: React.forwardRef<HTMLAnchorElement, React.ComponentProps<typeof Link>>(function MarkedLink(props, ref) {
+      return React.createElement(Link, { ...props, ref, 'data-next-link': '' } as React.ComponentProps<typeof Link>);
+    }),
+  };
+});
 vi.mock('next/navigation', () => ({
   usePathname: () => pathname,
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), prefetch: vi.fn() }),
@@ -46,6 +56,14 @@ function renderShell(session = makeSession()) {
     </ThemeProvider>
   );
 }
+
+// next.config.ts's trailingSlash: true, as the build sets it for next/link.
+beforeAll(() => {
+  process.env.__NEXT_TRAILING_SLASH = '1';
+});
+afterAll(() => {
+  delete process.env.__NEXT_TRAILING_SLASH;
+});
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -241,5 +259,102 @@ describe('AppShell', () => {
     await screen.findByText('page body');
     const results = await axe(baseElement, { rules: { 'color-contrast': { enabled: false } } });
     expect(results.violations).toEqual([]);
+  });
+
+  it('bare paths have no chrome; Hub props unchanged', async () => {
+    // A bare path: the children alone (no header, nav, drawer or theme toggle).
+    for (const wide of [true, false]) {
+      for (const p of ['/impersonation/stop/', '/impersonation/stop']) {
+        pathname = p;
+        stubViewport(wide);
+        const { unmount, container } = renderShell(makeSession({ portal_name: 'Portcullis', user: 'alice' }));
+        expect(await screen.findByText('page body')).toBeInTheDocument();
+        expect(screen.queryByRole('banner')).toBeNull();
+        expect(screen.queryByRole('navigation')).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Open navigation' })).toBeNull();
+        expect(screen.queryByRole('button', { name: /Switch to (light|dark) theme/ })).toBeNull();
+        expect(screen.queryByText('Portcullis')).toBeNull();
+        expect(document.getElementById('pc-sidebar')).toBeNull();
+        const results = await axe(container, {
+          rules: { 'color-contrast': { enabled: false }, region: { enabled: false } },
+        });
+        expect(results.violations).toEqual([]);
+        unmount();
+      }
+    }
+    expect(isBarePath('/impersonation/stop/')).toBe(true);
+    expect(isBarePath('/impersonation/')).toBe(false);
+    expect(BARE_PATHS).toEqual(['/impersonation/stop/']);
+    expect(FOCUSED_PATHS).toEqual(['/confirm/']);
+
+    // The Hub passes none of the new props: the header, sidebar and main are as before.
+    pathname = '/apps/instance';
+    stubViewport(true);
+    renderShell(makeSession({ portal_name: 'Portcullis', user: 'alice' }));
+    expect(await screen.findByText('Portcullis')).toHaveAttribute('title', 'Portcullis');
+    expect(screen.getByText('alice')).toHaveAttribute('title', 'alice');
+    expect(document.getElementById('who')).toBeNull();
+    expect(document.querySelector('main')).not.toHaveAttribute('id');
+    const sidebar = screen.getByRole('navigation', { name: 'Main' });
+    expect(
+      within(sidebar)
+        .getAllByRole('link')
+        .map((a) => a.getAttribute('href'))
+    ).toEqual(['/apps/', '/updates/', '/settings/']);
+    expect(within(sidebar).queryByText('footer')).toBeNull();
+  });
+
+  it('the optional props: title, user menu, nav and drawer footers, main id, native links', async () => {
+    const nav: NavItem[] = [
+      { href: '/', label: 'Home', icon: Boxes },
+      { href: '/vpn/', label: 'VPN', icon: Settings, native: true },
+    ];
+    const render = () =>
+      renderWithSession(
+        <ThemeProvider>
+          <AppShell
+            nav={nav}
+            title={<span>People · example.org</span>}
+            userMenu={<button type="button">the menu</button>}
+            navFooter={<p>nav footer</p>}
+            drawerFooter={<p>drawer footer</p>}
+            mainId="people"
+          >
+            <p>page body</p>
+          </AppShell>
+        </ThemeProvider>
+      );
+    mockApi({ 'GET /api/session': () => json(makeSession({ portal_name: 'Portcullis', user: 'alice' })) });
+    pathname = '/vpn/';
+    stubViewport(true);
+    const { unmount } = render();
+    const header = await screen.findByRole('banner');
+    expect(header).toHaveTextContent('People · example.org');
+    expect(within(header).queryByText('Portcullis')).toBeNull();
+    expect(within(header).queryByText('alice')).toBeNull();
+    expect(within(header).getByRole('button', { name: 'the menu' })).toBeInTheDocument();
+    const sidebar = screen.getByRole('navigation', { name: 'Main' });
+    expect(within(sidebar).getByText('nav footer')).toBeInTheDocument();
+    expect(screen.queryByText('drawer footer')).toBeNull();
+    expect(document.querySelector('main')).toHaveAttribute('id', 'people');
+
+    // A native item is a plain link (the browser loads it), the others Next.js Links.
+    const vpn = within(sidebar).getByRole('link', { name: 'VPN' });
+    expect(vpn).toHaveAttribute('href', '/vpn/');
+    expect(vpn).toHaveAttribute('aria-current', 'page');
+    expect(vpn).not.toHaveAttribute('data-next-link');
+    expect(within(sidebar).getByRole('link', { name: 'Home' })).toHaveAttribute('data-next-link');
+    unmount();
+
+    // Phone: the drawer has the nav footer, then the drawer footer at its end.
+    stubViewport(false);
+    render();
+    await userEvent.click(await screen.findByRole('button', { name: 'Open navigation' }));
+    const drawer = await screen.findByRole('dialog', { name: 'Navigation' });
+    expect(within(drawer).getByText('nav footer')).toBeInTheDocument();
+    const end = within(drawer).getByText('drawer footer');
+    expect(
+      end.compareDocumentPosition(within(drawer).getByText('nav footer')) & Node.DOCUMENT_POSITION_PRECEDING
+    ).toBeTruthy();
   });
 });

@@ -53,12 +53,12 @@ export const ROUTES: Record<App, Record<string, 'built' | `plan ${number}`>> = {
   },
   people: {
     '/': 'built',
-    '/people/': 'plan 9',
+    '/people/': 'built',
     '/groups/': 'built',
-    '/org/': 'plan 9',
-    '/setup/': 'plan 9',
+    '/org/': 'built',
+    '/setup/': 'built',
     '/my-apps/': 'built',
-    '/ssh/': 'plan 9',
+    '/ssh/': 'built',
   },
 };
 
@@ -160,7 +160,7 @@ function baseURL(u: string | undefined, protocol: string): string {
  */
 export function redirectLegacyHash(
   loc: { hash: string; search: string; protocol?: string },
-  ctx: LegacyContext,
+  ctx: LegacyContext
 ): string | null {
   const search = new URLSearchParams(loc.search);
   if (search.has('code') || search.has('state')) return null;
