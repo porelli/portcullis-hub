@@ -63,12 +63,21 @@ export function entryStatus(e: MyAppEntry, when: (iso: string | null | undefined
  * A template pattern (^…$, the whole value) as an HTML pattern attribute,
  * which the browser anchors itself: only the outer ^ and an unescaped
  * final $ are removed and the rest is grouped (^a|b$ → (?:a|b)).
+ * Browsers compile the attribute with the v flag, which refuses some
+ * patterns a template may hold (a bare - in a class, [a-z0-9._=-]): such
+ * a pattern gives '' (no attribute; the Hub checks the value at save).
  */
 export function htmlPattern(p: string): string {
   let s = String(p);
   if (s.startsWith('^')) s = s.slice(1);
   if (s.endsWith('$') && !s.endsWith('\\$')) s = s.slice(0, -1);
-  return '(?:' + s + ')';
+  const out = '(?:' + s + ')';
+  try {
+    new RegExp('^' + out + '$', 'v');
+  } catch {
+    return '';
+  }
+  return out;
 }
 
 export const INT_ERROR = 'Enter a whole number, or Clear to remove your value.';

@@ -60,6 +60,9 @@ describe('my-apps entry model', () => {
     expect(htmlPattern('^\\$x$')).toBe('(?:\\$x)');
     expect(htmlPattern('a\\$')).toBe('(?:a\\$)');
     expect(htmlPattern('@[a-z]+:example\\.org')).toBe('(?:@[a-z]+:example\\.org)');
+    // The browser's v flag refuses a bare - in a class: no attribute (the Hub checks at save).
+    expect(htmlPattern('^@[a-z0-9._=-]+:[a-z0-9.-]+$')).toBe('');
+    expect(htmlPattern('^@[a-z0-9._=\\-]+$')).toBe('(?:@[a-z0-9._=\\-]+)');
 
     expect(readEntry('int', 'three')).toEqual({ error: INT_ERROR });
     expect(readEntry('int', '')).toEqual({ error: INT_ERROR });

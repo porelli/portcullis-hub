@@ -26,21 +26,23 @@ describe('<CopyButton>', () => {
     expect(b.getAttribute('data-mai-copy')).toBe(value);
     expect(b).not.toBeDisabled();
     expect(b.textContent).toBe('Copy');
+    const note = container.querySelector('[data-mai-copied]')!;
+    expect(note.getAttribute('aria-live')).toBe('polite');
     fireEvent.click(b);
     expect(writeText).toHaveBeenCalledWith(value);
-    await waitFor(() => expect(b.textContent).toBe('Copied'));
-    expect(container.querySelector('[aria-live="polite"]')!.textContent).toBe('Copied');
-    // Back to Copy after 1.5 s.
-    await waitFor(() => expect(b.textContent).toBe('Copy'), { timeout: 3000 });
+    await waitFor(() => expect(note.textContent).toBe('Copied'));
+    // The button keeps its words (its name holds them); the note goes after 1.5 s.
+    expect(b.textContent).toBe('Copy');
     expect((await axe(container, AXE_RULES)).violations).toEqual([]);
+    await waitFor(() => expect(note.textContent).toBe(''), { timeout: 3000 });
 
     writeText.mockImplementationOnce(() => Promise.reject(new Error('denied')));
     fireEvent.click(b);
-    await waitFor(() => expect(b.textContent).toBe('Copy failed'));
+    await waitFor(() => expect(note.textContent).toBe('Copy failed'));
 
     vi.stubGlobal('navigator', { ...navigator, clipboard: undefined });
     fireEvent.click(b);
-    await waitFor(() => expect(b.textContent).toBe('Select and copy'));
+    await waitFor(() => expect(note.textContent).toBe('Select and copy'));
   });
 
   it('names itself by the value when nothing else is given', async () => {

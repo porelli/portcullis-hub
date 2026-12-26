@@ -19,6 +19,7 @@ import { ME_AI_KEY, refusalText, useMyApps } from '../../lib/my-apps/queries';
 import { aiApps } from '../../lib/my-apps/ai';
 import { AppCard } from './app-card';
 import { ConnectAICard } from './connect-ai-card';
+import { ImpersonationNote } from './imp-note';
 
 /** The "Connect your AI" card is drawn (the old hasCard). */
 export function hasAICard(view: MyAppsView | undefined): boolean {
@@ -60,6 +61,7 @@ export function MyAppsPage() {
         </Button>
       </div>
       <p className="ma-intro text-sm">Administrators set most values; the ones with an input are yours to enter.</p>
+      <ImpersonationNote ai={hasAICard(view)} />
       {view && hasAICard(view) ? (
         <div data-mai-box="">
           <ConnectAICard view={view} />

@@ -2,10 +2,10 @@
 
 /**
  * A Copy button for an id, a URL or a command (web/myai.js copyBtn and
- * copy()): it copies its value byte for byte, then reads "Copied", "Copy
- * failed" or "Select and copy" (no clipboard here) for 1.5 s, also said
- * through a polite live region. Not a write: copying works while
- * impersonating.
+ * copy()): it copies its value byte for byte, then "Copied", "Copy failed"
+ * or "Select and copy" (no clipboard here) shows beside it for 1.5 s, in a
+ * polite live region (the button keeps its words, so its name still holds
+ * them). Not a write: copying works while impersonating.
  */
 import * as React from 'react';
 import { Copy } from 'lucide-react';
@@ -60,9 +60,10 @@ export function CopyButton({ value, what }: CopyButtonProps) {
         style={{ minHeight: 'var(--pc-touch)' }}
       >
         <Copy className="h-4 w-4" aria-hidden="true" />
-        {note || 'Copy'}
+        Copy
       </Button>
-      <span className="sr-only" aria-live="polite">
+      {/* Beside the button, not in it: its name stays "Copy <what>" (WCAG 2.5.3). */}
+      <span className="text-xs text-text-muted empty:hidden" aria-live="polite" data-mai-copied="">
         {note}
       </span>
     </>

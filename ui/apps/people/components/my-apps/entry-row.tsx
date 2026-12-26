@@ -109,7 +109,7 @@ function Control({
       spellCheck={false}
       maxLength={inp.max_len || undefined}
       minLength={inp.min_len || undefined}
-      pattern={inp.pattern ? htmlPattern(inp.pattern) : undefined}
+      pattern={(inp.pattern && htmlPattern(inp.pattern)) || undefined}
       value={String(draft)}
       onChange={(ev) => setDraft(ev.target.value)}
       onKeyDown={enter}
