@@ -15,14 +15,14 @@
  * - Each edit re-checks 400 ms after the last one: POST
  *   /api/directory/import/review {header, rows} (JSON); a stale answer is
  *   ignored by the reducer (seq and the rows it read).
- * - Leaving with the review open asks first (the leave guard, mounted here).
+ * - Leaving with the review open asks first (the leave guard; its provider is in people-shell).
  *
  * uploadCSV is Import CSV's upload: over 5 MB nothing is sent; otherwise
  * the one multipart write (file).
  */
 import * as React from 'react';
 import { ApiError, api, unwrap, type ImportReviewAnswer } from '@portcullis/api';
-import { Button, Input, LeaveGuardProvider, Mono, useLeaveGuard, useMediaQuery } from '@portcullis/ui';
+import { Button, Input, Mono, useLeaveGuard, useMediaQuery } from '@portcullis/ui';
 import { Download, Plus, TriangleAlert } from 'lucide-react';
 import type { ListField, ListUser } from '../../lib/list';
 import {
@@ -82,11 +82,7 @@ export type ImportReviewProps = {
 };
 
 export function ImportReview(props: ImportReviewProps) {
-  return (
-    <LeaveGuardProvider>
-      <Review {...props} />
-    </LeaveGuardProvider>
-  );
+  return <Review {...props} />;
 }
 
 /**
