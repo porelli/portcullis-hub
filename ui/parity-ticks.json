@@ -1424,5 +1424,21 @@
   "people.<domain> (Plan 9) | value `data-msi-act=\"hist-more\"`": "ui/apps/people/components/signin/signin-history.test.tsx::older, refresh, unknown note",
   "people.<domain> (Plan 9) | hook `data-msi-vpn`": "ui/apps/people/components/signin/vpn-card.test.tsx::rows with id and name, Remove asks, provider links https only",
   "people.<domain> (Plan 9) | value `data-msi-act=\"vpn-remove\"`": "ui/apps/people/components/signin/vpn-card.test.tsx::rows with id and name, Remove asks, provider links https only",
-  "people.<domain> (Plan 9) | confirm `'Remove ' + name + '? It can\\'t connect any more.'`": "ui/apps/people/components/signin/vpn-card.test.tsx::rows with id and name, Remove asks, provider links https only"
+  "people.<domain> (Plan 9) | confirm `'Remove ' + name + '? It can\\'t connect any more.'`": "ui/apps/people/components/signin/vpn-card.test.tsx::rows with id and name, Remove asks, provider links https only",
+  "people.<domain> (Plan 9) | test `TestSignInAsDialog`": "ui/apps/people/components/person/impersonation-dialog.test.tsx::reason checked, fresh sign-in in the click, POST and the top window",
+  "people.<domain> (Plan 9) | hook `data-msi-imp-reason`": "ui/apps/people/components/person/impersonation-dialog.test.tsx::reason checked, fresh sign-in in the click, POST and the top window",
+  "people.<domain> (Plan 9) | hook `data-msi-imp-status`": "ui/apps/people/components/person/impersonation-dialog.test.tsx::reason checked, fresh sign-in in the click, POST and the top window",
+  "people.<domain> (Plan 9) | fresh-auth `openImpersonate(st)` (calls PortcullisFreshAuth.start)": "ui/apps/people/components/person/impersonation-dialog.test.tsx::reason checked, fresh sign-in in the click, POST and the top window",
+  "people.<domain> (Plan 9) | test `TestSignInAsMaxMinutes`": "ui/apps/people/components/person/impersonation-row.test.tsx::max minutes from the view, 30 without",
+  "people.<domain> (Plan 9) | test `TestSignInAsRunningAndStartAgain`": "ui/apps/people/components/person/impersonation-row.test.tsx::running line, Stop asks, burned start offers Start again",
+  "people.<domain> (Plan 9) | hook `data-msi-imp-notice`": "ui/apps/people/components/person/impersonation-row.test.tsx::running line, Stop asks, burned start offers Start again",
+  "people.<domain> (Plan 9) | value `data-msi-act=\"imp-again\"`": "ui/apps/people/components/person/impersonation-row.test.tsx::running line, Stop asks, burned start offers Start again",
+  "people.<domain> (Plan 9) | hook `data-msi-imp-line`": "ui/apps/people/components/person/impersonation-row.test.tsx::running line, Stop asks, burned start offers Start again",
+  "people.<domain> (Plan 9) | hook `data-msi-imp-running`": "ui/apps/people/components/person/impersonation-row.test.tsx::running line, Stop asks, burned start offers Start again",
+  "people.<domain> (Plan 9) | value `data-msi-act=\"imp-stop\"`": "ui/apps/people/components/person/impersonation-row.test.tsx::running line, Stop asks, burned start offers Start again",
+  "people.<domain> (Plan 9) | confirm `'Stop ' + run.admin + ' signing in as ' + run.person + '? Their session as ' + …`": "ui/apps/people/components/person/impersonation-row.test.tsx::running line, Stop asks, burned start offers Start again",
+  "people.<domain> (Plan 9) | hook `data-msi-imp`": "ui/apps/people/components/person/impersonation-row.test.tsx::refusal shown with the lock; no offer",
+  "people.<domain> (Plan 9) | value `data-msi-act=\"imp-open\"`": "ui/apps/people/components/person/impersonation-row.test.tsx::refusal shown with the lock; no offer",
+  "people.<domain> (Plan 9) | hook `data-msi-imp-refusal`": "ui/apps/people/components/person/impersonation-row.test.tsx::refusal shown with the lock; no offer",
+  "people.<domain> (Plan 9) | test `TestImpersonationTimesUTC`": "ui/apps/people/test/person-impersonation.test.ts::UTC whatever the zone"
 }

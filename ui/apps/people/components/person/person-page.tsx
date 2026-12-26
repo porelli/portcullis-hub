@@ -37,6 +37,7 @@ import { EditDetailsSheet } from './edit-details-sheet';
 import { PersonHeader } from './person-header';
 import { GroupsCard } from './groups-card';
 import { SignInCard } from './signin-card';
+import { ImpersonationRow } from './impersonation-row';
 import { AppsCard } from './apps-card';
 import { AddToGroupDialog, type CandidateGroup } from './add-to-group-dialog';
 
@@ -211,6 +212,11 @@ function PersonView({
           authenticatorOn={authenticatorOn}
           action={action}
           onSecret={onSecret}
+          impersonation={
+            viewerAdmin
+              ? (view, reload) => <ImpersonationRow view={view} user={user.username} reload={reload} />
+              : undefined
+          }
         />
       )}
       {sections.addToGroup && (

@@ -19,8 +19,8 @@ Columns: area | item | old source file:line | old test files | new test.
 | Access (Plan 6) | 49 / 49 |
 | Settings (Plan 7) | 482 / 482 |
 | Audit + confirm page (Plan 8) | 27 / 27 |
-| people.<domain> (Plan 9) | 138 / 455 |
-| Total | 1464 / 1806 |
+| people.<domain> (Plan 9) | 155 / 455 |
+| Total | 1481 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -1412,10 +1412,10 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] people.<domain> (Plan 9) | test `TestStopPage` | internal/httpapi/webui_impersonation_test.go:286 | webui_impersonation_test.go | new test: ui/apps/people/test/impersonation-stop-page.test.tsx::every state
 - [x] people.<domain> (Plan 9) | test `TestBannerEndingNoReloadLoop` | internal/httpapi/webui_impersonation_test.go:360 | webui_impersonation_test.go | new test: ui/packages/ui/src/shell/impersonation-banner.test.tsx::ending asks every 20 s and never loops
 - [x] people.<domain> (Plan 9) | test `TestBannerUnknown` | internal/httpapi/webui_impersonation_test.go:416 | webui_impersonation_test.go | new test: ui/packages/ui/src/shell/impersonation-banner.test.tsx::unknown: a link to the Stop page
-- [ ] people.<domain> (Plan 9) | test `TestSignInAsDialog` | internal/httpapi/webui_impersonation_test.go:458 | webui_impersonation_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | test `TestSignInAsMaxMinutes` | internal/httpapi/webui_impersonation_test.go:575 | webui_impersonation_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | test `TestSignInAsRunningAndStartAgain` | internal/httpapi/webui_impersonation_test.go:606 | webui_impersonation_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | test `TestImpersonationTimesUTC` | internal/httpapi/webui_impersonation_test.go:717 | webui_impersonation_test.go | new test: —
+- [x] people.<domain> (Plan 9) | test `TestSignInAsDialog` | internal/httpapi/webui_impersonation_test.go:458 | webui_impersonation_test.go | new test: ui/apps/people/components/person/impersonation-dialog.test.tsx::reason checked, fresh sign-in in the click, POST and the top window
+- [x] people.<domain> (Plan 9) | test `TestSignInAsMaxMinutes` | internal/httpapi/webui_impersonation_test.go:575 | webui_impersonation_test.go | new test: ui/apps/people/components/person/impersonation-row.test.tsx::max minutes from the view, 30 without
+- [x] people.<domain> (Plan 9) | test `TestSignInAsRunningAndStartAgain` | internal/httpapi/webui_impersonation_test.go:606 | webui_impersonation_test.go | new test: ui/apps/people/components/person/impersonation-row.test.tsx::running line, Stop asks, burned start offers Start again
+- [x] people.<domain> (Plan 9) | test `TestImpersonationTimesUTC` | internal/httpapi/webui_impersonation_test.go:717 | webui_impersonation_test.go | new test: ui/apps/people/test/person-impersonation.test.ts::UTC whatever the zone
 - [ ] people.<domain> (Plan 9) | test `TestMySignInMailSection` | internal/httpapi/webui_mail_test.go:39 | webui_mail_test.go | moved from Settings (Plan 7): the people Sign-in page's mail section | new test: —
 - [ ] people.<domain> (Plan 9) | test `TestDirectoryMailSections` | internal/httpapi/webui_mail_test.go:150 | webui_mail_test.go | moved from Settings (Plan 7): People → person's and group's mail sections (directory.js) | new test: —
 - [ ] people.<domain> (Plan 9) | test `TestMyAICardCovers` | internal/httpapi/webui_myai_test.go:55 | webui_myai_test.go | new test: —
@@ -1745,14 +1745,14 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] people.<domain> (Plan 9) | value `data-act="reset-passkeys"` | web/mysignin.js:353 | webui_mysignin_test.go, webui_totp_test.go | new test: ui/apps/people/components/person/person-actions.test.tsx::remove authenticators typed; setup link with the authenticator box
 - [x] people.<domain> (Plan 9) | value `data-act="reset-authenticators"` | web/mysignin.js:354 | webui_totp_test.go | new test: ui/apps/people/components/person/person-actions.test.tsx::remove authenticators typed; setup link with the authenticator box
 - [x] people.<domain> (Plan 9) | hook `data-pw-hint` | web/mysignin.js:356 | webui_mysignin_test.go, webui_signin_test.go | new test: ui/apps/people/components/person/password-sheet.test.tsx::generate or set; an administrator needs the typed name; the hint in both wordings
-- [ ] people.<domain> (Plan 9) | hook `data-msi-imp-notice` | web/mysignin.js:432 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-msi-act="imp-again"` | web/mysignin.js:433 | webui_impersonation_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-msi-imp-line` | web/mysignin.js:438 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-msi-imp-running` | web/mysignin.js:438 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-msi-act="imp-stop"` | web/mysignin.js:439 | webui_impersonation_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-msi-imp` | web/mysignin.js:442 | webui_impersonation_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-msi-act="imp-open"` | web/mysignin.js:442 | webui_impersonation_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-msi-imp-refusal` | web/mysignin.js:446 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
+- [x] people.<domain> (Plan 9) | hook `data-msi-imp-notice` | web/mysignin.js:432 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: ui/apps/people/components/person/impersonation-row.test.tsx::running line, Stop asks, burned start offers Start again
+- [x] people.<domain> (Plan 9) | value `data-msi-act="imp-again"` | web/mysignin.js:433 | webui_impersonation_test.go | new test: ui/apps/people/components/person/impersonation-row.test.tsx::running line, Stop asks, burned start offers Start again
+- [x] people.<domain> (Plan 9) | hook `data-msi-imp-line` | web/mysignin.js:438 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: ui/apps/people/components/person/impersonation-row.test.tsx::running line, Stop asks, burned start offers Start again
+- [x] people.<domain> (Plan 9) | hook `data-msi-imp-running` | web/mysignin.js:438 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: ui/apps/people/components/person/impersonation-row.test.tsx::running line, Stop asks, burned start offers Start again
+- [x] people.<domain> (Plan 9) | value `data-msi-act="imp-stop"` | web/mysignin.js:439 | webui_impersonation_test.go | new test: ui/apps/people/components/person/impersonation-row.test.tsx::running line, Stop asks, burned start offers Start again
+- [x] people.<domain> (Plan 9) | hook `data-msi-imp` | web/mysignin.js:442 | webui_impersonation_test.go | new test: ui/apps/people/components/person/impersonation-row.test.tsx::refusal shown with the lock; no offer
+- [x] people.<domain> (Plan 9) | value `data-msi-act="imp-open"` | web/mysignin.js:442 | webui_impersonation_test.go | new test: ui/apps/people/components/person/impersonation-row.test.tsx::refusal shown with the lock; no offer
+- [x] people.<domain> (Plan 9) | hook `data-msi-imp-refusal` | web/mysignin.js:446 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: ui/apps/people/components/person/impersonation-row.test.tsx::refusal shown with the lock; no offer
 - [ ] people.<domain> (Plan 9) | hook `data-msi-dl` | web/mysignin.js:486 | webui_mysignin_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-msi-pw` | web/mysignin.js:487 | webui_mysignin_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-msi-dlg` | web/mysignin.js:488 | webui_mysignin_test.go | new test: —
@@ -1815,16 +1815,16 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] people.<domain> (Plan 9) | hook `data-msi-csr` | web/mysignin.js:1144 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: ui/apps/people/components/signin/csr-sheet.test.tsx::commands, request check, fresh sign-in inside the click
 - [x] people.<domain> (Plan 9) | id `#msi-csr` | web/mysignin.js:1144 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: ui/apps/people/components/signin/csr-sheet.test.tsx::commands, request check, fresh sign-in inside the click
 - [x] people.<domain> (Plan 9) | fresh-auth `fresh('yubikey_cert')` (calls PortcullisFreshAuth.start) | web/mysignin.js:1174 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: ui/apps/people/components/signin/csr-sheet.test.tsx::commands, request check, fresh sign-in inside the click
-- [ ] people.<domain> (Plan 9) | hook `data-msi-imp-reason` | web/mysignin.js:1233 | webui_impersonation_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-msi-imp-status` | web/mysignin.js:1236 | webui_impersonation_test.go | new test: —
+- [x] people.<domain> (Plan 9) | hook `data-msi-imp-reason` | web/mysignin.js:1233 | webui_impersonation_test.go | new test: ui/apps/people/components/person/impersonation-dialog.test.tsx::reason checked, fresh sign-in in the click, POST and the top window
+- [x] people.<domain> (Plan 9) | hook `data-msi-imp-status` | web/mysignin.js:1236 | webui_impersonation_test.go | new test: ui/apps/people/components/person/impersonation-dialog.test.tsx::reason checked, fresh sign-in in the click, POST and the top window
 - [ ] people.<domain> (Plan 9) | fresh-auth `PortcullisFreshAuth.cancel` | web/mysignin.js:1254 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | fresh-auth `PortcullisFreshAuth.start` | web/mysignin.js:1268 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | confirm `'Stop ' + run.admin + ' signing in as ' + run.person + '? Their session as ' + …` | web/mysignin.js:1320 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | fresh-auth `openImpersonate(st)` (calls PortcullisFreshAuth.start) | web/mysignin.js:1330 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
+- [x] people.<domain> (Plan 9) | confirm `'Stop ' + run.admin + ' signing in as ' + run.person + '? Their session as ' + …` | web/mysignin.js:1320 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: ui/apps/people/components/person/impersonation-row.test.tsx::running line, Stop asks, burned start offers Start again
+- [x] people.<domain> (Plan 9) | fresh-auth `openImpersonate(st)` (calls PortcullisFreshAuth.start) | web/mysignin.js:1330 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: ui/apps/people/components/person/impersonation-dialog.test.tsx::reason checked, fresh sign-in in the click, POST and the top window
 - [ ] people.<domain> (Plan 9) | fresh-auth `kcAction('add')` (calls PortcullisFreshAuth.start) | web/mysignin.js:1347 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | fresh-auth `kcAction('replace')` (calls PortcullisFreshAuth.start) | web/mysignin.js:1348 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | fresh-auth `PortcullisFreshAuth.cancel` | web/mysignin.js:1361 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | fresh-auth `openImpersonate(st)` (calls PortcullisFreshAuth.start) | web/mysignin.js:1370 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
+- [x] people.<domain> (Plan 9) | fresh-auth `openImpersonate(st)` (calls PortcullisFreshAuth.start) | web/mysignin.js:1370 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: ui/apps/people/components/person/impersonation-dialog.test.tsx::reason checked, fresh sign-in in the click, POST and the top window
 - [ ] people.<domain> (Plan 9) | hook `data-ssh-card` | web/myssh.js:100 | webui_ssh_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | confirm `q` | web/myssh.js:108 | webui_ssh_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-ssh-delegate-form` | web/myssh.js:154 | webui_ssh_test.go | new test: —
