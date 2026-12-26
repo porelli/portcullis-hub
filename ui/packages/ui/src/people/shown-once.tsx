@@ -10,6 +10,9 @@
  * (from inside the box), pagehide and unmount call onDone (once), which
  * must drop it.
  *
+ * The input's id is fixed (pd-secret-value), so only one ShownOnceSecret
+ * per page.
+ *
  * People dialogs and sheets: Plan 1's Dialog / Sheet with
  * closeProps={PD_DIALOG_CLOSE} (the old data-act="dialog-close") and a title
  * with id={PD_DIALOG_TITLE_ID} (Radix labels the dialog with it).

@@ -194,8 +194,14 @@ func TestUIFixtureNetworkAgrees(t *testing.T) {
 		Providers []hub.DNSProvider `json:"providers"`
 	}
 	read("hub/_api_domains_providers.json", &prov)
-	got, _ := json.Marshal(prov.Providers)
-	want, _ := json.Marshal(hub.DNSProviders)
+	got, err := json.Marshal(prov.Providers)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, err := json.Marshal(hub.DNSProviders)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if !bytes.Equal(got, want) {
 		t.Errorf("_api_domains_providers.json is not hub.DNSProviders:\n got %s\nwant %s", got, want)
 	}
@@ -204,8 +210,14 @@ func TestUIFixtureNetworkAgrees(t *testing.T) {
 		Notes    []hub.LocalNetNote `json:"notes"`
 	}
 	read("hub/_api_settings_local-networks.json", &ln)
-	gotN, _ := json.Marshal(ln.Notes)
-	wantN, _ := json.Marshal(hub.LocalNetworkNotes(ln.Networks))
+	gotN, err := json.Marshal(ln.Notes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantN, err := json.Marshal(hub.LocalNetworkNotes(ln.Networks))
+	if err != nil {
+		t.Fatal(err)
+	}
 	if string(wantN) == "null" {
 		wantN = []byte("[]")
 	}
@@ -376,9 +388,14 @@ func TestUIFixtureHubSessions(t *testing.T) {
 		if err := json.Unmarshal(b, &raw); err != nil {
 			t.Fatalf("%s: %v", listener, err)
 		}
-		want, _ := json.Marshal(sessionView{})
+		want, err := json.Marshal(sessionView{})
+		if err != nil {
+			t.Fatal(err)
+		}
 		var fields map[string]json.RawMessage
-		json.Unmarshal(want, &fields)
+		if err := json.Unmarshal(want, &fields); err != nil {
+			t.Fatal(err)
+		}
 		for k := range fields {
 			if _, ok := raw[k]; !ok {
 				t.Errorf("%s session mock lacks %q", listener, k)

@@ -44,6 +44,9 @@ describe('links', () => {
     // TestHubGroupLink: undefined for grant:g1
     const grantRef: InUseRef = { kind: 'grant', id: 'g1' };
     expect(peopleRefHref(baseSession, grantRef)).toBeUndefined();
+
+    // peopleAbs guards people_url with safeURL
+    expect(peopleAbs({ ...baseSession, people_url: 'javascript:alert(1)' }, '/people/')).toBe('');
   });
 });
 

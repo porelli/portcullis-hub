@@ -23,10 +23,12 @@ export function groupHref(name: string): string {
 /**
  * Absolute people URL: people_url + path.
  * Used from other exports, never from location.host.
+ * Returns '' when people_url isn't a usable absolute http(s) URL.
  */
 export function peopleAbs(s: Session, path: string): string {
-  const base = s.people_url.replace(/\/*$/, '');
-  return base + path;
+  const base = safeURL(s.people_url);
+  if (!base) return '';
+  return base.replace(/\/*$/, '') + path;
 }
 
 /**

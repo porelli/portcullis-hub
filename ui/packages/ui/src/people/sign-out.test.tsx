@@ -126,7 +126,7 @@ describe('SignOutForm', () => {
     });
     await userEvent.click(await screen.findByRole('button', { name: 'Stop and sign out' }));
     const alert = await screen.findByRole('alert');
-    expect(alert).toHaveTextContent("Couldn't stop: the <b>store</b> is down. Try again.");
+    expect(alert).toHaveTextContent("Couldn’t stop: the <b>store</b> is down. Try again.");
     expect(alert.querySelector('b')).toBeNull();
     expect(posted).toEqual([]);
     expect((await axe(r.baseElement, { rules: { 'color-contrast': { enabled: false } } })).violations).toEqual([]);

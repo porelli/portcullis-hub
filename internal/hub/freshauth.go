@@ -326,7 +326,7 @@ var errFreshAuthUnavailable = &StatusError{Status: 503, Err: errors.New("fresh s
 // carries act or pc_imp): 403, kind impersonating (Plan 9.0 Task 1).
 // Every action a fresh sign-in approves refuses it (checkFreshAuthOn,
 // verifyTouch); the SSH certificate path keeps its own pinned text.
-var errFreshImpersonated = &StatusError{Status: 403, Err: fmt.Errorf("%w: a fresh sign-in can't be made while signed in as someone else", ErrImpersonating)}
+var errFreshImpersonated = &StatusError{Status: 403, Err: fmt.Errorf("%w: no fresh sign-in can be made in this session", ErrImpersonating)}
 
 // reasonImpersonated is the audit's reason for errFreshImpersonated.
 const reasonImpersonated = "impersonated session"

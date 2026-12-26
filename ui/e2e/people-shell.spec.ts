@@ -256,7 +256,7 @@ for (const theme of ['dark', 'light'] as const) {
         }
       );
       const target = `${PEOPLE_URL}impersonation/stop`;
-      // The Go server's answer to the link as written (no trailing slash).
+      // The Go server redirects the slashless form to the page (the banner now links with its slash).
       const raw = await page.request.get(target, { maxRedirects: 0 });
       // Next's export serves the slash form: the Go server answers 308 to it.
       expect(raw.status()).toBe(308);
@@ -265,7 +265,7 @@ for (const theme of ['dark', 'light'] as const) {
       await page.goto(HUB_URL);
       await expect(page.locator('#pc-imp-banner')).toBeVisible();
       const stop = page.locator('#pc-imp-stop');
-      await expect(stop).toHaveAttribute('href', target);
+      await expect(stop).toHaveAttribute('href', `${target}/`);
       await checks(page);
       await settle(page);
       await stop.click();

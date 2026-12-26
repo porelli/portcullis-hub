@@ -55,11 +55,18 @@ function reasonOf(imp: SessionImpersonation): string {
   return typeof imp.reason === 'string' ? imp.reason : '';
 }
 
+/** The banner line's parts, shared by bannerText and the JSX. */
+function bannerParts(imp: SessionImpersonation, now: number) {
+  const reason = reasonOf(imp);
+  const left = leftText(imp.expires_at, now);
+  return { target: imp.target, admin: imp.admin, reason, left };
+}
+
 /** The banner's fixed line (D43), as text: what data-imp-msg reads (without the Stop button). */
 export function bannerText(imp: SessionImpersonation, now: number): string {
-  const reason = reasonOf(imp);
+  const { target, admin, reason, left } = bannerParts(imp, now);
   const why = reason ? ` · reason “${reason}”` : '';
-  return `You are signed in as ${imp.target} (by ${imp.admin})${why} · ${leftText(imp.expires_at, now)}`;
+  return `You are signed in as ${target} (by ${admin})${why} · ${left}`;
 }
 
 /** The end time as HH:MM UTC (impersonation times are UTC: notes ambiguity 7), or null. */
@@ -212,7 +219,7 @@ export function useStopImpersonation() {
 export function peopleStopURL(peopleURL: string): string {
   const base = safeURL(peopleURL);
   if (!base) return '';
-  return base.replace(/\/*$/, '/') + 'impersonation/stop';
+  return base.replace(/\/*$/, '/') + 'impersonation/stop/';
 }
 
 const stopClass =
@@ -288,11 +295,10 @@ function Banner({
     reread();
   }
 
-  const reason = reasonOf(imp);
+  const { target, admin, reason, left } = bannerParts(imp, now);
   const line = (
     <>
-      You are signed in as <b>{imp.target}</b> ({`by ${imp.admin}`}){reason && <> · reason “{reason}”</>} ·{' '}
-      {leftText(imp.expires_at, now)}
+      You are signed in as <b>{target}</b> ({`by ${admin}`}){reason && <> · reason “{reason}”</>} · {left}
     </>
   );
 
@@ -318,7 +324,13 @@ function Banner({
             Stop
           </a>
         ) : (
-          <button id="pc-imp-stop" type="button" disabled className={stopClass} style={{ minHeight: 'var(--pc-touch)' }}>
+          <button
+            id="pc-imp-stop"
+            type="button"
+            disabled
+            className={stopClass}
+            style={{ minHeight: 'var(--pc-touch)' }}
+          >
             Stop
           </button>
         )}

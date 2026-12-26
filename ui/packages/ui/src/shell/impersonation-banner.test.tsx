@@ -392,7 +392,7 @@ describe('ImpersonationBanner', () => {
       renderWithSession(<ImpersonationBanner />);
       const stop = await screen.findByRole('link', { name: 'Stop' });
       expect(stop.id).toBe('pc-imp-stop');
-      expect(stop).toHaveAttribute('href', 'https://people.example.test/impersonation/stop');
+      expect(stop).toHaveAttribute('href', 'https://people.example.test/impersonation/stop/');
       expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull();
       stop.addEventListener('click', (e) => e.preventDefault()); // jsdom can't navigate
       await userEvent.click(stop);
@@ -411,7 +411,7 @@ describe('ImpersonationBanner', () => {
       renderWithSession(<ImpersonationBanner />);
       expect(await screen.findByRole('link', { name: 'Stop' })).toHaveAttribute(
         'href',
-        'https://people.example.test/impersonation/stop'
+        'https://people.example.test/impersonation/stop/'
       );
     });
 

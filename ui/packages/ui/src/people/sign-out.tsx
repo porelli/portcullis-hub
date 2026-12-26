@@ -56,7 +56,7 @@ export function SignOutForm({ variant }: SignOutFormProps) {
       submitSignOut(action);
       return;
     }
-    setError(`Couldn't stop: ${r.reason}. Try again.`);
+    setError(`Couldn’t stop: ${r.reason}. Try again.`);
   }
 
   const alert =

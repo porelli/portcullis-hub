@@ -153,7 +153,9 @@ func TestSessionPeopleListener(t *testing.T) {
 		checkSessionKeys(t, v)
 		checkNoSecrets(t, raw)
 		var me map[string]any
-		json.Unmarshal([]byte(mustDo(t, e.people, c.user, "GET", "/api/directory/me", "", 200)), &me)
+		if err := json.Unmarshal([]byte(mustDo(t, e.people, c.user, "GET", "/api/directory/me", "", 200)), &me); err != nil {
+			t.Fatal(err)
+		}
 		if v["listener"] != "people" || v["is_admin"] != c.admin || me["admin"] != c.admin || v["user"] != c.user ||
 			v["domain"] != "example.org" || v["people_url"] != "https://people.example.org/" || v["hub_url"] != "https://hub.example.org/" ||
 			v["impersonation"] != nil || v["bootstrap_admin"] != false {
@@ -254,7 +256,9 @@ func TestSessionRoles(t *testing.T) {
 				Admin bool  `json:"admin"`
 				Perms []any `json:"perms"`
 			}
-			json.Unmarshal([]byte(mustDo(t, e.people, c.who, "GET", "/api/directory/me", "", 200)), &me)
+			if err := json.Unmarshal([]byte(mustDo(t, e.people, c.who, "GET", "/api/directory/me", "", 200)), &me); err != nil {
+				t.Fatal(err)
+			}
 			if me.Admin != admin || fmt.Sprint(me.Perms) != fmt.Sprint(perms) || v["is_admin"] != admin {
 				t.Errorf("%s: roles {%v %v} differ from /api/directory/me %+v (is_admin %v)", c.who, admin, perms, me, v["is_admin"])
 			}
