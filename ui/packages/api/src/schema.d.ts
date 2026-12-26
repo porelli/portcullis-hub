@@ -561,6 +561,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Apply reviewed import rows
+         * @description Applies the ticked rows one at a time (contract §9.6), each re-checked: new rows are created with a one-time invite (shown once, never cached), changed rows set the values sent, remove rows delete the person. Needs edit_details, invite or remove.
+         */
         post: operations["postDirectoryImportApply"];
         delete?: never;
         options?: never;
@@ -577,6 +581,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Review an import of people
+         * @description A CSV upload (multipart, part "file", at most 5 MB: 413 beyond), or the reviewed rows sent back after editing as JSON {header, rows}, so the review follows the edits (contract §9.6). Nothing changes. Needs edit_details, invite or remove.
+         */
         post: operations["postDirectoryImportReview"];
         delete?: never;
         options?: never;
@@ -594,6 +602,10 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
+        /**
+         * Remove a stale Keycloak record
+         * @description Deletes the Keycloak copy of a person LLDAP no longer has (administrators only); confirm is the username typed.
+         */
         delete: operations["deleteDirectoryKeycloakStaleByUsername"];
         options?: never;
         head?: never;
@@ -657,6 +669,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Add a person
+         * @description Creates a person with a one-time invite link, a password (shown once, never cached) or, for an administrator, the server command (contract §9.4). With groups, applied / why say whether the evaluator applied them (§9.7). Needs invite.
+         */
         post: operations["postDirectoryUsers"];
         delete?: never;
         options?: never;
@@ -5919,6 +5935,115 @@ export interface components {
             };
             cycles: string[][];
         };
+        /** @description POST /api/directory/users's body (contract §9.4). onboarding is invite (the default) or password; the password keys apply only to password. reasons: a reason per rule-based group the person is added to by hand. */
+        CreateUserRequest: {
+            username: string;
+            email?: string;
+            display_name?: string;
+            groups?: string[];
+            reasons?: {
+                [key: string]: string;
+            };
+            /** @enum {string} */
+            onboarding?: "invite" | "password";
+            password?: string;
+            generate_password?: boolean;
+            require_passkey?: boolean;
+        };
+        /** @description A one-time invite link (shown once, never logged or cached). */
+        DirectoryInvite: {
+            url: string;
+            /** Format: date-time */
+            expires_at: string;
+        };
+        /** @description POST /api/directory/users's answer: the invite, the generated password or the administrator's server command (each shown once), warnings, and applied / why when the person was put in groups (contract §9.7). */
+        CreatedUser: {
+            invite?: components["schemas"]["DirectoryInvite"];
+            password?: string;
+            server_invite?: string;
+            warnings: string[];
+            count?: number;
+            applied?: boolean;
+            why?: string;
+        };
+        /** @description A typed confirmation (the name of what is removed). */
+        ConfirmRequest: {
+            confirm: string;
+        };
+        StaleRemoved: {
+            /** @enum {string} */
+            status: "removed";
+        };
+        /** @description The CSV upload (at most 5 MB). */
+        ImportReviewUpload: {
+            /** Format: binary */
+            file: string;
+        };
+        /** @description The reviewed rows sent back after editing (the header's columns, one row per line). */
+        ImportReviewRequest: {
+            header: string[];
+            rows: string[][];
+        };
+        /** @description The normalized header and rows (what the review read) and their review. */
+        ImportReviewAnswer: {
+            header: string[];
+            review: components["schemas"]["ImportReview"];
+            rows: string[][];
+        };
+        ImportReview: {
+            rows: components["schemas"]["ImportReviewRow"][];
+            unknown_columns: string[];
+            /** @description Per rule-based group, [added, removed]. */
+            effect: {
+                [key: string]: number[];
+            };
+        };
+        /** @description One review row. issues are problems in parts (contract §9.6): one per problems entry, in the same order, issues[i].text == problems[i]. */
+        ImportReviewRow: {
+            user: string;
+            /** @enum {string} */
+            status: "new" | "changed" | "missing" | "same";
+            cells: {
+                [key: string]: components["schemas"]["ImportReviewCell"];
+            };
+            problems: string[];
+            issues: components["schemas"]["ImportIssue"][];
+        };
+        /** @description A custom field's current values and the file's (null when none). */
+        ImportReviewCell: {
+            current: string[] | null;
+            file: string[] | null;
+        };
+        /** @description One problem in parts. field is username, display_name, email, a custom field's name, or "" (the row). code is one of required, short_row, cell_count, duplicate, cannot_clear, invalid_email, too_long, single_valued, not_allowed_value, unknown_person, admin_only, needs_permission, admin_target, reserved, deleted; a client treats any other code as a problem it shows by text. */
+        ImportIssue: {
+            field: string;
+            code: string;
+            text: string;
+        };
+        ImportApplyRequest: {
+            rows: components["schemas"]["ImportApplyRow"][];
+        };
+        /** @description One row to apply: create (with display_name, email and attrs), a change (the values that differ), or remove. */
+        ImportApplyRow: {
+            user: string;
+            create?: boolean;
+            remove?: boolean;
+            attrs?: {
+                [key: string]: string[];
+            };
+            display_name?: string;
+            email?: string;
+        };
+        ImportApplyResult: {
+            rows: components["schemas"]["ImportRowResult"][];
+        };
+        /** @description One row's result; a created person's invite is shown once. */
+        ImportRowResult: {
+            user: string;
+            ok: boolean;
+            error?: string;
+            invite?: components["schemas"]["DirectoryInvite"];
+        };
         SetupView: {
             locked: boolean;
         };
@@ -10491,19 +10616,19 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": components["schemas"]["ImportApplyRequest"];
             };
         };
         responses: {
-            /** @description OK (schema todo) */
+            /** @description Each row's result. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["ImportApplyResult"];
                 };
             };
             /** @description An error */
@@ -10526,19 +10651,20 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "multipart/form-data": components["schemas"]["ImportReviewUpload"];
+                "application/json": components["schemas"]["ImportReviewRequest"];
             };
         };
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The normalized header and rows, and their review. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["ImportReviewAnswer"];
                 };
             };
             /** @description An error */
@@ -10563,15 +10689,19 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmRequest"];
+            };
+        };
         responses: {
-            /** @description OK (schema todo) */
+            /** @description Removed. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["StaleRemoved"];
                 };
             };
             /** @description An error */
@@ -10697,19 +10827,19 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": components["schemas"]["CreateUserRequest"];
             };
         };
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The person was created. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["CreatedUser"];
                 };
             };
             /** @description An error */
