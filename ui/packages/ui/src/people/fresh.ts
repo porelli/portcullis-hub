@@ -16,7 +16,8 @@
  * - Unmount cancels the flow this hook started (never another's).
  */
 import * as React from 'react';
-import { useSession } from '../shell/session';
+import { useChrome } from '../shell/chrome-context';
+import { SessionContext } from '../shell/session-context';
 import {
   freshAuth,
   cancelFreshAuth,
@@ -33,9 +34,12 @@ export const IMPERSONATING_FRESH_TEXT = "A fresh sign-in can't be made while you
 let newest: object | null = null;
 
 export function usePeopleFresh(fa?: FreshAuthInfo | null): (opts?: FreshAuthOptions) => Promise<FreshAuthResult> {
-  const session = useSession();
-  const impersonating = !!session.impersonation;
-  const info = fa ?? session.fresh_auth;
+  // The chrome's facts (the full session, or the VPN page's reduced one);
+  // the full session's fresh_auth only when fa isn't given (the VPN page
+  // always gives its devices view's).
+  const impersonating = !!useChrome().impersonation;
+  const session = React.useContext(SessionContext);
+  const info = fa ?? session?.fresh_auth ?? null;
   // The flow this hook started, while it runs.
   const mine = React.useRef<Promise<FreshAuthResult> | null>(null);
 

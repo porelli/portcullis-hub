@@ -37,8 +37,9 @@
  *     kc_action_status (no state): it is accepted only from the popup this
  *     flow opened, and never with a code.
  */
+import * as React from 'react';
 import { useCallback } from 'react';
-import { useSession } from '../shell/session';
+import { SessionContext } from '../shell/session-context';
 import { FRESH_AUTH_MESSAGE_TYPE } from './callback';
 
 const FLOW_DEADLINE_MS = 10 * 60 * 1000;
@@ -265,6 +266,10 @@ export function freshAuth(fa: FreshAuthInfo | null | undefined, opts: FreshAuthO
  * The returned function must be called from the click itself.
  */
 export function useFreshAuth(): (opts?: FreshAuthOptions) => Promise<FreshAuthResult> {
-  const fa = useSession().fresh_auth;
+  // The context, not useSession(): this module is in the VPN page's bundle,
+  // which must not carry session.tsx's /api/session read.
+  const session = React.useContext(SessionContext);
+  if (!session) throw new Error('useFreshAuth() needs a <SessionProvider> above it');
+  const fa = session.fresh_auth;
   return useCallback((opts?: FreshAuthOptions) => freshAuth(fa, opts), [fa]);
 }

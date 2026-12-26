@@ -32,7 +32,8 @@ import { Menu, type LucideIcon } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { useMediaQuery } from '../lib/use-media-query';
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '../sheet';
-import { useSession } from './session';
+import { SessionContext } from './session-context';
+import { ChromeContext } from './chrome-context';
 import { ThemeToggle } from './theme';
 import { BrandMark } from '../brand-mark';
 
@@ -59,6 +60,8 @@ export type NavItem = {
   native?: boolean;
   /** Other paths this item is current on (each also matches the paths below it). */
   match?: string[];
+  /** Whether it is the current item, when the path can't say (absolute links of another export: the VPN page). */
+  current?: boolean;
 };
 
 const MD = '(min-width: 768px)';
@@ -140,7 +143,8 @@ function NavList({ nav, onNavigate }: { nav: NavItem[]; onNavigate?: () => void 
   return (
     <ul className="flex flex-col gap-1">
       {nav.map((item) => {
-        const current = isCurrent(pathname, item.href) || (item.match ?? []).some((m) => isCurrent(pathname, m));
+        const current =
+          item.current ?? (isCurrent(pathname, item.href) || (item.match ?? []).some((m) => isCurrent(pathname, m)));
         const Icon = item.icon;
         // The current item: text-accent on accent/10 (4.57:1 in the light
         // theme; accent/15 was 4.26, axe in ui/e2e). tokens' contrast.test.ts.
@@ -192,7 +196,12 @@ export function AppShell(props: AppShellProps) {
 }
 
 function Shell({ nav, children, title, userMenu, navFooter, drawerFooter, mainId }: AppShellProps) {
-  const session = useSession();
+  // The full session when there is one (the Hub's header); the people
+  // chrome passes title and userMenu, so it also runs on the VPN page's
+  // reduced session (ChromeContext only).
+  const full = React.useContext(SessionContext);
+  const chrome = React.useContext(ChromeContext);
+  const session = { portal_name: full?.portal_name ?? 'Portcullis', user: full?.user ?? chrome?.user ?? '' };
   const focused = isFocusedPath(usePathname() ?? '/');
   const isDesktop = useMediaQuery(MD);
   const [open, setOpen] = React.useState(false);

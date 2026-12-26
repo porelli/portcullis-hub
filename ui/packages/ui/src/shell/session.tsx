@@ -10,11 +10,12 @@
  *   already reloaded the page (or called its handler), so the skeleton stays.
  */
 import * as React from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, unwrap, SessionLostError, type Session } from '@portcullis/api';
 import { Button } from '../button';
 import { Skeleton } from '../skeleton';
 import { SessionContext } from './session-context';
+import { ChromeContext, chromeOf } from './chrome-context';
 
 export const SESSION_QUERY_KEY = ['session'] as const;
 
@@ -67,9 +68,20 @@ export interface SessionProviderProps {
 
 export function SessionProvider({ children, ungated = false }: SessionProviderProps) {
   const query = useSessionQuery();
+  const queryClient = useQueryClient();
+  const data = query.data;
+  // The chrome's facts (ChromeContext) from the same session.
+  const chrome = React.useMemo(
+    () => (data ? chromeOf(data, () => void queryClient.invalidateQueries({ queryKey: SESSION_QUERY_KEY })) : null),
+    [data, queryClient]
+  );
 
-  if (query.data || ungated) {
-    return <SessionContext.Provider value={query.data ?? null}>{children}</SessionContext.Provider>;
+  if (data || ungated) {
+    return (
+      <SessionContext.Provider value={data ?? null}>
+        <ChromeContext.Provider value={chrome}>{children}</ChromeContext.Provider>
+      </SessionContext.Provider>
+    );
   }
   if (query.isError && !(query.error instanceof SessionLostError)) {
     return <SessionError onRetry={() => void query.refetch()} busy={query.isFetching} />;

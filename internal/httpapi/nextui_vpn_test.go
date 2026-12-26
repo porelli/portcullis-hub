@@ -299,7 +299,8 @@ func TestVPNExportOffVPN(t *testing.T) {
 		}
 		switch {
 		case strings.HasSuffix(f, ".html"):
-			if f != "404.html" {
+			// Next's copies of the not-found page aren't pages.
+			if f != "404.html" && f != "404/index.html" && f != "_not-found/index.html" {
 				pages++
 			}
 			doc, err := html.Parse(strings.NewReader(data))
@@ -336,7 +337,7 @@ func TestVPNExportOffVPN(t *testing.T) {
 		}
 	}
 	if pages != 1 {
-		t.Errorf("the VPN export has %d pages besides 404.html, want 1", pages)
+		t.Errorf("the VPN export has %d pages besides the not-found page, want 1", pages)
 	}
 	if len(refs) == 0 {
 		t.Fatal("no references found: the parse is wrong")

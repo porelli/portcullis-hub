@@ -2,7 +2,12 @@ export { Button, ReadOnlyReasonScope, type ButtonProps } from './button';
 export { Badge, type BadgeProps } from './badge';
 export * from './dialog';
 export { ConfirmProvider, confirm } from './confirm-dialog';
-export { TypedConfirmProvider, typedConfirm, type TypedConfirmOption, type TypedConfirmOptions } from './typed-confirm-dialog';
+export {
+  TypedConfirmProvider,
+  typedConfirm,
+  type TypedConfirmOption,
+  type TypedConfirmOptions,
+} from './typed-confirm-dialog';
 export * from './sheet';
 export * from './dropdown-menu';
 export { Input, type InputProps } from './input';
@@ -36,10 +41,9 @@ export {
   ImpersonationBanner,
   ImpersonationStop,
   useStopImpersonation,
-  submitSignOut,
-  addReferrerMeta,
   type StopOutcome,
 } from './shell/impersonation-banner';
+export { submitSignOut, addReferrerMeta } from './shell/banner-parts';
 export { usePoll, useDocumentVisible } from './shell/use-poll';
 export { useQueryParam } from './shell/query-param';
 export { useLegacyRedirect } from './shell/legacy-redirect';
@@ -102,3 +106,10 @@ export {
 } from './people/pick';
 export { PickInput, type PickInputProps } from './people/pick-input';
 export { usePeopleFresh, IMPERSONATING_FRESH_TEXT } from './people/fresh';
+// Plan 9g: the chrome's session facts (full or the VPN page's reduced session) and the API-free people chrome.
+export { ChromeContext, useChrome, chromeOf, type Chrome } from './shell/chrome-context';
+export { SessionContext } from './shell/session-context';
+export { type ImpersonationBannerProps } from './shell/impersonation-banner';
+export { peopleStopURL, LinkImpersonationBanner } from './shell/banner-parts';
+export { BaseProviders, type BaseProvidersProps } from './shell/base-providers';
+export { PeopleChrome, type PeopleChromeProps } from './people/people-chrome';

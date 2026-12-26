@@ -2,8 +2,7 @@ import * as React from 'react';
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
 import { renderHook, cleanup } from '@testing-library/react';
 import type { Session } from '@portcullis/api';
-import { SessionContext } from '../shell/session-context';
-import { makeSession, IMPERSONATING } from '../../test/session-fixture';
+import { makeSession, IMPERSONATING, SessionValue } from '../../test/session-fixture';
 import { cancelFreshAuth, FreshAuthError, type FreshAuthInfo } from '../freshauth/opener';
 import { usePeopleFresh, IMPERSONATING_FRESH_TEXT } from './fresh';
 
@@ -43,7 +42,7 @@ afterEach(() => {
 
 function hook(session: Session, fa?: FreshAuthInfo | null) {
   const wrapper = ({ children }: { children: React.ReactNode }) =>
-    React.createElement(SessionContext.Provider, { value: session }, children);
+    React.createElement(SessionValue, { session }, children);
   return renderHook(() => usePeopleFresh(fa), { wrapper });
 }
 

@@ -7,7 +7,7 @@
     "packages/*"
   ],
   "scripts": {
-    "build": "npm run build -w packages/tokens && node scripts/theme-init.mjs && npm run build -w apps/hub && npm run build -w apps/people && node scripts/copy-exports.mjs && node scripts/hoist-theme-init.mjs dist/hub dist/people && node scripts/csp-manifest.mjs dist/hub && node scripts/csp-manifest.mjs dist/people && node scripts/check-dist.mjs",
+    "build": "npm run build -w packages/tokens && node scripts/theme-init.mjs && npm run build -w apps/hub && npm run build -w apps/people && npm run build -w apps/vpn && node scripts/copy-exports.mjs && node scripts/hoist-theme-init.mjs dist/hub dist/people && node scripts/hoist-theme-init.mjs dist/vpn --base /vpn && node scripts/csp-manifest.mjs dist/hub && node scripts/csp-manifest.mjs dist/people && node scripts/csp-manifest.mjs dist/vpn && node scripts/check-offvpn.mjs dist/vpn && node scripts/check-dist.mjs",
     "typecheck": "npm run typecheck --workspaces --if-present && tsc -p e2e",
     "lint": "eslint .",
     "test": "vitest run",

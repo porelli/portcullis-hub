@@ -8,6 +8,9 @@ export type Session = components['schemas']['Session'];
 export type SessionImpersonation = components['schemas']['SessionImpersonation'];
 export type SessionRoles = components['schemas']['SessionRoles'];
 
+/** GET /vpn/api/session: the VPN page's reduced session, off the VPN (Plan 9g; contract §5.1). */
+export type VPNSession = components['schemas']['VPNSession'];
+
 /** Settings → Sign-in types (Plan 7a Task 1; contract §8.1). */
 export type SignInView = components['schemas']['SignInView'];
 export type SignInMethodView = components['schemas']['SignInMethodView'];
@@ -530,6 +533,13 @@ function mediaType(contentType: string): string {
   return (contentType.split(';', 1)[0] ?? '').trim().toLowerCase();
 }
 
+/**
+ * An API path: /api/…, or the VPN page's own /vpn/api/… (Plan 9g). A
+ * pattern, not a path literal: the VPN export's off-VPN build check
+ * (check-offvpn.mjs) refuses a quoted root path outside /vpn/.
+ */
+const API_PATH = /^(?:\/vpn)?\/api\//;
+
 function isSessionLost(request: Request, response: Response): boolean {
   if (response.type === 'opaqueredirect') return true;
 
@@ -544,7 +554,7 @@ function isSessionLost(request: Request, response: Response): boolean {
   }
 
   const pathname = new URL(request.url, location.href).pathname;
-  if (pathname.startsWith('/api/') && response.status !== 204) {
+  if (API_PATH.test(pathname) && response.status !== 204) {
     const contentType = (response.headers.get('content-type') ?? '').toLowerCase();
     if (mediaType(contentType) === 'text/html') {
       // HTML 5xx is not a session loss: the Hub is unavailable, not signed out.
@@ -586,7 +596,7 @@ async function fetchWithSessionDetection(input: Request, init?: RequestInit): Pr
 
   // Check for HTML 5xx responses to /api/ calls (not a session loss, but unavailable)
   const pathname = new URL(input.url, location.href).pathname;
-  if (pathname.startsWith('/api/') && response.status >= 500 && response.status <= 599) {
+  if (API_PATH.test(pathname) && response.status >= 500 && response.status <= 599) {
     const contentType = (response.headers.get('content-type') ?? '').toLowerCase();
     if (mediaType(contentType) === 'text/html') {
       // Nobody reads the proxy's page: release its body. An unread body keeps
@@ -701,7 +711,8 @@ function opErrorDetails(body: Record<string, unknown>): OpErrorDetails | undefin
   if (typeof body.op === 'string' && body.op) d.op = body.op;
   if (typeof body.output === 'string' && body.output) d.output = body.output;
   if (typeof body.hint === 'string' && body.hint) d.hint = body.hint;
-  if (typeof body.hint_action === 'string' && HINT_ACTIONS.has(body.hint_action)) d.hint_action = body.hint_action as HintAction;
+  if (typeof body.hint_action === 'string' && HINT_ACTIONS.has(body.hint_action))
+    d.hint_action = body.hint_action as HintAction;
   if (typeof body.rolled_back === 'boolean') d.rolled_back = body.rolled_back;
   return Object.keys(d).length ? d : undefined;
 }
@@ -721,7 +732,11 @@ function isRecordBody(body: Record<string, unknown>): boolean {
 /** A busy answer's ApiError: what runs (its op id in details.op_id), never OpError details. */
 function busyApiError(body: Record<string, unknown>, status: number): ApiError {
   const op = typeof body.op === 'string' && body.op ? body.op : 'operation';
-  const err = new ApiError(`another operation is running: ${op}. Wait for it to end, or follow it in its progress.`, status, BUSY_KIND);
+  const err = new ApiError(
+    `another operation is running: ${op}. Wait for it to end, or follow it in its progress.`,
+    status,
+    BUSY_KIND
+  );
   if (typeof body.op_id === 'string' && body.op_id) err.busyOpId = body.op_id;
   return err;
 }

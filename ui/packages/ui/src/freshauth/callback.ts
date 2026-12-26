@@ -44,6 +44,8 @@ export const SIGNED_IN_TEXT = 'Signed in. You can close this window.';
 export const FRESH_AUTH_LANDING = {
   hub: ['/'],
   people: ['/', '/signin', '/signin/'],
+  // The VPN page's own export (Plan 9g): its redirect URI is https://people.<d>/vpn/.
+  vpn: ['/vpn/', '/vpn'],
 } as const;
 
 /** The message posted to the opener. */

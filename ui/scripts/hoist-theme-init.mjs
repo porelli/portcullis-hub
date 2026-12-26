@@ -36,13 +36,17 @@ function find(node, name) {
   return null;
 }
 
-/** The HTML with the head scripts first in <head> (after meta charset), in order. Throws on a bad page. */
-export function hoistThemeInit(html) {
+/**
+ * The HTML with the head scripts first in <head> (after meta charset), in
+ * order. `base` prefixes both script paths (the VPN export's '/vpn').
+ * Throws on a bad page.
+ */
+export function hoistThemeInit(html, base = '') {
   const doc = parse(html, { sourceCodeLocationInfo: true });
   const head = find(doc, 'head');
   if (!head || !head.sourceCodeLocation?.startTag) throw new Error('no <head> start tag');
   const found = [];
-  for (const src of SRCS) {
+  for (const src of SRCS.map((s) => base + s)) {
     const scripts = [];
     const visit = (node) => {
       if (node.nodeName === 'script' && attr(node, 'src') === src) scripts.push(node);
@@ -80,10 +84,23 @@ function htmlFiles(dir) {
   return out;
 }
 
+/** The app dirs and the --base prefix (default ''): `[--base /vpn] <app-dir> [...]`, in any order. */
+export function parseArgs(argv) {
+  const dirs = [];
+  let base = '';
+  for (let i = 0; i < argv.length; i++) {
+    if (argv[i] === '--base') {
+      base = argv[++i] ?? '';
+      if (!/^\/[a-z0-9-]+$/.test(base)) throw new Error(`--base must be like /vpn, got ${JSON.stringify(base)}`);
+    } else dirs.push(argv[i]);
+  }
+  return { dirs, base };
+}
+
 function main() {
-  const dirs = process.argv.slice(2);
+  const { dirs, base } = parseArgs(process.argv.slice(2));
   if (dirs.length === 0) {
-    console.error('Usage: hoist-theme-init.mjs <app-dir> [...]');
+    console.error('Usage: hoist-theme-init.mjs [--base /vpn] <app-dir> [...]');
     process.exit(1);
   }
   let failed = false;
@@ -92,7 +109,7 @@ function main() {
     for (const file of htmlFiles(dir)) {
       try {
         const html = readFileSync(file, 'utf8');
-        const out = hoistThemeInit(html);
+        const out = hoistThemeInit(html, base);
         if (out !== html) writeFileSync(file, out);
         n += 1;
       } catch (e) {
@@ -100,7 +117,7 @@ function main() {
         failed = true;
       }
     }
-    console.log(`${dir}: /freshauth-callback.js, /theme-init.js first in <head> of ${n} HTML files`);
+    console.log(`${dir}: ${base}/freshauth-callback.js, ${base}/theme-init.js first in <head> of ${n} HTML files`);
   }
   if (failed) process.exit(1);
 }
