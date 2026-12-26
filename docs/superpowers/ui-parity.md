@@ -19,8 +19,8 @@ Columns: area | item | old source file:line | old test files | new test.
 | Access (Plan 6) | 49 / 49 |
 | Settings (Plan 7) | 482 / 482 |
 | Audit + confirm page (Plan 8) | 27 / 27 |
-| people.<domain> (Plan 9) | 71 / 456 |
-| Total | 1396 / 1806 |
+| people.<domain> (Plan 9) | 84 / 456 |
+| Total | 1409 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -1420,7 +1420,7 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] people.<domain> (Plan 9) | test `TestMyAICardCovers` | internal/httpapi/webui_myai_test.go:55 | webui_myai_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | test `TestMyAICardServerNames` | internal/httpapi/webui_myai_test.go:83 | webui_myai_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | test `TestMyAICardTabs` | internal/httpapi/webui_myai_test.go:113 | webui_myai_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | test `TestMyAppsCardJS` | internal/httpapi/webui_myapps_test.go:11 | webui_myapps_test.go | new test: —
+- [x] people.<domain> (Plan 9) | test `TestMyAppsCardJS` | internal/httpapi/webui_myapps_test.go:11 | webui_myapps_test.go | new test: ui/apps/people/components/my-apps/app-card.test.tsx::bare card, VPN only, No access with no link
 - [ ] people.<domain> (Plan 9) | test `TestMySignInPageRendersMockupRows` | internal/httpapi/webui_mysignin_test.go:97 | webui_mysignin_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | test `TestMySignInDownloadDialog` | internal/httpapi/webui_mysignin_test.go:164 | webui_mysignin_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | test `TestMySignInEscapes` | internal/httpapi/webui_mysignin_test.go:212 | webui_mysignin_test.go | new test: —
@@ -1678,15 +1678,15 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] people.<domain> (Plan 9) | id `#mai-title` | web/myai.js:236 | webui_myai_test.go, webui_mysignin_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | value `data-mai-act="disconnect-go"` | web/myai.js:384 | webui_myai_test.go, webui_mysignin_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | value `data-mai-act="cancel"` | web/myai.js:385 | webui_availability_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-ma-input` | web/myapps.js:85 | webui_filesharing_test.go, webui_myapps_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-ma-type` | web/myapps.js:85 | webui_filesharing_test.go, webui_myapps_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-ma-app` | web/myapps.js:111 | webui_filesharing_test.go, webui_myapps_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-ma-entry` | web/myapps.js:111 | webui_filesharing_test.go, webui_myapps_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-ma-key` | web/myapps.js:111 | webui_filesharing_test.go, webui_myapps_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-ma-act` | web/myapps.js:115 | webui_filesharing_test.go, webui_myapps_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-ma-act="save"` | web/myapps.js:115 | webui_availability_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-ma-act="clear"` | web/myapps.js:116 | webui_filesharing_test.go, webui_myapps_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-ma-status` | web/myapps.js:117 | webui_filesharing_test.go, webui_myapps_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
+- [x] people.<domain> (Plan 9) | hook `data-ma-input` | web/myapps.js:85 | webui_filesharing_test.go, webui_myapps_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: ui/apps/people/components/my-apps/entry-row.test.tsx::controls by type with their constraints
+- [x] people.<domain> (Plan 9) | hook `data-ma-type` | web/myapps.js:85 | webui_filesharing_test.go, webui_myapps_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: ui/apps/people/components/my-apps/entry-row.test.tsx::controls by type with their constraints
+- [x] people.<domain> (Plan 9) | hook `data-ma-app` | web/myapps.js:111 | webui_filesharing_test.go, webui_myapps_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: ui/apps/people/components/my-apps/app-card.test.tsx::bare card, VPN only, No access with no link
+- [x] people.<domain> (Plan 9) | hook `data-ma-entry` | web/myapps.js:111 | webui_filesharing_test.go, webui_myapps_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: ui/apps/people/components/my-apps/entry-row.test.tsx::controls by type with their constraints
+- [x] people.<domain> (Plan 9) | hook `data-ma-key` | web/myapps.js:111 | webui_filesharing_test.go, webui_myapps_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: ui/apps/people/components/my-apps/entry-row.test.tsx::controls by type with their constraints
+- [x] people.<domain> (Plan 9) | hook `data-ma-act` | web/myapps.js:115 | webui_filesharing_test.go, webui_myapps_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: ui/apps/people/components/my-apps/entry-row.test.tsx::Save and Clear: the bodies, the status, the inline refusal
+- [x] people.<domain> (Plan 9) | value `data-ma-act="save"` | web/myapps.js:115 | webui_availability_test.go | new test: ui/apps/people/components/my-apps/entry-row.test.tsx::Save and Clear: the bodies, the status, the inline refusal
+- [x] people.<domain> (Plan 9) | value `data-ma-act="clear"` | web/myapps.js:116 | webui_filesharing_test.go, webui_myapps_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: ui/apps/people/components/my-apps/entry-row.test.tsx::Save and Clear: the bodies, the status, the inline refusal
+- [x] people.<domain> (Plan 9) | hook `data-ma-status` | web/myapps.js:117 | webui_filesharing_test.go, webui_myapps_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: ui/apps/people/components/my-apps/entry-row.test.tsx::Save and Clear: the bodies, the status, the inline refusal
 - [ ] people.<domain> (Plan 9) | value `data-ma-act="cred-regen"` | web/myapps.js:174 | webui_filesharing_test.go, webui_myapps_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | value `data-ma-act="cred-revoke"` | web/myapps.js:175 | webui_filesharing_test.go, webui_myapps_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | value `data-ma-act="cred-create"` | web/myapps.js:179 | webui_filesharing_test.go, webui_myapps_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
@@ -1708,10 +1708,10 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] people.<domain> (Plan 9) | value `data-ma-act="cred-revoke-go"` | web/myapps.js:327 | webui_filesharing_test.go, webui_myapps_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | fresh-auth `startFreshAuth(el, …)` (calls PortcullisFreshAuth.start) | web/myapps.js:357 | webui_filesharing_test.go, webui_myapps_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | fresh-auth `startFreshAuth(el, …)` (calls PortcullisFreshAuth.start) | web/myapps.js:359 | webui_filesharing_test.go, webui_myapps_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-ma-list` | web/myapps.js:403 | webui_filesharing_test.go, webui_myapps_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
+- [x] people.<domain> (Plan 9) | hook `data-ma-list` | web/myapps.js:403 | webui_filesharing_test.go, webui_myapps_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: ui/apps/people/components/my-apps/my-apps-page.test.tsx::header, Refresh, the list, empty and the read error
 - [ ] people.<domain> (Plan 9) | fresh-auth `PortcullisFreshAuth.cancel` | web/myapps.js:407 | webui_filesharing_test.go, webui_myapps_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-mai-box` | web/myapps.js:432 | webui_filesharing_test.go, webui_myapps_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-ma-act="reload"` | web/myapps.js:494 | webui_filesharing_test.go, webui_myapps_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
+- [x] people.<domain> (Plan 9) | hook `data-mai-box` | web/myapps.js:432 | webui_filesharing_test.go, webui_myapps_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: ui/apps/people/components/my-apps/my-apps-page.test.tsx::header, Refresh, the list, empty and the read error
+- [x] people.<domain> (Plan 9) | value `data-ma-act="reload"` | web/myapps.js:494 | webui_filesharing_test.go, webui_myapps_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: ui/apps/people/components/my-apps/my-apps-page.test.tsx::header, Refresh, the list, empty and the read error
 - [x] people.<domain> (Plan 9) | id `#site-nav` | web/mysignin.html:36 | webui_impersonation_test.go, webui_mysignin_test.go | new test: ui/packages/ui/src/people/people-shell.test.tsx::nav by role, Other sites, header
 - [ ] people.<domain> (Plan 9) | id `#signin-root` | web/mysignin.html:40 | webui_settingsnav_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | id `#myssh-root` | web/mysignin.html:42 | webui_impersonation_test.go, webui_mysignin_test.go | new test: —

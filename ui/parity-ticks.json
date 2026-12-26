@@ -1357,5 +1357,18 @@
   "people.<domain> (Plan 9) | route `/^#people\\/(.+)$/`": "ui/e2e/people-shell.spec.ts::old tabs land",
   "people.<domain> (Plan 9) | route `/^#groups(?:\\/(.+))?$/`": "ui/e2e/people-shell.spec.ts::old tabs land",
   "people.<domain> (Plan 9) | route `/^#users\\/([^?]+)(?:\\?(password|invite))?$/`": "ui/e2e/people-shell.spec.ts::old tabs land",
-  "people.<domain> (Plan 9) | route `/^#invite(?:\\?(.*))?$/`": "ui/e2e/people-shell.spec.ts::old tabs land"
+  "people.<domain> (Plan 9) | route `/^#invite(?:\\?(.*))?$/`": "ui/e2e/people-shell.spec.ts::old tabs land",
+  "people.<domain> (Plan 9) | test `TestMyAppsCardJS`": "ui/apps/people/components/my-apps/app-card.test.tsx::bare card, VPN only, No access with no link",
+  "people.<domain> (Plan 9) | hook `data-ma-app`": "ui/apps/people/components/my-apps/app-card.test.tsx::bare card, VPN only, No access with no link",
+  "people.<domain> (Plan 9) | hook `data-ma-input`": "ui/apps/people/components/my-apps/entry-row.test.tsx::controls by type with their constraints",
+  "people.<domain> (Plan 9) | hook `data-ma-type`": "ui/apps/people/components/my-apps/entry-row.test.tsx::controls by type with their constraints",
+  "people.<domain> (Plan 9) | hook `data-ma-entry`": "ui/apps/people/components/my-apps/entry-row.test.tsx::controls by type with their constraints",
+  "people.<domain> (Plan 9) | hook `data-ma-key`": "ui/apps/people/components/my-apps/entry-row.test.tsx::controls by type with their constraints",
+  "people.<domain> (Plan 9) | hook `data-ma-act`": "ui/apps/people/components/my-apps/entry-row.test.tsx::Save and Clear: the bodies, the status, the inline refusal",
+  "people.<domain> (Plan 9) | hook `data-ma-status`": "ui/apps/people/components/my-apps/entry-row.test.tsx::Save and Clear: the bodies, the status, the inline refusal",
+  "people.<domain> (Plan 9) | value `data-ma-act=\"save\"`": "ui/apps/people/components/my-apps/entry-row.test.tsx::Save and Clear: the bodies, the status, the inline refusal",
+  "people.<domain> (Plan 9) | value `data-ma-act=\"clear\"`": "ui/apps/people/components/my-apps/entry-row.test.tsx::Save and Clear: the bodies, the status, the inline refusal",
+  "people.<domain> (Plan 9) | hook `data-mai-box`": "ui/apps/people/components/my-apps/my-apps-page.test.tsx::header, Refresh, the list, empty and the read error",
+  "people.<domain> (Plan 9) | hook `data-ma-list`": "ui/apps/people/components/my-apps/my-apps-page.test.tsx::header, Refresh, the list, empty and the read error",
+  "people.<domain> (Plan 9) | value `data-ma-act=\"reload\"`": "ui/apps/people/components/my-apps/my-apps-page.test.tsx::header, Refresh, the list, empty and the read error"
 }
