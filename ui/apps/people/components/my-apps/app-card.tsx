@@ -9,16 +9,19 @@
 import * as React from 'react';
 import { Bot, ExternalLink, Globe, Wifi } from 'lucide-react';
 import type { MyApp } from '@portcullis/api';
-import { safeURL } from '@portcullis/ui';
+import { safeURL, type FreshAuthInfo } from '@portcullis/ui';
+import { CredRow } from './cred-row';
 import { EntryRow } from './entry-row';
 import { ValueRow } from './value-row';
 import { Tag } from './parts';
 
 export interface AppCardProps {
   app: MyApp;
+  /** The view's fresh sign-in client (for the credential rows). */
+  fa?: FreshAuthInfo | null;
 }
 
-export function AppCard({ app }: AppCardProps) {
+export function AppCard({ app, fa }: AppCardProps) {
   const url = safeURL(app.url);
   const name = app.name || app.id;
   const creds = app.credentials || [];
@@ -83,6 +86,9 @@ export function AppCard({ app }: AppCardProps) {
       ) : null}
       {own ? (
         <dl className="ma-values mt-2 divide-y divide-border">
+          {creds.map((c) => (
+            <CredRow key={'c:' + c.key} app={app} c={c} fa={fa} />
+          ))}
           {entries.map((e) => (
             <EntryRow key={'e:' + e.key} appID={app.id} e={e} />
           ))}

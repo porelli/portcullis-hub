@@ -130,12 +130,15 @@ export function EntryRow({ appID, e: given }: { appID: string; e: MyAppEntry }) 
   const seq = React.useRef(0);
   const busyRef = React.useRef(false);
 
-  // A newer read of the cards redraws the row from it.
-  React.useEffect(() => {
+  // A newer read of the cards redraws the row from it (adjusted while
+  // rendering, React's pattern for state derived from a prop).
+  const [seen, setSeen] = React.useState(given);
+  if (seen !== given) {
+    setSeen(given);
     setE(given);
     setDraft(draftOf(given));
     setCleared(false);
-  }, [given]);
+  }
 
   const id = `ma-in-${appID}-${e.key}`;
   const errId = `${id}-err`;

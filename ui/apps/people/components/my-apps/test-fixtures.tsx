@@ -195,6 +195,44 @@ export function shown(root: ParentNode, sel: string): Promise<HTMLElement> {
   });
 }
 
+export type FakePopup = { closed: boolean; close: () => void; location: { href: string } };
+
+/**
+ * A fake fresh sign-in window: window.open is spied (every call recorded,
+ * with whether the click handler was still running), and prove(code)
+ * answers the flow as the callback page does, once it was sent to Keycloak.
+ */
+export function popupHarness() {
+  const popup: FakePopup = {
+    closed: false,
+    close: () => {
+      popup.closed = true;
+    },
+    location: { href: '' },
+  };
+  // Each open is a fresh window (its address set once the flow sends it to Keycloak).
+  const open = vi.spyOn(window, 'open').mockImplementation(() => {
+    popup.closed = false;
+    popup.location.href = '';
+    return popup as unknown as Window;
+  });
+  const prove = async (code = 'the-code') => {
+    const href = await waitFor(() => {
+      if (!popup.location.href) throw new Error('not sent to Keycloak yet');
+      return popup.location.href;
+    });
+    const u = new URL(href);
+    const ev = new MessageEvent('message', {
+      data: { type: 'portcullis-fresh-auth', code, state: u.searchParams.get('state') },
+      origin: location.origin,
+    });
+    Object.defineProperty(ev, 'source', { value: popup });
+    window.dispatchEvent(ev);
+    return u;
+  };
+  return { popup, open, prove };
+}
+
 /** matchMedia stub (desktop unless wide is false). */
 export function stubWide(wide = true) {
   vi.stubGlobal('matchMedia', (query: string) => ({

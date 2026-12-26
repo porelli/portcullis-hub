@@ -18,6 +18,8 @@ export function useMyApps() {
     queryFn: async ({ signal }) => unwrap<MyAppsView>(await api.GET('/api/me/apps', { signal })),
     staleTime: 0,
     retry: false,
+    // Never on focus: coming back from the Keychain must not drop a shown password.
+    refetchOnWindowFocus: false,
   });
 }
 
@@ -27,6 +29,8 @@ export function useMyAI(enabled = true) {
     queryFn: async ({ signal }) => unwrap<MyAIView>(await api.GET('/api/me/ai', { signal })),
     staleTime: 0,
     retry: false,
+    // Never on focus: coming back from the Keychain must not drop a shown password.
+    refetchOnWindowFocus: false,
     enabled,
   });
 }

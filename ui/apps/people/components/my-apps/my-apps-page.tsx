@@ -73,7 +73,7 @@ export function MyAppsPage() {
         ) : (view?.apps || []).length === 0 ? (
           <EmptyState title="No apps yet" description="No apps are available to you yet." headingLevel={2} />
         ) : (
-          (view?.apps || []).map((a) => <AppCard key={a.id} app={a} />)
+          (view?.apps || []).map((a) => <AppCard key={a.id} app={a} fa={view?.fresh_auth} />)
         )}
       </div>
     </section>
