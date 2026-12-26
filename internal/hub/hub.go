@@ -1334,7 +1334,7 @@ var ErrLastAdminMethod = errors.New("last administrator method")
 // InUseRef is one user an in-use refusal names (contract §5.1
 // X-Portcullis-Error-By).
 type InUseRef struct {
-	Kind string `json:"kind"` // instance | core_page | template | grant | host | folder | domain | provider | server
+	Kind string `json:"kind"` // instance | core_page | template | grant | host | folder | domain | provider | server | group
 	ID   string `json:"id"`
 }
 
