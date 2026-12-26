@@ -210,6 +210,31 @@ describe("otherSites", () => {
     const roles5 = { admin: false, perms: new Set<Perm>([]) };
     const sites5 = otherSites(session5, roles5);
     expect(sites5).toHaveLength(0);
+
+    // Every URL from the session (its domain, its hub_url), never the browser's host
+    const originalLocation = window.location;
+    Object.defineProperty(window, "location", {
+      writable: true,
+      value: {
+        ...originalLocation,
+        host: "evil.example:9999",
+        hostname: "evil.example",
+        protocol: "https:",
+      },
+    });
+    try {
+      const sites6 = otherSites(session2, roles2);
+      expect(sites6.map((s) => s.href)).toEqual([
+        "https://example.org/",
+        "https://hub.example.org/",
+      ]);
+      for (const s of sites6) expect(s.href).not.toContain("evil.example");
+    } finally {
+      Object.defineProperty(window, "location", {
+        writable: true,
+        value: originalLocation,
+      });
+    }
   });
 
   it("allows http on http pages", () => {

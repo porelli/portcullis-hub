@@ -1435,7 +1435,7 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] people.<domain> (Plan 9) | test `TestHubPeopleRedirects` | internal/httpapi/webui_people_links_test.go:95 | webui_people_links_test.go | new test: —
 - [x] people.<domain> (Plan 9) | test `TestHubGroupLink` | internal/httpapi/webui_people_links_test.go:134 | webui_people_links_test.go | new test: ui/packages/ui/src/people/links.test.ts::people and group links escape, Hub links from hub_url
 - [ ] people.<domain> (Plan 9) | test `TestPeoplePageDomain` | internal/httpapi/webui_people_links_test.go:161 | webui_people_links_test.go | new test: —
-- [x] people.<domain> (Plan 9) | test `TestSharedNav` | internal/httpapi/webui_people_links_test.go:183 | webui_people_links_test.go | new test: ui/packages/ui/src/people/people-shell.test.tsx::nav by role, Other sites, header
+- [x] people.<domain> (Plan 9) | test `TestSharedNav` | internal/httpapi/webui_people_links_test.go:183 | webui_people_links_test.go | new test: ui/packages/ui/src/people/nav.test.ts::other sites: Portal for all, Hub for admins, unsafe URLs dropped
 - [ ] people.<domain> (Plan 9) | test `TestPickerJS` | internal/httpapi/webui_picker_test.go:42 | webui_picker_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | test `TestRowGroupErrorJS` | internal/httpapi/webui_picker_test.go:122 | webui_picker_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | test `TestAddToGroupPickJS` | internal/httpapi/webui_picker_test.go:168 | webui_picker_test.go | new test: —

@@ -11,9 +11,10 @@ import PeopleRoute from '../app/people/page';
 import { makeSession, mockApi, json } from '../../../packages/ui/test/session-fixture';
 
 let pathname = '/';
+let search = '';
 vi.mock('next/navigation', () => ({
   usePathname: () => pathname,
-  useSearchParams: () => new URLSearchParams(''),
+  useSearchParams: () => new URLSearchParams(search),
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), prefetch: vi.fn() }),
 }));
 vi.mock('../app/navigate', () => ({ replaceLocation: vi.fn() }));
@@ -29,6 +30,7 @@ afterAll(() => {
 afterEach(() => {
   cleanup();
   pathname = '/';
+  search = '';
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -95,16 +97,32 @@ describe('the people app shell', () => {
       unmount();
     }
 
-    // /people/ (the person page and the invite entry) belongs to the People tab too.
-    pathname = '/people/';
-    stubDesktop();
-    mockApi({ 'GET /api/session': () => json(ALICE) });
-    render(
-      <PeopleShell>
-        <PeopleRoute />
-      </PeopleShell>
-    );
-    await screen.findByRole('navigation', { name: 'Main' });
-    expect(await vi.waitFor(() => document.querySelector('main#people > [data-panel="people"]'))).not.toBeNull();
+    // /people/ (the person page and the invite entry) belongs to the People tab too: People is current there.
+    for (const [q, heading] of [
+      ['name=bob&action=password', 'bob'],
+      ['action=new&username=bob', 'People'],
+    ] as const) {
+      pathname = '/people/';
+      search = q;
+      stubDesktop();
+      mockApi({ 'GET /api/session': () => json(ALICE) });
+      const { unmount } = render(
+        <PeopleShell>
+          <PeopleRoute />
+        </PeopleShell>
+      );
+      const sidebar = await screen.findByRole('navigation', { name: 'Main' });
+      expect(within(sidebar).getByRole('link', { name: 'People' })).toHaveAttribute('aria-current', 'page');
+      for (const a of within(sidebar).getAllByRole('link')) {
+        if (a.textContent !== 'People') expect(a, q).not.toHaveAttribute('aria-current');
+      }
+      const panel = await vi.waitFor(() => {
+        const el = document.querySelector('main#people > [data-panel="people"]');
+        expect(el).not.toBeNull();
+        return el as HTMLElement;
+      });
+      expect(await within(panel).findByRole('heading', { level: 1, name: heading })).toBeInTheDocument();
+      unmount();
+    }
   });
 });

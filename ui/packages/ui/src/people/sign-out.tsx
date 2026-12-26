@@ -9,7 +9,8 @@
  *
  * While impersonating it reads "Stop and sign out" and runs Stop first:
  * - stopped: Stop posts its own answer's sign_out;
- * - already ended (404), or stopped without a usable sign_out: this form;
+ * - already ended (404), or stopped without a usable sign_out: the same
+ *   sign-out POST, from a new attached form (this one may have unmounted);
  * - failed: the reason inline (role="alert"), and nothing is posted.
  *
  * `domain` must be a plain host name (^[a-z0-9.-]+$), else nothing is drawn.
@@ -21,7 +22,7 @@ import { LogOut } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { DropdownMenuItem } from '../dropdown-menu';
 import { useSession } from '../shell/session';
-import { addReferrerMeta, useStopImpersonation } from '../shell/impersonation-banner';
+import { addReferrerMeta, submitSignOut, useStopImpersonation } from '../shell/impersonation-banner';
 
 const DOMAIN_RE = /^[a-z0-9.-]+$/;
 
@@ -51,7 +52,8 @@ export function SignOutForm({ variant }: SignOutFormProps) {
     const r = await stop();
     if (!r || r.outcome === 'signed-out') return;
     if (r.outcome === 'ended') {
-      f.submit();
+      // A new attached form: this one may be gone (the menu closed while Stop ran).
+      submitSignOut(action);
       return;
     }
     setError(`Couldn't stop: ${r.reason}. Try again.`);

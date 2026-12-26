@@ -24,6 +24,8 @@ type PeopleNavItem = {
   label: string;
   icon: LucideIcon;
   who: "all" | "ssh" | "admin";
+  /** Other routes the item is current on. */
+  match?: string[];
 };
 
 /**
@@ -31,7 +33,15 @@ type PeopleNavItem = {
  * Each has key, href, label, icon, and who sees it.
  */
 export const PEOPLE_NAV: readonly PeopleNavItem[] = [
-  { key: "people", href: "/", label: "People", icon: Users, who: "all" },
+  // People is also current on the person and invite pages (/people/?name=…, /people/?action=new…).
+  {
+    key: "people",
+    href: "/",
+    label: "People",
+    icon: Users,
+    who: "all",
+    match: ["/people/"],
+  },
   {
     key: "groups",
     href: "/groups/",
@@ -87,6 +97,7 @@ export function peopleNav(r: Roles): NavItem[] {
       label: item.label,
       icon: item.icon,
       native: item.key === "vpn",
+      ...(item.match ? { match: item.match } : {}),
     });
   }
 

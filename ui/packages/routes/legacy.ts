@@ -160,7 +160,7 @@ function baseURL(u: string | undefined, protocol: string): string {
  */
 export function redirectLegacyHash(
   loc: { hash: string; search: string; protocol?: string },
-  ctx: LegacyContext
+  ctx: LegacyContext,
 ): string | null {
   const search = new URLSearchParams(loc.search);
   if (search.has('code') || search.has('state')) return null;

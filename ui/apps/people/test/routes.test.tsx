@@ -50,6 +50,7 @@ describe('people routes', () => {
     calls = serve(makeSession({ ...base, is_admin: true, roles: { admin: 'true', perms: [] } as never }));
     renderWithSession(<SetupPage />);
     expect(await screen.findByRole('note')).toHaveTextContent('Setup is for administrators.');
+    expect(calls()).toEqual(['GET /api/session']);
     cleanup();
 
     serve(ALICE);

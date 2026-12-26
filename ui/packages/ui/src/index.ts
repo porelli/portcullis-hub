@@ -2,12 +2,7 @@ export { Button, ReadOnlyReasonScope, type ButtonProps } from './button';
 export { Badge, type BadgeProps } from './badge';
 export * from './dialog';
 export { ConfirmProvider, confirm } from './confirm-dialog';
-export {
-  TypedConfirmProvider,
-  typedConfirm,
-  type TypedConfirmOption,
-  type TypedConfirmOptions,
-} from './typed-confirm-dialog';
+export { TypedConfirmProvider, typedConfirm, type TypedConfirmOption, type TypedConfirmOptions } from './typed-confirm-dialog';
 export * from './sheet';
 export * from './dropdown-menu';
 export { Input, type InputProps } from './input';

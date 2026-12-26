@@ -57,6 +57,8 @@ export type NavItem = {
   badges?: () => NavBadge[] | undefined;
   /** A native link (not a Next.js Link; for separate exports like VPN). */
   native?: boolean;
+  /** Other paths this item is current on (each also matches the paths below it). */
+  match?: string[];
 };
 
 const MD = '(min-width: 768px)';
@@ -138,7 +140,7 @@ function NavList({ nav, onNavigate }: { nav: NavItem[]; onNavigate?: () => void 
   return (
     <ul className="flex flex-col gap-1">
       {nav.map((item) => {
-        const current = isCurrent(pathname, item.href);
+        const current = isCurrent(pathname, item.href) || (item.match ?? []).some((m) => isCurrent(pathname, m));
         const Icon = item.icon;
         // The current item: text-accent on accent/10 (4.57:1 in the light
         // theme; accent/15 was 4.26, axe in ui/e2e). tokens' contrast.test.ts.

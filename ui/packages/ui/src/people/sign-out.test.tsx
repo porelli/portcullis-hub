@@ -14,7 +14,7 @@ afterEach(() => {
   document.querySelectorAll('meta[data-imp-referrer]').forEach((m) => m.remove());
 });
 
-type Posted = { form: HTMLFormElement; action: string; enctype: string; meta: string | null };
+type Posted = { form: HTMLFormElement; action: string; enctype: string; meta: string | null; connected: boolean };
 
 /** Spy on form.submit(): what was posted, and the referrer meta at that moment. */
 function spySubmit() {
@@ -25,6 +25,7 @@ function spySubmit() {
       action: this.getAttribute('action') ?? '',
       enctype: this.getAttribute('enctype') ?? '',
       meta: document.head.querySelector('meta[data-imp-referrer]')?.getAttribute('content') ?? null,
+      connected: this.isConnected,
     });
   });
   return posted;
@@ -67,6 +68,7 @@ describe('SignOutForm', () => {
       action: 'https://auth.example.org/oauth2/sign_out',
       enctype: 'text/plain',
       meta: 'strict-origin',
+      connected: true,
     });
     const meta = document.head.querySelector('meta[data-imp-referrer]')!;
     expect(meta).toHaveAttribute('name', 'referrer');
@@ -90,7 +92,7 @@ describe('SignOutForm', () => {
     vi.restoreAllMocks();
     document.querySelectorAll('form[data-imp-signout]').forEach((f) => f.remove());
 
-    // 404 (already ended): this form is posted, nothing reloads.
+    // 404 (already ended): the same sign-out POST (from an attached form), nothing reloads.
     posted = spySubmit();
     const reload = vi.fn();
     vi.stubGlobal('location', { ...window.location, href: window.location.href, protocol: 'https:', reload });
@@ -100,14 +102,18 @@ describe('SignOutForm', () => {
     const button = await screen.findByRole('button', { name: 'Stop and sign out' });
     await userEvent.click(button);
     await waitFor(() => expect(posted).toHaveLength(1));
-    expect(posted[0]!.form).toBe(button.closest('form'));
-    expect(posted[0]!.form).toHaveAttribute('data-pn-signout');
+    expect(posted[0]!.action).toBe(button.closest('form')!.getAttribute('action'));
+    expect(posted[0]!.action).toBe('https://auth.example.org/oauth2/sign_out');
+    expect(posted[0]!.enctype).toBe('text/plain');
+    expect(posted[0]!.connected).toBe(true);
+    expect(posted[0]!.form.querySelector('input')).toBeNull();
     expect(posted[0]!.meta).toBe('strict-origin');
     expect(reload).not.toHaveBeenCalled();
     expect(r.calls()).toEqual(['GET /api/session', 'POST /api/me/impersonation/stop']);
     cleanup();
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
+    document.querySelectorAll('form[data-imp-signout]').forEach((f) => f.remove());
 
     // A failure: the reason inline, nothing posted; a second try can succeed.
     posted = spySubmit();

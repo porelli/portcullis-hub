@@ -21,6 +21,7 @@ afterAll(() => {
 
 afterEach(() => {
   cleanup();
+  document.querySelectorAll('form[data-imp-signout]').forEach((f) => f.remove());
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -78,11 +79,14 @@ describe('UserMenu', () => {
   it('while impersonating: Stop and sign out, ends signing in as <target> first', async () => {
     const submit = vi.spyOn(HTMLFormElement.prototype, 'submit').mockImplementation(() => {});
     let status = 500;
+    let gate: Promise<void> = Promise.resolve();
     renderMenu(
       { user: 'bob', impersonation: { ...IMPERSONATING, target: '<img src=x>' } },
       {
-        'POST /api/me/impersonation/stop': () =>
-          status === 500 ? json({ error: 'down' }, 500) : json({ error: 'no running impersonation' }, 404),
+        'POST /api/me/impersonation/stop': async () => {
+          await gate;
+          return status === 500 ? json({ error: 'down' }, 500) : json({ error: 'no running impersonation' }, 404);
+        },
       }
     );
     await userEvent.click(await screen.findByRole('button', { name: /bob/ }));
@@ -102,10 +106,19 @@ describe('UserMenu', () => {
     });
     expect(results.violations).toEqual([]);
 
-    // Already ended: the menu's own form is posted.
+    // Already ended, and the menu closed while Stop was running: the sign-out is still posted.
     status = 404;
+    let answer!: () => void;
+    const held = new Promise<void>((resolve) => (answer = resolve));
+    gate = held;
     await userEvent.click(within(menu).getByRole('menuitem', { name: /Stop and sign out/ }));
+    await userEvent.keyboard('{Escape}');
+    await vi.waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+    answer();
     await vi.waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
-    expect(submit.mock.contexts[0]).toBe(out.closest('form'));
+    const posted = submit.mock.contexts[0] as HTMLFormElement;
+    expect(posted.isConnected).toBe(true);
+    expect(posted.getAttribute('action')).toBe('https://auth.example.org/oauth2/sign_out');
+    expect(posted.getAttribute('enctype')).toBe('text/plain');
   });
 });
