@@ -372,3 +372,12 @@ describe('freshAuth (opener)', () => {
     expect(localStorage.length).toBe(0);
   });
 });
+
+describe('FreshAuthError', () => {
+  it("carries the 'impersonating' reason (the people wrapper's refusal)", () => {
+    const e = new FreshAuthError('impersonating', "A fresh sign-in can't be made while you're signed in as someone else.");
+    expect(e).toBeInstanceOf(Error);
+    expect(e.reason).toBe('impersonating');
+    expect(e.name).toBe('FreshAuthError');
+  });
+});

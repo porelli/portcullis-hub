@@ -1330,5 +1330,20 @@
   "people.<domain> (Plan 9) | id `#pd-panel-groups`": "ui/apps/people/test/people-shell.test.tsx::the old tabs are routes",
   "people.<domain> (Plan 9) | id `#pd-panel-org`": "ui/apps/people/test/people-shell.test.tsx::the old tabs are routes",
   "people.<domain> (Plan 9) | id `#pd-panel-setup`": "ui/apps/people/test/people-shell.test.tsx::the old tabs are routes",
-  "people.<domain> (Plan 9) | id `#pd-panel-`": "ui/apps/people/test/people-shell.test.tsx::the old tabs are routes"
+  "people.<domain> (Plan 9) | id `#pd-panel-`": "ui/apps/people/test/people-shell.test.tsx::the old tabs are routes",
+  "people.<domain> (Plan 9) | test `TestNoEnrollWording`": "ui/apps/people/test/copy-rules.test.ts::no enrol wording",
+  "people.<domain> (Plan 9) | test `TestPickerJS`": "ui/packages/ui/src/people/pick.test.ts::matching, exclusions and refused choices",
+  "people.<domain> (Plan 9) | hook `data-pick`": "ui/packages/ui/src/people/pick-input.test.tsx::datalist and data-pick hooks; the problem inline",
+  "people.<domain> (Plan 9) | hook `data-pick-population`": "ui/packages/ui/src/people/pick-input.test.tsx::datalist and data-pick hooks; the problem inline",
+  "people.<domain> (Plan 9) | value `data-pick=\"person\"`": "ui/packages/ui/src/people/pick-input.test.tsx::datalist and data-pick hooks; the problem inline",
+  "people.<domain> (Plan 9) | value `data-pick=\"group\"`": "ui/packages/ui/src/people/pick-input.test.tsx::datalist and data-pick hooks; the problem inline",
+  "people.<domain> (Plan 9) | test `TestFreshAuthKcActionAllowlist`": "ui/packages/ui/src/people/fresh.test.ts::refusal and the action allowlist pass through",
+  "people.<domain> (Plan 9) | test `TestFreshAuthRefusal`": "ui/packages/ui/src/people/fresh.test.ts::refusal and the action allowlist pass through",
+  "people.<domain> (Plan 9) | test `TestFreshAuthStatelessRefusals`": "ui/packages/ui/src/freshauth/callback.test.ts::stateless callbacks: refused from another source or origin, and on a proof flow",
+  "people.<domain> (Plan 9) | test `TestCallbackForwardsKcActionStatus`": "ui/packages/ui/src/freshauth/callback.test.ts::kc_action_status is forwarded",
+  "people.<domain> (Plan 9) | id `#pd-secret-value`": "ui/packages/ui/src/people/shown-once.test.tsx::copy and done; nothing kept",
+  "people.<domain> (Plan 9) | value `data-act=\"copy-secret\"`": "ui/packages/ui/src/people/shown-once.test.tsx::copy and done; nothing kept",
+  "people.<domain> (Plan 9) | value `data-act=\"hide-secret\"`": "ui/packages/ui/src/people/shown-once.test.tsx::copy and done; nothing kept",
+  "people.<domain> (Plan 9) | value `data-act=\"dialog-close\"`": "ui/packages/ui/src/people/shown-once.test.tsx::copy and done; nothing kept",
+  "people.<domain> (Plan 9) | id `#pd-dialog-title`": "ui/packages/ui/src/people/shown-once.test.tsx::copy and done; nothing kept"
 }

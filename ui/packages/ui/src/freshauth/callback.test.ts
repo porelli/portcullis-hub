@@ -4,7 +4,9 @@ import {
   SIGNED_IN_TEXT,
   handleFreshAuthCallback,
   runFreshAuthCallback,
+  type FreshAuthMessage,
 } from './callback';
+import { freshAuth, cancelFreshAuth, type FreshAuthInfo } from './opener';
 
 /** An opener whose location this page may read (same origin). */
 function sameOriginOpener(onPost?: () => void) {
@@ -192,5 +194,121 @@ describe('runFreshAuthCallback (the /freshauth-callback.js entry)', () => {
 
   it('the landing pages: the Hub’s / and people’s / and /signin (its redirect URI)', () => {
     expect(FRESH_AUTH_LANDING).toEqual({ hub: ['/'], people: ['/', '/signin', '/signin/'] });
+  });
+});
+
+/**
+ * The callback and the opener end to end (TestFreshAuthStatelessRefusals,
+ * TestCallbackForwardsKcActionStatus): the popup's callback runs on this
+ * page with a capturing opener, and what it posted is delivered to the
+ * opener's flow from a chosen source and origin.
+ */
+describe('the callback and the opener together', () => {
+  const FA: FreshAuthInfo = {
+    authorize_url: 'https://auth.example.org/realms/p/protocol/openid-connect/auth',
+    client_id: 'portcullis-fresh-people',
+    redirect_uri: 'https://people.example.org/signin',
+  };
+  let popup: { closed: boolean; close: () => void; location: { href: string } };
+
+  beforeEach(() => {
+    popup = {
+      closed: false,
+      close: () => {
+        popup.closed = true;
+      },
+      location: { href: '' },
+    };
+    vi.spyOn(window, 'open').mockImplementation(() => popup as unknown as Window);
+  });
+  afterEach(() => {
+    cancelFreshAuth();
+  });
+
+  /** What the callback posts for this query (null: it posted nothing). */
+  function callbackMessage(search: string): FreshAuthMessage | null {
+    history.replaceState(null, '', '/signin' + search);
+    const op = sameOriginOpener();
+    setOpener(op);
+    const handled = handleFreshAuthCallback();
+    setOpener(null);
+    history.replaceState(null, '', '/');
+    if (!handled) return null;
+    expect(op.postMessage).toHaveBeenCalledTimes(1);
+    expect(op.postMessage.mock.calls[0]![1]).toBe(location.origin);
+    return op.postMessage.mock.calls[0]![0] as FreshAuthMessage;
+  }
+
+  function deliver(data: unknown, { origin = location.origin, source = popup as unknown } = {}) {
+    const ev = new MessageEvent('message', { data, origin });
+    Object.defineProperty(ev, 'source', { value: source });
+    window.dispatchEvent(ev);
+  }
+
+  /** The flow's state, once the popup was sent to Keycloak. */
+  async function flowState(): Promise<string> {
+    await vi.waitFor(() => expect(popup.location.href).not.toBe(''));
+    return new URL(popup.location.href).searchParams.get('state')!;
+  }
+
+  function track<T>(p: Promise<T>) {
+    const s: { done: boolean; value?: T; error?: unknown } = { done: false };
+    p.then(
+      (v) => Object.assign(s, { done: true, value: v }),
+      (e) => Object.assign(s, { done: true, error: e })
+    );
+    return s;
+  }
+  const tick = () => new Promise((r) => setTimeout(r, 0));
+
+  it('stateless callbacks: refused from another source or origin, and on a proof flow', async () => {
+    const stateless = callbackMessage('?kc_action_status=success')!;
+    expect(stateless).toEqual({ type: 'portcullis-fresh-auth', code: '', state: '', error: '', kc_action_status: 'success' });
+
+    // An action flow: another source, another origin are ignored; the flow keeps waiting.
+    const action = track(freshAuth(FA, { kcAction: 'CONFIGURE_TOTP' }));
+    await flowState();
+    deliver(stateless, { source: {} });
+    deliver(stateless, { source: window });
+    deliver(stateless, { origin: 'https://evil.example.org' });
+    await tick();
+    expect(action.done).toBe(false);
+    // Its own popup, this origin: the status.
+    deliver(stateless);
+    await vi.waitFor(() => expect(action.done).toBe(true));
+    expect(action.value).toEqual({ kind: 'action', status: 'success' });
+
+    // A proof flow never takes a stateless answer…
+    popup.location.href = '';
+    const proof = track(freshAuth(FA));
+    const state = await flowState();
+    deliver(stateless);
+    await tick();
+    expect(proof.done).toBe(false);
+    // …and still takes its own afterwards.
+    deliver(callbackMessage(`?code=c1&state=${state}`));
+    await vi.waitFor(() => expect(proof.done).toBe(true));
+    expect(proof.value).toMatchObject({ kind: 'proof', proof: { code: 'c1' } });
+  });
+
+  it('kc_action_status is forwarded', async () => {
+    // Forwarded beside a code and state, alone, and "" when absent.
+    expect(callbackMessage('?code=c&state=s&kc_action_status=cancelled')).toEqual({
+      type: 'portcullis-fresh-auth',
+      code: 'c',
+      state: 's',
+      error: '',
+      kc_action_status: 'cancelled',
+    });
+    expect(callbackMessage('?kc_action_status=success')).toMatchObject({ code: '', state: '', kc_action_status: 'success' });
+    expect(callbackMessage('?code=c&state=s')).toMatchObject({ code: 'c', kc_action_status: '' });
+    expect(callbackMessage('')).toBeNull();
+
+    // The opener's action flow answers with the forwarded status (never a proof).
+    const rm = track(freshAuth(FA, { kcAction: 'delete_credential:0b7c8a1e-2f3d-4c5b-9a6e-7d8f9a0b1c2d' }));
+    const state = await flowState();
+    deliver(callbackMessage(`?code=x&state=${state}&kc_action_status=cancelled`));
+    await vi.waitFor(() => expect(rm.done).toBe(true));
+    expect(rm.value).toEqual({ kind: 'action', status: 'cancelled' });
   });
 });

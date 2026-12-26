@@ -19,8 +19,8 @@ Columns: area | item | old source file:line | old test files | new test.
 | Access (Plan 6) | 49 / 49 |
 | Settings (Plan 7) | 479 / 479 |
 | Audit + confirm page (Plan 8) | 27 / 27 |
-| people.<domain> (Plan 9) | 50 / 462 |
-| Total | 1369 / 1806 |
+| people.<domain> (Plan 9) | 65 / 462 |
+| Total | 1384 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -1425,7 +1425,7 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] people.<domain> (Plan 9) | test `TestPersonSignInTabActions` | internal/httpapi/webui_mysignin_test.go:272 | webui_mysignin_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | test `TestPermissionsTableListsSignInHelp` | internal/httpapi/webui_mysignin_test.go:317 | webui_mysignin_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | test `TestSettingsLimitsForm` | internal/httpapi/webui_mysignin_test.go:345 | webui_mysignin_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | test `TestNoEnrollWording` | internal/httpapi/webui_mysignin_test.go:378 | webui_mysignin_test.go | new test: —
+- [x] people.<domain> (Plan 9) | test `TestNoEnrollWording` | internal/httpapi/webui_mysignin_test.go:378 | webui_mysignin_test.go | new test: ui/apps/people/test/copy-rules.test.ts::no enrol wording
 - [ ] people.<domain> (Plan 9) | test `TestMySignInFixRound1` | internal/httpapi/webui_mysignin_test.go:408 | webui_mysignin_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | test `TestMySignInRename` | internal/httpapi/webui_mysignin_test.go:475 | webui_mysignin_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | test `TestMySignInReadOnlyWhileImpersonated` | internal/httpapi/webui_mysignin_test.go:541 | webui_mysignin_test.go | new test: —
@@ -1436,7 +1436,7 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] people.<domain> (Plan 9) | test `TestHubGroupLink` | internal/httpapi/webui_people_links_test.go:134 | webui_people_links_test.go | new test: ui/packages/ui/src/people/links.test.ts::people and group links escape, Hub links from hub_url
 - [ ] people.<domain> (Plan 9) | test `TestPeoplePageDomain` | internal/httpapi/webui_people_links_test.go:161 | webui_people_links_test.go | new test: —
 - [x] people.<domain> (Plan 9) | test `TestSharedNav` | internal/httpapi/webui_people_links_test.go:183 | webui_people_links_test.go | new test: ui/packages/ui/src/people/nav.test.ts::other sites: Portal for all, Hub for admins, unsafe URLs dropped
-- [ ] people.<domain> (Plan 9) | test `TestPickerJS` | internal/httpapi/webui_picker_test.go:42 | webui_picker_test.go | new test: —
+- [x] people.<domain> (Plan 9) | test `TestPickerJS` | internal/httpapi/webui_picker_test.go:42 | webui_picker_test.go | new test: ui/packages/ui/src/people/pick.test.ts::matching, exclusions and refused choices
 - [ ] people.<domain> (Plan 9) | test `TestRowGroupErrorJS` | internal/httpapi/webui_picker_test.go:122 | webui_picker_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | test `TestAddToGroupPickJS` | internal/httpapi/webui_picker_test.go:168 | webui_picker_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | test `TestOnHashPersonJS` | internal/httpapi/webui_picker_test.go:185 | webui_picker_test.go | new test: —
@@ -1444,12 +1444,12 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] people.<domain> (Plan 9) | test `TestPasswordActionCopy` | internal/httpapi/webui_signin_test.go:283 | webui_signin_test.go | moved from Settings (Plan 7): the person page's password hint (directory.js) | new test: —
 - [ ] people.<domain> (Plan 9) | test `TestWebUIMySignInTOTPActions` | internal/httpapi/webui_totp_test.go:30 | webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | test `TestMySignInTOTPFlows` | internal/httpapi/webui_totp_test.go:112 | webui_totp_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | test `TestFreshAuthKcActionAllowlist` | internal/httpapi/webui_totp_test.go:218 | webui_totp_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | test `TestCallbackForwardsKcActionStatus` | internal/httpapi/webui_totp_test.go:290 | webui_totp_test.go | new test: —
+- [x] people.<domain> (Plan 9) | test `TestFreshAuthKcActionAllowlist` | internal/httpapi/webui_totp_test.go:218 | webui_totp_test.go | new test: ui/packages/ui/src/people/fresh.test.ts::refusal and the action allowlist pass through
+- [x] people.<domain> (Plan 9) | test `TestCallbackForwardsKcActionStatus` | internal/httpapi/webui_totp_test.go:290 | webui_totp_test.go | new test: ui/packages/ui/src/freshauth/callback.test.ts::kc_action_status is forwarded
 - [ ] people.<domain> (Plan 9) | test `TestSignInEditorMarksCodeOnly` | internal/httpapi/webui_totp_test.go:328 | webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | test `TestDirectoryTOTPActions` | internal/httpapi/webui_totp_test.go:369 | webui_totp_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | test `TestFreshAuthStatelessRefusals` | internal/httpapi/webui_totp_test.go:391 | webui_totp_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | test `TestFreshAuthRefusal` | internal/httpapi/webui_totp_test.go:429 | webui_totp_test.go | new test: —
+- [x] people.<domain> (Plan 9) | test `TestFreshAuthStatelessRefusals` | internal/httpapi/webui_totp_test.go:391 | webui_totp_test.go | new test: ui/packages/ui/src/freshauth/callback.test.ts::stateless callbacks: refused from another source or origin, and on a proof flow
+- [x] people.<domain> (Plan 9) | test `TestFreshAuthRefusal` | internal/httpapi/webui_totp_test.go:429 | webui_totp_test.go | new test: ui/packages/ui/src/people/fresh.test.ts::refusal and the action allowlist pass through
 - [ ] people.<domain> (Plan 9) | test `TestVPNPageNeverPostsPrivateKey` | internal/httpapi/webui_vpn_test.go:16 | webui_vpn_test.go | new test: —
 - [x] people.<domain> (Plan 9) | hook `data-pdtab` | web/directory.js:692 | — | new test: ui/apps/people/test/people-shell.test.tsx::the old tabs are routes
 - [x] people.<domain> (Plan 9) | value `data-pdtab="setup"` | web/directory.js:692 | webui_picker_test.go | new test: ui/apps/people/test/people-shell.test.tsx::the old tabs are routes
@@ -1461,12 +1461,12 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] people.<domain> (Plan 9) | value `data-act="open-user"` | web/directory.js:798 | — | new test: —
 - [ ] people.<domain> (Plan 9) | value `data-act="remove-stale"` | web/directory.js:824 | — | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-field` | web/directory.js:837 | — | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-pick` | web/directory.js:850 | webui_setup_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-pick="person"` | web/directory.js:850 | webui_impersonation_test.go, webui_mysignin_test.go, webui_picker_test.go, webui_totp_test.go | new test: —
+- [x] people.<domain> (Plan 9) | hook `data-pick` | web/directory.js:850 | webui_setup_test.go | new test: ui/packages/ui/src/people/pick-input.test.tsx::datalist and data-pick hooks; the problem inline
+- [x] people.<domain> (Plan 9) | value `data-pick="person"` | web/directory.js:850 | webui_impersonation_test.go, webui_mysignin_test.go, webui_picker_test.go, webui_totp_test.go | new test: ui/packages/ui/src/people/pick-input.test.tsx::datalist and data-pick hooks; the problem inline
 - [ ] people.<domain> (Plan 9) | id `#pu-email` | web/directory.js:867 | — | new test: —
 - [ ] people.<domain> (Plan 9) | id `#pu-display` | web/directory.js:868 | — | new test: —
 - [ ] people.<domain> (Plan 9) | value `data-act="save-user"` | web/directory.js:877 | — | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-act="dialog-close"` | web/directory.js:878 | — | new test: —
+- [x] people.<domain> (Plan 9) | value `data-act="dialog-close"` | web/directory.js:878 | — | new test: ui/packages/ui/src/people/shown-once.test.tsx::copy and done; nothing kept
 - [ ] people.<domain> (Plan 9) | hook `data-email-state` | web/directory.js:894 | webui_emailverify_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | id `#pd-email-code` | web/directory.js:912 | webui_emailverify_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | value `data-act="email-verify-confirm"` | web/directory.js:913 | webui_emailverify_test.go | new test: —
@@ -1492,7 +1492,7 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] people.<domain> (Plan 9) | id `#pd-pp-hist-h` | web/directory.js:1125 | — | new test: —
 - [ ] people.<domain> (Plan 9) | value `data-act="gp-hist-reload"` | web/directory.js:1126 | — | new test: —
 - [ ] people.<domain> (Plan 9) | id `#pa-group` | web/directory.js:1137 | — | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-pick="group"` | web/directory.js:1137 | webui_picker_test.go, webui_setup_test.go | new test: —
+- [x] people.<domain> (Plan 9) | value `data-pick="group"` | web/directory.js:1137 | webui_picker_test.go, webui_setup_test.go | new test: ui/packages/ui/src/people/pick-input.test.tsx::datalist and data-pick hooks; the problem inline
 - [ ] people.<domain> (Plan 9) | value `data-act="add-to-group-go"` | web/directory.js:1138 | — | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-pp-aliases` | web/directory.js:1167 | webui_mail_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | id `#pd-pp-aliases` | web/directory.js:1167 | — | new test: —
@@ -1623,9 +1623,9 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] people.<domain> (Plan 9) | confirm `'Stop the list of ' + group + '? Mail to its address bounces from now on.'` | web/directory.js:3330 | — | new test: —
 - [ ] people.<domain> (Plan 9) | confirm `'Make ' + group + ' manual? Its current members stay as they are; the rule and …` | web/directory.js:3342 | — | new test: —
 - [ ] people.<domain> (Plan 9) | confirm `'Discard this import review? Nothing was changed.'` | web/directory.js:3381 | — | new test: —
-- [ ] people.<domain> (Plan 9) | id `#pd-secret-value` | web/directory.js:3457 | — | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-act="copy-secret"` | web/directory.js:3458 | — | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-act="hide-secret"` | web/directory.js:3458 | — | new test: —
+- [x] people.<domain> (Plan 9) | id `#pd-secret-value` | web/directory.js:3457 | — | new test: ui/packages/ui/src/people/shown-once.test.tsx::copy and done; nothing kept
+- [x] people.<domain> (Plan 9) | value `data-act="copy-secret"` | web/directory.js:3458 | — | new test: ui/packages/ui/src/people/shown-once.test.tsx::copy and done; nothing kept
+- [x] people.<domain> (Plan 9) | value `data-act="hide-secret"` | web/directory.js:3458 | — | new test: ui/packages/ui/src/people/shown-once.test.tsx::copy and done; nothing kept
 - [x] people.<domain> (Plan 9) | id `#pd-tab-people` | web/directory.js:3461 | — | new test: ui/apps/people/test/people-shell.test.tsx::the old tabs are routes
 - [x] people.<domain> (Plan 9) | value `data-pdtab="people"` | web/directory.js:3461 | webui_impersonation_test.go, webui_pending_test.go, webui_people_links_test.go, webui_picker_test.go | new test: ui/apps/people/test/people-shell.test.tsx::the old tabs are routes
 - [x] people.<domain> (Plan 9) | id `#pd-tab-groups` | web/directory.js:3462 | — | new test: ui/apps/people/test/people-shell.test.tsx::the old tabs are routes
@@ -1642,10 +1642,10 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] people.<domain> (Plan 9) | value `data-panel="org"` | web/directory.js:3473 | webui_picker_test.go, webui_totp_test.go | new test: ui/apps/people/test/people-shell.test.tsx::the old tabs are routes
 - [x] people.<domain> (Plan 9) | id `#pd-panel-setup` | web/directory.js:3474 | — | new test: ui/apps/people/test/people-shell.test.tsx::the old tabs are routes
 - [x] people.<domain> (Plan 9) | value `data-panel="setup"` | web/directory.js:3474 | webui_picker_test.go | new test: ui/apps/people/test/people-shell.test.tsx::the old tabs are routes
-- [ ] people.<domain> (Plan 9) | id `#pd-dialog-title` | web/directory.js:3476 | — | new test: —
+- [x] people.<domain> (Plan 9) | id `#pd-dialog-title` | web/directory.js:3476 | — | new test: ui/packages/ui/src/people/shown-once.test.tsx::copy and done; nothing kept
 - [x] people.<domain> (Plan 9) | id `#pd-tab-` | web/directory.js:3495 | — | new test: ui/apps/people/test/people-shell.test.tsx::the old tabs are routes
 - [x] people.<domain> (Plan 9) | id `#pd-panel-` | web/directory.js:3497 | — | new test: ui/apps/people/test/people-shell.test.tsx::the old tabs are routes
-- [ ] people.<domain> (Plan 9) | hook `data-pick-population` | web/directory.js:3583 | — | new test: —
+- [x] people.<domain> (Plan 9) | hook `data-pick-population` | web/directory.js:3583 | — | new test: ui/packages/ui/src/people/pick-input.test.tsx::datalist and data-pick hooks; the problem inline
 - [x] people.<domain> (Plan 9) | hook `data-domain` | web/impersonation-stop.html:23 | webui_impersonation_test.go | new test: ui/apps/people/test/impersonation-stop-page.test.tsx::every state
 - [x] people.<domain> (Plan 9) | id `#imp-stop` | web/impersonation-stop.html:23 | webui_impersonation_test.go | new test: ui/apps/people/test/impersonation-stop-page.test.tsx::every state
 - [x] people.<domain> (Plan 9) | hook `data-imp-stop-body` | web/impersonation-stop.html:25 | webui_impersonation_test.go | new test: ui/apps/people/test/impersonation-stop-page.test.tsx::every state
