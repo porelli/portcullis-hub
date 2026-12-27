@@ -9,6 +9,7 @@
  */
 import type { Page } from '@playwright/test';
 import { inflateSync } from 'node:zlib';
+import { routeApps } from './apps-fixtures';
 import { HUB_URL, LONG_EMAIL, LONG_PORTAL_NAME, PEOPLE_URL } from './fixtures-hub';
 import { expect, expectNoA11yViolations, expectNoHorizontalScroll, settle, test } from './helpers';
 
@@ -65,9 +66,19 @@ async function injectUseMark(page: Page) {
   });
 }
 
-/** The shell is up: the session is loaded and the header shows its title (the Hub's: the portal name). */
+/**
+ * The shell is up: the session is loaded and the header shows its title (the
+ * Hub's: the portal name). The Hub's / opens Apps (as the old Hub did), so
+ * its shell is checked there, the Apps API routed (apps-fixtures' idle).
+ */
 async function openShell(page: Page, shell: (typeof shells)[number]) {
-  await page.goto(shell.url);
+  if (shell.name === 'hub') {
+    await routeApps(page, 'idle');
+    await page.goto(shell.url);
+    await page.waitForURL(`${HUB_URL}apps/`);
+  } else {
+    await page.goto(shell.url);
+  }
   await expect(page.getByTestId('pc-session-loading')).toHaveCount(0);
   await expect(page.locator('header').getByText(shell.title)).toBeVisible();
   await settle(page);

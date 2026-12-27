@@ -16,7 +16,7 @@
  * line): each sub-plan's own spec does, so 7a–7g never edit this file.
  */
 import type { Page } from '@playwright/test';
-import { readRecorded } from './apps-fixtures';
+import { readRecorded, routeApps } from './apps-fixtures';
 import { HUB_URL, LONG_PORTAL_NAME } from './fixtures-hub';
 import { expect, expectNoA11yViolations, expectNoHorizontalScroll, settle, test } from './helpers';
 import {
@@ -177,10 +177,7 @@ for (const theme of ['dark', 'light'] as const) {
     test('old hashes land', async ({ page }) => {
       await routeSettings(page, 'base');
       const land = async (hash: string, url: string, id: string) => {
-        // The Hub's root first, its link prefetches done, then the old link's hash.
-        await page.goto(HUB_URL);
-        await expect(page.locator('header').getByText(LONG_PORTAL_NAME)).toBeVisible();
-        await settle(page);
+        // The old link loaded at the Hub's root (/ itself opens Apps).
         await page.goto(`${HUB_URL}#${hash}`);
         await page.waitForURL(`${HUB_URL}${url}`);
         expect(new URL(page.url()).hash).toBe('');
@@ -250,13 +247,16 @@ for (const theme of ['dark', 'light'] as const) {
 
     test('Back with unsaved work asks', async ({ page }) => {
       await routeSettings(page, 'base');
+      await routeApps(page, 'idle');
       const here = () => new URL(page.url()).pathname + new URL(page.url()).search;
-      // The Hub's root, then the sidebar's Settings (a client-side push, so
-      // Back is a popstate in the same document), then the Network tab.
-      await page.goto(HUB_URL);
+      // Apps (its API routed; the Hub's / opens it), then the sidebar's
+      // Settings (a client-side push, so Back is a popstate in the same
+      // document), then the Network tab.
+      await page.goto(`${HUB_URL}apps/`);
       await expect(page.locator('header').getByText(LONG_PORTAL_NAME)).toBeVisible();
       await settle(page);
       const rootUrl = here();
+      expect(rootUrl).toBe('/apps/');
       if (isPhone(page)) await page.getByRole('button', { name: 'Open navigation' }).click();
       await page.locator(isPhone(page) ? '#pc-nav-drawer #settings-tab' : '#pc-sidebar #settings-tab').click();
       await page.waitForURL(`${HUB_URL}settings/`);
@@ -282,7 +282,7 @@ for (const theme of ['dark', 'light'] as const) {
       await expectShown(page, 'network');
       await expectNoHorizontalScroll(page);
 
-      // Back again, and Leave goes to the root.
+      // Back again, and Leave goes to the start page (Apps).
       await page.goBack({ waitUntil: 'commit' }).catch(() => null);
       await expect(dlg.getByRole('heading', { name: 'Leave Network?' })).toBeVisible();
       await dlg.getByRole('button', { name: 'Leave' }).click();

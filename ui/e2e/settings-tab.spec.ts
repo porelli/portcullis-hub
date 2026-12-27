@@ -15,7 +15,7 @@ import type { Locator, Page } from '@playwright/test';
 import { allowFailedLoad, readRecorded } from './apps-fixtures';
 import { contrastOf } from './contrast';
 import { HUB_URL, LONG_PORTAL_NAME } from './fixtures-hub';
-import { expect, expectNoA11yViolations, expectNoHorizontalScroll, settle, test } from './helpers';
+import { expect, expectNoA11yViolations, expectNoHorizontalScroll, test } from './helpers';
 import {
   ELSEWHERE_SHARE,
   FAMILY,
@@ -200,9 +200,7 @@ for (const theme of ['dark', 'light'] as const) {
 
     test('old hash #apps/samba/settings/shares scrolls to and flashes Shares', async ({ page }) => {
       await routeSettings(page, 'samba');
-      await page.goto(HUB_URL);
-      await expect(page.locator('header').getByText(LONG_PORTAL_NAME)).toBeVisible();
-      await settle(page);
+      // The old link loaded at the Hub's root (/ itself opens Apps).
       await page.goto(`${HUB_URL}#apps/${SAMBA}/settings/shares`);
       await page.waitForURL((u) => u.pathname === '/apps/instance/' && u.searchParams.get('tab') === 'settings');
       const u = new URL(page.url());

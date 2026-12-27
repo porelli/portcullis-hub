@@ -15,7 +15,7 @@
 import type { Locator, Page } from '@playwright/test';
 import { allowFailedLoad, readRecorded } from './apps-fixtures';
 import { HUB_URL, LONG_PORTAL_NAME } from './fixtures-hub';
-import { expect, expectNoA11yViolations, expectNoHorizontalScroll, settle, test } from './helpers';
+import { expect, expectNoA11yViolations, expectNoHorizontalScroll, test } from './helpers';
 import { FAMILY, FAMILY_NAME, RECORDED_SETUP, REFUSALS, TEAM, TEAM_LABEL, routeSetup } from './setup-fixtures';
 
 const READ_ONLY = 'Read-only while impersonating';
@@ -269,9 +269,7 @@ for (const theme of ['dark', 'light'] as const) {
 
     test('old hash #apps/nextcloud-family/delete opens the dialog', async ({ page }) => {
       const routes = await routeSetup(page, 'delete');
-      await page.goto(HUB_URL);
-      await expect(page.locator('header').getByText(LONG_PORTAL_NAME)).toBeVisible();
-      await settle(page);
+      // The old link loaded at the Hub's root (/ itself opens Apps).
       await page.goto(`${HUB_URL}#apps/${FAMILY}/delete`);
       await page.waitForURL((u) => u.pathname === '/apps/instance/' && u.searchParams.get('tab') === 'delete');
       const dialog = page.getByRole('dialog', { name: `Delete ${FAMILY_NAME}?` });

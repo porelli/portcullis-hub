@@ -101,19 +101,13 @@ for (const theme of ['dark', 'light'] as const) {
 
     test('old hash #apps lands on /apps/', async ({ page }) => {
       await routeApps(page, 'idle');
-      // The Hub's root first (it opens Apps), its link prefetches done, then each old link's hash.
-      await page.goto(HUB_URL);
-      await expect(page.locator('header').getByText(LONG_PORTAL_NAME)).toBeVisible();
-      await settle(page);
+      // Each old link loaded at the Hub's root, the previous page's requests done first.
       await page.goto(`${HUB_URL}#apps`);
       await page.waitForURL(`${HUB_URL}apps/`);
       await expect(page.locator('#apps-root [data-inst-line]')).toHaveCount(11);
       expect(new URL(page.url()).hash).toBe('');
 
       // The marketplace cases: #marketplace?filter=mail, #marketplace/<id>.
-      await settle(page);
-      await page.goto(HUB_URL);
-      await expect(page.locator('header').getByText(LONG_PORTAL_NAME)).toBeVisible();
       await settle(page);
       await page.goto(`${HUB_URL}#marketplace?filter=mail`);
       await page.waitForURL(`${HUB_URL}apps/marketplace/?filter=mail`);
@@ -122,9 +116,6 @@ for (const theme of ['dark', 'light'] as const) {
       await expect(page.locator('#mkt-root [data-mkt-card=stalwart]')).toBeVisible();
       await expect(page.locator('#mkt-root [data-mkt-card=mailcow]')).toBeVisible();
 
-      await settle(page);
-      await page.goto(HUB_URL);
-      await expect(page.locator('header').getByText(LONG_PORTAL_NAME)).toBeVisible();
       await settle(page);
       await page.goto(`${HUB_URL}#marketplace/stalwart`);
       await page.waitForURL(`${HUB_URL}apps/marketplace/?id=stalwart`);

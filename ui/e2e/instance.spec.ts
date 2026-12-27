@@ -152,10 +152,7 @@ for (const theme of ['dark', 'light'] as const) {
 
     test('old hashes #apps/nextcloud-family/logs and #apps/nextcloud-family/delete', async ({ page }) => {
       await routeInstance(page, 'running');
-      // The Hub's root first, its link prefetches done, then each old link's hash.
-      await page.goto(HUB_URL);
-      await expect(page.locator('header').getByText(LONG_PORTAL_NAME)).toBeVisible();
-      await settle(page);
+      // Each old link loaded at the Hub's root, the previous page's requests done first.
       await page.goto(`${HUB_URL}#apps/${FAMILY}/logs`);
       await page.waitForURL((u) => u.pathname === '/apps/instance/' && u.searchParams.get('tab') === 'logs');
       expect(new URL(page.url()).searchParams.get('id')).toBe(FAMILY);
@@ -164,9 +161,6 @@ for (const theme of ['dark', 'light'] as const) {
       await expect(page.locator('[data-log-lines]')).toContainText('checkpoint complete');
       await expectNoHorizontalScroll(page);
 
-      await settle(page);
-      await page.goto(HUB_URL);
-      await expect(page.locator('header').getByText(LONG_PORTAL_NAME)).toBeVisible();
       await settle(page);
       await page.goto(`${HUB_URL}#apps/${FAMILY}/delete`);
       await page.waitForURL((u) => u.pathname === '/apps/instance/' && u.searchParams.get('tab') === 'delete');

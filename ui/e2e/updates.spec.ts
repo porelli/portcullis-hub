@@ -141,11 +141,7 @@ for (const theme of ['dark', 'light'] as const) {
 
     test('old hash #updates lands on /updates/', async ({ page }) => {
       await routeUpdates(page, 'idle');
-      // The Hub's root first, its link prefetches done (WebKit reports one
-      // a navigation cancels as a page error), then the old link's hash.
-      await page.goto(HUB_URL);
-      await expect(page.locator('header').getByText(LONG_PORTAL_NAME)).toBeVisible();
-      await settle(page);
+      // The old link loaded at the Hub's root (/ itself opens Apps).
       await page.goto(`${HUB_URL}#updates`);
       await page.waitForURL(`${HUB_URL}updates/`);
       await expect(page.locator('[data-upd-fleet]')).toBeVisible();

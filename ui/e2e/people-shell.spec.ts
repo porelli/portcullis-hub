@@ -20,7 +20,7 @@
  */
 import type { Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { allowFailedLoad } from './apps-fixtures';
+import { allowFailedLoad, routeApps } from './apps-fixtures';
 import { HUB_URL, PEOPLE_HEADER, PEOPLE_URL } from './fixtures-hub';
 import { expect, expectNoA11yViolations, expectNoHorizontalScroll, settle, test } from './helpers';
 import { IMP_REASON, SESSION_500, SIGN_OUT, answer, routePeople } from './people-fixtures';
@@ -262,7 +262,10 @@ for (const theme of ['dark', 'light'] as const) {
       expect(raw.status()).toBe(308);
       expect(new URL(raw.headers()['location'] ?? '', target).href).toBe(`${target}/`);
 
+      // The Hub's / opens Apps: its API routed (apps-fixtures' idle).
+      await routeApps(page, 'idle');
       await page.goto(HUB_URL);
+      await page.waitForURL(`${HUB_URL}apps/`);
       await expect(page.locator('#pc-imp-banner')).toBeVisible();
       const stop = page.locator('#pc-imp-stop');
       await expect(stop).toHaveAttribute('href', `${target}/`);
