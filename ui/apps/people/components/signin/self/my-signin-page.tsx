@@ -1,0 +1,159 @@
+'use client';
+
+/**
+ * <MySignInPage>: people.<domain>'s /signin/, the caller's own Sign-in
+ * page (the mockup's signin.html page_; the old mysignin.js in self
+ * mode): the header with its jump links, the seven method rows with the
+ * self actions (#signin-root), the managed note, "Apps and what they
+ * need", the mail card, the VPN and SSH pair, and the sign-in history.
+ *
+ * While an administrator is signed in as you (session.impersonation) the
+ * methods card first says so (data-msi-readonly) and no self action is
+ * drawn; reads, Refresh and Show older still work. A failed view read
+ * says so with Try again; the other cards still load.
+ */
+import * as React from 'react';
+import { KeyRound } from 'lucide-react';
+import type { SignInAuthenticatorRow, SignInMethodRow, SignInPasskeyRow } from '@portcullis/api';
+import { Button, useSession } from '@portcullis/ui';
+import { JumpLinks, type JumpLink } from '../../jump-links';
+import { MethodRows } from '../method-rows';
+import { AppsNeed } from '../apps-need';
+import { VPNCard } from '../vpn-card';
+import { SignInHistory } from '../signin-history';
+import { SignInStatus } from '../signin-status';
+import { MySSHCard } from '../../ssh/ssh-card';
+import { selfOffers } from '../../../lib/signin/self';
+import { AuthActions, KeyActions, SelfActions, type SelfOpen } from './self-actions';
+import { useSelfView } from './use-self-view';
+
+export const JUMP: readonly JumpLink[] = [
+  { id: 'msi-methods', label: 'Methods' },
+  { id: 'msi-apps', label: 'Apps' },
+  { id: 'msi-mail-h', label: 'Mail passwords' },
+  { id: 'msi-vpn-h', label: 'VPN devices' },
+  { id: 'myssh-root', label: 'SSH' },
+  { id: 'msi-hist-h', label: 'History' },
+];
+
+const CARD = 'min-w-0 space-y-3 rounded-lg border border-border bg-surface p-4';
+
+export type Status = { text: string; warn?: boolean };
+
+export interface MySignInPageProps {
+  /** The mail card (Task 6's slot), given whether the page is read-only. */
+  mail?: (readOnly: boolean) => React.ReactNode;
+}
+
+export function MySignInPage({ mail }: MySignInPageProps = {}) {
+  const session = useSession();
+  const readOnlyBy = session.impersonation?.admin || '';
+  const { q, markRefresh, reload } = useSelfView();
+  const [status, setStatus] = React.useState<Status>({ text: '' });
+  const [open, setOpen] = React.useState<SelfOpen | null>(null);
+  const view = q.data;
+  const offers = React.useMemo(() => (view ? selfOffers(view, readOnlyBy) : null), [view, readOnlyBy]);
+
+  const onOpen = (o: SelfOpen) => {
+    setStatus({ text: '' });
+    setOpen(o);
+  };
+  void markRefresh;
+  void reload;
+  void open;
+
+  const actions = (m: SignInMethodRow) =>
+    view && offers ? <SelfActions m={m} view={view} offers={offers} onOpen={onOpen} /> : null;
+  const keyActions = (m: SignInMethodRow, k: SignInPasskeyRow) =>
+    offers ? <KeyActions m={m} k={k} offers={offers} onOpen={onOpen} /> : null;
+  const authActions = (a: SignInAuthenticatorRow) =>
+    offers ? <AuthActions a={a} offers={offers} onOpen={onOpen} /> : null;
+
+  return (
+    <div className="min-w-0 space-y-4 p-4 md:p-6">
+      <header className="space-y-1">
+        <h1 className="text-xl font-semibold">Sign-in</h1>
+        <p className="text-sm text-text-muted">
+          Your methods, what your apps need, your mail passwords and devices, and your sign-ins
+        </p>
+      </header>
+      <JumpLinks items={JUMP} />
+
+      <div id="signin-root">
+        <section id="msi-methods" aria-labelledby="msi-methods-h" className={CARD}>
+          <div>
+            <h2 id="msi-methods-h" className="flex items-center gap-2 text-lg font-semibold">
+              <KeyRound className="size-4" aria-hidden="true" />
+              Your sign-in methods
+            </h2>
+            <p className="text-sm text-text-muted">
+              What you can sign in with. Changes that matter ask you to sign in again first (the lock).
+            </p>
+          </div>
+          {readOnlyBy && (
+            <p
+              data-msi-readonly=""
+              role="note"
+              className="msi-readonly rounded-md border border-border p-3 text-sm text-warn-text"
+            >
+              Changes are off while <b>{readOnlyBy}</b> is signed in as you.
+            </p>
+          )}
+          {q.isError ? (
+            <div role="alert" className="space-y-2">
+              <p className="text-sm text-danger-text">
+                {`Couldn’t load the sign-in methods: ${q.error instanceof Error ? q.error.message : String(q.error)}`}
+              </p>
+              <Button type="button" variant="outline" size="sm" onClick={() => void q.refetch()}>
+                Try again
+              </Button>
+            </div>
+          ) : !view || !offers ? (
+            <p className="text-sm text-text-muted">Loading…</p>
+          ) : (
+            <>
+              {view.limits?.warning && <p className="text-sm text-warn-text">{view.limits.warning}</p>}
+              <MethodRows view={view} mode="self" actions={actions} keyActions={keyActions} authActions={authActions} />
+              {offers.managed && (
+                <p className="text-sm text-text-muted">
+                  This account’s certificates and password are managed from the server.
+                </p>
+              )}
+            </>
+          )}
+          <SignInStatus text={status.text} warn={status.warn} className="msi-status" />
+        </section>
+      </div>
+
+      {view && (
+        <section id="msi-apps" aria-labelledby="msi-apps-h" className={CARD}>
+          <AppsNeed apps={view.apps || []} />
+        </section>
+      )}
+
+      {mail?.(!!readOnlyBy)}
+
+      <div className="grid min-w-0 gap-4 md:grid-cols-2">
+        <section aria-labelledby="msi-vpn-h" className={CARD}>
+          <VPNCard source={{ list: '/vpn/api/devices' }} />
+          <p>
+            <a
+              href="/vpn/"
+              className="inline-flex items-center text-sm underline underline-offset-2"
+              style={{ minHeight: 'var(--pc-touch)' }}
+            >
+              Add or manage your VPN devices →
+            </a>
+          </p>
+        </section>
+        <section id="myssh-root" className={CARD}>
+          <MySSHCard />
+        </section>
+      </div>
+
+      <section aria-labelledby="msi-hist-h" className={CARD}>
+        <SignInHistory url="/api/me/signin/history" />
+      </section>
+    </div>
+  );
+}

@@ -19,8 +19,8 @@ Columns: area | item | old source file:line | old test files | new test.
 | Access (Plan 6) | 49 / 49 |
 | Settings (Plan 7) | 482 / 482 |
 | Audit + confirm page (Plan 8) | 27 / 27 |
-| people.<domain> (Plan 9) | 219 / 455 |
-| Total | 1545 / 1806 |
+| people.<domain> (Plan 9) | 225 / 455 |
+| Total | 1551 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -1422,16 +1422,16 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] people.<domain> (Plan 9) | test `TestMyAICardServerNames` | internal/httpapi/webui_myai_test.go:83 | webui_myai_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | test `TestMyAICardTabs` | internal/httpapi/webui_myai_test.go:113 | webui_myai_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | test `TestMyAppsCardJS` | internal/httpapi/webui_myapps_test.go:11 | webui_myapps_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | test `TestMySignInPageRendersMockupRows` | internal/httpapi/webui_mysignin_test.go:97 | webui_mysignin_test.go | new test: —
+- [x] people.<domain> (Plan 9) | test `TestMySignInPageRendersMockupRows` | internal/httpapi/webui_mysignin_test.go:97 | webui_mysignin_test.go | new test: ui/apps/people/components/signin/self/my-signin-page.test.tsx::rows in the view's order, off methods without actions, the self actions
 - [ ] people.<domain> (Plan 9) | test `TestMySignInDownloadDialog` | internal/httpapi/webui_mysignin_test.go:164 | webui_mysignin_test.go | new test: —
 - [x] people.<domain> (Plan 9) | test `TestMySignInEscapes` | internal/httpapi/webui_mysignin_test.go:212 | webui_mysignin_test.go | new test: ui/apps/people/components/signin/method-rows.test.tsx::labels, apps, certificates and history are text
-- [ ] people.<domain> (Plan 9) | test `TestMySignInLoadsCallbackFirst` | internal/httpapi/webui_mysignin_test.go:246 | webui_mysignin_test.go | new test: —
+- [x] people.<domain> (Plan 9) | test `TestMySignInLoadsCallbackFirst` | internal/httpapi/webui_mysignin_test.go:246 | webui_mysignin_test.go | new test: internal/httpapi/nextui_signin_test.go::TestNextUISignInCallbackFirst
 - [x] people.<domain> (Plan 9) | test `TestPersonSignInTabActions` | internal/httpapi/webui_mysignin_test.go:272 | webui_mysignin_test.go | new test: ui/apps/people/components/person/signin-card.test.tsx::exactly what can allows
 - [x] people.<domain> (Plan 9) | test `TestPermissionsTableListsSignInHelp` | internal/httpapi/webui_mysignin_test.go:317 | webui_mysignin_test.go | new test: ui/apps/people/test/setup-perms.test.ts::five permissions in order, sign_in_help with its words
 - [x] people.<domain> (Plan 9) | test `TestNoEnrollWording` | internal/httpapi/webui_mysignin_test.go:378 | webui_mysignin_test.go | new test: ui/apps/people/test/copy-rules.test.ts::no enrol wording
 - [ ] people.<domain> (Plan 9) | test `TestMySignInFixRound1` | internal/httpapi/webui_mysignin_test.go:408 | webui_mysignin_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | test `TestMySignInRename` | internal/httpapi/webui_mysignin_test.go:475 | webui_mysignin_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | test `TestMySignInReadOnlyWhileImpersonated` | internal/httpapi/webui_mysignin_test.go:541 | webui_mysignin_test.go | new test: —
+- [x] people.<domain> (Plan 9) | test `TestMySignInReadOnlyWhileImpersonated` | internal/httpapi/webui_mysignin_test.go:541 | webui_mysignin_test.go | new test: ui/apps/people/components/signin/self/my-signin-page.test.tsx::read-only while signed in as you
 - [ ] people.<domain> (Plan 9) | test `TestPendingPicksShownJS` | internal/httpapi/webui_pending_test.go:57 | webui_pending_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | test `TestLeaveWithPendingPicksJS` | internal/httpapi/webui_pending_test.go:109 | webui_pending_test.go | new test: —
 - [x] people.<domain> (Plan 9) | test `TestHubPeopleBase` | internal/httpapi/webui_people_links_test.go:78 | webui_people_links_test.go | new test: ui/packages/ui/src/people/links.test.ts::people and group links escape, Hub links from hub_url
@@ -1713,8 +1713,8 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] people.<domain> (Plan 9) | hook `data-mai-box` | web/myapps.js:432 | webui_filesharing_test.go, webui_myapps_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | value `data-ma-act="reload"` | web/myapps.js:494 | webui_filesharing_test.go, webui_myapps_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
 - [x] people.<domain> (Plan 9) | id `#site-nav` | web/mysignin.html:36 | webui_impersonation_test.go, webui_mysignin_test.go | new test: ui/packages/ui/src/people/people-shell.test.tsx::nav by role, Other sites, header
-- [ ] people.<domain> (Plan 9) | id `#signin-root` | web/mysignin.html:40 | webui_settingsnav_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | id `#myssh-root` | web/mysignin.html:42 | webui_impersonation_test.go, webui_mysignin_test.go | new test: —
+- [x] people.<domain> (Plan 9) | id `#signin-root` | web/mysignin.html:40 | webui_settingsnav_test.go | new test: ui/apps/people/components/signin/self/my-signin-page.test.tsx::mount roots and the SSH card
+- [x] people.<domain> (Plan 9) | id `#myssh-root` | web/mysignin.html:42 | webui_impersonation_test.go, webui_mysignin_test.go | new test: ui/apps/people/components/signin/self/my-signin-page.test.tsx::mount roots and the SSH card
 - [ ] people.<domain> (Plan 9) | hook `data-act` | web/mysignin.js:13 | webui_anyfield_test.go, webui_emailverify_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_pending_test.go, webui_signin_test.go, webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-user` | web/mysignin.js:13 | webui_emailverify_test.go, webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
 - [x] people.<domain> (Plan 9) | hook `data-msi-act` | web/mysignin.js:20 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: ui/apps/people/components/signin/method-rows.test.tsx::rows, keys and panels with their hooks
@@ -1740,7 +1740,7 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] people.<domain> (Plan 9) | value `data-msi-act="yk-issue"` | web/mysignin.js:335 | webui_mysignin_test.go | new test: ui/apps/people/components/signin/csr-sheet.test.tsx::commands, request check, fresh sign-in inside the click
 - [x] people.<domain> (Plan 9) | hook `data-msi-method` | web/mysignin.js:338 | webui_mysignin_test.go | new test: ui/apps/people/components/signin/method-rows.test.tsx::rows, keys and panels with their hooks
 - [x] people.<domain> (Plan 9) | hook `data-msi-panel` | web/mysignin.js:340 | webui_mail_test.go, webui_mysignin_test.go | new test: ui/apps/people/components/signin/method-rows.test.tsx::rows, keys and panels with their hooks
-- [ ] people.<domain> (Plan 9) | hook `data-msi-readonly` | web/mysignin.js:348 | webui_mysignin_test.go | new test: —
+- [x] people.<domain> (Plan 9) | hook `data-msi-readonly` | web/mysignin.js:348 | webui_mysignin_test.go | new test: ui/apps/people/components/signin/self/my-signin-page.test.tsx::read-only while signed in as you
 - [x] people.<domain> (Plan 9) | value `data-act="invite"` | web/mysignin.js:352 | webui_mysignin_test.go, webui_totp_test.go | new test: ui/apps/people/components/person/person-actions.test.tsx::remove authenticators typed; setup link with the authenticator box
 - [x] people.<domain> (Plan 9) | value `data-act="reset-passkeys"` | web/mysignin.js:353 | webui_mysignin_test.go, webui_totp_test.go | new test: ui/apps/people/components/person/person-actions.test.tsx::remove authenticators typed; setup link with the authenticator box
 - [x] people.<domain> (Plan 9) | value `data-act="reset-authenticators"` | web/mysignin.js:354 | webui_totp_test.go | new test: ui/apps/people/components/person/person-actions.test.tsx::remove authenticators typed; setup link with the authenticator box

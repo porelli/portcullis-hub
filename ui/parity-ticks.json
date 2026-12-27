@@ -1504,5 +1504,11 @@
   "people.<domain> (Plan 9) | id `#nf-name`": "ui/apps/people/components/setup/field-sheet.test.tsx::ids, kind rules and the POST body",
   "people.<domain> (Plan 9) | id `#nf-label`": "ui/apps/people/components/setup/field-sheet.test.tsx::ids, kind rules and the POST body",
   "people.<domain> (Plan 9) | id `#nf-kind`": "ui/apps/people/components/setup/field-sheet.test.tsx::ids, kind rules and the POST body",
-  "people.<domain> (Plan 9) | id `#nf-values`": "ui/apps/people/components/setup/field-sheet.test.tsx::ids, kind rules and the POST body"
+  "people.<domain> (Plan 9) | id `#nf-values`": "ui/apps/people/components/setup/field-sheet.test.tsx::ids, kind rules and the POST body",
+  "people.<domain> (Plan 9) | test `TestMySignInPageRendersMockupRows`": "ui/apps/people/components/signin/self/my-signin-page.test.tsx::rows in the view's order, off methods without actions, the self actions",
+  "people.<domain> (Plan 9) | test `TestMySignInReadOnlyWhileImpersonated`": "ui/apps/people/components/signin/self/my-signin-page.test.tsx::read-only while signed in as you",
+  "people.<domain> (Plan 9) | hook `data-msi-readonly`": "ui/apps/people/components/signin/self/my-signin-page.test.tsx::read-only while signed in as you",
+  "people.<domain> (Plan 9) | id `#signin-root`": "ui/apps/people/components/signin/self/my-signin-page.test.tsx::mount roots and the SSH card",
+  "people.<domain> (Plan 9) | id `#myssh-root`": "ui/apps/people/components/signin/self/my-signin-page.test.tsx::mount roots and the SSH card",
+  "people.<domain> (Plan 9) | test `TestMySignInLoadsCallbackFirst`": "internal/httpapi/nextui_signin_test.go::TestNextUISignInCallbackFirst"
 }

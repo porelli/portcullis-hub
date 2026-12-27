@@ -108,6 +108,9 @@ func TestServeRedirectsToTrailingSlash(t *testing.T) {
 	if rr.Code != http.StatusPermanentRedirect || rr.Header().Get("Location") != "/apps/instance/?id=nextcloud&tab=backups" {
 		t.Errorf("GET /apps/instance = %d Location %q", rr.Code, rr.Header().Get("Location"))
 	}
+	if cc := rr.Header().Get("Cache-Control"); cc != "no-store" {
+		t.Errorf("redirect Cache-Control = %q, want no-store", cc)
+	}
 	rr = serve(t, Hub, "GET", "/apps/instance")
 	if rr.Code != http.StatusPermanentRedirect || rr.Header().Get("Location") != "/apps/instance/" {
 		t.Errorf("GET /apps/instance (no query) = %d Location %q", rr.Code, rr.Header().Get("Location"))
