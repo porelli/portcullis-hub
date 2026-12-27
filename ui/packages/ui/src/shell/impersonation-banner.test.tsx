@@ -95,6 +95,10 @@ describe('ImpersonationBanner', () => {
     expect(at('2030-01-01T12:00:00Z')).toMatch(/· reason “checking quota” · ending…$/);
     expect(at('2030-01-01T11:59:00Z')).toMatch(/· ending…$/);
     expect(at('nonsense')).toMatch(/· ending…$/);
+    // An ended one (no record left) names no administrator.
+    expect(bannerText({ admin: '', target: 'bob', expires_at: '2030-01-01T11:59:00Z', reason: '' }, now)).toBe(
+      'You are signed in as bob (by an administrator) · ending…'
+    );
 
     // On a people page: #pc-imp-banner (role alert, data-imp-text), the line in data-imp-msg with the
     // target in bold, then Stop (#pc-imp-stop, data-imp-act="stop", 44 px).

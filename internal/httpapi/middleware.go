@@ -120,7 +120,7 @@ const errWhileImpersonated = "not while you are signed in as someone else: Stop 
 // directory action are refused; reads work.
 func RefuseWhileImpersonated(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if len(r.Header.Values(ImpersonationHeader)) > 0 || impersonatedToken(r) {
+		if impersonatedRequest(r) {
 			switch {
 			case r.Method == http.MethodGet || r.Method == http.MethodHead:
 			case r.Method == http.MethodPost && r.URL.Path == stopOwnImpersonationPath && r.URL.RawPath == "":
@@ -132,6 +132,12 @@ func RefuseWhileImpersonated(next http.Handler) http.Handler {
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+// impersonatedRequest: r carries the impersonation header (any value) or
+// an impersonation token, whether or not its record still runs.
+func impersonatedRequest(r *http.Request) bool {
+	return len(r.Header.Values(ImpersonationHeader)) > 0 || impersonatedToken(r)
 }
 
 // impersonatedToken reports whether any X-Forwarded-Access-Token's

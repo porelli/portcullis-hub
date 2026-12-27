@@ -280,7 +280,7 @@ export function ImpersonationStop() {
     card = (
       <>
         <p>
-          You are signed in as <b>{imp.target}</b> ({`by ${imp.admin}`})
+          You are signed in as <b>{imp.target}</b> ({`by ${imp.admin || 'an administrator'}`})
           {reasonOf(imp) && <>, reason “{reasonOf(imp)}”</>}. Stopping signs this browser out; then sign in again as
           yourself.
         </p>

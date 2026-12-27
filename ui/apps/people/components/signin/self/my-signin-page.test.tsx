@@ -14,7 +14,7 @@ import { useSelfView } from './use-self-view';
 import { renderSelf, selfRoutes, serveSelf } from '../../../test/self-harness';
 import { mySignIn } from '../../../test/self-fixtures';
 import { findEl } from '../../../test/person-fixtures';
-import { AXE_RULES } from '../../../test/render-people';
+import { AXE_RULES, sessionOf } from '../../../test/render-people';
 
 const YK_VALID = {
   serial: '7E00B1C5',
@@ -160,6 +160,20 @@ describe('<MySignInPage>', () => {
     await findEl(r2.container, '[data-msi-method="yubikey_cert"] [data-msi-act="yk-renew"]');
     expect(r2.container.querySelector('[data-msi-readonly]')).toBeNull();
     expect(acts(r2.container).length).toBeGreaterThan(5);
+  });
+
+  it('read-only after the impersonation ended but the request still carries it', async () => {
+    const session = sessionOf('imp');
+    session.impersonation = { admin: '', target: 'bob', expires_at: '2020-01-01T00:00:00Z', reason: '' };
+    serveSelf(
+      'imp',
+      selfRoutes({ 'GET /api/session': () => json(session), 'GET /api/me/signin': () => json(view()) })
+    );
+    const r = renderSelf(<MySignInPage />);
+    const ro = await findEl(r.container, '[data-msi-readonly]');
+    expect(ro).toHaveTextContent('Changes are off while an administrator is signed in as you.');
+    await findEl(r.container, '[data-msi-method="yubikey_cert"]');
+    expect(acts(r.container)).toEqual([]);
   });
 
   it('mount roots and the SSH card', async () => {
