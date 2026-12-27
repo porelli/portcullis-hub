@@ -164,7 +164,8 @@ export function BannerLine({ imp, now }: { imp: SessionImpersonation; now: numbe
 }
 
 /**
- * The link banner: the line, "until HH:MM UTC", the read-only note and Stop
+ * The link banner: the line, "since HH:MM <zone> · until HH:MM <zone>" (the
+ * browser's zone; no "since" for an ended impersonation), the read-only note and Stop
  * as a link to the people Stop page (the Hub; the VPN page off the VPN,
  * where the stop endpoint can't be reached). `reread` asks the session
  * again once it is ending.

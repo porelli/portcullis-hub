@@ -1,10 +1,10 @@
 /**
  * The logo and favicon set of the hub and people exports (Plan 11 Task 4):
- * each file's pinned sha256. The seven images are web/'s copies byte for
- * byte (web/web_test.go TestBrandingCopies pins the same values; mark.svg
- * is concept-1-mark-dark.svg). site.webmanifest is each app's own: web/'s
- * names its icons under /static/, which the exports don't serve, so these
- * name them at the root, and people's names people.<domain>.
+ * each file's pinned sha256. The seven images are byte copies of the old
+ * UI's (deleted at the cutover; mark.svg is concept-1-mark-dark.svg), and
+ * these pins are the only record of their bytes now. site.webmanifest is
+ * each app's own: it names the icons at the export's root, and people's
+ * names people.<domain>.
  */
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
