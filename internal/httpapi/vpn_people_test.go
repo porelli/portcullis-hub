@@ -96,27 +96,21 @@ func (r *recorder) Header() http.Header         { return r.header }
 func (r *recorder) Write(b []byte) (int, error) { return len(b), nil }
 func (r *recorder) WriteHeader(c int)           { r.code = c }
 
-// TestVPNAssetsAllowlist (V18): /vpn/assets/ serves only the page's own
-// files (its copies of the fresh-auth scripts included), nothing else.
+// TestVPNAssetsAllowlist (V18): the old /vpn/assets/ files are gone: every
+// name (the old page's own, another page's, an encoded path) is the VPN
+// export's 404, never a file; the page is the export's, and its API the
+// people listener's only.
 func TestVPNAssetsAllowlist(t *testing.T) {
 	e := newPeopleEnv(t)
-	for f := range vpnAssets {
-		if resp, _ := doAs(t, e.people, "alice", "GET", "/vpn/assets/"+f, ""); resp.StatusCode != 200 {
-			t.Errorf("%s = %d", f, resp.StatusCode)
+	for _, f := range []string{"vpn.js", "qrcode.js", "freshauth.js", "freshauth-callback.js", "directory.css", "favicon.svg",
+		"index.html", "settings.js", "directory.js", "myapps.js", "vendor%2Fqrcode.js", "..%2Findex.html", "vpn.html"} {
+		if resp, body := doAs(t, e.people, "alice", "GET", "/vpn/assets/"+f, ""); resp.StatusCode != 404 || body != "<html>vpn 404</html>" {
+			t.Errorf("%s = %d %q", f, resp.StatusCode, body)
 		}
 	}
-	for _, f := range []string{"index.html", "settings.js", "directory.js", "myapps.js", "vendor%2Fqrcode.js", "..%2Findex.html", "vpn.html"} {
-		if resp, _ := doAs(t, e.people, "alice", "GET", "/vpn/assets/"+f, ""); resp.StatusCode != 404 {
-			t.Errorf("%s = %d", f, resp.StatusCode)
-		}
-	}
-	if !vpnAssets["freshauth.js"] || !vpnAssets["freshauth-callback.js"] {
-		t.Error("the fresh-auth scripts must be in vpnAssets")
-	}
-	// The page and its API are the people listener's only.
 	resp, body := doAs(t, e.people, "alice", "GET", "/vpn/", "")
-	if resp.StatusCode != 200 || !strings.Contains(body, "/vpn/assets/vpn.js") || strings.Contains(body, "/static/") {
-		t.Fatalf("page %d", resp.StatusCode)
+	if resp.StatusCode != 200 || body != "<html>next vpn</html>" {
+		t.Fatalf("page %d %q", resp.StatusCode, body)
 	}
 	if !strings.Contains(resp.Header.Get("Content-Security-Policy"), "script-src 'self'") {
 		t.Error("no CSP")

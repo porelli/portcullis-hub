@@ -2,15 +2,14 @@ package httpapi
 
 import (
 	"net/http/httptest"
-	"strings"
 	"testing"
+	"testing/fstest"
 )
 
-// TestStaticContentTypes: both listeners serve the logo and favicon set
-// with its content type and nosniff; the people listener still serves
-// nothing beyond its allowlist; the two CSP pages allow the manifest.
+// TestStaticContentTypes: both listeners serve their export's logo and
+// favicon set at the root with its content type and nosniff, and the old
+// /static/ copies are gone (the export's 404).
 func TestStaticContentTypes(t *testing.T) {
-	e := newPeopleEnv(t)
 	types := map[string]string{
 		"favicon.svg":          "image/svg+xml",
 		"mark.svg":             "image/svg+xml",
@@ -21,23 +20,37 @@ func TestStaticContentTypes(t *testing.T) {
 		"maskable-512.png":     "image/png",
 		"site.webmanifest":     "application/manifest+json",
 	}
+	s, _, _ := newDirFixture(t, nil)
+	fsys := nextUIDist()
+	for _, app := range []string{"hub", "people"} {
+		for name := range types {
+			fsys["dist/"+app+"/"+name] = &fstest.MapFile{Data: []byte(app + " " + name)}
+		}
+	}
+	s.uiFS = fsys
+	h, err := s.Handler()
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := s.PeopleHandler()
+	if err != nil {
+		t.Fatal(err)
+	}
+	hub, people := httptest.NewServer(h), httptest.NewServer(p)
+	t.Cleanup(hub.Close)
+	t.Cleanup(people.Close)
 	for name, ct := range types {
 		for _, l := range []struct {
 			name, user string
 			srv        *httptest.Server
-		}{{"hub", "root", e.hub}, {"people", "bob", e.people}} {
-			r, _ := doAs(t, l.srv, l.user, "GET", "/static/"+name, "")
-			if r.StatusCode != 200 || r.Header.Get("Content-Type") != ct || r.Header.Get("X-Content-Type-Options") != "nosniff" {
-				t.Errorf("%s /static/%s = %d %q nosniff %q, want 200 %q", l.name, name, r.StatusCode, r.Header.Get("Content-Type"), r.Header.Get("X-Content-Type-Options"), ct)
+		}{{"hub", "root", hub}, {"people", "bob", people}} {
+			r, b := doAs(t, l.srv, l.user, "GET", "/"+name, "")
+			if r.StatusCode != 200 || b != l.name+" "+name || r.Header.Get("Content-Type") != ct || r.Header.Get("X-Content-Type-Options") != "nosniff" {
+				t.Errorf("%s /%s = %d %q %q nosniff %q, want 200 %q", l.name, name, r.StatusCode, b, r.Header.Get("Content-Type"), r.Header.Get("X-Content-Type-Options"), ct)
 			}
-		}
-	}
-	if r, _ := doAs(t, e.people, "bob", "GET", "/static/settings.js", ""); r.StatusCode != 404 {
-		t.Errorf("people settings.js = %d, want 404", r.StatusCode)
-	}
-	for name, csp := range map[string]string{"confirmCSP": confirmCSP, "impStopCSP": impStopCSP} {
-		if !strings.Contains(csp, "manifest-src 'self'") {
-			t.Errorf("%s lacks manifest-src 'self': %s", name, csp)
+			if r, _ := doAs(t, l.srv, l.user, "GET", "/static/"+name, ""); r.StatusCode != 404 {
+				t.Errorf("%s /static/%s = %d, want 404", l.name, name, r.StatusCode)
+			}
 		}
 	}
 }

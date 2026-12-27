@@ -510,3 +510,52 @@ func TestSignInImpactRoute(t *testing.T) {
 		t.Error("the impact route changed the sign-in state")
 	}
 }
+
+// nestedRule is the spec's example: ((password AND YubiKey touch) OR
+// (YubiKey AND passkey)) AND certificate.
+const nestedRule = `{"op":"all","items":[{"op":"any","items":[{"op":"all","items":["password","security_key"]},{"op":"all","items":["family:yubikey","family:passkey"]}]},"family:certificate"]}`
+
+// TestSignInPreviewParts (moved from webui_signin_test.go at the cutover):
+// the preview carries each group's score and the parts the switches make
+// unmeetable (the editor's greyed-out parts); the overview says whether
+// password onboarding is offered.
+func TestSignInPreviewParts(t *testing.T) {
+	e := newToolEnv(t, nil, nil)
+	e.s.Directory.PasswordMethodOn = e.s.Hub.PasswordMethodOn // as cmd/hub wires it
+	call := func(method, path, body string) map[string]any {
+		t.Helper()
+		req := httptest.NewRequest(method, path, strings.NewReader(body))
+		req.Header.Set("X-Forwarded-User", "admin")
+		rec := httptest.NewRecorder()
+		e.s.hubMux().ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("%s %s = %d %s", method, path, rec.Code, rec.Body)
+		}
+		var v map[string]any
+		_ = json.Unmarshal(rec.Body.Bytes(), &v)
+		return v
+	}
+	parts := func(v map[string]any) string {
+		b, _ := json.Marshal([]any{v["score"].(map[string]any)["tenths"], v["unusable"], v["groups"]})
+		return string(b)
+	}
+	// Password off (the start): its group can't be met.
+	if got := parts(call("POST", "/api/signin/templates/preview", `{"name":"Engineering","rule":`+nestedRule+`}`)); got !=
+		`[44,[[0,0]],[{"path":[],"tenths":44},{"path":[0],"tenths":39},{"path":[0,0],"tenths":0},{"path":[0,1],"tenths":39}]]` {
+		t.Errorf("password off: %s", got)
+	}
+	if v := call("GET", "/api/directory", ""); v["password_on"] != false {
+		t.Errorf("password_on = %v with password off", v["password_on"])
+	}
+	call("PUT", "/api/signin/methods/password", `{"on":true}`)
+	if got := parts(call("POST", "/api/signin/templates/preview", `{"name":"Engineering","rule":`+nestedRule+`}`)); got !=
+		`[44,[],[{"path":[],"tenths":44},{"path":[0],"tenths":39},{"path":[0,0],"tenths":39},{"path":[0,1],"tenths":39}]]` {
+		t.Errorf("password on: %s", got)
+	}
+	if v := call("GET", "/api/directory", ""); v["password_on"] != true {
+		t.Errorf("password_on = %v with password on", v["password_on"])
+	}
+	if v := call("GET", "/api/signin", ""); v["people_total"] == nil {
+		t.Error("the view lacks people_total")
+	}
+}

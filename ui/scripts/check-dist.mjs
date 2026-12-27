@@ -127,6 +127,35 @@ if (existsSync(join(distDir, 'people', 'vpn'))) {
   hasError = true;
 }
 
+// Each export's total size (every file under dist/<app>/) stays under its
+// ceiling: the size measured at the cutover (Plan 11 Task 6, 2026-12-27:
+// hub 2,491,734 B, people 1,615,274 B, vpn 1,020,981 B) × 1.25, rounded up
+// to 100 KB (102,400 B). The Plan 1 baseline was about 2.1 MB in total.
+// Raise a ceiling on purpose, with the new measurement here.
+const MAX_BYTES = { hub: 31 * 102400, people: 20 * 102400, vpn: 13 * 102400 };
+function dirBytes(dir) {
+  let total = 0;
+  for (const entry of readdirSync(dir)) {
+    const fullPath = join(dir, entry);
+    const stat = statSync(fullPath);
+    total += stat.isDirectory() ? dirBytes(fullPath) : stat.size;
+  }
+  return total;
+}
+for (const app of apps) {
+  const appDir = join(distDir, app);
+  if (!existsSync(appDir)) {
+    continue;
+  }
+  const bytes = dirBytes(appDir);
+  if (bytes > MAX_BYTES[app]) {
+    console.error(
+      `${app}: the export is ${bytes} bytes, over its ceiling of ${MAX_BYTES[app]} (check-dist.mjs MAX_BYTES)`
+    );
+    hasError = true;
+  }
+}
+
 // Check that CSS contains utility classes and token definitions
 
 const distBase = distDir;
@@ -182,3 +211,4 @@ console.log('✓ The three exports exist (hub, people, vpn)');
 console.log('✓ Every HTML file loads /freshauth-callback.js, then /theme-init.js, first in <head>');
 console.log('✓ The hub and people exports carry the logo and favicon set');
 console.log('✓ CSS contains required utilities and tokens');
+console.log('✓ Each export is under its size ceiling (MAX_BYTES)');

@@ -644,11 +644,10 @@ var peopleNoToolRoutes = func() map[string]string {
 	const delegate = "a delegate directory route the people MCP has no tool for: delegates use the people page (the admin MCP has the tool)"
 	m := map[string]string{
 		"/healthz":                           "health check, no data",
-		"/":                                  "the people page itself",
-		"/static/":                           "the page's static assets",
+		"/":                                  "the people UI (the Next export): a browser UI",
 		"/vpn/api/":                          "the VPN API's JSON 404 / 405 fallback, not a route",
-		"GET /vpn/{$}":                       "the VPN page itself",
-		"GET /vpn/assets/{file}":             "the VPN page's assets",
+		"/vpn/":                              "the VPN UI (the Next export): a browser UI",
+		"GET /vpn":                           "the redirect to /vpn/",
 		"GET /vpn/api/session":               "the VPN page's reduced session (its chrome and add hint off the VPN): page data, no person data an AI needs",
 		"GET /vpn/api/devices":               "the person's VPN devices: the VPN and Sign-in pages (no people tool lists them)",
 		"POST /vpn/api/devices":              "a new VPN device: only the person, in the browser, after a fresh sign-in, with a key made there (never through the AI: no key in a transcript)",

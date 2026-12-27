@@ -2,9 +2,6 @@ package httpapi
 
 import (
 	"encoding/json"
-	"html/template"
-	"io/fs"
-	"log"
 	"net/http"
 	"strings"
 
@@ -12,26 +9,12 @@ import (
 	"github.com/portcullis/hub/internal/hub"
 )
 
-// The people listener's VPN page (contract §5.1): GET /vpn/, its own
-// assets under /vpn/assets/ (vpnAssets: the page's files and its own
-// copies of the fresh-auth scripts, reachable while /static/ is VPN-only
-// in server mode), and the caller's devices under /vpn/api/. People →
-// person's VPN devices (§9.7) are /api/people/{user}/vpn-devices.
-
-// vpnAssets are the only files /vpn/assets/ serves.
-var vpnAssets = map[string]bool{"vpn.js": true, "qrcode.js": true, "freshauth.js": true, "freshauth-callback.js": true, "directory.css": true, "favicon.svg": true}
-
-// vpnAssetPath is the embedded path of a /vpn/assets/ file.
-func vpnAssetPath(f string) string {
-	if f == "qrcode.js" {
-		return "vendor/qrcode.js"
-	}
-	return f
-}
+// The people listener's VPN API (contract §5.1): the caller's devices
+// under /vpn/api/ (the VPN page itself is the dist/vpn export under
+// /vpn/, peopleMux). People → person's VPN devices (§9.7) are
+// /api/people/{user}/vpn-devices.
 
 func (s *Server) registerVPNPeople(mux routeMux) {
-	mux.HandleFunc("GET /vpn/{$}", s.handleVPNPage)
-	mux.HandleFunc("GET /vpn/assets/{file}", s.handleVPNAsset)
 	mux.HandleFunc("GET /vpn/api/session", s.handleVPNSession)
 	mux.HandleFunc("GET /vpn/api/devices", s.handleMyVPNDevices)
 	mux.HandleFunc("POST /vpn/api/devices", s.handleAddVPNDevice)
@@ -40,52 +23,6 @@ func (s *Server) registerVPNPeople(mux routeMux) {
 	mux.HandleFunc("POST /vpn/api/devices/{id}/renew", s.handleRenewVPNDevice)
 	mux.HandleFunc("GET /api/people/{user}/vpn-devices", s.handlePersonVPNDevices)
 	mux.HandleFunc("DELETE /api/people/{user}/vpn-devices/{id}", s.handleRemovePersonVPNDevice)
-}
-
-// vpnCSP: the page loads only its own scripts, fetches only its own
-// origin and Keycloak's (fresh auth opens a popup), never framed.
-const vpnCSP = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
-
-func (s *Server) handleVPNPage(w http.ResponseWriter, r *http.Request) {
-	t, err := template.ParseFS(s.Web, "vpn.html")
-	if err != nil {
-		http.NotFound(w, r)
-		return
-	}
-	domain := ""
-	if s.Hub != nil {
-		domain = s.Hub.Domain()
-	}
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.Header().Set("Cache-Control", "no-store")
-	w.Header().Set("Content-Security-Policy", vpnCSP)
-	if err := t.Execute(w, map[string]any{"Domain": domain, "HubURL": s.HubURL, "PeopleURL": s.PeopleURL}); err != nil {
-		log.Printf("render vpn page: %v", err)
-	}
-}
-
-func (s *Server) handleVPNAsset(w http.ResponseWriter, r *http.Request) {
-	f := strings.ToLower(r.PathValue("file"))
-	if !vpnAssets[f] {
-		http.NotFound(w, r)
-		return
-	}
-	data, err := fs.ReadFile(s.Web, vpnAssetPath(f))
-	if err != nil {
-		http.NotFound(w, r)
-		return
-	}
-	switch {
-	case strings.HasSuffix(f, ".js"):
-		w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
-	case strings.HasSuffix(f, ".css"):
-		w.Header().Set("Content-Type", "text/css; charset=utf-8")
-	case strings.HasSuffix(f, ".svg"):
-		w.Header().Set("Content-Type", "image/svg+xml")
-	}
-	w.Header().Set("X-Content-Type-Options", "nosniff")
-	w.Header().Set("Cache-Control", "no-cache")
-	w.Write(data)
 }
 
 // vpnSessionView is GET /vpn/api/session (contract §5.1): the reduced

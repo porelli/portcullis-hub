@@ -35,7 +35,6 @@ import (
 	"github.com/portcullis/hub/internal/lldap"
 	"github.com/portcullis/hub/internal/lldap/lldaptest"
 	"github.com/portcullis/hub/internal/state"
-	"github.com/portcullis/hub/web"
 )
 
 // ── fake Docker engine (volumes + never-started helpers) ──
@@ -511,7 +510,7 @@ func newInstEnvOpts(t *testing.T, root string, o instEnvOpts) *instEnv {
 	}
 	h.SetAudit(dir.Audit)
 	h.SetGroups(dir)
-	s := &Server{Hub: h, Secret: testSecret, Web: web.FS, Directory: dir, Audit: dir.Audit}
+	s := &Server{Hub: h, Secret: testSecret, uiFS: nextUIDist(), Directory: dir, Audit: dir.Audit}
 	hh, err := s.Handler()
 	if err != nil {
 		t.Fatal(err)

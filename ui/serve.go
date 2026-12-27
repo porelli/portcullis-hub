@@ -270,30 +270,37 @@ func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	hd := w.Header()
 	hd.Set("X-Content-Type-Options", "nosniff")
 	hd.Set("Referrer-Policy", "no-referrer")
-	if r.Method != http.MethodGet && r.Method != http.MethodHead {
-		hd.Set("Allow", "GET, HEAD")
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
-		return
-	}
+	// A path with no file is the 404 whatever the method (never a 405
+	// that says something is there); a file's or page's other methods
+	// are the 405.
 	p, ok := cleanPath(r.URL)
 	if !ok {
 		h.notFound(w, r)
 		return
 	}
 	name := strings.TrimPrefix(p, "/")
+	redirect := false
 	switch {
 	case name == "" || strings.HasSuffix(name, "/"):
 		name += "index.html"
 	case !h.files[name] && h.files[name+"/index.html"]:
+		redirect = true
+	}
+	if !redirect && !h.files[name] {
+		h.notFound(w, r)
+		return
+	}
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		hd.Set("Allow", "GET, HEAD")
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	if redirect {
 		// no-store (Plan 9e): the query may be a fresh sign-in's callback
 		// (/signin?code=…&state=…), which no cache may keep.
 		hd.Set("Cache-Control", "no-store")
 		loc := (&url.URL{Path: p + "/", RawQuery: r.URL.RawQuery}).String()
 		http.Redirect(w, r, loc, http.StatusPermanentRedirect)
-		return
-	}
-	if !h.files[name] {
-		h.notFound(w, r)
 		return
 	}
 	h.serveFile(w, r, name, http.StatusOK)

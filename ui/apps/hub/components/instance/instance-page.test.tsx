@@ -56,9 +56,9 @@ describe('<InstancePage>', () => {
     expect(q('[data-ptab="delete"]')).toBeNull();
     expect(q('[data-tab-note]')).toBeNull();
     // The page's order: header, flash, notices, tabs.
-    const order = [...container.querySelectorAll('[data-page-head], [data-inst-notices], [role="tablist"], [data-ipane]')].map(
-      (e) => e.getAttribute('role') || [...e.attributes].find((a) => a.name.startsWith('data-'))!.name
-    );
+    const order = [
+      ...container.querySelectorAll('[data-page-head], [data-inst-notices], [role="tablist"], [data-ipane]'),
+    ].map((e) => e.getAttribute('role') || [...e.attributes].find((a) => a.name.startsWith('data-'))!.name);
     expect(order).toEqual(['data-page-head', 'data-inst-notices', 'tablist', 'tabpanel']);
     // The Overview's cards (h2) under the name (h1): heading-order holds.
     expect((await axe(container, AXE_RULES)).violations).toEqual([]);
@@ -142,7 +142,15 @@ describe('<InstancePage>', () => {
       routes: {
         [`GET /api/instances/${FAMILY}/env`]: () => json({ rows: [] }),
         [`GET /api/templates/compose/${FAMILY}`]: () =>
-          json({ compose: '', hub_override: '', user_override: '', enabled: false, rules: [], files: [], services: [] }),
+          json({
+            compose: '',
+            hub_override: '',
+            user_override: '',
+            enabled: false,
+            rules: [],
+            files: [],
+            services: [],
+          }),
       },
     });
     renderPage(<InstancePage id={FAMILY} tab="expert" />);
@@ -240,11 +248,19 @@ describe('<InstancePage>', () => {
     // The third segment of /^apps\/([a-z0-9-]+)(?:\/([a-z]+)(?:\/([A-Za-z0-9_.-]+))?)?$/ (web/index.html:1332),
     // the doctor's `\/settings\/[A-Za-z0-9_.-]{1,128}` links (web/doctor.js:209). One and two segments too.
     expect(landing('#apps/' + FAMILY)).toMatchObject({ id: FAMILY, tab: null });
-    expect(landing('#apps/' + FAMILY + '/settings')).toMatchObject({ id: FAMILY, tab: 'settings', search: '?id=' + FAMILY + '&tab=settings' });
+    expect(landing('#apps/' + FAMILY + '/settings')).toMatchObject({
+      id: FAMILY,
+      tab: 'settings',
+      search: '?id=' + FAMILY + '&tab=settings',
+    });
     const to = redirectLegacyHash({ hash: '#apps/' + FAMILY + '/settings/max_upload', search: '' }, { app: 'hub' })!;
     const u = new URL(to, 'http://hub.test');
     expect(u.pathname).toBe('/apps/instance/');
-    expect([u.searchParams.get('id'), u.searchParams.get('tab'), u.searchParams.get('opt')]).toEqual([FAMILY, 'settings', 'max_upload']);
+    expect([u.searchParams.get('id'), u.searchParams.get('tab'), u.searchParams.get('opt')]).toEqual([
+      FAMILY,
+      'settings',
+      'max_upload',
+    ]);
     servePage({
       routes: {
         [`GET /api/instances/${FAMILY}/settings`]: () => json(familyPanel),
@@ -260,12 +276,24 @@ describe('<InstancePage>', () => {
   });
 
   it("doctor links' tab names all exist", () => {
-    // The doctor's link pattern (web/doctor.js:209 LINK_RE, doctor.LinkHashPattern).
-    const src = readFileSync(join(__dirname, '..', '..', '..', '..', '..', 'web', 'doctor.js'), 'utf8');
-    const m = /const LINK_RE = .*?apps\\\/\[a-z0-9\]\+\(\?:-\[a-z0-9\]\+\)\*\(\?:\\\/\(\?:([a-z|]+)\)/.exec(src);
-    expect(m, 'LINK_RE in web/doctor.js').toBeTruthy();
+    // The doctor's link pattern (internal/doctor/links.go LinkHashPattern).
+    const src = readFileSync(join(__dirname, '..', '..', '..', '..', '..', 'internal', 'doctor', 'links.go'), 'utf8');
+    const m = /const LinkHashPattern = .*?apps\/\[a-z0-9\]\+\(\?:-\[a-z0-9\]\+\)\*\(\?:\/\(\?:([a-z|]+)\)/.exec(src);
+    expect(m, 'LinkHashPattern in internal/doctor/links.go').toBeTruthy();
     const names = m![1]!.split('|');
-    expect(names).toEqual(['overview', 'settings', 'groups', 'filesharing', 'logs', 'usage', 'backups', 'ai', 'vpn', 'mail', 'expert']);
+    expect(names).toEqual([
+      'overview',
+      'settings',
+      'groups',
+      'filesharing',
+      'logs',
+      'usage',
+      'backups',
+      'ai',
+      'vpn',
+      'mail',
+      'expert',
+    ]);
     for (const n of names) {
       expect(TAB_KEYS).toContain(n);
       // And each lands on its tab.

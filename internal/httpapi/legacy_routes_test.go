@@ -149,7 +149,7 @@ func legacyTable(t *testing.T) []legacyEntry {
 
 // TestEveryEmittedHashHasANewRoute: every hash the old Hub handed out
 // (the frozen list: MCP text and the old page's own links, as
-// TestEmittedHashesRoute's collector found them) matches an entry the
+// the old TestEmittedHashesRoute's collector found them) matches an entry the
 // Hub's root page follows, so no old link lands on nothing after the
 // cutover.
 func TestEveryEmittedHashHasANewRoute(t *testing.T) {
@@ -177,7 +177,7 @@ func TestEveryEmittedHashHasANewRoute(t *testing.T) {
 	}
 	var missing []string
 	for h, at := range hashes {
-		// As in TestEmittedHashesRoute: a variable view or section is one
+		// As in the old TestEmittedHashesRoute: a variable view or section is one
 		// of the route's.
 		probe := strings.NewReplacer("usage/x", "usage/storage", "access/x", "access/vpn").Replace(h)
 		ok := false
@@ -197,12 +197,48 @@ func TestEveryEmittedHashHasANewRoute(t *testing.T) {
 	}
 }
 
-// TestLegacyTableCoversHubRoutes: each regex of the old page's ROUTES is
-// an entry the Hub follows, but for the two that were reshaped on purpose:
-// the empty hash renders the new root page (only #apps redirects), and the
-// Settings forms are one entry per subtab (each keeps its own params).
+// oldHubRoutes are the regexes of the old index.html's ROUTES table, as
+// the old page read them (`\/` unescaped), frozen at the cutover (Plan 11
+// Task 6) when web/ was deleted. Never edited: the old page is gone.
+var oldHubRoutes = []string{
+	`^(?:apps)?$`,
+	`^apps/([a-z0-9-]+)(?:/([a-z]+)(?:/([A-Za-z0-9_.-]+))?)?$`,
+	`^marketplace(?:\?filter=([a-z0-9-]{1,63}))?$`,
+	`^marketplace/([a-z0-9-]+)$`,
+	`^updates$`,
+	`^backups(?:\?instance=([a-z0-9-]{1,63}))?$`,
+	`^backups/core$`,
+	`^doctor$`,
+	`^usage(?:/(share|apps|containers|storage))?$`,
+	`^live$`,
+	`^access(?:/ssh(?:/([a-z]+))?)?$`,
+	`^access/vpn$`,
+	`^access/signins(?:\?user=([a-z0-9._-]{1,64}))?$`,
+	`^settings/(network|ai)\?(.+)$`,
+	`^settings(?:/([a-z]+))?$`,
+	`^audit$`,
+}
+
+// oldPeopleHashRegexps are the old people page's hash regexes
+// (directory.js's parseRoute and legacyUser, people.html's #invite), and
+// oldPeopleTabs its tabs (directory.js's BUILTIN_TABS, people.html's
+// extraTabs ids), frozen at the cutover like oldHubRoutes.
+var (
+	oldPeopleHashRegexps = []struct{ file, re string }{
+		{"directory.js", `^people/(.+)$`},
+		{"directory.js", `^groups(?:/(.+))?$`},
+		{"directory.js", `^users/([^?]+)(?:\?(password|invite))?$`},
+		{"people.html", `^invite(?:\?(.*))?$`},
+	}
+	oldPeopleTabs = []string{"people", "groups", "org", "setup", "myapps", "ssh"}
+)
+
+// TestLegacyTableCoversHubRoutes: each regex of the old page's ROUTES
+// (oldHubRoutes) is an entry the Hub follows, but for the two that were
+// reshaped on purpose: the empty hash renders the new root page (only
+// #apps redirects), and the Settings forms are one entry per subtab (each
+// keeps its own params).
 func TestLegacyTableCoversHubRoutes(t *testing.T) {
-	block, _ := hubRoutes(t)
 	have := map[string]bool{}
 	for _, e := range legacyTable(t) {
 		for _, f := range e.From {
@@ -215,26 +251,24 @@ func TestLegacyTableCoversHubRoutes(t *testing.T) {
 		`^(?:apps)?$`:                   {`^apps$`},
 		`^settings/(network|ai)\?(.+)$`: {`^settings/network\?(.+)$`, `^settings/ai\?(.+)$`},
 	}
-	for _, m := range regexp.MustCompile(`(?m)^      \[/(.+?)/, `).FindAllStringSubmatch(block, -1) {
-		src := strings.ReplaceAll(m[1], `\/`, `/`)
+	for _, src := range oldHubRoutes {
 		want, ok := reshaped[src]
 		if !ok {
 			want = []string{src}
 		}
 		for _, w := range want {
 			if !have[w] {
-				t.Errorf("ROUTES /%s/: legacy.json has no Hub entry %q", m[1], w)
+				t.Errorf("ROUTES /%s/: legacy.json has no Hub entry %q", src, w)
 			}
 		}
 	}
 }
 
 // TestLegacyTableCoversPeopleRoutes: each hash regex of the old people
-// page (directory.js's parseRoute and legacyUser, people.html's #invite)
-// is an entry the people root page follows, but for the two split on
-// purpose (the list and a page each get their own target); and each of
-// its tabs (BUILTIN_TABS, people.html's extraTabs ids) is an old link
-// that entry matches.
+// page (oldPeopleHashRegexps) is an entry the people root page follows,
+// but for the two split on purpose (the list and a page each get their
+// own target); and each of its tabs (oldPeopleTabs) is an old link that
+// entry matches.
 func TestLegacyTableCoversPeopleRoutes(t *testing.T) {
 	have := map[string]bool{}
 	for _, e := range legacyTable(t) {
@@ -248,42 +282,19 @@ func TestLegacyTableCoversPeopleRoutes(t *testing.T) {
 		`^groups(?:/(.+))?$`:                      {`^groups/?$`, `^groups/(.+)$`},
 		`^users/([^?]+)(?:\?(password|invite))?$`: {`^users/([^?]+)\?(password|invite)$`, `^users/([^?]+)$`},
 	}
-	lit := regexp.MustCompile(`/\^#((?:\\/|[^/])+)/`)
-	n := 0
-	for _, f := range []string{"directory.js", "people.html"} {
-		for _, m := range lit.FindAllStringSubmatch(webAsset(t, f), -1) {
-			n++
-			src := "^" + strings.ReplaceAll(m[1], `\/`, `/`)
-			want, ok := reshaped[src]
-			if !ok {
-				want = []string{src}
-			}
-			for _, w := range want {
-				if !have[w] {
-					t.Errorf("%s /^#%s/: legacy.json has no people entry %q", f, m[1], w)
-				}
+	for _, o := range oldPeopleHashRegexps {
+		want, ok := reshaped[o.re]
+		if !ok {
+			want = []string{o.re}
+		}
+		for _, w := range want {
+			if !have[w] {
+				t.Errorf("%s /%s/: legacy.json has no people entry %q", o.file, o.re, w)
 			}
 		}
 	}
-	if n < 4 {
-		t.Fatalf("found %d people hash regexes (want #people/, #groups, #users/, #invite)", n)
-	}
-	var tabs []string
-	bt := regexp.MustCompile(`const BUILTIN_TABS = \[([^\]]*)\]`).FindStringSubmatch(webAsset(t, "directory.js"))
-	if bt == nil {
-		t.Fatal("directory.js lacks BUILTIN_TABS")
-	}
-	for _, m := range regexp.MustCompile(`'([a-z]+)'`).FindAllStringSubmatch(bt[1], -1) {
-		tabs = append(tabs, m[1])
-	}
-	for _, m := range regexp.MustCompile(`\{ id: '([a-z]+)'`).FindAllStringSubmatch(webAsset(t, "people.html"), -1) {
-		tabs = append(tabs, m[1])
-	}
-	if len(tabs) < 6 {
-		t.Fatalf("found tabs %v (want people groups org setup myapps ssh)", tabs)
-	}
 	res := legacyRegexps(t, "people")
-	for _, tab := range tabs {
+	for _, tab := range oldPeopleTabs {
 		if !anyMatch(res, tab) {
 			t.Errorf("people tab #%s matches no legacy.json entry the people page follows", tab)
 		}

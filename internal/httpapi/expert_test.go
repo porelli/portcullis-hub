@@ -16,7 +16,6 @@ import (
 	"github.com/portcullis/hub/internal/directory"
 	"github.com/portcullis/hub/internal/hub"
 	"github.com/portcullis/hub/internal/state"
-	"github.com/portcullis/hub/web"
 )
 
 // failRunner fails compose up like the AdGuard incident did.
@@ -54,7 +53,7 @@ func newExpertServerHub(t *testing.T, runner compose.Runner) (http.Handler, *dir
 	t.Cleanup(h.Wait)
 	audit := &directory.AuditLog{Path: filepath.Join(data, "audit.jsonl")}
 	h.SetAudit(audit) // the Hub audits instance.enable / restart (as main wires it)
-	s := &Server{Hub: h, Audit: audit, Secret: testSecret, Web: web.FS}
+	s := &Server{Hub: h, Audit: audit, Secret: testSecret, uiFS: nextUIDist()}
 	handler, err := s.Handler()
 	if err != nil {
 		t.Fatal(err)
@@ -94,11 +93,10 @@ func TestEnableErrorCarriesOutput(t *testing.T) {
 	if r := call(h, "GET", "/api/templates/lastop/missing", ""); r.Code != 404 {
 		t.Errorf("lastop unknown = %d", r.Code)
 	}
-	// Apps shows the failure ("last enable failed": the instance's state
-	// error — the record above — and its op summary's op) and the
-	// instance page offers its Logs tab.
-	// The data the rows read: /api/instances/ops (OpSummaries) has demo's
-	// failed enable, /api/instances (Instances) its state error.
+	// The data Apps' failure badge reads ("last enable failed": the
+	// instance's state error — the record above — and its op summary's
+	// op): /api/instances/ops (OpSummaries) has demo's failed enable,
+	// /api/instances (Instances) its state error.
 	if o, ok := hb.OpSummaries()["demo"]; !ok || o.Op != "enable" || o.OK || o.Running {
 		t.Errorf("op summary = %+v", o)
 	}
@@ -108,10 +106,6 @@ func TestEnableErrorCarriesOutput(t *testing.T) {
 	}
 	if !failed {
 		t.Errorf("instances = %+v, want demo in state error", hb.Instances())
-	}
-	page := call(h, "GET", "/", "").Body.String()
-	if !strings.Contains(page, `text: 'last ' + ((op && op.op) || 'operation') + ' failed'`) || !strings.Contains(page, `['logs', 'Logs']`) {
-		t.Error("Apps lacks the failed-op badge, or the instance page its Logs tab")
 	}
 	// Restart of a not-enabled app: plain 400.
 	if r := call(h, "POST", "/api/templates/restart/demo", "{}"); r.Code != 400 {

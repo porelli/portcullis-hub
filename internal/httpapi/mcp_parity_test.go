@@ -18,8 +18,7 @@ import (
 // noToolRoutes are the Hub-listener routes no tool mirrors (exactly G15's
 // list), each with why.
 var noToolRoutes = map[string]string{
-	"/":                     "the Hub's page: a browser UI, not an operation",
-	"/static/":              "the page's scripts and styles",
+	"/":                     "the Hub's UI (the Next export): a browser UI, not an operation",
 	"/healthz":              "the liveness probe",
 	"GET /api/portal/apps":  "core's portal page list (what list_instances / get_instance already show the admin)",
 	"GET /api/directory/me": "the people page's who-am-I: a tool's caller is the token's person",
@@ -109,14 +108,13 @@ var helpNoToolRoutes = map[string]string{
 
 // impersonationNoToolRoutes are the routes of signing in as someone
 // else with no tool (contract §15.10, D46), each with D46's reason: the
-// start (both listeners), the impersonating browser's routes and the
-// Stop page (people listener; TestPeopleToolParity reads them through
-// peopleNoToolRoutes).
+// start (both listeners) and the impersonating browser's routes (people
+// listener; TestPeopleToolParity reads them through peopleNoToolRoutes).
+// The Stop page is the people export's /impersonation/stop/.
 var impersonationNoToolRoutes = map[string]string{
 	"POST /api/directory/users/{username}/impersonation": "needs the admin's fresh YubiKey touch and a typed reason; never by an AI",
 	"GET /api/me/impersonation":                          "the impersonating browser only",
 	"POST /api/me/impersonation/stop":                    "the impersonating browser only",
-	"GET /impersonation/stop":                            "the impersonating browser only (the Stop page)",
 }
 
 // vpnNoToolRoutes are the VPN admin routes no tool mirrors (V9): Settings
@@ -232,7 +230,6 @@ var impersonationPartialTwins = map[string]string{
 // no people tool (contract §15.10, D33; TestPeopleToolParity reads them
 // through peopleNoToolRoutes).
 var signInNoToolRoutes = map[string]string{
-	"GET /signin": "the Sign-in page itself: a browser UI",
 	"POST /api/me/signin/yubikey-certificate/renew":          "the YubiKey renewal needs the certificate the browser presents (TLS), which an AI client never has",
 	"GET /api/me/signin/history":                             "the history pages: my_sign_in carries the last 20 entries",
 	"DELETE /api/me/signin/password":                         "removing your password: on the Sign-in page, where my_password hands off (D33 lists no tool for it)",
@@ -413,7 +410,8 @@ func TestToolParity(t *testing.T) {
 	}
 	// noToolRoutes is exactly G15's list, each with a reason.
 	// Plus GET /api/nav-counts (UI plan 4 Task 1: the sidebar's badges, no tool).
-	g15 := []string{"/", "/static/", "/healthz", "GET /api/portal/apps", "GET /api/directory/me", importReviewPath, "GET /api/nav-counts"}
+	// Plan 11 Task 6 deleted the old pages' /static/.
+	g15 := []string{"/", "/healthz", "GET /api/portal/apps", "GET /api/directory/me", importReviewPath, "GET /api/nav-counts"}
 	if len(noToolRoutes) != len(g15) {
 		t.Errorf("noToolRoutes has %d entries, G15 lists %d", len(noToolRoutes), len(g15))
 	}
@@ -627,9 +625,6 @@ func TestParityImpersonation(t *testing.T) {
 		if peopleNoToolRoutes[r] != why {
 			t.Errorf("people %s: reason %q, want %q", r, peopleNoToolRoutes[r], why)
 		}
-	}
-	if !strings.HasPrefix(impersonationNoToolRoutes["GET /impersonation/stop"], "the impersonating browser only") {
-		t.Errorf("the Stop page's reason = %q", impersonationNoToolRoutes["GET /impersonation/stop"])
 	}
 	const put = "PUT /api/signin/impersonation"
 	if len(impersonationPartialTwins) != 1 || impersonationPartialTwins[put] != "switched on in Hub Settings only" {

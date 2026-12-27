@@ -177,7 +177,6 @@ func TestVPNSession(t *testing.T) {
 // nothing else there).
 func TestVPNOffVPNSurface(t *testing.T) {
 	s, _, _ := newDirFixture(t, nil)
-	s.NextUI = true
 	want := []string{"GET /vpn", "/vpn/", "/vpn/api/",
 		"GET /vpn/api/session", "GET /vpn/api/devices", "POST /vpn/api/devices", "PUT /vpn/api/devices/{id}",
 		"DELETE /vpn/api/devices/{id}", "POST /vpn/api/devices/{id}/renew"}
@@ -224,7 +223,7 @@ func TestNextUIVPNSlashRedirect(t *testing.T) {
 	}
 }
 
-// TestNextUIVPNExport: with NextUI the people listener serves dist/vpn
+// TestNextUIVPNExport: the people listener serves dist/vpn
 // under /vpn/ (its CSP, its 404, traversal refused), the JSON 404 under
 // /vpn/api/ and the device routes unchanged; the Hub listener has no
 // /vpn/.
@@ -301,7 +300,7 @@ func TestVPNExportOffVPN(t *testing.T) {
 		t.Fatalf("dist/vpn/index.html missing (PORTCULLIS_UI_REQUIRE=1): %v", err)
 	}
 	s, _, _ := newDirFixture(t, nil)
-	s.NextUI = true
+	s.uiFS = nil // the built export
 	p, err := s.PeopleHandler()
 	if err != nil {
 		t.Fatal(err)

@@ -142,8 +142,22 @@ func TestServeStaticAssets(t *testing.T) {
 	if rr.Code != 200 || rr.Body.Len() != 0 || rr.Header().Get("Content-Length") != "14" {
 		t.Errorf("HEAD = %d body %q length %q", rr.Code, rr.Body.String(), rr.Header().Get("Content-Length"))
 	}
-	if rr := serve(t, Hub, "POST", "/"); rr.Code != http.StatusMethodNotAllowed {
-		t.Errorf("POST / = %d, want 405", rr.Code)
+	for _, target := range []string{"/", "/_next/static/chunks/a-123.js", "/apps/instance"} {
+		if rr := serve(t, Hub, "POST", target); rr.Code != http.StatusMethodNotAllowed || rr.Header().Get("Allow") != "GET, HEAD" {
+			t.Errorf("POST %s = %d Allow %q, want 405", target, rr.Code, rr.Header().Get("Allow"))
+		}
+	}
+	// A path the export has no file for is its 404 whatever the method
+	// (the Hub's /host/ and /internal/ routes are 404 on the browser
+	// listeners, never a 405 that reads as "this exists").
+	for _, target := range []string{"/nope", "/host/mail/drain", "/internal/credentials", "/../index.html"} {
+		for _, m := range []string{"POST", "PUT", "DELETE"} {
+			rr := serve(t, Hub, m, target)
+			checkCommon(t, target, rr)
+			if rr.Code != 404 || rr.Header().Get("Allow") != "" || rr.Body.String() != "<html>hub not found</html>" {
+				t.Errorf("%s %s = %d Allow %q %q, want the 404 page", m, target, rr.Code, rr.Header().Get("Allow"), rr.Body.String())
+			}
+		}
 	}
 }
 

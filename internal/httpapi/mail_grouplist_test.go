@@ -233,9 +233,6 @@ func TestGroupMailPeopleBodyExactKeys(t *testing.T) {
 	e.ll.RemoveMember("mail_users", "bob")
 	e.s.Hub.SyncMailForTest(context.Background())
 
-	// The servers as the default will be after Plan 11 Task 6.
-	e.s.NextUI = true
-	e.s.uiFS = nextUIDist()
 	hh, err := e.s.Handler()
 	if err != nil {
 		t.Fatal(err)

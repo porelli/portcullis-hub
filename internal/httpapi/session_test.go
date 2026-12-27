@@ -1,7 +1,6 @@
 package httpapi
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -387,46 +386,17 @@ func TestSessionImpersonationReason(t *testing.T) {
 	}
 }
 
-// TestSessionNextUI: /api/session is registered with HUB_UI=next too
-// (never one of nextUIPages).
+// TestSessionNextUI: /api/session is registered on both listeners.
 func TestSessionNextUI(t *testing.T) {
-	if nextUIPages["GET /api/session"] {
-		t.Fatal("/api/session is skipped with NextUI")
-	}
-	s := &Server{NextUI: true}
+	s := &Server{}
 	for name, m := range map[string]*recordingMux{"hub": s.hubMux(), "people": s.peopleMux()} {
 		found := false
 		for _, p := range m.patterns {
 			found = found || p == "GET /api/session"
 		}
 		if !found {
-			t.Errorf("%s listener (NextUI) lacks GET /api/session", name)
+			t.Errorf("%s listener lacks GET /api/session", name)
 		}
-	}
-}
-
-// TestOldPagesTemplateData: index.html and people.html render
-// byte-identically to their template executed with the data they got
-// before /api/session (the literal maps below).
-func TestOldPagesTemplateData(t *testing.T) {
-	e := newImpEnv(t)
-	e.s.PortalName, e.s.HubURL, e.s.PeopleURL = "Acme", "http://127.0.0.1:1/", "http://127.0.0.1:2/"
-	for _, user := range []string{"root", "admin"} {
-		var want bytes.Buffer
-		if err := e.s.index.Execute(&want, map[string]interface{}{"Domain": "example.org", "PeopleURL": "http://127.0.0.1:2/",
-			"HubURL": "http://127.0.0.1:1/", "PortalName": "Acme", "User": user, "BootstrapAdmin": user == "admin"}); err != nil {
-			t.Fatal(err)
-		}
-		if _, b := doAs(t, e.hub, user, "GET", "/", ""); b != want.String() {
-			t.Errorf("index.html as %s differs from the old template data", user)
-		}
-	}
-	var want bytes.Buffer
-	if err := e.s.people.Execute(&want, map[string]any{"Domain": "example.org", "HubURL": "http://127.0.0.1:1/", "PeopleURL": "http://127.0.0.1:2/"}); err != nil {
-		t.Fatal(err)
-	}
-	if _, b := doAs(t, e.people, "bob", "GET", "/", ""); b != want.String() {
-		t.Error("people.html differs from the old template data")
 	}
 }
 

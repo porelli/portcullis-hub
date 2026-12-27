@@ -48,7 +48,6 @@ func (s *Server) registerImpersonationAdmin(mux routeMux) {
 func (s *Server) registerMyImpersonation(mux routeMux) {
 	mux.HandleFunc("GET /api/me/impersonation", s.handleMyImpersonation)
 	mux.HandleFunc("POST "+stopOwnImpersonationPath, s.handleStopOwnImpersonation)
-	mux.HandleFunc("GET /impersonation/stop", s.handleImpersonationStopPage)
 }
 
 // callerSID is the sid of the caller's X-Forwarded-Access-Token (D36.8):
@@ -237,29 +236,12 @@ func (s *Server) handleStopOwnImpersonation(w http.ResponseWriter, r *http.Reque
 	writeJSON(w, map[string]string{"sign_out": signOut})
 }
 
-// impStopCSP: the Stop page loads only its own scripts (/static/) and
-// stylesheet, fetches only its own origin, can never be framed (a
-// clickjacked Stop) and has no base to redirect: confirmCSP's rules, with
-// form-action limited to its own origin (Task 6 review M1) and, for
-// Stop's sign-out POST (contract §5 "Sign out"), oauth2-proxy's
-// https://auth.<domain> and https://<domain>, where its 302 lands (the
-// Signed out page: browsers check form-action on a form's redirects too;
-// impStopCSPFor).
-const impStopCSP = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
-
-// impStopCSPFor is impStopCSP with https://auth.<domain> and
-// https://<domain> added to form-action when domain is a hostname (else
-// impStopCSP).
-func impStopCSPFor(domain string) string {
-	if !impDomainRe.MatchString(domain) {
-		return impStopCSP
-	}
-	return strings.Replace(impStopCSP, "form-action 'self'", "form-action 'self' https://auth."+domain+" https://"+domain, 1)
-}
-
-// impStopOrigins are the origins impStopCSPFor adds to form-action for
-// the Hub's domain (none when it isn't a hostname): the Next UI's people
-// and Hub pages get the same (ui.Options.SignOutOrigins).
+// impStopOrigins are the origins the export's pages add to form-action
+// for the Hub's domain (ui.Options.SignOutOrigins; none when it isn't a
+// hostname): for Stop's and Sign out's POST (contract §5 "Sign out"),
+// oauth2-proxy's https://auth.<domain> and https://<domain>, where its
+// 302 lands (the Signed out page: browsers check form-action on a form's
+// redirects too).
 func (s *Server) impStopOrigins() []string {
 	domain := ""
 	if s.Hub != nil {
@@ -273,28 +255,6 @@ func (s *Server) impStopOrigins() []string {
 
 // impDomainRe: a lowercase DNS name (the configured main domain).
 var impDomainRe = regexp.MustCompile(`^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)*[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$`)
-
-// handleImpersonationStopPage: GET /impersonation/stop, the Stop page
-// (web/impersonation-stop.html; its script, web/impersonation.js, asks
-// GET /api/me/impersonation and does the POST above).
-func (s *Server) handleImpersonationStopPage(w http.ResponseWriter, r *http.Request) {
-	if s.impStop == nil {
-		http.NotFound(w, r)
-		return
-	}
-	domain := ""
-	if s.Hub != nil {
-		domain = s.Hub.Domain()
-	}
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.Header().Set("Cache-Control", "no-store")
-	w.Header().Set("X-Content-Type-Options", "nosniff")
-	w.Header().Set("X-Frame-Options", "DENY")
-	w.Header().Set("Content-Security-Policy", impStopCSPFor(domain))
-	if err := s.impStop.Execute(w, map[string]any{"Domain": domain, "HubURL": s.HubURL, "PeopleURL": s.PeopleURL}); err != nil {
-		log.Printf("people: impersonation stop page: %v", err)
-	}
-}
 
 // ── shared by the routes and their tools ─────────────────
 

@@ -10,34 +10,27 @@ import (
 	"testing"
 )
 
-// apiFallbackListeners runs f on the Hub and people listeners in both UI
-// modes, with the recording fake that sees every Hub call.
+// apiFallbackListeners runs f on the Hub and people listeners, with the
+// recording fake that sees every Hub call.
 func apiFallbackListeners(t *testing.T, f func(t *testing.T, srv *httptest.Server, patterns []string, rec *callRec)) {
 	t.Helper()
-	for _, nextUI := range []bool{false, true} {
-		for _, listener := range []string{"hub", "people"} {
-			name := map[bool]string{false: "old UI", true: "NextUI"}[nextUI] + "/" + listener
-			t.Run(name, func(t *testing.T) {
-				s, _, _ := newDirFixture(t, nil)
-				if nextUI {
-					s.NextUI = true
-					s.uiFS = nextUIDist()
-				}
-				rec := &callRec{}
-				s.callHook = rec.hook
-				build, mux := s.Handler, s.hubMux
-				if listener == "people" {
-					build, mux = s.PeopleHandler, s.peopleMux
-				}
-				h, err := build()
-				if err != nil {
-					t.Fatal(err)
-				}
-				srv := httptest.NewServer(h)
-				t.Cleanup(srv.Close)
-				f(t, srv, mux().patterns, rec)
-			})
-		}
+	for _, listener := range []string{"hub", "people"} {
+		t.Run(listener, func(t *testing.T) {
+			s, _, _ := newDirFixture(t, nil)
+			rec := &callRec{}
+			s.callHook = rec.hook
+			build, mux := s.Handler, s.hubMux
+			if listener == "people" {
+				build, mux = s.PeopleHandler, s.peopleMux
+			}
+			h, err := build()
+			if err != nil {
+				t.Fatal(err)
+			}
+			srv := httptest.NewServer(h)
+			t.Cleanup(srv.Close)
+			f(t, srv, mux().patterns, rec)
+		})
 	}
 }
 

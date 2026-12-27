@@ -3,7 +3,6 @@ package httpapi
 import (
 	"encoding/json"
 	"errors"
-	"html/template"
 	"io"
 	"log"
 	"net/http"
@@ -11,7 +10,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/portcullis/hub/internal/directory"
 	"github.com/portcullis/hub/internal/freshauth"
 	"github.com/portcullis/hub/internal/hub"
 	"github.com/portcullis/hub/ui"
@@ -23,16 +21,12 @@ import (
 // or an unknown id). The internal API (MCP listener) creates and
 // consumes companion confirmations for the gate.
 
-// registerConfirm adds the page, the JSON read and the decision route
-// (Hub and people listeners; the listener is the request's, isPeople).
-// With NextUI, GET /confirm/{id} is the redirect to the export's
-// /confirm/?id=<id> instead of the old page.
+// registerConfirm adds the old link's redirect, the JSON read and the
+// decision route (Hub and people listeners; the listener is the
+// request's, isPeople). GET /confirm/{id} (the link the AI hands out) is
+// the redirect to the export's /confirm/?id=<id>.
 func (s *Server) registerConfirm(mux routeMux) {
-	if s.NextUI {
-		mux.HandleFunc("GET /confirm/{id}", s.handleConfirmRedirect)
-	} else {
-		mux.HandleFunc("GET /confirm/{id}", s.handleConfirmPage)
-	}
+	mux.HandleFunc("GET /confirm/{id}", s.handleConfirmRedirect)
 	mux.HandleFunc("GET /api/me/confirmations/{id}", s.handleConfirmJSON)
 	mux.HandleFunc("POST /api/me/confirmations/{id}", s.handleConfirmDecision)
 }
@@ -41,7 +35,7 @@ func (s *Server) registerConfirm(mux routeMux) {
 // spelling: the store decides whether it is one).
 var confirmIDRe = regexp.MustCompile(`^[A-Za-z2-7-]{1,64}$`)
 
-// handleConfirmRedirect (NextUI): GET /confirm/{id} → 303 to
+// handleConfirmRedirect: GET /confirm/{id} → 303 to
 // /confirm/?id=<id> (no-store; no user needed: the page asks). The
 // export's own confirm page files under /confirm/ (ui.IsStrictPage: its
 // RSC payloads) are the export's; anything else is the JSON 404.
@@ -117,64 +111,6 @@ func listenerOf(r *http.Request) string {
 		return hub.ListenerPeople
 	}
 	return hub.ListenerHub
-}
-
-// confirmCSP: the page loads only its own scripts (/static/), its inline
-// <style>, and fetches only its own origin; it can never be framed
-// (clickjacking an approval) and has no form or base to redirect.
-const confirmCSP = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
-
-// confirmPageData is confirm.html's data (html/template escapes all of
-// it; confirm.js reads the data-* attributes with dataset and writes
-// only textContent).
-type confirmPageData struct {
-	*hub.ConfirmationView
-	Pending   bool
-	CreatedAt string
-	ExpiresAt string
-	FA        freshauth.AuthorizeInfo
-}
-
-// handleConfirmPage: GET /confirm/{id} → the page for the caller's own
-// confirmation of this listener (anything else 404); no caller 401.
-func (s *Server) handleConfirmPage(w http.ResponseWriter, r *http.Request) {
-	user := strings.ToLower(actor(r))
-	if user == "" {
-		http.Error(w, "no signed-in user (X-Forwarded-User)", http.StatusUnauthorized)
-		return
-	}
-	v, err := s.Hub.ConfirmationPage(r.Context(), listenerOf(r), r.PathValue("id"), user)
-	if err != nil {
-		http.NotFound(w, r)
-		return
-	}
-	d := confirmPageData{ConfirmationView: v, Pending: v.State == "pending",
-		CreatedAt: v.Created.UTC().Format(time.RFC3339), ExpiresAt: v.Expires.UTC().Format(time.RFC3339)}
-	if v.FreshAuth != nil {
-		d.FA = *v.FreshAuth
-	}
-	t, err := s.confirmTemplate()
-	if err != nil {
-		log.Printf("confirm page: %v", err)
-		http.Error(w, directory.GenericUnavailable, http.StatusInternalServerError)
-		return
-	}
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.Header().Set("Cache-Control", "no-store")
-	w.Header().Set("X-Content-Type-Options", "nosniff")
-	w.Header().Set("X-Frame-Options", "DENY")
-	w.Header().Set("Content-Security-Policy", confirmCSP)
-	if err := t.Execute(w, d); err != nil {
-		log.Printf("render confirm page: %v", err)
-	}
-}
-
-// confirmTemplate parses confirm.html once.
-func (s *Server) confirmTemplate() (*template.Template, error) {
-	s.confirmOnce.Do(func() {
-		s.confirmPage, s.confirmErr = template.ParseFS(s.Web, "confirm.html")
-	})
-	return s.confirmPage, s.confirmErr
 }
 
 // decisionBody is POST /api/me/confirmations/{id}'s body (§5.1).
