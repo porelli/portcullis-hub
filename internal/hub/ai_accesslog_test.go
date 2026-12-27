@@ -1,11 +1,16 @@
 package hub
 
 import (
+	"bytes"
 	"context"
+	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"reflect"
 	"strconv"
 	"strings"
@@ -140,5 +145,225 @@ func TestDecisionKindOf(t *testing.T) {
 		if _, err := parseAccessLine([]byte(line)); err == nil {
 			t.Errorf("a log line with %s was accepted", extra)
 		}
+	}
+}
+
+// wireBytes is a vector's bytes: text, or hex when they aren't UTF-8.
+type wireBytes struct {
+	Text *string `json:"text"`
+	Hex  *string `json:"hex"`
+}
+
+func (b wireBytes) bytes(t *testing.T) []byte {
+	t.Helper()
+	switch {
+	case b.Text != nil && b.Hex == nil:
+		return []byte(*b.Text)
+	case b.Hex != nil && b.Text == nil:
+		out, err := hex.DecodeString(*b.Hex)
+		if err != nil {
+			t.Fatalf("vector hex: %v", err)
+		}
+		return out
+	}
+	t.Fatalf("vector bytes: exactly one of text and hex")
+	return nil
+}
+
+// wireTime is a vector's time: unix seconds, nanoseconds, zone offset.
+type wireTime struct {
+	Unix   int64 `json:"unix"`
+	Nsec   int   `json:"nsec"`
+	Offset int   `json:"offset"`
+}
+
+// wireLine is a vector's line (the gate's Line; a null time is the log's
+// clock in an encode case, the zero time in a parse case).
+type wireLine struct {
+	Time           *wireTime `json:"time"`
+	User           string    `json:"user"`
+	Client         string    `json:"client"`
+	Resource       string    `json:"resource"`
+	Instance       string    `json:"instance"`
+	Companion      string    `json:"companion"`
+	Via            string    `json:"via"`
+	Method         string    `json:"method"`
+	Tool           string    `json:"tool"`
+	ArgsSHA256     string    `json:"args_sha256"`
+	Decision       string    `json:"decision"`
+	UpstreamStatus int       `json:"upstream_status"`
+	DurationMS     int64     `json:"duration_ms"`
+	ConfirmationID string    `json:"confirmation_id"`
+}
+
+// TestAccessLogWireVectors: the Hub reads the gate's access log as the
+// gate does, over the shared wire vectors (testdata/accesslog_wire.json,
+// a byte copy of core's mcp-gate/tests/vectors/shared/accesslog_wire.json,
+// compared by core's CI): parseAccessLine accepts exactly the inputs the
+// gate's parser accepts and reads back the same line; every line the gate
+// encodes is read, none dropped by accessLines, newest first, with its
+// decision byte for byte and its kind.
+func TestAccessLogWireVectors(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join("testdata", "accesslog_wire.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var v struct {
+		About  string `json:"about"`
+		Encode []struct {
+			Line    wireLine `json:"line"`
+			Secrets []string `json:"secrets"`
+			NowNS   int64    `json:"now_ns"`
+			Wire    string   `json:"wire"`
+		} `json:"encode"`
+		Parse []struct {
+			Input wireBytes `json:"input"`
+			OK    bool      `json:"ok"`
+			Line  *wireLine `json:"line"`
+		} `json:"parse"`
+	}
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&v); err != nil {
+		t.Fatalf("accesslog_wire.json: %v", err)
+	}
+	if len(v.Encode) == 0 || len(v.Parse) == 0 {
+		t.Fatalf("accesslog_wire.json: %d encode, %d parse cases", len(v.Encode), len(v.Parse))
+	}
+	for i, c := range v.Parse {
+		in := c.Input.bytes(t)
+		l, err := parseAccessLine(in)
+		if (err == nil) != c.OK {
+			t.Errorf("parse[%d] %q: ok %v, the gate's %v (%v)", i, in, err == nil, c.OK, err)
+			continue
+		}
+		if !c.OK {
+			continue
+		}
+		if c.Line == nil {
+			t.Fatalf("parse[%d]: an accepted case without its line", i)
+		}
+		w := *c.Line
+		_, off := l.Time.Zone()
+		if w.Time == nil {
+			// The vector's null time is Go's zero time (0001-01-01T00:00:00Z).
+			if !l.Time.IsZero() {
+				t.Errorf("parse[%d] %q: time %v, the gate's zero time", i, in, l.Time)
+			}
+			w.Time = &wireTime{Unix: l.Time.Unix(), Nsec: l.Time.Nanosecond(), Offset: off}
+		}
+		got := AccessLine{Time: l.Time, User: l.User, Client: l.Client, Resource: l.Resource, Instance: l.Instance,
+			Companion: l.Companion, Via: l.Via, Method: l.Method, Tool: l.Tool, ArgsSHA256: l.ArgsSHA256,
+			Decision: l.Decision, UpstreamStatus: l.UpstreamStatus, DurationMS: l.DurationMS, ConfirmationID: l.ConfirmationID}
+		want := AccessLine{Time: l.Time, User: w.User, Client: w.Client, Resource: w.Resource, Instance: w.Instance,
+			Companion: w.Companion, Via: w.Via, Method: w.Method, Tool: w.Tool, ArgsSHA256: w.ArgsSHA256,
+			Decision: w.Decision, UpstreamStatus: w.UpstreamStatus, DurationMS: w.DurationMS, ConfirmationID: w.ConfirmationID}
+		if l.Time.Unix() != w.Time.Unix || l.Time.Nanosecond() != w.Time.Nsec || off != w.Time.Offset || got != want {
+			t.Errorf("parse[%d] %q:\n got %+v (time %d.%09d %+d)\nwant %+v (time %d.%09d %+d)", i, in,
+				got, l.Time.Unix(), l.Time.Nanosecond(), off, want, w.Time.Unix, w.Time.Nsec, w.Time.Offset)
+		}
+		if k, d := decisionKindOf(l.Decision); l.DecisionKind != k || l.DenyCode != d {
+			t.Errorf("parse[%d]: kind %q deny %q, want %q %q", i, l.DecisionKind, l.DenyCode, k, d)
+		}
+	}
+	var buf []byte
+	var decisions []string
+	for i, c := range v.Encode {
+		if !strings.HasSuffix(c.Wire, "\n") || strings.Count(c.Wire, "\n") != 1 {
+			t.Fatalf("encode[%d]: the wire isn't one line", i)
+		}
+		l, err := parseAccessLine([]byte(strings.TrimSuffix(c.Wire, "\n")))
+		if err != nil {
+			t.Errorf("encode[%d]: the Hub can't read the gate's line: %v\n%s", i, err, c.Wire)
+			continue
+		}
+		buf = append(buf, c.Wire...)
+		decisions = append(decisions, l.Decision)
+	}
+	got := accessLines(buf, nil, len(decisions)+1)
+	if len(got) != len(decisions) {
+		t.Fatalf("accessLines read %d of the gate's %d lines", len(got), len(decisions))
+	}
+	for i, l := range got {
+		if want := decisions[len(decisions)-1-i]; l.Decision != want {
+			t.Errorf("accessLines[%d] decision %q, want %q (newest first)", i, l.Decision, want)
+		}
+	}
+}
+
+// TestAccessLogGateDenyCodes: every deny reason the gate writes (core's
+// mcp-gate/src, PORTING.md), including the Rust gate's new ones
+// (cursor, write_timeout, result_budget, tools_cache), is a refusal with
+// its code: the line is read, never dropped or turned into "other".
+func TestAccessLogGateDenyCodes(t *testing.T) {
+	codes := []string{"bad_arguments", "body_timeout", "busy", "client", "client_gone", "confirm_unavailable",
+		"cursor", "declined", "elicitation", "hub_unavailable", "input", "internal", "method", "mint_pending",
+		"never", "not_confirmable", "off", "pending", "population", "protocol", "refused", "result_budget",
+		"roots", "sampling", "session", "timeout", "token", "too_large", "too_long", "too_many_inputs",
+		"tools_cache", "unavailable", "unknown", "unloggable", "upstream", "url_elicitation", "write_timeout"}
+	var lines []string
+	for i, c := range codes {
+		lines = append(lines, strings.Replace(accessLine("alice", i), `"decision":"allow"`, `"decision":"deny:`+c+`"`, 1))
+	}
+	got := accessLines([]byte(strings.Join(lines, "\n")+"\n"), nil, len(codes)+1)
+	if len(got) != len(codes) {
+		t.Fatalf("read %d of %d lines", len(got), len(codes))
+	}
+	for i, l := range got {
+		c := codes[len(codes)-1-i]
+		if l.Decision != "deny:"+c || l.DecisionKind != DecisionDeny || l.DenyCode != c {
+			t.Errorf("deny:%s read as decision %q kind %q code %q", c, l.Decision, l.DecisionKind, l.DenyCode)
+		}
+	}
+}
+
+// TestAccessLogWriteTimeoutLines (the Rust gate's deny:write_timeout,
+// core mcp-gate/PORTING.md B2): a request whose answer couldn't be
+// written has its own line (here allow), then an extra deny:write_timeout
+// with the same fields. Both are read, each as written: the allow stays
+// an allow, the timeout is a refusal, and the Live page's count of
+// active AI clients (person, client) counts the request once. A request
+// cut before it left the gate has only deny:write_timeout, without
+// instance, companion or upstream status: it is read, shown as the
+// person's (MyAI), and matches no instance's activity.
+func TestAccessLogWriteTimeoutLines(t *testing.T) {
+	a := newInstAIFixture(t, nil)
+	own := accessLine("alice", 1)
+	second := strings.Replace(strings.Replace(own, `"decision":"allow"`, `"decision":"deny:write_timeout"`, 1),
+		`"duration_ms":1}`, `"duration_ms":60012}`, 1)
+	cut := `{"time":"2026-11-05T10:00:03Z","user":"alice","client":"portcullis-ai-claude","resource":"https://aiapp.example.com/mcp","instance":"","companion":"","via":"direct","method":"tools/call","tool":"t3","args_sha256":"` + strings.Repeat("0", 64) + `","decision":"deny:write_timeout","upstream_status":0,"duration_ms":60001}`
+	writeAccessLog(t, a, []string{accessLine("bob", 0), own, second, cut}, "")
+
+	got, _, err := a.h.AccessLog(nil, 10)
+	if err != nil || len(got) != 4 {
+		t.Fatalf("AccessLog = %d lines %v", len(got), err)
+	}
+	if l := got[2]; l.Tool != "t1" || l.Decision != "allow" || l.DecisionKind != DecisionAllow || l.UpstreamStatus != 200 {
+		t.Errorf("the request's own line = %+v, want its allow as written", l)
+	}
+	if l := got[1]; l.Tool != "t1" || l.Decision != "deny:write_timeout" || l.DecisionKind != DecisionDeny ||
+		l.DenyCode != "write_timeout" || l.Instance != "aiapp" || l.DurationMS != 60012 {
+		t.Errorf("the extra line = %+v, want deny:write_timeout as written", l)
+	}
+	if l := got[0]; l.Tool != "t3" || l.DecisionKind != DecisionDeny || l.DenyCode != "write_timeout" ||
+		l.Instance != "" || l.Companion != "" || l.UpstreamStatus != 0 {
+		t.Errorf("the cut call's line = %+v", l)
+	}
+
+	// An instance's activity (aiActivity's filter): the cut call never
+	// reached aiapp, so it isn't listed there.
+	inst, _, _ := a.h.AccessLog(func(l AccessLine) bool { return l.Instance == "aiapp" }, 10)
+	if len(inst) != 3 || inst[0].Tool != "t1" || inst[0].Decision != "deny:write_timeout" || inst[1].Decision != "allow" {
+		t.Errorf("aiapp's activity = %+v", inst)
+	}
+	// The person's own activity: both of the request's lines and the cut call.
+	v, err := a.h.MyAI(context.Background(), "alice")
+	if err != nil || len(v.Activity) != 3 || v.Activity[0].Tool != "t3" || v.Activity[1].Tool != "t1" || v.Activity[2].Tool != "t1" {
+		t.Fatalf("MyAI(alice) = %+v %v", v, err)
+	}
+	// Live: alice's and bob's client, the two lines of one request once.
+	n, inc, off, err := a.h.liveAIActive(time.Date(2026, 11, 5, 10, 5, 0, 0, time.UTC))
+	if err != nil || n != 2 || inc || off {
+		t.Errorf("liveAIActive = %d incomplete %v off %v %v, want 2", n, inc, off, err)
 	}
 }

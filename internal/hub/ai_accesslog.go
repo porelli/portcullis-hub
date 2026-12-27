@@ -37,7 +37,8 @@ const accessLogTail = 4 << 20
 const myAILines = 50
 
 // AccessLine is one access-log line (§15.8; core's
-// mcp-gate/internal/accesslog wire form, keys in its order).
+// mcp-gate/src/accesslog/wire.rs wire form, keys in its order;
+// TestAccessLogWireVectors runs its shared testdata/accesslog_wire.json).
 type AccessLine struct {
 	Time           time.Time `json:"time"`
 	User           string    `json:"user"`
@@ -109,7 +110,8 @@ type accessWire struct {
 	ConfirmationID string `json:"confirmation_id,omitempty"`
 }
 
-// parseAccessLine decodes one line as core's ParseLine does: strict (no
+// parseAccessLine decodes one line as the gate's ParseLine does
+// (mcp-gate/src/accesslog/wire.rs): strict (no
 // unknown key, one document), time RFC 3339.
 func parseAccessLine(b []byte) (AccessLine, error) {
 	var w accessWire
