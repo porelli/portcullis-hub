@@ -11,7 +11,7 @@
  * helpers' guard fails any test on a console error or CSP violation.
  */
 import type { Locator, Page } from '@playwright/test';
-import { HUB_URL, LONG_PORTAL_NAME } from './fixtures-hub';
+import { HUB_URL, HUB_HEADER } from './fixtures-hub';
 import { expect, expectNoA11yViolations, expectNoHorizontalScroll, settle, test } from './helpers';
 import {
   DB_PHRASE,
@@ -40,7 +40,7 @@ const isPhone = (page: Page) => (page.viewportSize()?.width ?? 0) < 768;
 /** The shell is up (the session read) and the page's first content shows. */
 async function open(page: Page, path: string, ready: Locator) {
   await page.goto(new URL(path, HUB_URL).href);
-  await expect(page.locator('header').getByText(LONG_PORTAL_NAME)).toBeVisible();
+  await expect(page.locator('header').getByText(HUB_HEADER)).toBeVisible();
   await expect(ready).toBeVisible();
 }
 

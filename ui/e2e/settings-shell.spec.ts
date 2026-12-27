@@ -17,7 +17,7 @@
  */
 import type { Page } from '@playwright/test';
 import { readRecorded, routeApps } from './apps-fixtures';
-import { HUB_URL, LONG_PORTAL_NAME } from './fixtures-hub';
+import { HUB_URL, HUB_HEADER } from './fixtures-hub';
 import { expect, expectNoA11yViolations, expectNoHorizontalScroll, settle, test } from './helpers';
 import {
   MAIL_REASON,
@@ -253,7 +253,7 @@ for (const theme of ['dark', 'light'] as const) {
       // Settings (a client-side push, so Back is a popstate in the same
       // document), then the Network tab.
       await page.goto(`${HUB_URL}apps/`);
-      await expect(page.locator('header').getByText(LONG_PORTAL_NAME)).toBeVisible();
+      await expect(page.locator('header').getByText(HUB_HEADER)).toBeVisible();
       await settle(page);
       const rootUrl = here();
       expect(rootUrl).toBe('/apps/');

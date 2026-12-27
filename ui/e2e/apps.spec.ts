@@ -22,7 +22,7 @@ import {
   readRecorded,
   routeApps,
 } from './apps-fixtures';
-import { HUB_URL, LONG_PORTAL_NAME } from './fixtures-hub';
+import { HUB_URL, HUB_HEADER } from './fixtures-hub';
 import { expect, expectNoA11yViolations, expectNoHorizontalScroll, settle, test } from './helpers';
 
 const READ_ONLY = 'Read-only while impersonating';
@@ -32,7 +32,7 @@ const isPhone = (page: Page) => (page.viewportSize()?.width ?? 0) < 768;
 /** The shell is up (the session read) and the Apps rows show. */
 async function openApps(page: Page, path = 'apps/') {
   await page.goto(new URL(path, HUB_URL).href);
-  await expect(page.locator('header').getByText(LONG_PORTAL_NAME)).toBeVisible();
+  await expect(page.locator('header').getByText(HUB_HEADER)).toBeVisible();
   await expect(page.locator('#apps-root [data-inst-line]').first()).toBeVisible();
 }
 
@@ -221,7 +221,7 @@ for (const theme of ['dark', 'light'] as const) {
     test('no apps installed', async ({ page }) => {
       await routeApps(page, 'empty');
       await page.goto(new URL('apps/', HUB_URL).href);
-      await expect(page.locator('header').getByText(LONG_PORTAL_NAME)).toBeVisible();
+      await expect(page.locator('header').getByText(HUB_HEADER)).toBeVisible();
       await expect(page.locator('#apps-root')).toContainText('No apps installed yet');
       await expect(page.locator('#drift')).toHaveCount(0);
       await expect(page.locator('#missing-groups')).toHaveCount(0);

@@ -41,7 +41,10 @@ export const LONG_EMAIL = 'abc.very.long.address.for.overflow.checks@people.exam
 export const DOMAIN = 'example.org';
 export const PEOPLE_HEADER = `People · ${DOMAIN}`;
 
-/** The header title each listener draws for the fixture sessions. */
+/** The Hub's header title on its pages with the nav (Plan 11 Task 4: "Hub · <domain>"); its confirm page keeps the portal name. */
+export const HUB_HEADER = `Hub · ${DOMAIN}`;
+
+/** The header title each listener draws on the confirm page (the focused layout) for the fixture sessions. */
 export const headerTitle = (root: string) => (root === PEOPLE_URL ? PEOPLE_HEADER : LONG_PORTAL_NAME);
 
 /** Playwright's webServer entry for the fixture Hub. */

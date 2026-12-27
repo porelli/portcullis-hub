@@ -26,7 +26,7 @@ import {
   VOLUMES,
   routeBackups,
 } from './backups-fixtures';
-import { HUB_URL, LONG_PORTAL_NAME } from './fixtures-hub';
+import { HUB_URL, HUB_HEADER } from './fixtures-hub';
 import { expect, expectNoA11yViolations, expectNoHorizontalScroll, settle, test } from './helpers';
 
 const READ_ONLY = 'Read-only while impersonating';
@@ -35,7 +35,7 @@ const isPhone = (page: Page) => (page.viewportSize()?.width ?? 0) < 768;
 /** The shell is up and the archives are drawn. */
 async function openBackups(page: Page, query = '') {
   await page.goto(new URL(`backups/${query}`, HUB_URL).href);
-  await expect(page.locator('header').getByText(LONG_PORTAL_NAME)).toBeVisible();
+  await expect(page.locator('header').getByText(HUB_HEADER)).toBeVisible();
   await expect(page.locator('#backups-root h1')).toHaveText('Backups');
   await expect(page.locator('[data-bk-list]')).toBeVisible();
 }

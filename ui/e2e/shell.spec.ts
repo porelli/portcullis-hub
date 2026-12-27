@@ -10,11 +10,12 @@
 import type { Page } from '@playwright/test';
 import { inflateSync } from 'node:zlib';
 import { routeApps } from './apps-fixtures';
-import { HUB_URL, LONG_EMAIL, LONG_PORTAL_NAME, PEOPLE_URL } from './fixtures-hub';
+import { HUB_HEADER, HUB_URL, LONG_EMAIL, LONG_PORTAL_NAME, PEOPLE_URL } from './fixtures-hub';
 import { expect, expectNoA11yViolations, expectNoHorizontalScroll, settle, test } from './helpers';
 
 const shells = [
-  { name: 'hub', url: HUB_URL, item: 'Updates', path: '/updates/', title: LONG_PORTAL_NAME },
+  // The Hub header is "Hub · <domain>" (Plan 11 Task 4); the 60-character portal name is the confirm page's.
+  { name: 'hub', url: HUB_URL, item: 'Updates', path: '/updates/', title: HUB_HEADER },
   // The people header is "People · <domain>" (Plan 9.0), not the portal name.
   { name: 'people', url: PEOPLE_URL, item: 'Groups', path: '/groups/', title: 'People · example.org' },
 ] as const;
@@ -26,7 +27,7 @@ const shells = [
 async function pixelAt(page: Page, x: number, y: number): Promise<number[]> {
   const png = await page.screenshot({ clip: { x, y, width: 1, height: 1 }, scale: 'css' });
   const idat: Buffer[] = [];
-  for (let at = 8; at < png.length; ) {
+  for (let at = 8; at < png.length;) {
     const len = png.readUInt32BE(at);
     if (png.toString('latin1', at + 4, at + 8) === 'IDAT') idat.push(png.subarray(at + 8, at + 8 + len));
     at += 12 + len;

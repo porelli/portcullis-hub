@@ -14,7 +14,7 @@
  */
 import type { Locator, Page } from '@playwright/test';
 import { allowFailedLoad, readRecorded } from './apps-fixtures';
-import { HUB_URL, LONG_PORTAL_NAME } from './fixtures-hub';
+import { HUB_URL, HUB_HEADER } from './fixtures-hub';
 import { expect, expectNoA11yViolations, expectNoHorizontalScroll, test } from './helpers';
 import { isPhone, openSettings } from './hub-settings-fixtures';
 import {
@@ -90,7 +90,7 @@ async function expectFits(el: Locator) {
 /** mealie's Settings tab: Images → Shared folder: Family photos opens the assignment preview. */
 async function assignFromMealie(page: Page): Promise<Locator> {
   await page.goto(new URL(`apps/instance/?id=${MEALIE}&tab=settings`, HUB_URL).href);
-  await expect(page.locator('header').getByText(LONG_PORTAL_NAME)).toBeVisible();
+  await expect(page.locator('header').getByText(HUB_HEADER)).toBeVisible();
   await expect(page.locator('form[data-ps-form]')).toBeVisible();
   const pick = page.locator('[data-folder-pick][data-key="images"]');
   await pick.locator('[data-action="folder-change"]').click();

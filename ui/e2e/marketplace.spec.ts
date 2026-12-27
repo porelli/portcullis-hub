@@ -12,7 +12,7 @@
  */
 import type { Locator, Page } from '@playwright/test';
 import { allowFailedLoad, routeApps } from './apps-fixtures';
-import { HUB_URL, LONG_PORTAL_NAME } from './fixtures-hub';
+import { HUB_URL, HUB_HEADER } from './fixtures-hub';
 import { expect, expectNoA11yViolations, expectNoHorizontalScroll, settle, test } from './helpers';
 
 const READ_ONLY = 'Read-only while impersonating';
@@ -22,7 +22,7 @@ const isPhone = (page: Page) => (page.viewportSize()?.width ?? 0) < 768;
 
 async function openMarketplace(page: Page, query = '') {
   await page.goto(new URL('apps/marketplace/' + query, HUB_URL).href);
-  await expect(page.locator('header').getByText(LONG_PORTAL_NAME)).toBeVisible();
+  await expect(page.locator('header').getByText(HUB_HEADER)).toBeVisible();
   await expect(page.locator('#mkt-root [data-mkt-card]').first()).toBeVisible();
 }
 
@@ -100,7 +100,7 @@ for (const theme of ['dark', 'light'] as const) {
     test('the catalog read error', async ({ page, pageErrors }) => {
       await routeApps(page, 'catalog-error');
       await page.goto(new URL('apps/marketplace/', HUB_URL).href);
-      await expect(page.locator('header').getByText(LONG_PORTAL_NAME)).toBeVisible();
+      await expect(page.locator('header').getByText(HUB_HEADER)).toBeVisible();
       const alert = page.locator('#mkt-root [role=alert]').filter({ hasText: 'Couldn’t read the templates' });
       await expect(alert).toBeVisible();
       await expect(alert.getByRole('button', { name: 'Try again' })).toBeVisible();

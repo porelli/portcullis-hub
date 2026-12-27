@@ -67,7 +67,7 @@ import type {
 import { fixtureInstance } from '../apps/hub/test/fixtures/apps';
 import { pageView } from '../apps/hub/test/fixtures/usage-page';
 import type { Sent } from './apps-fixtures';
-import { HUB_URL, LONG_PORTAL_NAME } from './fixtures-hub';
+import { HUB_URL, HUB_HEADER } from './fixtures-hub';
 import { expect } from './helpers';
 import { SETTINGS_BASE } from './hub-settings-fixtures';
 
@@ -924,7 +924,7 @@ export const isPhone = (page: Page) => (page.viewportSize()?.width ?? 0) < 768;
 /** The shell is up and the page's heading is drawn. */
 export async function openPage(page: Page, path: string, root: string, title: string) {
   await page.goto(new URL(path, HUB_URL).href);
-  await expect(page.locator('header').getByText(LONG_PORTAL_NAME)).toBeVisible();
+  await expect(page.locator('header').getByText(HUB_HEADER)).toBeVisible();
   await expect(page.locator(`${root} h1`)).toHaveText(title);
 }
 

@@ -14,7 +14,7 @@
  */
 import type { Locator, Page } from '@playwright/test';
 import { allowFailedLoad, readRecorded } from './apps-fixtures';
-import { HUB_URL, LONG_PORTAL_NAME } from './fixtures-hub';
+import { HUB_URL, HUB_HEADER } from './fixtures-hub';
 import { expect, expectNoA11yViolations, expectNoHorizontalScroll, test } from './helpers';
 import { FAMILY, FAMILY_NAME, RECORDED_SETUP, REFUSALS, TEAM, TEAM_LABEL, routeSetup } from './setup-fixtures';
 
@@ -24,13 +24,13 @@ const isPhone = (page: Page) => (page.viewportSize()?.width ?? 0) < 768;
 
 async function openMarketplace(page: Page) {
   await page.goto(new URL('apps/marketplace/', HUB_URL).href);
-  await expect(page.locator('header').getByText(LONG_PORTAL_NAME)).toBeVisible();
+  await expect(page.locator('header').getByText(HUB_HEADER)).toBeVisible();
   await expect(page.locator('#mkt-root [data-mkt-card]').first()).toBeVisible();
 }
 
 async function openPage(page: Page, id = FAMILY) {
   await page.goto(new URL(`apps/instance/?id=${id}`, HUB_URL).href);
-  await expect(page.locator('header').getByText(LONG_PORTAL_NAME)).toBeVisible();
+  await expect(page.locator('header').getByText(HUB_HEADER)).toBeVisible();
   await expect(page.locator('[data-page-head] h1')).toBeVisible();
 }
 

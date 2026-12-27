@@ -14,7 +14,7 @@
 import type { Locator, Page } from '@playwright/test';
 import { allowFailedLoad, readRecorded } from './apps-fixtures';
 import { contrastOf } from './contrast';
-import { HUB_URL, LONG_PORTAL_NAME } from './fixtures-hub';
+import { HUB_URL, HUB_HEADER } from './fixtures-hub';
 import { expect, expectNoA11yViolations, expectNoHorizontalScroll, test } from './helpers';
 import {
   ELSEWHERE_SHARE,
@@ -38,7 +38,7 @@ const isPhone = (page: Page) => (page.viewportSize()?.width ?? 0) < 768;
 /** The shell is up, the instance's header shows and the Settings form is drawn. */
 async function openSettings(page: Page, id = SAMBA) {
   await page.goto(new URL(settingsOf(id), HUB_URL).href);
-  await expect(page.locator('header').getByText(LONG_PORTAL_NAME)).toBeVisible();
+  await expect(page.locator('header').getByText(HUB_HEADER)).toBeVisible();
   await expect(page.locator('[data-page-head] h1')).toBeVisible();
   await expect(page.locator('form[data-ps-form]')).toBeVisible();
 }

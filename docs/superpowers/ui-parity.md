@@ -11,7 +11,7 @@ Columns: area | item | old source file:line | old test files | new test.
 
 | Area | Lines |
 |---|---|
-| Shell, fresh-auth, old links (Plan 1) | 7 / 32 |
+| Shell, fresh-auth, old links (Plan 1) | 32 / 32 |
 | Updates (Plan 2) | 65 / 65 |
 | Apps, Marketplace, instance pages (Plan 3) | 514 / 514 |
 | Backups (Plan 4) | 46 / 46 |
@@ -20,42 +20,42 @@ Columns: area | item | old source file:line | old test files | new test.
 | Settings (Plan 7) | 482 / 482 |
 | Audit + confirm page (Plan 8) | 27 / 27 |
 | people.<domain> (Plan 9) | 455 / 455 |
-| Total | 1781 / 1806 |
+| Total | 1806 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
-- [ ] Shell, fresh-auth, old links (Plan 1) | test `TestTopTabsOrder` | internal/httpapi/webui_nav_test.go:19 | webui_nav_test.go | new test: —
-- [ ] Shell, fresh-auth, old links (Plan 1) | test `TestEmittedHashesRoute` | internal/httpapi/webui_nav_test.go:157 | webui_nav_test.go | new test: —
-- [ ] Shell, fresh-auth, old links (Plan 1) | test `TestRouteHashNode` | internal/httpapi/webui_nav_test.go:191 | webui_nav_test.go | new test: —
-- [ ] Shell, fresh-auth, old links (Plan 1) | hook `data-site` | web/directory.js:474 | webui_impersonation_test.go, webui_people_links_test.go | new test: —
-- [ ] Shell, fresh-auth, old links (Plan 1) | id `#who-name` | web/directory.js:476 | webui_impersonation_test.go | new test: —
-- [ ] Shell, fresh-auth, old links (Plan 1) | id `#who` | web/directory.js:476 | webui_impersonation_test.go, webui_live_test.go, webui_signin_test.go | new test: —
-- [ ] Shell, fresh-auth, old links (Plan 1) | hook `data-pn-signout` | web/directory.js:477 | webui_impersonation_test.go | new test: —
-- [ ] Shell, fresh-auth, old links (Plan 1) | id `#pn-sign-out` | web/directory.js:478 | webui_impersonation_test.go | new test: —
+- [x] Shell, fresh-auth, old links (Plan 1) | test `TestTopTabsOrder` | internal/httpapi/webui_nav_test.go:19 | webui_nav_test.go | new test: ui/apps/hub/test/layout.test.tsx::nav order
+- [x] Shell, fresh-auth, old links (Plan 1) | test `TestEmittedHashesRoute` | internal/httpapi/webui_nav_test.go:157 | webui_nav_test.go | new test: ui/packages/routes/legacy.test.ts::every frozen emitted hash resolves from its page, to a built route
+- [x] Shell, fresh-auth, old links (Plan 1) | test `TestRouteHashNode` | internal/httpapi/webui_nav_test.go:191 | webui_nav_test.go | new test: ui/packages/routes/legacy.test.ts::the old routeHash case %j → %s (null: the page renders)
+- [x] Shell, fresh-auth, old links (Plan 1) | hook `data-site` | web/directory.js:474 | webui_impersonation_test.go, webui_people_links_test.go | new test: ui/packages/ui/src/shell/other-sites.test.tsx::Sites: Portal, Hub for admins, People (current) and Sign-in; the others without opener or referrer
+- [x] Shell, fresh-auth, old links (Plan 1) | id `#who-name` | web/directory.js:476 | webui_impersonation_test.go | new test: ui/apps/hub/test/layout.test.tsx::hub header: site links, user and Sign out
+- [x] Shell, fresh-auth, old links (Plan 1) | id `#who` | web/directory.js:476 | webui_impersonation_test.go, webui_live_test.go, webui_signin_test.go | new test: ui/apps/hub/test/layout.test.tsx::hub header: site links, user and Sign out
+- [x] Shell, fresh-auth, old links (Plan 1) | hook `data-pn-signout` | web/directory.js:477 | webui_impersonation_test.go | new test: ui/apps/hub/test/layout.test.tsx::hub header: site links, user and Sign out
+- [x] Shell, fresh-auth, old links (Plan 1) | id `#pn-sign-out` | web/directory.js:478 | webui_impersonation_test.go | new test: ui/apps/hub/test/layout.test.tsx::hub header: site links, user and Sign out
 - [x] Shell, fresh-auth, old links (Plan 1) | hook `data-env-new-name` | web/index.html:499 | — | new test: ui/apps/hub/components/expert/env-table.test.tsx::add form refuses bad names inline and sends nothing
 - [x] Shell, fresh-auth, old links (Plan 1) | hook `data-env-new-value` | web/index.html:500 | — | new test: ui/apps/hub/components/expert/env-table.test.tsx::add form refuses bad names inline and sends nothing
-- [ ] Shell, fresh-auth, old links (Plan 1) | hook `data-mail-switch-status` | web/index.html:704 | — | new test: —
-- [ ] Shell, fresh-auth, old links (Plan 1) | hook `data-dr-link` | web/index.html:716 | webui_doctorlink_test.go | new test: —
-- [ ] Shell, fresh-auth, old links (Plan 1) | hook `data-share-key` | web/index.html:778 | webui_share_test.go | new test: —
-- [ ] Shell, fresh-auth, old links (Plan 1) | hook `data-share-row` | web/index.html:790 | webui_share_test.go | new test: —
-- [ ] Shell, fresh-auth, old links (Plan 1) | hook `data-share-app` | web/index.html:796 | webui_share_test.go | new test: —
-- [ ] Shell, fresh-auth, old links (Plan 1) | id `#site-nav` | web/index.html:864 | — | new test: —
-- [ ] Shell, fresh-auth, old links (Plan 1) | id `#runtime-badge` | web/index.html:866 | webui_apps_test.go | new test: —
-- [ ] Shell, fresh-auth, old links (Plan 1) | hook `data-tab` | web/index.html:873 | webui_apps_test.go, webui_backups_test.go, webui_live_test.go, webui_nav_test.go, webui_usage_test.go | new test: —
+- [x] Shell, fresh-auth, old links (Plan 1) | hook `data-mail-switch-status` | web/index.html:704 | — | new test: ui/apps/hub/components/mail/mail-switch-dialog.test.tsx::a cancelled sign-in keeps the typed fields and shows nothing; a refusal shows in data-mail-switch-status
+- [x] Shell, fresh-auth, old links (Plan 1) | hook `data-dr-link` | web/index.html:716 | webui_doctorlink_test.go | new test: ui/apps/hub/components/doctor/finding-card.test.tsx::link label and route from open
+- [x] Shell, fresh-auth, old links (Plan 1) | hook `data-share-key` | web/index.html:778 | webui_share_test.go | new test: ui/apps/hub/components/usage/share-view.test.tsx::tooltip and selection by hover, focus and tap; second click drills
+- [x] Shell, fresh-auth, old links (Plan 1) | hook `data-share-row` | web/index.html:790 | webui_share_test.go | new test: ui/apps/hub/components/usage/share-view.test.tsx::tooltip and selection by hover, focus and tap; second click drills
+- [x] Shell, fresh-auth, old links (Plan 1) | hook `data-share-app` | web/index.html:796 | webui_share_test.go | new test: ui/apps/hub/components/usage/share-view.test.tsx::drill and back restores focus
+- [x] Shell, fresh-auth, old links (Plan 1) | id `#site-nav` | web/index.html:864 | — | new test: ui/apps/hub/test/layout.test.tsx::hub header: site links, user and Sign out
+- [x] Shell, fresh-auth, old links (Plan 1) | id `#runtime-badge` | web/index.html:866 | webui_apps_test.go | new test: ui/apps/hub/test/layout.test.tsx::runtime badge
+- [x] Shell, fresh-auth, old links (Plan 1) | hook `data-tab` | web/index.html:873 | webui_apps_test.go, webui_backups_test.go, webui_live_test.go, webui_nav_test.go, webui_usage_test.go | new test: ui/apps/hub/test/layout.test.tsx::nav order
 - [x] Shell, fresh-auth, old links (Plan 1) | value `data-tab="apps"` | web/index.html:873 | webui_marketplace_test.go, webui_nav_test.go, webui_settingsnav_test.go | new test: ui/apps/hub/test/layout.test.tsx::nav: #apps-tab [data-badge=attention] reads 2 with its label
 - [x] Shell, fresh-auth, old links (Plan 1) | hook `data-upd-badge` | web/index.html:874 | — | new test: ui/packages/ui/src/shell/app-shell.test.tsx::renders two badges with labels
 - [x] Shell, fresh-auth, old links (Plan 1) | id `#updates-tab` | web/index.html:874 | webui_backups_test.go | new test: ui/packages/ui/src/shell/app-shell.test.tsx::renders two badges with labels
-- [ ] Shell, fresh-auth, old links (Plan 1) | value `data-tab="updates"` | web/index.html:874 | webui_backups_test.go, webui_settingsnav_test.go | new test: —
+- [x] Shell, fresh-auth, old links (Plan 1) | value `data-tab="updates"` | web/index.html:874 | webui_backups_test.go, webui_settingsnav_test.go | new test: ui/apps/hub/test/layout.test.tsx::nav order
 - [x] Shell, fresh-auth, old links (Plan 1) | value `data-upd-badge="major"` | web/index.html:874 | — | new test: ui/packages/ui/src/shell/app-shell.test.tsx::renders two badges with labels
 - [x] Shell, fresh-auth, old links (Plan 1) | value `data-upd-badge="minor"` | web/index.html:874 | — | new test: ui/packages/ui/src/shell/app-shell.test.tsx::renders two badges with labels
-- [ ] Shell, fresh-auth, old links (Plan 1) | value `data-tab="backups"` | web/index.html:875 | webui_backups_test.go | new test: —
-- [ ] Shell, fresh-auth, old links (Plan 1) | id `#doctor-tab` | web/index.html:876 | — | new test: —
-- [ ] Shell, fresh-auth, old links (Plan 1) | value `data-tab="doctor"` | web/index.html:876 | webui_usage_test.go | new test: —
-- [ ] Shell, fresh-auth, old links (Plan 1) | value `data-tab="usage"` | web/index.html:877 | webui_live_test.go, webui_usage_test.go | new test: —
-- [ ] Shell, fresh-auth, old links (Plan 1) | value `data-tab="live"` | web/index.html:878 | webui_live_test.go, webui_records_test.go | new test: —
-- [ ] Shell, fresh-auth, old links (Plan 1) | value `data-tab="access"` | web/index.html:879 | webui_nav_test.go | new test: —
-- [ ] Shell, fresh-auth, old links (Plan 1) | value `data-tab="settings"` | web/index.html:880 | webui_nav_test.go, webui_settingsnav_test.go, webui_usage_test.go | new test: —
-- [ ] Shell, fresh-auth, old links (Plan 1) | value `data-tab="audit"` | web/index.html:881 | — | new test: —
+- [x] Shell, fresh-auth, old links (Plan 1) | value `data-tab="backups"` | web/index.html:875 | webui_backups_test.go | new test: ui/apps/hub/test/layout.test.tsx::nav order
+- [x] Shell, fresh-auth, old links (Plan 1) | id `#doctor-tab` | web/index.html:876 | — | new test: ui/apps/hub/test/layout.test.tsx::nav order
+- [x] Shell, fresh-auth, old links (Plan 1) | value `data-tab="doctor"` | web/index.html:876 | webui_usage_test.go | new test: ui/apps/hub/test/layout.test.tsx::nav order
+- [x] Shell, fresh-auth, old links (Plan 1) | value `data-tab="usage"` | web/index.html:877 | webui_live_test.go, webui_usage_test.go | new test: ui/apps/hub/test/layout.test.tsx::nav order
+- [x] Shell, fresh-auth, old links (Plan 1) | value `data-tab="live"` | web/index.html:878 | webui_live_test.go, webui_records_test.go | new test: ui/apps/hub/test/layout.test.tsx::nav order
+- [x] Shell, fresh-auth, old links (Plan 1) | value `data-tab="access"` | web/index.html:879 | webui_nav_test.go | new test: ui/apps/hub/test/layout.test.tsx::nav order
+- [x] Shell, fresh-auth, old links (Plan 1) | value `data-tab="settings"` | web/index.html:880 | webui_nav_test.go, webui_settingsnav_test.go, webui_usage_test.go | new test: ui/apps/hub/test/layout.test.tsx::nav order
+- [x] Shell, fresh-auth, old links (Plan 1) | value `data-tab="audit"` | web/index.html:881 | — | new test: ui/apps/hub/test/layout.test.tsx::nav order
 
 ## Updates (Plan 2)
 
@@ -1406,7 +1406,7 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] people.<domain> (Plan 9) | test `TestBannerText` | internal/httpapi/webui_impersonation_test.go:92 | webui_impersonation_test.go | new test: ui/packages/ui/src/shell/impersonation-banner.test.tsx::the fixed line with the reason, min left, ending
 - [x] people.<domain> (Plan 9) | test `TestBannerEscapes` | internal/httpapi/webui_impersonation_test.go:132 | webui_impersonation_test.go | new test: ui/packages/ui/src/shell/impersonation-banner.test.tsx::escapes every value
 - [x] people.<domain> (Plan 9) | test `TestBannerStop` | internal/httpapi/webui_impersonation_test.go:154 | webui_impersonation_test.go | new test: ui/packages/ui/src/shell/impersonation-banner.test.tsx::Stop: stopping, failed, 404 already ended, sign_out posted
-- [x] people.<domain> (Plan 9) | test `TestNavSignOut` | internal/httpapi/webui_impersonation_test.go:194 | webui_impersonation_test.go | new test: ui/packages/ui/src/people/user-menu.test.tsx::Your page, Your sign-in methods, Sign out
+- [x] people.<domain> (Plan 9) | test `TestNavSignOut` | internal/httpapi/webui_impersonation_test.go:194 | webui_impersonation_test.go | new test: ui/packages/ui/src/shell/user-menu.test.tsx::Your page, Your sign-in methods, Sign out
 - [x] people.<domain> (Plan 9) | test `TestBarSignOut` | internal/httpapi/webui_impersonation_test.go:230 | webui_impersonation_test.go | new test: ui/packages/ui/src/people/sign-out.test.tsx::impersonating: Stop first, then its sign_out; 404 posts the form; failure posts nothing
 - [x] people.<domain> (Plan 9) | test `TestNoBannerWhenNull` | internal/httpapi/webui_impersonation_test.go:273 | webui_impersonation_test.go | new test: ui/packages/ui/src/shell/impersonation-banner.test.tsx::no banner when null
 - [x] people.<domain> (Plan 9) | test `TestStopPage` | internal/httpapi/webui_impersonation_test.go:286 | webui_impersonation_test.go | new test: ui/apps/people/test/impersonation-stop-page.test.tsx::every state
@@ -1438,7 +1438,7 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] people.<domain> (Plan 9) | test `TestHubPeopleRedirects` | internal/httpapi/webui_people_links_test.go:95 | webui_people_links_test.go | new test: ui/e2e/people-shell.spec.ts::old tabs land
 - [x] people.<domain> (Plan 9) | test `TestHubGroupLink` | internal/httpapi/webui_people_links_test.go:134 | webui_people_links_test.go | new test: ui/packages/ui/src/people/links.test.ts::people and group links escape, Hub links from hub_url
 - [x] people.<domain> (Plan 9) | test `TestPeoplePageDomain` | internal/httpapi/webui_people_links_test.go:161 | webui_people_links_test.go | new test: ui/e2e/people-shell.spec.ts::nav by role
-- [x] people.<domain> (Plan 9) | test `TestSharedNav` | internal/httpapi/webui_people_links_test.go:183 | webui_people_links_test.go | new test: ui/packages/ui/src/people/nav.test.ts::other sites: Portal for all, Hub for admins, unsafe URLs dropped
+- [x] people.<domain> (Plan 9) | test `TestSharedNav` | internal/httpapi/webui_people_links_test.go:183 | webui_people_links_test.go | new test: ui/packages/ui/src/people/nav.test.ts::sites: Portal, Hub for admins, People and Sign-in, the current one marked; unsafe URLs dropped
 - [x] people.<domain> (Plan 9) | test `TestPickerJS` | internal/httpapi/webui_picker_test.go:42 | webui_picker_test.go | new test: ui/packages/ui/src/people/pick.test.ts::matching, exclusions and refused choices
 - [x] people.<domain> (Plan 9) | test `TestAddToGroupPickJS` | internal/httpapi/webui_picker_test.go:168 | webui_picker_test.go | new test: ui/apps/people/components/person/add-to-group-dialog.test.tsx::a candidate in any case goes to its page with pick; anything else is refused
 - [x] people.<domain> (Plan 9) | test `TestOnHashPersonJS` | internal/httpapi/webui_picker_test.go:185 | webui_picker_test.go | new test: ui/apps/people/components/person/person-page.test.tsx::not found; name change never shows the old person; the old hash lands
@@ -1712,7 +1712,7 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] people.<domain> (Plan 9) | fresh-auth `PortcullisFreshAuth.cancel` | web/myapps.js:407 | webui_filesharing_test.go, webui_myapps_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: ui/apps/people/components/signin/self/password-sheet.test.tsx::Cancel while the sign-in window is open closes it and sends nothing
 - [x] people.<domain> (Plan 9) | hook `data-mai-box` | web/myapps.js:432 | webui_filesharing_test.go, webui_myapps_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: ui/apps/people/components/my-apps/my-apps-page.test.tsx::header, Refresh, the list, empty and the read error
 - [x] people.<domain> (Plan 9) | value `data-ma-act="reload"` | web/myapps.js:494 | webui_filesharing_test.go, webui_myapps_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: ui/apps/people/components/my-apps/my-apps-page.test.tsx::header, Refresh, the list, empty and the read error
-- [x] people.<domain> (Plan 9) | id `#site-nav` | web/mysignin.html:36 | webui_impersonation_test.go, webui_mysignin_test.go | new test: ui/packages/ui/src/people/people-shell.test.tsx::nav by role, Other sites, header
+- [x] people.<domain> (Plan 9) | id `#site-nav` | web/mysignin.html:36 | webui_impersonation_test.go, webui_mysignin_test.go | new test: ui/packages/ui/src/people/people-shell.test.tsx::nav by role, Sites, header
 - [x] people.<domain> (Plan 9) | id `#signin-root` | web/mysignin.html:40 | webui_settingsnav_test.go | new test: ui/apps/people/components/signin/self/my-signin-page.test.tsx::mount roots and the SSH card
 - [x] people.<domain> (Plan 9) | id `#myssh-root` | web/mysignin.html:42 | webui_impersonation_test.go, webui_mysignin_test.go | new test: ui/apps/people/components/signin/self/my-signin-page.test.tsx::mount roots and the SSH card
 - [x] people.<domain> (Plan 9) | hook `data-act` | web/mysignin.js:13 | webui_anyfield_test.go, webui_emailverify_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_pending_test.go, webui_signin_test.go, webui_totp_test.go | new test: ui/apps/people/components/person/groups-card.test.tsx::memberships with words, links and Add to group by can
@@ -1831,8 +1831,8 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] people.<domain> (Plan 9) | hook `data-ssh-grant` | web/myssh.js:157 | webui_ssh_test.go | new test: ui/apps/people/components/ssh-delegated/delegated-page.test.tsx::grants with their hooks; privileged is administrators only
 - [x] people.<domain> (Plan 9) | confirm `'Delete this grant?'` | web/myssh.js:164 | webui_ssh_test.go | new test: ui/apps/people/components/ssh-delegated/delegated-page.test.tsx::delete asks with Cancel focused
 - [x] people.<domain> (Plan 9) | hook `data-ssh-preview` | web/myssh.js:185 | webui_ssh_test.go | new test: ui/apps/people/components/ssh-delegated/grant-sheet.test.tsx::preview in data-ssh-preview; a stale preview is dropped; Save sends the body
-- [x] people.<domain> (Plan 9) | id `#site-nav` | web/people.html:40 | webui_filesharing_test.go, webui_impersonation_test.go, webui_people_links_test.go | new test: ui/packages/ui/src/people/people-shell.test.tsx::nav by role, Other sites, header
-- [x] people.<domain> (Plan 9) | id `#people` | web/people.html:44 | webui_access_test.go, webui_dbupgrade_test.go, webui_filesharing_test.go, webui_impersonation_test.go, webui_live_test.go, webui_mysignin_test.go, webui_pending_test.go, webui_people_links_test.go, webui_picker_test.go, webui_signin_test.go, webui_totp_test.go | new test: ui/packages/ui/src/people/people-shell.test.tsx::nav by role, Other sites, header
+- [x] people.<domain> (Plan 9) | id `#site-nav` | web/people.html:40 | webui_filesharing_test.go, webui_impersonation_test.go, webui_people_links_test.go | new test: ui/packages/ui/src/people/people-shell.test.tsx::nav by role, Sites, header
+- [x] people.<domain> (Plan 9) | id `#people` | web/people.html:44 | webui_access_test.go, webui_dbupgrade_test.go, webui_filesharing_test.go, webui_impersonation_test.go, webui_live_test.go, webui_mysignin_test.go, webui_pending_test.go, webui_people_links_test.go, webui_picker_test.go, webui_signin_test.go, webui_totp_test.go | new test: ui/packages/ui/src/people/people-shell.test.tsx::nav by role, Sites, header
 - [x] people.<domain> (Plan 9) | route `/^#invite(?:\?(.*))?$/` | web/people.html:61 | webui_filesharing_test.go, webui_impersonation_test.go, webui_people_links_test.go | new test: ui/e2e/people-shell.spec.ts::old tabs land
 - [x] people.<domain> (Plan 9) | id `#vpn-intro` | web/vpn.html:33 | webui_vpn_test.go | new test: ui/apps/vpn/components/vpn-page.test.tsx::ids and the intro; impersonating disables every write
 - [x] people.<domain> (Plan 9) | id `#vpn-add` | web/vpn.html:34 | webui_vpn_test.go | new test: ui/apps/vpn/components/vpn-page.test.tsx::ids and the intro; impersonating disables every write

@@ -11,7 +11,7 @@
  */
 import type { Locator, Page } from '@playwright/test';
 import { allowFailedLoad } from './apps-fixtures';
-import { HUB_URL, LONG_PORTAL_NAME } from './fixtures-hub';
+import { HUB_URL, HUB_HEADER } from './fixtures-hub';
 import { expect, expectNoA11yViolations, expectNoHorizontalScroll, settle, test } from './helpers';
 import { AUDIT_500, AUDIT_NEXT, routeAuditConfirm } from './audit-confirm-fixtures';
 import { isPhone } from './plan5-fixtures';
@@ -21,7 +21,7 @@ const ACCESS_CHOICE = 'Via AI, with the AI requests (access log)';
 /** /audit/: the shell up, the heading drawn. */
 async function openAudit(page: Page) {
   await page.goto(`${HUB_URL}audit/`);
-  await expect(page.locator('header').getByText(LONG_PORTAL_NAME)).toBeVisible();
+  await expect(page.locator('header').getByText(HUB_HEADER)).toBeVisible();
   await expect(page.locator('#audit-root h1')).toHaveText('Audit');
 }
 

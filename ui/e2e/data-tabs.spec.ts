@@ -32,7 +32,7 @@ import {
   TAKEN_REFUSAL,
   routeDataTabs,
 } from './data-tabs-fixtures';
-import { HUB_URL, LONG_PORTAL_NAME } from './fixtures-hub';
+import { HUB_URL, HUB_HEADER } from './fixtures-hub';
 import { expect, expectNoA11yViolations, expectNoHorizontalScroll, settle, test } from './helpers';
 import { FRESH_CLIENT, FRESH_CODE } from './updates-fixtures';
 
@@ -41,7 +41,7 @@ const READ_ONLY = 'Read-only while impersonating';
 /** The shell is up, the instance's header shows and the tab's pane is drawn. */
 async function openTab(page: Page, tab: string, id = FAMILY) {
   await page.goto(new URL(`apps/instance/?id=${id}&tab=${tab}`, HUB_URL).href);
-  await expect(page.locator('header').getByText(LONG_PORTAL_NAME)).toBeVisible();
+  await expect(page.locator('header').getByText(HUB_HEADER)).toBeVisible();
   await expect(page.locator('[data-page-head] h1')).toBeVisible();
   await expect(page.locator(`[data-ipane=${tab}]`)).toBeVisible();
   await expect(page.locator(`[data-ptab=${tab}]`)).toHaveAttribute('aria-current', 'page');
