@@ -150,7 +150,7 @@ func TestServerRoutes(t *testing.T) {
 		{"PUT", "/api/settings", `{"default_auth_policy":{"factors":["webauthn"]}}`, 404},
 		{"GET", "/api/directory", "", 503}, // no directory service in this test
 		{"POST", "/api/directory/users", `{}`, 503},
-		{"GET", "/api/directory/users", "", 404}, // wrong method falls through to "/"
+		{"GET", "/api/directory/users", "", 405}, // wrong method: the /api/ fallback
 		{"GET", "/api/portal/apps", "", 200},
 		{"POST", "/api/templates/disable", `{"id":"demo"}`, 202},
 		{"POST", "/api/templates/disable", `{"id":"demo"}`, 400},

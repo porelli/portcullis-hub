@@ -1,11 +1,9 @@
 package httpapi
 
 import (
-	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"slices"
-	"strings"
 	"testing"
 )
 
@@ -31,12 +29,8 @@ var updatesOtherMethods = []string{"GET", "POST", "PUT", "DELETE", "PATCH"}
 
 // TestUpdatesOperationsRefuseOtherMethods: each Updates path called with
 // a method it doesn't register is refused without a Hub call (the
-// recording fake sees none). Today neither mux answers 405 for these
-// method patterns, because a catch-all matches every method first:
-//   - the old UI's "/" (handleIndex) answers Go's text/plain 404;
-//   - under NextUI the /api/ catch-all (apiNotFound) answers the JSON 404
-//     (parked item N1: a method mismatch is a JSON 404, not 405; access
-//     control unaffected).
+// recording fake sees none): for these method patterns the /api/ fallback
+// (apiFallback) answers the JSON 405 in both UI modes.
 //
 // /api/sources/sync, the only method-less pattern Updates uses, checks
 // its methods itself: exactly GET and POST, so PUT and DELETE are 405 in
@@ -65,16 +59,7 @@ func TestUpdatesOperationsRefuseOtherMethods(t *testing.T) {
 						continue
 					}
 					r, b := doAs(t, srv, "root", m, rt.path, `{}`)
-					if nextUI {
-						var body map[string]string
-						if r.StatusCode != http.StatusNotFound || !strings.HasPrefix(r.Header.Get("Content-Type"), "application/json") ||
-							json.Unmarshal([]byte(b), &body) != nil || body["error"] != "not found" {
-							t.Errorf("%s %s = %d %q %q, want the JSON 404 (N1)", m, rt.path, r.StatusCode, r.Header.Get("Content-Type"), b)
-						}
-					} else if r.StatusCode != http.StatusNotFound || !strings.HasPrefix(r.Header.Get("Content-Type"), "text/plain") ||
-						b != "404 page not found\n" {
-						t.Errorf("%s %s = %d %q %q, want handleIndex's text/plain 404", m, rt.path, r.StatusCode, r.Header.Get("Content-Type"), b)
-					}
+					checkMethodNotAllowed(t, r, b, m, rt.path, rt.methods)
 				}
 			}
 			for _, m := range []string{"PUT", "DELETE"} {

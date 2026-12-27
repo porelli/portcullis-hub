@@ -64,8 +64,12 @@ func TestMailRoutesAdminOnly(t *testing.T) {
 			}
 			continue
 		}
-		if r, _ := doAs(t, e.people, "root", rt[0], rt[1], rt[2]); r.StatusCode != 404 {
-			t.Errorf("people listener %s %s = %d", rt[0], rt[1], r.StatusCode)
+		want := 404
+		if rt[0] == "PUT" && rt[1] == "/api/mail/settings" {
+			want = 405 // people has this path's GET only
+		}
+		if r, _ := doAs(t, e.people, "root", rt[0], rt[1], rt[2]); r.StatusCode != want {
+			t.Errorf("people listener %s %s = %d, want %d", rt[0], rt[1], r.StatusCode, want)
 		}
 	}
 	if r, b := doAs(t, e.hub, "ann", "GET", "/api/mail/settings", ""); r.StatusCode != 200 || !strings.Contains(b, `"mail":"on"`) || !strings.Contains(b, `"pending_removal":null`) {

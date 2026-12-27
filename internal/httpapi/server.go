@@ -267,8 +267,8 @@ func (s *Server) peopleMux() *recordingMux {
 		}
 		mux.patterns = append(mux.patterns, "/vpn/", "/vpn/api/")
 		mux.ServeMux.Handle("/vpn/", http.StripPrefix("/vpn", vpnApp))
-		mux.ServeMux.HandleFunc("/vpn/api/", apiNotFound)
 	}
+	mux.ServeMux.HandleFunc("/vpn/api/", mux.apiFallback)
 	// SSH access on people.<d> (contract §18, spec §9.11).
 	s.registerSSHPeople(mux)
 	return mux
@@ -295,19 +295,43 @@ func (s *Server) newMux(app http.Handler) *recordingMux {
 			app = http.NotFoundHandler()
 		}
 		mux.ServeMux.Handle("/", app)
-		// An unknown /api/ path is the API's JSON 404, never the
-		// export's 404 page (the client takes HTML as a lost session).
-		mux.ServeMux.HandleFunc("/api/", apiNotFound)
 	}
+	// What no route takes under /api/ gets the API's JSON answer, never
+	// the page or the export's 404 (the client takes HTML as a lost
+	// session).
+	mux.ServeMux.HandleFunc("/api/", mux.apiFallback)
 	return mux
 }
 
-// apiNotFound answers an /api/ path no route has (NextUI): {"error"}
-// with 404.
-func apiNotFound(w http.ResponseWriter, r *http.Request) {
+// apiFallback answers an /api/ (or /vpn/api/) request no route takes:
+// {"error"} with 405 and Allow when the path has routes for other methods,
+// else 404. It calls no route's handler; like every route, it is behind
+// the listener's middleware chain.
+func (m *recordingMux) apiFallback(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
+	// An empty pattern is ServeMux's own answer (404, or 405 with its
+	// sorted Allow, HEAD listed with GET), so it is safe to run.
+	if h, pattern := m.routed.Handler(r); pattern == "" {
+		probe := statusProbe{header: http.Header{}}
+		h.ServeHTTP(&probe, r)
+		if probe.code == http.StatusMethodNotAllowed {
+			w.Header().Set("Allow", probe.header.Get("Allow"))
+			writeJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
+			return
+		}
+	}
 	writeJSONError(w, http.StatusNotFound, "not found")
 }
+
+// statusProbe keeps an answer's status and headers and drops its body.
+type statusProbe struct {
+	header http.Header
+	code   int
+}
+
+func (p *statusProbe) Header() http.Header         { return p.header }
+func (p *statusProbe) WriteHeader(code int)        { p.code = code }
+func (p *statusProbe) Write(b []byte) (int, error) { return len(b), nil }
 
 // uiHandler is app's Next export handler (s.uiFS, else the embed): the
 // people pages' Stop sign-out form may go to https://auth.<d> and
@@ -332,6 +356,9 @@ type recordingMux struct {
 	patterns []string
 	// skip: patterns never registered (NextUI's old pages).
 	skip map[string]bool
+	// routed holds the patterns registered through HandleFunc except the
+	// "/" catch-all, so apiFallback can ask which methods a path has.
+	routed http.ServeMux
 }
 
 func (m *recordingMux) HandleFunc(pattern string, handler func(http.ResponseWriter, *http.Request)) {
@@ -340,6 +367,9 @@ func (m *recordingMux) HandleFunc(pattern string, handler func(http.ResponseWrit
 	}
 	m.patterns = append(m.patterns, pattern)
 	m.ServeMux.HandleFunc(pattern, handler)
+	if pattern != "/" {
+		m.routed.HandleFunc(pattern, handler)
+	}
 }
 
 // ── helpers ──────────────────────────────────────────────
