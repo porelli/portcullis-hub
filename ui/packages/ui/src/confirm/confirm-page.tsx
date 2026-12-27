@@ -26,7 +26,15 @@
 import * as React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { CircleCheck, CircleX, Clock, Info, Loader2, Lock, SearchX } from 'lucide-react';
-import { api, unwrap, ApiError, SessionLostError, type ConfirmationView, type Session } from '@portcullis/api';
+import {
+  api,
+  unwrap,
+  ApiError,
+  isReloading,
+  ReloadRefusedError,
+  type ConfirmationView,
+  type Session,
+} from '@portcullis/api';
 import { Button } from '../button';
 import { Mono } from '../mono';
 import { Skeleton } from '../skeleton';
@@ -105,16 +113,27 @@ function ConfirmRead({ id }: { id: string }) {
   });
   if (query.data) return <ConfirmView view={query.data} />;
   if (query.error instanceof NotFoundError) return <NoSuchConfirmation />;
-  if (query.isError && !(query.error instanceof SessionLostError)) {
+  if (query.isError && !isReloading(query.error)) {
+    // The client refused to reload: only a reload from the user's click helps.
+    const refused = query.error instanceof ReloadRefusedError;
     return (
       <div className={page}>
         <div role="alert" className={cn(card, 'flex flex-col items-start gap-3')}>
-          <p>
-            Couldn’t load this confirmation
-            {query.error instanceof Error && query.error.message ? `: ${query.error.message.slice(0, 300)}` : ''}.
-            Check your connection and try again.
-          </p>
-          <Button type="button" variant="outline" onClick={() => void query.refetch()} disabled={query.isFetching}>
+          {refused ? (
+            <p>{query.error.message}</p>
+          ) : (
+            <p>
+              Couldn’t load this confirmation
+              {query.error instanceof Error && query.error.message ? `: ${query.error.message.slice(0, 300)}` : ''}.
+              Check your connection and try again.
+            </p>
+          )}
+          <Button
+            type="button"
+            variant="outline"
+            onClick={refused ? () => location.reload() : () => void query.refetch()}
+            disabled={query.isFetching}
+          >
             Retry
           </Button>
         </div>

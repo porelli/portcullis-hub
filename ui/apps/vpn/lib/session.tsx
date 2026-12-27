@@ -14,7 +14,7 @@
  */
 import * as React from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { api, unwrap, SessionLostError, type VPNSession } from '@portcullis/api';
+import { api, unwrap, isReloading, ReloadRefusedError, type VPNSession } from '@portcullis/api';
 import { Button, ChromeContext, Skeleton, type Chrome } from '@portcullis/ui/vpn';
 
 export const VPN_SESSION_KEY = ['vpn-session'] as const;
@@ -73,11 +73,19 @@ export function VPNSessionProvider({ children }: { children: React.ReactNode }) 
       </VPNSessionContext.Provider>
     );
   }
-  if (query.isError && !(query.error instanceof SessionLostError)) {
+  if (query.isError && !isReloading(query.error)) {
+    // The client refused to reload: only a reload from the user's click helps.
+    const refused = query.error instanceof ReloadRefusedError;
     return (
       <div role="alert" className="mx-auto flex max-w-md flex-col items-center gap-4 p-8 text-center">
-        <p className="text-text">Couldn&apos;t load your session. Check your connection and try again.</p>
-        <Button type="button" onClick={() => void query.refetch()} disabled={query.isFetching}>
+        <p className="text-text">
+          {refused ? query.error.message : "Couldn't load your session. Check your connection and try again."}
+        </p>
+        <Button
+          type="button"
+          onClick={refused ? () => location.reload() : () => void query.refetch()}
+          disabled={query.isFetching}
+        >
           Try again
         </Button>
       </div>

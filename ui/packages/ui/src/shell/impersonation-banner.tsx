@@ -27,7 +27,7 @@
 import * as React from 'react';
 import { Eye, Loader2, Power, RefreshCw } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
-import { api, SessionLostError, type SessionImpersonation } from '@portcullis/api';
+import { api, isReloading, type SessionImpersonation } from '@portcullis/api';
 import { useSessionQuery, SESSION_QUERY_KEY } from './session';
 import { BrandMark } from '../brand-mark';
 import { safeURL } from '../lib/safe-url';
@@ -101,7 +101,7 @@ export function useStopImpersonation() {
     try {
       res = await api.POST('/api/me/impersonation/stop', { body: {} });
     } catch (err) {
-      if (err instanceof SessionLostError) return new Promise<never>(() => {}); // the client is reloading
+      if (isReloading(err)) return new Promise<never>(() => {}); // the client is reloading
       return failed(err instanceof Error ? err.message : 'the Hub didn’t answer');
     }
     const status = res.response.status;
@@ -171,7 +171,7 @@ function SessionBanner() {
     if (session.listener === 'hub') return <LinkBannerView imp={imp} peopleURL={session.people_url} reread={reread} />;
     return <PostBanner imp={imp} reread={reread} />;
   }
-  if (query.isError && !(query.error instanceof SessionLostError)) {
+  if (query.isError && !isReloading(query.error)) {
     return (
       <div id="pc-imp-banner" role="alert" data-imp-text="" className={bannerClass}>
         <Eye className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -313,7 +313,7 @@ export function ImpersonationStop() {
         <PortalLink domain={domain} />
       </>
     );
-  } else if (query.isError && !query.isFetching && !(query.error instanceof SessionLostError)) {
+  } else if (query.isError && !query.isFetching && !isReloading(query.error)) {
     card = (
       <>
         <p role="alert" className="rounded-md border border-warn/60 p-3 text-sm text-warn-text">
