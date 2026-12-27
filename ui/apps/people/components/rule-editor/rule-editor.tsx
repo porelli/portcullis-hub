@@ -24,7 +24,11 @@ export type RuleEditorState = { body: RuleBody; problem: string; hasError: boole
 export type RuleError = { message: string; column: number; end: number };
 
 type Preview =
-  { kind: 'none' } | { kind: 'checking' } | { kind: 'incomplete'; gap: string } | { kind: 'ok'; users: string[] };
+  | { kind: 'none' }
+  | { kind: 'checking' }
+  | { kind: 'incomplete'; gap: string }
+  | { kind: 'ok'; users: string[] }
+  | { kind: 'failed'; message: string };
 
 type PreviewAnswer = { text?: string; expr?: unknown; users?: string[] };
 
@@ -90,8 +94,13 @@ export function RuleEditor({
         if (r && typeof r.text === 'string') setAsText({ key: bodyKey, text: r.text });
       } catch (e) {
         if (my !== seq.current) return;
-        setPreview({ kind: 'none' });
-        setErr(ruleErrorOf(e) || { message: errText(e), column: 0, end: 0 });
+        // Only the rule's own error blocks Save; a failed check (the Hub
+        // down a moment) just says so, and the save is checked again anyway.
+        const re = ruleErrorOf(e);
+        if (re) {
+          setPreview({ kind: 'none' });
+          setErr(re);
+        } else setPreview({ kind: 'failed', message: errText(e) });
       }
     }, 300);
     return () => clearTimeout(t);
@@ -204,6 +213,8 @@ export function RuleEditor({
 function PreviewLine({ p }: { p: Preview }) {
   if (p.kind === 'checking') return <span className="text-text-muted">Checking…</span>;
   if (p.kind === 'incomplete') return <span className="text-text-muted">Incomplete rule: {p.gap}.</span>;
+  if (p.kind === 'failed')
+    return <span className="text-warn-text [overflow-wrap:anywhere]">Can’t check who matches: {p.message}</span>;
   if (p.kind !== 'ok') return null;
   const shown = p.users.slice(0, 12).join(', ');
   const more = p.users.length > 12 ? `, … (+${p.users.length - 12} more)` : '';

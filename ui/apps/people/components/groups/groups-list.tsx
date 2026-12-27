@@ -75,9 +75,11 @@ function NewGroupForm() {
       setBusy(false);
       return;
     }
+    // The new group's page reads it from the directory: refetch first, so
+    // it never flashes "There is no group named …".
+    await invalidateDirectory(qc);
     setBusy(false);
     setName('');
-    void invalidateDirectory(qc);
     toast.success(`Group ${n} created`);
     router.push(groupHref(n));
   };

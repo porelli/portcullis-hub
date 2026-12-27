@@ -95,6 +95,9 @@ describe('GroupsList', () => {
   });
 
   it('New group for admins: posts, opens its page; a refusal stays inline', async () => {
+    // The page opens only once the directory was read again (it has the new group).
+    let reads = 0;
+    let readsAtPush = 0;
     const api = serveSetup(
       {
         'POST /api/directory/groups': async (req) => {
@@ -104,8 +107,16 @@ describe('GroupsList', () => {
             : json({ status: 'created' });
         },
       },
-      { view: () => groupsDirectory() }
+      {
+        view: () => {
+          reads++;
+          return groupsDirectory();
+        },
+      }
     );
+    push.mockImplementation(() => {
+      readsAtPush = reads;
+    });
     const r = renderSetup(<Live />);
     const form = await waitFor(() => {
       const f = r.container.querySelector('form[data-form="new-group"]');
@@ -123,8 +134,10 @@ describe('GroupsList', () => {
     expect(push).not.toHaveBeenCalled();
     await userEvent.clear(name);
     await userEvent.type(name, 'users_y');
+    const before = reads;
     await userEvent.click(within(form).getByRole('button', { name: 'New group' }));
     await waitFor(() => expect(push).toHaveBeenCalledWith('/groups/?name=users_y'));
+    expect(readsAtPush).toBeGreaterThan(before);
     expect(api.writes()).toEqual([
       { method: 'POST', path: '/api/directory/groups', body: { name: 'users_x' } },
       { method: 'POST', path: '/api/directory/groups', body: { name: 'users_y' } },

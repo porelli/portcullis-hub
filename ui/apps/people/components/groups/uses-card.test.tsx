@@ -114,6 +114,25 @@ describe('UsesCard', () => {
     expect(s.writes()).toEqual([{ method: 'DELETE', path: `/api/directory/groups/${g}`, body: { confirm: g } }]);
   });
 
+  it('a refused delete stays in the dialog and leaves nothing', async () => {
+    serveSetup(
+      pageRoutes('kids', {
+        'DELETE /api/directory/groups/kids': () =>
+          new Response('kids is used by jellyfin\n', { status: 409, headers: { 'Content-Type': 'text/plain' } }),
+      }),
+      { view: () => groupsDirectory() }
+    );
+    renderSetup(<LiveGroup name="kids" />);
+    await waitFor(() => expect(del()).toBeEnabled());
+    await userEvent.click(del());
+    const dlg = await screen.findByRole('dialog', { name: 'Delete kids?' });
+    await userEvent.type(within(dlg).getByRole('textbox'), 'kids');
+    await userEvent.click(within(dlg).getByRole('button', { name: 'Delete group' }));
+    expect(await within(dlg).findByRole('alert')).toHaveTextContent('kids is used by jellyfin');
+    expect(screen.queryByText('Deleted kids')).toBeNull();
+    expect(replace).not.toHaveBeenCalled();
+  });
+
   it('impersonation disables Delete group', async () => {
     serveSetup(pageRoutes('kids'), { session: IMPERSONATING_SESSION(), view: () => groupsDirectory() });
     renderSetup(<LiveGroup name="kids" />);

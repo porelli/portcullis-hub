@@ -47,7 +47,7 @@ export function UsesCard({ g }: { g: DirGroup }) {
       danger: true,
       holdWhileBusy: true,
       onApprove: async () => {
-        unwrap(
+        await unwrap(
           await api.DELETE('/api/directory/groups/{group}', {
             params: { path: { group: g.name } },
             body: { confirm: g.name } as never,
@@ -57,6 +57,12 @@ export function UsesCard({ g }: { g: DirGroup }) {
         router.replace('/groups/');
         void invalidateDirectory(qc);
       },
+      // A refusal (in use, not allowed, directory down) stays in the dialog.
+      refusal: (e) => (
+        <p role="alert" className="text-sm text-danger-text [overflow-wrap:anywhere]">
+          {errText(e)}
+        </p>
+      ),
     });
 
   let list: React.ReactNode = null;

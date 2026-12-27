@@ -137,6 +137,35 @@ describe('GroupPage', () => {
     expect(screen.queryByText(/Removed dana/)).toBeNull();
   });
 
+  it('a batch add keeps the note when a later answer is applied', async () => {
+    const s = serveSetup(
+      {
+        ...pageRoutes('family'),
+        'POST /api/directory/groups/family/members': async (req) => {
+          const b = (await req.json()) as { username: string };
+          return b.username === 'carol'
+            ? json({ applied: false, why: 'LLDAP didn’t answer', why_code: 'ldap_down' })
+            : json({ applied: true });
+        },
+      },
+      { view: withGroup(FAMILY_GROUP) }
+    );
+    const r = renderSetup(<Live name="family" />);
+    await screen.findByRole('heading', { name: 'Add people' });
+    for (const u of ['carol', 'frank']) {
+      await userEvent.type(document.getElementById('pd-gp-pick') as HTMLElement, u);
+      await userEvent.click(r.container.querySelector('[data-act="pick-add"]') as HTMLElement);
+    }
+    await userEvent.click(r.container.querySelector('[data-act="pick-submit"]') as HTMLElement);
+    await waitFor(() => expect(s.writes()).toHaveLength(2));
+    await waitFor(() =>
+      expect(r.container.querySelector('[data-gp-applied]')).toHaveTextContent(
+        'Saved, not applied yet: LLDAP can’t be reached right now.'
+      )
+    );
+    expect(screen.queryByText(/^Added /)).toBeNull();
+  });
+
   it("History reads the group's audit", async () => {
     const queries: string[] = [];
     serveSetup(

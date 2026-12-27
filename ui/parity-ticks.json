@@ -1569,7 +1569,7 @@
   "people.<domain> (Plan 9) | id `#pd-gp-people`": "ui/apps/people/components/groups/people-card.test.tsx::rule group: marks in words, state, notes and actions; the legend",
   "people.<domain> (Plan 9) | id `#pd-gp-mail-h`": "ui/apps/people/components/groups/mail-list-card.test.tsx::current list, domains, posting; make and save",
   "people.<domain> (Plan 9) | id `#pd-gp-uses-h`": "ui/apps/people/components/groups/uses-card.test.tsx::apps, settings, permissions and SSH; the delete impact",
-  "people.<domain> (Plan 9) | id `#pd-gp-hist-h`": "ui/apps/people/components/groups/group-page.test.tsx::rule group: header, rule, suspended reason on the page, actions",
+  "people.<domain> (Plan 9) | id `#pd-gp-hist-h`": "ui/apps/people/components/groups/group-page.test.tsx::History reads the group's audit",
   "people.<domain> (Plan 9) | hook `data-allow`": "ui/apps/people/components/groups/any-field-switch.test.tsx::turning on asks with the warning",
   "people.<domain> (Plan 9) | value `data-act=\"any-field\"`": "ui/apps/people/components/groups/any-field-switch.test.tsx::turning on asks with the warning",
   "people.<domain> (Plan 9) | confirm `'Turn on “' + ANY_FIELD_LABEL + '” for ' + group + '?\\n\\n' + ANY_FIELD_WARN`": "ui/apps/people/components/groups/any-field-switch.test.tsx::turning on asks with the warning",

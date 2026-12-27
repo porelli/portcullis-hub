@@ -276,4 +276,36 @@ describe('RuleEditor', () => {
     });
     expect(calls).toEqual(['Milan', 'Lyon', 'Milan']);
   });
+
+  it('a failed check says so and never blocks Save', async () => {
+    let fail = true;
+    serveSetup(
+      previewRoute(() =>
+        fail
+          ? new Response('directory temporarily unavailable\n', {
+              status: 503,
+              headers: { 'Content-Type': 'text/plain' },
+            })
+          : ok(['alice'])
+      ) as never
+    );
+    const states: RuleEditorState[] = [];
+    renderSetup(
+      <RuleEditor
+        initial={{ text: '', expr: { op: 'is', field: 'city', values: ['Milan'] } }}
+        fields={FIELDS}
+        usernames={USERS}
+        onState={(s) => states.push(s)}
+      />
+    );
+    await waitFor(() =>
+      expect(q('.pd-re-preview')).toHaveTextContent('Can’t check who matches: directory temporarily unavailable')
+    );
+    expect(q('.pd-re-error')).toBeEmptyDOMElement();
+    expect(states.at(-1)?.hasError).toBe(false);
+    fail = false;
+    fireEvent.change(q('[data-re="val"][data-path="0"]'), { target: { value: 'Lyon' } });
+    await waitFor(() => expect(q('.pd-re-preview')).toHaveTextContent('Matches 1 person'));
+    expect(states.at(-1)?.hasError).toBe(false);
+  });
 });

@@ -37,7 +37,7 @@ import {
 import { lc, type DirGroup, type DirLike } from '../../lib/groups/rows';
 import { hubLocalToISO } from '../../lib/groups/until';
 import { MarkTag } from './parts';
-import { useGroupAct, type WriteAnswer } from './use-group-act';
+import { useGroupAct, warningsOf, type WriteAnswer } from './use-group-act';
 import { appliedNote } from '../../lib/applied';
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -147,8 +147,13 @@ export function AddPeople({ g, dir, initial }: { g: DirGroup; dir: DirLike; init
         );
         done.push(u);
         setPicks((x) => ({ ...x, users: x.users.filter((y) => y !== u) }));
-        if (appliedNote(res)) note = true;
-        settle(res, '');
+        // One "not applied yet" answer keeps the page's note: a later
+        // applied answer in the same batch must not clear it.
+        if (appliedNote(res)) {
+          note = true;
+          settle(res, '');
+        } else if (!note) settle(res, '');
+        else for (const w of warningsOf(res)) toast.warning(w);
       } catch (e) {
         bad.push(`${u}: ${errText(e)}`);
       }

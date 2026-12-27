@@ -1556,7 +1556,7 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] people.<domain> (Plan 9) | id `#pd-gp-people` | web/directory.js:2174 | — | new test: ui/apps/people/components/groups/people-card.test.tsx::rule group: marks in words, state, notes and actions; the legend
 - [x] people.<domain> (Plan 9) | id `#pd-gp-mail-h` | web/directory.js:2194 | — | new test: ui/apps/people/components/groups/mail-list-card.test.tsx::current list, domains, posting; make and save
 - [x] people.<domain> (Plan 9) | id `#pd-gp-uses-h` | web/directory.js:2195 | — | new test: ui/apps/people/components/groups/uses-card.test.tsx::apps, settings, permissions and SSH; the delete impact
-- [x] people.<domain> (Plan 9) | id `#pd-gp-hist-h` | web/directory.js:2196 | — | new test: ui/apps/people/components/groups/group-page.test.tsx::rule group: header, rule, suspended reason on the page, actions
+- [x] people.<domain> (Plan 9) | id `#pd-gp-hist-h` | web/directory.js:2196 | — | new test: ui/apps/people/components/groups/group-page.test.tsx::History reads the group's audit
 - [x] people.<domain> (Plan 9) | hook `data-allow` | web/directory.js:2211 | webui_anyfield_test.go | new test: ui/apps/people/components/groups/any-field-switch.test.tsx::turning on asks with the warning
 - [x] people.<domain> (Plan 9) | value `data-act="any-field"` | web/directory.js:2211 | webui_anyfield_test.go | new test: ui/apps/people/components/groups/any-field-switch.test.tsx::turning on asks with the warning
 - [x] people.<domain> (Plan 9) | confirm `'Turn on “' + ANY_FIELD_LABEL + '” for ' + group + '?\n\n' + ANY_FIELD_WARN` | web/directory.js:2228 | — | new test: ui/apps/people/components/groups/any-field-switch.test.tsx::turning on asks with the warning
