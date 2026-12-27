@@ -7,7 +7,6 @@ import (
 	"log"
 	"net/http"
 	"strings"
-	"time"
 
 	"github.com/portcullis/hub/internal/freshauth"
 	"github.com/portcullis/hub/internal/hub"
@@ -132,21 +131,19 @@ func (s *Server) handleVPNSession(w http.ResponseWriter, r *http.Request) {
 	v := vpnSessionView{User: pv.User, PeopleURL: sessionURL(pv.PeopleURL, "people", pv.Domain), TimeZone: s.timeZone()}
 	unavailable := "unavailable"
 	v.FreshAuth.Why = &unavailable
+	v.Impersonation = s.sessionImpersonationOf(r, pv.User)
+	if v.Impersonation != nil {
+		imp := "impersonating"
+		v.FreshAuth.Why = &imp
+	}
 	if s.Hub != nil {
-		if iv := s.Hub.ImpersonationOf(user, r.Header.Get(ImpersonationHeader)); iv != nil {
-			v.Impersonation = &sessionImpersonation{Admin: iv.Admin, Target: iv.Person, ExpiresAt: iv.Until.UTC().Format(time.RFC3339), Reason: iv.Reason}
-		}
 		rights := s.Hub.VPNRights(r.Context(), user)
 		v.VPN = vpnSessionRights{CanAdd: rights.CanAdd, MaxDevices: rights.MaxDevices}
 		if !rights.CanAdd {
 			why := rights.Why
 			v.VPN.Why = &why
 		}
-		switch {
-		case v.Impersonation != nil:
-			imp := "impersonating"
-			v.FreshAuth.Why = &imp
-		case s.Hub.FreshAuthInfoFor(hub.ListenerPeopleVPN) != nil:
+		if v.Impersonation == nil && s.Hub.FreshAuthInfoFor(hub.ListenerPeopleVPN) != nil {
 			v.FreshAuth = vpnSessionFreshAuth{Available: true}
 		}
 	} else {

@@ -158,6 +158,43 @@ describe('MailListCard', () => {
     }
   });
 
+  it.each([
+    ['draining', 'old.org (draining)', 'old.org is draining: pick a domain that is on to change this list.'],
+    ['off', 'old.org (off)', 'old.org is off: pick a domain that is on to change this list.'],
+  ])(
+    'a list on a %s domain stays on it, unsaveable until a domain that is on is picked',
+    async (state, label, note) => {
+      const list = { group: 'team_b', address: 'team_b@old.org', domain: 'old.org', posting: 'members' };
+      const s = serveSetup(
+        pageRoutes('team_b', {
+          'GET /api/mail/settings': () => json(mail([list], [dom('old.org', state), dom('new.org', 'on')])),
+          'PUT /api/directory/groups/team_b/mail-list': () => json({ applied: true }),
+        }),
+        { view }
+      );
+      renderSetup(<LiveGroup name="team_b" />);
+      await waitFor(() => expect(sec()).not.toBeNull());
+      const domSel = document.getElementById('pd-gp-mail-dom') as HTMLSelectElement;
+      expect(domSel.value).toBe('old.org');
+      const own = domSel.querySelector<HTMLOptionElement>('option[value="old.org"]')!;
+      expect(own).toBeDisabled();
+      expect(own).toHaveTextContent(label);
+      await userEvent.selectOptions(document.getElementById('pd-gp-mail-post') as HTMLSelectElement, 'anyone');
+      // The Hub refuses any save on a domain that isn't on: the page sends none.
+      expect(btn('mail-list-on')).toBeDisabled();
+      expect(sec()).toHaveTextContent(note);
+      await userEvent.click(btn('mail-list-on'));
+      expect(s.writes()).toEqual([]);
+      // Moving is an explicit pick of a domain that is on.
+      await userEvent.selectOptions(domSel, 'new.org');
+      expect(btn('mail-list-on')).not.toBeDisabled();
+      expect(sec()).not.toHaveTextContent(note);
+      await userEvent.click(btn('mail-list-on'));
+      await waitFor(() => expect(s.writes()).toHaveLength(1));
+      expect(s.writes()[0]!.body).toEqual({ enabled: true, domain: 'new.org', posting: 'anyone' });
+    }
+  );
+
   it('impersonation disables the mail buttons', async () => {
     serveSetup(
       pageRoutes('team_b', {

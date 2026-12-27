@@ -16,6 +16,7 @@
  * Every test asserts axe, no horizontal scroll and (the helpers' guard) no
  * console or CSP error.
  */
+import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 import { PEOPLE_URL } from './fixtures-hub';
 import { expect, expectNoA11yViolations, expectNoHorizontalScroll, test } from './helpers';
@@ -212,7 +213,10 @@ for (const theme of ['dark', 'light'] as const) {
       expect(JSON.parse(sent?.body || '{}')).toMatchObject({ csr: CSR, code: FRESH_CODE });
       const download = page.waitForEvent('download');
       await page.locator('[data-msi-act="pem-download"]').click();
-      expect((await download).suggestedFilename()).toBe('client.crt');
+      const crt = await download;
+      expect(crt.suggestedFilename()).toBe('client.crt');
+      // The bytes arrive although the blob URL is revoked right after the click.
+      expect(readFileSync(await crt.path(), 'utf8')).toBe(PEM);
       await expectNoHorizontalScroll(page);
     });
 

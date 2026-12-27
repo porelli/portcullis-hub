@@ -107,6 +107,25 @@ describe('usePoll', () => {
     expect(fn).toHaveBeenCalledTimes(1);
   });
 
+  it('stops after a refused reload, also past the reload window', async () => {
+    const { api, unwrap } = await import('@portcullis/api');
+    const reload = vi.fn();
+    vi.stubGlobal('location', { href: location.href, origin: location.origin, reload });
+    sessionStorage.setItem('pc-session-lost-reload', String(Date.now()));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('<html>sign in</html>', { headers: { 'Content-Type': 'text/html' } }))
+    );
+    const fn = vi.fn(async () => unwrap<number>(await api.GET('/api/session')));
+    mount(fn);
+    await advance(0);
+    await advance(MS * 30);
+    expect(fn).toHaveBeenCalledTimes(1);
+    expect(reload).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+    sessionStorage.clear();
+  });
+
   it('backs off on errors', async () => {
     let callCount = 0;
     const fn = vi.fn(async () => {

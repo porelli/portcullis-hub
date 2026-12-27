@@ -85,7 +85,24 @@ type sessionRoles struct {
 	Perms []string `json:"perms"` // perms(c): sorted; an admin holds all five
 }
 
-// sessionImpersonation is the running impersonation of this browser
+// sessionImpersonationOf is the impersonation of user's request (nil:
+// none). A request that carries the header or an impersonation token with
+// no running record (ended, expired, switched off) is still impersonating
+// (RefuseWhileImpersonated refuses its writes): an ended one, with no
+// administrator or reason, so the page keeps its writes off (fail closed).
+func (s *Server) sessionImpersonationOf(r *http.Request, user string) *sessionImpersonation {
+	if s.Hub != nil {
+		if iv := s.Hub.ImpersonationOf(strings.ToLower(user), r.Header.Get(ImpersonationHeader)); iv != nil {
+			return &sessionImpersonation{Admin: iv.Admin, Target: iv.Person, ExpiresAt: iv.Until.UTC().Format(time.RFC3339), Reason: iv.Reason}
+		}
+	}
+	if impersonatedRequest(r) {
+		return &sessionImpersonation{Target: user, ExpiresAt: time.Now().UTC().Format(time.RFC3339)}
+	}
+	return nil
+}
+
+// sessionImpersonation is the impersonation of this browser
 // (Hub.ImpersonationOf, as GET /api/me/impersonation): never its id.
 type sessionImpersonation struct {
 	Admin     string `json:"admin"`
@@ -136,10 +153,8 @@ func (s *Server) handleSession(w http.ResponseWriter, r *http.Request) {
 			v.Roles = &sessionRoles{Admin: c.Admin, Perms: perms(c)}
 		}
 	}
+	v.Impersonation = s.sessionImpersonationOf(r, pv.User)
 	if s.Hub != nil {
-		if iv := s.Hub.ImpersonationOf(strings.ToLower(pv.User), r.Header.Get(ImpersonationHeader)); iv != nil {
-			v.Impersonation = &sessionImpersonation{Admin: iv.Admin, Target: iv.Person, ExpiresAt: iv.Until.UTC().Format(time.RFC3339), Reason: iv.Reason}
-		}
 		if fa := s.Hub.FreshAuthInfoFor(listenerOf(r)); fa != nil && v.Impersonation == nil {
 			v.FreshAuth = &sessionFreshAuth{AuthorizeURL: fa.AuthorizeURL, ClientID: fa.ClientID, RedirectURI: fa.RedirectURI}
 		}

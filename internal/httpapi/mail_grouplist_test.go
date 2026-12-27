@@ -3,11 +3,16 @@ package httpapi
 import (
 	"context"
 	"encoding/json"
+	"maps"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
 
+	"github.com/portcullis/hub/internal/domains"
 	"github.com/portcullis/hub/internal/hub"
 	"github.com/portcullis/hub/internal/mailprovider/mailprovidertest"
 )
@@ -101,7 +106,7 @@ func TestGroupMailRoutesOnPeople(t *testing.T) {
 		}
 	}
 	want := []hub.MailListView{{Group: "hr", Address: "hr@example.org", Domain: "example.org", Posting: "anyone"}}
-	if !slices.Equal(v.Lists, want) {
+	if !slices.Equal(v.Lists, []GroupMailList{{Group: "hr", Address: "hr@example.org", Domain: "example.org", Posting: "anyone"}}) {
 		t.Errorf("lists = %+v, want %+v", v.Lists, want)
 	}
 	for _, secret := range []string{"relay", "quotas", "pending_removal", "fresh_auth", "password"} {
@@ -161,5 +166,136 @@ func TestGroupMailRoutesHubUnchanged(t *testing.T) {
 				t.Errorf("hub GET lacks %s: %s", k, b)
 			}
 		}
+	}
+}
+
+// TestGroupMailListIsReducedType: the people body's lists have their own
+// type, so a field added to the admin's hub.MailListView can't reach
+// people.<domain>.
+func TestGroupMailListIsReducedType(t *testing.T) {
+	if got := reflect.TypeOf(GroupMailView{}.Lists).Elem(); got == reflect.TypeOf(hub.MailListView{}) {
+		t.Errorf("GroupMailView.Lists is %v", got)
+	}
+}
+
+// sortedKeys are a decoded JSON object's keys, sorted.
+func sortedKeys(m map[string]any) []string {
+	return slices.Sorted(maps.Keys(m))
+}
+
+// jsonKeys collects every object key at any depth of a decoded JSON value.
+func jsonKeys(v any, into map[string]bool) {
+	switch x := v.(type) {
+	case map[string]any:
+		for k, c := range x {
+			into[k] = true
+			jsonKeys(c, into)
+		}
+	case []any:
+		for _, c := range x {
+			jsonKeys(c, into)
+		}
+	}
+}
+
+// TestGroupMailPeopleBodyExactKeys (Next.js UI Plan 11 Task 1): with
+// everything the Hub listener's GET /api/mail/settings can carry (a relay
+// with a stored password, a quota record, a pending removal, the bounds,
+// a draining domain), the people listener's body has exactly the reduced
+// keys at every level.
+func TestGroupMailPeopleBodyExactKeys(t *testing.T) {
+	e := groupMailEnv(t)
+	const relayHost = "smtp.relay-host.example.net"
+
+	// A second mail domain, turned on then off: draining.
+	secret := strings.Repeat("d", 40)
+	_, fsrv := newFakeDomainsService(t, secret)
+	sf := filepath.Join(t.TempDir(), "api-secret")
+	if err := os.WriteFile(sf, []byte(secret+"\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	e.s.Hub.SetDomainsAPI(domains.New(fsrv.URL, sf))
+	mustDo(t, e.hub, "root", "POST", "/api/domains", enrollBody("team-b.example.net", dnsToken), 202)
+	for _, on := range []string{"true", "false"} {
+		mustDo(t, e.hub, "root", "PUT", "/api/mail/domains/team-b.example.net", `{"enabled":`+on+`,"groups":[]}`, 200)
+	}
+	mustDo(t, e.hub, "ann", "PUT", "/api/directory/groups/hr/mail-list", `{"enabled":true,"domain":"example.org","posting":"members"}`, 204)
+	// The relay (with its password) and one quota record.
+	mustDo(t, e.hub, "ann", "PUT", "/api/mail/settings", strings.Replace(
+		mailSettingsBody(`"relay":{"host":"`+relayHost+`","port":587,"username":"relay-user","spf_include":"","password":"relay-pw"},"code":"c","code_verifier":"v","nonce":"n"`),
+		`"quotas":[]`, `"quotas":[{"group":"hr","bytes":1073741824}]`, 1), 200)
+	// Every mail account gone at once: mailctl refuses, a removal waits.
+	e.ll.RemoveMember("mail_users", "alice")
+	e.ll.RemoveMember("mail_users", "bob")
+	e.s.Hub.SyncMailForTest(context.Background())
+
+	// The servers as the default will be after Plan 11 Task 6.
+	e.s.NextUI = true
+	e.s.uiFS = nextUIDist()
+	hh, err := e.s.Handler()
+	if err != nil {
+		t.Fatal(err)
+	}
+	ph, err := e.s.PeopleHandler()
+	if err != nil {
+		t.Fatal(err)
+	}
+	hubSrv, people := httptest.NewServer(hh), httptest.NewServer(ph)
+	t.Cleanup(hubSrv.Close)
+	t.Cleanup(people.Close)
+
+	// The fixture is complete: the Hub listener carries all of it.
+	b := mustDo(t, hubSrv, "ann", "GET", "/api/mail/settings", "", 200)
+	var full struct {
+		hub.MailSettingsView
+		FreshAuth map[string]any `json:"fresh_auth"`
+	}
+	if err := json.Unmarshal([]byte(b), &full); err != nil {
+		t.Fatal(err)
+	}
+	if full.Relay == nil || full.Relay.Host != relayHost || full.Relay.Username != "relay-user" || !full.Relay.PasswordSet ||
+		len(full.Quotas) == 0 || full.PendingRemoval == nil || full.Bounds == (hub.MailBounds{}) || len(full.FreshAuth) == 0 {
+		t.Fatalf("hub GET is missing part of the fixture: %s", b)
+	}
+	states := map[string]string{}
+	for _, d := range full.Domains {
+		states[d.Name] = d.State
+	}
+	if len(states) != 2 || states["team-b.example.net"] != "draining" {
+		t.Fatalf("domains = %v, want two with team-b.example.net draining", states)
+	}
+
+	b = mustDo(t, people, "ann", "GET", "/api/mail/settings", "", 200)
+	var got map[string]any
+	if err := json.Unmarshal([]byte(b), &got); err != nil {
+		t.Fatal(err)
+	}
+	if keys := sortedKeys(got); !slices.Equal(keys, []string{"domains", "kubernetes", "lists", "mail"}) {
+		t.Errorf("top-level keys = %v", keys)
+	}
+	for field, want := range map[string][]string{
+		"domains": {"name", "state"},
+		"lists":   {"address", "domain", "group", "posting"},
+	} {
+		items, _ := got[field].([]any)
+		if len(items) == 0 {
+			t.Errorf("%s is empty: %s", field, b)
+		}
+		for i, it := range items {
+			m, _ := it.(map[string]any)
+			if keys := sortedKeys(m); !slices.Equal(keys, want) {
+				t.Errorf("%s[%d] keys = %v, want %v", field, i, keys, want)
+			}
+		}
+	}
+	all := map[string]bool{}
+	jsonKeys(got, all)
+	for _, k := range []string{"relay", "quotas", "pending_removal", "fresh_auth", "bounds", "password", "hostname", "primary_domain"} {
+		if all[k] {
+			t.Errorf("people GET has a %q key: %s", k, b)
+		}
+	}
+	if strings.Contains(b, relayHost) {
+		t.Errorf("people GET carries the relay host: %s", b)
 	}
 }

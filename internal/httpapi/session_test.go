@@ -9,6 +9,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/portcullis/hub/internal/hub"
 )
@@ -192,9 +193,60 @@ func TestSessionImpersonation(t *testing.T) {
 	if v["user"] != "alice" || v["is_admin"] != false {
 		t.Errorf("session = %v", v)
 	}
+	// Another id, or another person's: never that record's facts, only an
+	// ended impersonation of the caller.
 	for _, c := range [][2]string{{"alice", strings.Repeat("0", 32)}, {"dana", out.ID}} {
-		if v, _ := getSession(t, e.people, c[0], map[string]string{ImpersonationHeader: c[1]}); v["impersonation"] != nil {
-			t.Errorf("%s with %q: impersonation = %v, want null", c[0], c[1], v["impersonation"])
+		v, _ := getSession(t, e.people, c[0], map[string]string{ImpersonationHeader: c[1]})
+		checkEndedImpersonation(t, c[0]+" with "+c[1], c[0], v["impersonation"])
+	}
+}
+
+// checkEndedImpersonation: imp names no administrator and no reason, the
+// caller as target, and an expiry already reached.
+func checkEndedImpersonation(t *testing.T, where, user string, imp any) {
+	t.Helper()
+	m, _ := imp.(map[string]any)
+	at, err := time.Parse(time.RFC3339, fmt.Sprint(m["expires_at"]))
+	if len(m) != 4 || m["admin"] != "" || m["reason"] != "" || m["target"] != user || err != nil || at.After(time.Now()) {
+		t.Errorf("%s: impersonation = %v, want an ended one of %s", where, imp, user)
+	}
+}
+
+// TestSessionImpersonationHeaderWithoutRecord (Plan 11 Task 1, M5): the
+// header or an impersonation token with no running record (ended, stopped,
+// switched off) still reads as impersonating: an ended impersonation, no
+// fresh_auth, and the VPN session's fresh_auth.why "impersonating".
+func TestSessionImpersonationHeaderWithoutRecord(t *testing.T) {
+	e := newImpEnv(t)
+	out := e.start(t, e.people, "root", "alice")
+	mustDo(t, e.hub, "root", "POST", "/api/directory/users/alice/impersonation/stop", ``, 204)
+	// Both listeners have a fresh-auth client to (not) offer.
+	for _, l := range []string{hub.ListenerHub, hub.ListenerPeople} {
+		e.s.Hub.SetFreshAuth(l, &confirmFA{base: "https://people.example.org/signin"})
+	}
+	e.s.Hub.SetFreshAuthReadyForTest(true)
+	for name, h := range map[string]map[string]string{
+		"old id":       {ImpersonationHeader: out.ID},
+		"empty header": {ImpersonationHeader: ""},
+		"act token":    {"X-Forwarded-Access-Token": testJWT(`{"act":{"sub":"root"}}`)},
+		"pc_imp token": {"X-Forwarded-Access-Token": testJWT(`{"pc_imp":"x"}`)},
+	} {
+		for listener, srv := range map[string]*httptest.Server{"hub": e.hub, "people": e.people} {
+			where := listener + " " + name
+			v, _ := getSession(t, srv, "alice", h)
+			checkEndedImpersonation(t, where, "alice", v["impersonation"])
+			if v["fresh_auth"] != nil {
+				t.Errorf("%s: fresh_auth = %v", where, v["fresh_auth"])
+			}
+		}
+		r, b := doH(t, e.people, "alice", "GET", "/vpn/api/session", "", h)
+		var v map[string]any
+		if err := json.Unmarshal([]byte(b), &v); r.StatusCode != 200 || err != nil {
+			t.Fatalf("%s: vpn session = %d %s", name, r.StatusCode, b)
+		}
+		checkEndedImpersonation(t, "vpn "+name, "alice", v["impersonation"])
+		if fa, _ := v["fresh_auth"].(map[string]any); fa["available"] != false || fa["why"] != "impersonating" {
+			t.Errorf("vpn %s: fresh_auth = %v", name, v["fresh_auth"])
 		}
 	}
 }

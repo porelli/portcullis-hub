@@ -268,6 +268,16 @@ func (s *Server) peopleMux() *recordingMux {
 		mux.patterns = append(mux.patterns, "/vpn/", "/vpn/api/")
 		mux.ServeMux.Handle("/vpn/", http.StripPrefix("/vpn", vpnApp))
 		mux.ServeMux.HandleFunc("/vpn/api/", apiNotFound)
+		// Not ServeMux's own slash redirect (a cacheable 301): the query
+		// may be a fresh sign-in's code (as ui.HandlerFS's redirects).
+		mux.HandleFunc("GET /vpn", func(w http.ResponseWriter, r *http.Request) {
+			to := "/vpn/"
+			if r.URL.RawQuery != "" {
+				to += "?" + r.URL.RawQuery
+			}
+			w.Header().Set("Cache-Control", "no-store")
+			http.Redirect(w, r, to, http.StatusPermanentRedirect)
+		})
 	}
 	// SSH access on people.<d> (contract §18, spec §9.11).
 	s.registerSSHPeople(mux)

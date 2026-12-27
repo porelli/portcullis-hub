@@ -42,7 +42,8 @@ export function reasonOf(imp: SessionImpersonation): string {
 export function bannerParts(imp: SessionImpersonation, now: number) {
   const reason = reasonOf(imp);
   const left = leftText(imp.expires_at, now);
-  return { target: imp.target, admin: imp.admin, reason, left };
+  // An ended impersonation (no record left) names no administrator.
+  return { target: imp.target, admin: imp.admin || 'an administrator', reason, left };
 }
 
 /** The banner's fixed line (D43), as text: what data-imp-msg reads (without the Stop button). */

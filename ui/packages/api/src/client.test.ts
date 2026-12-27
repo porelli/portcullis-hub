@@ -671,7 +671,7 @@ describe('API client', () => {
         )
       );
 
-    it('a second loss within 10 s of the last reload is an ApiError, not another reload', async () => {
+    it('a second loss within 10 s of the last reload is a ReloadRefusedError, not another reload', async () => {
       const reload = vi.fn();
       vi.spyOn(location, 'reload').mockImplementation(reload);
       html();
@@ -683,9 +683,24 @@ describe('API client', () => {
       vi.resetModules();
       const fresh = await import('./client');
       const err = await fresh.api.GET('/api/test', {}).catch((e: unknown) => e);
-      expect(err).toBeInstanceOf(fresh.ApiError);
-      expect(err).not.toBeInstanceOf(fresh.SessionLostError);
+      expect(err).toBeInstanceOf(fresh.ReloadRefusedError);
+      expect(err).toBeInstanceOf(fresh.SessionLostError);
+      expect((err as Error).message).toContain('reloading didn');
+      expect(fresh.isReloading(err)).toBe(false);
       expect(reload).toHaveBeenCalledOnce();
+    });
+
+    it('a refusal is final for the page: no reload after the 10 s window either', async () => {
+      const reload = vi.fn();
+      vi.spyOn(location, 'reload').mockImplementation(reload);
+      sessionStorage.setItem('pc-session-lost-reload', String(Date.now()));
+      vi.resetModules();
+      const fresh = await import('./client');
+      html();
+      await expect(fresh.api.GET('/api/test', {})).rejects.toBeInstanceOf(fresh.ReloadRefusedError);
+      sessionStorage.setItem('pc-session-lost-reload', String(Date.now() - 11_000));
+      await expect(fresh.api.GET('/api/test', {})).rejects.toBeInstanceOf(fresh.ReloadRefusedError);
+      expect(reload).not.toHaveBeenCalled();
     });
 
     it('a loss more than 10 s after the last reload reloads again', async () => {
