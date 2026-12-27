@@ -201,7 +201,7 @@ func nextUIServers(t *testing.T) (hub, people *httptest.Server) {
 // the banner whose Stop POSTs sign_out to https://auth.<d>; the Stop page
 // too) allow that form, and its redirect to https://<d>, in form-action,
 // exactly as the old Stop page (impStopCSPFor); the Hub listener's pages
-// don't (their Stop is a link).
+// too (Plan 11 Task 4: the header's Sign out POSTs to https://auth.<d>).
 func TestNextUIStopSignOutCSP(t *testing.T) {
 	hub, people := nextUIServers(t)
 	const base = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
@@ -216,8 +216,8 @@ func TestNextUIStopSignOutCSP(t *testing.T) {
 		{people, "/impersonation/stop/", base + " https://auth.example.org https://example.org"},
 		{people, "/", base + " https://auth.example.org https://example.org"},
 		{people, "/nope/", base + " https://auth.example.org https://example.org"},
-		{hub, "/", base},
-		{hub, "/nope/", base},
+		{hub, "/", base + " https://auth.example.org https://example.org"},
+		{hub, "/nope/", base + " https://auth.example.org https://example.org"},
 	} {
 		r, _ := doAs(t, c.srv, "bob", "GET", c.path, "")
 		if got := r.Header.Get("Content-Security-Policy"); got != c.want {

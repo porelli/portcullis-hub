@@ -350,8 +350,9 @@ func (p *statusProbe) WriteHeader(code int)        { p.code = code }
 func (p *statusProbe) Write(b []byte) (int, error) { return len(b), nil }
 
 // uiHandler is app's Next export handler (s.uiFS, else the embed): the
-// people pages' Stop sign-out form may go to https://auth.<d> and
-// https://<d> (impStopOrigins).
+// people pages' Stop sign-out form and the Hub pages' Sign out (not the
+// Hub's confirm/) may go to https://auth.<d> and https://<d>
+// (impStopOrigins).
 func (s *Server) uiHandler(app ui.App) (http.Handler, error) {
 	opts := ui.Options{SignOutOrigins: s.impStopOrigins}
 	if s.uiFS != nil {

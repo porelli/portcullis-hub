@@ -298,9 +298,9 @@ func TestHandlerBadManifestRefuses(t *testing.T) {
 
 // TestSignOutOrigins: the people app's HTML files (every page renders the
 // banner whose Stop POSTs sign_out; impersonation/stop/ too) get the
-// sign-out origins in form-action, asked on each answer; nothing else
-// does: not the Hub app's pages, not a non-HTML file, not an origin that
-// isn't https://<DNS name>.
+// sign-out origins in form-action, asked on each answer, and so do the Hub
+// app's pages but confirm/ (the header's Sign out); nothing else does: not
+// a non-HTML file, not an origin that isn't https://<DNS name>.
 func TestSignOutOrigins(t *testing.T) {
 	domain := "example.org"
 	opts := Options{SignOutOrigins: func() []string {
@@ -334,10 +334,23 @@ func TestSignOutOrigins(t *testing.T) {
 	if v := get(people, "/_next/static/chunks/p-1.js"); v != "" {
 		t.Errorf("people chunk: CSP = %q", v)
 	}
-	for target, w := range map[string]string{"/": wantHubIndexPolicy, "/apps/instance/": wantPolicy, "/nope/": wantPolicy} {
+	// The Hub app's pages (Plan 11 Task 4): the header's Sign out POSTs to
+	// https://auth.<d>, which redirects to https://<d>/signed-out. Exactly
+	// those two sources after 'self'; its confirm/ stays 'none'
+	// (TestStrictConfirmPage).
+	hubFA := func(p string) string {
+		return strings.Replace(p, "form-action 'self'", "form-action 'self' https://auth.example.org https://example.org", 1)
+	}
+	for target, w := range map[string]string{"/": hubFA(wantHubIndexPolicy), "/apps/instance/": hubFA(wantPolicy), "/nope/": hubFA(wantPolicy)} {
 		if v := get(hub, target); v != w {
 			t.Errorf("hub %s: CSP = %q, want %q", target, v, w)
 		}
+		if !strings.HasSuffix(get(hub, target), "form-action 'self' https://auth.example.org https://example.org") {
+			t.Errorf("hub %s: form-action isn't exactly the three sources", target)
+		}
+	}
+	if v := get(hub, "/_next/static/chunks/a-123.js"); v != "" {
+		t.Errorf("hub chunk: CSP = %q", v)
 	}
 	domain = "example.net" // asked on every answer
 	if v := get(people, "/impersonation/stop/"); v != withFA(" https://auth.example.net https://example.net") {

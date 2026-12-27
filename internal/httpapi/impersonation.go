@@ -259,7 +259,7 @@ func impStopCSPFor(domain string) string {
 
 // impStopOrigins are the origins impStopCSPFor adds to form-action for
 // the Hub's domain (none when it isn't a hostname): the Next UI's people
-// pages get the same (ui.Options.SignOutOrigins).
+// and Hub pages get the same (ui.Options.SignOutOrigins).
 func (s *Server) impStopOrigins() []string {
 	domain := ""
 	if s.Hub != nil {
