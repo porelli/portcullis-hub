@@ -821,6 +821,25 @@ const (
 // logout is retried by every later run (logoutUsers). The kick the
 // mutation's run sent still follows (RunEvaluator unchanged).
 func (s *Service) Settle(ctx context.Context, groups ...string) (applied bool, why string) {
+	applied, why, _ = s.SettleCoded(ctx, groups...)
+	return applied, why
+}
+
+// Settle's codes (contract §9.7 why_code): which path gave why. Set
+// exactly when why is.
+const (
+	SettleTimedOut      = "timed_out"
+	SettleRequestGone   = "request_gone"
+	SettleNoStore       = "no_store"
+	SettleLLDAPDown     = "ldap_down"
+	SettleRefused       = "refused"
+	SettleEvalError     = "eval_error"
+	SettleGroupProblems = "group_problems"
+)
+
+// SettleCoded is Settle with the code of its why ("" when why is ""):
+// the UI words its lead from the code, never from the text.
+func (s *Service) SettleCoded(ctx context.Context, groups ...string) (applied bool, why, code string) {
 	r := s.joinSettle(ctx)
 	wait := time.NewTimer(settleTimeout)
 	defer wait.Stop()
@@ -829,26 +848,26 @@ func (s *Service) Settle(ctx context.Context, groups ...string) (applied bool, w
 	case <-wait.C:
 		why = fmt.Sprintf("stored, but applying it took over %s: it goes on in the background (timed out waiting)", settleTimeout)
 		log.Printf("rules: settle: %s", why)
-		return false, why
+		return false, why, SettleTimedOut
 	case <-ctx.Done():
-		return false, whyGone
+		return false, whyGone, SettleRequestGone
 	}
 	if r.err != nil {
 		var de *Error
 		switch {
 		case errors.As(r.err, &de) && de.Status == http.StatusServiceUnavailable && s.Store == nil:
-			return false, whyNoStore
+			return false, whyNoStore, SettleNoStore
 		case errors.As(r.err, &de) && de.Status == http.StatusServiceUnavailable:
-			return false, whyLLDAPDown
+			return false, whyLLDAPDown, SettleLLDAPDown
 		case errors.As(r.err, &de) && de.Status < 500:
-			return false, clipRunes("stored, but not applied: "+de.Msg, settleWhyMax)
+			return false, clipRunes("stored, but not applied: "+de.Msg, settleWhyMax), SettleRefused
 		}
-		return false, whyEvalError
+		return false, whyEvalError, SettleEvalError
 	}
 	if errs := r.rep.ErrorsOf(groups...); len(errs) > 0 {
-		return true, clipRunes(strings.Join(errs, "; "), settleWhyMax)
+		return true, clipRunes(strings.Join(errs, "; "), settleWhyMax), SettleGroupProblems
 	}
-	return true, ""
+	return true, "", ""
 }
 
 // settleRun is one evaluation Settles share: done is closed once rep and

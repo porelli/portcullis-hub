@@ -85,12 +85,12 @@ describe('people routes', () => {
     const person = vi.spyOn(PEOPLE_ROUTE, 'person');
     const invite = vi.spyOn(PEOPLE_ROUTE, 'invite');
 
-    search = 'name=bob&action=password';
+    // (Someone the directory doesn't have: the person page says so.)
+    search = 'name=nobody&action=password';
     serve(BOB);
     let r = renderWithSession(<PeopleRoute />);
-    expect(await screen.findByRole('heading', { level: 1, name: 'bob' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Built in Plan 9b' })).toBeInTheDocument();
-    expect(person.mock.calls[0]![0]).toEqual({ name: 'bob', action: 'password' });
+    expect(await screen.findByText(/No such person:/)).toHaveTextContent('No such person: nobody.');
+    expect(person.mock.calls[0]![0]).toEqual({ name: 'nobody', action: 'password' });
     expect(invite).not.toHaveBeenCalled();
     expect(r.container.querySelector('[data-panel="people"]')).not.toBeNull();
     cleanup();
@@ -99,7 +99,7 @@ describe('people routes', () => {
     search = 'name=%3Cimg%20src%3Dx%3E';
     serve(BOB);
     renderWithSession(<PeopleRoute />);
-    expect(await screen.findByRole('heading', { level: 1, name: '<img src=x>' })).toBeInTheDocument();
+    expect(await screen.findByText(/No such person:/)).toHaveTextContent('No such person: <img src=x>.');
     expect(document.querySelector('img')).toBeNull();
     expect(person.mock.calls.at(-1)![0]).toEqual({ name: '<img src=x>', action: null });
     cleanup();

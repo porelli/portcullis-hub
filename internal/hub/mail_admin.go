@@ -1169,7 +1169,7 @@ func (h *Hub) PersonMail(ctx context.Context, c *directory.Caller, user string) 
 	if !confirmed {
 		for i := range v.Passwords {
 			if v.Passwords[i].Status == "active" {
-				v.Passwords[i].Status = "unconfirmed"
+				v.Passwords[i].Status, v.Passwords[i].State = "unconfirmed", MailPasswordUnconfirmed
 			}
 		}
 	}

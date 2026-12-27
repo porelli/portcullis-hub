@@ -65,6 +65,21 @@ func TestErrorHeaders(t *testing.T) {
 		}
 	})
 
+	t.Run("coded refusal", func(t *testing.T) {
+		rec := httptest.NewRecorder()
+		setErrorHeaders(rec, &hub.StatusError{Status: 409, Err: &hub.CodedError{Code: "target_admin", Msg: "administrators can't be signed in as"}})
+		if got := rec.Header().Get(ErrorCodeHeader); got != "target_admin" {
+			t.Errorf("code header = %q", got)
+		}
+		for _, bad := range []string{"a b", "", "Target", strings.Repeat("a", 33)} {
+			rec := httptest.NewRecorder()
+			setErrorHeaders(rec, &hub.CodedError{Code: bad, Msg: "x"})
+			if _, ok := rec.Header()[ErrorCodeHeader]; ok {
+				t.Errorf("code %q was written", bad)
+			}
+		}
+	})
+
 	t.Run("field refusal", func(t *testing.T) {
 		fe := &hub.FieldError{Status: 409, Field: "server", Code: hub.CodeInUse, Msg: "nas still holds an earlier copy of x"}
 		err := &fieldInUse{fe: fe, iu: hub.InUse(409, []hub.InUseRef{{Kind: "server", ID: "nas"}}, "nas still holds an earlier copy of x")}

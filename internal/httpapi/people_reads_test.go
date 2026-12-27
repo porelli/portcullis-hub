@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -256,7 +257,7 @@ func TestPersonAppsRoute(t *testing.T) {
 		if len(vault.Via) != 1 || vault.Via[0].Group != "users_vault" || vault.Via[0].Until == nil || !vault.Via[0].Until.Equal(end) || vault.Until == nil || !vault.Until.Equal(end) || vault.Name != "Vault" {
 			t.Errorf("vault = %+v", vault)
 		}
-		if len(v.Values) != 1 || v.Values[0] != (hub.PersonValue{Instance: "vault", App: "Vault", Key: "storage_quota", Label: "Storage quota", Value: "1 TiB", From: "office_milan"}) {
+		if len(v.Values) != 1 || !reflect.DeepEqual(v.Values[0], hub.PersonValue{Instance: "vault", App: "Vault", Key: "storage_quota", Label: "Storage quota", Value: "1 TiB", From: "office_milan", FromGroups: []string{"office_milan"}}) {
 			t.Errorf("values = %+v", v.Values)
 		}
 		// root: the default.
@@ -266,7 +267,7 @@ func TestPersonAppsRoute(t *testing.T) {
 		}
 		// dana (users_teams): the self_visible: false value an admin
 		// sees, which her own My apps never shows.
-		if b := strings.TrimSpace(mustDo(t, srv, "root", "GET", "/api/directory/users/dana/apps", "", 200)); b != `{"apps":[{"instance":"teams","name":"Teams","via":[{"group":"users_teams","until":null}],"until":null}],"values":[{"instance":"teams","app":"Teams","key":"cost_center","label":"Cost center","value":"CC-1","from":"default"}]}` {
+		if b := strings.TrimSpace(mustDo(t, srv, "root", "GET", "/api/directory/users/dana/apps", "", 200)); b != `{"apps":[{"instance":"teams","name":"Teams","via":[{"group":"users_teams","until":null}],"until":null}],"values":[{"instance":"teams","app":"Teams","key":"cost_center","label":"Cost center","value":"CC-1","from":"default","from_groups":[],"from_note":"default"}]}` {
 			t.Errorf("dana's apps = %s", b)
 		}
 		// erin, in no group: empty lists (never null).
@@ -378,5 +379,44 @@ func TestGroupUsesRoute(t *testing.T) {
 	}
 	if v := uses(e.hub, "office_milan"); len(v.Settings) != 0 {
 		t.Errorf("after the purge = %+v", v)
+	}
+}
+
+// TestAuditHistoryFields (§9.5): each entry keeps its old fields, byte
+// for byte, and carries the parsed ones beside them.
+func TestAuditHistoryFields(t *testing.T) {
+	e := newPeopleEnv(t)
+	auditFixture(t, e.s.Directory.Audit)
+	b := mustDo(t, e.hub, "root", "GET", "/api/directory/audit?user=dave", "", 200)
+	var got []directory.HistoryEntry
+	if err := json.Unmarshal([]byte(b), &got); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := e.s.Directory.RecentMatching(100, directory.AuditScan, func(directory.AuditEntry) bool { return true })
+	if err != nil {
+		t.Fatal(err)
+	}
+	byKey := map[string]directory.AuditEntry{}
+	for _, r := range raw {
+		byKey[r.Action+"@"+r.Target+"@"+r.Detail] = r
+	}
+	sync := false
+	for _, h := range got {
+		old, ok := byKey[h.Action+"@"+h.Target+"@"+h.Detail]
+		if !ok || old != h.AuditEntry {
+			t.Errorf("entry %+v: old fields changed (log has %+v)", h, old)
+		}
+		if want := directory.ParseHistory(old); !reflect.DeepEqual(h, want) {
+			t.Errorf("entry %+v, want %+v", h, want)
+		}
+		if h.Action == "group.sync" {
+			sync = true
+			if h.Kind != "group.sync" || h.Subject != "dave" || h.Group != "eng" || h.Joined == nil {
+				t.Errorf("sync entry %+v", h)
+			}
+		}
+	}
+	if !sync || len(got) == 0 {
+		t.Fatalf("answer %s", b)
 	}
 }

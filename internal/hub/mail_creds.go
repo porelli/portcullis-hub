@@ -104,7 +104,19 @@ type MailPasswordView struct {
 	Status string `json:"status"`
 	// VoidedReason says why a voided password ended (contract §19.9).
 	VoidedReason string `json:"voided_reason,omitempty"`
+	// State is Status and VoidedReason as one code (contract §19.9):
+	// active | unconfirmed | reset_by_restore | provider_changed. The new
+	// UI reads it; Status and VoidedReason stay for the old UI.
+	State string `json:"state"`
 }
+
+// MailPasswordView.State values.
+const (
+	MailPasswordActive          = "active"
+	MailPasswordUnconfirmed     = "unconfirmed"
+	MailPasswordResetByRestore  = "reset_by_restore"
+	MailPasswordProviderChanged = "provider_changed"
+)
 
 // MyMailView is GET /api/me/mail.
 type MyMailView struct {
@@ -208,22 +220,22 @@ func (h *Hub) MailPasswords(user, uuid string) []MailPasswordView {
 		if uuid == "" || c.UUID != uuid {
 			continue
 		}
-		status, why := "", ""
+		status, why, st := "", "", ""
 		switch {
 		case c.Active():
-			status = "active"
+			status, st = "active", MailPasswordActive
 		case c.Reason == state.MailCredentialReasonVoidRestore:
-			status, why = "voided", "reset by a restore"
+			status, why, st = "voided", "reset by a restore", MailPasswordResetByRestore
 		case c.Reason == state.MailCredentialReasonProviderChanged:
 			on := ""
 			if c.RevokedAt != nil {
 				on = c.RevokedAt.UTC().Format("2006-01-02")
 			}
-			status, why = "voided", "the mail server changed on "+on+": create a new mail password"
+			status, why, st = "voided", "the mail server changed on "+on+": create a new mail password", MailPasswordProviderChanged
 		default:
 			continue
 		}
-		out = append(out, MailPasswordView{ID: c.ID, Label: c.Label, CreatedAt: c.CreatedAt, ExpiresAt: c.ExpiresAt, Status: status, VoidedReason: why})
+		out = append(out, MailPasswordView{ID: c.ID, Label: c.Label, CreatedAt: c.CreatedAt, ExpiresAt: c.ExpiresAt, Status: status, VoidedReason: why, State: st})
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].CreatedAt.After(out[j].CreatedAt) })
 	return out
