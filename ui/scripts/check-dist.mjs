@@ -10,7 +10,9 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
 const distDir = join(__dirname, '..', 'dist');
-const apps = ['hub', 'people'];
+const apps = ['hub', 'people', 'vpn'];
+// Each app's path prefix (basePath): the VPN export lives under /vpn/.
+const bases = { hub: '', people: '', vpn: '/vpn' };
 const allowedExtensions = new Set([
   '.html',
   '.txt',
@@ -103,10 +105,16 @@ checkFiles(sharedDir, 'shared');
 
 // Every exported HTML file loads /freshauth-callback.js, then /theme-init.js, first in <head> (no CSP hash needed)
 for (const app of apps) {
-  for (const e of checkApp(join(distDir, app))) {
+  for (const e of checkApp(join(distDir, app), bases[app])) {
     console.error(`${app}/${e}`);
     hasError = true;
   }
+}
+
+// The people export never answers /vpn/: that is the VPN export's (Plan 9g).
+if (existsSync(join(distDir, 'people', 'vpn'))) {
+  console.error('people/vpn/ exists: /vpn/ is the VPN export (apps/vpn), never a people page');
+  hasError = true;
 }
 
 // Check that CSS contains utility classes and token definitions
@@ -121,7 +129,7 @@ for (const app of apps) {
     continue;
   }
 
-  const cssFiles = readdirSync(chunksDir).filter(f => f.endsWith('.css'));
+  const cssFiles = readdirSync(chunksDir).filter((f) => f.endsWith('.css'));
   if (cssFiles.length === 0) {
     console.error(`${app}: No CSS files found in chunks`);
     hasError = true;
@@ -129,7 +137,7 @@ for (const app of apps) {
   }
 
   // Read all CSS files
-  const allCSS = cssFiles.map(f => readFileSync(join(chunksDir, f), 'utf8')).join('\n');
+  const allCSS = cssFiles.map((f) => readFileSync(join(chunksDir, f), 'utf8')).join('\n');
 
   // Check for utility classes used in components
   const requiredUtilities = ['.bg-accent', '.bg-danger', '.text-text-muted'];
@@ -147,8 +155,10 @@ for (const app of apps) {
   }
 
   // Check for theme media query (with or without space after colon)
-  if (!allCSS.includes('@media (prefers-color-scheme:light)') &&
-      !allCSS.includes('@media (prefers-color-scheme: light)')) {
+  if (
+    !allCSS.includes('@media (prefers-color-scheme:light)') &&
+    !allCSS.includes('@media (prefers-color-scheme: light)')
+  ) {
     console.error(`${app}: Missing prefers-color-scheme light theme`);
     hasError = true;
   }
@@ -158,6 +168,6 @@ if (hasError) {
   process.exit(1);
 }
 
-console.log('✓ Both exports exist');
+console.log('✓ The three exports exist (hub, people, vpn)');
 console.log('✓ Every HTML file loads /freshauth-callback.js, then /theme-init.js, first in <head>');
 console.log('✓ CSS contains required utilities and tokens');

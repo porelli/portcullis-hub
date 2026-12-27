@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./vpn": "./src/vpn.ts",
     "./styles.css": "./src/styles.css"
   },
   "scripts": {

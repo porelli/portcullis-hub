@@ -25,121 +25,38 @@
  * server value is rendered as text.
  */
 import * as React from 'react';
+import { Eye, Loader2, Power, RefreshCw } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Eye, Loader2, Power, RefreshCw, TriangleAlert } from 'lucide-react';
 import { api, SessionLostError, type SessionImpersonation } from '@portcullis/api';
 import { useSessionQuery, SESSION_QUERY_KEY } from './session';
-import { READ_ONLY_REASON } from './session-context';
-import { safeURL } from '../lib/safe-url';
 import { BrandMark } from '../brand-mark';
+import { safeURL } from '../lib/safe-url';
+import {
+  BannerLine,
+  LinkBannerView,
+  LinkImpersonationBanner,
+  bannerClass,
+  reasonOf,
+  stopClass,
+  submitSignOut,
+  useNow,
+} from './banner-parts';
 
-const MINUTE = 60 * 1000;
-const RECHECK = 20 * 1000;
-
-/** Whole minutes left, rounded up, at least 1 while any time is left; 0 at or past the end. */
-export function minutesLeft(expiresAt: string, now: number): number {
-  const t = new Date(expiresAt).getTime();
-  if (Number.isNaN(t)) return 0;
-  const rem = t - now;
-  return rem <= 0 ? 0 : Math.max(1, Math.ceil(rem / MINUTE));
-}
-
-/** "<n> min left", or "ending…" at or past the end. */
-function leftText(expiresAt: string, now: number): string {
-  const n = minutesLeft(expiresAt, now);
-  return n > 0 ? `${n} min left` : 'ending…';
-}
-
-/** The admin's reason, or '' when there is none (then the line has no reason segment). */
-function reasonOf(imp: SessionImpersonation): string {
-  return typeof imp.reason === 'string' ? imp.reason : '';
-}
-
-/** The banner line's parts, shared by bannerText and the JSX. */
-function bannerParts(imp: SessionImpersonation, now: number) {
-  const reason = reasonOf(imp);
-  const left = leftText(imp.expires_at, now);
-  return { target: imp.target, admin: imp.admin, reason, left };
-}
-
-/** The banner's fixed line (D43), as text: what data-imp-msg reads (without the Stop button). */
-export function bannerText(imp: SessionImpersonation, now: number): string {
-  const { target, admin, reason, left } = bannerParts(imp, now);
-  const why = reason ? ` · reason “${reason}”` : '';
-  return `You are signed in as ${target} (by ${admin})${why} · ${left}`;
-}
-
-/** The end time as HH:MM UTC (impersonation times are UTC: notes ambiguity 7), or null. */
-function untilText(expiresAt: string): string | null {
-  const t = new Date(expiresAt);
-  if (Number.isNaN(t.getTime())) return null;
-  return `${t.toISOString().slice(11, 16)} UTC`;
-}
-
-/**
- * The strict-origin referrer meta, once: the people and Hub listeners answer
- * Referrer-Policy no-referrer, so a cross-origin POST would say "Origin:
- * null", which core's sign-out guard refuses. With it the POST carries this
- * page's origin (never a path or query).
- */
-export function addReferrerMeta() {
-  if (document.head.querySelector('meta[data-imp-referrer]')) return;
-  const meta = document.createElement('meta');
-  meta.name = 'referrer';
-  meta.content = 'strict-origin';
-  meta.setAttribute('data-imp-referrer', '');
-  document.head.appendChild(meta);
-}
-
-/**
- * oauth2-proxy's sign-out, as the site bar does it: a POST form with no
- * fields (enctype text/plain), right after a strict-origin referrer meta so
- * core's sign-out guard sees this page's origin.
- */
-export function submitSignOut(url: string) {
-  addReferrerMeta();
-  const form = document.createElement('form');
-  form.method = 'post';
-  form.action = url;
-  form.enctype = 'text/plain';
-  form.setAttribute('data-imp-signout', '');
-  document.body.appendChild(form);
-  form.submit();
-}
+// The parts with no API call live in banner-parts.tsx (the VPN page's bundle uses only those).
+export {
+  minutesLeft,
+  bannerText,
+  addReferrerMeta,
+  submitSignOut,
+  peopleStopURL,
+  LinkImpersonationBanner,
+} from './banner-parts';
 
 function errorMessage(error: unknown, status: number): string {
   if (error && typeof error === 'object' && 'error' in error && typeof error.error === 'string' && error.error) {
     return error.error;
   }
   return `HTTP ${status}`;
-}
-
-const isHidden = () => typeof document !== 'undefined' && document.visibilityState === 'hidden';
-
-/**
- * The clock the banner counts with: it ticks on the minute of what's left,
- * and every RECHECK once it's ending. A tick at or past the end calls
- * `onEnding` (the session is asked again), except while the tab is hidden
- * (polling pauses then; the next visible tick asks). Mounting never asks:
- * the session was just read.
- */
-function useNow(expiresAt: string, onEnding: () => void): number {
-  const [now, setNow] = React.useState(() => Date.now());
-  const ask = React.useRef(onEnding);
-  React.useEffect(() => {
-    ask.current = onEnding;
-  });
-  React.useEffect(() => {
-    const rem = new Date(expiresAt).getTime() - now;
-    const wait = rem > 0 ? rem % MINUTE || MINUTE : RECHECK;
-    const id = setTimeout(() => {
-      const t = Date.now();
-      setNow(t);
-      if (minutesLeft(expiresAt, t) === 0 && !isHidden()) ask.current();
-    }, wait);
-    return () => clearTimeout(id);
-  }, [expiresAt, now]);
-  return now;
 }
 
 /**
@@ -211,41 +128,48 @@ export function useStopImpersonation() {
   return { stop, busy, message };
 }
 
-/**
- * The people listener's Stop page for this session's people_url (the
- * session carries it with a trailing slash; one is added if missing), or ''
- * when people_url isn't a usable absolute http(s) URL.
- */
-export function peopleStopURL(peopleURL: string): string {
-  const base = safeURL(peopleURL);
-  if (!base) return '';
-  return base.replace(/\/*$/, '/') + 'impersonation/stop/';
-}
-
-const stopClass =
-  'inline-flex shrink-0 items-center justify-center rounded border border-warn-fg px-4 font-medium hover:bg-warn-fg/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-50';
-
-const bannerClass =
-  'flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-warn bg-warn px-4 py-2 text-sm text-warn-fg';
-
 /** A failed read's reason, as text ("the Hub didn’t answer" without one). */
 function readReason(error: unknown): string {
   return error instanceof Error && error.message ? error.message : 'the Hub didn’t answer';
 }
 
+export interface ImpersonationBannerProps {
+  /**
+   * 'link': Stop is a link to the people Stop page (as on the Hub), read
+   * from the chrome's facts (ChromeContext) and never from /api/session
+   * (LinkImpersonationBanner; the VPN page imports that one directly, so
+   * its bundle has no stop call). It must sit below the provider of those
+   * facts. Default: the session's listener decides (people POSTs the stop,
+   * the Hub links).
+   */
+  stop?: 'post' | 'link';
+}
+
 /**
- * The banner. It reads useSessionQuery() (not useSession), so it can sit
- * outside SessionProvider's gate (the people app's AppProviders slot) and
- * draw the unknown state when the session read fails. A lost session is
- * not unknown (the client is reloading the page).
+ * The banner. By default it reads useSessionQuery() (not useSession), so it
+ * can sit outside SessionProvider's gate (the people app's AppProviders
+ * slot) and draw the unknown state when the session read fails. A lost
+ * session is not unknown (the client is reloading the page).
  */
-export function ImpersonationBanner() {
+export function ImpersonationBanner({ stop }: ImpersonationBannerProps = {}) {
+  if (stop === 'link') return <LinkImpersonationBanner />;
+  return <SessionBanner />;
+}
+
+function SessionBanner() {
   const query = useSessionQuery();
+  const queryClient = useQueryClient();
+  const reread = React.useCallback(
+    () => void queryClient.invalidateQueries({ queryKey: SESSION_QUERY_KEY }),
+    [queryClient]
+  );
   const session = query.data;
   if (session) {
     const imp = session.impersonation;
     if (!imp) return null;
-    return <Banner imp={imp} listener={session.listener} peopleURL={session.people_url} />;
+    // The stop endpoint is a people-listener route: on the Hub, Stop goes to the people Stop page.
+    if (session.listener === 'hub') return <LinkBannerView imp={imp} peopleURL={session.people_url} reread={reread} />;
+    return <PostBanner imp={imp} reread={reread} />;
   }
   if (query.isError && !(query.error instanceof SessionLostError)) {
     return (
@@ -263,20 +187,8 @@ export function ImpersonationBanner() {
   return null;
 }
 
-function Banner({
-  imp,
-  listener,
-  peopleURL,
-}: {
-  imp: SessionImpersonation;
-  listener: 'hub' | 'people';
-  peopleURL: string;
-}) {
-  const queryClient = useQueryClient();
-  const reread = React.useCallback(
-    () => void queryClient.invalidateQueries({ queryKey: SESSION_QUERY_KEY }),
-    [queryClient]
-  );
+/** The people listener's banner: the line, or what Stop came to, then Stop (the POST). */
+function PostBanner({ imp, reread }: { imp: SessionImpersonation; reread: () => void }) {
   // Ending: ask the Hub again on each RECHECK tick; the banner goes when it answers none.
   const now = useNow(imp.expires_at, reread);
   const { stop, busy, message } = useStopImpersonation();
@@ -295,56 +207,12 @@ function Banner({
     reread();
   }
 
-  const { target, admin, reason, left } = bannerParts(imp, now);
-  const line = (
-    <>
-      You are signed in as <b>{target}</b> ({`by ${admin}`}){reason && <> · reason “{reason}”</>} · {left}
-    </>
-  );
-
-  if (listener === 'hub') {
-    // The stop endpoint is a people-listener route: on the Hub, Stop goes to the people Stop page.
-    const hubStop = peopleStopURL(peopleURL);
-    const until = untilText(imp.expires_at);
-    return (
-      <div id="pc-imp-banner" role="alert" data-imp-text="" className={bannerClass}>
-        <TriangleAlert className="h-4 w-4 shrink-0" aria-hidden="true" />
-        <span className="min-w-0 flex-1">
-          <span data-imp-msg="">{line}</span>
-          {until && <span> · until {until}</span>}
-          <span className="block font-medium">{READ_ONLY_REASON}</span>
-        </span>
-        {!hubStop && (
-          <span role="status" className="text-sm">
-            Stop it on the people page.
-          </span>
-        )}
-        {hubStop ? (
-          <a id="pc-imp-stop" href={hubStop} className={stopClass} style={{ minHeight: 'var(--pc-touch)' }}>
-            Stop
-          </a>
-        ) : (
-          <button
-            id="pc-imp-stop"
-            type="button"
-            disabled
-            className={stopClass}
-            style={{ minHeight: 'var(--pc-touch)' }}
-          >
-            Stop
-          </button>
-        )}
-      </div>
-    );
-  }
-
-  // The people listener: the line, or what Stop came to, then Stop.
   const shown = busy || outcome !== null ? message : '';
   return (
     <div id="pc-imp-banner" role="alert" data-imp-text="" className={bannerClass}>
       <Eye className="h-4 w-4 shrink-0" aria-hidden="true" />
       <span data-imp-msg="" className="min-w-0 flex-1">
-        {shown || line}
+        {shown || <BannerLine imp={imp} now={now} />}
       </span>
       {!ended && (
         <button
