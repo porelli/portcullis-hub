@@ -1,0 +1,9 @@
+{
+  "mail": "on",
+  "kubernetes": false,
+  "domains": [
+    { "name": "example.org", "state": "on" },
+    { "name": "family.example.org", "state": "on" }
+  ],
+  "lists": [{ "group": "family", "address": "family@example.org", "domain": "example.org", "posting": "members" }]
+}

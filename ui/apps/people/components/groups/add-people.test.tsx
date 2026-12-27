@@ -62,7 +62,7 @@ describe('AddPeople', () => {
         <Away />
       </>
     );
-    await screen.findByRole('heading', { name: 'Add people' });
+    expect(await screen.findByRole('heading', { name: 'Add people' })).toHaveAttribute('id', 'pd-gp-add-h');
     expect(pick()).toHaveAttribute('data-on', 'pick-input');
     expect(submit()).toHaveTextContent(/^Add$/);
     // Already a member: not a candidate.
@@ -94,6 +94,7 @@ describe('AddPeople', () => {
     expect(r.container.querySelectorAll('.pd-pick-pending')).toHaveLength(2);
 
     // A chip's ✕ drops it.
+    expect(screen.getByRole('button', { name: 'Don’t add carol' })).toHaveAttribute('data-act', 'pick-remove');
     await userEvent.click(screen.getByRole('button', { name: 'Don’t add carol' }));
     expect(submit()).toHaveTextContent('Add 1 person');
     await userEvent.click(screen.getByRole('button', { name: 'away' }));
@@ -123,6 +124,8 @@ describe('AddPeople', () => {
     await userEvent.click(submit());
     expect(screen.getByRole('alert')).toHaveTextContent(`${NEXTCLOUD} is rule-based: adding by hand needs a reason`);
     expect(document.activeElement).toBe(document.getElementById('pd-gp-reason'));
+    expect(document.getElementById('pd-gp-reason')).toHaveAttribute('data-on', 'pick-reason');
+    expect(document.getElementById('pd-gp-until')).toHaveAttribute('data-on', 'pick-until');
     expect(s.writes()).toEqual([]);
     await userEvent.type(document.getElementById('pd-gp-reason') as HTMLElement, 'covers the photos');
     await userEvent.type(document.getElementById('pd-gp-until') as HTMLElement, '2030-01-31T18:00');

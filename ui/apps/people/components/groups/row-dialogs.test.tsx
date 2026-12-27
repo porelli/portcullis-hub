@@ -49,6 +49,7 @@ describe('row dialogs', () => {
     await waitFor(() => expect(document.activeElement).toBe(within(dlg).getByRole('button', { name: 'Cancel' })));
     expect(document.getElementById('pk-reason')).toHaveAttribute('maxlength', '500');
     expect(within(dlg).getByText(/your time: Europe\/Rome/)).toBeInTheDocument();
+    expect(within(dlg).getByRole('button', { name: 'Keep out' })).toHaveAttribute('data-act', 'keepout-save');
     await userEvent.click(within(dlg).getByRole('button', { name: 'Keep out' }));
     expect(within(dlg).getByRole('alert')).toHaveTextContent('Keeping someone out needs a reason.');
     expect(s.writes()).toEqual([]);
@@ -81,6 +82,8 @@ describe('row dialogs', () => {
     expect(dlg).toHaveTextContent(/Now: .*2027/);
     const until = document.getElementById('pe-until') as HTMLInputElement;
     expect(until.value).toBe('2027-01-06T17:00');
+    expect(within(dlg).getByRole('button', { name: 'Set end' })).toHaveAttribute('data-act', 'end-save');
+    expect(within(dlg).getByRole('button', { name: 'No end' })).toHaveAttribute('data-act', 'end-clear');
     await userEvent.clear(until);
     await userEvent.click(within(dlg).getByRole('button', { name: 'Set end' }));
     expect(within(dlg).getByRole('alert')).toHaveTextContent('Pick a date and time first.');

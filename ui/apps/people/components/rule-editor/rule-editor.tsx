@@ -226,7 +226,11 @@ function ErrorLine({ err, text }: { err: RuleError; text: string }) {
   if (lineEnd < 0) lineEnd = text.length;
   const stop = Math.min(end, lineEnd);
   return (
-    <pre className="overflow-x-auto rounded border border-danger bg-surface-2 p-2 font-mono text-sm whitespace-pre text-danger-text">
+    // Focusable: it scrolls sideways on a long line (keyboard users scroll it too).
+    <pre
+      tabIndex={0}
+      className="overflow-x-auto rounded border border-danger bg-surface-2 p-2 font-mono text-sm whitespace-pre text-danger-text"
+    >
       {text.slice(lineStart, start)}
       <mark className="bg-transparent text-danger-text underline decoration-wavy decoration-2 underline-offset-4">
         {text.slice(start, stop) || ' '}
