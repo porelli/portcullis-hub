@@ -12,8 +12,8 @@ import (
 // static Next.js pages get from the Hub instead of Go template data, on
 // both listeners. It holds no token or secret of any kind.
 
-// pageValues are the runtime values every page gets: index.html's and
-// people.html's template data and GET /api/session's base (one source).
+// pageValues are the runtime values every page gets: GET /api/session's
+// base (the static exports read them from there).
 type pageValues struct {
 	// Domain is the configured main domain ("" without a Hub).
 	Domain string

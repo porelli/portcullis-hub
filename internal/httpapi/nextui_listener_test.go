@@ -196,6 +196,11 @@ func TestNextUIStopSignOutCSP(t *testing.T) {
 		if got := r.Header.Get("Content-Security-Policy"); got != c.want {
 			t.Errorf("GET %s: CSP = %q, want %q", c.path, got, c.want)
 		}
+		// Every HTML answer is also X-Frame-Options: DENY (the old Stop
+		// page's header, for browsers that ignore frame-ancestors).
+		if got := r.Header.Get("X-Frame-Options"); got != "DENY" {
+			t.Errorf("GET %s: X-Frame-Options = %q, want DENY", c.path, got)
+		}
 	}
 }
 
