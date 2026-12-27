@@ -231,6 +231,21 @@ describe('hub header', () => {
     expect(item.closest('form')).toBeNull();
   });
 
+  it.each(['', 'javascript:alert(1)'])(
+    'hub header with an unusable people_url %j: the user menu has no links into the people app',
+    async (people_url) => {
+      renderHub(makeSession({ ...HUB_SESSION, people_url }));
+      await userEvent.click(await screen.findByRole('button', { name: /alice/ }));
+      const menu = await screen.findByRole('menu');
+      expect(
+        within(menu)
+          .getAllByRole('menuitem')
+          .map((i) => i.textContent)
+      ).toEqual(['Sign out']);
+      expect(within(menu).queryByRole('link')).toBeNull();
+    }
+  );
+
   it('runtime badge', async () => {
     // Hidden (not drawn) until /api/runtime answers; read once.
     let answer!: (r: Response) => void;
