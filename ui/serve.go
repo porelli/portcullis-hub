@@ -362,6 +362,10 @@ func (h *handler) serveFile(w http.ResponseWriter, r *http.Request, name string,
 	}
 	if path.Ext(name) == ".html" {
 		hd.Set("Content-Security-Policy", h.csp(name))
+		// Every page, not only the strict ones: frame-ancestors 'none'
+		// says the same, this is for browsers that ignore it (the old
+		// Stop page had it).
+		hd.Set("X-Frame-Options", "DENY")
 	}
 	hd.Set("Content-Length", strconv.Itoa(len(data)))
 	w.WriteHeader(code)

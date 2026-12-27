@@ -8,8 +8,8 @@ import { hoistThemeInit } from '../../../scripts/hoist-theme-init.mjs';
 /**
  * The export as the build ships it: Next puts meta charset, its stylesheet
  * and its async chunks ahead of the layout's <head> children, then
- * scripts/hoist-theme-init.mjs moves /freshauth-callback.js, then
- * /theme-init.js, right after meta charset.
+ * scripts/hoist-theme-init.mjs puts the no-referrer meta, then moves
+ * /freshauth-callback.js, then /theme-init.js, right after meta charset.
  */
 const asExported = (html: string) =>
   hoistThemeInit(
@@ -30,7 +30,10 @@ let root: Root | null = null;
 beforeEach(() => {
   // The session request stays pending: the shell shows its loading state on
   // both the server render and the first client render.
-  vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})));
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(() => new Promise(() => {}))
+  );
   vi.stubGlobal(
     'matchMedia',
     vi.fn((query: string) => ({
@@ -67,7 +70,11 @@ describe('people root layout', () => {
   });
 
   it('hydrates without a warning after theme-init set data-theme on <html> (script hoisted as exported)', async () => {
-    const { errors, root: r, html } = await hydrateDocument(
+    const {
+      errors,
+      root: r,
+      html,
+    } = await hydrateDocument(
       <RootLayout>page</RootLayout>,
       () => {
         document.documentElement.dataset.theme = 'light';
@@ -75,7 +82,7 @@ describe('people root layout', () => {
       asExported
     );
     expect(html).toContain(
-      '<head><meta charSet="utf-8"/><script src="/freshauth-callback.js"></script><script src="/theme-init.js"></script><link rel="stylesheet"'
+      '<head><meta charSet="utf-8"/><meta name="referrer" content="no-referrer"/><script src="/freshauth-callback.js"></script><script src="/theme-init.js"></script><link rel="stylesheet"'
     );
     root = r;
     expect(errors).toEqual([]);

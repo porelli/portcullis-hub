@@ -77,7 +77,7 @@ describe('check-offvpn', () => {
     );
     const out = hoistThemeInit(html, '/vpn');
     expect(out).toContain(
-      '<meta charset="utf-8"><script src="/vpn/freshauth-callback.js"></script><script src="/vpn/theme-init.js"></script><link'
+      '<meta charset="utf-8"><meta name="referrer" content="no-referrer"/><script src="/vpn/freshauth-callback.js"></script><script src="/vpn/theme-init.js"></script><link'
     );
     expect(checkHtml(out, '/vpn')).toEqual([]);
     expect(checkHtml(out)).toEqual([

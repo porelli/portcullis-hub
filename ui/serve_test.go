@@ -375,8 +375,8 @@ func TestSignOutOrigins(t *testing.T) {
 // TestStrictConfirmPage (Plan 8 Task 1): the confirm page and its
 // payloads are no-store and X-Frame-Options: DENY; its HTML's form-action
 // is 'none' on the Hub app and exactly the sign-out origins on the people
-// app (never 'self'), with the hash-only script-src; every other page is
-// unchanged.
+// app (never 'self'), with the hash-only script-src; every other page
+// keeps no-cache and form-action 'self'.
 func TestStrictConfirmPage(t *testing.T) {
 	const h1 = "sha256-2SmKENGwc1g33EvYXaxkGw887yekfl1TpU8vP1svz/o="
 	opts := Options{SignOutOrigins: func() []string {
@@ -419,9 +419,10 @@ func TestStrictConfirmPage(t *testing.T) {
 				t.Errorf("%s %s: CSP = %q, want %q", app, target, v, want)
 			}
 		}
-		// Other pages: unchanged.
+		// Other pages: no-cache and form-action 'self' (X-Frame-Options:
+		// DENY like every HTML answer).
 		rr := get("/")
-		if rr.Header().Get("Cache-Control") != "no-cache" || rr.Header().Get("X-Frame-Options") != "" ||
+		if rr.Header().Get("Cache-Control") != "no-cache" || rr.Header().Get("X-Frame-Options") != "DENY" ||
 			!strings.Contains(rr.Header().Get("Content-Security-Policy"), "form-action 'self'") {
 			t.Errorf("%s /: %v", app, rr.Header())
 		}

@@ -13,8 +13,8 @@ import { hoistThemeInit } from '../../../scripts/hoist-theme-init.mjs';
 /**
  * The export as the build ships it: Next puts meta charset, its stylesheet
  * and its async chunks ahead of the layout's <head> children, then
- * scripts/hoist-theme-init.mjs moves /freshauth-callback.js, then
- * /theme-init.js, right after meta charset.
+ * scripts/hoist-theme-init.mjs puts the no-referrer meta, then moves
+ * /freshauth-callback.js, then /theme-init.js, right after meta charset.
  */
 const asExported = (html: string) =>
   hoistThemeInit(
@@ -87,7 +87,7 @@ describe('hub root layout', () => {
       asExported
     );
     expect(html).toContain(
-      '<head><meta charSet="utf-8"/><script src="/freshauth-callback.js"></script><script src="/theme-init.js"></script><link rel="stylesheet"'
+      '<head><meta charSet="utf-8"/><meta name="referrer" content="no-referrer"/><script src="/freshauth-callback.js"></script><script src="/theme-init.js"></script><link rel="stylesheet"'
     );
     root = r;
     expect(errors).toEqual([]);
