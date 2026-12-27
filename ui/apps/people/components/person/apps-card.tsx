@@ -39,7 +39,8 @@ function GroupLink({ name }: { name: string }) {
   );
 }
 
-function HubLink({ path, children }: { path: string; children: React.ReactNode }) {
+/** A link to a Hub page in a new tab (text alone when hub_url isn't safe). The group pages (9c) use it too. */
+export function HubLink({ path, children }: { path: string; children: React.ReactNode }) {
   const session = useSession();
   const href = hubHref(session, path);
   if (!href) return <>{children}</>;

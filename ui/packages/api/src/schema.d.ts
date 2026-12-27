@@ -472,6 +472,10 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
+        /**
+         * Make a group a mail list, or stop it
+         * @description Contract §19.9: enabled makes the group a list at <group>@<domain> (posting members, the default, or anyone); not enabled stops it (domain and posting empty). 409 when the address is taken or mail isn't on for the primary domain. On both listeners (the people listener: a group page's Mail list); admins only; audited mail.list.
+         */
         put: operations["putDirectoryGroupsByGroupMailList"];
         post?: never;
         delete?: never;
@@ -2694,7 +2698,7 @@ export interface paths {
         };
         /**
          * Settings → Mail
-         * @description Contract §19.9: the Hub's own mail settings (also with mail off), the bounds the save checks, and the Hub listener's fresh sign-in parameters. The relay password is never returned (password_set). Admins only; Cache-Control no-store.
+         * @description Contract §19.9: the Hub's own mail settings (also with mail off), the bounds the save checks, and the Hub listener's fresh sign-in parameters. The relay password is never returned (password_set). On the people listener the answer is GroupMailView only (a group page's Mail list). Admins only; Cache-Control no-store.
          */
         get: operations["getMailSettings"];
         /**
@@ -4936,6 +4940,32 @@ export interface components {
             /** @description zone_signing_needs_confirm: the zone to name in confirm_zone_signing. */
             zone?: string;
         };
+        /** @description GET /api/directory/groups/{group}/uses (contract §9.7): the apps whose access, admin or privileged group it is, the setting rows and group records naming it, the delegated permissions it holds and its SSH grants in words. Every list is always present. */
+        GroupUsesView: {
+            apps: {
+                instance: string;
+                name: string;
+                /** @description access, admin or privileged */
+                role: string;
+            }[];
+            settings: {
+                instance: string;
+                app: string;
+                key: string;
+                label: string;
+                /** @description person, group or instance */
+                scope: string;
+                value: string;
+            }[];
+            permissions: string[];
+            ssh: string[];
+        };
+        /** @description A rule that doesn't parse (contract §9.7): the message, the 1-based byte column it names and end, the byte column just after the offending span (column < end ≤ len(text) + 1; column == end only at the end of the text). An invalid tree (expr) has column and end 0. */
+        RuleParseError: {
+            error: string;
+            column: number;
+            end: number;
+        };
         /** @description POST /api/instances' body (contract §11.9 "Create body"). */
         InstanceCreateBody: {
             template: string;
@@ -6270,6 +6300,29 @@ export interface components {
             id?: string;
             group: string;
             bytes: number;
+        };
+        /** @description PUT /api/directory/groups/{group}/mail-list's body (contract §19.9). */
+        GroupMailListBody: {
+            enabled: boolean;
+            /** @description The list's domain (empty when stopping). */
+            domain: string;
+            /**
+             * @description Who may post (empty: members).
+             * @enum {string}
+             */
+            posting: "" | "members" | "anyone";
+        };
+        /** @description GET /api/mail/settings on the people listener (contract §19.9, a group page's Mail list): the feature's state, the domains' names and states and the group lists; never the relay, quotas, a pending removal or fresh sign-in parameters. */
+        GroupMailView: {
+            /** @enum {string} */
+            mail: "on" | "off";
+            kubernetes: boolean;
+            domains: {
+                name: string;
+                /** @enum {string} */
+                state: "on" | "draining" | "off";
+            }[];
+            lists: components["schemas"]["MailListView"][];
         };
         /** @description A group made a list. */
         MailListView: {
@@ -10626,6 +10679,16 @@ export interface operations {
                     "application/json": unknown;
                 };
             };
+            /** @description A rule text that doesn't parse (RuleParseError; an invalid tree has column and end 0), or any other refusal as text. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleParseError"];
+                    "text/plain": string;
+                };
+            };
             /** @description An error */
             default: {
                 headers: {
@@ -10661,6 +10724,16 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description A rule text that doesn't parse (RuleParseError; an invalid tree has column and end 0), or any other refusal as text. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleParseError"];
+                    "text/plain": string;
                 };
             };
             /** @description An error */
@@ -10756,20 +10829,18 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": components["schemas"]["GroupMailListBody"];
             };
         };
         responses: {
-            /** @description OK (schema todo) */
-            200: {
+            /** @description Saved. */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": unknown;
-                };
+                content?: never;
             };
             /** @description An error */
             default: {
@@ -10917,6 +10988,16 @@ export interface operations {
                     "application/json": unknown;
                 };
             };
+            /** @description A rule text that doesn't parse (RuleParseError; an invalid tree has column and end 0), or any other refusal as text. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleParseError"];
+                    "text/plain": string;
+                };
+            };
             /** @description An error */
             default: {
                 headers: {
@@ -10941,13 +11022,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
+            /** @description What uses the group (administrators only). */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["GroupUsesView"];
                 };
             };
             /** @description An error */
@@ -11159,6 +11240,16 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description A rule text that doesn't parse (RuleParseError; an invalid tree has column and end 0), or any other refusal as text. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleParseError"];
+                    "text/plain": string;
                 };
             };
             /** @description An error */
@@ -15483,13 +15574,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The mail settings. */
+            /** @description The mail settings (the people listener's GroupMailView). */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MailSettingsGetView"];
+                    "application/json": components["schemas"]["MailSettingsGetView"] | components["schemas"]["GroupMailView"];
                 };
             };
             /** @description An error */

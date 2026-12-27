@@ -56,6 +56,14 @@ func TestMailRoutesAdminOnly(t *testing.T) {
 		if r, _ := doAs(t, e.hub, "bob", rt[0], rt[1], rt[2]); r.StatusCode != 403 {
 			t.Errorf("holder %s %s = %d", rt[0], rt[1], r.StatusCode)
 		}
+		// A group page's two mail list routes are on people too
+		// (TestGroupMailRoutesOnPeople); none of the others.
+		if slices.Contains(peopleGroupMailRoutes, rt[0]+" "+strings.Replace(rt[1], "/hr/", "/{group}/", 1)) {
+			if r, _ := doAs(t, e.people, "bob", rt[0], rt[1], rt[2]); r.StatusCode != 403 {
+				t.Errorf("people listener holder %s %s = %d", rt[0], rt[1], r.StatusCode)
+			}
+			continue
+		}
 		if r, _ := doAs(t, e.people, "root", rt[0], rt[1], rt[2]); r.StatusCode != 404 {
 			t.Errorf("people listener %s %s = %d", rt[0], rt[1], r.StatusCode)
 		}

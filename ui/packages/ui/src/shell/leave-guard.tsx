@@ -19,6 +19,15 @@ import { confirm } from '../confirm-dialog';
 interface Source {
   dirty: boolean;
   name: string;
+  words?: LeaveWords;
+}
+
+/** A source's own dialog words (Plan 9c's pending picks), in place of "Leave <name>?". */
+export interface LeaveWords {
+  title: string;
+  body: string;
+  /** The leave button's label (not red: nothing saved is lost). */
+  leave: string;
 }
 
 interface Guard {
@@ -71,7 +80,10 @@ function popSlot(): PopSlot | null {
 popSlot();
 
 /** The dialog's words: the old UI's 'Leave <name>? Its unsaved changes are lost.' */
-function askLeave(name: string): Promise<boolean> {
+function askLeave(name: string, words?: LeaveWords): Promise<boolean> {
+  if (words) {
+    return confirm({ title: words.title, body: words.body, cancelLabel: 'Stay', confirmLabel: words.leave });
+  }
   return confirm({
     title: 'Leave ' + name + '?',
     body: 'Its unsaved changes are lost.',
@@ -110,8 +122,8 @@ export function LeaveGuardProvider({ children }: { children: React.ReactNode }) 
   const passing = React.useRef(false);
 
   const guard = React.useMemo<Guard>(() => {
-    const dirtyName = () => {
-      for (const s of sources.current.values()) if (s.dirty) return s.name;
+    const dirtySource = () => {
+      for (const s of sources.current.values()) if (s.dirty) return s;
       return null;
     };
     const snap = () => {
@@ -138,12 +150,12 @@ export function LeaveGuardProvider({ children }: { children: React.ReactNode }) 
         // this refreshes what Stay restores (unguarded code may have run
         // router.replace without a source re-rendering).
         if (kind === 'nav') snap();
-        const name = dirtyName();
-        if (name === null) return true;
+        const src = dirtySource();
+        if (src === null) return true;
         if (asking.current) return false;
         asking.current = kind;
         try {
-          return await askLeave(name);
+          return await askLeave(src.name, src.words);
         } finally {
           asking.current = null;
         }
@@ -235,20 +247,25 @@ export function LeaveGuardProvider({ children }: { children: React.ReactNode }) 
 
 /**
  * Registers a source of unsaved work under key while dirty; it unregisters
- * when clean or unmounted. name is what the dialog says ("Leave <name>?").
+ * when clean or unmounted. name is what the dialog says ("Leave <name>?");
+ * words, when given, are the dialog's own title, text and leave label.
  * Outside a LeaveGuardProvider it does nothing.
  */
-export function useLeaveGuard(key: string, dirty: boolean, name: string): void {
+export function useLeaveGuard(key: string, dirty: boolean, name: string, words?: LeaveWords): void {
   const guard = React.useContext(GuardContext);
+  const title = words?.title;
+  const body = words?.body;
+  const leave = words?.leave;
   React.useEffect(() => {
     if (!guard) return;
     if (!dirty) {
       guard.remove(key);
       return;
     }
-    guard.set(key, { dirty, name });
+    const w = title !== undefined && body !== undefined && leave !== undefined ? { title, body, leave } : undefined;
+    guard.set(key, { dirty, name, words: w });
     return () => guard.remove(key);
-  }, [guard, key, dirty, name]);
+  }, [guard, key, dirty, name, title, body, leave]);
   // Every render of a source: the URL it is on now (router.replace of a
   // tab or a filter re-renders it), what Stay restores after a pop.
   React.useEffect(() => {

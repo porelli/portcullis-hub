@@ -723,6 +723,15 @@ paths:
           content:
             application/json:
               schema: {}
+        "400":
+          description: >-
+            A rule text that doesn't parse (RuleParseError; an invalid
+            tree has column and end 0), or any other refusal as text.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/RuleParseError"}
+            text/plain:
+              schema: {type: string}
         default:
           description: An error
           headers:
@@ -750,6 +759,15 @@ paths:
           content:
             application/json:
               schema: {}
+        "400":
+          description: >-
+            A rule text that doesn't parse (RuleParseError; an invalid
+            tree has column and end 0), or any other refusal as text.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/RuleParseError"}
+            text/plain:
+              schema: {type: string}
         default:
           description: An error
           headers:
@@ -812,21 +830,24 @@ paths:
     put:
       operationId: putDirectoryGroupsByGroupMailList
       tags: [people]
-      x-portcullis-listener: hub
-      x-portcullis-schema: todo
+      x-portcullis-listener: both
+      summary: Make a group a mail list, or stop it
+      description: >-
+        Contract §19.9: enabled makes the group a list at <group>@<domain>
+        (posting members, the default, or anyone); not enabled stops it (domain
+        and posting empty). 409 when the address is taken or mail isn't on for
+        the primary domain. On both listeners (the people listener: a group
+        page's Mail list); admins only; audited mail.list.
       parameters:
         - {name: group, in: path, required: true, schema: {type: string}}
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
-            schema: {}
+            schema: {$ref: "#/components/schemas/GroupMailListBody"}
       responses:
-        "200":
-          description: OK (schema todo)
-          content:
-            application/json:
-              schema: {}
+        "204":
+          description: Saved.
         default:
           description: An error
           headers:
@@ -932,6 +953,15 @@ paths:
           content:
             application/json:
               schema: {}
+        "400":
+          description: >-
+            A rule text that doesn't parse (RuleParseError; an invalid
+            tree has column and end 0), or any other refusal as text.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/RuleParseError"}
+            text/plain:
+              schema: {type: string}
         default:
           description: An error
           headers:
@@ -945,15 +975,14 @@ paths:
       operationId: getDirectoryGroupsByGroupUses
       tags: [people]
       x-portcullis-listener: both
-      x-portcullis-schema: todo
       parameters:
         - {name: group, in: path, required: true, schema: {type: string}}
       responses:
         "200":
-          description: OK (schema todo)
+          description: What uses the group (administrators only).
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/GroupUsesView"}
         default:
           description: An error
           headers:
@@ -1118,6 +1147,15 @@ paths:
           content:
             application/json:
               schema: {}
+        "400":
+          description: >-
+            A rule text that doesn't parse (RuleParseError; an invalid
+            tree has column and end 0), or any other refusal as text.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/RuleParseError"}
+            text/plain:
+              schema: {type: string}
         default:
           description: An error
           headers:
@@ -4604,19 +4642,23 @@ paths:
     get:
       operationId: getMailSettings
       tags: [mail]
-      x-portcullis-listener: hub
+      x-portcullis-listener: both
       summary: Settings → Mail
       description: >-
         Contract §19.9: the Hub's own mail settings (also with mail off), the
         bounds the save checks, and the Hub listener's fresh sign-in parameters.
-        The relay password is never returned (password_set). Admins only;
-        Cache-Control no-store.
+        The relay password is never returned (password_set). On the people
+        listener the answer is GroupMailView only (a group page's Mail list).
+        Admins only; Cache-Control no-store.
       responses:
         "200":
-          description: The mail settings.
+          description: The mail settings (the people listener's GroupMailView).
           content:
             application/json:
-              schema: {$ref: "#/components/schemas/MailSettingsGetView"}
+              schema:
+                oneOf:
+                  - {$ref: "#/components/schemas/MailSettingsGetView"}
+                  - {$ref: "#/components/schemas/GroupMailView"}
         default:
           description: An error
           headers:
@@ -8479,6 +8521,55 @@ components:
         rolled_back: {type: boolean, description: "OpError: the previous state was put back."}
         zone: {type: string, description: "zone_signing_needs_confirm: the zone to name in confirm_zone_signing."}
       required: [error]
+    GroupUsesView:
+      type: object
+      description: >-
+        GET /api/directory/groups/{group}/uses (contract §9.7): the apps
+        whose access, admin or privileged group it is, the setting rows and
+        group records naming it, the delegated permissions it holds and its
+        SSH grants in words. Every list is always present.
+      additionalProperties: false
+      properties:
+        apps:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              instance: {type: string}
+              name: {type: string}
+              role: {type: string, description: "access, admin or privileged"}
+            required: [instance, name, role]
+        settings:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              instance: {type: string}
+              app: {type: string}
+              key: {type: string}
+              label: {type: string}
+              scope: {type: string, description: "person, group or instance"}
+              value: {type: string}
+            required: [instance, app, key, label, scope, value]
+        permissions: {type: array, items: {type: string}}
+        ssh: {type: array, items: {type: string}}
+      required: [apps, settings, permissions, ssh]
+    RuleParseError:
+      type: object
+      description: >-
+        A rule that doesn't parse (contract §9.7): the message, the
+        1-based byte column it names and end, the byte column just after
+        the offending span (column < end ≤ len(text) + 1; column == end
+        only at the end of the text). An invalid tree (expr) has column
+        and end 0.
+      additionalProperties: false
+      properties:
+        error: {type: string}
+        column: {type: integer}
+        end: {type: integer}
+      required: [error, column, end]
     InstanceCreateBody:
       type: object
       description: POST /api/instances' body (contract §11.9 "Create body").
@@ -10535,6 +10626,37 @@ components:
         group: {type: string}
         bytes: {type: integer}
       required: [group, bytes]
+    GroupMailListBody:
+      type: object
+      description: PUT /api/directory/groups/{group}/mail-list's body (contract §19.9).
+      additionalProperties: false
+      properties:
+        enabled: {type: boolean}
+        domain: {type: string, description: The list's domain (empty when stopping).}
+        posting: {type: string, enum: ["", members, anyone], description: "Who may post (empty: members)."}
+      required: [enabled, domain, posting]
+    GroupMailView:
+      type: object
+      description: >-
+        GET /api/mail/settings on the people listener (contract §19.9, a group
+        page's Mail list): the feature's state, the domains' names and states
+        and the group lists; never the relay, quotas, a pending removal or fresh
+        sign-in parameters.
+      additionalProperties: false
+      properties:
+        mail: {type: string, enum: ["on", "off"]}
+        kubernetes: {type: boolean}
+        domains:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              name: {type: string}
+              state: {type: string, enum: ["on", draining, "off"]}
+            required: [name, state]
+        lists: {type: array, items: {$ref: "#/components/schemas/MailListView"}}
+      required: [mail, kubernetes, domains, lists]
     MailListView:
       type: object
       description: A group made a list.

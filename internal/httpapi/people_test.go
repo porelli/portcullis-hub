@@ -148,6 +148,13 @@ var peopleVPNRoutes = []string{
 	"DELETE /api/people/{user}/vpn-devices/{id}",
 }
 
+// peopleGroupMailRoutes are a group page's Mail list routes (contract
+// §19.9; administrators only): no other mail admin route is on people.
+var peopleGroupMailRoutes = []string{
+	"GET /api/mail/settings",
+	"PUT /api/directory/groups/{group}/mail-list",
+}
+
 // TestPeopleListenerHasNoAppRoutes: the people mux registers exactly the
 // directory API, peopleAppRoutes, /healthz, the page and its assets —
 // compared as sets of the patterns PeopleHandler registers.
@@ -159,7 +166,7 @@ func TestPeopleListenerHasNoAppRoutes(t *testing.T) {
 	dir := &recordingMux{ServeMux: http.NewServeMux()}
 	e.s.registerDirectory(dir)
 	want := map[string]bool{"/healthz": true, "/": true, "/static/": true, "GET /api/session": true}
-	for _, p := range append(append(append(append([]string{}, dir.patterns...), peopleAppRoutes...), peopleVPNRoutes...), peopleSSHRoutes...) {
+	for _, p := range append(append(append(append(append([]string{}, dir.patterns...), peopleAppRoutes...), peopleVPNRoutes...), peopleSSHRoutes...), peopleGroupMailRoutes...) {
 		want[p] = true
 	}
 	got := map[string]bool{}
