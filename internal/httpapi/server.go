@@ -267,6 +267,16 @@ func (s *Server) peopleMux() *recordingMux {
 		}
 		mux.patterns = append(mux.patterns, "/vpn/")
 		mux.ServeMux.Handle("/vpn/", http.StripPrefix("/vpn", vpnApp))
+		// Not ServeMux's own slash redirect (a cacheable 301): the query
+		// may be a fresh sign-in's code (as ui.HandlerFS's redirects).
+		mux.HandleFunc("GET /vpn", func(w http.ResponseWriter, r *http.Request) {
+			to := "/vpn/"
+			if r.URL.RawQuery != "" {
+				to += "?" + r.URL.RawQuery
+			}
+			w.Header().Set("Cache-Control", "no-store")
+			http.Redirect(w, r, to, http.StatusPermanentRedirect)
+		})
 	}
 	// Recorded in both modes (TestVPNOffVPNSurface: what is mounted under
 	// /vpn/), but not through HandleFunc: the fallback is not a route it

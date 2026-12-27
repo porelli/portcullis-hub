@@ -34,7 +34,7 @@ export function ImpersonationNote({ ai }: { ai: boolean }) {
       <Lock className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
       <span className="min-w-0 break-words">
         Read-only while you are signed in as someone else: Disconnect, Save, Clear and the file-share passwords are off,
-        and on the {page} Approve and Decline are disabled ({imp.admin} can’t approve AI actions as {imp.target}).
+        and on the {page} Approve and Decline are disabled ({imp.admin || 'an administrator'} can’t approve AI actions as {imp.target}).
       </span>
     </div>
   );

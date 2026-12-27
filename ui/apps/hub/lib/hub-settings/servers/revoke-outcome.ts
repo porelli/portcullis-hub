@@ -19,7 +19,7 @@
  * It only GETs: the revoke is never sent again. No branch reads the error
  * text (the parked line is only shown).
  */
-import { api, unwrap, type ServersPage } from '@portcullis/api';
+import { api, unwrap, SessionLostError, type ServersPage } from '@portcullis/api';
 
 export type RevokeState = 'gone' | 'revoked' | 'parked' | 'unrevoked' | 'unknown';
 export interface RevokeOutcome {
@@ -55,10 +55,16 @@ export async function revokeOutcome(id: string, listed: boolean, d: RevokeDeps =
   while (now() - start < REVOKE_GIVE_UP_MS) {
     let pg: ServersPage | null | undefined = null;
     let answered = false;
+    // Nothing is read while the tab is hidden.
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+      await sleep(REVOKE_POLL_MS);
+      continue;
+    }
     try {
       pg = await get();
       answered = true;
-    } catch {
+    } catch (e) {
+      if (e instanceof SessionLostError) throw e; // no outcome: stop asking
       answered = false; // the Hub isn't answering: wait
     }
     if (answered) {

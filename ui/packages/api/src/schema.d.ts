@@ -5205,9 +5205,9 @@ export interface components {
             /** @description The delegated permissions the caller holds, sorted; an administrator holds all five (edit_details, invite, remove, sign_in_help, ssh_access). An unknown value grants nothing. */
             perms: string[];
         };
-        /** @description The running impersonation of this browser (never its id). */
+        /** @description The impersonation of this browser (never its id). A request still carrying the impersonation with no running record (ended, expired, switched off) reports an ended one: admin and reason empty, expires_at already reached. */
         SessionImpersonation: {
-            /** @description The administrator signed in as the caller. */
+            /** @description The administrator signed in as the caller (empty once ended). */
             admin: string;
             /** @description The caller. */
             target: string;

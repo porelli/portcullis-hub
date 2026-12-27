@@ -160,7 +160,11 @@ export function TypedConfirmProvider({ children }: { children: React.ReactNode }
     setOptionOn(false);
   }, [setIsBusy]);
 
+  const isMatch = options?.expected === (options?.trim ? inputValue.trim() : inputValue);
+
   const handleConfirm = React.useCallback(() => {
+    // Defence in depth (as ConfirmDialog's ack): the disabled button isn't the only gate.
+    if (!isMatch) return;
     const { onApprove } = options || {};
 
     if (!onApprove) {
@@ -215,9 +219,8 @@ export function TypedConfirmProvider({ children }: { children: React.ReactNode }
           setRefused(options?.refusal ? { node: options.refusal(err, { cancel: handleCancel }) } : null);
         }
       });
-  }, [options, optionOn, setIsBusy, handleCancel]);
+  }, [options, optionOn, isMatch, setIsBusy, handleCancel]);
 
-  const isMatch = options?.expected === (options?.trim ? inputValue.trim() : inputValue);
   const inputId = options?.hooks?.id || 'cf-typed';
   const holding = isBusy && !!options?.holdWhileBusy;
 

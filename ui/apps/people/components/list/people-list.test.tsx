@@ -6,9 +6,10 @@
  * with the reason and the list still reads.
  */
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
-import { cleanup, screen, within } from '@testing-library/react';
+import { act, cleanup, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { axe } from 'vitest-axe';
+import { onSessionLost } from '@portcullis/api';
 import { READ_ONLY_REASON } from '@portcullis/ui';
 import { PeopleList } from './people-list';
 import { AXE_RULES, renderPeople, serve, stubWide } from '../../test/render-people';
@@ -99,6 +100,26 @@ describe('<PeopleList>', () => {
     }
     expect(screen.getAllByText(READ_ONLY_REASON).length).toBeGreaterThan(0);
     expect(document.querySelectorAll('tr[data-user]')).toHaveLength(7);
+  });
+
+  it('a lost session is not a directory outage: the loading rows, and no retry', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      onSessionLost(() => {});
+      const { sent } = serve('alice', {
+        'GET /api/directory': () => new Response('<html>sign in</html>', { headers: { 'Content-Type': 'text/html' } }),
+      });
+      renderPeople(<PeopleList />);
+      await vi.waitFor(() => expect(sent.filter((s) => s.path === '/api/directory')).toHaveLength(1));
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(60_000);
+      });
+      expect(screen.queryByText('The directory is temporarily unavailable')).toBeNull();
+      expect(screen.getByLabelText('Loading people')).toBeInTheDocument();
+      expect(sent.filter((s) => s.path === '/api/directory')).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('a phone gets one card per person; the row and the name open the person', async () => {

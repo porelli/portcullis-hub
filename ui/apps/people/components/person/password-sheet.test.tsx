@@ -5,7 +5,7 @@
  */
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import * as React from 'react';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { axe } from 'vitest-axe';
 import type { ShownOnceBox } from '@portcullis/ui';
@@ -109,6 +109,10 @@ describe('<PasswordSheet>', () => {
     expect(go()).toBeDisabled();
     await user.type(dlg.querySelector<HTMLInputElement>('#pw-typed')!, 'bo');
     expect(go()).toBeDisabled();
+    // Submitting the form with the wrong name sends nothing (not only the button is gated).
+    fireEvent.submit(dlg.querySelector('form')!);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(bodies).toHaveLength(2);
     await user.type(dlg.querySelector<HTMLInputElement>('#pw-typed')!, 'b');
     await user.click(go());
     await waitFor(() => expect(bodies).toHaveLength(3));

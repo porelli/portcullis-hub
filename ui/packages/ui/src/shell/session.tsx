@@ -11,7 +11,7 @@
  */
 import * as React from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { api, unwrap, SessionLostError, type Session } from '@portcullis/api';
+import { api, unwrap, isReloading, ReloadRefusedError, type Session } from '@portcullis/api';
 import { Button } from '../button';
 import { Skeleton } from '../skeleton';
 import { SessionContext } from './session-context';
@@ -44,11 +44,15 @@ function SessionLoading() {
   );
 }
 
-function SessionError({ onRetry, busy }: { onRetry: () => void; busy: boolean }) {
+function SessionError({ error, onRetry, busy }: { error: unknown; onRetry: () => void; busy: boolean }) {
+  // The client refused to reload: only a reload from the user's click helps.
+  const refused = error instanceof ReloadRefusedError;
   return (
     <div role="alert" className="mx-auto flex max-w-md flex-col items-center gap-4 p-8 text-center">
-      <p className="text-text">Couldn&apos;t load your session. Check your connection and try again.</p>
-      <Button type="button" onClick={onRetry} disabled={busy}>
+      <p className="text-text">
+        {refused ? error.message : "Couldn't load your session. Check your connection and try again."}
+      </p>
+      <Button type="button" onClick={refused ? () => location.reload() : onRetry} disabled={busy}>
         Retry
       </Button>
     </div>
@@ -83,8 +87,8 @@ export function SessionProvider({ children, ungated = false }: SessionProviderPr
       </SessionContext.Provider>
     );
   }
-  if (query.isError && !(query.error instanceof SessionLostError)) {
-    return <SessionError onRetry={() => void query.refetch()} busy={query.isFetching} />;
+  if (query.isError && !isReloading(query.error)) {
+    return <SessionError error={query.error} onRetry={() => void query.refetch()} busy={query.isFetching} />;
   }
   return <SessionLoading />;
 }

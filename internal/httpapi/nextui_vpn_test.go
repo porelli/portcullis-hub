@@ -178,7 +178,7 @@ func TestVPNSession(t *testing.T) {
 func TestVPNOffVPNSurface(t *testing.T) {
 	s, _, _ := newDirFixture(t, nil)
 	s.NextUI = true
-	want := []string{"/vpn/", "/vpn/api/",
+	want := []string{"GET /vpn", "/vpn/", "/vpn/api/",
 		"GET /vpn/api/session", "GET /vpn/api/devices", "POST /vpn/api/devices", "PUT /vpn/api/devices/{id}",
 		"DELETE /vpn/api/devices/{id}", "POST /vpn/api/devices/{id}/renew"}
 	var got []string
@@ -199,6 +199,27 @@ func TestVPNOffVPNSurface(t *testing.T) {
 	for _, p := range s.hubMux().patterns {
 		if _, path, ok := strings.Cut(p, " "); (ok && strings.HasPrefix(path, "/vpn")) || strings.HasPrefix(p, "/vpn") {
 			t.Errorf("hub listener registers %q", p)
+		}
+	}
+}
+
+// TestNextUIVPNSlashRedirect (Plan 11 Task 1, M8): /vpn answers 308 (not
+// ServeMux's cacheable 301) with the query kept and no-store, as the
+// exports' own slash redirect: the query may be a fresh sign-in's code.
+func TestNextUIVPNSlashRedirect(t *testing.T) {
+	_, people := nextUIServers(t)
+	noFollow := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	for path, want := range map[string]string{"/vpn?code=x&state=y": "/vpn/?code=x&state=y", "/vpn": "/vpn/"} {
+		req, _ := http.NewRequest("GET", people.URL+path, nil)
+		req.Header.Set(ProxySecretHeader, testSecret)
+		req.Header.Set("X-Forwarded-User", "bob")
+		r, err := noFollow.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r.Body.Close()
+		if r.StatusCode != 308 || r.Header.Get("Location") != want || r.Header.Get("Cache-Control") != "no-store" {
+			t.Errorf("GET %s = %d %q %q, want 308 %q no-store", path, r.StatusCode, r.Header.Get("Location"), r.Header.Get("Cache-Control"), want)
 		}
 	}
 }

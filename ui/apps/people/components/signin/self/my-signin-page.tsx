@@ -59,7 +59,8 @@ export type Status = { text: string; warn?: boolean };
 
 export function MySignInPage() {
   const session = useSession();
-  const readOnlyBy = session.impersonation?.admin || '';
+  // An ended impersonation names no administrator and is read-only all the same.
+  const readOnlyBy = session.impersonation ? session.impersonation.admin || 'an administrator' : '';
   const { q, markRefresh, reload } = useSelfView();
   const [status, setStatus] = React.useState<Status>({ text: '' });
   const [open, setOpen] = React.useState<SelfOpen | null>(null);

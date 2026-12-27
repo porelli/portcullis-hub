@@ -8,7 +8,7 @@
  * outcome is unknown. Only GETs: the revoke is never sent again.
  */
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import type { ServerView, ServersPage } from '@portcullis/api';
+import { SessionLostError, type ServerView, type ServersPage } from '@portcullis/api';
 import { json, mockApi } from '../../../packages/ui/test/session-fixture';
 import { revokeOutcome, type RevokeDeps } from '../lib/hub-settings/servers/revoke-outcome';
 
@@ -172,6 +172,33 @@ describe('revokeOutcome', () => {
     // Every pause is 3 s; 30 min is at most 600 reads.
     expect(new Set(never.slept)).toEqual(new Set([3000]));
     expect(never.calls).toBeLessThanOrEqual(600);
+  });
+
+  it('a lost session ends the watch: no further read', async () => {
+    const get = vi.fn(() => Promise.reject(new SessionLostError()));
+    // Rejects so that polling on would fail here instead of looping.
+    const sleep = vi.fn(() => Promise.reject(new Error('polled again')));
+    await expect(revokeOutcome('n3', true, { get, sleep })).rejects.toBeInstanceOf(SessionLostError);
+    expect(get).toHaveBeenCalledOnce();
+    expect(sleep).not.toHaveBeenCalled();
+  });
+
+  it('reads nothing while the tab is hidden', async () => {
+    let state: DocumentVisibilityState = 'hidden';
+    vi.stubGlobal('document', {
+      get visibilityState() {
+        return state;
+      },
+    });
+    let waits = 0;
+    const get = vi.fn(async () => ({ servers: n3('revoked', true) }) as ServersPage);
+    const sleep = () => {
+      if (++waits === 3) state = 'visible';
+      return Promise.resolve();
+    };
+    expect((await revokeOutcome('n3', true, { get, sleep })).state).toBe('revoked');
+    expect(waits).toBe(3);
+    expect(get).toHaveBeenCalledOnce();
   });
 
   it('only GETs, under fake timers', async () => {

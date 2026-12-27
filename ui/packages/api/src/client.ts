@@ -517,8 +517,9 @@ export type CredentialCreated = components['schemas']['CredentialCreated'];
  * callback registered with onSessionLost(), or `location.reload()` when none
  * is registered), and the call rejects with SessionLostError. Callers never
  * get data from a session-lost response. Without a callback, a loss within
- * 10 s of the last such reload rejects with an ApiError instead (no reload
- * loop: the page shows its error state).
+ * 10 s of the last such reload is refused (no reload loop): that call and
+ * every later one reject with ReloadRefusedError, so pollers stop and the
+ * page shows its error state.
  */
 export class SessionLostError extends Error {
   constructor() {
@@ -527,12 +528,28 @@ export class SessionLostError extends Error {
   }
 }
 
+/** The session is lost and the page won't be reloaded again: its message says what to do. */
+export class ReloadRefusedError extends SessionLostError {
+  constructor() {
+    super();
+    this.name = 'ReloadRefusedError';
+    this.message = "You're signed out and reloading didn't help. Sign in again, then retry.";
+  }
+}
+
+/** true for a lost session the client is already handling (the page waits for the reload). */
+export function isReloading(error: unknown): boolean {
+  return error instanceof SessionLostError && !(error instanceof ReloadRefusedError);
+}
+
 let sessionLostCallback: (() => void) | null = null;
 let sessionLostFired = false;
+let reloadRefused = false;
 
 export function onSessionLost(callback: () => void): void {
   sessionLostCallback = callback;
   sessionLostFired = false; // a new handler gets its own single call
+  reloadRefused = false;
 }
 
 /**
@@ -564,11 +581,16 @@ function markReload(): void {
 
 /**
  * Runs the session-lost handler once; false when the reload was refused
- * (one already happened within RELOAD_WINDOW): the call is then an error.
+ * (one already happened within RELOAD_WINDOW). A refusal is final for the
+ * page.
  */
 function fireSessionLost(): boolean {
+  if (reloadRefused) return false;
   if (sessionLostFired) return true;
-  if (!sessionLostCallback && reloadedRecently()) return false;
+  if (!sessionLostCallback && reloadedRecently()) {
+    reloadRefused = true;
+    return false;
+  }
   sessionLostFired = true;
 
   if (sessionLostCallback) {
@@ -641,7 +663,7 @@ async function fetchWithSessionDetection(input: Request, init?: RequestInit): Pr
   const response = await fetch(input, { ...init, redirect: 'manual' });
   if (isSessionLost(input, response)) {
     if (!fireSessionLost()) {
-      throw new ApiError("You're signed out and reloading didn't help. Sign in again, then retry.", response.status);
+      throw new ReloadRefusedError();
     }
     throw new SessionLostError();
   }

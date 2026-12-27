@@ -13,6 +13,7 @@
 import * as React from 'react';
 import { useRouter } from 'next/navigation';
 import { Hand, Hourglass, Upload, UserPlus, Zap } from 'lucide-react';
+import { isReloading, ReloadRefusedError } from '@portcullis/api';
 import { Button, Input, has, useDirectory, useRoles, useSession, type AnyDirectoryView } from '@portcullis/ui';
 import {
   canImport,
@@ -167,11 +168,22 @@ export function PeopleList({ query }: PeopleListProps) {
   }
 
   const dir: AnyDirectoryView | undefined = dirQ.data;
-  if (dirQ.isPending) {
+  // A lost session is not a directory outage (and DirectoryOff would retry).
+  if (dirQ.isPending || isReloading(dirQ.error)) {
     return (
       <>
         <Head status="" />
         <ListLoading />
+      </>
+    );
+  }
+  if (dirQ.error instanceof ReloadRefusedError) {
+    return (
+      <>
+        <Head status="" />
+        <p role="alert" className="text-sm text-danger-text">
+          {dirQ.error.message}
+        </p>
       </>
     );
   }

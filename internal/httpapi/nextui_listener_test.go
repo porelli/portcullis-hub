@@ -31,8 +31,9 @@ func nextUIDist() fstest.MapFS {
 }
 
 // nextUIExtraPatterns are the patterns NextUI adds per listener: the
-// export at "/", and on people the VPN export's subtree.
-var nextUIExtraPatterns = map[string][]string{"hub": {"/"}, "people": {"/", "/vpn/"}}
+// export at "/", and on people the VPN export's subtree and its 308 from
+// /vpn ("/vpn/api/", the API fallback, is recorded in both modes).
+var nextUIExtraPatterns = map[string][]string{"hub": {"/"}, "people": {"/", "GET /vpn", "/vpn/"}}
 
 // nextUIPagePatterns are the old UI's page routes HUB_UI=next replaces
 // with the Next export at "/" (every other route stays; GET /confirm/{id}
