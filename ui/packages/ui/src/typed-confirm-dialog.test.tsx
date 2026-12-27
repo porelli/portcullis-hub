@@ -86,6 +86,29 @@ describe('TypedConfirmDialog', () => {
     expect(confirmBtn).toBeDisabled();
   });
 
+  it('the approve handler does nothing on a mismatch, however it is reached', async () => {
+    const user = userEvent.setup();
+    const onApprove = vi.fn(() => Promise.resolve());
+
+    render(
+      <TypedConfirmProvider>
+        <button onClick={() => typedConfirm({ expected: 'DELETE', title: 'Delete?', body: 'b', onApprove })}>
+          Trigger
+        </button>
+      </TypedConfirmProvider>
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Trigger' }));
+    await user.type(await screen.findByRole('textbox'), 'delete');
+    // React never clicks a disabled button, so call its handler as another path would.
+    const btn = document.getElementById('cf-approve') as HTMLButtonElement;
+    const propsKey = Object.keys(btn).find((k) => k.startsWith('__reactProps'))!;
+    const { onClick } = (btn as unknown as Record<string, { onClick: (e: unknown) => void }>)[propsKey]!;
+    await act(async () => onClick({ preventDefault() {}, stopPropagation() {} }));
+    expect(onApprove).not.toHaveBeenCalled();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
   it('meets accessibility standards', async () => {
     const user = userEvent.setup();
 

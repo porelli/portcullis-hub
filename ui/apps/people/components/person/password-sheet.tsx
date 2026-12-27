@@ -79,6 +79,8 @@ export function PasswordSheet({ user, otherAdmin, passwordOn, open, onOpenChange
   const pwBad = mode === 'set' && (n < 12 || n > 128);
   const typedOK = !otherAdmin || typed === user;
   const save = async () => {
+    // The form submits here too, not only the (disabled) button.
+    if (!typedOK) return;
     if (pwBad) {
       setErr('A password is 12 to 128 characters.');
       return;
@@ -86,7 +88,7 @@ export function PasswordSheet({ user, otherAdmin, passwordOn, open, onOpenChange
     setBusy(true);
     setErr('');
     const body: Record<string, unknown> = mode === 'generate' ? { generate: true } : { password: pw };
-    if (otherAdmin) body.confirm = user;
+    if (otherAdmin) body.confirm = typed;
     try {
       const res = await requestJSON<unknown>(`/api/directory/users/${encodeURIComponent(user)}/password`, {
         method: 'POST',
