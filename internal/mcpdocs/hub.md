@@ -2888,9 +2888,10 @@ answers administrators only, on both listeners (403 for everyone else).
 People and groups live in **one place**: the people page,
 `https://people.<domain>/`. The Hub and the people page share the same site
 links: **Portal** (`https://<domain>/`), **Hub** (`https://hub.<domain>/`,
-shown to administrators only) and **People** (`https://people.<domain>/`), with
-the current site highlighted; each has its own sections beside them. The Hub
-has no Users & Groups section: use **People**. Administrators get every admin
+shown to administrators only), **People** (`https://people.<domain>/`) and
+**Sign-in** (`https://people.<domain>/signin/`), with the current site
+highlighted; each has its own sections beside them. The Hub has no Users &
+Groups section: use **People**. Administrators get every admin
 operation on the people page (see [Access levels](#access-levels)); the Hub
 itself keeps only the [Audit log](#audit-log), which covers the whole Hub.
 

@@ -45,8 +45,8 @@ func (s *Server) pageValues(r *http.Request) pageValues {
 	return v
 }
 
-// sessionURL is override, else https://<sub>.<domain>/ (what the shared
-// navigation derives from the template data: web/directory.js).
+// sessionURL is override, else https://<sub>.<domain>/: the hub_url and
+// people_url the UI's links between the sites are built from.
 func sessionURL(override, sub, domain string) string {
 	if override != "" {
 		return override
@@ -119,8 +119,9 @@ type sessionImpersonation struct {
 }
 
 // sessionFreshAuth is the listener's fresh-auth client: only the static
-// values web/freshauth.js starts the popup with (its state, nonce and
-// PKCE verifier are made in the browser per flow).
+// values the UI's fresh sign-in (ui/packages/ui/src/freshauth) starts the
+// popup with (its state, nonce and PKCE verifier are made in the browser
+// per flow).
 type sessionFreshAuth struct {
 	AuthorizeURL string `json:"authorize_url"`
 	ClientID     string `json:"client_id"`

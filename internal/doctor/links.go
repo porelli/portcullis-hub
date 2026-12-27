@@ -17,13 +17,15 @@ import (
 // text, and drops a link whose parts don't validate; Link.Open is that
 // hash as a new-UI route (uiroute), the only link the Hub answers.
 
-// The instance page's tabs a link may open (web/index.html PAGE_TABS).
+// The instance page's tabs a link may open (each a TabKey of the UI's
+// instance page, ui/apps/hub/lib/instance/tabs.ts).
 var linkTabs = map[string]bool{
 	"overview": true, "settings": true, "groups": true, "filesharing": true, "logs": true, "usage": true,
 	"backups": true, "ai": true, "vpn": true, "mail": true, "expert": true,
 }
 
-// The Hub pages off the instance pages a link may open (index.html ROUTES).
+// The Hub pages off the instance pages a link may open (each mapped to a
+// new-UI route by uiroute.FromHash).
 const (
 	PageSettingsSignIn  = "settings/signin"
 	PageSettingsNetwork = "settings/network"
@@ -112,7 +114,7 @@ func finishLink(f *Finding) {
 	f.Link = &l
 }
 
-// The words of a link (web/doctor.js TAB_LABEL / PAGE_LABEL, verbatim).
+// The words of a link's tab or page (openOf's labels).
 var (
 	tabLabel = map[string]string{
 		"settings": "Settings", "groups": "Groups", "filesharing": "File sharing", "logs": "Logs", "usage": "Usage",
@@ -276,7 +278,10 @@ func defaultLink(f *Finding) *Link {
 	return nil
 }
 
-// LinkHashPattern is every hash Route can build, and nothing else: the
-// Hub UI (web/doctor.js LINK_RE, the same text; TestDoctorLinkPattern)
-// shows a finding's link only when its hash matches it.
+// LinkHashPattern is every hash route can build (with its '#'), and
+// nothing else. No production code reads it (the UI is answered Link.Open
+// only); tests do: TestEveryLinkHashShape, uiroute's
+// TestFromHashMatchesLegacyTable (every hash it accepts maps to a route)
+// and the UI's instance-page.test.tsx, which reads this line for the tab
+// names.
 const LinkHashPattern = `^#(?:apps/[a-z0-9]+(?:-[a-z0-9]+)*(?:/(?:overview|settings|groups|filesharing|logs|usage|backups|ai|vpn|mail|expert)|/settings/[A-Za-z0-9_.-]{1,128})?|settings/(?:signin|network|storage|mail|ai|servers|ssh|sources)|access/(?:ssh(?:/(?:hosts|hostgroups|grants|certs))?|vpn)|usage(?:/storage)?|backups(?:/core)?)$`

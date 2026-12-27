@@ -154,8 +154,8 @@ func TestMailProviderRefusedLink(t *testing.T) {
 	t.Fatal("no mail_provider_refused finding in the report")
 }
 
-// TestEveryLinkHashShape: every hash Run can build is one of the shapes
-// the Hub UI accepts (web/doctor.js LINK_RE, the same pattern).
+// TestEveryLinkHashShape: every hash Run can build is one of
+// LinkHashPattern's shapes.
 func TestEveryLinkHashShape(t *testing.T) {
 	re := regexp.MustCompile(LinkHashPattern)
 	for p := range linkPages {
