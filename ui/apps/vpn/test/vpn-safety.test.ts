@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import { scanPackage } from '../../../packages/ui/test/ban-scanner';
 
 const ROOT = join(__dirname, '..');
 // Build output, deps and the vendored encoder are not the page's own code.
@@ -33,6 +34,10 @@ const FORBIDDEN = [
 describe('the VPN page’s own code', () => {
   // Tests name the forbidden APIs in their assertions: only the page's code is read.
   const files = sources(ROOT).filter((p) => !relative(ROOT, p).startsWith('test') && !/\.test\.tsx?$/.test(p));
+
+  it('no DOM alert, confirm or prompt', () => {
+    expect(scanPackage(ROOT)).toEqual([]);
+  }, 120_000);
 
   it('no storage, no markup, no logging', () => {
     expect(files.length).toBeGreaterThan(5);
