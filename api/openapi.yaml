@@ -723,6 +723,15 @@ paths:
           content:
             application/json:
               schema: {}
+        "400":
+          description: >-
+            A rule text that doesn't parse (RuleParseError; an invalid
+            tree has column and end 0), or any other refusal as text.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/RuleParseError"}
+            text/plain:
+              schema: {type: string}
         default:
           description: An error
           headers:
@@ -750,6 +759,15 @@ paths:
           content:
             application/json:
               schema: {}
+        "400":
+          description: >-
+            A rule text that doesn't parse (RuleParseError; an invalid
+            tree has column and end 0), or any other refusal as text.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/RuleParseError"}
+            text/plain:
+              schema: {type: string}
         default:
           description: An error
           headers:
@@ -932,6 +950,15 @@ paths:
           content:
             application/json:
               schema: {}
+        "400":
+          description: >-
+            A rule text that doesn't parse (RuleParseError; an invalid
+            tree has column and end 0), or any other refusal as text.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/RuleParseError"}
+            text/plain:
+              schema: {type: string}
         default:
           description: An error
           headers:
@@ -1118,6 +1145,15 @@ paths:
           content:
             application/json:
               schema: {}
+        "400":
+          description: >-
+            A rule text that doesn't parse (RuleParseError; an invalid
+            tree has column and end 0), or any other refusal as text.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/RuleParseError"}
+            text/plain:
+              schema: {type: string}
         default:
           description: An error
           headers:
@@ -8424,6 +8460,20 @@ components:
         rolled_back: {type: boolean, description: "OpError: the previous state was put back."}
         zone: {type: string, description: "zone_signing_needs_confirm: the zone to name in confirm_zone_signing."}
       required: [error]
+    RuleParseError:
+      type: object
+      description: >-
+        A rule that doesn't parse (contract §9.7): the message, the
+        1-based byte column it names and end, the byte column just after
+        the offending span (column < end ≤ len(text) + 1; column == end
+        only at the end of the text). An invalid tree (expr) has column
+        and end 0.
+      additionalProperties: false
+      properties:
+        error: {type: string}
+        column: {type: integer}
+        end: {type: integer}
+      required: [error, column, end]
     InstanceCreateBody:
       type: object
       description: POST /api/instances' body (contract §11.9 "Create body").

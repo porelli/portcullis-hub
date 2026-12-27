@@ -674,6 +674,18 @@ export class ApiError extends Error {
 
   /** An in_use refusal's users, from X-Portcullis-Error-By (contract §5.1); undefined when none. */
   by?: InUseRef[];
+
+  /** A rule parse error's span (RuleParseError: a numeric column; end 0 when absent); undefined otherwise. */
+  ruleSpan?: { column: number; end: number };
+}
+
+/** A rule text that doesn't parse (contract §9.7): 1-based byte column and the byte column just after the span. */
+export type RuleParseError = components['schemas']['RuleParseError'];
+
+/** A rule parse error's message and span, or null when err isn't one (an ApiError whose body had a numeric column). */
+export function ruleErrorOf(err: unknown): { message: string; column: number; end: number } | null {
+  if (!(err instanceof ApiError) || !err.ruleSpan) return null;
+  return { message: err.message, column: err.ruleSpan.column, end: err.ruleSpan.end };
 }
 
 /** One user of a resource an in_use refusal names (kind: instance, core_page, template, grant, host, folder, domain, provider, server, group). */
@@ -788,7 +800,12 @@ function jsonApiError(body: Record<string, unknown>, status: number): ApiError {
   const message = str(body.error) || 'Unknown error';
   // Only an OpError body (an error string) has OpError details.
   const details = typeof body.error === 'string' ? opErrorDetails(body) : undefined;
-  return new ApiError(message, status, str(body.error_kind), str(body.field), str(body.code), details);
+  const err = new ApiError(message, status, str(body.error_kind), str(body.field), str(body.code), details);
+  const num = (v: unknown) => typeof v === 'number' && Number.isInteger(v) && v >= 0;
+  if (num(body.column)) {
+    err.ruleSpan = { column: body.column as number, end: num(body.end) ? (body.end as number) : 0 };
+  }
+  return err;
 }
 
 /** The Hub is not responding (HTML 5xx to an /api/ call). */

@@ -4890,6 +4890,12 @@ export interface components {
             /** @description zone_signing_needs_confirm: the zone to name in confirm_zone_signing. */
             zone?: string;
         };
+        /** @description A rule that doesn't parse (contract §9.7): the message, the 1-based byte column it names and end, the byte column just after the offending span (column < end ≤ len(text) + 1; column == end only at the end of the text). An invalid tree (expr) has column and end 0. */
+        RuleParseError: {
+            error: string;
+            column: number;
+            end: number;
+        };
         /** @description POST /api/instances' body (contract §11.9 "Create body"). */
         InstanceCreateBody: {
             template: string;
@@ -10493,6 +10499,16 @@ export interface operations {
                     "application/json": unknown;
                 };
             };
+            /** @description A rule text that doesn't parse (RuleParseError; an invalid tree has column and end 0), or any other refusal as text. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleParseError"];
+                    "text/plain": string;
+                };
+            };
             /** @description An error */
             default: {
                 headers: {
@@ -10528,6 +10544,16 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description A rule text that doesn't parse (RuleParseError; an invalid tree has column and end 0), or any other refusal as text. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleParseError"];
+                    "text/plain": string;
                 };
             };
             /** @description An error */
@@ -10784,6 +10810,16 @@ export interface operations {
                     "application/json": unknown;
                 };
             };
+            /** @description A rule text that doesn't parse (RuleParseError; an invalid tree has column and end 0), or any other refusal as text. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleParseError"];
+                    "text/plain": string;
+                };
+            };
             /** @description An error */
             default: {
                 headers: {
@@ -11026,6 +11062,16 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description A rule text that doesn't parse (RuleParseError; an invalid tree has column and end 0), or any other refusal as text. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleParseError"];
+                    "text/plain": string;
                 };
             };
             /** @description An error */

@@ -4,15 +4,44 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/alecthomas/participle/v2"
 	"github.com/alecthomas/participle/v2/lexer"
 )
 
-// parseError wraps an error with a column position
+// parseError wraps an error with a column position and the end of the span
+// it names: both 1-based byte columns, end just after the span (col < end,
+// or col == end == len(text)+1 at the end of the input).
 type parseError struct {
 	col int
 	msg string
+	end int
+}
+
+// errAt builds a parseError over n bytes from col, clamped to the text's end.
+// An empty text gets end = col+1 (there is nothing to underline but a caret).
+func errAt(text string, col, n int, msg string) *parseError {
+	end := col + max(n, 1)
+	if text == "" {
+		return &parseError{col, msg, col + 1}
+	}
+	if limit := len(text) + 1; end > limit {
+		end = max(limit, col)
+	}
+	return &parseError{col, msg, end}
+}
+
+// identLen is the length of the identifier (or keyword) at s's start, else 1.
+func identLen(s string) int {
+	if s == "" || !isIdentStart(s[0]) {
+		return 1
+	}
+	n := 1
+	for n < len(s) && isIdentPart(s[n]) {
+		n++
+	}
+	return n
 }
 
 func (e *parseError) Error() string {
@@ -172,7 +201,7 @@ var friendlyExpect = strings.NewReplacer("<string>", "string value", "<ident>", 
 func parseErrorFor(text string, err error) *parseError {
 	var perr participle.Error
 	if !errors.As(err, &perr) {
-		return &parseError{1, "invalid rule"}
+		return errAt(text, 1, len(text), "invalid rule")
 	}
 	off := perr.Position().Offset
 	if off < 0 || off > len(text) {
@@ -181,7 +210,7 @@ func parseErrorFor(text string, err error) *parseError {
 	col := off + 1
 	var cerr interface{ Unwrap() error }
 	if errors.As(err, &cerr) && cerr.Unwrap() != nil && strings.HasPrefix(perr.Message(), "failed to capture") {
-		return &parseError{col, cerr.Unwrap().Error()} // our own Capture message
+		return errAt(text, col, identLen(text[off:]), cerr.Unwrap().Error()) // our own Capture message
 	}
 	var lerr *lexer.Error
 	if errors.As(err, &lerr) {
@@ -190,7 +219,7 @@ func parseErrorFor(text string, err error) *parseError {
 			for i := 1; i < len(rest); i++ {
 				if rest[i] == '\\' {
 					if i+1 < len(rest) && rest[i+1] != '"' && rest[i+1] != '\\' {
-						return &parseError{off + i + 1, "invalid escape sequence (only \\\" and \\\\)"}
+						return errAt(text, off+i+1, 2, "invalid escape sequence (only \\\" and \\\\)")
 					}
 					i++
 					continue
@@ -199,19 +228,22 @@ func parseErrorFor(text string, err error) *parseError {
 					break
 				}
 			}
-			return &parseError{col, "unterminated string"}
+			return errAt(text, col, len(rest), "unterminated string")
 		}
 		r := rest
 		if r == "" {
-			return &parseError{col, "unexpected end of input"}
+			return errAt(text, col, 0, "unexpected end of input")
 		}
-		return &parseError{col, "unexpected character " + excerpt(r[:1])}
+		_, n := utf8.DecodeRuneInString(r)
+		return errAt(text, col, n, "unexpected character "+excerpt(r[:1]))
 	}
 	var uerr *participle.UnexpectedTokenError
 	if errors.As(err, &uerr) {
 		msg := "unexpected " + excerpt(uerr.Unexpected.Value)
+		n := len(uerr.Unexpected.Value)
 		if uerr.Unexpected.EOF() {
 			msg = "unexpected end of input"
+			n = len(text) // clamped to len(text)+1
 		}
 		if m := perr.Message(); strings.HasSuffix(m, ")") {
 			if i := strings.LastIndex(m, " (expected "); i >= 0 {
@@ -222,22 +254,22 @@ func parseErrorFor(text string, err error) *parseError {
 				msg += ", expected " + exp
 			}
 		}
-		return &parseError{col, msg}
+		return errAt(text, col, n, msg)
 	}
-	return &parseError{col, "invalid rule"}
+	return errAt(text, col, 1, "invalid rule")
 }
 
 // Parse parses a rule text into an expression tree.
 // Returns only validated expressions.
 func Parse(text string) (*Expr, error) {
 	if strings.TrimSpace(text) == "" {
-		return nil, &parseError{1, "empty input"}
+		return nil, errAt(text, 1, len(text), "empty input")
 	}
 	if len(text) > maxRuleLen {
-		return nil, &parseError{maxRuleLen + 1, fmt.Sprintf("rule longer than %d bytes", maxRuleLen)}
+		return nil, errAt(text, maxRuleLen+1, len(text), fmt.Sprintf("rule longer than %d bytes", maxRuleLen))
 	}
 	if off := scanDepth(text); off >= 0 {
-		return nil, &parseError{off + 1, fmt.Sprintf("nesting deeper than %d", maxScanDepth)}
+		return nil, errAt(text, off+1, identLen(text[off:]), fmt.Sprintf("nesting deeper than %d", maxScanDepth))
 	}
 
 	g, err := parser.ParseString("", text)
@@ -246,14 +278,14 @@ func Parse(text string) (*Expr, error) {
 	}
 
 	if g.Expr == nil {
-		return nil, &parseError{1, "empty expression"}
+		return nil, errAt(text, 1, len(text), "empty expression")
 	}
 
 	expr := convertOrExpr(g.Expr)
 
-	// Validate the parsed expression
+	// Validate the parsed expression (it names no position: the whole text)
 	if err := Validate(expr); err != nil {
-		return nil, &parseError{1, err.Error()}
+		return nil, errAt(text, 1, len(text), err.Error())
 	}
 
 	return expr, nil
@@ -359,4 +391,14 @@ func ErrorColumn(err error) int {
 		return pe.col
 	}
 	return 0
+}
+
+// ErrorSpan returns a Parse error's 1-based column and the 1-based byte
+// column just after the span it names ((0, 0) if err is not one).
+func ErrorSpan(err error) (col, end int) {
+	var pe *parseError
+	if errors.As(err, &pe) {
+		return pe.col, pe.end
+	}
+	return 0, 0
 }
