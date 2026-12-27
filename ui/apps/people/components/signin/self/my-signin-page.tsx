@@ -13,11 +13,16 @@
  * says so with Try again; the other cards still load.
  */
 import * as React from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { KeyRound } from 'lucide-react';
-import type { SignInAuthenticatorRow, SignInMethodRow, SignInPasskeyRow } from '@portcullis/api';
+import type { MySignIn, SignInAuthenticatorRow, SignInMethodRow, SignInPasskeyRow } from '@portcullis/api';
 import { Button, useSession } from '@portcullis/ui';
 import { JumpLinks, type JumpLink } from '../../jump-links';
 import { MethodRows } from '../method-rows';
+import { CertList } from '../cert-list';
+import { PasswordSheet, removePassword } from './password-sheet';
+import { RenameSheet } from './rename-sheet';
+import { confirmRemoveAuthenticator, useAuthenticatorAction, type AuthNote } from './authenticators';
 import { AppsNeed } from '../apps-need';
 import { VPNCard } from '../vpn-card';
 import { SignInHistory } from '../signin-history';
@@ -25,7 +30,7 @@ import { SignInStatus } from '../signin-status';
 import { MySSHCard } from '../../ssh/ssh-card';
 import { selfOffers } from '../../../lib/signin/self';
 import { AuthActions, KeyActions, SelfActions, type SelfOpen } from './self-actions';
-import { useSelfView } from './use-self-view';
+import { MY_SIGNIN_KEY, useSelfView } from './use-self-view';
 
 export const JUMP: readonly JumpLink[] = [
   { id: 'msi-methods', label: 'Methods' },
@@ -54,13 +59,46 @@ export function MySignInPage({ mail }: MySignInPageProps = {}) {
   const view = q.data;
   const offers = React.useMemo(() => (view ? selfOffers(view, readOnlyBy) : null), [view, readOnlyBy]);
 
+  const qc = useQueryClient();
+  const [authNote, setAuthNote] = React.useState<AuthNote>({ text: '' });
+  const reloadView = React.useCallback(
+    () => reload().then(() => qc.getQueryData<MySignIn>(MY_SIGNIN_KEY)),
+    [reload, qc]
+  );
+  const authAction = useAuthenticatorAction({ view, markRefresh, reload: reloadView, onNote: setAuthNote });
+  const close = () => setOpen(null);
+
+  // Runs inside the click: the lock actions without a sheet open their window here.
   const onOpen = (o: SelfOpen) => {
     setStatus({ text: '' });
-    setOpen(o);
+    switch (o.kind) {
+      case 'pw-remove':
+        void removePassword().then((done) => {
+          if (!done) return;
+          setStatus({ text: 'Your password is removed.' });
+          void reload();
+        });
+        return;
+      case 'totp-add':
+        void authAction('add', 'CONFIGURE_TOTP').catch(() => {});
+        return;
+      case 'totp-replace':
+        void authAction('replace', `CONFIGURE_TOTP:${o.cred}`).catch(() => {});
+        return;
+      case 'totp-remove': {
+        const impact = view?.methods.find((m) => m.id === 'totp')?.remove_impact || [];
+        void confirmRemoveAuthenticator({ id: o.cred, label: o.label }, impact, authAction);
+        return;
+      }
+      default:
+        setOpen(o);
+    }
   };
-  void markRefresh;
-  void reload;
-  void open;
+  const below = (m: SignInMethodRow) => {
+    if (m.id === 'totp' && authNote.text) return <SignInStatus panel text={authNote.text} warn={authNote.warn} />;
+    if (!view || (m.id !== 'browser_cert' && m.id !== 'yubikey_cert')) return null;
+    return <CertList view={view} kind={m.id === 'browser_cert' ? 'browser' : 'yubikey'} mode="self" />;
+  };
 
   const actions = (m: SignInMethodRow) =>
     view && offers ? <SelfActions m={m} view={view} offers={offers} onOpen={onOpen} /> : null;
@@ -113,11 +151,40 @@ export function MySignInPage({ mail }: MySignInPageProps = {}) {
           ) : (
             <>
               {view.limits?.warning && <p className="text-sm text-warn-text">{view.limits.warning}</p>}
-              <MethodRows view={view} mode="self" actions={actions} keyActions={keyActions} authActions={authActions} />
+              <MethodRows
+                view={view}
+                mode="self"
+                actions={actions}
+                below={below}
+                keyActions={keyActions}
+                authActions={authActions}
+              />
               {offers.managed && (
                 <p className="text-sm text-text-muted">
                   This account’s certificates and password are managed from the server.
                 </p>
+              )}
+              {offers.password && (
+                <PasswordSheet
+                  open={open?.kind === 'pw-change'}
+                  onClose={close}
+                  view={view}
+                  onWindowEnded={markRefresh}
+                  onSaved={() => void reload()}
+                />
+              )}
+              {offers.rename && (
+                <RenameSheet
+                  open={open?.kind === 'pk-rename' || open?.kind === 'totp-rename'}
+                  kind={open?.kind === 'totp-rename' ? 'authenticator' : 'passkey'}
+                  cred={open?.kind === 'pk-rename' || open?.kind === 'totp-rename' ? open.cred : ''}
+                  label={open?.kind === 'pk-rename' || open?.kind === 'totp-rename' ? open.label : ''}
+                  onClose={close}
+                  onRenamed={(label) => {
+                    void reload();
+                    setStatus({ text: `Renamed to “${label}”.` });
+                  }}
+                />
               )}
             </>
           )}
