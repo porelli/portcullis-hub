@@ -2,6 +2,9 @@ import { describe, it, expect } from 'vitest';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { LEGACY, ROUTES, ROUTE_PATHS, resolveLegacyHash, redirectLegacyHash, type App } from './legacy';
+import emitted from './legacy-emitted.json';
+
+const EMITTED = emitted as { hash: string; from: App; was_at: string }[];
 
 const PEOPLE = 'https://people.example.test/';
 const hub = (hash: string, search = '') => redirectLegacyHash({ hash, search }, { app: 'hub', peopleURL: PEOPLE });
@@ -47,6 +50,53 @@ describe('legacy.json', () => {
         }
       }
     }
+  });
+});
+
+describe('legacy-emitted.json (every hash the old Hub handed out, frozen)', () => {
+  // A variable part of the old link is "x"; where the route only takes
+  // named values, one of them stands in (as the Go collector's probe did).
+  const probe = (h: string) => h.replace(/^usage\/x$/, 'usage/storage').replace(/^access\/x$/, 'access/vpn');
+
+  it('lists the Hub and people hashes, each with where it was built', () => {
+    expect(EMITTED.filter((e) => e.from === 'hub').length).toBeGreaterThanOrEqual(10);
+    expect(EMITTED.filter((e) => e.from === 'people').length).toBeGreaterThanOrEqual(5);
+    for (const e of EMITTED) {
+      expect(e.hash, JSON.stringify(e)).not.toMatch(/^#/);
+      expect(e.was_at, JSON.stringify(e)).toMatch(/^(web|internal)\/.+:\d+$/);
+    }
+  });
+
+  it('every frozen emitted hash resolves from its page, to a built route', () => {
+    for (const e of EMITTED) {
+      const r = resolveLegacyHash(probe(e.hash), e.from);
+      expect(r, `${e.from} #${e.hash} (${e.was_at})`).not.toBeNull();
+      const path = r!.path.split('?')[0]!;
+      expect(ROUTES[r!.app][path], `${e.from} #${e.hash} → ${r!.app} ${r!.path}`).toBe('built');
+    }
+  });
+
+  // The old page's routeHash over its ROUTES (Go's TestRouteHashNode, its
+  // 16 cases): where each lands now on the Hub's root page.
+  it.each<[string, string | null]>([
+    ['#access/vpn', '/access/?section=vpn'],
+    ['#access', '/access/?section=ssh'],
+    ['#access/ssh/grants', '/access/?section=ssh&sub=grants'],
+    ['#access/signins?user=alice', '/access/?section=signins&user=alice'],
+    ['#ssh', null],
+    ['#sources', null],
+    ['#marketplace?filter=mail', '/apps/marketplace/?filter=mail'],
+    ['#usage/storage', '/usage/?view=storage'],
+    ['#settings/network?add=example.org', '/settings/?section=network&add=example.org'],
+    ['#settings/ssh', '/settings/?section=ssh'],
+    ['#app/grafana/settings', null],
+    ['#app/aiapp/ai', null],
+    ['#bogus', null],
+    ['', null],
+    ['#marketplace?filter=mail', '/apps/marketplace/?filter=mail'],
+    ['#marketplace/stalwart', '/apps/marketplace/?id=stalwart'],
+  ])('the old routeHash case %j → %s (null: the page renders)', (hash, to) => {
+    expect(hub(hash)).toBe(to);
   });
 });
 

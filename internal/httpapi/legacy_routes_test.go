@@ -2,7 +2,6 @@ package httpapi
 
 import (
 	"encoding/json"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -46,44 +45,54 @@ func anyMatch(res []*regexp.Regexp, s string) bool {
 	return false
 }
 
-// emittedPeopleHashes: every people-page hash the Hub's Go code builds
-// (s.peopleHome() + "#…": MCP invite, sign-in help and directory links),
-// by where it was found.
-func emittedPeopleHashes(t *testing.T) map[string]string {
+// emittedEntry is one hash the old Hub handed out (legacy-emitted.json):
+// the hash without its '#' (a variable part is "x"), the root page it
+// landed on, and where the old code built it.
+type emittedEntry struct {
+	Hash  string `json:"hash"`
+	From  string `json:"from"`
+	WasAt string `json:"was_at"`
+}
+
+// frozenEmitted is legacy-emitted.json's hashes landing on from's root
+// page, by where they were built. The list was generated once from the
+// old Hub (its pages' scripts and its Go code) before web/ went; it is
+// never regenerated.
+func frozenEmitted(t *testing.T, from string) map[string]string {
 	t.Helper()
-	out := map[string]string{}
-	re := regexp.MustCompile(`peopleHome\(\) \+ ("#)`)
-	root := filepath.Join("..", "..", "internal")
-	err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() || !strings.HasSuffix(p, ".go") || strings.HasSuffix(p, "_test.go") {
-			return err
-		}
-		b, err := os.ReadFile(p)
-		if err != nil {
-			return err
-		}
-		for n, line := range strings.Split(string(b), "\n") {
-			for _, m := range re.FindAllStringSubmatchIndex(line, -1) {
-				out[expandHash(line[m[2]:])] = p + ":" + itoa(n+1)
-			}
-		}
-		return nil
-	})
+	b, err := os.ReadFile(filepath.Join("..", "..", "ui", "packages", "routes", "legacy-emitted.json"))
 	if err != nil {
 		t.Fatal(err)
+	}
+	var es []emittedEntry
+	if err := json.Unmarshal(b, &es); err != nil {
+		t.Fatalf("legacy-emitted.json: %v", err)
+	}
+	out := map[string]string{}
+	for _, e := range es {
+		if e.From != "hub" && e.From != "people" || e.Hash == "" || e.WasAt == "" {
+			t.Fatalf("legacy-emitted.json: bad entry %+v", e)
+		}
+		if e.From == from {
+			out[e.Hash] = e.WasAt
+		}
 	}
 	return out
 }
 
 // TestEveryEmittedPeopleHashHasANewRoute: every people.<domain> hash the
-// Hub hands out matches an entry the people root page follows.
+// old Hub handed out (the frozen list) matches an entry the people root
+// page follows.
 func TestEveryEmittedPeopleHashHasANewRoute(t *testing.T) {
 	res := legacyRegexps(t, "people")
-	hashes := emittedPeopleHashes(t)
+	hashes := frozenEmitted(t, "people")
 	for _, want := range []string{"invite?x", "people/x", "users/x?invite", "users/x?password", "myapps"} {
 		if _, ok := hashes[want]; !ok {
-			t.Errorf("no emitted people #%s found (the scan missed it, or the link moved): %v", want, hashes)
+			t.Errorf("legacy-emitted.json lacks the people #%s: %v", want, hashes)
 		}
+	}
+	if len(hashes) < 5 {
+		t.Fatalf("only %d emitted people hashes", len(hashes))
 	}
 	var missing []string
 	for h, at := range hashes {
@@ -110,10 +119,11 @@ func legacyTable(t *testing.T) []legacyEntry {
 	return out
 }
 
-// TestEveryEmittedHashHasANewRoute: every hash the Hub hands out (the
-// collector of TestEmittedHashesRoute: notifications, mail, CLI output,
-// MCP text and the old page's own links) matches an entry the Hub's root
-// page follows, so no old link lands on nothing after the cutover.
+// TestEveryEmittedHashHasANewRoute: every hash the old Hub handed out
+// (the frozen list: MCP text and the old page's own links, as
+// TestEmittedHashesRoute's collector found them) matches an entry the
+// Hub's root page follows, so no old link lands on nothing after the
+// cutover.
 func TestEveryEmittedHashHasANewRoute(t *testing.T) {
 	table := legacyTable(t)
 	var res []*regexp.Regexp
@@ -133,7 +143,7 @@ func TestEveryEmittedHashHasANewRoute(t *testing.T) {
 			}
 		}
 	}
-	hashes := emittedHashes(t)
+	hashes := frozenEmitted(t, "hub")
 	if len(hashes) < 10 {
 		t.Fatalf("only %d emitted hashes collected", len(hashes))
 	}

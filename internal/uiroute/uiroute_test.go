@@ -100,6 +100,33 @@ func TestFromHashMatchesLegacyTable(t *testing.T) {
 	}
 }
 
+// TestUIRouteLinkURL: a Link as a URL on a base: the route without its
+// leading slash, then the params sorted and encoded (url.Values.Encode);
+// no "?" without params, and an empty param is dropped (as legacy.json
+// drops an empty capture).
+func TestUIRouteLinkURL(t *testing.T) {
+	cases := []struct {
+		l    uiroute.Link
+		base string
+		want string
+	}{
+		{uiroute.Link{Route: "/settings/", Params: map[string]string{"section": "network", "add": "example.org"}}, "https://hub.example.org/",
+			"https://hub.example.org/settings/?add=example.org&section=network"},
+		{uiroute.Link{Route: "/"}, "https://people.example.org/", "https://people.example.org/"},
+		{uiroute.Link{Route: "/my-apps/"}, "https://people.example.org/", "https://people.example.org/my-apps/"},
+		{uiroute.Link{Route: "/people/", Params: map[string]string{"action": "new", "username": "erin", "email": "e@x.org", "display_name": ""}}, "https://people.example.org/",
+			"https://people.example.org/people/?action=new&email=e%40x.org&username=erin"},
+		{uiroute.Link{Route: "/people/", Params: map[string]string{"name": "a&b c/..", "action": "invite"}}, "https://people.example.org/",
+			"https://people.example.org/people/?action=invite&name=a%26b+c%2F.."},
+		{uiroute.Link{Route: "/doctor/", Params: map[string]string{"x": ""}}, "https://hub.example.org/", "https://hub.example.org/doctor/"},
+	}
+	for _, c := range cases {
+		if got := c.l.URL(c.base); got != c.want {
+			t.Errorf("%+v.URL(%q) = %q, want %q", c.l, c.base, got, c.want)
+		}
+	}
+}
+
 // TestFromHashParams: empty captures drop their parameter.
 func TestFromHashParams(t *testing.T) {
 	cases := []struct {

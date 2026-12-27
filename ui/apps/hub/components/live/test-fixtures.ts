@@ -9,7 +9,7 @@ import type { LiveOp, LiveView } from '@portcullis/api';
 export const NOW = Date.parse('2026-12-18T14:30:00Z');
 
 function op(o: Partial<LiveOp> & Pick<LiveOp, 'key' | 'op' | 'op_id' | 'target_label' | 'target_kind' | 'actor_label'>): LiveOp {
-  return { step: '', index: 0, total: 0, at: '2026-12-18T14:29:00Z', actor: '', stoppable: false, stopping: false, link: '', ...o };
+  return { step: '', index: 0, total: 0, at: '2026-12-18T14:29:00Z', actor: '', stoppable: false, stopping: false, ...o };
 }
 
 /**
@@ -73,7 +73,6 @@ export function liveView(): LiveView {
         op: 'update_batch',
         op_id: 'o2',
         at: '2026-12-18T14:28:00Z',
-        link: '#updates',
         target_label: 'the update batch',
         target_kind: 'updates',
         actor_label: 'the maintenance window',

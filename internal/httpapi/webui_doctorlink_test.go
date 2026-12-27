@@ -2,7 +2,6 @@ package httpapi
 
 import (
 	"encoding/json"
-	"regexp"
 	"strings"
 	"testing"
 
@@ -30,35 +29,9 @@ func TestDoctorLinkPattern(t *testing.T) {
 	if !strings.Contains(js, `'<a class="btn btn-secondary btn-sm" data-dr-link href="' + esc(lk.hash) + '">' + esc(lk.label) + '</a>'`) {
 		t.Error("the link isn't an escaped <a href>")
 	}
-	_, routes := hubRoutes(t)
-	var hashes []string
-	for _, p := range []string{doctor.PageSettingsSignIn, doctor.PageSettingsNetwork, doctor.PageSettingsStorage, doctor.PageSettingsMail,
-		doctor.PageSettingsAI, doctor.PageSettingsServers, doctor.PageSettingsSSH, doctor.PageSettingsSources, doctor.PageAccessSSH,
-		doctor.PageAccessSSHHosts, doctor.PageAccessSSHGroups, doctor.PageAccessSSHGrants, doctor.PageAccessSSHCerts, doctor.PageAccessVPN,
-		doctor.PageUsage, doctor.PageUsageStorage, doctor.PageBackups, doctor.PageBackupsCore} {
-		hashes = append(hashes, doctor.Link{Page: p}.Route())
-	}
-	for _, tab := range []string{"overview", "settings", "groups", "filesharing", "logs", "usage", "backups", "ai", "vpn", "mail", "expert"} {
-		hashes = append(hashes, doctor.Link{Instance: "stalwart", Tab: tab}.Route())
-	}
-	hashes = append(hashes, doctor.Link{Instance: "grafana", Option: "smtp_host"}.Route())
-	re := regexp.MustCompile(doctor.LinkHashPattern)
-	for _, h := range hashes {
-		if h == "" || !re.MatchString(h) {
-			t.Errorf("hash %q doesn't match the pattern", h)
-			continue
-		}
-		ok := false
-		for _, r := range routes {
-			if r.MatchString(h[1:]) {
-				ok = true
-				break
-			}
-		}
-		if !ok {
-			t.Errorf("#%s matches no route", h[1:])
-		}
-	}
+	// The hashes the doctor builds (now internal: only their new-UI route
+	// is answered) match the pattern: internal/doctor's
+	// TestEveryLinkHashShape.
 }
 
 // TestDoctorLinkOfNode: linkOf in node: a valid hash and its label; a

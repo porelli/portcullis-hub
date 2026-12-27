@@ -24,9 +24,9 @@ Columns: area | item | old source file:line | old test files | new test.
 
 ## Shell, fresh-auth, old links (Plan 1)
 
-- [ ] Shell, fresh-auth, old links (Plan 1) | test `TestTopTabsOrder` | internal/httpapi/webui_nav_test.go:21 | webui_nav_test.go | new test: —
-- [ ] Shell, fresh-auth, old links (Plan 1) | test `TestEmittedHashesRoute` | internal/httpapi/webui_nav_test.go:179 | webui_nav_test.go | new test: —
-- [ ] Shell, fresh-auth, old links (Plan 1) | test `TestRouteHashNode` | internal/httpapi/webui_nav_test.go:213 | webui_nav_test.go | new test: —
+- [ ] Shell, fresh-auth, old links (Plan 1) | test `TestTopTabsOrder` | internal/httpapi/webui_nav_test.go:19 | webui_nav_test.go | new test: —
+- [ ] Shell, fresh-auth, old links (Plan 1) | test `TestEmittedHashesRoute` | internal/httpapi/webui_nav_test.go:157 | webui_nav_test.go | new test: —
+- [ ] Shell, fresh-auth, old links (Plan 1) | test `TestRouteHashNode` | internal/httpapi/webui_nav_test.go:191 | webui_nav_test.go | new test: —
 - [ ] Shell, fresh-auth, old links (Plan 1) | hook `data-site` | web/directory.js:474 | webui_impersonation_test.go, webui_people_links_test.go | new test: —
 - [ ] Shell, fresh-auth, old links (Plan 1) | id `#who-name` | web/directory.js:476 | webui_impersonation_test.go | new test: —
 - [ ] Shell, fresh-auth, old links (Plan 1) | id `#who` | web/directory.js:476 | webui_impersonation_test.go, webui_live_test.go, webui_signin_test.go | new test: —
@@ -61,7 +61,7 @@ Columns: area | item | old source file:line | old test files | new test.
 
 - [x] Updates (Plan 2) | id `#tab-updates` | web/index.html:943 | — | new test: ui/apps/hub/components/updates/updates-page.test.tsx::renders in #updates-root
 - [x] Updates (Plan 2) | id `#updates-root` | web/index.html:948 | — | new test: ui/apps/hub/components/updates/updates-page.test.tsx::renders in #updates-root
-- [x] Updates (Plan 2) | route `/^updates$/` | web/index.html:1335 | webui_backups_test.go, webui_doctorlink_test.go, webui_marketplace_test.go, webui_nav_test.go, webui_settingsnav_test.go | new test: ui/e2e/updates.spec.ts::old hash #updates lands on /updates/
+- [x] Updates (Plan 2) | route `/^updates$/` | web/index.html:1335 | webui_backups_test.go, webui_marketplace_test.go, webui_nav_test.go, webui_settingsnav_test.go | new test: ui/e2e/updates.spec.ts::old hash #updates lands on /updates/
 - [x] Updates (Plan 2) | hook `data-upd-changes` | web/updates.js:39 | — | new test: ui/apps/hub/components/updates/instance-updates-card.test.tsx::shows the held-major note and the changes table
 - [x] Updates (Plan 2) | hook `data-upd-reason` | web/updates.js:51 | — | new test: ui/apps/hub/components/updates/instance-updates-card.test.tsx::shows the held-major note and the changes table
 - [x] Updates (Plan 2) | hook `data-upd-security` | web/updates.js:61 | — | new test: ui/apps/hub/components/updates/instance-updates-card.test.tsx::shows the held-major note and the changes table
@@ -237,10 +237,10 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Apps, Marketplace, instance pages (Plan 3) | id `#inst-modal-box` | web/index.html:1151 | — | new test: ui/apps/hub/components/setup/setup-dialog.test.tsx::sections and hooks
 - [x] Apps, Marketplace, instance pages (Plan 3) | id `#op-panel` | web/index.html:1161 | — | new test: ui/apps/hub/components/op/op-progress-sheet.test.tsx::opp ids and hooks are on the sheet
 - [x] Apps, Marketplace, instance pages (Plan 3) | id `#mkt-drawer` | web/index.html:1164 | webui_marketplace_test.go | new test: ui/apps/hub/components/marketplace/mkt-drawer.test.tsx::opens from Details and ?id=
-- [x] Apps, Marketplace, instance pages (Plan 3) | route `/^(?:apps)?$/` | web/index.html:1331 | webui_backups_test.go, webui_doctorlink_test.go, webui_marketplace_test.go, webui_nav_test.go, webui_settingsnav_test.go | new test: ui/e2e/apps.spec.ts::old hash #apps lands on /apps/
-- [x] Apps, Marketplace, instance pages (Plan 3) | route `/^apps\/([a-z0-9-]+)(?:\/([a-z]+)(?:\/([A-Za-z0-9_.-]+))?)?$/` | web/index.html:1332 | webui_backups_test.go, webui_doctorlink_test.go, webui_marketplace_test.go, webui_nav_test.go, webui_settingsnav_test.go | new test: ui/apps/hub/components/instance/instance-page.test.tsx::old hash #apps/<id>/settings/<field> lands on the Settings tab at the option
-- [x] Apps, Marketplace, instance pages (Plan 3) | route `/^marketplace(?:\?filter=([a-z0-9-]{1,63}))?$/` | web/index.html:1333 | webui_backups_test.go, webui_doctorlink_test.go, webui_marketplace_test.go, webui_nav_test.go, webui_settingsnav_test.go | new test: ui/e2e/apps.spec.ts::old hash #apps lands on /apps/
-- [x] Apps, Marketplace, instance pages (Plan 3) | route `/^marketplace\/([a-z0-9-]+)$/` | web/index.html:1334 | webui_backups_test.go, webui_doctorlink_test.go, webui_marketplace_test.go, webui_nav_test.go, webui_settingsnav_test.go | new test: ui/e2e/apps.spec.ts::old hash #apps lands on /apps/
+- [x] Apps, Marketplace, instance pages (Plan 3) | route `/^(?:apps)?$/` | web/index.html:1331 | webui_backups_test.go, webui_marketplace_test.go, webui_nav_test.go, webui_settingsnav_test.go | new test: ui/e2e/apps.spec.ts::old hash #apps lands on /apps/
+- [x] Apps, Marketplace, instance pages (Plan 3) | route `/^apps\/([a-z0-9-]+)(?:\/([a-z]+)(?:\/([A-Za-z0-9_.-]+))?)?$/` | web/index.html:1332 | webui_backups_test.go, webui_marketplace_test.go, webui_nav_test.go, webui_settingsnav_test.go | new test: ui/apps/hub/components/instance/instance-page.test.tsx::old hash #apps/<id>/settings/<field> lands on the Settings tab at the option
+- [x] Apps, Marketplace, instance pages (Plan 3) | route `/^marketplace(?:\?filter=([a-z0-9-]{1,63}))?$/` | web/index.html:1333 | webui_backups_test.go, webui_marketplace_test.go, webui_nav_test.go, webui_settingsnav_test.go | new test: ui/e2e/apps.spec.ts::old hash #apps lands on /apps/
+- [x] Apps, Marketplace, instance pages (Plan 3) | route `/^marketplace\/([a-z0-9-]+)$/` | web/index.html:1334 | webui_backups_test.go, webui_marketplace_test.go, webui_nav_test.go, webui_settingsnav_test.go | new test: ui/e2e/apps.spec.ts::old hash #apps lands on /apps/
 - [x] Apps, Marketplace, instance pages (Plan 3) | id `#opp-sub` | web/index.html:1600 | — | new test: ui/apps/hub/components/op/op-progress-sheet.test.tsx::opp ids and hooks are on the sheet
 - [x] Apps, Marketplace, instance pages (Plan 3) | id `#opp-title` | web/index.html:1600 | — | new test: ui/apps/hub/components/op/op-progress-sheet.test.tsx::opp ids and hooks are on the sheet
 - [x] Apps, Marketplace, instance pages (Plan 3) | hook `data-opp-close` | web/index.html:1601 | — | new test: ui/apps/hub/components/op/op-progress-sheet.test.tsx::opp ids and hooks are on the sheet
@@ -688,13 +688,13 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Backups (Plan 4) | hook `data-bk-list` | web/backups.js:222 | webui_backups_test.go | new test: ui/apps/hub/components/backups/archives-section.test.tsx::empty list and no-match states
 - [x] Backups (Plan 4) | id `#tab-backups` | web/index.html:952 | webui_backups_test.go | new test: ui/apps/hub/test/layout.test.tsx::nav: #backups-tab [data-badge=backups] is amber with its label
 - [x] Backups (Plan 4) | id `#backups-root` | web/index.html:957 | webui_backups_test.go | new test: ui/apps/hub/components/backups/backups-page.test.tsx::renders in #backups-root with three sections
-- [x] Backups (Plan 4) | route `/^backups(?:\?instance=([a-z0-9-]{1,63}))?$/` | web/index.html:1336 | webui_backups_test.go, webui_doctorlink_test.go, webui_marketplace_test.go, webui_nav_test.go, webui_settingsnav_test.go | new test: ui/e2e/backups.spec.ts::old hashes land
-- [x] Backups (Plan 4) | route `/^backups\/core$/` | web/index.html:1337 | webui_backups_test.go, webui_doctorlink_test.go, webui_marketplace_test.go, webui_nav_test.go, webui_settingsnav_test.go | new test: ui/e2e/backups.spec.ts::old hashes land
+- [x] Backups (Plan 4) | route `/^backups(?:\?instance=([a-z0-9-]{1,63}))?$/` | web/index.html:1336 | webui_backups_test.go, webui_marketplace_test.go, webui_nav_test.go, webui_settingsnav_test.go | new test: ui/e2e/backups.spec.ts::old hashes land
+- [x] Backups (Plan 4) | route `/^backups\/core$/` | web/index.html:1337 | webui_backups_test.go, webui_marketplace_test.go, webui_nav_test.go, webui_settingsnav_test.go | new test: ui/e2e/backups.spec.ts::old hashes land
 
 ## Doctor + Usage + Live (Plan 5)
 
-- [x] Doctor + Usage + Live (Plan 5) | test `TestDoctorLinkPattern` | internal/httpapi/webui_doctorlink_test.go:19 | webui_doctorlink_test.go | new test: internal/uiroute/uiroute_test.go::TestFromHashMatchesLegacyTable
-- [x] Doctor + Usage + Live (Plan 5) | test `TestDoctorLinkOfNode` | internal/httpapi/webui_doctorlink_test.go:67 | webui_doctorlink_test.go | new test: internal/doctor/links_test.go::TestLinkOpenRouteAndLabel
+- [x] Doctor + Usage + Live (Plan 5) | test `TestDoctorLinkPattern` | internal/httpapi/webui_doctorlink_test.go:18 | webui_doctorlink_test.go | new test: internal/uiroute/uiroute_test.go::TestFromHashMatchesLegacyTable
+- [x] Doctor + Usage + Live (Plan 5) | test `TestDoctorLinkOfNode` | internal/httpapi/webui_doctorlink_test.go:40 | webui_doctorlink_test.go | new test: internal/doctor/links_test.go::TestLinkOpenRouteAndLabel
 - [x] Doctor + Usage + Live (Plan 5) | test `TestDoctorFindingsFor` | internal/httpapi/webui_filesharing_test.go:124 | webui_filesharing_test.go | moved from people.<domain> (Plan 9): the Doctor line on the instance page | new test: ui/apps/hub/components/instance/instance-notices.test.tsx::doctor line links to /doctor/?instance=
 - [x] Doctor + Usage + Live (Plan 5) | test `TestLiveSectionsRender` | internal/httpapi/webui_live_test.go:59 | webui_live_test.go | new test: ui/apps/hub/components/live/live-sections.test.tsx::sections render with their hooks
 - [x] Doctor + Usage + Live (Plan 5) | test `TestLiveSectionsErrors` | internal/httpapi/webui_live_test.go:107 | webui_live_test.go | new test: ui/apps/hub/components/live/live-sections.test.tsx::a source that can't be read says so, never nobody
@@ -769,9 +769,9 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Doctor + Usage + Live (Plan 5) | id `#usage-root` | web/index.html:984 | webui_usage_test.go | new test: ui/apps/hub/components/usage/usage-page.test.tsx::renders in #usage-root and opens on Share
 - [x] Doctor + Usage + Live (Plan 5) | id `#tab-live` | web/index.html:988 | webui_live_test.go | new test: ui/apps/hub/test/layout.test.tsx::nav: Doctor shows grey warnings and red problems; Doctor, Usage and Live link to their pages
 - [x] Doctor + Usage + Live (Plan 5) | id `#live-root` | web/index.html:990 | webui_live_test.go | new test: ui/apps/hub/components/live/live-page.test.tsx::failed refresh keeps the last answer with its time; hidden says paused
-- [x] Doctor + Usage + Live (Plan 5) | route `/^doctor$/` | web/index.html:1338 | webui_backups_test.go, webui_doctorlink_test.go, webui_marketplace_test.go, webui_nav_test.go, webui_settingsnav_test.go | new test: ui/e2e/doctor.spec.ts::doctor link
-- [x] Doctor + Usage + Live (Plan 5) | route `/^usage(?:\/(share\|apps\|containers\|storage))?$/` | web/index.html:1339 | webui_backups_test.go, webui_doctorlink_test.go, webui_marketplace_test.go, webui_nav_test.go, webui_settingsnav_test.go | new test: ui/apps/hub/components/usage/usage-page.test.tsx::the old hash #usage/containers lands on By container
-- [x] Doctor + Usage + Live (Plan 5) | route `/^live$/` | web/index.html:1340 | webui_backups_test.go, webui_doctorlink_test.go, webui_marketplace_test.go, webui_nav_test.go, webui_settingsnav_test.go | new test: ui/e2e/live.spec.ts::live page
+- [x] Doctor + Usage + Live (Plan 5) | route `/^doctor$/` | web/index.html:1338 | webui_backups_test.go, webui_marketplace_test.go, webui_nav_test.go, webui_settingsnav_test.go | new test: ui/e2e/doctor.spec.ts::doctor link
+- [x] Doctor + Usage + Live (Plan 5) | route `/^usage(?:\/(share\|apps\|containers\|storage))?$/` | web/index.html:1339 | webui_backups_test.go, webui_marketplace_test.go, webui_nav_test.go, webui_settingsnav_test.go | new test: ui/apps/hub/components/usage/usage-page.test.tsx::the old hash #usage/containers lands on By container
+- [x] Doctor + Usage + Live (Plan 5) | route `/^live$/` | web/index.html:1340 | webui_backups_test.go, webui_marketplace_test.go, webui_nav_test.go, webui_settingsnav_test.go | new test: ui/e2e/live.spec.ts::live page
 - [x] Doctor + Usage + Live (Plan 5) | hook `data-live-cant` | web/live.js:64 | webui_live_test.go | new test: ui/apps/hub/components/live/live-sections.test.tsx::a source that can't be read says so, never nobody
 - [x] Doctor + Usage + Live (Plan 5) | hook `data-live-empty` | web/live.js:66 | webui_live_test.go | new test: ui/apps/hub/components/live/live-sections.test.tsx::a source that can't be read says so, never nobody
 - [x] Doctor + Usage + Live (Plan 5) | hook `data-live-strip` | web/live.js:107 | webui_live_test.go | new test: ui/apps/hub/components/live/live-sections.test.tsx::sections render with their hooks
@@ -847,9 +847,9 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Access (Plan 6) | hook `data-access-section` | web/access.js:229 | webui_access_test.go, webui_nav_test.go | new test: ui/apps/hub/components/access/access-page.test.tsx::three tabs, ssh first; picking one replaces the URL
 - [x] Access (Plan 6) | id `#tab-access` | web/index.html:972 | webui_nav_test.go | new test: ui/apps/hub/components/access/access-page.test.tsx::three tabs, ssh first; picking one replaces the URL
 - [x] Access (Plan 6) | id `#access-root` | web/index.html:974 | webui_nav_test.go | new test: ui/apps/hub/components/access/access-page.test.tsx::three tabs, ssh first; picking one replaces the URL
-- [x] Access (Plan 6) | route `/^access(?:\/ssh(?:\/([a-z]+))?)?$/` | web/index.html:1341 | webui_backups_test.go, webui_doctorlink_test.go, webui_marketplace_test.go, webui_nav_test.go, webui_settingsnav_test.go | new test: ui/e2e/access.spec.ts::old hashes land
-- [x] Access (Plan 6) | route `/^access\/vpn$/` | web/index.html:1342 | webui_backups_test.go, webui_doctorlink_test.go, webui_marketplace_test.go, webui_nav_test.go, webui_settingsnav_test.go | new test: ui/e2e/access.spec.ts::old hashes land
-- [x] Access (Plan 6) | route `/^access\/signins(?:\?user=([a-z0-9._-]{1,64}))?$/` | web/index.html:1343 | webui_backups_test.go, webui_doctorlink_test.go, webui_marketplace_test.go, webui_nav_test.go, webui_settingsnav_test.go | new test: ui/e2e/access.spec.ts::old hashes land
+- [x] Access (Plan 6) | route `/^access(?:\/ssh(?:\/([a-z]+))?)?$/` | web/index.html:1341 | webui_backups_test.go, webui_marketplace_test.go, webui_nav_test.go, webui_settingsnav_test.go | new test: ui/e2e/access.spec.ts::old hashes land
+- [x] Access (Plan 6) | route `/^access\/vpn$/` | web/index.html:1342 | webui_backups_test.go, webui_marketplace_test.go, webui_nav_test.go, webui_settingsnav_test.go | new test: ui/e2e/access.spec.ts::old hashes land
+- [x] Access (Plan 6) | route `/^access\/signins(?:\?user=([a-z0-9._-]{1,64}))?$/` | web/index.html:1343 | webui_backups_test.go, webui_marketplace_test.go, webui_nav_test.go, webui_settingsnav_test.go | new test: ui/e2e/access.spec.ts::old hashes land
 - [x] Access (Plan 6) | fresh-auth `PortcullisFreshAuth.start` | web/ssh.js:113 | webui_access_test.go, webui_ssh_test.go | new test: ui/apps/hub/test/fresh.test.ts::on demand: sent without a proof first; fresh_auth_required offers retry
 - [x] Access (Plan 6) | fresh-auth `fresh(what, …)` (calls PortcullisFreshAuth.start) | web/ssh.js:135 | webui_access_test.go, webui_ssh_test.go | new test: ui/apps/hub/test/fresh.test.ts::on demand: sent without a proof first; fresh_auth_required offers retry
 - [x] Access (Plan 6) | hook `data-ssh-fresh` | web/ssh.js:143 | webui_access_test.go, webui_ssh_test.go | new test: ui/apps/hub/components/ssh/fresh-note.test.tsx::note, button and inline failure
@@ -1071,8 +1071,8 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Settings (Plan 7) | id `#toast` | web/index.html:1138 | webui_settingsnav_test.go | new test: ui/apps/hub/components/hub-settings/apply-switch.test.tsx::applies at once with a toast; a refusal stays inline and the switch is unchanged
 - [x] Settings (Plan 7) | id `#ai-modal` | web/index.html:1155 | — | new test: ui/apps/hub/components/hub-settings/ai/provider-sheet.test.tsx::add: kinds from the API, ids and hooks
 - [x] Settings (Plan 7) | id `#ai-modal-box` | web/index.html:1156 | — | new test: ui/apps/hub/components/hub-settings/ai/provider-sheet.test.tsx::add: kinds from the API, ids and hooks
-- [x] Settings (Plan 7) | route `/^settings\/(network\|ai)\?(.+)$/` | web/index.html:1344 | webui_backups_test.go, webui_doctorlink_test.go, webui_marketplace_test.go, webui_nav_test.go, webui_settingsnav_test.go | new test: ui/e2e/settings-shell.spec.ts::old hashes land
-- [x] Settings (Plan 7) | route `/^settings(?:\/([a-z]+))?$/` | web/index.html:1345 | webui_backups_test.go, webui_doctorlink_test.go, webui_marketplace_test.go, webui_nav_test.go, webui_settingsnav_test.go | new test: ui/e2e/settings-shell.spec.ts::old hashes land
+- [x] Settings (Plan 7) | route `/^settings\/(network\|ai)\?(.+)$/` | web/index.html:1344 | webui_backups_test.go, webui_marketplace_test.go, webui_nav_test.go, webui_settingsnav_test.go | new test: ui/e2e/settings-shell.spec.ts::old hashes land
+- [x] Settings (Plan 7) | route `/^settings(?:\/([a-z]+))?$/` | web/index.html:1345 | webui_backups_test.go, webui_marketplace_test.go, webui_nav_test.go, webui_settingsnav_test.go | new test: ui/e2e/settings-shell.spec.ts::old hashes land
 - [x] Settings (Plan 7) | hook `data-cred` | web/index.html:2045 | webui_mysignin_test.go, webui_totp_test.go | moved from Apps, Marketplace, instance pages (Plan 3): Settings deep links (#settings/network?token=…) | new test: ui/apps/hub/components/hub-settings/network/add-domain-sheet.test.tsx::fields follow the provider from the API
 - [x] Settings (Plan 7) | hook `data-domain-token` | web/index.html:2049 | — | moved from Apps, Marketplace, instance pages (Plan 3): Settings deep links (#settings/network?token=…) | new test: ui/apps/hub/components/hub-settings/network/replace-token-sheet.test.tsx::replace posts to the token route and clears
 - [x] Settings (Plan 7) | hook `data-token-row` | web/index.html:2052 | — | moved from Apps, Marketplace, instance pages (Plan 3): Settings deep links (#settings/network?token=…) | new test: ui/apps/hub/components/hub-settings/network/replace-token-sheet.test.tsx::replace posts to the token route and clears
@@ -1395,7 +1395,7 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] Audit + confirm page (Plan 8) | hook `data-audit-incomplete` | web/directory.js:2905 | — | new test: ui/apps/hub/components/audit/audit-page.test.tsx::incomplete and unavailable notes
 - [x] Audit + confirm page (Plan 8) | id `#tab-audit` | web/index.html:994 | — | new test: ui/apps/hub/components/audit/audit-page.test.tsx::mounts in #tab-audit #audit-root with the heading in #pd-audit-h
 - [x] Audit + confirm page (Plan 8) | id `#audit-root` | web/index.html:999 | — | new test: ui/apps/hub/components/audit/audit-page.test.tsx::mounts in #tab-audit #audit-root with the heading in #pd-audit-h
-- [x] Audit + confirm page (Plan 8) | route `/^audit$/` | web/index.html:1346 | webui_backups_test.go, webui_doctorlink_test.go, webui_marketplace_test.go, webui_nav_test.go, webui_settingsnav_test.go | new test: ui/e2e/audit.spec.ts::audit page
+- [x] Audit + confirm page (Plan 8) | route `/^audit$/` | web/index.html:1346 | webui_backups_test.go, webui_marketplace_test.go, webui_nav_test.go, webui_settingsnav_test.go | new test: ui/e2e/audit.spec.ts::audit page
 
 ## people.<domain> (Plan 9)
 

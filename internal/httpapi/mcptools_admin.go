@@ -1382,14 +1382,10 @@ func credentialsErr(what string, err error) error {
 	return &hub.StatusError{Status: http.StatusServiceUnavailable, Err: errors.New(directory.GenericUnavailable)}
 }
 
-// secretSettingForm is the settings page of instance id at option (the
-// Hub page's deep link #apps/<id>/settings[/<option>]).
+// secretSettingForm is the settings tab of instance id at option
+// (/apps/instance/?id=<id>&tab=settings[&opt=<option>]).
 func (s *Server) secretSettingForm(id, option string) string {
-	u := s.mcpScope(ScopeAdmin).home + "#apps/" + id + "/settings"
-	if option != "" {
-		u += "/" + option
-	}
-	return u
+	return s.hubLink("/apps/instance/", map[string]string{"id": id, "tab": "settings", "opt": option})
 }
 
 // publicClass is set_public_access's class (G37, fix round 1: fail

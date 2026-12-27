@@ -39,7 +39,6 @@ export const diskFull = finding({
   link: {
     instance: '',
     option: '',
-    hash: '#usage/storage',
     open: { route: '/usage/', params: { view: 'storage' }, label: 'Open Usage → Storage' },
   },
   token: 'tok-disk',
@@ -74,7 +73,6 @@ export const hostNet = finding({
     instance: 'immich',
     option: '',
     tab: 'settings',
-    hash: '#apps/immich/settings',
     open: { route: '/apps/instance/', params: { id: 'immich', tab: 'settings' }, label: 'Open Settings tab' },
   },
   token: 'tok-hostnet',
@@ -91,7 +89,6 @@ export const noBackup = finding({
   link: {
     instance: '',
     option: '',
-    hash: '#backups/core',
     open: { route: '/backups/', params: { section: 'core' }, label: 'Open Backups → Core backups' },
   },
   token: 'tok-backup',
@@ -143,7 +140,6 @@ export const leaver = finding({
   link: {
     instance: 'gitea',
     option: '',
-    hash: '#apps/gitea',
     open: { route: '/apps/instance/', params: { id: 'gitea' }, label: 'Open app' },
   },
   token: 'tok-leaver',

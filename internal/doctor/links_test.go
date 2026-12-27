@@ -1,6 +1,7 @@
 package doctor
 
 import (
+	"encoding/json"
 	"maps"
 	"os"
 	"path/filepath"
@@ -46,7 +47,7 @@ func TestLinkRoute(t *testing.T) {
 		{Link{}, ""},
 	}
 	for _, c := range cases {
-		if got := c.l.Route(); got != c.want {
+		if got := c.l.route(); got != c.want {
 			t.Errorf("%+v → %q, want %q", c.l, got, c.want)
 		}
 	}
@@ -101,11 +102,26 @@ func TestDefaultLinks(t *testing.T) {
 		finishLink(&f)
 		got := ""
 		if f.Link != nil {
-			got = f.Link.Hash
+			got = f.Link.route()
 		}
 		if got != c.want {
 			t.Errorf("%s %v → %q, want %q", c.f.Kind, c.f.Instances, got, c.want)
 		}
+	}
+}
+
+// TestLinkJSONCarriesNoHash: a finished link answers its parts and its
+// new-UI route only (Plan 11: the Hub hands out no old hash).
+func TestLinkJSONCarriesNoHash(t *testing.T) {
+	f := Finding{Kind: KindLANOnlyExposed, Instances: []string{"samba"}}
+	finishLink(&f)
+	b, err := json.Marshal(f.Link)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `{"instance":"samba","option":"","tab":"settings","open":{"route":"/apps/instance/","params":{"id":"samba","tab":"settings"},"label":"Open Settings tab"}}`
+	if string(b) != want {
+		t.Errorf("link JSON = %s, want %s", b, want)
 	}
 }
 
@@ -119,7 +135,8 @@ func TestMailProviderRefusedLink(t *testing.T) {
 	r := Run(&Inputs{Now: mailNow, Mail: &MailIn{Wired: true, Instance: "stalwart", Main: "example.org", Refused: "changed"}}, nil)
 	for _, f := range r.Findings {
 		if f.Kind == KindMailProviderRefused {
-			if f.Link == nil || f.Link.Hash != "#apps/stalwart/mail" {
+			if f.Link == nil || f.Link.route() != "#apps/stalwart/mail" || f.Link.Open == nil || f.Link.Open.Route != "/apps/instance/" ||
+				!maps.Equal(f.Link.Open.Params, map[string]string{"id": "stalwart", "tab": "mail"}) {
 				t.Errorf("link = %+v", f.Link)
 			}
 			return
@@ -133,16 +150,16 @@ func TestMailProviderRefusedLink(t *testing.T) {
 func TestEveryLinkHashShape(t *testing.T) {
 	re := regexp.MustCompile(LinkHashPattern)
 	for p := range linkPages {
-		if h := (Link{Page: p}).Route(); !re.MatchString(h) {
+		if h := (Link{Page: p}).route(); !re.MatchString(h) {
 			t.Errorf("page %s → %q doesn't match %s", p, h, LinkHashPattern)
 		}
 	}
 	for tab := range linkTabs {
-		if h := (Link{Instance: "a-b1", Tab: tab}).Route(); !re.MatchString(h) {
+		if h := (Link{Instance: "a-b1", Tab: tab}).route(); !re.MatchString(h) {
 			t.Errorf("tab %s → %q doesn't match", tab, h)
 		}
 	}
-	if h := (Link{Instance: "a", Option: "x_y.z-1"}).Route(); !re.MatchString(h) {
+	if h := (Link{Instance: "a", Option: "x_y.z-1"}).route(); !re.MatchString(h) {
 		t.Errorf("option → %q doesn't match", h)
 	}
 	for _, bad := range []string{"#apps/A", "#apps/a/settings/<x>", "#settings/domains", "javascript:x", "#apps/a/b/c/d", "https://x/#apps/a"} {
@@ -193,7 +210,7 @@ func TestEveryKindHasALinkOrNone(t *testing.T) {
 			t.Errorf("%s has a link %+v but is listed as having no page", k, got)
 		case !noPage[k] && got == nil:
 			t.Errorf("%s has no default link: add it to defaultLink, or to noPage with the reason", k)
-		case got != nil && got.Route() == "":
+		case got != nil && got.route() == "":
 			t.Errorf("%s's default link %+v doesn't validate", k, got)
 		}
 	}
@@ -234,7 +251,7 @@ func TestLinkOpenRouteAndLabel(t *testing.T) {
 			}
 			continue
 		}
-		if f.Link == nil || f.Link.Hash == "" || f.Link.Open == nil {
+		if f.Link == nil || f.Link.Open == nil {
 			t.Errorf("%+v → link %+v", c.l, f.Link)
 			continue
 		}
@@ -256,9 +273,9 @@ func TestEveryLinkHasARoute(t *testing.T) {
 		ls = append(ls, Link{Instance: "a-b1", Tab: tab})
 	}
 	for _, l := range ls {
-		o := openOf(l.Route())
+		o := openOf(l.route())
 		if o == nil {
-			t.Errorf("%+v (%s) has no new-UI route", l, l.Route())
+			t.Errorf("%+v (%s) has no new-UI route", l, l.route())
 			continue
 		}
 		if o.Label == "Open page" || o.Label == "Open app tab" {

@@ -14091,9 +14091,8 @@ components:
         option: {type: string}
         tab: {type: string}
         page: {type: string}
-        hash: {type: string}
         open: {$ref: "#/components/schemas/RouteLink"}
-      required: [instance, option, hash]
+      required: [instance, option]
     RouteLink:
       type: object
       description: A new-UI page (a fixed export path plus query parameters) and its label (uiroute.Link).
@@ -15095,9 +15094,6 @@ components:
         actor: {type: string}
         stoppable: {type: boolean}
         stopping: {type: boolean}
-        link:
-          type: string
-          description: The old UI's hash ("" - an instance's progress panel).
         error: {type: string}
         target_label: {type: string}
         target_kind:
@@ -15105,7 +15101,7 @@ components:
           enum: [instance, updates, doctor, mail, usage, folder, server, domain, other]
         actor_label: {type: string}
         open: {$ref: "#/components/schemas/RouteLink"}
-      required: [key, op, op_id, step, index, total, at, actor, stoppable, stopping, link, target_label, target_kind, actor_label]
+      required: [key, op, op_id, step, index, total, at, actor, stoppable, stopping, target_label, target_kind, actor_label]
     LiveSignIns:
       type: object
       description: The last hour's sign-ins (IPs for failures only).

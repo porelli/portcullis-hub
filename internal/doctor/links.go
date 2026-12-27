@@ -11,10 +11,11 @@ import (
 
 // Links (contract §14.5 "Links"): where a finding's fix lives on the Hub.
 // A check may set Finding.Link; otherwise defaultLink gives the kind its
-// page. Run then builds Link.Hash, the route, from validated parts only
-// (the instance id, the option key, and the fixed tab and page names of
-// this file), never from a finding's text, and drops a link whose parts
-// don't validate; Link.Open is that hash as a new-UI route (uiroute).
+// page. Run then builds the link's old-UI hash (route, internal: never
+// answered) from validated parts only (the instance id, the option key,
+// and the fixed tab and page names of this file), never from a finding's
+// text, and drops a link whose parts don't validate; Link.Open is that
+// hash as a new-UI route (uiroute), the only link the Hub answers.
 
 // The instance page's tabs a link may open (web/index.html PAGE_TABS).
 var linkTabs = map[string]bool{
@@ -52,14 +53,18 @@ var linkPages = map[string]bool{
 	PageBackups: true, PageBackupsCore: true,
 }
 
+// linkAppsPrefix: an instance page's hash, after its '#'.
+const linkAppsPrefix = "apps/"
+
 var (
 	linkInstanceRe = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 	linkOptionRe   = regexp.MustCompile(`^[A-Za-z0-9_.-]{1,128}$`)
 )
 
-// Route is l's Hub hash route, or "" when a part doesn't validate (the
-// link is then dropped).
-func (l Link) Route() string {
+// route is l's old-UI hash ("#apps/<id>/<tab>", "#settings/mail", …),
+// the key uiroute.FromHash maps to its new-UI route (openOf), or "" when
+// a part doesn't validate (the link is then dropped).
+func (l Link) route() string {
 	if l.Page != "" {
 		if l.Instance != "" || l.Option != "" || l.Tab != "" || !linkPages[l.Page] {
 			return ""
@@ -69,7 +74,7 @@ func (l Link) Route() string {
 	if len(l.Instance) > 64 || !linkInstanceRe.MatchString(l.Instance) {
 		return ""
 	}
-	base := "#apps/" + l.Instance
+	base := "#" + linkAppsPrefix + l.Instance
 	switch {
 	case l.Option != "":
 		if (l.Tab != "" && l.Tab != "settings") || !linkOptionRe.MatchString(l.Option) {
@@ -85,7 +90,8 @@ func (l Link) Route() string {
 }
 
 // finishLink sets f.Link from the kind's table when the check set none,
-// then its Hash; a link that doesn't validate is dropped.
+// then its Open; a link that doesn't validate, or has no new-UI route,
+// is dropped.
 func finishLink(f *Finding) {
 	if f.Link == nil {
 		f.Link = defaultLink(f)
@@ -94,12 +100,16 @@ func finishLink(f *Finding) {
 		return
 	}
 	l := *f.Link
-	l.Hash = l.Route()
-	if l.Hash == "" {
+	h := l.route()
+	if h == "" {
 		f.Link = nil
 		return
 	}
-	l.Open = openOf(l.Hash)
+	l.Open = openOf(h)
+	if l.Open == nil {
+		f.Link = nil
+		return
+	}
 	f.Link = &l
 }
 

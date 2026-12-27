@@ -3,8 +3,6 @@ package httpapi
 import (
 	"encoding/json"
 	"io/fs"
-	"os"
-	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
@@ -104,34 +102,14 @@ func expandHash(s string) string {
 	return hashChars.FindString(h)
 }
 
-// emittedHashes: every hash the Hub page links to or sets, and every
-// Hub-page hash the Hub's Go code builds (s.mcpScope(…).home + "#…"),
-// by where it was found. The people page's own hashes (peopleHome(),
-// PortcullisPeople.href, scripts served on the people listener) route
+// emittedHashes: every hash the old Hub page links to or sets, by where
+// it was found. The Hub's Go code builds none any more (Plan 11:
+// TestNoHashLinksEmitted); the people page's own hashes
+// (PortcullisPeople.href, scripts served on the people listener) route
 // there, not here.
 func emittedHashes(t *testing.T) map[string]string {
 	t.Helper()
 	out := map[string]string{}
-	goRe := regexp.MustCompile(`\.home \+ ("#)`)
-	root := filepath.Join("..", "..", "internal")
-	err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() || !strings.HasSuffix(p, ".go") || strings.HasSuffix(p, "_test.go") {
-			return err
-		}
-		b, err := os.ReadFile(p)
-		if err != nil {
-			return err
-		}
-		for n, line := range strings.Split(string(b), "\n") {
-			for _, m := range goRe.FindAllStringSubmatchIndex(line, -1) {
-				out[expandHash(line[m[2]:])] = p + ":" + itoa(n+1)
-			}
-		}
-		return nil
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
 	// The Hub page's scripts: index.html and the scripts only it loads.
 	files := []string{"index.html"}
 	for _, m := range regexp.MustCompile(`<script src="/static/([a-z]+\.js)"></script>`).FindAllStringSubmatch(webAsset(t, "index.html"), -1) {
@@ -179,7 +157,7 @@ func itoa(n int) string {
 func TestEmittedHashesRoute(t *testing.T) {
 	_, routes := hubRoutes(t)
 	hashes := emittedHashes(t)
-	for _, want := range []string{"settings/ai?x", "settings/network?x", "settings/sources", "marketplace?filter=mail", "apps/x/mail", "usage/x", "doctor", "audit", "settings/ssh", "access/vpn", "apps/x/settings"} {
+	for _, want := range []string{"marketplace?filter=mail", "apps/x/mail", "usage/x", "doctor", "audit", "settings/ssh", "access/vpn", "apps/x/settings"} {
 		if _, ok := hashes[want]; !ok {
 			t.Errorf("no emitted #%s found (the scan missed it, or the link moved): %v", want, hashes)
 		}

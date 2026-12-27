@@ -8975,7 +8975,6 @@ export interface components {
             option: string;
             tab?: string;
             page?: string;
-            hash: string;
             open?: components["schemas"]["RouteLink"];
         };
         /** @description A new-UI page (a fixed export path plus query parameters) and its label (uiroute.Link). */
@@ -9719,8 +9718,6 @@ export interface components {
             actor: string;
             stoppable: boolean;
             stopping: boolean;
-            /** @description The old UI's hash ("" - an instance's progress panel). */
-            link: string;
             error?: string;
             target_label: string;
             /** @enum {string} */
