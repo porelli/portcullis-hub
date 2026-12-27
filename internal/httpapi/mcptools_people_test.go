@@ -648,6 +648,7 @@ var peopleNoToolRoutes = func() map[string]string {
 		"/healthz":                           "health check, no data",
 		"/":                                  "the people page itself",
 		"/static/":                           "the page's static assets",
+		"/vpn/api/":                          "the VPN API's JSON 404 / 405 fallback, not a route",
 		"GET /vpn/{$}":                       "the VPN page itself",
 		"GET /vpn/assets/{file}":             "the VPN page's assets",
 		"GET /vpn/api/session":               "the VPN page's reduced session (its chrome and add hint off the VPN): page data, no person data an AI needs",

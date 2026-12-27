@@ -166,7 +166,8 @@ func TestPeopleListenerHasNoAppRoutes(t *testing.T) {
 	e := newPeopleEnv(t)
 	dir := &recordingMux{ServeMux: http.NewServeMux()}
 	e.s.registerDirectory(dir)
-	want := map[string]bool{"/healthz": true, "/": true, "/static/": true, "GET /api/session": true}
+	// "/vpn/api/" is the VPN API's JSON 404 / 405 fallback.
+	want := map[string]bool{"/healthz": true, "/": true, "/static/": true, "GET /api/session": true, "/vpn/api/": true}
 	for _, p := range append(append(append(append(append([]string{}, dir.patterns...), peopleAppRoutes...), peopleVPNRoutes...), peopleSSHRoutes...), peopleGroupMailRoutes...) {
 		want[p] = true
 	}

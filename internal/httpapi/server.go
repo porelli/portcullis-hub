@@ -265,9 +265,15 @@ func (s *Server) peopleMux() *recordingMux {
 		if vpnApp == nil { // a route listing only (tests): never served
 			vpnApp = http.NotFoundHandler()
 		}
-		mux.patterns = append(mux.patterns, "/vpn/", "/vpn/api/")
+		mux.patterns = append(mux.patterns, "/vpn/")
 		mux.ServeMux.Handle("/vpn/", http.StripPrefix("/vpn", vpnApp))
 	}
+	// Recorded in both modes (TestVPNOffVPNSurface: what is mounted under
+	// /vpn/), but not through HandleFunc: the fallback is not a route it
+	// should find. /api/ (newMux) stays unrecorded: it is the catch-all of
+	// the whole API, like no other entry of the route lists, which are the
+	// routes (api/openapi.yaml covers each).
+	mux.patterns = append(mux.patterns, "/vpn/api/")
 	mux.ServeMux.HandleFunc("/vpn/api/", mux.apiFallback)
 	// SSH access on people.<d> (contract §18, spec §9.11).
 	s.registerSSHPeople(mux)

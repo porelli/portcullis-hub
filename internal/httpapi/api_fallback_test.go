@@ -155,6 +155,24 @@ func TestAPIUnknownPathIsJSON404(t *testing.T) {
 	})
 }
 
+// TestAPIFallbackMethodMismatchRunsNoHandler: apiFallback answers from the
+// registered patterns alone; it never runs a route's handler.
+func TestAPIFallbackMethodMismatchRunsNoHandler(t *testing.T) {
+	mux := &recordingMux{ServeMux: http.NewServeMux()}
+	mux.HandleFunc("GET /api/thing/{id}", func(http.ResponseWriter, *http.Request) {
+		t.Fatal("the route's handler ran")
+	})
+	w := httptest.NewRecorder()
+	mux.apiFallback(w, httptest.NewRequest(http.MethodPost, "/api/thing/x1", nil))
+	checkMethodNotAllowed(t, w.Result(), w.Body.String(), http.MethodPost, "/api/thing/x1", []string{http.MethodGet})
+
+	w = httptest.NewRecorder()
+	mux.apiFallback(w, httptest.NewRequest(http.MethodPost, "/api/nope", nil))
+	if w.Code != http.StatusNotFound || w.Header().Get("Allow") != "" || strings.TrimSpace(w.Body.String()) != `{"error":"not found"}` {
+		t.Errorf("unknown path = %d Allow %q %q, want the JSON 404", w.Code, w.Header().Get("Allow"), w.Body.String())
+	}
+}
+
 // TestAPIMethodMismatchStaysBehindTheChain: the 405 is answered by the
 // mux, so the proxy secret, the impersonation rule and CSRF refuse first,
 // without Allow.

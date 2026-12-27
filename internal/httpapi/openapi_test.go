@@ -168,7 +168,8 @@ func TestOpenAPICoversEveryRoute(t *testing.T) {
 	for listener, routes := range map[string][]Route{"hub": hub, "people": people} {
 		for _, r := range routes {
 			path := openAPIPath(r)
-			if !inSpec(path) {
+			// "/vpn/api/" is the fallback (apiFallback), not a route.
+			if !inSpec(path) || r.Method == "" && r.Pattern == "/vpn/api/" {
 				continue
 			}
 			methods := []string{r.Method}
