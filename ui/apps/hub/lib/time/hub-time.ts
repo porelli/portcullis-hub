@@ -10,14 +10,7 @@
  * here, so imports from this file stay as they were. The hooks are here.
  */
 import * as React from 'react';
-import {
-  agoWords,
-  formatHubDateTime,
-  formatHubHHMM,
-  hubDate,
-  shortHubDateTime,
-  useSession,
-} from '@portcullis/ui';
+import { agoWords, formatHubDateTime, formatHubHHMM, hubDate, shortHubDateTime, useChrome } from '@portcullis/ui';
 
 export { agoWords, formatHubDateTime, formatHubHHMM, hubDate, shortHubDateTime };
 
@@ -57,7 +50,7 @@ export function useNow(intervalMs = 60000, active = true): number {
 
 /** The Hub-time formatters for the session's zone. */
 export function useHubTime(): HubTime {
-  const zone = useSession().time_zone || 'UTC';
+  const zone = useChrome().timeZone || 'UTC';
   return React.useMemo(
     () => ({
       zone,

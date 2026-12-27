@@ -101,6 +101,9 @@ for (const theme of ['dark', 'light'] as const) {
       await expect(page.locator('[data-msi-mail]')).toContainText('iPhone Mail');
       await expect(page.locator('[data-msi-mail]')).toContainText('reset by a restore');
       await expect(page.locator('#msi-vpn-h')).toBeVisible();
+      // The VPN rows' hooks (the old mysignin.js:838 site of data-vpn-id / data-vpn-name).
+      await expect(page.locator('[data-msi-vpn] [data-vpn-id="wg-1"]')).toHaveAttribute('data-vpn-name', 'bob-phone');
+      await expect(page.locator('[data-msi-vpn] [data-vpn-id="nb-7"]')).toHaveAttribute('data-vpn-name', 'bob-laptop');
       await expect(page.locator('#myssh-root')).toBeVisible();
       await expect(page.locator('[data-msi-hist] li')).toHaveCount(7);
       // The VPN and SSH pair: side by side on a desktop, stacked at 390.

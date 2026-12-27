@@ -22,8 +22,9 @@ import { join, relative, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parse } from 'parse5';
 
-const SRC = '/theme-init.js';
-const CALLBACK = '/freshauth-callback.js';
+// Both paths take the export's --base prefix (the VPN export's '/vpn').
+const THEME_PATH = '/theme-init.js';
+const CALLBACK_PATH = '/freshauth-callback.js';
 
 const attr = (node, name) => node.attrs?.find((a) => a.name === name)?.value;
 const has = (node, name) => node.attrs?.some((a) => a.name === name) ?? false;
@@ -48,7 +49,9 @@ const isStylesheet = (node) =>
   node.nodeName === 'style';
 
 /** Problems with one HTML file ([] = fine). */
-export function checkHtml(html) {
+export function checkHtml(html, base = '') {
+  const SRC = base + THEME_PATH;
+  const CALLBACK = base + CALLBACK_PATH;
   const doc = parse(html);
   const head = find(doc, 'head');
   const errors = [];
@@ -114,12 +117,12 @@ function htmlFiles(dir) {
 }
 
 /** Problems with one app export, each prefixed with its file. */
-export function checkApp(appDir) {
+export function checkApp(appDir, base = '') {
   const errors = [];
   if (!existsSync(join(appDir, 'theme-init.js'))) errors.push('theme-init.js: missing');
   if (!existsSync(join(appDir, 'freshauth-callback.js'))) errors.push('freshauth-callback.js: missing');
   for (const file of htmlFiles(appDir)) {
-    for (const e of checkHtml(readFileSync(file, 'utf8'))) {
+    for (const e of checkHtml(readFileSync(file, 'utf8'), base)) {
       errors.push(`${relative(appDir, file)}: ${e}`);
     }
   }
@@ -128,13 +131,23 @@ export function checkApp(appDir) {
 
 function main() {
   const uiDir = join(dirname(fileURLToPath(import.meta.url)), '..');
-  const dirs = process.argv.length > 2 ? process.argv.slice(2) : ['dist/hub', 'dist/people'].map((d) => join(uiDir, d));
+  const args = process.argv.slice(2);
+  let base = '';
+  const at = args.indexOf('--base');
+  if (at >= 0) {
+    base = args[at + 1] ?? '';
+    args.splice(at, 2);
+  }
+  const dirs = args.length > 0 ? args : ['dist/hub', 'dist/people'].map((d) => join(uiDir, d));
   let failed = false;
   for (const dir of dirs) {
-    const errors = checkApp(dir);
+    const errors = checkApp(dir, base);
     for (const e of errors) console.error(`${relative(uiDir, dir)}/${e}`);
     if (errors.length) failed = true;
-    else console.log(`✓ ${relative(uiDir, dir)}: every HTML file loads ${CALLBACK}, then ${SRC}, first in <head>`);
+    else
+      console.log(
+        `✓ ${relative(uiDir, dir)}: every HTML file loads ${base}${CALLBACK_PATH}, then ${base}${THEME_PATH}, first in <head>`
+      );
   }
   if (failed) process.exit(1);
 }

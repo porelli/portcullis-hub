@@ -4,12 +4,11 @@ import { render as rtlRender, screen, waitFor, act } from '@testing-library/reac
 import userEvent from '@testing-library/user-event';
 import { axe } from 'vitest-axe';
 import { TypedConfirmProvider, typedConfirm } from './typed-confirm-dialog';
-import { READ_ONLY_REASON, SessionContext } from './shell/session-context';
-import { IMPERSONATING, makeSession } from '../test/session-fixture';
+import { READ_ONLY_REASON } from './shell/session-context';
+import { IMPERSONATING, makeSession, SessionValue } from '../test/session-fixture';
 
 /** Renders ui signed in (the approve is a write: read-only without a session). */
-const render = (ui: React.ReactElement) =>
-  rtlRender(<SessionContext.Provider value={makeSession()}>{ui}</SessionContext.Provider>);
+const render = (ui: React.ReactElement) => rtlRender(<SessionValue session={makeSession()}>{ui}</SessionValue>);
 
 describe('TypedConfirmDialog', () => {
   it('has the required IDs', async () => {
@@ -618,7 +617,9 @@ describe('TypedConfirmDialog', () => {
     render(
       <TypedConfirmProvider>
         <button
-          onClick={() => typedConfirm({ expected: 'DELETE', title: 'Delete?', body: 'Sure?', hooks: { phrase: 'phr' } })}
+          onClick={() =>
+            typedConfirm({ expected: 'DELETE', title: 'Delete?', body: 'Sure?', hooks: { phrase: 'phr' } })
+          }
         >
           Trigger
         </button>
@@ -845,7 +846,7 @@ describe('TypedConfirmDialog while impersonating', () => {
     const user = userEvent.setup();
     const onApprove = vi.fn(async () => {});
     rtlRender(
-      <SessionContext.Provider value={makeSession({ impersonation: IMPERSONATING })}>
+      <SessionValue session={makeSession({ impersonation: IMPERSONATING })}>
         <TypedConfirmProvider>
           <button
             onClick={() =>
@@ -865,7 +866,7 @@ describe('TypedConfirmDialog while impersonating', () => {
             Trigger
           </button>
         </TypedConfirmProvider>
-      </SessionContext.Provider>
+      </SessionValue>
     );
     await user.click(screen.getByRole('button', { name: 'Trigger' }));
     await user.type(await screen.findByRole('textbox'), 'grafana');
@@ -889,9 +890,13 @@ describe('TypedConfirmDialog while the approve is in flight', () => {
       <TypedConfirmProvider>
         <button
           onClick={() =>
-            void typedConfirm({ expected: 'grafana', title: 'Delete grafana?', body: 'b', onApprove, holdWhileBusy: true }).then(
-              (ok) => results.push(ok)
-            )
+            void typedConfirm({
+              expected: 'grafana',
+              title: 'Delete grafana?',
+              body: 'b',
+              onApprove,
+              holdWhileBusy: true,
+            }).then((ok) => results.push(ok))
           }
         >
           Trigger
@@ -969,7 +974,11 @@ describe('TypedConfirmDialog with an id, a result slot, trim and its own refusal
 
   it('gives the focus back to what opened it on close', async () => {
     const user = userEvent.setup();
-    const Trigger = () => <button onClick={() => void typedConfirm({ title: 'Remove scans?', expected: 'scans', body: 'b' })}>Trigger</button>;
+    const Trigger = () => (
+      <button onClick={() => void typedConfirm({ title: 'Remove scans?', expected: 'scans', body: 'b' })}>
+        Trigger
+      </button>
+    );
     render(
       <TypedConfirmProvider>
         <Trigger />

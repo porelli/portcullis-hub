@@ -1,8 +1,7 @@
 import * as React from 'react';
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
 import { renderHook, cleanup } from '@testing-library/react';
-import { SessionContext } from '../shell/session-context';
-import { makeSession } from '../../test/session-fixture';
+import { makeSession, SessionValue } from '../../test/session-fixture';
 import { useDay, utcHHMM, dayIn } from './time';
 
 const oldTZ = process.env.TZ;
@@ -23,7 +22,7 @@ afterEach(() => {
 function day(zone = 'Europe/Rome') {
   const session = makeSession({ time_zone: zone });
   const wrapper = ({ children }: { children: React.ReactNode }) =>
-    React.createElement(SessionContext.Provider, { value: session }, children);
+    React.createElement(SessionValue, { session }, children);
   return renderHook(() => useDay(), { wrapper }).result.current;
 }
 

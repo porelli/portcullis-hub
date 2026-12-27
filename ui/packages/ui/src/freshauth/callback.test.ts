@@ -192,8 +192,23 @@ describe('runFreshAuthCallback (the /freshauth-callback.js entry)', () => {
     expect(op.postMessage).toHaveBeenCalledTimes(1);
   });
 
-  it('the landing pages: the Hub’s / and people’s / and /signin (its redirect URI)', () => {
-    expect(FRESH_AUTH_LANDING).toEqual({ hub: ['/'], people: ['/', '/signin', '/signin/'] });
+  it('the landing pages: the Hub’s /, people’s / and /signin (its redirect URI), the VPN page’s /vpn/', () => {
+    expect(FRESH_AUTH_LANDING).toEqual({
+      hub: ['/'],
+      people: ['/', '/signin', '/signin/'],
+      vpn: ['/vpn/', '/vpn'],
+    });
+  });
+
+  it('the VPN page’s callback runs on /vpn/ only, never on a root landing page', () => {
+    const op = sameOriginOpener();
+    setOpener(op);
+    history.replaceState(null, '', '/?code=c&state=s');
+    expect(runFreshAuthCallback(window, FRESH_AUTH_LANDING.vpn)).toBe(false);
+    expect(op.postMessage).not.toHaveBeenCalled();
+    history.replaceState(null, '', '/vpn/?code=c&state=s');
+    expect(runFreshAuthCallback(window, FRESH_AUTH_LANDING.vpn)).toBe(true);
+    expect(op.postMessage).toHaveBeenCalledTimes(1);
   });
 });
 

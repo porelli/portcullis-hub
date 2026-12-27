@@ -1,0 +1,12 @@
+{
+  "devices": [
+    {"id": "d1", "provider": "builtin", "provider_label": "Built-in (WireGuard)", "name": "bob-phone", "address": "10.66.0.12", "last_seen": "2026-12-24T11:46:00Z", "expires": "2027-03-03T10:00:00Z", "online": true, "managed": true},
+    {"id": "d2", "provider": "builtin", "provider_label": "Built-in (WireGuard)", "name": "bob-laptop", "address": "10.66.0.13", "last_seen": "2026-12-22T12:00:00Z", "expires": "2027-01-12T10:00:00Z", "online": false, "managed": true},
+    {"id": "d3", "provider": "netbird", "provider_label": "NetBird", "name": "bob-tablet", "address": "100.92.4.7", "last_seen": "2026-12-01T09:00:00Z", "expires": null, "online": false, "managed": false}
+  ],
+  "fresh_auth": {
+    "authorize_url": "https://auth.example.org/realms/portcullis/protocol/openid-connect/auth",
+    "client_id": "people-vpn-fresh-auth",
+    "redirect_uri": "{{PEOPLE_URL}}vpn/"
+  }
+}
