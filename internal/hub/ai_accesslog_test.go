@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -16,6 +17,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/portcullis/hub/internal/gatelogs"
 )
@@ -196,6 +198,25 @@ type wireLine struct {
 	ConfirmationID string    `json:"confirmation_id"`
 }
 
+// wireClean is the gate's field rule for a written line (core
+// mcp-gate/src/accesslog/wire.rs `clean`): every secret replaced by
+// [redacted], then clipped to 512 bytes, never inside a rune.
+func wireClean(s string, secrets []string) string {
+	for _, sec := range secrets {
+		if sec != "" {
+			s = strings.ReplaceAll(s, sec, "[redacted]")
+		}
+	}
+	if len(s) <= 512 {
+		return s
+	}
+	s = s[:512]
+	for len(s) > 0 && !utf8.ValidString(s) {
+		s = s[:len(s)-1]
+	}
+	return s
+}
+
 // TestAccessLogWireVectors: the Hub reads the gate's access log as the
 // gate does, over the shared wire vectors (testdata/accesslog_wire.json,
 // a byte copy of core's mcp-gate/tests/vectors/shared/accesslog_wire.json,
@@ -277,6 +298,28 @@ func TestAccessLogWireVectors(t *testing.T) {
 			t.Errorf("encode[%d]: the Hub can't read the gate's line: %v\n%s", i, err, c.Wire)
 			continue
 		}
+		// What the Hub must read back: the vector's line as the gate
+		// writes it (the file's "about"): each string with the secrets
+		// redacted, then clipped to 512 bytes on a rune boundary; the time
+		// (null = now_ns) in UTC, whole seconds.
+		w := c.Line
+		at := time.Unix(0, c.NowNS)
+		if w.Time != nil {
+			at = time.Unix(w.Time.Unix, int64(w.Time.Nsec))
+		}
+		clean := func(s string) string { return wireClean(s, c.Secrets) }
+		want := AccessLine{Time: at.UTC().Truncate(time.Second), User: clean(w.User), Client: clean(w.Client),
+			Resource: clean(w.Resource), Instance: clean(w.Instance), Companion: clean(w.Companion), Via: clean(w.Via),
+			Method: clean(w.Method), Tool: clean(w.Tool), ArgsSHA256: clean(w.ArgsSHA256), Decision: clean(w.Decision),
+			UpstreamStatus: w.UpstreamStatus, DurationMS: w.DurationMS, ConfirmationID: clean(w.ConfirmationID)}
+		want.DecisionKind, want.DenyCode = decisionKindOf(want.Decision)
+		if !l.Time.Equal(want.Time) {
+			t.Errorf("encode[%d]: time %v, want %v", i, l.Time, want.Time)
+		}
+		l.Time, want.Time = time.Time{}, time.Time{}
+		if l != want {
+			t.Errorf("encode[%d]:\n got %+v\nwant %+v", i, l, want)
+		}
 		buf = append(buf, c.Wire...)
 		decisions = append(decisions, l.Decision)
 	}
@@ -318,47 +361,65 @@ func TestAccessLogGateDenyCodes(t *testing.T) {
 }
 
 // TestAccessLogWriteTimeoutLines (the Rust gate's deny:write_timeout,
-// core mcp-gate/PORTING.md B2): a request whose answer couldn't be
-// written has its own line (here allow), then an extra deny:write_timeout
-// with the same fields. Both are read, each as written: the allow stays
-// an allow, the timeout is a refusal, and the Live page's count of
-// active AI clients (person, client) counts the request once. A request
-// cut before it left the gate has only deny:write_timeout, without
-// instance, companion or upstream status: it is read, shown as the
-// person's (MyAI), and matches no instance's activity.
+// core mcp-gate/PORTING.md B2), the lines as the gate writes them:
+//   - a request whose answer couldn't be written has its own line (here
+//     allow), then, once the 60 s write stall is over, an extra
+//     deny:write_timeout with the same fields. Both are read, each as
+//     written: the allow stays an allow, the timeout is a refusal, and the
+//     Live page's count of active AI clients (person, client) counts the
+//     request once;
+//   - a call cut before it left the gate has only deny:write_timeout,
+//     without instance, companion or upstream status: it is read, shown as
+//     the person's (MyAI), and matches no instance's activity;
+//   - a call forwarded and then cut, its answer never back, has only
+//     deny:write_timeout with its instance, companion and the response
+//     head's status: it is that instance's activity.
 func TestAccessLogWriteTimeoutLines(t *testing.T) {
 	a := newInstAIFixture(t, nil)
-	own := accessLine("alice", 1)
-	second := strings.Replace(strings.Replace(own, `"decision":"allow"`, `"decision":"deny:write_timeout"`, 1),
-		`"duration_ms":1}`, `"duration_ms":60012}`, 1)
-	cut := `{"time":"2026-11-05T10:00:03Z","user":"alice","client":"portcullis-ai-claude","resource":"https://aiapp.example.com/mcp","instance":"","companion":"","via":"direct","method":"tools/call","tool":"t3","args_sha256":"` + strings.Repeat("0", 64) + `","decision":"deny:write_timeout","upstream_status":0,"duration_ms":60001}`
-	writeAccessLog(t, a, []string{accessLine("bob", 0), own, second, cut}, "")
+	line := func(at, tool, instance, companion, decision string, status, ms int) string {
+		return fmt.Sprintf(`{"time":"2026-11-05T%sZ","user":"alice","client":"portcullis-ai-claude","resource":"https://aiapp.example.com/mcp","instance":%q,"companion":%q,"via":"direct","method":"tools/call","tool":%q,"args_sha256":"%064d","decision":%q,"upstream_status":%d,"duration_ms":%d}`,
+			at, instance, companion, tool, 0, decision, status, ms)
+	}
+	writeAccessLog(t, a, []string{
+		accessLine("bob", 0), // 10:00:00
+		line("10:00:01", "t1", "aiapp", "tok", "allow", 200, 1),
+		line("10:00:30", "t3", "", "", "deny:write_timeout", 0, 60001),
+		line("10:01:01", "t1", "aiapp", "tok", "deny:write_timeout", 200, 60012),
+		line("10:01:40", "t4", "aiapp", "tok", "deny:write_timeout", 200, 60005),
+	}, "")
 
 	got, _, err := a.h.AccessLog(nil, 10)
-	if err != nil || len(got) != 4 {
+	if err != nil || len(got) != 5 {
 		t.Fatalf("AccessLog = %d lines %v", len(got), err)
 	}
-	if l := got[2]; l.Tool != "t1" || l.Decision != "allow" || l.DecisionKind != DecisionAllow || l.UpstreamStatus != 200 {
+	if l := got[3]; l.Tool != "t1" || l.Decision != "allow" || l.DecisionKind != DecisionAllow || l.UpstreamStatus != 200 {
 		t.Errorf("the request's own line = %+v, want its allow as written", l)
 	}
 	if l := got[1]; l.Tool != "t1" || l.Decision != "deny:write_timeout" || l.DecisionKind != DecisionDeny ||
-		l.DenyCode != "write_timeout" || l.Instance != "aiapp" || l.DurationMS != 60012 {
-		t.Errorf("the extra line = %+v, want deny:write_timeout as written", l)
+		l.DenyCode != "write_timeout" || l.Instance != "aiapp" || l.DurationMS != 60012 ||
+		l.Time.Sub(got[3].Time) < 60*time.Second {
+		t.Errorf("the extra line = %+v, want deny:write_timeout as written, ≥ 60 s after the allow", l)
 	}
-	if l := got[0]; l.Tool != "t3" || l.DecisionKind != DecisionDeny || l.DenyCode != "write_timeout" ||
+	if l := got[2]; l.Tool != "t3" || l.DecisionKind != DecisionDeny || l.DenyCode != "write_timeout" ||
 		l.Instance != "" || l.Companion != "" || l.UpstreamStatus != 0 {
-		t.Errorf("the cut call's line = %+v", l)
+		t.Errorf("the never-sent call's line = %+v", l)
+	}
+	if l := got[0]; l.Tool != "t4" || l.DecisionKind != DecisionDeny || l.DenyCode != "write_timeout" ||
+		l.Instance != "aiapp" || l.Companion != "tok" || l.UpstreamStatus != 200 {
+		t.Errorf("the forwarded-then-cut call's line = %+v", l)
 	}
 
-	// An instance's activity (aiActivity's filter): the cut call never
-	// reached aiapp, so it isn't listed there.
+	// An instance's activity (aiActivity's filter): the forwarded-then-cut
+	// call is aiapp's; the never-sent one never reached aiapp.
 	inst, _, _ := a.h.AccessLog(func(l AccessLine) bool { return l.Instance == "aiapp" }, 10)
-	if len(inst) != 3 || inst[0].Tool != "t1" || inst[0].Decision != "deny:write_timeout" || inst[1].Decision != "allow" {
+	if len(inst) != 4 || inst[0].Tool != "t4" || inst[1].Tool != "t1" || inst[1].Decision != "deny:write_timeout" ||
+		inst[2].Decision != "allow" || inst[3].User != "bob" {
 		t.Errorf("aiapp's activity = %+v", inst)
 	}
-	// The person's own activity: both of the request's lines and the cut call.
+	// The person's own activity: every one of alice's lines.
 	v, err := a.h.MyAI(context.Background(), "alice")
-	if err != nil || len(v.Activity) != 3 || v.Activity[0].Tool != "t3" || v.Activity[1].Tool != "t1" || v.Activity[2].Tool != "t1" {
+	if err != nil || len(v.Activity) != 4 || v.Activity[0].Tool != "t4" || v.Activity[1].Tool != "t1" ||
+		v.Activity[2].Tool != "t3" || v.Activity[3].Tool != "t1" {
 		t.Fatalf("MyAI(alice) = %+v %v", v, err)
 	}
 	// Live: alice's and bob's client, the two lines of one request once.

@@ -110,8 +110,8 @@ type accessWire struct {
 	ConfirmationID string `json:"confirmation_id,omitempty"`
 }
 
-// parseAccessLine decodes one line as the gate's ParseLine does
-// (mcp-gate/src/accesslog/wire.rs): strict (no
+// parseAccessLine decodes one line as the gate's parse_line does
+// (mcp-gate/src/accesslog/wire.rs, Go's ParseLine): strict (no
 // unknown key, one document), time RFC 3339.
 func parseAccessLine(b []byte) (AccessLine, error) {
 	var w accessWire
