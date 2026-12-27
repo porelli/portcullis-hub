@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"reflect"
 	"testing"
+
+	"github.com/portcullis/hub/internal/hub"
 )
 
 // ruleParseError is the 400 body of a rule text that doesn't parse
@@ -40,6 +42,13 @@ func TestRuleErrorBodyHasEnd(t *testing.T) {
 	if r.StatusCode != 400 || json.Unmarshal([]byte(b), &raw) != nil || raw["column"] != float64(0) || raw["end"] != float64(0) {
 		t.Errorf("expr error = %d %s, want column 0 and end 0", r.StatusCode, b)
 	}
+}
+
+// TestOpenAPIGroupUses: the group page's Used by read (Plan 9c).
+func TestOpenAPIGroupUses(t *testing.T) {
+	checkPersonSchemas(t, []personSchema{
+		{"get", "/api/directory/groups/{group}/uses", "200", reflect.TypeOf(hub.GroupUsesView{})},
+	})
 }
 
 // TestOpenAPIRuleParseError: the four rule routes document their 400 body.

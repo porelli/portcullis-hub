@@ -972,15 +972,14 @@ paths:
       operationId: getDirectoryGroupsByGroupUses
       tags: [people]
       x-portcullis-listener: both
-      x-portcullis-schema: todo
       parameters:
         - {name: group, in: path, required: true, schema: {type: string}}
       responses:
         "200":
-          description: OK (schema todo)
+          description: What uses the group (administrators only).
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/GroupUsesView"}
         default:
           description: An error
           headers:
@@ -8460,6 +8459,41 @@ components:
         rolled_back: {type: boolean, description: "OpError: the previous state was put back."}
         zone: {type: string, description: "zone_signing_needs_confirm: the zone to name in confirm_zone_signing."}
       required: [error]
+    GroupUsesView:
+      type: object
+      description: >-
+        GET /api/directory/groups/{group}/uses (contract §9.7): the apps
+        whose access, admin or privileged group it is, the setting rows and
+        group records naming it, the delegated permissions it holds and its
+        SSH grants in words. Every list is always present.
+      additionalProperties: false
+      properties:
+        apps:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              instance: {type: string}
+              name: {type: string}
+              role: {type: string, description: "access, admin or privileged"}
+            required: [instance, name, role]
+        settings:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              instance: {type: string}
+              app: {type: string}
+              key: {type: string}
+              label: {type: string}
+              scope: {type: string, description: "person, group or instance"}
+              value: {type: string}
+            required: [instance, app, key, label, scope, value]
+        permissions: {type: array, items: {type: string}}
+        ssh: {type: array, items: {type: string}}
+      required: [apps, settings, permissions, ssh]
     RuleParseError:
       type: object
       description: >-

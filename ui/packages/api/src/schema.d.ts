@@ -4890,6 +4890,26 @@ export interface components {
             /** @description zone_signing_needs_confirm: the zone to name in confirm_zone_signing. */
             zone?: string;
         };
+        /** @description GET /api/directory/groups/{group}/uses (contract §9.7): the apps whose access, admin or privileged group it is, the setting rows and group records naming it, the delegated permissions it holds and its SSH grants in words. Every list is always present. */
+        GroupUsesView: {
+            apps: {
+                instance: string;
+                name: string;
+                /** @description access, admin or privileged */
+                role: string;
+            }[];
+            settings: {
+                instance: string;
+                app: string;
+                key: string;
+                label: string;
+                /** @description person, group or instance */
+                scope: string;
+                value: string;
+            }[];
+            permissions: string[];
+            ssh: string[];
+        };
         /** @description A rule that doesn't parse (contract §9.7): the message, the 1-based byte column it names and end, the byte column just after the offending span (column < end ≤ len(text) + 1; column == end only at the end of the text). An invalid tree (expr) has column and end 0. */
         RuleParseError: {
             error: string;
@@ -10844,13 +10864,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
+            /** @description What uses the group (administrators only). */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["GroupUsesView"];
                 };
             };
             /** @description An error */
