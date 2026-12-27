@@ -100,7 +100,10 @@ describe('TypedConfirmDialog', () => {
 
     await user.click(screen.getByRole('button', { name: 'Trigger' }));
     await user.type(await screen.findByRole('textbox'), 'delete');
-    // React never clicks a disabled button, so call its handler as another path would.
+    // No public path reaches the handler's own check: the approve button's onClick
+    // is its only caller (no form, no Enter handler), and React drops events on a
+    // disabled button even with the DOM attribute removed. So call it through
+    // React's props, as a future caller would.
     const btn = document.getElementById('cf-approve') as HTMLButtonElement;
     const propsKey = Object.keys(btn).find((k) => k.startsWith('__reactProps'))!;
     const { onClick } = (btn as unknown as Record<string, { onClick: (e: unknown) => void }>)[propsKey]!;
