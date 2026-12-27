@@ -7,9 +7,12 @@
  */
 import * as React from 'react';
 import { api, unwrap } from '@portcullis/api';
+import type { DirField as DirectoryField } from '../../lib/setup/fields';
 import { Button, confirm, type AnyDirectoryView } from '@portcullis/ui';
 import type { DirGroup } from '../../lib/groups/rows';
 import { useGroupAct, type WriteAnswer } from './use-group-act';
+import { RuleSheet } from './rule-sheet';
+import { ConvertSheet } from './convert-sheet';
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -21,9 +24,12 @@ export function manualWords(g: string) {
   };
 }
 
-export function RuleActions({ g }: { g: DirGroup; dir: AnyDirectoryView }) {
+export function RuleActions({ g, dir }: { g: DirGroup; dir: AnyDirectoryView }) {
   const { run } = useGroupAct(g.name);
   const [open, setOpen] = React.useState<'rule' | 'convert' | null>(null);
+  const fields = (dir.fields || []) as DirectoryField[];
+  const usernames = React.useMemo(() => (dir.users || []).map((u) => u.username), [dir.users]);
+  const close = () => setOpen(null);
 
   const makeManual = () => {
     const w = manualWords(g.name);
@@ -53,7 +59,6 @@ export function RuleActions({ g }: { g: DirGroup; dir: AnyDirectoryView }) {
   };
 
   if (g.builtin) return null;
-  void open;
   if (g.rule) {
     return (
       <div className="flex flex-wrap gap-2">
@@ -70,6 +75,7 @@ export function RuleActions({ g }: { g: DirGroup; dir: AnyDirectoryView }) {
         <Button type="button" variant="ghost" write data-act="make-manual" data-group={g.name} onClick={makeManual}>
           Make manual…
         </Button>
+        {open === 'rule' ? <RuleSheet g={g} fields={fields} usernames={usernames} onClose={close} /> : null}
       </div>
     );
   }
@@ -86,6 +92,7 @@ export function RuleActions({ g }: { g: DirGroup; dir: AnyDirectoryView }) {
       >
         Make rule-based…
       </Button>
+      {open === 'convert' ? <ConvertSheet g={g} fields={fields} usernames={usernames} onClose={close} /> : null}
     </div>
   );
 }
