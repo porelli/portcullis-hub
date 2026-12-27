@@ -1018,4 +1018,35 @@ describe('API client', () => {
       expect(isValidRef({ kind: 'instance', id: 7 })).toBe(false);
     });
   });
+
+  it('ruleErrorOf reads column and end; anything else is null', async () => {
+    const { ruleErrorOf } = await import('./client');
+    const fail = async (status: number, body: unknown, type = 'application/json') => {
+      server.use(
+        http.post(
+          '/api/test',
+          () =>
+            new HttpResponse(typeof body === 'string' ? body : JSON.stringify(body), {
+              status,
+              headers: { 'Content-Type': type },
+            })
+        )
+      );
+      return unwrap(await api.POST('/api/test' as never, {} as never)).catch((e: unknown) => e);
+    };
+    let err = await fail(400, { error: 'parse error at column 8: unterminated string', column: 8, end: 12 });
+    expect(ruleErrorOf(err)).toEqual({ message: 'parse error at column 8: unterminated string', column: 8, end: 12 });
+    // An invalid tree: column and end 0. A missing end reads 0.
+    err = await fail(400, { error: 'invalid rule: x', column: 0, end: 0 });
+    expect(ruleErrorOf(err)).toEqual({ message: 'invalid rule: x', column: 0, end: 0 });
+    err = await fail(400, { error: 'old', column: 3 });
+    expect(ruleErrorOf(err)).toEqual({ message: 'old', column: 3, end: 0 });
+    // No numeric column: not a rule error.
+    expect(ruleErrorOf(await fail(400, { error: 'x', column: '8', end: 12 }))).toBeNull();
+    expect(ruleErrorOf(await fail(400, { error: 'x' }))).toBeNull();
+    expect(ruleErrorOf(await fail(400, 'a rule (text) or expr is required', 'text/plain'))).toBeNull();
+    expect(ruleErrorOf(new Error('x'))).toBeNull();
+    expect(ruleErrorOf(null)).toBeNull();
+    expect(ruleErrorOf({ column: 3, message: 'not an ApiError' })).toBeNull();
+  });
 });

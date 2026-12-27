@@ -193,6 +193,23 @@ func TestUIFixtureHubShapes(t *testing.T) {
 		"people/_api_directory_org_bob.json":      &directory.PeopleOverview{},
 		"people/_api_directory_nofields.json":     &directory.Overview{},
 		"people/_api_directory_nofields_bob.json": &directory.PeopleOverview{},
+		// Plan 9c's Groups and group pages (ui/e2e/people-groups-fixtures.ts;
+		// TestUIFixtureGroupsAgree checks the data agrees with itself): the
+		// mockup's eight groups as alice (Overview) and bob (PeopleOverview),
+		// what uses users_nextcloud-family, its History, the people
+		// listener's mail view, a rule preview and family's convert review.
+		"people/_api_directory_groups.json":                             &directory.Overview{},
+		"people/_api_directory_groups_bob.json":                         &directory.PeopleOverview{},
+		"people/_api_directory_groups_users_nextcloud-family_uses.json": &hub.GroupUsesView{},
+		"people/_api_directory_audit_group.json":                        &[]directory.HistoryEntry{},
+		"people/_api_mail_settings.json":                                &GroupMailView{},
+		"people/_api_directory_rules_preview.json":                      &rulePreviewAnswer{},
+		"people/_api_directory_groups_family_convert-preview.json":      &directory.ConvertPreview{},
+		// Served as they are to the suites that open a group page without
+		// routing its reads (people-shell's old links: family, office_milan).
+		"people/_api_directory_audit.json":                    &[]directory.HistoryEntry{},
+		"people/_api_directory_groups_family_uses.json":       &hub.GroupUsesView{},
+		"people/_api_directory_groups_office_milan_uses.json": &hub.GroupUsesView{},
 	} {
 		b, err := os.ReadFile(filepath.Join(nextFixtureDir, name))
 		if err != nil {

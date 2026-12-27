@@ -714,5 +714,9 @@ var peopleNoToolRoutes = func() map[string]string {
 			m[r] = "people page only (SSH access for helpers and ssh_access holders)"
 		}
 	}
+	// A group page's Mail list (Next.js UI Plan 9c): administrators only
+	// (403 here for everyone else), as on the Hub listener.
+	m["GET /api/mail/settings"] = "a group page's Mail list read: administrators only (403 here for everyone else)"
+	m["PUT /api/directory/groups/{group}/mail-list"] = "a group page's Mail list: administrators only (403 here for everyone else)"
 	return m
 }()

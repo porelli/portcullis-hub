@@ -1,0 +1,6 @@
+{
+  "matching": ["bob", "erin", "gina"],
+  "kept_as_exception": ["dana"],
+  "joining": [],
+  "expiry_dropped": ["erin"]
+}

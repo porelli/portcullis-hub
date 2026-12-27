@@ -1,0 +1,11 @@
+{
+  "text": "city = \"Milan\" or team in (\"family\")",
+  "expr": {
+    "op": "any",
+    "items": [
+      { "op": "is", "field": "city", "values": ["Milan"] },
+      { "op": "in", "field": "team", "values": ["family"] }
+    ]
+  },
+  "users": ["alice", "bob", "erin", "frank", "gina"]
+}

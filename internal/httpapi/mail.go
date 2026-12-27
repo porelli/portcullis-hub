@@ -20,12 +20,11 @@ const mailBodyMax = 64 << 10
 
 // registerMailAdmin registers the Hub listener's mail routes.
 func (s *Server) registerMailAdmin(mux routeMux) {
-	mux.HandleFunc("GET /api/mail/settings", s.handleMailSettings)
+	s.registerGroupMailList(mux)
 	mux.HandleFunc("PUT /api/mail/settings", s.handleSetMailSettings)
 	mux.HandleFunc("GET /api/mail/status", s.handleMailStatus)
 	mux.HandleFunc("GET /api/mail/checks", s.handleMailChecks)
 	mux.HandleFunc("PUT /api/mail/domains/{name}", s.handleSetMailDomain)
-	mux.HandleFunc("PUT /api/directory/groups/{group}/mail-list", s.handleSetGroupList)
 	mux.HandleFunc("POST /api/mail/actions/{action}", s.handleMailAction)
 	mux.HandleFunc("POST /api/mail/confirm-removal", s.handleConfirmMailRemoval)
 }
@@ -91,12 +90,54 @@ func (s *Server) handleMailSettings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	noStore(w)
+	if isPeople(r) {
+		// A group page's Mail list card (people.<domain>, Next.js UI Plan
+		// 9c): only what it reads, never the relay, quotas, a pending
+		// removal or the Hub listener's fresh sign-in parameters.
+		writeJSON(w, groupMailView(s.Hub.MailSettingsView()))
+		return
+	}
 	// The Hub listener's fresh sign-in parameters (the relay, DKIM
 	// rotation and former retention forms).
 	writeJSON(w, struct {
 		hub.MailSettingsView
 		FreshAuth *freshauth.AuthorizeInfo `json:"fresh_auth"`
 	}{s.Hub.MailSettingsView(), s.Hub.AdminFreshAuthInfo()})
+}
+
+// registerGroupMailList registers a group's mail list routes, on both
+// listeners (registerMailAdmin and peopleMux): GET /api/mail/settings
+// (people.<domain>: groupMailView only) and PUT …/mail-list, both
+// administrators only.
+func (s *Server) registerGroupMailList(mux routeMux) {
+	mux.HandleFunc("GET /api/mail/settings", s.handleMailSettings)
+	mux.HandleFunc("PUT /api/directory/groups/{group}/mail-list", s.handleSetGroupList)
+}
+
+// GroupMailDomain is a mail domain as a group's Mail list card reads it.
+type GroupMailDomain struct {
+	Name  string `json:"name"`
+	State string `json:"state"`
+}
+
+// GroupMailView is GET /api/mail/settings on the people listener: the
+// feature's state, the domains' names and states, and the group lists.
+type GroupMailView struct {
+	Mail       string             `json:"mail"`
+	Kubernetes bool               `json:"kubernetes"`
+	Domains    []GroupMailDomain  `json:"domains"`
+	Lists      []hub.MailListView `json:"lists"`
+}
+
+func groupMailView(v hub.MailSettingsView) GroupMailView {
+	out := GroupMailView{Mail: v.Mail, Kubernetes: v.Kubernetes, Domains: []GroupMailDomain{}, Lists: v.Lists}
+	for _, d := range v.Domains {
+		out.Domains = append(out.Domains, GroupMailDomain{Name: d.Name, State: d.State})
+	}
+	if out.Lists == nil {
+		out.Lists = []hub.MailListView{}
+	}
+	return out
 }
 
 func (s *Server) handleSetMailSettings(w http.ResponseWriter, r *http.Request) {

@@ -424,7 +424,9 @@ type ruleBody struct {
 }
 
 // parse returns the rule; on error it has answered 400: a text that
-// doesn't parse as JSON {error, column} (1-based), anything else as text.
+// doesn't parse as JSON {error, column, end} (1-based byte columns, end
+// just after the span), an invalid tree with column and end 0, anything
+// else as text.
 func (b ruleBody) parse(w http.ResponseWriter) (*rules.Expr, bool) {
 	switch {
 	case b.Rule != nil && b.Expr != nil:
@@ -432,13 +434,14 @@ func (b ruleBody) parse(w http.ResponseWriter) (*rules.Expr, bool) {
 	case b.Rule != nil:
 		e, err := rules.Parse(*b.Rule)
 		if err != nil {
-			jsonError(w, http.StatusBadRequest, map[string]interface{}{"error": err.Error(), "column": rules.ErrorColumn(err)})
+			col, end := rules.ErrorSpan(err)
+			jsonError(w, http.StatusBadRequest, map[string]interface{}{"error": err.Error(), "column": col, "end": end})
 			return nil, false
 		}
 		return e, true
 	case b.Expr != nil:
 		if err := rules.Validate(b.Expr); err != nil {
-			jsonError(w, http.StatusBadRequest, map[string]interface{}{"error": "invalid rule: " + err.Error(), "column": 0})
+			jsonError(w, http.StatusBadRequest, map[string]interface{}{"error": "invalid rule: " + err.Error(), "column": 0, "end": 0})
 			return nil, false
 		}
 		return b.Expr, true

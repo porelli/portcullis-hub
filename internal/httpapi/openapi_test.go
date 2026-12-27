@@ -2108,6 +2108,12 @@ type (
 		hub.MailSettingsView
 		FreshAuth *freshauth.AuthorizeInfo `json:"fresh_auth"`
 	}
+	// groupMailListWire is handleSetGroupList's body.
+	groupMailListWire struct {
+		Enabled bool   `json:"enabled"`
+		Domain  string `json:"domain"`
+		Posting string `json:"posting"`
+	}
 	mailDomainBody struct {
 		Enabled bool     `json:"enabled"`
 		Groups  []string `json:"groups"`
@@ -2133,11 +2139,31 @@ func TestOpenAPIMailSettingsSchemas(t *testing.T) {
 	if got, want := wireKeys(ty(mailQuotaRowWire{})), wireKeys(ty(state.MailQuotaRow{})); !slices.Equal(got, want) {
 		t.Errorf("mailQuotaRowWire keys %v, want %v", got, want)
 	}
+	// GET /api/mail/settings: the Hub listener's full view, or on the
+	// people listener (Plan 9c) the group lists' view only.
+	{
+		alts := asList(spec.Paths["/api/mail/settings"]["get"].Responses["200"].Content["application/json"].Schema["oneOf"])
+		if len(alts) != 2 {
+			t.Errorf("GET /api/mail/settings 200: want oneOf [MailSettingsGetView, GroupMailView], got %v", alts)
+		} else {
+			for i, typ := range []reflect.Type{ty(mailSettingsGet{}), ty(GroupMailView{})} {
+				a, _ := alts[i].(map[string]any)
+				checkSchema(t, spec, fmt.Sprintf("GET /api/mail/settings 200 oneOf[%d]", i), a, typ)
+			}
+		}
+		op := spec.Paths["/api/directory/groups/{group}/mail-list"]["put"]
+		if op.Schema == "todo" || op.Listener != "both" {
+			t.Errorf("PUT …/mail-list: schema %q listener %q, want typed, both", op.Schema, op.Listener)
+		}
+		if _, ok := op.Responses["204"]; !ok {
+			t.Error("PUT …/mail-list: no 204 answer")
+		}
+		checkSchema(t, spec, "PUT …/mail-list body", op.RequestBody.Content["application/json"].Schema, ty(groupMailListWire{}))
+	}
 	for _, c := range []struct {
 		method, path, status string
 		resp, req            reflect.Type // nil: none
 	}{
-		{"get", "/api/mail/settings", "200", ty(mailSettingsGet{}), nil},
 		{"put", "/api/mail/settings", "200", ty(hub.MailSettingsView{}), ty(mailSettingsWire{})},
 		{"put", "/api/mail/domains/{name}", "200", ty(hub.MailSettingsView{}), ty(mailDomainBody{})},
 		{"post", "/api/mail/confirm-removal", "204", nil, ty(mailConfirmRemovalBody{})},

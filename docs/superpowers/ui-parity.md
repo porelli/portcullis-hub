@@ -19,8 +19,8 @@ Columns: area | item | old source file:line | old test files | new test.
 | Access (Plan 6) | 49 / 49 |
 | Settings (Plan 7) | 482 / 482 |
 | Audit + confirm page (Plan 8) | 27 / 27 |
-| people.<domain> (Plan 9) | 295 / 455 |
-| Total | 1621 / 1806 |
+| people.<domain> (Plan 9) | 369 / 455 |
+| Total | 1695 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -1399,8 +1399,8 @@ Columns: area | item | old source file:line | old test files | new test.
 
 ## people.<domain> (Plan 9)
 
-- [ ] people.<domain> (Plan 9) | test `TestAnyFieldJS` | internal/httpapi/webui_anyfield_test.go:12 | webui_anyfield_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | test `TestAnyFieldOffConfirmJS` | internal/httpapi/webui_anyfield_test.go:51 | webui_anyfield_test.go | new test: —
+- [x] people.<domain> (Plan 9) | test `TestAnyFieldJS` | internal/httpapi/webui_anyfield_test.go:12 | webui_anyfield_test.go | new test: ui/apps/people/components/groups/any-field-switch.test.tsx::turning on asks with the warning
+- [x] people.<domain> (Plan 9) | test `TestAnyFieldOffConfirmJS` | internal/httpapi/webui_anyfield_test.go:51 | webui_anyfield_test.go | new test: ui/apps/people/components/groups/any-field-switch.test.tsx::turning off names the removals
 - [x] people.<domain> (Plan 9) | test `TestPeoplePageBadges` | internal/httpapi/webui_emailverify_test.go:33 | webui_emailverify_test.go | new test: ui/apps/people/components/list/people-table.test.tsx::email badges
 - [x] people.<domain> (Plan 9) | test `TestMyAppsFreshAuthOpener` | internal/httpapi/webui_filesharing_test.go:35 | webui_filesharing_test.go | new test: ui/apps/people/components/my-apps/cred-row.test.tsx::Create opens the sign-in from the click and posts only the proof
 - [x] people.<domain> (Plan 9) | test `TestBannerText` | internal/httpapi/webui_impersonation_test.go:92 | webui_impersonation_test.go | new test: ui/packages/ui/src/shell/impersonation-banner.test.tsx::the fixed line with the reason, min left, ending
@@ -1417,7 +1417,7 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] people.<domain> (Plan 9) | test `TestSignInAsRunningAndStartAgain` | internal/httpapi/webui_impersonation_test.go:606 | webui_impersonation_test.go | new test: ui/apps/people/components/person/impersonation-row.test.tsx::running line, Stop asks, burned start offers Start again
 - [x] people.<domain> (Plan 9) | test `TestImpersonationTimesUTC` | internal/httpapi/webui_impersonation_test.go:717 | webui_impersonation_test.go | new test: ui/apps/people/test/person-impersonation.test.ts::UTC whatever the zone
 - [ ] people.<domain> (Plan 9) | test `TestMySignInMailSection` | internal/httpapi/webui_mail_test.go:39 | webui_mail_test.go | moved from Settings (Plan 7): the people Sign-in page's mail section | new test: —
-- [ ] people.<domain> (Plan 9) | test `TestDirectoryMailSections` | internal/httpapi/webui_mail_test.go:150 | webui_mail_test.go | moved from Settings (Plan 7): People → person's and group's mail sections (directory.js) | new test: —
+- [x] people.<domain> (Plan 9) | test `TestDirectoryMailSections` | internal/httpapi/webui_mail_test.go:150 | webui_mail_test.go | moved from Settings (Plan 7): People → person's and group's mail sections (directory.js) | new test: ui/apps/people/components/groups/mail-list-card.test.tsx::current list, domains, posting; make and save
 - [x] people.<domain> (Plan 9) | test `TestMyAICardCovers` | internal/httpapi/webui_myai_test.go:55 | webui_myai_test.go | new test: ui/apps/people/components/my-apps/connect-ai-card.test.tsx::covers, one app only, admin URL only for admins and https
 - [x] people.<domain> (Plan 9) | test `TestMyAICardServerNames` | internal/httpapi/webui_myai_test.go:83 | webui_myai_test.go | new test: ui/apps/people/components/my-apps/ai-tabs.test.tsx::Claude Code commands use the unique server names
 - [x] people.<domain> (Plan 9) | test `TestMyAICardTabs` | internal/httpapi/webui_myai_test.go:113 | webui_myai_test.go | new test: ui/apps/people/components/my-apps/ai-tabs.test.tsx::tabs name their panels, one in the tab order, arrow keys, Home and End
@@ -1432,8 +1432,8 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] people.<domain> (Plan 9) | test `TestMySignInFixRound1` | internal/httpapi/webui_mysignin_test.go:408 | webui_mysignin_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | test `TestMySignInRename` | internal/httpapi/webui_mysignin_test.go:475 | webui_mysignin_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | test `TestMySignInReadOnlyWhileImpersonated` | internal/httpapi/webui_mysignin_test.go:541 | webui_mysignin_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | test `TestPendingPicksShownJS` | internal/httpapi/webui_pending_test.go:57 | webui_pending_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | test `TestLeaveWithPendingPicksJS` | internal/httpapi/webui_pending_test.go:109 | webui_pending_test.go | new test: —
+- [x] people.<domain> (Plan 9) | test `TestPendingPicksShownJS` | internal/httpapi/webui_pending_test.go:57 | webui_pending_test.go | new test: ui/apps/people/components/groups/add-people.test.tsx::picks stay pending until Add; Add names the count; leaving asks
+- [x] people.<domain> (Plan 9) | test `TestLeaveWithPendingPicksJS` | internal/httpapi/webui_pending_test.go:109 | webui_pending_test.go | new test: ui/apps/people/components/groups/add-people.test.tsx::picks stay pending until Add; Add names the count; leaving asks
 - [x] people.<domain> (Plan 9) | test `TestHubPeopleBase` | internal/httpapi/webui_people_links_test.go:78 | webui_people_links_test.go | new test: ui/packages/ui/src/people/links.test.ts::people and group links escape, Hub links from hub_url
 - [x] people.<domain> (Plan 9) | test `TestHubPeopleRedirects` | internal/httpapi/webui_people_links_test.go:95 | webui_people_links_test.go | new test: ui/e2e/people-shell.spec.ts::old tabs land
 - [x] people.<domain> (Plan 9) | test `TestHubGroupLink` | internal/httpapi/webui_people_links_test.go:134 | webui_people_links_test.go | new test: ui/packages/ui/src/people/links.test.ts::people and group links escape, Hub links from hub_url
@@ -1516,75 +1516,75 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] people.<domain> (Plan 9) | hook `data-rg` | web/directory.js:1391 | — | new test: ui/apps/people/components/invite/invite-groups.test.tsx::a ticked rule group shows its rule and the reason
 - [x] people.<domain> (Plan 9) | hook `data-pp-invite-auth` | web/directory.js:1449 | webui_totp_test.go | new test: ui/apps/people/components/person/person-actions.test.tsx::remove authenticators typed; setup link with the authenticator box
 - [x] people.<domain> (Plan 9) | value `data-act="invite-go"` | web/directory.js:1450 | — | new test: ui/apps/people/components/person/person-actions.test.tsx::remove authenticators typed; setup link with the authenticator box
-- [ ] people.<domain> (Plan 9) | hook `data-re` | web/directory.js:1592 | — | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-re="text"` | web/directory.js:1592 | — | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-re="toggle"` | web/directory.js:1607 | — | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-path` | web/directory.js:1622 | webui_signin_test.go, webui_totp_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-re="gop"` | web/directory.js:1625 | — | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-re="remove"` | web/directory.js:1627 | webui_totp_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-re="add-cond"` | web/directory.js:1634 | — | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-re="add-group"` | web/directory.js:1635 | — | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-re="not"` | web/directory.js:1639 | — | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-re="field"` | web/directory.js:1647 | — | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-re="op"` | web/directory.js:1650 | — | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-re="val"` | web/directory.js:1669 | — | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-re="inval"` | web/directory.js:1680 | — | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-re="del-val"` | web/directory.js:1684 | — | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-re="add-val"` | web/directory.js:1685 | — | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-from` | web/directory.js:1852 | — | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-text` | web/directory.js:1852 | — | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-re="sug"` | web/directory.js:1852 | — | new test: —
+- [x] people.<domain> (Plan 9) | hook `data-re` | web/directory.js:1592 | — | new test: ui/apps/people/components/rule-editor/rule-editor.test.tsx::blocks: every control and its data-re
+- [x] people.<domain> (Plan 9) | value `data-re="text"` | web/directory.js:1592 | — | new test: ui/apps/people/components/rule-editor/rule-editor.test.tsx::toggle converts through the preview route; a parse error stays in text
+- [x] people.<domain> (Plan 9) | value `data-re="toggle"` | web/directory.js:1607 | — | new test: ui/apps/people/components/rule-editor/rule-editor.test.tsx::toggle converts through the preview route; a parse error stays in text
+- [x] people.<domain> (Plan 9) | hook `data-path` | web/directory.js:1622 | webui_signin_test.go, webui_totp_test.go | new test: ui/apps/people/components/rule-editor/rule-editor.test.tsx::blocks: every control and its data-re
+- [x] people.<domain> (Plan 9) | value `data-re="gop"` | web/directory.js:1625 | — | new test: ui/apps/people/components/rule-editor/rule-editor.test.tsx::blocks: every control and its data-re
+- [x] people.<domain> (Plan 9) | value `data-re="remove"` | web/directory.js:1627 | webui_totp_test.go | new test: ui/apps/people/components/rule-editor/rule-editor.test.tsx::blocks: every control and its data-re
+- [x] people.<domain> (Plan 9) | value `data-re="add-cond"` | web/directory.js:1634 | — | new test: ui/apps/people/components/rule-editor/rule-editor.test.tsx::blocks: every control and its data-re
+- [x] people.<domain> (Plan 9) | value `data-re="add-group"` | web/directory.js:1635 | — | new test: ui/apps/people/components/rule-editor/rule-editor.test.tsx::blocks: every control and its data-re
+- [x] people.<domain> (Plan 9) | value `data-re="not"` | web/directory.js:1639 | — | new test: ui/apps/people/components/rule-editor/rule-editor.test.tsx::blocks: every control and its data-re
+- [x] people.<domain> (Plan 9) | value `data-re="field"` | web/directory.js:1647 | — | new test: ui/apps/people/components/rule-editor/rule-editor.test.tsx::blocks: every control and its data-re
+- [x] people.<domain> (Plan 9) | value `data-re="op"` | web/directory.js:1650 | — | new test: ui/apps/people/components/rule-editor/rule-editor.test.tsx::blocks: every control and its data-re
+- [x] people.<domain> (Plan 9) | value `data-re="val"` | web/directory.js:1669 | — | new test: ui/apps/people/components/rule-editor/rule-editor.test.tsx::blocks: every control and its data-re
+- [x] people.<domain> (Plan 9) | value `data-re="inval"` | web/directory.js:1680 | — | new test: ui/apps/people/components/rule-editor/rule-editor.test.tsx::blocks: every control and its data-re
+- [x] people.<domain> (Plan 9) | value `data-re="del-val"` | web/directory.js:1684 | — | new test: ui/apps/people/components/rule-editor/rule-editor.test.tsx::blocks: every control and its data-re
+- [x] people.<domain> (Plan 9) | value `data-re="add-val"` | web/directory.js:1685 | — | new test: ui/apps/people/components/rule-editor/rule-editor.test.tsx::blocks: every control and its data-re
+- [x] people.<domain> (Plan 9) | hook `data-from` | web/directory.js:1852 | — | new test: ui/apps/people/components/rule-editor/rule-editor.test.tsx::text: suggestions insert at the caret
+- [x] people.<domain> (Plan 9) | hook `data-text` | web/directory.js:1852 | — | new test: ui/apps/people/components/rule-editor/rule-editor.test.tsx::text: suggestions insert at the caret
+- [x] people.<domain> (Plan 9) | value `data-re="sug"` | web/directory.js:1852 | — | new test: ui/apps/people/components/rule-editor/rule-editor.test.tsx::text: suggestions insert at the caret
 - [x] people.<domain> (Plan 9) | route `/^#people\/(.+)$/` | web/directory.js:1873 | webui_pending_test.go, webui_picker_test.go | new test: ui/e2e/people-shell.spec.ts::old tabs land
 - [x] people.<domain> (Plan 9) | route `/^#groups(?:\/(.+))?$/` | web/directory.js:1875 | webui_pending_test.go, webui_picker_test.go | new test: ui/e2e/people-shell.spec.ts::old tabs land
 - [x] people.<domain> (Plan 9) | route `/^#users\/([^?]+)(?:\?(password\|invite))?$/` | web/directory.js:1954 | webui_pending_test.go, webui_picker_test.go | new test: ui/e2e/people-shell.spec.ts::old tabs land
-- [ ] people.<domain> (Plan 9) | hook `data-gp-mail-current` | web/directory.js:2031 | webui_mail_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-act="mail-list-off"` | web/directory.js:2034 | — | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-gp-mail-domain` | web/directory.js:2036 | — | new test: —
-- [ ] people.<domain> (Plan 9) | id `#pd-gp-mail-dom` | web/directory.js:2036 | — | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-gp-mail-posting` | web/directory.js:2038 | — | new test: —
-- [ ] people.<domain> (Plan 9) | id `#pd-gp-mail-post` | web/directory.js:2038 | — | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-act="mail-list-on"` | web/directory.js:2040 | webui_mail_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-gp-mail` | web/directory.js:2045 | — | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-gp-mail-body` | web/directory.js:2050 | — | new test: —
-- [ ] people.<domain> (Plan 9) | id `#pd-gsearch` | web/directory.js:2057 | — | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-form` | web/directory.js:2059 | — | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-form="new-group"` | web/directory.js:2059 | — | new test: —
-- [ ] people.<domain> (Plan 9) | id `#pd-ng-name` | web/directory.js:2060 | — | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-act="rule-open"` | web/directory.js:2162 | — | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-act="make-manual"` | web/directory.js:2163 | — | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-act="convert-open"` | web/directory.js:2166 | — | new test: —
-- [ ] people.<domain> (Plan 9) | id `#pd-gp-people` | web/directory.js:2174 | — | new test: —
-- [ ] people.<domain> (Plan 9) | id `#pd-gp-mail-h` | web/directory.js:2194 | — | new test: —
-- [ ] people.<domain> (Plan 9) | id `#pd-gp-uses-h` | web/directory.js:2195 | — | new test: —
-- [ ] people.<domain> (Plan 9) | id `#pd-gp-hist-h` | web/directory.js:2196 | — | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-allow` | web/directory.js:2211 | webui_anyfield_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-act="any-field"` | web/directory.js:2211 | webui_anyfield_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | confirm `'Turn on “' + ANY_FIELD_LABEL + '” for ' + group + '?\n\n' + ANY_FIELD_WARN` | web/directory.js:2228 | — | new test: —
-- [ ] people.<domain> (Plan 9) | confirm `anyFieldOffText(group, n)` | web/directory.js:2232 | — | new test: —
-- [ ] people.<domain> (Plan 9) | id `#pd-gp-add-h` | web/directory.js:2249 | — | new test: —
-- [ ] people.<domain> (Plan 9) | id `#pd-gp-pick` | web/directory.js:2252 | — | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-on="pick-input"` | web/directory.js:2252 | — | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-act="pick-add"` | web/directory.js:2253 | — | new test: —
-- [ ] people.<domain> (Plan 9) | id `#pd-gp-until` | web/directory.js:2254 | — | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-on="pick-until"` | web/directory.js:2254 | — | new test: —
-- [ ] people.<domain> (Plan 9) | id `#pd-gp-reason` | web/directory.js:2255 | — | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-on="pick-reason"` | web/directory.js:2255 | — | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-act="pick-submit"` | web/directory.js:2256 | webui_pending_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-act="pick-remove"` | web/directory.js:2272 | — | new test: —
-- [ ] people.<domain> (Plan 9) | confirm `p.join(', ') + (p.length === 1 ? ' is' : ' are') + ' picked but not added to ' …` | web/directory.js:2296 | — | new test: —
-- [ ] people.<domain> (Plan 9) | confirm `'Make ' + pick.users.join(', ') + ' administrators (' + name + ')? Administrato…` | web/directory.js:2330 | — | new test: —
-- [ ] people.<domain> (Plan 9) | id `#pk-reason` | web/directory.js:2387 | — | new test: —
-- [ ] people.<domain> (Plan 9) | id `#pk-until` | web/directory.js:2388 | — | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-act="keepout-save"` | web/directory.js:2389 | — | new test: —
-- [ ] people.<domain> (Plan 9) | id `#pe-until` | web/directory.js:2410 | — | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-act="end-save"` | web/directory.js:2411 | — | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-act="end-clear"` | web/directory.js:2412 | — | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-act="goto-setup"` | web/directory.js:2496 | — | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-gp-ssh` | web/directory.js:2499 | — | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-act="gp-delete"` | web/directory.js:2505 | — | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-act="rule-save"` | web/directory.js:2610 | — | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-act="convert-review"` | web/directory.js:2647 | — | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-act="convert-apply"` | web/directory.js:2677 | — | new test: —
+- [x] people.<domain> (Plan 9) | hook `data-gp-mail-current` | web/directory.js:2031 | webui_mail_test.go | new test: ui/apps/people/components/groups/mail-list-card.test.tsx::current list, domains, posting; make and save
+- [x] people.<domain> (Plan 9) | value `data-act="mail-list-off"` | web/directory.js:2034 | — | new test: ui/apps/people/components/groups/mail-list-card.test.tsx::stop asks; a 409 stays inline; unreadable hides the card
+- [x] people.<domain> (Plan 9) | hook `data-gp-mail-domain` | web/directory.js:2036 | — | new test: ui/apps/people/components/groups/mail-list-card.test.tsx::current list, domains, posting; make and save
+- [x] people.<domain> (Plan 9) | id `#pd-gp-mail-dom` | web/directory.js:2036 | — | new test: ui/apps/people/components/groups/mail-list-card.test.tsx::current list, domains, posting; make and save
+- [x] people.<domain> (Plan 9) | hook `data-gp-mail-posting` | web/directory.js:2038 | — | new test: ui/apps/people/components/groups/mail-list-card.test.tsx::current list, domains, posting; make and save
+- [x] people.<domain> (Plan 9) | id `#pd-gp-mail-post` | web/directory.js:2038 | — | new test: ui/apps/people/components/groups/mail-list-card.test.tsx::current list, domains, posting; make and save
+- [x] people.<domain> (Plan 9) | value `data-act="mail-list-on"` | web/directory.js:2040 | webui_mail_test.go | new test: ui/apps/people/components/groups/mail-list-card.test.tsx::current list, domains, posting; make and save
+- [x] people.<domain> (Plan 9) | hook `data-gp-mail` | web/directory.js:2045 | — | new test: ui/apps/people/components/groups/mail-list-card.test.tsx::current list, domains, posting; make and save
+- [x] people.<domain> (Plan 9) | hook `data-gp-mail-body` | web/directory.js:2050 | — | new test: ui/apps/people/components/groups/mail-list-card.test.tsx::current list, domains, posting; make and save
+- [x] people.<domain> (Plan 9) | id `#pd-gsearch` | web/directory.js:2057 | — | new test: ui/apps/people/components/groups/groups-list.test.tsx::search by group or app
+- [x] people.<domain> (Plan 9) | hook `data-form` | web/directory.js:2059 | — | new test: ui/apps/people/components/groups/groups-list.test.tsx::New group for admins: posts, opens its page; a refusal stays inline
+- [x] people.<domain> (Plan 9) | value `data-form="new-group"` | web/directory.js:2059 | — | new test: ui/apps/people/components/groups/groups-list.test.tsx::New group for admins: posts, opens its page; a refusal stays inline
+- [x] people.<domain> (Plan 9) | id `#pd-ng-name` | web/directory.js:2060 | — | new test: ui/apps/people/components/groups/groups-list.test.tsx::New group for admins: posts, opens its page; a refusal stays inline
+- [x] people.<domain> (Plan 9) | value `data-act="rule-open"` | web/directory.js:2162 | — | new test: ui/apps/people/components/groups/group-page.test.tsx::rule group: header, rule, suspended reason on the page, actions
+- [x] people.<domain> (Plan 9) | value `data-act="make-manual"` | web/directory.js:2163 | — | new test: ui/apps/people/components/groups/group-page.test.tsx::Make manual asks, then sends manual: true
+- [x] people.<domain> (Plan 9) | value `data-act="convert-open"` | web/directory.js:2166 | — | new test: ui/apps/people/components/groups/group-page.test.tsx::manual group offers Make rule-based; unknown name
+- [x] people.<domain> (Plan 9) | id `#pd-gp-people` | web/directory.js:2174 | — | new test: ui/apps/people/components/groups/people-card.test.tsx::rule group: marks in words, state, notes and actions; the legend
+- [x] people.<domain> (Plan 9) | id `#pd-gp-mail-h` | web/directory.js:2194 | — | new test: ui/apps/people/components/groups/mail-list-card.test.tsx::current list, domains, posting; make and save
+- [x] people.<domain> (Plan 9) | id `#pd-gp-uses-h` | web/directory.js:2195 | — | new test: ui/apps/people/components/groups/uses-card.test.tsx::apps, settings, permissions and SSH; the delete impact
+- [x] people.<domain> (Plan 9) | id `#pd-gp-hist-h` | web/directory.js:2196 | — | new test: ui/apps/people/components/groups/group-page.test.tsx::History reads the group's audit
+- [x] people.<domain> (Plan 9) | hook `data-allow` | web/directory.js:2211 | webui_anyfield_test.go | new test: ui/apps/people/components/groups/any-field-switch.test.tsx::turning on asks with the warning
+- [x] people.<domain> (Plan 9) | value `data-act="any-field"` | web/directory.js:2211 | webui_anyfield_test.go | new test: ui/apps/people/components/groups/any-field-switch.test.tsx::turning on asks with the warning
+- [x] people.<domain> (Plan 9) | confirm `'Turn on “' + ANY_FIELD_LABEL + '” for ' + group + '?\n\n' + ANY_FIELD_WARN` | web/directory.js:2228 | — | new test: ui/apps/people/components/groups/any-field-switch.test.tsx::turning on asks with the warning
+- [x] people.<domain> (Plan 9) | confirm `anyFieldOffText(group, n)` | web/directory.js:2232 | — | new test: ui/apps/people/components/groups/any-field-switch.test.tsx::turning off names the removals
+- [x] people.<domain> (Plan 9) | id `#pd-gp-add-h` | web/directory.js:2249 | — | new test: ui/apps/people/components/groups/add-people.test.tsx::picks stay pending until Add; Add names the count; leaving asks
+- [x] people.<domain> (Plan 9) | id `#pd-gp-pick` | web/directory.js:2252 | — | new test: ui/apps/people/components/groups/add-people.test.tsx::picks stay pending until Add; Add names the count; leaving asks
+- [x] people.<domain> (Plan 9) | value `data-on="pick-input"` | web/directory.js:2252 | — | new test: ui/apps/people/components/groups/add-people.test.tsx::picks stay pending until Add; Add names the count; leaving asks
+- [x] people.<domain> (Plan 9) | value `data-act="pick-add"` | web/directory.js:2253 | — | new test: ui/apps/people/components/groups/add-people.test.tsx::picks stay pending until Add; Add names the count; leaving asks
+- [x] people.<domain> (Plan 9) | id `#pd-gp-until` | web/directory.js:2254 | — | new test: ui/apps/people/components/groups/add-people.test.tsx::a rule group needs a reason; Add sends one at a time; a failure stays
+- [x] people.<domain> (Plan 9) | value `data-on="pick-until"` | web/directory.js:2254 | — | new test: ui/apps/people/components/groups/add-people.test.tsx::a rule group needs a reason; Add sends one at a time; a failure stays
+- [x] people.<domain> (Plan 9) | id `#pd-gp-reason` | web/directory.js:2255 | — | new test: ui/apps/people/components/groups/add-people.test.tsx::a rule group needs a reason; Add sends one at a time; a failure stays
+- [x] people.<domain> (Plan 9) | value `data-on="pick-reason"` | web/directory.js:2255 | — | new test: ui/apps/people/components/groups/add-people.test.tsx::a rule group needs a reason; Add sends one at a time; a failure stays
+- [x] people.<domain> (Plan 9) | value `data-act="pick-submit"` | web/directory.js:2256 | webui_pending_test.go | new test: ui/apps/people/components/groups/add-people.test.tsx::a rule group needs a reason; Add sends one at a time; a failure stays
+- [x] people.<domain> (Plan 9) | value `data-act="pick-remove"` | web/directory.js:2272 | — | new test: ui/apps/people/components/groups/add-people.test.tsx::picks stay pending until Add; Add names the count; leaving asks
+- [x] people.<domain> (Plan 9) | confirm `p.join(', ') + (p.length === 1 ? ' is' : ' are') + ' picked but not added to ' …` | web/directory.js:2296 | — | new test: ui/apps/people/components/groups/add-people.test.tsx::picks stay pending until Add; Add names the count; leaving asks
+- [x] people.<domain> (Plan 9) | confirm `'Make ' + pick.users.join(', ') + ' administrators (' + name + ')? Administrato…` | web/directory.js:2330 | — | new test: ui/apps/people/components/groups/add-people.test.tsx::the administrators group asks first; impersonation disables Add
+- [x] people.<domain> (Plan 9) | id `#pk-reason` | web/directory.js:2387 | — | new test: ui/apps/people/components/groups/row-dialogs.test.tsx::Keep out needs a reason; sends the entry in the Hub zone
+- [x] people.<domain> (Plan 9) | id `#pk-until` | web/directory.js:2388 | — | new test: ui/apps/people/components/groups/row-dialogs.test.tsx::Keep out needs a reason; sends the entry in the Hub zone
+- [x] people.<domain> (Plan 9) | value `data-act="keepout-save"` | web/directory.js:2389 | — | new test: ui/apps/people/components/groups/row-dialogs.test.tsx::Keep out needs a reason; sends the entry in the Hub zone
+- [x] people.<domain> (Plan 9) | id `#pe-until` | web/directory.js:2410 | — | new test: ui/apps/people/components/groups/row-dialogs.test.tsx::Change end: prefilled, No end, Set end needs a time
+- [x] people.<domain> (Plan 9) | value `data-act="end-save"` | web/directory.js:2411 | — | new test: ui/apps/people/components/groups/row-dialogs.test.tsx::Change end: prefilled, No end, Set end needs a time
+- [x] people.<domain> (Plan 9) | value `data-act="end-clear"` | web/directory.js:2412 | — | new test: ui/apps/people/components/groups/row-dialogs.test.tsx::Change end: prefilled, No end, Set end needs a time
+- [x] people.<domain> (Plan 9) | value `data-act="goto-setup"` | web/directory.js:2496 | — | new test: ui/apps/people/components/groups/uses-card.test.tsx::apps, settings, permissions and SSH; the delete impact
+- [x] people.<domain> (Plan 9) | hook `data-gp-ssh` | web/directory.js:2499 | — | new test: ui/apps/people/components/groups/uses-card.test.tsx::apps, settings, permissions and SSH; the delete impact
+- [x] people.<domain> (Plan 9) | value `data-act="gp-delete"` | web/directory.js:2505 | — | new test: ui/apps/people/components/groups/uses-card.test.tsx::Delete group is typed; wrong name keeps it off
+- [x] people.<domain> (Plan 9) | value `data-act="rule-save"` | web/directory.js:2610 | — | new test: ui/apps/people/components/groups/rule-sheet.test.tsx::Save rule off while incomplete or in error; a 400 returns to the editor; success closes
+- [x] people.<domain> (Plan 9) | value `data-act="convert-review"` | web/directory.js:2647 | — | new test: ui/apps/people/components/groups/convert-sheet.test.tsx::review, untick, apply
+- [x] people.<domain> (Plan 9) | value `data-act="convert-apply"` | web/directory.js:2677 | — | new test: ui/apps/people/components/groups/convert-sheet.test.tsx::review, untick, apply
 - [x] people.<domain> (Plan 9) | id `#pd-orgfield` | web/directory.js:2763 | — | new test: ui/apps/people/components/org/org-page.test.tsx::Chart by appears with two person fields
 - [x] people.<domain> (Plan 9) | value `data-on="org-field"` | web/directory.js:2763 | — | new test: ui/apps/people/components/org/org-page.test.tsx::Chart by appears with two person fields
 - [x] people.<domain> (Plan 9) | id `#pd-fields-h` | web/directory.js:2797 | — | new test: ui/apps/people/components/setup/fields-card.test.tsx::rows with hooks; Save on when the row changes
@@ -1618,10 +1618,10 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] people.<domain> (Plan 9) | value `data-act="imp-done"` | web/directory.js:3216 | — | new test: ui/apps/people/components/import/import-results.test.tsx::links once with Copy, dropped on Done and pagehide
 - [x] people.<domain> (Plan 9) | confirm `'Mark ' + user + '\'s email as verified? Apps may trust it to recognise them. O…` | web/directory.js:3263 | — | new test: ui/apps/people/components/person/email-line.test.tsx::send, code, confirm, wrong code; mark verified asks
 - [ ] people.<domain> (Plan 9) | confirm `q` | web/directory.js:3297 | — | new test: —
-- [ ] people.<domain> (Plan 9) | confirm `'Let ' + user + ' back into ' + group + '? The kept-out entry goes and the rule…` | web/directory.js:3301 | — | new test: —
+- [x] people.<domain> (Plan 9) | confirm `'Let ' + user + ' back into ' + group + '? The kept-out entry goes and the rule…` | web/directory.js:3301 | — | new test: ui/apps/people/components/groups/people-card.test.tsx::Remove asks with the entry words; Let back in asks; both send DELETE
 - [x] people.<domain> (Plan 9) | confirm `'Revoke ' + user + '\'s mail password “' + (b.dataset.label \|\| '') + '”? Mail a…` | web/directory.js:3320 | — | new test: ui/apps/people/components/person/mail-card.test.tsx::addresses, aliases for admins, rows by state, Revoke asks; only the person creates
-- [ ] people.<domain> (Plan 9) | confirm `'Stop the list of ' + group + '? Mail to its address bounces from now on.'` | web/directory.js:3330 | — | new test: —
-- [ ] people.<domain> (Plan 9) | confirm `'Make ' + group + ' manual? Its current members stay as they are; the rule and …` | web/directory.js:3342 | — | new test: —
+- [x] people.<domain> (Plan 9) | confirm `'Stop the list of ' + group + '? Mail to its address bounces from now on.'` | web/directory.js:3330 | — | new test: ui/apps/people/components/groups/mail-list-card.test.tsx::stop asks; a 409 stays inline; unreadable hides the card
+- [x] people.<domain> (Plan 9) | confirm `'Make ' + group + ' manual? Its current members stay as they are; the rule and …` | web/directory.js:3342 | — | new test: ui/apps/people/components/groups/group-page.test.tsx::Make manual asks, then sends manual: true
 - [x] people.<domain> (Plan 9) | confirm `'Discard this import review? Nothing was changed.'` | web/directory.js:3381 | — | new test: ui/apps/people/components/import/import-footer.test.tsx::cancel asks to discard
 - [x] people.<domain> (Plan 9) | id `#pd-secret-value` | web/directory.js:3457 | — | new test: ui/packages/ui/src/people/shown-once.test.tsx::copy and done; nothing kept
 - [x] people.<domain> (Plan 9) | value `data-act="copy-secret"` | web/directory.js:3458 | — | new test: ui/packages/ui/src/people/shown-once.test.tsx::copy and done; nothing kept

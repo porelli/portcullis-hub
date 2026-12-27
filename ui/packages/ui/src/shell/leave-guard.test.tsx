@@ -401,4 +401,31 @@ describe('<LeaveGuardProvider>', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Switch' }));
     await waitFor(() => expect(answers).toEqual([false, true, true, true]));
   });
+
+  it('a source with its own words asks in them, Leave not red', async () => {
+    function Picks() {
+      useLeaveGuard('group-picks', true, 'family', {
+        title: 'Leave without adding frank?',
+        body: 'frank is picked but not added to family yet.',
+        leave: 'Leave without adding',
+      });
+      const nav = useGuardedNavigate();
+      return (
+        <button type="button" onClick={() => void nav('/apps/')}>
+          Go apps
+        </button>
+      );
+    }
+    renderGuard(<Picks />);
+    await userEvent.click(screen.getByRole('button', { name: 'Go apps' }));
+    const dlg = await screen.findByRole('dialog');
+    expect(within(dlg).getByRole('heading', { name: 'Leave without adding frank?' })).toBeTruthy();
+    expect(dlg).toHaveTextContent('frank is picked but not added to family yet.');
+    const stay = within(dlg).getByRole('button', { name: 'Stay' });
+    await waitFor(() => expect(document.activeElement).toBe(stay));
+    const leave = within(dlg).getByRole('button', { name: 'Leave without adding' });
+    expect(leave.className).not.toMatch(/danger/);
+    await userEvent.click(leave);
+    await waitFor(() => expect(push).toHaveBeenCalledExactlyOnceWith('/apps/'));
+  });
 });
