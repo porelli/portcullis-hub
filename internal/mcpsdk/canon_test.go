@@ -1,14 +1,87 @@
 package mcpsdk
 
-// Vectors copied verbatim from mcp-gate/internal/canon/canon_test.go
-// (porelli/portcullis, branch ai): the Hub refuses and canonicalises
-// exactly what the gate does (fix round 1 of plan 4 Task 16).
+// The Hub refuses and canonicalises exactly what the gate does (fix round
+// 1 of plan 4 Task 16): TestCanonSharedVectors runs the gate's shared
+// vectors (testdata/canon_vectors.json, a byte copy of porelli/portcullis
+// mcp-gate/tests/vectors/shared/canon_vectors.json, compared by core's
+// CI; the gate's side is mcp-gate/src/canon.rs); the cases below are the
+// hand-written ones.
 
 import (
+	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
+
+// TestCanonSharedVectors: every case of the gate's shared canon vectors
+// gives the gate's answer: refused (canonical null), or the same
+// canonical bytes and sha256.
+func TestCanonSharedVectors(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join("testdata", "canon_vectors.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var v struct {
+		About string `json:"about"`
+		Cases []struct {
+			Input struct {
+				Text *string `json:"text"`
+				Hex  *string `json:"hex"`
+			} `json:"input"`
+			Canonical *string `json:"canonical"`
+			SHA256    *string `json:"sha256"`
+		} `json:"cases"`
+	}
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&v); err != nil {
+		t.Fatalf("canon_vectors.json: %v", err)
+	}
+	if len(v.Cases) == 0 {
+		t.Fatal("canon_vectors.json: no cases")
+	}
+	refused := 0
+	for i, c := range v.Cases {
+		var in []byte
+		switch {
+		case c.Input.Text != nil && c.Input.Hex == nil:
+			in = []byte(*c.Input.Text)
+		case c.Input.Hex != nil && c.Input.Text == nil:
+			if in, err = hex.DecodeString(*c.Input.Hex); err != nil {
+				t.Fatalf("case %d: hex: %v", i, err)
+			}
+		default:
+			t.Fatalf("case %d: exactly one of text and hex", i)
+		}
+		if (c.Canonical == nil) != (c.SHA256 == nil) {
+			t.Fatalf("case %d: canonical and sha256 must be both null or both set", i)
+		}
+		got, err := CanonicalArguments(json.RawMessage(in))
+		if c.Canonical == nil {
+			refused++
+			if err == nil {
+				t.Errorf("case %d %q: canonicalised to %s, the gate refuses it", i, in, got)
+			}
+			continue
+		}
+		if err != nil {
+			t.Errorf("case %d %q: refused (%v), the gate gives %s", i, in, err, *c.Canonical)
+			continue
+		}
+		sum := sha256.Sum256(got)
+		if string(got) != *c.Canonical || hex.EncodeToString(sum[:]) != *c.SHA256 {
+			t.Errorf("case %d %q:\n got %s\nwant %s", i, in, got, *c.Canonical)
+		}
+	}
+	if refused == 0 || refused == len(v.Cases) {
+		t.Errorf("canon_vectors.json: %d of %d cases refused, want both kinds", refused, len(v.Cases))
+	}
+}
 
 // Different raw inputs with the same meaning → the same canonical bytes,
 // which are what the gate hashes AND forwards.

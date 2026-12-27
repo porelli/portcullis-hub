@@ -1,11 +1,12 @@
-// Canonical tool arguments (contract §15.6): a port of the gate's
-// mcp-gate/internal/canon (porelli/portcullis, canon.go) rule for rule, so
-// the Hub hashes, confirms and runs exactly what the gate would accept —
-// the RFC 8785 canonical JSON (gowebpki/jcs), refusing duplicate keys at
-// any level, depth over 64, numbers that can't round-trip (outside the
+// Canonical tool arguments (contract §15.6): the gate's canonicalisation
+// (porelli/portcullis mcp-gate/src/canon.rs) rule for rule, so the Hub
+// hashes, confirms and runs exactly what the gate would accept — the
+// RFC 8785 canonical JSON (gowebpki/jcs), refusing duplicate keys at any
+// level, depth over 64, numbers that can't round-trip (outside the
 // safe-integer range, precision loss, over 40 bytes or |exponent| > 350)
-// and U+2028 / U+2029. TestCanonParity runs core's vectors. Keep both in
-// sync.
+// and U+2028 / U+2029. TestCanonSharedVectors runs the gate's shared
+// vectors (testdata/canon_vectors.json, byte-compared by core's CI).
+// Keep both in sync.
 package mcpsdk
 
 import (
