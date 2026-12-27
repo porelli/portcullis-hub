@@ -1,0 +1,9 @@
+{
+  "rows": [
+    {"person": "bob", "account": "bob", "host": "nas", "root": false, "sudo": false, "via": ["kids"], "status": "ok"},
+    {"person": "carol", "account": "carol", "host": "nas", "root": false, "sudo": false, "via": ["kids"], "status": "ok"},
+    {"person": "dana", "account": "deploy", "host": "build-1", "root": false, "sudo": false, "via": ["helpers"], "status": "ok"},
+    {"person": "alice", "account": "alice", "host": "build-1", "root": false, "sudo": true, "via": ["admin_immich"], "status": "ok"},
+    {"person": "erin", "account": "erin", "host": "nas", "root": false, "sudo": false, "via": ["kids"], "status": "no sign-in method"}
+  ]
+}

@@ -9,7 +9,8 @@ const __dirname = dirname(__filename);
 
 const uiDir = join(__dirname, '..');
 const distDir = join(uiDir, 'dist');
-const apps = ['hub', 'people'];
+// theme-init.js and freshauth-callback.js come with each export (scripts/theme-init.mjs writes them to public/).
+const apps = ['hub', 'people', 'vpn'];
 
 // Ensure dist directory exists
 if (!existsSync(distDir)) {

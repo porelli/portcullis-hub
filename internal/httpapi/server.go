@@ -62,6 +62,10 @@ type Server struct {
 	uiFS fs.FS
 	// uiHub / uiPeople: each listener's Next export handler (NextUI).
 	uiHub, uiPeople http.Handler
+	// uiVPN is the VPN page's own export (dist/vpn, NextUI), served by
+	// the people listener only, under /vpn/ (reachable off the VPN:
+	// everything it needs is under that prefix, contract §5.1).
+	uiVPN http.Handler
 	// Docs holds docs/*.md, the docs pages the Portcullis MCP serves as
 	// resources (web.Docs; nil = none).
 	Docs fs.FS
@@ -199,6 +203,11 @@ func (s *Server) PeopleHandler() (http.Handler, error) {
 			return nil, err
 		}
 		s.uiPeople = h
+		vh, err := s.uiHandler(ui.VPN)
+		if err != nil {
+			return nil, err
+		}
+		s.uiVPN = vh
 		mux := s.peopleMux()
 		return noReferrer(ProxySecret(s.Secret, s.leaderGate(RefuseWhileImpersonated(CSRF(markPeople(mux.ServeMux)))))), nil
 	}
@@ -245,6 +254,18 @@ func (s *Server) peopleMux() *recordingMux {
 	// The VPN page and People → person's VPN devices (contract §5.1,
 	// §9.7): people listener only.
 	s.registerVPNPeople(mux)
+	if s.NextUI {
+		// The VPN export under /vpn/ (it replaces GET /vpn/{$} and
+		// /vpn/assets/{file}); an unregistered /vpn/api/ path is the
+		// API's JSON 404, never the page.
+		vpnApp := s.uiVPN
+		if vpnApp == nil { // a route listing only (tests): never served
+			vpnApp = http.NotFoundHandler()
+		}
+		mux.patterns = append(mux.patterns, "/vpn/", "/vpn/api/")
+		mux.ServeMux.Handle("/vpn/", http.StripPrefix("/vpn", vpnApp))
+		mux.ServeMux.HandleFunc("/vpn/api/", apiNotFound)
+	}
 	// SSH access on people.<d> (contract §18, spec §9.11).
 	s.registerSSHPeople(mux)
 	return mux

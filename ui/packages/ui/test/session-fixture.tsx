@@ -8,6 +8,8 @@ import { render, type RenderResult } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { Session } from '@portcullis/api';
 import { SessionProvider } from '../src/shell/session';
+import { SessionContext } from '../src/shell/session-context';
+import { ChromeContext, chromeOf } from '../src/shell/chrome-context';
 
 export function makeSession(over: Partial<Session> = {}): Session {
   return {
@@ -75,4 +77,16 @@ export function renderWithSession(
     </QueryClientProvider>
   );
   return { ...result, client };
+}
+
+/**
+ * A loaded session without SessionProvider's fetch: the session and the
+ * chrome's facts (ChromeContext) from it, as SessionProvider provides them.
+ */
+export function SessionValue({ session, children }: { session: Session; children?: React.ReactNode }) {
+  return (
+    <SessionContext.Provider value={session}>
+      <ChromeContext.Provider value={chromeOf(session)}>{children}</ChromeContext.Provider>
+    </SessionContext.Provider>
+  );
 }

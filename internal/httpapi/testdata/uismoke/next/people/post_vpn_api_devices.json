@@ -1,0 +1,8 @@
+{
+  "address": "10.213.0.5",
+  "server_public_key": "U2VydmVyUHVibGljS2V5U2VydmVyUHVibGljS2V5MDA=",
+  "endpoint": "portcullis.example.com:51820",
+  "allowed_ips": "10.213.0.1/32",
+  "dns": "10.213.0.1",
+  "mtu": 1280
+}

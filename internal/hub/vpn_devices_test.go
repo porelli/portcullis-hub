@@ -349,3 +349,67 @@ func TestVPNHostInfoAdminDeviceSeen(t *testing.T) {
 		t.Fatal("a non-admin counted")
 	}
 }
+
+// TestVPNRights: the VPN page's hint (GET /vpn/api/session) and
+// AddVPNDevice agree in every case: allowed, outside the group, at the
+// limit, the VPN off, the directory down.
+func TestVPNRights(t *testing.T) {
+	ctx := context.Background()
+	cases := []struct {
+		name  string
+		user  string
+		setup func(v *vpnFixture)
+		why   string
+		code  int
+	}{
+		{"allowed", "bob", nil, "", 0},
+		{"outside the group", "dana", func(v *vpnFixture) {
+			v.people.mu.Lock()
+			v.people.users["dana"] = true
+			v.people.mu.Unlock()
+			v.people.addGroup("vpn_users", "bob")
+			v.h.mu.Lock()
+			v.h.st.VPN.UsersGroup = "vpn_users"
+			v.h.mu.Unlock()
+		}, VPNWhyNotAllowed, 403},
+		{"at the limit", "bob", func(v *vpnFixture) {
+			v.h.mu.Lock()
+			v.h.st.VPN.DevicesPerPerson = 2
+			v.h.mu.Unlock()
+			for i := byte(40); i < 42; i++ {
+				if _, err := v.h.AddVPNDevice(ctx, "bob", "d", keyOf(i), okProof); err != nil {
+					t.Fatal(err)
+				}
+			}
+		}, VPNWhyDeviceLimit, 409},
+		{"the VPN off", "bob", func(v *vpnFixture) {
+			v.h.mu.Lock()
+			v.h.st.VPN.BuiltinOff = true
+			v.h.mu.Unlock()
+		}, VPNWhyOff, 409},
+		{"the directory down", "bob", func(v *vpnFixture) {
+			v.people.mu.Lock()
+			v.people.err = errors.New("ldap down")
+			v.people.mu.Unlock()
+		}, VPNWhyDirectory, 503},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			v := newDeviceFixture(t, nil)
+			if c.setup != nil {
+				c.setup(v)
+			}
+			r := v.h.VPNRights(ctx, c.user)
+			if r.CanAdd != (c.why == "") || r.Why != c.why {
+				t.Fatalf("rights %+v, want why %q", r, c.why)
+			}
+			if want := v.h.devicesPerPersonLocked(); r.MaxDevices != want || want == 0 {
+				t.Errorf("max devices %d, want %d", r.MaxDevices, want)
+			}
+			_, err := v.h.AddVPNDevice(ctx, c.user, "phone", keyOf(50), okProof)
+			if got := statusCode(err); got != c.code || (c.code == 0 && err != nil) {
+				t.Fatalf("add: %v (status %d), want %d", err, got, c.code)
+			}
+		})
+	}
+}
