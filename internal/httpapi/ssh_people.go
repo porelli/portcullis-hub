@@ -152,7 +152,7 @@ func (s *Server) handleDelegatedAccess(w http.ResponseWriter, r *http.Request) {
 		writeAnyErr(w, err)
 		return
 	}
-	writeJSON(w, map[string]any{"rows": rows})
+	writeJSON(w, sshRowsAnswer{Rows: rows})
 }
 
 // dirErrStatus is a directory error's status (0 = not one).

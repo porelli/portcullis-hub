@@ -1,0 +1,8 @@
+{
+  "user": "bob",
+  "people_url": "{{PEOPLE_URL}}",
+  "time_zone": "UTC",
+  "impersonation": null,
+  "vpn": {"can_add": true, "why": null, "max_devices": 3},
+  "fresh_auth": {"available": true, "why": null}
+}

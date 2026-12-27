@@ -23,11 +23,22 @@ import { personHref } from './links';
 export interface UserMenuProps {
   user: string;
   signOut: React.ReactNode;
+  /**
+   * The people app's absolute base URL (with its trailing slash): the
+   * links become plain absolute links into it (the VPN page, another
+   * export). Unset: in-app links.
+   */
+  linkBase?: string;
 }
 
 const itemClass = 'flex items-center gap-2';
 
-export function UserMenu({ user, signOut }: UserMenuProps) {
+/** An in-app Link, or a plain absolute link into the people app when base is set. */
+function MenuLink({ base, href, ...props }: React.ComponentProps<'a'> & { base?: string; href: string }) {
+  return base !== undefined ? <a href={base + href.slice(1)} {...props} /> : <Link href={href} {...props} />;
+}
+
+export function UserMenu({ user, signOut, linkBase }: UserMenuProps) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -50,18 +61,28 @@ export function UserMenu({ user, signOut }: UserMenuProps) {
         <DropdownMenuLabel className="truncate text-xs font-normal text-text-muted">
           Signed in as <strong className="text-text">{user}</strong>
         </DropdownMenuLabel>
-        <DropdownMenuItem asChild>
-          <Link href={personHref(user)} className={itemClass} style={{ minHeight: 'var(--pc-touch)' }}>
-            <User className="h-4 w-4 shrink-0" aria-hidden="true" />
-            Your page
-          </Link>
-        </DropdownMenuItem>
-        <DropdownMenuItem asChild>
-          <Link href="/signin/" className={itemClass} style={{ minHeight: 'var(--pc-touch)' }}>
-            <KeyRound className="h-4 w-4 shrink-0" aria-hidden="true" />
-            Your sign-in methods
-          </Link>
-        </DropdownMenuItem>
+        {/* An empty linkBase is an unusable people URL: no links then. */}
+        {linkBase !== '' && (
+          <>
+            <DropdownMenuItem asChild>
+              <MenuLink
+                base={linkBase}
+                href={personHref(user)}
+                className={itemClass}
+                style={{ minHeight: 'var(--pc-touch)' }}
+              >
+                <User className="h-4 w-4 shrink-0" aria-hidden="true" />
+                Your page
+              </MenuLink>
+            </DropdownMenuItem>
+            <DropdownMenuItem asChild>
+              <MenuLink base={linkBase} href="/signin/" className={itemClass} style={{ minHeight: 'var(--pc-touch)' }}>
+                <KeyRound className="h-4 w-4 shrink-0" aria-hidden="true" />
+                Your sign-in methods
+              </MenuLink>
+            </DropdownMenuItem>
+          </>
+        )}
         <DropdownMenuSeparator />
         {signOut}
       </DropdownMenuContent>

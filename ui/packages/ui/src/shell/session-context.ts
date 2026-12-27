@@ -6,6 +6,7 @@
  */
 import * as React from 'react';
 import type { Session } from '@portcullis/api';
+import { ChromeContext } from './chrome-context';
 
 /** The reason a write is refused while an admin is signed in as someone else. */
 export const READ_ONLY_REASON = 'Read-only while impersonating';
@@ -16,10 +17,11 @@ export const SessionContext = React.createContext<Session | null>(null);
 /**
  * false while the session is an impersonation: the Hub refuses every write
  * then (RefuseWhileImpersonated), so the UI disables them and says why.
- * Fails closed: false without a session (outside a SessionProvider, which
- * renders its children only once the session is loaded).
+ * Fails closed: false without a session (outside a provider of the
+ * chrome's facts, ChromeContext: SessionProvider or the VPN page's own,
+ * which render their children only once the session is loaded).
  */
 export function useCanWrite(): boolean {
-  const session = React.useContext(SessionContext);
-  return session !== null && !session.impersonation;
+  const chrome = React.useContext(ChromeContext);
+  return chrome !== null && !chrome.impersonation;
 }

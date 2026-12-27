@@ -3831,8 +3831,13 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * The grants on delegable host groups (ssh_access holders and administrators)
+         * @description 403 without ssh_access (nor admin). privileged: the server's check; the page offers Edit and Delete only on the others, and the Hub still refuses a privileged save from a delegate.
+         */
         get: operations["getSshDelegatedGrants"];
         put?: never;
+        /** Create a grant on a delegable host group (as POST /api/ssh/grants, a delegate's limits) */
         post: operations["postSshDelegatedGrants"];
         delete?: never;
         options?: never;
@@ -3849,6 +3854,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** Preview a draft grant on a delegable host group (the rows only) */
         post: operations["postSshDelegatedGrantsPreview"];
         delete?: never;
         options?: never;
@@ -3864,8 +3870,10 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
+        /** Change a grant on a delegable host group */
         put: operations["putSshDelegatedGrantsById"];
         post?: never;
+        /** Delete a grant on a delegable host group */
         delete: operations["deleteSshDelegatedGrantsById"];
         options?: never;
         head?: never;
@@ -3879,6 +3887,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** Who can reach a delegable host group (403 for one that isn't) */
         get: operations["getSshDelegatedHostgroupsByIdAccess"];
         put?: never;
         post?: never;
@@ -4685,6 +4694,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/vpn/api/session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The VPN page's reduced session (reachable off the VPN)
+         * @description People listener only (contract §5.1 "VPN page"). Never the GET /api/session body: only the user, the people URL, the Hub's time zone, the impersonation, the VPN rights (a hint; POST /vpn/api/devices decides) and whether a fresh sign-in can start. 200 with Cache-Control: no-store; 401 without X-Forwarded-User.
+         */
+        get: operations["getVpnSession"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/vpn/api/devices": {
         parameters: {
             query?: never;
@@ -4692,8 +4721,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * The caller's own VPN devices and the page's fresh sign-in client
+         * @description People listener only (contract §5.1 "VPN page"). No key material. fresh_auth is null when no fresh sign-in can start (no client, or impersonating). 200 with Cache-Control: no-store.
+         */
         get: operations["getVpnApiDevices"];
         put?: never;
+        /**
+         * Add a built-in device (the public key and a fresh sign-in proof)
+         * @description The private key never leaves the browser: the body is exactly the name, the public key and the proof. 201 with the configuration's server half (no-store; the page builds the text). 409 when the VPN is off or at the device limit, 403 when not allowed, 503 when the directory is unavailable.
+         */
         post: operations["postVpnApiDevices"];
         delete?: never;
         options?: never;
@@ -4709,8 +4746,13 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
+        /** Rename one of the caller's built-in devices */
         put: operations["putVpnApiDevicesById"];
         post?: never;
+        /**
+         * Remove one of the caller's built-in devices
+         * @description 404 for a device that isn't the caller's.
+         */
         delete: operations["deleteVpnApiDevicesById"];
         options?: never;
         head?: never;
@@ -4726,6 +4768,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Renew one of the caller's built-in devices with a new public key
+         * @description The body is exactly the public key and a fresh sign-in proof (a name is refused: a renewal keeps it). 200 with the new configuration's server half (no-store).
+         */
         post: operations["postVpnApiDevicesByIdRenew"];
         delete?: never;
         options?: never;
@@ -4998,6 +5044,81 @@ export interface components {
             time_zone: string;
             /** @description Grafana's usage dashboard, https://metrics.<domain>/d/portcullis-usage, on the Hub listener; "" on the people listener (and without a domain). */
             metrics_url: string;
+        };
+        /** @description GET /vpn/api/session (contract §5.1): the VPN page's reduced session, read off the VPN. Exactly these keys: no roles, email, admin flag, domain, Hub URL or fresh-auth client. */
+        VPNSession: {
+            /** @description X-Forwarded-User (the LLDAP username), as GET /api/session's. */
+            user: string;
+            /** @description The people page's base URL, with a trailing slash. */
+            people_url: string;
+            /** @description The Hub's time zone (as GET /api/session's). */
+            time_zone: string;
+            impersonation: components["schemas"]["SessionImpersonation"] | null;
+            vpn: components["schemas"]["VPNSessionRights"];
+            fresh_auth: components["schemas"]["VPNSessionFreshAuth"];
+        };
+        /** @description Whether the caller may add a built-in device now (the add path's own checks; while impersonated, the target's). A hint: POST /vpn/api/devices still decides. The UI treats an unknown why as can_add false. */
+        VPNSessionRights: {
+            can_add: boolean;
+            /** @description null when can_add, else the reason. */
+            why: ("vpn_off" | "not_allowed" | "directory_unavailable" | "device_limit") | null;
+            /** @description The built-in device limit per person. */
+            max_devices: number;
+        };
+        /** @description Whether a fresh sign-in can start on the VPN page: no URL or client id (those stay in GET /vpn/api/devices' fresh_auth). */
+        VPNSessionFreshAuth: {
+            available: boolean;
+            /** @description null when available, else the reason. */
+            why: ("impersonating" | "unavailable") | null;
+        };
+        /** @description GET /vpn/api/devices (vpnDevicesPage) — the caller's devices and the page's fresh sign-in client. */
+        VPNDevicesPage: {
+            devices: components["schemas"]["VPNDeviceView"][];
+            fresh_auth: components["schemas"]["FreshAuthInfo"] | null;
+        };
+        /** @description One of the caller's VPN devices (hub.VPNDeviceView, §5.1). No key material. managed: a built-in device (rename, renew and remove here); otherwise manage links to the provider instance's VPN tab. */
+        VPNDeviceView: {
+            id: string;
+            provider: string;
+            /** @description The provider instance's name, or "Built-in (WireGuard)". */
+            provider_label: string;
+            name: string;
+            address: string;
+            last_seen: string | null;
+            expires: string | null;
+            online: boolean;
+            managed: boolean;
+            manage?: components["schemas"]["RouteLink"];
+        };
+        /** @description The server half of a device's WireGuard configuration (hub.VPNDeviceConfig): never a private key and never the config text (the page builds it with the key it made). */
+        VPNDeviceConfig: {
+            address: string;
+            server_public_key: string;
+            endpoint: string;
+            allowed_ips: string;
+            dns: string;
+            mtu: number;
+        };
+        /** @description POST /vpn/api/devices — the name, the public key and the fresh sign-in proof, never a private key. */
+        VPNAddBody: {
+            name: string;
+            /** @description The device's X25519 public key (32 bytes */
+            public_key: string;
+            code: string;
+            code_verifier: string;
+            nonce: string;
+        };
+        /** @description POST /vpn/api/devices/{id}/renew — the new public key and the fresh sign-in proof (no name). */
+        VPNRenewBody: {
+            /** @description The device's new X25519 public key (32 bytes */
+            public_key: string;
+            code: string;
+            code_verifier: string;
+            nonce: string;
+        };
+        /** @description PUT /vpn/api/devices/{id} — the new label. */
+        VPNRenameBody: {
+            name: string;
         };
         /** @description The caller's own roles (GET /api/directory/me's admin and perms on people; an administrator's on the Hub; none without a directory). */
         SessionRoles: {
@@ -8925,6 +9046,18 @@ export interface components {
         };
         SSHAccessRows: {
             rows: components["schemas"]["AccessRow"][];
+        };
+        /** @description GET /api/ssh/delegated/grants (sshDelegatedGrantsAnswer) — the grants on delegable host groups and those host groups. */
+        SSHDelegatedGrantsPage: {
+            grants: components["schemas"]["SSHGrantView"][];
+            host_groups: components["schemas"]["SSHDelegableGroup"][];
+        };
+        /** @description A host group administrators made delegable (sshDelegableGroup). */
+        SSHDelegableGroup: {
+            id: string;
+            label?: string;
+            description?: string;
+            create_shared?: boolean;
         };
         /** @description Certificates (hub.SSHCertificatesView) — the issued index newest first, the revoked keys by fingerprint. */
         SSHCertificatesView: {
@@ -18013,13 +18146,14 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The grants and the delegable host groups. */
             200: {
                 headers: {
+                    "Cache-Control"?: "no-store";
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["SSHDelegatedGrantsPage"];
                 };
             };
             /** @description An error */
@@ -18042,19 +18176,19 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": components["schemas"]["SSHGrantBody"];
             };
         };
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The saved grant. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["SSHGrant"];
                 };
             };
             /** @description An error */
@@ -18077,19 +18211,19 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": components["schemas"]["SSHGrantDraft"];
             };
         };
         responses: {
-            /** @description OK (schema todo) */
+            /** @description Who could reach what with this grant. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["SSHAccessRows"];
                 };
             };
             /** @description An error */
@@ -18114,19 +18248,19 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": components["schemas"]["SSHGrantBody"];
             };
         };
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The saved grant. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["SSHGrant"];
                 };
             };
             /** @description An error */
@@ -18153,14 +18287,12 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
-            200: {
+            /** @description Deleted. */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": unknown;
-                };
+                content?: never;
             };
             /** @description An error */
             default: {
@@ -18177,7 +18309,10 @@ export interface operations {
     };
     getSshDelegatedHostgroupsByIdAccess: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description 1: root-capable rows only. */
+                root?: "1";
+            };
             header?: never;
             path: {
                 id: string;
@@ -18186,13 +18321,14 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The host group's access rows. */
             200: {
                 headers: {
+                    "Cache-Control"?: "no-store";
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["SSHAccessRows"];
                 };
             };
             /** @description An error */
@@ -19907,6 +20043,38 @@ export interface operations {
             };
         };
     };
+    getVpnSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The reduced session. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VPNSession"];
+                };
+            };
+            /** @description An error */
+            default: {
+                headers: {
+                    "X-Portcullis-Error-Kind": components["headers"]["ErrorKind"];
+                    "X-Portcullis-Error-By": components["headers"]["ErrorBy"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     getVpnApiDevices: {
         parameters: {
             query?: never;
@@ -19916,13 +20084,14 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The caller's devices. */
             200: {
                 headers: {
+                    "Cache-Control"?: "no-store";
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["VPNDevicesPage"];
                 };
             };
             /** @description An error */
@@ -19945,19 +20114,20 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": components["schemas"]["VPNAddBody"];
             };
         };
         responses: {
-            /** @description OK (schema todo) */
-            200: {
+            /** @description The new device's configuration (no private key). */
+            201: {
                 headers: {
+                    "Cache-Control"?: "no-store";
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["VPNDeviceConfig"];
                 };
             };
             /** @description An error */
@@ -19982,20 +20152,18 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": components["schemas"]["VPNRenameBody"];
             };
         };
         responses: {
-            /** @description OK (schema todo) */
-            200: {
+            /** @description Renamed (only the label changes). */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": unknown;
-                };
+                content?: never;
             };
             /** @description An error */
             default: {
@@ -20021,14 +20189,12 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
-            200: {
+            /** @description Removed. */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": unknown;
-                };
+                content?: never;
             };
             /** @description An error */
             default: {
@@ -20052,19 +20218,20 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": components["schemas"]["VPNRenewBody"];
             };
         };
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The renewed device's configuration (no private key). */
             200: {
                 headers: {
+                    "Cache-Control"?: "no-store";
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["VPNDeviceConfig"];
                 };
             };
             /** @description An error */

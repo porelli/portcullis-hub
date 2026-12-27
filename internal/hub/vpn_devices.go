@@ -184,6 +184,75 @@ func (h *Hub) HostAddVPNDevice(ctx context.Context, user, name, publicKey string
 	return h.addVPNDevice(ctx, directory.Human(HostActor), user, name, publicKey, nil)
 }
 
+// VPN add refusal reasons (VPNRights.Why; contract §5.1 GET
+// /vpn/api/session).
+const (
+	VPNWhyOff         = "vpn_off"
+	VPNWhyNotAllowed  = "not_allowed"
+	VPNWhyDirectory   = "directory_unavailable"
+	VPNWhyDeviceLimit = "device_limit"
+)
+
+// VPNRights is whether user may add a built-in device now: a hint for
+// the VPN page (GET /vpn/api/session); POST /vpn/api/devices still
+// decides. Why is "" when CanAdd, else one of the VPNWhy* reasons.
+type VPNRights struct {
+	CanAdd     bool
+	Why        string
+	MaxDevices int
+}
+
+// VPNRights runs the add path's own pre-checks (vpnAddCheck) for user, so
+// the hint and the refusal can't drift.
+func (h *Hub) VPNRights(ctx context.Context, user string) VPNRights {
+	user = strings.ToLower(strings.TrimSpace(user))
+	_, _, why, err := h.vpnAddCheck(ctx, user)
+	h.mu.RLock()
+	max := h.devicesPerPersonLocked()
+	h.mu.RUnlock()
+	if err != nil {
+		if why == "" { // never: every refusal names its reason
+			why = VPNWhyNotAllowed
+		}
+		return VPNRights{Why: why, MaxDevices: max}
+	}
+	return VPNRights{CanAdd: true, MaxDevices: max}
+}
+
+// vpnAddCheck is the add path's checks that don't depend on the request
+// (contract §5.1): the built-in VPN on (409), the directory reachable
+// (503), user a VPN user (403) and under the device limit (409; checked
+// again under the lock when the device is stored). why is the refusal's
+// VPNWhy* reason.
+func (h *Hub) vpnAddCheck(ctx context.Context, user string) (ps *vpn.PeopleState, members *directory.Membership, why string, err error) {
+	st, _ := h.wgStatus()
+	h.mu.RLock()
+	ps, on := h.builtinOnLocked(st)
+	h.mu.RUnlock()
+	if !on || ps == nil {
+		return nil, nil, VPNWhyOff, statusErr(http.StatusConflict, "the built-in VPN is off")
+	}
+	members, merr := h.vpnMembership(ctx)
+	if merr != nil {
+		return nil, nil, VPNWhyDirectory, statusErr(http.StatusServiceUnavailable, "the directory is unavailable: try again later")
+	}
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	if !vpnUserOK(members, h.st.VPN.UsersGroup, user) {
+		return nil, nil, VPNWhyNotAllowed, statusErr(http.StatusForbidden, "you are not allowed to use the VPN")
+	}
+	n := 0
+	for _, d := range h.st.VPN.Devices {
+		if d.User == user {
+			n++
+		}
+	}
+	if max := h.devicesPerPersonLocked(); n >= max {
+		return nil, nil, VPNWhyDeviceLimit, statusErr(http.StatusConflict, "at most %d devices per person", max)
+	}
+	return ps, members, "", nil
+}
+
 func (h *Hub) addVPNDevice(ctx context.Context, actor directory.Actor, user, name, publicKey string, fresh func(context.Context) error) (cfg *VPNDeviceConfig, err error) {
 	var dev state.VPNDevice
 	defer func() {
@@ -199,22 +268,9 @@ func (h *Hub) addVPNDevice(ctx context.Context, actor directory.Actor, user, nam
 	if !vpn.ValidPublicKey(publicKey) {
 		return nil, statusErr(http.StatusBadRequest, "not a valid WireGuard public key (32 bytes, base64)")
 	}
-	st, _ := h.wgStatus()
-	h.mu.RLock()
-	ps, on := h.builtinOnLocked(st)
-	h.mu.RUnlock()
-	if !on || ps == nil {
-		return nil, statusErr(http.StatusConflict, "the built-in VPN is off")
-	}
-	members, merr := h.vpnMembership(ctx)
-	if merr != nil {
-		return nil, statusErr(http.StatusServiceUnavailable, "the directory is unavailable: try again later")
-	}
-	h.mu.RLock()
-	allowed := vpnUserOK(members, h.st.VPN.UsersGroup, user)
-	h.mu.RUnlock()
-	if !allowed {
-		return nil, statusErr(http.StatusForbidden, "you are not allowed to use the VPN")
+	ps, members, _, cerr := h.vpnAddCheck(ctx, user)
+	if cerr != nil {
+		return nil, cerr
 	}
 	if fresh != nil {
 		if err := fresh(ctx); err != nil {

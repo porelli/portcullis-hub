@@ -1,0 +1,11 @@
+{
+  "grants": [
+    {"id": "g1", "group": "kids", "group_id": 0, "host_group": "lab", "accounts": ["{username}"], "sudo": "none", "ttl_hours": 8, "privileged": false, "effective_ttl_hours": 8},
+    {"id": "g2", "group": "helpers", "group_id": 0, "host_group": "lab", "accounts": ["{username}", "deploy"], "sudo": "none", "privileged": false, "effective_ttl_hours": 4},
+    {"id": "g3", "group": "admin_immich", "group_id": 0, "host_group": "lab", "accounts": ["{username}"], "sudo": "full", "ttl_hours": 12, "privileged": true, "why": "sudo", "effective_ttl_hours": 12}
+  ],
+  "host_groups": [
+    {"id": "lab", "label": "Lab machines"},
+    {"id": "media", "label": "Media boxes"}
+  ]
+}
