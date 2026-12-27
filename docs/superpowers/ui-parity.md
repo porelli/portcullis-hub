@@ -19,8 +19,8 @@ Columns: area | item | old source file:line | old test files | new test.
 | Access (Plan 6) | 49 / 49 |
 | Settings (Plan 7) | 482 / 482 |
 | Audit + confirm page (Plan 8) | 27 / 27 |
-| people.<domain> (Plan 9) | 253 / 455 |
-| Total | 1579 / 1806 |
+| people.<domain> (Plan 9) | 268 / 455 |
+| Total | 1594 / 1806 |
 
 ## Shell, fresh-auth, old links (Plan 1)
 
@@ -1423,13 +1423,13 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] people.<domain> (Plan 9) | test `TestMyAICardTabs` | internal/httpapi/webui_myai_test.go:113 | webui_myai_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | test `TestMyAppsCardJS` | internal/httpapi/webui_myapps_test.go:11 | webui_myapps_test.go | new test: —
 - [x] people.<domain> (Plan 9) | test `TestMySignInPageRendersMockupRows` | internal/httpapi/webui_mysignin_test.go:97 | webui_mysignin_test.go | new test: ui/apps/people/components/signin/self/my-signin-page.test.tsx::rows in the view's order, off methods without actions, the self actions
-- [ ] people.<domain> (Plan 9) | test `TestMySignInDownloadDialog` | internal/httpapi/webui_mysignin_test.go:164 | webui_mysignin_test.go | new test: —
+- [x] people.<domain> (Plan 9) | test `TestMySignInDownloadDialog` | internal/httpapi/webui_mysignin_test.go:164 | webui_mysignin_test.go | new test: ui/apps/people/components/signin/self/once-dialog.test.tsx::one blob link, the password once, revoked after the click
 - [x] people.<domain> (Plan 9) | test `TestMySignInEscapes` | internal/httpapi/webui_mysignin_test.go:212 | webui_mysignin_test.go | new test: ui/apps/people/components/signin/method-rows.test.tsx::labels, apps, certificates and history are text
 - [x] people.<domain> (Plan 9) | test `TestMySignInLoadsCallbackFirst` | internal/httpapi/webui_mysignin_test.go:246 | webui_mysignin_test.go | new test: internal/httpapi/nextui_signin_test.go::TestNextUISignInCallbackFirst
 - [x] people.<domain> (Plan 9) | test `TestPersonSignInTabActions` | internal/httpapi/webui_mysignin_test.go:272 | webui_mysignin_test.go | new test: ui/apps/people/components/person/signin-card.test.tsx::exactly what can allows
 - [x] people.<domain> (Plan 9) | test `TestPermissionsTableListsSignInHelp` | internal/httpapi/webui_mysignin_test.go:317 | webui_mysignin_test.go | new test: ui/apps/people/test/setup-perms.test.ts::five permissions in order, sign_in_help with its words
 - [x] people.<domain> (Plan 9) | test `TestNoEnrollWording` | internal/httpapi/webui_mysignin_test.go:378 | webui_mysignin_test.go | new test: ui/apps/people/test/copy-rules.test.ts::no enrol wording
-- [ ] people.<domain> (Plan 9) | test `TestMySignInFixRound1` | internal/httpapi/webui_mysignin_test.go:408 | webui_mysignin_test.go | new test: —
+- [x] people.<domain> (Plan 9) | test `TestMySignInFixRound1` | internal/httpapi/webui_mysignin_test.go:408 | webui_mysignin_test.go | new test: ui/apps/people/components/signin/self/browser-cert-sheet.test.tsx::days, the check before the window, then the dialog
 - [x] people.<domain> (Plan 9) | test `TestMySignInRename` | internal/httpapi/webui_mysignin_test.go:475 | webui_mysignin_test.go | new test: ui/apps/people/components/signin/self/rename-sheet.test.tsx::passkey rename: rule, PUT, reload
 - [x] people.<domain> (Plan 9) | test `TestMySignInReadOnlyWhileImpersonated` | internal/httpapi/webui_mysignin_test.go:541 | webui_mysignin_test.go | new test: ui/apps/people/components/signin/self/my-signin-page.test.tsx::read-only while signed in as you
 - [ ] people.<domain> (Plan 9) | test `TestPendingPicksShownJS` | internal/httpapi/webui_pending_test.go:57 | webui_pending_test.go | new test: —
@@ -1735,8 +1735,8 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] people.<domain> (Plan 9) | value `data-msi-act="pw-remove"` | web/mysignin.js:293 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: ui/apps/people/components/signin/self/password-sheet.test.tsx::remove asks, Cancel focused
 - [x] people.<domain> (Plan 9) | value `data-msi-act="totp-add"` | web/mysignin.js:316 | webui_totp_test.go | new test: ui/apps/people/components/signin/self/authenticators.test.tsx::add, replace and remove open Keycloak's action from the click
 - [x] people.<domain> (Plan 9) | hook `data-msi-askadmin` | web/mysignin.js:317 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: ui/apps/people/components/signin/self/authenticators.test.tsx::the cap and the limit hide + Add
-- [ ] people.<domain> (Plan 9) | value `data-msi-act="bc-create"` | web/mysignin.js:326 | webui_mysignin_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-msi-act="yk-renew"` | web/mysignin.js:334 | webui_mysignin_test.go | new test: —
+- [x] people.<domain> (Plan 9) | value `data-msi-act="bc-create"` | web/mysignin.js:326 | webui_mysignin_test.go | new test: ui/apps/people/components/signin/self/browser-cert-sheet.test.tsx::at the limit Create is locked with its reason
+- [x] people.<domain> (Plan 9) | value `data-msi-act="yk-renew"` | web/mysignin.js:334 | webui_mysignin_test.go | new test: ui/apps/people/components/signin/self/self-actions.test.tsx::renew opens the CSR sheet without a window
 - [x] people.<domain> (Plan 9) | value `data-msi-act="yk-issue"` | web/mysignin.js:335 | webui_mysignin_test.go | new test: ui/apps/people/components/signin/csr-sheet.test.tsx::commands, request check, fresh sign-in inside the click
 - [x] people.<domain> (Plan 9) | hook `data-msi-method` | web/mysignin.js:338 | webui_mysignin_test.go | new test: ui/apps/people/components/signin/method-rows.test.tsx::rows, keys and panels with their hooks
 - [x] people.<domain> (Plan 9) | hook `data-msi-panel` | web/mysignin.js:340 | webui_mail_test.go, webui_mysignin_test.go | new test: ui/apps/people/components/signin/method-rows.test.tsx::rows, keys and panels with their hooks
@@ -1753,11 +1753,11 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] people.<domain> (Plan 9) | hook `data-msi-imp` | web/mysignin.js:442 | webui_impersonation_test.go | new test: ui/apps/people/components/person/impersonation-row.test.tsx::refusal shown with the lock; no offer
 - [x] people.<domain> (Plan 9) | value `data-msi-act="imp-open"` | web/mysignin.js:442 | webui_impersonation_test.go | new test: ui/apps/people/components/person/impersonation-row.test.tsx::refusal shown with the lock; no offer
 - [x] people.<domain> (Plan 9) | hook `data-msi-imp-refusal` | web/mysignin.js:446 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: ui/apps/people/components/person/impersonation-row.test.tsx::refusal shown with the lock; no offer
-- [ ] people.<domain> (Plan 9) | hook `data-msi-dl` | web/mysignin.js:486 | webui_mysignin_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-msi-pw` | web/mysignin.js:487 | webui_mysignin_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-msi-dlg` | web/mysignin.js:488 | webui_mysignin_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-msi-dlg-status` | web/mysignin.js:489 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | confirm `'The password won\'t be shown again — close?'` | web/mysignin.js:544 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
+- [x] people.<domain> (Plan 9) | hook `data-msi-dl` | web/mysignin.js:486 | webui_mysignin_test.go | new test: ui/apps/people/components/signin/self/once-dialog.test.tsx::one blob link, the password once, revoked after the click
+- [x] people.<domain> (Plan 9) | hook `data-msi-pw` | web/mysignin.js:487 | webui_mysignin_test.go | new test: ui/apps/people/components/signin/self/once-dialog.test.tsx::one blob link, the password once, revoked after the click
+- [x] people.<domain> (Plan 9) | hook `data-msi-dlg` | web/mysignin.js:488 | webui_mysignin_test.go | new test: ui/apps/people/components/signin/self/once-dialog.test.tsx::Copy says how it went
+- [x] people.<domain> (Plan 9) | hook `data-msi-dlg-status` | web/mysignin.js:489 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: ui/apps/people/components/signin/self/once-dialog.test.tsx::one blob link, the password once, revoked after the click
+- [x] people.<domain> (Plan 9) | confirm `'The password won\'t be shown again — close?'` | web/mysignin.js:544 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: ui/apps/people/components/signin/self/once-dialog.test.tsx::Escape asks; Keep it open keeps; Close drops everything
 - [ ] people.<domain> (Plan 9) | hook `data-msi-mail-body` | web/mysignin.js:562 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-msi-mailpw` | web/mysignin.js:571 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-mail-id` | web/mysignin.js:574 | webui_mail_test.go | new test: —
@@ -1765,8 +1765,8 @@ Columns: area | item | old source file:line | old test files | new test.
 - [ ] people.<domain> (Plan 9) | value `data-msi-act="mail-revoke"` | web/mysignin.js:574 | webui_mail_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | value `data-msi-act="mail-create"` | web/mysignin.js:578 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | value `data-msi-panel="mail"` | web/mysignin.js:580 | webui_mail_test.go, webui_marketplace_test.go, webui_settingsnav_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | hook `data-msi-mailsecret` | web/mysignin.js:600 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | confirm `'The password won\'t be shown again — close?'` | web/mysignin.js:649 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
+- [x] people.<domain> (Plan 9) | hook `data-msi-mailsecret` | web/mysignin.js:600 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: ui/apps/people/components/signin/self/once-dialog.test.tsx::mail: the password, the settings and the Apple profile
+- [x] people.<domain> (Plan 9) | confirm `'The password won\'t be shown again — close?'` | web/mysignin.js:649 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: ui/apps/people/components/signin/self/once-dialog.test.tsx::Escape asks; Keep it open keeps; Close drops everything
 - [ ] people.<domain> (Plan 9) | hook `data-msi-mail` | web/mysignin.js:661 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | hook `data-msi-maillabel` | web/mysignin.js:681 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
 - [ ] people.<domain> (Plan 9) | id `#msi-maillabel` | web/mysignin.js:681 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
@@ -1806,10 +1806,10 @@ Columns: area | item | old source file:line | old test files | new test.
 - [x] people.<domain> (Plan 9) | hook `data-msi-pklabel` | web/mysignin.js:1064 | webui_mysignin_test.go | new test: ui/apps/people/components/signin/self/rename-sheet.test.tsx::passkey rename: rule, PUT, reload
 - [x] people.<domain> (Plan 9) | id `#msi-pklabel` | web/mysignin.js:1064 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: ui/apps/people/components/signin/self/rename-sheet.test.tsx::passkey rename: rule, PUT, reload
 - [x] people.<domain> (Plan 9) | value `data-msi-act="pk-rename-go"` | web/mysignin.js:1065 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: ui/apps/people/components/signin/self/rename-sheet.test.tsx::passkey rename: rule, PUT, reload
-- [ ] people.<domain> (Plan 9) | hook `data-msi-days` | web/mysignin.js:1091 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | id `#msi-days` | web/mysignin.js:1091 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | value `data-msi-act="bc-go"` | web/mysignin.js:1093 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
-- [ ] people.<domain> (Plan 9) | fresh-auth `fresh('browser_cert')` (calls PortcullisFreshAuth.start) | web/mysignin.js:1104 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: —
+- [x] people.<domain> (Plan 9) | hook `data-msi-days` | web/mysignin.js:1091 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: ui/apps/people/components/signin/self/browser-cert-sheet.test.tsx::days, the check before the window, then the dialog
+- [x] people.<domain> (Plan 9) | id `#msi-days` | web/mysignin.js:1091 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: ui/apps/people/components/signin/self/browser-cert-sheet.test.tsx::days, the check before the window, then the dialog
+- [x] people.<domain> (Plan 9) | value `data-msi-act="bc-go"` | web/mysignin.js:1093 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: ui/apps/people/components/signin/self/browser-cert-sheet.test.tsx::days, the check before the window, then the dialog
+- [x] people.<domain> (Plan 9) | fresh-auth `fresh('browser_cert')` (calls PortcullisFreshAuth.start) | web/mysignin.js:1104 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: ui/apps/people/components/signin/self/browser-cert-sheet.test.tsx::days, the check before the window, then the dialog
 - [x] people.<domain> (Plan 9) | confirm `'Revoke ' + who + ' ' + what + ' ' + serial + '? It stops working within a minu…` | web/mysignin.js:1123 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: ui/apps/people/components/signin/cert-list.test.tsx::revoke on live certificates only; the confirm
 - [x] people.<domain> (Plan 9) | hook `data-msi-cmds` | web/mysignin.js:1142 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: ui/apps/people/components/signin/csr-sheet.test.tsx::commands, request check, fresh sign-in inside the click
 - [x] people.<domain> (Plan 9) | hook `data-msi-csr` | web/mysignin.js:1144 | webui_impersonation_test.go, webui_mail_test.go, webui_mysignin_test.go, webui_totp_test.go | new test: ui/apps/people/components/signin/csr-sheet.test.tsx::commands, request check, fresh sign-in inside the click

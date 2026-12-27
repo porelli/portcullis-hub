@@ -15,13 +15,24 @@
 import * as React from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { KeyRound } from 'lucide-react';
-import type { MySignIn, SignInAuthenticatorRow, SignInMethodRow, SignInPasskeyRow } from '@portcullis/api';
+import {
+  requestJSON,
+  type BrowserCertAnswer,
+  type MySignIn,
+  type RenewedCertAnswer,
+  type SignInAuthenticatorRow,
+  type SignInMethodRow,
+  type SignInPasskeyRow,
+} from '@portcullis/api';
 import { Button, useSession } from '@portcullis/ui';
 import { JumpLinks, type JumpLink } from '../../jump-links';
 import { MethodRows } from '../method-rows';
 import { CertList } from '../cert-list';
 import { PasswordSheet, removePassword } from './password-sheet';
 import { RenameSheet } from './rename-sheet';
+import { BrowserCertSheet } from './browser-cert-sheet';
+import { OnceDialog, type OnceAnswer } from './once-dialog';
+import { CSRSheet } from '../csr-sheet';
 import { confirmRemoveAuthenticator, useAuthenticatorAction, type AuthNote } from './authenticators';
 import { AppsNeed } from '../apps-need';
 import { VPNCard } from '../vpn-card';
@@ -97,7 +108,28 @@ export function MySignInPage({ mail }: MySignInPageProps = {}) {
   const below = (m: SignInMethodRow) => {
     if (m.id === 'totp' && authNote.text) return <SignInStatus panel text={authNote.text} warn={authNote.warn} />;
     if (!view || (m.id !== 'browser_cert' && m.id !== 'yubikey_cert')) return null;
-    return <CertList view={view} kind={m.id === 'browser_cert' ? 'browser' : 'yubikey'} mode="self" />;
+    const browser = m.id === 'browser_cert';
+    return (
+      <CertList
+        view={view}
+        kind={browser ? 'browser' : 'yubikey'}
+        mode="self"
+        onRevoke={browser && offers?.revokeOwnBrowser ? revokeOwn : undefined}
+      />
+    );
+  };
+  // Revoke… on one's own browser certificate (inside the confirm's approve).
+  const revokeOwn = async (serial: string) => {
+    await requestJSON(`/api/me/signin/certificates/${encodeURIComponent(serial)}`, { method: 'DELETE' });
+    setStatus({ text: `Revoked ${serial}.` });
+    void reload();
+  };
+  // The new browser certificate: straight from the POST into the dialog.
+  const [once, setOnce] = React.useState<OnceAnswer | null>(null);
+  const created = (answer: BrowserCertAnswer) => {
+    setOpen(null);
+    setOnce({ kind: 'browser_cert', answer });
+    void reload();
   };
 
   const actions = (m: SignInMethodRow) =>
@@ -186,11 +218,37 @@ export function MySignInPage({ mail }: MySignInPageProps = {}) {
                   }}
                 />
               )}
+              {offers.createBrowser && (
+                <BrowserCertSheet
+                  open={open?.kind === 'bc-create'}
+                  onClose={close}
+                  view={view}
+                  onWindowEnded={markRefresh}
+                  onCreated={created}
+                />
+              )}
+              {offers.renew && (
+                <CSRSheet
+                  mode="self"
+                  user={view.user}
+                  open={open?.kind === 'yk-renew'}
+                  onOpenChange={(o) => !o && close()}
+                  onIssue={async ({ csr }) => {
+                    const r = await requestJSON<RenewedCertAnswer>('/api/me/signin/yubikey-certificate/renew', {
+                      method: 'POST',
+                      body: { csr },
+                    });
+                    void reload();
+                    return r;
+                  }}
+                />
+              )}
             </>
           )}
           <SignInStatus text={status.text} warn={status.warn} className="msi-status" />
         </section>
       </div>
+      {once && <OnceDialog {...once} onClosed={() => setOnce(null)} />}
 
       {view && (
         <section id="msi-apps" aria-labelledby="msi-apps-h" className={CARD}>

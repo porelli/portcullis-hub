@@ -1538,5 +1538,19 @@
   "people.<domain> (Plan 9) | id `#msi-pw2`": "ui/apps/people/components/signin/self/password-sheet.test.tsx::rules inline, then the window from the click, then PUT with the proof",
   "people.<domain> (Plan 9) | fresh-auth `fresh('password')` (calls PortcullisFreshAuth.start)": "ui/apps/people/components/signin/self/password-sheet.test.tsx::rules inline, then the window from the click, then PUT with the proof",
   "people.<domain> (Plan 9) | value `data-msi-act=\"pw-remove\"`": "ui/apps/people/components/signin/self/password-sheet.test.tsx::remove asks, Cancel focused",
-  "people.<domain> (Plan 9) | confirm `'Remove your password? You then sign in with your other methods only. This sign…`": "ui/apps/people/components/signin/self/password-sheet.test.tsx::remove asks, Cancel focused"
+  "people.<domain> (Plan 9) | confirm `'Remove your password? You then sign in with your other methods only. This sign…`": "ui/apps/people/components/signin/self/password-sheet.test.tsx::remove asks, Cancel focused",
+  "people.<domain> (Plan 9) | test `TestMySignInFixRound1`": "ui/apps/people/components/signin/self/browser-cert-sheet.test.tsx::days, the check before the window, then the dialog",
+  "people.<domain> (Plan 9) | value `data-msi-act=\"bc-create\"`": "ui/apps/people/components/signin/self/browser-cert-sheet.test.tsx::at the limit Create is locked with its reason",
+  "people.<domain> (Plan 9) | hook `data-msi-days`": "ui/apps/people/components/signin/self/browser-cert-sheet.test.tsx::days, the check before the window, then the dialog",
+  "people.<domain> (Plan 9) | id `#msi-days`": "ui/apps/people/components/signin/self/browser-cert-sheet.test.tsx::days, the check before the window, then the dialog",
+  "people.<domain> (Plan 9) | value `data-msi-act=\"bc-go\"`": "ui/apps/people/components/signin/self/browser-cert-sheet.test.tsx::days, the check before the window, then the dialog",
+  "people.<domain> (Plan 9) | fresh-auth `fresh('browser_cert')` (calls PortcullisFreshAuth.start)": "ui/apps/people/components/signin/self/browser-cert-sheet.test.tsx::days, the check before the window, then the dialog",
+  "people.<domain> (Plan 9) | test `TestMySignInDownloadDialog`": "ui/apps/people/components/signin/self/once-dialog.test.tsx::one blob link, the password once, revoked after the click",
+  "people.<domain> (Plan 9) | hook `data-msi-dl`": "ui/apps/people/components/signin/self/once-dialog.test.tsx::one blob link, the password once, revoked after the click",
+  "people.<domain> (Plan 9) | hook `data-msi-pw`": "ui/apps/people/components/signin/self/once-dialog.test.tsx::one blob link, the password once, revoked after the click",
+  "people.<domain> (Plan 9) | hook `data-msi-dlg`": "ui/apps/people/components/signin/self/once-dialog.test.tsx::Copy says how it went",
+  "people.<domain> (Plan 9) | hook `data-msi-dlg-status`": "ui/apps/people/components/signin/self/once-dialog.test.tsx::one blob link, the password once, revoked after the click",
+  "people.<domain> (Plan 9) | confirm `'The password won\\'t be shown again — close?'`": "ui/apps/people/components/signin/self/once-dialog.test.tsx::Escape asks; Keep it open keeps; Close drops everything",
+  "people.<domain> (Plan 9) | hook `data-msi-mailsecret`": "ui/apps/people/components/signin/self/once-dialog.test.tsx::mail: the password, the settings and the Apple profile",
+  "people.<domain> (Plan 9) | value `data-msi-act=\"yk-renew\"`": "ui/apps/people/components/signin/self/self-actions.test.tsx::renew opens the CSR sheet without a window"
 }
