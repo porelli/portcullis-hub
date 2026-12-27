@@ -102,6 +102,22 @@ describe('<PasswordSheet>', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
+  it('Cancel while the sign-in window is open closes it and sends nothing', async () => {
+    const s = serveSelf('bob', selfRoutes());
+    const r = renderSelf(<MySignInPage />);
+    fireEvent.click(await findEl(r.container, '[data-msi-act="pw-change"]'));
+    const dlg = await screen.findByRole('dialog', { name: 'Change your password' });
+    const { popup, open } = fakePopup();
+    fireEvent.change(dlg.querySelector('#msi-pw1')!, { target: { value: 'password1234' } });
+    fireEvent.change(dlg.querySelector('#msi-pw2')!, { target: { value: 'password1234' } });
+    fireEvent.click(dlg.querySelector('[data-msi-act="pw-go"]')!);
+    await waitFor(() => expect(open).toHaveBeenCalled());
+    fireEvent.click(dlg.querySelector('[data-msi-act="panel-close"]')!);
+    await waitFor(() => expect(popup.closed).toBe(true));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(s.writes()).toHaveLength(0);
+  });
+
   it('pagehide empties the inputs', async () => {
     const { dlg } = await openSheet();
     const pw1 = dlg.querySelector<HTMLInputElement>('#msi-pw1')!;

@@ -1,0 +1,153 @@
+{
+  "apps": [
+    {
+      "id": "nextcloud-family",
+      "name": "Nextcloud · Family",
+      "icon": "",
+      "url": "https://cloud.example.org/",
+      "values": [
+        {"key": "quota", "label": "Quota", "value": "50 GB", "applies": "live", "reason": {"source": "group", "group": "family"}}
+      ],
+      "entries": [
+        {
+          "key": "matrix_id",
+          "label": "Your Matrix id",
+          "description": "So people can find you in Talk.",
+          "applies": "live",
+          "input": {"type": "text", "pattern": "^@[a-z0-9._=\\-]+:[a-z0-9.\\-]+$", "max_len": 255},
+          "unique": true,
+          "value": null
+        }
+      ],
+      "credentials": [],
+      "ai": {
+        "companions": [
+          {"name": "files", "label": "Nextcloud files", "url": "https://mcp.example.org/nextcloud-family/mcp", "identity_mode": "app_token", "mode": "read_write", "official": true, "aggregate": true}
+        ]
+      }
+    },
+    {
+      "id": "timemachine",
+      "name": "Time Machine",
+      "icon": "",
+      "url": "",
+      "values": [],
+      "entries": [],
+      "credentials": [
+        {
+          "key": "smb_password",
+          "label": "File-share password",
+          "status": "active",
+          "since": "2026-12-03T10:00:00Z",
+          "info": [
+            {"label": "Server", "value": "smb://files.example.org"},
+            {"label": "Username", "value": "bob"}
+          ]
+        }
+      ],
+      "vpn_only": true
+    },
+    {
+      "id": "mealie",
+      "name": "Mealie",
+      "icon": "",
+      "url": "",
+      "values": [
+        {"key": "can_manage", "label": "Can manage recipes", "value": "no", "applies": "next_sign_in", "reason": {"source": "fail-closed"}}
+      ],
+      "entries": [
+        {
+          "key": "household",
+          "label": "Household size",
+          "applies": "live",
+          "input": {"type": "int", "min": 1, "max": 20},
+          "value": null
+        }
+      ],
+      "credentials": [],
+      "ai": {
+        "companions": [
+          {"name": "recipes", "label": "Mealie", "url": "https://mcp.example.org/mealie/mcp", "identity_mode": "app_token", "mode": "read_write", "official": true, "aggregate": true}
+        ]
+      },
+      "no_access": true
+    },
+    {
+      "id": "samba",
+      "name": "Shared folders",
+      "icon": "",
+      "url": "",
+      "values": [],
+      "entries": [],
+      "credentials": [
+        {"key": "smb_password", "label": "File-share password", "status": "voided", "reason": "restore", "since": "2026-12-18T09:00:00Z"}
+      ]
+    },
+    {
+      "id": "paperless",
+      "name": "Paperless",
+      "icon": "",
+      "url": "https://docs.example.org/",
+      "values": [],
+      "entries": [],
+      "credentials": [],
+      "ai": {
+        "companions": [
+          {"name": "docs", "label": "Paperless", "url": "https://mcp.example.org/paperless/mcp", "identity_mode": "app_token", "mode": "read_write", "official": true, "aggregate": true}
+        ]
+      }
+    },
+    {
+      "id": "familyshare",
+      "name": "Family share",
+      "icon": "",
+      "url": "",
+      "values": [],
+      "entries": [],
+      "credentials": [
+        {"key": "smb_password", "label": "File-share password", "status": "unavailable", "reason": "the username has characters Samba can't use"}
+      ]
+    },
+    {
+      "id": "immich",
+      "name": "Immich",
+      "icon": "",
+      "url": "https://photos.example.org/",
+      "values": [],
+      "entries": [],
+      "credentials": [],
+      "ai": {
+        "companions": [
+          {"name": "photos", "label": "Immich", "url": "https://mcp.example.org/immich/mcp", "identity_mode": "identity_headers", "mode": "read_only", "official": false, "aggregate": false}
+        ]
+      }
+    },
+    {
+      "id": "gitea",
+      "name": "Gitea",
+      "icon": "",
+      "url": "https://git.example.org/",
+      "values": [],
+      "entries": [],
+      "credentials": [],
+      "ai": {
+        "companions": [
+          {"name": "mcp", "label": "Gitea", "url": "https://git.example.org/mcp", "identity_mode": "app_oauth", "mode": "read_write", "official": true, "aggregate": false}
+        ]
+      }
+    }
+  ],
+  "fresh_auth": {
+    "authorize_url": "https://auth.example.org/realms/portcullis/protocol/openid-connect/auth",
+    "client_id": "people-fresh-auth",
+    "redirect_uri": "{{PEOPLE_URL}}"
+  },
+  "ai": {
+    "aggregate_url": "https://mcp.example.org/mcp",
+    "clients": {
+      "claude": {"client_id": "mcp-claude", "admin": false},
+      "claude_code": {"client_id": "mcp-claude-code", "callback_port": 33418, "admin": true},
+      "generic": {"client_id": "mcp-generic", "redirect_uris": ["http://127.0.0.1/callback"], "admin": true}
+    }
+  }
+}
