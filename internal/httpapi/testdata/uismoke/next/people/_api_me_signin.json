@@ -1,0 +1,59 @@
+{
+  "user": "bob",
+  "methods": [
+    { "id": "password", "label": "Password", "on": true, "state": "set", "password_set_at": "2026-03-02T10:00:00Z" },
+    {
+      "id": "passkey_synced",
+      "label": "Synced passkey",
+      "on": true,
+      "state": "set",
+      "passkeys": [{ "id": "pk-1", "label": "iPhone", "kind": "passkey_synced", "model": "iCloud Keychain", "created_at": "2026-03-03T10:00:00Z" }]
+    },
+    { "id": "passkey_device", "label": "Device-bound passkey", "on": false, "state": "off" },
+    {
+      "id": "security_key",
+      "label": "Security key",
+      "on": true,
+      "state": "set",
+      "passkeys": [{ "id": "sk-1", "label": "Blue key", "kind": "security_key", "model": "YubiKey 5C NFC", "created_at": "2026-03-04T10:00:00Z" }]
+    },
+    {
+      "id": "totp",
+      "label": "Authenticator app",
+      "on": true,
+      "state": "set",
+      "authenticators": [{ "id": "otp-1", "label": "Aegis on Pixel", "created_at": "2026-11-09T10:00:00Z" }],
+      "remove_impact": ["Vault"]
+    },
+    { "id": "browser_cert", "label": "Browser certificate", "on": true, "state": "set" },
+    { "id": "yubikey_cert", "label": "YubiKey certificate", "on": true, "state": "set" }
+  ],
+  "certificates": [
+    { "serial": "4F2A9C01", "kind": "browser", "status": "expiring", "not_before": "2026-12-01T00:00:00Z", "not_after": "2026-12-31T00:00:00Z" },
+    { "serial": "1B77D0E3", "kind": "browser", "status": "expired", "not_before": "2026-11-02T00:00:00Z", "not_after": "2026-11-30T00:00:00Z" },
+    { "serial": "09C1AA42", "kind": "browser", "status": "revoked", "not_before": "2026-10-12T00:00:00Z", "not_after": "2026-11-11T00:00:00Z" },
+    { "serial": "7E00B1C5", "kind": "yubikey", "status": "valid", "not_before": "2026-03-04T00:00:00Z", "not_after": "2027-03-04T00:00:00Z" }
+  ],
+  "apps": [
+    { "kind": "instance", "id": "nextcloud-family", "name": "Nextcloud · Family", "template": "passkey", "template_name": "Passkey", "score": { "tenths": 25, "reason": "" }, "ok": true },
+    { "kind": "instance", "id": "jellyfin", "name": "Jellyfin", "template": "family-easy", "template_name": "Family easy", "score": { "tenths": 10, "reason": "" }, "ok": true },
+    { "kind": "core", "id": "hub", "name": "Hub", "template": "strong", "template_name": "Strong", "score": { "tenths": 45, "reason": "" }, "ok": false },
+    { "kind": "instance", "id": "paperless", "name": "Paperless", "template": "strong", "template_name": "Strong", "score": { "tenths": 45, "reason": "" }, "ok": null }
+  ],
+  "limits": {
+    "limits": { "browser_cert_days": 30, "browser_cert_max_active": 3, "history_days": 90 },
+    "ceiling_days": 365,
+    "effective": { "browser_cert_days": 30, "browser_cert_max_active": 3, "history_days": 90 }
+  },
+  "active_browser_certs": 1,
+  "add_stronger": false,
+  "fresh_auth": {
+    "authorize_url": "https://auth.example.org/realms/portcullis/protocol/openid-connect/auth",
+    "client_id": "people-fresh-auth",
+    "redirect_uri": "{{PEOPLE_URL}}"
+  },
+  "account_url": "https://auth.example.org/realms/portcullis/account/account-security/signing-in",
+  "cert_fresh": ["passkey_synced", "security_key", "yubikey_cert"],
+  "cert_fresh_refusal": "creating a certificate needs a passkey or YubiKey sign-in that people.example.org accepts",
+  "max_authenticators": 3
+}
