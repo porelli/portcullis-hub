@@ -242,6 +242,9 @@ func (s *Server) peopleMux() *recordingMux {
 	mux.HandleFunc("GET /api/session", s.handleSession)
 	s.registerDirectory(mux)
 	s.registerPeopleApps(mux)
+	// A group page's Mail list (contract §19.9, Next.js UI Plan 9c):
+	// administrators only; the GET answers the lists' view only.
+	s.registerGroupMailList(mux)
 	// The VPN page and People → person's VPN devices (contract §5.1,
 	// §9.7): people listener only.
 	s.registerVPNPeople(mux)

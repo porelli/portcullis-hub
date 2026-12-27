@@ -8,17 +8,9 @@
  */
 import * as React from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { api, unwrap, type MailListView } from '@portcullis/api';
+import { api, unwrap, type GroupMailListBody, type GroupMailView } from '@portcullis/api';
 import { Button, confirm } from '@portcullis/ui';
 import { useGroupAct, MAIL_SETTINGS_KEY, type WriteAnswer } from './use-group-act';
-
-/** What the card reads of GET /api/mail/settings (the people listener's whole answer). */
-export type GroupMailView = {
-  mail: 'on' | 'off' | string;
-  kubernetes?: boolean;
-  domains: { name: string; state: 'on' | 'draining' | 'off' | string }[];
-  lists: MailListView[];
-};
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const muted = 'text-sm text-text-muted';
@@ -59,11 +51,8 @@ function MailListBody({ group, s }: { group: string; s: GroupMailView }) {
   const [busy, setBusy] = React.useState(false);
   const lower = group.toLowerCase();
 
-  const put = (body: { enabled: boolean; domain: string; posting: string }) =>
-    api.PUT('/api/directory/groups/{group}/mail-list', {
-      params: { path: { group } },
-      body: body as never,
-    });
+  const put = (body: GroupMailListBody) =>
+    api.PUT('/api/directory/groups/{group}/mail-list', { params: { path: { group } }, body });
 
   const save = async () => {
     setProblem('');

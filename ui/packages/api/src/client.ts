@@ -304,6 +304,10 @@ export type MailPendingView = components['schemas']['MailPendingView'];
 export type MailSpamView = components['schemas']['MailSpamView'];
 export type MailLimits = components['schemas']['MailLimits'];
 export type MailListView = components['schemas']['MailListView'];
+/** GET /api/mail/settings on the people listener (a group page's Mail list, Plan 9c). */
+export type GroupMailView = components['schemas']['GroupMailView'];
+/** PUT /api/directory/groups/{group}/mail-list's body. */
+export type GroupMailListBody = components['schemas']['GroupMailListBody'];
 /** PUT /api/mail/settings's body. */
 export type MailSettingsInput = components['schemas']['MailSettingsInput'];
 /** PUT /api/mail/domains/{name}'s body. */
