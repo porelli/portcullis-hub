@@ -13,7 +13,7 @@
  * Polls pause while the tab is hidden.
  */
 import { useQuery, type QueryClient } from '@tanstack/react-query';
-import { api, requestJSON, unwrap, type HAView, type OpRecord, type ServerDetail, type ServersPage } from '@portcullis/api';
+import { api, requestJSON, unwrap, SessionLostError, type HAView, type OpRecord, type ServerDetail, type ServersPage } from '@portcullis/api';
 import { useDocumentVisible, usePoll } from '@portcullis/ui';
 import { isSafePollUrl } from '../../../components/op/op-endpoints';
 import { invalidateSettingsCounts } from '../attention';
@@ -77,7 +77,7 @@ export function useEnrolmentOp(poll: string | undefined | null, open: boolean) {
     gcTime: 0,
     refetchOnWindowFocus: false,
     refetchInterval: (q) => {
-      if (!open || !visible) return false;
+      if (!open || !visible || q.state.error instanceof SessionLostError) return false;
       if (q.state.error && q.state.errorUpdatedAt >= q.state.dataUpdatedAt) return ENROL_ERROR_MS;
       const rec = q.state.data;
       return rec && !rec.running ? false : ENROL_POLL_MS;
