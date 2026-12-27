@@ -34,14 +34,14 @@ export interface LegacyEntry {
 export const LEGACY: readonly LegacyEntry[] = table as LegacyEntry[];
 
 /**
- * Every path legacy.json may target, per app: 'built' when the page exists
- * now (legacy.test.ts checks it), else the plan that builds it.
+ * Every path legacy.json may target, per app: each one's page is built
+ * (legacy.test.ts checks it exists in the app's export source).
  */
-export const ROUTES: Record<App, Record<string, 'built' | `plan ${number}`>> = {
+export const ROUTES: Record<App, Record<string, 'built'>> = {
   hub: {
     '/apps/': 'built',
     '/apps/instance/': 'built',
-    '/apps/marketplace/': 'plan 3',
+    '/apps/marketplace/': 'built',
     '/updates/': 'built',
     '/backups/': 'built',
     '/doctor/': 'built',
