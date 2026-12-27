@@ -121,4 +121,19 @@ describe('UserMenu', () => {
     expect(posted.getAttribute('action')).toBe('https://auth.example.org/oauth2/sign_out');
     expect(posted.getAttribute('enctype')).toBe('text/plain');
   });
+
+  it('on the Hub, impersonating with no usable people_url: Sign out says the impersonation keeps running', async () => {
+    renderMenu({ listener: 'hub', user: 'bob', people_url: '', impersonation: IMPERSONATING });
+    await userEvent.click(await screen.findByRole('button', { name: /bob/ }));
+    const menu = await screen.findByRole('menu');
+    const out = within(menu).getByRole('menuitem', { name: /Sign out/ });
+    expect(out).toHaveAttribute('id', 'pn-sign-out');
+    expect(out.querySelector('[data-pn-signout-hint]')).toHaveTextContent(
+      `Signing in as ${IMPERSONATING.target} keeps running until it ends. Stop it on the people page.`
+    );
+    const results = await axe(document.body, {
+      rules: { 'color-contrast': { enabled: false }, region: { enabled: false } },
+    });
+    expect(results.violations).toEqual([]);
+  });
 });

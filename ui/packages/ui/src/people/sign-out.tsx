@@ -15,7 +15,8 @@
  * On the Hub listener, whose session can't run Stop (a people-only route),
  * "Stop and sign out" is a link to the people Stop page instead (the
  * user's pick, Plan 11 Task 4); without a usable people_url it is the plain
- * Sign out.
+ * Sign out, with a hint (data-pn-signout-hint) that the impersonation keeps
+ * running until its end.
  *
  * `domain` must be a plain host name (^[a-z0-9.-]+$), else nothing is drawn.
  * The variants: "button" (the drawer), "menuitem" (the user menu, inside a
@@ -82,6 +83,9 @@ export function SignOutForm({ variant }: SignOutFormProps) {
   // The Hub without a Stop page to go to: the plain sign-out (the impersonation runs to its end).
   const stops = imp && session.listener !== 'hub';
   const label = stops ? 'Stop and sign out' : 'Sign out';
+  // ...and says so, in the banner's words for the same case.
+  const hint =
+    imp && !stops ? `Signing in as ${imp.target} keeps running until it ends. Stop it on the people page.` : '';
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -135,6 +139,11 @@ export function SignOutForm({ variant }: SignOutFormProps) {
             {imp && stops && (
               <span className="ml-auto text-xs text-text-muted">ends signing in as {imp.target} first</span>
             )}
+            {hint && (
+              <span data-pn-signout-hint="" className="basis-full text-xs text-text-muted">
+                {hint}
+              </span>
+            )}
             {/* A menu holds only items: the reason is part of this one. */}
             {error && (
               <span role="alert" className="basis-full text-sm text-danger-text">
@@ -153,6 +162,11 @@ export function SignOutForm({ variant }: SignOutFormProps) {
         >
           {content}
         </button>
+      )}
+      {hint && variant === 'button' && (
+        <p data-pn-signout-hint="" className="py-1 text-sm text-text-muted">
+          {hint}
+        </p>
       )}
       {alert}
     </form>

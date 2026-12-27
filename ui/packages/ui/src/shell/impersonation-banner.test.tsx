@@ -420,6 +420,12 @@ describe('ImpersonationBanner', () => {
       for (const bad of ['', 'nope', null, undefined]) expect(localHHMM(bad)).toBeNull();
     });
 
+    it('localHHMM: Latin digits under any locale', () => {
+      for (const locale of ['ar', 'ar-EG', 'fa', 'hi-IN-u-nu-deva', 'th-TH-u-nu-thai']) {
+        expect(localHHMM('2030-01-01T12:30:00Z', 'UTC', locale)).toMatch(/^12:30(\s|$)/);
+      }
+    });
+
     it("Stop is a link to the people listener's Stop page, and never POSTs the Hub", async () => {
       const fetchMock = mockApi({
         'GET /api/session': () =>

@@ -67,6 +67,8 @@ export function localHHMM(iso: string | null | undefined, timeZone?: string, loc
     hour: '2-digit',
     minute: '2-digit',
     hourCycle: 'h23',
+    // Latin digits under any locale ("١٢:٣٠" in 'ar' otherwise).
+    numberingSystem: 'latn',
     timeZoneName: 'short',
     ...(timeZone ? { timeZone } : {}),
   }).formatToParts(t);

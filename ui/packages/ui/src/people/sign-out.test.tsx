@@ -166,8 +166,25 @@ describe('SignOutForm', () => {
 
     // No usable people_url: no Stop page to go to, so the plain Sign out.
     r = renderForm(makeSession({ ...hubImp, people_url: 'javascript:alert(1)' }));
-    expect(await screen.findByRole('button', { name: 'Sign out' })).toHaveAttribute('id', 'pn-sign-out');
+    const plain = await screen.findByRole('button', { name: 'Sign out' });
+    expect(plain).toHaveAttribute('id', 'pn-sign-out');
     expect(screen.queryByRole('link')).toBeNull();
+    // ...and it says so: the impersonation keeps running until its end.
+    const hint = plain.closest('form')!.querySelector('[data-pn-signout-hint]');
+    expect(hint).toHaveTextContent(
+      `Signing in as ${IMPERSONATING.target} keeps running until it ends. Stop it on the people page.`
+    );
+    expect((await axe(r.baseElement, { rules: { 'color-contrast': { enabled: false } } })).violations).toEqual([]);
+    cleanup();
+
+    // Not impersonating, or on people.<domain>: no hint.
+    renderForm(makeSession({ ...hub, people_url: 'javascript:alert(1)' }));
+    expect(await screen.findByRole('button', { name: 'Sign out' })).toBeInTheDocument();
+    expect(document.querySelector('[data-pn-signout-hint]')).toBeNull();
+    cleanup();
+    renderForm(IMP);
+    expect(await screen.findByRole('button', { name: 'Stop and sign out' })).toBeInTheDocument();
+    expect(document.querySelector('[data-pn-signout-hint]')).toBeNull();
   });
 
   it("isn't drawn for a domain that isn't a plain host name", async () => {
