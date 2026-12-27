@@ -24,6 +24,7 @@
  * console or CSP error (the page's CSP is dist/vpn/csp.json's, served by
  * the Hub).
  */
+import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 import { PEOPLE_URL } from './fixtures-hub';
 import { expect, expectNoA11yViolations, expectNoHorizontalScroll, test } from './helpers';
@@ -170,7 +171,10 @@ for (const theme of ['dark', 'light'] as const) {
       // Download: <name>.conf.
       const downloadP = page.waitForEvent('download');
       await panel.getByRole('button', { name: 'Download' }).click();
-      expect((await downloadP).suggestedFilename()).toBe(`${NAME}.conf`);
+      const conf = await downloadP;
+      expect(conf.suggestedFilename()).toBe(`${NAME}.conf`);
+      // The bytes arrive although the blob URL is revoked right after the click.
+      expect(readFileSync(await conf.path(), 'utf8')).toContain(`PrivateKey = ${key}`);
       // Done drops it; the list is read again (the mockup's devices now).
       await panel.locator('[data-vpn-act="close"]').click();
       await expect(page.locator('#vpn-config')).toHaveCount(0);
