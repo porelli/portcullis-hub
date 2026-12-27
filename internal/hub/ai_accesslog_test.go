@@ -360,11 +360,75 @@ func TestAccessLogGateDenyCodes(t *testing.T) {
 	}
 }
 
+// TestAccessLogAfter (§15.8 after, main's ruling): the optional key
+// after is read only as "allow" on a deny:write_timeout line, and
+// surfaced as After; on any other decision, with any other value (null,
+// "", another word, a number) the line is refused like any line with an
+// invalid key; without it the line reads as before (After ""). Hub-local
+// cases: the shared wire vectors gain the key with the gate's side.
+func TestAccessLogAfter(t *testing.T) {
+	line := func(decision, extra string) []byte {
+		l := strings.Replace(accessLine("alice", 1), `"decision":"allow"`, `"decision":`+strconv.Quote(decision), 1)
+		return []byte(strings.TrimSuffix(l, "}") + extra + "}")
+	}
+	for _, c := range []struct {
+		decision, extra string
+		ok              bool
+		after           string
+	}{
+		{"deny:write_timeout", `,"after":"allow"`, true, "allow"},
+		{"deny:write_timeout", `,"after":"\u0061llow"`, true, "allow"},
+		{"deny:write_timeout", ``, true, ""},
+		{"allow", ``, true, ""},
+		{"deny:timeout", ``, true, ""},
+		{"allow", `,"after":"allow"`, false, ""},
+		{"deny:timeout", `,"after":"allow"`, false, ""},
+		{"deny:write_timeout_x", `,"after":"allow"`, false, ""},
+		{"confirm:7Q2M-KDWX", `,"after":"allow"`, false, ""},
+		{"rate_limited", `,"after":"allow"`, false, ""},
+		{"deny:write_timeout", `,"after":"deny"`, false, ""},
+		{"deny:write_timeout", `,"after":"Allow"`, false, ""},
+		{"deny:write_timeout", `,"after":""`, false, ""},
+		{"deny:write_timeout", `,"after":null`, false, ""},
+		{"deny:write_timeout", `,"after":1`, false, ""},
+		{"deny:write_timeout", `,"after":["allow"]`, false, ""},
+	} {
+		l, err := parseAccessLine(line(c.decision, c.extra))
+		if (err == nil) != c.ok {
+			t.Errorf("%s%s: ok %v (%v), want %v", c.decision, c.extra, err == nil, err, c.ok)
+			continue
+		}
+		if c.ok && (l.After != c.after || l.Decision != c.decision) {
+			t.Errorf("%s%s: after %q decision %q, want %q", c.decision, c.extra, l.After, l.Decision, c.after)
+		}
+	}
+	// Surfaced to the API: "after":"allow" in the line's JSON, absent
+	// without it.
+	l, _ := parseAccessLine(line("deny:write_timeout", `,"after":"allow"`))
+	if b, _ := json.Marshal(l); !strings.Contains(string(b), `"after":"allow"`) {
+		t.Errorf("the line's JSON lacks after: %s", b)
+	}
+	l, _ = parseAccessLine(line("deny:write_timeout", ``))
+	if b, _ := json.Marshal(l); strings.Contains(string(b), `"after"`) {
+		t.Errorf("a line without after has it in its JSON: %s", b)
+	}
+	// Through the reader: a refused line is skipped, the others kept.
+	got := accessLines([]byte(string(line("deny:write_timeout", `,"after":"allow"`))+"\n"+
+		string(line("allow", `,"after":"allow"`))+"\n"), nil, 10)
+	if len(got) != 1 || got[0].After != "allow" {
+		t.Errorf("accessLines = %+v", got)
+	}
+}
+
 // TestAccessLogWriteTimeoutLines (the Rust gate's deny:write_timeout,
 // core mcp-gate/PORTING.md B2), the lines as the gate writes them:
 //   - a request whose answer couldn't be written has its own line (here
 //     allow), then, once the 60 s write stall is over, an extra
-//     deny:write_timeout with the same fields. Both are read, each as
+//     deny:write_timeout built from the request's stored info (core
+//     mcp-gate/src/server.rs `line`): user, client, resource, instance,
+//     companion, tool and args_sha256 as in the own line, but
+//     upstream_status 0 (only the Portcullis route stores a status) and
+//     no confirmation_id. Both are read, each as
 //     written: the allow stays an allow, the timeout is a refusal, and the
 //     Live page's count of active AI clients (person, client) counts the
 //     request once;
@@ -373,7 +437,9 @@ func TestAccessLogGateDenyCodes(t *testing.T) {
 //     the person's (MyAI), and matches no instance's activity;
 //   - a call forwarded and then cut, its answer never back, has only
 //     deny:write_timeout with its instance, companion and the response
-//     head's status: it is that instance's activity.
+//     head's status (core mcp-gate/src/bridge/forward.rs
+//     write_timeout_after: here 200, a head came; 0 when none did): it is
+//     that instance's activity.
 func TestAccessLogWriteTimeoutLines(t *testing.T) {
 	a := newInstAIFixture(t, nil)
 	line := func(at, tool, instance, companion, decision string, status, ms int) string {
@@ -384,7 +450,7 @@ func TestAccessLogWriteTimeoutLines(t *testing.T) {
 		accessLine("bob", 0), // 10:00:00
 		line("10:00:01", "t1", "aiapp", "tok", "allow", 200, 1),
 		line("10:00:30", "t3", "", "", "deny:write_timeout", 0, 60001),
-		line("10:01:01", "t1", "aiapp", "tok", "deny:write_timeout", 200, 60012),
+		line("10:01:01", "t1", "aiapp", "tok", "deny:write_timeout", 0, 60012),
 		line("10:01:40", "t4", "aiapp", "tok", "deny:write_timeout", 200, 60005),
 	}, "")
 
@@ -396,8 +462,8 @@ func TestAccessLogWriteTimeoutLines(t *testing.T) {
 		t.Errorf("the request's own line = %+v, want its allow as written", l)
 	}
 	if l := got[1]; l.Tool != "t1" || l.Decision != "deny:write_timeout" || l.DecisionKind != DecisionDeny ||
-		l.DenyCode != "write_timeout" || l.Instance != "aiapp" || l.DurationMS != 60012 ||
-		l.Time.Sub(got[3].Time) < 60*time.Second {
+		l.DenyCode != "write_timeout" || l.Instance != "aiapp" || l.Companion != "tok" || l.UpstreamStatus != 0 ||
+		l.DurationMS != 60012 || l.Time.Sub(got[3].Time) < 60*time.Second {
 		t.Errorf("the extra line = %+v, want deny:write_timeout as written, ≥ 60 s after the allow", l)
 	}
 	if l := got[2]; l.Tool != "t3" || l.DecisionKind != DecisionDeny || l.DenyCode != "write_timeout" ||

@@ -11169,6 +11169,13 @@ components:
         upstream_status: {type: integer}
         duration_ms: {type: integer}
         confirmation_id: {type: string}
+        after:
+          type: string
+          enum: [allow]
+          description: >-
+            Only on a deny:write_timeout line (§15.8): allow when the request's
+            own allow line came first, so its answer was cut off because the
+            client stopped reading; absent otherwise.
         decision_kind:
           type: string
           enum: [allow, confirm, deny, rate_limited, other]

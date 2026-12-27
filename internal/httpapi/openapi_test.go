@@ -3098,6 +3098,7 @@ func TestOpenAPIMyAppsAndAI(t *testing.T) {
 	}{
 		{"MyAppCredential", "status", []string{hub.CredStatusActive, hub.CredStatusVoided, hub.CredStatusUnavailable, hub.CredStatusNone}},
 		{"AccessLine", "decision_kind", []string{hub.DecisionAllow, hub.DecisionConfirm, hub.DecisionDeny, hub.DecisionRateLimited, hub.DecisionOther}},
+		{"AccessLine", "after", []string{hub.DecisionAllow}},
 		{"CredentialCreatedState", "status", []string{hub.CredStatusActive}},
 	} {
 		if got := enum(e.schema, e.name); !slices.Equal(got, e.want) {
