@@ -31,6 +31,7 @@ export function makeVPNSession(over: Partial<VPNSession> = {}): VPNSession {
 export const IMPERSONATED: VPNSession['impersonation'] = {
   admin: 'alice',
   target: 'bob',
+  started_at: new Date(Date.now() - 18 * 60 * 1000).toISOString(),
   expires_at: new Date(Date.now() + 12 * 60 * 1000).toISOString(),
   reason: 'checking his calendar sync',
 };

@@ -6,6 +6,7 @@ import userEvent from '@testing-library/user-event';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { axe } from 'vitest-axe';
 import { ImpersonationBanner, bannerText } from './impersonation-banner';
+import { localHHMM } from './banner-parts';
 import { SessionProvider } from './session';
 import { AppProviders } from './providers';
 import {
@@ -96,9 +97,9 @@ describe('ImpersonationBanner', () => {
     expect(at('2030-01-01T11:59:00Z')).toMatch(/· ending…$/);
     expect(at('nonsense')).toMatch(/· ending…$/);
     // An ended one (no record left) names no administrator.
-    expect(bannerText({ admin: '', target: 'bob', expires_at: '2030-01-01T11:59:00Z', reason: '' }, now)).toBe(
-      'You are signed in as bob (by an administrator) · ending…'
-    );
+    expect(
+      bannerText({ admin: '', target: 'bob', started_at: '', expires_at: '2030-01-01T11:59:00Z', reason: '' }, now)
+    ).toBe('You are signed in as bob (by an administrator) · ending…');
 
     // On a people page: #pc-imp-banner (role alert, data-imp-text), the line in data-imp-msg with the
     // target in bold, then Stop (#pc-imp-stop, data-imp-act="stop", 44 px).
@@ -373,17 +374,50 @@ describe('ImpersonationBanner', () => {
   });
 
   describe('on the Hub listener', () => {
-    it('the line has the reason, the end time in UTC and the read-only note', async () => {
-      mockApi({ 'GET /api/session': () => json(makeSession({ listener: 'hub', impersonation: IMPERSONATING })) });
-      const { baseElement } = renderWithSession(<ImpersonationBanner />);
+    it("the line has the reason, since and until in the browser's own time zone, and the read-only note", async () => {
+      // The browser's zone, not the session's time_zone (UTC here) and not UTC.
+      const tz = process.env.TZ;
+      process.env.TZ = 'Europe/Rome';
+      try {
+        mockApi({ 'GET /api/session': () => json(makeSession({ listener: 'hub', impersonation: IMPERSONATING })) });
+        const { baseElement } = renderWithSession(<ImpersonationBanner />);
+        const el = await banner();
+        expect(el).toHaveAttribute('role', 'alert');
+        expect(msg().textContent).toMatch(
+          /^You are signed in as bob \(by root-admin\) · reason “checking quota” · \d+ min left$/
+        );
+        const zone = localHHMM('2030-01-01T12:00:00Z')!.split(' ')[1];
+        expect(zone).toMatch(/^(CET|GMT\+1)$/);
+        expect(el.querySelector('[data-imp-since]')!.textContent).toBe(` · since 13:00 ${zone}`);
+        expect(el).toHaveTextContent(`since 13:00 ${zone} · until 13:30 ${zone}`);
+        expect(el).not.toHaveTextContent('UTC');
+        expect(el).toHaveTextContent('Read-only while impersonating');
+        expect((await axe(baseElement, AXE)).violations).toEqual([]);
+      } finally {
+        if (tz === undefined) delete process.env.TZ;
+        else process.env.TZ = tz;
+      }
+    });
+
+    it('an ended impersonation (started_at "") shows no since', async () => {
+      mockApi({
+        'GET /api/session': () =>
+          json(
+            makeSession({ listener: 'hub', impersonation: { ...IMPERSONATING, admin: '', reason: '', started_at: '' } })
+          ),
+      });
+      renderWithSession(<ImpersonationBanner />);
       const el = await banner();
-      expect(el).toHaveAttribute('role', 'alert');
-      expect(msg().textContent).toMatch(
-        /^You are signed in as bob \(by root-admin\) · reason “checking quota” · \d+ min left$/
-      );
-      expect(el).toHaveTextContent('until 12:30 UTC');
-      expect(el).toHaveTextContent('Read-only while impersonating');
-      expect((await axe(baseElement, AXE)).violations).toEqual([]);
+      expect(el.querySelector('[data-imp-since]')).toBeNull();
+      expect(el).not.toHaveTextContent('since');
+      expect(el).toHaveTextContent('until ');
+    });
+
+    it('localHHMM: HH:MM and the zone short name; nothing for an empty or bad time', () => {
+      expect(localHHMM('2030-01-01T12:30:00Z', 'UTC', 'en-GB')).toBe('12:30 UTC');
+      expect(localHHMM('2030-01-01T12:30:00Z', 'Europe/Rome', 'en-GB')).toBe('13:30 CET');
+      expect(localHHMM('2030-07-01T00:05:00Z', 'America/New_York', 'en-US')).toBe('20:05 EDT');
+      for (const bad of ['', 'nope', null, undefined]) expect(localHHMM(bad)).toBeNull();
     });
 
     it("Stop is a link to the people listener's Stop page, and never POSTs the Hub", async () => {

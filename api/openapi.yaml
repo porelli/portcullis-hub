@@ -8902,8 +8902,8 @@ components:
       description: >-
         The impersonation of this browser (never its id). A request still
         carrying the impersonation with no running record (ended, expired,
-        switched off) reports an ended one: admin and reason empty, expires_at
-        already reached.
+        switched off) reports an ended one: admin, reason and started_at empty,
+        expires_at already reached.
       additionalProperties: false
       properties:
         admin:
@@ -8912,6 +8912,11 @@ components:
         target:
           type: string
           description: The caller.
+        started_at:
+          type: string
+          description: >-
+            When it started (RFC 3339, UTC), from the running record; empty
+            once ended (the banner then shows no start time).
         expires_at:
           type: string
           format: date-time
@@ -8919,7 +8924,7 @@ components:
         reason:
           type: string
           description: The administrator's reason, as text (never markup).
-      required: [admin, target, expires_at, reason]
+      required: [admin, target, started_at, expires_at, reason]
     SessionFreshAuth:
       type: object
       description: >-

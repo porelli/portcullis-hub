@@ -53,11 +53,26 @@ export function bannerText(imp: SessionImpersonation, now: number): string {
   return `You are signed in as ${target} (by ${admin})${why} · ${left}`;
 }
 
-/** The end time as HH:MM UTC (impersonation times are UTC: notes ambiguity 7), or null. */
-export function untilText(expiresAt: string): string | null {
-  const t = new Date(expiresAt);
+/**
+ * A banner time ("since", "until") as HH:MM in the browser's own time zone
+ * with that zone's short name ("14:02 CET", "13:32 UTC": the user's pick,
+ * Plan 11 Task 4), or null for an empty or unreadable time (an ended
+ * impersonation has no started_at). `timeZone` and `locale` are for tests.
+ */
+export function localHHMM(iso: string | null | undefined, timeZone?: string, locale?: string): string | null {
+  if (!iso) return null;
+  const t = new Date(iso);
   if (Number.isNaN(t.getTime())) return null;
-  return `${t.toISOString().slice(11, 16)} UTC`;
+  const parts = new Intl.DateTimeFormat(locale, {
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+    timeZoneName: 'short',
+    ...(timeZone ? { timeZone } : {}),
+  }).formatToParts(t);
+  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((p) => p.type === type)?.value ?? '';
+  const zone = part('timeZoneName');
+  return `${part('hour')}:${part('minute')}${zone ? ` ${zone}` : ''}`;
 }
 
 /**
@@ -164,7 +179,8 @@ export function LinkBannerView({
   const ask = React.useCallback(() => reread?.(), [reread]);
   const now = useNow(imp.expires_at, ask);
   const stop = peopleStopURL(peopleURL);
-  const until = untilText(imp.expires_at);
+  const since = localHHMM(imp.started_at);
+  const until = localHHMM(imp.expires_at);
   return (
     <div id="pc-imp-banner" role="alert" data-imp-text="" className={bannerClass}>
       <TriangleAlert className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -172,6 +188,7 @@ export function LinkBannerView({
         <span data-imp-msg="">
           <BannerLine imp={imp} now={now} />
         </span>
+        {since && <span data-imp-since=""> · since {since}</span>}
         {until && <span> · until {until}</span>}
         <span className="block font-medium">{READ_ONLY_REASON}</span>
       </span>

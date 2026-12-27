@@ -114,6 +114,7 @@ describe('<GrantSheet>', () => {
           impersonation: {
             admin: 'alice',
             target: 'dana',
+            started_at: '2026-12-22T09:00:00Z',
             expires_at: new Date(Date.now() + 6e5).toISOString(),
             reason: 'x',
           },

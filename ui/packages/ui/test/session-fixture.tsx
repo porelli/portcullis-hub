@@ -34,6 +34,7 @@ export function makeSession(over: Partial<Session> = {}): Session {
 export const IMPERSONATING = {
   admin: 'root-admin',
   target: 'bob',
+  started_at: '2030-01-01T12:00:00Z',
   expires_at: '2030-01-01T12:30:00Z',
   reason: 'checking quota',
 };

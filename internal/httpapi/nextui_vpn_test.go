@@ -155,7 +155,7 @@ func TestVPNSession(t *testing.T) {
 	if v["user"] != "alice" || imp == nil || imp["admin"] != "root" || imp["target"] != "alice" || imp["reason"] != "checking quota" || imp["expires_at"] == "" {
 		t.Errorf("impersonated: %s", raw)
 	}
-	if got := keysOf(imp); !reflect.DeepEqual(got, []string{"admin", "expires_at", "reason", "target"}) {
+	if got := keysOf(imp); !reflect.DeepEqual(got, []string{"admin", "expires_at", "reason", "started_at", "target"}) {
 		t.Errorf("impersonation keys %v", got)
 	}
 	if fa := v["fresh_auth"].(map[string]any); fa["available"] != false || fa["why"] != "impersonating" {

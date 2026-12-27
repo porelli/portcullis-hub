@@ -9,7 +9,7 @@
   "is_admin": false,
   "bootstrap_admin": false,
   "roles": {"admin": false, "perms": []},
-  "impersonation": { "admin": "alice", "target": "bob", "expires_at": "2026-12-22T11:55:00Z", "reason": "checking his calendar sync" },
+  "impersonation": { "admin": "alice", "target": "bob", "started_at": "2026-12-22T11:25:00Z", "expires_at": "2026-12-22T11:55:00Z", "reason": "checking his calendar sync" },
   "fresh_auth": null,
   "time_zone": "UTC",
   "metrics_url": ""

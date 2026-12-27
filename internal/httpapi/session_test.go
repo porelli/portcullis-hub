@@ -185,10 +185,27 @@ func TestSessionImpersonation(t *testing.T) {
 	if strings.Contains(raw, out.ID) {
 		t.Errorf("session holds the impersonation id: %s", raw)
 	}
-	imp, _ := v["impersonation"].(map[string]any)
-	if len(imp) != 4 || imp["admin"] != "root" || imp["target"] != "alice" || imp["expires_at"] != out.Until.UTC().Format("2006-01-02T15:04:05Z") ||
-		imp["reason"] != "checking quota" {
-		t.Errorf("impersonation = %v", v["impersonation"])
+	// started_at is the running record's start (RFC 3339 UTC), on both
+	// listeners and the VPN session (the same struct).
+	iv := e.s.Hub.ImpersonationOf("alice", out.ID)
+	if iv == nil {
+		t.Fatal("no running impersonation")
+	}
+	started := iv.Started.UTC().Format("2006-01-02T15:04:05Z")
+	sessions := map[string]map[string]any{"people": v}
+	sessions["hub"], _ = getSession(t, e.hub, "alice", h)
+	r, b := doH(t, e.people, "alice", "GET", "/vpn/api/session", "", h)
+	var vpn map[string]any
+	if err := json.Unmarshal([]byte(b), &vpn); r.StatusCode != 200 || err != nil {
+		t.Fatalf("vpn session = %d %s", r.StatusCode, b)
+	}
+	sessions["vpn"] = vpn
+	for where, sv := range sessions {
+		imp, _ := sv["impersonation"].(map[string]any)
+		if len(imp) != 5 || imp["admin"] != "root" || imp["target"] != "alice" || imp["expires_at"] != out.Until.UTC().Format("2006-01-02T15:04:05Z") ||
+			imp["reason"] != "checking quota" || imp["started_at"] != started {
+			t.Errorf("%s: impersonation = %v, want started_at %s", where, sv["impersonation"], started)
+		}
 	}
 	if v["user"] != "alice" || v["is_admin"] != false {
 		t.Errorf("session = %v", v)
@@ -201,13 +218,13 @@ func TestSessionImpersonation(t *testing.T) {
 	}
 }
 
-// checkEndedImpersonation: imp names no administrator and no reason, the
-// caller as target, and an expiry already reached.
+// checkEndedImpersonation: imp names no administrator, no reason and no
+// start (started_at ""), the caller as target, and an expiry already reached.
 func checkEndedImpersonation(t *testing.T, where, user string, imp any) {
 	t.Helper()
 	m, _ := imp.(map[string]any)
 	at, err := time.Parse(time.RFC3339, fmt.Sprint(m["expires_at"]))
-	if len(m) != 4 || m["admin"] != "" || m["reason"] != "" || m["target"] != user || err != nil || at.After(time.Now()) {
+	if len(m) != 5 || m["admin"] != "" || m["reason"] != "" || m["started_at"] != "" || m["target"] != user || err != nil || at.After(time.Now()) {
 		t.Errorf("%s: impersonation = %v, want an ended one of %s", where, imp, user)
 	}
 }

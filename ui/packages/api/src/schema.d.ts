@@ -5205,12 +5205,14 @@ export interface components {
             /** @description The delegated permissions the caller holds, sorted; an administrator holds all five (edit_details, invite, remove, sign_in_help, ssh_access). An unknown value grants nothing. */
             perms: string[];
         };
-        /** @description The impersonation of this browser (never its id). A request still carrying the impersonation with no running record (ended, expired, switched off) reports an ended one: admin and reason empty, expires_at already reached. */
+        /** @description The impersonation of this browser (never its id). A request still carrying the impersonation with no running record (ended, expired, switched off) reports an ended one: admin, reason and started_at empty, expires_at already reached. */
         SessionImpersonation: {
             /** @description The administrator signed in as the caller (empty once ended). */
             admin: string;
             /** @description The caller. */
             target: string;
+            /** @description When it started (RFC 3339, UTC), from the running record; empty once ended (the banner then shows no start time). */
+            started_at: string;
             /**
              * Format: date-time
              * @description When it ends (RFC 3339, UTC).
