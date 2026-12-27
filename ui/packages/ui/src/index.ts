@@ -74,9 +74,9 @@ export { prettyJSONText } from './confirm/pretty-json';
 export { rolesOf, useRoles, has, PERMS, type Perm, type Roles } from './people/roles';
 export { PEOPLE_NAV, peopleNav, otherSites } from './people/nav';
 export { PeopleShell, type PeopleShellProps } from './people/people-shell';
-export { UserMenu, type UserMenuProps } from './people/user-menu';
+export { UserMenu, UserDrawerFooter, type UserMenuProps } from './shell/user-menu';
 export { SignOutForm, type SignOutFormProps } from './people/sign-out';
-export { OtherSites } from './people/other-sites';
+export { OtherSites, type OtherSitesProps } from './shell/other-sites';
 export { personHref, groupHref, peopleAbs, hubHref, hubLinkProps, peopleRefHref } from './people/links';
 export { safeURL } from './lib/safe-url';
 // The people kit (Plan 9.0 Task 5): 9a–9g build on these.

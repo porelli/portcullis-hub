@@ -104,35 +104,38 @@ export function peopleNav(r: Roles): NavItem[] {
   return items;
 }
 
-type OtherSite = {
-  key: 'portal' | 'hub';
+export type SiteKey = 'portal' | 'hub' | 'people' | 'signin';
+
+export type OtherSite = {
+  key: SiteKey;
   label: string;
   href: string;
+  /** The site this page is on (aria-current="page"). */
+  current: boolean;
 };
 
 /**
- * Other sites links: Portal → https://<domain>/ (when domain matches ^[a-z0-9.-]+$),
- * Hub → hub_url (for admins only). Each href passes safeURL (https, or http on an http page),
- * and an unsafe one drops the item.
+ * The Sites links, in the old shared bar's order (web/directory.js
+ * PortcullisNav): Portal → https://<domain>/ (when domain matches
+ * ^[a-z0-9.-]+$), Hub → hub_url (administrators only, or when it is the
+ * current site), People → people_url and Sign-in → people_url + signin/.
+ * Each href passes safeURL (https, or http on an http page), and an unsafe
+ * one drops the item. Every URL comes from the session, never the
+ * browser's host.
  */
-export function otherSites(s: Session, r: Roles): OtherSite[] {
+export function otherSites(s: Session, r: Roles, current: SiteKey): OtherSite[] {
   const sites: OtherSite[] = [];
+  const add = (key: SiteKey, label: string, href: string) => {
+    if (href) sites.push({ key, label, href, current: key === current });
+  };
 
-  // Portal: for all when domain matches the pattern
-  if (s.domain && /^[a-z0-9.-]+$/.test(s.domain)) {
-    const portalHref = safeURL(`https://${s.domain}/`);
-    if (portalHref) {
-      sites.push({ key: 'portal', label: 'Portal', href: portalHref });
-    }
+  if (s.domain && /^[a-z0-9.-]+$/.test(s.domain)) add('portal', 'Portal', safeURL(`https://${s.domain}/`));
+  if ((r.admin || current === 'hub') && s.hub_url) add('hub', 'Hub', safeURL(s.hub_url));
+  const people = s.people_url ? safeURL(s.people_url) : '';
+  if (people) {
+    const base = people.replace(/\/*$/, '/');
+    add('people', 'People', base);
+    add('signin', 'Sign-in', base + 'signin/');
   }
-
-  // Hub: for admins only when hub_url is safe
-  if (r.admin && s.hub_url) {
-    const hubHref = safeURL(s.hub_url);
-    if (hubHref) {
-      sites.push({ key: 'hub', label: 'Hub', href: hubHref });
-    }
-  }
-
   return sites;
 }

@@ -3,7 +3,7 @@ import { screen, within, cleanup } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { axe } from 'vitest-axe';
 import { UserMenu } from './user-menu';
-import { SignOutForm } from './sign-out';
+import { SignOutForm } from '../people/sign-out';
 import { makeSession, mockApi, json, renderWithSession, IMPERSONATING } from '../../test/session-fixture';
 
 vi.mock('next/navigation', () => ({

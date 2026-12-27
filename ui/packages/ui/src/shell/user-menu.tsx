@@ -1,11 +1,15 @@
 'use client';
 
 /**
- * <UserMenu user signOut>: the people header's user menu (the mockup's
- * umenu): button#who (#who-name, "Signed in as <user>" as its title) opens
- * "Signed in as <user>", Your page, Your sign-in methods, then the Sign
- * out control the caller passes (<SignOutForm variant="menuitem">). It makes
- * no API call: 9g mounts it off the VPN with its own sign-out.
+ * <UserMenu user signOut>: the header's user menu on people.<domain> and
+ * the Hub (the mockup's umenu): button#who (#who-name, "Signed in as
+ * <user>" as its title) opens "Signed in as <user>", Your page, Your
+ * sign-in methods, then the Sign out control the caller passes
+ * (<SignOutForm variant="menuitem">). It makes no API call: 9g mounts it
+ * off the VPN with its own sign-out.
+ *
+ * <UserDrawerFooter user signOut>: the phone drawer's end, "Signed in as
+ * <user>" and Sign out (<SignOutForm variant="button">).
  */
 import * as React from 'react';
 import Link from 'next/link';
@@ -18,7 +22,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '../dropdown-menu';
-import { personHref } from './links';
+import { personHref } from '../people/links';
 
 export interface UserMenuProps {
   user: string;
@@ -87,5 +91,16 @@ export function UserMenu({ user, signOut, linkBase }: UserMenuProps) {
         {signOut}
       </DropdownMenuContent>
     </DropdownMenu>
+  );
+}
+
+export function UserDrawerFooter({ user, signOut }: { user: string; signOut: React.ReactNode }) {
+  return (
+    <div className="flex flex-col gap-2 border-t border-border pt-4">
+      <p className="truncate text-sm text-text-muted">
+        Signed in as <strong className="text-text">{user}</strong>
+      </p>
+      {signOut}
+    </div>
   );
 }

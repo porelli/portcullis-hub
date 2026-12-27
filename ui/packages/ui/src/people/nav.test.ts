@@ -138,67 +138,52 @@ describe('otherSites', () => {
     metrics_url: '',
   };
 
-  it('other sites: Portal for all, Hub for admins, unsafe URLs dropped', () => {
-    // Portal for all when domain matches pattern
-    const session1 = { ...baseSession, domain: 'example.org' };
-    const roles1 = { admin: false, perms: new Set<Perm>([]) };
-    const sites1 = otherSites(session1, roles1);
-    expect(sites1).toHaveLength(1);
-    expect(sites1[0]).toEqual({
-      key: 'portal',
-      label: 'Portal',
-      href: 'https://example.org/',
-    });
+  it('sites: Portal, Hub for admins, People and Sign-in, the current one marked; unsafe URLs dropped', () => {
+    const user = { admin: false, perms: new Set<Perm>([]) };
+    const admin = { admin: true, perms: new Set<Perm>([]) };
+    const urls = { hub_url: 'https://hub.example.org/', people_url: 'https://people.example.org/' };
+    const all = { ...baseSession, domain: 'example.org', ...urls };
+    const row = (s: { key: string; href: string; current: boolean }) => [s.key, s.href, s.current];
 
-    // Portal and Hub for admins when hub_url is safe
-    const session2 = {
-      ...baseSession,
-      domain: 'example.org',
-      hub_url: 'https://hub.example.org/',
-    };
-    const roles2 = { admin: true, perms: new Set<Perm>([]) };
-    const sites2 = otherSites(session2, roles2);
-    expect(sites2).toHaveLength(2);
-    expect(sites2[0]).toEqual({
-      key: 'portal',
-      label: 'Portal',
-      href: 'https://example.org/',
-    });
-    expect(sites2[1]).toEqual({
-      key: 'hub',
-      label: 'Hub',
-      href: 'https://hub.example.org/',
-    });
+    // An administrator: the 4, in the old bar's order (web/directory.js).
+    expect(otherSites(all, admin, 'people').map(row)).toEqual([
+      ['portal', 'https://example.org/', false],
+      ['hub', 'https://hub.example.org/', false],
+      ['people', 'https://people.example.org/', true],
+      ['signin', 'https://people.example.org/signin/', false],
+    ]);
+    expect(otherSites(all, admin, 'people').map((s) => s.label)).toEqual(['Portal', 'Hub', 'People', 'Sign-in']);
+    expect(
+      otherSites(all, admin, 'signin')
+        .filter((s) => s.current)
+        .map((s) => s.key)
+    ).toEqual(['signin']);
 
-    // Hub link dropped for non-admins
-    const session3 = {
-      ...baseSession,
-      domain: 'example.org',
-      hub_url: 'https://hub.example.org/',
-    };
-    const roles3 = { admin: false, perms: new Set<Perm>([]) };
-    const sites3 = otherSites(session3, roles3);
-    expect(sites3).toHaveLength(1);
-    expect(sites3[0]!.key).toBe('portal');
+    // Not an administrator: no Hub link (on people.<domain>).
+    expect(otherSites(all, user, 'people').map((s) => s.key)).toEqual(['portal', 'people', 'signin']);
+    // On the Hub, the Hub is the current site: shown, marked.
+    expect(otherSites(all, user, 'hub').map(row)).toEqual([
+      ['portal', 'https://example.org/', false],
+      ['hub', 'https://hub.example.org/', true],
+      ['people', 'https://people.example.org/', false],
+      ['signin', 'https://people.example.org/signin/', false],
+    ]);
+    // A people_url without its trailing slash still gives /signin/.
+    expect(otherSites({ ...all, people_url: 'https://people.example.org' }, user, 'hub').at(-1)!.href).toBe(
+      'https://people.example.org/signin/'
+    );
 
-    // Unsafe URLs dropped
-    const session4 = {
-      ...baseSession,
-      domain: 'example.org',
-      hub_url: 'javascript:alert(1)',
-    };
-    const roles4 = { admin: true, perms: new Set<Perm>([]) };
-    const sites4 = otherSites(session4, roles4);
-    expect(sites4).toHaveLength(1);
-    expect(sites4[0]!.key).toBe('portal');
+    // Unsafe URLs dropped, each on its own.
+    const bad = { ...all, hub_url: 'javascript:alert(1)', people_url: '//evil.example/' };
+    expect(otherSites(bad, admin, 'people').map((s) => s.key)).toEqual(['portal']);
+    expect(otherSites({ ...all, domain: 'ex ample.org' }, admin, 'people').map((s) => s.key)).toEqual([
+      'hub',
+      'people',
+      'signin',
+    ]);
+    expect(otherSites({ ...baseSession, domain: 'ex ample.org' }, user, 'people')).toHaveLength(0);
 
-    // Portal dropped when domain is invalid
-    const session5 = { ...baseSession, domain: 'ex ample.org' };
-    const roles5 = { admin: false, perms: new Set<Perm>([]) };
-    const sites5 = otherSites(session5, roles5);
-    expect(sites5).toHaveLength(0);
-
-    // Every URL from the session (its domain, its hub_url), never the browser's host
+    // Every URL from the session (its domain, hub_url, people_url), never the browser's host
     const originalLocation = window.location;
     Object.defineProperty(window, 'location', {
       writable: true,
@@ -210,8 +195,13 @@ describe('otherSites', () => {
       },
     });
     try {
-      const sites6 = otherSites(session2, roles2);
-      expect(sites6.map((s) => s.href)).toEqual(['https://example.org/', 'https://hub.example.org/']);
+      const sites6 = otherSites(all, admin, 'hub');
+      expect(sites6.map((s) => s.href)).toEqual([
+        'https://example.org/',
+        'https://hub.example.org/',
+        'https://people.example.org/',
+        'https://people.example.org/signin/',
+      ]);
       for (const s of sites6) expect(s.href).not.toContain('evil.example');
     } finally {
       Object.defineProperty(window, 'location', {
@@ -237,7 +227,7 @@ describe('otherSites', () => {
       hub_url: 'http://localhost:8080/',
     };
     const roles = { admin: true, perms: new Set<Perm>([]) };
-    const sites = otherSites(session, roles);
+    const sites = otherSites(session, roles, 'people');
     expect(sites).toHaveLength(2);
     expect(sites[1]!.href).toBe('http://localhost:8080/');
 

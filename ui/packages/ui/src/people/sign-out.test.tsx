@@ -126,7 +126,7 @@ describe('SignOutForm', () => {
     });
     await userEvent.click(await screen.findByRole('button', { name: 'Stop and sign out' }));
     const alert = await screen.findByRole('alert');
-    expect(alert).toHaveTextContent("Couldn’t stop: the <b>store</b> is down. Try again.");
+    expect(alert).toHaveTextContent('Couldn’t stop: the <b>store</b> is down. Try again.');
     expect(alert.querySelector('b')).toBeNull();
     expect(posted).toEqual([]);
     expect((await axe(r.baseElement, { rules: { 'color-contrast': { enabled: false } } })).violations).toEqual([]);
@@ -134,6 +134,40 @@ describe('SignOutForm', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Stop and sign out' }));
     await waitFor(() => expect(posted).toHaveLength(1));
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('on the Hub: the same Sign out POST; impersonating, Stop and sign out opens the people Stop page', async () => {
+    // Not impersonating: the plain sign-out form, as on people.<domain>.
+    const posted = spySubmit();
+    const hub = makeSession({ listener: 'hub', domain: 'example.org', people_url: 'https://people.example.org/' });
+    let r = renderForm(hub);
+    const button = await screen.findByRole('button', { name: 'Sign out' });
+    expect(button).toHaveAttribute('id', 'pn-sign-out');
+    const form = button.closest('form')!;
+    expect(form).toHaveAttribute('data-pn-signout');
+    expect(form).toHaveAttribute('action', 'https://auth.example.org/oauth2/sign_out');
+    await userEvent.click(button);
+    await waitFor(() => expect(posted).toHaveLength(1));
+    expect(posted[0]!.meta).toBe('strict-origin');
+    cleanup();
+
+    // Impersonating: the Hub can't run Stop (a people-only route), so it is a
+    // link to the people Stop page; no form, no POST, no stop call from here.
+    const hubImp = makeSession({ ...hub, impersonation: IMPERSONATING });
+    r = renderForm(hubImp);
+    const link = await screen.findByRole('link', { name: 'Stop and sign out' });
+    expect(link).toHaveAttribute('id', 'pn-sign-out');
+    expect(link).toHaveAttribute('href', 'https://people.example.org/impersonation/stop/');
+    expect(link.style.minHeight).toBe('var(--pc-touch)');
+    expect(r.container.querySelector('form')).toBeNull();
+    expect((await axe(r.baseElement, { rules: { 'color-contrast': { enabled: false } } })).violations).toEqual([]);
+    expect(r.calls()).toEqual(['GET /api/session']);
+    cleanup();
+
+    // No usable people_url: no Stop page to go to, so the plain Sign out.
+    r = renderForm(makeSession({ ...hubImp, people_url: 'javascript:alert(1)' }));
+    expect(await screen.findByRole('button', { name: 'Sign out' })).toHaveAttribute('id', 'pn-sign-out');
+    expect(screen.queryByRole('link')).toBeNull();
   });
 
   it("isn't drawn for a domain that isn't a plain host name", async () => {
