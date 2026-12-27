@@ -1,0 +1,8 @@
+{
+  "rule": "city = \"Milan\" or team ni (\"family\")",
+  "answer": {
+    "error": "parse error at column 24: unexpected \"ni\", expected ((\"=\" string value) | (<notequal> string…",
+    "column": 24,
+    "end": 26
+  }
+}

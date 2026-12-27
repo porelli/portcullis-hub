@@ -1,0 +1,15 @@
+{
+  "apps": [{ "instance": "nextcloud-family", "name": "Nextcloud · Family", "role": "access" }],
+  "settings": [
+    {
+      "instance": "nextcloud-family",
+      "app": "Nextcloud · Family",
+      "key": "quota",
+      "label": "Default quota",
+      "scope": "group",
+      "value": "50 GB"
+    }
+  ],
+  "permissions": [],
+  "ssh": ["lab (own account)"]
+}

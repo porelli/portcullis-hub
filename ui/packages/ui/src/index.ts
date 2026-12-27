@@ -121,4 +121,5 @@ export {
   useLeaveAsk,
   useClearLeaveGuards,
   useClearLeaveGuardsOf,
+  type LeaveWords,
 } from './shell/leave-guard';

@@ -1,6 +1,7 @@
 package rules
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
@@ -33,6 +34,66 @@ func TestParseErrorColumns(t *testing.T) {
 		}
 		if want := fmt.Sprintf("column %d:", tt.col); !strings.Contains(err.Error(), want) {
 			t.Errorf("Parse(%q) = %v, want %s", tt.text, err, want)
+		}
+	}
+}
+
+// TestParseErrorSpans pins the end of the span a parse error names: the
+// 1-based byte column just after it, next to the unchanged column.
+func TestParseErrorSpans(t *testing.T) {
+	tests := []struct {
+		text     string
+		col, end int
+	}{
+		{`city = "abc`, 8, 12},
+		{`city ~ "Milan"`, 6, 7},
+		{`city = "a\nb"`, 10, 12},
+		{`city = "x" and in = "y"`, 16, 18},
+		{`city = `, 8, 8},
+		{``, 1, 2},
+		{`(city = "a"`, 12, 12},
+		{`city = Milan`, 8, 13},
+		{`and = "x"`, 1, 4},
+		{`city = "a" city`, 12, 16},
+		{`x is not`, 6, 9},
+		{`city ~ "Mílan"`, 6, 7},
+		{`city = "Mílan" or team in ("family", "gue`, 39, 43},
+	}
+	for _, tt := range tests {
+		_, err := Parse(tt.text)
+		if err == nil {
+			t.Errorf("Parse(%q) should have failed", tt.text)
+			continue
+		}
+		col, end := ErrorSpan(err)
+		if col != tt.col || end != tt.end {
+			t.Errorf("ErrorSpan(Parse(%q)) = (%d, %d), want (%d, %d) [%v]", tt.text, col, end, tt.col, tt.end, err)
+		}
+		if col != ErrorColumn(err) {
+			t.Errorf("Parse(%q): ErrorSpan col %d != ErrorColumn %d", tt.text, col, ErrorColumn(err))
+		}
+		if !(col < end || (col == end && col == len(tt.text)+1)) {
+			t.Errorf("Parse(%q): span (%d, %d) breaks col < end", tt.text, col, end)
+		}
+		if end > len(tt.text)+1 && tt.text != "" {
+			t.Errorf("Parse(%q): end %d past len+1", tt.text, end)
+		}
+	}
+	if c, e := ErrorSpan(errors.New("other")); c != 0 || e != 0 {
+		t.Errorf("ErrorSpan(other) = (%d, %d), want (0, 0)", c, e)
+	}
+	for name, text := range map[string]string{
+		"too long": `a = "` + strings.Repeat("x", 9<<10) + `"`,
+		"too deep": strings.Repeat("(", 65) + `a = "x"` + strings.Repeat(")", 65),
+		"blank":    "   ",
+	} {
+		_, err := Parse(text)
+		if err == nil {
+			continue
+		}
+		col, end := ErrorSpan(err)
+		if !(col < end || (col == end && col == len(text)+1)) || end > len(text)+2 {
+			t.Errorf("%s: span (%d, %d) out of bounds for len %d", name, col, end, len(text))
 		}
 	}
 }
