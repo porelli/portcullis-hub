@@ -199,10 +199,7 @@ for (const theme of ['dark', 'light'] as const) {
       await expectNoHorizontalScroll(page);
       await a11y(page);
 
-      // The old #settings/sources link lands here.
-      await settle(page);
-      await page.goto(HUB_URL);
-      await expect(page.locator('header').getByText(LONG_PORTAL_NAME)).toBeVisible();
+      // The old #settings/sources link, loaded at the Hub's root, lands here.
       await settle(page);
       await page.goto(`${HUB_URL}#settings/sources`);
       await page.waitForURL(`${HUB_URL}settings/?section=sources`);

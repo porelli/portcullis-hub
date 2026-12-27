@@ -114,10 +114,8 @@ for (const theme of ['dark', 'light'] as const) {
       await expectNoA11yViolations(page);
       allowFailedLoad(pageErrors, 502);
 
-      // The old #live lands on /live/.
+      // The old #live, loaded at the Hub's root, lands on /live/.
       await next('idle');
-      await page.goto(HUB_URL);
-      await expect(page.locator('header').getByText(LONG_PORTAL_NAME)).toBeVisible();
       await settle(page);
       await page.goto(`${HUB_URL}#live`);
       await page.waitForURL(`${HUB_URL}live/`);

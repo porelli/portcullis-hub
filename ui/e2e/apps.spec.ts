@@ -91,9 +91,17 @@ for (const theme of ['dark', 'light'] as const) {
       await expectNoHorizontalScroll(page);
     });
 
+    test("the Hub's / opens Apps, as the old Hub did (query kept, entry replaced)", async ({ page }) => {
+      await routeApps(page, 'idle');
+      await page.goto(`${HUB_URL}?x=1`);
+      await page.waitForURL(`${HUB_URL}apps/?x=1`);
+      await expect(page.locator('#apps-root [data-inst-line]')).toHaveCount(11);
+      await expect(page.getByText('Overview is coming')).toHaveCount(0);
+    });
+
     test('old hash #apps lands on /apps/', async ({ page }) => {
       await routeApps(page, 'idle');
-      // The Hub's root first, its link prefetches done, then each old link's hash.
+      // The Hub's root first (it opens Apps), its link prefetches done, then each old link's hash.
       await page.goto(HUB_URL);
       await expect(page.locator('header').getByText(LONG_PORTAL_NAME)).toBeVisible();
       await settle(page);

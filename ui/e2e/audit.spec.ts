@@ -77,10 +77,8 @@ for (const theme of ['dark', 'light'] as const) {
       await expectNoHorizontalScroll(page);
       await expectNoA11yViolations(page);
 
-      // The old #audit hash lands on /audit/ (the route line). The Hub's
-      // root first, its link prefetches done, then the old link's hash.
-      await page.goto(HUB_URL);
-      await expect(page.locator('header').getByText(LONG_PORTAL_NAME)).toBeVisible();
+      // The old #audit hash lands on /audit/ (the route line), loaded at
+      // the Hub's root (/ itself opens Apps).
       await settle(page);
       await page.goto(`${HUB_URL}#audit`);
       await page.waitForURL(`${HUB_URL}audit/`);

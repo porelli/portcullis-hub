@@ -378,10 +378,8 @@ for (const theme of ['dark', 'light'] as const) {
         await expect(sheet).toBeHidden();
       };
 
-      // The old hash (the Portcullis MCP's link): /settings/?section=ai&provider=ollama&field=key.
-      await page.goto(HUB_URL);
-      await expect(page.locator('header').getByText(LONG_PORTAL_NAME)).toBeVisible();
-      await settle(page);
+      // The old hash (the Portcullis MCP's old link), loaded at the Hub's
+      // root: /settings/?section=ai&provider=ollama&field=key.
       await page.goto(`${HUB_URL}#settings/ai?provider=ollama&field=key`);
       await opened();
 

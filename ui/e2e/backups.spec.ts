@@ -108,9 +108,7 @@ for (const theme of ['dark', 'light'] as const) {
     test('old hashes land', async ({ page }) => {
       await routeBackups(page, 'idle');
       const land = async (hash: string, url: string) => {
-        // The Hub's root first, its link prefetches done, then the old link's hash.
-        await page.goto(HUB_URL);
-        await expect(page.locator('header').getByText(LONG_PORTAL_NAME)).toBeVisible();
+        // The old link loaded at the Hub's root (/ itself opens Apps).
         await settle(page);
         await page.goto(`${HUB_URL}#${hash}`);
         await page.waitForURL(`${HUB_URL}${url}`);
