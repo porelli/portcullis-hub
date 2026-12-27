@@ -5,6 +5,7 @@ import { join, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { dirname } from 'node:path';
 import { checkApp } from './check-theme-init.mjs';
+import { checkBranding } from './branding.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -24,6 +25,7 @@ const allowedExtensions = new Set([
   '.json',
   '.xml',
   '.css',
+  '.webmanifest',
 ]);
 
 let hasError = false;
@@ -111,6 +113,14 @@ for (const app of apps) {
   }
 }
 
+// The hub and people exports carry the logo and favicon set, byte for byte (branding.mjs).
+for (const app of ['hub', 'people']) {
+  for (const e of checkBranding(join(distDir, app), app)) {
+    console.error(e);
+    hasError = true;
+  }
+}
+
 // The people export never answers /vpn/: that is the VPN export's (Plan 9g).
 if (existsSync(join(distDir, 'people', 'vpn'))) {
   console.error('people/vpn/ exists: /vpn/ is the VPN export (apps/vpn), never a people page');
@@ -170,4 +180,5 @@ if (hasError) {
 
 console.log('✓ The three exports exist (hub, people, vpn)');
 console.log('✓ Every HTML file loads /freshauth-callback.js, then /theme-init.js, first in <head>');
+console.log('✓ The hub and people exports carry the logo and favicon set');
 console.log('✓ CSS contains required utilities and tokens');
