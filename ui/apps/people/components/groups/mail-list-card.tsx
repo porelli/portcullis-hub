@@ -47,6 +47,8 @@ function MailListBody({ group, s }: { group: string; s: GroupMailView }) {
   const [domain, setDomain] = React.useState(() => cur?.domain || doms[0]?.name || '');
   const stays = cur && !doms.some((d) => d.name === cur.domain) ? cur.domain : '';
   const staysState = (s.domains || []).find((d) => d.name === stays)?.state === 'draining' ? 'draining' : 'off';
+  // The Hub refuses any save on a domain that isn't on.
+  const stuck = !!stays && domain === stays;
   const [posting, setPosting] = React.useState<'members' | 'anyone'>(cur?.posting === 'anyone' ? 'anyone' : 'members');
   const [problem, setProblem] = React.useState('');
   const [busy, setBusy] = React.useState(false);
@@ -160,13 +162,19 @@ function MailListBody({ group, s }: { group: string; s: GroupMailView }) {
               write
               data-act="mail-list-on"
               data-group={group}
-              disabled={busy || !domain}
+              disabled={busy || !domain || stuck}
+              aria-describedby={stuck ? 'pd-gp-mail-stuck' : undefined}
               onClick={() => void save()}
             >
               {cur ? 'Save the list' : 'Make this group a list'}
             </Button>
             {stopButton}
           </div>
+          {stuck ? (
+            <p id="pd-gp-mail-stuck" className={`${muted} [overflow-wrap:anywhere]`}>
+              {stays} is {staysState}: pick a domain that is on to change this list.
+            </p>
+          ) : null}
         </>
       )}
       {problem ? (
