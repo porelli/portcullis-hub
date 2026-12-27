@@ -158,6 +158,37 @@ describe('MailListCard', () => {
     }
   });
 
+  it.each([
+    ['draining', 'old.org (draining)'],
+    ['off', 'old.org (off)'],
+  ])('a list on a %s domain stays on it unless another is picked', async (state, label) => {
+    const list = { group: 'team_b', address: 'team_b@old.org', domain: 'old.org', posting: 'members' };
+    const s = serveSetup(
+      pageRoutes('team_b', {
+        'GET /api/mail/settings': () => json(mail([list], [dom('old.org', state), dom('new.org', 'on')])),
+        'PUT /api/directory/groups/team_b/mail-list': () => json({ applied: true }),
+      }),
+      { view }
+    );
+    renderSetup(<LiveGroup name="team_b" />);
+    await waitFor(() => expect(sec()).not.toBeNull());
+    const domSel = document.getElementById('pd-gp-mail-dom') as HTMLSelectElement;
+    expect(domSel.value).toBe('old.org');
+    const own = domSel.querySelector<HTMLOptionElement>('option[value="old.org"]')!;
+    expect(own).toBeDisabled();
+    expect(own).toHaveTextContent(label);
+    await userEvent.selectOptions(document.getElementById('pd-gp-mail-post') as HTMLSelectElement, 'anyone');
+    await userEvent.click(btn('mail-list-on'));
+    await waitFor(() => expect(s.writes()).toHaveLength(1));
+    expect(s.writes()[0].body).toEqual({ enabled: true, domain: 'old.org', posting: 'anyone' });
+    // Moving is an explicit pick of a domain that is on.
+    await userEvent.selectOptions(document.getElementById('pd-gp-mail-dom') as HTMLSelectElement, 'new.org');
+    await waitFor(() => expect(btn('mail-list-on')).not.toBeDisabled());
+    await userEvent.click(btn('mail-list-on'));
+    await waitFor(() => expect(s.writes()).toHaveLength(2));
+    expect(s.writes()[1].body).toMatchObject({ domain: 'new.org' });
+  });
+
   it('impersonation disables the mail buttons', async () => {
     serveSetup(
       pageRoutes('team_b', {
