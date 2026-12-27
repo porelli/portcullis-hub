@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -105,7 +106,7 @@ func TestGroupMailRoutesOnPeople(t *testing.T) {
 		}
 	}
 	want := []hub.MailListView{{Group: "hr", Address: "hr@example.org", Domain: "example.org", Posting: "anyone"}}
-	if !slices.Equal(v.Lists, want) {
+	if !slices.Equal(v.Lists, []GroupMailList{{Group: "hr", Address: "hr@example.org", Domain: "example.org", Posting: "anyone"}}) {
 		t.Errorf("lists = %+v, want %+v", v.Lists, want)
 	}
 	for _, secret := range []string{"relay", "quotas", "pending_removal", "fresh_auth", "password"} {
@@ -165,6 +166,15 @@ func TestGroupMailRoutesHubUnchanged(t *testing.T) {
 				t.Errorf("hub GET lacks %s: %s", k, b)
 			}
 		}
+	}
+}
+
+// TestGroupMailListIsReducedType: the people body's lists have their own
+// type, so a field added to the admin's hub.MailListView can't reach
+// people.<domain>.
+func TestGroupMailListIsReducedType(t *testing.T) {
+	if got := reflect.TypeOf(GroupMailView{}.Lists).Elem(); got == reflect.TypeOf(hub.MailListView{}) {
+		t.Errorf("GroupMailView.Lists is %v", got)
 	}
 }
 

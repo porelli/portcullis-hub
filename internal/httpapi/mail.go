@@ -120,22 +120,32 @@ type GroupMailDomain struct {
 	State string `json:"state"`
 }
 
+// GroupMailList is a group list as a group's Mail list card reads it: its
+// own type, copied field by field, so a field added to the admin's view
+// never reaches people.<domain>.
+type GroupMailList struct {
+	Group   string `json:"group"`
+	Address string `json:"address"`
+	Domain  string `json:"domain"`
+	Posting string `json:"posting"`
+}
+
 // GroupMailView is GET /api/mail/settings on the people listener: the
 // feature's state, the domains' names and states, and the group lists.
 type GroupMailView struct {
-	Mail       string             `json:"mail"`
-	Kubernetes bool               `json:"kubernetes"`
-	Domains    []GroupMailDomain  `json:"domains"`
-	Lists      []hub.MailListView `json:"lists"`
+	Mail       string            `json:"mail"`
+	Kubernetes bool              `json:"kubernetes"`
+	Domains    []GroupMailDomain `json:"domains"`
+	Lists      []GroupMailList   `json:"lists"`
 }
 
 func groupMailView(v hub.MailSettingsView) GroupMailView {
-	out := GroupMailView{Mail: v.Mail, Kubernetes: v.Kubernetes, Domains: []GroupMailDomain{}, Lists: v.Lists}
+	out := GroupMailView{Mail: v.Mail, Kubernetes: v.Kubernetes, Domains: []GroupMailDomain{}, Lists: []GroupMailList{}}
 	for _, d := range v.Domains {
 		out.Domains = append(out.Domains, GroupMailDomain{Name: d.Name, State: d.State})
 	}
-	if out.Lists == nil {
-		out.Lists = []hub.MailListView{}
+	for _, l := range v.Lists {
+		out.Lists = append(out.Lists, GroupMailList{Group: l.Group, Address: l.Address, Domain: l.Domain, Posting: l.Posting})
 	}
 	return out
 }
