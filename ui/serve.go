@@ -281,7 +281,9 @@ func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case name == "" || strings.HasSuffix(name, "/"):
 		name += "index.html"
 	case !h.files[name] && h.files[name+"/index.html"]:
-		hd.Set("Cache-Control", "no-cache")
+		// no-store (Plan 9e): the query may be a fresh sign-in's callback
+		// (/signin?code=…&state=…), which no cache may keep.
+		hd.Set("Cache-Control", "no-store")
 		loc := (&url.URL{Path: p + "/", RawQuery: r.URL.RawQuery}).String()
 		http.Redirect(w, r, loc, http.StatusPermanentRedirect)
 		return

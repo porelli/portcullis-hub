@@ -193,6 +193,16 @@ func TestUIFixtureHubShapes(t *testing.T) {
 		"people/_api_directory_org_bob.json":      &directory.PeopleOverview{},
 		"people/_api_directory_nofields.json":     &directory.Overview{},
 		"people/_api_directory_nofields_bob.json": &directory.PeopleOverview{},
+		// Plan 9e's own Sign-in page (ui/e2e/people-signin-fixtures.ts): the
+		// mockup's bob (seven methods, three browser certificates and a
+		// YubiKey one, four apps), his history and its older page, and his
+		// mail passwords (iPhone Mail active, Thunderbird reset by a
+		// restore; five of five for mail-full).
+		"people/_api_me_signin.json":               &hub.MySignIn{},
+		"people/_api_me_signin_history.json":       &hub.HistoryPage{},
+		"people/_api_me_signin_history_older.json": &hub.HistoryPage{},
+		"people/_api_me_mail.json":                 &hub.MyMailView{},
+		"people/_api_me_mail_full.json":            &hub.MyMailView{},
 		// Plan 9c's Groups and group pages (ui/e2e/people-groups-fixtures.ts;
 		// TestUIFixtureGroupsAgree checks the data agrees with itself): the
 		// mockup's eight groups as alice (Overview) and bob (PeopleOverview),

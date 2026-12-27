@@ -1,0 +1,13 @@
+{
+  "addresses": ["bob@example.org", "bob@team.example.org"],
+  "server": "mail.example.org",
+  "imaps": 993,
+  "submissions": 465,
+  "submission": 587,
+  "username": "bob@example.org",
+  "passwords": [
+    { "id": "mp-1", "label": "iPhone Mail", "created_at": "2026-11-15T09:00:00Z", "expires_at": null, "last_used": "2026-12-21T08:00:00Z", "status": "active", "state": "active" },
+    { "id": "mp-2", "label": "Thunderbird", "created_at": "2026-10-02T09:00:00Z", "expires_at": "2027-10-02T09:00:00Z", "last_used": null, "status": "voided", "voided_reason": "reset by a restore", "state": "reset_by_restore" }
+  ],
+  "max_passwords": 5
+}

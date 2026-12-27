@@ -729,3 +729,43 @@ func TestMailPasswordState(t *testing.T) {
 		t.Fatal("the provider-changed row isn't listed")
 	}
 }
+
+// TestMailPasswordVoidedOn (Plan 9e): a provider change carries its day
+// (UTC) in voided_on beside the unchanged voided_reason; no other state
+// has one.
+func TestMailPasswordVoidedOn(t *testing.T) {
+	f, _, _ := newMailCredFixture(t)
+	changed := f.create(t, "alice", "phone")
+	restored := f.create(t, "alice", "laptop")
+	active := f.create(t, "alice", "tablet")
+	// 23:30 in UTC-5 is the 3rd in UTC: the day is UTC's.
+	on := time.Date(2026, 12, 3, 4, 30, 0, 0, time.FixedZone("x", -5*3600))
+	uuid := ""
+	f.h.mu.Lock()
+	for i, r := range f.h.st.MailCredentials["alice"] {
+		switch r.ID {
+		case changed.ID:
+			f.h.st.MailCredentials["alice"][i].Reason = state.MailCredentialReasonProviderChanged
+			f.h.st.MailCredentials["alice"][i].RevokedAt = &on
+			uuid = r.UUID
+		case restored.ID:
+			f.h.st.MailCredentials["alice"][i].Reason = state.MailCredentialReasonVoidRestore
+			f.h.st.MailCredentials["alice"][i].RevokedAt = &on
+		}
+	}
+	f.h.mu.Unlock()
+	got := map[string]MailPasswordView{}
+	for _, p := range f.h.MailPasswords("alice", uuid) {
+		got[p.ID] = p
+	}
+	if p := got[changed.ID]; p.State != MailPasswordProviderChanged || p.VoidedOn != "2026-12-03" ||
+		p.VoidedReason != "the mail server changed on 2026-12-03: create a new mail password" || p.Status != "voided" {
+		t.Errorf("provider changed = %+v", p)
+	}
+	if p := got[restored.ID]; p.State != MailPasswordResetByRestore || p.VoidedOn != "" {
+		t.Errorf("reset by restore = %+v", p)
+	}
+	if p := got[active.ID]; p.State != MailPasswordActive || p.VoidedOn != "" {
+		t.Errorf("active = %+v", p)
+	}
+}

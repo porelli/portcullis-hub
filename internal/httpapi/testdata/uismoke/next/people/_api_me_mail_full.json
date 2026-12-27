@@ -1,0 +1,16 @@
+{
+  "addresses": ["bob@example.org"],
+  "server": "mail.example.org",
+  "imaps": 993,
+  "submissions": 465,
+  "submission": 587,
+  "username": "bob@example.org",
+  "passwords": [
+    { "id": "mp-1", "label": "iPhone Mail", "created_at": "2026-11-15T09:00:00Z", "expires_at": null, "last_used": null, "status": "active", "state": "active" },
+    { "id": "mp-3", "label": "iPad", "created_at": "2026-11-16T09:00:00Z", "expires_at": null, "last_used": null, "status": "active", "state": "active" },
+    { "id": "mp-4", "label": "Laptop", "created_at": "2026-11-17T09:00:00Z", "expires_at": null, "last_used": null, "status": "active", "state": "active" },
+    { "id": "mp-5", "label": "Work laptop", "created_at": "2026-11-18T09:00:00Z", "expires_at": null, "last_used": null, "status": "active", "state": "active" },
+    { "id": "mp-6", "label": "Tablet", "created_at": "2026-11-19T09:00:00Z", "expires_at": null, "last_used": null, "status": "active", "state": "active" }
+  ],
+  "max_passwords": 5
+}

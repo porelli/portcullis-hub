@@ -5087,13 +5087,16 @@ paths:
       operationId: getMeMail
       tags: [mail]
       x-portcullis-listener: people
-      x-portcullis-schema: todo
+      summary: The caller's mail settings, addresses and mail passwords
+      description: >-
+        Caller only (contract §5.1 "Mail passwords"); the same 404 for
+        anyone not in mail_users and while mail is off. Never a secret.
       responses:
         "200":
-          description: OK (schema todo)
+          description: The mail section.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/MyMailView"}
         default:
           description: An error
           headers:
@@ -5107,18 +5110,23 @@ paths:
       operationId: postMeMailPasswords
       tags: [mail]
       x-portcullis-listener: people
-      x-portcullis-schema: todo
+      summary: Create one of the caller's mail passwords (shown once)
+      description: >-
+        A fresh sign-in under the people core template (the proof flat in
+        the body). 409 "at most 5 mail passwords: revoke one first" at the
+        limit. The answer is no-store and the only place the password
+        ever appears (contract §5.1 "Mail passwords").
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
-            schema: {}
+            schema: {$ref: "#/components/schemas/MailPasswordCreateBody"}
       responses:
-        "200":
-          description: OK (schema todo)
+        "201":
+          description: The new password, shown once.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/CreatedMailPasswordAnswer"}
         default:
           description: An error
           headers:
@@ -5132,15 +5140,13 @@ paths:
       operationId: deleteMeMailPasswordsById
       tags: [mail]
       x-portcullis-listener: people
-      x-portcullis-schema: todo
+      summary: Revoke one of the caller's mail passwords
+      description: No fresh sign-in (it only removes access); another person's id is 404.
       parameters:
         - {name: id, in: path, required: true, schema: {type: string}}
       responses:
-        "200":
-          description: OK (schema todo)
-          content:
-            application/json:
-              schema: {}
+        "204":
+          description: Revoked (also when it was already gone).
         default:
           description: An error
           headers:
@@ -5154,13 +5160,18 @@ paths:
       operationId: getMeSignin
       tags: [sign-in]
       x-portcullis-listener: people
-      x-portcullis-schema: todo
+      summary: The caller's Sign-in page
+      description: >-
+        Caller only. refresh=1 re-reads the inventory first (at most once
+        per 10 s per caller; otherwise ignored).
+      parameters:
+        - {name: refresh, in: query, required: false, schema: {type: string, enum: ["1"]}}
       responses:
         "200":
-          description: OK (schema todo)
+          description: The caller's methods, certificates, apps and limits.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/MySignIn"}
         default:
           description: An error
           headers:
@@ -5174,20 +5185,18 @@ paths:
       operationId: putMeSigninAuthenticatorsByCredentialIdLabel
       tags: [sign-in]
       x-portcullis-listener: people
-      x-portcullis-schema: todo
+      summary: Rename one of the caller's authenticator apps
+      description: 404 another's or not an authenticator app, 409 a duplicate name, 400 a bad name.
       parameters:
         - {name: credentialId, in: path, required: true, schema: {type: string}}
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
-            schema: {}
+            schema: {$ref: "#/components/schemas/SignInLabelBody"}
       responses:
-        "200":
-          description: OK (schema todo)
-          content:
-            application/json:
-              schema: {}
+        "204":
+          description: Renamed.
         default:
           description: An error
           headers:
@@ -5201,18 +5210,21 @@ paths:
       operationId: postMeSigninBrowserCertificates
       tags: [sign-in]
       x-portcullis-listener: people
-      x-portcullis-schema: todo
+      summary: Create one of the caller's browser certificates (shown once)
+      description: >-
+        A fresh sign-in with a passkey or YubiKey (cert_fresh). The answer is
+        no-store and the only place the .p12 and its password ever appear.
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
-            schema: {}
+            schema: {$ref: "#/components/schemas/BrowserCertBody"}
       responses:
         "200":
-          description: OK (schema todo)
+          description: The .p12 and its password, shown once.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/BrowserCertAnswer"}
         default:
           description: An error
           headers:
@@ -5226,15 +5238,13 @@ paths:
       operationId: deleteMeSigninCertificatesBySerial
       tags: [sign-in]
       x-portcullis-listener: people
-      x-portcullis-schema: todo
+      summary: Revoke one of the caller's browser certificates
+      description: A YubiKey certificate or someone else's is 404.
       parameters:
         - {name: serial, in: path, required: true, schema: {type: string}}
       responses:
-        "200":
-          description: OK (schema todo)
-          content:
-            application/json:
-              schema: {}
+        "204":
+          description: Revoked.
         default:
           description: An error
           headers:
@@ -5248,13 +5258,17 @@ paths:
       operationId: getMeSigninHistory
       tags: [sign-in]
       x-portcullis-listener: people
-      x-portcullis-schema: todo
+      summary: The caller's sign-in history
+      description: Newest first, ?limit= (1–100, default 50) per page, ?before= the previous page's next.
+      parameters:
+        - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 100}}
+        - {name: before, in: query, required: false, schema: {type: string}}
       responses:
         "200":
-          description: OK (schema todo)
+          description: One page.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/HistoryPage"}
         default:
           description: An error
           headers:
@@ -5268,20 +5282,18 @@ paths:
       operationId: putMeSigninPasskeysByCredentialIdLabel
       tags: [sign-in]
       x-portcullis-listener: people
-      x-portcullis-schema: todo
+      summary: Rename one of the caller's passkeys
+      description: 404 another's or not a passkey, 409 a duplicate name, 400 a bad name.
       parameters:
         - {name: credentialId, in: path, required: true, schema: {type: string}}
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
-            schema: {}
+            schema: {$ref: "#/components/schemas/SignInLabelBody"}
       responses:
-        "200":
-          description: OK (schema todo)
-          content:
-            application/json:
-              schema: {}
+        "204":
+          description: Renamed.
         default:
           description: An error
           headers:
@@ -5295,18 +5307,16 @@ paths:
       operationId: putMeSigninPassword
       tags: [sign-in]
       x-portcullis-listener: people
-      x-portcullis-schema: todo
+      summary: Set or change the caller's password
+      description: A fresh sign-in (the proof flat in the body); signs the caller out of their other sessions.
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
-            schema: {}
+            schema: {$ref: "#/components/schemas/OwnPasswordBody"}
       responses:
-        "200":
-          description: OK (schema todo)
-          content:
-            application/json:
-              schema: {}
+        "204":
+          description: Saved.
         default:
           description: An error
           headers:
@@ -5319,13 +5329,11 @@ paths:
       operationId: deleteMeSigninPassword
       tags: [sign-in]
       x-portcullis-listener: people
-      x-portcullis-schema: todo
+      summary: Remove the caller's password
+      description: Signs the caller out everywhere.
       responses:
-        "200":
-          description: OK (schema todo)
-          content:
-            application/json:
-              schema: {}
+        "204":
+          description: Removed.
         default:
           description: An error
           headers:
@@ -5339,18 +5347,21 @@ paths:
       operationId: postMeSigninYubikeyCertificateRenew
       tags: [sign-in]
       x-portcullis-listener: people
-      x-portcullis-schema: todo
+      summary: Renew the caller's YubiKey certificate from a request
+      description: >-
+        The browser must present the current YubiKey certificate (403
+        otherwise); no fresh sign-in. The PEM is a certificate, not a secret.
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
-            schema: {}
+            schema: {$ref: "#/components/schemas/CSRBody"}
       responses:
         "200":
-          description: OK (schema todo)
+          description: The new certificate.
           content:
             application/json:
-              schema: {}
+              schema: {$ref: "#/components/schemas/RenewedCertAnswer"}
         default:
           description: An error
           headers:
@@ -12362,6 +12373,10 @@ components:
         status: {type: string, enum: [active, voided, unconfirmed]}
         voided_reason: {type: string}
         state: {type: string, enum: [active, unconfirmed, reset_by_restore, provider_changed]}
+        voided_on:
+          type: string
+          format: date
+          description: The day of the provider change (YYYY-MM-DD, UTC); set only with state provider_changed.
       required: [id, label, created_at, expires_at, last_used, status, state]
     PersonMailView:
       type: object
@@ -12371,6 +12386,109 @@ components:
         aliases: {type: array, items: {type: string}}
         passwords: {type: array, items: {$ref: "#/components/schemas/MailPasswordView"}}
       required: [addresses, aliases, passwords]
+    MyMailView:
+      type: object
+      description: GET /api/me/mail (hub.MyMailView); never a secret.
+      additionalProperties: false
+      properties:
+        addresses: {type: array, items: {type: string}}
+        server: {type: string}
+        imaps: {type: integer}
+        submissions: {type: integer}
+        submission: {type: integer}
+        username: {type: string}
+        passwords: {type: array, items: {$ref: "#/components/schemas/MailPasswordView"}}
+        max_passwords: {type: integer, description: The most active mail passwords a person may have.}
+      required: [addresses, server, imaps, submissions, submission, username, passwords, max_passwords]
+    MailPasswordCreateBody:
+      type: object
+      additionalProperties: false
+      properties:
+        label: {type: string}
+        expiry: {type: string, enum: [none, 90d, 1y]}
+        code: {type: string}
+        code_verifier: {type: string}
+        nonce: {type: string}
+      required: [label, expiry, code, code_verifier, nonce]
+    CreatedMailPasswordAnswer:
+      type: object
+      description: A new mail password (no-store). The only place the password ever appears.
+      additionalProperties: false
+      properties:
+        id: {type: string}
+        password: {type: string, format: password, description: The mail password, shown once.}
+        mobileconfig_b64:
+          type: string
+          format: byte
+          description: An Apple configuration profile carrying the password (base64), shown once.
+      required: [id, password, mobileconfig_b64]
+    MySignIn:
+      type: object
+      description: GET /api/me/signin (hub.MySignIn), the caller's own Sign-in page.
+      additionalProperties: false
+      properties:
+        user: {type: string}
+        methods: {type: array, items: {$ref: "#/components/schemas/SignInMethodRow"}}
+        certificates: {type: array, items: {$ref: "#/components/schemas/SignInCertRow"}}
+        apps: {type: array, items: {$ref: "#/components/schemas/SignInAppNeed"}}
+        limits: {$ref: "#/components/schemas/LimitsView"}
+        active_browser_certs: {type: integer}
+        add_stronger: {type: boolean}
+        fresh_auth: {oneOf: [{$ref: "#/components/schemas/FreshAuthInfo"}, {type: "null"}]}
+        account_url: {type: string, description: 'The account page where passkeys are added; "" = no link.'}
+        cert_fresh: {type: array, items: {type: string}}
+        cert_fresh_refusal: {type: string}
+        max_authenticators: {type: integer}
+      required: [user, methods, certificates, apps, limits, active_browser_certs, add_stronger, fresh_auth, account_url,
+        cert_fresh, cert_fresh_refusal, max_authenticators]
+    BrowserCertBody:
+      type: object
+      additionalProperties: false
+      properties:
+        days: {type: integer, minimum: 1}
+        code: {type: string}
+        code_verifier: {type: string}
+        nonce: {type: string}
+      required: [days, code, code_verifier, nonce]
+    BrowserCertAnswer:
+      type: object
+      description: A new browser certificate (no-store). The only place the .p12 and its password ever appear.
+      additionalProperties: false
+      properties:
+        p12: {type: string, format: byte, description: The PKCS#12 file (base64), shown once.}
+        password: {type: string, format: password, description: The .p12's password, shown once.}
+        filename: {type: string}
+        certificate: {$ref: "#/components/schemas/SignInCertRow"}
+      required: [p12, password, filename, certificate]
+    CSRBody:
+      type: object
+      additionalProperties: false
+      properties:
+        csr: {type: string, description: A PEM certificate request.}
+      required: [csr]
+    RenewedCertAnswer:
+      type: object
+      additionalProperties: false
+      properties:
+        certificate: {type: string, description: The PEM certificate (not a secret).}
+        serial: {type: string}
+        not_after: {type: string, format: date-time}
+      required: [certificate, serial, not_after]
+    OwnPasswordBody:
+      type: object
+      additionalProperties: false
+      properties:
+        password: {type: string, format: password, writeOnly: true}
+        code: {type: string}
+        code_verifier: {type: string}
+        nonce: {type: string}
+      required: [password, code, code_verifier, nonce]
+    SignInLabelBody:
+      type: object
+      additionalProperties: false
+      properties:
+        label: {type: string, maxLength: 64}
+      required: [label]
     ImpersonationStartBody:
       type: object
       additionalProperties: false

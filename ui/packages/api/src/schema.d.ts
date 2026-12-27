@@ -2936,6 +2936,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * The caller's mail settings, addresses and mail passwords
+         * @description Caller only (contract §5.1 "Mail passwords"); the same 404 for anyone not in mail_users and while mail is off. Never a secret.
+         */
         get: operations["getMeMail"];
         put?: never;
         post?: never;
@@ -2954,6 +2958,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Create one of the caller's mail passwords (shown once)
+         * @description A fresh sign-in under the people core template (the proof flat in the body). 409 "at most 5 mail passwords: revoke one first" at the limit. The answer is no-store and the only place the password ever appears (contract §5.1 "Mail passwords").
+         */
         post: operations["postMeMailPasswords"];
         delete?: never;
         options?: never;
@@ -2971,6 +2979,10 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
+        /**
+         * Revoke one of the caller's mail passwords
+         * @description No fresh sign-in (it only removes access); another person's id is 404.
+         */
         delete: operations["deleteMeMailPasswordsById"];
         options?: never;
         head?: never;
@@ -2984,6 +2996,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * The caller's Sign-in page
+         * @description Caller only. refresh=1 re-reads the inventory first (at most once per 10 s per caller; otherwise ignored).
+         */
         get: operations["getMeSignin"];
         put?: never;
         post?: never;
@@ -3001,6 +3017,10 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
+        /**
+         * Rename one of the caller's authenticator apps
+         * @description 404 another's or not an authenticator app, 409 a duplicate name, 400 a bad name.
+         */
         put: operations["putMeSigninAuthenticatorsByCredentialIdLabel"];
         post?: never;
         delete?: never;
@@ -3018,6 +3038,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Create one of the caller's browser certificates (shown once)
+         * @description A fresh sign-in with a passkey or YubiKey (cert_fresh). The answer is no-store and the only place the .p12 and its password ever appear.
+         */
         post: operations["postMeSigninBrowserCertificates"];
         delete?: never;
         options?: never;
@@ -3035,6 +3059,10 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
+        /**
+         * Revoke one of the caller's browser certificates
+         * @description A YubiKey certificate or someone else's is 404.
+         */
         delete: operations["deleteMeSigninCertificatesBySerial"];
         options?: never;
         head?: never;
@@ -3048,6 +3076,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * The caller's sign-in history
+         * @description Newest first, ?limit= (1–100, default 50) per page, ?before= the previous page's next.
+         */
         get: operations["getMeSigninHistory"];
         put?: never;
         post?: never;
@@ -3065,6 +3097,10 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
+        /**
+         * Rename one of the caller's passkeys
+         * @description 404 another's or not a passkey, 409 a duplicate name, 400 a bad name.
+         */
         put: operations["putMeSigninPasskeysByCredentialIdLabel"];
         post?: never;
         delete?: never;
@@ -3081,8 +3117,16 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
+        /**
+         * Set or change the caller's password
+         * @description A fresh sign-in (the proof flat in the body); signs the caller out of their other sessions.
+         */
         put: operations["putMeSigninPassword"];
         post?: never;
+        /**
+         * Remove the caller's password
+         * @description Signs the caller out everywhere.
+         */
         delete: operations["deleteMeSigninPassword"];
         options?: never;
         head?: never;
@@ -3098,6 +3142,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Renew the caller's YubiKey certificate from a request
+         * @description The browser must present the current YubiKey certificate (403 otherwise); no fresh sign-in. The PEM is a certificate, not a secret.
+         */
         post: operations["postMeSigninYubikeyCertificateRenew"];
         delete?: never;
         options?: never;
@@ -7640,11 +7688,108 @@ export interface components {
             voided_reason?: string;
             /** @enum {string} */
             state: "active" | "unconfirmed" | "reset_by_restore" | "provider_changed";
+            /**
+             * Format: date
+             * @description The day of the provider change (YYYY-MM-DD, UTC); set only with state provider_changed.
+             */
+            voided_on?: string;
         };
         PersonMailView: {
             addresses: string[];
             aliases: string[];
             passwords: components["schemas"]["MailPasswordView"][];
+        };
+        /** @description GET /api/me/mail (hub.MyMailView); never a secret. */
+        MyMailView: {
+            addresses: string[];
+            server: string;
+            imaps: number;
+            submissions: number;
+            submission: number;
+            username: string;
+            passwords: components["schemas"]["MailPasswordView"][];
+            /** @description The most active mail passwords a person may have. */
+            max_passwords: number;
+        };
+        MailPasswordCreateBody: {
+            label: string;
+            /** @enum {string} */
+            expiry: "none" | "90d" | "1y";
+            code: string;
+            code_verifier: string;
+            nonce: string;
+        };
+        /** @description A new mail password (no-store). The only place the password ever appears. */
+        CreatedMailPasswordAnswer: {
+            id: string;
+            /**
+             * Format: password
+             * @description The mail password
+             */
+            password: string;
+            /**
+             * Format: byte
+             * @description An Apple configuration profile carrying the password (base64), shown once.
+             */
+            mobileconfig_b64: string;
+        };
+        /** @description GET /api/me/signin (hub.MySignIn), the caller's own Sign-in page. */
+        MySignIn: {
+            user: string;
+            methods: components["schemas"]["SignInMethodRow"][];
+            certificates: components["schemas"]["SignInCertRow"][];
+            apps: components["schemas"]["SignInAppNeed"][];
+            limits: components["schemas"]["LimitsView"];
+            active_browser_certs: number;
+            add_stronger: boolean;
+            fresh_auth: components["schemas"]["FreshAuthInfo"] | null;
+            /** @description The account page where passkeys are added; "" = no link. */
+            account_url: string;
+            cert_fresh: string[];
+            cert_fresh_refusal: string;
+            max_authenticators: number;
+        };
+        BrowserCertBody: {
+            days: number;
+            code: string;
+            code_verifier: string;
+            nonce: string;
+        };
+        /** @description A new browser certificate (no-store). The only place the .p12 and its password ever appear. */
+        BrowserCertAnswer: {
+            /**
+             * Format: byte
+             * @description The PKCS#12 file (base64)
+             */
+            p12: string;
+            /**
+             * Format: password
+             * @description The .p12's password
+             */
+            password: string;
+            filename: string;
+            certificate: components["schemas"]["SignInCertRow"];
+        };
+        CSRBody: {
+            /** @description A PEM certificate request. */
+            csr: string;
+        };
+        RenewedCertAnswer: {
+            /** @description The PEM certificate (not a secret). */
+            certificate: string;
+            serial: string;
+            /** Format: date-time */
+            not_after: string;
+        };
+        OwnPasswordBody: {
+            /** Format: password */
+            password: string;
+            code: string;
+            code_verifier: string;
+            nonce: string;
+        };
+        SignInLabelBody: {
+            label: string;
         };
         ImpersonationStartBody: {
             reason: string;
@@ -16315,13 +16460,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The mail section. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["MyMailView"];
                 };
             };
             /** @description An error */
@@ -16344,19 +16489,19 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": components["schemas"]["MailPasswordCreateBody"];
             };
         };
         responses: {
-            /** @description OK (schema todo) */
-            200: {
+            /** @description The new password, shown once. */
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["CreatedMailPasswordAnswer"];
                 };
             };
             /** @description An error */
@@ -16383,14 +16528,12 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
-            200: {
+            /** @description Revoked (also when it was already gone). */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": unknown;
-                };
+                content?: never;
             };
             /** @description An error */
             default: {
@@ -16407,20 +16550,22 @@ export interface operations {
     };
     getMeSignin: {
         parameters: {
-            query?: never;
+            query?: {
+                refresh?: "1";
+            };
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The caller's methods, certificates, apps and limits. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["MySignIn"];
                 };
             };
             /** @description An error */
@@ -16445,20 +16590,18 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": components["schemas"]["SignInLabelBody"];
             };
         };
         responses: {
-            /** @description OK (schema todo) */
-            200: {
+            /** @description Renamed. */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": unknown;
-                };
+                content?: never;
             };
             /** @description An error */
             default: {
@@ -16480,19 +16623,19 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": components["schemas"]["BrowserCertBody"];
             };
         };
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The .p12 and its password, shown once. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["BrowserCertAnswer"];
                 };
             };
             /** @description An error */
@@ -16519,14 +16662,12 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
-            200: {
+            /** @description Revoked. */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": unknown;
-                };
+                content?: never;
             };
             /** @description An error */
             default: {
@@ -16543,20 +16684,23 @@ export interface operations {
     };
     getMeSigninHistory: {
         parameters: {
-            query?: never;
+            query?: {
+                limit?: number;
+                before?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
+            /** @description One page. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["HistoryPage"];
                 };
             };
             /** @description An error */
@@ -16581,20 +16725,18 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": components["schemas"]["SignInLabelBody"];
             };
         };
         responses: {
-            /** @description OK (schema todo) */
-            200: {
+            /** @description Renamed. */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": unknown;
-                };
+                content?: never;
             };
             /** @description An error */
             default: {
@@ -16616,20 +16758,18 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": components["schemas"]["OwnPasswordBody"];
             };
         };
         responses: {
-            /** @description OK (schema todo) */
-            200: {
+            /** @description Saved. */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": unknown;
-                };
+                content?: never;
             };
             /** @description An error */
             default: {
@@ -16653,14 +16793,12 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK (schema todo) */
-            200: {
+            /** @description Removed. */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": unknown;
-                };
+                content?: never;
             };
             /** @description An error */
             default: {
@@ -16682,19 +16820,19 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": components["schemas"]["CSRBody"];
             };
         };
         responses: {
-            /** @description OK (schema todo) */
+            /** @description The new certificate. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["RenewedCertAnswer"];
                 };
             };
             /** @description An error */
