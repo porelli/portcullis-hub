@@ -8,7 +8,9 @@
  * restarted?): checking its outcome every 3 s… up to 30 min", while
  * revokeOutcome() asks GET /api/servers every 3 s for at most 30 min.
  * Then the note says the outcome's text in its tone (success, warning,
- * error: OUTCOME_TONE). The note is role="status" throughout.
+ * error: OUTCOME_TONE). When the client refuses another reload
+ * (ReloadRefusedError) the note says so instead, in the error tone. The note
+ * is role="status" throughout.
  *
  * It only GETs: the revoke is never sent again (a repeated revoke needs a
  * new fresh sign-in, from a click). Unmounted, it stops: no read after.
@@ -19,6 +21,7 @@
  */
 import * as React from 'react';
 import { AlertTriangle, CheckCircle2, XCircle } from 'lucide-react';
+import { ReloadRefusedError } from '@portcullis/api';
 import { cn } from '@portcullis/ui';
 import { revokeOutcome, type RevokeDeps, type RevokeOutcome } from '../../../lib/hub-settings/servers/revoke-outcome';
 import { readServers } from '../../../lib/hub-settings/servers/queries';
@@ -50,6 +53,8 @@ class Stopped extends Error {}
 
 export function RevokeWatch({ id, name, listed, onEnd, sleep, now }: RevokeWatchProps) {
   const [outcome, setOutcome] = React.useState<RevokeOutcome | null>(null);
+  // The client refused to reload again: no read can answer, so say why.
+  const [refused, setRefused] = React.useState('');
   const onEndRef = React.useRef(onEnd);
   React.useEffect(() => {
     onEndRef.current = onEnd;
@@ -88,7 +93,10 @@ export function RevokeWatch({ id, name, listed, onEnd, sleep, now }: RevokeWatch
         setOutcome(o);
         onEndRef.current?.(o);
       },
-      () => {} // stopped
+      // Stopped (unmounted), or the refused reload.
+      (e: unknown) => {
+        if (!stopped && e instanceof ReloadRefusedError) setRefused(e.message);
+      }
     );
     return () => {
       stopped = true;
@@ -99,13 +107,13 @@ export function RevokeWatch({ id, name, listed, onEnd, sleep, now }: RevokeWatch
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const tone = OUTCOME_TONE[outcome ? outcome.tone : 'warn'];
+  const tone = OUTCOME_TONE[outcome ? outcome.tone : refused ? 'danger' : 'warn'];
   const Icon = tone.Icon;
   return (
     <div role="status" data-srv-lost={id} className={cn('flex items-start gap-2 rounded-md border px-3 py-2 text-sm', tone.cls)}>
       <Icon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-      {outcome ? (
-        <p className="min-w-0 [overflow-wrap:anywhere]">{outcome.text}</p>
+      {outcome || refused ? (
+        <p className="min-w-0 [overflow-wrap:anywhere]">{outcome ? outcome.text : refused}</p>
       ) : (
         <p className="min-w-0 [overflow-wrap:anywhere]">
           <b>The answer to the revoke of {name} was lost</b> (the Hub restarted?): checking its outcome every 3 s…{' '}

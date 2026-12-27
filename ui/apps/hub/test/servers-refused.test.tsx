@@ -1,13 +1,14 @@
 /**
- * A refused reload on Settings → Servers: the enrolment op reads no more, a
- * tab return included. A file of its own: the client's refusal is final for
- * the page (the module's state).
+ * A refused reload on Settings → Servers: the enrolment op reads no more (a
+ * tab return included) and the lost revoke's note says why. A file of its
+ * own: the client's refusal is final for the page (the module's state).
  */
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import * as React from 'react';
-import { act, cleanup, renderHook } from '@testing-library/react';
+import { act, cleanup, render, renderHook, screen } from '@testing-library/react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { mockApi, newQueryClient } from '../../../packages/ui/test/session-fixture';
+import { RevokeWatch } from '../components/hub-settings/servers/revoke-watch';
 import { useEnrolmentOp } from '../lib/hub-settings/servers/queries';
 
 let visibility: DocumentVisibilityState = 'visible';
@@ -51,5 +52,15 @@ describe('after a refused reload', () => {
     await setVisibility('hidden');
     await setVisibility('visible');
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('<RevokeWatch> says why instead of waiting', async () => {
+    mockApi({ 'GET /api/servers': signedOut });
+    render(<RevokeWatch id="n3" name="Attic Pi" listed />);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10_000);
+    });
+    expect(screen.getByRole('status')).toHaveTextContent(/reloading didn.t help/);
+    expect(screen.getByRole('status')).not.toHaveTextContent('checking its outcome');
   });
 });
