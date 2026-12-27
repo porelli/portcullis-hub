@@ -368,7 +368,7 @@ func TestLiveOpLinksMapToRoutes(t *testing.T) {
 			}
 			continue
 		}
-		route, params, ok := uiroute.FromHash(h)
+		route, params, ok := uiroute.FromHash(strings.TrimPrefix(h, "#"))
 		if !ok {
 			t.Fatalf("%s: %s has no new-UI route", k, h)
 		}

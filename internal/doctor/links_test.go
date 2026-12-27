@@ -13,6 +13,15 @@ import (
 	"github.com/portcullis/hub/internal/uiroute"
 )
 
+// hashOf is l's old hash with its '#' (route builds it without), "" for
+// none: the form LinkHashPattern and the cases below use.
+func hashOf(l Link) string {
+	if h := l.route(); h != "" {
+		return "#" + h
+	}
+	return ""
+}
+
 // TestLinkRoute: a link's hash is built only from parts that validate;
 // anything else drops the link (contract §14.5 "Links").
 func TestLinkRoute(t *testing.T) {
@@ -47,7 +56,7 @@ func TestLinkRoute(t *testing.T) {
 		{Link{}, ""},
 	}
 	for _, c := range cases {
-		if got := c.l.route(); got != c.want {
+		if got := hashOf(c.l); got != c.want {
 			t.Errorf("%+v → %q, want %q", c.l, got, c.want)
 		}
 	}
@@ -102,7 +111,7 @@ func TestDefaultLinks(t *testing.T) {
 		finishLink(&f)
 		got := ""
 		if f.Link != nil {
-			got = f.Link.route()
+			got = hashOf(*f.Link)
 		}
 		if got != c.want {
 			t.Errorf("%s %v → %q, want %q", c.f.Kind, c.f.Instances, got, c.want)
@@ -135,7 +144,7 @@ func TestMailProviderRefusedLink(t *testing.T) {
 	r := Run(&Inputs{Now: mailNow, Mail: &MailIn{Wired: true, Instance: "stalwart", Main: "example.org", Refused: "changed"}}, nil)
 	for _, f := range r.Findings {
 		if f.Kind == KindMailProviderRefused {
-			if f.Link == nil || f.Link.route() != "#apps/stalwart/mail" || f.Link.Open == nil || f.Link.Open.Route != "/apps/instance/" ||
+			if f.Link == nil || f.Link.route() != "apps/stalwart/mail" || f.Link.Open.Route != "/apps/instance/" ||
 				!maps.Equal(f.Link.Open.Params, map[string]string{"id": "stalwart", "tab": "mail"}) {
 				t.Errorf("link = %+v", f.Link)
 			}
@@ -150,16 +159,16 @@ func TestMailProviderRefusedLink(t *testing.T) {
 func TestEveryLinkHashShape(t *testing.T) {
 	re := regexp.MustCompile(LinkHashPattern)
 	for p := range linkPages {
-		if h := (Link{Page: p}).route(); !re.MatchString(h) {
+		if h := hashOf(Link{Page: p}); !re.MatchString(h) {
 			t.Errorf("page %s → %q doesn't match %s", p, h, LinkHashPattern)
 		}
 	}
 	for tab := range linkTabs {
-		if h := (Link{Instance: "a-b1", Tab: tab}).route(); !re.MatchString(h) {
+		if h := hashOf(Link{Instance: "a-b1", Tab: tab}); !re.MatchString(h) {
 			t.Errorf("tab %s → %q doesn't match", tab, h)
 		}
 	}
-	if h := (Link{Instance: "a", Option: "x_y.z-1"}).route(); !re.MatchString(h) {
+	if h := hashOf(Link{Instance: "a", Option: "x_y.z-1"}); !re.MatchString(h) {
 		t.Errorf("option → %q doesn't match", h)
 	}
 	for _, bad := range []string{"#apps/A", "#apps/a/settings/<x>", "#settings/domains", "javascript:x", "#apps/a/b/c/d", "https://x/#apps/a"} {
@@ -251,13 +260,13 @@ func TestLinkOpenRouteAndLabel(t *testing.T) {
 			}
 			continue
 		}
-		if f.Link == nil || f.Link.Open == nil {
+		if f.Link == nil || f.Link.Open.Route == "" {
 			t.Errorf("%+v → link %+v", c.l, f.Link)
 			continue
 		}
 		o := f.Link.Open
 		if o.Route != c.want.Route || !maps.Equal(o.Params, c.want.Params) || o.Label != c.want.Label {
-			t.Errorf("%+v → open %+v, want %+v", c.l, *o, *c.want)
+			t.Errorf("%+v → open %+v, want %+v", c.l, o, *c.want)
 		}
 	}
 }

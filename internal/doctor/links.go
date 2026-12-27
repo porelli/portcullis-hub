@@ -53,28 +53,26 @@ var linkPages = map[string]bool{
 	PageBackups: true, PageBackupsCore: true,
 }
 
-// linkAppsPrefix: an instance page's hash, after its '#'.
-const linkAppsPrefix = "apps/"
-
 var (
 	linkInstanceRe = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 	linkOptionRe   = regexp.MustCompile(`^[A-Za-z0-9_.-]{1,128}$`)
 )
 
-// route is l's old-UI hash ("#apps/<id>/<tab>", "#settings/mail", …),
-// the key uiroute.FromHash maps to its new-UI route (openOf), or "" when
-// a part doesn't validate (the link is then dropped).
+// route is l's old-UI hash without its '#' ("apps/<id>/<tab>",
+// "settings/mail", …: legacy.json's key), which uiroute.FromHash maps to
+// its new-UI route (openOf), or "" when a part doesn't validate (the link
+// is then dropped). It is never answered.
 func (l Link) route() string {
 	if l.Page != "" {
 		if l.Instance != "" || l.Option != "" || l.Tab != "" || !linkPages[l.Page] {
 			return ""
 		}
-		return "#" + l.Page
+		return l.Page
 	}
 	if len(l.Instance) > 64 || !linkInstanceRe.MatchString(l.Instance) {
 		return ""
 	}
-	base := "#" + linkAppsPrefix + l.Instance
+	base := "apps/" + l.Instance
 	switch {
 	case l.Option != "":
 		if (l.Tab != "" && l.Tab != "settings") || !linkOptionRe.MatchString(l.Option) {
@@ -105,11 +103,12 @@ func finishLink(f *Finding) {
 		f.Link = nil
 		return
 	}
-	l.Open = openOf(h)
-	if l.Open == nil {
+	o := openOf(h)
+	if o == nil {
 		f.Link = nil
 		return
 	}
+	l.Open = *o
 	f.Link = &l
 }
 
@@ -129,15 +128,14 @@ var (
 	}
 )
 
-// openOf is hash (one Route built) as a new-UI route, labelled as the old
+// openOf is h (one route built) as a new-UI route, labelled as the old
 // page's linkOf did: "Open <page>", "Open setting" for an option, "Open
 // <Tab> tab", else "Open app". nil: no route (TestEveryLinkHasARoute).
-func openOf(hash string) *uiroute.Link {
-	route, params, ok := uiroute.FromHash(hash)
+func openOf(h string) *uiroute.Link {
+	route, params, ok := uiroute.FromHash(h)
 	if !ok {
 		return nil
 	}
-	h := strings.TrimPrefix(hash, "#")
 	p := strings.Split(h, "/")
 	var label string
 	switch {

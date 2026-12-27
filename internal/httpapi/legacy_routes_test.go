@@ -1,7 +1,9 @@
 package httpapi
 
 import (
+	"crypto/sha256"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -52,6 +54,32 @@ type emittedEntry struct {
 	Hash  string `json:"hash"`
 	From  string `json:"from"`
 	WasAt string `json:"was_at"`
+}
+
+// legacyEmittedSHA256 pins legacy-emitted.json. The file was frozen at the
+// cutover (Plan 11 Task 5) from the old Hub's collectors while web/ still
+// existed: it is never regenerated, and this pin (and the counts below)
+// are never edited — a change here means the list of old links that must
+// keep landing was rewritten.
+const (
+	legacyEmittedSHA256 = "ee43695a5bbccae8d0ea050651149bfa9039536d19251ebb5bab68362ff5775c"
+	legacyEmittedHub    = 26
+	legacyEmittedPeople = 5
+)
+
+// TestLegacyEmittedFrozen: legacy-emitted.json is the frozen file, byte
+// for byte, with its 26 Hub and 5 people hashes.
+func TestLegacyEmittedFrozen(t *testing.T) {
+	b, err := os.ReadFile(filepath.Join("..", "..", "ui", "packages", "routes", "legacy-emitted.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := fmt.Sprintf("%x", sha256.Sum256(b)); got != legacyEmittedSHA256 {
+		t.Errorf("legacy-emitted.json changed (sha256 %s, frozen %s): it is never regenerated or edited", got, legacyEmittedSHA256)
+	}
+	if h, p := len(frozenEmitted(t, "hub")), len(frozenEmitted(t, "people")); h != legacyEmittedHub || p != legacyEmittedPeople {
+		t.Errorf("legacy-emitted.json has %d hub / %d people hashes, frozen %d / %d", h, p, legacyEmittedHub, legacyEmittedPeople)
+	}
 }
 
 // frozenEmitted is legacy-emitted.json's hashes landing on from's root

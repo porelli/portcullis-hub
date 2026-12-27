@@ -31,10 +31,9 @@ describe('legacy.json', () => {
     }
   });
 
-  it("every target marked 'built' has its page in the app's export source", () => {
+  it("every target has its page in the app's export source", () => {
     for (const app of ['hub', 'people'] as const) {
-      for (const [path, state] of Object.entries(ROUTES[app])) {
-        if (state !== 'built') continue;
+      for (const path of Object.keys(ROUTES[app])) {
         expect(existsSync(join(__dirname, '..', '..', 'apps', app, 'app', path, 'page.tsx')), `${app} ${path}`).toBe(true);
       }
     }
@@ -59,8 +58,10 @@ describe('legacy-emitted.json (every hash the old Hub handed out, frozen)', () =
   const probe = (h: string) => h.replace(/^usage\/x$/, 'usage/storage').replace(/^access\/x$/, 'access/vpn');
 
   it('lists the Hub and people hashes, each with where it was built', () => {
-    expect(EMITTED.filter((e) => e.from === 'hub').length).toBeGreaterThanOrEqual(10);
-    expect(EMITTED.filter((e) => e.from === 'people').length).toBeGreaterThanOrEqual(5);
+    // Frozen at the cutover, never regenerated (Go pins its sha256:
+    // TestLegacyEmittedFrozen).
+    expect(EMITTED.filter((e) => e.from === 'hub').length).toBe(26);
+    expect(EMITTED.filter((e) => e.from === 'people').length).toBe(5);
     for (const e of EMITTED) {
       expect(e.hash, JSON.stringify(e)).not.toMatch(/^#/);
       expect(e.was_at, JSON.stringify(e)).toMatch(/^(web|internal)\/.+:\d+$/);

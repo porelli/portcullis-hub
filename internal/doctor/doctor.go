@@ -63,8 +63,9 @@ type Link struct {
 	// Instance, Option and Tab are empty).
 	Page string `json:"page,omitempty"`
 	// Open: the new-UI route and its label, set by Run from the validated
-	// parts (links.go route, then openOf); the only link field answered.
-	Open *uiroute.Link `json:"open,omitempty"`
+	// parts (links.go route, then openOf); the only link field answered,
+	// always set (finishLink drops a link without one).
+	Open uiroute.Link `json:"open"`
 }
 
 // Finding is one thing the doctor found.

@@ -189,7 +189,8 @@ describe('doctor model', () => {
     expect(linkOf(open('/nope/'))).toBeNull();
     expect(linkOf(open('javascript:alert(1)'))).toBeNull();
     expect(linkOf(open('https://evil.example/backups/'))).toBeNull();
-    expect(linkOf(finding({ link: { instance: 'immich', option: '' } }))).toBeNull();
+    // The Hub always sends open (it drops a link without one); a malformed answer still gives no link.
+    expect(linkOf(finding({ link: { instance: 'immich', option: '' } as DoctorFinding['link'] }))).toBeNull();
     expect(linkOf(finding({}))).toBeNull();
   });
 });

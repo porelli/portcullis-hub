@@ -8975,7 +8975,7 @@ export interface components {
             option: string;
             tab?: string;
             page?: string;
-            open?: components["schemas"]["RouteLink"];
+            open: components["schemas"]["RouteLink"];
         };
         /** @description A new-UI page (a fixed export path plus query parameters) and its label (uiroute.Link). */
         RouteLink: {

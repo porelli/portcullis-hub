@@ -68,13 +68,13 @@ var table = []entry{
 	e(`^settings(?:/([a-z]+))?$`, "/settings/?section=$1"),
 }
 
-// FromHash maps a hash the Hub emits ("#apps/x/settings", "#usage/storage",
-// …) to its route, exactly as ui/packages/routes/legacy.json does: a `$N`
-// parameter takes capture N, and an empty capture drops the parameter.
-// false: not a known hash.
-func FromHash(hash string) (route string, params map[string]string, ok bool) {
-	h, found := strings.CutPrefix(hash, "#")
-	if !found || h == "" {
+// FromHash maps an old hash without its '#' (legacy.json's key:
+// "apps/x/settings", "usage/storage", …) to its route, exactly as
+// ui/packages/routes/legacy.json does: a `$N` parameter takes capture N,
+// and an empty capture drops the parameter. false: not a known hash (a
+// leading '#' is not part of one).
+func FromHash(h string) (route string, params map[string]string, ok bool) {
+	if h == "" {
 		return "", nil, false
 	}
 	for _, en := range table {

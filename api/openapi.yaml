@@ -14092,7 +14092,7 @@ components:
         tab: {type: string}
         page: {type: string}
         open: {$ref: "#/components/schemas/RouteLink"}
-      required: [instance, option]
+      required: [instance, option, open]
     RouteLink:
       type: object
       description: A new-UI page (a fixed export path plus query parameters) and its label (uiroute.Link).
