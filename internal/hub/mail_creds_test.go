@@ -669,3 +669,63 @@ func TestRestoreReconcileNeverDelaysRemoval(t *testing.T) {
 		t.Fatalf("after the background reconcile: %q", r)
 	}
 }
+
+// TestMailPasswordState: state is status and voided_reason as one code;
+// status and voided_reason are what they were.
+func TestMailPasswordState(t *testing.T) {
+	f, _, _ := newMailCredFixture(t)
+	ctx := context.Background()
+	root := &directory.Caller{User: "root", Admin: true}
+	byID := func(v *PersonMailView, id string) MailPasswordView {
+		t.Helper()
+		for _, p := range v.Passwords {
+			if p.ID == id {
+				return p
+			}
+		}
+		t.Fatalf("no row %s in %+v", id, v.Passwords)
+		return MailPasswordView{}
+	}
+	c := f.create(t, "alice", "phone")
+	v, err := f.h.PersonMail(ctx, root, "alice")
+	if p := byID(v, c.ID); err != nil || p.State != MailPasswordActive || p.Status != "active" || p.VoidedReason != "" {
+		t.Fatalf("active = %+v %v", p, err)
+	}
+	f.mc.Lock(func(s *mailprovidertest.Server) { s.Down = true })
+	v, _ = f.h.PersonMail(ctx, root, "alice")
+	if p := byID(v, c.ID); p.State != MailPasswordUnconfirmed || p.Status != "unconfirmed" {
+		t.Fatalf("unconfirmed = %+v", p)
+	}
+	f.mc.Lock(func(s *mailprovidertest.Server) { s.Down = false })
+	f.mc.DropCreds("alice")
+	later := time.Now().UTC().Add(time.Hour)
+	f.mc.Lock(func(s *mailprovidertest.Server) { s.StatusV.RestoredAt = &later })
+	v, _ = f.h.PersonMail(ctx, root, "alice")
+	if p := byID(v, c.ID); p.State != MailPasswordResetByRestore || p.Status != "voided" || p.VoidedReason != "reset by a restore" {
+		t.Fatalf("restore = %+v", p)
+	}
+	// A provider change: the row's reason set as the switch sets it.
+	on := time.Date(2026, 11, 20, 9, 0, 0, 0, time.UTC)
+	uuid := ""
+	f.h.mu.Lock()
+	for i, r := range f.h.st.MailCredentials["alice"] {
+		if r.ID == c.ID {
+			f.h.st.MailCredentials["alice"][i].Reason = state.MailCredentialReasonProviderChanged
+			f.h.st.MailCredentials["alice"][i].RevokedAt = &on
+			uuid = r.UUID
+		}
+	}
+	f.h.mu.Unlock()
+	seen := false
+	for _, p := range f.h.MailPasswords("alice", uuid) {
+		if p.ID == c.ID {
+			seen = true
+			if p.State != MailPasswordProviderChanged || p.Status != "voided" || p.VoidedReason != "the mail server changed on 2026-11-20: create a new mail password" {
+				t.Fatalf("provider changed = %+v", p)
+			}
+		}
+	}
+	if !seen {
+		t.Fatal("the provider-changed row isn't listed")
+	}
+}

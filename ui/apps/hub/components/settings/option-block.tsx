@@ -63,7 +63,8 @@ export interface OptionBlockProps {
 /** A gid_from path option is each person's own folder: never a shared folder (F34), so no pick. */
 const perPersonTree = (o: OptionView): boolean => !!(o.folder && o.folder.runs_as && o.folder.runs_as.gid_from);
 
-function VerifiedEmail({ o, draft }: { o: OptionView; draft: Draft }) {
+/** Exported for its test (verified-email.test.tsx: the old TestVerifiedEmailPanelJS). */
+export function VerifiedEmail({ o, draft }: { o: OptionView; draft: Draft }) {
   const pop = draft.panel.population || { count: 0 };
   const none = pop.no_verified_email || [];
   return (
@@ -82,7 +83,10 @@ function VerifiedEmail({ o, draft }: { o: OptionView; draft: Draft }) {
       ) : (
         <>
           <div className="text-sm text-warn-text">
-            {plural(none.length, 'member', 'members') + ' ' + (none.length === 1 ? 'has' : 'have') + " no verified email and can't have an account."}
+            {plural(none.length, 'member', 'members') +
+              ' ' +
+              (none.length === 1 ? 'has' : 'have') +
+              " no verified email and can't have an account."}
           </div>
           <details className="text-sm">
             <summary className="cursor-pointer" style={{ minHeight: 'var(--pc-touch)' }}>
@@ -107,7 +111,12 @@ function VerifiedEmail({ o, draft }: { o: OptionView; draft: Draft }) {
 }
 
 /** The old instanceInner: the editor, then the default's hint or *Use default*. */
-function InstanceValue({ o, draft, dispatch, onInvalid }: Pick<OptionBlockProps, 'o' | 'draft' | 'dispatch' | 'onInvalid'>) {
+function InstanceValue({
+  o,
+  draft,
+  dispatch,
+  onInvalid,
+}: Pick<OptionBlockProps, 'o' | 'draft' | 'dispatch' | 'onInvalid'>) {
   // A reset to the default drops a half-typed text too: the editor is new.
   const [mount, setMount] = React.useState(0);
   const v = draft.values[o.key];
@@ -133,7 +142,9 @@ function InstanceValue({ o, draft, dispatch, onInvalid }: Pick<OptionBlockProps,
         className="block min-w-0 flex-1"
       />
       {isDefault ? (
-        <span className="text-sm text-text-muted">{o.default_display ? 'template default (' + o.default_display + ')' : 'not set'}</span>
+        <span className="text-sm text-text-muted">
+          {o.default_display ? 'template default (' + o.default_display + ')' : 'not set'}
+        </span>
       ) : (
         o.default !== undefined && (
           <Button
@@ -158,7 +169,21 @@ function InstanceValue({ o, draft, dispatch, onInvalid }: Pick<OptionBlockProps,
 }
 
 function Inner(p: OptionBlockProps) {
-  const { id, o, draft, dispatch, errors, onInvalid, onFolder, folderNotes, saving, preview, previewError, usage, onEntriesChanged } = p;
+  const {
+    id,
+    o,
+    draft,
+    dispatch,
+    errors,
+    onInvalid,
+    onFolder,
+    folderNotes,
+    saving,
+    preview,
+    previewError,
+    usage,
+    onEntriesChanged,
+  } = p;
   const sc = scopeOf(o);
   if (sc === 'person' || sc === 'group') {
     // The option's own refusal shows in its frame (data-err-for), the rows' at their rows.
@@ -197,7 +222,16 @@ function Inner(p: OptionBlockProps) {
     for (const [k, msg] of Object.entries(errors)) if (k.startsWith(o.key + '/')) recErrors[k] = msg;
     return (
       <>
-        <RecordsGroup id={id} o={o} draft={draft} dispatch={dispatch} errors={recErrors} onFolder={onFolder} onInvalid={onInvalid} saving={saving} />
+        <RecordsGroup
+          id={id}
+          o={o}
+          draft={draft}
+          dispatch={dispatch}
+          errors={recErrors}
+          onFolder={onFolder}
+          onInvalid={onInvalid}
+          saving={saving}
+        />
         {Object.entries(folderNotes)
           .filter(([k, n]) => n && k.startsWith(o.key + '/'))
           .map(([k, n]) => (

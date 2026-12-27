@@ -1,0 +1,29 @@
+{
+  "enabled": true,
+  "user": "bob",
+  "host_groups": [
+    {
+      "id": "lab",
+      "label": "Lab machines",
+      "accounts": ["bob"],
+      "sudo": false,
+      "hosts": ["build-runner-of-the-very-long-named-lab-for-overflow-checks-001", "nas"],
+      "until": "2026-12-22T19:40:00Z"
+    }
+  ],
+  "certificates": [
+    {
+      "time": "2026-12-22T11:40:00Z",
+      "user": "bob",
+      "host_group": "lab",
+      "serial": "52",
+      "key_fp": "SHA256:Rr8XbN3vR1mT6yW0aLs4Hd9JkP2cE5uGf7iOz8x7fK2",
+      "principals": ["bob"],
+      "valid_before": "2026-12-22T19:40:00Z",
+      "flow": "pkce",
+      "addr": "198.51.100.40"
+    }
+  ],
+  "commands": ["portcullis login example.org", "portcullis ssh-config --install"],
+  "download": "https://github.com/porelli/portcullis-hub/releases"
+}

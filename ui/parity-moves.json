@@ -50,5 +50,9 @@
   "people.<domain> (Plan 9) | test `TestSignInEditorMarksCodeOnly`": {
     "to": "Settings (Plan 7)",
     "why": "Settings → Sign-in rule editor"
+  },
+  "people.<domain> (Plan 9) | test `TestVerifiedEmailPanelJS`": {
+    "to": "Apps, Marketplace, instance pages (Plan 3)",
+    "why": "settings.js's verified_email option on the instance Settings tab"
   }
 }

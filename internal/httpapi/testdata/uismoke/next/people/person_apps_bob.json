@@ -1,0 +1,27 @@
+{
+  "apps": [
+    { "instance": "nextcloud-family", "name": "Nextcloud (family)", "via": [{ "group": "family", "until": null }], "until": null },
+    { "instance": "jellyfin", "name": "Jellyfin", "via": [], "until": null }
+  ],
+  "values": [
+    {
+      "instance": "nextcloud-family",
+      "app": "Nextcloud (family)",
+      "key": "quota",
+      "label": "Storage quota",
+      "value": "50 GB",
+      "from": "family",
+      "from_groups": ["family"]
+    },
+    {
+      "instance": "nextcloud-family",
+      "app": "Nextcloud (family)",
+      "key": "locale",
+      "label": "Language",
+      "value": "it",
+      "from": "default",
+      "from_groups": [],
+      "from_note": "default"
+    }
+  ]
+}

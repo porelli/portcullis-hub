@@ -90,6 +90,32 @@ export type DirectoryView = components['schemas']['DirectoryView'];
 export type DirectoryGroup = components['schemas']['DirectoryGroup'];
 export type DirectoryUser = components['schemas']['DirectoryUser'];
 
+// The person page (Plan 9b; contract §9.5–§9.8, §19.9).
+/** A user in GET /api/directory's non-admin view (DirectoryPeopleView). */
+export type DirectoryPeopleUser = components['schemas']['DirectoryPeopleUser'];
+/** A directory user's can: what the caller may do to them (a hint; the Hub still refuses). */
+export type PersonCan = components['schemas']['PersonCan'];
+/** GET /api/directory/users/{u}/signin and what the caller may do there. */
+export type PersonSignIn = components['schemas']['PersonSignIn'];
+export type HelpCan = components['schemas']['HelpCan'];
+export type SignInMethodRow = components['schemas']['SignInMethodRow'];
+export type SignInPasskeyRow = components['schemas']['SignInPasskeyRow'];
+export type SignInAuthenticatorRow = components['schemas']['SignInAuthenticatorRow'];
+export type SignInCertRow = components['schemas']['SignInCertRow'];
+export type SignInAppNeed = components['schemas']['SignInAppNeed'];
+/** POST /api/directory/users/{u}/impersonation: body and answer. */
+export type ImpersonationStartBody = components['schemas']['ImpersonationStartBody'];
+export type StartedImpersonation = components['schemas']['StartedImpersonation'];
+/** GET /api/directory/users/{u}/apps. */
+export type PersonAppsView = components['schemas']['PersonAppsView'];
+export type PersonApp = components['schemas']['PersonApp'];
+export type PersonValue = components['schemas']['PersonValue'];
+/** GET /api/directory/users/{u}/mail. */
+export type PersonMailView = components['schemas']['PersonMailView'];
+export type MailPasswordView = components['schemas']['MailPasswordView'];
+/** GET /api/directory/audit: an entry with the fields the Hub reads from it (§9.5; HistoryEntry is the sign-in history's). */
+export type DirHistoryEntry = components['schemas']['DirHistoryEntry'];
+
 // The instance page (Plan 3b).
 /** GET /api/templates/logs/{id}: structured lines, text only. */
 export type LogsView = components['schemas']['LogsView'];
@@ -708,10 +734,34 @@ function parseBy(header: string | null): InUseRef[] | undefined {
 }
 
 /** err with the refusal headers' facts: the header kind when it has none, and by. */
-function withHeaders(err: ApiError, kind: string | undefined, by: InUseRef[] | undefined): ApiError {
-  if (err.kind === undefined && kind !== undefined) err.kind = kind;
-  if (by) err.by = by;
+function withHeaders(err: ApiError, h: RefusalHeaders): ApiError {
+  if (err.kind === undefined && h.kind !== undefined) err.kind = h.kind;
+  if (err.code === undefined && h.code !== undefined) err.code = h.code;
+  if (h.by) err.by = h.by;
   return err;
+}
+
+/** What a refusal's headers say (contract §5.1): each only when well formed. */
+interface RefusalHeaders {
+  kind?: string;
+  code?: string;
+  by?: InUseRef[];
+}
+
+/** The header naming a refusal's machine code (contract §5.1). */
+const ERROR_CODE_HEADER = 'X-Portcullis-Error-Code';
+/** A well-formed refusal code. */
+const ERROR_CODE = /^[a-z_]{1,32}$/;
+
+/** The refusal headers of r, each dropped when malformed. */
+function refusalHeaders(r: Response): RefusalHeaders {
+  const kind = r.headers.get(ERROR_KIND_HEADER);
+  const code = r.headers.get(ERROR_CODE_HEADER);
+  return {
+    kind: kind !== null && ERROR_KIND.test(kind) ? kind : undefined,
+    code: code !== null && ERROR_CODE.test(code) ? code : undefined,
+    by: parseBy(r.headers.get(ERROR_BY_HEADER)),
+  };
 }
 
 const HINT_ACTIONS: ReadonlySet<string> = new Set<HintAction>(['ports', 'settings']);
@@ -807,10 +857,10 @@ export async function unwrap<T>(response: FetchResult): Promise<T> {
   const contentType = httpResponse.headers.get('content-type') || '';
   // A refusal's kind is its X-Portcullis-Error-Kind header (contract
   // §5.1), only when it is a well-formed kind (a JSON body's error_kind
-  // comes first); its users are X-Portcullis-Error-By's valid refs.
-  const kindHeader = httpResponse.headers.get(ERROR_KIND_HEADER);
-  const kind = kindHeader !== null && ERROR_KIND.test(kindHeader) ? kindHeader : undefined;
-  const by = parseBy(httpResponse.headers.get(ERROR_BY_HEADER));
+  // comes first); its users are X-Portcullis-Error-By's valid refs; its
+  // code X-Portcullis-Error-Code's when the body names none.
+  const hdr = refusalHeaders(httpResponse);
+  const kind = hdr.kind;
 
   // For JSON responses, try to extract {error, error_kind}
   if (contentType.includes('application/json')) {
@@ -820,7 +870,7 @@ export async function unwrap<T>(response: FetchResult): Promise<T> {
       // Check if it's a JSON response that openapi-fetch successfully parsed
       const errorBody = response.error as any;
       if (errorBody && typeof errorBody === 'object' && ('error' in errorBody || isRecordBody(errorBody))) {
-        throw withHeaders(jsonApiError(errorBody, status), kind, by);
+        throw withHeaders(jsonApiError(errorBody, status), hdr);
       }
       // If it's a SyntaxError (malformed JSON), report it as such
       if (errorBody instanceof SyntaxError) {
@@ -833,7 +883,7 @@ export async function unwrap<T>(response: FetchResult): Promise<T> {
       const clone = httpResponse.clone();
       const body = await clone.json();
       if (body && typeof body === 'object' && ('error' in body || isRecordBody(body))) {
-        throw withHeaders(jsonApiError(body, status), kind, by);
+        throw withHeaders(jsonApiError(body, status), hdr);
       }
     } catch (err) {
       // Body was already consumed or invalid JSON
@@ -856,7 +906,7 @@ export async function unwrap<T>(response: FetchResult): Promise<T> {
   // Error schema, but a text body arrives as a string).
   const rawError: unknown = response.error;
   if (typeof rawError === 'string') {
-    throw withHeaders(new ApiError(rawError.trim().substring(0, MAX_MESSAGE) || generic, status, kind), kind, by);
+    throw withHeaders(new ApiError(rawError.trim().substring(0, MAX_MESSAGE) || generic, status, kind), hdr);
   }
   let text: string;
   try {
@@ -864,7 +914,7 @@ export async function unwrap<T>(response: FetchResult): Promise<T> {
   } catch {
     throw new ApiError('Could not read error response', status);
   }
-  throw withHeaders(new ApiError(text.trim().substring(0, MAX_MESSAGE) || generic, status, kind), kind, by);
+  throw withHeaders(new ApiError(text.trim().substring(0, MAX_MESSAGE) || generic, status, kind), hdr);
 }
 
 /** The header naming a text/plain refusal's kind (contract §5.1). */

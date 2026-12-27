@@ -48,7 +48,19 @@ export const FIELDS: Field[] = [
   },
 ];
 
-export const USERS: User[] = [
+// Plan 9b's server-computed rights: the list never reads them, so none.
+const NO_CAN: User['can'] = {
+  edit: false,
+  mark_verified: false,
+  delete: false,
+  add_to_group: false,
+  invite: false,
+  sign_in: false,
+  apps: false,
+  history: false,
+};
+
+const RAW_USERS: Omit<User, 'can'>[] = [
   {
     username: 'alice',
     display_name: 'Alice Martin',
@@ -153,6 +165,8 @@ export const USERS: User[] = [
     keycloak: kc(1, { required_actions: ['webauthn-register-passwordless'] }),
   },
 ];
+
+export const USERS: User[] = RAW_USERS.map((u) => ({ ...u, can: NO_CAN }));
 
 const group = (name: string, extra: Partial<Group> = {}): Group => ({
   name,
