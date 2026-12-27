@@ -13,7 +13,17 @@
  * Polls pause while the tab is hidden.
  */
 import { useQuery, type QueryClient } from '@tanstack/react-query';
-import { api, requestJSON, unwrap, SessionLostError, type HAView, type OpRecord, type ServerDetail, type ServersPage } from '@portcullis/api';
+import {
+  api,
+  requestJSON,
+  unwrap,
+  ReloadRefusedError,
+  SessionLostError,
+  type HAView,
+  type OpRecord,
+  type ServerDetail,
+  type ServersPage,
+} from '@portcullis/api';
 import { useDocumentVisible, usePoll } from '@portcullis/ui';
 import { isSafePollUrl } from '../../../components/op/op-endpoints';
 import { invalidateSettingsCounts } from '../attention';
@@ -72,7 +82,8 @@ export function useEnrolmentOp(poll: string | undefined | null, open: boolean) {
   return useQuery({
     queryKey: ['servers-enrol-op', poll],
     queryFn: () => requestJSON<OpRecord>(poll!),
-    enabled: open && safe && visible,
+    // A refused reload is final: an enabled read again (the tab back) would start another.
+    enabled: (q) => open && safe && visible && !(q.state.error instanceof ReloadRefusedError),
     retry: false,
     gcTime: 0,
     refetchOnWindowFocus: false,
