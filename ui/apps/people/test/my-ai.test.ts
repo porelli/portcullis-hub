@@ -143,6 +143,16 @@ describe('Connect your AI models', () => {
       kind: 'other',
       words: '<img src=x>',
     });
+    // A write timeout after its request's allow (after: 'allow'): the answer was cut off, not refused.
+    const wt = { decision: 'deny:write_timeout', decision_kind: 'deny' as const, deny_code: 'write_timeout' };
+    expect(decisionOf(line({ ...wt, after: 'allow' }))).toEqual({
+      kind: 'cut_off',
+      words: 'answer cut off: the client stopped reading',
+    });
+    expect(decisionOf(line(wt))).toEqual({ kind: 'deny', words: 'refused: write timeout' });
+    expect(
+      decisionOf(line({ decision: 'deny:timeout', decision_kind: 'deny', deny_code: 'timeout', after: 'allow' }))
+    ).toEqual({ kind: 'deny', words: 'refused: timeout' });
     expect(lineName(line({}))).toBe('nextcloud__list_files');
     expect(lineName(line({ instance: '', tool: 'my_apps' }))).toBe('my_apps');
     expect(lineName(line({ tool: '', method: 'tools/list' }))).toBe('tools/list');

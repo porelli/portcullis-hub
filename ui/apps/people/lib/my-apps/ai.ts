@@ -103,7 +103,11 @@ export function coverage(apps: AIApp[]): { covered: string[]; separate: string[]
 /** A companion's access in words. */
 export const MODES: Readonly<Record<string, string>> = { read_write: 'read and write', read_only: 'read only' };
 
-export type DecisionKind = 'allow' | 'confirm' | 'deny' | 'rate_limited' | 'other';
+/** cut_off is the UI's own: a deny:write_timeout with after 'allow' (§15.8), never a decision_kind. */
+export type DecisionKind = 'allow' | 'confirm' | 'deny' | 'rate_limited' | 'other' | 'cut_off';
+
+/** A deny:write_timeout after its request's allow: the answer was cut off, not refused. */
+export const CUT_OFF_WORDS = 'answer cut off: the client stopped reading';
 
 export interface Decision {
   kind: DecisionKind;
@@ -133,6 +137,7 @@ export function kindOfDecision(decision: string): { kind: DecisionKind; denyCode
 /** An activity line's decision in words, from decision_kind / deny_code (the split only without them). */
 export function decisionOf(line: Pick<AccessLine, 'decision' | 'confirmation_id'> & Partial<AccessLine>): Decision {
   const raw = String(line.decision ?? '');
+  if (raw === 'deny:write_timeout' && line.after === 'allow') return { kind: 'cut_off', words: CUT_OFF_WORDS };
   let kind: DecisionKind;
   let denyCode: string;
   if (line.decision_kind === undefined || line.decision_kind === null) {

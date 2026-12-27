@@ -41,8 +41,8 @@ export function useAIActivity(id: string) {
   });
 }
 
-function Decision({ d }: { d: string }) {
-  const w = decisionWord(d);
+function Decision({ d, after }: { d: string; after?: string }) {
+  const w = decisionWord(d, after);
   return <ToneBadge tone={w.tone}>{w.word}</ToneBadge>;
 }
 
@@ -96,7 +96,7 @@ export function AIActivity({ id }: { id: string }) {
                 <What r={r} />
               </TableCell>
               <TableCell>
-                <Decision d={r.decision} />
+                <Decision d={r.decision} after={r.after} />
               </TableCell>
             </TableRow>
           ))}
@@ -115,7 +115,7 @@ export function AIActivity({ id }: { id: string }) {
             </div>
             <What r={r} />
             <div>
-              <Decision d={r.decision} />
+              <Decision d={r.decision} after={r.after} />
             </div>
           </li>
         ))}

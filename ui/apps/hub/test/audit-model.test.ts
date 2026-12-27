@@ -80,6 +80,13 @@ describe('audit model', () => {
     expect(decisionWords('weird')).toEqual({ word: 'weird', variant: 'secondary' });
     expect(decisionWords('')).toEqual({ word: '', variant: 'secondary' });
     for (const d of ['allow', 'confirm:x', 'deny:y']) expect(decisionWords(d).word).not.toMatch(/[✓✗⏸]/);
+    // A write timeout after its request's allow (after: 'allow'): the answer was cut off, not denied.
+    expect(decisionWords('deny:write_timeout', 'allow')).toEqual({
+      word: 'answer cut off: the client stopped reading',
+      variant: 'warn',
+    });
+    expect(decisionWords('deny:write_timeout')).toEqual({ word: 'denied: write_timeout', variant: 'danger' });
+    expect(decisionWords('deny:timeout', 'allow')).toEqual({ word: 'denied: timeout', variant: 'danger' });
   });
 
   it('what an AI request did: instance__tool, the tool, or the method', () => {

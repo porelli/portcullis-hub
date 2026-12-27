@@ -128,7 +128,7 @@ function Outcome({ it }: { it: AuditItem }) {
     const l = it.line;
     return (
       <div className="min-w-0">
-        <WordBadge w={decisionWords(l.decision)} />
+        <WordBadge w={decisionWords(l.decision, l.after)} />
         {l.upstream_status ? <div className={MUTED}>app answered {String(l.upstream_status)}</div> : null}
       </div>
     );
@@ -209,7 +209,7 @@ function AccessCard({ l, when }: { l: AccessLine; when: string }) {
         <Mono className="min-w-0 flex-1 break-all font-semibold">{accessWhat(l)}</Mono>
       </div>
       <div data-audit-line="" className="mt-1">
-        <WordBadge w={decisionWords(l.decision)} />
+        <WordBadge w={decisionWords(l.decision, l.after)} />
       </div>
       <div data-audit-line="" className={L2}>
         {who}

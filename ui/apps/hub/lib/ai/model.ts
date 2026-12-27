@@ -99,6 +99,16 @@ export interface ActivityRow {
   /** The companion and the way in, under What. */
   via: string;
   decision: string;
+  /** The line's after (§15.8): 'allow' on a deny:write_timeout whose answer was cut off. */
+  after?: string;
+}
+
+/** A deny:write_timeout after its request's allow (the line's after = 'allow'): not a refusal. */
+export const CUT_OFF_WORDS = 'answer cut off: the client stopped reading';
+
+/** d and after are the write timeout that followed the request's allow. */
+export function cutOff(d: string, after: string | undefined): boolean {
+  return d === 'deny:write_timeout' && after === 'allow';
 }
 
 /** An access-log line as the table shows it: no person or client still has its words (Review Focus 4). */
@@ -110,12 +120,14 @@ export function activityRow(e: AccessLine): ActivityRow {
     what: e.tool ? e.instance + '__' + e.tool : e.method,
     via: [e.companion, e.via].filter(Boolean).join(' · '),
     decision: e.decision,
+    after: e.after,
   };
 }
 
-/** A decision as a word badge, never colour alone (the old PortcullisAI.decision). */
-export function decisionWord(d: string): { word: string; tone: Tone } {
+/** A decision as a word badge, never colour alone (the old PortcullisAI.decision); after: the line's after. */
+export function decisionWord(d: string, after?: string): { word: string; tone: Tone } {
   d = String(d || '');
+  if (cutOff(d, after)) return { word: CUT_OFF_WORDS, tone: 'warn' };
   if (d === 'allow') return { word: '✓ allowed', tone: 'ok' };
   if (d === 'rate_limited') return { word: 'rate limited', tone: 'warn' };
   if (d.startsWith('confirm:')) return { word: '⏸ waiting for confirmation', tone: 'info' };

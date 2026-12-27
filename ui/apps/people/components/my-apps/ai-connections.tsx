@@ -147,6 +147,7 @@ const MARKS: Record<DecisionKind, { tone: Tone; icon?: React.ComponentType<{ cla
   deny: { tone: 'bad', icon: X },
   rate_limited: { tone: 'bad', icon: X },
   other: { tone: 'off' },
+  cut_off: { tone: 'warn' },
 };
 
 function Line({ l, at }: { l: AccessLine; at: (iso: string) => string }) {
