@@ -74,7 +74,10 @@ describe('mail passwords', () => {
     delete (missing as Partial<MailPasswordView>).state;
     expect(passwordStateWords(missing)).toEqual({ word: 'unknown', tone: 'off' });
     expect(isActive(missing)).toBe(false);
-    expect(passwordStateWords(pw({ state: 'x' as MailPasswordView['state'] }))).toEqual({ word: 'unknown', tone: 'off' });
+    expect(passwordStateWords(pw({ state: 'x' as MailPasswordView['state'] }))).toEqual({
+      word: 'unknown',
+      tone: 'off',
+    });
     expect(isActive(pw({ state: 'x' as MailPasswordView['state'] }))).toBe(false);
   });
 });
