@@ -12,7 +12,7 @@ type Group = components['schemas']['DirectoryGroup'];
 export type Uses = components['schemas']['GroupUsesView'];
 
 const extra = (username: string, more: Partial<User> = {}): User => ({
-  ...USERS[0],
+  ...(USERS[0] as User),
   username,
   display_name: '',
   email: '',

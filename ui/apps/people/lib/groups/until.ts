@@ -35,7 +35,8 @@ function wallMs(ms: number, zone: string): number {
   for (const part of format(zone).formatToParts(new Date(ms))) {
     if (part.type !== 'literal') p[part.type] = Number(part.value);
   }
-  return Date.UTC(p.year, p.month - 1, p.day, p.hour % 24, p.minute, p.second);
+  const n = (k: string) => p[k] ?? 0;
+  return Date.UTC(n('year'), n('month') - 1, n('day'), n('hour') % 24, n('minute'), n('second'));
 }
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -63,7 +64,7 @@ export function hubLocalToISO(v: string, zone: string, nowMs = Date.now()): stri
   if (!s) return null;
   const m = LOCAL.exec(s);
   if (!m) throw new Error(PICK_FUTURE);
-  const [y, mo, d, h, mi, sec] = m.slice(1).map((x) => Number(x || 0));
+  const [y = 0, mo = 0, d = 0, h = 0, mi = 0, sec = 0] = m.slice(1).map((x) => Number(x || 0));
   const want = Date.UTC(y, mo - 1, d, h, mi, sec);
   const back = new Date(want);
   if (back.getUTCMonth() !== mo - 1 || back.getUTCDate() !== d || h > 23 || mi > 59) throw new Error(PICK_FUTURE);

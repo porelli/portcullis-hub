@@ -20,7 +20,7 @@ describe('group rows', () => {
       'portcullis-hub',
     ]);
     expect(by.alice).toEqual({ user: 'alice', marks: ['rule'], notes: [], acts: ['keepout'] });
-    expect(by.bob.marks).toEqual(['rule']);
+    expect(by.bob?.marks).toEqual(['rule']);
     expect(by.carol).toEqual({
       user: 'carol',
       marks: ['hand', 'ending'],
@@ -121,7 +121,7 @@ describe('group rows', () => {
       ['dana', ['remove']],
     ]);
     // The service user is locked anywhere.
-    expect(groupRows(group('x', { members: ['portcullis-hub'] }), dir, true, day)[0].acts).toEqual([]);
+    expect(groupRows(group('x', { members: ['portcullis-hub'] }), dir, true, day)[0]?.acts).toEqual([]);
     // Anyone but an administrator: names only, whatever the group.
     for (const g of [NEXTCLOUD_GROUP, FAMILY_GROUP]) {
       const rs = groupRows(g, dir, false, day);
