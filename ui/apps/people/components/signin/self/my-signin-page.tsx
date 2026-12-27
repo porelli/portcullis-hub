@@ -33,6 +33,7 @@ import { RenameSheet } from './rename-sheet';
 import { BrowserCertSheet } from './browser-cert-sheet';
 import { OnceDialog, type OnceAnswer } from './once-dialog';
 import { CSRSheet } from '../csr-sheet';
+import { MyMailCard } from '../../mail/my-mail-card';
 import { confirmRemoveAuthenticator, useAuthenticatorAction, type AuthNote } from './authenticators';
 import { AppsNeed } from '../apps-need';
 import { VPNCard } from '../vpn-card';
@@ -56,12 +57,7 @@ const CARD = 'min-w-0 space-y-3 rounded-lg border border-border bg-surface p-4';
 
 export type Status = { text: string; warn?: boolean };
 
-export interface MySignInPageProps {
-  /** The mail card (Task 6's slot), given whether the page is read-only. */
-  mail?: (readOnly: boolean) => React.ReactNode;
-}
-
-export function MySignInPage({ mail }: MySignInPageProps = {}) {
+export function MySignInPage() {
   const session = useSession();
   const readOnlyBy = session.impersonation?.admin || '';
   const { q, markRefresh, reload } = useSelfView();
@@ -256,7 +252,7 @@ export function MySignInPage({ mail }: MySignInPageProps = {}) {
         </section>
       )}
 
-      {mail?.(!!readOnlyBy)}
+      <MyMailCard readOnly={!!readOnlyBy} freshAuth={view?.fresh_auth} />
 
       <div className="grid min-w-0 gap-4 md:grid-cols-2">
         <section aria-labelledby="msi-vpn-h" className={CARD}>

@@ -1552,5 +1552,21 @@
   "people.<domain> (Plan 9) | hook `data-msi-dlg-status`": "ui/apps/people/components/signin/self/once-dialog.test.tsx::one blob link, the password once, revoked after the click",
   "people.<domain> (Plan 9) | confirm `'The password won\\'t be shown again — close?'`": "ui/apps/people/components/signin/self/once-dialog.test.tsx::Escape asks; Keep it open keeps; Close drops everything",
   "people.<domain> (Plan 9) | hook `data-msi-mailsecret`": "ui/apps/people/components/signin/self/once-dialog.test.tsx::mail: the password, the settings and the Apple profile",
-  "people.<domain> (Plan 9) | value `data-msi-act=\"yk-renew\"`": "ui/apps/people/components/signin/self/self-actions.test.tsx::renew opens the CSR sheet without a window"
+  "people.<domain> (Plan 9) | value `data-msi-act=\"yk-renew\"`": "ui/apps/people/components/signin/self/self-actions.test.tsx::renew opens the CSR sheet without a window",
+  "people.<domain> (Plan 9) | test `TestMySignInMailSection`": "ui/apps/people/components/mail/my-mail-card.test.tsx::settings, addresses, passwords and their states; Create hidden at the limit",
+  "people.<domain> (Plan 9) | hook `data-msi-mail`": "ui/apps/people/components/mail/my-mail-card.test.tsx::settings, addresses, passwords and their states; Create hidden at the limit",
+  "people.<domain> (Plan 9) | hook `data-msi-mail-body`": "ui/apps/people/components/mail/my-mail-card.test.tsx::settings, addresses, passwords and their states; Create hidden at the limit",
+  "people.<domain> (Plan 9) | hook `data-msi-mailpw`": "ui/apps/people/components/mail/my-mail-card.test.tsx::settings, addresses, passwords and their states; Create hidden at the limit",
+  "people.<domain> (Plan 9) | hook `data-mail-id`": "ui/apps/people/components/mail/my-mail-card.test.tsx::settings, addresses, passwords and their states; Create hidden at the limit",
+  "people.<domain> (Plan 9) | hook `data-mail-label`": "ui/apps/people/components/mail/my-mail-card.test.tsx::settings, addresses, passwords and their states; Create hidden at the limit",
+  "people.<domain> (Plan 9) | value `data-msi-act=\"mail-revoke\"`": "ui/apps/people/components/mail/my-mail-card.test.tsx::revoke asks with Cancel focused, then DELETE",
+  "people.<domain> (Plan 9) | confirm `'Revoke the mail password “' + label + '”? Mail apps using it stop at once.'`": "ui/apps/people/components/mail/my-mail-card.test.tsx::revoke asks with Cancel focused, then DELETE",
+  "people.<domain> (Plan 9) | value `data-msi-act=\"mail-create\"`": "ui/apps/people/components/mail/my-mail-card.test.tsx::settings, addresses, passwords and their states; Create hidden at the limit",
+  "people.<domain> (Plan 9) | value `data-msi-panel=\"mail\"`": "ui/apps/people/components/mail/my-mail-card.test.tsx::revoke asks with Cancel focused, then DELETE",
+  "people.<domain> (Plan 9) | hook `data-msi-maillabel`": "ui/apps/people/components/mail/mail-create-sheet.test.tsx::label rule, the window from the click, then the shown-once password",
+  "people.<domain> (Plan 9) | id `#msi-maillabel`": "ui/apps/people/components/mail/mail-create-sheet.test.tsx::label rule, the window from the click, then the shown-once password",
+  "people.<domain> (Plan 9) | hook `data-msi-mailexp`": "ui/apps/people/components/mail/mail-create-sheet.test.tsx::label rule, the window from the click, then the shown-once password",
+  "people.<domain> (Plan 9) | id `#msi-mailexp`": "ui/apps/people/components/mail/mail-create-sheet.test.tsx::label rule, the window from the click, then the shown-once password",
+  "people.<domain> (Plan 9) | value `data-msi-act=\"mail-create-go\"`": "ui/apps/people/components/mail/mail-create-sheet.test.tsx::label rule, the window from the click, then the shown-once password",
+  "people.<domain> (Plan 9) | fresh-auth `fresh('mail_password')` (calls PortcullisFreshAuth.start)": "ui/apps/people/components/mail/mail-create-sheet.test.tsx::label rule, the window from the click, then the shown-once password"
 }
