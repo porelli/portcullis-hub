@@ -5,7 +5,7 @@ Portcullis uses LLDAP groups to control which users can access which apps. Group
 ## Where things live
 
 People and groups are managed in one place, the people page
-`https://people.<your-domain>/` (**People** in the top navigation the Hub and
+`https://people.<your-domain>/` (**People** in the site links the Hub and
 the people page share). Whatever you start from, you end on the same view: a
 group's page is the only place membership changes.
 
@@ -17,8 +17,8 @@ apps: invite yourself as a regular person for that (see
 
 | You want to… | Go to |
 |--------------|-------|
-| See or change who is in a group | the group's page, `people.<domain>/#groups/<group>` ([Group pages](#group-pages)) |
-| Add someone to a group starting from the person | their page, `people.<domain>/#people/<name>` → **Add to group…** (opens the group's page with them picked) |
+| See or change who is in a group | the group's page, `people.<domain>/groups/?name=<group>` ([Group pages](#group-pages)) |
+| Add someone to a group starting from the person | their page, `people.<domain>/people/?name=<name>` → **Add to group…** (opens the group's page with them picked) |
 | See who has an app and why | the app's access group, linked from the Hub (instance Overview, Who gets what, Missing groups): its page |
 | Create a group | people page → **Groups** → **New group** |
 | Create the groups an enabled instance is missing | the Hub's Apps page banner, [Missing groups](hub.md#missing-groups) |
@@ -198,7 +198,7 @@ a privileged SSH grant are protected: no delegate can target them.
 
 ## Group pages
 
-`people.<domain>/#groups/<group>`: one page per group, reached from the
+`people.<domain>/groups/?name=<group>`: one page per group, reached from the
 groups list, a person's page, or any group name on the Hub. Admins see and
 use all of it; delegates and everyone else see the members read-only (names,
 and a manual group's end dates), without reasons, Used by or History.

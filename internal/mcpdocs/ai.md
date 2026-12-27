@@ -96,7 +96,7 @@ Hub's log when a client is missing from people's cards.
 ## Switching an app on
 
 Each instance page has an **AI** tab (deep link
-`#apps/<id>/ai`):
+`/apps/instance/?id=<id>&tab=ai`):
 
 ![The AI support tab](../assets/ai/ai-support-tab.png)
 

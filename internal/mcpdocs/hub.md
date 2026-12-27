@@ -10,9 +10,12 @@ membership of `lldap_admin`.
 
 ## Navigation
 
-The Hub has nine tabs under the shared navigation (Portal · Hub · People ·
-Sign-in, with "Signed in as &lt;your username&gt;" and **Sign out** on the right;
-see [Signing out](#signing-out)), in this order:
+The header shows "Hub · &lt;your domain&gt;" with the container engine
+(Docker, Podman or Kubernetes: green when the Hub verified it, amber with
+"Not verified" otherwise) and, on the right, the user menu with your
+username and **Sign out** (see [Signing out](#signing-out)). The Hub has
+nine sections, in this order, followed by the **Sites** links (Portal ·
+Hub · People · Sign-in, the same set on `people.<domain>`):
 
 - **Apps**: installed apps and their instances; **+ Add app** opens the
   [Marketplace](#marketplace) in its place
@@ -31,34 +34,38 @@ see [Signing out](#signing-out)), in this order:
 - **Settings**: [server-wide settings](#server-settings), in eight sections
 - **Audit**: [operation and access audit](#audit-log)
 
-People and groups are on `people.<domain>`, through the shared navigation's
-**People** link. The tabs are buttons: <kbd>Tab</kbd> reaches them. On a
-narrow screen (a phone) the tab bar scrolls sideways and keeps the picked
-tab in view.
+People and groups are on `people.<domain>`, through the **People** link
+under Sites. On a wide screen the sections and Sites are in a sidebar on the
+left; on a narrow screen (a phone) the menu button opens them in a drawer,
+which ends with who is signed in and **Sign out**.
 
-**Deep links.** Every view has its own address, so a link or a bookmark
-opens it directly:
+**Deep links.** Every view has its own address under `https://hub.<domain>`,
+so a link or a bookmark opens it directly:
 
 | Address | Opens |
 |---------|-------|
-| `#apps/<id>[/<tab>[/<option>]]` | an [instance page](#instance-page) at a tab (`settings/<option>` scrolls to that option) |
-| `#marketplace`, `#marketplace?filter=<category>`, `#marketplace/<template>` | the Marketplace, at a category chip (`?filter=mail`: mail servers), or with a template's detail drawer open |
-| `#updates`, `#doctor`, `#live`, `#audit` | those tabs |
-| `#backups`, `#backups?instance=<id>`, `#backups/core` | the [Backups tab](#backups-tab): every archive, the archives filtered to one instance, or scrolled to the core backup card |
-| `#usage[/<view>]` | Usage: `apps` (the default), `containers`, `storage` or `share` |
-| `#access[/ssh[/<section>]]`, `#access/vpn`, `#access/signins[?user=<name>]` | Access at SSH access (`hosts`, `hostgroups`, `grants`, `access`, `certs`), VPN devices, or a person's sign-in history |
-| `#settings[/<section>]` | Settings at `signin`, `network`, `storage`, `mail`, `ai`, `servers`, `ssh` or `sources` |
-| `#settings/network?add=<name>[&provider=<p>]`, `#settings/network?token=<name>` | the Domains forms to add a domain or replace its token (what the AI tools link to) |
-| `#settings/ai?provider=<name>&field=<field>` | a model provider's secret form |
+| `/apps/` | the [Apps list](#apps) |
+| `/apps/instance/?id=<id>[&tab=<tab>[&opt=<option>]]` | an [instance page](#instance-page) at a tab (with `tab=settings`, `opt` scrolls to that option) |
+| `/apps/marketplace/`, `?filter=<category>`, `?id=<template>` | the Marketplace, at a category chip (`?filter=mail`: mail servers), or with a template's detail drawer open |
+| `/updates/`, `/doctor/`, `/live/`, `/audit/` | those sections |
+| `/backups/`, `?instance=<id>`, `?section=core` | the [Backups tab](#backups-tab): every archive, the archives filtered to one instance, or scrolled to the core backup card |
+| `/usage/`, `?view=<view>` | Usage: `apps` (the default), `containers`, `storage` or `share` |
+| `/access/?section=ssh[&sub=<sub>]`, `?section=vpn`, `?section=signins[&user=<name>]` | Access at SSH access (`hosts`, `hostgroups`, `grants`, `access`, `certs`), VPN devices, or a person's sign-in history |
+| `/settings/?section=<section>` | Settings at `signin`, `network`, `storage`, `mail`, `ai`, `servers`, `ssh` or `sources` |
+| `/settings/?section=network&add=<name>[&provider=<p>]`, `/settings/?section=network&token=<name>` | the Domains forms to add a domain or replace its token (what the AI tools link to) |
+| `/settings/?section=ai&provider=<name>&field=<field>` | a model provider's secret form |
 
 Links the AI tools hand out use these addresses; secrets are always typed
-on the page, never passed in a link. Any other address opens Apps.
+on the page, never passed in a link. Old `#…` links (such as
+`#apps/<id>/settings`) still work: the Hub's root page redirects them to the
+addresses above. An unknown path shows the not-found page.
 
 ### Signing out
 
-**Sign out** is at the right of the shared bar on every Portcullis page:
-the portal at `https://<domain>/`, the Hub, `people.<domain>` and the
-Sign-in page. It signs out everything in this browser:
+**Sign out** is on every Portcullis page: in the user menu at the top right
+of the Hub, `people.<domain>`, the Sign-in page and the VPN page (and at
+the end of the drawer on a phone), and in the shared bar of the portal at
+`https://<domain>/`. It signs out everything in this browser:
 
 - your Portcullis sign-in (the Keycloak session), so the next app you open
   asks you to sign in again;
@@ -73,9 +80,11 @@ Apps with their own sign-in, such as Nextcloud or Gitea, keep you signed in
 until their own session ends or they check with Portcullis again. Sign out
 of those in the app itself.
 
-While you are [signed in as someone else](auth-policies.md#signing-in-as-someone-else), Sign out also
-ends that: on the people pages it stops it first, and on the portal it
-opens the Stop page.
+While you are [signed in as someone else](auth-policies.md#signing-in-as-someone-else), Sign out
+(**Stop and sign out** on the Hub, people and VPN pages) ends that too: on the people pages it stops it
+first, and on the Hub, the VPN page and the portal it opens the Stop page on
+`people.<domain>`. While it runs, the Hub's and the VPN page's banner also
+say since when and until when (in your browser's time zone).
 
 Sign out works only as the button on a Portcullis page. A link to
 `https://auth.<domain>/oauth2/sign_out` (from another site, an old
@@ -88,7 +97,7 @@ The **Apps** page lists every installed app (an app with at least one instance: 
 
 - **Drift / missing-groups / LLDAP-sweep banners** at the top (see [Drift detection](#drift-detection), [Missing groups](#missing-groups))
 - **"Installed apps"** heading with:
-    - **+ Add app** — opens the [Marketplace](#marketplace) (`#marketplace`)
+    - **+ Add app** — opens the [Marketplace](#marketplace) (`/apps/marketplace/`)
 - One **app block** per installed app, containing:
     - App icon, name, and "N instances" count
     - **+ Add instance** button (for `instances: multi` templates) — opens the [setup form](#setup-before-the-first-start)
@@ -105,7 +114,7 @@ For an instance with duplicate names (two instances of the same app with identic
 
 ## Marketplace
 
-**Apps → + Add app** (`#marketplace`) replaces the Apps list with the
+**Apps → + Add app** (`/apps/marketplace/`) replaces the Apps list with the
 Marketplace: every template from every [template source](#template-sources),
 installed or not. **← Apps** goes back.
 
@@ -144,7 +153,7 @@ The card's footer has **Install…** (not installed yet), or **in use · N
 instances**, **Show in Apps** (the Apps page filtered to that app) and, for
 `instances: multi` templates, **+ Add instance**; and **Details**.
 
-**Details** opens the app's **drawer** (`#marketplace/<template>`; Escape
+**Details** opens the app's **drawer** (`/apps/marketplace/?id=<template>`; Escape
 or **×** closes it):
 
 - **Homepage ↗** (the template's `links.website`), **Source ↗**, the
@@ -416,7 +425,7 @@ running operation, whose progress panel the UI shows
 
 ## Instance page
 
-Each instance has its own page (`#apps/<id>`, or `#apps/<id>/<tab>` for a specific tab). The page shows:
+Each instance has its own page (`/apps/instance/?id=<id>`, with `&tab=<tab>` for a specific tab). The page shows:
 
 - **Breadcrumbs**: Apps › \<App\> ›
 - **Header**: **`<App> · <label>`** (or just **`<App>`** when the label equals the app name), status pill, **Enable** / **Disable** button
@@ -426,7 +435,7 @@ Each instance has its own page (`#apps/<id>`, or `#apps/<id>/<tab>` for a specif
 
 The File sharing tab appears only for templates with `person_secret` credentials (Samba), the VPN tab only for templates with a [`vpn:` block](../guides/manifest-reference.md#vpn) (Headscale).
 
-Every instance, including the default instance, gets the same page structure, at `#apps/<id>/<tab>`.
+Every instance, including the default instance, gets the same page structure, at `/apps/instance/?id=<id>&tab=<tab>`.
 
 ### Settings
 
@@ -534,7 +543,7 @@ The **Backups** tab shows:
 - **Back up now** button
 - **Restore here** (same-instance restore) for each backup
 - **Restore as new** (restore into a new instance id, with an optional label)
-- **All backups** link (the [Backups tab](#backups-tab) filtered to this instance, `#backups?instance=<id>`)
+- **All backups** link (the [Backups tab](#backups-tab) filtered to this instance, `/backups/?instance=<id>`)
 
 See [Instance backups](#instance-backups) and [Restoring an instance](#restoring-an-instance).
 
@@ -562,7 +571,7 @@ AI tools: `list_updates`, `preview_update`, `update_instance` (a major needs you
 
 ### AI
 
-The **AI** tab (deep link `#apps/<id>/ai`) shows:
+The **AI** tab (deep link `/apps/instance/?id=<id>&tab=ai`) shows:
 
 - Whether the AI can act in this instance
 - Its companions (services the AI can call)
@@ -575,7 +584,7 @@ For AI pages (`ai-chat`), the tab also shows the configured model providers. Tem
 
 ### VPN
 
-The **VPN** tab (deep link `#apps/<id>/vpn`; templates with a `vpn:` block
+The **VPN** tab (deep link `/apps/instance/?id=<id>&tab=vpn`; templates with a `vpn:` block
 only) makes the instance a [VPN provider](vpn.md#wiring-a-marketplace-vpn):
 
 - **Use for Portcullis access** and, for a provider with a device hook, the
@@ -842,8 +851,8 @@ TLS tier the host gets, and a template can't open paths by itself.
 
 ## Access
 
-**Access** gathers who can reach what, in three sections (`#access/ssh`,
-`#access/vpn`, `#access/signins`).
+**Access** gathers who can reach what, in three sections
+(`/access/?section=ssh`, `?section=vpn`, `?section=signins`).
 
 ### SSH access
 
@@ -1391,7 +1400,7 @@ DNS panel, built from the domain's [DNS plan](../setup/dns.md#record-sets)
   too." The confirmation then has a checkbox, "I confirm turning on DNSSEC
   signing for the whole zone example.org.", and **Turn on signing** stays
   off until you tick it. The server refuses the request unless it names that
-  zone, so the old UI, a script or the AI can't sign it by accident (the
+  zone, so a script or the AI can't sign it by accident (the
   AI's request is confirmed by you in the browser). The audit entry's detail
   says `zone=example.org`. Adding a domain never signs anything.
 
@@ -1610,21 +1619,21 @@ in the Marketplace); installing it again starts a fresh instance.
 ## Settings { #server-settings }
 
 **Settings** has eight sections, each a subtab with its own address
-(`#settings/<section>`). Only the section shown is loaded, fresh on every
-visit. <kbd>Tab</kbd> reaches the subtabs; the arrow keys,
-<kbd>Home</kbd> and <kbd>End</kbd> move between them. `#settings` alone
+(`/settings/?section=<section>`). Only the section shown is loaded, fresh on
+every visit. <kbd>Tab</kbd> reaches the subtabs; the arrow keys,
+<kbd>Home</kbd> and <kbd>End</kbd> move between them. `/settings/` alone
 opens the section shown last (Sign-in at first).
 
 | Section | Address | What it holds |
 |---------|---------|---------------|
-| **Sign-in** | `#settings/signin` | Sign-in methods, templates, the default and core pages' templates, limits, signing in as someone else (below) |
-| **Network** | `#settings/network` | **Domains** ([Adding extra domains](#adding-extra-domains)), **Local networks** ([below](#local-networks)) and **VPN** (below) |
-| **Storage** | `#settings/storage` | **Shared folders** ([below](#shared-folders)) |
-| **Mail** | `#settings/mail` | [Mail](#mail) |
-| **AI** | `#settings/ai` | AI support: the master switch, AI clients, the Portcullis MCP, connection length, rate limits, allowed origins and the model providers ([AI support → Settings → AI](ai.md#settings-ai)) |
-| **Servers** | `#settings/servers` | The primary and the worker servers ([below](#servers)) |
-| **SSH** | `#settings/ssh` | Whether [SSH access](ssh-access.md) is on, the default certificate lifetime (1–12 h, 8 h at the start) and the certificate authorities' fingerprints; the mapping itself is under [Access → SSH access](#ssh-access) |
-| **Template sources** | `#settings/sources` | The git repositories the Marketplace's templates come from, their sync status, **Sync All Sources** and adding or removing one ([Template sources](#template-sources)) |
+| **Sign-in** | `/settings/?section=signin` | Sign-in methods, templates, the default and core pages' templates, limits, signing in as someone else (below) |
+| **Network** | `/settings/?section=network` | **Domains** ([Adding extra domains](#adding-extra-domains)), **Local networks** ([below](#local-networks)) and **VPN** (below) |
+| **Storage** | `/settings/?section=storage` | **Shared folders** ([below](#shared-folders)) |
+| **Mail** | `/settings/?section=mail` | [Mail](#mail) |
+| **AI** | `/settings/?section=ai` | AI support: the master switch, AI clients, the Portcullis MCP, connection length, rate limits, allowed origins and the model providers ([AI support → Settings → AI](ai.md#settings-ai)) |
+| **Servers** | `/settings/?section=servers` | The primary and the worker servers ([below](#servers)) |
+| **SSH** | `/settings/?section=ssh` | Whether [SSH access](ssh-access.md) is on, the default certificate lifetime (1–12 h, 8 h at the start) and the certificate authorities' fingerprints; the mapping itself is under [Access → SSH access](#ssh-access) |
+| **Template sources** | `/settings/?section=sources` | The git repositories the Marketplace's templates come from, their sync status, **Sync All Sources** and adding or removing one ([Template sources](#template-sources)) |
 
 ### Sign-in section
 
@@ -2148,7 +2157,7 @@ is ever a tool.
 
 ### An instance's Mail tab
 
-Every instance of a mail template has a **Mail** tab (`#apps/<id>/mail`):
+Every instance of a mail template has a **Mail** tab (`/apps/instance/?id=<id>&tab=mail`):
 
 - the warning, word for word: "This app becomes the mail server for every
   person and every mail domain. It gets public ports 25, 465, 587 and 993,
@@ -2241,7 +2250,7 @@ one place. It shows only what the Hub can see and says plainly what it
 can't. It has three sections; each loads on its own, so one that fails
 never blanks the others.
 
-**Core backups** (`#backups/core`): the [core backup](backups.md)
+**Core backups** (`/backups/?section=core`): the [core backup](backups.md)
 (`./portcullis backup`, restic with `--offsite`) as far as core records it:
 
 - **Last local backup**: when, how long ago (a backup older than 26 hours is
@@ -2276,7 +2285,7 @@ deleted instances' included, newest first:
   (`manual`, `scheduled`, `update`, `db_upgrade`, `delete`, `restore`,
   `move`, `core`) and **deleted instances only**; above the table, the
   number of archives, their size and the number of instances.
-  `#backups?instance=<id>` opens the list filtered to one instance (the
+  `/backups/?instance=<id>` opens the list filtered to one instance (the
   instance page's **All backups** link).
 - **In core backup**: `offsite` when the archive is older than the start of
   the last offsite run (and of the local copy that run uploaded), `local`
@@ -2546,7 +2555,7 @@ the page never asks the engine anything, however many people look.
   progress panel, and **Stop** ends it between targets: what was measured
   so far is kept. With the monitoring profile on, **History in Grafana ↗**
   opens the "Portcullis usage" dashboard.
-- **Share** (`#usage/share`): who uses how much of a server, as donuts.
+- **Share** (`/usage/?view=share`): who uses how much of a server, as donuts.
   See [Share](#share) below.
 
 The instance page has a **Usage** tab too: that instance's containers, 1 h
@@ -2877,14 +2886,13 @@ answers administrators only, on both listeners (403 for everyone else).
 ## Users & Groups
 
 People and groups live in **one place**: the people page,
-`https://people.<domain>/`. The Hub page and the people page share one top
-navigation: **Portal** (`https://<domain>/`), **Hub** (`https://hub.<domain>/`,
+`https://people.<domain>/`. The Hub and the people page share the same site
+links: **Portal** (`https://<domain>/`), **Hub** (`https://hub.<domain>/`,
 shown to administrators only) and **People** (`https://people.<domain>/`), with
-the current site highlighted; each page's own tabs sit below it. The Hub has no
-Users & Groups tab any more: use **People** in the navigation (old `#users…`
-links still redirect, see below). Administrators get every admin operation on
-the people page (see [Access levels](#access-levels)); the Hub itself keeps only
-the [Audit log](#audit-log) tab, which covers the whole Hub.
+the current site highlighted; each has its own sections beside them. The Hub
+has no Users & Groups section: use **People**. Administrators get every admin
+operation on the people page (see [Access levels](#access-levels)); the Hub
+itself keeps only the [Audit log](#audit-log), which covers the whole Hub.
 
 Every field that takes a person or a group (a group's **Add people**, a
 person's **Add to group…**, person fields, rule values, CSV import cells, the
@@ -2922,25 +2930,18 @@ apps** (each person's own app settings, see [My apps](#my-apps)) and
 
 | Link | Opens |
 |------|-------|
-| `people.<domain>/#groups` | the groups list |
-| `people.<domain>/#groups/<group>` | a [group's page](groups.md#group-pages), the only place membership changes |
-| `people.<domain>/#people/<name>` | a [person's page](#a-persons-page) (any spelling of the username: `#people/Carol` opens `carol`) |
-| `people.<domain>/#invite?username=&email=&display_name=&groups=` | the invite form, pre-filled (`groups` ticks only groups the directory reports as not guarding — never an administrator, permission, app admin or privileged-value group — and only for an admin) |
+| `people.<domain>/groups/` | the groups list |
+| `people.<domain>/groups/?name=<group>` | a [group's page](groups.md#group-pages), the only place membership changes |
+| `people.<domain>/people/?name=<name>` | a [person's page](#a-persons-page) (any spelling of the username: `?name=Carol` opens `carol`); `&action=password` or `&action=invite` then opens the password fallback's or the invite's prompt |
+| `people.<domain>/people/?action=new&username=&email=&display_name=&groups=` | the invite form, pre-filled (`groups` ticks only groups the directory reports as not guarding — never an administrator, permission, app admin or privileged-value group — and only for an admin) |
+| `people.<domain>/org/`, `/my-apps/`, `/setup/` | Org chart, My apps, Setup |
 
-**Old Hub links keep working.** `hub.<domain>` sends them to the people page
-(same tab, replacing the Hub's entry in the history):
-
-| Old link on `hub.<domain>` | Lands on `people.<domain>` |
-|----------------------------|----------------------------|
-| `#users` | the People list |
-| `#users/<name>` | `#people/<name>`, the person's page |
-| `#users/<name>?password`, `#users/<name>?invite` | the person's page, then the password fallback's or the invite's prompt |
-| `#users?create&<query>` | `#invite?<query>`, the invite form pre-filled |
-| `#groups`, `#groups/<group>`, `#people/<name>` | the same view |
+Old `#…` links (such as `#users/<name>` on `hub.<domain>`) still work: the
+root page of either host redirects them to these addresses.
 
 The Portcullis MCP's person forms (`create_person`, `send_invite`,
-`set_password`, the invite note of `remove_passkeys`) link to the people page
-in the same forms.
+`set_password`, the invite note of `remove_passkeys`) link to these
+addresses.
 
 ### Group names link to their pages
 
@@ -2981,7 +2982,7 @@ The groups pick lists rule-based groups too. A ticked rule-based group shows its
 
 ### A person's page
 
-`#people/<name>`: everything about one person, for everyone who can see
+`/people/?name=<name>`: everything about one person, for everyone who can see
 people (admins see all of it; others the parts their permissions allow).
 
 - **Header**: display name, username, email, custom fields (a person field
