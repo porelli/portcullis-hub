@@ -108,6 +108,10 @@ type MailPasswordView struct {
 	// active | unconfirmed | reset_by_restore | provider_changed. The new
 	// UI reads it; Status and VoidedReason stay for the old UI.
 	State string `json:"state"`
+	// VoidedOn (Plan 9e) is the day of the provider change (YYYY-MM-DD,
+	// UTC), set only with State provider_changed, so the new UI never
+	// reads VoidedReason's text.
+	VoidedOn string `json:"voided_on,omitempty"`
 }
 
 // MailPasswordView.State values.
@@ -127,6 +131,9 @@ type MyMailView struct {
 	Submission  int                `json:"submission"`
 	Username    string             `json:"username"`
 	Passwords   []MailPasswordView `json:"passwords"`
+	// MaxPasswords (Plan 9e) is the most active mail passwords a person
+	// may have (mailprovider.MaxActivePasswords; create refuses past it).
+	MaxPasswords int `json:"max_passwords"`
 }
 
 // CreatedMailPassword is a new mail password: the only copy of Password
@@ -206,7 +213,8 @@ func (h *Hub) MyMail(ctx context.Context, user string) (*MyMailView, error) {
 		return nil, err
 	}
 	return &MyMailView{Addresses: acct.Addresses, Server: h.mailCore().Hostname, IMAPS: mailIMAPSPort, Submissions: mailSubmissionsPort,
-		Submission: mailSubmissionPort, Username: acct.Addresses[0], Passwords: h.MailPasswords(user, acct.UUID)}, nil
+		Submission: mailSubmissionPort, Username: acct.Addresses[0], Passwords: h.MailPasswords(user, acct.UUID),
+		MaxPasswords: mailprovider.MaxActivePasswords}, nil
 }
 
 // MailPasswords are user's active and voided mail passwords (metadata
@@ -220,7 +228,7 @@ func (h *Hub) MailPasswords(user, uuid string) []MailPasswordView {
 		if uuid == "" || c.UUID != uuid {
 			continue
 		}
-		status, why, st := "", "", ""
+		status, why, st, voidedOn := "", "", "", ""
 		switch {
 		case c.Active():
 			status, st = "active", MailPasswordActive
@@ -231,11 +239,11 @@ func (h *Hub) MailPasswords(user, uuid string) []MailPasswordView {
 			if c.RevokedAt != nil {
 				on = c.RevokedAt.UTC().Format("2006-01-02")
 			}
-			status, why, st = "voided", "the mail server changed on "+on+": create a new mail password", MailPasswordProviderChanged
+			status, why, st, voidedOn = "voided", "the mail server changed on "+on+": create a new mail password", MailPasswordProviderChanged, on
 		default:
 			continue
 		}
-		out = append(out, MailPasswordView{ID: c.ID, Label: c.Label, CreatedAt: c.CreatedAt, ExpiresAt: c.ExpiresAt, Status: status, VoidedReason: why, State: st})
+		out = append(out, MailPasswordView{ID: c.ID, Label: c.Label, CreatedAt: c.CreatedAt, ExpiresAt: c.ExpiresAt, Status: status, VoidedReason: why, State: st, VoidedOn: voidedOn})
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].CreatedAt.After(out[j].CreatedAt) })
 	return out

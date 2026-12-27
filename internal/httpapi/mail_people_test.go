@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -130,5 +131,28 @@ func TestNoAdminCreateRoute(t *testing.T) {
 				t.Errorf("a create route takes a parameter: %s", p)
 			}
 		}
+	}
+}
+
+// TestMyMailMaxPasswords (Plan 9e): GET /api/me/mail gives the limit,
+// and the sixth create still answers 409 with the Hub's text.
+func TestMyMailMaxPasswords(t *testing.T) {
+	e, _ := mailEnv(t)
+	r, b := doAs(t, e.ppl, "alice", "GET", "/api/me/mail", "")
+	var v struct {
+		MaxPasswords *int `json:"max_passwords"`
+	}
+	if err := json.Unmarshal([]byte(b), &v); r.StatusCode != 200 || err != nil || v.MaxPasswords == nil || *v.MaxPasswords != 5 {
+		t.Fatalf("view = %d %s", r.StatusCode, b)
+	}
+	body := `{"label":"d%d","expiry":"none","code":"c","code_verifier":"v","nonce":"n"}`
+	for i := 0; i < 5; i++ {
+		if r, b := doAs(t, e.ppl, "alice", "POST", "/api/me/mail/passwords", fmt.Sprintf(body, i)); r.StatusCode != 201 {
+			t.Fatalf("create %d = %d %s", i, r.StatusCode, b)
+		}
+	}
+	r, b = doAs(t, e.ppl, "alice", "POST", "/api/me/mail/passwords", fmt.Sprintf(body, 5))
+	if r.StatusCode != 409 || strings.TrimSpace(b) != "at most 5 mail passwords: revoke one first" {
+		t.Fatalf("sixth = %d %q", r.StatusCode, b)
 	}
 }

@@ -982,6 +982,18 @@ export type ImportApplyRow = components['schemas']['ImportApplyRow'];
 /** POST /api/directory/import/apply: each created row's invite is shown once, never cached. */
 export type ImportApplyResult = components['schemas']['ImportApplyResult'];
 
+// One's own Sign-in page and mail passwords (Plan 9e).
+/** GET /api/me/signin: the caller's methods, certificates, apps and limits. */
+export type MySignIn = components['schemas']['MySignIn'];
+/** GET /api/me/mail: settings, addresses, passwords and max_passwords. */
+export type MyMailView = components['schemas']['MyMailView'];
+/** POST /api/me/signin/browser-certificates: shown once, never cached. */
+export type BrowserCertAnswer = components['schemas']['BrowserCertAnswer'];
+/** POST /api/me/mail/passwords: shown once, never cached. */
+export type CreatedMailPasswordAnswer = components['schemas']['CreatedMailPasswordAnswer'];
+/** POST /api/me/signin/yubikey-certificate/renew. */
+export type RenewedCertAnswer = components['schemas']['RenewedCertAnswer'];
+
 /**
  * requestJSON: requestResult, unwrapped. The answer's data, or the
  * ApiError unwrap maps (the same messages as the typed client: never a
