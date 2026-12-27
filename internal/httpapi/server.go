@@ -66,8 +66,8 @@ type Server struct {
 	// the people listener only, under /vpn/ (reachable off the VPN:
 	// everything it needs is under that prefix, contract §5.1).
 	uiVPN http.Handler
-	// Docs holds docs/*.md, the docs pages the Portcullis MCP serves as
-	// resources (web.Docs; nil = none).
+	// Docs holds *.md, the docs pages the Portcullis MCP serves as
+	// resources (mcpdocs.Docs; nil = none).
 	Docs fs.FS
 	// RedactFiles are the Hub's other file secrets (the invite and
 	// domains API secrets, the LLDAP service password): every Portcullis

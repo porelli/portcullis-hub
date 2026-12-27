@@ -38,7 +38,7 @@ func (s *Server) docPages() map[string]string {
 	if s.Docs == nil {
 		return out
 	}
-	files, _ := fs.Glob(s.Docs, "docs/*.md")
+	files, _ := fs.Glob(s.Docs, "*.md")
 	for _, f := range files {
 		out[strings.TrimSuffix(path.Base(f), ".md")] = f
 	}

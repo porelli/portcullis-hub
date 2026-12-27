@@ -18,7 +18,7 @@
 #   x-portcullis-schema: todo = request/response schemas not written yet
 #     (filled per UI area; TestOpenAPISchemaTodoCount counts them).
 #
-# The contract (web/docs/integration-contracts.md) is the authority on
+# The contract (internal/mcpdocs/integration-contracts.md) is the authority on
 # each route's behaviour; this file describes shapes for the client.
 openapi: 3.1.0
 info:

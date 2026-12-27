@@ -24,15 +24,15 @@ func strictDecode(b []byte, v any) error {
 }
 
 // TestMailStateV2VectorDecodesStrict: testdata/mailstate_v2.json is the
-// contract's MailState v2 block byte for byte (web/docs is the synced
-// contract) and has exactly the document's keys: two domains (floors
+// contract's MailState v2 block byte for byte (internal/mcpdocs has the
+// synced contract) and has exactly the document's keys: two domains (floors
 // reject and none) and a relay.
 func TestMailStateV2VectorDecodesStrict(t *testing.T) {
 	raw, err := os.ReadFile("testdata/mailstate_v2.json")
 	if err != nil {
 		t.Fatal(err)
 	}
-	doc, err := os.ReadFile("../../web/docs/integration-contracts.md")
+	doc, err := os.ReadFile("../mcpdocs/integration-contracts.md")
 	if err != nil {
 		t.Fatal(err)
 	}

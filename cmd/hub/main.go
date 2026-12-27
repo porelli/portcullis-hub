@@ -38,6 +38,7 @@ import (
 	"github.com/portcullis/hub/internal/keycloak"
 	"github.com/portcullis/hub/internal/leader"
 	"github.com/portcullis/hub/internal/lldap"
+	"github.com/portcullis/hub/internal/mcpdocs"
 	"github.com/portcullis/hub/internal/signinreset"
 	"github.com/portcullis/hub/internal/state"
 	"github.com/portcullis/hub/internal/usage"
@@ -702,7 +703,7 @@ func main() {
 		CLI: httpapi.CLIOptions{Secret: cliSecret, Issuer: fa.Issuer, AuthorizeURL: fa.AuthorizeURL,
 			MinCLI: os.Getenv("HUB_CLI_MIN_VERSION")},
 		Web:  web.FS,
-		Docs: web.Docs,
+		Docs: mcpdocs.Docs,
 		// The Portcullis MCP redacts every result with these too (G40).
 		RedactFiles:    []string{invites.SecretFile, dom.SecretFile, filepath.Join(ll.CredentialsDir, "password")},
 		RedactLiterals: []string{os.Getenv("KEYCLOAK_ADMIN_PASSWORD")},

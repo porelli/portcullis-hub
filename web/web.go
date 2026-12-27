@@ -29,12 +29,3 @@ import "embed"
 //
 //go:embed index.html people.html directory.js directory.css settings.js signin.js myapps.js myai.js folders.js doctor.js usage.js live.js donut.js share.js dns.js mail.js mailprovider.js availability.js ha.js dbupgrade.js updates.js backups.js servers.js access.js settingsnav.js marketplace.js confirm.html confirm.js mysignin.html mysignin.js ssh.js myssh.js impersonation-stop.html impersonation.js freshauth.js freshauth-callback.js vpn.html vpn.js vendor/qrcode.js favicon.svg favicon.ico apple-touch-icon.png icon-192.png icon-512.png maskable-512.png site.webmanifest mark.svg
 var FS embed.FS
-
-// Docs holds the docs pages the Hub ships as read-only MCP resources
-// (contract §15.10, portcullis://docs/<name>): committed copies of
-// portcullis-docs pages, refreshed by docs/sync.sh (go generate).
-// Separate from FS, so /static/ never serves them.
-//
-//go:generate sh docs/sync.sh
-//go:embed docs/*.md
-var Docs embed.FS
