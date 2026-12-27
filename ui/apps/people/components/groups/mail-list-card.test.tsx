@@ -180,13 +180,13 @@ describe('MailListCard', () => {
     await userEvent.selectOptions(document.getElementById('pd-gp-mail-post') as HTMLSelectElement, 'anyone');
     await userEvent.click(btn('mail-list-on'));
     await waitFor(() => expect(s.writes()).toHaveLength(1));
-    expect(s.writes()[0].body).toEqual({ enabled: true, domain: 'old.org', posting: 'anyone' });
+    expect(s.writes()[0]!.body).toEqual({ enabled: true, domain: 'old.org', posting: 'anyone' });
     // Moving is an explicit pick of a domain that is on.
     await userEvent.selectOptions(document.getElementById('pd-gp-mail-dom') as HTMLSelectElement, 'new.org');
     await waitFor(() => expect(btn('mail-list-on')).not.toBeDisabled());
     await userEvent.click(btn('mail-list-on'));
     await waitFor(() => expect(s.writes()).toHaveLength(2));
-    expect(s.writes()[1].body).toMatchObject({ domain: 'new.org' });
+    expect(s.writes()[1]!.body).toMatchObject({ domain: 'new.org' });
   });
 
   it('impersonation disables the mail buttons', async () => {
