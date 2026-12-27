@@ -59,7 +59,7 @@ func TestGateFileV2Vector(t *testing.T) {
 }
 
 // G47 / contract §15.4: the shared vector (the same bytes as core's
-// mcp-gate/internal/config/testdata/) decodes strictly and re-encodes
+// mcp-gate/tests/vectors/contract/) decodes strictly and re-encodes
 // byte for byte.
 func TestVectorRoundTrip(t *testing.T) {
 	gate := vector(t, "mcp-gate.json")

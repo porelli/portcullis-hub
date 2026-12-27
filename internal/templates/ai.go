@@ -239,8 +239,8 @@ const (
 
 // forbiddenHeaders may never carry a companion credential (folded).
 var (
-	// A superset of mcp-gate's forbiddenHeader (core
-	// mcp-gate/internal/config/config.go): a name the gate refuses would
+	// A superset of mcp-gate's forbidden_header (core
+	// mcp-gate/src/config/validate.rs): a name the gate refuses would
 	// make it refuse the whole mcp-gate.json.
 	forbiddenHeaders = set("host", "cookie", "content-type", "accept", "proxy-authorization", "mcp-protocol-version", "mcp-session-id",
 		"content-length", "transfer-encoding", "connection", "te", "upgrade", "keep-alive", "trailer", "proxy-connection")

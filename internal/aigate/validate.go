@@ -1,7 +1,7 @@
 package aigate
 
 // Validation, ported rule for rule from core
-// mcp-gate/internal/config/config.go (File.validate, Resource.validate,
+// mcp-gate/src/config/validate.rs (File.validate, Resource.validate,
 // validateCompanion, CredFile.validate): a file these rules refuse would
 // make the gate refuse every request. Keep the two in step.
 
