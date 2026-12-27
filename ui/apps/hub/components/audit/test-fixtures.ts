@@ -34,6 +34,7 @@ export function line(over: Partial<AccessLine> = {}): AuditItem {
     decision: 'confirm:7Q2M-KDWX',
     upstream_status: 0,
     duration_ms: 12,
+    decision_kind: 'confirm',
     ...over,
   };
   return { source: 'access', time: l.time, line: l };
