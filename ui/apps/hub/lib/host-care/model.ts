@@ -166,10 +166,10 @@ function requestText(r: Reboot): string | null {
   return `Requested reboot (${when}): ${state}${text ? `: ${text}` : ''}`;
 }
 
-/** When held packages are installed: by a waiting reboot now, else as the mode has it. */
+/** When held packages are installed: by a waiting request, else as the mode has it. */
 function heldUntil(s: HostCareStatus): string {
   const { request } = s.reboot;
-  if (request?.state === 'accepted' && request.kind === 'reboot_now') return 'held until the requested reboot';
+  if (request?.state === 'accepted') return 'held until the requested reboot';
   const mode = s.settings.effective?.mode;
   if (!mode) return 'held, not installed automatically';
   return mode === 'B' ? 'held until a reboot is requested' : 'held until the window';

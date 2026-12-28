@@ -172,9 +172,11 @@ describe('host care model', () => {
       expect(line({ settings, reboot: { request: request('accepted') } })).toBe(full('held until the requested reboot'));
     }
     expect(line({ settings: modeB, reboot: { request: request('done') } })).toBe(full('held until a reboot is requested'));
-    expect(line({ settings: modeA, reboot: { request: request('accepted', 'reboot_window') } })).toBe(
-      full('held until the window')
-    );
+    for (const settings of [modeA, modeB, none]) {
+      expect(line({ settings, reboot: { request: request('accepted', 'reboot_window') } })).toBe(
+        full('held until the requested reboot')
+      );
+    }
   });
 
   it('ok checks are apart, the others carry their tone', () => {
