@@ -219,9 +219,10 @@ export type OpNoteAction = { kind: 'progress'; key: string; opId: string } | { k
 /**
  * A finding's op note (op_in_progress): "An update is in progress for
  * Nextcloud; this may clear when it finishes.", with "(and N more
- * operations)" when it matches more ("when they finish"), and "Run the
- * disk checks again after it finishes." for a finding from the disk scans
- * (rescan); and where it points. The finding itself is unchanged.
+ * operations)" when it matches more ("when they finish"); a finding from
+ * the disk scans (rescan) instead says "An update is in progress for
+ * Nextcloud. Run the disk checks again after it finishes."; and where it
+ * points. The finding itself is unchanged.
  */
 export function opNote(op: DoctorOpInProgress | undefined | null): { text: string; action: OpNoteAction } | null {
   if (!op) return null;
@@ -229,8 +230,8 @@ export function opNote(op: DoctorOpInProgress | undefined | null): { text: strin
   const it = more ? 'they finish' : 'it finishes';
   let text = inProgress(op.kind, op.target || op.key);
   if (more) text += ` (and ${plural(more, 'more operation', 'more operations')})`;
-  text += `; this may clear when ${it}.`;
-  if (op.rescan) text += ` Run the disk checks again after ${it}.`;
+  // A finding from the disk scans doesn't clear when the op ends: it asks for a new scan instead.
+  text += op.rescan ? `. Run the disk checks again after ${it}.` : `; this may clear when ${it}.`;
   let action: OpNoteAction = null;
   if (op.instance) action = { kind: 'progress', key: op.instance, opId: op.id };
   else {

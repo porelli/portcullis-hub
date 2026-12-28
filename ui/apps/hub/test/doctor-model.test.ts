@@ -235,11 +235,12 @@ describe('doctor model', () => {
     );
     expect(opNote(op({ others: 2 }))?.text).toMatch(/\(and 2 more operations\); this may clear when they finish\.$/);
     // Item 4: a finding from the disk scans asks for a new scan.
+    // Re-review item 2: it doesn't clear by itself, so no "this may clear".
     expect(opNote(op({ rescan: true }))?.text).toBe(
-      'An update is in progress for Nextcloud; this may clear when it finishes. Run the disk checks again after it finishes.'
+      'An update is in progress for Nextcloud. Run the disk checks again after it finishes.'
     );
-    expect(opNote(op({ rescan: true, others: 1 }))?.text).toMatch(
-      /when they finish\. Run the disk checks again after they finish\.$/
+    expect(opNote(op({ rescan: true, others: 1 }))?.text).toBe(
+      'An update is in progress for Nextcloud (and 1 more operation). Run the disk checks again after they finish.'
     );
     expect(opNote(op({ kind: 'db_upgrade' }))?.text).toMatch(/^A database upgrade is in progress for Nextcloud;/);
     // An unknown kind still names itself.

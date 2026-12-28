@@ -39,13 +39,13 @@ func (h *Hub) noteRunningOps(r *doctor.Report) {
 
 // opNotes is each finding's note (index-aligned; nil: none) from the
 // running operations, matched on the finding's subject only:
-//   - a finding naming shared folders: its folders' ops (_folder.<id>)
-//     only. Its instances are every app using the folder, so one app's
-//     backup or update says nothing about it;
-//   - else a finding judged from the cached disk scans (FromScan): none.
-//     A hand-typed path has no op of its own, and its apps' ops don't
-//     touch what the scan saw;
-//   - else its instances' ops, then its domains' (_domain.<name>).
+//   - a finding judged from the cached disk scans (FromScan): its
+//     folders' ops (_folder.<id>) only, none without folders. Its
+//     instances are every app using what was scanned, so one app's backup
+//     or update says nothing about it (review of #151);
+//   - any other finding: its instances' ops, then its folders', then its
+//     domains' (_domain.<name>). Its instances are its subject
+//     (gid_collision, folder_changed, disk_nearly_full, …: re-review).
 //
 // The first match is named, the further ones counted (Others). A
 // FromScan finding's note says to scan again (Rescan): it changes only
@@ -63,14 +63,13 @@ func opNotes(findings []doctor.Finding, running []LiveOp) []*doctor.OpInProgress
 	}
 	for i, f := range findings {
 		var keys []string
-		switch {
-		case len(f.Folders) > 0:
-			for _, id := range f.Folders {
-				keys = append(keys, opKeyFolder(id))
-			}
-		case f.FromScan:
-		default:
+		if !f.FromScan {
 			keys = append(keys, f.Instances...)
+		}
+		for _, id := range f.Folders {
+			keys = append(keys, opKeyFolder(id))
+		}
+		if !f.FromScan {
 			for _, d := range f.Domains {
 				keys = append(keys, OpKeyDomain(d))
 			}

@@ -14100,10 +14100,10 @@ components:
       type: object
       description: >-
         An operation running on the finding's subject (doctor.OpInProgress):
-        a finding naming shared folders matches only their ops; else a
-        finding from the cached disk scans matches none; else its
-        instances' ops, then its domains'. The finding's severity, token
-        and mute are unchanged.
+        a finding from the cached disk scans matches only its shared
+        folders' ops (none without folders); any other finding its
+        instances' ops, then its folders', then its domains'. The
+        finding's severity, token and mute are unchanged.
       additionalProperties: false
       properties:
         id: {type: string, description: "The op id."}

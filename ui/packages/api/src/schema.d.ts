@@ -8975,7 +8975,7 @@ export interface components {
             muted?: components["schemas"]["DoctorMute"];
             op_in_progress?: components["schemas"]["DoctorOpInProgress"];
         };
-        /** @description An operation running on the finding's subject (doctor.OpInProgress): a finding naming shared folders matches only their ops; else a finding from the cached disk scans matches none; else its instances' ops, then its domains'. The finding's severity, token and mute are unchanged. */
+        /** @description An operation running on the finding's subject (doctor.OpInProgress): a finding from the cached disk scans matches only its shared folders' ops (none without folders); any other finding its instances' ops, then its folders', then its domains'. The finding's severity, token and mute are unchanged. */
         DoctorOpInProgress: {
             /** @description The op id. */
             id: string;

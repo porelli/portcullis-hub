@@ -32,10 +32,8 @@ func TestDoctorOpNotesMapping(t *testing.T) {
 		{FP: "d", Severity: doctor.Warning, Folders: []string{"media"}},
 		{FP: "e", Severity: doctor.Info, Domains: []string{"Example.ORG."}},
 		{FP: "f", Severity: doctor.Info},
-		// A finding naming a folder matches only folder ops: immich (one of
-		// the folder's users) is backing up, but the note is the folder's.
+		// A config finding with a folder: its instances first, then its folders.
 		{FP: "g", Severity: doctor.Warning, Instances: []string{"immich"}, Folders: []string{"media"}},
-		// A folder finding whose folder has no op gets none, whatever its apps do.
 		{FP: "h", Severity: doctor.Warning, Instances: []string{"immich", "nextcloud"}, Folders: []string{"photos"}},
 		// A disk-scan finding never matches its apps; its folder's op adds Rescan.
 		{FP: "i", Severity: doctor.Problem, Instances: []string{"immich"}, Paths: []string{"/srv/x"}, FromScan: true},
@@ -59,8 +57,8 @@ func TestDoctorOpNotesMapping(t *testing.T) {
 		with(media, 0, false),
 		with(dns, 0, false),
 		nil,
-		with(media, 0, false),
-		nil,
+		with(im, 1, false),
+		with(im, 1, false),
 		nil,
 		with(media, 0, true),
 		with(nc, 1, false),
@@ -130,6 +128,19 @@ func TestDoctorOpNotesFolderFinding(t *testing.T) {
 	n := opNotes([]doctor.Finding{media}, []LiveOp{backup, assign})[0]
 	if n == nil || n.ID != "op-as" || n.Kind != OpFolderAssign || !n.Rescan || n.Others != 0 {
 		t.Errorf("Media's note = %+v, want the assign (op-as) with rescan and no others", n)
+	}
+}
+
+// Re-review of #151 item 1: a config finding about one instance that also
+// names a folder (gid_collision, primary_gid_conflict, folder_changed, …)
+// is noted for that instance's own op.
+func TestDoctorOpNotesInstanceFindingWithFolder(t *testing.T) {
+	gid := doctor.Finding{FP: "g", Kind: "gid_collision", Severity: doctor.Problem, Title: "nextcloud holds Media's gid.",
+		Instances: []string{"nextcloud"}, Folders: []string{"media"}}
+	update := LiveOp{Key: "nextcloud", Instance: "nextcloud", Name: "Nextcloud", Op: OpUpdate, OpID: "op-nc", TargetLabel: "Nextcloud"}
+	n := opNotes([]doctor.Finding{gid}, []LiveOp{update})[0]
+	if n == nil || n.ID != "op-nc" || n.Kind != OpUpdate || n.Instance != "nextcloud" || n.Rescan || n.Others != 0 {
+		t.Errorf("gid_collision's note = %+v, want nextcloud's update (op-nc)", n)
 	}
 }
 
