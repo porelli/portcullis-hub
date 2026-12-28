@@ -13,7 +13,7 @@ import (
 // The sampler's pinned values (contract §11.11).
 const (
 	Interval      = 15 * time.Second
-	RingSize      = 240 // 1 h at Interval
+	RingSize      = 240 // 1 h at Interval (HistoryWindow); 4 h at IdleInterval
 	MaxContainers = 256
 	Parallel      = 4
 	StatsTimeout  = 5 * time.Second

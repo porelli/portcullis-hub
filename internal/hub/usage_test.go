@@ -46,7 +46,7 @@ func newUsageEnv(t *testing.T, ids ...string) *usageEnv {
 	rt := &runtimetest.Fake{InfoVal: runtime.Info{Verified: true, CPUs: 8, MemoryBytes: 16 << 30}}
 	f.h.rt = rt
 	c := &usageClock{t: usageT0}
-	f.h.usage.now = c.Now
+	f.h.usage.now, f.h.usage.mono = c.Now, c.Now
 	if ids != nil {
 		f.h.usage.instances = func() []usageInst {
 			var out []usageInst

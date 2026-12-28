@@ -5,8 +5,9 @@
  * in words (web/usage.js; usage.html's strip) for the picked server:
  * "This server: 8 CPUs, 31.3 GiB" (a worker: its name), its apps' CPU and
  * memory, core's on the primary, the containers not shown and the ones
- * over the 256-container limit. A stale sample (no successful sweep for
- * two intervals, contract §11.11) is dimmed with its words; an unverified
+ * over the 256-container limit. A stale sample (no successful sweep for the
+ * next sweep's longest wait plus 15 s: 30 s while watched, 75 s otherwise,
+ * contract §11.11) is dimmed with its words; an unverified
  * engine shows the old warning. Every value is a text node.
  */
 import type { UsageView } from '@portcullis/api';
@@ -15,7 +16,7 @@ import { fmtBytes, fmtCores, fmtNum } from '../../lib/usage/format';
 
 const isNum = (v: unknown): v is number => typeof v === 'number' && isFinite(v);
 
-export const STALE_WORDS = 'stale: no new sample for two intervals, these are the last figures';
+export const STALE_WORDS = 'stale: no new sample came when one was due, these are the last figures';
 
 export function UsageHead({ view, server = 'primary' }: { view: UsageView; server?: string }) {
   const srv = view.hosts?.[server] ? server : 'primary';

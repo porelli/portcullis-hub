@@ -212,10 +212,10 @@ export function UsageTab({ id }: { id: string }) {
                       <Mono className="text-xs">{k}</Mono>
                     </TableCell>
                     <TableCell>
-                      <Sparkline values={hist.cpu_cores[k] || []} w={160} h={28} />
+                      <Sparkline values={hist.cpu_cores[k] || []} t={hist.t} w={160} h={28} />
                     </TableCell>
                     <TableCell>
-                      <Sparkline values={hist.mem_bytes[k] || []} w={160} h={28} />
+                      <Sparkline values={hist.mem_bytes[k] || []} t={hist.t} w={160} h={28} />
                     </TableCell>
                   </TableRow>
                 ))}

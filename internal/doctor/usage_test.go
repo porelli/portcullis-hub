@@ -241,3 +241,44 @@ func TestDiskTokenStableInBand(t *testing.T) {
 		t.Errorf("tokens %q %q %q", a, b, c)
 	}
 }
+
+// pointsEvery are n points, every apart up to now, at v each.
+func pointsEvery(n int, every time.Duration, v int64) []UsagePointIn {
+	var ps []UsagePointIn
+	for i := range n {
+		ps = append(ps, UsagePointIn{At: usageNow.Add(-time.Duration(n-1-i) * every), Mem: i64p(v), Pids: i64p(v)})
+	}
+	return ps
+}
+
+func shift(ps []UsagePointIn, d time.Duration) []UsagePointIn {
+	for i := range ps {
+		ps[i].At = ps[i].At.Add(d)
+	}
+	return ps
+}
+
+// The sampler sweeps every 60 s while nobody watches: ten minutes of
+// those points count as much as 40 at 15 s. What counts is the time the
+// points cover, without a long gap.
+func TestNearLimitAtTheIdleInterval(t *testing.T) {
+	for _, kind := range []string{KindMemoryNearLimit, KindPidsNearLimit} {
+		for name, c := range map[string]struct {
+			ps   []UsagePointIn
+			want int
+		}{
+			"10 min at 60 s":          {pointsEvery(11, time.Minute, 95), 1},
+			"8 min at 60 s":           {pointsEvery(9, time.Minute, 95), 1},
+			"7 min at 60 s":           {pointsEvery(8, time.Minute, 95), 0},
+			"idle then watched":       {append(shift(pointsEvery(6, time.Minute, 95), -4*time.Minute), pointsEvery(16, 15*time.Second, 95)...), 1},
+			"a 4 min gap":             {append(pointsEvery(10, time.Minute, 95)[:4], pointsEvery(3, time.Minute, 95)...), 0},
+			"one point at 85 %":       {append(pointsEvery(10, time.Minute, 95), UsagePointIn{At: usageNow, Mem: i64p(85), Pids: i64p(85)}), 0},
+			"30 points at 15 s (old)": {pointsEvery(30, 15*time.Second, 95), 1},
+		} {
+			fs := usageRun(&UsageIn{Now: usageNow, Containers: []ContainerUsageIn{appCont(c.ps)}}, kind)
+			if len(fs) != c.want {
+				t.Errorf("%s, %s: %d findings, want %d", kind, name, len(fs), c.want)
+			}
+		}
+	}
+}
