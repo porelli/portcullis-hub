@@ -73,7 +73,7 @@ func SyncFiles(t *Template, root string) error {
 			if err := fsutil.CopyFile(path, target); err != nil {
 				return err
 			}
-			return fsutil.Chmod(target, info.Mode().Perm())
+			return fsutil.Chmod(target, publishedMode(info.Mode()))
 		case d.Type()&os.ModeSymlink != 0:
 			// Never copied or followed; one that resolves outside the
 			// template (a chain or a dangling target included) refuses the
@@ -101,6 +101,18 @@ func SyncFiles(t *Template, root string) error {
 		return err
 	}
 	return fsutil.RemoveAll(old)
+}
+
+// publishedMode is a copied file's mode, as a git checkout has it: 0755
+// if any execute bit is set, else 0644. Never the source's own bits: a
+// kept version's files are 0600 in the data directory (the data dir
+// check, G74), and the apps' containers read the copy without
+// CAP_DAC_OVERRIDE.
+func publishedMode(m os.FileMode) os.FileMode {
+	if m.Perm()&0o111 != 0 {
+		return 0o755
+	}
+	return 0o644
 }
 
 // SyncFilesIfChanged is SyncFiles for a dest sibling instances may be
@@ -183,10 +195,11 @@ func treeHash(dir string) (string, error) {
 		}
 		switch {
 		case d.IsDir():
-			// Copies are always 0755: only the name counts.
+			// Copies are always 0755: only the name counts (and a file
+			// counts by its published mode, as the copy has it).
 			fmt.Fprintf(h, "d %q\n", filepath.ToSlash(rel))
 		case d.Type().IsRegular():
-			fmt.Fprintf(h, "f %q %o %d\n", filepath.ToSlash(rel), info.Mode().Perm(), info.Size())
+			fmt.Fprintf(h, "f %q %o %d\n", filepath.ToSlash(rel), publishedMode(info.Mode()), info.Size())
 			f, err := os.Open(path)
 			if err != nil {
 				return err
