@@ -1,0 +1,251 @@
+/**
+ * The host care view model (contract §21.6, §21.16): one server's answer as
+ * the lines the Doctor page shows.
+ *
+ * - Off is one line and nothing else; unreadable is one line, never a guess.
+ * - Times are shown in the server's zone with its name.
+ * - Ages, staleness and the 24 h limit are judged by the Hub's clock
+ *   (read_at), never the browser's.
+ * - A "reboot now" request may run outside the window, so no line says it
+ *   waits for one.
+ */
+import type { components } from '@portcullis/api';
+import { agoWords, type BadgeProps } from '@portcullis/ui';
+
+export type HostCareView = components['schemas']['HostCareView'];
+export type HostCareStatus = components['schemas']['HostCareStatus'];
+export type HostCareSettingsInput = components['schemas']['HostCareSettingsInput'];
+export type HostCareWhen = components['schemas']['HostCareRebootBody']['when'];
+
+type Reboot = HostCareStatus['reboot'];
+type Check = HostCareStatus['checks'][number];
+type Group = HostCareStatus['kernel']['groups'][number];
+export type Severity = Check['severity'];
+export type SeverityTone = NonNullable<BadgeProps['variant']>;
+
+const HOUR = 3_600_000;
+/** written_at older than this is stale (§21.16). */
+const STALE_AFTER = 2 * HOUR;
+/** Host care reboots at most once in this long (§21.12). */
+const REBOOT_EVERY = 24 * HOUR;
+
+const TONES: Record<Severity, SeverityTone> = { ok: 'success', note: 'secondary', warning: 'warn', critical: 'danger' };
+const RANK: Record<Severity, number> = { critical: 0, warning: 1, note: 2, ok: 3 };
+
+const REASONS: Record<Reboot['reasons'][number], string> = {
+  kernel: 'a newer kernel is installed',
+  reboot_required_file: 'the system asks for a reboot',
+  needs_restarting: 'needs-restarting asks for a reboot',
+  services: 'services use old files',
+  runtime_packages: 'held runtime packages are pending',
+};
+
+export interface CheckRow {
+  id: Check['id'];
+  severity: Severity;
+  tone: SeverityTone;
+  text: string;
+}
+
+export interface KernelRow {
+  id: string;
+  category: Group['category'];
+  subject: string;
+  severity: Severity;
+  tone: SeverityTone;
+  /** The first 12 characters of the container's id. */
+  container: string | null;
+  count: number;
+  firstAt: string;
+  lastAt: string;
+  sample: string;
+}
+
+export interface HostCareModel {
+  server: string;
+  state: HostCareView['state'];
+  stateLine: string;
+  /** Only while stale. */
+  staleText: string | null;
+  readAt: string;
+  settings: NonNullable<HostCareStatus['settings']['effective']> | null;
+  settingsSource: HostCareStatus['settings']['source'] | null;
+  settingsRefused: HostCareStatus['settings']['refused'];
+  /** What happens next with a reboot; null when there is nothing to say. */
+  rebootLine: string | null;
+  /** "Reboot pending since …", only when rebootLine says something else. */
+  pendingLine: string | null;
+  /** The request the host reports. */
+  requestLine: string | null;
+  updatesLine: string | null;
+  /** The checks that aren't ok; okChecks are hidden until asked for. */
+  checks: CheckRow[];
+  okChecks: CheckRow[];
+  kernelGroups: KernelRow[];
+  kernelDropped: number;
+  /** The Hub's documents the host hasn't taken yet. */
+  pendingSettings: HostCareView['pending_settings'];
+  pendingRequest: HostCareView['pending_request'];
+  /** When a requested reboot can run at the earliest, while the 24 h limit holds it. */
+  earliestRun: string | null;
+}
+
+export function severityTone(s: Severity): SeverityTone {
+  return TONES[s];
+}
+
+/** 24 h after host care's own last reboot, while that is still ahead; else null. */
+export function rebootEarliestRun(status: HostCareStatus | null, now: Date): Date | null {
+  const last = status?.reboot.last;
+  if (!last || last.by !== 'hostcare') return null;
+  const at = new Date(Date.parse(last.at) + REBOOT_EVERY);
+  return at.getTime() > now.getTime() ? at : null;
+}
+
+interface Clock {
+  date(iso: string): string;
+  time(iso: string): string;
+}
+
+function clockIn(tz: string): Clock {
+  const day: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short', year: 'numeric' };
+  const full: Intl.DateTimeFormatOptions = { ...day, hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZoneName: 'short' };
+  let zone = tz;
+  try {
+    new Intl.DateTimeFormat('en-GB', { timeZone: zone });
+  } catch {
+    zone = 'UTC';
+  }
+  const format = (o: Intl.DateTimeFormatOptions) => {
+    const f = new Intl.DateTimeFormat('en-GB', { ...o, timeZone: zone });
+    return (iso: string) => f.format(new Date(iso));
+  };
+  return { date: format(day), time: format(full) };
+}
+
+/** agoWords without its "ago": the status is older than 2 h when this is used. */
+const ageWords = (iso: string, now: number) => agoWords(iso, now).replace(/ ago$/, '');
+
+function pendingText(r: Reboot, clock: Clock): string | null {
+  if (!r.required) return null;
+  const since = r.since ? ` since ${clock.date(r.since)}` : '';
+  const why = r.reasons.map((x) => REASONS[x]).join(', ');
+  return `Reboot pending${since}${why ? ` (${why})` : ''}`;
+}
+
+/** The most specific thing to say about the reboot: hold, postponed, scheduled, mode, then pending. */
+function rebootText(s: HostCareStatus, clock: Clock, now: number, server: string): string | null {
+  const r = s.reboot;
+  if (r.hold) return `Hold: ${r.hold.why}. Run \`sudo ./portcullis host clear-hold\` on ${server}`;
+  if (r.postponed) {
+    if (r.postponed.reason === 'rate_limited') {
+      const when = r.last?.by === 'hostcare' ? agoWords(r.last.at, now) : 'recently';
+      return `Waiting: at most one reboot per 24 hours, and this server rebooted ${when}; the request runs after that, inside its validity`;
+    }
+    const next = r.postponed.until ? `; next try ${clock.time(r.postponed.until)}` : '';
+    return `Postponed: ${r.postponed.text}${next}`;
+  }
+  const modeB = s.settings.effective?.mode === 'B';
+  if (r.scheduled && !modeB) {
+    const told = r.scheduled.announced_at ? ` — announced ${agoWords(r.scheduled.announced_at, now)}` : '';
+    return `Scheduled for ${clock.time(r.scheduled.at)}${told}`;
+  }
+  if (s.settings.source === 'none') return 'Report only: no settings yet';
+  // In mode B a request is the only way to reboot: with one waiting, "not scheduled" would mislead.
+  if (modeB && r.required && !r.scheduled && r.request?.state !== 'accepted') return 'Not scheduled: mode B reminds only';
+  return pendingText(r, clock);
+}
+
+function requestText(r: Reboot): string | null {
+  if (!r.request) return null;
+  const { kind, state, text } = r.request;
+  const when = kind === 'reboot_now' ? 'now' : 'in the next window';
+  return `Requested reboot (${when}): ${state}${text ? `: ${text}` : ''}`;
+}
+
+function updatesText(u: HostCareStatus['updates']): string {
+  const counts = `${u.security_pending} security, ${u.other_pending} other pending`;
+  if (!u.held.length) return counts;
+  return `${counts}; held until the window: ${u.held.map((h) => h.name).join(', ')}`;
+}
+
+/** serverName is the name the lines call the server by (the server list's). */
+export function toHostCareModel(v: HostCareView, now: Date, serverName: string = v.server): HostCareModel {
+  // The Hub's now at the time of its answer.
+  const hubNow = Date.parse(v.read_at) || now.getTime();
+  const status = v.state === 'on' || v.state === 'stale' ? v.status : null;
+  const m: HostCareModel = {
+    server: v.server,
+    state: v.state,
+    stateLine: v.state,
+    staleText: null,
+    readAt: v.read_at,
+    settings: null,
+    settingsSource: null,
+    settingsRefused: null,
+    rebootLine: null,
+    pendingLine: null,
+    requestLine: null,
+    updatesLine: null,
+    checks: [],
+    okChecks: [],
+    kernelGroups: [],
+    kernelDropped: 0,
+    pendingSettings: null,
+    pendingRequest: null,
+    earliestRun: null,
+  };
+  if (v.state === 'off') {
+    m.stateLine = `Host care is off on ${serverName}. To turn it on, run \`./portcullis host enable\` on that server.`;
+    return m;
+  }
+  if (!status) {
+    m.state = 'unreadable';
+    m.stateLine = "can't read host care's status";
+    return m;
+  }
+
+  const clock = clockIn(status.tz);
+  const written = Date.parse(status.written_at);
+  if (v.state === 'stale' || hubNow - written > STALE_AFTER) {
+    const age = ageWords(status.written_at, hubNow);
+    m.state = 'stale';
+    m.stateLine = `stale (${age})`;
+    m.staleText = `status is ${age} old (by the Hub's clock)`;
+  }
+
+  m.settings = status.settings.effective;
+  m.settingsSource = status.settings.source;
+  m.settingsRefused = status.settings.refused;
+  m.rebootLine = rebootText(status, clock, hubNow, serverName);
+  const pending = pendingText(status.reboot, clock);
+  m.pendingLine = pending === m.rebootLine ? null : pending;
+  m.requestLine = requestText(status.reboot);
+  m.updatesLine = updatesText(status.updates);
+
+  const checks = status.checks.map((c) => ({ id: c.id, severity: c.severity, tone: TONES[c.severity], text: c.text }));
+  m.checks = checks.filter((c) => c.severity !== 'ok');
+  m.okChecks = checks.filter((c) => c.severity === 'ok');
+
+  m.kernelGroups = [...status.kernel.groups]
+    .sort((a, b) => RANK[a.severity] - RANK[b.severity] || Date.parse(b.last_at) - Date.parse(a.last_at))
+    .map((g) => ({
+      id: g.id,
+      category: g.category,
+      subject: g.subject,
+      severity: g.severity,
+      tone: TONES[g.severity],
+      container: g.container_id?.slice(0, 12) ?? null,
+      count: g.count,
+      firstAt: clock.time(g.first_at),
+      lastAt: clock.time(g.last_at),
+      sample: g.sample,
+    }));
+  m.kernelDropped = status.kernel.dropped;
+
+  m.pendingSettings = v.pending_settings;
+  m.pendingRequest = v.pending_request && v.pending_request.id !== status.reboot.request?.id ? v.pending_request : null;
+  const earliest = rebootEarliestRun(status, new Date(hubNow));
+  m.earliestRun = earliest && clock.time(earliest.toISOString());
+  return m;
+}
