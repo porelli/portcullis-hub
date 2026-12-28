@@ -252,8 +252,13 @@ test('reboot dialog names the 24 h limit', async ({ page }) => {
     );
     if (name === 'Reboot now') {
       // A reboot now never waits for the window; held 21 h, past its 6 h, it says it won't run.
-      await expect(dlg.getByRole('heading')).not.toContainText(/next window/);
-      await expect(dlg).not.toContainText(/waits for the window|reboots in its next maintenance window/);
+      // Only the expiry note may name the next window (as the alternative to ask for).
+      const rest = await dlg.evaluate((el) => {
+        const c = el.cloneNode(true) as HTMLElement;
+        c.querySelectorAll('[data-hc-expires]').forEach((n) => n.remove());
+        return c.textContent ?? '';
+      });
+      expect(rest).not.toMatch(/next window|waits for the window/);
       await expect(dlg.locator('[data-hc-expires]')).toHaveText(
         'This request expires before then and will not run. Ask for the next window instead, or run ./portcullis host reboot on the server.'
       );

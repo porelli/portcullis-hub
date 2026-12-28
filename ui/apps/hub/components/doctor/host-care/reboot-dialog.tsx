@@ -10,7 +10,8 @@
  *   another server its apps are. A reboot now never says it waits for the
  *   window.
  * - "window": the same, in the next maintenance window (its start when the
- *   host reported it).
+ *   host reported it); inside a window, in the one after the current one
+ *   (no time: the status gives only the current window).
  * - The 24 h limit (U1), always (data-hc-limit), and when host care's own
  *   last reboot is less than 24 h old, the time the request can run
  *   (data-hc-earliest).
@@ -51,11 +52,22 @@ export const LIMIT_TEXT =
   'Host care reboots a server at most once in 24 hours. If it rebooted in the last 24 hours, this request waits until then (a reboot now stays valid for 6 hours, one for the window until that window ends).';
 export const REQUESTED = 'Reboot requested.';
 
-export function whatHappens(when: HostCareWhen, core: boolean, windowStart: string | null): string {
+/**
+ * inWindow: the host's window_next has started (§21.11: it is the current
+ * window), and a window request runs in the first window that starts after
+ * it (§21.4): the one after this, whose start the status doesn't give.
+ */
+export function whatHappens(when: HostCareWhen, core: boolean, windowStart: string | null, inWindow = false): string {
   const down = core ? 'Sign-in is down until it is back.' : 'Its apps are down until it is back.';
   if (when === 'now') return `The server reboots now, after a core backup, if no Portcullis operation is running. ${down}`;
-  const at = windowStart ? ` (${windowStart})` : '';
-  return `The server reboots in its next maintenance window${at}, after a core backup, if no Portcullis operation is running then. ${down}`;
+  const which = inWindow ? 'the maintenance window after the current one' : `its next maintenance window${windowStart ? ` (${windowStart})` : ''}`;
+  return `The server reboots in ${which}, after a core backup, if no Portcullis operation is running then. ${down}`;
+}
+
+/** window_next has started by the Hub's clock: it is the current window (§21.11). */
+export function inCurrentWindow(status: HostCareStatus | null, readAt: string): boolean {
+  const w = status?.reboot.window_next;
+  return !!w && Date.parse(w.start) <= Date.parse(readAt);
 }
 
 /**
@@ -84,7 +96,7 @@ export const EXPIRES_NOW =
 export const EXPIRES_WINDOW =
   'The next window ends before then: this request expires before then and will not run. Ask again after that, or run `./portcullis host reboot` on the server.';
 export const REPLACES = 'This replaces the request that is still waiting.';
-export const REPORT_ONLY = "Host care has no settings yet (report only): this request won't run until settings are saved.";
+export const REPORT_ONLY = "Host care has no settings yet (report only): this request won't run until host care applies settings.";
 export const holdText = (name: string) =>
   `A boot-loop hold is set: this request won't run until you clear it with \`sudo ./portcullis host clear-hold\` on ${name}.`;
 
@@ -110,7 +122,9 @@ export function rebootNotes(
   const readAt = Date.parse(model.readAt);
   const earliest = !failed && status ? rebootEarliestRun(status, new Date(readAt)) : null;
   if (earliest) {
-    const end = status?.reboot.window_next ? Date.parse(status.reboot.window_next.end) : null;
+    // Inside the current window the request waits for the one after, whose end the status doesn't give.
+    const w = status?.reboot.window_next;
+    const end = w && !inCurrentWindow(status, model.readAt) ? Date.parse(w.end) : null;
     if (when === 'now' && earliest.getTime() > readAt + NOW_VALID_MS) notes.push({ id: 'expires', text: EXPIRES_NOW });
     if (when === 'window' && end !== null && end < earliest.getTime()) notes.push({ id: 'expires', text: EXPIRES_WINDOW });
   }
@@ -174,13 +188,15 @@ export function RebootDialog({ server, name, when, model, status, windowStart, f
   const last = status?.reboot.last;
   const warning = staleWarning(model, status, failed);
   const notes = rebootNotes(when, model, status, name, failed);
+  // With an old or unreadable answer windowStart is null and no window is named.
+  const inWindow = windowStart !== null && inCurrentWindow(status, model.readAt);
   const title = when === 'now' ? `Reboot ${name} now?` : `Reboot ${name} in the next window?`;
   return (
     <Dialog open onOpenChange={(o) => !o && cancel()}>
       <DialogContent data-hc-reboot-dialog={when} className="max-h-dvh overflow-y-auto">
         <DialogHeader className="pr-10 text-left">
           <DialogTitle className="[overflow-wrap:anywhere]">{title}</DialogTitle>
-          <DialogDescription>{whatHappens(when, server === 'primary', windowStart)}</DialogDescription>
+          <DialogDescription>{whatHappens(when, server === 'primary', windowStart, inWindow)}</DialogDescription>
         </DialogHeader>
         <div className="space-y-3 text-sm">
           <p data-hc-limit="">{LIMIT_TEXT}</p>

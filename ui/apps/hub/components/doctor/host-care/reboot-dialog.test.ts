@@ -8,7 +8,17 @@ import { describe, it, expect } from 'vitest';
 import { toHostCareModel, type HostCareView } from '../../../lib/host-care/model';
 import { READ_AT, status, view, type StatusOver } from '../../../test/fixtures/host-care';
 import { DEFAULTS_SHOWN, sheetWarning } from './host-settings-sheet';
-import { EXPIRES_NOW, EXPIRES_WINDOW, REPLACES, REPORT_ONLY, holdText, rebootNotes, staleWarning } from './reboot-dialog';
+import {
+  EXPIRES_NOW,
+  EXPIRES_WINDOW,
+  REPLACES,
+  REPORT_ONLY,
+  holdText,
+  inCurrentWindow,
+  rebootNotes,
+  staleWarning,
+  whatHappens,
+} from './reboot-dialog';
 
 const NOW = new Date(READ_AT);
 /** Host care's own reboot 3 h before READ_AT: the limit holds until 21 Apr 06:01Z. */
@@ -47,6 +57,35 @@ describe('rebootNotes', () => {
     expect(notes('window', { reboot: { last: LAST } })).toEqual([]);
   });
 
+  it('inside the current window → no "will not run" note', () => {
+    // window_next started before READ_AT and ends before the earliest run: the
+    // request waits for the window after it, whose end the status doesn't give.
+    const current = { start: '2026-04-20T08:00:00Z', end: '2026-04-20T10:00:00Z' };
+    expect(notes('window', { reboot: { last: LAST, window_next: current } })).toEqual([]);
+    expect(notes('window', { reboot: { last: LAST, window_next: { ...current, start: READ_AT } } })).toEqual([]);
+  });
+
+  it('whatHappens names the next window start, or the one after the current window without a time', () => {
+    expect(whatHappens('window', true, '26 Apr 2026, 03:00 CEST')).toBe(
+      'The server reboots in its next maintenance window (26 Apr 2026, 03:00 CEST), after a core backup, if no Portcullis operation is running then. Sign-in is down until it is back.'
+    );
+    expect(whatHappens('window', true, '20 Apr 2026, 10:00 CEST', true)).toBe(
+      'The server reboots in the maintenance window after the current one, after a core backup, if no Portcullis operation is running then. Sign-in is down until it is back.'
+    );
+    expect(whatHappens('now', false, null, true)).toBe(
+      'The server reboots now, after a core backup, if no Portcullis operation is running. Its apps are down until it is back.'
+    );
+  });
+
+  it('inCurrentWindow judges window_next.start by the Hub clock', () => {
+    const at = (start: string) => status({ reboot: { window_next: { start, end: '2026-04-20T23:00:00Z' } } });
+    expect(inCurrentWindow(at('2026-04-20T08:00:00Z'), READ_AT)).toBe(true);
+    expect(inCurrentWindow(at(READ_AT), READ_AT)).toBe(true);
+    expect(inCurrentWindow(at('2026-04-20T21:00:00Z'), READ_AT)).toBe(false);
+    expect(inCurrentWindow(status(), READ_AT)).toBe(false);
+    expect(inCurrentWindow(null, READ_AT)).toBe(false);
+  });
+
   it('a failed last read shows no expiry (its times are old)', () => {
     expect(ids(notes('now', { reboot: { last: LAST } }, {}, true))).toEqual([]);
   });
@@ -60,7 +99,7 @@ describe('rebootNotes', () => {
     expect(notes('window', { settings: { source: 'none', seq: null, effective: null } })).toEqual([
       { id: 'report-only', text: REPORT_ONLY },
     ]);
-    expect(REPORT_ONLY).toBe("Host care has no settings yet (report only): this request won't run until settings are saved.");
+    expect(REPORT_ONLY).toBe("Host care has no settings yet (report only): this request won't run until host care applies settings.");
     const accepted = { id: '3f9a0c1d2e4b5a69', kind: 'reboot_now' as const, state: 'accepted' as const, text: '' };
     expect(notes('now', { reboot: { request: accepted } })).toEqual([{ id: 'replaces', text: REPLACES }]);
     expect(notes('now', { reboot: { request: { ...accepted, state: 'done' } } })).toEqual([]);
