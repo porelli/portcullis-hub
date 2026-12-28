@@ -66,10 +66,12 @@ func (h *Hub) doctorKCAccountsIn(ctx context.Context, m *directory.Membership) *
 		in.UUIDs[strings.ToLower(u)] = id
 	}
 	// Valid enroll certificates by username (x509 signs in by the CN, with
-	// no Keycloak credential): the sign-in inventory's (read once when
-	// there is none); unknown = -1 for everyone (fail closed).
+	// no Keycloak credential): the cached sign-in inventory's only. The
+	// doctor never loads one (a load that timed out would leave its error
+	// cached for Settings → Sign-in and the lockout guard); none cached,
+	// or certificates unknown in it: -1 for everyone (fail closed).
 	var certs map[string][]signin.Method
-	if base, err := h.inventoryBase(ctx, false); err == nil && base.certsKnown {
+	if base := h.signInInv.currentBase(); base != nil && base.certsKnown {
 		certs = base.certs
 	}
 	for _, u := range users {

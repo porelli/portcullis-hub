@@ -39,8 +39,8 @@ const serviceAccountPrefix = "service-account-"
 // which the directory doesn't manage (contract §14.5 "Keycloak's own
 // accounts"). A client's service account is left out: serviceAccountClientId
 // set, or the service-account- name alone (it signs in with its client's
-// secret only), and so is an id that isn't a UUID (it would go into a URL
-// path). Paged (pagedUsers); a failed page or federation read is an
+// secret only). An account whose id isn't a UUID is listed with both
+// counts -1: its id never goes into a URL path. Paged (pagedUsers); a failed page or federation read is an
 // error, never a partial list; a failed credential or linked-identity read
 // is that count -1 (logged).
 func (c *Client) LocalUsers(ctx context.Context) ([]LocalUser, error) {
@@ -54,9 +54,6 @@ func (c *Client) LocalUsers(ctx context.Context) ([]LocalUser, error) {
 	}
 	var out []LocalUser
 	err = c.pagedUsers(ctx, tok, func(u *gocloak.User) {
-		if !ValidUserID(str(u.ID)) {
-			return
-		}
 		if fl := str(u.FederationLink); fl != "" && ldap[fl] {
 			return
 		}
@@ -74,6 +71,12 @@ func (c *Client) LocalUsers(ctx context.Context) ([]LocalUser, error) {
 		return nil, err
 	}
 	for i := range out {
+		if !ValidUserID(out[i].ID) {
+			// An id that isn't a UUID never goes into a URL path: its
+			// counts stay unknown, which counts as a way in (fail closed).
+			out[i].Credentials, out[i].FederatedIdentities = -1, -1
+			continue
+		}
 		if creds, err := c.credentials(ctx, tok, out[i].ID); err != nil {
 			log.Printf("keycloak: %s's credentials can't be read (%v): counted as holding some", out[i].Username, err)
 			out[i].Credentials = -1

@@ -95,8 +95,8 @@ func TestLocalUsersDown(t *testing.T) {
 
 // TestUsersNonUUIDIDs: UsernamesByID keeps ids that aren't UUIDs (an
 // app's sub is whatever Keycloak says), and a page made of them only
-// doesn't end the list; LocalUsers skips them (its id goes into a URL
-// path).
+// doesn't end the list; LocalUsers lists them too, but never puts such an
+// id into a URL path: their credentials and linked identities are unknown.
 func TestUsersNonUUIDIDs(t *testing.T) {
 	f := kctest.New(t)
 	for i := 0; i < 200; i++ { // one full page, every id odd
@@ -105,7 +105,7 @@ func TestUsersNonUUIDIDs(t *testing.T) {
 		f.Update(n, func(u *kctest.User) { u.ID = "odd-" + n })
 	}
 	f.Import("odd-local")
-	f.Update("odd-local", func(u *kctest.User) { u.ID, u.FederationLink = "../odd", "" })
+	f.Update("odd-local", func(u *kctest.User) { u.ID, u.FederationLink, u.LDAPID = "../odd", "", "" })
 	zz := f.Import("zzfed")
 	c := keycloak.New(f.HTTP.URL, "admin", "admin")
 	names, err := c.UsernamesByID(context.Background())
@@ -119,7 +119,10 @@ func TestUsersNonUUIDIDs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(local) != 0 {
-		t.Errorf("LocalUsers kept a non-UUID id: %+v", local)
+	// Listed, without the per-account reads (the id would go into a URL
+	// path): both counts unknown, which counts as a way in.
+	want := []keycloak.LocalUser{{ID: "../odd", Username: "odd-local", Enabled: true, Credentials: -1, FederatedIdentities: -1}}
+	if !slices.Equal(local, want) {
+		t.Errorf("LocalUsers with a non-UUID id = %+v, want %+v", local, want)
 	}
 }

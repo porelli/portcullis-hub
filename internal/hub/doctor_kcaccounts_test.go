@@ -51,6 +51,21 @@ func TestDoctorKeycloakLocalAccounts(t *testing.T) {
 	testuser := keycloak.LocalUser{ID: "00000000-0000-0000-0000-000000000003", Username: "testuser", Enabled: true}
 	kc := &fakeKCAccounts{users: []keycloak.LocalUser{testuser}}
 	f.h.SetKeycloakAccounts(kc)
+	// No inventory cached yet: the doctor never loads one (a slow load's
+	// error would stay cached for Settings → Sign-in and the lockout
+	// guard); the certificates are unknown, which counts as a way in.
+	if g := run()[doctor.KindSignInKeycloakLocal]; len(g) != 1 || g[0].Severity != doctor.Warning {
+		t.Errorf("no cached inventory = %+v", g)
+	}
+	src.mu.Lock()
+	calls := src.calls
+	src.mu.Unlock()
+	if calls != 0 {
+		t.Errorf("the doctor read Keycloak's passkeys %d times, want 0 (cached inventory only)", calls)
+	}
+	if _, err := f.h.SignInInventory(ctx, true); err != nil {
+		t.Fatal(err)
+	}
 	got := run()[doctor.KindSignInKeycloakLocal]
 	if len(got) != 1 || got[0].Title != "Keycloak has a sign-in account that isn't in the directory: testuser" ||
 		got[0].Severity != doctor.Info || got[0].FP != doctor.Fingerprint(doctor.KindSignInKeycloakLocal, "testuser") {
