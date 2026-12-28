@@ -245,6 +245,7 @@ func (h *Hub) recordOpLocked(id string, r OpRecord) {
 	}
 	h.ops[id] = r
 	h.keepHistoryLocked(id, r)
+	h.notifyHostCareOps()
 }
 
 // recordOpUnlessOther is recordOp, except over a running record of

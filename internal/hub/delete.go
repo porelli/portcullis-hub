@@ -779,6 +779,7 @@ func (h *Hub) deleteSteps(stopCtx context.Context, p *Progress, id string, actor
 	delete(h.ops, id)
 	delete(h.hostsOps, id)
 	h.opsMu.Unlock()
+	h.notifyHostCareOps()
 	h.mu.Lock()
 	h.st.SetEnabled(id, false)
 	delete(h.st.Instances, id)

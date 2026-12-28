@@ -375,6 +375,10 @@ func main() {
 		VPNDocDir: env("HUB_VPN_DOC_DIR", hub.DefaultVPNDocDir),
 		// The break-glass SSH record core writes (contract §18.13).
 		SSHBreakglassFile: env("HUB_SSH_BREAKGLASS_FILE", "/run/portcullis/ssh/breakglass.jsonl"),
+		// Host care's files (contract §21.1): core mounts the input directory
+		// only while host care is on.
+		HostCareDir:        env("HUB_HOSTCARE_DIR", filepath.Join(projectDir, "hostcare-data", "hub")),
+		HostCareStatusFile: env("HUB_HOSTCARE_STATUS_FILE", filepath.Join(projectDir, "hostcare-data", "host", "status.json")),
 	}
 	if cfg.VPNDocGID, err = vpnDocGIDFromEnv(os.Getenv); err != nil {
 		log.Fatalf("refusing to start: %v", err)
@@ -755,6 +759,9 @@ func main() {
 	// SSH access: a compile every minute (temporary memberships ending,
 	// host certificates to renew) on top of the change triggers.
 	go h.RunSSH(loops, time.Minute)
+	// Host care: the running operations, on change and every minute
+	// (contract §21.5).
+	go h.RunHostCareOps(loops)
 	// Servers: link.json, enrolments, polls, renewals, revocations.
 	go h.RunServers(loops, 30*time.Second)
 	// Scheduled backups (per server, the Hub's TZ), every minute.
