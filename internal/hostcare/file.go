@@ -169,6 +169,23 @@ func expired(r Request, now time.Time) bool {
 	return now.After(r.At.Add(valid))
 }
 
+// SettingsSeq is the seq of the settings.json in <in>, applied or not; 0
+// when there is none that can be read.
+func (f *FileSource) SettingsSeq() uint64 {
+	if !f.mounted() {
+		return 0
+	}
+	b, err := readCapped(f.dir, settingsFile, MaxSettings)
+	if err != nil {
+		return 0
+	}
+	s, err := DecodeSettings(b)
+	if err != nil {
+		return 0
+	}
+	return s.Seq
+}
+
 // mounted says whether <in> is a real directory (not a symlink).
 func (f *FileSource) mounted() bool {
 	fi, err := os.Lstat(f.dir)

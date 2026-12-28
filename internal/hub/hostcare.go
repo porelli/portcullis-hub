@@ -2,13 +2,19 @@ package hub
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"errors"
+	"fmt"
 	"io/fs"
 	"log"
+	"net/http"
 	"os"
 	"slices"
+	"strings"
 	"time"
 
+	"github.com/portcullis/hub/internal/directory"
 	"github.com/portcullis/hub/internal/hostcare"
 )
 
@@ -23,6 +29,139 @@ const (
 // hostCarePrimary is the primary's host care files (contract §21.1).
 func (h *Hub) hostCarePrimary() hostcare.Source {
 	return hostcare.NewFileSource(h.cfg.HostCareDir, h.cfg.HostCareStatusFile, os.Getgid(), h.now)
+}
+
+// ErrUnknownServer refuses a server id host care knows nothing of.
+var ErrUnknownServer = &StatusError{Status: http.StatusNotFound, Err: errors.New("unknown server")}
+
+// HostCareSource is server's host care. Only "primary" is known so far.
+func (h *Hub) HostCareSource(server string) (hostcare.Source, error) {
+	if server != "primary" {
+		return nil, ErrUnknownServer
+	}
+	return h.hostCarePrimary(), nil
+}
+
+// HostCare is server's host care as GET /api/servers/{id}/hostcare shows it
+// (contract §21.16), without fresh_auth. Kernel groups keep the status's
+// container_id.
+func (h *Hub) HostCare(ctx context.Context, server string) (hostcare.View, error) {
+	src, err := h.HostCareSource(server)
+	if err != nil {
+		return hostcare.View{}, err
+	}
+	return src.Status(ctx)
+}
+
+// SettingsInput is the body of a settings save (§21.16).
+type SettingsInput struct {
+	Mode      string          `json:"mode"`
+	Window    hostcare.Window `json:"window"`
+	GraceDays int             `json:"grace_days"`
+	Updates   string          `json:"updates"`
+}
+
+// SetHostCareSettings writes server's settings.json with the next seq and
+// returns that seq (§21.3). Saves and refusals are audited.
+func (h *Hub) SetHostCareSettings(ctx context.Context, a directory.Actor, server string, in SettingsInput) (uint64, error) {
+	days := slices.Clone(in.Window.Days)
+	slices.SortStableFunc(days, func(x, y string) int { return weekdayIndex(x) - weekdayIndex(y) })
+	in.Window.Days = days
+	seq, err := h.writeHostCareSettings(ctx, a, server, in)
+	h.auditOp(a, "host.settings", clipRunes(server, 128), clipRunes(fmt.Sprintf(
+		"server=%s seq=%d mode=%s window=%s@%s+%d grace=%d updates=%s", server, seq, in.Mode,
+		strings.Join(days, ","), in.Window.Start, in.Window.Minutes, in.GraceDays, in.Updates), 600), err)
+	if err != nil {
+		return 0, err
+	}
+	return seq, nil
+}
+
+// weekdayIndex orders days Monday first, as the host sorts them (§21.3).
+func weekdayIndex(day string) int {
+	return slices.Index([]string{"mon", "tue", "wed", "thu", "fri", "sat", "sun"}, day)
+}
+
+// writeHostCareSettings also returns the seq it chose when the write is
+// refused (0 for an unknown server), for the audit.
+func (h *Hub) writeHostCareSettings(ctx context.Context, a directory.Actor, server string, in SettingsInput) (uint64, error) {
+	src, err := h.HostCareSource(server)
+	if err != nil {
+		return 0, err
+	}
+	h.hostcareMu.Lock()
+	defer h.hostcareMu.Unlock()
+	view, err := src.Status(ctx)
+	if err != nil {
+		return 0, err
+	}
+	last := h.hostcareSeq
+	if view.Status != nil && view.Status.Settings.Seq != nil {
+		last = max(last, *view.Status.Settings.Seq)
+	}
+	// The Hub's own file counts even when the host refused it, and after a
+	// restart while the status can't be read.
+	if f, ok := src.(interface{ SettingsSeq() uint64 }); ok {
+		last = max(last, f.SettingsSeq())
+	}
+	s := hostcare.Settings{V: 1, Seq: last + 1, Mode: in.Mode, Window: in.Window, GraceDays: in.GraceDays,
+		Updates: in.Updates, WrittenAt: hostCareTime(h.now()), Actor: a.User}
+	if err := s.Validate(); err != nil {
+		return s.Seq, statusErr(http.StatusBadRequest, "invalid host care settings: %w", err)
+	}
+	if err := src.WriteSettings(ctx, s); err != nil {
+		return s.Seq, hostCareWriteErr(server, err)
+	}
+	h.hostcareSeq = s.Seq
+	return s.Seq, nil
+}
+
+// RequestHostReboot asks server's host care for a reboot, "now" or in the
+// next "window" (§21.4), and returns the request's id. Requests and refusals
+// are audited. The 24 h limit is host care's to apply.
+func (h *Hub) RequestHostReboot(ctx context.Context, a directory.Actor, server, when string) (string, error) {
+	id, err := h.writeHostRebootRequest(ctx, a, server, when)
+	h.auditOp(a, "host.reboot_request", clipRunes(server, 128),
+		clipRunes(fmt.Sprintf("server=%s when=%s id=%s", server, when, id), 600), err)
+	if err != nil {
+		return "", err
+	}
+	return id, nil
+}
+
+// writeHostRebootRequest also returns the id of a request it refused to
+// write ("" for an unknown server), for the audit.
+func (h *Hub) writeHostRebootRequest(ctx context.Context, a directory.Actor, server, when string) (string, error) {
+	src, err := h.HostCareSource(server)
+	if err != nil {
+		return "", err
+	}
+	var b [8]byte
+	rand.Read(b[:]) // never fails (crypto/rand)
+	r := hostcare.Request{V: 1, ID: hex.EncodeToString(b[:]), At: hostCareTime(h.now()), Actor: a.User}
+	switch when {
+	case "now":
+		r.Kind = "reboot_now"
+	case "window":
+		r.Kind = "reboot_window"
+	}
+	if err := r.Validate(); err != nil {
+		return r.ID, statusErr(http.StatusBadRequest, "invalid host care reboot request: %w", err)
+	}
+	if err := src.WriteRequest(ctx, r); err != nil {
+		return r.ID, hostCareWriteErr(server, err)
+	}
+	return r.ID, nil
+}
+
+// hostCareWriteErr is a failed write as its caller sees it: 409 while host
+// care is off, else the error's class without its paths.
+func hostCareWriteErr(server string, err error) error {
+	if errors.Is(err, hostcare.ErrOff) {
+		return &StatusError{Status: http.StatusConflict, Err: &wrappedErr{err: hostcare.ErrOff,
+			msg: "host care is off on " + server + ": enable it on the host with ./portcullis host enable"}}
+	}
+	return fmt.Errorf("cannot write host care's input: %s", hostCareErrClass(err))
 }
 
 // RunningOps is §21.5's document: every running operation record, sorted by
