@@ -14,6 +14,7 @@ import (
 
 	"github.com/compose-spec/compose-go/v2/cli"
 	"github.com/compose-spec/compose-go/v2/types"
+	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 
 	"github.com/portcullis/hub/internal/templates"
@@ -235,19 +236,23 @@ func TestTranslateStartPeriodIsStartupProbe(t *testing.T) {
 
 // start_interval is the startup probe's period: failureThreshold
 // ceil(start_period / period) + ceil(retries × interval / period);
-// readiness and liveness stay at interval. Without start_period: no
-// startup probe.
+// readiness and liveness run every min(interval, 10s) (K17: kubelet keeps
+// the fast cadence, no slower failure detection). Without start_period:
+// no startup probe.
 func TestTranslateStartIntervalIsStartupPeriod(t *testing.T) {
 	for _, tc := range []struct {
 		name, hc            string
 		period, fail, ready int64
+		retries             int64
 	}{
-		{"30s/2s", "      interval: 30s\n      retries: 3\n      start_period: 60s\n      start_interval: 2s\n", 2, 30 + 45, 30},
-		{"defaults", "      start_period: 61s\n      start_interval: 2s\n", 2, 31 + 45, 30},
-		{"uneven", "      interval: 10s\n      retries: 2\n      start_period: 20s\n      start_interval: 3s\n", 3, 7 + 7, 10},
-		{"sub-second", "      interval: 10s\n      retries: 3\n      start_period: 5s\n      start_interval: 500ms\n", 1, 5 + 30, 10},
-		{"zero", "      interval: 10s\n      retries: 3\n      start_period: 300s\n      start_interval: 0s\n", 10, 33, 10},
-		{"no start_period", "      interval: 30s\n      start_interval: 2s\n", 0, 0, 30},
+		{"30s/2s", "      interval: 30s\n      retries: 3\n      start_period: 60s\n      start_interval: 2s\n", 2, 30 + 45, 10, 3},
+		{"defaults", "      start_period: 61s\n      start_interval: 2s\n", 2, 31 + 45, 10, 3},
+		{"uneven", "      interval: 10s\n      retries: 2\n      start_period: 20s\n      start_interval: 3s\n", 3, 7 + 7, 10, 2},
+		{"sub-second", "      interval: 10s\n      retries: 3\n      start_period: 5s\n      start_interval: 500ms\n", 1, 5 + 30, 10, 3},
+		{"zero", "      interval: 10s\n      retries: 3\n      start_period: 300s\n      start_interval: 0s\n", 10, 33, 10, 3},
+		{"fast", "      interval: 5s\n      retries: 4\n      start_period: 10s\n", 5, 2 + 4, 5, 4},
+		{"60s no start_interval", "      interval: 60s\n      retries: 3\n      start_period: 30s\n", 10, 3 + 18, 10, 3},
+		{"no start_period", "      interval: 30s\n      start_interval: 2s\n", 0, 0, 10, 3},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			in := inputOf(t, "services:\n  web:\n    image: docker.io/library/nginx:1.29\n    healthcheck:\n      test: [\"CMD\", \"true\"]\n      timeout: 5s\n"+tc.hc, "app")
@@ -257,9 +262,13 @@ func TestTranslateStartIntervalIsStartupPeriod(t *testing.T) {
 				}
 				cs, _, _ := unstructured.NestedSlice(o.Object, "spec", "template", "spec", "containers")
 				c := cs[0].(map[string]any)
-				for _, p := range []string{"readinessProbe", "livenessProbe"} {
-					if got := c[p].(map[string]any)["periodSeconds"]; got != tc.ready {
+				for p, fail := range map[string]int64{"readinessProbe": tc.retries, "livenessProbe": tc.retries * 2} {
+					pr := c[p].(map[string]any)
+					if got := pr["periodSeconds"]; got != tc.ready {
 						t.Errorf("%s periodSeconds %v, want %d", p, got, tc.ready)
+					}
+					if got := pr["failureThreshold"]; got != fail {
+						t.Errorf("%s failureThreshold %v, want %d", p, got, fail)
 					}
 				}
 				sp, ok := c["startupProbe"].(map[string]any)
@@ -274,6 +283,80 @@ func TestTranslateStartIntervalIsStartupPeriod(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// An exec-form wget / curl of a loopback URL is an httpGet (no exec per
+// probe), Host = the URL's own host:port; anything else stays the exec.
+// core's chart helper and tests/k8s_parity.py follow the same rule.
+func TestHTTPProbe(t *testing.T) {
+	type get struct {
+		path, host string
+		port       int32
+	}
+	for _, tc := range []struct {
+		argv []string
+		want *get
+	}{
+		{[]string{"wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9090/-/ready"}, &get{"/-/ready", "127.0.0.1:9090", 9090}},
+		{[]string{"wget", "-q", "-T", "2", "-O", "/dev/null", "http://127.0.0.1:8200/v1/sys/health?standbyok=true&perfstandbyok=true"}, &get{"/v1/sys/health?standbyok=true&perfstandbyok=true", "127.0.0.1:8200", 8200}},
+		{[]string{"wget", "--spider", "-q", "http://localhost:80"}, &get{"/", "localhost:80", 80}},
+		{[]string{"curl", "--silent", "--show-error", "--fail", "-o", "/dev/null", "http://localhost:8080/healthcheck"}, &get{"/healthcheck", "localhost:8080", 8080}},
+		{[]string{"curl", "-fsSL", "--max-time", "5", "-o", "/dev/null", "http://localhost:8000/accounts/login/"}, &get{"/accounts/login/", "localhost:8000", 8000}},
+		{[]string{"curl", "-sf", "-o", "/dev/null", "http://localhost:8000/__heartbeat__"}, &get{"/__heartbeat__", "localhost:8000", 8000}},
+		{[]string{"curl", "-s", "-o", "/dev/null", "http://localhost:8000/"}, nil},                  // no fail flag: passes on 5xx
+		{[]string{"wget", "-q", "http://127.0.0.1:8080/"}, nil},                                     // writes a file
+		{[]string{"wget", "-q", "-O", "/tmp/x", "http://127.0.0.1:8080/"}, nil},                     // a file
+		{[]string{"wget", "-q", "-O", "/dev/null", "https://127.0.0.1:8443/"}, nil},                 // TLS
+		{[]string{"wget", "-q", "-O", "/dev/null", "http://db:5432/"}, nil},                         // not loopback
+		{[]string{"wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"}, nil},                       // no port
+		{[]string{"wget", "-q", "-O", "/dev/null", "http://127.0.0.1:70000/"}, nil},                 // port range
+		{[]string{"wget", "-q", "--header", "X: y", "-O", "/dev/null", "http://127.0.0.1:1/"}, nil}, // unknown flag
+		{[]string{"curl", "-fk", "-o", "/dev/null", "http://127.0.0.1:1/"}, nil},
+		{[]string{"curl", "-f", "-m", "x", "http://127.0.0.1:1/"}, nil},
+		{[]string{"wget", "-O"}, nil},
+		{[]string{"true"}, nil},
+	} {
+		g, ok := httpProbe(tc.argv)
+		if tc.want == nil {
+			if ok {
+				t.Errorf("%q: mapped to %+v", tc.argv, g)
+			}
+			continue
+		}
+		if !ok || g.Path != tc.want.path || g.Port.IntVal != tc.want.port || g.Scheme != corev1.URISchemeHTTP ||
+			len(g.HTTPHeaders) != 1 || g.HTTPHeaders[0].Name != "Host" || g.HTTPHeaders[0].Value != tc.want.host {
+			t.Errorf("%q: got %+v (%v), want %+v", tc.argv, g, ok, tc.want)
+		}
+	}
+	// In a translated pod: every probe the httpGet, CMD-SHELL stays an exec.
+	in := inputOf(t, "services:\n  web:\n    image: docker.io/library/nginx:1.29\n    healthcheck:\n      test: [\"CMD\", \"wget\", \"-q\", \"-O\", \"/dev/null\", \"http://127.0.0.1:8080/h\"]\n      start_period: 10s\n      start_interval: 2s\n"+
+		"  sh:\n    image: docker.io/library/nginx:1.29\n    healthcheck:\n      test: [\"CMD-SHELL\", \"wget -q -O /dev/null http://127.0.0.1:8080/h\"]\n", "app")
+	seen := 0
+	for _, o := range objectsOf(t, in) {
+		if o.GetKind() != "Deployment" {
+			continue
+		}
+		cs, _, _ := unstructured.NestedSlice(o.Object, "spec", "template", "spec", "containers")
+		c := cs[0].(map[string]any)
+		for _, p := range []string{"readinessProbe", "livenessProbe", "startupProbe"} {
+			pr, ok := c[p].(map[string]any)
+			if !ok {
+				if strings.HasSuffix(o.GetName(), "--web") || p != "startupProbe" {
+					t.Errorf("%s: no %s", o.GetName(), p)
+				}
+				continue
+			}
+			_, hasGet := pr["httpGet"]
+			_, hasExec := pr["exec"]
+			if web := strings.HasSuffix(o.GetName(), "--web"); hasGet != web || hasExec == web {
+				t.Errorf("%s %s: %v", o.GetName(), p, pr)
+			}
+		}
+		seen++
+	}
+	if seen != 2 {
+		t.Errorf("%d deployments", seen)
 	}
 }
 

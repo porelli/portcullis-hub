@@ -9,6 +9,7 @@ import (
 	"github.com/portcullis/hub/internal/runtime"
 
 	str2duration "github.com/xhit/go-str2duration/v2"
+	"golang.org/x/mod/semver"
 	"gopkg.in/yaml.v3"
 
 	"github.com/portcullis/hub/internal/state"
@@ -140,24 +141,43 @@ func (h *Hub) podmanRestartAlways(t *templates.Template) map[string]bool {
 	return out
 }
 
-// podmanCheckInterval is the healthcheck interval a start_interval
-// service gets under podman: the old fast cadence.
-const podmanCheckInterval = 5 * time.Second
+// resetCheckInterval caps the healthcheck interval of a service whose
+// start_interval the override resets: the cadence before start_interval
+// (core's and the templates' checks ran every 5–15 s), never faster.
+const resetCheckInterval = 15 * time.Second
 
-// podmanHealthchecks are the override's healthcheck lines per service
-// under podman (contract §11.10), for every service whose template
-// healthcheck sets start_interval. Docker Compose refuses start_interval
-// below engine API 1.44 (Podman's compat API reports 1.41), and Podman
-// ignores it anyway and runs the first check one interval after start, so
-// the key is dropped (`!reset null`) and, when the template's interval is
-// above 5s, the check runs every 5s with retries
-// max(retries, ceil(interval × retries / 5s)): readiness never slower
-// than the old 5–15 s cadence, the time to unhealthy kept. Compose's
-// defaults: interval 30s, retries 3. An interval or retries that isn't a
-// literal (a variable) or a disabled check: the reset only. nil under
-// Docker and Kubernetes.
+// MinStartIntervalAPI is the Engine API version from which compose accepts
+// healthcheck.start_interval (Docker Engine 25).
+const MinStartIntervalAPI = "1.44"
+
+// engineAPIBelow: api is a valid Engine API version below min ("" or an
+// unreadable value: false, an engine that doesn't say isn't judged).
+func engineAPIBelow(api, min string) bool {
+	return semver.IsValid("v"+api) && semver.Compare("v"+api, "v"+min) < 0
+}
+
+// startIntervalReset: the instance's engine can't take start_interval —
+// rootless Podman (its compat API reports 1.41 and ignores the key) or a
+// Docker engine below API 1.44 (contract §11.10).
+func (f engineFacts) startIntervalReset() bool {
+	return f.Kind == runtime.KindPodman || f.Kind == runtime.KindDocker && engineAPIBelow(f.EngineAPI, MinStartIntervalAPI)
+}
+
+// podmanHealthchecks are the override's healthcheck lines per service on
+// an engine that can't take start_interval (contract §11.10: rootless
+// Podman, or Docker below Engine API 1.44), for every service whose
+// template healthcheck sets it. Docker Compose refuses start_interval
+// below engine API 1.44, so the key is dropped (`!reset null`) and, when
+// the template's interval is above 15s, the check runs every 15s with
+// retries max(retries, ceil(interval × retries / 15s)): readiness at most
+// 15 s after the service is ready (Podman runs a check at the container's
+// start, then one interval after the previous one), no check more often
+// than the 5–15 s cadence before start_interval, the time to unhealthy
+// kept. Compose's defaults: interval 30s, retries 3. An interval or
+// retries that isn't a literal (a variable) or a disabled check: the reset
+// only. nil on Docker API 1.44 or later (or unknown) and on Kubernetes.
 func (h *Hub) podmanHealthchecks(t *templates.Template) map[string][]string {
-	if h.factsFor(t.ID).Kind != runtime.KindPodman {
+	if !h.factsFor(t.ID).startIntervalReset() {
 		return nil
 	}
 	services, err := orderedServiceNodes(t.ReadCompose())
@@ -200,9 +220,9 @@ func podmanHealthcheckLines(hc *yaml.Node) []string {
 			retries = r
 		}
 	}
-	if interval <= podmanCheckInterval {
+	if interval <= resetCheckInterval {
 		return lines
 	}
-	n := (int64(interval)*retries + int64(podmanCheckInterval) - 1) / int64(podmanCheckInterval)
-	return append(lines, "interval: 5s", "retries: "+strconv.FormatInt(max(retries, n), 10))
+	n := (int64(interval)*retries + int64(resetCheckInterval) - 1) / int64(resetCheckInterval)
+	return append(lines, "interval: 15s", "retries: "+strconv.FormatInt(max(retries, n), 10))
 }

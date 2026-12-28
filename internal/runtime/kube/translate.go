@@ -1042,12 +1042,19 @@ func seconds(d *types.Duration, def time.Duration) int32 {
 	return s
 }
 
-// probes maps a compose healthcheck (K17): readiness (retries) and
-// liveness (retries × 2) every interval; with a start_period, a startup
-// probe every period (start_interval when set, else interval) with
-// failureThreshold ceil(start_period / period) + ceil(retries × interval
-// / period) — core's chart helper uses the same formula. Kubelet runs the
-// readiness probe as soon as the startup probe passes.
+// probePeriodMax is the readiness and liveness period on Kubernetes (K17):
+// compose's 30 / 60 s intervals are for a docker exec per check; kubelet
+// probes keep the old fast cadence (an httpGet costs no exec).
+const probePeriodMax = 10
+
+// probes maps a compose healthcheck (K17): the handler is an httpGet for
+// an exec-form wget / curl of a loopback URL (httpProbe), else the exec;
+// readiness (retries) and liveness (retries × 2) every min(interval, 10s);
+// with a start_period, a startup probe every period (start_interval when
+// set, else that period) with failureThreshold ceil(start_period /
+// period) + ceil(retries × interval / period) — core's chart helper and
+// tests/k8s_parity.py use the same rule. Kubelet runs the readiness probe
+// as soon as the startup probe passes.
 func probes(h *types.HealthCheckConfig) (ready, live, startup *corev1.Probe) {
 	if h == nil || h.Disable || len(h.Test) == 0 || h.Test[0] == "NONE" {
 		return nil, nil, nil
@@ -1061,31 +1068,104 @@ func probes(h *types.HealthCheckConfig) (ready, live, startup *corev1.Probe) {
 	default:
 		cmd = []string{"sh", "-c", strings.Join(h.Test, " ")}
 	}
+	handler := corev1.ProbeHandler{Exec: &corev1.ExecAction{Command: cmd}}
+	if h.Test[0] == "CMD" {
+		if get, ok := httpProbe(cmd); ok {
+			handler = corev1.ProbeHandler{HTTPGet: get}
+		}
+	}
 	interval := seconds(h.Interval, 30*time.Second)
 	timeout := seconds(h.Timeout, 30*time.Second)
 	retries := int32(3)
 	if h.Retries != nil {
 		retries = int32(*h.Retries)
 	}
+	period := min(interval, probePeriodMax)
 	mk := func(fail int32) *corev1.Probe {
-		return &corev1.Probe{ProbeHandler: corev1.ProbeHandler{Exec: &corev1.ExecAction{Command: cmd}},
-			PeriodSeconds: interval, TimeoutSeconds: timeout, FailureThreshold: fail}
+		return &corev1.Probe{ProbeHandler: *handler.DeepCopy(), PeriodSeconds: period, TimeoutSeconds: timeout, FailureThreshold: fail}
 	}
 	ready, live = mk(retries), mk(retries*2)
 	if h.StartPeriod != nil && time.Duration(*h.StartPeriod) > 0 {
-		// The startup probe runs every start_interval when set, else
-		// every interval: ceil(start_period / period) tries, then the
-		// time to unhealthy (retries × interval) at that period. Without
-		// start_interval: ceil(start_period / interval) + retries.
-		period := interval
+		// The startup probe runs every start_interval when set, else at
+		// the probes' period: ceil(start_period / period) tries, then the
+		// time to unhealthy (retries × interval) at that period.
+		sp := period
 		if h.StartInterval != nil && time.Duration(*h.StartInterval) > 0 {
-			period = seconds(h.StartInterval, 0)
+			sp = seconds(h.StartInterval, 0)
 		}
-		sp := time.Duration(*h.StartPeriod).Seconds()
-		startup = mk(int32(math.Ceil(sp/float64(period))) + int32(math.Ceil(float64(retries)*float64(interval)/float64(period))))
-		startup.PeriodSeconds = period
+		st := time.Duration(*h.StartPeriod).Seconds()
+		startup = mk(int32(math.Ceil(st/float64(sp))) + int32(math.Ceil(float64(retries)*float64(interval)/float64(sp))))
+		startup.PeriodSeconds = sp
 	}
 	return ready, live, startup
+}
+
+// httpCheckURL is a healthcheck URL httpProbe maps: plain http to the
+// container's own loopback (127.0.0.1 or localhost) with a port, then an
+// optional path of printable ASCII.
+var httpCheckURL = regexp.MustCompile(`^http://((?:127\.0\.0\.1|localhost):([0-9]{1,5}))(/[!-~]*)?$`)
+
+var curlShortFlags = regexp.MustCompile(`^-[fsSL]+$`)
+
+// httpProbe maps an exec-form HTTP healthcheck to an httpGet (K17): argv
+// is `wget` with only -q, --spider, -O /dev/null|-, -T <n> and either -O
+// or --spider, or `curl` with only -f/-s/-S/-L (combined or long),
+// -o /dev/null|-, -m / --max-time <n> and a fail flag (without one curl
+// passes on 4xx / 5xx, which an httpGet doesn't), then the URL last. The
+// probe sends the URL's own host:port as Host (apps that check Host see
+// what the check sent) to the pod's address, so an app must listen on more
+// than loopback — every routed service does. Anything else stays an exec.
+func httpProbe(argv []string) (*corev1.HTTPGetAction, bool) {
+	if len(argv) < 2 || argv[0] != "wget" && argv[0] != "curl" {
+		return nil, false
+	}
+	m := httpCheckURL.FindStringSubmatch(argv[len(argv)-1])
+	if m == nil {
+		return nil, false
+	}
+	port, err := strconv.Atoi(m[2])
+	if err != nil || port < 1 || port > 65535 {
+		return nil, false
+	}
+	wget := argv[0] == "wget"
+	ok := false // wget: -O or --spider (else it writes a file); curl: a fail flag
+	args := argv[1 : len(argv)-1]
+	value := func(i int, good func(string) bool) bool { return i < len(args) && good(args[i]) }
+	dest := func(v string) bool { return v == "/dev/null" || v == "-" }
+	num := func(v string) bool { _, err := strconv.ParseUint(v, 10, 16); return err == nil }
+	for i := 0; i < len(args); i++ {
+		a := args[i]
+		switch {
+		case wget && a == "-q":
+		case wget && a == "--spider":
+			ok = true
+		case wget && a == "-O", !wget && a == "-o":
+			if i++; !value(i, dest) {
+				return nil, false
+			}
+			ok = ok || wget
+		case wget && a == "-T", !wget && (a == "-m" || a == "--max-time"):
+			if i++; !value(i, num) {
+				return nil, false
+			}
+		case !wget && curlShortFlags.MatchString(a):
+			ok = ok || strings.Contains(a, "f")
+		case !wget && a == "--fail":
+			ok = true
+		case !wget && (a == "--silent" || a == "--show-error" || a == "--location"):
+		default:
+			return nil, false
+		}
+	}
+	if !ok {
+		return nil, false
+	}
+	p := m[3]
+	if p == "" {
+		p = "/"
+	}
+	return &corev1.HTTPGetAction{Path: p, Port: intstr.FromInt32(int32(port)), Scheme: corev1.URISchemeHTTP,
+		HTTPHeaders: []corev1.HTTPHeader{{Name: "Host", Value: m[1]}}}, true
 }
 
 func (p *podSpec) container(n string, s types.ServiceConfig, main bool) error {

@@ -425,6 +425,8 @@ type Hub struct {
 	selinuxMu    sync.Mutex
 	selinuxKnown bool
 	selinuxOn    bool
+	// engineAPI: the engine's API version, read with selinuxOn.
+	engineAPI string
 	// The doctor's disk scans (doctorscan.go): scanMu = one scan at a
 	// time (try-lock, 409); scanCacheMu (a leaf lock, never held with a
 	// fixer or docker call) guards scanData, the <data>/doctor/scans.json
