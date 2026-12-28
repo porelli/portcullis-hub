@@ -155,6 +155,9 @@ func (h *Hub) doctorInputs(ctx context.Context) (*doctor.Inputs, error) {
 	vpnIn := h.doctorVPNIn(ctx, m)
 	// The authenticator-app kinds' inputs (Keycloak, 10 s): never under mu.
 	totpIn := h.doctorTOTPIn(ctx)
+	// Keycloak's accounts outside the directory (Keycloak, 10 s): never
+	// under mu; nil without the directory.
+	kcAccountsIn := h.doctorKCAccountsIn(ctx, m)
 	// The mail kinds' inputs (mailctl, 10 s): never under mu.
 	mailIn := h.doctorMailIn(ctx, dnsPlans)
 	mailOn := h.mailOn()
@@ -181,7 +184,7 @@ func (h *Hub) doctorInputs(ctx context.Context) (*doctor.Inputs, error) {
 	in := &doctor.Inputs{Now: time.Now().UTC(), BindRoots: slices.Clone(h.bindRoots),
 		Domain: h.cfg.Domain, DomainAddrs: addrs, DomainErr: derr != nil,
 		LocalNetworks: h.localNetworksLocked(), ServerLocalNetworks: h.serverLocalNetworksLocked(), ServerBindRoots: h.serverBindRootsLocked(), NotLocal: h.tunnelRangesLocked(), Ports: h.portInsLocked(), AI: aiIns, SignInMDS: mdsIn,
-		DNS: dnsPlans, DNSMain: dnsMain, Engine: engIn, VPN: vpnIn, Kube: h.doctorKubeIn(ctx), Mesh: h.doctorMeshIn(), Published: h.doctorPublishedIn(), SignInTOTP: totpIn, Mail: mailIn, SSH: sshIn, Servers: h.serversDoctorInLocked(backups), Usage: usageIn, Storage: storageIn, HA: haIn}
+		DNS: dnsPlans, DNSMain: dnsMain, Engine: engIn, VPN: vpnIn, Kube: h.doctorKubeIn(ctx), Mesh: h.doctorMeshIn(), Published: h.doctorPublishedIn(), SignInTOTP: totpIn, SignInAccounts: kcAccountsIn, Mail: mailIn, SSH: sshIn, Servers: h.serversDoctorInLocked(backups), Usage: usageIn, Storage: storageIn, HA: haIn}
 	if in.Kube != nil && api != nil {
 		in.Kube.APIPublic, in.Kube.APIUnchecked = api.public, api.unchecked
 	}

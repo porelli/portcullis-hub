@@ -138,6 +138,14 @@ type invBase struct {
 	// uuids: lowercase user → LLDAP account uuid at the refresh (nil: the
 	// directory couldn't be read — no password counts).
 	uuids map[string]string
+	// people: the directory's people at the refresh, lowercase — the
+	// People page's set (directory.Membership.Users: every LLDAP user but
+	// the Hub's service account); nil = the directory couldn't be read.
+	// Only the counts (methodPeopleLocked) are limited to them: the
+	// inventory itself keeps every account Keycloak lists, so the
+	// lockout guard and the blocked lists, which name their people from
+	// the directory, judge each with what Keycloak really holds.
+	people map[string]bool
 	// read: people read on their own since (refreshPerson) → when.
 	read map[string]time.Time
 }
@@ -471,6 +479,10 @@ func (h *Hub) loadInventory(ctx context.Context, src SignInSources, now time.Tim
 		log.Printf("signin: the directory can't be read: no password counts until it can: %v", merr)
 	} else {
 		b.uuids = maps.Clone(m.UUIDs)
+		b.people = make(map[string]bool, len(m.Users))
+		for u := range m.Users {
+			b.people[strings.ToLower(u)] = true
+		}
 	}
 	if src.Certificates != nil {
 		certs, cerr := src.Certificates(ctx)
@@ -583,17 +595,20 @@ func (h *Hub) peopleMethodsLocked() map[string][]signin.Method {
 	return out
 }
 
-// methodPeopleLocked is how many known people have each method set up:
-// -1 while unknown (no inventory, the last refresh failed; yubikey_cert
-// and browser_cert while certificates are unknown), and how many people the inventory
-// knows (-1 while there is none). Caller holds mu.
+// methodPeopleLocked is how many of the directory's people (the People
+// page's: invBase.people) have each method set up, and how many people
+// that is. Accounts only Keycloak has (made in Keycloak, a client's
+// service account, a stale copy) never count. -1 while unknown: no
+// inventory, the last refresh failed, or it couldn't read the directory
+// (everything); yubikey_cert and browser_cert while certificates are
+// unknown. Caller holds mu.
 func (h *Hub) methodPeopleLocked() (map[signin.Method]int, int) {
 	out := map[signin.Method]int{}
 	base := h.signInInv.currentBase()
 	for _, m := range signin.Methods {
 		out[m] = -1
 	}
-	if base == nil {
+	if base == nil || base.people == nil {
 		return out, -1
 	}
 	for _, m := range signin.Methods {
@@ -603,15 +618,17 @@ func (h *Hub) methodPeopleLocked() (map[signin.Method]int, int) {
 		out[signin.YubiKeyCert] = -1
 		out[signin.BrowserCert] = -1
 	}
-	people := composeInventory(base, h.st.SignIn.Passwords).People
-	for _, pm := range people {
+	for u, pm := range composeInventory(base, h.st.SignIn.Passwords).People {
+		if !base.people[u] {
+			continue
+		}
 		for _, m := range pm.Methods {
 			if out[m] >= 0 {
 				out[m]++
 			}
 		}
 	}
-	return out, len(people)
+	return out, len(base.people)
 }
 
 // ── warnings ─────────────────────────────────────────────

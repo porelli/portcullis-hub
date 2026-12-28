@@ -189,6 +189,8 @@ func TestEveryKindHasALinkOrNone(t *testing.T) {
 		KindNetpolNotEnforced: true, KindAdmissionGuardMissing: true, KindClusterUnverified: true, KindKubeAPIPublic: true,
 		// One person's (the people page, not the Hub).
 		KindSignInTOTPGuessing: true, KindSSHUsernameCollision: true,
+		// Keycloak's own console (the Hub never manages the account).
+		KindSignInKeycloakLocal: true,
 	}
 	re := regexp.MustCompile(`Kind[A-Za-z0-9]+\s*=\s*"([a-z0-9_]+)"`)
 	files, err := filepath.Glob("*.go")

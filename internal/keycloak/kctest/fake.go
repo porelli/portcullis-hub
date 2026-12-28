@@ -44,6 +44,9 @@ type User struct {
 	// FederationLink: LDAPProviderID for users imported from LDAP (the
 	// default), "" for local users.
 	FederationLink string
+	// ServiceAccountClientID: set for a client's service-account user
+	// (Keycloak's serviceAccountClientId; "" for a person).
+	ServiceAccountClientID string
 	// LDAPID is the LDAP_ID attribute of an imported user: LLDAP's
 	// account uuid (the federation links by entryUUID), set at import.
 	LDAPID string
@@ -534,7 +537,11 @@ func rep(u *User) map[string]interface{} {
 	if u.LDAPID != "" {
 		attrs["LDAP_ID"] = []string{u.LDAPID}
 	}
-	return map[string]interface{}{"id": u.ID, "username": u.Username, "enabled": u.Enabled, "requiredActions": u.RequiredActions, "federationLink": u.FederationLink, "attributes": attrs}
+	r := map[string]interface{}{"id": u.ID, "username": u.Username, "enabled": u.Enabled, "requiredActions": u.RequiredActions, "federationLink": u.FederationLink, "attributes": attrs}
+	if u.ServiceAccountClientID != "" {
+		r["serviceAccountClientId"] = u.ServiceAccountClientID
+	}
+	return r
 }
 
 func (s *Server) serve(w http.ResponseWriter, r *http.Request) {

@@ -673,6 +673,8 @@ type Hub struct {
 	freshRecheckT refreshThrottle
 	// totpDoc wires the authenticator-app doctor kinds (doctor_totp.go).
 	totpDoc totpDoctor
+	// kcAccountsDoc: the Keycloak-local accounts check (doctor_kcaccounts.go).
+	kcAccountsDoc kcAccountsDoctor
 	// certActions issues, renews and revokes certificates through enroll
 	// (SetCertActions; nil: those actions are 503). Guarded by mu.
 	certActions CertActions
