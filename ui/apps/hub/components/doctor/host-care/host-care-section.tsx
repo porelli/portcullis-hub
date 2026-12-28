@@ -27,7 +27,8 @@ export function HostCareSection() {
       <h2 id={titleId} className="text-base font-semibold">
         Host care
       </h2>
-      <p className="max-w-3xl text-sm text-text-muted">
+      {/* Off is one line per server: no intro while every card is off. */}
+      <p data-hc-intro="" className="max-w-3xl text-sm text-text-muted [section:not(:has([data-hc-card]:not([data-hc-off])))>&]:hidden">
         What host care reports from each server&apos;s operating system: updates, reboots, disks and kernel errors.
       </p>
       {servers.map((s) => (

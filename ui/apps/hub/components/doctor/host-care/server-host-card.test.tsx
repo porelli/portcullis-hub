@@ -69,6 +69,25 @@ describe('<ServerHostCard>', () => {
     ]);
   });
 
+  it('unreadable still shows the pending settings and request', async () => {
+    render({
+      [`GET ${PATH}`]: () =>
+        json(
+          view({
+            state: 'unreadable',
+            status: null,
+            pending_settings: {
+              v: 1, seq: 8, mode: 'A', window: { days: ['mon'], start: '01:00', minutes: 60 }, grace_days: 7,
+              updates: 'all', written_at: '2026-04-20T09:00:30Z', actor: 'alice',
+            },
+            pending_request: { v: 1, id: '3f9a0c1d2e4b5a69', kind: 'reboot_now', at: '2026-04-20T09:00:40Z', actor: 'alice' },
+          })
+        ),
+    });
+    expect(await screen.findByText('Waiting for the host to apply (seq 8): Mode A · window Mon 01:00 for 1 h · grace 7 days · all updates')).toBeTruthy();
+    expect(screen.getByText('Reboot request sent (now): waiting for the host to take it.')).toBeTruthy();
+  });
+
   it('a failed read keeps the last answer, marked as old', async () => {
     let fail = false;
     const r = render({ [`GET ${PATH}`]: () => (fail ? text('upstream timeout', 502) : json(view())) });
@@ -81,6 +100,13 @@ describe('<ServerHostCard>', () => {
     expect(r.container.querySelector('[data-hc-settings]')?.textContent).toBe(
       'Mode C · window Sun 03:00 for 2 h · grace 14 days · security updates'
     );
+    // The dialog doesn't present the old answer as current either.
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Reboot now' }));
+    const dlg = await screen.findByRole('dialog');
+    expect(dlg.querySelector('[data-hc-dialog-stale]')?.textContent).toBe(
+      "Host care's status can't be read; the request runs when host care next reads it."
+    );
+    expect(dlg.querySelector('[data-hc-earliest]')).toBeNull();
   });
 
   it('a 409 in the sheet shows the Hub off text', async () => {

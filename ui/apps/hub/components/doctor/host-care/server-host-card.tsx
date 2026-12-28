@@ -10,15 +10,19 @@
  *   ./portcullis host enable on that server.", nothing else (U2: the Hub
  *   never offers an "on").
  * - Unreadable: the name and "Can't read host care's status." (no class:
- *   the API carries none), and the writes (the dialog warns).
+ *   the API carries none), the Hub's own pending settings and request
+ *   (known whatever the host's status), and the writes (the dialog warns).
  * - On or stale: the name and its badge; the stale age; the settings in
- *   effect (and a refusal of the host's), the Hub's settings the host
- *   hasn't applied yet ("Waiting for the host to apply (seq n)"); the zone;
+ *   effect ("In effect: …" while the Hub's newer ones wait, and a refusal
+ *   of the host's), the Hub's settings the host hasn't applied yet
+ *   ("Waiting for the host to apply (seq n)"); the zone;
  *   the updates line; the reboot lines; the checks that aren't ok; the
  *   kernel groups; Change settings, Reboot now and Reboot in the next
  *   window (writes: off while impersonating; only off has none).
  * - A failed read (not a 404) says so in its own line; the last answer
- *   stays under it, marked as the one read at <time>, never as current.
+ *   stays under it, marked as the one read at <time>, never as current
+ *   (the dialog then warns as for an unreadable status, without the old
+ *   window or earliest-run times).
  *
  * Text in `backticks` (commands) shows as code. Every host value is a text
  * node.
@@ -110,7 +114,7 @@ function Body({
 
   if (m.state === 'off') {
     return (
-      <div data-hc-card={id} className={CARD}>
+      <div data-hc-card={id} data-hc-off="" className={CARD}>
         {failedLine}
         <p data-hc-state="off" className={cn('text-sm [overflow-wrap:anywhere]', failed !== null && 'opacity-70')}>
           <CodeText text={m.stateLine} />
@@ -142,12 +146,26 @@ function Body({
           when={reboot}
           model={m}
           status={m.state === 'unreadable' ? null : status}
-          windowStart={m.state === 'unreadable' ? null : windowStart}
+          windowStart={m.state === 'unreadable' || failed !== null ? null : windowStart}
+          failed={failed !== null}
           onClose={() => setReboot(null)}
         />
       ) : null}
     </>
   );
+
+  const pend = m.pendingSettings;
+  const pendingSettingsLine = pend ? (
+    <p data-hc-pending-settings="" className="text-sm text-text-muted [overflow-wrap:anywhere]">
+      Waiting for the host to apply (seq {pend.seq}): {settingsWords(pend)}
+    </p>
+  ) : null;
+  const pendingRequestLine = m.pendingRequest ? (
+    <p data-hc-pending-request="" className="text-sm [overflow-wrap:anywhere]">
+      Reboot request sent ({m.pendingRequest.kind === 'reboot_now' ? 'now' : 'in the next window'}): waiting for the
+      host to take it.
+    </p>
+  ) : null;
 
   if (m.state === 'unreadable') {
     return (
@@ -157,12 +175,13 @@ function Body({
         <p data-hc-state="unreadable" className="text-sm">
           Can&apos;t read host care&apos;s status.
         </p>
+        {pendingSettingsLine}
+        {pendingRequestLine}
         {actions}
       </div>
     );
   }
 
-  const pend = m.pendingSettings;
   return (
     <div data-hc-card={id} className={CARD}>
       <div className="flex min-w-0 flex-wrap items-center gap-2">
@@ -180,6 +199,7 @@ function Body({
         ) : null}
         <div className="space-y-1 text-sm">
           <p data-hc-settings="" className="[overflow-wrap:anywhere]">
+            {pend ? 'In effect: ' : ''}
             {m.settings ? settingsWords(m.settings) : 'No settings yet: report only'}
           </p>
           {m.settingsRefused ? (
@@ -188,11 +208,7 @@ function Body({
               {REFUSED[m.settingsRefused.why]}.
             </p>
           ) : null}
-          {pend ? (
-            <p data-hc-pending-settings="" className="text-text-muted [overflow-wrap:anywhere]">
-              Waiting for the host to apply (seq {pend.seq}): {settingsWords(pend)}
-            </p>
-          ) : null}
+          {pendingSettingsLine}
           {status ? (
             <p data-hc-zone="" className="text-xs text-text-muted [overflow-wrap:anywhere]">
               Times in {status.tz} (the server’s zone).
@@ -208,13 +224,8 @@ function Body({
           ) : null}
           {m.pendingLine ? <li data-hc-pending="">{m.pendingLine}</li> : null}
           {m.requestLine ? <li data-hc-request="">{m.requestLine}</li> : null}
-          {m.pendingRequest ? (
-            <li data-hc-pending-request="">
-              Reboot request sent ({m.pendingRequest.kind === 'reboot_now' ? 'now' : 'in the next window'}): waiting for
-              the host to take it.
-            </li>
-          ) : null}
         </ul>
+        {pendingRequestLine}
         {m.checks.length ? (
           <ul data-hc-checks="" aria-label={`Checks that need attention on ${name}`} className="space-y-1 text-sm">
             {m.checks.map((c) => (

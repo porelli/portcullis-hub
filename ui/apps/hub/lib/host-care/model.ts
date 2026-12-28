@@ -227,6 +227,9 @@ export function toHostCareModel(v: HostCareView, now: Date, serverName: string =
   if (!status) {
     m.state = 'unreadable';
     m.stateLine = "can't read host care's status";
+    // The Hub's own documents are known whatever the host's status.
+    m.pendingSettings = v.pending_settings;
+    m.pendingRequest = v.pending_request;
     return m;
   }
 

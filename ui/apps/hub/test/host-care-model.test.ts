@@ -41,6 +41,19 @@ describe('host care model', () => {
     expect(m.checks).toEqual([]);
   });
 
+  it('unreadable still shows the Hub documents the host has not taken yet', () => {
+    const pending_settings = {
+      v: 1, seq: 8, mode: 'A' as const, window: { days: ['mon' as const], start: '01:00', minutes: 60 }, grace_days: 7,
+      updates: 'all' as const, written_at: READ_AT, actor: 'alice',
+    };
+    const pending_request = { v: 1, id: '3f9a0c1d2e4b5a69', kind: 'reboot_now' as const, at: READ_AT, actor: 'alice' };
+    const m = model({ state: 'unreadable', status: null, pending_settings, pending_request });
+    expect(m.state).toBe('unreadable');
+    expect(m.pendingSettings).toEqual(pending_settings);
+    expect(m.pendingRequest).toEqual(pending_request);
+    expect(m.rebootLine).toBeNull();
+  });
+
   it('a status missing while on reads as unreadable', () => {
     expect(model({ status: null }).state).toBe('unreadable');
   });

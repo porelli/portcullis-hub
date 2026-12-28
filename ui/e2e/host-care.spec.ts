@@ -81,6 +81,8 @@ test('host care off shows one line per server and no buttons', async ({ page }) 
   for (const id of ['attic-pi', 'lab', 'nas-garage']) expect(routes.reads(`/api/servers/${id}/hostcare`), id).toBe(0);
   await expect(section(page).getByRole('button')).toHaveCount(0);
   await expect(section(page).locator('[data-hc-badge]')).toHaveCount(0);
+  // Under the heading, only the line: no intro.
+  await expect(section(page).locator('[data-hc-intro]')).toBeHidden();
 });
 
 test('scheduled reboot shows time, zone and announcement', async ({ page }) => {
@@ -147,12 +149,24 @@ test('shows pending settings', async ({ page }) => {
   await expect(pending).toContainText('Mode A · window Mon, Thu 22:30 for 3 h · grace 7 days · all updates');
   // The host's own (seq 7) is said to be what runs now, not the new ones as saved.
   await expect(card(page).locator('[data-hc-settings]')).toHaveText(
-    'Mode C · window Sun 03:00 for 2 h · grace 14 days · security updates'
+    'In effect: Mode C · window Sun 03:00 for 2 h · grace 14 days · security updates'
   );
   await card(page).getByRole('button', { name: 'Change settings' }).click();
   const sheet = page.getByRole('dialog', { name: `Host care on ${PRIMARY.name}` });
   await expect(sheet.getByRole('radio', { name: /^A\b/ })).toBeChecked();
   await expect(sheet.getByLabel('Start')).toHaveValue('22:30');
+});
+
+test('unreadable still shows the pending settings and request', async ({ page }) => {
+  await open(page, 'unreadable_pending');
+  await expect(card(page).locator('[data-hc-state]')).toHaveText("Can't read host care's status.");
+  await expect(card(page).locator('[data-hc-pending-settings]')).toHaveText(
+    'Waiting for the host to apply (seq 8): Mode A · window Mon, Thu 22:30 for 3 h · grace 7 days · all updates'
+  );
+  await expect(card(page).locator('[data-hc-pending-request]')).toHaveText(
+    'Reboot request sent (in the next window): waiting for the host to take it.'
+  );
+  await expect(section(page).locator('[data-hc-intro]')).toBeVisible();
 });
 
 test('reboot now goes through fresh sign-in', async ({ page }) => {
@@ -253,8 +267,8 @@ test('host_care_phone_no_horizontal_scroll', async ({ page }) => {
   const rows = card(page).locator('[data-hc-kernel] [data-hc-group]');
   await expect(rows).toHaveCount(5);
   await expect(card(page).locator('[data-hc-checks] li')).toHaveCount(2);
-  await card(page).getByRole('button', { name: 'Show all (12)' }).click();
-  await expect(rows).toHaveCount(12);
+  await card(page).getByRole('button', { name: 'Show all (50)' }).click();
+  await expect(rows).toHaveCount(50);
   await expect(card(page).locator('[data-hc-kernel]')).toContainText('3 older groups were dropped');
   await expectNoHorizontalScroll(page);
 });

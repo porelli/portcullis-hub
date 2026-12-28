@@ -26,7 +26,10 @@
  * - hold: a boot-loop hold;
  * - stale: the status is 5 h old by the Hub's clock;
  * - unreadable: the status can't be read;
- * - many_groups: 12 kernel groups with long subjects and samples, 3 dropped,
+ * - unreadable_pending: the same, with the Hub's settings (seq 8) and a
+ *   reboot request the host hasn't taken;
+ * - many_groups: 50 kernel groups (the contract's cap) with long subjects
+ *   and samples, 3 dropped,
  *   and warnings in the checks;
  * - pending_settings: the Hub wrote seq 8, the host still runs seq 7.
  *
@@ -51,6 +54,7 @@ export type HostCareScenario =
   | 'hold'
   | 'stale'
   | 'unreadable'
+  | 'unreadable_pending'
   | 'many_groups'
   | 'pending_settings';
 
@@ -181,7 +185,7 @@ const GROUP_CATS = ['io_error', 'fs_readonly', 'oom_kill', 'machine_check', 'seg
 const SEV = { io_error: 'warning', fs_readonly: 'critical', oom_kill: 'warning', machine_check: 'critical', segfault: 'note' } as const;
 
 function manyGroups(): HostCareStatus['kernel']['groups'] {
-  return Array.from({ length: 12 }, (_, i) => {
+  return Array.from({ length: 50 }, (_, i) => {
     const category = GROUP_CATS[i % GROUP_CATS.length]!;
     const hex = (n: number) => n.toString(16).padStart(16, '0');
     return {
@@ -190,7 +194,7 @@ function manyGroups(): HostCareStatus['kernel']['groups'] {
       subject: i === 0 ? 'nvme0n1-'.repeat(8) : `disk${i}`,
       container_id: i % 3 === 0 ? 'ab'.repeat(32) : null,
       severity: SEV[category],
-      count: 12 - i,
+      count: 50 - i,
       first_at: '2026-12-18T22:41:07Z',
       last_at: `2026-12-22T${String(10 - (i % 10)).padStart(2, '0')}:12:55Z`,
       sample:
@@ -200,6 +204,18 @@ function manyGroups(): HostCareStatus['kernel']['groups'] {
     };
   });
 }
+
+/** The Hub's settings the host hasn't applied yet (seq 8; it runs seq 7). */
+const PENDING_SETTINGS: NonNullable<HostCareView['pending_settings']> = {
+  v: 1,
+  seq: 8,
+  mode: 'A',
+  window: { days: ['mon', 'thu'], start: '22:30', minutes: 180 },
+  grace_days: 7,
+  updates: 'all',
+  written_at: '2026-12-22T11:00:00Z',
+  actor: 'root',
+};
 
 export const VIEWS: Record<HostCareScenario, HostCareView> = {
   off: viewOf(null, { state: 'off' }),
@@ -236,17 +252,11 @@ export const VIEWS: Record<HostCareScenario, HostCareView> = {
     );
     return viewOf(s);
   })(),
-  pending_settings: viewOf(onStatus(), {
-    pending_settings: {
-      v: 1,
-      seq: 8,
-      mode: 'A',
-      window: { days: ['mon', 'thu'], start: '22:30', minutes: 180 },
-      grace_days: 7,
-      updates: 'all',
-      written_at: '2026-12-22T11:00:00Z',
-      actor: 'root',
-    },
+  pending_settings: viewOf(onStatus(), { pending_settings: PENDING_SETTINGS }),
+  unreadable_pending: viewOf(null, {
+    state: 'unreadable',
+    pending_settings: PENDING_SETTINGS,
+    pending_request: { v: 1, id: REQUEST_ID, kind: 'reboot_window', at: '2026-12-22T11:01:00Z', actor: 'root' },
   }),
 };
 

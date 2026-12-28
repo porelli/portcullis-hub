@@ -17,7 +17,8 @@
  * - A stale status: "host care hasn't reported for <age>; the request runs
  *   when it next does"; an unreadable one: "host care's status can't be
  *   read; the request runs when host care next reads it"
- *   (data-hc-dialog-stale).
+ *   (data-hc-dialog-stale); a failed last read warns as unreadable, and
+ *   the old answer's earliest run is not shown.
  * - "Sign in and reboot" starts the fresh sign-in inside the click
  *   (useRequestReboot), then one POST with the proof. Accepted: the toast
  *   "Reboot requested.", the dialog closes. Cancel while the sign-in window
@@ -53,8 +54,8 @@ export function whatHappens(when: HostCareWhen, core: boolean, windowStart: stri
 }
 
 /** The warning for a status that is stale (its age by the Hub's clock) or can't be read; null otherwise. */
-export function staleWarning(model: HostCareModel, status: HostCareStatus | null): string | null {
-  if (model.state === 'unreadable') return "Host care's status can't be read; the request runs when host care next reads it.";
+export function staleWarning(model: HostCareModel, status: HostCareStatus | null, failed = false): string | null {
+  if (model.state === 'unreadable' || failed) return "Host care's status can't be read; the request runs when host care next reads it.";
   if (model.state !== 'stale' || !status) return null;
   const age = agoWords(status.written_at, Date.parse(model.readAt)).replace(/ ago$/, '');
   return `Host care hasn't reported for ${age}; the request runs when it next does.`;
@@ -68,10 +69,12 @@ export interface RebootDialogProps {
   status: HostCareStatus | null;
   /** The next window's start in the server's zone, when known. */
   windowStart: string | null;
+  /** The last read failed: what the card shows is old. */
+  failed?: boolean;
   onClose: () => void;
 }
 
-export function RebootDialog({ server, name, when, model, status, windowStart, onClose }: RebootDialogProps) {
+export function RebootDialog({ server, name, when, model, status, windowStart, failed = false, onClose }: RebootDialogProps) {
   const request = useRequestReboot(server);
   const [busy, setBusy] = React.useState(false);
   const [waiting, setWaiting] = React.useState('');
@@ -110,7 +113,7 @@ export function RebootDialog({ server, name, when, model, status, windowStart, o
   };
 
   const last = status?.reboot.last;
-  const warning = staleWarning(model, status);
+  const warning = staleWarning(model, status, failed);
   const title = when === 'now' ? `Reboot ${name} now?` : `Reboot ${name} in the next window?`;
   return (
     <Dialog open onOpenChange={(o) => !o && cancel()}>
@@ -121,7 +124,7 @@ export function RebootDialog({ server, name, when, model, status, windowStart, o
         </DialogHeader>
         <div className="space-y-3 text-sm">
           <p data-hc-limit="">{LIMIT_TEXT}</p>
-          {model.earliestRun && last ? (
+          {model.earliestRun && last && !failed ? (
             <p data-hc-earliest="" className="font-medium">
               Host care rebooted this server {agoWords(last.at, Date.parse(model.readAt))}: this request can run from{' '}
               {model.earliestRun}.
