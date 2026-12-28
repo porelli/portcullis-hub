@@ -5,9 +5,11 @@ import (
 	"errors"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
+	"github.com/portcullis/hub/internal/doctor"
 	"github.com/portcullis/hub/internal/keycloak"
 )
 
@@ -21,21 +23,212 @@ type fakeTOTPKC struct {
 	names      map[string]string
 	namesErr   error
 	from, to   time.Time
+
+	mu         sync.Mutex
+	namesCalls int
+	namesGate  chan struct{} // non-nil: UsernamesByID waits for it (or ctx)
+	namesHang  bool          // UsernamesByID waits for its deadline
+	started    chan struct{} // non-nil: one send per UsernamesByID call
 }
 
 func (f *fakeTOTPKC) OTPPolicy(context.Context) (*keycloak.OTPPolicy, error) {
 	return f.policy, f.policyErr
 }
 func (f *fakeTOTPKC) RealmLoginErrors(ctx context.Context, from, to time.Time) ([]keycloak.Event, bool, error) {
+	f.mu.Lock()
 	f.from, f.to = from, to
+	f.mu.Unlock()
 	if f.block {
 		<-ctx.Done()
 		return nil, false, ctx.Err()
 	}
 	return f.events, f.incomplete, f.eventsErr
 }
-func (f *fakeTOTPKC) UsernamesByID(context.Context) (map[string]string, error) {
-	return f.names, f.namesErr
+func (f *fakeTOTPKC) UsernamesByID(ctx context.Context) (map[string]string, error) {
+	f.mu.Lock()
+	f.namesCalls++
+	gate, hang, started, names, err := f.namesGate, f.namesHang, f.started, f.names, f.namesErr
+	f.mu.Unlock()
+	if started != nil {
+		started <- struct{}{}
+	}
+	if hang {
+		<-ctx.Done()
+		return nil, ctx.Err()
+	}
+	if gate != nil {
+		select {
+		case <-gate:
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
+	}
+	return names, err
+}
+
+func (f *fakeTOTPKC) calls() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.namesCalls
+}
+
+func totpEv(uid string) keycloak.Event {
+	return keycloak.Event{Type: "LOGIN_ERROR", UserID: uid, Error: "invalid_user_credentials", Details: map[string]string{"pc_method": "totp"}}
+}
+
+// Concurrent doctor runs (nav-counts on every page load) share one
+// Keycloak user listing; once it has finished, the next run lists again.
+func TestDoctorTOTPUserListingShared(t *testing.T) {
+	f := newFixture(t)
+	gate := make(chan struct{})
+	kc := &fakeTOTPKC{policy: pinnedPolicy(), names: map[string]string{"u1": "alice"},
+		events: []keycloak.Event{totpEv("u1")}, namesGate: gate, started: make(chan struct{}, 16)}
+	f.h.SetTOTPKeycloak(kc)
+	const n = 6
+	var wg sync.WaitGroup
+	ins := make(chan *doctor.SignInTOTPIn, n)
+	for i := 0; i < n; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			ins <- f.h.doctorTOTPIn(context.Background())
+		}()
+	}
+	<-kc.started
+	time.Sleep(50 * time.Millisecond) // the others join the listing in flight
+	close(gate)
+	wg.Wait()
+	close(ins)
+	for in := range ins {
+		if in == nil || in.Wrong["alice"] != 1 || in.NamesStale {
+			t.Fatalf("input = %+v", in)
+		}
+	}
+	if c := kc.calls(); c != 1 {
+		t.Fatalf("listings = %d, want 1", c)
+	}
+	f.h.doctorTOTPIn(context.Background())
+	if c := kc.calls(); c != 2 {
+		t.Fatalf("listings after the shared one = %d, want 2 (no reuse)", c)
+	}
+}
+
+// While an instance operation runs, the doctor lists no Keycloak users:
+// the last good listing, marked stale, still judges the fresh events, so
+// no finding of the last good run is hidden.
+func TestDoctorTOTPNoListingWhileAnOpRuns(t *testing.T) {
+	f := newFixture(t)
+	evs := make([]keycloak.Event, doctor.TOTPGuessingThreshold)
+	for i := range evs {
+		evs[i] = totpEv("u1")
+	}
+	kc := &fakeTOTPKC{policy: pinnedPolicy(), names: map[string]string{"u1": "alice"}, events: evs}
+	f.h.SetTOTPKeycloak(kc)
+
+	// No good listing yet and an op runs: nothing listed, counts unknown.
+	setOpRunning(f.h, "nextcloud", true)
+	if in := f.h.doctorTOTPIn(context.Background()); in == nil || in.Wrong != nil || !in.NamesStale {
+		t.Fatalf("no last good listing: %+v", in)
+	}
+	if c := kc.calls(); c != 0 {
+		t.Fatalf("listed %d times while an op runs", c)
+	}
+
+	setOpRunning(f.h, "nextcloud", false)
+	good := f.h.doctorTOTPIn(context.Background())
+	if good == nil || good.Wrong["alice"] != doctor.TOTPGuessingThreshold || good.NamesStale {
+		t.Fatalf("good run: %+v", good)
+	}
+	goodFindings := doctor.Run(&doctor.Inputs{SignInTOTP: good}, nil)
+
+	setOpRunning(f.h, "nextcloud", true)
+	kc.mu.Lock()
+	kc.names = map[string]string{} // would hide alice if it were listed
+	kc.mu.Unlock()
+	stale := f.h.doctorTOTPIn(context.Background())
+	if c := kc.calls(); c != 1 {
+		t.Fatalf("listings = %d, want 1 (none while the op runs)", c)
+	}
+	if stale == nil || !stale.NamesStale || stale.Wrong["alice"] != doctor.TOTPGuessingThreshold {
+		t.Fatalf("stale run: %+v", stale)
+	}
+	staleFindings := doctor.Run(&doctor.Inputs{SignInTOTP: stale}, nil)
+	if !hasAllFindings(staleFindings, goodFindings, doctor.KindSignInTOTPGuessing) {
+		t.Fatalf("the stale run hid a finding: good %+v, stale %+v", goodFindings.Findings, staleFindings.Findings)
+	}
+}
+
+// A listing that timed out: no listing for 60 s (the last good one,
+// stale), then the doctor lists again.
+func TestDoctorTOTPNoListingAfterATimeout(t *testing.T) {
+	f := newFixture(t)
+	defer func(d time.Duration) { totpDoctorTimeout = d }(totpDoctorTimeout)
+	totpDoctorTimeout = 50 * time.Millisecond
+	now := time.Date(2026, 12, 28, 10, 0, 0, 0, time.UTC)
+	f.h.totpNames.now = func() time.Time { return now }
+	kc := &fakeTOTPKC{policy: pinnedPolicy(), names: map[string]string{"u1": "alice"}, events: []keycloak.Event{totpEv("u1")}}
+	f.h.SetTOTPKeycloak(kc)
+	if in := f.h.doctorTOTPIn(context.Background()); in == nil || in.Wrong["alice"] != 1 {
+		t.Fatalf("good: %+v", in)
+	}
+	kc.mu.Lock()
+	kc.namesHang = true
+	kc.mu.Unlock()
+	// This run's listing times out: the last good one answers, stale.
+	if in := f.h.doctorTOTPIn(context.Background()); in == nil || !in.NamesStale || in.Wrong["alice"] != 1 {
+		t.Fatalf("timed out: %+v", in)
+	}
+	if c := kc.calls(); c != 2 {
+		t.Fatalf("listings = %d, want 2", c)
+	}
+	// The run may have stopped waiting first: let the listing itself end
+	// (joining it) before the clock moves.
+	f.h.totpNames.group.Do("names", func() (any, error) { return nil, nil })
+	now = now.Add(59 * time.Second)
+	if in := f.h.doctorTOTPIn(context.Background()); in == nil || !in.NamesStale || in.Wrong["alice"] != 1 {
+		t.Fatalf("within 60 s: %+v", in)
+	}
+	if c := kc.calls(); c != 2 {
+		t.Fatalf("listed again within 60 s of the timeout (%d)", c)
+	}
+	kc.mu.Lock()
+	kc.namesHang = false
+	kc.mu.Unlock()
+	now = now.Add(2 * time.Second)
+	if in := f.h.doctorTOTPIn(context.Background()); in == nil || in.NamesStale || in.Wrong["alice"] != 1 {
+		t.Fatalf("after 60 s: %+v", in)
+	}
+	if c := kc.calls(); c != 3 {
+		t.Fatalf("listings = %d, want 3", c)
+	}
+}
+
+func setOpRunning(h *Hub, id string, running bool) {
+	h.opsMu.Lock()
+	defer h.opsMu.Unlock()
+	if h.ops == nil {
+		h.ops = map[string]OpRecord{}
+	}
+	h.ops[id] = OpRecord{Op: "update", OpID: "op1", Running: running}
+}
+
+// hasAllFindings: every finding of kind in want is in got.
+func hasAllFindings(got, want doctor.Report, kind string) bool {
+	have := map[string]bool{}
+	for _, f := range got.Findings {
+		have[f.FP] = true
+	}
+	n := 0
+	for _, f := range want.Findings {
+		if f.Kind != kind {
+			continue
+		}
+		n++
+		if !have[f.FP] {
+			return false
+		}
+	}
+	return n > 0
 }
 
 func pinnedPolicy() *keycloak.OTPPolicy {

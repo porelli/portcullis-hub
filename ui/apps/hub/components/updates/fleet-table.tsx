@@ -193,6 +193,8 @@ function MainAction({ u, full }: { u: UpdateView; full?: boolean }) {
   switch (a.kind) {
     case 'update': {
       const refusal = ctx.flow.refusal[id];
+      // The fresh preview loads: Checking…, until the confirm (or a refusal).
+      const checking = !!ctx.flow.checking[id];
       return (
         <div className={cn('flex flex-col gap-2', width)}>
           <Button
@@ -202,10 +204,11 @@ function MainAction({ u, full }: { u: UpdateView; full?: boolean }) {
             className={width}
             data-upd-one={id}
             data-kind={u.kind || ''}
-            disabled={!!ctx.flow.blocked[id]}
+            disabled={!!ctx.flow.blocked[id] || checking}
+            aria-busy={checking || undefined}
             onClick={() => void ctx.flow.start(id)}
           >
-            Update…
+            {checking ? 'Checking…' : 'Update…'}
           </Button>
           {refusal && (
             <div role="alert" className="flex gap-1.5 text-xs text-danger-text">

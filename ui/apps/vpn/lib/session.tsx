@@ -14,7 +14,7 @@
  */
 import * as React from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { api, unwrap, isReloading, ReloadRefusedError, type VPNSession } from '@portcullis/api';
+import { api, unwrap, isReloading, ReloadRefusedError, serializeTabReturn, type VPNSession } from '@portcullis/api';
 import { Button, ChromeContext, Skeleton, type Chrome } from '@portcullis/ui/vpn';
 
 export const VPN_SESSION_KEY = ['vpn-session'] as const;
@@ -43,6 +43,8 @@ function Loading() {
 
 export function VPNSessionProvider({ children }: { children: React.ReactNode }) {
   const queryClient = useQueryClient();
+  // A tab back after a long hide reads the session alone first (serializeTabReturn).
+  React.useEffect(() => serializeTabReturn('/vpn/api/session'), []);
   const query = useQuery({
     queryKey: VPN_SESSION_KEY,
     queryFn: fetchVPNSession,

@@ -15,11 +15,15 @@ import (
 	"net/http"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 	"unicode"
 	"unicode/utf8"
+
+	"golang.org/x/sync/singleflight"
 
 	"github.com/portcullis/hub/internal/invite"
 	"github.com/portcullis/hub/internal/keycloak"
@@ -237,6 +241,12 @@ type Service struct {
 	SSHSharedAccount func(name string) bool
 
 	mu sync.Mutex
+	// load's shared reads (load): loads merges concurrent plain reads,
+	// keyed by loadGen, which every mutation moves; mutating > 0 while one
+	// holds mu (its reads are its own).
+	loads    singleflight.Group
+	loadGen  atomic.Uint64
+	mutating atomic.Int32
 	// ruleState: each rule group's membership (lowercase) after the last
 	// evaluation, to tell outside changes from rule changes. Guarded by mu.
 	ruleState map[string]map[string]bool
@@ -941,7 +951,55 @@ type snapshot struct {
 	groups map[string]lldap.Group
 }
 
+// load reads the directory snapshot. Concurrent plain reads (CallerFor on
+// every admin API call, the views) share one LLDAP read: a caller that
+// arrives while a read is in flight gets its result (2026-12-28: the new
+// UI's ~13 parallel calls each read the whole directory and starved a
+// small host). Nothing is cached: once a read has finished, the next
+// caller reads again. Never shared:
+//   - reads during a mutation (s.mu held by runAs or an evaluation: gate
+//     and everything the mutation reads see LLDAP after the lock, exactly
+//     as before);
+//   - across a mutation: a caller after one never joins a read that began
+//     before it ended (loadGen), so a just-demoted admin is not an admin
+//     for a later call.
+//
+// The shared read runs without the callers' cancellation (one caller
+// giving up never fails the others; LLDAP's client bounds it), and each
+// caller stops waiting when its own context ends.
 func (s *Service) load(ctx context.Context) (*snapshot, error) {
+	if s.mutating.Load() > 0 {
+		return s.readSnapshot(ctx)
+	}
+	key := strconv.FormatUint(s.loadGen.Load(), 10)
+	ch := s.loads.DoChan(key, func() (any, error) {
+		return s.readSnapshot(context.WithoutCancel(ctx))
+	})
+	select {
+	case r := <-ch:
+		if r.Err != nil {
+			return nil, r.Err
+		}
+		return r.Val.(*snapshot), nil
+	case <-ctx.Done():
+		return nil, &Error{Status: http.StatusBadGateway, Msg: ctx.Err().Error()}
+	}
+}
+
+// beginMutation / endMutation bracket every section that holds s.mu to
+// change the directory (see load). The generation moves at both ends.
+func (s *Service) beginMutation() {
+	s.mutating.Add(1)
+	s.loadGen.Add(1)
+}
+
+func (s *Service) endMutation() {
+	s.loadGen.Add(1)
+	s.mutating.Add(-1)
+}
+
+// readSnapshot is one LLDAP read of users and groups.
+func (s *Service) readSnapshot(ctx context.Context) (*snapshot, error) {
 	users, err := s.listUsers(ctx)
 	if err != nil {
 		return nil, &Error{Status: http.StatusBadGateway, Msg: err.Error()}
@@ -1111,6 +1169,8 @@ func (s *Service) runAs(ctx context.Context, c *Caller, perm string, action *str
 	}()
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.beginMutation()
+	defer s.endMutation()
 	err := s.LLDAP.Available()
 	if err != nil {
 		err = &Error{Status: http.StatusServiceUnavailable, Msg: err.Error()}

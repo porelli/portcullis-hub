@@ -17,12 +17,17 @@ import (
 // pc_method totp in the last 24 h (nil = unknown); Day is today
 // (yyyy-mm-dd, UTC), the guessing findings' fingerprint subject. Capped:
 // the read stopped at its 1,000-event cap (review M1): the counts are
-// lower bounds, still judged.
+// lower bounds, still judged. NamesStale: Keycloak's users weren't listed
+// for this run (an instance operation runs, or the last listing timed
+// out within a minute): Wrong's usernames come from the last good
+// listing, judged the same (a stale run never hides a finding the last
+// good one showed).
 type SignInTOTPIn struct {
 	PolicyDrift []string
 	Wrong       map[string]int
 	Capped      bool
 	Day         string
+	NamesStale  bool
 }
 
 // The authenticator-app kinds.

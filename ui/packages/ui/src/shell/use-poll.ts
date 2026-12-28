@@ -9,7 +9,8 @@
  *   never called while hidden, also not on mount), and visible enables it
  *   again, which refetches at once (the data is stale) and restarts the
  *   interval, so a poll comes within one interval of the tab coming back.
- * - After a SessionLostError, polling stops forever (until the page reloads).
+ * - After a SessionLostError (this poll's or any other call's), polling stops
+ *   forever (until the page reloads).
  * - After other failures, the interval backs off exponentially (doubles each
  *   time, capped at 60s), and resets on the first success.
  * - `ms` may be a number or a function that takes the latest data and returns
@@ -17,7 +18,7 @@
  */
 import * as React from 'react';
 import { useQuery, type QueryKey } from '@tanstack/react-query';
-import { SessionLostError } from '@portcullis/api';
+import { SessionLostError, sessionIsLost, subscribeSessionLost } from '@portcullis/api';
 
 const isHidden = () => typeof document !== 'undefined' && document.visibilityState === 'hidden';
 
@@ -47,7 +48,10 @@ export function usePoll<T>(
 ) {
   const visible = useDocumentVisible();
   const failureCountRef = React.useRef(0);
-  const [lost, setLost] = React.useState(false);
+  const [ownLost, setLost] = React.useState(false);
+  // Any call that finds the session lost stops every poller, not just its own.
+  const anyLost = React.useSyncExternalStore(subscribeSessionLost, sessionIsLost, () => false);
+  const lost = ownLost || anyLost;
 
   // Wrap the function to track errors and successes
   const wrappedFn = React.useCallback(async () => {

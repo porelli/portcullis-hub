@@ -519,7 +519,8 @@ export type CredentialCreated = components['schemas']['CredentialCreated'];
  * get data from a session-lost response. Without a callback, a loss within
  * 10 s of the last such reload is refused (no reload loop): that call and
  * every later one reject with ReloadRefusedError, so pollers stop and the
- * page shows its error state.
+ * page shows its error state. Either way a lost session is final for the
+ * page: every later call rejects before the network (loseSession below).
  */
 export class SessionLostError extends Error {
   constructor() {
@@ -602,6 +603,134 @@ function fireSessionLost(): boolean {
   return true;
 }
 
+/**
+ * A lost session is final for the page (2026-12-28: the old page's pollers
+ * kept calling after the first lost answer; each forward-auth 302 replaced
+ * oauth2-proxy's single CSRF/PKCE cookie, so the sign-in callback's PKCE
+ * check failed). Once a call has found the session lost, every later call
+ * rejects before it reaches the network, the calls still in flight are
+ * aborted, the subscribers (the QueryClient, the pollers) stop, and only
+ * then does the page navigate, once.
+ */
+let sessionLost = false;
+const inFlight = new Set<AbortController>();
+const lostListeners = new Set<() => void>();
+
+/** true once a call has found the session lost (until the page reloads). */
+export function sessionIsLost(): boolean {
+  return sessionLost;
+}
+
+/** Calls `listener` once, when the session is found lost; returns the unsubscribe. */
+export function subscribeSessionLost(listener: () => void): () => void {
+  lostListeners.add(listener);
+  return () => lostListeners.delete(listener);
+}
+
+/**
+ * Tests only (the vitest setup, after each test): a fresh page's session
+ * state. The page itself never un-loses its session.
+ */
+export function resetSessionStateForTests(): void {
+  sessionLost = false;
+  sessionLostFired = false;
+  reloadRefused = false;
+  inFlight.clear();
+  hiddenAt = null;
+  resumeGate = null;
+}
+
+/** The error every call gets once the session is lost. */
+function lostError(): SessionLostError {
+  return reloadRefused ? new ReloadRefusedError() : new SessionLostError();
+}
+
+/** The first lost answer: stop everything, then navigate (once). */
+function loseSession(): SessionLostError {
+  if (!sessionLost) {
+    sessionLost = true;
+    for (const controller of [...inFlight]) controller.abort();
+    inFlight.clear();
+    for (const listener of [...lostListeners]) {
+      try {
+        listener();
+      } catch {
+        // A listener's failure never keeps the page from navigating.
+      }
+    }
+  }
+  return fireSessionLost() ? new SessionLostError() : new ReloadRefusedError();
+}
+
+/**
+ * Tab return (2026-12-28): a tab back after a long hide refetched its
+ * queries at once; their expired access token made parallel oauth2-proxy
+ * refreshes, and its session lock cleared the session. After a hide longer
+ * than TAB_RETURN_HIDE (oauth2-proxy's cookie_refresh is 1 min), the first
+ * call sends one probe of the session path and every call waits for its
+ * answer, so the refresh happens once. A probe that finds the session lost
+ * rejects them all (above); any other failure releases them.
+ */
+const TAB_RETURN_HIDE = 60_000;
+const PROBE_WAIT = 15_000;
+let probePath: string | null = null;
+let hiddenAt: number | null = null;
+let resumeGate: Promise<void> | null = null;
+
+const docHidden = () => typeof document !== 'undefined' && document.visibilityState === 'hidden';
+
+function checkTabReturn(): void {
+  if (probePath === null || hiddenAt === null || docHidden()) return;
+  const hidden = Date.now() - hiddenAt;
+  hiddenAt = null;
+  if (hidden <= TAB_RETURN_HIDE || resumeGate || sessionLost) return;
+  const path = probePath;
+  const probe = (async () => {
+    try {
+      const request = new Request(new URL(path, location.href).href, {
+        credentials: 'same-origin',
+        redirect: 'manual',
+      });
+      const response = await sendDetected(request);
+      void response.body?.cancel().catch(() => {});
+    } catch {
+      // Lost: sessionLost is set and the held calls reject. Else: released.
+    }
+  })();
+  // A probe that never answers holds nothing for longer than PROBE_WAIT.
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const cap = new Promise<void>((resolve) => (timer = setTimeout(resolve, PROBE_WAIT)));
+  resumeGate = Promise.race([probe, cap]).finally(() => {
+    clearTimeout(timer);
+    resumeGate = null;
+  });
+}
+
+function onVisibility(): void {
+  if (docHidden()) {
+    hiddenAt ??= Date.now();
+  } else {
+    checkTabReturn();
+  }
+}
+
+/**
+ * Serialises the token refresh on tab return: `path` is the page's session
+ * read (/api/session, the VPN page's /vpn/api/session), sent alone first.
+ * The session layer calls it once; returns the cleanup.
+ */
+export function serializeTabReturn(path: string): () => void {
+  probePath = path;
+  hiddenAt = docHidden() ? Date.now() : null;
+  if (typeof document === 'undefined') return () => {};
+  document.addEventListener('visibilitychange', onVisibility);
+  return () => {
+    document.removeEventListener('visibilitychange', onVisibility);
+    if (probePath === path) probePath = null;
+    hiddenAt = null;
+  };
+}
+
 /** The media type of a Content-Type value (lowercase, without parameters). */
 function mediaType(contentType: string): string {
   return (contentType.split(';', 1)[0] ?? '').trim().toLowerCase();
@@ -656,16 +785,47 @@ function isSessionLost(request: Request, response: Response): boolean {
  * sent it). So every write without a Content-Type gets application/json.
  */
 async function fetchWithSessionDetection(input: Request, init?: RequestInit): Promise<Response> {
+  if (sessionLost) throw lostError();
+  checkTabReturn();
+  if (resumeGate) {
+    await resumeGate;
+    if (sessionLost) throw lostError();
+  }
+  return sendDetected(input, init);
+}
+
+/** One call through the session detection (no tab-return wait: the probe uses it directly). */
+async function sendDetected(input: Request, init?: RequestInit): Promise<Response> {
+  if (sessionLost) throw lostError();
   const method = input.method.toUpperCase();
   if (method !== 'GET' && method !== 'HEAD' && !input.headers.has('content-type')) {
     input.headers.set('Content-Type', 'application/json');
   }
-  const response = await fetch(input, { ...init, redirect: 'manual' });
+  // Our own abort (a lost session) joined with the caller's.
+  const controller = new AbortController();
+  const callerSignal = init?.signal ?? input.signal;
+  if (callerSignal) {
+    if (callerSignal.aborted) controller.abort(callerSignal.reason);
+    else callerSignal.addEventListener('abort', () => controller.abort(callerSignal.reason), { once: true });
+  }
+  inFlight.add(controller);
+  let response: Response;
+  try {
+    response = await fetch(input, { ...init, redirect: 'manual', signal: controller.signal });
+  } catch (err) {
+    if (sessionLost) throw lostError();
+    throw err;
+  } finally {
+    inFlight.delete(controller);
+  }
+  if (sessionLost) {
+    // Lost while this call was out: its answer is never used.
+    void response.body?.cancel().catch(() => {});
+    throw lostError();
+  }
   if (isSessionLost(input, response)) {
-    if (!fireSessionLost()) {
-      throw new ReloadRefusedError();
-    }
-    throw new SessionLostError();
+    void response.body?.cancel().catch(() => {});
+    throw loseSession();
   }
 
   // Check for HTML 5xx responses to /api/ calls (not a session loss, but unavailable)

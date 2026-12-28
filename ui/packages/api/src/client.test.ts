@@ -404,8 +404,9 @@ describe('API client', () => {
       await expect(api.GET('/api/test', {})).rejects.toBeInstanceOf(SessionLostError);
 
       expect(sessionLostCallback).toHaveBeenCalledOnce();
+      // The second call never reached the network (a lost session is final).
+      expect(fetchMock).toHaveBeenCalledTimes(1);
       // The forward-auth redirect is only visible with redirect: 'manual'
-      expect(fetchMock).toHaveBeenCalledTimes(2);
       const [req, init] = fetchMock.mock.calls[0] as unknown as [Request, RequestInit];
       expect(init.redirect).toBe('manual');
       expect(req.redirect).toBe('manual');
@@ -719,6 +720,302 @@ describe('API client', () => {
       html();
       await expect(api.GET('/api/test', {})).rejects.toBeInstanceOf(SessionLostError);
       expect(cb).toHaveBeenCalledOnce();
+    });
+  });
+
+  // 2026-12-28: after the first lost-session answer the old page's pollers
+  // kept calling; each 302 overwrote oauth2-proxy's single CSRF/PKCE cookie
+  // and the sign-in callback failed. A lost session is final for the page.
+  describe('A lost session stops every later call', () => {
+    const opaque = () => fakeResponse(null, { status: 200 }, { type: 'opaqueredirect', status: 0 });
+
+    it('rejects later calls (typed and requestResult, reads and writes) before the network', async () => {
+      const cb = vi.fn();
+      onSessionLost(cb);
+      const fetchMock = vi.fn(async () => opaque());
+      vi.stubGlobal('fetch', fetchMock);
+      const fresh = await import('./client');
+
+      await expect(api.GET('/api/test', {})).rejects.toBeInstanceOf(SessionLostError);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+
+      await expect(api.GET('/api/other', {})).rejects.toBeInstanceOf(SessionLostError);
+      await expect(api.POST('/api/test', { body: {} })).rejects.toBeInstanceOf(SessionLostError);
+      await expect(fresh.requestResult('/api/ops/x')).rejects.toBeInstanceOf(SessionLostError);
+      await expect(fresh.requestJSON('/api/ops/x', { method: 'POST', body: {} })).rejects.toBeInstanceOf(
+        SessionLostError
+      );
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(cb).toHaveBeenCalledOnce();
+      expect(fresh.sessionIsLost()).toBe(true);
+    });
+
+    it('a login redirect seen as a cross-origin final URL also stops later calls', async () => {
+      onSessionLost(vi.fn());
+      const fetchMock = vi.fn(async () =>
+        fakeResponse(
+          '{}',
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+          { url: 'https://auth.example.com/realms/x/protocol/openid-connect/auth' }
+        )
+      );
+      vi.stubGlobal('fetch', fetchMock);
+      await expect(api.GET('/api/test', {})).rejects.toBeInstanceOf(SessionLostError);
+      await expect(api.GET('/api/test', {})).rejects.toBeInstanceOf(SessionLostError);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('aborts calls still in flight and settles them as SessionLostError before navigating', async () => {
+      const order: string[] = [];
+      onSessionLost(() => order.push('navigate'));
+      let pendingSignal: AbortSignal | undefined;
+      const fetchMock = vi.fn((req: Request, init?: RequestInit) => {
+        if (new URL(req.url).pathname === '/api/slow') {
+          pendingSignal = init?.signal ?? undefined;
+          return new Promise<Response>((_, reject) => {
+            init?.signal?.addEventListener('abort', () => {
+              order.push('aborted');
+              reject(new DOMException('aborted', 'AbortError'));
+            });
+          });
+        }
+        return Promise.resolve(opaque());
+      });
+      vi.stubGlobal('fetch', fetchMock);
+
+      const slow = api.GET('/api/slow' as any, {});
+      await Promise.resolve();
+      await expect(api.GET('/api/test', {})).rejects.toBeInstanceOf(SessionLostError);
+      await expect(slow).rejects.toBeInstanceOf(SessionLostError);
+      expect(pendingSignal?.aborted).toBe(true);
+      // In-flight calls are stopped first, then the page navigates once.
+      expect(order).toEqual(['aborted', 'navigate']);
+    });
+
+    it('a caller abort still aborts the request', async () => {
+      const fetchMock = vi.fn(
+        (_req: Request, init?: RequestInit) =>
+          new Promise<Response>((_, reject) => {
+            init?.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')));
+          })
+      );
+      vi.stubGlobal('fetch', fetchMock);
+      const ac = new AbortController();
+      const p = api.GET('/api/test', { signal: ac.signal });
+      await Promise.resolve();
+      ac.abort();
+      await expect(p).rejects.toMatchObject({ name: 'AbortError' });
+    });
+
+    it('tells subscribers once, when the session is lost', async () => {
+      const fresh = await import('./client');
+      const listener = vi.fn();
+      const off = fresh.subscribeSessionLost(listener);
+      onSessionLost(vi.fn());
+      vi.stubGlobal('fetch', vi.fn(async () => opaque()));
+      await expect(api.GET('/api/test', {})).rejects.toBeInstanceOf(SessionLostError);
+      await expect(api.GET('/api/test', {})).rejects.toBeInstanceOf(SessionLostError);
+      expect(listener).toHaveBeenCalledOnce();
+      off();
+    });
+
+    it('a refused reload is final too: later calls reject with ReloadRefusedError without the network', async () => {
+      vi.spyOn(location, 'reload').mockImplementation(() => {});
+      sessionStorage.setItem('pc-session-lost-reload', String(Date.now()));
+      vi.resetModules();
+      const fresh = await import('./client');
+      const fetchMock = vi.fn(async () => opaque());
+      vi.stubGlobal('fetch', fetchMock);
+      await expect(fresh.api.GET('/api/test', {})).rejects.toBeInstanceOf(fresh.ReloadRefusedError);
+      await expect(fresh.api.GET('/api/test', {})).rejects.toBeInstanceOf(fresh.ReloadRefusedError);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  // 2026-12-28: a tab back after a long hide refetched 6 queries at once;
+  // their expired access token made 3 parallel oauth2-proxy refreshes and
+  // its session lock cleared the session. One probe goes first.
+  describe('Tab return after a long hide', () => {
+    let visibility: DocumentVisibilityState = 'visible';
+    let now = 1_000_000;
+    let stopProbe: (() => void) | undefined;
+
+    function setVisibility(v: DocumentVisibilityState) {
+      visibility = v;
+      document.dispatchEvent(new Event('visibilitychange'));
+    }
+
+    beforeEach(async () => {
+      visibility = 'visible';
+      now = 1_000_000;
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => visibility });
+      vi.spyOn(Date, 'now').mockImplementation(() => now);
+    });
+
+    afterEach(() => {
+      stopProbe?.();
+      stopProbe = undefined;
+      Reflect.deleteProperty(document, 'visibilityState');
+    });
+
+    function json(body: unknown) {
+      return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    }
+
+    it('holds every call until one probe of the session path has answered', async () => {
+      const fresh = await import('./client');
+      stopProbe = fresh.serializeTabReturn('/api/session');
+      let releaseProbe!: (r: Response) => void;
+      const paths: string[] = [];
+      vi.stubGlobal(
+        'fetch',
+        vi.fn((req: Request) => {
+          const p = new URL(req.url).pathname;
+          paths.push(p);
+          if (p === '/api/session') return new Promise<Response>((r) => (releaseProbe = r));
+          return Promise.resolve(json({ ok: p }));
+        })
+      );
+
+      setVisibility('hidden');
+      now += 61_000;
+      setVisibility('visible');
+
+      const calls = [api.GET('/api/a' as any, {}), api.GET('/api/b' as any, {}), fresh.requestJSON('/api/c')];
+      await new Promise((r) => setTimeout(r, 0));
+      expect(paths).toEqual(['/api/session']);
+
+      releaseProbe(json({ user: 'u' }));
+      const results = await Promise.all(calls);
+      expect(paths.slice(1).sort()).toEqual(['/api/a', '/api/b', '/api/c']);
+      expect((results[0] as { data: unknown }).data).toEqual({ ok: '/api/a' });
+      expect(results[2]).toEqual({ ok: '/api/c' });
+    });
+
+    it('a short hide (60 s or less) sends no probe', async () => {
+      const fresh = await import('./client');
+      stopProbe = fresh.serializeTabReturn('/api/session');
+      const paths: string[] = [];
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (req: Request) => {
+          paths.push(new URL(req.url).pathname);
+          return json({});
+        })
+      );
+      setVisibility('hidden');
+      now += 60_000;
+      setVisibility('visible');
+      await api.GET('/api/a' as any, {});
+      expect(paths).toEqual(['/api/a']);
+    });
+
+    it('the probe runs even when a call comes before the visibility listener', async () => {
+      const fresh = await import('./client');
+      stopProbe = fresh.serializeTabReturn('/vpn/api/session');
+      const paths: string[] = [];
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (req: Request) => {
+          paths.push(new URL(req.url).pathname);
+          return json({});
+        })
+      );
+      setVisibility('hidden');
+      now += 120_000;
+      visibility = 'visible'; // no event yet
+      await api.GET('/vpn/api/devices' as any, {});
+      expect(paths).toEqual(['/vpn/api/session', '/vpn/api/devices']);
+      // Once only: the next call goes straight out.
+      await api.GET('/vpn/api/devices' as any, {});
+      expect(paths).toEqual(['/vpn/api/session', '/vpn/api/devices', '/vpn/api/devices']);
+    });
+
+    it('a probe that finds the session lost rejects the held calls without the network', async () => {
+      const fresh = await import('./client');
+      const cb = vi.fn();
+      onSessionLost(cb);
+      stopProbe = fresh.serializeTabReturn('/api/session');
+      const paths: string[] = [];
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (req: Request) => {
+          paths.push(new URL(req.url).pathname);
+          return fakeResponse(null, { status: 200 }, { type: 'opaqueredirect', status: 0 });
+        })
+      );
+      setVisibility('hidden');
+      now += 61_000;
+      setVisibility('visible');
+      const results = await Promise.allSettled([api.GET('/api/a' as any, {}), api.GET('/api/b' as any, {})]);
+      for (const r of results) expect((r as PromiseRejectedResult).reason).toBeInstanceOf(SessionLostError);
+      expect(paths).toEqual(['/api/session']);
+      expect(cb).toHaveBeenCalledOnce();
+    });
+
+    it('a probe that fails for another reason releases the held calls', async () => {
+      const fresh = await import('./client');
+      stopProbe = fresh.serializeTabReturn('/api/session');
+      const paths: string[] = [];
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (req: Request) => {
+          const p = new URL(req.url).pathname;
+          paths.push(p);
+          if (p === '/api/session') throw new TypeError('Failed to fetch');
+          return json({});
+        })
+      );
+      setVisibility('hidden');
+      now += 61_000;
+      setVisibility('visible');
+      await api.GET('/api/a' as any, {});
+      expect(paths).toEqual(['/api/session', '/api/a']);
+    });
+
+    it('a probe that never answers holds the calls for 15 s at most', async () => {
+      const fresh = await import('./client');
+      stopProbe = fresh.serializeTabReturn('/api/session');
+      const paths: string[] = [];
+      vi.stubGlobal(
+        'fetch',
+        vi.fn((req: Request) => {
+          const p = new URL(req.url).pathname;
+          paths.push(p);
+          if (p === '/api/session') return new Promise<Response>(() => {});
+          return Promise.resolve(json({}));
+        })
+      );
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      try {
+        setVisibility('hidden');
+        now += 61_000;
+        setVisibility('visible');
+        const call = api.GET('/api/a' as any, {});
+        await vi.advanceTimersByTimeAsync(14_000);
+        expect(paths).toEqual(['/api/session']);
+        await vi.advanceTimersByTimeAsync(1_000);
+        await call;
+        expect(paths).toEqual(['/api/session', '/api/a']);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('without serializeTabReturn nothing is held', async () => {
+      const paths: string[] = [];
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (req: Request) => {
+          paths.push(new URL(req.url).pathname);
+          return json({});
+        })
+      );
+      setVisibility('hidden');
+      now += 61_000;
+      setVisibility('visible');
+      await api.GET('/api/a' as any, {});
+      expect(paths).toEqual(['/api/a']);
     });
   });
 

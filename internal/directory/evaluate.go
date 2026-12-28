@@ -377,6 +377,8 @@ func (s *Service) Evaluate(ctx context.Context, now time.Time) (*EvalReport, err
 func (s *Service) evaluateLocked(ctx context.Context, now time.Time) (*EvalReport, []string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.beginMutation()
+	defer s.endMutation()
 	rep := &EvalReport{Changes: []Change{}, Cycles: [][]string{}, Errors: []string{}}
 	cfg, err := s.Store.Load()
 	if err != nil {
