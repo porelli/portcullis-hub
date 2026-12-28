@@ -12,7 +12,7 @@ import { QueryClient } from '@tanstack/react-query';
 import { READ_ONLY_REASON, Toaster } from '@portcullis/ui';
 import { stubWide } from '../../../test/test-render';
 import { IMPERSONATING, json, makeSession, mockApi, renderWithSession } from '../../../../../packages/ui/test/session-fixture';
-import { view } from '../../../test/fixtures/host-care';
+import { status, view } from '../../../test/fixtures/host-care';
 import { ServerHostCard } from './server-host-card';
 
 const PATH = '/api/servers/primary/hostcare';
@@ -107,6 +107,60 @@ describe('<ServerHostCard>', () => {
       "Host care's status can't be read; the request runs when host care next reads it."
     );
     expect(dlg.querySelector('[data-hc-earliest]')).toBeNull();
+  });
+
+  it('unreadable: the sheet warns and says it shows the defaults', async () => {
+    const user = userEvent.setup();
+    render({ [`GET ${PATH}`]: () => json(view({ state: 'unreadable', status: null })) });
+    await user.click(await screen.findByRole('button', { name: 'Change settings' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Host care on This server' });
+    expect(sheet.querySelector('[data-hc-sheet-stale]')?.textContent).toBe(
+      "Host care's status can't be read; the settings apply when host care next reads it. The form shows the defaults, not this server's settings."
+    );
+  });
+
+  it('the reboot dialog says a held request expires, and names a hold with its command as code', async () => {
+    const user = userEvent.setup();
+    render({
+      [`GET ${PATH}`]: () =>
+        json(
+          view({
+            status: status({
+              reboot: {
+                last: { at: '2026-04-20T06:01:00Z', by: 'hostcare', result: 'healthy', detail: '' },
+                hold: { since: '2026-04-20T06:30:00Z', why: 'unhealthy after the reboot' },
+              },
+            }),
+          })
+        ),
+    });
+    await user.click(await screen.findByRole('button', { name: 'Reboot now' }));
+    const dlg = await screen.findByRole('dialog');
+    expect(dlg.querySelector('[data-hc-expires]')?.textContent).toBe(
+      'This request expires before then and will not run. Ask for the next window instead, or run ./portcullis host reboot on the server.'
+    );
+    const hold = dlg.querySelector('[data-hc-hold]');
+    expect(hold?.textContent).toBe(
+      "A boot-loop hold is set: this request won't run until you clear it with sudo ./portcullis host clear-hold on This server."
+    );
+    expect(hold?.querySelector('code')?.textContent).toBe('sudo ./portcullis host clear-hold');
+  });
+
+  it('no settings yet reads without a double colon', async () => {
+    render({
+      [`GET ${PATH}`]: () =>
+        json(
+          view({
+            status: status({ settings: { source: 'none', seq: null, effective: null } }),
+            pending_settings: {
+              v: 1, seq: 1, mode: 'A', window: { days: ['mon'], start: '01:00', minutes: 60 }, grace_days: 7,
+              updates: 'all', written_at: '2026-04-20T09:00:30Z', actor: 'alice',
+            },
+          })
+        ),
+    });
+    await screen.findByRole('button', { name: 'Change settings' });
+    expect(document.querySelector('[data-hc-settings]')?.textContent).toBe('In effect: none yet (report only)');
   });
 
   it('a 409 in the sheet shows the Hub off text', async () => {

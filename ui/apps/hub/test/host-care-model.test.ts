@@ -29,7 +29,7 @@ describe('host care model', () => {
     expect(m.stateLine).toBe('Host care is off on NAS. To turn it on, run `./portcullis host enable` on that server.');
     expect(m).toMatchObject({
       staleText: null, rebootLine: null, pendingLine: null, updatesLine: null, requestLine: null,
-      checks: [], okChecks: [], kernelGroups: [], settings: null, pendingSettings: null, pendingRequest: null,
+      checks: [], kernelGroups: [], settings: null, pendingSettings: null, pendingRequest: null,
       earliestRun: null,
     });
   });
@@ -129,9 +129,15 @@ describe('host care model', () => {
 
   it('mode B never says scheduled', () => {
     expect(withStatus({ settings: modeB, reboot: required }).rebootLine).toBe('Not scheduled: mode B reminds only');
-    for (const kind of ['auto', 'requested'] as const) {
-      const m = withStatus({ settings: modeB, reboot: { ...required, scheduled: scheduled(kind) } });
-      expect(JSON.stringify(m)).not.toContain('Scheduled');
+    const m = withStatus({ settings: modeB, reboot: { ...required, scheduled: scheduled('auto') } });
+    expect(JSON.stringify(m)).not.toMatch(/scheduled for/i);
+  });
+
+  it('a requested reboot shows as scheduled and requested, in mode B too', () => {
+    for (const settings of [modeB, undefined]) {
+      const m = withStatus({ settings, reboot: { ...required, scheduled: scheduled('requested') } });
+      expect(m.rebootLine).toBe('Requested reboot scheduled for 26 Apr 2026, 03:00 CEST');
+      expect(m.pendingLine).toBe(PENDING);
     }
   });
 
@@ -192,7 +198,7 @@ describe('host care model', () => {
     }
   });
 
-  it('ok checks are apart, the others carry their tone', () => {
+  it('ok checks are not listed, the others carry their tone', () => {
     const m = withStatus({
       checks: [
         { id: 'run', severity: 'ok', text: 'the run finished', value: 0 },
@@ -204,7 +210,6 @@ describe('host care model', () => {
     expect(m.checks.map((c) => [c.id, c.tone])).toEqual([
       ['disk_root', 'danger'], ['os_eol', 'secondary'], ['failed_units', 'warn'],
     ]);
-    expect(m.okChecks.map((c) => c.id)).toEqual(['run']);
     expect(severityTone('ok')).toBe('success');
   });
 

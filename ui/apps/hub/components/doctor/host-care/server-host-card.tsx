@@ -29,11 +29,12 @@
  */
 import * as React from 'react';
 import { ApiError } from '@portcullis/api';
-import { Badge, Button, Mono, cn } from '@portcullis/ui';
+import { Badge, Button, cn } from '@portcullis/ui';
 import { toHostCareModel, zonedTime, type HostCareModel, type HostCareView, type HostCareWhen } from '../../../lib/host-care/model';
 import { useHostCare } from '../../../lib/host-care/queries';
 import { settingsWords } from '../../../lib/host-care/settings-form';
 import { useHubTime } from '../../../lib/time/hub-time';
+import { CodeText } from './code-text';
 import { HostSettingsSheet } from './host-settings-sheet';
 import { KernelGroups } from './kernel-groups';
 import { RebootDialog } from './reboot-dialog';
@@ -48,16 +49,6 @@ const REFUSED: Record<NonNullable<HostCareModel['settingsRefused']>['why'], stri
   owner: 'the settings file has the wrong owner or permissions',
   too_large: 'the settings file is too large',
 };
-
-/** "a `cmd` b" with the backticked parts as code. */
-export function CodeText({ text }: { text: string }) {
-  const parts = text.split('`');
-  return (
-    <>
-      {parts.map((p, i) => (i % 2 ? <Mono key={i}>{p}</Mono> : <React.Fragment key={i}>{p}</React.Fragment>))}
-    </>
-  );
-}
 
 const isNotFound = (err: unknown) => err instanceof ApiError && err.status === 404;
 
@@ -138,7 +129,16 @@ function Body({
           Reboot in the next window
         </Button>
       </div>
-      {sheet ? <HostSettingsSheet server={id} name={name} view={view} onClose={() => setSheet(false)} /> : null}
+      {sheet ? (
+        <HostSettingsSheet
+          server={id}
+          name={name}
+          view={view}
+          model={m}
+          failed={failed !== null}
+          onClose={() => setSheet(false)}
+        />
+      ) : null}
       {reboot ? (
         <RebootDialog
           server={id}
@@ -199,8 +199,11 @@ function Body({
         ) : null}
         <div className="space-y-1 text-sm">
           <p data-hc-settings="" className="[overflow-wrap:anywhere]">
-            {pend ? 'In effect: ' : ''}
-            {m.settings ? settingsWords(m.settings) : 'No settings yet: report only'}
+            {m.settings
+              ? `${pend ? 'In effect: ' : ''}${settingsWords(m.settings)}`
+              : pend
+                ? 'In effect: none yet (report only)'
+                : 'No settings yet (report only)'}
           </p>
           {m.settingsRefused ? (
             <p data-hc-refused="" className="text-warn-text [overflow-wrap:anywhere]">

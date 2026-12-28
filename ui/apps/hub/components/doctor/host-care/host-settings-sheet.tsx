@@ -15,6 +15,9 @@
  *   status is read again. A 400 says the reason id in words
  *   (refusalWords); a 409 (host care off) the Hub's text; both stay in the
  *   sheet (role="alert").
+ * - A stale or unreadable status (or a failed last read) warns as the
+ *   reboot dialog does (data-hc-sheet-stale), and says when the form shows
+ *   only the defaults. With nothing known the Hub refuses the save (409).
  * - Save is off while the form can't be sent (formProblem says why), and
  *   while impersonating (a <Button write>: READ_ONLY_REASON).
  */
@@ -33,9 +36,10 @@ import {
   useCanWrite,
   useMediaQuery,
 } from '@portcullis/ui';
-import type { HostCareView } from '../../../lib/host-care/model';
+import type { HostCareModel, HostCareView } from '../../../lib/host-care/model';
 import { useSaveHostSettings } from '../../../lib/host-care/queries';
 import { shownRefusal } from '../../../lib/hub-settings/refusal';
+import { staleWarning } from './reboot-dialog';
 import {
   DAYS,
   LENGTHS,
@@ -61,7 +65,22 @@ export interface HostSettingsSheetProps {
   server: string;
   name: string;
   view: HostCareView;
+  model: HostCareModel;
+  /** The last read failed: what the card shows is old. */
+  failed?: boolean;
   onClose: () => void;
+}
+
+/** Said under the unreadable warning while nothing better than the defaults is known. */
+export const DEFAULTS_SHOWN = "The form shows the defaults, not this server's settings.";
+
+/** The sheet's stale or unreadable warning (as the reboot dialog's), null otherwise. */
+export function sheetWarning(view: HostCareView, model: HostCareModel, failed = false): string | null {
+  const status = model.state === 'unreadable' ? null : view.status;
+  const w = staleWarning(model, status, failed, 'settings');
+  if (!w) return null;
+  const known = view.pending_settings ?? view.status?.settings.effective;
+  return model.state === 'unreadable' && !known ? `${w} ${DEFAULTS_SHOWN}` : w;
 }
 
 /** A refusal in words: a 400 by its reason id, anything else as the Hub said it. */
@@ -72,7 +91,8 @@ export function settingsRefusal(err: unknown): string | null {
   return r.text;
 }
 
-export function HostSettingsSheet({ server, name, view, onClose }: HostSettingsSheetProps) {
+export function HostSettingsSheet({ server, name, view, model, failed = false, onClose }: HostSettingsSheetProps) {
+  const warning = sheetWarning(view, model, failed);
   const wide = useMediaQuery('(min-width: 768px)');
   const canWrite = useCanWrite();
   const save = useSaveHostSettings(server);
@@ -125,6 +145,11 @@ export function HostSettingsSheet({ server, name, view, onClose }: HostSettingsS
             How host care updates and reboots this server. The host applies new settings on its next run.
           </SheetDescription>
         </SheetHeader>
+        {warning ? (
+          <p data-hc-sheet-stale="" className="rounded border border-warn/40 bg-warn/10 px-3 py-2 text-sm [overflow-wrap:anywhere]">
+            {warning}
+          </p>
+        ) : null}
         <form data-hc-settings-form={server} onSubmit={submit} className="flex min-w-0 flex-1 flex-col gap-5">
           <fieldset className="min-w-0 space-y-2">
             <legend id={ids.mode} className="mb-2 text-sm font-medium">

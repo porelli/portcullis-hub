@@ -78,9 +78,8 @@ export interface HostCareModel {
   /** The request the host reports. */
   requestLine: string | null;
   updatesLine: string | null;
-  /** The checks that aren't ok; okChecks are hidden until asked for. */
+  /** The checks that aren't ok (the ok ones are not shown). */
   checks: CheckRow[];
-  okChecks: CheckRow[];
   kernelGroups: KernelRow[];
   kernelDropped: number;
   /** The Hub's documents the host hasn't taken yet. */
@@ -161,6 +160,8 @@ function rebootText(s: HostCareStatus, clock: Clock, now: number, server: string
     return `Postponed: ${r.postponed.text}${next}`;
   }
   const modeB = s.settings.effective?.mode === 'B';
+  // A requested reboot is shown in every mode (in mode B it is the only way); mode B never schedules one on its own.
+  if (r.scheduled?.kind === 'requested') return `Requested reboot scheduled for ${clock.time(r.scheduled.at)}`;
   if (r.scheduled && !modeB) {
     const told = r.scheduled.announced_at ? ` — announced ${agoWords(r.scheduled.announced_at, now)}` : '';
     return `Scheduled for ${clock.time(r.scheduled.at)}${told}`;
@@ -213,7 +214,6 @@ export function toHostCareModel(v: HostCareView, now: Date, serverName: string =
     requestLine: null,
     updatesLine: null,
     checks: [],
-    okChecks: [],
     kernelGroups: [],
     kernelDropped: 0,
     pendingSettings: null,
@@ -253,7 +253,6 @@ export function toHostCareModel(v: HostCareView, now: Date, serverName: string =
 
   const checks = status.checks.map((c) => ({ id: c.id, severity: c.severity, tone: TONES[c.severity], text: c.text }));
   m.checks = checks.filter((c) => c.severity !== 'ok');
-  m.okChecks = checks.filter((c) => c.severity === 'ok');
 
   m.kernelGroups = [...status.kernel.groups]
     .sort((a, b) => RANK[a.severity] - RANK[b.severity] || Date.parse(b.last_at) - Date.parse(a.last_at))

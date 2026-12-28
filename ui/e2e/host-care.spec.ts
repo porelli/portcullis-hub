@@ -235,6 +235,9 @@ test('reboot warns when unreadable', async ({ page }) => {
   // Change settings starts from the defaults (nothing known).
   await card(page).getByRole('button', { name: 'Change settings' }).click();
   const sheet = page.getByRole('dialog', { name: `Host care on ${PRIMARY.name}` });
+  await expect(sheet.locator('[data-hc-sheet-stale]')).toHaveText(
+    "Host care's status can't be read; the settings apply when host care next reads it. The form shows the defaults, not this server's settings."
+  );
   await expect(sheet.getByRole('radio', { name: /^C\b/ })).toBeChecked();
   await expect(sheet.getByLabel('Length')).toHaveValue('120');
 });
@@ -247,8 +250,17 @@ test('reboot dialog names the 24 h limit', async ({ page }) => {
     await expect(dlg.locator('[data-hc-earliest]')).toHaveText(
       'Host care rebooted this server 3 hours ago: this request can run from 23 Dec 2026, 09:05 CET.'
     );
-    // A reboot now never waits for the window.
-    if (name === 'Reboot now') await expect(dlg).not.toContainText(/next window|waits for the window/);
+    if (name === 'Reboot now') {
+      // A reboot now never waits for the window; held 21 h, past its 6 h, it says it won't run.
+      await expect(dlg.getByRole('heading')).not.toContainText(/next window/);
+      await expect(dlg).not.toContainText(/waits for the window|reboots in its next maintenance window/);
+      await expect(dlg.locator('[data-hc-expires]')).toHaveText(
+        'This request expires before then and will not run. Ask for the next window instead, or run ./portcullis host reboot on the server.'
+      );
+    } else {
+      // The next window (27 Dec) ends after the earliest run: no expiry.
+      await expect(dlg.locator('[data-hc-expires]')).toHaveCount(0);
+    }
     await dlg.getByRole('button', { name: 'Cancel' }).click();
     await expect(dlg).toBeHidden();
   }

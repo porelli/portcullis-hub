@@ -19,6 +19,10 @@
  *   read; the request runs when host care next reads it"
  *   (data-hc-dialog-stale); a failed last read warns as unreadable, and
  *   the old answer's earliest run is not shown.
+ * - rebootNotes: the request expires before the 24 h limit lets it run
+ *   (data-hc-expires), a boot-loop hold (data-hc-hold), no settings yet
+ *   (data-hc-report-only), a waiting request it replaces
+ *   (data-hc-replaces).
  * - "Sign in and reboot" starts the fresh sign-in inside the click
  *   (useRequestReboot), then one POST with the proof. Accepted: the toast
  *   "Reboot requested.", the dialog closes. Cancel while the sign-in window
@@ -38,9 +42,10 @@ import {
   cancelFreshAuth,
   toast,
 } from '@portcullis/ui';
-import type { HostCareModel, HostCareStatus, HostCareWhen } from '../../../lib/host-care/model';
+import { rebootEarliestRun, type HostCareModel, type HostCareStatus, type HostCareWhen } from '../../../lib/host-care/model';
 import { useRequestReboot } from '../../../lib/host-care/queries';
 import { shownRefusal } from '../../../lib/hub-settings/refusal';
+import { CodeText } from './code-text';
 
 export const LIMIT_TEXT =
   'Host care reboots a server at most once in 24 hours. If it rebooted in the last 24 hours, this request waits until then (a reboot now stays valid for 6 hours, one for the window until that window ends).';
@@ -53,12 +58,66 @@ export function whatHappens(when: HostCareWhen, core: boolean, windowStart: stri
   return `The server reboots in its next maintenance window${at}, after a core backup, if no Portcullis operation is running then. ${down}`;
 }
 
-/** The warning for a status that is stale (its age by the Hub's clock) or can't be read; null otherwise. */
-export function staleWarning(model: HostCareModel, status: HostCareStatus | null, failed = false): string | null {
-  if (model.state === 'unreadable' || failed) return "Host care's status can't be read; the request runs when host care next reads it.";
+/**
+ * The warning for a status that is stale (its age by the Hub's clock) or
+ * can't be read; null otherwise. what: the request (the dialog) or the
+ * settings (the settings sheet).
+ */
+export function staleWarning(
+  model: HostCareModel,
+  status: HostCareStatus | null,
+  failed = false,
+  what: 'request' | 'settings' = 'request'
+): string | null {
+  const runs = what === 'request' ? 'the request runs' : 'the settings apply';
+  if (model.state === 'unreadable' || failed) return `Host care's status can't be read; ${runs} when host care next reads it.`;
   if (model.state !== 'stale' || !status) return null;
   const age = agoWords(status.written_at, Date.parse(model.readAt)).replace(/ ago$/, '');
-  return `Host care hasn't reported for ${age}; the request runs when it next does.`;
+  return `Host care hasn't reported for ${age}; ${runs} when it next does.`;
+}
+
+/** How long a reboot now request stays valid (§21.4). */
+const NOW_VALID_MS = 6 * 3_600_000;
+
+export const EXPIRES_NOW =
+  'This request expires before then and will not run. Ask for the next window instead, or run `./portcullis host reboot` on the server.';
+export const EXPIRES_WINDOW =
+  'The next window ends before then: this request expires before then and will not run. Ask again after that, or run `./portcullis host reboot` on the server.';
+export const REPLACES = 'This replaces the request that is still waiting.';
+export const REPORT_ONLY = "Host care has no settings yet (report only): this request won't run until settings are saved.";
+export const holdText = (name: string) =>
+  `A boot-loop hold is set: this request won't run until you clear it with \`sudo ./portcullis host clear-hold\` on ${name}.`;
+
+export interface RebootNote {
+  id: 'expires' | 'hold' | 'report-only' | 'replaces';
+  text: string;
+}
+
+/**
+ * What would keep this request from running, or what it replaces (§21.4,
+ * §21.3, §21.12): it expires before the 24 h limit lets it run (not shown
+ * when the last read failed: the times are old), a hold, no settings yet
+ * (report only), a request still waiting.
+ */
+export function rebootNotes(
+  when: HostCareWhen,
+  model: HostCareModel,
+  status: HostCareStatus | null,
+  name: string,
+  failed = false
+): RebootNote[] {
+  const notes: RebootNote[] = [];
+  const readAt = Date.parse(model.readAt);
+  const earliest = !failed && status ? rebootEarliestRun(status, new Date(readAt)) : null;
+  if (earliest) {
+    const end = status?.reboot.window_next ? Date.parse(status.reboot.window_next.end) : null;
+    if (when === 'now' && earliest.getTime() > readAt + NOW_VALID_MS) notes.push({ id: 'expires', text: EXPIRES_NOW });
+    if (when === 'window' && end !== null && end < earliest.getTime()) notes.push({ id: 'expires', text: EXPIRES_WINDOW });
+  }
+  if (status?.reboot.hold) notes.push({ id: 'hold', text: holdText(name) });
+  if (status?.settings.source === 'none') notes.push({ id: 'report-only', text: REPORT_ONLY });
+  if (model.pendingRequest || status?.reboot.request?.state === 'accepted') notes.push({ id: 'replaces', text: REPLACES });
+  return notes;
 }
 
 export interface RebootDialogProps {
@@ -114,6 +173,7 @@ export function RebootDialog({ server, name, when, model, status, windowStart, f
 
   const last = status?.reboot.last;
   const warning = staleWarning(model, status, failed);
+  const notes = rebootNotes(when, model, status, name, failed);
   const title = when === 'now' ? `Reboot ${name} now?` : `Reboot ${name} in the next window?`;
   return (
     <Dialog open onOpenChange={(o) => !o && cancel()}>
@@ -130,6 +190,15 @@ export function RebootDialog({ server, name, when, model, status, windowStart, f
               {model.earliestRun}.
             </p>
           ) : null}
+          {notes.map((n) => (
+            <p
+              key={n.id}
+              {...{ [`data-hc-${n.id}`]: '' }}
+              className="rounded border border-warn/40 bg-warn/10 px-3 py-2 [overflow-wrap:anywhere]"
+            >
+              <CodeText text={n.text} />
+            </p>
+          ))}
           {warning ? (
             <p data-hc-dialog-stale="" className="rounded border border-warn/40 bg-warn/10 px-3 py-2">
               {warning}
