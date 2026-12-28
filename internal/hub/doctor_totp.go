@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"log"
-	"regexp"
 	"slices"
 	"sort"
 	"strings"
@@ -223,70 +222,70 @@ func (h *Hub) doctorTOTPIn(ctx context.Context) *doctor.SignInTOTPIn {
 	if capped {
 		log.Printf("doctor: more than %d failed sign-ins in 24 h: the authenticator-code counts are lower bounds", 1000)
 	}
-	// An id the listing doesn't map (a person added since a stale
-	// listing, review #149 M1) is named by the event's own username;
-	// without one, an id at or over the threshold is looked up alone.
-	unresolved := map[string]int{}
+	// Attribution is by the event's Keycloak user id only: its
+	// Details["username"] is what the client typed, so it could pin the
+	// guessing on someone else or split one person's failures across
+	// invented names (security review of #149). An event without a user
+	// id is ignored. An id the listing doesn't map (a person added since
+	// a stale listing) is looked up on its own when its count would make
+	// a finding; a lookup that fails keeps the count by id (unresolved).
+	unmapped := map[string]int{}
 	for _, e := range evs {
-		if e.Type != "LOGIN_ERROR" || strings.TrimSpace(e.Details["pc_method"]) != string(signin.TOTP) {
+		if e.Type != "LOGIN_ERROR" || strings.TrimSpace(e.Details["pc_method"]) != string(signin.TOTP) || e.UserID == "" {
 			continue
 		}
-		u := strings.ToLower(names[e.UserID])
-		if u == "" {
-			u = eventUsername(e)
-		}
-		if u == "" {
-			if e.UserID != "" {
-				unresolved[e.UserID]++
-			}
+		if u := strings.ToLower(names[e.UserID]); u != "" {
+			in.Wrong[u]++
 			continue
 		}
-		in.Wrong[u]++
+		unmapped[e.UserID]++
 	}
-	h.resolveTOTPGuessed(ctx, kc, unresolved, in.Wrong)
+	in.WrongUnresolved = h.resolveTOTPGuessed(ctx, kc, unmapped, in.Wrong)
 	return in
 }
 
-// eventUsernameRe: an event's username detail used as a name (lowercase
-// LLDAP-shaped; an email or anything else is looked up instead).
-var eventUsernameRe = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{0,63}$`)
-
-// eventUsername is e's own username detail, lowercased, when it is
-// LLDAP-shaped; else "".
-func eventUsername(e keycloak.Event) string {
-	u := strings.ToLower(strings.TrimSpace(e.Details["username"]))
-	if !eventUsernameRe.MatchString(u) {
-		return ""
-	}
-	return u
-}
-
-// totpLookupMax bounds the one-by-one lookups of a guessing check.
+// totpLookupMax bounds the one-by-one lookups of a guessing check (ids
+// past it stay unresolved, still judged).
 const totpLookupMax = 20
 
-// resolveTOTPGuessed looks up, one by one, each unnamed id whose count
-// would make a finding (at most totpLookupMax), and adds its count to
-// wrong under that name. A user Keycloak no longer has is left out (as a
-// listing would); a failed lookup is logged.
-func (h *Hub) resolveTOTPGuessed(ctx context.Context, kc TOTPKeycloak, unresolved map[string]int, wrong map[string]int) {
-	ids := make([]string, 0, len(unresolved))
-	for id, n := range unresolved {
+// resolveTOTPGuessed looks up, one by one (GET …/users/<id>), each
+// unmapped id whose count would make a finding (at most totpLookupMax)
+// and adds its count to wrong under that username. Ids under the
+// threshold are never looked up (they make no finding either way). A
+// user Keycloak no longer has (404) is left out, as a listing would. A
+// failed lookup, or an id past the cap, is returned by id: its finding
+// is never dropped. nil when every id resolved.
+func (h *Hub) resolveTOTPGuessed(ctx context.Context, kc TOTPKeycloak, unmapped map[string]int, wrong map[string]int) map[string]int {
+	ids := make([]string, 0, len(unmapped))
+	for id, n := range unmapped {
 		if n >= doctor.TOTPGuessingThreshold {
 			ids = append(ids, id)
 		}
 	}
 	sort.Strings(ids)
-	if len(ids) > totpLookupMax {
-		log.Printf("doctor: %d unnamed accounts over the guessing threshold: only %d looked up", len(ids), totpLookupMax)
-		ids = ids[:totpLookupMax]
+	var unresolved map[string]int
+	keep := func(id string) {
+		if unresolved == nil {
+			unresolved = map[string]int{}
+		}
+		unresolved[id] = unmapped[id]
 	}
-	for _, id := range ids {
+	for i, id := range ids {
+		if i >= totpLookupMax {
+			keep(id)
+			continue
+		}
 		name, found, err := kc.UsernameByID(ctx, id)
 		switch {
 		case err != nil:
-			log.Printf("doctor: Keycloak user %s can't be read (%v): its wrong authenticator codes aren't named", id, err)
+			log.Printf("doctor: Keycloak user %s can't be read (%v): its guessing finding is named by the id", id, err)
+			keep(id)
 		case found && name != "":
-			wrong[strings.ToLower(name)] += unresolved[id]
+			wrong[strings.ToLower(name)] += unmapped[id]
 		}
 	}
+	if len(ids) > totpLookupMax {
+		log.Printf("doctor: %d unmapped accounts over the guessing threshold: %d looked up, the rest named by id", len(ids), totpLookupMax)
+	}
+	return unresolved
 }

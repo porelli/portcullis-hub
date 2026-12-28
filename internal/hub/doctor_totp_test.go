@@ -3,6 +3,7 @@ package hub
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"sync"
@@ -31,6 +32,7 @@ type fakeTOTPKC struct {
 	started    chan struct{}     // non-nil: one send per UsernamesByID call
 	byID       map[string]string // UsernameByID's answers
 	lookups    []string          // UsernameByID's ids, in order
+	lookupErr  map[string]error  // UsernameByID fails for these ids
 }
 
 func (f *fakeTOTPKC) OTPPolicy(context.Context) (*keycloak.OTPPolicy, error) {
@@ -73,6 +75,9 @@ func (f *fakeTOTPKC) UsernameByID(_ context.Context, id string) (string, bool, e
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.lookups = append(f.lookups, id)
+	if err := f.lookupErr[id]; err != nil {
+		return "", false, err
+	}
 	n, ok := f.byID[id]
 	return n, ok, nil
 }
@@ -239,10 +244,11 @@ func guessingFindings(in *doctor.SignInTOTPIn) []doctor.Finding {
 
 // Review M1 (#149): a person created after the last good listing, whose
 // codes are guessed while an op runs (no listing), still gets the
-// finding: an unmapped id falls back to the event's own username.
+// finding: an unmapped id at the threshold is looked up on its own (the
+// event's typed username is never used).
 func TestDoctorTOTPStaleListingKeepsNewUsers(t *testing.T) {
 	f := newFixture(t)
-	kc := &fakeTOTPKC{policy: pinnedPolicy(), names: map[string]string{"u1": "alice"}}
+	kc := &fakeTOTPKC{policy: pinnedPolicy(), names: map[string]string{"u1": "alice"}, byID: map[string]string{"u2": "Bob"}}
 	f.h.SetTOTPKeycloak(kc)
 	if in := f.h.doctorTOTPIn(context.Background()); in == nil || in.NamesStale {
 		t.Fatalf("good listing: %+v", in)
@@ -250,7 +256,7 @@ func TestDoctorTOTPStaleListingKeepsNewUsers(t *testing.T) {
 	// bob is created after it; an op runs; his codes are guessed.
 	setOpRunning(f.h, "nextcloud", true)
 	kc.mu.Lock()
-	kc.events = guessing("u2", "Bob", doctor.TOTPGuessingThreshold)
+	kc.events = guessing("u2", "", doctor.TOTPGuessingThreshold)
 	kc.mu.Unlock()
 	in := f.h.doctorTOTPIn(context.Background())
 	if in == nil || !in.NamesStale || in.Wrong["bob"] != doctor.TOTPGuessingThreshold {
@@ -289,6 +295,65 @@ func TestDoctorTOTPUnmappedIDLookedUp(t *testing.T) {
 	kc.mu.Unlock()
 	if !slices.Equal(lookups, []string{"u3"}) {
 		t.Errorf("lookups = %v, want [u3] (u4 is under the threshold)", lookups)
+	}
+}
+
+// Security review (#149): the username an attacker types into the sign-in
+// (an event's Details["username"]) never names a finding: it can't pin
+// the guessing on someone else, nor split one person's failures across
+// invented names to stay under the threshold.
+func TestDoctorTOTPTypedUsernameIgnored(t *testing.T) {
+	f := newFixture(t)
+	kc := &fakeTOTPKC{policy: pinnedPolicy(), names: map[string]string{"u1": "alice"}, byID: map[string]string{"u2": "bob"}}
+	f.h.SetTOTPKeycloak(kc)
+	f.h.doctorTOTPIn(context.Background()) // the good listing
+	setOpRunning(f.h, "nextcloud", true)
+	// Mapped alice, typed as "carol"; unmapped bob, typed as many names.
+	evs := guessing("u1", "carol", doctor.TOTPGuessingThreshold)
+	for i := 0; i < doctor.TOTPGuessingThreshold; i++ {
+		e := totpEv("u2")
+		e.Details["username"] = fmt.Sprintf("decoy%d", i)
+		evs = append(evs, e)
+	}
+	// An event without a user id is ignored, whatever it names.
+	noID := guessing("", "alice", doctor.TOTPGuessingThreshold)
+	kc.mu.Lock()
+	kc.events = append(evs, noID...)
+	kc.mu.Unlock()
+	in := f.h.doctorTOTPIn(context.Background())
+	if in == nil || in.Wrong["alice"] != doctor.TOTPGuessingThreshold || in.Wrong["bob"] != doctor.TOTPGuessingThreshold || len(in.Wrong) != 2 {
+		t.Fatalf("wrong = %+v", in)
+	}
+	var persons []string
+	for _, f := range guessingFindings(in) {
+		persons = append(persons, f.Persons...)
+	}
+	slices.Sort(persons)
+	if !slices.Equal(persons, []string{"alice", "bob"}) {
+		t.Fatalf("findings name %v, want [alice bob]", persons)
+	}
+}
+
+// A failed lookup never drops the finding: it is named by the Keycloak
+// user id, marked unresolved. A user Keycloak no longer has (404) is left
+// out, as a listing would.
+func TestDoctorTOTPLookupFailureKeepsFinding(t *testing.T) {
+	f := newFixture(t)
+	kc := &fakeTOTPKC{policy: pinnedPolicy(), names: map[string]string{"u1": "alice"},
+		lookupErr: map[string]error{"u5": errors.New("keycloak: HTTP 503")}}
+	f.h.SetTOTPKeycloak(kc)
+	f.h.doctorTOTPIn(context.Background())
+	setOpRunning(f.h, "nextcloud", true)
+	kc.mu.Lock()
+	kc.events = append(guessing("u5", "alice", doctor.TOTPGuessingThreshold), guessing("u6", "", doctor.TOTPGuessingThreshold)...)
+	kc.mu.Unlock()
+	in := f.h.doctorTOTPIn(context.Background())
+	if in == nil || in.WrongUnresolved["u5"] != doctor.TOTPGuessingThreshold || len(in.WrongUnresolved) != 1 || len(in.Wrong) != 0 {
+		t.Fatalf("input = %+v", in)
+	}
+	fs := guessingFindings(in)
+	if len(fs) != 1 || len(fs[0].Persons) != 0 || !strings.Contains(fs[0].Title, "u5") || !strings.Contains(fs[0].Title, "unresolved") {
+		t.Fatalf("findings = %+v", fs)
 	}
 }
 

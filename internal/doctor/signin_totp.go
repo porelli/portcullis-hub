@@ -21,17 +21,20 @@ import (
 // lower bounds, still judged. NamesStale: Keycloak's users weren't listed
 // for this run (an instance operation runs, or the last listing timed
 // out within a minute): Wrong's usernames come from the last good
-// listing of NamesAt, and an id it doesn't map from the event's own
-// username (or that user's own lookup), judged the same; the guessing
-// findings' Why says how old the names are (outside Inputs: a mute
-// holds).
+// listing of NamesAt, and an id it doesn't map from that user's own
+// lookup (never the event's typed username), judged the same; the
+// guessing findings' Why says how old the names are (outside Inputs: a
+// mute holds). WrongUnresolved counts, by Keycloak user id, an id whose
+// lookup failed (or past the lookup cap): still judged, its finding named
+// by the id, marked unresolved.
 type SignInTOTPIn struct {
-	PolicyDrift []string
-	Wrong       map[string]int
-	Capped      bool
-	Day         string
-	NamesStale  bool
-	NamesAt     time.Time
+	PolicyDrift     []string
+	Wrong           map[string]int
+	WrongUnresolved map[string]int
+	Capped          bool
+	Day             string
+	NamesStale      bool
+	NamesAt         time.Time
 }
 
 // The authenticator-app kinds.
@@ -127,6 +130,25 @@ func (signInTOTPGuessingCheck) Run(in *Inputs) []Finding {
 			Class:   FixExplain,
 			Steps:   []string{fmt.Sprintf("change %s's password; the password was right and the code was wrong %d times", u, n)},
 			Inputs:  Digest([]any{u, n, t.Day}),
+		})
+	}
+	ids := make([]string, 0, len(t.WrongUnresolved))
+	for id, n := range t.WrongUnresolved {
+		if n >= TOTPGuessingThreshold {
+			ids = append(ids, id)
+		}
+	}
+	sort.Strings(ids)
+	for _, id := range ids {
+		n := t.WrongUnresolved[id]
+		out = append(out, Finding{
+			FP: Fingerprint(KindSignInTOTPGuessing, "keycloak-id:"+id, t.Day), Kind: KindSignInTOTPGuessing, Severity: Warning,
+			Title: fmt.Sprintf("Someone is guessing the authenticator codes of Keycloak user %s (name unresolved).", id),
+			Why: fmt.Sprintf("In the last 24 hours this account's password was accepted and then the authenticator code was wrong %d times. Someone may know the password. "+
+				"Keycloak couldn't be asked for the account's username right now.", n) + stale,
+			Class:  FixExplain,
+			Steps:  []string{fmt.Sprintf("In Keycloak (Users), open the user with id %s and change that person's password; the password was right and the code was wrong %d times", id, n)},
+			Inputs: Digest([]any{"keycloak-id:" + id, n, t.Day}),
 		})
 	}
 	return out
