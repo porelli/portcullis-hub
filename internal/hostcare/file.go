@@ -25,7 +25,10 @@ const (
 	runningOpsFile = "running-ops.json"
 )
 
-var errNotRegular = errors.New("not_regular")
+var (
+	errNotRegular   = errors.New("not_regular")
+	errNotDirectory = errors.New("not_directory")
+)
 
 // FileSource is the primary's Source: the status hostcare writes, and the
 // three documents the Hub writes into <in>.
@@ -67,7 +70,16 @@ func (f *FileSource) readStatus() (Status, error) {
 	if f.statusFile == "" {
 		return Status{}, fs.ErrNotExist
 	}
-	b, err := readCapped(filepath.Dir(f.statusFile), filepath.Base(f.statusFile), MaxStatus)
+	dir := filepath.Dir(f.statusFile)
+	// As on the write side, a symlinked directory is refused.
+	fi, err := os.Lstat(dir)
+	if err != nil {
+		return Status{}, err
+	}
+	if !fi.IsDir() {
+		return Status{}, errNotDirectory
+	}
+	b, err := readCapped(dir, filepath.Base(f.statusFile), MaxStatus)
 	if err != nil {
 		return Status{}, err
 	}
@@ -112,27 +124,49 @@ func class(err error) string {
 }
 
 // pending reads the Hub's own documents back from <in>: settings whose seq
-// the status hasn't reached, and a request whose id isn't the status's. A
-// document that can't be read is not shown.
+// the status has neither reached nor refused, and a request whose id isn't
+// the status's and that can still run. A document that can't be read is not
+// shown.
 func (f *FileSource) pending(status *Status, now time.Time) (*Settings, *Request) {
 	if !f.mounted() {
 		return nil, nil
 	}
 	var ps *Settings
 	if b, err := readCapped(f.dir, settingsFile, MaxSettings); err == nil {
-		if s, err := DecodeSettings(b); err == nil &&
-			(status == nil || status.Settings.Seq == nil || *status.Settings.Seq < s.Seq) {
+		if s, err := DecodeSettings(b); err == nil && (status == nil || !status.Settings.dealtWith(s.Seq)) {
 			ps = &s
 		}
 	}
 	var pr *Request
 	if b, err := readCapped(f.dir, requestFile, MaxRequest); err == nil {
-		if r, err := DecodeRequest(b, now); err == nil &&
+		if r, err := DecodeRequest(b, now); err == nil && !expired(r, now) &&
 			(status == nil || status.Reboot.Request == nil || status.Reboot.Request.ID != r.ID) {
 			pr = &r
 		}
 	}
 	return ps, pr
+}
+
+// dealtWith says whether the host applied or refused settings seq.
+func (s StatusSettings) dealtWith(seq uint64) bool {
+	return (s.Seq != nil && *s.Seq >= seq) ||
+		(s.Refused != nil && s.Refused.Seq != nil && *s.Refused.Seq >= seq)
+}
+
+// How long after its at a request can still run (§21.4): reboot_now 6 h;
+// reboot_window until the end of the first window after at, which is at
+// most 7 days away and 6 h long, so 8 days bounds it.
+const (
+	rebootNowValid    = 6 * time.Hour
+	rebootWindowValid = 8 * 24 * time.Hour
+)
+
+func expired(r Request, now time.Time) bool {
+	valid := rebootWindowValid
+	if r.Kind == "reboot_now" {
+		valid = rebootNowValid
+	}
+	return now.After(r.At.Add(valid))
 }
 
 // mounted says whether <in> is a real directory (not a symlink).

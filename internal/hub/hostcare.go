@@ -33,19 +33,41 @@ func (h *Hub) RunningOps() hostcare.RunningOps {
 	defer h.opsMu.Unlock()
 	keys := make([]string, 0, len(h.ops))
 	for key, r := range h.ops {
-		// Running records carry newOpID's 16 hex digits. Any other id is
-		// skipped: it would make the whole document invalid, and the Hub
-		// never writes an invalid one.
-		if r.Running && OpIDRe.MatchString(r.OpID) {
+		if r.Running {
 			keys = append(keys, key)
 		}
 	}
 	slices.Sort(keys)
 	for _, key := range keys[:min(len(keys), hostCareMaxOps)] {
 		r := h.ops[key]
-		o.Ops = append(o.Ops, hostcare.Op{OpID: r.OpID, Op: r.Op, Key: key, StartedAt: hostCareTime(r.At)})
+		o.Ops = append(o.Ops, readableOp(hostcare.Op{OpID: r.OpID, Op: r.Op, Key: key, StartedAt: hostCareTime(r.At)}, o.WrittenAt))
 	}
 	return o
+}
+
+// readableOp is op with every field the readers refuse (§21.5) replaced,
+// never left out: one bad record would stop the whole document from being
+// written (leaving an older, maybe empty one), and a skipped one would read
+// as idle.
+func readableOp(op hostcare.Op, now time.Time) hostcare.Op {
+	for {
+		var de *hostcare.DocError
+		if !errors.As(hostcare.RunningOps{V: 1, WrittenAt: now, Ops: []hostcare.Op{op}}.Validate(), &de) {
+			return op
+		}
+		switch de.ID {
+		case "bad_op_id":
+			op.OpID = "0000000000000000"
+		case "bad_op":
+			op.Op = "hub_op"
+		case "bad_key":
+			op.Key = "_hub"
+		case "bad_time":
+			op.StartedAt = now
+		default:
+			return op
+		}
+	}
 }
 
 // hostCareTime is t in §21.1's grammar: UTC, whole seconds.
@@ -70,10 +92,13 @@ func (h *Hub) RunHostCareOps(ctx context.Context) {
 
 func (h *Hub) runHostCareOps(ctx context.Context, tick <-chan time.Time) {
 	src := h.hostCarePrimary()
-	logged := map[string]bool{} // error classes already logged
+	logged := map[string]bool{} // error classes logged since the last write
 	for {
 		// ErrOff is the normal state with host care off: not logged.
-		if err := src.PushRunningOps(ctx, h.RunningOps()); err != nil && !errors.Is(err, hostcare.ErrOff) {
+		switch err := src.PushRunningOps(ctx, h.RunningOps()); {
+		case err == nil:
+			clear(logged) // recovered: a class that returns is news again
+		case !errors.Is(err, hostcare.ErrOff):
 			if c := hostCareErrClass(err); !logged[c] {
 				logged[c] = true
 				log.Printf("host care: cannot write the running operations: %s", c)

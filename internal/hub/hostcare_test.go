@@ -104,9 +104,26 @@ func TestRunningOpsListsOnlyRunning(t *testing.T) {
 	want := []hostcare.Op{
 		{OpID: "b1b2c3d4e5f60718", Op: "backup", Key: "_doctor", StartedAt: time.Date(2026, 12, 28, 9, 58, 0, 0, time.UTC)},
 		{OpID: "a1b2c3d4e5f60718", Op: "backup", Key: "grafana", StartedAt: time.Date(2026, 12, 28, 9, 58, 0, 0, time.UTC)},
+		// An id the readers refuse is replaced, never left out.
+		{OpID: "0000000000000000", Op: "backup", Key: "noid", StartedAt: time.Date(2026, 12, 28, 9, 58, 0, 0, time.UTC)},
 	}
 	if o.V != 1 || !o.WrittenAt.Equal(f.now()) || fmt.Sprint(o.Ops) != fmt.Sprint(want) {
 		t.Fatalf("RunningOps = %+v", o)
+	}
+	if _, err := hostcare.EncodeRunningOps(o); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// A record the readers would refuse still reads as running: the document
+// always encodes and lists it.
+func TestRunningOpsSubstitutesBadFields(t *testing.T) {
+	f := newHostCareFixture(t)
+	f.h.PutOpForTest("bad key", OpRecord{Op: "Bad Op!", OpID: "XYZ", At: time.Date(20000, 1, 1, 0, 0, 0, 0, time.UTC), Running: true})
+	o := f.h.RunningOps()
+	want := []hostcare.Op{{OpID: "0000000000000000", Op: "hub_op", Key: "_hub", StartedAt: f.now()}}
+	if fmt.Sprint(o.Ops) != fmt.Sprint(want) {
+		t.Fatalf("ops = %+v", o.Ops)
 	}
 	if _, err := hostcare.EncodeRunningOps(o); err != nil {
 		t.Fatal(err)
@@ -194,5 +211,44 @@ func TestRunHostCareOpsLogsWriteErrorOnce(t *testing.T) {
 	}
 	if n := strings.Count(logs.String(), "host care"); n != 1 {
 		t.Fatalf("%d log lines, want 1", n)
+	}
+}
+
+func TestRunHostCareOpsLogsAgainAfterRecovery(t *testing.T) {
+	f := newHostCareFixture(t)
+	f.mount(t)
+	path := filepath.Join(f.dir, "running-ops.json")
+	block := func() {
+		if err := os.Mkdir(path, 0o750); err != nil {
+			t.Fatal(err)
+		}
+	}
+	block()
+	logs := captureLog(t)
+	tick := f.loop(t)
+	tick()
+	tick() // the first pass after the start has ended
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	tick()
+	f.waitOps(t, func(hostcare.RunningOps) bool { return true })
+	tick() // that pass has ended: nothing is writing
+	tick()
+	// A pass still running may put the file back before the mkdir: retry.
+	for end := time.Now().Add(time.Second); ; {
+		os.Remove(path)
+		err := os.Mkdir(path, 0o750)
+		if err == nil {
+			break
+		}
+		if time.Now().After(end) {
+			t.Fatal(err)
+		}
+	}
+	tick()
+	tick()
+	if n := strings.Count(logs.String(), "host care"); n != 2 {
+		t.Fatalf("%d log lines, want 2", n)
 	}
 }

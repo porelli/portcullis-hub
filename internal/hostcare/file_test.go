@@ -241,3 +241,59 @@ func TestFileSourceViewKeys(t *testing.T) {
 		t.Fatalf("view = %s", b)
 	}
 }
+
+func TestFileSourceRefusedSettingsNotPending(t *testing.T) {
+	f, _, status := fileFixture(t)
+	if err := f.WriteSettings(context.Background(), testSettings(7)); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		refused uint64
+		pending bool
+	}{{6, true}, {7, false}, {8, false}} {
+		writeStatus(t, status, fileNow, func(s *Status) {
+			applied := uint64(5)
+			s.Settings.Seq = &applied
+			s.Settings.Refused = &Refused{Seq: &c.refused, Why: "invalid"}
+		})
+		if v := view(t, f); (v.PendingSettings != nil) != c.pending {
+			t.Fatalf("refused %d: pending = %+v", c.refused, v.PendingSettings)
+		}
+	}
+}
+
+func TestFileSourceExpiredRequestNotPending(t *testing.T) {
+	for _, c := range []struct {
+		kind    string
+		age     time.Duration
+		pending bool
+	}{
+		{"reboot_now", 6 * time.Hour, true},
+		{"reboot_now", 6*time.Hour + time.Second, false},
+		{"reboot_window", 8 * 24 * time.Hour, true},
+		{"reboot_window", 8*24*time.Hour + time.Second, false},
+	} {
+		f, _, _ := fileFixture(t)
+		r := testRequest()
+		r.Kind, r.At = c.kind, fileNow.Add(-c.age)
+		if err := f.WriteRequest(context.Background(), r); err != nil {
+			t.Fatal(err)
+		}
+		if v := view(t, f); (v.PendingRequest != nil) != c.pending {
+			t.Fatalf("%s aged %v: pending = %+v", c.kind, c.age, v.PendingRequest)
+		}
+	}
+}
+
+func TestFileSourceRefusesSymlinkedStatusDir(t *testing.T) {
+	f, _, status := fileFixture(t)
+	writeStatus(t, status, fileNow, nil)
+	link := filepath.Join(t.TempDir(), "host")
+	if err := os.Symlink(filepath.Dir(status), link); err != nil {
+		t.Fatal(err)
+	}
+	f = NewFileSource(f.dir, filepath.Join(link, "status.json"), os.Getgid(), f.now)
+	if v := view(t, f); v.State != Unreadable || v.Err != "not_directory" || v.Status != nil {
+		t.Fatalf("view = %+v", v)
+	}
+}
