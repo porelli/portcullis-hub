@@ -1,7 +1,12 @@
 package httpapi
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -110,6 +115,7 @@ func TestCatalogLogoHeaders(t *testing.T) {
 		"Cross-Origin-Resource-Policy": "same-origin",
 		"Content-Disposition":          `inline; filename="demo-logo.svg"`,
 		"Cache-Control":                "no-cache",
+		"ETag":                         wantETag([]byte(catalogLogo)),
 	} {
 		if got := r.Header.Values(k); len(got) != 1 || got[0] != v {
 			t.Errorf("%s = %q, want %q", k, got, v)
@@ -151,6 +157,7 @@ func TestCatalogScreenshot(t *testing.T) {
 		"Cross-Origin-Resource-Policy": "same-origin",
 		"Content-Disposition":          `inline; filename="demo-0.png"`,
 		"Cache-Control":                "no-cache",
+		"ETag":                         wantETag(catalogPNG),
 	} {
 		if got := r.Header.Values(k); len(got) != 1 || got[0] != v {
 			t.Errorf("%s = %q, want %q", k, got, v)
@@ -161,6 +168,66 @@ func TestCatalogScreenshot(t *testing.T) {
 		"/api/catalog/demo/screenshots/0/x", "/api/catalog/demo/screenshots/", "/api/catalog/nologo/screenshots/0", "/api/catalog/nope/screenshots/0"} {
 		if r, b := doAs(t, e.hub, "root", "GET", p, ""); r.StatusCode != 404 {
 			t.Errorf("GET %s = %d %q, want 404", p, r.StatusCode, b)
+		}
+	}
+}
+
+// wantETag is contract §11.7's validator: the SHA-256 of the bytes, hex,
+// the first 32 digits, quoted.
+func wantETag(b []byte) string {
+	sum := sha256.Sum256(b)
+	return `"` + hex.EncodeToString(sum[:])[:32] + `"`
+}
+
+// getIfNoneMatch is doAs's GET with If-None-Match header values.
+func getIfNoneMatch(t *testing.T, srv *httptest.Server, path string, inm ...string) (*http.Response, []byte) {
+	t.Helper()
+	req, _ := http.NewRequest("GET", srv.URL+path, nil)
+	req.Header.Set(ProxySecretHeader, testSecret)
+	req.Header.Set("X-Forwarded-User", "root")
+	for _, v := range inm {
+		req.Header.Add("If-None-Match", v)
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	return resp, b
+}
+
+// TestCatalogAssetRevalidation: 200 with the ETag; a matching
+// If-None-Match is 304 with an empty body (and the ETag, still no-cache);
+// a mismatch is 200 with the bytes.
+func TestCatalogAssetRevalidation(t *testing.T) {
+	e, _ := newCatalogEnv(t)
+	for path, data := range map[string][]byte{
+		"/api/catalog/demo/logo.svg":      []byte(catalogLogo),
+		"/api/catalog/demo/screenshots/0": catalogPNG,
+	} {
+		etag := wantETag(data)
+		if len(etag) != 34 {
+			t.Fatalf("etag %q", etag)
+		}
+		r, b := getIfNoneMatch(t, e.hub, path)
+		if r.StatusCode != 200 || string(b) != string(data) || r.Header.Get("ETag") != etag {
+			t.Errorf("%s: %d ETag %q, want 200 %s", path, r.StatusCode, r.Header.Get("ETag"), etag)
+		}
+		for _, inm := range [][]string{{etag}, {"W/" + etag}, {`"x", ` + etag}, {`"x"`, etag}, {"*"}} {
+			r, b := getIfNoneMatch(t, e.hub, path, inm...)
+			if r.StatusCode != 304 || len(b) != 0 {
+				t.Errorf("%s If-None-Match %q: %d, %d bytes, want 304 empty", path, inm, r.StatusCode, len(b))
+			}
+			if r.Header.Get("ETag") != etag || r.Header.Get("Cache-Control") != "no-cache" {
+				t.Errorf("%s 304: ETag %q Cache-Control %q", path, r.Header.Get("ETag"), r.Header.Get("Cache-Control"))
+			}
+		}
+		for _, inm := range []string{`"0123"`, etag[1 : len(etag)-1], `"` + strings.ToUpper(etag[1:len(etag)-1]) + `"`, ""} {
+			r, b := getIfNoneMatch(t, e.hub, path, inm)
+			if r.StatusCode != 200 || string(b) != string(data) || r.Header.Get("ETag") != etag {
+				t.Errorf("%s If-None-Match %q: %d, want 200 with the bytes", path, inm, r.StatusCode)
+			}
 		}
 	}
 }

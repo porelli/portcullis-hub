@@ -3327,9 +3327,12 @@ Instance and domain operations live on the Hub listener only (never on the peopl
 - `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; sandbox` (an SVG opened directly in a tab runs nothing);
 - `Cross-Origin-Resource-Policy: same-origin`;
 - `Content-Disposition: inline; filename="<id>-logo.svg"` (screenshots `"<id>-<n>.<ext>"`);
-- `Cache-Control: no-cache`.
+- `Cache-Control: no-cache`;
+- `ETag: "<h>"` (**NEW, logo cap 256 KiB**), `<h>` = the first 32 lowercase hex digits of the SHA-256 of the bytes served.
 
 Listener-wide headers (`Referrer-Policy: no-referrer`, §11.7's listener chain) and `Content-Length` come on top of these (fix round 1).
+
+**Revalidation (NEW, logo cap 256 KiB).** `no-cache` makes the browser revalidate on every use. A request whose `If-None-Match` names the asset's ETag (weak comparison: `W/"<h>"` matches too; `*` or a comma-separated list, any entry) is answered `304` with an empty body, no `Content-Length` and the other headers above unchanged; any other value, or none, is `200` with the bytes. No compression.
 
 The UI shows a logo or screenshot only as `<img src>` with one of these URLs, never inlined, never through `innerHTML`, `<object>`, `<embed>` or `<iframe>`.
 

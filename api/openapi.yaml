@@ -440,12 +440,23 @@ paths:
         sandboxing CSP. 404 when the template has none.
       parameters:
         - {name: id, in: path, required: true, schema: {type: string}}
+        - name: If-None-Match
+          in: header
+          required: false
+          description: An ETag from an earlier answer; a match is 304.
+          schema: {type: string}
       responses:
         "200":
           description: The logo.
+          headers:
+            ETag: {$ref: "#/components/headers/CatalogETag"}
           content:
             image/svg+xml:
               schema: {type: string}
+        "304":
+          description: Not modified (If-None-Match named the ETag); no body.
+          headers:
+            ETag: {$ref: "#/components/headers/CatalogETag"}
         default:
           description: An error
           headers:
@@ -466,9 +477,16 @@ paths:
       parameters:
         - {name: id, in: path, required: true, schema: {type: string}}
         - {name: n, in: path, required: true, schema: {type: string}}
+        - name: If-None-Match
+          in: header
+          required: false
+          description: An ETag from an earlier answer; a match is 304.
+          schema: {type: string}
       responses:
         "200":
           description: The image.
+          headers:
+            ETag: {$ref: "#/components/headers/CatalogETag"}
           content:
             image/png:
               schema: {type: string, contentEncoding: binary}
@@ -476,6 +494,10 @@ paths:
               schema: {type: string, contentEncoding: binary}
             image/webp:
               schema: {type: string, contentEncoding: binary}
+        "304":
+          description: Not modified (If-None-Match named the ETag); no body.
+          headers:
+            ETag: {$ref: "#/components/headers/CatalogETag"}
         default:
           description: An error
           headers:
@@ -8256,6 +8278,11 @@ paths:
               schema: {$ref: "#/components/schemas/Error"}
 components:
   headers:
+    CatalogETag:
+      description: >-
+        Contract §11.7: the asset's strong validator, the first 32 hex
+        digits of the SHA-256 of its bytes, quoted.
+      schema: {type: string, pattern: '^"[0-9a-f]{32}"$'}
     ErrorKind:
       description: >-
         The refusal's kind (contract §5.1), on text and JSON error answers
