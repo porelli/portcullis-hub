@@ -765,6 +765,52 @@ describe('API client', () => {
       expect(fetchMock).toHaveBeenCalledTimes(1);
     });
 
+    // Core may set OAUTH2_PROXY_API_ROUTES for /api/: forward-auth then
+    // answers an unauthenticated API call 401, not a 302 (and the Hub's own
+    // 401 is only "no signed-in user"). Either way: the session is lost.
+    it.each([
+      ['a JSON 401', () => new Response('{"error":"unauthorized"}', { status: 401, headers: { 'Content-Type': 'application/json' } })],
+      ['a text 401', () => new Response('Unauthorized', { status: 401, headers: { 'Content-Type': 'text/plain' } })],
+      ['an empty 401', () => new Response(null, { status: 401 })],
+    ])('%s from /api/ is a lost session: later calls never reach the network, navigate once', async (_name, answer) => {
+      const cb = vi.fn();
+      onSessionLost(cb);
+      const fetchMock = vi.fn(async () => answer());
+      vi.stubGlobal('fetch', fetchMock);
+      const fresh = await import('./client');
+      await expect(api.GET('/api/test', {})).rejects.toBeInstanceOf(SessionLostError);
+      await expect(api.GET('/api/test', {})).rejects.toBeInstanceOf(SessionLostError);
+      await expect(fresh.requestJSON('/vpn/api/devices')).rejects.toBeInstanceOf(SessionLostError);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(cb).toHaveBeenCalledOnce();
+      expect(fresh.sessionIsLost()).toBe(true);
+    });
+
+    it('a 401 from the VPN page API is a lost session too', async () => {
+      const cb = vi.fn();
+      onSessionLost(cb);
+      vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 401 })));
+      await expect(api.GET('/vpn/api/session', {})).rejects.toBeInstanceOf(SessionLostError);
+      expect(cb).toHaveBeenCalledOnce();
+    });
+
+    it('a 401 outside /api/ is not a lost session', async () => {
+      const cb = vi.fn();
+      onSessionLost(cb);
+      vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 401, headers: { 'Content-Type': 'application/json' } })));
+      const r = await api.GET('/other/x' as any, {});
+      expect(r.response.status).toBe(401);
+      expect(cb).not.toHaveBeenCalled();
+    });
+
+    it('a 403 from /api/ (a refusal, a fresh sign-in needed) stays an ApiError', async () => {
+      const cb = vi.fn();
+      onSessionLost(cb);
+      vi.stubGlobal('fetch', vi.fn(async () => new Response('{"error":"not allowed"}', { status: 403, headers: { 'Content-Type': 'application/json' } })));
+      await expect(unwrap(await api.GET('/api/test', {}))).rejects.toBeInstanceOf(ApiError);
+      expect(cb).not.toHaveBeenCalled();
+    });
+
     it('aborts calls still in flight and settles them as SessionLostError before navigating', async () => {
       const order: string[] = [];
       onSessionLost(() => order.push('navigate'));

@@ -511,7 +511,10 @@ export type CredentialCreated = components['schemas']['CredentialCreated'];
  * 4. a `text/html` answer of any status to an `/api/` call (the API never
  *    answers HTML: group-gate's 403 "ended" page after an impersonation
  *    ends, a sign-in or proxy page). The reload shows that page at top
- *    level; its HTML is never an error message.
+ *    level; its HTML is never an error message;
+ * 5. a 401 of any type to an `/api/` call (forward-auth with oauth2-proxy's
+ *    API routes answers 401 instead of a redirect; the Hub's own 401 means
+ *    no signed-in user).
  *
  * Every case has the same outcome: the session-lost handler runs once (the
  * callback registered with onSessionLost(), or `location.reload()` when none
@@ -757,6 +760,10 @@ function isSessionLost(request: Request, response: Response): boolean {
   }
 
   const pathname = new URL(request.url, location.href).pathname;
+  // A 401 to an API call: forward-auth's answer when oauth2-proxy treats
+  // /api/ as API routes (OAUTH2_PROXY_API_ROUTES: 401, not a 302), and the
+  // Hub's own 401 is only "no signed-in user". Refusals are 403.
+  if (API_PATH.test(pathname) && response.status === 401) return true;
   if (API_PATH.test(pathname) && response.status !== 204) {
     const contentType = (response.headers.get('content-type') ?? '').toLowerCase();
     if (mediaType(contentType) === 'text/html') {
