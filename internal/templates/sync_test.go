@@ -75,7 +75,7 @@ func TestSyncFiles(t *testing.T) {
 		t.Fatalf("nested file not synced: %q %v", b, err)
 	}
 	if fi, _ := os.Stat(filepath.Join(dest, "conf", "nested", "setup.sh")); fi.Mode().Perm() != 0755 {
-		t.Errorf("mode not preserved: %v", fi.Mode())
+		t.Errorf("an executable is not published 0755: %v", fi.Mode())
 	}
 	if _, err := os.Lstat(filepath.Join(dest, "leak")); !os.IsNotExist(err) {
 		t.Error("symlink must not be copied/followed")
@@ -226,5 +226,19 @@ func TestSyncFilesPublishesCheckoutModes(t *testing.T) {
 	}
 	if after, _ := os.Stat(marker); !os.SameFile(before, after) {
 		t.Error("an unchanged 0600 source was copied again")
+	}
+	// A published file or directory whose bits drifted is copied again.
+	for _, rel := range []string{"compose.yml", "portcullis"} {
+		os.Chmod(filepath.Join(root, "app", rel), 0o700)
+		if _, err := SyncFilesIfChanged(tpl, root, h); err != nil {
+			t.Fatal(err)
+		}
+		want := os.FileMode(0o644)
+		if rel == "portcullis" {
+			want = 0o755
+		}
+		if st, _ := os.Stat(filepath.Join(root, "app", rel)); st.Mode().Perm() != want {
+			t.Errorf("drifted %s left at %o, want %o", rel, st.Mode().Perm(), want)
+		}
 	}
 }
