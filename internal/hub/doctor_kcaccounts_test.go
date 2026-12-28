@@ -4,8 +4,10 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/portcullis/hub/internal/doctor"
+	"github.com/portcullis/hub/internal/invite"
 	"github.com/portcullis/hub/internal/keycloak"
 )
 
@@ -26,7 +28,7 @@ func (f *fakeKCAccounts) LocalUsers(context.Context) ([]keycloak.LocalUser, erro
 // own unlinked account; none without Keycloak, while Keycloak can't be
 // read, or while the directory can't be read.
 func TestDoctorKeycloakLocalAccounts(t *testing.T) {
-	f, p, _ := reportedSignIn(t)
+	f, p, src := reportedSignIn(t)
 	ctx := context.Background()
 	run := func() map[string][]doctor.Finding {
 		t.Helper()
@@ -58,6 +60,34 @@ func TestDoctorKeycloakLocalAccounts(t *testing.T) {
 	if g := run()[doctor.KindSignInKeycloakLocal]; len(g) != 1 || g[0].Severity != doctor.Warning {
 		t.Errorf("testuser with a credential = %+v", g)
 	}
+	// No credential but a valid enroll certificate for the name (x509
+	// signs in by the CN): a way in.
+	kc.users[0].Credentials = 0
+	src.set(func(s *fakeSignInSrc) {
+		s.certs = []invite.CertRecord{{User: "testuser", Kind: invite.KindYubiKey, NotBefore: time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC), NotAfter: time.Date(2100, 1, 1, 0, 0, 0, 0, time.UTC)}}
+	})
+	f.h.MarkInventoryStale()
+	if _, err := f.h.SignInInventory(ctx, true); err != nil {
+		t.Fatal(err)
+	}
+	if g := run()[doctor.KindSignInKeycloakLocal]; len(g) != 1 || g[0].Severity != doctor.Warning {
+		t.Errorf("testuser with a certificate = %+v", g)
+	}
+	// Certificates unknown: counted as a way in (fail closed).
+	src.set(func(s *fakeSignInSrc) { s.certs, s.certErr = nil, errors.New("enroll: down") })
+	f.h.MarkInventoryStale()
+	if _, err := f.h.SignInInventory(ctx, true); err != nil {
+		t.Fatal(err)
+	}
+	if g := run()[doctor.KindSignInKeycloakLocal]; len(g) != 1 || g[0].Severity != doctor.Warning {
+		t.Errorf("testuser with certificates unknown = %+v", g)
+	}
+	src.set(func(s *fakeSignInSrc) { s.certErr = nil })
+	f.h.MarkInventoryStale()
+	if _, err := f.h.SignInInventory(ctx, true); err != nil {
+		t.Fatal(err)
+	}
+	kc.users[0].Credentials = 1
 
 	// A local michele: a shadow Problem; one holding the directory's uuid
 	// for michele: their own unlinked account.

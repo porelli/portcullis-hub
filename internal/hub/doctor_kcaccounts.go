@@ -10,6 +10,7 @@ import (
 	"github.com/portcullis/hub/internal/directory"
 	"github.com/portcullis/hub/internal/doctor"
 	"github.com/portcullis/hub/internal/keycloak"
+	"github.com/portcullis/hub/internal/signin"
 )
 
 // KeycloakAccounts is the Keycloak side of the Keycloak account kinds
@@ -37,8 +38,9 @@ func (h *Hub) SetKeycloakAccounts(k KeycloakAccounts) {
 var kcAccountsTimeout = 10 * time.Second
 
 // doctorKCAccountsIn is the kind's input, outside mu: Keycloak's local
-// accounts (no service accounts, with their LDAP_ID, enabled state and
-// credential count), the directory's people (m.Users, the People page's
+// accounts (no service accounts, with their LDAP_ID, enabled state,
+// credential and linked-identity counts, and whether enroll has a valid
+// certificate for the name), the directory's people (m.Users, the People page's
 // set) and their account uuids (m.UUIDs: a person's own unlinked account
 // from a shadow). No Keycloak wired, no directory (m nil) or an
 // unreadable Keycloak list: nil, no finding (the cause logged).
@@ -63,8 +65,21 @@ func (h *Hub) doctorKCAccountsIn(ctx context.Context, m *directory.Membership) *
 	for u, id := range m.UUIDs {
 		in.UUIDs[strings.ToLower(u)] = id
 	}
+	// Valid enroll certificates by username (x509 signs in by the CN, with
+	// no Keycloak credential): the sign-in inventory's (read once when
+	// there is none); unknown = -1 for everyone (fail closed).
+	var certs map[string][]signin.Method
+	if base, err := h.inventoryBase(ctx, false); err == nil && base.certsKnown {
+		certs = base.certs
+	}
 	for _, u := range users {
-		in.Local = append(in.Local, doctor.KeycloakAccount{User: strings.ToLower(u.Username), ID: u.ID, LDAPID: u.LDAPID, Enabled: u.Enabled, Credentials: u.Credentials})
+		name := strings.ToLower(u.Username)
+		acc := doctor.KeycloakAccount{User: name, ID: u.ID, LDAPID: u.LDAPID, Enabled: u.Enabled, Credentials: u.Credentials,
+			FederatedIdentities: u.FederatedIdentities, Certs: -1}
+		if certs != nil {
+			acc.Certs = min(len(certs[name]), 1)
+		}
+		in.Local = append(in.Local, acc)
 	}
 	return in
 }

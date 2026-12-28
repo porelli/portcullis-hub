@@ -65,31 +65,41 @@ func TestDoctorKeycloakLocalAccount(t *testing.T) {
 	}
 }
 
-// TestDoctorKeycloakLocalAccountIdle: without credentials (core's
-// testuser) or disabled, it is still reported, as Info that it has no
-// sign-in method yet (or is disabled): anyone with Keycloak admin rights
-// could change that. Gaining a credential changes its inputs.
+// TestDoctorKeycloakLocalAccountIdle: with no stored credential, no
+// linked identity provider and no valid enroll certificate (core's
+// testuser), or disabled, it is still reported, as Info, without claiming
+// it can't sign in: anyone with Keycloak admin rights could add a way in.
+// A linked identity (the setup link) or a certificate makes it active, and
+// so does any of them unknown (fail closed).
 func TestDoctorKeycloakLocalAccountIdle(t *testing.T) {
 	active := of(t, KindSignInKeycloakLocal, &Inputs{SignInAccounts: scenarioAccounts()})[0]
 	bare := scenarioAccounts()
 	bare.Local[0].Credentials = 0
 	got := of(t, KindSignInKeycloakLocal, &Inputs{SignInAccounts: bare})
 	if len(got) != 1 || got[0].Severity != Info || got[0].FP != active.FP || got[0].Inputs == active.Inputs ||
-		!strings.Contains(got[0].Why, "has no sign-in method yet") || strings.Contains(got[0].Why, "can sign in") ||
+		!strings.Contains(got[0].Why, "no stored credential, no linked identity provider") || strings.Contains(got[0].Why, "can't sign in") ||
 		!strings.Contains(got[0].Why, "Keycloak admin rights") {
-		t.Errorf("no credentials: %+v", got)
+		t.Errorf("no way in: %+v", got)
+	}
+	for name, set := range map[string]func(a *KeycloakAccount){
+		"linked identity":      func(a *KeycloakAccount) { a.FederatedIdentities = 1 },
+		"certificate":          func(a *KeycloakAccount) { a.Certs = 1 },
+		"credentials unknown":  func(a *KeycloakAccount) { a.Credentials = -1 },
+		"identities unknown":   func(a *KeycloakAccount) { a.FederatedIdentities = -1 },
+		"certificates unknown": func(a *KeycloakAccount) { a.Certs = -1 },
+	} {
+		in := scenarioAccounts()
+		in.Local[0].Credentials = 0
+		set(&in.Local[0])
+		if got := of(t, KindSignInKeycloakLocal, &Inputs{SignInAccounts: in}); len(got) != 1 || got[0].Severity != Warning || got[0].Inputs != active.Inputs {
+			t.Errorf("%s: %+v", name, got)
+		}
 	}
 	off := scenarioAccounts()
 	off.Local[0].Enabled = false
 	got = of(t, KindSignInKeycloakLocal, &Inputs{SignInAccounts: off})
-	if len(got) != 1 || got[0].Severity != Info || !strings.Contains(got[0].Why, "disabled") || strings.Contains(got[0].Why, "can sign in") {
+	if len(got) != 1 || got[0].Severity != Info || !strings.Contains(got[0].Why, "disabled") {
 		t.Errorf("disabled: %+v", got)
-	}
-	// Credentials that couldn't be read count as some (fail closed).
-	unk := scenarioAccounts()
-	unk.Local[0].Credentials = -1
-	if got := of(t, KindSignInKeycloakLocal, &Inputs{SignInAccounts: unk}); len(got) != 1 || got[0].Severity != Warning {
-		t.Errorf("unknown credentials: %+v", got)
 	}
 }
 
@@ -142,8 +152,9 @@ func TestDoctorKeycloakLocalAccountMute(t *testing.T) {
 // own kind while it can sign in: apps that match on the username give it
 // the person's data, it keeps the person out, and the counts and the
 // lockout guard may take its passkeys as theirs. Its groups come only
-// from Keycloak. Without credentials it is a Warning. The plain local
-// account keeps its Warning.
+// from Keycloak. Without credentials it stays a Problem (x509 or a setup
+// link sign in without one); disabled, a Warning. The plain local account
+// keeps its Warning.
 func TestDoctorKeycloakShadowAccount(t *testing.T) {
 	in := scenarioAccounts()
 	in.Local = append(in.Local, KeycloakAccount{User: "Michele", ID: "00000000-0000-0000-0000-000000000005", Enabled: true, Credentials: 2})
@@ -172,22 +183,32 @@ func TestDoctorKeycloakShadowAccount(t *testing.T) {
 	if local := got[KindSignInKeycloakLocal]; len(local) != 1 || local[0].Severity != Warning || !strings.HasSuffix(local[0].Title, ": testuser") {
 		t.Errorf("local findings = %+v", local)
 	}
-	// No credentials: kept, a Warning, "no sign-in method yet".
+	// No credentials: still a Problem.
 	in.Local[1].Credentials = 0
-	if g := of(t, KindSignInKeycloakShadow, all); len(g) != 1 || g[0].Severity != Warning || !strings.Contains(g[0].Why, "has no sign-in method yet") {
+	if g := of(t, KindSignInKeycloakShadow, all); len(g) != 1 || g[0].Severity != Problem {
 		t.Errorf("shadow without credentials = %+v", g)
+	}
+	// Disabled: a Warning that it could sign in as them.
+	in.Local[1].Enabled = false
+	if g := of(t, KindSignInKeycloakShadow, all); len(g) != 1 || g[0].Severity != Warning || !strings.Contains(g[0].Why, "disabled") ||
+		!strings.HasSuffix(g[0].Title, "it could sign in as them") {
+		t.Errorf("disabled shadow = %+v", g)
 	}
 }
 
 // TestDoctorKeycloakUnlinkedAccount: a local account whose LDAP_ID is the
-// directory's account uuid for that name is the person's own account,
-// unlinked from the directory: its own kind, never called an impostor;
-// the steps try relinking before a delete, which removes their passkeys
-// and authenticator codes.
+// directory's account uuid for that name is most likely the person's own
+// account, unlinked from the directory (a Keycloak administrator can set
+// the attribute, so it says "most likely"): its own kind, a Warning (Info
+// only while disabled, never for lack of credentials). The steps delete it
+// (no resync: Keycloak doesn't relink an existing account), warning that
+// this removes their passkeys and authenticator codes, then read the
+// sign-in events.
 func TestDoctorKeycloakUnlinkedAccount(t *testing.T) {
 	in := scenarioAccounts()
 	in.Local = append(in.Local, KeycloakAccount{User: "michele", ID: "00000000-0000-0000-0000-000000000005", LDAPID: "UUID-michele", Enabled: true, Credentials: 2})
-	got := kindsOf(t, &Inputs{Domain: "example.org", SignInAccounts: in})
+	all := &Inputs{Domain: "example.org", SignInAccounts: in}
+	got := kindsOf(t, all)
 	if len(got[KindSignInKeycloakShadow]) != 0 || len(got[KindSignInKeycloakUnlinked]) != 1 {
 		t.Fatalf("findings: %+v", got)
 	}
@@ -196,10 +217,20 @@ func TestDoctorKeycloakUnlinkedAccount(t *testing.T) {
 		f.FP != Fingerprint(KindSignInKeycloakUnlinked, "michele") {
 		t.Errorf("unlinked = %+v", f)
 	}
+	if !strings.Contains(f.Why, "its LDAP_ID matches michele's directory id, so it is most likely their own account (a Keycloak administrator can set this attribute)") {
+		t.Errorf("why = %q", f.Why)
+	}
 	text := joined(f)
-	if !strings.Contains(text, "Sync all users") || !strings.Contains(text, "removes michele's passkeys and authenticator codes") ||
-		strings.Index(text, "Sync all users") > strings.Index(text, "Delete") {
+	if strings.Contains(text, "Sync") || !strings.Contains(text, "removes michele's passkeys and authenticator codes") || !strings.Contains(text, "sign-in events") {
 		t.Errorf("steps = %q", text)
+	}
+	in.Local[1].Credentials = 0
+	if g := of(t, KindSignInKeycloakUnlinked, all); len(g) != 1 || g[0].Severity != Warning {
+		t.Errorf("unlinked without credentials = %+v", g)
+	}
+	in.Local[1].Enabled = false
+	if g := of(t, KindSignInKeycloakUnlinked, all); len(g) != 1 || g[0].Severity != Info {
+		t.Errorf("disabled unlinked = %+v", g)
 	}
 	// Another LDAP_ID: not theirs, a shadow.
 	in.Local[1].LDAPID = "uuid-someone-else"

@@ -20,7 +20,9 @@ func TestLocalUsers(t *testing.T) {
 	f.Import("admin")
 	f.Import("michele")
 	test := f.Import("TestUser")
-	f.Update("TestUser", func(u *kctest.User) { u.FederationLink, u.LDAPID = "", "" })
+	f.Update("TestUser", func(u *kctest.User) {
+		u.FederationLink, u.LDAPID, u.FederatedIdentities = "", "", []string{"portcullis-invite"}
+	})
 	f.Import("other", kctest.Credential{ID: "c1", Type: "password"}, kctest.Credential{ID: "c2", Type: "otp"})
 	f.Update("other", func(u *kctest.User) { u.FederationLink, u.Enabled = "not-ldap", false })
 	// A client's service account, by its link and by Keycloak's name.
@@ -40,7 +42,7 @@ func TestLocalUsers(t *testing.T) {
 	o := f.Get("other")
 	want := []keycloak.LocalUser{
 		{ID: o.ID, Username: "other", LDAPID: o.LDAPID, Enabled: false, Credentials: 2},
-		{ID: test.ID, Username: "testuser", Enabled: true, Credentials: 0},
+		{ID: test.ID, Username: "testuser", Enabled: true, Credentials: 0, FederatedIdentities: 1},
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("local users = %+v, want %+v", got, want)
@@ -88,5 +90,36 @@ func TestLocalUsersDown(t *testing.T) {
 	c := keycloak.New("http://127.0.0.1:1", "admin", "admin")
 	if got, err := c.LocalUsers(context.Background()); err == nil {
 		t.Errorf("down: %+v, want an error", got)
+	}
+}
+
+// TestUsersNonUUIDIDs: UsernamesByID keeps ids that aren't UUIDs (an
+// app's sub is whatever Keycloak says), and a page made of them only
+// doesn't end the list; LocalUsers skips them (its id goes into a URL
+// path).
+func TestUsersNonUUIDIDs(t *testing.T) {
+	f := kctest.New(t)
+	for i := 0; i < 200; i++ { // one full page, every id odd
+		n := fmt.Sprintf("a%03d", i)
+		f.Import(n)
+		f.Update(n, func(u *kctest.User) { u.ID = "odd-" + n })
+	}
+	f.Import("odd-local")
+	f.Update("odd-local", func(u *kctest.User) { u.ID, u.FederationLink = "../odd", "" })
+	zz := f.Import("zzfed")
+	c := keycloak.New(f.HTTP.URL, "admin", "admin")
+	names, err := c.UsernamesByID(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if names["odd-a000"] != "a000" || names[zz.ID] != "zzfed" || len(names) != 201 {
+		t.Errorf("UsernamesByID: %d users, a000 %q, zzfed %q", len(names), names["odd-a000"], names[zz.ID])
+	}
+	local, err := c.LocalUsers(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(local) != 0 {
+		t.Errorf("LocalUsers kept a non-UUID id: %+v", local)
 	}
 }

@@ -2,7 +2,9 @@ package keycloak
 
 import (
 	"context"
+	"fmt"
 	"log"
+	"net/url"
 	"strings"
 
 	"github.com/Nerzal/gocloak/v14"
@@ -21,6 +23,10 @@ type LocalUser struct {
 	// Credentials is how many credentials it holds (any type: password,
 	// passkey, authenticator code); -1 when they couldn't be read.
 	Credentials int
+	// FederatedIdentities is how many identity providers it is linked to
+	// (the portcullis-invite setup link signs in through one, with no
+	// stored credential); -1 when they couldn't be read.
+	FederatedIdentities int
 }
 
 // serviceAccountPrefix starts the username Keycloak gives a client's
@@ -33,9 +39,10 @@ const serviceAccountPrefix = "service-account-"
 // which the directory doesn't manage (contract §14.5 "Keycloak's own
 // accounts"). A client's service account is left out: serviceAccountClientId
 // set, or the service-account- name alone (it signs in with its client's
-// secret only). Paged (pagedUsers); a failed page or federation read is an
-// error, never a partial list; a failed credential read is that account's
-// Credentials -1 (logged).
+// secret only), and so is an id that isn't a UUID (it would go into a URL
+// path). Paged (pagedUsers); a failed page or federation read is an
+// error, never a partial list; a failed credential or linked-identity read
+// is that count -1 (logged).
 func (c *Client) LocalUsers(ctx context.Context) ([]LocalUser, error) {
 	tok, err := c.token(ctx)
 	if err != nil {
@@ -47,6 +54,9 @@ func (c *Client) LocalUsers(ctx context.Context) ([]LocalUser, error) {
 	}
 	var out []LocalUser
 	err = c.pagedUsers(ctx, tok, func(u *gocloak.User) {
+		if !ValidUserID(str(u.ID)) {
+			return
+		}
 		if fl := str(u.FederationLink); fl != "" && ldap[fl] {
 			return
 		}
@@ -64,40 +74,57 @@ func (c *Client) LocalUsers(ctx context.Context) ([]LocalUser, error) {
 		return nil, err
 	}
 	for i := range out {
-		creds, err := c.credentials(ctx, tok, out[i].ID)
-		if err != nil {
+		if creds, err := c.credentials(ctx, tok, out[i].ID); err != nil {
 			log.Printf("keycloak: %s's credentials can't be read (%v): counted as holding some", out[i].Username, err)
 			out[i].Credentials = -1
-			continue
+		} else {
+			out[i].Credentials = len(creds)
 		}
-		out[i].Credentials = len(creds)
+		if ids, err := c.api().GetUserFederatedIdentities(ctx, tok, Realm, url.PathEscape(out[i].ID)); err != nil {
+			log.Printf("keycloak: %s's linked identities can't be read (%v): counted as linked", out[i].Username, opErr("list federated identities", err))
+			out[i].FederatedIdentities = -1
+		} else {
+			out[i].FederatedIdentities = len(ids)
+		}
 	}
 	return out, nil
 }
 
-// pagedUsers calls each with every realm user once (by id; nil, invalid ids
-// and duplicates skipped), usersByIDPage at a time. Only an empty page
+// usersMaxPages bounds pagedUsers (a million users at usersByIDPage).
+const usersMaxPages = 5000
+
+// pagedUsers calls each with every realm user once (by id: nil, an empty
+// id and duplicates skipped; any other id is passed on, callers that put
+// it into a path check it), usersByIDPage at a time. Only an empty page
 // ends the list: Keycloak can answer a short page before the end (it drops
-// a federated user whose LDAP entry is gone while listing). A page that
-// adds no new id also ends it (a server ignoring first would repeat it).
+// a federated user whose LDAP entry is gone while listing). A page whose
+// every user was already seen also ends it (a server ignoring first
+// repeats a page); past usersMaxPages it is an error.
 func (c *Client) pagedUsers(ctx context.Context, tok string, each func(*gocloak.User)) error {
 	seen := map[string]bool{}
-	for first := 0; ; first += usersByIDPage {
-		users, err := c.api().GetUsers(ctx, tok, Realm, gocloak.GetUsersParams{First: gocloak.IntP(first), Max: gocloak.IntP(usersByIDPage), BriefRepresentation: gocloak.BoolP(false)})
+	for page := 0; page < usersMaxPages; page++ {
+		users, err := c.api().GetUsers(ctx, tok, Realm, gocloak.GetUsersParams{First: gocloak.IntP(page * usersByIDPage), Max: gocloak.IntP(usersByIDPage), BriefRepresentation: gocloak.BoolP(false)})
 		if err != nil {
 			return opErr("list users", err)
 		}
-		fresh := 0
+		repeated := len(users) > 0
 		for _, u := range users {
-			if u == nil || !ValidUserID(str(u.ID)) || seen[str(u.ID)] {
+			id := ""
+			if u != nil {
+				id = str(u.ID)
+			}
+			if id == "" || !seen[id] {
+				repeated = false
+			}
+			if id == "" || seen[id] {
 				continue
 			}
-			seen[str(u.ID)] = true
-			fresh++
+			seen[id] = true
 			each(u)
 		}
-		if len(users) == 0 || fresh == 0 {
+		if len(users) == 0 || repeated {
 			return nil
 		}
 	}
+	return fmt.Errorf("list users: more than %d pages", usersMaxPages)
 }

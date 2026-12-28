@@ -15,26 +15,45 @@ import (
 
 // KeycloakAccount is one Keycloak-local account of the portcullis realm
 // (keycloak.LocalUser): its username, Keycloak id, LDAP_ID ("" = none),
-// whether it is enabled and how many credentials it holds (-1 = they
-// couldn't be read, counted as some: fail closed).
+// whether it is enabled, how many credentials it holds and identity
+// providers it is linked to, and whether enroll has a valid certificate
+// for its username (Certs 1; 0 none). Each count is -1 when it couldn't
+// be read, and counts as some (fail closed).
 type KeycloakAccount struct {
-	User        string
-	ID          string
-	LDAPID      string
-	Enabled     bool
-	Credentials int
+	User                string
+	ID                  string
+	LDAPID              string
+	Enabled             bool
+	Credentials         int
+	FederatedIdentities int
+	Certs               int
 }
 
-// active: it can sign in now (enabled, with a credential or unknown ones).
-func (a KeycloakAccount) active() bool { return a.Enabled && a.Credentials != 0 }
+// active: it has a way in now. Enabled, and a stored credential, a linked
+// identity provider (the portcullis-invite setup link signs in with none)
+// or a valid certificate (x509 maps the certificate's CN to the username,
+// with no stored credential), or any of them unknown.
+func (a KeycloakAccount) active() bool {
+	return a.Enabled && (a.Credentials != 0 || a.FederatedIdentities != 0 || a.Certs != 0)
+}
 
-// idle is why an inactive account can't sign in now ("" while it can).
+// idle says why an account has no usual way in now ("" when it has one):
+// disabled, or none of the three set up. It never claims the account
+// can't sign in: a Keycloak administrator can add a way in at any time.
 func (a KeycloakAccount) idle() string {
 	switch {
 	case !a.Enabled:
-		return "It is disabled in Keycloak, so it can't sign in now, but anyone with Keycloak admin rights could enable it."
-	case a.Credentials == 0:
-		return "It has no sign-in method yet, so it can't sign in now, but anyone with Keycloak admin rights could give it one."
+		return "It is disabled in Keycloak, so it can't sign in while it stays disabled; anyone with Keycloak admin rights could enable it."
+	case !a.active():
+		return "It holds no stored credential, no linked identity provider (a setup link) and no valid certificate, so none of the usual ways in is set up for it yet; anyone with Keycloak admin rights could add one."
+	}
+	return ""
+}
+
+// disabled is idle for the kinds lowered only while disabled.
+func (a KeycloakAccount) disabled() string {
+	if !a.Enabled {
+		return a.idle()
 	}
 	return ""
 }
@@ -95,11 +114,12 @@ type keycloakAccountCheck struct{ kind string }
 func (c keycloakAccountCheck) Kind() string { return c.kind }
 
 // Run: one finding per account of c's kind, Fingerprint(kind, <user>),
-// sorted by user. Severity follows whether it can sign in now (enabled
-// and holding a credential): local Warning / Info, shadow Problem /
-// Warning, unlinked Warning / Info; the inputs digest holds its id and
-// that state, so a mute lapses when the name is made again or the account
-// gains a way in. Explain-only: the Hub never deletes an account it
+// sorted by user. local is a Warning, Info while it has no way in
+// (active); shadow a Problem and unlinked a Warning, one lower only while
+// disabled (never for lack of a credential: x509 and the setup link need
+// none). The inputs digest holds its id, LDAP_ID, enabled state and
+// whether it has a way in, so a mute lapses when the name is made again
+// or the account gains one. Explain-only: the Hub never deletes an account it
 // doesn't manage (DELETE /api/directory/keycloak-stale/{username} refuses
 // Keycloak-local ones alike).
 func (c keycloakAccountCheck) Run(in *Inputs) []Finding {
@@ -155,7 +175,7 @@ func shadowFinding(f *Finding, acc KeycloakAccount, console string) {
 	f.Severity, f.Persons = Problem, []string{u}
 	f.Title = fmt.Sprintf("Keycloak has a local account named %s that isn't the directory's %s: it can sign in as them", u, u)
 	f.Why = fmt.Sprintf("The Keycloak account %s was made in Keycloak itself (no link to the directory, and not the directory's %s's account), but it has their name. ", u, u)
-	if why := acc.idle(); why != "" {
+	if why := acc.disabled(); why != "" {
 		f.Severity = Warning
 		f.Title = fmt.Sprintf("Keycloak has a local account named %s that isn't the directory's %s: it could sign in as them", u, u)
 		f.Why += why + " "
@@ -176,16 +196,17 @@ func unlinkedFinding(f *Finding, acc KeycloakAccount, console string) {
 	u := acc.User
 	f.Severity, f.Persons = Warning, []string{u}
 	f.Title = u + "'s Keycloak account is unlinked from the directory"
-	f.Why = fmt.Sprintf("%s's Keycloak account holds the directory's account id for %s (LDAP_ID), so it is theirs, but it has lost its link to the directory "+
-		"(a user federation that was re-created, or an unlink in Keycloak). Keycloak no longer reads %s from the directory: deleting or disabling %s there "+
-		"doesn't reach this account, and its groups no longer come from the directory, so group-gated apps may refuse them.", u, u, u, u)
-	if why := acc.idle(); why != "" {
+	f.Why = fmt.Sprintf("This Keycloak account isn't linked to the directory, but its LDAP_ID matches %s's directory id, so it is most likely their own account "+
+		"(a Keycloak administrator can set this attribute), unlinked since (a user federation that was re-created, or an unlink in Keycloak). "+
+		"Keycloak no longer reads %s from the directory: deleting or disabling %s there doesn't reach this account, and its groups no longer come "+
+		"from the directory, so group-gated apps may refuse it.", u, u, u)
+	if why := acc.disabled(); why != "" {
 		f.Severity = Info
 		f.Why += " " + why
 	}
 	f.Steps = []string{
-		fmt.Sprintf("Relink it first: in %s, User federation → the LDAP provider → Action → Sync all users, then run the doctor again.", console),
-		fmt.Sprintf("If it is still unlinked, delete it: Users → %s → Delete. That removes %s's passkeys and authenticator codes; Keycloak imports %s from "+
-			"the directory at the next sign-in, and a setup link (People → %s) lets them set up new ones.", u, u, u, u),
+		fmt.Sprintf("Delete it in %s: Users → %s → Delete. That removes %s's passkeys and authenticator codes; Keycloak imports %s from the directory "+
+			"at the next sign-in, and a setup link (People → %s) lets them set up new ones.", console, u, u, u, u),
+		fmt.Sprintf("Then read the realm's sign-in events for %s to see who used it.", u),
 	}
 }
