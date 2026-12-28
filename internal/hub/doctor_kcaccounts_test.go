@@ -53,6 +53,27 @@ func TestDoctorKeycloakLocalAccounts(t *testing.T) {
 		got[0].Severity != doctor.Warning || got[0].FP != doctor.Fingerprint(doctor.KindSignInKeycloakLocal, "testuser") {
 		t.Fatalf("findings = %+v", got)
 	}
+	// A local account under a directory person's name: the shadow
+	// Problem, not the plain Warning.
+	kc.users = append(kc.users, keycloak.LocalUser{ID: "00000000-0000-0000-0000-000000000005", Username: "michele"})
+	r, err := f.h.Doctor(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var shadow []doctor.Finding
+	for _, x := range r.Findings {
+		if x.Kind == doctor.KindSignInKeycloakShadow {
+			shadow = append(shadow, x)
+		}
+	}
+	if len(shadow) != 1 || shadow[0].Severity != doctor.Problem ||
+		shadow[0].Title != "Keycloak has a local account named michele that isn't the directory's michele: it can sign in as them" {
+		t.Errorf("shadow = %+v", shadow)
+	}
+	if l := local(r); len(l) != 1 || l[0].Title != got[0].Title {
+		t.Errorf("local after the shadow = %+v", l)
+	}
+	kc.users = kc.users[:1]
 	// Muted through the Hub's own mute path (the report's token).
 	if err := f.h.MuteFinding(ctx, got[0].FP, "a Keycloak-only test account", siAdmin, got[0].Token); err != nil {
 		t.Fatal(err)

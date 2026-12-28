@@ -22,16 +22,51 @@ type KeycloakAccount struct {
 // linked to its LDAP federation, the clients' service accounts left out
 // (keycloak.Client.LocalUsers). Directory: the directory's people
 // (directory.Membership.Users, lowercase); nil = unknown, nothing fires.
+// Admins: the directory's administrators (Membership.Administrators;
+// only the shadow finding's words).
 type SignInAccountsIn struct {
 	Local     []KeycloakAccount
 	Directory map[string]bool
+	Admins    map[string]bool
 }
 
-// KindSignInKeycloakLocal: a Keycloak-local account the directory doesn't
-// have.
-const KindSignInKeycloakLocal = "signin_keycloak_local_account"
+const (
+	// KindSignInKeycloakLocal: a Keycloak-local account the directory
+	// doesn't have.
+	KindSignInKeycloakLocal = "signin_keycloak_local_account"
+	// KindSignInKeycloakShadow: a Keycloak-local account named like a
+	// directory person: it signs in under their name, with their rights.
+	KindSignInKeycloakShadow = "signin_keycloak_shadow_account"
+)
 
-func init() { Register(signInKeycloakLocalCheck{}) }
+func init() {
+	Register(signInKeycloakLocalCheck{})
+	Register(signInKeycloakShadowCheck{})
+}
+
+// keycloakConsole is where the steps send the admin.
+func keycloakConsole(in *Inputs) string {
+	if in.Domain != "" {
+		return fmt.Sprintf("Keycloak's admin console (https://auth.%s/admin/portcullis/console/)", in.Domain)
+	}
+	return "Keycloak's admin console for the portcullis realm"
+}
+
+// localAccounts are a's local accounts, lowercase, sorted (nil while the
+// directory is unknown).
+func localAccounts(a *SignInAccountsIn) []KeycloakAccount {
+	if a == nil || a.Directory == nil {
+		return nil
+	}
+	var out []KeycloakAccount
+	for _, acc := range a.Local {
+		if u := strings.ToLower(strings.TrimSpace(acc.User)); u != "" {
+			out = append(out, KeycloakAccount{User: u, ID: acc.ID})
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].User < out[j].User })
+	return out
+}
 
 type signInKeycloakLocalCheck struct{}
 
@@ -44,20 +79,12 @@ func (signInKeycloakLocalCheck) Kind() string { return KindSignInKeycloakLocal }
 // alike).
 func (signInKeycloakLocalCheck) Run(in *Inputs) []Finding {
 	a := in.SignInAccounts
-	if a == nil || a.Directory == nil {
-		return nil
-	}
-	local := append([]KeycloakAccount(nil), a.Local...)
-	sort.Slice(local, func(i, j int) bool { return local[i].User < local[j].User })
-	console := "Keycloak's admin console for the portcullis realm"
-	if in.Domain != "" {
-		console = fmt.Sprintf("Keycloak's admin console (https://auth.%s/admin/portcullis/console/)", in.Domain)
-	}
+	console := keycloakConsole(in)
 	var out []Finding
-	for _, acc := range local {
-		u := strings.ToLower(strings.TrimSpace(acc.User))
-		if u == "" || a.Directory[u] {
-			continue
+	for _, acc := range localAccounts(a) {
+		u := acc.User
+		if a.Directory[u] {
+			continue // signin_keycloak_shadow_account
 		}
 		out = append(out, Finding{
 			FP: Fingerprint(KindSignInKeycloakLocal, u), Kind: KindSignInKeycloakLocal, Severity: Warning,
@@ -71,6 +98,48 @@ func (signInKeycloakLocalCheck) Run(in *Inputs) []Finding {
 				"If it must stay (a Keycloak-only test account), mute this finding with the reason.",
 			},
 			Inputs: Digest([]string{u, acc.ID}),
+		})
+	}
+	return out
+}
+
+type signInKeycloakShadowCheck struct{}
+
+func (signInKeycloakShadowCheck) Kind() string { return KindSignInKeycloakShadow }
+
+// Run: one Problem per Keycloak-local account whose name (any case) is a
+// directory person's, Fingerprint(kind, <user>). Keycloak signs it in
+// under that name, and the Hub, group-gate and the apps key on the name:
+// it gets the person's groups (an administrator's: the Hub), and while it
+// exists the directory's account can't be imported, so the person can't
+// sign in. Explain-only, like the plain local account.
+func (signInKeycloakShadowCheck) Run(in *Inputs) []Finding {
+	a := in.SignInAccounts
+	console := keycloakConsole(in)
+	var out []Finding
+	for _, acc := range localAccounts(a) {
+		u := acc.User
+		if !a.Directory[u] {
+			continue
+		}
+		admin := a.Admins[u]
+		why := fmt.Sprintf("The Keycloak account %s was made in Keycloak itself, not imported from the directory, but it has the directory person's name. "+
+			"Whoever signs in with it is %s to the Hub, group-gate and every app: they get %s's groups and access", u, u, u)
+		if admin {
+			why += fmt.Sprintf(", and %s is an administrator, so it can run the Hub", u)
+		}
+		why += fmt.Sprintf(". While it exists the directory's %s can't sign in: Keycloak finds the local account first.", u)
+		out = append(out, Finding{
+			FP: Fingerprint(KindSignInKeycloakShadow, u), Kind: KindSignInKeycloakShadow, Severity: Problem,
+			Title:   fmt.Sprintf("Keycloak has a local account named %s that isn't the directory's %s: it can sign in as them", u, u),
+			Why:     why,
+			Persons: []string{u},
+			Class:   FixExplain,
+			Steps: []string{
+				fmt.Sprintf("Delete it in %s: Users → %s (the one with no user federation link) → Delete. The directory's %s is imported again at their next sign-in.", console, u, u),
+				"Then read the realm's sign-in events for that account to see whether it was used.",
+			},
+			Inputs: Digest([]any{u, acc.ID, admin}),
 		})
 	}
 	return out

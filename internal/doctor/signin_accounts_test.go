@@ -103,3 +103,42 @@ func TestDoctorKeycloakLocalAccountMute(t *testing.T) {
 		t.Error("a re-created account stays muted")
 	}
 }
+
+// TestDoctorKeycloakShadowAccount: a Keycloak-local account named like a
+// directory person (any case) is a Problem of its own kind naming them,
+// explain-only; an administrator's says so. The plain local account keeps
+// its Warning, and the shadow is never also reported as one.
+func TestDoctorKeycloakShadowAccount(t *testing.T) {
+	in := scenarioAccounts()
+	in.Local = append(in.Local, KeycloakAccount{User: "Michele", ID: "00000000-0000-0000-0000-000000000005"})
+	all := &Inputs{Domain: "example.org", SignInAccounts: in}
+	got := of(t, KindSignInKeycloakShadow, all)
+	if len(got) != 1 {
+		t.Fatalf("shadow findings: %+v", got)
+	}
+	f := got[0]
+	if f.Severity != Problem || f.Class != FixExplain || f.FixKind != "" || f.FP != Fingerprint(KindSignInKeycloakShadow, "michele") {
+		t.Errorf("shadow = %+v", f)
+	}
+	if f.Title != "Keycloak has a local account named michele that isn't the directory's michele: it can sign in as them" {
+		t.Errorf("title = %q", f.Title)
+	}
+	if steps := strings.Join(f.Steps, " "); !strings.Contains(steps, "https://auth.example.org/admin/portcullis/console/") || !strings.Contains(steps, "Delete") {
+		t.Errorf("steps = %q", steps)
+	}
+	if strings.Contains(f.Why, "administrator") {
+		t.Errorf("not an admin, why = %q", f.Why)
+	}
+	if local := of(t, KindSignInKeycloakLocal, all); len(local) != 1 || local[0].Severity != Warning || !strings.HasSuffix(local[0].Title, ": testuser") {
+		t.Errorf("local findings = %+v", local)
+	}
+	// An administrator's shadow says what it hands over.
+	in.Admins = map[string]bool{"michele": true}
+	if g := of(t, KindSignInKeycloakShadow, all); len(g) != 1 || !strings.Contains(g[0].Why, "administrator") || g[0].Inputs == f.Inputs {
+		t.Errorf("admin shadow = %+v", g)
+	}
+	// Directory unknown: nothing.
+	if g := of(t, KindSignInKeycloakShadow, &Inputs{SignInAccounts: &SignInAccountsIn{Local: in.Local}}); len(g) != 0 {
+		t.Errorf("directory unknown: %+v", g)
+	}
+}
