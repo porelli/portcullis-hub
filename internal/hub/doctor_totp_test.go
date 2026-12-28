@@ -26,9 +26,11 @@ type fakeTOTPKC struct {
 
 	mu         sync.Mutex
 	namesCalls int
-	namesGate  chan struct{} // non-nil: UsernamesByID waits for it (or ctx)
-	namesHang  bool          // UsernamesByID waits for its deadline
-	started    chan struct{} // non-nil: one send per UsernamesByID call
+	namesGate  chan struct{}     // non-nil: UsernamesByID waits for it (or ctx)
+	namesHang  bool              // UsernamesByID waits for its deadline
+	started    chan struct{}     // non-nil: one send per UsernamesByID call
+	byID       map[string]string // UsernameByID's answers
+	lookups    []string          // UsernameByID's ids, in order
 }
 
 func (f *fakeTOTPKC) OTPPolicy(context.Context) (*keycloak.OTPPolicy, error) {
@@ -64,6 +66,15 @@ func (f *fakeTOTPKC) UsernamesByID(ctx context.Context) (map[string]string, erro
 		}
 	}
 	return names, err
+}
+
+// UsernameByID answers from byID (a user's own lookup), counting calls.
+func (f *fakeTOTPKC) UsernameByID(_ context.Context, id string) (string, bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.lookups = append(f.lookups, id)
+	n, ok := f.byID[id]
+	return n, ok, nil
 }
 
 func (f *fakeTOTPKC) calls() int {
@@ -200,6 +211,102 @@ func TestDoctorTOTPNoListingAfterATimeout(t *testing.T) {
 	}
 	if c := kc.calls(); c != 3 {
 		t.Fatalf("listings = %d, want 3", c)
+	}
+}
+
+// guessing is n totp LOGIN_ERROR events for Keycloak id uid, each naming
+// username (the event's own detail; "" = none).
+func guessing(uid, username string, n int) []keycloak.Event {
+	evs := make([]keycloak.Event, n)
+	for i := range evs {
+		evs[i] = totpEv(uid)
+		if username != "" {
+			evs[i].Details["username"] = username
+		}
+	}
+	return evs
+}
+
+func guessingFindings(in *doctor.SignInTOTPIn) []doctor.Finding {
+	var out []doctor.Finding
+	for _, f := range doctor.Run(&doctor.Inputs{SignInTOTP: in}, nil).Findings {
+		if f.Kind == doctor.KindSignInTOTPGuessing {
+			out = append(out, f)
+		}
+	}
+	return out
+}
+
+// Review M1 (#149): a person created after the last good listing, whose
+// codes are guessed while an op runs (no listing), still gets the
+// finding: an unmapped id falls back to the event's own username.
+func TestDoctorTOTPStaleListingKeepsNewUsers(t *testing.T) {
+	f := newFixture(t)
+	kc := &fakeTOTPKC{policy: pinnedPolicy(), names: map[string]string{"u1": "alice"}}
+	f.h.SetTOTPKeycloak(kc)
+	if in := f.h.doctorTOTPIn(context.Background()); in == nil || in.NamesStale {
+		t.Fatalf("good listing: %+v", in)
+	}
+	// bob is created after it; an op runs; his codes are guessed.
+	setOpRunning(f.h, "nextcloud", true)
+	kc.mu.Lock()
+	kc.events = guessing("u2", "Bob", doctor.TOTPGuessingThreshold)
+	kc.mu.Unlock()
+	in := f.h.doctorTOTPIn(context.Background())
+	if in == nil || !in.NamesStale || in.Wrong["bob"] != doctor.TOTPGuessingThreshold {
+		t.Fatalf("stale run: %+v", in)
+	}
+	fs := guessingFindings(in)
+	if len(fs) != 1 || fs[0].Persons[0] != "bob" {
+		t.Fatalf("findings = %+v", fs)
+	}
+	// The finding says its names are from an older listing.
+	if !strings.Contains(fs[0].Why, "User names are from Keycloak's listing of") {
+		t.Errorf("why = %q", fs[0].Why)
+	}
+	if c := kc.calls(); c != 1 {
+		t.Errorf("listings = %d, want 1 (none while the op runs)", c)
+	}
+}
+
+// An unmapped id without a username detail, at or over the threshold, is
+// looked up on its own; under the threshold, it is not.
+func TestDoctorTOTPUnmappedIDLookedUp(t *testing.T) {
+	f := newFixture(t)
+	kc := &fakeTOTPKC{policy: pinnedPolicy(), names: map[string]string{"u1": "alice"}, byID: map[string]string{"u3": "carol"}}
+	f.h.SetTOTPKeycloak(kc)
+	f.h.doctorTOTPIn(context.Background()) // the good listing
+	setOpRunning(f.h, "nextcloud", true)
+	kc.mu.Lock()
+	kc.events = append(guessing("u3", "", doctor.TOTPGuessingThreshold), guessing("u4", "", doctor.TOTPGuessingThreshold-1)...)
+	kc.mu.Unlock()
+	in := f.h.doctorTOTPIn(context.Background())
+	if in == nil || in.Wrong["carol"] != doctor.TOTPGuessingThreshold || len(guessingFindings(in)) != 1 {
+		t.Fatalf("input = %+v", in)
+	}
+	kc.mu.Lock()
+	lookups := slices.Clone(kc.lookups)
+	kc.mu.Unlock()
+	if !slices.Equal(lookups, []string{"u3"}) {
+		t.Errorf("lookups = %v, want [u3] (u4 is under the threshold)", lookups)
+	}
+}
+
+// Only instance lifecycle ops pause the listing: the usage measurer, the
+// doctor's scan, a folder apply or the mail restart don't.
+func TestDoctorTOTPListingPausedByInstanceOpsOnly(t *testing.T) {
+	f := newFixture(t)
+	kc := &fakeTOTPKC{policy: pinnedPolicy(), names: map[string]string{"u1": "alice"}}
+	f.h.SetTOTPKeycloak(kc)
+	for _, key := range []string{"_usage", opKeyDoctor, "_folder.f1", opKeyMail} {
+		setOpRunning(f.h, key, true)
+	}
+	if in := f.h.doctorTOTPIn(context.Background()); in == nil || in.NamesStale || kc.calls() != 1 {
+		t.Fatalf("non-instance ops paused the listing: %+v (listings %d)", in, kc.calls())
+	}
+	setOpRunning(f.h, "nextcloud", true)
+	if in := f.h.doctorTOTPIn(context.Background()); in == nil || !in.NamesStale || kc.calls() != 1 {
+		t.Fatalf("an instance op didn't pause it: %+v (listings %d)", in, kc.calls())
 	}
 }
 

@@ -588,7 +588,7 @@ function markReload(): void {
  * (one already happened within RELOAD_WINDOW). A refusal is final for the
  * page.
  */
-function fireSessionLost(): boolean {
+function fireSessionLost(after?: Promise<unknown>): boolean {
   if (reloadRefused) return false;
   if (sessionLostFired) return true;
   if (!sessionLostCallback && reloadedRecently()) {
@@ -597,12 +597,18 @@ function fireSessionLost(): boolean {
   }
   sessionLostFired = true;
 
-  if (sessionLostCallback) {
-    sessionLostCallback();
-  } else {
-    markReload();
-    location.reload();
-  }
+  const callback = sessionLostCallback;
+  const navigate = () => {
+    if (callback) {
+      callback();
+    } else {
+      markReload();
+      location.reload();
+    }
+  };
+  // Writes still out finish first (`after`); else at once.
+  if (after) void after.then(navigate);
+  else navigate();
   return true;
 }
 
@@ -611,12 +617,14 @@ function fireSessionLost(): boolean {
  * kept calling after the first lost answer; each forward-auth 302 replaced
  * oauth2-proxy's single CSRF/PKCE cookie, so the sign-in callback's PKCE
  * check failed). Once a call has found the session lost, every later call
- * rejects before it reaches the network, the calls still in flight are
- * aborted, the subscribers (the QueryClient, the pollers) stop, and only
- * then does the page navigate, once.
+ * rejects before it reaches the network, the reads still in flight are
+ * aborted (writes finish, their answers delivered), the subscribers (the
+ * QueryClient, the pollers) stop, and the page navigates once (after the
+ * writes, 10 s at most).
  */
 let sessionLost = false;
-const inFlight = new Set<AbortController>();
+/** The calls out now: a write's `done` settles when its fetch has settled. */
+const inFlight = new Map<AbortController, { write: boolean; done: Promise<unknown> }>();
 const lostListeners = new Set<() => void>();
 
 /** true once a call has found the session lost (until the page reloads). */
@@ -648,12 +656,24 @@ function lostError(): SessionLostError {
   return reloadRefused ? new ReloadRefusedError() : new SessionLostError();
 }
 
-/** The first lost answer: stop everything, then navigate (once). */
+/** How long the navigation waits for writes still out (review #149). */
+const WRITE_WAIT = 10_000;
+
+/**
+ * The first lost answer: abort the reads in flight (GET, HEAD), stop the
+ * subscribers, then navigate once. Writes in flight are never aborted:
+ * they finish and their answers are delivered (a 202's op id, a refusal),
+ * and the navigation waits for them, WRITE_WAIT at most.
+ */
 function loseSession(): SessionLostError {
+  let after: Promise<unknown> | undefined;
   if (!sessionLost) {
     sessionLost = true;
-    for (const controller of [...inFlight]) controller.abort();
-    inFlight.clear();
+    for (const [controller, call] of [...inFlight]) {
+      if (call.write) continue;
+      controller.abort();
+      inFlight.delete(controller);
+    }
     for (const listener of [...lostListeners]) {
       try {
         listener();
@@ -661,8 +681,14 @@ function loseSession(): SessionLostError {
         // A listener's failure never keeps the page from navigating.
       }
     }
+    const writes = [...inFlight.values()].map((call) => call.done);
+    if (writes.length) {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const cap = new Promise<void>((resolve) => (timer = setTimeout(resolve, WRITE_WAIT)));
+      after = Promise.race([Promise.allSettled(writes), cap]).finally(() => clearTimeout(timer));
+    }
   }
-  return fireSessionLost() ? new SessionLostError() : new ReloadRefusedError();
+  return fireSessionLost(after) ? new SessionLostError() : new ReloadRefusedError();
 }
 
 /**
@@ -815,18 +841,21 @@ async function sendDetected(input: Request, init?: RequestInit): Promise<Respons
     if (callerSignal.aborted) controller.abort(callerSignal.reason);
     else callerSignal.addEventListener('abort', () => controller.abort(callerSignal.reason), { once: true });
   }
-  inFlight.add(controller);
+  const write = method !== 'GET' && method !== 'HEAD';
+  const pending = fetch(input, { ...init, redirect: 'manual', signal: controller.signal });
+  inFlight.set(controller, { write, done: pending.catch(() => {}) });
   let response: Response;
   try {
-    response = await fetch(input, { ...init, redirect: 'manual', signal: controller.signal });
+    response = await pending;
   } catch (err) {
-    if (sessionLost) throw lostError();
+    if (sessionLost && !write) throw lostError();
     throw err;
   } finally {
     inFlight.delete(controller);
   }
-  if (sessionLost) {
-    // Lost while this call was out: its answer is never used.
+  if (sessionLost && !write) {
+    // A read lost while it was out: its answer is never used. A write's
+    // answer is delivered (it ran; the caller must know how).
     void response.body?.cancel().catch(() => {});
     throw lostError();
   }

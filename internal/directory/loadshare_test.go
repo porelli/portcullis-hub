@@ -3,6 +3,7 @@ package directory
 import (
 	"context"
 	"errors"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -21,6 +22,7 @@ type blockingDir struct {
 	hold    map[int32]chan struct{} // read number (1-based) → release
 	admins  []string
 	fail    error
+	panics  bool
 }
 
 func newBlockingDir() *blockingDir {
@@ -43,8 +45,11 @@ func (d *blockingDir) ListUsers(ctx context.Context) ([]lldap.User, error) {
 	d.started <- struct{}{}
 	d.mu.Lock()
 	ch := d.hold[n]
-	fail := d.fail
+	fail, panics := d.fail, d.panics
 	d.mu.Unlock()
+	if panics {
+		panic("lldap client bug")
+	}
 	if ch != nil {
 		select {
 		case <-ch:
@@ -176,6 +181,26 @@ func TestLoadSharedErrorIsNotKept(t *testing.T) {
 	}
 	if got := d.reads.Load(); got != 2 {
 		t.Fatalf("LLDAP reads = %d, want 2", got)
+	}
+}
+
+// A panic inside the shared read is every caller's error (502), never a
+// crash of the Hub (singleflight re-panics a DoChan panic in its own
+// goroutine), and the next read runs normally.
+func TestLoadSharedPanicIsAnError(t *testing.T) {
+	d := newBlockingDir()
+	d.panics = true
+	s := &Service{LLDAP: d}
+	_, err := s.load(context.Background())
+	var de *Error
+	if !errors.As(err, &de) || de.Status != 502 || !strings.Contains(de.Msg, "lldap client bug") {
+		t.Fatalf("err = %v, want a 502 naming the panic", err)
+	}
+	d.mu.Lock()
+	d.panics = false
+	d.mu.Unlock()
+	if _, err := s.load(context.Background()); err != nil {
+		t.Fatal(err)
 	}
 }
 

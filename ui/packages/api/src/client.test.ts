@@ -838,6 +838,60 @@ describe('API client', () => {
       expect(order).toEqual(['aborted', 'navigate']);
     });
 
+    it('a write in flight is not aborted: it finishes and its answer is delivered', async () => {
+      let navigated = 0;
+      onSessionLost(() => (navigated += 1));
+      let writeSignal: AbortSignal | undefined;
+      let finishWrite!: (r: Response) => void;
+      vi.stubGlobal(
+        'fetch',
+        vi.fn((req: Request, init?: RequestInit) => {
+          if (req.method === 'POST') {
+            writeSignal = init?.signal ?? undefined;
+            return new Promise<Response>((r) => (finishWrite = r));
+          }
+          return Promise.resolve(opaque());
+        })
+      );
+      const write = api.POST('/api/write' as any, { body: { a: 1 } });
+      await Promise.resolve();
+      await expect(api.GET('/api/test', {})).rejects.toBeInstanceOf(SessionLostError);
+      expect(writeSignal?.aborted).toBe(false);
+      expect(navigated).toBe(0); // it waits for the write
+      finishWrite(
+        new Response('{"op_id":"op1"}', { status: 202, headers: { 'Content-Type': 'application/json' } })
+      );
+      const r = await write;
+      expect(r.response.status).toBe(202);
+      // The page navigates once the write has its answer, not before.
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(navigated).toBe(1);
+      expect(r.data).toEqual({ op_id: 'op1' });
+      // A new write after the loss still never reaches the network.
+      await expect(api.POST('/api/write' as any, { body: {} })).rejects.toBeInstanceOf(SessionLostError);
+    });
+
+    it('a write that never answers delays the navigation 10 s at most', async () => {
+      let navigated = 0;
+      onSessionLost(() => (navigated += 1));
+      vi.stubGlobal(
+        'fetch',
+        vi.fn((req: Request) => (req.method === 'POST' ? new Promise<Response>(() => {}) : Promise.resolve(opaque())))
+      );
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      try {
+        void api.POST('/api/write' as any, { body: {} }).catch(() => {});
+        await Promise.resolve();
+        await expect(api.GET('/api/test', {})).rejects.toBeInstanceOf(SessionLostError);
+        await vi.advanceTimersByTimeAsync(9_000);
+        expect(navigated).toBe(0);
+        await vi.advanceTimersByTimeAsync(1_000);
+        expect(navigated).toBe(1);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
     it('a caller abort still aborts the request', async () => {
       const fetchMock = vi.fn(
         (_req: Request, init?: RequestInit) =>

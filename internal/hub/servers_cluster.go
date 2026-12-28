@@ -272,6 +272,10 @@ func nodeadmErr(err error) error {
 			// Never a 403: on the † routes it means "a fresh sign-in is
 			// required".
 			return statusErr(http.StatusBadGateway, "nodeadm refused the Hub's certificate")
+		case code == http.StatusUnauthorized:
+			// Never a 401 either: the UI reads an /api/ 401 as a lost
+			// session (review #149).
+			return statusErr(http.StatusBadGateway, "nodeadm refused the Hub's credentials")
 		case code == http.StatusServiceUnavailable:
 			// Not the Hub's own "standing by".
 			return statusErr(code, "nodeadm: %s", ae.Error())

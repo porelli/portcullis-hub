@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"time"
 )
 
 // Authenticator-app checks (contract §14.5, authenticator codes): the
@@ -20,14 +21,17 @@ import (
 // lower bounds, still judged. NamesStale: Keycloak's users weren't listed
 // for this run (an instance operation runs, or the last listing timed
 // out within a minute): Wrong's usernames come from the last good
-// listing, judged the same (a stale run never hides a finding the last
-// good one showed).
+// listing of NamesAt, and an id it doesn't map from the event's own
+// username (or that user's own lookup), judged the same; the guessing
+// findings' Why says how old the names are (outside Inputs: a mute
+// holds).
 type SignInTOTPIn struct {
 	PolicyDrift []string
 	Wrong       map[string]int
 	Capped      bool
 	Day         string
 	NamesStale  bool
+	NamesAt     time.Time
 }
 
 // The authenticator-app kinds.
@@ -107,13 +111,18 @@ func (signInTOTPGuessingCheck) Run(in *Inputs) []Finding {
 		}
 	}
 	sort.Strings(users)
+	stale := ""
+	if t.NamesStale {
+		stale = " User names are from Keycloak's listing of " + t.NamesAt.UTC().Format("2 Jan 2006 15:04 UTC") +
+			" (not listed again for this check); people added since are named from the sign-in events."
+	}
 	var out []Finding
 	for _, u := range users {
 		n := t.Wrong[u]
 		out = append(out, Finding{
 			FP: Fingerprint(KindSignInTOTPGuessing, u, t.Day), Kind: KindSignInTOTPGuessing, Severity: Warning,
 			Title:   fmt.Sprintf("Someone is guessing %s's authenticator codes.", u),
-			Why:     fmt.Sprintf("In the last 24 hours %s's password was accepted and then the authenticator code was wrong %d times. Someone may know the password.", u, n),
+			Why:     fmt.Sprintf("In the last 24 hours %s's password was accepted and then the authenticator code was wrong %d times. Someone may know the password.", u, n) + stale,
 			Persons: []string{u},
 			Class:   FixExplain,
 			Steps:   []string{fmt.Sprintf("change %s's password; the password was right and the code was wrong %d times", u, n)},

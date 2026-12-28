@@ -956,23 +956,41 @@ type snapshot struct {
 // arrives while a read is in flight gets its result (2026-12-28: the new
 // UI's ~13 parallel calls each read the whole directory and starved a
 // small host). Nothing is cached: once a read has finished, the next
-// caller reads again. Never shared:
-//   - reads during a mutation (s.mu held by runAs or an evaluation: gate
-//     and everything the mutation reads see LLDAP after the lock, exactly
-//     as before);
-//   - across a mutation: a caller after one never joins a read that began
-//     before it ended (loadGen), so a just-demoted admin is not an admin
-//     for a later call.
+// caller reads again. What holds:
+//   - a mutation's own reads (s.mu held by runAs or an evaluation: gate
+//     and everything the mutation reads) are always its own, read after
+//     the lock, exactly as before: the mutation marks itself (mutating)
+//     before any of them;
+//   - other callers while a mutation runs read on their own too, except
+//     one racing the mutation's start, which may join a read that began
+//     just before it (a caller concurrent with the change, as before);
+//   - across a mutation: a caller that arrives after one has ended never
+//     joins a read that began before it (loadGen), so a just-demoted
+//     admin is not an admin for a later call.
+//
+// Out-of-band LLDAP changes (LLDAP's own UI, the core CLI) have no such
+// boundary: a caller may get a read that began before such a change, at
+// most one read earlier than its own arrival, and a read is bounded by
+// the LLDAP client's timeout (20 s). That is the same window as before
+// this sharing for a caller whose own read was slow; nothing outlives the
+// read.
 //
 // The shared read runs without the callers' cancellation (one caller
 // giving up never fails the others; LLDAP's client bounds it), and each
-// caller stops waiting when its own context ends.
+// caller stops waiting when its own context ends. A panic inside it is
+// every joined caller's 502 (singleflight would re-panic it in a goroutine
+// of its own, which no handler's recovery sees).
 func (s *Service) load(ctx context.Context) (*snapshot, error) {
 	if s.mutating.Load() > 0 {
 		return s.readSnapshot(ctx)
 	}
 	key := strconv.FormatUint(s.loadGen.Load(), 10)
-	ch := s.loads.DoChan(key, func() (any, error) {
+	ch := s.loads.DoChan(key, func() (v any, err error) {
+		defer func() {
+			if p := recover(); p != nil {
+				v, err = nil, &Error{Status: http.StatusBadGateway, Msg: fmt.Sprintf("reading the directory failed: %v", p)}
+			}
+		}()
 		return s.readSnapshot(context.WithoutCancel(ctx))
 	})
 	select {
