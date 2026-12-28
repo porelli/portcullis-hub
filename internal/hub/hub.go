@@ -723,10 +723,10 @@ type Hub struct {
 	ops   map[string]OpRecord
 	// hostcareOpsChanged wakes RunHostCareOps after an op record changed.
 	hostcareOpsChanged chan struct{}
-	// hostcareMu serialises host care settings saves; hostcareSeq is the
-	// last seq this process wrote (contract §21.3).
-	hostcareMu  sync.Mutex
-	hostcareSeq uint64
+	// hostcareMu serialises host care settings saves; hostcare is host
+	// care's memory in this process (hostCareState, hostcare.go).
+	hostcareMu sync.Mutex
+	hostcare   hostCareState
 	// hostsOps: each instance's last hostname change (OpHosts), kept
 	// apart from ops (mirrors <data>/ops/<id>.hosts.json).
 	hostsOps map[string]OpRecord

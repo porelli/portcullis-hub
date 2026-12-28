@@ -18,6 +18,7 @@ import (
 
 	"github.com/portcullis/hub/internal/directory"
 	"github.com/portcullis/hub/internal/hostcare"
+	"github.com/portcullis/hub/internal/runtime"
 )
 
 type hostCareFixture struct {
@@ -375,7 +376,7 @@ func TestHostCareSettingsSeqAboveOwnFileAndMemory(t *testing.T) {
 		t.Fatalf("seq from memory = %d, want 9", seq)
 	}
 	// File: a restarted Hub, the status unreadable.
-	f.h.hostcareSeq = 0
+	f.h.hostcare.seq = 0
 	if err := os.WriteFile(f.status, []byte("{"), 0o640); err != nil {
 		t.Fatal(err)
 	}
@@ -620,5 +621,99 @@ func TestHostCareStaleOrUnreadableStatusStillWrites(t *testing.T) {
 	f.save(t)
 	if _, err := f.h.RequestHostReboot(context.Background(), hostCareAdmin, "primary", "now"); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// An unreadable status with no seq known anywhere (no own file, nothing
+// written by this process) refuses the save: enable's seq 1 would win.
+func TestHostCareSettingsUnreadableWithNoSeqIs409(t *testing.T) {
+	f := newHostCareFixture(t)
+	f.mount(t)
+	f.writeStatus(t, 7)
+	if err := os.WriteFile(f.status, []byte("{"), 0o640); err != nil {
+		t.Fatal(err)
+	}
+	a := f.audit()
+	seq, err := f.h.SetHostCareSettings(context.Background(), hostCareAdmin, "primary", settingsInput())
+	want := "can't read host care's status on primary: the next settings number is unknown; try again once host care reports"
+	if seq != 0 || statusOf(err) != 409 || err == nil || err.Error() != want {
+		t.Fatalf("seq %d, err %v", seq, err)
+	}
+	if e := a.last(); e.Action != "host.settings" || e.Result != "refused" || e.Error != want {
+		t.Fatalf("audit = %+v", e)
+	}
+	if _, err := os.Lstat(filepath.Join(f.dir, "settings.json")); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("settings.json written: %v", err)
+	}
+	// Once host care reports, the save goes through.
+	f.writeStatus(t, 7)
+	if seq := f.save(t); seq != 8 {
+		t.Fatalf("seq = %d, want 8", seq)
+	}
+}
+
+// On a Kubernetes Hub the primary's files are not this host's: no card
+// (404) until plan 05.
+func TestHostCarePrimaryUnknownOnKubernetes(t *testing.T) {
+	f := newHostCareFixture(t)
+	f.mount(t)
+	f.writeStatus(t, 7)
+	f.h.cfg.Runtime = runtime.KindKubernetes
+	if _, err := f.h.HostCare(context.Background(), "primary"); !errors.Is(err, ErrUnknownServer) || statusOf(err) != 404 {
+		t.Fatalf("get: %v", err)
+	}
+	if _, err := f.h.SetHostCareSettings(context.Background(), hostCareAdmin, "primary", settingsInput()); !errors.Is(err, ErrUnknownServer) {
+		t.Fatalf("put: %v", err)
+	}
+	if _, err := f.h.RequestHostReboot(context.Background(), hostCareAdmin, "primary", "now"); !errors.Is(err, ErrUnknownServer) {
+		t.Fatalf("reboot: %v", err)
+	}
+}
+
+// The primary's source reads only a status the primary's host care wrote.
+func TestHostCarePrimaryRefusesAnotherServersStatus(t *testing.T) {
+	f := newHostCareFixture(t)
+	f.writeStatus(t, 7, func(s *hostcare.Status) { s.Carrier, s.Server = "worker", "nas" })
+	if v := f.view(t); v.State != hostcare.Unreadable || v.Status != nil || v.Err != "wrong_server" {
+		t.Fatalf("view = %+v", v)
+	}
+}
+
+// An unreadable class is logged once while it stays the same, again when
+// it changes, and again after the status read in between.
+func TestHostCareUnreadableClassLoggedOncePerChange(t *testing.T) {
+	f := newHostCareFixture(t)
+	f.writeStatus(t, 7)
+	logs := captureLog(t)
+	count := func(want int) {
+		t.Helper()
+		if n := strings.Count(logs.String(), "host care: can't read the status"); n != want {
+			t.Fatalf("%d log lines, want %d: %s", n, want, logs.String())
+		}
+	}
+	bad := func(b []byte) {
+		t.Helper()
+		if err := os.WriteFile(f.status, b, 0o640); err != nil {
+			t.Fatal(err)
+		}
+	}
+	f.view(t)
+	count(0)
+	bad([]byte("{"))
+	for range 3 {
+		f.view(t)
+	}
+	count(1)
+	bad(make([]byte, hostcare.MaxStatus+1))
+	f.view(t)
+	f.view(t)
+	count(2)
+	f.writeStatus(t, 7)
+	f.view(t)
+	bad(make([]byte, hostcare.MaxStatus+1))
+	f.view(t)
+	count(3)
+	if out := logs.String(); strings.Contains(out, f.status) || !strings.Contains(out, "on primary: too_large") {
+		t.Fatalf("log = %s", out)
 	}
 }

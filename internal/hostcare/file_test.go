@@ -327,3 +327,78 @@ func TestFileSourceSettingsSeq(t *testing.T) {
 		t.Fatal("a directory in the file's place reads as no settings")
 	}
 }
+
+// A written_at more than 5 min ahead of the Hub's clock never reads as on.
+func TestFileSourceFutureStatusIsStale(t *testing.T) {
+	for ahead, want := range map[time.Duration]State{
+		5 * time.Minute:             On,
+		5*time.Minute + time.Second: Stale,
+		30 * 24 * time.Hour:         Stale,
+		-StaleAfter:                 On,
+		-StaleAfter - time.Second:   Stale,
+	} {
+		f, _, status := fileFixture(t)
+		writeStatus(t, status, fileNow.Add(ahead), nil)
+		if v := view(t, f); v.State != want || v.Status == nil {
+			t.Fatalf("written_at %v ahead: view = %+v, want %s", ahead, v, want)
+		}
+	}
+}
+
+// With ExpectWriter, a status another carrier or server wrote is unreadable.
+func TestFileSourceExpectWriterRefusesOtherServer(t *testing.T) {
+	worker := func(s *Status) { s.Carrier, s.Server = "worker", "nas" }
+	for name, c := range map[string]struct {
+		opts []FileOption
+		edit func(*Status)
+		want State
+	}{
+		"primary as expected": {[]FileOption{ExpectWriter("primary", "primary")}, nil, On},
+		"a worker's status":   {[]FileOption{ExpectWriter("primary", "primary")}, worker, Unreadable},
+		"a worker expected":   {[]FileOption{ExpectWriter("worker", "nas")}, worker, On},
+		"another worker":      {[]FileOption{ExpectWriter("worker", "nas2")}, worker, Unreadable},
+		"no expectation":      {nil, worker, On},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f, in, status := fileFixture(t)
+			f = NewFileSource(in, status, os.Getgid(), f.now, c.opts...)
+			writeStatus(t, status, fileNow, c.edit)
+			v := view(t, f)
+			if v.State != c.want {
+				t.Fatalf("view = %+v, want %s", v, c.want)
+			}
+			if c.want == Unreadable && (v.Err != "wrong_server" || v.Status != nil) {
+				t.Fatalf("view = %+v, want wrong_server", v)
+			}
+		})
+	}
+}
+
+// A request host care rebooted for (at or after its at) is no longer
+// pending, even when the status's request already names a later one.
+func TestFileSourceRequestDoneByRebootNotPending(t *testing.T) {
+	for _, c := range []struct {
+		by      string
+		at      time.Duration // the last reboot, from the request's at
+		pending bool
+	}{
+		{"hostcare", 0, false},
+		{"hostcare", time.Minute, false},
+		{"hostcare", -time.Second, true},
+		{"other", time.Minute, true},
+	} {
+		f, _, status := fileFixture(t)
+		r := testRequest()
+		r.At = fileNow.Add(-time.Hour)
+		if err := f.WriteRequest(context.Background(), r); err != nil {
+			t.Fatal(err)
+		}
+		writeStatus(t, status, fileNow, func(s *Status) {
+			s.Reboot.Request = nil
+			s.Reboot.Last = &LastReboot{At: r.At.Add(c.at), By: c.by, Result: "healthy", Detail: ""}
+		})
+		if v := view(t, f); (v.PendingRequest != nil) != c.pending {
+			t.Fatalf("last by %s at %v: pending = %+v", c.by, c.at, v.PendingRequest)
+		}
+	}
+}

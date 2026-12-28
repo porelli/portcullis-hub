@@ -1,6 +1,7 @@
 package hub
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
@@ -12,6 +13,7 @@ import (
 	"os"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/portcullis/hub/internal/directory"
@@ -26,17 +28,33 @@ const (
 	hostCareMaxOps = 256
 )
 
-// hostCarePrimary is the primary's host care files (contract §21.1).
+// hostCareState is host care's memory in this process.
+type hostCareState struct {
+	// seq is the last settings seq this process wrote (contract §21.3),
+	// under hostcareMu.
+	seq uint64
+	// unreadableMu guards unreadable, the last unreadable status class
+	// logged ("" while the status reads).
+	unreadableMu sync.Mutex
+	unreadable   string
+}
+
+// hostCarePrimary is the primary's host care files (contract §21.1). Only
+// a status the primary's own host care wrote is read.
 func (h *Hub) hostCarePrimary() hostcare.Source {
-	return hostcare.NewFileSource(h.cfg.HostCareDir, h.cfg.HostCareStatusFile, os.Getgid(), h.now)
+	return hostcare.NewFileSource(h.cfg.HostCareDir, h.cfg.HostCareStatusFile, os.Getgid(), h.now,
+		hostcare.ExpectWriter("primary", "primary"))
 }
 
 // ErrUnknownServer refuses a server id host care knows nothing of.
 var ErrUnknownServer = &StatusError{Status: http.StatusNotFound, Err: errors.New("unknown server")}
 
-// HostCareSource is server's host care. Only "primary" is known so far.
+// HostCareSource is server's host care. Only "primary" is known so far,
+// and not on a Kubernetes Hub: there the primary's files are not this
+// host's, and its card would always read off (plan 05 replaces this with
+// the nodes' host care).
 func (h *Hub) HostCareSource(server string) (hostcare.Source, error) {
-	if server != "primary" {
+	if server != "primary" || h.kubeOn() {
 		return nil, ErrUnknownServer
 	}
 	return h.hostCarePrimary(), nil
@@ -50,7 +68,29 @@ func (h *Hub) HostCare(ctx context.Context, server string) (hostcare.View, error
 	if err != nil {
 		return hostcare.View{}, err
 	}
-	return src.Status(ctx)
+	return h.hostCareStatus(ctx, src)
+}
+
+// hostCareStatus is src's status. An unreadable one logs its class (no
+// path) once per change of class; a readable one makes the next class news.
+func (h *Hub) hostCareStatus(ctx context.Context, src hostcare.Source) (hostcare.View, error) {
+	v, err := src.Status(ctx)
+	if err != nil {
+		return v, err
+	}
+	class := ""
+	if v.State == hostcare.Unreadable {
+		class = cmp.Or(v.Err, "unknown")
+	}
+	m := &h.hostcare
+	m.unreadableMu.Lock()
+	changed := class != m.unreadable
+	m.unreadable = class
+	m.unreadableMu.Unlock()
+	if changed && class != "" {
+		log.Printf("host care: can't read the status on %s: %s", v.Server, class)
+	}
+	return v, nil
 }
 
 // SettingsInput is the body of a settings save (§21.16).
@@ -91,11 +131,11 @@ func (h *Hub) writeHostCareSettings(ctx context.Context, a directory.Actor, serv
 	}
 	h.hostcareMu.Lock()
 	defer h.hostcareMu.Unlock()
-	view, err := src.Status(ctx)
+	view, err := h.hostCareStatus(ctx, src)
 	if err != nil {
 		return 0, err
 	}
-	last := h.hostcareSeq
+	last := h.hostcare.seq
 	if view.Status != nil && view.Status.Settings.Seq != nil {
 		last = max(last, *view.Status.Settings.Seq)
 	}
@@ -114,10 +154,16 @@ func (h *Hub) writeHostCareSettings(ctx context.Context, a directory.Actor, serv
 	if view.State == hostcare.Off {
 		return s.Seq, hostCareWriteErr(server, hostcare.ErrOff)
 	}
+	// Nothing says which seq the host applied (enable wrote its own): a
+	// guess would be refused as seq_not_newer after the admin saw "Saved".
+	if view.State == hostcare.Unreadable && last == 0 {
+		return 0, &StatusError{Status: http.StatusConflict, Err: errors.New("can't read host care's status on " +
+			server + ": the next settings number is unknown; try again once host care reports")}
+	}
 	if err := src.WriteSettings(ctx, s); err != nil {
 		return s.Seq, hostCareWriteErr(server, err)
 	}
-	h.hostcareSeq = s.Seq
+	h.hostcare.seq = s.Seq
 	return s.Seq, nil
 }
 
@@ -153,7 +199,7 @@ func (h *Hub) writeHostRebootRequest(ctx context.Context, a directory.Actor, ser
 	if err := r.Validate(); err != nil {
 		return r.ID, statusErr(http.StatusBadRequest, "invalid host care reboot request: %w", err)
 	}
-	view, err := src.Status(ctx)
+	view, err := h.hostCareStatus(ctx, src)
 	if err != nil {
 		return r.ID, err
 	}

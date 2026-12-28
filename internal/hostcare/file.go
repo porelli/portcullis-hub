@@ -28,6 +28,7 @@ const (
 var (
 	errNotRegular   = errors.New("not_regular")
 	errNotDirectory = errors.New("not_directory")
+	errWrongServer  = errors.New("wrong_server")
 )
 
 // FileSource is the primary's Source: the status hostcare writes, and the
@@ -37,18 +38,34 @@ type FileSource struct {
 	statusFile string
 	gid        int
 	now        func() time.Time
+	// carrier and server, when set, are who must have written the status.
+	carrier, server string
 }
 
 var _ Source = (*FileSource)(nil)
 
+// FileOption tunes a FileSource.
+type FileOption func(*FileSource)
+
+// ExpectWriter makes a status from any other carrier or server unreadable
+// (wrong_server): a status file read for one server is that server's only.
+func ExpectWriter(carrier, server string) FileOption {
+	return func(f *FileSource) { f.carrier, f.server = carrier, server }
+}
+
 // NewFileSource reads statusFile and writes into dir, with group gid. It
 // never creates dir: core mounts it only while host care is on.
-func NewFileSource(dir, statusFile string, gid int, now func() time.Time) *FileSource {
-	return &FileSource{dir: dir, statusFile: statusFile, gid: gid, now: now}
+func NewFileSource(dir, statusFile string, gid int, now func() time.Time, opts ...FileOption) *FileSource {
+	f := &FileSource{dir: dir, statusFile: statusFile, gid: gid, now: now}
+	for _, o := range opts {
+		o(f)
+	}
+	return f
 }
 
 // Status reads the status file. A missing one is Off; any other failure is
-// Unreadable with its class in Err, never an error.
+// Unreadable with its class in Err, never an error. A written_at older than
+// StaleAfter, or more than 5 min ahead of the Hub's clock, is Stale.
 func (f *FileSource) Status(context.Context) (View, error) {
 	now := f.now().UTC().Truncate(time.Second)
 	v := View{Server: "primary", State: Off, ReadAt: now, Windows: []WindowEntry{}}
@@ -57,7 +74,7 @@ func (f *FileSource) Status(context.Context) (View, error) {
 	case errors.Is(err, fs.ErrNotExist):
 	case err != nil:
 		v.State, v.Err = Unreadable, class(err)
-	case now.Sub(s.WrittenAt) > StaleAfter:
+	case now.Sub(s.WrittenAt) > StaleAfter || s.WrittenAt.Sub(now) > futureSkew:
 		v.State, v.Status = Stale, &s
 	default:
 		v.State, v.Status = On, &s
@@ -83,7 +100,11 @@ func (f *FileSource) readStatus() (Status, error) {
 	if err != nil {
 		return Status{}, err
 	}
-	return DecodeStatus(b) // too_large over the cap
+	s, err := DecodeStatus(b) // too_large over the cap
+	if err == nil && f.carrier != "" && (s.Carrier != f.carrier || s.Server != f.server) {
+		return Status{}, errWrongServer
+	}
+	return s, err
 }
 
 // readCapped reads at most max+1 bytes of the regular file name inside dir.
@@ -125,8 +146,9 @@ func class(err error) string {
 
 // pending reads the Hub's own documents back from <in>: settings whose seq
 // the status has neither reached nor refused, and a request whose id isn't
-// the status's and that can still run. A document that can't be read is not
-// shown.
+// the status's, that can still run and that no host care reboot since its
+// at has dealt with (the status's request may already name a later one). A
+// document that can't be read is not shown.
 func (f *FileSource) pending(status *Status, now time.Time) (*Settings, *Request) {
 	if !f.mounted() {
 		return nil, nil
@@ -139,12 +161,24 @@ func (f *FileSource) pending(status *Status, now time.Time) (*Settings, *Request
 	}
 	var pr *Request
 	if b, err := readCapped(f.dir, requestFile, MaxRequest); err == nil {
-		if r, err := DecodeRequest(b, now); err == nil && !expired(r, now) &&
-			(status == nil || status.Reboot.Request == nil || status.Reboot.Request.ID != r.ID) {
+		if r, err := DecodeRequest(b, now); err == nil && !expired(r, now) && !status.tookRequest(r) {
 			pr = &r
 		}
 	}
 	return ps, pr
+}
+
+// tookRequest says whether the status shows r taken: its request is r, or
+// host care rebooted at or after r's at. A nil status took nothing.
+func (s *Status) tookRequest(r Request) bool {
+	if s == nil {
+		return false
+	}
+	if s.Reboot.Request != nil && s.Reboot.Request.ID == r.ID {
+		return true
+	}
+	last := s.Reboot.Last
+	return last != nil && last.By == "hostcare" && !last.At.Before(r.At)
 }
 
 // dealtWith says whether the host applied or refused settings seq.
