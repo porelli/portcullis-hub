@@ -146,6 +146,8 @@ func (s *Server) hubMux() *recordingMux {
 	// VPN admin (contract §11; Hub listener only).
 	s.registerVPN(mux)
 	s.registerServers(mux)
+	// Host care (§21.16; Hub listener only).
+	s.registerHostCare(mux)
 	// Instance availability (§20.6; Kubernetes only).
 	s.registerAvailability(mux)
 	// The HA page (§20.1; Kubernetes only, read-only).
