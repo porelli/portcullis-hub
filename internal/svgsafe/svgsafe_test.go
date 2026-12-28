@@ -74,7 +74,7 @@ func TestCheckRefuses(t *testing.T) {
 	for _, c := range u16 {
 		le.Write([]byte{byte(c), byte(c >> 8)})
 	}
-	deep := head + strings.Repeat("<g>", 10000) + strings.Repeat("</g>", 10000) + "</svg>"
+	deep := head + strings.Repeat("<g>", 40000) + strings.Repeat("</g>", 40000) + "</svg>"
 	cases := []struct {
 		name, reason string
 		data         []byte
@@ -82,15 +82,18 @@ func TestCheckRefuses(t *testing.T) {
 		{"UTF-16 BOM", "not UTF-8", le.Bytes()},
 		{"UTF-16 BE BOM", "not UTF-8", append([]byte{0xfe, 0xff}, []byte(head+"</svg>")...)},
 		{"entity bomb", "entity refused", []byte(`<?xml version="1.0"?><!DOCTYPE svg [<!ENTITY a "aaaa"><!ENTITY b "&a;&a;&a;&a;">]>` + head + `<title>&b;</title></svg>`)},
-		// 10 000 nested <g> is 70 000 bytes: the size cap comes first.
-		{"10000 nested g", "over 64 KiB", []byte(deep)},
+		// 40 000 nested <g> is 280 000 bytes: the size cap comes first.
+		{"40000 nested g", "over 256 KiB", []byte(deep)},
+		// 10 000 nested <g> (70 000 bytes) is under the cap: refused for depth.
+		{"10000 nested g", "nested deeper than 64", []byte(head + strings.Repeat("<g>", 10000) + strings.Repeat("</g>", 10000) + "</svg>")},
 		{"1000 nested g", "nested deeper than 64", []byte(head + strings.Repeat("<g>", 1000) + strings.Repeat("</g>", 1000) + "</svg>")},
 		{"65 deep", "nested deeper than 64", []byte(head + strings.Repeat("<g>", 64) + strings.Repeat("</g>", 64) + "</svg>")},
 		{"xlink:href data:", "href must be a local #id reference", []byte(`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1 1"><use xlink:href="data:image/svg+xml;base64,PHN2Zz4="/></svg>`)},
 		{"fill url(https://x)", "url() must be a local #id reference", []byte(head + `<path d="M0 0" fill="url(https://x)"/></svg>`)},
 		{"CSS-escaped url(", "backslash refused", []byte(head + `<path d="M0 0" fill="\75 rl(https://x)"/></svg>`)},
 		{"backslash in d", "backslash refused", []byte(head + `<path d="M0\0"/></svg>`)},
-		{"over 64 KiB", "over 64 KiB", []byte(head + strings.Repeat(" ", MaxBytes) + "</svg>")},
+		{"over 256 KiB", "over 256 KiB", []byte(head + strings.Repeat(" ", MaxBytes) + "</svg>")},
+		{"256 KiB + 1", "over 256 KiB", sized(MaxBytes + 1)},
 		{"two roots", "not well-formed XML", []byte(head + "</svg>" + head + "</svg>")},
 		{"text after root", "not well-formed XML", []byte(head + "</svg>x")},
 		{"empty", "not well-formed XML", nil},
@@ -139,6 +142,29 @@ func TestCheckAccepts(t *testing.T) {
 		if err := Check([]byte(s)); err != nil {
 			t.Errorf("%q: %v", s[:min(len(s), 80)], err)
 		}
+	}
+}
+
+// sized is a valid logo of exactly n bytes (white space before </svg>).
+func sized(n int) []byte {
+	return []byte(head + strings.Repeat(" ", n-len(head)-len("</svg>")) + "</svg>")
+}
+
+// TestCheckSizeCap: the cap is 256 KiB (262 144 bytes), inclusive; one
+// byte over is refused, before any other rule.
+func TestCheckSizeCap(t *testing.T) {
+	if MaxBytes != 262144 {
+		t.Fatalf("MaxBytes = %d, want 262144", MaxBytes)
+	}
+	for _, n := range []int{MaxBytes - 1, MaxBytes} {
+		if b := sized(n); len(b) != n {
+			t.Fatalf("sized(%d) is %d bytes", n, len(b))
+		} else if err := Check(b); err != nil {
+			t.Errorf("%d bytes: %v", n, err)
+		}
+	}
+	if err := Check(sized(MaxBytes + 1)); err == nil || err.Error() != "over 256 KiB" {
+		t.Errorf("%d bytes: got %v, want over 256 KiB", MaxBytes+1, err)
 	}
 }
 

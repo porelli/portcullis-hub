@@ -22,7 +22,7 @@ import (
 )
 
 // MaxBytes caps a logo file.
-const MaxBytes = 64 << 10
+const MaxBytes = 256 << 10
 
 // MaxDepth caps element nesting.
 const MaxDepth = 64
@@ -230,7 +230,7 @@ type frame struct {
 // text is the reason (shared with the templates validator, byte for byte).
 func Check(data []byte) error {
 	if len(data) > MaxBytes {
-		return errors.New("over 64 KiB")
+		return errors.New("over 256 KiB")
 	}
 	if bytes.HasPrefix(data, []byte("\xef\xbb\xbf")) || !utf8.Valid(data) {
 		return errors.New("not UTF-8")

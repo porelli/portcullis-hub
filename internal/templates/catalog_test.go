@@ -126,6 +126,25 @@ func TestBuildLogo(t *testing.T) {
 	if err != nil || !bytes.Equal(in.LogoSVG(), []byte(catLogo)) {
 		t.Errorf("instance view logo = %q %v", in.LogoSVG(), err)
 	}
+	// The cap is 256 KiB: 256 KiB - 1 and exactly 256 KiB load, one byte
+	// more is refused before it is read.
+	if MaxLogoBytes != 262144 {
+		t.Errorf("MaxLogoBytes = %d, want 262144", MaxLogoBytes)
+	}
+	sized := func(n int) []byte {
+		return []byte(catLogo[:len(catLogo)-6] + strings.Repeat(" ", n-len(catLogo)) + "</svg>")
+	}
+	for _, n := range []int{MaxLogoBytes - 1, MaxLogoBytes} {
+		b := sized(n)
+		if len(b) != n {
+			t.Fatalf("sized(%d) is %d bytes", n, len(b))
+		}
+		if tm, err := buildDir(t, catHead+"logo: logo.svg\n", map[string][]byte{"logo.svg": b}); err != nil || !bytes.Equal(tm.LogoSVG(), b) {
+			t.Errorf("%d-byte logo: %v", n, err)
+		}
+	}
+	_, err = buildDir(t, catHead+"logo: logo.svg\n", map[string][]byte{"logo.svg": sized(MaxLogoBytes + 1)})
+	wantErr(t, "256 KiB + 1", err, "logo: over 256 KiB")
 	// Without a logo: no URL, no bytes.
 	if tm, err := buildDir(t, catHead, nil); err != nil || tm.LogoURL != "" || tm.LogoSVG() != nil {
 		t.Errorf("no logo: %q %q %v", tm.LogoURL, tm.LogoSVG(), err)
@@ -141,7 +160,7 @@ func TestBuildLogo(t *testing.T) {
 		"not svg":      {"logo.png", nil, "logo: "},
 		"upper case":   {"Logo.svg", nil, "logo: "},
 		"missing":      {"logo.svg", nil, "logo: logo.svg: no such file"},
-		"over 64 KiB":  {"logo.svg", map[string][]byte{"logo.svg": []byte(catLogo[:len(catLogo)-6] + strings.Repeat(" ", 64<<10) + "</svg>")}, "logo: over 64 KiB"},
+		"over 256 KiB": {"logo.svg", map[string][]byte{"logo.svg": []byte(catLogo[:len(catLogo)-6] + strings.Repeat(" ", 256<<10) + "</svg>")}, "logo: over 256 KiB"},
 		"hostile":      {"logo.svg", map[string][]byte{"logo.svg": []byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"><script>alert(1)</script></svg>`)}, "logo: element script refused"},
 		"UTF-16":       {"logo.svg", map[string][]byte{"logo.svg": {0xff, 0xfe, '<', 0}}, "logo: not UTF-8"},
 		"external ref": {"logo.svg", map[string][]byte{"logo.svg": []byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"><path d="M0 0" fill="url(https://x)"/></svg>`)}, "logo: url() must be a local #id reference"},
