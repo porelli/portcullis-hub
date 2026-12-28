@@ -64,5 +64,8 @@ type Source interface {
 	Status(ctx context.Context) (View, error)
 	WriteSettings(ctx context.Context, s Settings) error
 	WriteRequest(ctx context.Context, r Request) error
+	// SettingsSeq is the seq of the last settings written for this server,
+	// applied or not; 0 when there are none. The next save must be above it.
+	SettingsSeq(ctx context.Context) (uint64, error)
 	PushRunningOps(ctx context.Context, o RunningOps) error
 }

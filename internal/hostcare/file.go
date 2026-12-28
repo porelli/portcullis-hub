@@ -169,21 +169,24 @@ func expired(r Request, now time.Time) bool {
 	return now.After(r.At.Add(valid))
 }
 
-// SettingsSeq is the seq of the settings.json in <in>, applied or not; 0
-// when there is none that can be read.
-func (f *FileSource) SettingsSeq() uint64 {
+// SettingsSeq reads settings.json back. A document that doesn't decode is 0
+// (the next save replaces it); one that can't be read is an error.
+func (f *FileSource) SettingsSeq(context.Context) (uint64, error) {
 	if !f.mounted() {
-		return 0
+		return 0, nil
 	}
 	b, err := readCapped(f.dir, settingsFile, MaxSettings)
-	if err != nil {
-		return 0
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		return 0, nil
+	case err != nil:
+		return 0, err
 	}
 	s, err := DecodeSettings(b)
 	if err != nil {
-		return 0
+		return 0, nil
 	}
-	return s.Seq
+	return s.Seq, nil
 }
 
 // mounted says whether <in> is a real directory (not a symlink).

@@ -297,3 +297,33 @@ func TestFileSourceRefusesSymlinkedStatusDir(t *testing.T) {
 		t.Fatalf("view = %+v", v)
 	}
 }
+
+func TestFileSourceSettingsSeq(t *testing.T) {
+	f, in, _ := fileFixture(t)
+	ctx := context.Background()
+	want := func(n uint64) {
+		t.Helper()
+		if got, err := f.SettingsSeq(ctx); err != nil || got != n {
+			t.Fatalf("seq = %d, %v; want %d", got, err, n)
+		}
+	}
+	want(0) // none
+	if err := f.WriteSettings(ctx, testSettings(9)); err != nil {
+		t.Fatal(err)
+	}
+	want(9)
+	path := filepath.Join(in, "settings.json")
+	if err := os.WriteFile(path, []byte("{"), 0o640); err != nil {
+		t.Fatal(err)
+	}
+	want(0) // doesn't decode
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(path, 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.SettingsSeq(ctx); err == nil {
+		t.Fatal("a directory in the file's place reads as no settings")
+	}
+}

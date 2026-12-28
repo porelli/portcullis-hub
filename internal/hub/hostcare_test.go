@@ -452,6 +452,7 @@ func TestHostCareSettingsOffIs409AndAuditedRefused(t *testing.T) {
 func TestHostCareSettingsInvalidWindow400Reason(t *testing.T) {
 	f := newHostCareFixture(t)
 	f.mount(t)
+	f.writeStatus(t, 7)
 	a := f.audit()
 	for _, c := range []struct {
 		reason string
@@ -482,6 +483,7 @@ func TestHostCareSettingsInvalidWindow400Reason(t *testing.T) {
 func TestHostCareUnknownServer(t *testing.T) {
 	f := newHostCareFixture(t)
 	f.mount(t)
+	f.writeStatus(t, 7)
 	a := f.audit()
 	ctx := context.Background()
 	if _, err := f.h.HostCare(ctx, "nope"); !errors.Is(err, ErrUnknownServer) || statusOf(err) != 404 {
@@ -504,6 +506,7 @@ func TestHostCareUnknownServer(t *testing.T) {
 func TestHostCareRebootRequestIDsUniqueAndAudited(t *testing.T) {
 	f := newHostCareFixture(t)
 	f.mount(t)
+	f.writeStatus(t, 7)
 	a := f.audit()
 	seen := map[string]bool{}
 	for when, kind := range map[string]string{"now": "reboot_now", "window": "reboot_window"} {
@@ -570,5 +573,52 @@ func TestHostCareKernelGroupContainerIDPassedRaw(t *testing.T) {
 	v := f.view(t)
 	if v.Status == nil || mustJSON(t, v.Status.Kernel) != want {
 		t.Fatalf("kernel = %+v", v.Status)
+	}
+}
+
+// §21.16: no status file is off, even with the input directory mounted.
+func TestHostCareNoStatusFileIsOff(t *testing.T) {
+	f := newHostCareFixture(t)
+	f.mount(t)
+	a := f.audit()
+	ctx := context.Background()
+	want := "host care is off on primary: enable it on the host with ./portcullis host enable"
+	refused := func(action string, err error) {
+		t.Helper()
+		if statusOf(err) != 409 || err.Error() != want || !errors.Is(err, hostcare.ErrOff) {
+			t.Fatalf("%s: err %v", action, err)
+		}
+		if e := a.last(); e.Action != action || e.Result != "refused" || e.Error != want {
+			t.Fatalf("audit = %+v", e)
+		}
+	}
+	_, err := f.h.SetHostCareSettings(ctx, hostCareAdmin, "primary", settingsInput())
+	refused("host.settings", err)
+	_, err = f.h.RequestHostReboot(ctx, hostCareAdmin, "primary", "now")
+	refused("host.reboot_request", err)
+	if got, err := os.ReadDir(f.dir); err != nil || len(got) != 0 {
+		t.Fatalf("written while off: %v, %v", got, err)
+	}
+}
+
+// A stale or unreadable status is not off.
+func TestHostCareStaleOrUnreadableStatusStillWrites(t *testing.T) {
+	f := newHostCareFixture(t)
+	f.mount(t)
+	f.writeStatus(t, 7)
+	f.clock.Add(int64((3 * time.Hour).Seconds()))
+	if v := f.view(t); v.State != hostcare.Stale {
+		t.Fatalf("state = %s", v.State)
+	}
+	f.save(t)
+	if err := os.WriteFile(f.status, []byte("{"), 0o640); err != nil {
+		t.Fatal(err)
+	}
+	if v := f.view(t); v.State != hostcare.Unreadable {
+		t.Fatalf("state = %s", v.State)
+	}
+	f.save(t)
+	if _, err := f.h.RequestHostReboot(context.Background(), hostCareAdmin, "primary", "now"); err != nil {
+		t.Fatal(err)
 	}
 }

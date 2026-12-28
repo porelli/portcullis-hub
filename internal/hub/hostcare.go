@@ -101,13 +101,18 @@ func (h *Hub) writeHostCareSettings(ctx context.Context, a directory.Actor, serv
 	}
 	// The Hub's own file counts even when the host refused it, and after a
 	// restart while the status can't be read.
-	if f, ok := src.(interface{ SettingsSeq() uint64 }); ok {
-		last = max(last, f.SettingsSeq())
+	written, err := src.SettingsSeq(ctx)
+	if err != nil {
+		return 0, fmt.Errorf("cannot read the last host care settings: %s", hostCareErrClass(err))
 	}
+	last = max(last, written)
 	s := hostcare.Settings{V: 1, Seq: last + 1, Mode: in.Mode, Window: in.Window, GraceDays: in.GraceDays,
 		Updates: in.Updates, WrittenAt: hostCareTime(h.now()), Actor: a.User}
 	if err := s.Validate(); err != nil {
 		return s.Seq, statusErr(http.StatusBadRequest, "invalid host care settings: %w", err)
+	}
+	if view.State == hostcare.Off {
+		return s.Seq, hostCareWriteErr(server, hostcare.ErrOff)
 	}
 	if err := src.WriteSettings(ctx, s); err != nil {
 		return s.Seq, hostCareWriteErr(server, err)
@@ -147,6 +152,13 @@ func (h *Hub) writeHostRebootRequest(ctx context.Context, a directory.Actor, ser
 	}
 	if err := r.Validate(); err != nil {
 		return r.ID, statusErr(http.StatusBadRequest, "invalid host care reboot request: %w", err)
+	}
+	view, err := src.Status(ctx)
+	if err != nil {
+		return r.ID, err
+	}
+	if view.State == hostcare.Off { // no status file (§21.16)
+		return r.ID, hostCareWriteErr(server, hostcare.ErrOff)
 	}
 	if err := src.WriteRequest(ctx, r); err != nil {
 		return r.ID, hostCareWriteErr(server, err)
