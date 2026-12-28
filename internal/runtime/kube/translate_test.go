@@ -314,10 +314,19 @@ func TestHTTPProbe(t *testing.T) {
 		{[]string{"wget", "-q", "--header", "X: y", "-O", "/dev/null", "http://127.0.0.1:1/"}, nil}, // unknown flag
 		{[]string{"curl", "-fk", "-o", "/dev/null", "http://127.0.0.1:1/"}, nil},
 		{[]string{"curl", "-f", "-m", "x", "http://127.0.0.1:1/"}, nil},
+		// The timeout range (the chart and k8s_parity.py take the same):
+		// 1–5 digits, at most 65535.
+		{[]string{"wget", "-q", "-T", "0", "-O", "/dev/null", "http://127.0.0.1:1/"}, &get{"/", "127.0.0.1:1", 1}},
+		{[]string{"wget", "-q", "-T", "65535", "-O", "/dev/null", "http://127.0.0.1:1/"}, &get{"/", "127.0.0.1:1", 1}},
+		{[]string{"wget", "-q", "-T", "65536", "-O", "/dev/null", "http://127.0.0.1:1/"}, nil},
+		{[]string{"wget", "-q", "-T", "000005", "-O", "/dev/null", "http://127.0.0.1:1/"}, nil},
+		{[]string{"curl", "-f", "-m", "+5", "http://127.0.0.1:1/"}, nil},
+		{[]string{"wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9999/"}, nil}, // a port the service doesn't serve to others
 		{[]string{"wget", "-O"}, nil},
 		{[]string{"true"}, nil},
 	} {
-		g, ok := httpProbe(tc.argv)
+		served := map[int]bool{1: true, 80: true, 5432: true, 8000: true, 8080: true, 8200: true, 8443: true, 9090: true}
+		g, ok := httpProbe(tc.argv, served)
 		if tc.want == nil {
 			if ok {
 				t.Errorf("%q: mapped to %+v", tc.argv, g)
@@ -329,9 +338,14 @@ func TestHTTPProbe(t *testing.T) {
 			t.Errorf("%q: got %+v (%v), want %+v", tc.argv, g, ok, tc.want)
 		}
 	}
-	// In a translated pod: every probe the httpGet, CMD-SHELL stays an exec.
-	in := inputOf(t, "services:\n  web:\n    image: docker.io/library/nginx:1.29\n    healthcheck:\n      test: [\"CMD\", \"wget\", \"-q\", \"-O\", \"/dev/null\", \"http://127.0.0.1:8080/h\"]\n      start_period: 10s\n      start_interval: 2s\n"+
-		"  sh:\n    image: docker.io/library/nginx:1.29\n    healthcheck:\n      test: [\"CMD-SHELL\", \"wget -q -O /dev/null http://127.0.0.1:8080/h\"]\n", "app")
+	// In a translated pod: every probe the httpGet when the port is one the
+	// service serves to others (web: expose); the same check on a port it
+	// doesn't serve (lo: a loopback-only health endpoint) and CMD-SHELL stay
+	// an exec.
+	check := "    healthcheck:\n      test: [\"CMD\", \"wget\", \"-q\", \"-O\", \"/dev/null\", \"http://127.0.0.1:8080/h\"]\n      start_period: 10s\n      start_interval: 2s\n"
+	in := inputOf(t, "services:\n  web:\n    image: docker.io/library/nginx:1.29\n    expose: [\"8080\"]\n"+check+
+		"  lo:\n    image: docker.io/library/nginx:1.29\n    expose: [\"80\"]\n"+check+
+		"  sh:\n    image: docker.io/library/nginx:1.29\n    expose: [\"8080\"]\n    healthcheck:\n      test: [\"CMD-SHELL\", \"wget -q -O /dev/null http://127.0.0.1:8080/h\"]\n", "app")
 	seen := 0
 	for _, o := range objectsOf(t, in) {
 		if o.GetKind() != "Deployment" {
@@ -342,7 +356,7 @@ func TestHTTPProbe(t *testing.T) {
 		for _, p := range []string{"readinessProbe", "livenessProbe", "startupProbe"} {
 			pr, ok := c[p].(map[string]any)
 			if !ok {
-				if strings.HasSuffix(o.GetName(), "--web") || p != "startupProbe" {
+				if !strings.HasSuffix(o.GetName(), "--sh") || p != "startupProbe" {
 					t.Errorf("%s: no %s", o.GetName(), p)
 				}
 				continue
@@ -355,7 +369,7 @@ func TestHTTPProbe(t *testing.T) {
 		}
 		seen++
 	}
-	if seen != 2 {
+	if seen != 3 {
 		t.Errorf("%d deployments", seen)
 	}
 }
